@@ -1,5 +1,5 @@
 ---
-source: 75cee3828b
+source: 81cb31fc74
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE sık güncellenir. Yeni bir sürüm çıktığında size söyleyebilir, kurabilir ve yeni sürüm size uymazsa öncekini geri koyabilir. Bunda hesap da yok, LYNX sunucusu da yok: sürüm listesi projenin GitHub'daki herkese açık sürümler sayfasından gelir.
@@ -21,7 +21,7 @@ Otomatik denetimi kapatmak için `Seçenekler › Genel ayarlar...` yolunu açı
 | Derlemeniz | Ne olur |
 |---|---|
 | Windows kurulum dosyası | Yeni kurulum dosyasını indirir, projenizi kaydetmeyi sorar, kurar ve yeniden başlar |
-| Windows taşınabilir zip | Yeni zip'i İndirilenler klasörünüze indirir ve gösterir |
+| Windows taşınabilir zip | 0.1.36'dan itibaren: yeni sürümü indirir, projenizi kaydetmenizi ister, programın dosyalarını değiştirir ve yeniden başlar. Klasördeki kendi dosyalarınız kalır. Klasöre yazılamıyorsa zip İndirilenler klasörünüze gider |
 | macOS | Yeni sürümü indirir, projenizi kaydetmenizi ister, uygulamayı değiştirir ve yeniden başlar. Uygulamanın klasörüne yazılamıyorsa `.dmg` İndirilenler klasörünüze gider |
 | Linux AppImage | AppImage dosyasını yerinde günceller, mümkünse yalnızca değişeni indirir |
 | Linux `.tar.gz` | `İndir...` sürüm sayfasını tarayıcınızda açar |

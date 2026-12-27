@@ -1,5 +1,5 @@
 ---
-source: d77ecaafa2
+source: bafb44841f
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Elke release heeft builds voor Windows, macOS en Linux op de [releasepagina](https://github.com/Ka1-S/LYNX-SHARE/releases). De bestanden worden door GitHub Actions uit de getagde broncode gebouwd en staan met hun SHA-256 in `SHA256SUMS.txt`. De pagina [Download](/download/) verwijst naar de actuele.
@@ -72,7 +72,7 @@ Bij het opstarten vraagt LYNX SHARE GitHub om het nieuwste versienummer. Er word
 | Build | Hoe het wordt bijgewerkt |
 |---|---|
 | Windows-installatieprogramma | `Bijwerken` downloadt het nieuwe installatieprogramma, vraagt naar niet-opgeslagen wijzigingen, installeert en herstart |
-| Draagbare Windows-zip | `Bijwerken` downloadt de nieuwe zip en toont hem in zijn map |
+| Draagbare Windows-zip | Vanaf 0.1.36 downloadt `Bijwerken` de nieuwe versie, vraagt naar niet-opgeslagen wijzigingen, vervangt de programmabestanden in hun map en herstart |
 | macOS | `Bijwerken` downloadt de nieuwe versie, vraagt naar niet-opgeslagen wijzigingen, vervangt de app en herstart |
 | Linux AppImage | `Bijwerken` werkt het AppImage-bestand ter plekke bij. Gear Lever en AppImageUpdate kunnen hetzelfde van buitenaf |
 | Linux `.tar.gz` | `Downloaden...` opent de downloadpagina |

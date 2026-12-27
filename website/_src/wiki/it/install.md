@@ -1,5 +1,5 @@
 ---
-source: d77ecaafa2
+source: bafb44841f
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Ogni versione ha build per Windows, macOS e Linux nella [pagina delle release](https://github.com/Ka1-S/LYNX-SHARE/releases). I file sono costruiti dal sorgente taggato da GitHub Actions ed elencati con il loro SHA-256 in `SHA256SUMS.txt`. La pagina [Download](/download/) rimanda a quelli attuali.
@@ -72,7 +72,7 @@ All'avvio LYNX SHARE chiede a GitHub il numero dell'ultima versione. Non viene i
 | Build | Come si aggiorna |
 |---|---|
 | Installer per Windows | `Aggiorna` scarica il nuovo installer, chiede delle modifiche non salvate, installa e riavvia |
-| Zip portatile per Windows | `Aggiorna` scarica il nuovo zip e lo mostra nella sua cartella |
+| Zip portatile per Windows | Dalla 0.1.36, `Aggiorna` scarica la nuova versione, chiede delle modifiche non salvate, sostituisce i file del programma nella loro cartella e riavvia |
 | macOS | `Aggiorna` scarica la nuova versione, chiede delle modifiche non salvate, sostituisce l'app e riavvia |
 | AppImage per Linux | `Aggiorna` aggiorna il file AppImage sul posto. Gear Lever e AppImageUpdate possono fare lo stesso dall'esterno |
 | `.tar.gz` per Linux | `Scarica...` apre la pagina di download |
