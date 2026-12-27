@@ -829,6 +829,7 @@ public:
         insertWithoutInput,// one armed insert (track) has no input source
         silentTake,        // round 190ir: every take of the pass is digital silence (a muted / wrong input, OS privacy)
         lowDisk,           // little room left on the recordings drive (detail = minutes)
+        driveFull,         // round 192e: too little room to begin a take (under 30 s): no audio is recorded
         recordSafe,        // the insert (track) is record safe: not armed
         framesLost,        // the disk could not keep up: frames became silence (detail = how many)
         failed             // the driver refused (detail = its message) or a file could not be written (then `file`)
@@ -1785,6 +1786,7 @@ private:
     void updateAutomationRecording (bool active);
     void startAudioTake();
     void finishAudioTake();
+    void tryFileErrorAgain(); // round 192e: a new take after one the drive refused
     double estimatedPositionNow() const noexcept;
     AutomationDisplay automationDisplay;
     std::uint64_t historyStepStamp = 0;     // round 190rs: see getHistoryStepStamp
@@ -2258,6 +2260,7 @@ private:
     // audio recording
     bool audioArmed = false;
     juce::String recordingError;
+    bool recordingFileError = false; // round 192e: recordingError is about the takes' drive or files (it may be over by the next take)
     juce::File recordingFolder = defaultRecordingFolder();
     juce::String recordingStem;
     std::vector<juce::File> sessionRecordings;

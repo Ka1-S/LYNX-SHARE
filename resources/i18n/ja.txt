@@ -4793,6 +4793,7 @@ countries: jp
 "Keep the files only" = "ファイルのみ残す"
 "{0} recovered take(s) placed on the Playlist" = "復元した{0}個のテイクをプレイリストに配置しました"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "録音用ドライブの空き容量がほとんどありません: 残り約{0}分の録音が可能です。空き容量を増やすか、別のプロジェクトフォルダーを選択してください。"
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "録音用ドライブの空き容量がありません: オーディオは録音されていません。空き容量を増やすか、別のプロジェクトフォルダーを選択してください。"
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "インサート{0}は録音保護中のため、録音待機にできません。先に入力ボックスをクリックして「録音保護」をオフにしてください。"
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "録音中にディスクの処理が追いつきませんでした: {0}サンプルが無音になりました (テイクのタイミングは維持)。より高速なドライブに録音するか、ディスクを使用する他のプログラムを閉じてください。"
 "Record safe (arming locked)" = "録音保護 (録音待機をロック)"

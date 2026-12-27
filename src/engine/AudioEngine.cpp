@@ -1882,6 +1882,8 @@ void AudioEngine::startPlayback()
         play();
         return;
     }
+    if (! transport.playing.load())
+        tryFileErrorAgain(); // (round 192e)
 
     // pre-roll and punch (round 163): playback starts before the range the take keeps; post-roll stops it after
     activePunch.reset();
@@ -2980,6 +2982,7 @@ void AudioEngine::updateAudioRecording()
     for (auto& take : openTakes)
         if (take->failed.load() && recordingError.isEmpty())
         {
+            recordingFileError = true;
             recordingError = take->writer.error().empty() ? juce::String ("could not write ") + take->file.getFullPathName()
                                                           : lynx::utf8text::toJuce (take->writer.error()) + ": " + take->file.getFullPathName();
             notifyFileFailed (take->track, recordingError, take->file, take->writer.osError());
@@ -3195,8 +3198,20 @@ bool AudioEngine::armedTakesNeedInput() const
     });
 }
 
+// Round 192e: once the drive was full (or a take's file could not be made or written), Play with Record lit made no take and said
+// nothing, also after space was freed: a whole take could be played for nothing. A new take looks again, before its first block: it
+// records, or the message comes again. Message thread, and only while no take is open.
+void AudioEngine::tryFileErrorAgain()
+{
+    if (! recordingFileError || recordingError.isEmpty() || ! openTakes.empty())
+        return;
+    recordingError = {};
+    updateAudioRecording();
+}
+
 void AudioEngine::startAudioTake()
 {
+    recordingFileError = false;
     auto* device = deviceManager.getCurrentAudioDevice();
 
     if (device == nullptr)
@@ -3313,7 +3328,8 @@ void AudioEngine::startAudioTake()
         if (minutes < 0.5)
         {
             recordingError = "the recordings drive is full";
-            notify (InputIssue::lowDisk, 0, juce::String (minutes, 1));
+            recordingFileError = true;
+            notify (InputIssue::driveFull); // (round 192e: it said "almost full", and that some recording was left)
             return;
         }
         if (minutes < 10.0)
@@ -3407,6 +3423,7 @@ void AudioEngine::startAudioTake()
         if (! take->writer.open (file.getFullPathName().toStdString(), takeSampleRate, w.channels, format, 1.0, 5.0, phase))
         {
             recordingError = utf8 ("could not create ") + file.getFullPathName();
+            recordingFileError = true;
             if (failedFile == juce::File())
             {
                 failedFile = file;

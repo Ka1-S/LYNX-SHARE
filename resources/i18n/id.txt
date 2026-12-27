@@ -4794,6 +4794,7 @@ countries: id
 "Keep the files only" = "Simpan file-nya saja"
 "{0} recovered take(s) placed on the Playlist" = "{0} take yang dipulihkan ditempatkan di Playlist"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "Drive rekaman hampir penuh: tersisa sekitar {0} menit rekaman. Kosongkan sebagian ruang atau pilih folder proyek lain."
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "Drive rekaman penuh: audio tidak direkam. Kosongkan sebagian ruang atau pilih folder proyek lain."
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "Insert {0} dalam mode aman rekam, jadi tidak bisa disiagakan. Klik kotak inputnya dan matikan \"Aman rekam\" terlebih dahulu."
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "Disk tidak dapat mengimbangi saat merekam: {0} sample menjadi senyap (timing take tetap terjaga). Rekam ke drive yang lebih cepat atau tutup program lain yang memakai disk."
 "Record safe (arming locked)" = "Aman rekam (penyiagaan dikunci)"

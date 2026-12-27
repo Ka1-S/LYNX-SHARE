@@ -4792,6 +4792,7 @@ countries: ru by kz
 "Keep the files only" = "Оставить только файлы"
 "{0} recovered take(s) placed on the Playlist" = "Восстановленных дублей помещено в Playlist: {0}"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "Диск для записей почти заполнен: осталось около {0} мин записи. Освободите место или выберите другую папку проекта."
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "Диск для записей заполнен: аудио не записывается. Освободите место или выберите другую папку проекта."
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "Инсерт {0} защищен от записи, поэтому его нельзя подготовить. Сначала кликните по его полю входа и выключите «Защита от записи»."
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "Диск не успевал во время записи: сэмплов заменено тишиной: {0} (тайминг дубля сохранен). Записывайте на более быстрый диск или закройте другие программы, использующие диск."
 "Record safe (arming locked)" = "Защита от записи (подготовка заблокирована)"

@@ -4792,6 +4792,7 @@ countries: tr
 "Keep the files only" = "Yalnızca dosyaları sakla"
 "{0} recovered take(s) placed on the Playlist" = "{0} kurtarılan kayıt Playlist'e yerleştirildi"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "Kayıt diski neredeyse dolu: yaklaşık {0} dakikalık kayıt alanı kaldı. Biraz yer açın veya başka bir proje klasörü seçin."
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "Kayıt diski dolu: ses kaydedilmiyor. Biraz yer açın veya başka bir proje klasörü seçin."
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "Insert {0} kayıt korumalı, bu yüzden kayda hazırlanamaz. Önce giriş kutusuna tıklayıp “Kayıt koruması”nı kapatın."
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "Kayıt sırasında disk yetişemedi: {0} sample sessizliğe dönüştü (kaydın zamanlaması korundu). Daha hızlı bir diske kaydedin veya diski kullanan diğer programları kapatın."
 "Record safe (arming locked)" = "Kayıt koruması (hazırlama kilitli)"

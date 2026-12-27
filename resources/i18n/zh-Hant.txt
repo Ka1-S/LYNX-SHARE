@@ -4794,6 +4794,7 @@ countries: tw hk mo
 "Keep the files only" = "只保留檔案"
 "{0} recovered take(s) placed on the Playlist" = "已將{0}段恢復的錄音放到播放清單中"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "錄音所在磁碟幾乎已滿：大約還能錄製{0}分鐘。請釋放空間或選擇其他專案資料夾。"
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "錄音所在磁碟已滿：未錄製任何音訊。請釋放空間或選擇其他專案資料夾。"
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "插入軌{0}處於錄音保護狀態，因此無法預備。請先點擊其輸入框並關閉「錄音保護」。"
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "錄製時磁碟跟不上：{0}個取樣變為靜音（錄音的時間位置保持不變）。請錄製到更快的磁碟，或關閉其他佔用磁碟的程式。"
 "Record safe (arming locked)" = "錄音保護（預備已鎖定）"

@@ -10709,6 +10709,8 @@ juce::String issueText (const AudioEngine::RecordingNotice& notice)
         case I::lowDisk:
             return tr ("The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder.",
                        { notice.detail });
+        case I::driveFull:
+            return tr ("The recordings drive is full: no audio is being recorded. Free some space or choose another project folder.");
         case I::recordSafe:
             return tr ("Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first.",
                        { juce::String (notice.track) });
@@ -10733,7 +10735,7 @@ void explain (const AudioEngine::RecordingNotice& notice)
         return;
 
     using I = AudioEngine::InputIssue;
-    const auto aboutRecording = notice.issue == I::lowDisk || notice.issue == I::recordSafe || notice.issue == I::framesLost || notice.issue == I::silentTake;
+    const auto aboutRecording = notice.issue == I::lowDisk || notice.issue == I::driveFull || notice.issue == I::recordSafe || notice.issue == I::framesLost || notice.issue == I::silentTake;
     auto options = juce::MessageBoxOptions()
                        .withIconType (juce::MessageBoxIconType::WarningIcon)
                        .withTitle (aboutRecording ? tr ("Recording") : tr ("Audio input needed"))
