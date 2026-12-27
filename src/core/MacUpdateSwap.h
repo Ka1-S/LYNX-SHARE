@@ -8,9 +8,10 @@
 // Round 193d: after an update from 0.1.35 LYNX did not come back (#441). The script now looks whether LYNX really runs, asks again a
 // few times, starts the bundle's program itself when `open` does not do it, writes every step to the log, and leaves a
 // result for the next start (SwapResult) when something failed. Seen on a Mac with 0.1.35: the script was gone before its first
-// line and nothing was swapped: its shell gave up by itself (exit code 1), and what it had to say went nowhere. So LYNX opens the
-// log for it and hands on nothing else (platform/DetachedProcess.h), the shell's own errors land there too, LYNX quits only once the
-// script says that it waits, and LYNX writes the result "not begun" itself before that; only the script takes it away.
+// line and nothing was swapped: LYNX had written it with Windows' line ends (writeSwapScript), so its shell gave up at the first
+// redirection, and what it had to say went nowhere. Now LYNX opens the log for it and hands on nothing else (platform/DetachedProcess.h),
+// the shell's own errors land there too, LYNX quits only once the script says that it waits, and LYNX writes the result "not begun"
+// itself before that; only the script takes it away.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
 #include <cstdint>
@@ -193,5 +194,15 @@ if [ $swapped = 1 ]; then tell "not-started LYNX did not start"; fi
 exit 1
 )sh";
     return s;
+}
+
+// The script as the file /bin/sh gets, byte for byte: juce::File::replaceWithText made Windows' line ends of it, and the shell read
+// "2>&1<CR>" (issue #441). LYNX, scripts/ci-mac-swap.sh and the tests all write it here. false: it can't be written
+inline bool writeSwapScript (const std::string& file, const SwapPlan& p)
+{
+    std::ofstream out (std::filesystem::path (file), std::ios::binary | std::ios::trunc);
+    out << swapScript (p);
+    out.close();
+    return ! out.fail();
 }
 } // namespace lynx::macupdate
