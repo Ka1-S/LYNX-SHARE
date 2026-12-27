@@ -76,7 +76,7 @@ try {
     $p = Start-Lynx 'back' $prof
     $null = Wait-Log $prof 'after start: update result|failed:'; Start-Sleep 6; Show $prof
     if (-not $h034) { $h034 = Hash "$inst\LYNX.exe"; Check "it is not 0.1.35.1 any more" ($h034 -ne $h1351 -and $h034 -ne $h) }
-    Check 'installed and started again' ([bool] ((Log $prof) -match 'after start: update result ok') -and (Hash "$inst\LYNX.exe") -eq $h034 -and @(Get-Process LYNX -ErrorAction SilentlyContinue).Count -eq 1)
+    Check 'installed and started again' ([bool] ((Log $prof) -match 'after start: update result ok') -and (Hash "$inst\LYNX.exe") -eq $h034 -and @(Get-CimInstance Win32_Process -Filter "Name='LYNX.exe'" | Where-Object { $_.CommandLine -notmatch '--browser-indexer' }).Count -eq 1)
     Check "the user's file is still there" ((Get-Content "$inst\My song.lynx") -eq "the user's")
 
     foreach ($case in 'two windows', 'a process of the folder that stays') {

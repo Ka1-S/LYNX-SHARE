@@ -14,6 +14,9 @@ function Check ($what, $ok, $detail = '') { if ($ok) { Note "  ok   $what" } els
 function Step ($what, [scriptblock] $case) { Note $what; try { . $case } catch { $script:bad++; Note "  FAIL stopped at line $($_.InvocationInfo.ScriptLineNumber): $_" } }
 function Hash ($f) { (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLower() }
 function Lynx-Stop { Get-Process LYNX, LYNX-updater -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+# the LYNX processes of a folder without the Browser's own indexer (LYNX.exe --browser-indexer: every LYNX has one, and it ends with it)
+function Open-Lynx ($folder = '') {
+  return @(Get-CimInstance Win32_Process -Filter "Name='LYNX.exe'" | Where-Object { $_.CommandLine -notmatch '--browser-indexer' -and (-not $folder -or $_.ExecutablePath -eq "$folder\LYNX.exe") }).Count }
 function Tree ($folder) {
   $r = @{}
   Get-ChildItem -LiteralPath $folder -Recurse -File -Force | ForEach-Object {
@@ -87,7 +90,7 @@ function Run-Lynx ($folder, $fixture, $until, $stop = '', $go = 'now', $profile 
     if (-not $until -and $i -ge 20) { break }
   }
   Start-Sleep 6   # (it stays up: a version that ends by itself is found here)
-  $alive = @(Get-Process LYNX -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$folder\LYNX.exe" }).Count
+  $alive = Open-Lynx $folder
   $lines = @(if (Test-Path $log) { Get-Content $log | Select-Object -Skip $from })
   $lines | ForEach-Object { Note "       log: $($_ -replace '^\S+\s+', '')" }
   $told = @(Get-ChildItem $profile -Recurse -Filter test-mode.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName } | Where-Object { $_ -match 'update: ' })
@@ -173,7 +176,7 @@ try {
   for ($i = 0; $i -lt 90 -and -not (Select-String -Path "$($r.profile)\Temp\LYNX-update\update.log" -Pattern $result -Quiet); $i++) { Start-Sleep 1 }
   Start-Sleep 5
   $all = Get-Content "$($r.profile)\Temp\LYNX-update\update.log"; $all | Select-Object -Last 6 | ForEach-Object { Note "       log: $($_ -replace '^\S+\s+', '')" }
-  $r.log = $all; $r.alive = @(Get-Process LYNX -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$small\LYNX.exe" }).Count
+  $r.log = $all; $r.alive = Open-Lynx $small
   Check 'the swap was refused before any file changed' ((Said $r "FAILED.*can't be kept aside") -and (Said $r 'after start: update result failed'))
   Still-Old $small $before $r
   Lynx-Stop
@@ -265,7 +268,7 @@ try {
   $ulog = "$($r.profile)\Temp\LYNX-update\update.log"
   for ($i = 0; $i -lt 60 -and -not (Select-String -Path $ulog -Pattern 'after start: update result failed' -Quiet); $i++) { Start-Sleep 1 }
   Start-Sleep 5
-  $r.log = @(Get-Content $ulog); $r.alive = @(Get-Process LYNX -ErrorAction SilentlyContinue).Count
+  $r.log = @(Get-Content $ulog); $r.alive = Open-Lynx
   Check 'the version before was put back and the user is told' ((Said $r 'the previous version was put back') -and (Said $r 'after start: update result failed'))
   Still-Old $old $before $r
   }
@@ -298,6 +301,21 @@ try {
   $r = Run-Lynx $stick 'good' $result
   Check 'the update goes in' ((Said $r 'after start: update result ok') -and (Hash "$stick\LYNX.exe") -eq $expected['LYNX.exe'] -and $r.alive -eq 1)
   Check 'the copies go' (Gone $stick)
+  }
+
+  Step "19. a folder with letters outside ASCII, as in many user names (LYNX starts itself again by the short path there)" {
+  $far = 'C:\LYNX 193d\Área de Trabalho\LYNX portátil 音楽'
+  New-Item -ItemType Directory -Force (Split-Path $far) | Out-Null
+  Folder $far $true; $before = Tree $far
+  $r = Run-Lynx $far 'good' $result
+  Check 'the update goes in' ((Said $r 'after start: update result ok') -and (Hash "$far\LYNX.exe") -eq $expected['LYNX.exe'] -and (Open-Lynx) -ge 1)
+  $after = Tree $far
+  Check "the user's files are the same" (@($own | Where-Object { $after[$_] -ne $before[$_] }).Count -eq 0)
+  Check 'the copies go' (Gone $far)
+  Folder $far $true; $before = Tree $far
+  $r = Run-Lynx $far 'good' 'step: replaced PRIVACY.md' 'replaced PRIVACY.md'
+  $r = Run-Lynx $far '' $result '' 'now' $r.profile
+  Check 'after a power cut the version before is back and the user is told' ((Said $r 'the previous version was put back') -and (Differs $before (Tree $far)).Count -eq 0 -and (Open-Lynx) -ge 1)
   }
 } finally {
   Lynx-Stop
