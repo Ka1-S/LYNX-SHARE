@@ -79,5 +79,8 @@ struct MapSeen
     juce::Rectangle<int> bounds, last; // (under a reparenting window manager: its frame's)
 };
 bool startMapSpyForTest();
+// (checks, #487) false: the window manager didn't say the frame of LYNX's last window before it was shown (GNOME); and that frame
+bool frameAnnouncedForTest();
+juce::String frameNoteForTest();
 std::vector<MapSeen> stopMapSpyForTest();
 } // namespace lynx::windowhints

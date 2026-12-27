@@ -709,6 +709,13 @@
 #    and placed there, or got that monitor's scale. The lookup divides by the global scale now, as logicalToPhysical's own
 #    arithmetic does. Nothing changes at a UI scale of 100 %. LYNX_FIX680=0 turns it off (A/B).
 
+# 730. (round 193b, issue #487 in GNOME) Linux / BSD only, juce_gui_basics/native/juce_Windowing_linux.cpp and
+#    juce_XWindowSystem_linux.cpp: LYNX says which frame a window of its own will get (lynxWindowFrame, ui/WindowHints.cpp).
+#    JUCE keeps the first frame it read, and that is an announcement: GNOME's says "none" before the window is shown and then
+#    draws a title bar, so the window came up a title bar too low, every time. For such a window only: a frame the window manager
+#    changes later is taken over too, and the first paint sends the place asked for while X has not reported it (GNOME has a new
+#    window at 0, 0 for a moment; that went back to it as a request). Other windows, the main window too, are as JUCE has them.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -990,6 +997,22 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a size asked for is not undone by the first paint (fix 640): the members" "LYNX patch (round 191o, fix 640): the last size"
             "    bool inConfigureNotifyHandler = false;|NL|"
             "    bool inConfigureNotifyHandler = false;|NL|    // LYNX patch (round 191o, fix 640): the last size asked of the window manager and the sizes before it (5 s at most;|NL|    // LYNX_FIX640=0: off)|NL|    std::pair<int, int> lynxAskedSize;|NL|    std::vector<std::pair<int, int>> lynxOlderSizes;|NL|    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    bool lynxSizeStillOpen() const|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX640\", {}) == \"0\";|NL|        return ! off && lynxSizeOpen && Time::getMillisecondCounter() - lynxAskedAt < 5000;|NL|    }|NL|")
+        # --- fix 730 (round 193b, issue #487): the frame LYNX expects around a window of its own
+        lynx_juce_fix("a window's expected frame (fix 730): the members" "LYNX patch (fix 730, issue #487): the frame LYNX"
+            "    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL|"
+            "    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    // LYNX patch (fix 730, issue #487): the frame LYNX expects around this window (physical pixels), and the place last asked|NL|    // for, open until X reports it (1 s at most)|NL|    bool lynxFrameTold = false, lynxPlaceOpen = false;|NL|    Point<int> lynxAskedPlace;|NL|    BorderSize<int> lynxFrame;|NL||NL|    void lynxTellFrame (BorderSize<int> physical)|NL|    {|NL|        lynxFrameTold = true;|NL|        lynxFrame = physical;|NL|        windowBorder = OptionalBorderSize { physical.multipliedBy (1.0 / currentScaleFactor) };|NL|    }|NL||NL|    void lynxFrameChanged()|NL|    {|NL|        if (! lynxFrameTold)|NL|            updateBorderSize();|NL|        else if (const auto now = XWindowSystem::getInstance()->getBorderSize (windowH); now && lynxIsOnScreen()|NL|                                                                                          && ((*now).getTopAndBottom() != 0 || (*now).getLeftAndRight() != 0))|NL|            lynxTellFrame (*now);|NL|    }|NL||NL|    bool lynxPlaceStillOpen() const { return lynxFrameTold && lynxPlaceOpen && Time::getMillisecondCounter() - lynxAskedAt < 1000; }|NL|    Rectangle<int> lynxAskedBounds() const|NL|    {|NL|        const auto size = lynxSizeStillOpen() ? lynxAskedSize : std::pair<int, int> (bounds.getWidth(), bounds.getHeight());|NL|        return { lynxAskedPlace.x, lynxAskedPlace.y, size.first, size.second };|NL|    }|NL|")
+        lynx_juce_fix("a window's expected frame (fix 730): the place asked for" "lynxAskedPlace = correctedNewBounds.getPosition();"
+            "            lynxSizeOpen = parentWindow == 0 && ! isNowFullScreen;|NL|"
+            "            lynxSizeOpen = parentWindow == 0 && ! isNowFullScreen;|NL|            lynxAskedPlace = correctedNewBounds.getPosition(); // LYNX patch (fix 730)|NL|            lynxPlaceOpen = lynxSizeOpen;|NL|")
+        lynx_juce_fix("a window's expected frame (fix 730): the place reported" "if (bounds.getPosition() == lynxAskedPlace) // LYNX patch (fix 730)"
+            "            lynxSizeOpen = false;|NL||NL|        updateVBlankTimer();|NL|"
+            "            lynxSizeOpen = false;|NL||NL|        if (bounds.getPosition() == lynxAskedPlace) // LYNX patch (fix 730)|NL|            lynxPlaceOpen = false;|NL||NL|        updateVBlankTimer();|NL|")
+        lynx_juce_fix("a window's expected frame (fix 730): the first paint" "LYNX patch (fix 730, issue #487): the place asked for, not"
+            "                        if (! peer.lynxSizeStillOpen())|NL|"
+            "                        // LYNX patch (fix 730, issue #487): the place asked for, not one the window manager passes through first|NL|                        if (peer.lynxPlaceStillOpen())|NL|                            peer.forceSetBounds (peer.lynxAskedBounds(), peer.isFullScreen());|NL|                        else if (! peer.lynxSizeStillOpen())|NL|")
+        lynx_juce_fix("a window's expected frame (fix 730): told by LYNX" "LYNX patch (fix 730, issue #487): see ui/WindowHints.cpp"
+            "bool LinuxComponentPeer::isActiveApplication = false;|NL|"
+            "bool LinuxComponentPeer::isActiveApplication = false;|NL||NL|// LYNX patch (fix 730, issue #487): see ui/WindowHints.cpp|NL|void lynxWindowFrame (ComponentPeer&, BorderSize<int>);|NL|void lynxWindowFrame (ComponentPeer& peer, BorderSize<int> physical)|NL|{|NL|    if (auto* linuxPeer = dynamic_cast<LinuxComponentPeer*> (&peer))|NL|        linuxPeer->lynxTellFrame (physical);|NL|}|NL|")
         lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a window's scale" "LYNX patch (round 192b, fix 680): the UI scale out"
             "        if (auto* display = desktop.getDisplays().getDisplayForRect (newBounds.translated (translation.x, translation.y),|NL|                                                                     isPhysical))"
             "        // LYNX patch (round 192b, fix 680): the UI scale out of a window's own bounds before the lookup (juce_Displays.cpp)|NL|        Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>);|NL|        const auto lynxPlace = newBounds.translated (translation.x, translation.y);|NL||NL|        if (auto* display = desktop.getDisplays().getDisplayForRect (isPhysical ? lynxPlace : lynxPeerBoundsForLookup (lynxPlace),|NL|                                                                     isPhysical))")
@@ -1022,6 +1045,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("X11 icon: one BitmapData for the mask pixmap (fix 397)" "LYNX patch (fix 397, round 190zy-C): the mask pixmap"
             "        auto msbfirst = (X11Symbols::getInstance()->xBitmapBitOrder (display) == MSBFirst);|NL||NL|        for (unsigned int y = 0; y < height; ++y)|NL|        {|NL|            for (unsigned int x = 0; x < width; ++x)|NL|            {|NL|                auto bit = (char) (1 << (msbfirst ? (7 - (x & 7)) : (x & 7)));|NL|                auto offset = y * stride + (x >> 3);|NL||NL|                if (image.getPixelAt ((int) x, (int) y).getAlpha() >= 128)"
             "        auto msbfirst = (X11Symbols::getInstance()->xBitmapBitOrder (display) == MSBFirst);|NL|        // LYNX patch (fix 397, round 190zy-C): the mask pixmap's pixels from one BitmapData|NL|        const Image::BitmapData lynxPixels (image, Image::BitmapData::readOnly);|NL||NL|        for (unsigned int y = 0; y < height; ++y)|NL|        {|NL|            for (unsigned int x = 0; x < width; ++x)|NL|            {|NL|                auto bit = (char) (1 << (msbfirst ? (7 - (x & 7)) : (x & 7)));|NL|                auto offset = y * stride + (x >> 3);|NL||NL|                if (lynxPixels.getPixelColour ((int) x, (int) y).getAlpha() >= 128)")
+        lynx_juce_fix("a window's expected frame (fix 730): subtracted to the pixel" "return lynxPeer->lynxFrame; // LYNX patch"
+            "        const auto nativeWindowBorder = [&]() -> BorderSize<int>|NL|        {|NL|"
+            "        const auto nativeWindowBorder = [&]() -> BorderSize<int>|NL|        {|NL|            if (auto* lynxPeer = dynamic_cast<LinuxComponentPeer*> (peer); lynxPeer != nullptr && lynxPeer->lynxFrameTold)|NL|                return lynxPeer->lynxFrame; // LYNX patch (fix 730, issue #487): not rounded to points and back|NL||NL|")
+        lynx_juce_fix("a window's expected frame (fix 730): changed by the window manager" "peer->lynxFrameChanged(); // LYNX patch"
+            "    if (event.atom == XWindowSystemUtilities::Atoms::getIfExists (display, \"_NET_FRAME_EXTENTS\"))|NL|        peer->updateBorderSize();"
+            "    if (event.atom == XWindowSystemUtilities::Atoms::getIfExists (display, \"_NET_FRAME_EXTENTS\"))|NL|        peer->lynxFrameChanged(); // LYNX patch (fix 730, issue #487)")
         lynx_juce_fix("window background: the global (fix 58)" "LYNX patch (fix 58, issue #337): the background pixel"
             "static std::unordered_map<LinuxComponentPeer*, X11DragState> dragAndDropStateMap;"
             "static std::unordered_map<LinuxComponentPeer*, X11DragState> dragAndDropStateMap;|NL||NL|// LYNX patch (fix 58, issue #337): the background pixel of new opaque windows (0xFFRRGGBB; 0 = none, as JUCE makes them)|NL|unsigned long lynxX11WindowBackground = 0;")
