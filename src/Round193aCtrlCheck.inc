@@ -365,8 +365,49 @@
             check ("... and in the Clip-launch layout as before", pressG());
             ui.showPanelsForSnapshot ({ workspace::Panel::playlist, workspace::Panel::browser }); // (no floating window over the grid)
             ui.setClipGridView (PlaylistArea::GridView::grid);
+            // (the menu bar hears of another layout's menus by a message; none is delivered here, so the pictures would show the
+            // Pattern layout's titles in a bar measured for this one's)
+            const auto freshMenus = [&ui] {
+                if (auto* menus = dynamic_cast<juce::MenuBarComponent*> (&ui.menuBarForCheck()))
+                    menus->menuBarItemsChanged (nullptr);
+            };
+            freshMenus();
             ui.resized();
             e.dispatchPendingMessages();
+            {
+                // every menu whole and beside the Search button: each language, from the smallest window up, without and with Map Mode
+                const juce::String language (i18n::current());
+                juce::StringArray bad;
+                auto places = 0;
+                for (const auto& lang : i18n::languages())
+                {
+                    i18n::apply (lang.id);
+                    freshMenus();
+                    for (const auto width : { 800, 1024, 1280, 1366, 1600, 1920 })
+                        for (const auto mode : { remotemap::Mode::off, remotemap::Mode::midi })
+                        {
+                            ui.setMapMode (mode);
+                            ui.setSize (width, 900);
+                            ui.resized();
+                            const auto& menus = ui.menuBarForCheck();
+                            auto end = 0;
+                            for (const auto* title : menus.getChildren())
+                                end = juce::jmax (end, title->getRight());
+                            const auto& search = ui.paletteButtonForSnapshot();
+                            ++places;
+                            if (menus.getNumChildComponents() != 7 || end > menus.getWidth() || menus.getRight() > width
+                                || (search.isVisible() && search.getBounds().intersects (menus.getBounds())))
+                                bad.add (juce::String (lang.id) + " " + juce::String (width) + ": " + juce::String (menus.getNumChildComponents()) + " menus, "
+                                         + juce::String (end) + " of " + juce::String (menus.getWidth()));
+                        }
+                }
+                ui.setMapMode (remotemap::Mode::off);
+                i18n::apply (language);
+                freshMenus();
+                ui.setSize (1600, 900);
+                ui.resized();
+                check ("Clip-launch layout: every menu up to Help is whole and clear of Search, in every language", bad.isEmpty(), juce::String (places) + " cases" + (bad.isEmpty() ? "" : "; ") + bad.joinIntoString ("; "));
+            }
             ui.setMapMode (remotemap::Mode::midi);
             if (auto* places = ui.mapOverlayForSnapshot())
             {
