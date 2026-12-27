@@ -11,7 +11,7 @@ jobs:
   undo:
     name: Undo state
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/before, run-id: 51986419574, github-token: '${{ github.token }}' } }
@@ -20,15 +20,16 @@ jobs:
         shell: bash
         run: |
           mkdir -p undo; bad=0; L=clipLaunch
-          for a in before files; do
-            out="$RUNNER_TEMP/u/$a"
-            python replay/ownpaths.py "replay/$L-actions.jsonl" "$out" > "$RUNNER_TEMP/list-$a.jsonl"
-            timeout 1300 python tools/undo_state.py --windows --api-only --app "$PWD/app/$a/LYNX.exe" --out "$out" --layout $L --replay "$RUNNER_TEMP/list-$a.jsonl" > "undo/$a.log" 2>&1 || true
-            echo "saves $(ls "$out"/save*.lynx 2> /dev/null | wc -l) of $(grep -c save_reload "$RUNNER_TEMP/list-$a.jsonl")"
-            cp "$out/undo.jsonl" "undo/$a-undo.jsonl" && cp "$out/result.json" "undo/$a-result.json" || bad=1
-            tail -n 3 "undo/$a.log" | cut -c 1-600
+          for r in before files before2; do
+            out="$RUNNER_TEMP/u/$r"; a="${r%2}"
+            python replay/ownpaths.py "replay/$L-actions.jsonl" "$out" > "$RUNNER_TEMP/list-$r.jsonl"
+            timeout 1500 python tools/undo_state.py --windows --api-only --app "$PWD/app/$a/LYNX.exe" --out "$out" --layout $L --replay "$RUNNER_TEMP/list-$r.jsonl" > "undo/$r.log" 2>&1 || true
+            echo "saves $(ls "$out"/save*.lynx 2> /dev/null | wc -l) of $(grep -c save_reload "$RUNNER_TEMP/list-$r.jsonl")"
+            mkdir -p "undo/$r"
+            cp "$out/undo.jsonl" "$out/result.json" "undo/$r/" && cp -r "$out/docs" "undo/$r/" || bad=1
+            tail -n 3 "undo/$r.log" | cut -c 1-600
           done
-          python tools/undo_state.py --report undo/before-undo.jsonl undo/files-undo.jsonl | tee undo/report.txt || bad=1
+          python tools/undo_state.py --report undo/before undo/files undo/before2 | tee undo/report.txt || bad=1
           exit $bad
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
