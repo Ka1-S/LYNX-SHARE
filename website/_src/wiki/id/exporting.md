@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 4cd7b9cef6
+review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Jendela ekspor dengan WAV terpilih: rentang, tail, dan file di kiri, format di kanan, opsi mix di bawah](/assets/img/wiki/export.webp)
 
@@ -141,7 +142,7 @@ Ketika lagu memiliki bagian di jalur Sections, `Satu file per bagian` memotongny
 - `Dither` tampil abu-abu untuk MP3, OGG, M4A, dan WAV 32-bit, dan opsi tempo serta marker tampil abu-abu untuk semua format selain WAV.
 - Dengan `Pilihan Playlist` dan tanpa seleksi di Playlist, seluruh lagu di-render. Jendela memperingatkan Anda.
 - Kalau insert Master di-mute, jendela memperingatkan bahwa file-nya akan senyap.
-- `Tulis juga video dengan mix ini` hanya muncul saat proyek memiliki track video, dan membutuhkan FFmpeg.
+- `Video (MP4)` di bawah `Simpan juga` hanya muncul saat proyek memiliki video di track yang aktif, dan membutuhkan FFmpeg. Track video Anda ditulis seperti yang ditampilkan jendela video, dengan mix sebagai suaranya: track atas lebih dulu, hitam di tempat yang tidak ada klipnya. Suara dari file video itu sendiri tidak ikut, sama seperti saat LYNX SHARE memutar. Untuk memakainya, klik kanan klipnya dan pilih `Ekstrak suara ke clip audio`. Dengan `Song (Playlist)` video berlanjut sampai akhir klip terakhirnya, tanpa suara setelah musiknya selesai. Video tidak ditulis untuk satu pattern, stem, satu file per bagian, atau ekspor waktu nyata; jendelanya menyebutkan itu di samping centangnya.
 - `Render melalui hardware secara real-time` hanya muncul saat proyek memiliki insert hardware yang aktif. Ekspor itu memakan waktu sepanjang lagunya.
 - Over: file 16-bit dan 24-bit serta MP3, OGG, dan M4A memotong setiap sample di atas skala penuh (0 dBFS) menjadi skala penuh, yang bisa terdengar kasar. WAV 32-bit float menyimpan over, jadi bisa diturunkan nanti tanpa kerusakan. Lihat [Headroom dan over](/wiki/mixer/#headroom-and-overs).
 - Null test: dua ekspor dari proyek yang sama identik, sample demi sample. Fruity Reeverb 2 menambahkan konstanta 10⁻²⁰ (sekitar −400 dB) di dalam tank-nya agar ekornya tidak memperlambat CPU (bilangan denormal), jadi pada bagian yang senyap, null terhadap render lain bisa menunjukkan sisa sekecil itu. Itu jauh di bawah apa pun yang bisa disimpan sebuah file.

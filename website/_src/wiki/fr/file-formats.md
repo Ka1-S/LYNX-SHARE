@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE enregistre les projets en fichiers `.lynx`. Il ouvre aussi les projets d'autres programmes, charge les fichiers audio usuels et exporte de l'audio, du MIDI et des projets pour d'autres programmes. Le tableau liste tous les formats de la version 0.1.33 alpha.
 
@@ -47,7 +47,7 @@ Un projet ouvert depuis le format d'un autre programme est un import. `Fichier �
 | `.agr` | `Importer un fichier de groove...` du Groove Pool | Non | Fichier de groove d'Ableton Live : le placement et les accents des notes du modèle, Base, Quantize, Timing, Random et Velocity. Le Groove Pool propre à un set Live arrive avec le `.als` |
 | `.scr` | Listé sous `Disposition` dans le menu du clavier de saisie, depuis le dossier `Typing to piano` de FL Studio et celui de LYNX SHARE | Non | Disposition du clavier de saisie de FL Studio. Partiel : les notes des touches et les touches verrouillées sont lues |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Charger un fichier de preset...` dans le menu de presets d'un plugin hébergé | `Enregistrer le preset...` et `Exporter un fichier de preset...` | Presets de plugins tiers. `.fxp` et `.fxb` concernent les plugins VST2 et `.vstpreset` les plugins VST3, et seulement quand le plugin tourne dans LYNX SHARE |
-| Fichier vidéo | `Fichier › Importer › Fichier vidéo...` place une vidéo dans la Playlist | `Écrire aussi une vidéo avec ce mixage` dans la fenêtre d'export | L'import utilise les décodeurs du système sous Windows et macOS, et demande FFmpeg sous Linux. L'export demande FFmpeg |
+| Fichier vidéo | `Fichier › Importer › Fichier vidéo...` place une vidéo dans la Playlist | `Vidéo (MP4)` sous `Enregistrer aussi` dans la fenêtre d'export | L'import utilise les décodeurs du système sous Windows et macOS, et demande FFmpeg sous Linux. L'export demande FFmpeg |
 
 ## Autres exports
 

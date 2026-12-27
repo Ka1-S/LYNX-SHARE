@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 4cd7b9cef6
+review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![La fenêtre d'export avec WAV sélectionné : étendue, queue et fichiers à gauche, format à droite, options de mixage en dessous](/assets/img/wiki/export.webp)
 
@@ -141,7 +142,7 @@ Le `.dawproject` contient les pistes, les dossiers, les clips, les notes, l'audi
 - `Dither` est grisé pour le MP3, l'OGG, le M4A et le WAV 32 bits, et les options de tempo et de marqueurs sont grisées pour tous les formats sauf WAV.
 - Avec `Sélection de la Playlist` et aucune sélection dans la Playlist, tout le morceau est rendu. La fenêtre vous prévient.
 - Si l'insert Master est muet, la fenêtre prévient que le fichier sera silencieux.
-- `Écrire aussi une vidéo avec ce mixage` n'apparaît que si le projet a une piste vidéo, et il faut FFmpeg.
+- `Vidéo (MP4)` sous `Enregistrer aussi` n'apparaît que si le projet a une vidéo sur une piste activée, et il faut FFmpeg. Les pistes vidéo sont écrites comme la fenêtre vidéo les montre, avec le mix pour son : la piste du haut d'abord, du noir là où il n'y a pas de clip. Le son des fichiers vidéo eux-mêmes n'y est pas, comme pendant la lecture dans LYNX SHARE. Pour l'utiliser, faites un clic droit sur le clip et choisissez `Extraire le son vers un clip audio`. Avec `Morceau (Playlist)`, la vidéo continue jusqu'à la fin de son dernier clip, en silence une fois la musique terminée. Elle n'est pas écrite pour un seul pattern, des stems, un fichier par section ou un export en temps réel ; la fenêtre le dit à côté de la case.
 - `Rendre via le matériel en temps réel` n'apparaît que si le projet a un insert matériel actif. Cet export dure aussi longtemps que le morceau.
 - Dépassements : les fichiers 16 et 24 bits et les MP3, OGG et M4A ramènent à la pleine échelle (0 dBFS) tout échantillon qui la dépasse, ce qui peut sonner dur. Un WAV 32 bits flottant garde les dépassements, on peut donc le baisser plus tard sans dommage. Voir [Marge et dépassements](/wiki/mixer/#headroom-and-overs).
 - Tests de nullité : deux exports du même projet sont identiques, échantillon par échantillon. Fruity Reeverb 2 ajoute une constante de 10⁻²⁰ (environ −400 dB) dans son réservoir pour que sa queue ne ralentisse pas le CPU (nombres dénormalisés), donc dans une partie silencieuse un test de nullité contre un autre rendu peut montrer un résidu aussi faible. C'est bien en dessous de ce qu'un fichier peut contenir.

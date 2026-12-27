@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE salva i progetti come file `.lynx`. Apre anche i progetti di altri programmi, carica i comuni file audio ed esporta audio, MIDI e progetti per altri programmi. La tabella elenca ogni formato della 0.1.33 alpha.
 
@@ -47,7 +47,7 @@ Un progetto aperto dal formato di un altro programma è un'importazione. `File �
 | `.agr` | `Importa un file groove...` del Groove Pool | No | File di groove di Ableton Live: tempi e accenti delle note del modello, Base, Quantize, Timing, Random e Velocity. Il Groove Pool di un set di Live arriva con il `.als` |
 | `.scr` | Elencato sotto `Layout` nel menu della tastiera del PC, dalla cartella `Typing to piano` di FL Studio e da quella di LYNX SHARE | No | Layout della tastiera del PC di FL Studio. Parziale: vengono lette le note dei tasti e i tasti bloccati |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Carica file di preset...` nel menu dei preset di un plugin ospitato | `Salva preset...` e `Esporta file di preset...` | Preset dei plugin di terze parti. `.fxp` e `.fxb` sono per i plugin VST2 e `.vstpreset` per i plugin VST3, e solo mentre il plugin gira dentro LYNX SHARE |
-| File video | `File › Importa › File video...` mette un video nella Playlist | `Scrivi anche un video con questo mix` nella finestra di esportazione | L'importazione usa i decoder di sistema su Windows e macOS, e richiede FFmpeg su Linux. L'esportazione richiede FFmpeg |
+| File video | `File › Importa › File video...` mette un video nella Playlist | `Video (MP4)` sotto `Salva anche` nella finestra di esportazione | L'importazione usa i decoder di sistema su Windows e macOS, e richiede FFmpeg su Linux. L'esportazione richiede FFmpeg |
 
 ## Altre esportazioni
 

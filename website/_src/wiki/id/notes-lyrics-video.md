@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE menyimpan teks dan gambar bersama lagu: catatan Anda, lirik lagu, dan video untuk mengiringi kerja Anda. Semuanya disimpan di proyek.
 
@@ -23,7 +23,7 @@ Buka jendela catatan dari menu `Tampilan`. Kotak di atasnya memilih milik siapa 
 
 Klik kanan jendela video untuk `Pertahankan rasio aspek`, `Selalu di atas`, `Layar penuh`, dan `Timecode di gambar`. Jendelanya kembali dengan ukuran dan tempat yang sama saat Anda membuka proyek lagi.
 
-Impor memakai dekoder sistem di Windows dan macOS, dan butuh FFmpeg di Linux. Untuk menulis ulang video bersama mix Anda, centang `Tulis juga video dengan mix ini` di jendela ekspor. Itu butuh FFmpeg di semua sistem. Lihat [Ekspor](/wiki/exporting/) dan [Pemecahan masalah](/wiki/troubleshooting/).
+Impor memakai dekoder sistem di Windows dan macOS, dan butuh FFmpeg di Linux. Untuk menulis ulang video bersama mix Anda, centang `Video (MP4)` di bawah `Simpan juga` di jendela ekspor. Itu butuh FFmpeg di semua sistem. Lihat [Ekspor](/wiki/exporting/) dan [Pemecahan masalah](/wiki/troubleshooting/).
 
 ## Terkait
 

@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE сохраняет проекты в файлы `.lynx`. Он также открывает проекты других программ, загружает обычные аудиофайлы и экспортирует аудио, MIDI и проекты для других программ. В таблице перечислены все форматы версии 0.1.33 alpha.
 
@@ -47,7 +47,7 @@ LYNX SHARE сохраняет проекты в файлы `.lynx`. Он так�
 | `.agr` | `Импортировать файл groove...` в Groove Pool | Нет | Файл грува Ableton Live: тайминг и акценты нот шаблона, Base, Quantize, Timing, Random и Velocity. Собственный Groove Pool сета Live приходит вместе с `.als` |
 | `.scr` | В списке `Раскладка` в меню буквенной клавиатуры: из папки `Typing to piano` FL Studio и собственной папки LYNX SHARE | Нет | Раскладка буквенной клавиатуры FL Studio. Частично: читаются ноты клавиш и заблокированные клавиши |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Загрузить файл пресета...` в меню пресетов загруженного плагина | `Сохранить пресет...` и `Экспорт файла пресета...` | Пресеты сторонних плагинов. `.fxp` и `.fxb` относятся к плагинам VST2, а `.vstpreset` к плагинам VST3, и только пока плагин работает внутри LYNX SHARE |
-| Видеофайл | `Файл › Импорт › Видеофайл...` кладёт видео на Playlist | `Также записать видео с этим миксом` в окне экспорта | Импорт использует системные декодеры в Windows и macOS, в Linux нужен FFmpeg. Для экспорта нужен FFmpeg |
+| Видеофайл | `Файл › Импорт › Видеофайл...` кладёт видео на Playlist | `Видео (MP4)` в разделе `Также сохранить` в окне экспорта | Импорт использует системные декодеры в Windows и macOS, в Linux нужен FFmpeg. Для экспорта нужен FFmpeg |
 
 ## Другие виды экспорта
 

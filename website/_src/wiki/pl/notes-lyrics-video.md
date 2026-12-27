@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE przechowuje z utworem tekst i obraz: twoje notatki, słowa piosenki i wideo, do którego pracujesz. Wszystko zapisuje się w projekcie.
 
@@ -23,7 +23,7 @@ Otwórz okno notatek z menu `Widok`. Pole na górze wybiera, do czego należą n
 
 Prawy przycisk w oknie wideo daje `Zachowaj proporcje`, `Zawsze na wierzchu`, `Pełny ekran` i `Wypalony timecode`. Okno wraca w tym samym rozmiarze i miejscu, gdy ponownie otworzysz projekt.
 
-Import używa dekoderów systemu w Windows i macOS, a w Linuksie potrzebuje FFmpeg. Aby zapisać wideo z powrotem z twoim miksem, zaznacz `Zapisz też wideo z tym miksem` w oknie eksportu. To wymaga FFmpeg w każdym systemie. Zobacz [Eksport](/wiki/exporting/) i [Rozwiązywanie problemów](/wiki/troubleshooting/).
+Import używa dekoderów systemu w Windows i macOS, a w Linuksie potrzebuje FFmpeg. Aby zapisać wideo z powrotem z twoim miksem, zaznacz `Wideo (MP4)` pod `Też zapisz` w oknie eksportu. To wymaga FFmpeg w każdym systemie. Zobacz [Eksport](/wiki/exporting/) i [Rozwiązywanie problemów](/wiki/troubleshooting/).
 
 ## Powiązane
 
