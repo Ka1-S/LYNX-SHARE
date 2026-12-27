@@ -241,7 +241,7 @@ juce::String dxdRates192fSelfTest (juce::String& log)
             bad.add (at + " freeze: " + juce::String ((int) frozen.size()) + " files, not 2");
         for (const auto& f : frozen)
         {
-            const auto whole = f.pattern == 0;
+            const auto whole = ! f.loop; // (not by its pattern's uid: the test song's pattern has none, 0)
             const auto stored = (double) f.lengthTicks / ppq * 60.0 / song.bpm;
             check (juce::File (juce::String::fromUTF8 (f.path.c_str(), (int) f.path.size())), rate, 32, at + " frozen, " + (whole ? "song" : "pattern"), whole ? 3.5 : stored, whole ? 0.02 : 0.001);
             if (whole && stored < 3.5)
