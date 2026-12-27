@@ -366,9 +366,9 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     {
         using Key = std::pair<std::int64_t, std::int64_t>; // (channel, start − offset)
         std::vector<std::pair<Key, std::size_t>> goneAt;
-        for (std::size_t o = 0; o < before.size(); ++o)
-            if (m.to[o] == gone && before[o].kind == ClipKind::audio)
-                goneAt.push_back ({ { before[o].channel, before[o].start - before[o].offset }, o });
+        for (std::size_t o = 0; o < before.size(); ++o) // (channels by their numbers in `now`, as the place match: −1 = gone)
+            if (m.to[o] == gone && before[o].kind == ClipKind::audio && channelOf (before[o]) >= 0)
+                goneAt.push_back ({ { channelOf (before[o]), before[o].start - before[o].offset }, o });
         if (! goneAt.empty())
         {
             std::sort (goneAt.begin(), goneAt.end());
@@ -388,7 +388,8 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                      it != goneAt.end() && it->first == key; ++it)
                 {
                     const auto o = it->second;
-                    const auto& a = before[o];
+                    auto a = before[o];
+                    a.channel = channelOf (a);
                     if (m.to[o] == gone && b.start <= a.start && a.end() <= b.end() && (a.start > b.start || b.fadeIn <= 0)
                         && (b.end() == a.end() || (b.fadeOut <= 0 && b.crossfadeOut <= 0)) && sameBetweenEdges (a, b))
                     {
