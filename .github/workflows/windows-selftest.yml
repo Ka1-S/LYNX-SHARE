@@ -238,9 +238,8 @@ jobs:
         id: self-test
         shell: pwsh
         run: |
-          $p = Start-Process bin\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
-          Get-Content selftest.txt
-          if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
+          pwsh -NoProfile -File scripts/ci-windows-selftest.ps1 -Exe bin\LYNX.exe # (steps, exit code, memory and crash dumps: rounds 192f, 193r)
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # Round 191o: 0.1.35 drew every docked panel too large on a real Windows screen (JUCE fix 68), and no check looked at the
       # screen. This one does (scripts/window-scale-check.ps1: GPU drawing against CPU drawing at several sizes, maximised, in
@@ -329,6 +328,7 @@ jobs:
           if-no-files-found: warn
           path: |
             selftest.txt
+            selftest-watch/
             focused.txt
             pdcreplan.txt
             shots/
