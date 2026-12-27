@@ -724,6 +724,13 @@
 #    waiting for one window, with the same buttons and keys, are handled as their last one, and after 10 ms the callback
 #    goes back to the message loop, which comes back for the rest at once (fix 59).
 
+# 721. (round 193b, issue #415)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp and juce_Windowing_linux.cpp: fix 58 gave every opaque
+#    window LYNX's dark background for good. Without a compositor the X server also fills with it what another window
+#    uncovers, and the whole window at each new size: a dark flash where a menu closed and at each step of a resize, until
+#    LYNX painted. A window has it now until its first whole paint, and again when it is hidden and shown. While a window
+#    grows, its old picture stays until the new one is painted.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -995,6 +1002,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("X11 blits told to LYNX: after a blit" "LYNX patch (round 190jx): the window's pixels"
             "                for (auto& i : originalRepaintRegion)|NL|                   XWindowSystem::getInstance()->blitToWindow (peer.windowH, image, i, totalArea);|NL|"
             "                for (auto& i : originalRepaintRegion)|NL|                   XWindowSystem::getInstance()->blitToWindow (peer.windowH, image, i, totalArea);|NL||NL|                // LYNX patch (round 190jx): the window's pixels there are new (fix 41)|NL|                if (lynxX11AfterBlitHook != nullptr)|NL|                    lynxX11AfterBlitHook ((unsigned long) peer.windowH, originalRepaintRegion);|NL|")
+        # --- fix 721, issue #415 (round 193b): a painted window has no background colour
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 5" "lynxWindowPainted (peer.windowH, originalRepaintRegion);"
+            "                // LYNX patch (round 190jx): the window's pixels there are new (fix 41)|NL|"
+            "                {|NL|                    void lynxWindowPainted (::Window, const RectangleList<int>&); // (juce_XWindowSystem_linux.cpp)|NL|                    lynxWindowPainted (peer.windowH, originalRepaintRegion); // LYNX patch (fix 721, issue #415)|NL|                }|NL||NL|                // LYNX patch (round 190jx): the window's pixels there are new (fix 41)|NL|")
         lynx_juce_fix("a minimised window covers nothing: on the screen" "LYNX patch (issue #188): on the screen"
             "    bool contains (Point<int> localPos, bool trueIfInAChildWindow) const override|NL|    {|NL|"
             "    // LYNX patch (issue #188): on the screen = mapped, viewable (its ancestors mapped too) and not minimised|NL|    bool lynxIsOnScreen() const|NL|    {|NL|        if (windowH == 0)|NL|            return false;|NL||NL|        {|NL|            XWindowSystemUtilities::ScopedXLock xLock;|NL|            XWindowAttributes atts;|NL||NL|            if (! X11Symbols::getInstance()->xGetWindowAttributes (XWindowSystem::getInstance()->getDisplay(), windowH, &atts)|NL|                || atts.map_state != IsViewable)|NL|                return false;|NL|        }|NL||NL|        return ! XWindowSystem::getInstance()->isMinimised (windowH);|NL|    }|NL||NL|    bool contains (Point<int> localPos, bool trueIfInAChildWindow) const override|NL|    {|NL|")
@@ -1151,6 +1162,19 @@ function(lynx_patch_juce_file file)
             "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)"
             "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            // LYNX patch (fix 71): a ConfigureNotify of a window that is no peer (a window manager's frame) asked the X|NL|            // server for the window tree of every peer (XQueryTree per level, one round trip each) on every move and|NL|            // restack, to find the peer it frames: with ~50 windows open the message thread waited seconds. Only a frame|NL|            // that moved or changed size, while a menu-like window is the modal one, can dismiss anything: nothing is|NL|            // asked otherwise|NL|            if (! lynxWindowMovedOrResized (event.xconfigure) || ! lynxTemporaryModalShowing())|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)")
         # --- fix 71 end
+        # --- fix 721, issue #415 (round 193b): a painted window has no background colour
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 1" "LYNX patch (fix 721, issue #415): the windows made with that colour"
+            "unsigned long lynxX11WindowBackground = 0;|NL|"
+            "unsigned long lynxX11WindowBackground = 0;|NL||NL|// LYNX patch (fix 721, issue #415): the windows made with that colour, and whether they have it now. The X server also fills|NL|// with it what another window uncovers: without a compositor a menu that closed left a dark hole in the main window until|NL|// LYNX painted there. A window has the colour only until its first whole paint, and again when it is hidden and shown|NL|static std::unordered_map<::Window, bool> lynxFilledWindows;|NL||NL|static void lynxFillWindow (::Display* display, ::Window window, bool fill)|NL|{|NL|    const auto found = lynxFilledWindows.find (window);|NL||NL|    if (found == lynxFilledWindows.end() || found->second == fill || (fill && lynxX11WindowBackground == 0))|NL|        return;|NL||NL|    static DynamicLibrary lib (\"libX11.so.6\");|NL|    static const auto setPixel  = (int (*) (::Display*, ::Window, unsigned long)) lib.getFunction (\"XSetWindowBackground\");|NL|    static const auto setPixmap = (int (*) (::Display*, ::Window, ::Pixmap)) lib.getFunction (\"XSetWindowBackgroundPixmap\");|NL||NL|    if (setPixel == nullptr || setPixmap == nullptr)|NL|        return;|NL||NL|    if (fill)|NL|        setPixel (display, window, lynxX11WindowBackground);|NL|    else|NL|        setPixmap (display, window, None);|NL||NL|    found->second = fill;|NL|}|NL||NL|void lynxWindowPainted (::Window window, const RectangleList<int>& painted)|NL|{|NL|    const auto found = lynxFilledWindows.find (window);|NL||NL|    if (found == lynxFilledWindows.end() || ! found->second)|NL|        return;|NL||NL|    XWindowSystemUtilities::ScopedXLock xLock;|NL|    auto* display = XWindowSystem::getInstance()->getDisplay();|NL|    XWindowAttributes a {};|NL||NL|    if (X11Symbols::getInstance()->xGetWindowAttributes (display, window, &a) != 0|NL|         && painted.containsRectangle ({ 0, 0, jmax (1, a.width - 2), jmax (1, a.height - 2) }))|NL|        lynxFillWindow (display, window, false);|NL|}|NL|")
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 2" "lynxFilledWindows[windowH] = true;"
+            "    // Set window manager hints|NL|    if (auto wmHints = makeXFreePtr (X11Symbols::getInstance()->xAllocWMHints()))"
+            "    if (lynxBackground)|NL|        lynxFilledWindows[windowH] = true; // LYNX patch (fix 721, issue #415)|NL||NL|    // Set window manager hints|NL|    if (auto wmHints = makeXFreePtr (X11Symbols::getInstance()->xAllocWMHints()))")
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 3" "lynxFilledWindows.erase (windowH);"
+            "        shmPaintsPendingMap.erase (windowH);|NL|   #endif|NL|"
+            "        shmPaintsPendingMap.erase (windowH);|NL|   #endif|NL||NL|    lynxFilledWindows.erase (windowH); // LYNX patch (fix 721, issue #415)|NL|")
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 4" "LYNX patch (fix 721, issue #415): shown again"
+            "    if (shouldBeVisible)|NL|        X11Symbols::getInstance()->xMapWindow (display, windowH);|NL|"
+            "    if (shouldBeVisible)|NL|    {|NL|        // LYNX patch (fix 721, issue #415): shown again, it is filled until its paint (not when it is on the screen already)|NL|        if (XWindowAttributes a {}; lynxFilledWindows.count (windowH) != 0|NL|            && X11Symbols::getInstance()->xGetWindowAttributes (display, windowH, &a) != 0 && a.map_state == IsUnmapped)|NL|            lynxFillWindow (display, windowH, true);|NL||NL|        X11Symbols::getInstance()->xMapWindow (display, windowH);|NL|    }|NL|")
     elseif(file MATCHES "juce_audio_plugin_client_LV2.cpp$")
         lynx_juce_fix("LV2: optional audio inputs may stay unconnected (fix 50)" "LYNX patch (fix 50): an input port"
             "        for (auto i = 0, end = processor->getTotalNumInputChannels(); i < end; ++i)|NL|            audio.copyFrom (i, 0, ports.getBufferForAudioInput (i), audio.getNumSamples());|NL|"
