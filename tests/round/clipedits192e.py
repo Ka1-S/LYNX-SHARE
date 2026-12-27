@@ -89,16 +89,13 @@ def key(names):
     for k in reversed(c): T.XTestFakeKeyEvent(d, k, 0, 0)
     X.XSync(d, 0)
 def hold(name, down): T.XTestFakeKeyEvent(d, X.XKeysymToKeycode(d, X.XStringToKeysym(name.encode())), down, 0); X.XSync(d, 0)
-def shot(what): # (ImageMagick's import where there is no ffmpeg, as on the round's machines; a missing picture never stops the check)
+shooting = []
+def shot(what): # (in the background, so a slow picture never moves the check's timing; ffmpeg, else ImageMagick's import)
     path = os.path.join(OUT, '%s-%s.png' % (NAME, what))
-    for cmd in (['import', '-display', display, '-window', 'root', path],
-                ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', '1920x1080', '-i', display, '-frames:v', '1', path]):
-        try:
-            if shutil.which(cmd[0]) and subprocess.run(cmd, check=False, timeout=30).returncode == 0:
-                return
-        except (OSError, subprocess.SubprocessError):
-            pass
-    print('info: no picture of %s' % what, flush=True)
+    if shutil.which('ffmpeg'): cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', '1920x1080', '-i', display, '-frames:v', '1', path]
+    elif shutil.which('import'): cmd = ['import', '-display', display, '-window', 'root', path]
+    else: print('info: no picture of %s' % what, flush=True); return
+    shooting.append(subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 def drag(x, y, way, held=.15):
     to(x, y); time.sleep(.12); button(1, 1); time.sleep(.12)
     for p in way: to(*p); time.sleep(.012)
@@ -150,6 +147,9 @@ try:
         press(*STOP); time.sleep(.3)
     alive = app.poll() is None
 finally:
+    for p in shooting:
+        try: p.wait(30)
+        except subprocess.TimeoutExpired: p.kill()
     app.terminate()
     try: app.wait(20)
     except subprocess.TimeoutExpired: app.kill()
