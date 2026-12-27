@@ -404,6 +404,10 @@ inline constexpr Item items[] = {
     { "editing.selectToolResizes", TR_NOOP ("Editing"), TR_NOOP ("The Select tool resizes clips and notes from their edges (LYNX)"),
       TR_NOOP ("With the Select tool, dragging the edge of a clip in the Playlist or of a note in the Piano roll resizes it, as the Pencil does; a press anywhere else still selects. Off, as in FL Studio: the Select tool only selects. Its only switch is here."),
       "ui-options.txt:selectToolResizes" },
+    // issue #592 (round 193c; FL's Select tool only selects): off by default
+    { "pianoRoll.selectToolMoves", TR_NOOP ("Piano Roll"), TR_NOOP ("Move notes with the Select tool (LYNX)"),
+      TR_NOOP ("With the Select tool, dragging a note in the Piano roll moves it and the other selected notes, as the Draw tool does; a press on empty space still draws a selection box, and a click selects the note. Off, as in FL Studio: the Select tool only selects. Also in the Piano roll's View menu."),
+      "ui-options.txt:selectToolMoves" },
     // issue #320 (round 190sr; FL 2026 checked live: an Alt+click on a slot opens the plugin, as a click): off by default
     { "mixer.altClickDeletes", TR_NOOP ("Mixer"), TR_NOOP ("Alt+click on an effect slot deletes it (LYNX)"),
       TR_NOOP ("Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here."),

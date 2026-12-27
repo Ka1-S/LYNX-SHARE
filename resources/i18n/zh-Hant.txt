@@ -13345,6 +13345,8 @@ countries: tw hk mo
 "Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "在通道機架或混音器中捲動經過旋鈕時可能會改變它：此處可讓滾輪不作用於旋鈕和推桿，或需要按住 Ctrl"
 "Alt+click on an effect slot deletes it (LYNX)" = "Alt+按一下效果槽將其刪除 (LYNX)"
 "Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here." = "在混音器或已連結的播放清單軌道的效果清單中，Alt+按一下已佔用的插入槽，會在 FL 的確認後刪除其效果（除非已勾選 \"記住我的選擇\"）。關閉時與 FL Studio 相同：Alt+按一下會像按一下一樣開啟效果。只能在此處切換。"
+"Move notes with the Select tool (LYNX)" = "用選取工具移動音符 (LYNX)"
+"With the Select tool, dragging a note in the Piano roll moves it and the other selected notes, as the Draw tool does; a press on empty space still draws a selection box, and a click selects the note. Off, as in FL Studio: the Select tool only selects. Also in the Piano roll's View menu." = "使用選取工具時，在鋼琴捲軸中拖曳音符會像繪製工具一樣移動它和其他已選音符；在空白處按下仍會畫出選取框，按一下則選取該音符。關閉時與 FL Studio 相同：選取工具只做選取。也在鋼琴捲軸的檢視選單中。"
 "The Select tool resizes clips and notes from their edges (LYNX)" = "選取工具可從邊緣調整片段和音符的長度 (LYNX)"
 "With the Select tool, dragging the edge of a clip in the Playlist or of a note in the Piano roll resizes it, as the Pencil does; a press anywhere else still selects. Off, as in FL Studio: the Select tool only selects. Its only switch is here." = "使用選取工具時，拖曳播放清單中片段或鋼琴捲軸中音符的邊緣會像鉛筆一樣調整其長度；在其他位置按下仍為選取。關閉時與 FL Studio 相同：選取工具只做選取。只能在此處切換。"
 

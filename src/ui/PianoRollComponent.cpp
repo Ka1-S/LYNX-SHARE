@@ -3764,8 +3764,10 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     // selection or takes out (f16, f17: Ctrl+Shift+click toggles the note). (LYNX before 190up: Ctrl+click toggled.)
     // (issue #273, round 190sr: with the LYNX extra, the Select tool's press on a note's edge resizes it, below)
     const auto selectResizes = hit >= 0 && gesture::selectResizesAt (tool, gesture::selectToolResizes(), rightEdge || leftEdge, e.mods.isShiftDown(), flmods::ctrl (e.mods));
+    // (issue #592, round 193c: with the LYNX extra, the Select tool's plain press on a note's body moves the notes, below)
+    const auto selectMoves = hit >= 0 && gesture::selectMovesAt (tool, gesture::selectToolMoves(), ! rightEdge && ! leftEdge, e.mods.isShiftDown(), flmods::ctrl (e.mods), e.mods.isAltDown());
     // Shift with the Draw tool (PR #384): FL's stretch / copy (below) unless the LYNX extra shiftSelectsInDraw is on
-    if (flmods::ctrl (e.mods) || (tool == EditTool::lasso && ! selectResizes)
+    if (flmods::ctrl (e.mods) || (tool == EditTool::lasso && ! selectResizes && ! selectMoves)
         || (hit < 0 && e.mods.isShiftDown() && tool != EditTool::brush && tool != EditTool::drumPaint && tool != EditTool::pencil)
         || (e.mods.isShiftDown() && shiftSelectsInDraw && tool == EditTool::pencil))
     {
@@ -3864,7 +3866,8 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         if (! wasSelected) // a grouped note brings its group along (FL's note groups)
         {
             const auto members = notetools::groupOf (currentPattern (engine.getSong()), hit);
-            setSelection (members.size() > 1 ? members : std::vector<int> {});
+            // (issue #592: the Select tool selects the note it moves, so a click that does not drag selects it as before)
+            setSelection (members.size() > 1 || selectMoves ? members : std::vector<int> {});
         }
 
         const auto& notes = currentPattern (engine.getSong()).notes;
@@ -4845,6 +4848,13 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
         rulerMark = -1;
         if (! downMods.isShiftDown())
             setSelection ({});
+        // issue #592 (round 193c): a Ctrl+click on the ruler also moves the song position there, with every tool (the
+        // Select tool's plain click selects a range, as in FL; Ctrl is the way to move the position without changing tools)
+        if (flmods::ctrl (downMods) && ! downMods.isShiftDown())
+        {
+            rulerMark = rulerTick (xToTick (e.getMouseDownX()), ! downMods.isAltDown());
+            seekAt (e.getMouseDownX(), ! downMods.isAltDown());
+        }
     }
 
     if (drag == Drag::rulerSelect || drag == Drag::rulerMove)
@@ -8645,6 +8655,11 @@ juce::PopupMenu PianoRollComponent::viewMenu()
     menu.addItem (tr ("Background waveform") + keyText ("pianoRoll.backgroundWave"), true, isBackgroundWaveShown(),
                   [this] { runAction ("pianoRoll.backgroundWave"); });
     menu.addItem (tr ("Ruler: song bars (LYNX)") + keyText ("pianoRoll.songBarsRuler"), true, songBarsRuler, [this] { runAction ("pianoRoll.songBarsRuler"); });
+    // issue #592 (round 193c): the Playlist ruler menu's LYNX extra, here too (one switch for both editors)
+    menu.addItem (tr ("A click on the ruler moves the song position with every tool"), true, ruler::seekWithAnyTool(),
+                  [] { workflowextras::setExtra ("playlist.rulerSeeksAnyTool", ! ruler::seekWithAnyTool()); });
+    menu.addItem (tr ("Move notes with the Select tool (LYNX)"), true, gesture::selectToolMoves(),
+                  [] { workflowextras::setExtra ("pianoRoll.selectToolMoves", ! gesture::selectToolMoves()); });
     // round 190pf (research190oe P13): the rows light the Chord lane's chord at the song position
     menu.addItem (tr ("Highlight the Chord lane's chord (LYNX)"), true, chordlane::pianoRollHighlight(), [this] {
         workflowextras::setExtra ("pianoRoll.chordHighlight", ! chordlane::pianoRollHighlight());
