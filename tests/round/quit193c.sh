@@ -14,6 +14,7 @@ cat > "$W/drive.c" <<'C'
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <pthread.h>
 #include <execinfo.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -40,22 +41,28 @@ __attribute__ ((constructor)) static void begin (void) { if (strcmp (program_inv
 __attribute__ ((destructor)) static void end (void) { ended ("the usual way"); }
 void _exit (int code) { ended ("at once"); syscall (SYS_exit_group, code); for (;;) {} }
 void _Exit (int code) { ended ("at once"); syscall (SYS_exit_group, code); for (;;) {} }
+static int dead (void) // always, or (drive193c.sh) from the moment a file is there
+{
+    const char* from = getenv ("LYNX_DRIVE_DEAD_FROM");
+    return getenv ("LYNX_DRIVE_DEAD") != NULL || (from != NULL && syscall (SYS_faccessat, AT_FDCWD, from, F_OK) == 0);
+}
 static void look (const char* path)
 {
     if (path == NULL || strstr (path, "dead drive") == NULL || getpid() != lynx) return;
     if (syscall (SYS_gettid) == lynx)
     {
-        void* at[24]; char line[1024]; int n = backtrace (at, 24), used = snprintf (line, sizeof line, "%d main thread:", (int) lynx);
+        void* at[24]; char line[1024]; int n = backtrace (at, 24), used = snprintf (line, sizeof line, "%d main thread%s:", (int) lynx, dead() ? " waits" : "");
         for (int i = 2; i < n && used < 900; ++i)
         {
             Dl_info info; if (dladdr (at[i], &info) && info.dli_fname && strstr (info.dli_fname, "/LYNX")) used += snprintf (line + used, sizeof line - (size_t) used, " LYNX+0x%lx", (long) ((char*) at[i] - (char*) info.dli_fbase));
         }
         snprintf (line + used, sizeof line - (size_t) used, "\n"); say (line);
-        if (getenv ("LYNX_DRIVE_DEAD")) { struct timespec t = { 0, 250000000 }; nanosleep (&t, NULL); } // (not for ever: all such places are seen in one run)
+        if (dead()) { struct timespec t = { 0, 250000000 }; nanosleep (&t, NULL); } // (not for ever: all such places are seen in one run)
         return;
     }
-    char line[64]; snprintf (line, sizeof line, "%d a thread aside\n", (int) lynx); say (line);
-    if (getenv ("LYNX_DRIVE_DEAD")) for (;;) pause();
+    char name[32] = "", line[96]; const char* only = getenv ("LYNX_DRIVE_DEAD_FOR"); // (one kind of thread alone: drive193c.sh)
+    pthread_getname_np (pthread_self(), name, sizeof name); snprintf (line, sizeof line, "%d a thread aside: %s\n", (int) lynx, name); say (line);
+    if (dead() || (only != NULL && strcmp (only, name) == 0)) for (;;) pause();
 }
 #define REAL(name) static __typeof__ (name)* real; if (! real) real = (__typeof__ (name)*) dlsym (RTLD_NEXT, #name)
 int stat (const char* p, struct stat* s) { REAL (stat); look (p); return real (p, s); }
@@ -72,7 +79,7 @@ int open64 (const char* p, int f, ...) { REAL (open64); va_list a; va_start (a, 
 int snd_pcm_open (void** pcm, const char* name, int stream, int mode) { static int (*real) (void**, const char*, int, int); if (! real) *(void**) &real = dlsym (RTLD_NEXT, "snd_pcm_open"); int r = real (pcm, name, stream, mode); if (r >= 0) __atomic_add_fetch (&opened, 1, __ATOMIC_SEQ_CST); return r; }
 int snd_pcm_close (void* pcm) { static int (*real) (void*); if (! real) *(void**) &real = dlsym (RTLD_NEXT, "snd_pcm_close"); __atomic_add_fetch (&closed, 1, __ATOMIC_SEQ_CST); return real (pcm); }
 C
-gcc -shared -fPIC -O1 -w -o "$W/drive.so" "$W/drive.c" -ldl || exit 2
+gcc -shared -fPIC -O1 -w -o "$W/drive.so" "$W/drive.c" -ldl -lpthread || exit 2
 ffmpeg -v error -nostdin -y -f lavfi -i color=c=gray:s=320x180:r=25:d=8 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=8 -pix_fmt yuv420p -shortest "$W/dead drive/film.mp4" || exit 2
 printf 'pcm.!default { type null }\nctl.!default { type null }\n' > "$W/sound.conf" # (a sound device that is always there)
 for ((i = 1; i < 20; ++i)); do mkdir -p "$W/dead drive/scene $i"; cp "$W/dead drive/film.mp4" "$W/dead drive/scene $i/film $i.mp4"; done # (20 films in 20 folders)
@@ -84,6 +91,7 @@ song["video"] = {"rate": "25", "startTimecode": 0.0, "rateFromVideo": True, "tim
                                                         "start": 8.0 * i, "offset": 0.0, "length": 8.0, "duration": 8.0} for i in range (20)]}]}
 json.dump (song, open (sys.argv[2], "w", encoding="utf-8"))
 P
+clock() { awk '{printf "%d", $1 * 1000}' /proc/uptime; } # (ms; the date may jump)
 wins() { for w in $(wmctrl -l 2> /dev/null | awk '{print $1}'); do xdotool getwindowname "$w"; done | sort; }
 session() { # <name> <app> <close|kill> <env...> -- <arguments>: one start to its end; the profile afterwards in $W/after-<name>
     local name="$1" app="$2" how="$3" p t code i; shift 3; local -a vars=(); while [[ "$1" != -- ]]; do vars+=("$1"); shift; done; shift
@@ -91,17 +99,18 @@ session() { # <name> <app> <close|kill> <env...> -- <arguments>: one start to it
     env TMPDIR="$W/tmp" LYNX_PROFILE_DIR="$P" LYNX_OFFLINE=1 LYNX_NO_FL=1 LYNX_TRACE_STARTUP=1 ALSA_CONFIG_PATH="$W/sound.conf" LYNX_DRIVE_LOG="$OUT/$name-drive.txt" LD_PRELOAD="$W/drive.so" "${vars[@]}" "$app" "$@" > "$OUT/$name.log" 2>&1 & p=$!
     for ((i = 0; i < 120; ++i)); do grep -qs 'start-up finished' "$(find "$P" -name "session-$p.txt" 2> /dev/null | head -n 1)" /dev/null && break; kill -0 "$p" 2> /dev/null || break; sleep 1; done
     sleep "${SETTLE:-8}"; wins > "$OUT/$name-windows.txt"
+    [[ -z "${BEFORE:-}" ]] || "$BEFORE" "$p" # (drive193c.sh: what is done in LYNX before that)
     if [[ -n "${SAVE:-}" ]]; then # saved while the drive is silent, as a person does it
         for w in $(wmctrl -lp | awk -v p="$p" '$3 == p {print $1}'); do wmctrl -i -a "$w"; done; sleep 1; xdotool key --clearmodifiers ctrl+s; sleep 3; cp "$W/song.lynx" "$OUT/$name-saved.lynx"
     fi
     if [[ "$how" == kill ]]; then kill -9 "$p"; wait "$p" 2> /dev/null; echo "$name: started in $i s, killed"
     else
         [[ -z "${WELCOME:-}" ]] || { for w in $(wmctrl -lp | awk -v p="$p" '$3 == p {print $1}'); do wmctrl -i -a "$w"; done; sleep 1; xdotool key Escape; } # (the window of the first start)
-        sleep 1; touch "$W/closing"; t=$(date +%s%3N)
+        sleep 1; touch "$W/closing"; t=$(clock)
         for ((i = 0; i < 300; ++i)); do ((i % 50 == 0)) && for w in $(wmctrl -lp | awk -v p="$p" '$3 == p {print $1}'); do wmctrl -i -c "$w"; done; kill -0 "$p" 2> /dev/null || break; sleep 0.1; done
         if kill -0 "$p" 2> /dev/null; then kill -9 "$p"; wait "$p" 2> /dev/null; code=hangs; else wait "$p"; code=$?; fi
         sed -i -n "s/^$p //p" "$OUT/$name-drive.txt" # (LYNX's helper processes are LYNX too)
-        echo "$name: exit $code, $(($(date +%s%3N) - t)) ms after the close; $(grep -c '^main' "$OUT/$name-drive.txt") looks at the drive by the window's thread, $(grep -c '^a thread' "$OUT/$name-drive.txt") aside; $(grep '^sound' "$OUT/$name-drive.txt" | tail -n 1); $(grep '^ended' "$OUT/$name-drive.txt" | tail -n 1)"
+        echo "$name: exit $code, $(($(clock) - t)) ms after the close; $(grep -c '^main' "$OUT/$name-drive.txt") looks at the drive by the window's thread, $(grep -c '^a thread' "$OUT/$name-drive.txt") aside; $(grep '^sound' "$OUT/$name-drive.txt" | tail -n 1); $(grep '^ended' "$OUT/$name-drive.txt" | tail -n 1)"
         echo "$code" > "$OUT/$name-exit.txt"
     fi
     [[ "$how" == kill ]] || (cd "$P" && find . -type f -newer "$W/closing" ! -name startup.log | sort) > "$OUT/$name-late.txt"
