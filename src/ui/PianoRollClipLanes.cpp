@@ -269,7 +269,16 @@ void PianoRollComponent::clipLaneDown (const juce::MouseEvent& e)
             AutomationPoint p;
             p.tick = clipLaneTick (e.x, ! e.mods.isAltDown());
             p.value = e.mods.isShiftDown() ? song.automations[(std::size_t) a].valueAt ((double) p.tick) : v.valueOf ((float) e.y);
-            engine.editSong ([a, p, m, &added = clipDrag.point] (Song& s) { added = insertAutomationPoint (s.automations[(std::size_t) a].points.edit(), p, m.mode, m.tension); });
+            // on the tick of the clip's first point: that one moves. Its value holds up to and on its tick, so a second point there left the
+            // note that starts on it with the old value, and a jump right after
+            const auto first = ! points.empty() && points.front().tick == p.tick;
+            engine.editSong ([a, p, m, first, &added = clipDrag.point] (Song& s) {
+                auto& list = s.automations[(std::size_t) a].points.edit();
+                if (first)
+                    list.front().value = p.value, added = 0;
+                else
+                    added = insertAutomationPoint (list, p, m.mode, m.tension);
+            });
         }
         drag = Drag::clipPoint;
     }
