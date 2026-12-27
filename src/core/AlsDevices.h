@@ -246,6 +246,10 @@ struct Context
     // (round 190kk) the macro values (0…127) of the rack the device sits in: a parameter mapped onto one of them takes the
     // macro's value through its mapping (liveValue); nullptr = not in a rack
     const std::array<double, 16>* macros = nullptr;
+    // (round 192f) Utility's hidden parameter 6 (Effects.h, utilityWideDb) to translate with, instead of the one the stored
+    // Gain gives: at the import when a macro or an envelope moves the Gain (its stored value may be an old one), at the
+    // export the slot's own, so both ways use the same law
+    std::optional<float> utilityWide;
 };
 // One Live parameter that drives one LYNX parameter: `live` is the parameter's element path inside the device
 // ("Feedback", "Lfo/Frequency"), `value` turns Live's own unit into LYNX's 0..1. Automation envelopes and rack macro

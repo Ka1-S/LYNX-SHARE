@@ -1233,6 +1233,8 @@ struct Exporter
             return true;
         alsdev::Context context;
         context.bpm = song.bpm;
+        if (fx.kind == EffectKind::utility)
+            context.utilityWide = fx.params[6]; // (round 192f)
         const auto t = alsdev::effectFromLiveDevice (device, context);
         if (! t || t->slot.kind != fx.kind || fx.kind == EffectKind::patcher)
         {
@@ -2053,6 +2055,8 @@ struct Exporter
                 {
                     alsdev::Context context;
                     context.bpm = song.bpm;
+                    if (fx.kind == EffectKind::utility)
+                        context.utilityWide = fx.params[6]; // (round 192f)
                     if (const auto tr = alsdev::effectFromLiveDevice (parsed->root(), context))
                         if (const auto link = std::find_if (tr->links.begin(), tr->links.end(),
                                                             [&] (const alsdev::ParamLink& l) { return l.param == t.param && (bool) l.value; });
@@ -3022,6 +3026,8 @@ struct Exporter
                                     break;
                                 alsdev::Context context;
                                 context.bpm = song.bpm;
+                                if (fx.kind == EffectKind::utility)
+                                    context.utilityWide = fx.params[6]; // (round 192f)
                                 const auto tr = alsdev::effectFromLiveDevice (parsed->root(), context);
                                 if (! tr)
                                     break;

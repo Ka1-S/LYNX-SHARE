@@ -315,6 +315,13 @@ Laws that carry a unit conversion:
 - **Compressor**: Threshold is a linear gain (0.000316…1.995) → dB; Ratio's largest float = inf : 1; times in ms; look-ahead index 0 / 1 / 2 = 0 / 1 / 10 ms; side chain `AudioIn/Track.<id>/<tap>` → `EffectSlot::sidechain` = that track's insert.
 - **Glue**: attack index → 0.01 / 0.1 / 0.3 / 1 / 3 / 10 / 30 ms; release index → 0.1 / 0.2 / 0.4 / 0.6 / 0.8 / 1.2 s, 6 = Auto; ratio index → 2 / 4 / 10; Range 70 dB = no limit.
 - **Utility**: `out = gain · B · W · A · in`, A = phase switches then channel mode (0 Left, 1 Stereo, 2 Right, 3 Swap), W = Mono or `M ± width·S` with M = (L+R)/2, S = (L−R)/2, B = the balance, constant power with a boost: L × √2·cos((b+1)π/4), R × √2·sin((b+1)π/4) (+0.5 → 0.541 / 1.307). All three measured in Live 12.4 (round 190cw r13–r17, exact to 1e-4); the balance's place after the width stage is assumed (measured alone).
+- **Utility's Gain under a macro or an envelope** (round 192f): the stored Gain may be an old value [DATA: Live's Patience
+  demo, −240 dB under a macro at 127 = 0 dB], so the range it is moved over decides the part beyond the knob's ±24 dB
+  (hidden parameter 6): none while the range's top is within ±24 dB, else the knob's top is the range's top. The knob covers
+  48 dB. A macro range that is wider and reaches above +24 dB (Live's default, silence … +35 dB) is right where the macro
+  stands (automated: at its highest); from the middle, turned up by hand, it reaches +24 dB instead of +35. [ASSUMED: a
+  macro moves the Gain along the knob's travel, as a clip's modulation does.] An envelope with a single point keeps the
+  stored value. Projects imported with 0.1.35 / 0.1.35.1 keep what they were saved with: import the set again.
 - **Simpler**: voices index 0…14 → 1…8, 10, 12, 14, 16, 20, 24, 32; envelope times ms → s; filter-envelope amount semitones → octaves; a Slice-mode Simpler plays its first slice on C1 in Live and on key 60 in LYNX, so its notes move up 24 keys on import.
 
 Drum Rack pads keep the pad Simpler's sample, tuning, volume and pan only (one report line). A device element without its parameters (another Live version, a stub) is not translated and is dropped and listed as before. Since lot 2 (§15) automation and rack macro mappings follow a converted device's parameters where the parameter has a LYNX control.

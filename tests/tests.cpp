@@ -18692,3 +18692,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
+#include "UtilityGain192fTests.inc" // round 192f: a Utility whose Gain a macro or an envelope moves plays Live's level
