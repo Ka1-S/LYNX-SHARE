@@ -572,11 +572,14 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     }
 
     addNoteLanes();
+    laneBox.beforePopup = [this] { refreshLaneList(); };
     laneBox.setTooltip (tr ("What the bottom lane edits"));
     laneBox.setSelectedId (1, juce::dontSendNotification);
     laneBox.setWantsKeyboardFocus (false);
     laneBox.setMouseClickGrabsKeyboardFocus (false);
     laneBox.onChange = [this] {
+        if (const auto id = laneBox.getSelectedId(); id >= 1 && id <= laneLast)
+            lastNoteLane = id;
         // (round gap190og: the Live footer comes and goes with the Velocity lane; round 190wt: the chooser's width follows
         // its choice)
         resized();
@@ -731,8 +734,8 @@ int PianoRollComponent::stackedLaneId (const StackedLane& lane) const
 {
     if (lane.spec.target)
     {
-        const auto it = std::find (eventTargets.begin(), eventTargets.end(), *lane.spec.target);
-        return it == eventTargets.end() ? laneVelocity : eventLaneIdBase + (int) (it - eventTargets.begin());
+        const auto k = eventTargets.find (*lane.spec.target);
+        return k < 0 ? laneVelocity : eventLaneIdBase + k;
     }
     return juce::jlimit (laneVelocity, laneVelocityRange, lane.spec.property);
 }
@@ -787,10 +790,7 @@ void PianoRollComponent::rebuildStackedBoxes()
         box.addItem (tr ("Mod Y"), laneModY);
         box.addItem (tr ("Chance"), laneChance);
         box.addItem (tr ("Velocity range (LYNX)"), laneVelocityRange);
-        if (! eventTargets.empty())
-            box.addSectionHeading (tr ("Pattern events"));
-        for (int k = 0; k < (int) eventTargets.size(); ++k)
-            box.addItem (describeAutomationTarget (engine, eventTargets[(std::size_t) k]), eventLaneIdBase + k);
+        addEventItems (box);
         box.setSelectedId (stackedLaneId (*l), juce::dontSendNotification);
     }
 }
@@ -814,13 +814,14 @@ void PianoRollComponent::loadStackedLanes()
     for (auto& l : stacked)
     {
         auto* raw = l.get();
+        raw->box.beforePopup = [this] { refreshLaneList(); };
         raw->box.setTooltip (tr ("What this lane edits"));
         raw->box.setWantsKeyboardFocus (false);
         raw->box.setMouseClickGrabsKeyboardFocus (false);
         raw->box.onChange = [this, raw] {
             const auto id = raw->box.getSelectedId();
-            if (id >= eventLaneIdBase && id - eventLaneIdBase < (int) eventTargets.size())
-                raw->spec.target = eventTargets[(std::size_t) (id - eventLaneIdBase)];
+            if (id >= eventLaneIdBase && id - eventLaneIdBase < (int) eventTargets.targets.size())
+                raw->spec.target = eventTargets.targets[(std::size_t) (id - eventLaneIdBase)];
             else
             {
                 raw->spec.target.reset();
@@ -1301,7 +1302,8 @@ void PianoRollComponent::resized()
     const auto buttonSide = 20;
     if (laneBox.getWidth() <= 0)
         laneBox.setBounds (2, velocityArea().getY() + 4, keyboardWidth - 4, 20);
-    const auto chooserWidth = grid::comboWidthFor (laneBox, keyboardWidth - 4, keyboardWidth + 140);
+    // (round 192c: not over an automation clip's lane: it hid the curve's first point, and the lane's title has the whole name)
+    const auto chooserWidth = clipLaneIndex() >= 0 ? keyboardWidth - 4 : grid::comboWidthFor (laneBox, keyboardWidth - 4, keyboardWidth + 140);
     laneBox.setBounds (2, velocityArea().getY() + 4, chooserWidth, 20);
     addLaneButton.setBounds (2, velocityArea().getY() + 4 + 20 + 3, buttonSide, buttonSide);
     laidFooter = liveFooterHeight();
@@ -2533,6 +2535,9 @@ void PianoRollComponent::paint (juce::Graphics& g)
                     textcache::drawText (g, tr ("No events yet: draw them here"), lane.reduced (8, 4), juce::Justification::centredLeft, true);
                 }
             }
+            const auto clipShown = clipLaneIndex() >= 0;
+            if (clipShown) // round 192c: an automation clip of the Playlist
+                paintClipLane (g);
             const auto mpeLanes = mpeLaneAreas(); // (round 190hy: the notes' MPE curves instead of their stems)
             if (! mpeLanes.empty())
             {
@@ -2553,7 +2558,10 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 // (the chooser, as wide as its choice, may reach into the lane: it names the lane there itself)
                 const auto nameBox = lane.reduced (8, 3).removeFromTop (14);
                 const auto underChooser = laneBox.isVisible() && laneBox.getBounds().intersects (nameBox);
-                if (! underChooser && textcache::stringWidth (g.getCurrentFont(), laneName()) <= (float) nameBox.getWidth())
+                if (clipShown) // (which clip, and which place of the Playlist: right of the chooser)
+                    textcache::drawText (g, clipLaneTitle (clipLaneView()), underChooser ? nameBox.withLeft (juce::jmax (nameBox.getX(), laneBox.getRight() + 6)) : nameBox,
+                                         juce::Justification::topLeft, true);
+                else if (! underChooser && textcache::stringWidth (g.getCurrentFont(), laneName()) <= (float) nameBox.getWidth())
                     textcache::drawText (g, laneName(), nameBox, juce::Justification::topLeft, true);
             }
 
@@ -2562,7 +2570,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
             // (176,221,235), and the lane header shows the value at the marker's height (paint's lane label below)
             const auto liveVelocity = liveNotes() && laneId() == laneVelocity;
             liveVelocityReadout = {};
-            for (int i = 0; i < (int) pattern.notes.size() && ! eventLaneTarget() && mpeLanes.empty(); ++i)
+            for (int i = 0; i < (int) pattern.notes.size() && ! clipShown && ! eventLaneTarget() && mpeLanes.empty(); ++i)
             {
                 const auto& n = pattern.notes[(std::size_t) i];
 
@@ -3238,7 +3246,7 @@ juce::String PianoRollComponent::conditionText (const Note& n)
 bool PianoRollComponent::laneIsBipolar() const
 {
     const auto id = laneId();
-    return id == lanePan || id == laneFinePitch || id == laneVelocityRange || id == laneRatchetVelocity || id == laneMpePitch || id >= eventLaneIdBase;
+    return id == lanePan || id == laneFinePitch || id == laneVelocityRange || id == laneRatchetVelocity || id == laneMpePitch || (id >= eventLaneIdBase && id < clipLaneIdBase);
 }
 
 bool PianoRollComponent::laneIsChance() const { return laneId() == laneChance; }
@@ -3622,6 +3630,12 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     {
         mpeLaneMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                                          .withTargetScreenArea (localAreaToGlobal (mpeFooterArea().withWidth (keyboardWidth))));
+        return;
+    }
+
+    if (velocityArea().contains (e.getPosition()) && clipLaneIndex() >= 0) // round 192c: the Playlist's clip, not the channel's notes
+    {
+        clipLaneDown (e);
         return;
     }
 
@@ -4116,6 +4130,13 @@ bool PianoRollComponent::dragSurvivesSwap()
         case Drag::keyZoom: case Drag::timeZoom: case Drag::keySelect: case Drag::rulerSelect: case Drag::rulerMove: case Drag::seek:
         case Drag::eventPaneBar: case Drag::eventPaneAlternate:
             break;
+        case Drag::clipPoint: case Drag::clipBend: // round 192c: the clip and the point are held by their places in the song's lists
+            drag = Drag::none;
+            edgeScroller.stop();
+            edgeDragEvent.reset();
+            dragWatch.disarm();
+            dragAbandoned = true;
+            return false;
         default:
             if (notesPrint() != dragNotesPrint) // other notes (or another pattern / channel) under the held indices
             {
@@ -4317,6 +4338,11 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             lastVelocityX = e.x;
             if (liveNotes()) // (round 190mf, DL-80: Live's value in the lane header follows the drag)
                 repaint (0, velocityArea().getY(), keyboardWidth, velocityArea().getHeight());
+            return;
+
+        case Drag::clipPoint:
+        case Drag::clipBend:
+            clipLaneDrag (e);
             return;
 
         case Drag::eventDraw:
@@ -4647,6 +4673,13 @@ void PianoRollComponent::postDragHint (const juce::MouseEvent& e)
                 return;
             hint.text = tr ("Resizing {0} note(s)  [Alt] no snap", { count });
             hint.value = juce::String ((double) notes[(std::size_t) dragNote].length / ticksPerStep, 2) + " " + tr ("steps");
+            break;
+        case Drag::clipPoint:
+        case Drag::clipBend: // round 192c
+            hint = clipLaneHint (e.getPosition());
+            hint.text = clipLaneTitle (clipLaneView());
+            if (drag == Drag::clipBend)
+                hint.value = tr ("Tension: {0}", { juce::String (juce::roundToInt (-automationPointMemory().tension * 100.0f)) + "%" }); // (FL's sign)
             break;
         case Drag::eventDraw:
         case Drag::eventErase:
@@ -5145,6 +5178,14 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
         hint.text = tr ("MPE curve of the note: [LMB] drag draws  drag a point: move it  double-click a point: delete it  [RMB] drag erases  [Alt][LMB] clear");
         if (const auto note = mpeNoteAt (p.x); note >= 0)
             hint.value = noteValue (note);
+        return hint;
+    }
+
+    if (velocityArea().contains (p) && clipLaneIndex() >= 0) // round 192c
+    {
+        hint = clipLaneHint (p);
+        if (hint.value.isNotEmpty())
+            hint.value = at + "  " + hint.value;
         return hint;
     }
 
@@ -6112,7 +6153,7 @@ void PianoRollComponent::zoomToSelection()
 // A lane stroke (velocity, Release velocity..., the event lanes): the view runs sideways only, with the lane's x range
 bool PianoRollComponent::edgeOnLane() const
 {
-    return drag == Drag::velocity || drag == Drag::velocitySet || drag == Drag::eventDraw || drag == Drag::eventErase;
+    return drag == Drag::velocity || drag == Drag::velocitySet || drag == Drag::eventDraw || drag == Drag::eventErase || drag == Drag::clipPoint;
 }
 
 // FL scrolls for notes moved and resized, the selection box, the brushes, and the lane strokes (round 190qc)
@@ -7166,7 +7207,7 @@ void PianoRollComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::
         return;
     }
     const auto ctrl = flmods::ctrl (e.mods), alt = e.mods.isAltDown(), shift = e.mods.isShiftDown();
-    const auto overGrid = gridArea().contains (e.getPosition()) || velocityArea().contains (e.getPosition());
+    const auto overGrid = gridArea().contains (e.getPosition()) || (velocityArea().contains (e.getPosition()) && clipLaneIndex() < 0); // (round 192c: over a clip's lane no note changes)
 
     // issue #254 (round 190ou): a notch of the horizontal wheel (a tilt wheel, a second wheel) moves the view 1.5 beats
     // sideways whatever the zoom, as in FL 2026 (a trackpad's swipe and Shift+wheel keep their own ways below)
@@ -7776,7 +7817,11 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 
     // round 192e: a range that plays ends with its project; Song mode left: playback goes on at the range's start (FL)
     if (const auto open = engine.getOpenCount(); std::exchange (knownOpenCount, open) != open)
+    {
         setTimeSelection (-1, -1);
+        if (clipLaneIndex() >= 0) // (round 192c: the clip shown was the other project's)
+            laneBox.setSelectedId (lastNoteLane, juce::dontSendNotification);
+    }
     if (const auto mode = (int) song.mode; std::exchange (knownMode, mode) != mode && song.mode == PlayMode::pattern && timeFrom >= 0)
         playTimeSelection (true, true);
 
@@ -7815,41 +7860,95 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 std::optional<AutomationTarget> PianoRollComponent::eventLaneTarget() const
 {
     const auto k = laneId() - eventLaneIdBase;
-    if (k >= 0 && k < (int) eventTargets.size())
-        return eventTargets[(std::size_t) k];
+    if (k >= 0 && k < (int) eventTargets.targets.size())
+        return eventTargets.targets[(std::size_t) k];
     return std::nullopt;
 }
 
 void PianoRollComponent::rebuildLaneBox (std::optional<AutomationTarget> shown, bool force)
 {
     // the pattern's event lanes, plus the one shown (it may have no events yet)
+    const auto channel = engine.getSelectedChannel();
+    const auto asked = shown.has_value();
     if (! shown)
+    {
         shown = eventLaneTarget();
-    std::vector<AutomationTarget> targets;
-    for (const auto& lane : currentPattern (engine.getSong()).events)
-        if (lane.target.kind != AutomationTargetKind::none && ! lane.events.empty())
-            targets.push_back (lane.target);
-    if (shown && std::find (targets.begin(), targets.end(), *shown) == targets.end())
-        targets.push_back (*shown);
+        // round 192c: the lane shows "the channel's Volume" (Panning, Pitch): another channel picked, that one's
+        if (shown && channel != laneListChannel && shown->index == laneListChannel && lanetargets::ofChannel (*shown))
+            shown->index = channel;
+    }
+    laneListChannel = channel;
+    std::vector<AutomationTarget> kept;
+    if (shown)
+        kept.push_back (*shown);
     for (const auto& l : stacked) // (round 190on: the stacked lanes' targets too, even with no event yet)
-        if (l->spec.target && std::find (targets.begin(), targets.end(), *l->spec.target) == targets.end())
-            targets.push_back (*l->spec.target);
-    if (targets == eventTargets && ! force)
+        if (l->spec.target)
+            kept.push_back (*l->spec.target);
+    auto targets = lanetargets::list (engine.getSong(), currentPattern (engine.getSong()), channel, recentTargets, kept);
+    // round 192c: the automation clips over the pattern's place; the one shown stays in the list where it does not play
+    std::optional<rollclips::Lane> clipShown;
+    if (const auto k = clipLaneIndex(); k >= 0 && ! asked)
+        clipShown = clipLanes[(std::size_t) k];
+    auto lanes = rollclips::lanesAt (engine.getSong(), clipLanePlace());
+    int clipAt = -1;
+    if (clipShown)
+    {
+        const auto now = rollclips::find (engine.getSong(), *clipShown);
+        const auto it = std::find_if (lanes.begin(), lanes.end(), [now] (const rollclips::Lane& l) { return l.automation == now; });
+        if (now >= 0)
+            clipAt = (int) (it - lanes.begin());
+        if (now >= 0 && it == lanes.end())
+            lanes.push_back (rollclips::laneOf (engine.getSong(), {}, now));
+    }
+    const auto listed = [] (const rollclips::Lane& a, const rollclips::Lane& b) { return a.uid == b.uid && a.automation == b.automation && a.name == b.name && a.target == b.target && a.track == b.track && a.start == b.start; };
+    if (targets == eventTargets && lanes.size() == clipLanes.size() && std::equal (lanes.begin(), lanes.end(), clipLanes.begin(), listed) && ! force)
         return;
 
-    eventTargets = targets;
+    eventTargets = std::move (targets);
+    clipLanes = std::move (lanes);
     const auto previous = laneBox.getSelectedId();
+    const auto name = laneBox.getText();
     laneBox.clear (juce::dontSendNotification);
     addNoteLanes();
-    if (! eventTargets.empty())
-        laneBox.addSectionHeading (tr ("Pattern events"));
-    for (int k = 0; k < (int) eventTargets.size(); ++k)
-        laneBox.addItem (describeAutomationTarget (engine, eventTargets[(std::size_t) k]), eventLaneIdBase + k);
-    auto id = previous >= 1 && previous <= laneLast ? previous : 1;
+    addEventItems (laneBox);
+    if (! clipLanes.empty())
+        laneBox.addSectionHeading (tr ("Automation clips"));
+    for (int k = 0; k < (int) clipLanes.size(); ++k)
+        laneBox.addItem (clipLaneName (k), clipLaneIdBase + k);
+    if (previous >= 1 && previous <= laneLast)
+        lastNoteLane = previous;
+    auto id = clipAt >= 0 ? clipLaneIdBase + clipAt : lastNoteLane;
     if (shown)
-        id = eventLaneIdBase + (int) (std::find (eventTargets.begin(), eventTargets.end(), *shown) - eventTargets.begin());
+        id = eventLaneIdBase + juce::jmax (0, eventTargets.find (*shown));
     laneBox.setSelectedId (id, juce::dontSendNotification);
+    if (laneBox.getText() != name && (eventLaneTarget() || clipLaneIndex() >= 0)) // (round 192c: another channel's name: the chooser's width follows it)
+        resized();
     rebuildStackedBoxes(); // (round 190on: their lists hold the same event lanes)
+}
+
+// Round 192c (Discussion 534): FL's sections, core/LaneTargets.h
+void PianoRollComponent::addEventItems (juce::ComboBox& box)
+{
+    int k = 0;
+    const auto section = [&] (const char* heading, int count) {
+        if (count > 0)
+            box.addSectionHeading (tr (heading));
+        for (const auto end = k + count; k < end; ++k)
+            box.addItem (describeAutomationTarget (engine, eventTargets.targets[(std::size_t) k]), eventLaneIdBase + k);
+    };
+    section (TR_NOOP ("Channel controls"), eventTargets.channel);
+    section (TR_NOOP ("Pattern events"), eventTargets.pattern);
+    section (TR_NOOP ("Recent controls"), eventTargets.recent);
+}
+
+// as the list opens: the controls moved last, and the names as they are now
+void PianoRollComponent::refreshLaneList()
+{
+    recentTargets.clear();
+    for (const auto which : { 0, 1 })
+        if (const auto t = engine.getLastTweaked (which))
+            recentTargets.push_back (*t);
+    rebuildLaneBox (std::nullopt, true);
 }
 
 void PianoRollComponent::showEventLane (const AutomationTarget& target)
@@ -7910,6 +8009,14 @@ NoteMask PianoRollComponent::soundingNow() const
 
 void PianoRollComponent::timerCallback()
 {
+    // round 192c: the lane of an automation clip follows the song position into the pattern's next clip (nothing else asks)
+    if (laneBox.getSelectedId() >= clipLaneIdBase && drag == Drag::none)
+        if (const auto place = clipLanePlace(); ! (place == shownPlace))
+        {
+            shownPlace = place;
+            repaint (velocityArea());
+        }
+
     if (holdRing && hold != Hold::none) // round 190mr (DE-63): the hold ring grows
         repaint (holdRingArea());
     if (channelBox.getSelectedId() != (allChannels ? allChannelsId : engine.getSelectedChannel() + 1))
