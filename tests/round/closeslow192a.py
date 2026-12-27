@@ -1,0 +1,89 @@
+# Round 192a: the rows of tests/round/closeslow192a.sh. The Mixer is opened (its place is a setting that is saved), in two rows a plug-in's
+# window too, inside LYNX or in a process of its own; then Alt+F4 on the main window. Timed: until no window of LYNX or of the
+# plug-in's process is on the screen, and until LYNX is gone. The settings have to be the same text as after a close on a fast disk.
+from realuser192a import *
+MOST = .5 # s
+
+def settings(L):
+    o = {}
+    for f in sorted(os.listdir(L.prof)):
+        p = L.prof + '/' + f
+        if os.path.isfile(p) and f.endswith(('.txt', '.json')): o[f] = re.sub(r'\t\d{12,}\t', '\tTIME\t', open(p, errors='replace').read().replace(L.home, 'HOME')) # (the browser's index: when a folder changed)
+    return o
+
+def same(f, a, c): # the main window's place may be the frame's or the window's own corner (any build, one start in three)
+    if f != 'main-window.txt' or a is None or c is None: return a == c
+    a, c = a.split(), c.split(); return len(a) == len(c) and a[2:] == c[2:] and all(abs(int(x) - int(y)) <= 24 for x, y in zip(a[:2], c[:2]))
+
+def onscreen(tree): return [g for g in map(tree.visible, tree.kids()) if g and g[2] > 60 and g[3] > 30]
+
+def row(build, name, ms, plugin=None, sep=False, limit=110):
+    project(plugin, sep); r = dict(build=build, row=name); start = W + '/slow-from-now'
+    if os.path.exists(start): os.remove(start)
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            tree = Tree(); empty = len(onscreen(tree))
+            L = Lynx(build, name, scale=100, test_mode=True, env=dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_MS=ms, SLOWFSYNC_FROM=start, SLOWFSYNC_LOG=W + '/%s-%s.fsync' % (name, build)))
+            m = L.main(); SC.keys('F9'); time.sleep(1.5); SC.click(m['x'] + NOTIPS[0], m['y'] + NOTIPS[1]); time.sleep(.7)
+            if plugin: m = L.main(); SC.click(m['x'] + SLOT[0], m['y'] + SLOT[1]); time.sleep(4)
+            r['windows'] = len(L.others()) + 1
+            m = L.main(); ask(m['id'], '_NET_ACTIVE_WINDOW'); time.sleep(.6); L.shot('before'); r['old'] = settings(L); open(start, 'w').close(); SC.keys('F9'); SC.keys('F9'); time.sleep(.5) # (a change to save a moment before)
+            t = time.time(); SC.keys('alt+F4')
+            off = lambda: len(onscreen(tree)) <= empty
+            if not until(off, 2, .02): L.shot('2s-later')
+            r['gone_s'] = round(time.time() - t, 2) if until(off, 60, .02) else None
+            try: L.p.wait(limit)
+            except P.TimeoutExpired: pass
+            r['ended_s'] = round(time.time() - t, 1); r['exit'] = L.p.poll(); r['notes'] = [n[:5] for n in L.notes()]; r['files'] = settings(L)
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: L.stop()
+    return r
+
+def again(b): # a project double-clicked 0.4 s after Alt+F4, while the first LYNX still writes: it opens in a new one
+    project(); shutil.copy(W + '/one.lynx', W + '/second.lynx'); r = dict(build=b, row='again'); start = W + '/slow-from-now'; p = None
+    if os.path.exists(start): os.remove(start)
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            L = Lynx(b, 'again', scale=100, test_mode=True, env=dict(LYNX_WINDOWS=1, LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_MS=1500, SLOWFSYNC_FROM=start))
+            m = L.main(); ask(m['id'], '_NET_ACTIVE_WINDOW'); time.sleep(.6); open(start, 'w').close(); SC.keys('F9'); SC.keys('F9'); time.sleep(.5); SC.keys('alt+F4'); time.sleep(.4)
+            t = time.time(); p = P.Popen([BUILDS[b], W + '/second.lynx'], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL)
+            r['opened_s'] = round(time.time() - t, 1) if until(lambda: any('second' in w['name'] for w in windows()), 40, .05) else None
+            time.sleep(1); L.shot('second'); r['second_alive'] = p.poll() is None
+            try: L.p.wait(110)
+            except P.TimeoutExpired: pass
+            r['exit'] = L.p.poll()
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if p and p.poll() is None:
+                p.terminate()
+                try: p.wait(60)
+                except P.TimeoutExpired: p.kill(); p.wait()
+            if L: L.stop()
+    r['ok'] = r.get('opened_s') is not None and r['second_alive'] and r['exit'] == 0; return r
+
+def cut(b, plugin): # each fsync takes 25 s: LYNX ends before its files are through (it waits 60 s at most). Each file is whole: the old one or the new one
+    fast = row(b, 'cut-fast', 0, plugin).get('files', {}); slow = row(b, 'cut-slow', 25000, plugin, limit=300); old, now = slow.pop('old', {}), slow.pop('files', {})
+    slow['old'] = [f for f in now if now[f] == old.get(f) != fast.get(f)]; slow['broken'] = [f for f in set(old) | set(now) if not (same(f, now.get(f), old.get(f)) or same(f, now.get(f), fast.get(f)))]
+    slow['ok'] = slow['exit'] == 0 and not slow['broken'] and slow['gone_s'] is not None and slow['gone_s'] <= MOST; return slow, now, old, fast
+
+def main():
+    with Desk(1920, 1080): plugins = seed()
+    if 'CLAP' not in plugins: print('no plug-in was found'); return 2
+    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again cut').split()
+    for name, plugin, sep in (('alone', None, False), ('inside', plugins['CLAP'], False), ('apart', plugins['CLAP'], True)):
+        if name not in rows: continue
+        for b in BUILDS:
+            fast, slow = row(b, name + '-fast', 0, plugin, sep), row(b, name + '-slow', 1500, plugin, sep); fast.pop('old', 0); slow.pop('old', 0); a, c = fast.pop('files', {}), slow.pop('files', {})
+            differ = [f for f in sorted(set(a) | set(c)) if not same(f, a.get(f), c.get(f))]; slow['differ'] = differ; slow['saved'] = len(c); n += 1
+            ok = all(x.get('gone_s') is not None and x['gone_s'] <= MOST and x.get('exit') == 0 and not x['notes'] for x in (fast, slow)) and 'main-window.txt' in c and not differ
+            bad[b] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(fast), json.dumps(slow), flush=True)
+            for f in differ[:4]: print('     ', f, repr(a.get(f, 'NONE')[:300]), '|', repr(c.get(f, 'NONE')[:300]))
+    for b in BUILDS if 'again' in rows else (): r = again(b); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+    for b in BUILDS if 'cut' in rows else ():
+        r, now, old, fast = cut(b, plugins['CLAP']); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+        for f in r['broken'][:4]: print('     ', f, repr(old.get(f, 'NONE')[:200]), '|', repr(now.get(f, 'NONE')[:200]), '|', repr(fast.get(f, 'NONE')[:200]))
+    print('rows %d; red: %s' % (n, bad)); return 1 if bad['head'] else 0
+sys.exit(main())
