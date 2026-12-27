@@ -77,6 +77,7 @@
 #include "core/PianoKeys.h"
 #include "core/PianoRollTools.h"
 #include "core/EventEdit.h"
+#include "core/LaneTargets.h"
 #include "core/Preferences.h"
 #include "core/MidiSync.h"
 #include "core/ControllerSession.h"
@@ -18680,3 +18681,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes
 #include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
 #include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place
+#include "Lanes192cTests.inc" // round 192c (Discussion 534): the controls the Piano roll's lane chooser lists

@@ -572,6 +572,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     }
 
     addNoteLanes();
+    laneBox.beforePopup = [this] { refreshLaneList(); };
     laneBox.setTooltip (tr ("What the bottom lane edits"));
     laneBox.setSelectedId (1, juce::dontSendNotification);
     laneBox.setWantsKeyboardFocus (false);
@@ -731,8 +732,8 @@ int PianoRollComponent::stackedLaneId (const StackedLane& lane) const
 {
     if (lane.spec.target)
     {
-        const auto it = std::find (eventTargets.begin(), eventTargets.end(), *lane.spec.target);
-        return it == eventTargets.end() ? laneVelocity : eventLaneIdBase + (int) (it - eventTargets.begin());
+        const auto k = eventTargets.find (*lane.spec.target);
+        return k < 0 ? laneVelocity : eventLaneIdBase + k;
     }
     return juce::jlimit (laneVelocity, laneVelocityRange, lane.spec.property);
 }
@@ -787,10 +788,7 @@ void PianoRollComponent::rebuildStackedBoxes()
         box.addItem (tr ("Mod Y"), laneModY);
         box.addItem (tr ("Chance"), laneChance);
         box.addItem (tr ("Velocity range (LYNX)"), laneVelocityRange);
-        if (! eventTargets.empty())
-            box.addSectionHeading (tr ("Pattern events"));
-        for (int k = 0; k < (int) eventTargets.size(); ++k)
-            box.addItem (describeAutomationTarget (engine, eventTargets[(std::size_t) k]), eventLaneIdBase + k);
+        addEventItems (box);
         box.setSelectedId (stackedLaneId (*l), juce::dontSendNotification);
     }
 }
@@ -814,13 +812,14 @@ void PianoRollComponent::loadStackedLanes()
     for (auto& l : stacked)
     {
         auto* raw = l.get();
+        raw->box.beforePopup = [this] { refreshLaneList(); };
         raw->box.setTooltip (tr ("What this lane edits"));
         raw->box.setWantsKeyboardFocus (false);
         raw->box.setMouseClickGrabsKeyboardFocus (false);
         raw->box.onChange = [this, raw] {
             const auto id = raw->box.getSelectedId();
-            if (id >= eventLaneIdBase && id - eventLaneIdBase < (int) eventTargets.size())
-                raw->spec.target = eventTargets[(std::size_t) (id - eventLaneIdBase)];
+            if (id >= eventLaneIdBase && id - eventLaneIdBase < (int) eventTargets.targets.size())
+                raw->spec.target = eventTargets.targets[(std::size_t) (id - eventLaneIdBase)];
             else
             {
                 raw->spec.target.reset();
@@ -7815,41 +7814,71 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 std::optional<AutomationTarget> PianoRollComponent::eventLaneTarget() const
 {
     const auto k = laneId() - eventLaneIdBase;
-    if (k >= 0 && k < (int) eventTargets.size())
-        return eventTargets[(std::size_t) k];
+    if (k >= 0 && k < (int) eventTargets.targets.size())
+        return eventTargets.targets[(std::size_t) k];
     return std::nullopt;
 }
 
 void PianoRollComponent::rebuildLaneBox (std::optional<AutomationTarget> shown, bool force)
 {
     // the pattern's event lanes, plus the one shown (it may have no events yet)
+    const auto channel = engine.getSelectedChannel();
     if (! shown)
+    {
         shown = eventLaneTarget();
-    std::vector<AutomationTarget> targets;
-    for (const auto& lane : currentPattern (engine.getSong()).events)
-        if (lane.target.kind != AutomationTargetKind::none && ! lane.events.empty())
-            targets.push_back (lane.target);
-    if (shown && std::find (targets.begin(), targets.end(), *shown) == targets.end())
-        targets.push_back (*shown);
+        // round 192c: the lane shows "the channel's Volume" (Panning, Pitch): another channel picked, that one's
+        if (shown && channel != laneListChannel && shown->index == laneListChannel && lanetargets::ofChannel (*shown))
+            shown->index = channel;
+    }
+    laneListChannel = channel;
+    std::vector<AutomationTarget> kept;
+    if (shown)
+        kept.push_back (*shown);
     for (const auto& l : stacked) // (round 190on: the stacked lanes' targets too, even with no event yet)
-        if (l->spec.target && std::find (targets.begin(), targets.end(), *l->spec.target) == targets.end())
-            targets.push_back (*l->spec.target);
+        if (l->spec.target)
+            kept.push_back (*l->spec.target);
+    auto targets = lanetargets::list (engine.getSong(), currentPattern (engine.getSong()), channel, recentTargets, kept);
     if (targets == eventTargets && ! force)
         return;
 
-    eventTargets = targets;
+    eventTargets = std::move (targets);
     const auto previous = laneBox.getSelectedId();
+    const auto name = laneBox.getText();
     laneBox.clear (juce::dontSendNotification);
     addNoteLanes();
-    if (! eventTargets.empty())
-        laneBox.addSectionHeading (tr ("Pattern events"));
-    for (int k = 0; k < (int) eventTargets.size(); ++k)
-        laneBox.addItem (describeAutomationTarget (engine, eventTargets[(std::size_t) k]), eventLaneIdBase + k);
+    addEventItems (laneBox);
     auto id = previous >= 1 && previous <= laneLast ? previous : 1;
     if (shown)
-        id = eventLaneIdBase + (int) (std::find (eventTargets.begin(), eventTargets.end(), *shown) - eventTargets.begin());
+        id = eventLaneIdBase + juce::jmax (0, eventTargets.find (*shown));
     laneBox.setSelectedId (id, juce::dontSendNotification);
+    if (laneBox.getText() != name && eventLaneTarget()) // (round 192c: another channel's name: the chooser's width follows it)
+        resized();
     rebuildStackedBoxes(); // (round 190on: their lists hold the same event lanes)
+}
+
+// Round 192c (Discussion 534): FL's sections, core/LaneTargets.h
+void PianoRollComponent::addEventItems (juce::ComboBox& box)
+{
+    int k = 0;
+    const auto section = [&] (const char* heading, int count) {
+        if (count > 0)
+            box.addSectionHeading (tr (heading));
+        for (const auto end = k + count; k < end; ++k)
+            box.addItem (describeAutomationTarget (engine, eventTargets.targets[(std::size_t) k]), eventLaneIdBase + k);
+    };
+    section (TR_NOOP ("Channel controls"), eventTargets.channel);
+    section (TR_NOOP ("Pattern events"), eventTargets.pattern);
+    section (TR_NOOP ("Recent controls"), eventTargets.recent);
+}
+
+// as the list opens: the controls moved last, and the names as they are now
+void PianoRollComponent::refreshLaneList()
+{
+    recentTargets.clear();
+    for (const auto which : { 0, 1 })
+        if (const auto t = engine.getLastTweaked (which))
+            recentTargets.push_back (*t);
+    rebuildLaneBox (std::nullopt, true);
 }
 
 void PianoRollComponent::showEventLane (const AutomationTarget& target)

@@ -16151,3 +16151,5 @@ countries: tw hk mo
 "Select the tracks first (click their headers)" = "請先選擇軌道（點擊其標題）"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "新版本沿用了舊檔案的位置和名稱，因此您的選單項目和捷徑會啟動新版本。您可以自行重新命名檔案：{0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "請先開啟「將播放清單軌道連結到混音器軌道」（播放清單選單）"
+"Channel controls" = "通道控制項"
+"Recent controls" = "最近的控制項"

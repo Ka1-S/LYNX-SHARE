@@ -16152,3 +16152,5 @@ countries: cn sg
 "Select the tracks first (click their headers)" = "请先选择轨道（单击其标题）"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "新版本沿用了旧文件的位置和名称，因此您的菜单项和快捷方式会启动新版本。您可以自行重命名文件：{0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "请先开启“将播放列表轨道链接到混音器轨道”（播放列表菜单）"
+"Channel controls" = "通道控件"
+"Recent controls" = "最近的控件"

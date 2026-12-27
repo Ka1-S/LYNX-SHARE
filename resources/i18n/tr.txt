@@ -16151,3 +16151,5 @@ countries: tr
 "Select the tracks first (click their headers)" = "Önce izleri seçin (başlıklarına tıklayın)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "Yeni sürüm eski dosyanın yerini ve adını aldı, bu yüzden menü girişiniz ve kısayollarınız onu başlatır. Dosyanın adını kendiniz değiştirebilirsiniz: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Önce \"Playlist izlerini mixer kanallarına bağla\" seçeneğini açın (Playlist menüsü)"
+"Channel controls" = "Kanal kontrolleri"
+"Recent controls" = "Son kontroller"

@@ -16152,3 +16152,5 @@ countries: ru by kz
 "Select the tracks first (click their headers)" = "Сначала выберите дорожки (щёлкните их заголовки)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "Новая версия заняла место и имя старого файла, поэтому пункт меню и ярлыки запускают её. Файл можно переименовать самому: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Сначала включите «Связать дорожки Playlist с каналами микшера» (меню Playlist)"
+"Channel controls" = "Параметры канала"
+"Recent controls" = "Недавние параметры"

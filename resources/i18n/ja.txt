@@ -16155,3 +16155,5 @@ countries: jp
 "Select the tracks first (click their headers)" = "先にトラックを選択してください (ヘッダーをクリック)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "新しいバージョンは古いファイルの場所と名前を引き継いだので、メニュー項目やショートカットから起動できます。ファイル名は自分で変更できます: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "先に「プレイリストのトラックをミキサートラックにリンク」をオンにしてください (プレイリストメニュー)"
+"Channel controls" = "チャンネルのコントロール"
+"Recent controls" = "最近のコントロール"

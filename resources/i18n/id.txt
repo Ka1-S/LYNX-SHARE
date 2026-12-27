@@ -16159,3 +16159,5 @@ countries: id
 "Select the tracks first (click their headers)" = "Pilih track-nya dulu (klik kepala track)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "Versi baru mengambil tempat dan nama file lama, jadi entri menu dan pintasan Anda menjalankannya. Anda dapat mengganti nama file sendiri: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Aktifkan dulu \"Tautkan track Playlist ke track mixer\" (menu Playlist)"
+"Channel controls" = "Kontrol channel"
+"Recent controls" = "Kontrol terbaru"

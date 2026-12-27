@@ -16325,3 +16325,5 @@ countries: br
 "Select the tracks first (click their headers)" = "Selecione primeiro as faixas (clique nos cabeçalhos)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "A nova versão ficou com o lugar e o nome do arquivo antigo, então seu item de menu e seus atalhos já abrem ela. Você pode renomear o arquivo: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Ligue primeiro \"Vincular faixas da Playlist às faixas do mixer\" (menu da Playlist)"
+"Channel controls" = "Controles do canal"
+"Recent controls" = "Controles recentes"

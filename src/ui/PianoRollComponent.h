@@ -2,6 +2,7 @@
 
 #include "ui/AccessibilityLynx.h" // (round 190zp-c, K-a11yScreenReader d5a8e4)
 
+#include "core/LaneTargets.h" // round 192c
 #include "core/NoLength.h"
 #include "core/ChordLane.h"
 #include "core/EditorFeel.h" // round 190qe (R1)
@@ -667,7 +668,18 @@ private:
     IconButton playButton { "play", Icon::play }; // FL's "Play / pause pattern" (EEPlayBtn); right-click: back to the last start
     IconButton followButton { "follow", Icon::follow }; // Follow (auto scrolling) on/off, EditorGlobals (round 162)
     void quantizeOperation (int kind); // 0 = starts, 1 = starts and lengths (quick quantize), 2 = starts 50% toward the grid
-    juce::ComboBox laneBox; // what the bottom lane edits: velocity, pan or fine pitch
+    // what the bottom lane edits: velocity, pan or fine pitch, a control's events (round 192c: its list is brought up to date as it opens)
+    struct LaneBox final : juce::ComboBox
+    {
+        std::function<void()> beforePopup;
+        void showPopup() override
+        {
+            if (beforePopup)
+                beforePopup();
+            juce::ComboBox::showPopup();
+        }
+    };
+    LaneBox laneBox;
     // round gap190og (detail-047): Live's Velocity Controls footer (docked, Live look, the Velocity lane shown)
     class LiveAmountBox;
     liveclip::PillButton liveRandomize { "liveRandomize" };
@@ -677,7 +689,7 @@ private:
     struct StackedLane
     {
         stackedlanes::Lane spec;
-        juce::ComboBox box;
+        LaneBox box;
         juce::TextButton close { juce::String::fromUTF8 ("\xc3\x97") };
     };
     std::vector<std::unique_ptr<StackedLane>> stacked;
@@ -1050,7 +1062,11 @@ private:
     float laneSetValue = 0.0f;
     // pattern event lanes in the lane box (ids eventLaneIdBase + k; REA round 146)
     static constexpr int eventLaneIdBase = 100;
-    std::vector<AutomationTarget> eventTargets;
+    lanetargets::List eventTargets;
+    std::vector<AutomationTarget> recentTargets; // (the controls moved last, as the list last opened had them)
+    int laneListChannel = -1;                    // the channel whose controls the list has
+    void addEventItems (juce::ComboBox& box);    // the list's sections under the note properties
+    void refreshLaneList();
     void rebuildLaneBox (std::optional<AutomationTarget> shown = std::nullopt, bool force = false);
     void drawEvents (int fromX, int toX, int y, bool erase);
     int keyZoomKey = 60, keyZoomStartRow = 14, keyZoomCentreY = 0; // the key whose centre stays at keyZoomCentreY

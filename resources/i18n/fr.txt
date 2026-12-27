@@ -16151,3 +16151,5 @@ countries: fr be ch ca lu
 "Select the tracks first (click their headers)" = "Sélectionnez d'abord les pistes (cliquez sur leurs en-têtes)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "La nouvelle version a pris la place et le nom de l'ancien fichier : votre entrée de menu et vos raccourcis la lancent. Vous pouvez renommer le fichier vous-même : {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Activez d'abord « Lier les pistes de la Playlist aux pistes du Mixer » (menu de la Playlist)"
+"Channel controls" = "Commandes du canal"
+"Recent controls" = "Commandes récentes"

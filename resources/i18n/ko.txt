@@ -16155,3 +16155,5 @@ countries: kr
 "Select the tracks first (click their headers)" = "먼저 트랙을 선택하세요 (헤더 클릭)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "새 버전이 이전 파일의 자리와 이름을 이어받아 메뉴 항목과 바로가기가 새 버전을 실행합니다. 파일 이름은 직접 바꿀 수 있습니다: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "먼저 \"플레이리스트 트랙을 믹서 트랙에 연결\"을(를) 켜세요 (플레이리스트 메뉴)"
+"Channel controls" = "채널 컨트롤"
+"Recent controls" = "최근 컨트롤"

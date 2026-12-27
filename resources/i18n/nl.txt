@@ -16155,3 +16155,5 @@ countries: nl be
 "Select the tracks first (click their headers)" = "Selecteer eerst de tracks (klik op hun koppen)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "De nieuwe versie heeft de plaats en naam van het oude bestand overgenomen, dus je menu-item en snelkoppelingen starten die. Je kunt het bestand zelf hernoemen: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Zet eerst \"Playlist-tracks koppelen aan mixertracks\" aan (Playlist-menu)"
+"Channel controls" = "Kanaalregelaars"
+"Recent controls" = "Recente regelaars"
