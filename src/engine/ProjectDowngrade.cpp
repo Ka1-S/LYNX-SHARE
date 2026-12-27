@@ -2800,8 +2800,27 @@ void utilityLiveControls (juce::var& root, Losses& lost)
 //   mixer's stereo / EQ, an effect's switch, the master pitch and the swing (190zc / 190zh: those targets become none,
 //   so the clips stay where they are as unlinked clips) and the Clip-launch view (190xw, a window setting: no line).
 // Not in projects: everything else the 0.1.35 rounds added (settings, exports, imports that write what 0.1.34 knows).
+// Issue #504 (round 193d, 0.1.36): a pattern's "ownBars" (its automatic length is in whole bars of its own time signatures).
+// 0.1.35 and older round that length to the project's bars, so the copy says the length it plays here. The same sound, no line.
+void ownBarsFor0135 (juce::var& root)
+{
+    auto* patterns = arrayOf (root["patterns"]);
+    if (patterns == nullptr || std::none_of (patterns->begin(), patterns->end(), [] (const juce::var& p) { return p.hasProperty ("ownBars"); }))
+        return;
+    juce::String error;
+    const auto song = ProjectFile::fromJson (juce::JSON::toString (root, true), error);
+    for (int i = 0; i < patterns->size(); ++i)
+        if (auto* p = objectOf (patterns->getReference (i)); p != nullptr && drop (*p, "ownBars"))
+            if (song && i < (int) song->patterns.size() && song->patterns[(std::size_t) i].setLength() == 0)
+            {
+                p->setProperty ("length", (juce::int64) song->patterns[(std::size_t) i].effectiveLength (song->meter()));
+                p->removeProperty ("draftLength");
+            }
+}
+
 void toRelease0134 (juce::var& root, Losses& lost)
 {
+    ownBarsFor0135 (root); // (a 0.1.35 step, once there is one, takes it over)
     // round 190y6 (issue #451, 0.1.35): a Channel rack row's own step length ("stepTicks") is newer than every release a
     // copy is for. Each such row gets FL's step again with its notes where they are (the copy plays the same); a loop point
     // counted in the row's steps is written in FL steps when it fills whole ones, else its repeats are written out as notes

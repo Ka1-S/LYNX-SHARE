@@ -211,6 +211,7 @@ Song extract (const Song& song, std::uint32_t tag)
         out.name = src.name;
         out.lengthTicks = src.lengthTicks;
         out.draftLength = src.draftLength; // (round 190uf)
+        out.projectBars = src.projectBars; // (round 193d)
         out.colour = src.colour;
         out.loopOn = src.loopOn;
         out.loopMode = src.loopMode;
@@ -484,6 +485,7 @@ MergeReport merge (Song& host, const Song& part, std::uint32_t tag)
                     auto& h = host.patterns[(std::size_t) found->second];
                     h.name = p.name, h.lengthTicks = p.lengthTicks, h.colour = p.colour, h.loopOn = p.loopOn, h.loopMode = p.loopMode;
                     h.draftLength = p.draftLength; // (round 190uf)
+                    h.projectBars = p.projectBars; // (round 193d)
                     ++report.patterns;
                 }
             }
@@ -492,6 +494,7 @@ MergeReport merge (Song& host, const Song& part, std::uint32_t tag)
                 Pattern fresh;
                 fresh.name = p.name, fresh.lengthTicks = p.lengthTicks, fresh.colour = p.colour, fresh.loopOn = p.loopOn, fresh.loopMode = p.loopMode;
                 fresh.draftLength = p.draftLength; // (round 190uf)
+                fresh.projectBars = p.projectBars; // (round 193d)
                 fresh.uid = p.uid;
                 patternMap[(std::size_t) i] = (int) host.patterns.size();
                 host.patterns.push_back (std::move (fresh));

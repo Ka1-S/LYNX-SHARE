@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include "core/MeterGrid.h"
 #include "core/NoteEdit.h"
 #include "core/NoLength.h" // (issue #531: "Infinite")
 #include "core/NoteTools.h"
@@ -1429,12 +1430,15 @@ private:
         infinite.setToggleState (nolength::is (shown), juce::dontSendNotification); // (issue #531: FL's Duration "Infinite")
         infiniteTouched = false;
         const auto bpb = engine.getSong().meter();
-        time.editor.setText (noteedit::formatTime (shown.start, bpb), juce::dontSendNotification);
+        time.editor.setText (metergrid::formatPosition (timeMarkers(), bpb, shown.start), juce::dontSendNotification);
         length.editor.setText (nolength::is (shown) ? tr ("Infinite") : juce::String (noteedit::formatTime (shown.length, bpb, true)), juce::dontSendNotification);
         time.touched = length.touched = false;
         time.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::borderStrong);
         length.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::borderStrong);
     }
+
+    // (issue #504, round 193d: the bars of the pattern's own signatures)
+    const std::vector<Marker>& timeMarkers() const { return engine.getSong().patterns[(std::size_t) patternIndex].markers; }
 
     void apply()
     {
@@ -1442,7 +1446,7 @@ private:
         std::int64_t start = shown.start, len = shown.length;
         auto ok = true;
 
-        if (single && time.touched && ! noteedit::parseTime (time.editor.getText().toStdString(), bpb, start))
+        if (single && time.touched && ! metergrid::parsePosition (time.editor.getText().toStdString(), timeMarkers(), bpb, start))
         {
             time.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::warning);
             ok = false;

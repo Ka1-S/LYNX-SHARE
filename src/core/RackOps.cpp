@@ -5,6 +5,7 @@
 
 #include "core/CopyName.h"
 #include "core/MidiControls.h"
+#include "core/MeterGrid.h"
 #include "core/PatternBlocks.h"
 
 #include <algorithm>
@@ -688,7 +689,11 @@ bool growSetLengthToNotes (Pattern& pattern, std::int64_t endBefore, std::int64_
         return false;
     if (std::any_of (pattern.markers.begin(), pattern.markers.end(), [] (const Marker& m) { return m.action == Marker::patternLength; }))
         return false;
-    pattern.lengthTicks = (end + barTicks - 1) / barTicks * barTicks;
+    std::int64_t from = 0;
+    if (metergrid::changes (pattern.markers)) // (issue #504, round 193d: whole bars of the pattern's last signature)
+        if (const auto last = metergrid::sectionAt (pattern.markers, {}, metergrid::forever); end > last.tick)
+            from = last.tick, barTicks = last.bar();
+    pattern.lengthTicks = from + (end - from + barTicks - 1) / barTicks * barTicks;
     return true;
 }
 
