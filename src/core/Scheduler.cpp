@@ -1417,7 +1417,7 @@ int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& 
     const auto at = std::fmod (startTick, (double) loop);
     const auto zoneEnd = song.performanceZoneEnd();
     int added = 0;
-    for (std::size_t i = 0; i < song.playlist.size(); ++i) // (once per edit that changed audio clips while playing)
+    for (std::size_t i = 0; i < song.playlist.size(); ++i) // (once per snapshot while playing)
     {
         const auto& clip = song.playlist[i];
         if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())

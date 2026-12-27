@@ -1123,10 +1123,10 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             if (auto m = clipfollow::match (previous->song.playlist.vec(), song.playlist.vec(), state->channelsMoved ? &channelNow : nullptr,
                                             factories.keepMovedClips, behind); m.moved || ! m.behind.empty())
                 step->match = std::move (m);
-        if (previous->clipStep != nullptr && previous->clipStep->depth < clipfollow::Step::maxDepth)
+        if (previous->clipStep != nullptr)
         {
-            step->before = previous->clipStep;
-            step->depth = previous->clipStep->depth + 1;
+            step->before = clipfollow::recent (previous->clipStep);
+            step->depth = step->before->depth + 1;
         }
         state->clipStep = std::move (step);
     }
@@ -7410,7 +7410,6 @@ void RackRenderer::process (const RackState* state,
             if (s->from == lastSerial)
                 break;
         }
-        auto moved = false;
         if (steps > 0 && path[(std::size_t) steps - 1]->from == lastSerial)
             for (int k = steps - 1; k >= 0; --k)
                 if (const auto& m = path[(std::size_t) k]->match; m.moved)
@@ -7419,9 +7418,13 @@ void RackRenderer::process (const RackState* state,
                     for (std::size_t c = 0; c < state->instruments.size(); ++c)
                         if (! foreignChannel ((int) c) && state->instruments[c] != nullptr)
                             state->instruments[c]->moveClipKeys (m.to.data(), clips);
-                    moved = true;
                 }
-        followClips = moved && playing && wasPlaying;
+        // Every new snapshot looks once at the clips in progress, also one whose audio clips are as they were: a channel built
+        // again (a clip pitched, another sample, keep pitch off, a precomputed effect, its file read late or again) has a new
+        // instrument, and the old one's voices went with it; a channel switched on, or Song after Pattern, never had one.
+        // (Until 0.1.35 this came by itself: the engine handed on no Playlist, so every clip looked new at every edit.)
+        // Added to a look already asked for (silenceChannels), never instead of it.
+        followClips = followClips || (playing && wasPlaying && ! anotherProject);
         if (followClips)
         {
             // round 190yj (190xx's item 4 for the rollup): a clip cut short behind the play head whose right piece continues it with

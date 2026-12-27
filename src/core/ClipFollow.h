@@ -19,7 +19,8 @@
 // gives each voice the key of its clip's new index (Instrument::moveClipKeys; a gone clip's voice ends there, with
 // its declick); then (followClipsAt) each clip in progress that plays and whose voice does not sound starts there,
 // mid-way, as a start of playback starts it, and the voice of a clip now over ends. An edit that changes no audio
-// clip (a pattern clip, a colour, a level) changes nothing. Offline renders never edit while playing: unchanged.
+// clip (a pattern clip, a colour, a level) gives no voice another key; the clips in progress are looked at all the
+// same: a channel built again took its voices with it. Offline renders never edit while playing: unchanged.
 //
 // LYNX_CLIP_FOLLOW=0 switches it off (A/B; the tests compare both).
 
@@ -62,7 +63,7 @@ struct Match
 
 // One snapshot's step from the snapshot it was built from (`from`, its serial). The steps chain back (`before`) so a
 // renderer that skipped snapshots (two edits published between its blocks, as an edit and the Playlist's sort after
-// it) applies every step since the one it played. At most maxDepth steps are kept.
+// it) applies every step since the one it played. The last maxDepth steps are always there (recent, below).
 struct Step
 {
     static constexpr int maxDepth = 16;
@@ -72,6 +73,29 @@ struct Step
     int depth = 1;
 };
 
+// The chain a new step goes on: `last` itself, or, once it is twice as long as a renderer looks back, a copy of its newest
+// maxDepth steps (the older ones are let go). Cut off whole instead, each sixteenth step stood alone: a renderer that had
+// skipped the snapshot before it found no way back and applied nothing.
+inline std::shared_ptr<const Step> recent (const std::shared_ptr<const Step>& last)
+{
+    if (last == nullptr || last->depth < 2 * Step::maxDepth)
+        return last;
+    std::vector<const Step*> newest;
+    for (const auto* s = last.get(); s != nullptr && (int) newest.size() < Step::maxDepth; s = s->before.get())
+        newest.push_back (s);
+    std::shared_ptr<const Step> chain;
+    for (auto s = newest.rbegin(); s != newest.rend(); ++s)
+    {
+        auto copy = std::make_shared<Step>();
+        copy->from = (*s)->from;
+        copy->match = (*s)->match;
+        copy->before = chain;
+        copy->depth = chain != nullptr ? chain->depth + 1 : 1;
+        chain = std::move (copy);
+    }
+    return chain;
+}
+
 // channelNow (round 190zq, item 2): the number each channel of `before` has in `now` (−1 = gone), when channels were put in,
 // removed or moved between the two (RackState::channelFrom, by identity); null = the same numbers. Before, a channel put in
 // before others renumbered every later audio clip's channel, none matched, and every clip in progress started again.
@@ -79,13 +103,13 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                     bool keepMovedClips = false, const std::vector<std::pair<std::uint64_t, std::int64_t>>* behindBefore = nullptr)
 {
     Match m;
-    // (the start its voice was started from, when a drag left it behind; else the clip's own)
-    const auto voiceStart = [behindBefore] (const Clip& c) {
-        if (behindBefore != nullptr && c.uid != 0)
-            for (const auto& [uid, start] : *behindBefore)
-                if (uid == c.uid)
-                    return start;
-        return c.start;
+    // (the start its voice was started from, when a drag took it up; null = this drag never moved it)
+    std::unordered_map<std::uint64_t, std::int64_t> takenUp;
+    if (behindBefore != nullptr)
+        takenUp.insert (behindBefore->begin(), behindBefore->end());
+    const auto takenUpAt = [&takenUp] (const Clip& c) -> const std::int64_t* {
+        const auto it = takenUp.empty() || c.uid == 0 ? takenUp.end() : takenUp.find (c.uid);
+        return it != takenUp.end() ? &it->second : nullptr;
     };
     const auto channelOf = [channelNow] (const Clip& c) {
         return channelNow != nullptr && c.channel >= 0 && (std::size_t) c.channel < channelNow->size() ? (*channelNow)[(std::size_t) c.channel] : c.channel;
@@ -200,10 +224,14 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     }
     if (behindBefore != nullptr || m.held)
         for (std::size_t o = 0; o < before.size(); ++o)
-            if (const auto n = m.to[o]; n >= 0 && before[o].uid != 0 && voiceStart (before[o]) != now[(std::size_t) n].start)
+            // (once a drag moved it, it stays in the list until the release, also back at its old start: dragged past the play
+            // head its first voice ended, and the one started under it on the way back reads from the place it had there)
+            if (const auto n = m.to[o]; n >= 0 && before[o].uid != 0
+                && (takenUpAt (before[o]) != nullptr || before[o].start != now[(std::size_t) n].start))
             {
+                const auto* start = takenUpAt (before[o]);
                 if (keepMovedClips)
-                    m.behind.push_back ({ before[o].uid, voiceStart (before[o]) });
+                    m.behind.push_back ({ before[o].uid, start != nullptr ? *start : before[o].start });
                 else // the drag is over: this voice ends, the clip goes on from its own place
                 {
                     m.to[o] = elsewhere;
