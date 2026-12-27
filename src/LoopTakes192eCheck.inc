@@ -367,8 +367,8 @@ bool loopTakes192e (const juce::File& report)
         else if (when != Set::playing)
             engine.play();
         const auto began = fed;
-        // (after a count-in it began within the last block)
-        const auto sinceStart = plan.countIn ? (at() - (double) (from * bar)) * (double) barSamples / (double) bar : 0.0;
+        // (after a count-in it began within the last block, on a bar: where the recording starts, or where the selection begins when it lies before that)
+        const auto sinceStart = plan.countIn ? std::fmod (at(), (double) bar) * (double) barSamples / (double) bar : 0.0;
         // (an edit in the middle that has nothing to do with the selection: the song is published again)
         if (plan.moved > 0.0)
         {
