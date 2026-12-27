@@ -1,0 +1,69 @@
+# Issue #441, round 193d, throw-away branch: what ends 0.1.35's swap script, and the whole update with the repaired build
+name: Mac update, cause and repair (throw-away)
+on:
+  push:
+    branches: ['screen/193d-macswap2']
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: Cause, then the repaired build
+    runs-on: macos-15
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+      JUCE_VERSION: 8.0.4
+      JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cause
+        run: bash mac2/cause.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cause
+          path: out
+          retention-days: 7
+      - name: Build dependencies
+        run: |
+          brew list ninja > /dev/null 2>&1 || brew install ninja
+          brew list ccache > /dev/null 2>&1 || brew install ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-macos-15-${{ github.sha }}
+          restore-keys: ccache-app-macos-15-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build, then once more with 0.1.35's way of starting the script
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
+            -DLYNX_LTO=OFF
+          cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2
+          cmake --build build --target LYNX -- -j 2
+          ccache --show-stats || true
+          mkdir "$RUNNER_TEMP/green" "$RUNNER_TEMP/red"
+          ditto build/LYNX_artefacts/Release/LYNX.app "$RUNNER_TEMP/green/LYNX.app"
+          python3 - <<'PY'
+          p = "src/ui/MacUpdateInstall.cpp"; s = open(p).read()
+          a = 'platform::startDetached ({ "/bin/sh", script.getFullPathName().toStdString() }) > 0;'
+          assert s.count(a) == 1
+          open(p, "w").write(s.replace(a, 'juce::ChildProcess().start (juce::StringArray { "/bin/sh", script.getFullPathName() }, 0);'))
+          PY
+          cmake --build build --target LYNX -- -j 2
+          ditto build/LYNX_artefacts/Release/LYNX.app "$RUNNER_TEMP/red/LYNX.app"
+      - name: The whole way
+        run: rm -rf out && bash mac2/route.sh "$RUNNER_TEMP/green/LYNX.app" "$RUNNER_TEMP/red/LYNX.app"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: route
+          path: out
+          retention-days: 7
