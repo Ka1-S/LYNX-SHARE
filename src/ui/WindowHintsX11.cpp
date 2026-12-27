@@ -191,6 +191,22 @@ bool hasSizeLimits (void* window)
     return (flags & PMinSize) != 0 && (flags & PMaxSize) != 0;
 }
 
+void resize (void* window, juce::Point<int> size)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr || size.x < 1 || size.y < 1)
+        return;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    auto* x = juce::X11Symbols::getInstance();
+    ::Window root = 0;
+    int left = 0, top = 0;
+    unsigned int width = 0, height = 0, border = 0, depth = 0;
+    if (x->xGetGeometry (d, idOf (window), &root, &left, &top, &width, &height, &border, &depth) == 0 || ((int) width == size.x && (int) height == size.y))
+        return;
+    x->xResizeWindow (d, idOf (window), (unsigned int) size.x, (unsigned int) size.y);
+    x->xFlush (d);
+}
+
 bool isMaximised (void* window)
 {
     auto* d = display();

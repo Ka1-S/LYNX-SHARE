@@ -20,6 +20,9 @@ void setTransientDialog (void* window, void* parent, bool ownTitleBar);
 void setSizeHints (void* window, juce::Rectangle<int> bounds, juce::Point<int> minSize, juce::Point<int> maxSize);
 // whether WM_NORMAL_HINTS carry the size limits now (JUCE writes them again without, see ui/WindowHints.cpp)
 bool hasSizeLimits (void* window);
+// asks for this size (X's pixels), when the window has another one now: JUCE sends none while X reports one, see
+// engine/SandboxWorker.cpp
+void resize (void* window, juce::Point<int> size);
 // the window manager has the window maximised, one way or both (EWMH _NET_WM_STATE)
 bool isMaximised (void* window);
 // asks the window manager for the frame it will give the window (EWMH _NET_REQUEST_FRAME_EXTENTS) and waits up to

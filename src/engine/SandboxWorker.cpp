@@ -21,6 +21,11 @@
 #include "engine/PluginSandbox.h"
 #include "engine/SandboxShared.h"
 #include "engine/TimedParameters.h"
+#include "core/ResizeStorm.h"
+#include "ui/WindowHints.h"
+#if JUCE_LINUX || JUCE_BSD
+ #include "ui/WindowHintsX11.h"
+#endif
 
 #if JUCE_LINUX
  #include <dlfcn.h>
@@ -125,6 +130,22 @@ public:
 
     void closeButtonPressed() override { setVisible (false); }
 
+   #if JUCE_LINUX || JUCE_BSD
+    // Round 192a: a view with limits of its own (a VST3's least size, a fixed ratio) answers the size it is given with another
+    // one, and this window takes that (JUCE's resizeToFitContent). On X11 that happens while X reports the window's size, and
+    // JUCE sends X none then: the window on the screen stayed as it was pulled, with the view cut off or a gap beside it. So it
+    // is sent once the pulling is over (core/ResizeStorm.h's LimitSteps: two for a pull at most, whatever the view answers).
+    void childBoundsChanged (juce::Component* child) override
+    {
+        DocumentWindow::childBoundsChanged (child);
+        if (child != nullptr && child == getContentComponent() && isShowing())
+        {
+            limitSteps.laidOut (juce::Time::getMillisecondCounterHiRes(), buttonHeld());
+            atRest.startTimer (200);
+        }
+    }
+   #endif
+
     // A key the plugin's editor left unused (issue #99): LYNX never sees this process's keys, so it goes to LYNX's
     // shortcuts (Space plays, as with an in-process plugin window); Esc closes the window, as in LYNX's other windows.
     // Always used here: macOS would otherwise beep for every key.
@@ -151,6 +172,22 @@ public:
 
     std::function<void (const juce::KeyPress&)> onUnusedKey;
     juce::KeyPress heldKey;
+
+   #if JUCE_LINUX || JUCE_BSD
+private:
+    static bool buttonHeld() { return juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown(); }
+    lynx::LimitSteps limitSteps;
+    juce::TimedCallback atRest { [this] {
+        if (buttonHeld())
+            return; // (asked again in 200 ms)
+        atRest.stopTimer();
+        auto* peer = getPeer();
+        if (peer == nullptr || ! windowhints::x11::available() || windowhints::fillsItsScreen (*this) || ! limitSteps.take (juce::Time::getMillisecondCounterHiRes()))
+            return;
+        const auto size = juce::Desktop::getInstance().getDisplays().logicalToPhysical (peer->getBounds());
+        windowhints::x11::resize (peer->getNativeHandle(), { size.getWidth(), size.getHeight() });
+    } };
+   #endif
 
    #if JUCE_MAC
 private:
