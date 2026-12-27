@@ -5825,7 +5825,7 @@ public:
         if (args.contains ("--qa190rfchild"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
-            // LYNX --qa190rfchild exit|display|xerror|watched|thread|stuck|closed|forked|rtlimit|rtlimit-before <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
+            // LYNX --qa190rfchild exit|display|xerror|watched|slowdisk|hungdisk|audio|thread|stuck|closed|forked|rtlimit|rtlimit-before <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
             // watch's thread running that ends through exit() ("exit": exit code 3 expected; the static hang watch's
             // destructor called std::terminate before) or whose display connection breaks ("display", Linux: exit code 1
             // through crashguard::watchDisplayConnection, its session file names the lost display)
@@ -5840,10 +5840,25 @@ public:
            #if ! JUCE_WINDOWS
             // round 192a (#572): "watched": exit() with LYNX's note; "thread": on another thread; "stuck": with a save that
             // never ends; "closed": after a clean end; "forked": in a child process
-            if (mode == "watched" || mode == "closed" || mode == "forked" || mode == "thread" || mode == "stuck")
+            if (mode == "watched" || mode == "slowdisk" || mode == "hungdisk" || mode == "audio" || mode == "closed" || mode == "forked" || mode == "thread" || mode == "stuck")
             {
                 lynx::crashguard::watchExit();
                 lynx::crashguard::watchExit(); // (as after a plugin was loaded)
+                // "slowdisk": each write of the session's file takes 10 ms; "hungdisk": it never comes back; "audio": the same,
+                // and exit() on an audio thread. How long that thread waited goes into waited.txt
+                if (mode == "slowdisk" || mode == "hungdisk" || mode == "audio")
+                {
+                    static const auto waited = folder.getChildFile ("waited.txt");
+                    waited.deleteFile();
+                    lynx::crashguard::delaySessionFileForTest (mode == "slowdisk" ? 10 : 60000);
+                    lynx::crashguard::watchDisplayConnection ([] { waited.replaceWithText (juce::String (lynx::crashguard::exitWaitForTest())); });
+                }
+                if (mode == "audio")
+                {
+                    std::thread ([] { lynx::rt::noteAudioThread (false); std::exit (3); }).detach();
+                    for (;;)
+                        ::pause();
+                }
                 if (mode == "stuck") // (the save never comes back)
                     lynx::crashguard::watchDisplayConnection ([] { for (;;) ::pause(); });
                 if (mode == "thread")

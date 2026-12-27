@@ -2452,6 +2452,8 @@ Noted noteWithoutWaiting (const std::string& step, bool insteadOfTheLast)
     return Noted::yes;
 }
 
+std::atomic<int> exitWaited { -1 }; // (test)
+
 // Any thread. Once endSession ran there is nothing to tell: LYNX's own ways to end all go through it, its command-line modes and
 // a plugin's own process never begin a session
 void onProcessExit (int code, const char* codeText)
@@ -2523,8 +2525,10 @@ void watchExit() noexcept
     exitWatched.store (::getpid());
     registerExitWatch();
 }
+int exitWaitForTest() noexcept { return exitWaited.load(); }
 #else
 void watchExit() noexcept {}
+int exitWaitForTest() noexcept { return -1; }
 #endif
 
 #if defined(__linux__) || defined(__FreeBSD__)
