@@ -92,6 +92,7 @@
                 return said;
             };
 
+            juce::StringArray paletteWhenOn;
             const auto look = [&] (const juce::String& when, bool shown) {
                 const auto want = [&] (const juce::String& what, bool there, const juce::String& detail = {}) {
                     kit.check (when + ": " + what + (shown ? " offers it" : " doesn't"), there == shown, detail);
@@ -147,6 +148,11 @@
                 }
                 want ("the command palette", ! rows.isEmpty(), juce::String (rows.size()) + ": " + rows.joinIntoString (", ").substring (0, 300));
                 kit.check (when + ": the palette finds the switch", switches.contains ("extra:general.tracker"), switches.joinIntoString (", "));
+                rows.sort (false);
+                if (when == "on") // (the list is kept between two searches: the same rows once it is on again)
+                    paletteWhenOn = rows;
+                else if (when == "on again")
+                    kit.check (when + ": the command palette lists the same as before", rows == paletteWhenOn, juce::String (rows.size()) + " of " + juce::String (paletteWhenOn.size()));
                 want ("the Tools guide", rows.contains ("guide:win.tracker") || rows.contains ("guide:lynx.tracker"));
                 // the shortcuts: the function keys of the F1 sheet, Manage shortcuts (its places and what the key finds)
                 bool sheet = false;
