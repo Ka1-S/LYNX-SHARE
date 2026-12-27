@@ -4,7 +4,8 @@ mouse and keys, so it runs on any build, the released ones too.
 
   python dialogs192b.py <repo> <LYNX> <out folder> <label> [--cases export,main,...] [--report-only]
 
-Cases: export, main, settings, channel, plugin, browser (the window the dialog is opened from); overwrite (the dialog's own "replace it?" box),
+Cases: export, main, settings, channel (a device window of LYNX's own, the Scratcher), plugin, browser (the window the dialog is opened
+from); overwrite (the dialog's own "replace it?" box),
 ontop (the dialog's window is "always on top"), under (another LYNX window that is "always on top" lies there), closes (the window
 goes while its dialog is up), run (LYNX plays and paints meanwhile), quit (LYNX ends with a dialog open; the last one),
 escape (LYNX's own dialog: Escape with its path list, its New Folder box, its name field and its file list),
@@ -204,12 +205,14 @@ def cancel(d):
 
 
 DIALOGS = set()  # every file dialog the cases have opened
+opened = []  # their titles: a case names the ones it had (a question box is no file dialog)
 
 
 def new_dialog(before):
     d = new_window(before, 45 if os.environ.get("LYNX_FILE_DIALOG") == "native" and not WIN else 12)  # (zenity takes its time on a fresh machine)
     if d is not None:
         DIALOGS.add(d["id"])
+        opened.append(d["title"])
     return d
 
 
@@ -259,7 +262,7 @@ def dialog_export():
 
 
 def dialog_main():
-    return failed(m.call("ui.action", {"id": "file.open"}))
+    return failed(m.call("ui.action", {"id": "file.open"}))  # (only while the project is unchanged: else a question box comes first)
 
 
 def failed(r):
@@ -289,21 +292,25 @@ def edit(op, args):
 made = {}
 
 
-def open_channel():  # a sampler channel's own window, floating (LYNX_DOCKED_PLUGINS=0): it has a Load button
-    if "channel" not in made:
-        found = (m.call("instrument.catalog", {"query": "Sampler"}) or {}).get("instruments", [])
-        sampler = next((x["instrumentId"] for x in found if x["name"] == "Sampler"), found[0]["instrumentId"] if found else "")
-        r = edit("channel.create", {"instrumentId": sampler, "name": "Dialog test"})
-        if "channelIndex" not in r:
-            return None, f"no sampler channel: {json.dumps(r)[:200]}"
-        made["channel"] = r["channelIndex"]
-    there = next((x for x in windows() if "dialog test" in x["title"].lower()), None)
+LOAD = "text:Load sample..."
+
+
+def open_channel():  # one of LYNX's own device windows, floating (LYNX_DOCKED_PLUGINS=0): the Scratcher, whose button opens a dialog
+    if "device" not in made:
+        found = [x for x in (m.call("effect.catalog", {"query": "Scratcher"}) or {}).get("effects", []) if x["type"] == "native"]
+        if not found:
+            return None, "no Scratcher in the effect list"
+        r = edit("effect.load", {"mixerIndex": 2, "effectId": found[0]["effectId"]})
+        if not r.get("loaded"):
+            return None, f"the Scratcher was not loaded: {json.dumps(r)[:200]}"
+        made["device"] = True
+    there = next((x for x in windows() if "scratcher" in x["title"].lower()), None)
     if there is None:
-        r = m.call("ui.editor", {"channel": made["channel"]})
-        there = new_window(set(), 8, "dialog test")
+        r = m.call("ui.editor", {"insert": 2, "slot": 0})
+        there = new_window(set(), 8, "scratcher")
         if there is None:
-            return None, f"no channel window: {json.dumps(r)[:200]}"
-    return there, "" if (m.call("ui.find", {"target": "load"}) or {}).get("found") else "no Load button in the channel's window"
+            return None, f"no Scratcher window: {json.dumps(r)[:200]}"
+    return there, "" if (m.call("ui.find", {"target": LOAD}) or {}).get("found") else "no Load button in the Scratcher's window"
 
 
 def open_plugin():  # a hosted plugin's window (LYNX_DLG_PLUGINS: a folder with "LYNX Test Gain.clap")
@@ -346,7 +353,7 @@ def dialog_plugin():  # the preset name in the title strip opens the preset menu
 
 
 def dialog_channel():
-    return press_text("load")
+    return press_text(LOAD)
 
 
 def dialog_browser():
@@ -473,6 +480,10 @@ def close_dialog(d):
     if get(d) is not None:
         key("Escape")
         time.sleep(1.0)
+    if get(d) is not None and not WIN:  # (it may lie behind its window: brought forward, as the task bar would)
+        sh("xdotool", "windowactivate", "--sync", d["id"])
+        key("Escape")
+        time.sleep(1.0)
     return get(d) is None or cancel(d)
 
 
@@ -549,7 +560,7 @@ def case_under():
     host = main_window()
     click(host["rect"][0] + (host["rect"][2] - host["rect"][0]) // 2, host["rect"][3] - 6)  # (the main window is the active one)
     before = {x["id"] for x in windows()}
-    why = dialog_main()
+    why = dialog_browser()
     d = None if why else new_dialog(before)
     if d is None:
         on_top(other, False)
@@ -663,7 +674,7 @@ def case_run():
     watch = Watch(main_window())
     time.sleep(10)
     r["no dialog"] = watch.end()
-    host, d, why = dialog_from("main")
+    host, d, why = dialog_from("browser")
     if d is None:
         return {**r, "problem": why}
     move(d, host["rect"][0] + 300, host["rect"][1] + 260)
@@ -823,7 +834,9 @@ m.call("ui.welcome", {"choice": "skip"})
 time.sleep(2)
 results, bad = [], 0
 for case in cases:
+    opened.clear()
     r = {"case": case, **EXTRA[case]()} if case in EXTRA else run(case)
+    r["dialogs"] = list(opened)
     results.append({**r, "test": test})
     ok = "problem" not in r and r["ok"] if case in EXTRA else "problem" not in r and r["shown after a click"] == 100 and r["Escape closed it"] and r.get("opened again", True) and r.get("OK wrote the file", True)
     bad += not ok
