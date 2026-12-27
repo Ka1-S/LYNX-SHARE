@@ -5373,7 +5373,15 @@ void MainComponent::showRecentDownloadsForCheck()
     browser.openRecentDownloadsForCheck();
 }
 
-bool MainComponent::clipGridShown() const { return isClipLaunchWorkflow() && clipGridView != nullptr && clipGridView->isShowing(); }
+bool MainComponent::clipGridShown() const
+{
+    if (! isClipLaunchWorkflow() || clipGridView == nullptr)
+        return false;
+    for (const juce::Component* c = clipGridView.get(); c != nullptr; c = c->getParentComponent())
+        if (! c->isVisible())
+            return false;
+    return true; // (not isShowing(): a controller's clip pads go on working while LYNX is minimised)
+}
 
 void MainComponent::toggleSampleBrowser()
 {

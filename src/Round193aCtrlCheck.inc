@@ -587,7 +587,8 @@
                     MidiLink knob (0x10, -1, { AutomationTargetKind::mixerVolume, 2, 0, 0 });
                     song.midiLinks = { pad, knob };
                 });
-                const auto links = [&] { e.timerCallbackForTests(); }; // (the engine's timer applies links; it never comes round while this check runs)
+                // the engine's own timer applies links: the message loop runs for some of its periods, nothing is called by hand
+                const auto links = [&] { pumpFor192b (250); };
                 links();
                 read();
                 const auto pan = e.getSong().mixer[1].pan, volume = e.getSong().mixer[2].volume;
@@ -630,15 +631,13 @@
                 });
                 read();
                 const auto gridShown = ui.clipGridShown();
-                check ("Fire: PERFORM shows the clip grid", ! gridShown || ! dark (0));
-                if (gridShown)
-                {
-                    press (pads);
-                    run (8);
-                    check ("Fire: a pad plays its clip", playing (0) == 0, juce::String (playing (0)));
-                }
-                else
-                    log << "     (the clip grid is not on the screen here: its pads are tested in the core tests)\n";
+                const auto waiting = lit.pad[0];
+                check ("Fire: PERFORM shows the clip grid", gridShown && ! dark (0));
+                press (pads);
+                run (8);
+                check ("Fire: a pad plays its clip", playing (0) == 0, juce::String (playing (0)));
+                read();
+                check ("Fire: ... and the pad's light changes with it", ! dark (0) && lit.pad[0] != waiting);
                 e.stop();
                 ui.setClipLaunchWorkflow (false);
                 press (stepKey);
