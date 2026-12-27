@@ -81,10 +81,11 @@ public:
         return std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.overdue; });
     }
 
-    // whether a plugin of the process is being set up, or is to be: an answer comes after it at the earliest
+    // whether a plugin of the process is being set up or opened (round 192a2: that goes on beside LYNX's window), or is to be: an
+    // answer comes after it at the earliest
     bool settingUp() const
     {
-        return std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.kind == Kind::setUp; });
+        return std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.kind == Kind::setUp || r.kind == Kind::open; });
     }
 
     // How long the process has given no sign although an answer is overdue; 0 = it is well. A request that waits in line is

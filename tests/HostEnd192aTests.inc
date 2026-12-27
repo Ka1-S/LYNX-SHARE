@@ -223,6 +223,25 @@ TEST (host192a_a_process_is_stuck_only_when_it_gives_no_sign)
     CHECK (! b.answered (9999, now + 1.0)); // (an answer to nothing that was asked)
 }
 
+TEST (host192a_a_timed_backup_waits_for_no_plugin_that_opens)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    const auto read = b.add (1, Kind::readState, 0.0);
+    CHECK (! b.settingUp());
+    (void) b.answered (read, 1.0);
+    const auto open = b.add (2, Kind::open, 2.0);
+    CHECK (b.settingUp()); // (it loads beside LYNX's window: what is asked of the process's other plugins comes after it)
+    b.begun (open, 2.0);
+    b.cancel (open);
+    CHECK (b.settingUp());
+    (void) b.answered (open, 6000.0);
+    const auto setUp = b.add (1, Kind::setUp, 6000.0);
+    CHECK (b.settingUp());
+    (void) b.answered (setUp, 6001.0);
+    CHECK (! b.settingUp());
+}
+
 TEST (host192a_a_window_does_not_make_a_process_late)
 {
     using namespace lynx::hostrequests;
