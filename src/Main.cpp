@@ -609,6 +609,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/SessionCounter.h" // round 190xv: the opt-in anonymous session counter
 #include "ui/PortableUpdateInstall.h" // round 193d
 #include "ui/Updater.h"
+#include "ui/MacUpdateInstall.h" // (round 193d: --macswap193dtest)
 #include "ui/AudioCheck.h"
 #include "ui/StemExtract.h"
 #include "core/RegionLoop.h" // round 190jr: --bandlab190jrshot
@@ -2222,6 +2223,15 @@ public:
                 return;
         }
 
+        if (args.contains ("--macswap193dtest")) // round 193d: the macOS update's script as LYNX writes it (src/MacSwap193dCheck.inc)
+        {
+            juce::String log;
+            const auto result = macSwap193dCheck (log);
+            juce::File (args[args.indexOf ("--macswap193dtest") + 1].unquoted()).replaceWithText (log + "macswap193d=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--paintcachetest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -17444,6 +17454,8 @@ private:
         auto& lookBefore = juce::LookAndFeel::getDefaultLookAndFeel();
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         const auto fontsResult = LYNX_SELFTEST_CHECK (lynx::theme::fontSelfTest());
+        juce::String macSwap193dLog; // round 193d: the macOS update's script as LYNX writes it (src/MacSwap193dCheck.inc)
+        const auto macSwap193dResult = LYNX_SELFTEST_CHECK (macSwap193dCheck (macSwap193dLog));
         auto paintCachesResult = LYNX_SELFTEST_CHECK (lynx::theme::paintCacheSelfTest()); // (round 190gr)
         if (paintCachesResult.startsWith ("OK")) // (round 190ki: the Pattern toolbar's cached FL tiles, the pixels of painting them straight)
         selfTestBlock ([&] {
@@ -18138,6 +18150,7 @@ private:
         }
        #endif
         const auto ok = editorsResult.startsWith ("OK") && ! faultResult.startsWith ("ERROR") && stemsResult == "OK" && exportFormatsResult.startsWith ("OK")
+                        && macSwap193dResult == "OK" // (round 193d)
                         && mixerBasics == "OK" && fontsResult == "OK" && paintCachesResult.startsWith ("OK") && picturesResult == "OK" && audioOk && projectOk && trackModes122Ok && richOk && hwOutOk && hostKeysOk && pluginLevelsOk && flp168jOk && clipFades180dOk && blocksOk && takeoverOk && compOk && polyOk && latencyOk && preSendOk && lowLatencyOk && previewInTimeOk && substituteOk && patcherOk && rackResult == "OK" && nativesOk && undoOk && projectSaveOk && recordOk && recordUndoOk && cancelRecordOk && midiOk && packageOk
                         && sessionResult == "OK" && liveResult.startsWith ("OK")
                         && wavpack != "ERROR" && effectsOk && driverPanel == "OK" && deviceChange.startsWith ("OK") && exportParity.startsWith ("OK") && exportLive.startsWith ("OK") && midiHotplug.startsWith ("OK") && midiOutPorts.startsWith ("OK") && metronomeOk && artResult == "OK" && effectParamsResult == "OK"
@@ -18236,6 +18249,7 @@ private:
                << "generator_smart_disable=" << generatorSmartResult << "\n"
                << "fonts=" << fontsResult << "\n"
                << "paint_caches=" << paintCachesResult << "\n"
+               << "macswap193d=" << macSwap193dResult << (macSwap193dResult == "OK" ? juce::String() : " | " + macSwap193dLog.replace ("\n", "; ")) << "\n"
                << "motion_overlay=" << motionOverlayResult << "\n"
                << "cached_pictures=" << picturesResult << "\n"
                << "plugin_editors=" << editorsResult << "\n"
@@ -30008,6 +30022,7 @@ private:
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
+#include "MacSwap193dCheck.inc" // round 193d (issue #441)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
 #include "Round193dCheck.inc" // round 193d: issue #504, the time signature's beats in both editors, the position, the metronome
 #include "Round193bPins.inc" // round 193b: issues #561, #553 (a pin's note), #274

@@ -4606,6 +4606,7 @@ countries: de at ch li lu
 "appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com" = "appimageupdatetool konnte das AppImage nicht aktualisieren: das neue AppImage von lynx-share.com herunterladen"
 "Update" = "Aktualisieren"
 "The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}." = "Das Update konnte nicht installiert werden ({0}). Diese Version von LYNX SHARE bleibt installiert; Details in {1}."
+"LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}." = "LYNX SHARE {0} ist installiert, hat sich nach dem Update aber nicht von selbst wieder geöffnet. Details in {1}."
 "Hide" = "Ausblenden"
 "LYNX SHARE {0} is available" = "LYNX SHARE {0} ist verfügbar"
 "What's new" = "Neuigkeiten"

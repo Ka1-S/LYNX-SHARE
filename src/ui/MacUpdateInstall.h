@@ -24,6 +24,8 @@ struct Staged
 Staged stage (const juce::File& dmg, const juce::File& installed, const std::function<bool()>& cancelled);
 // Writes the swap script next to the update log and starts it detached; LYNX then quits. False with `error`.
 bool startSwap (const juce::File& staged, const juce::File& installed, const juce::File& project, const juce::File& logFile, juce::String& error);
+// Where that script says what it could not do (core/MacUpdateSwap.h, SwapResult), beside `logFile` (round 193d)
+juce::File swapResultFile (const juce::File& logFile);
 // True for a staged app (what "Restart now" swaps in)
 bool isStaged (const juce::File& f);
 } // namespace lynx::macupdate

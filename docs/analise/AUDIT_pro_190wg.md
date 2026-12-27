@@ -192,4 +192,4 @@ The 0.1.35 batch should be:
 - tooltip keys from the key map;
 - export metadata tags.
 
-A second stem model, cue mixes, MIDI take lanes and per-track automation modes follow in 0.1.36.
+Since then: several stem models to choose from, and automation modes per track. Cue mixes and MIDI take lanes are not planned for a named version yet.

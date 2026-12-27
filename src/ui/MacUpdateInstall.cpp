@@ -2,7 +2,11 @@
 #include "engine/SafeText.h"
 #include "core/MacUpdateSwap.h"
 
+#include "platform/DetachedProcess.h"
+#include "engine/SafeWrite.h"
+
 #if ! JUCE_WINDOWS
+ #include <sys/wait.h>
  #include <unistd.h>
 #endif
 
@@ -40,7 +44,8 @@ juce::File installedApp()
 
 bool canReplace (const juce::File& app)
 {
-    return app != juce::File() && app.isDirectory() && app.getParentDirectory().hasWriteAccess() && app.hasWriteAccess();
+    // (a translocated copy and an opened dmg are read-only too, so the write access says no as well; the rule says why)
+    return app != juce::File() && app.isDirectory() && ! isTranslocated (app.getFullPathName().toStdString()) && app.getParentDirectory().hasWriteAccess() && app.hasWriteAccess();
 }
 
 bool isStaged (const juce::File& f) { return f.getFileName().endsWith (".app.update") && f.isDirectory(); }
@@ -97,6 +102,8 @@ Staged stage (const juce::File& dmg, const juce::File& installed, const std::fun
     return out;
 }
 
+juce::File swapResultFile (const juce::File& logFile) { return logFile.getSiblingFile ("update-swap-result.txt"); }
+
 bool startSwap (const juce::File& staged, const juce::File& installed, const juce::File& project, const juce::File& logFile, juce::String& error)
 {
     SwapPlan plan;
@@ -107,18 +114,35 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
     plan.target = installed.getFullPathName().toStdString();
     plan.project = project.existsAsFile() ? project.getFullPathName().toStdString() : std::string();
     plan.log = logFile.getFullPathName().toStdString();
+    plan.result = swapResultFile (logFile).getFullPathName().toStdString();
     const auto script = logFile.getSiblingFile ("lynx-swap-update.sh");
-    if (! script.replaceWithText (lynx::utf8text::toJuce (swapScript (plan))))
+    if (! writeSwapScript (script.getFullPathName().toStdString(), plan))
     {
         error = "can't write " + script.getFullPathName();
         return false;
     }
-    juce::ChildProcess child; // (the script sends its output to the log: nothing waits on the pipe once LYNX has quit)
-    if (! child.start (juce::StringArray { "/bin/sh", script.getFullPathName() }, 0))
+    safewrite::replaceWithText (swapResultFile (logFile), juce::String (swapNotBegun) + "\n");
+   #if JUCE_WINDOWS
+    error = "only on macOS";
+    return false;
+   #else
+    const auto from = logFile.getSize(); // (0 when there is none)
+    const auto pid = platform::startDetached ({ "/bin/sh", script.getFullPathName().toStdString() }, plan.log); // (it outlives LYNX)
+    if (pid > 0)
+        for (int i = 0; i < 100; ++i) // LYNX quits next: only when the script really waits for it (2 s, the message thread)
+        {
+            if (scriptWaits (plan.log, from, plan.pid))
+                return true;
+            juce::Thread::sleep (20);
+        }
+    if (pid > 0)
     {
-        error = "can't start /bin/sh";
-        return false;
+        ::kill (-pid, SIGKILL); // (its own group: it must not swap later, when the user quits)
+        ::waitpid (pid, nullptr, 0);
     }
-    return true;
+    swapResultFile (logFile).deleteFile();
+    error = pid > 0 ? "the update's script did not begin" : "can't start /bin/sh, or can't open " + logFile.getFullPathName();
+    return false;
+   #endif
 }
 } // namespace lynx::macupdate

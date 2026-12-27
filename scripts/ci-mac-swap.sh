@@ -1,0 +1,86 @@
+#!/bin/bash
+# The macOS in-place update on a real Mac (issue #441, round 193d): this checkout's swap script (src/core/MacUpdateSwap.h) and
+# the way LYNX starts it (src/platform/DetachedProcess.h), the real /usr/bin/open and the packaged app as the new version.
+# The old version is a stand-in: a bundle with LYNX's name and identifier whose program does what LYNX does at "Restart now":
+# it writes the script, starts it, waits for its first line, and ends. It is opened the way the Finder opens an app. Once without
+# and once with a project (a path with a space, a quote and an umlaut). (0.1.35's fault did not show with a stand-in that wrote the
+# script itself: LYNX had written it with Windows' line ends. Both use writeSwapScript now.)
+# tests/Issues190xmUiTests.inc runs the same script on Linux with stand-ins.
+#
+#   scripts/ci-mac-swap.sh <the dmg, or a LYNX.app> <folder for the logs>        green: "macswap=OK"
+#
+# Needs a Mac with a logged-in session (GitHub's have one). Ends only the LYNX processes of its own test folder.
+# <name>.ps in the log folder: every 0.1 s, the processes of the stand-in's group and the script.
+set -u
+src=$1; mkdir -p "$2"; out=$(cd "$2" && pwd); repo=$(cd "$(dirname "$0")/.." && pwd)
+W=$(mktemp -d "${RUNNER_TEMP:-/tmp}/macswap.XXXXXX") || exit 2
+W=$(cd "$W" && pwd -P)
+if [ -d "$src" ]; then ditto "$src" "$W/new.app"; else
+  mkdir "$W/dmg" && hdiutil attach -nobrowse -readonly -mountpoint "$W/dmg" "$src" >/dev/null || { echo "macswap=FAIL the dmg does not open"; exit 1; }
+  ditto "$W/dmg/LYNX.app" "$W/new.app"; hdiutil detach "$W/dmg" >/dev/null
+fi
+cat > "$W/old.cpp" <<'CPP'
+// <target> <project> <log> <result> <script>
+#include "core/MacUpdateSwap.h"
+#include "platform/DetachedProcess.h"
+#include <cstdio>
+int main (int, char** v)
+{
+    ::sleep (3);
+    lynx::macupdate::SwapPlan p;
+    p.pid = (std::uint32_t) ::getpid();
+    p.target = v[1]; p.staged = lynx::macupdate::stagedPathFor (p.target); p.project = v[2]; p.log = v[3]; p.result = v[4];
+    if (! lynx::macupdate::writeSwapScript (v[5], p)) return 1;
+    if (auto* f = std::fopen (v[4], "w")) { std::fprintf (f, "%s\n", lynx::macupdate::swapNotBegun); std::fclose (f); }
+    if (lynx::platform::startDetached ({ "/bin/sh", v[5] }, p.log) < 0) return 1;
+    for (int i = 0; i < 100; ++i)
+    {
+        if (lynx::macupdate::scriptWaits (p.log, 0, p.pid)) return 0;
+        ::usleep (20000);
+    }
+    return 2; // (LYNX would stay open)
+}
+CPP
+old="$W/old.app"; mkdir -p "$old/Contents/MacOS"
+c++ -std=c++20 -I"$repo/src" -o "$old/Contents/MacOS/LYNX" "$W/old.cpp" || { echo "macswap=FAIL the stand-in does not compile"; exit 1; }
+cat > "$old/Contents/Info.plist" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>LYNX</string><key>CFBundleIdentifier</key><string>com.ka1-s.lynx</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.0.1</string></dict></plist>
+XML
+codesign --force --sign - "$old" 2>/dev/null
+
+pids() { ps -axwwo pid=,command= | while read -r p c; do case "$c" in "$T/Contents/MacOS/LYNX"*) echo "$p";; esac; done; }
+end() { local p; for p in $(pids); do kill -9 "$p" 2>/dev/null; done; sleep 1; }
+bad=0
+one() { # <name> <project or "">
+  local name=$1 project=$2 pid new k watcher log="$out/$1.log" result="$out/$1.result" sh="$out/$1.sh"
+  T="$W/$name app/LYNX.app"; mkdir -p "$W/$name app"
+  ditto "$old" "$T"; ditto "$W/new.app" "$T.update"
+  rm -f "$log" "$result"
+  echo "== $name"
+  /usr/bin/open -n "$T" --args "$T" "$project" "$log" "$result" "$sh"; echo "  open for the old one: $?"
+  for k in $(seq 50); do pid=$(pids | head -1); [ -n "$pid" ] && break; sleep 0.1; done
+  if [ -z "$pid" ]; then echo "  FAIL the stand-in does not start"; bad=1; return; fi
+  ( for k in $(seq 100); do echo "-- $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"
+      ps -axwwo pid=,ppid=,pgid=,stat=,command= | awk -v g="$pid" -v s="$sh" '($3 == g || index($0, s)) && !/awk/'; sleep 0.1; done > "$out/$name.ps" ) & watcher=$!
+  for k in $(seq 90); do
+    if [ -n "$(pids)" ] && [ "$(pids | head -1)" != "$pid" ] && grep -q 'LYNX runs' "$log" 2>/dev/null; then break; fi
+    sleep 1
+  done
+  wait "$watcher"
+  sed 's/^/  | /' "$log" 2>/dev/null
+  new=$(pids); ps -axwwo pid=,command= | grep -F "$T/" | grep -v grep | sed 's/^/  /'
+  if cmp -s "$T/Contents/Info.plist" "$W/new.app/Contents/Info.plist" && [ ! -e "$T.update" ]; then echo "  ok   the new app is in place"; else echo "  FAIL the new app is not in place"; bad=1; fi
+  if [ -n "$new" ] && [ "$new" != "$pid" ]; then echo "  ok   LYNX is back (process $(echo $new))"; else echo "  FAIL LYNX is not back"; bad=1; fi
+  if [ -e "$result" ]; then echo "  FAIL it left a message: $(cat "$result")"; bad=1; fi
+  if grep -q 'try 1: exit code 0' "$log" && ! grep -q 'try 2' "$log"; then echo "  the first open did it"; else echo "::warning::macswap $name: the first open did not bring LYNX back"; fi
+  screencapture -x "$out/$name.png" 2>/dev/null || true
+  end
+}
+one plain ""
+printf '{}' > "$W/My 'song' ü.lynx"
+one project "$W/My 'song' ü.lynx"
+rm -rf "${W:?}"
+if [ $bad = 0 ]; then echo "macswap=OK"; else echo "macswap=FAIL"; fi
+exit $bad

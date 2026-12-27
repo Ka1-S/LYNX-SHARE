@@ -26,7 +26,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "core/MacUpdateSwap.h" // (issue #441)
 #include "core/UpdateCheck.h"
+#include "ui/Notices.h" // (issue #441)
 
 namespace lynx::updater
 {
@@ -92,6 +94,8 @@ void shutdown();            // stops a check or download in flight, closes the F
 
 // After an update by the installer: the helper's result (a notice when it failed) and the temporary files go.
 void afterStart();
+// Issue #441 (round 193d): the card a start shows after a macOS update that went wrong (no detail: nothing to say)
+ui::Notice macSwapNotice (const macupdate::SwapResult& result, const juce::File& logFile);
 
 // `LYNX.exe --apply-update <setup.exe> <install folder> <pid> [project]` (Windows; a copy of LYNX.exe in the temp
 // folder): waits for process <pid> to end, runs the installer silently into the folder, starts LYNX again. True when
