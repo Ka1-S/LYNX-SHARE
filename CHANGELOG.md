@@ -121,7 +121,7 @@ The short version of each release. The full notes, with measurements, known issu
   LYNX SHARE now uses its own font then.
 - On Linux, names of files, tracks and presets in Korean, Japanese or Chinese now show in every interface language, also
   when no installed font has their everyday characters.
-- Fixed (Linux): a rare crash that was possible when quitting, or when LYNX SHARE drew text in two places at once.
+- Fixed (Linux): a crash was possible when LYNX SHARE drew text in two places at once.
 - Opening a damaged project or preset is safer: settings far out of range in the saved state of 24 plug-in readers, a
   .flp's echo delay and an LMMS project are now limited instead of overflowing. Intact projects read and sound exactly
   as before.
