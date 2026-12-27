@@ -111,7 +111,7 @@ public:
             r.removeFromTop (3);
             g.setColour (textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (notice.detail, r.removeFromTop (textHeight (notice.detail, g.getCurrentFont())), juce::Justification::topLeft, 3, 1.0f);
+            g.drawFittedText (notice.detail, r.removeFromTop (textHeight (notice.detail, g.getCurrentFont())), juce::Justification::topLeft, 8, 1.0f); // (issue #441: 8 lines, a folder's path in it)
         }
     }
 
