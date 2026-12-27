@@ -5939,7 +5939,7 @@ public:
                     std::remove (waited->c_str());
                     lynx::crashguard::delaySessionFileForTest (mode == "slowdisk" ? 10 : 60000);
                     lynx::crashguard::watchDisplayConnection ([] {
-                        if (auto* out = std::fopen (waited->c_str(), "w"))
+                        if (auto* out = lynx::upath::openFile (*waited, "w"))
                         {
                             std::fprintf (out, "%d", lynx::crashguard::exitWaitForTest());
                             std::fclose (out);
