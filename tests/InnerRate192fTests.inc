@@ -274,3 +274,76 @@ TEST (inner192f_allocates_nothing_on_the_audio_thread)
         CHECK (rt95::allocs.load() == 0);
     }
 }
+
+// Switched off, an effect at an inner rate leaves the delay compensation like every other effect with latency (FL's rule,
+// round 190qh); the audio keeps on without a step, and with the slot off it is what the same song without the slot gives.
+TEST (inner192f_switching_the_slot_while_it_plays_does_not_jump)
+{
+    using namespace lynx;
+    namespace qh = mixerqol190qh;
+    for (const double rate : { 352800.0, 384000.0 })
+        for (const auto kind : { EffectKind::spreader, EffectKind::luxeVerb })
+        {
+            auto factories = qh::factories();
+            factories.samples = [rate] (const std::string&) {
+                auto d = std::make_shared<SampleData>();
+                d->sampleRate = rate;
+                d->left = qh::sine ((int) rate, 100.0, rate, 0.4f);
+                return std::shared_ptr<const SampleData> (d);
+            };
+            auto song = [&] (bool with, bool enabled) {
+                Song s;
+                s.mixer = Song::defaultMixer (2);
+                s.channels = { qh::sampler ("sine", 1), qh::sampler ("sine", 2) };
+                if (with)
+                {
+                    auto slot = makeEffectSlot (kind);
+                    slot.mix = 0.0002f; // (the converter's own dry sound: with it on or off only the delay differs)
+                    slot.enabled = enabled;
+                    s.mixer[1].effects.push_back (slot);
+                }
+                s.patterns.emplace_back();
+                uids::normalize (s);
+                return s;
+            };
+            auto play = [&] (bool with, std::vector<int>& latencies) {
+                std::vector<std::unique_ptr<const RackState>> states;
+                states.push_back (RackState::build (song (with, true), nullptr, rate, factories));
+                auto renderer = std::make_unique<RackRenderer>();
+                renderer->prepare (rate, 512);
+                std::vector<float> out, l (512), r (512);
+                for (int part = 0; part < 3; ++part) // on, off, on
+                {
+                    if (part > 0)
+                        states.push_back (RackState::build (song (with, part == 2), states.back().get(), rate, factories));
+                    latencies.push_back (states.back()->pdc.total);
+                    LiveEventQueue live;
+                    for (int c = 0; c < 2 && part == 0; ++c)
+                    {
+                        NoteEvent on;
+                        on.channel = c, on.key = 60, on.velocity = 1.0f;
+                        live.push (on);
+                    }
+                    for (int b = 0; b < 100; ++b)
+                    {
+                        renderer->process (states.back().get(), false, 0.0, 512, l.data(), r.data(), b == 0 ? &live : nullptr);
+                        out.insert (out.end(), l.begin(), l.end());
+                    }
+                }
+                return out;
+            };
+            std::vector<int> late, none;
+            const auto out = play (true, late), plain = play (false, none);
+            const std::size_t part = 100 * 512, settled = 20000;
+            CHECK (late[0] >= innerrate::latencyOf (1) && late[1] == 0 && late[2] == late[0] && none[0] == 0);
+            float peak = 0.0f;
+            for (auto i = settled; i < part; ++i)
+                peak = std::max (peak, std::abs (out[i]));
+            const auto natural = qh::maxStep (out, settled, part), fade = (float) switchFadeSamples (rate);
+            const auto step = qh::maxStep (out, part - 1, out.size()), bound = natural + 2.0f * peak / fade * 1.05f + 1.0e-4f;
+            std::printf ("  %.1f kHz, %s: %d samples late, largest step %.6f, bound %.6f (steady %.6f, peak %.3f)\n", rate / 1000.0, effectInfo (kind).name, late[0], step, bound, natural, peak);
+            CHECK (peak > 0.1f && step <= bound);
+            // off, once the switch is over: the song without the slot, bit for bit
+            CHECK (std::equal (out.begin() + (std::ptrdiff_t) (part + settled), out.begin() + (std::ptrdiff_t) (2 * part), plain.begin() + (std::ptrdiff_t) (part + settled)));
+        }
+}
