@@ -85,7 +85,7 @@ public:
     {
         applySizeHints (c);
         if (resized && c.isVisible())
-            watchAWhile(); // (round 192a: the image is made again for the new size, and the limits are gone with it)
+            watchAWhile(); // (round 192a: a paint after the resize could send the place again, without the limits; since JUCE fix 663 only the first one)
     }
     void componentVisibilityChanged (juce::Component& c) override
     {

@@ -698,6 +698,18 @@
 #    - juce_LV2PluginFormat.cpp: the first size a view asked for was kept divided by the UI scale and read as pixels later, so
 #      the view was first told two thirds of its size at 150 %. (Linux / BSD only here: not looked at on the other systems.)
 
+# 663. (round 192a) Linux / BSD only, juce_gui_basics/native/juce_Windowing_linux.cpp: a window that painted nothing for 3 s gives
+#    its picture back, and with the next paint JUCE sent the window's place and size to X again, which it needs only right after
+#    the window is made (JUCE's own comment there). Each time the window's size limits went with it (setBounds writes the size
+#    hints without them), and LYNX writes them again only after a move, a resize or when the window is shown
+#    (src/ui/WindowHints.cpp): a window of one size could be resized after a short rest, and the others lost their least size.
+#    A window's place is sent by its first paint after it is shown only. LYNX_FIX663=0 turns it off (A/B). JUCE sends it since
+#    2c2c21ebc9 ("Linux: Fix sporadic positioning error after window creation", May 2022): a new window told some default place
+#    until it was sent its own, and the next ConfigureNotify would have put that in. "Only right after peer creation, when the
+#    image is null", says its comment; that a resting window gives its picture back was not thought of. The other half, a call that
+#    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
+#    call", June 2026): with a JUCE that has it, see whether this fix can go.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -970,6 +982,16 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a size asked for is not undone by the first paint (fix 640): the members" "LYNX patch (round 191o, fix 640): the last size"
             "    bool inConfigureNotifyHandler = false;|NL|"
             "    bool inConfigureNotifyHandler = false;|NL|    // LYNX patch (round 191o, fix 640): the last size asked of the window manager and the sizes before it (5 s at most;|NL|    // LYNX_FIX640=0: off)|NL|    std::pair<int, int> lynxAskedSize;|NL|    std::vector<std::pair<int, int>> lynxOlderSizes;|NL|    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    bool lynxSizeStillOpen() const|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX640\", {}) == \"0\";|NL|        return ! off && lynxSizeOpen && Time::getMillisecondCounter() - lynxAskedAt < 5000;|NL|    }|NL|")
+        # --- fix 663 (round 192a): see 663. above
+        lynx_juce_fix("a window at rest keeps its size limits (fix 663): the first paint only" "LYNX patch (round 192a, fix 663): once"
+            "                        if (! peer.lynxSizeStillOpen())|NL|                            peer.forceSetBounds (detail::ScalingHelpers"
+            "                        // LYNX patch (round 192a, fix 663): once after the window is shown, not each time a window at rest paints again|NL|                        static const bool lynxFix663 = SystemStats::getEnvironmentVariable (\"LYNX_FIX663\", {}) != \"0\";|NL|                        const auto lynxPlaced = std::exchange (peer.lynxPlacedByPaint, true); // (counted also when the window manager still owes its answer: fix 640 sends no size then)|NL|                        if (! peer.lynxSizeStillOpen() && ! (lynxPlaced && lynxFix663))|NL|                            peer.forceSetBounds (detail::ScalingHelpers")
+        lynx_juce_fix("a window at rest keeps its size limits (fix 663): shown again" "LYNX patch (round 192a, fix 663): shown"
+            "    void setVisible (bool shouldBeVisible) override|NL|    {|NL|"
+            "    void setVisible (bool shouldBeVisible) override|NL|    {|NL|        lynxPlacedByPaint = lynxPlacedByPaint && ! shouldBeVisible; // LYNX patch (round 192a, fix 663): shown again, placed again|NL|")
+        lynx_juce_fix("a window at rest keeps its size limits (fix 663): the member" "LYNX patch (round 192a, fix 663): whether"
+            "    bool inConfigureNotifyHandler = false;|NL|"
+            "    bool inConfigureNotifyHandler = false;|NL|    bool lynxPlacedByPaint = false; // LYNX patch (round 192a, fix 663): whether a paint has sent the window's place since it was shown|NL|")
     elseif(file MATCHES "juce_Displays.cpp$")
         lynx_juce_fix("monitors that touch no other" "LYNX patch (issue #45): a monitor that touches"
             "        // All of the nodes should have a parent|NL|        jassert (node.parent != nullptr);|NL|"
