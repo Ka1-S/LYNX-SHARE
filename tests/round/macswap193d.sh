@@ -61,6 +61,10 @@ left() { # <name> <app> <identifier> <version> <pending note 0/1> <gone | stays>
     [[ -d "$dir/a b/LYNX.app.old" && -f "$dir/a b/LYNX.app/Contents/MacOS/LYNX" ]] || bad "left-$1: something else went too"
     rm -f "$dir/a b/LYNX.app/Contents/MacOS/LYNX"
 }
+# the script as LYNX itself writes it to the disk: no carriage return in it (0.1.35's had one at every line end)
+mkdir -p "$OUT/written/home"
+HOME="$OUT/written/home" LYNX_PROFILE_DIR="$OUT/written/profile" timeout 120 "$APP" --macswap193dtest "$OUT/written/report.txt" > "$OUT/written/app.log" 2>&1
+cat "$OUT/written/report.txt"; tr -d '\r' < "$OUT/written/report.txt" | grep -qx 'macswap193d=OK' || bad "the script LYNX writes"
 one notswapped "$APP" "not-swapped the installed app could not be moved" "The update could not be installed (the installed app could not be moved). This version of LYNX SHARE is still installed"
 one notbegun "$APP" "not-swapped the update did not begin after LYNX closed" "The update could not be installed (the update did not begin after LYNX closed)"
 one notstarted "$APP" "not-started LYNX did not start" "is installed, but it did not open again by itself after the update"
