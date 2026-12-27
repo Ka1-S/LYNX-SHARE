@@ -1951,7 +1951,12 @@ void ysfx_lynx_stop_gfx(ysfx_t *fx, bool stop)
 
 bool ysfx_lynx_gfx_reads_keys(ysfx_t *fx)
 {
+#if !defined(YSFX_NO_GFX)
     return fx->gfx.lynx_reads_keys.load(std::memory_order_relaxed);
+#else
+    (void)fx;
+    return false;
+#endif
 }
 
 void ysfx_lynx_set_path_filter(ysfx_lynx_path_filter_t *filter)
