@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <random>
 #include <set>
 #include <sstream>
 #include <thread>
@@ -49,15 +51,32 @@ std::string readFile (const fs::path& file)
     return out.str();
 }
 
+// Round 192b: whole or not at all. The text goes beside the file and takes its place in one step: a file emptied and then
+// filled was left empty by a LYNX killed in between, or by a full disk (the failed write counted as done)
+constexpr const char* partExtension = ".lynxpart";
 bool writeFile (const fs::path& file, const std::string& text)
 {
     std::error_code ec;
     fs::create_directories (file.parent_path(), ec);
-    std::ofstream out (file, std::ios::binary | std::ios::trunc);
-    if (const auto& test = inWriteForTest())
-        test();
-    out.write (text.data(), (std::streamsize) text.size());
-    return (bool) out;
+    const auto part = file.parent_path() / ("." + std::to_string (std::random_device() ()) + partExtension); // (another LYNX window may write the same one)
+    bool ok = false;
+    {
+        std::ofstream out (part, std::ios::binary | std::ios::trunc);
+        if (const auto& test = inWriteForTest())
+            test();
+        out.write (text.data(), (std::streamsize) text.size());
+        out.close();
+        ok = (bool) out;
+    }
+    for (int i = 0; ok && i < 5; ++i) // (Windows: another program may read the old one for a moment)
+    {
+        fs::rename (part, file, ec);
+        if (! ec)
+            return true;
+        std::this_thread::sleep_for (std::chrono::milliseconds (20));
+    }
+    fs::remove (part, ec);
+    return false;
 }
 
 // the folder of a user path, each level as a safe name
@@ -109,6 +128,7 @@ struct Tree
     std::map<std::string, Found> entries; // by key; the first path (A-Z) of a plugin filed twice
     std::vector<Found> others;            // the later copies
     std::set<std::string> dirs;           // the user folder paths on disk
+    std::vector<Found> empty;             // entry files with nothing in them (a write that was cut off): see fillEmptyEntries
 };
 
 // entry files already read: path → (time, size, what it says)
@@ -161,18 +181,28 @@ Tree readKind (const std::string& root, bool instruments)
         }
         else if (isEntryFile (it->path()))
             files.push_back ({ rel, it->path() });
+        else if (it->path().extension() == partExtension) // (a write cut off long ago; not one that another window makes now)
+            if (const auto time = fs::last_write_time (it->path(), e2); ! e2 && time < fs::file_time_type::clock::now() - std::chrono::hours (1))
+                fs::remove (it->path(), e2);
     }
     std::sort (files.begin(), files.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
     for (const auto& [rel, path] : files)
     {
         Found f;
-        if (! readEntry (path, f.entry) || f.entry.instrument != instruments)
+        const auto read = readEntry (path, f.entry);
+        if (read && f.entry.instrument != instruments)
             continue;
         f.path = path;
         f.stem = utf8 (path.stem());
         const auto slash = rel.rfind ('/');
         f.folder = slash == std::string::npos ? std::string() : plugincatalog::cleanFolder (rel.substr (0, slash));
-        if (tree.entries.count (f.entry.key))
+        if (! read)
+        {
+            // (nothing, or zeros: what a power cut leaves of a file)
+            if (const auto text = readFile (path); text.find_first_not_of ('\0') == std::string::npos)
+                tree.empty.push_back (std::move (f));
+        }
+        else if (tree.entries.count (f.entry.key))
             tree.others.push_back (std::move (f));
         else
             tree.entries.emplace (f.entry.key, std::move (f));
@@ -525,13 +555,14 @@ Report applyImpl (const std::string& root, const std::vector<Plugin>& plugins, c
                     e.file = stem;
                 }
                 const auto target = dir / u8path (stem + entryExtension);
-                fs::rename (f.path, target, ec);
+                if (stem == f.stem)
+                    fs::rename (f.path, target, ec);
+                else if (writeFile (target, formatEntry (e))) // (the old one goes when the new one is there)
+                    fs::remove (f.path, ec);
+                else
+                    continue;
                 if (! ec)
-                {
-                    if (stem != f.stem)
-                        writeFile (target, formatEntry (e));
                     ++r.moved;
-                }
             }
         }
         for (const auto& folder : set)
@@ -743,6 +774,47 @@ void finishInstalledWrites()
     installedWriter().wait();
 }
 
+namespace
+{
+// Round 192b: an entry file with nothing in it is not an entry the user deleted: an earlier LYNX was killed in the middle of
+// writing it, or the disk was full. Read as deleted, it hid a built-in plugin for good and took one of the user's out of its
+// folder. Its file name says whose it is, by the name the user gave (LYNX keeps those in its settings) or the plugin's own;
+// among several of one name, the one that was in this folder. Unclear: left alone.
+void fillEmptyEntries (const Tree& tree, const std::vector<Plugin>& plugins, const State& state, bool instruments)
+{
+    std::set<std::string> filled;
+    for (const auto& f : tree.empty)
+    {
+        struct Match
+        {
+            const Plugin* plugin;
+            std::string shown;
+        };
+        std::vector<Match> matches;
+        const auto named = [&f] (const std::string& name, const std::string& format) {
+            const auto file = safeFileName (name);
+            return f.stem == file || f.stem == safeFileName (file + " (" + format + ")");
+        };
+        for (const auto& p : plugins)
+            if (p.instrument == instruments && ! tree.entries.count (p.key) && ! filled.count (p.key))
+            {
+                const auto given = state.names.find (p.key);
+                if (given != state.names.end() && named (given->second, p.format))
+                    matches.push_back ({ &p, given->second });
+                else if (named (p.name, p.format))
+                    matches.push_back ({ &p, {} });
+            }
+        if (matches.size() > 1)
+            std::erase_if (matches, [&] (const Match& m) {
+                const auto of = state.folders.of.find (m.plugin->key);
+                return of == state.folders.of.end() || of->second != f.folder;
+            });
+        if (matches.size() == 1 && writeFile (f.path, formatEntry (entryOf (*matches[0].plugin, f.stem, matches[0].shown))))
+            filled.insert (matches[0].plugin->key);
+    }
+}
+} // namespace
+
 Report refresh (const std::string& root, const std::vector<Plugin>& plugins, State& state, bool installedLater)
 {
     Report r;
@@ -758,7 +830,13 @@ Report refresh (const std::string& root, const std::vector<Plugin>& plugins, Sta
     bool indexed = false;
     auto seen = loadIndex (root, indexed);
     const auto before = seen;
-    const auto effects = readKind (root, false), generators = readKind (root, true);
+    auto effects = readKind (root, false), generators = readKind (root, true);
+    for (const bool instruments : { false, true })
+        if (auto& tree = instruments ? generators : effects; ! tree.empty.empty())
+        {
+            fillEmptyEntries (tree, plugins, state, instruments);
+            tree = readKind (root, instruments);
+        }
     if (! indexed && effects.entries.empty() && generators.entries.empty())
     {
         // the first time: the tree from what LYNX kept in its settings

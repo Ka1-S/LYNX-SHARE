@@ -911,6 +911,7 @@ juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder()
     for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt"))
     {
         const auto text = file.loadFileAsString();
+        const auto modified = file.getLastModificationTime(); // (round 192b: read while the file is there; after deleteFile it was 0 for all, and the first one found was told)
         juce::StringPairArray values;
         juce::StringArray steps;
         for (const auto& line : juce::StringArray::fromLines (text))
@@ -931,7 +932,7 @@ juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder()
         lynx::sessioncounter::noteUncleanSession (pid, lynx::crashreporter::parseSession (text).kind(), file.getLastModificationTime().toMilliseconds());
         file.deleteFile();
 
-        if (const auto modified = file.getLastModificationTime(); lastStep.isEmpty() || modified > newest)
+        if (lastStep.isEmpty() || modified > newest)
         {
             newest = modified;
             lastStep = steps.isEmpty() ? juce::String ("start-up") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);

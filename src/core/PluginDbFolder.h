@@ -31,6 +31,7 @@
 //   - A scanned plugin gets one only where the user files it (as before: unfiled ones are listed under Plugin ›).
 //   - Deleting an entry takes the plugin out of the menus' folders and the picker (FL does the same; it stays in
 //     Installed, in the Browser's lists and in the Plugin manager). Copying its Installed entry back restores it.
+//     An entry file with nothing in it is no deleted one (a write that was cut off): it is written again (round 192b).
 //   - Entries of plugins that are not installed any more are left alone (FL keeps them too); they come back with the plugin.
 //   - The same plugin in two folders: the first path (A-Z) counts (the model holds one folder per plugin).
 // No JUCE here (tests/PluginDb190baTests.inc). One thread at a time (round 192b: the app calls it on
