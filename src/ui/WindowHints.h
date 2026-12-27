@@ -82,5 +82,7 @@ bool startMapSpyForTest();
 // (checks, #487) false: the window manager didn't say the frame of LYNX's last window before it was shown (GNOME); and that frame
 bool frameAnnouncedForTest();
 juce::String frameNoteForTest();
+// (checks, #582) the title bar taken away or given back from outside, as the Cinnamon extension "Cinnamon Maximus" does
+void setTitleBarForTest (juce::Component& window, bool shown);
 std::vector<MapSeen> stopMapSpyForTest();
 } // namespace lynx::windowhints
