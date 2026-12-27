@@ -1368,7 +1368,7 @@ public:
             for (auto& v : voices)
                 v.active = false;
             lastFont = font;
-            lastSwitch = font != nullptr ? font->switchDefault : -1; // (an SFZ's sw_default)
+            switchPressedAt.fill (0), switchClock = 0; // (an SFZ's key switch ranges start at their sw_default)
             seqCounters.fill (0);
         }
         if (settings.update())
@@ -1588,7 +1588,7 @@ private:
         const auto drums = mode == 2 || (mode == 0 && preset.bank == 128);
         noteVelocity[(std::size_t) std::clamp (key, 0, 127)] = (std::uint8_t) vel;
         if (font.switchKeys[(std::size_t) transposed]) // an SFZ key switch: some region's sw_last (issue #586)
-            lastSwitch = transposed;
+            switchPressedAt[(std::size_t) transposed] = ++switchClock;
         const auto random = nextRandom(); // one per note: SFZ's lorand / hirand
 
         // exclusive classes of this note's regions stop the voices of the same preset with that class
@@ -1645,13 +1645,28 @@ private:
         return rng;
     }
 
+    // An SFZ key switch range's last switch: the switch within it pressed last, else its sw_default (issue #586)
+    int lastSwitchOf (int range) const noexcept
+    {
+        const auto* font = lastFont;
+        if (font == nullptr || range < 0 || range >= (int) font->switchRanges.size())
+            return -1;
+        const auto& r = font->switchRanges[(std::size_t) range];
+        int last = r.initial;
+        std::uint32_t when = 0;
+        for (const auto key : r.keys)
+            if (switchPressedAt[key] > when)
+                when = switchPressedAt[key], last = key;
+        return last;
+    }
+
     // Whether an SFZ region that matches the key and velocity plays now: its trigger, key switch, random range and
     // round robin (the counter only moves for the notes that reach it, as sfizz does).
     bool sfzRegionPlays (const Region& r, std::size_t index, std::uint32_t random, bool atRelease) noexcept
     {
         if (r.releaseTrigger != atRelease)
             return false;
-        if (r.switchLast >= 0 && r.switchLast != lastSwitch)
+        if (r.switchLast >= 0 && r.switchLast != lastSwitchOf (r.switchRange))
             return false;
         const auto x = (float) (random >> 8) * (1.0f / 16777216.0f);
         if (x < r.loRand || (x >= r.hiRand && r.hiRand < 1.0f))
@@ -2165,7 +2180,8 @@ private:
     std::array<Voice, maxVoices> voices {};
     std::uint64_t clock = 0;
     // SFZ state: the last key switch, round-robin counters (per region), the velocity each key was played with
-    int lastSwitch = -1; // (set with the font)
+    std::array<std::uint32_t, 128> switchPressedAt {}; // (when each SFZ key switch was pressed last: switchClock; 0 never)
+    std::uint32_t switchClock = 0;
     std::array<std::uint32_t, 4096> seqCounters {};
     std::array<std::uint8_t, 128> noteVelocity {};
     std::uint32_t rng = 0x9E3779B9u;

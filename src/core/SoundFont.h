@@ -110,7 +110,8 @@ struct Region
     int group = 0, offBy = 0;      // group / off_by: starting a region of group G stops the voices whose off_by is G
     int seqLength = 1, seqPosition = 1; // round robin: plays on the seqPosition-th of every seqLength matching notes
     float loRand = 0, hiRand = 1;  // random: plays when the note's random number is in [loRand, hiRand)
-    int switchLast = -1;           // sw_last: plays only while that key switch is the last one pressed
+    int switchLast = -1;           // sw_last: plays only while that key switch is the last one pressed in its range
+    int switchRange = 0;           // ... which range: Font::switchRanges
     float ampVelTrack = 1.0f;      // amp_veltrack (0…1): gain = 1 − t + t · (velocity / 127)²
     bool hasFilVelTrack = false;   // fil_veltrack is given: it says how the velocity moves the cut-off, not SF2's default
     float filVelTrack = 0;         // fil_veltrack: cents at full velocity (issue #586)
@@ -126,11 +127,20 @@ struct Preset
 struct Font
 {
     std::string path, name; // name: the file's INAM (or the file name)
-    // An SFZ's key switches (issue #586), as sfizz plays them: one last switch for the whole file, which starts as the file's
-    // last sw_default (−1: none until one is pressed). Only a key that is some region's sw_last switches it; every other key,
-    // also one inside the file's sw_lokey / sw_hikey, is a note.
+    // An SFZ's key switches (issue #586), as the format reads sw_last: the last key pressed within the region's own
+    // sw_lokey..sw_hikey (none named: 0..127, the same as naming 0..127). Every range the file declares keeps its own last
+    // switch, which starts as the first sw_default of its regions, else the file's first sw_default if that lies in the
+    // range, else none until one is pressed. The FIRST, not the last as sfizz has it: 0.1.35.1 started its one switch at
+    // the file's first sw_default, and a file that names several must start as it did there. Only a key that is some region's sw_last (`switchKeys`) moves the ranges it
+    // lies in. Every other key, also one inside a range, is a note: unlike the format's text, which makes every key of the
+    // range a switch, and like sfizz; METAL-GTX names 4..108 and plays its notes in between.
+    struct SwitchRange
+    {
+        int lo = 0, hi = 127, initial = -1;
+        std::vector<std::uint8_t> keys; // the switchKeys within lo..hi
+    };
     std::array<bool, 128> switchKeys {};
-    int switchDefault = -1;
+    std::vector<SwitchRange> switchRanges;
     std::vector<Preset> presets; // sorted by bank, then program
     std::vector<std::int16_t> samples; // all samples, mono, plus 8 frames of silence at the end (interpolation)
 

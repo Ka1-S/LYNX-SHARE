@@ -492,17 +492,42 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
                                          "seq_length", "seq_position", "lorand", "hirand", "trigger", "sw_lokey", "sw_hikey", "sw_last", "sw_default", "delay" };
     std::map<std::string, bool> counted;
 
-    // Key switches (issue #586), as sfizz plays them: ONE last switch for the whole file. Every sw_last of a region that has a
-    // sound (a sample that loads, or a generated one: a "mute" switches too) is a switch, inside its group's sw_lokey /
-    // sw_hikey or not; every other key, also one inside such a range, is a note. The switch starts as the file's last
-    // sw_default.
+    // Key switches (issue #586): every sw_lokey..sw_hikey the file declares (none: 0..127; one end missing: the keyboard's
+    // end) is a range with its own last switch, started as the first sw_default of its regions (else the file's first, if it
+    // lies in the range). Every sw_last of a region that has a sound (a sample that loads, or a generated one: a "mute"
+    // switches too) is a switch, for every range it lies in.
     const auto noteOf = [] (const ParsedRegion& pr, const char* opcode, int fallback) {
         const auto n = noteNumber (pr.get (opcode));
         return n < 0 ? fallback : n + toInt (pr.get ("__note_offset", "0"), 0) + 12 * toInt (pr.get ("__octave_offset", "0"), 0);
     };
+    const auto rangeOf = [&noteOf] (const ParsedRegion& pr) {
+        const auto lo = noteOf (pr, "sw_lokey", -1), hi = noteOf (pr, "sw_hikey", -1);
+        const auto from = std::clamp (lo, 0, 127);
+        return std::make_pair (from, hi < 0 ? 127 : std::clamp (hi, from, 127));
+    };
+    std::map<std::pair<int, int>, int> firstDefaultOf; // (a range's first sw_default, from every region of the file)
+    int fileDefault = -1;
     for (const auto& pr : parsed.regions)
         if (const auto d = noteOf (pr, "sw_default", -1); d >= 0 && d <= 127)
-            font->switchDefault = d;
+        {
+            firstDefaultOf.emplace (rangeOf (pr), d);
+            if (fileDefault < 0)
+                fileDefault = d;
+        }
+    std::map<std::pair<int, int>, int> rangeIndex;
+    const auto switchRangeOf = [&] (const ParsedRegion& pr) {
+        const auto range = rangeOf (pr);
+        const auto [at, fresh] = rangeIndex.emplace (range, (int) font->switchRanges.size());
+        if (fresh)
+        {
+            sf::Font::SwitchRange r;
+            r.lo = range.first, r.hi = range.second;
+            const auto own = firstDefaultOf.find (range);
+            r.initial = own != firstDefaultOf.end() ? own->second : fileDefault >= r.lo && fileDefault <= r.hi ? fileDefault : -1;
+            font->switchRanges.push_back (std::move (r));
+        }
+        return at->second;
+    };
     const auto countSwitch = [&font] (int last) {
         if (last >= 0 && last <= 127)
             font->switchKeys[(std::size_t) last] = true;
@@ -536,6 +561,7 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
         if (! sample.ok)
             continue;
         countSwitch (switchLast);
+        const auto switchRange = switchLast >= 0 ? switchRangeOf (pr) : 0;
 
         sf::Region r;
         r.sfz = true;
@@ -629,7 +655,7 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
         r.seqPosition = std::clamp (wholeOf (num ("seq_position", 1)), 1, r.seqLength);
         r.loRand = num ("lorand", 0), r.hiRand = num ("hirand", 1);
         r.releaseTrigger = lower (pr.get ("trigger", "attack")) == "release";
-        r.switchLast = switchLast;
+        r.switchLast = switchLast, r.switchRange = switchRange;
 
         // one region per channel of the sample (a stereo file: left and right, panned like an SF2 stereo pair, 3 dB
         // down so the pair plays at the file's level)
@@ -661,6 +687,10 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             *error = rep.samplesMissing > 0 ? "its samples were not found" : "no playable region";
         return nullptr;
     }
+    for (auto& range : font->switchRanges)
+        for (auto key = range.lo; key <= range.hi; ++key)
+            if (font->switchKeys[(std::size_t) key])
+                range.keys.push_back ((std::uint8_t) key);
     font->presets.push_back (std::move (preset));
     return font;
 }
