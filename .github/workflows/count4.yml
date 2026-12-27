@@ -1,4 +1,4 @@
-# Throw-away branch (round 192e): the first audio block after an edit, 0.1.35.1, main and 1fe3451eaa, counted by callgrind
+# Throw-away branch (round 192e): the first audio block after an edit, 0.1.35.1, main and 7cf37fc1d3, counted by callgrind; the costliest block function by function
 name: Edit cost, counted (throw-away)
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v5
         with: { ref: '03aabe0b1f11054de6f72edf248a11791cf64933', path: src-main }
       - uses: actions/checkout@v5
-        with: { ref: 'dc774e676b455b50c8bd7431c145a0b17211d178', path: src-new }
+        with: { ref: '7cf37fc1d3dbf96f8603cc555a330e26bbf40b98', path: src-new }
       - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build valgrind libc6-dbg && break; sleep 30; done
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: 'ccache-app-ubuntu-24.04-${{ github.sha }}', restore-keys: ccache-app-ubuntu-24.04- }
@@ -36,7 +36,22 @@ jobs:
             g++ -std=gnu++20 -O2 -DNDEBUG $on -Isrc-$v/src t/fb.cpp -Wl,--start-group $(find b-$v -name '*.a') -Wl,--end-group -lpthread -ldl -o fb-$v
             mkdir -p w-$v; valgrind --tool=callgrind --collect-atstart=no --callgrind-out-file=w-$v/cg ./fb-$v > out/run-$v.txt 2>&1 || { tail -20 out/run-$v.txt; exit 1; }
           done
-          python3 t/blocks.py 0.1.35.1=w-0.1.35.1 main=w-main new=w-new | tee out/blocks.txt; ! grep -q FAIL out/blocks.txt
+          python3 t/blocks.py 0.1.35.1=w-0.1.35.1 main=w-main new=w-new | tee out/blocks.txt
+          # (the costliest first block after moving a clip in the spread song, function by function, for each build)
+          for v in 0.1.35.1 main new; do
+            f=$(python3 - "$v" <<'P'
+          import glob, re, sys
+          best = (0, '')
+          for f in glob.glob('w-%s/cg*' % sys.argv[1]):
+              t = open(f, errors='replace').read(); m = re.search(r'^desc: Trigger: Client Request: (.*)$', t, re.M); s = re.search(r'^(?:totals|summary): (\d+)', t, re.M)
+              if m and s and m.group(1).startswith('spread') and 'moved' in m.group(1) and m.group(1).endswith('first block'): best = max(best, (int(s.group(1)), f))
+          print(best[1])
+          P
+            )
+            callgrind_annotate --inclusive=yes --threshold=99.9 "$f" > out/most-$v-incl.txt 2>&1 || true
+            callgrind_annotate --threshold=99.9 "$f" > out/most-$v-self.txt 2>&1 || true
+          done
+          ! grep -q FAIL out/blocks.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: blocks, path: out/ }
