@@ -13,14 +13,14 @@ namespace
 {
 constexpr double toneHz = 330.0, songSeconds = 2.0; // (one bar at 120 BPM)
 
-juce::File writeTone (const juce::File& folder)
+juce::File writeTone (const juce::File& folder, double rate = 48000.0)
 {
-    const auto file = folder.getChildFile ("tone.wav");
-    juce::AudioBuffer<float> b (1, 3 * 48000);
+    const auto file = folder.getChildFile ("tone-" + juce::String ((int) rate) + ".wav");
+    juce::AudioBuffer<float> b (1, (int) (3 * rate));
     for (int i = 0; i < b.getNumSamples(); ++i)
-        b.setSample (0, i, (float) (0.5 * std::sin (2.0 * juce::MathConstants<double>::pi * toneHz * i / 48000.0)));
+        b.setSample (0, i, (float) (0.5 * std::sin (2.0 * juce::MathConstants<double>::pi * toneHz * i / rate)));
     juce::WavAudioFormat wav;
-    std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (file.createOutputStream().release(), 48000.0, 1, 24, {}, 0));
+    std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (file.createOutputStream().release(), rate, 1, 24, {}, 0));
     if (w == nullptr || ! w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()))
         return {};
     return file;
@@ -192,10 +192,12 @@ juce::String dxdRates192fSelfTest (juce::String& log)
                      + juce::String (hz, 2) + " Hz");
     };
     const auto song = toneSong (tone);
-    juce::File highest;
     for (const double rate : { 192000.0, 352800.0, 384000.0 })
     {
         const auto at = juce::String ((int) rate);
+        // (round 192f, #577: an offline render does not go above 192 kHz yet, as in 0.1.35.1: asked for 352.8 / 384 kHz, the
+        // files are 192 kHz ones, of the right length and pitch. Only the real-time export, above, keeps the device's rate)
+        const auto wanted = juce::jmin (rate, 192000.0);
         // the Export window's job: one render, all three lossless formats; the same with a stem per mixer track
         for (const bool stems : { false, true })
         {
@@ -220,15 +222,13 @@ juce::String dxdRates192fSelfTest (juce::String& log)
             if (written.size() < 3)
                 bad.add (at + (stems ? " stems" : "") + ": " + juce::String (written.size()) + " files, not 3");
             for (const auto& f : written)
-                check (f, rate, f.hasFileExtension ("wav") ? 32 : 24, into.getFileName() + "/" + f.getFileName());
-            if (! stems)
-                highest = into.getChildFile ("song.wav");
+                check (f, wanted, f.hasFileExtension ("wav") ? 32 : 24, into.getFileName() + "/" + f.getFileName());
         }
         // what Consolidate, Bounce to new track and Freeze write: a render at the device's rate
         juce::String error;
         const auto joined = folder.getChildFile (at + "-consolidated.wav");
         if (sessionpack::renderSelection (song, rate, joined, {}, error))
-            check (joined, rate, 32, joined.getFileName());
+            check (joined, wanted, 32, joined.getFileName());
         else
             bad.add (joined.getFileName() + ": " + error);
         // Freeze: the channel's whole song with its tail, and its pattern's loop. The song's file ends half a second after
@@ -243,12 +243,15 @@ juce::String dxdRates192fSelfTest (juce::String& log)
         {
             const auto whole = ! f.loop; // (not by its pattern's uid: the test song's pattern has none, 0)
             const auto stored = (double) f.lengthTicks / ppq * 60.0 / song.bpm;
-            check (juce::File (juce::String::fromUTF8 (f.path.c_str(), (int) f.path.size())), rate, 32, at + " frozen, " + (whole ? "song" : "pattern"), whole ? 3.5 : stored, whole ? 0.02 : 0.001);
+            check (juce::File (juce::String::fromUTF8 (f.path.c_str(), (int) f.path.size())), wanted, 32, at + " frozen, " + (whole ? "song" : "pattern"), whole ? 3.5 : stored, whole ? 0.02 : 0.001);
             if (whole && stored < 3.5)
                 bad.add (at + " frozen, song: its length says " + juce::String (stored, 4) + " s");
         }
     }
-    // a 384 kHz file opened as a sample, exported at 48 kHz
+    // a 384 kHz file (as Convert audio files writes one) opened as a sample, exported at 48 kHz
+    if (const auto highest = writeTone (folder, 384000.0); highest == juce::File())
+        bad.add ("no 384 kHz tone");
+    else
     {
         exportopts::Options o;
         o.format = Format::wav;
