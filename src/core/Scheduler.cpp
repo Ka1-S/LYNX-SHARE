@@ -1420,10 +1420,13 @@ int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& 
     for (std::size_t i = 0; i < song.playlist.size(); ++i) // (once per edit that changed audio clips while playing)
     {
         const auto& clip = song.playlist[i];
-        if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size() || at <= (double) clip.start)
+        if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
             continue;
         const auto key = audioClipKey (i);
-        if (at >= (double) clip.end()) // (over: a voice still sounding was cut short behind the play head)
+        // A clip dragged ahead of the play head has no voice there any more; one that used to sound behind the play head
+        // but was moved forward would otherwise play on until its file ended. (At the clip's own start the scheduler
+        // starts it afresh, so an old voice of it must end here as well.)
+        if (at <= (double) clip.start || at >= (double) clip.end()) // (at its end: cut short behind the play head)
         {
             if (sounding (context, clip.channel, key) == 1)
             {
