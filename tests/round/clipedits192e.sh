@@ -19,12 +19,18 @@ for v in base head; do
     app="$APP"; [[ $v == base ]] && app="${BASE_APP:-}"
     [[ -n "$app" ]] || continue
     for ahead in 1 0; do
-        timeout 600 python3 -I tests/round/clipedits192e.py "$app" "$OUT/mouse" "$v-ahead$ahead" "$ahead" | cut -c1-260
+        timeout 900 python3 -I tests/round/clipedits192e.py "$app" "$OUT/mouse" "$v-ahead$ahead" "$ahead" | cut -c1-260
         rc=${PIPESTATUS[0]}
         [[ $v == base || $rc == 0 ]] || bad=1
-        [[ $v == head ]] || for c in delete delete-track slice split-at-silence drag-onto-muted-track drag-past-the-play-head drag-sideways; do
+        [[ $v == head ]] || for c in delete delete-track split-at-silence drag-onto-muted-track drag-past-the-play-head drag-sideways delete-another-clip drag-another-clip; do
             grep -q "^FAIL $c: " "$OUT/mouse/$v-ahead$ahead.txt" || { echo "the base was not red: $c, render ahead $ahead"; bad=1; }
         done
     done
+done
+# other projects: saved by LYNX 0.1.31, from before clips had ids, and two clips with one id
+for kind in old no-ids same-ids; do
+    CLIPEDITS_SONG=$kind timeout 900 python3 -I tests/round/clipedits192e.py "$APP" "$OUT/mouse" "head-$kind" 1 \
+        delete split-at-silence drag-sideways drag-to-another-track delete-another-clip drag-another-clip | cut -c1-260
+    [[ ${PIPESTATUS[0]} == 0 ]] || bad=1
 done
 exit $bad

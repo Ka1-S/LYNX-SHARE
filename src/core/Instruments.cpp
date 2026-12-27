@@ -4804,6 +4804,8 @@ public:
             if (const auto o = v.key - audioClipKeyBase; v.active && o >= 0 && o < count && o < 1000000)
             {
                 v.key = to[o] >= 0 ? audioClipKey ((std::size_t) to[o]) : clipfollow::goneKey (o);
+                if (to[o] == clipfollow::elsewhere) // (as allNotesOff at a jump)
+                    v.stolen = true;
                 gone = gone || to[o] < 0;
             }
         if (gone) // (its clip's end: the clip's declick, as the end of a clip cut there)

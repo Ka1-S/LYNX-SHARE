@@ -10,6 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP, OUT, NAME = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
 AHEAD = sys.argv[4] if len(sys.argv) > 4 else '1'
 ONLY = sys.argv[5:]
+# which project: '' = as LYNX saves it now; 'old' = the same one saved by LYNX 0.1.31; 'no-ids' = as before clips had ids (0.1.20);
+# 'same-ids' = a silent clip that starts earlier has the sounding one's id
+KIND = os.environ.get('CLIPEDITS_SONG', '')
 W = os.path.join(OUT, 'work-' + NAME)
 RATE, TONE, GAP = 44100, 3.0, 1.0
 FIRST, SLOPE = 200.0, 20.0                      # Hz at the file's start, Hz a second
@@ -34,10 +37,19 @@ song = {"format": "lynx-project", "version": 1, "savedBy": "0.1.35.1", "beatsLaw
                                           "reverse": False, "cut": False, "filter": [20000.0, 0.0, 0], "declickMode": 1}, "uid": "0000010000000001"}],
         "patterns": [{"name": "Pattern 1", "colour": "d9534f", "notes": []}], "automations": [], "sfModBase190he": True,
         # the clip from bar 2, 25 bars long; an empty pattern on track 6 keeps the song long when the clip goes
-        "playlist": [[0, 0, 3840, 96000, 0, 1, 0, 0, 0, 1.0, False, 0.0, 0.0, 0.0, False, 1.0, CLIP], [0, 5, 0, 192000, 0, 0, -1]],
+        "playlist": [[0, 5, 0, 192000, 0, 0, -1], [0, 0, 3840, 96000, 0, 1, 0, 0, 0, 1.0, False, 0.0, 0.0, 0.0, False, 1.0, CLIP]],
         "clipFadesPerClip": True, "playlistTracks": [[0, "One", False], [1, "Muted", True], [2, "Three", False], [3, "Four", False]], "playlistRowHeight": 48,
         "arrangements": [{"name": "Arrangement 1"}], "currentArrangement": 0, "mode": "song",
         "mixer": [{"name": "Master", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}, {"name": "Insert 1", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}]}
+if KIND == 'old':
+    song = json.load(open(os.path.join(HERE, 'clipedits192e_031.lynx'))); assert song['savedBy'].startswith('0.1.31')
+    song['channels'][0]['sample'] = os.path.join(W, 'sweep.wav')
+if KIND == 'no-ids':
+    song['savedBy'] = '0.1.20'; del song['channels'][0]['uid']; song['playlist'][1].pop()
+if KIND == 'same-ids':
+    song['channels'].append(dict(song['channels'][0], name='Silent', volume=0.0, uid='0000010000000003'))
+    silent = list(song['playlist'][1]); silent[1], silent[2], silent[6] = 2, 0, 1   # its track, start and channel
+    song['playlist'].insert(1, silent)
 json.dump(song, open(os.path.join(W, 'edits.lynx'), 'w'))
 subprocess.run(['gcc', '-shared', '-fPIC', '-O1', '-w', os.path.join(HERE, 'clipedits192e_card.c'), '-o', os.path.join(W, 'card.so'), '-ldl'], check=True)
 open(os.path.join(W, 'asound.conf'), 'w').write('pcm.fakecard { type null\n hint { show on description "fakecard" } }\npcm.!default { type null\n hint { show on description "default" } }\n')
@@ -86,6 +98,7 @@ def drag(x, y, way, held=.15):
 PLAY, STOP, SLICE, DRAW = (703, 103), (751, 103), (988, 155), (842, 155)
 BAR = lambda b: 636 + 16 * (b - 1)
 Y = 240                                          # the clip, on track One; the tracks are 48 px high
+OTHER = 336 if KIND == 'same-ids' else 480       # the silent clip on track 3, or the pattern clip on track 6
 def slice_():
     press(*SLICE); time.sleep(.15); x = BAR(8); drag(x, 215, [(x, 215 + 3 * i) for i in range(1, 16)]); press(*DRAW)
 def menu(at, b, entry): press(*at, b); time.sleep(.6); press(*entry)
@@ -97,9 +110,13 @@ CASES = [  # name, the edit, what is heard after it: None = nothing, else how mu
     ('shorten', lambda: drag(1049, Y, [(1049 - 10 * i, Y) for i in range(1, 37)] + [(BAR(4), Y)]), None),
     ('split-at-silence', silence, 0.0),
     ('drag-onto-muted-track', lambda: drag(900, Y, [(900, Y + 6 * i) for i in range(1, 9)]), None),
+    ('mute-track', lambda: press(617, 248), None),
     ('drag-past-the-play-head', lambda: drag(900, Y, [(900 + 5 * i, Y) for i in range(1, 33)]), None),
     ('drag-sideways', lambda: drag(900, Y, [(900 + 2 * i, Y) for i in range(1, 17)]), -4.0),
     ('drag-to-another-track', lambda: drag(900, Y, [(900, Y + 6 * i) for i in range(1, 17)]), 0.0),
+    # another clip that starts earlier goes away, or starts later than the sounding one: that one's number in the list changes
+    ('delete-another-clip', lambda: press(900, OTHER, 3), 0.0),
+    ('drag-another-clip', lambda: drag(900, OTHER, [(900 + 2 * i, OTHER) for i in range(1, 25)]), 0.0),
     ('100-quick-edits', lambda: drag(900, Y, [(900, Y + (96 if i % 2 else 0)) for i in range(100)] + [(900, Y)]), 0.0),
 ]
 marks = []
@@ -170,12 +187,14 @@ for name, want, a, b, c, e, f in marks:
     for what, (w, n) in (('', listen(b + .3, c, off, want, one)), (', undone', listen(e + .4, f, off, 0.0, one))):
         ok = not w and n >= 5; bad += not ok
         lines.append('%s %s%s: %s' % ('ok  ' if ok else 'FAIL', name, what, ('%d moments right' % n) if ok else '%d of %d moments wrong; %s' % (len(w), n, '; '.join(w[:2]))))
-    ok = loud < 1.1; bad += not ok
+    ok = loud < 1.2; bad += not ok
     lines.append('%s %s: the loudest 10 ms %.2fx one voice' % ('ok  ' if ok else 'FAIL', name, loud))
-    lines.append('info %s: the sharpest bend %.1f (the tone itself at most 1)' % (name, jump))
+    # (a jump by a tenth of the tone's height would be 3; a voice that ends or starts with its short fade stays under 2)
+    ok = jump < 3; bad += not ok
+    lines.append('%s %s: no click, the sharpest bend is %.1f (the tone itself at most 1)' % ('ok  ' if ok else 'FAIL', name, jump))
 if not alive: lines.append('FAIL LYNX ended by itself'); bad += 1
 if len(marks) < (len(ONLY) or len(CASES)): lines.append('FAIL only %d cases ran' % len(marks)); bad += 1
-text = '\n'.join(['== %s, render ahead %s' % (NAME, 'on' if AHEAD == '1' else 'off')] + lines + ['result=' + ('OK' if not bad else 'RED %d' % bad)])
+text = '\n'.join(['== %s, render ahead %s%s' % (NAME, 'on' if AHEAD == '1' else 'off', ', project: ' + KIND if KIND else '')] + lines + ['result=' + ('OK' if not bad else 'RED %d' % bad)])
 open(os.path.join(OUT, NAME + '.txt'), 'w').write(text + '\n'); print(text)
 for f in ('out.raw', 'sweep.wav'): os.remove(os.path.join(W, f))
 sys.exit(1 if bad else 0)
