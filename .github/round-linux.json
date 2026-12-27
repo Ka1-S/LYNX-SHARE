@@ -1,0 +1,12 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/loadaside192a.sh",
+  "tests/round/host192a.sh",
+  "tests/round/rest192a.sh"
+ ],
+ "suite": "all",
+ "base": "312fcffa8e6aabad2ca4e04de0e607457bce8681",
+ "targets": "",
+ "minutes": 90
+}
