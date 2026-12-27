@@ -20,6 +20,9 @@
 namespace lynx
 {
 juce::Component* editorDockArea(); // (ui/WindowOwner.h)
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept); // (ui/WindowOwner.h)
+juce::Point<int> wantedSize (const juce::Component& window);                                                    // (ui/WindowOwner.h)
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted);                       // (ui/WindowOwner.h)
 }
 
 namespace lynx::windowplaces
@@ -31,13 +34,19 @@ namespace lynx::windowplaces
 // window. A window of its own keeps its screen place, as before.
 struct Place
 {
-    juce::Rectangle<int> bounds;
+    juce::Rectangle<int> bounds; // (round 192c: a window of its own with the size that was asked for, not the one it was fitted to)
     bool open = false;
     bool docked = false;
 };
 
 namespace detail
 {
+// a window of its own now: where it is, with the size that was asked for
+inline juce::Rectangle<int> ownBounds (const juce::Component& window)
+{
+    const auto size = wantedSize (window);
+    return window.getScreenBounds().withSize (size.x, size.y);
+}
 // the dock a docked window lives in (nullptr: a window of its own, or drawn inside the main window)
 inline juce::Component* dockOf (const juce::Component& window)
 {
@@ -106,7 +115,7 @@ private:
                 place.bounds = r, place.docked = true;
         }
         else if (c.isOnDesktop() && ! c.getScreenBounds().isEmpty())
-            place.bounds = c.getScreenBounds(), place.docked = false;
+            place.bounds = ownBounds (c), place.docked = false;
     }
     juce::String key;
 };
@@ -120,12 +129,34 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
     if (it == all().end() || it->second.bounds.isEmpty() || it->second.docked)
         return false;
     auto r = it->second.bounds;
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
     // a channel's window: its page and the channel's Scaling decide the size, as in the dock below; the kept one may be
     // another instrument's (round 192c: Sytrus on a channel that had been a Kick opened as small as the Kick's window)
     if ((bool) window.getProperties().getWithDefault ("lynxPageGivesSize", false))
-        r.setSize (window.getWidth(), window.getHeight());
-    const auto& displays = juce::Desktop::getInstance().getDisplays();
-    if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
+    {
+        const auto size = wantedSize (window);
+        r.setSize (size.x, size.y);
+        // (its screen: by the size it will have on the one its corner is on. The full size may lie mostly on the screen beside it)
+        auto shown = r;
+        if (const auto* corner = displays.getDisplayForPoint (r.getPosition()); corner != nullptr)
+        {
+            const auto there = sizeWithin (window, size, { corner->userArea.getWidth(), corner->userArea.getHeight() }, true);
+            shown.setSize (there.x, there.y);
+        }
+        if (const auto* d = displays.getDisplayForRect (shown); d != nullptr)
+        {
+            // (larger than the screen, it takes the page's proportion: cut on each side alone, a strip of it stayed empty. The system's
+            // title bar has its room too, once it is known: tag() places a second time, after the window is shown)
+            auto room = d->userArea;
+            if (auto* peer = window.getPeer())
+                if (const auto frame = peer->getFrameSizeIfPresent())
+                    room = frame->subtractedFrom (room);
+            const auto fitted = sizeWithin (window, size, { room.getWidth(), room.getHeight() }, true);
+            noteFitted (window, size, fitted);
+            r = r.withSize (fitted.x, fitted.y).constrainedWithin (room);
+        }
+    }
+    else if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
         r = r.constrainedWithin (d->userArea);
     window.setBounds (r);
     return true;
@@ -164,7 +195,7 @@ inline void tag (juce::Component& window, const juce::String& key)
     if (auto* dock = detail::dockOf (window))
         place.bounds = nativechild::boundsIn (window, *dock), place.docked = true;
     else if (window.isOnDesktop())
-        place.bounds = window.getScreenBounds(), place.docked = false;
+        place.bounds = detail::ownBounds (window), place.docked = false;
     list[&window] = std::move (follower);
 }
 

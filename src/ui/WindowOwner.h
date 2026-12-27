@@ -54,6 +54,34 @@ struct DockedSizing
     virtual ~DockedSizing() = default;
     virtual juce::ComponentBoundsConstrainer* dockedLimits() = 0; // nullptr: a fixed size
 };
+// Round 192c: a window whose page has a fixed proportion (a channel's). Where it has to be smaller than it
+// is, on a small screen or in a small workspace, it takes the page's proportion: one side made smaller alone left a strip
+// of the window empty beside the page.
+struct KeepsProportion
+{
+    virtual ~KeepsProportion() = default;
+    struct Page
+    {
+        int width = 0, height = 0, fixedHeight = 0; // (fixedHeight: bars of the content that do not scale)
+        bool always = false; // the user cannot give the window another proportion either
+        double least = 0.0, most = 0.0; // the page's smallest and largest scale (0: none of its own)
+    };
+    virtual Page proportionPage() const = 0;
+};
+// The size of `window` (now `size`, its own title bar and border in it) within `room`; a window without a page of a
+// fixed proportion: each side on its own. No change where it fits; with `kept` (a size remembered from an earlier time, which
+// may be another effect's in the slot) one that fits takes the proportion too when the window has no other (Page::always),
+// and none is smaller than the window may be.
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept = false);
+// The size that was asked for, by the user or by the page, before `window` was fitted to its screen or its page's proportion;
+// its size now when nothing was fitted, or when it has got another size since. This one is remembered, and every fit begins
+// with it: a fitted size that was fitted again made the windows of a slot smaller with each effect put there.
+juce::Point<int> wantedSize (const juce::Component& window);
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted); // (before the window gets that size)
+// (tests: off = as 0.1.35.1 and round 192c's first repair, each side on its own and the edge's drag without the system's
+// title bar, for a red beside the green)
+void setKeepsProportionForTest (bool on);
+bool keepsProportionNow() noexcept;
 // Where `window` (now at `r`) goes inside `area` (the same coordinates); no change when it fits.
 juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r, juce::Rectangle<int> area);
 // A docked window (a native child of the workspace, or drawn by the main window) fitted now; false when it is not docked
