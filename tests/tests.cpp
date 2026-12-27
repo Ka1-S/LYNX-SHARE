@@ -18693,3 +18693,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
 #include "UtilityGain192fTests.inc" // round 192f: a Utility whose Gain a macro or an envelope moves plays Live's level
+#include "RackTranspose192fTests.inc" // round 192f: Electric and Collision keep their transposition inside a rack
