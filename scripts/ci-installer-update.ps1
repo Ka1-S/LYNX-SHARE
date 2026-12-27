@@ -18,6 +18,10 @@ function Picture ($name) {
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save("$t\$name.png"); $g.Dispose(); $bmp.Dispose() }
 function Keys ($id, $keys) { try { [Microsoft.VisualBasic.Interaction]::AppActivate([int] $id) } catch { Note "       (window of $id not to the front: $_)" }; Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait($keys) }
 
+Add-Type -Namespace Win -Name Input -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.IntPtr extra); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr w, out uint pid);'
+function Click ($x, $y) { $null = [Win.Input]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 400; [Win.Input]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80; [Win.Input]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 400; $null = [Win.Input]::SetCursorPos(500, 740) }
+function Front { $id = [uint32] 0; $null = [Win.Input]::GetWindowThreadProcessId([Win.Input]::GetForegroundWindow(), [ref] $id); return $id }
+
 # --- the installed 0.1.35.1, kept aside so every case starts from it ------------------------------------------------------
 $inst = "$t\LYNX SHARE"
 Start-Process $Setup -ArgumentList '/S', "/D=$inst" -Wait
@@ -106,17 +110,30 @@ try {
     $song = "$t\song-$side.lynx"; Copy-Item "$t\as installed\Demo.lynx" $song -Force; $before = Hash $song
     $p = Start-Lynx 'slow' $prof '' 'back' @("`"$song`"")
     Check 'the download runs' (Wait-Log $prof 'downloading .*setup' 60)
-    Keys $p.Id '^+c'   # (clones the pattern: the project has unsaved work)
+    Start-Sleep 4; Click 806 234   # (Kick's second step, on the runner's 1024 x 768 screen: the project has unsaved work)
     Start-Sleep 2; Picture "$side-unsaved-work"; New-Item "$fx\go" -Force | Out-Null
     $null = Wait-Log $prof 'signature ok|test key checked' 60; Start-Sleep 12; Picture "$side-unsaved-question"
     Check 'it asks first: still open, nothing started, the song as it was' (-not $p.HasExited -and -not ((Log $prof) -match 'starting ') -and (Hash $song) -eq $before)
-    Keys $p.Id 'y'     # (Save)
+    Keys $p.Id '{ENTER}'   # (Save)
     $null = Wait-Log $prof 'after start: update result' 180; Start-Sleep 6; Show $prof; Picture "$side-unsaved-after"
     Check 'the work was saved' ((Hash $song) -ne $before)
     Check 'then it was installed and the song opened again' ([bool] ((Log $prof) -match 'after start: update result ok') -and [bool] ((Log $prof) -match "starting .*song-$side.lynx") -and (Hash "$inst\LYNX.exe") -eq $h034)
   }
 
-  Note "4. an update to a newer version (this commit)"
+  Note "4. the installer's question about a LYNX SHARE that stays is in front (5 times each)"
+  $front = @{ base = 0; head = 0 }
+  foreach ($i in 1..5) { foreach ($side in 'base', 'head') {
+    Installed $(if ($side -eq 'head') { $Head } else { $Base }); $prof = "$t\profile-$side-front$i"
+    $other = Start-Lynx '' "$prof-other"; Start-Sleep 12
+    $p = Start-Lynx 'back' $prof
+    $null = Wait-Log $prof 'helper: waiting|failed:'
+    for ($n = 0; $n -lt 60 -and (Installer).Count -eq 0; $n++) { Start-Sleep 1 }
+    Start-Sleep 8; $who = Front; if ((Installer).Id -contains $who) { $front[$side]++ } else { Picture "$side-front$i"; Note "       $side ${i}: in front is $((Get-Process -Id $who -ErrorAction SilentlyContinue).ProcessName)" }
+  } }
+  Note "       in front: 0.1.35.1's way $($front.base) of 5, this commit $($front.head) of 5"
+  Check 'no less often than with 0.1.35.1' ($front.head -ge $front.base)
+
+  Note "5. an update to a newer version (this commit)"
   Installed $Head; $prof = "$t\profile-next"
   $p = Start-Lynx 'next' $prof '' 'now'
   $null = Wait-Log $prof 'after start: update result|failed:'; Start-Sleep 6; Show $prof
