@@ -317,6 +317,9 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "ui/PatternBlocksView.h"
 #include "ui/PaintAB.h"
 #include <typeinfo>
+#if defined(__linux__)
+ #include <dlfcn.h> // round 192a (src/CloseFreeze192aCheck.inc)
+#endif
 #include "ui/PatcherEditor.h"
 #include "ui/VisualEditors.h"
 #include "ui/FlExtraEditors.h"
@@ -4048,6 +4051,19 @@ public:
             const auto result = round191adCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191ad=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--closefreeze192atest")) // round 192a, issue #556: a plugin whose window never finishes closing (src/CloseFreeze192aCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto at = args.indexOf ("--closefreeze192atest");
+            const auto result = closeFreeze192a (juce::File (args[at + 1].unquoted()), juce::File (args[at + 2].unquoted()), args[at + 3]);
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+            setApplicationReturnValue (result ? 0 : 1);
             quit();
             return;
             wentOn = true; }))
@@ -10720,7 +10736,10 @@ public:
         // starts) names the plugin whose window was open when the last session ended and opens the backup without
         // third-party plugins by default
         if (uncleanLastStep.isNotEmpty())
+        {
             mainWindow->getContent().setRecoveryPlugin (uncleanCause().editorPlugin);
+            mainWindow->getContent().setRecoveryClosing (lynx::closerescue::keptIn (uncleanSteps)); // (round 192a, #556)
+        }
         lynx::setMainWindowForOwnership (mainWindow.get());
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
@@ -30037,6 +30056,7 @@ private:
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "QuitCheck193d.inc" // round 193d: LYNX quits with every kind of window open (LYNX_QUIT_CHECK, tests/round/quit193d.sh)
 #include "Round193aCtrlCheck.inc" // round 193a: MIDI controllers in the real window (--round193actrltest)
+#include "CloseFreeze192aCheck.inc" // round 192a, issue #556: a plugin whose window never finishes closing (--closefreeze192atest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
 #include "BasePictures192bCheck.inc" // round 192b: the instrument pages' base pictures (--basepictures192btest)
