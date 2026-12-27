@@ -3292,6 +3292,24 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192clabeltest")) // round 192c: no button of LYNX's pages on a title or a label (src/Round192cLabelCheck.inc)
+        {
+            const auto i = args.indexOf ("--round192clabeltest");
+            juce::String log, result;
+            try
+            {
+                result = round192cLabelCheck (log, i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round192clabel=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192cfittest")) // round 192c: a window made smaller has its page's proportion (src/Round192cFitCheck.inc)
         {
             const auto i = args.indexOf ("--round192cfittest");
@@ -15469,6 +15487,8 @@ private:
         const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
         juce::String round192cFitLog; // round 192c: a window made smaller has its page's proportion (src/Round192cFitCheck.inc)
         const auto round192cFitResult = LYNX_SELFTEST_CHECK (round192cFitCheck (round192cFitLog));
+        juce::String round192cLabelLog; // round 192c: no button of LYNX's pages on a title or a label (src/Round192cLabelCheck.inc)
+        const auto round192cLabelResult = LYNX_SELFTEST_CHECK (round192cLabelCheck (round192cLabelLog));
         juce::String round192cPlaceLog; // round 192c: a channel's own window has its page's size (src/Round192cPlaceCheck.inc)
         const auto round192cPlaceResult = LYNX_SELFTEST_CHECK (round192cPlaceCheck (round192cPlaceLog));
         juce::String round192cRowLog; // round 192c: the Channel rack's add row and step lights stay in view (src/Round192cRowCheck.inc)
@@ -17530,6 +17550,7 @@ private:
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "round192cfit=" << round192cFitResult << (round192cFitResult == "OK" ? juce::String() : " | " + round192cFitLog.replace ("\n", "; ")) << "\n"
+               << "round192clabel=" << round192cLabelResult << (round192cLabelResult == "OK" ? juce::String() : " | " + round192cLabelLog.replace ("\n", "; ")) << "\n"
                << "round192cplace=" << round192cPlaceResult << (round192cPlaceResult == "OK" ? juce::String() : " | " + round192cPlaceLog.replace ("\n", "; ")) << "\n"
                << "round192crow=" << round192cRowResult << (round192cRowResult == "OK" ? juce::String() : " | " + round192cRowLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
@@ -29178,6 +29199,7 @@ private:
 #include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round192cFitCheck.inc" // round 192c: a window made smaller to fit the screen has its page's proportion
+#include "Round192cLabelCheck.inc" // round 192c: no button of LYNX's own pages on a section's title or a label
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
 #include "Round192cRowCheck.inc" // round 192c: the Channel rack's add row stays in view
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
