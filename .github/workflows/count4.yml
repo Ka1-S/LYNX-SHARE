@@ -2,7 +2,7 @@
 name: Edit cost, counted (throw-away)
 on:
   push:
-    branches: ['screen/192e-count3']
+    branches: ['screen/192e-count4']
 permissions:
   contents: read
   actions: read
