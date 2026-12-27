@@ -334,6 +334,11 @@ public:
     // The hardware insert (round 164d): the device's input of the current callback piece and the device-output buses,
     // with where the next process() starts within that piece. `out` is null when no device plays live (an export).
     virtual void setHardwareIo (const LiveInput* /*in*/, HardwareOutput* /*out*/, int /*offset*/) noexcept {}
+    // Round 192f (core/InnerRate.h, only above 192 kHz): how often this effect halves the rate, the effect that runs inside
+    // (itself without a converter), and whether it applies the slot's Mix itself, for the blocks from here on
+    virtual int innerHalvings() const noexcept { return 0; }
+    virtual const Effect* insideRate() const noexcept { return this; }
+    virtual bool takeSlotMix (float /*wet*/) noexcept { return false; }
 };
 
 // Round 192f (discussion #577): an effect whose lines are made for 192 kHz with it, and for a higher rate by the first

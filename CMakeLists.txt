@@ -185,6 +185,7 @@ add_library(lynx_core STATIC
     src/core/StateParams.cpp
     src/core/FlEffects.cpp
     src/core/Effector.cpp
+    src/core/InnerRate.cpp
     src/core/FlSamplers.cpp
     src/core/Fpc.cpp
     src/core/FpcInstrument.cpp

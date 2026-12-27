@@ -18,6 +18,7 @@
 #include "core/FlSynths.h"
 #include "core/FrequencySplitter.h"
 #include "core/HardwareInsert.h"
+#include "core/InnerRate.h"
 #include "core/Layer.h"
 #include "core/MidiControls.h"
 #include "core/Pdc.h"
@@ -415,7 +416,7 @@ Graph::Graph (const PatcherDoc& doc, double sampleRate, const Factories& factori
                 node->effect = makeEffect (src.effect, sampleRate, factories, reuse->effect.get());
                 node->effect->prepare (sampleRate);
             }
-            else if (reuse != nullptr && (reuse->effect == nullptr || reuse->effect->holdsRate (sampleRate)))
+            else if (reuse != nullptr && (reuse->effect == nullptr || innerrate::fits (src.effect, *reuse->effect, sampleRate)))
                 node->effect = reuse->effect;
             else if (factories.effect)
                 node->effect = factories.effect (src.effect);
@@ -440,7 +441,7 @@ Graph::Graph (const PatcherDoc& doc, double sampleRate, const Factories& factori
                         const Node::Head* old = nullptr;
                         if (reuse != nullptr)
                             for (const auto& o : reuse->heads)
-                                if (o.bus == h.bus && o.effect != nullptr && o.effect->holdsRate (sampleRate) && sameEffectSetup (o.slot, h.slot))
+                                if (o.bus == h.bus && o.effect != nullptr && innerrate::fits (h.slot, *o.effect, sampleRate) && sameEffectSetup (o.slot, h.slot))
                                     old = &o;
                         h.effect = old != nullptr ? old->effect : (factories.effect ? factories.effect (h.slot) : nullptr);
                         if (h.effect == nullptr)
@@ -1877,8 +1878,9 @@ void Graph::renderNodes (const float* inL, const float* inR, const float* scL, c
             }
             if (node.hardware) // a Hardware Insert (or a Patcher holding one): this part's device buses (round 165c)
                 node.effect->setHardwareIo (hwIn, hwOut, pieceOffset + start);
+            const auto mixesInside = rate > innerrate::limit && node.effect->takeSlotMix (v.mix); // (round 192f, as in the rack)
             node.effect->process (oL, oR, n, v.params, bpm);
-            if (v.mix < 0.999f)
+            if (v.mix < 0.999f && ! mixesInside)
                 for (int k = 0; k < n; ++k)
                 {
                     oL[k] = inBufL[k] + (oL[k] - inBufL[k]) * v.mix;
@@ -2258,9 +2260,7 @@ Factories builtInFactories (double sampleRate, double bpm)
             return nullptr;
         if (slot.kind == EffectKind::patcher)
             return makeEffect (slot, sampleRate, builtInFactories (sampleRate));
-        std::shared_ptr<Effect> e = lynx::makeEffect (slot);
-        e->prepare (sampleRate);
-        return e;
+        return innerrate::make (slot, sampleRate); // (makeEffect and prepare)
     };
     f.instrument = [sampleRate, bpm] (const ChannelDef& channel) -> std::shared_ptr<Instrument> {
         if (channel.instrument == InstrumentKind::plugin)

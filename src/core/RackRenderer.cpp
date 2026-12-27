@@ -71,6 +71,7 @@
 #include "core/NewtoneFx.h"
 #include "core/EdisonFx.h"
 #include "core/Dvs.h"
+#include "core/InnerRate.h"
 #include "core/Scratcher.h"
 
 #include <algorithm>
@@ -535,8 +536,7 @@ std::shared_ptr<Effect> buildEffect (const EffectSlot& slot, double sampleRate, 
     else
     {
         const loadtrace::Scope timing ("rack_builtin_fx"); // (round 112: what the open spends on LYNX's own effects)
-        effect = makeEffect (slot);
-        effect->prepare (sampleRate);
+        effect = innerrate::make (slot, sampleRate); // (makeEffect and prepare; round 192f: above 192 kHz some run at an inner rate)
     }
 
     return effect;
@@ -1391,7 +1391,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                 && pi < previous->song.mixer[pt].effects.size() && pi < previous->effects[pt].size()
                 && previous->song.mixer[pt].effects[pi].kind == kind && kind != EffectKind::patcher
                 // (round 192f: one whose memory is too short for this rate is made again)
-                && (previous->effects[pt][pi] == nullptr || previous->effects[pt][pi]->holdsRate (sampleRate))
+                && (previous->effects[pt][pi] == nullptr || innerrate::fits (slots[i], *previous->effects[pt][pi], sampleRate))
                 // (round 191o: as the channels above: the slot's own engine revision, a hosted plugin whatever it says)
                 && (kind == EffectKind::plugin || previous->song.mixer[pt].effects[pi].engineRev == slots[i].engineRev)
                 && (kind != EffectKind::parallel || sameContainer (previous->song.mixer[pt].effects[pi], slots[i])) // children are built in
@@ -6770,7 +6770,7 @@ void RackRenderer::runEffectsT (const RackState& state, int track, int n) noexce
         // LYNX's own effects that follow the song (Gross Beat, Effector…): the same position, never below the song's start
         const auto slotTick = late > 0 ? std::max (0.0, partTick - (double) late * chunkTps) : partTick;
         // slot dry/wet (automatable)
-        const auto wet = state.hasAutomation && plan.hasMixAuto ? std::clamp (automated (plan.mixAuto, plan.mix), 0.0f, 1.0f) : plan.mix;
+        auto wet = state.hasAutomation && plan.hasMixAuto ? std::clamp (automated (plan.mixAuto, plan.mix), 0.0f, 1.0f) : plan.mix;
 
         auto clearMeters = [this, track, i] {
             if (const auto due = (std::size_t) track * maxEffectSlots + i; due < meterDue.size())
@@ -6961,6 +6961,9 @@ void RackRenderer::runEffectsT (const RackState& state, int track, int n) noexce
         // dry/wet: keep the dry signal to mix later
         // (not the hardware insert: its dry path is delayed by its round trip inside it, so the slot's mix scales its own
         // dry/wet instead — round 164d)
+        // (round 192f: above 192 kHz an effect at an inner rate is late by its filters: it mixes inside, where both are)
+        if (sampleRate > innerrate::limit && fx->takeSlotMix (wet))
+            wet = 1.0f;
         const auto partial = (wet < 0.999f || fading) && slot.kind != EffectKind::hardwareInsert;
 
         if (partial)

@@ -1250,7 +1250,7 @@ private:
 
 const EnvelopeView* envelopeOf (const Effect* effect)
 {
-    if (const auto* t = dynamic_cast<const TransmitterEffect*> (effect))
+    if (const auto* t = dynamic_cast<const TransmitterEffect*> (effect != nullptr ? effect->insideRate() : nullptr))
         return &t->view;
     return nullptr;
 }
