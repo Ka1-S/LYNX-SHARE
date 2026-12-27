@@ -3,6 +3,7 @@
 #include "engine/SafeWrite.h"
 #include "engine/SampleLibrary.h" // (round 190wv: Job::build's own library)
 
+#include "core/FileReads.h"
 #include "core/SamplerPage.h"
 #include "core/Spectrogram.h"
 #include "platform/Paths.h"
@@ -77,6 +78,9 @@ public:
 private:
     std::shared_ptr<const wave::Summary> build()
     {
+        const filereads::Scope reads; // (round 193c)
+        if (filereads::ending())
+            return nullptr;
         const juce::File file (path);
         const auto onDisk = file.existsAsFile();
         const auto folder = diskFolder();
@@ -106,7 +110,7 @@ private:
             SampleLibrary own;
             data = own.load (path);
         }
-        if (data == nullptr || data->frames() == 0 || cache.cancel.load())
+        if (data == nullptr || data->frames() == 0 || cache.cancel.load() || filereads::ending())
             return nullptr;
 
         auto s = wave::analyse (data->leftData(), data->isStereo() ? data->rightData() : nullptr, data->frames(), data->sampleRate, &cache.cancel);

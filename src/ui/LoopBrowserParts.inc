@@ -71,6 +71,9 @@ private:
                 continue;
             }
             double secs = 0.0;
+            const filereads::Scope reads; // (round 193c)
+            if (filereads::ending())
+                return;
             if (std::unique_ptr<juce::AudioFormatReader> reader { formats.createReaderFor (juce::File (lynx::utf8text::toJuce (path))) })
                 if (reader->sampleRate > 0.0)
                     secs = (double) reader->lengthInSamples / reader->sampleRate;

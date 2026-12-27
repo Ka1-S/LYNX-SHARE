@@ -1,10 +1,12 @@
 #include "ui/VocalAlignDialog.h"
 
+#include "core/FileReads.h"
 #include "core/TimeStretch.h"
 #include "core/TrackClips.h"
 #include "core/UndoNames.h"
 #include "core/VocalAlign.h"
 #include "engine/AudioEngine.h"
+#include "engine/ReadingThread.h"
 #include "engine/SafeText.h"
 #include "ui/DialogFrame.h"
 #include "ui/HintBar.h"
@@ -267,6 +269,7 @@ public:
 
     void run() override
     {
+        const filereads::Scope reads; // (round 193c)
         const stretchdetail::CancelScope scope (&stop);
         for (const auto& j : jobs)
         {
@@ -441,7 +444,9 @@ public:
         stopTimer();
         aligner.reset();
         matcher.reset();
-        renderer.reset();
+        if (renderer != nullptr)
+            renderer->giveUp();
+        letGoOfReader (renderer); // (round 193c)
         endListening();
     }
 

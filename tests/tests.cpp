@@ -17816,6 +17816,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlScratch165Tests.inc"
 #include "FlTrans165Tests.inc"
 #include "VideoPlayer165Tests.inc"
+#include "FileReads193cTests.inc" // (round 193c)
 #include "Video174dTests.inc"
 #include "VideoExport193cTests.inc"
 #include "Dash165Tests.inc"

@@ -39,6 +39,7 @@
 #include "core/PedalHold.h"
 #include "core/TakeRecording.h"
 #include "core/WorkerPool.h"
+#include "core/FileReads.h"
 #include "core/SerialJobs.h"
 #include "core/PreviewTempo.h"
 #include "engine/MidiSyncIo.h"
@@ -135,6 +136,10 @@ public:
         externalEffect = std::move (effect);
     }
     ~AudioEngine() override;
+    // Round 193c: everything the end closes and saves (takes, logs, the devices, the plugins). False: some thread still reads
+    // a file and may never come back (core/FileReads.h): the readers are only told to stop, and the engine must then be
+    // kept, not deleted, until the process ends.
+    void shutDown (bool waitForReaders);
 
     juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
     Transport& getTransport() noexcept { return transport; }
@@ -1751,12 +1756,13 @@ private:
     // round 190xe: the lazily read samples (see lazySamplesOf), the reader thread, and the batch the message thread adopts
     mutable std::mutex lazyLock;
     std::set<std::string> lazyPending; // read or not, not adopted by the rack yet (the rack only looks them up)
-    std::thread lazyReader;
-    std::atomic<bool> lazyStop { false };
+    filereads::Reader lazyReader;
+    std::shared_ptr<std::atomic<bool>> lazyStop; // (round 193c: the reader's own; one left behind on a dead drive keeps its)
     std::atomic<int> lazyGeneration { 0 }; // (a batch from an earlier project's reader is not adopted)
     bool keepLazyOnce = false;
     void startLazySamples (std::vector<std::string> paths, const Song& song);
     void stopLazySamples();
+    bool shutDownDone = false;
     void adoptLazySamples (const std::vector<std::string>& paths);
     bool isLazySample (const std::string& path) const;
     // round 192b: a file still being read, read now for a render that can't wait (held while it runs: the rack's factories
@@ -2534,6 +2540,7 @@ private:
     std::unique_ptr<StretchWorker> stretchWorker;
     bool deferStretches = false;
     StretchWorker& stretchWorkerNow();
+    void tellStretchWorkerToStop(); // (without waiting for it: shutDown)
     std::vector<int> standInChannels, standInInserts; // (playsStandIn)
     std::vector<int> frozenMissing;                    // (frozenAudioMissing)
     struct FreezeCheck

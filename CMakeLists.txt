@@ -151,6 +151,7 @@ add_library(lynx_core STATIC
     src/core/FlWrapper.cpp
     src/core/FlPluginDb.cpp
     src/core/MissingFiles.cpp
+    src/core/FileReads.cpp
     src/core/PluginCatalog.cpp
     src/core/PluginDbFolder.cpp
     src/core/FolderWatcher.cpp
