@@ -581,7 +581,8 @@ public:
     // dragged knob's is (a preset, undo and A / B store the whole slot: they report nothing)
     void reportMoved (int param) const
     {
-        if (param >= 0 && param < (int) effectInfo (kind).params.size() && ! isStateParam (param) && ! node.locate && current() != nullptr)
+        const auto named = param >= 0 && (param < (int) effectInfo (kind).params.size() || hiddenEffectParamName (kind, param) != nullptr);
+        if (named && ! isStateParam (param) && ! node.locate && current() != nullptr)
             ui::reportTweak (AutomationTarget { AutomationTargetKind::effectParam, track, slot, param });
     }
     void setValue (int param, float value)
@@ -5055,9 +5056,15 @@ public: // (the class stays public from here, as before)
 
     void setParams (const std::vector<std::pair<int, float>>& changes)
     {
+        // (one control, or a pick that stores two of which one moves: LYNX Tune's Scale and its list of more scales)
+        auto moved = changes;
+        if (const auto* fx = current(); fx != nullptr && changes.size() > 1)
+            moved.erase (std::remove_if (moved.begin(), moved.end(), [fx] (const std::pair<int, float>& c) {
+                return c.first < 0 || c.first >= maxEffectParams || juce::jlimit (0.0f, 1.0f, c.second) == fx->params[(std::size_t) c.first];
+            }), moved.end());
         storeParams (changes);
-        if (changes.size() == 1)
-            reportMoved (changes.front().first);
+        if (moved.size() == 1)
+            reportMoved (moved.front().first);
     }
     void storeParams (const std::vector<std::pair<int, float>>& changes)
     {
@@ -6742,7 +6749,7 @@ public: // (the class stays public from here, as before)
         const auto step = item.steps > 0 ? 1.0f / (float) item.steps : 0.01f;
         const auto v = listedStepper (item) ? stepperValue (item, stepperIndex (item, valueOf (param)) + delta)
                                             : juce::jlimit (0.0f, 1.0f, valueOf (param) + (float) delta * step);
-        setValue (param, v);
+        storeValue (param, v);
         ui::reportTweak (specFor (item));
         ui::flashValueTip (*this, rectOf (item).toNearestInt(), valueText (param, valueOf (param)));
     }

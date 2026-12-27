@@ -540,7 +540,7 @@
         enum class Way { knob, press, pick };
         struct Case { const char* effect; const char* place; Way way; const char* what; };
         int knobSteps = 0;
-        for (const auto& c : { Case { "Utility", "Insert 1 - Utility", Way::knob, "a knob (the reference)" }, Case { "Utility", "Bass Mono", Way::press, "a switch" },
+        for (const auto& c : { Case { "Utility", "Utility - Gain", Way::knob, "a knob (the reference)" }, Case { "Utility", "Bass Mono", Way::press, "a switch" },
                                Case { "Gross Beat", "Effect on/off", Way::press, "the on / off button" }, Case { "Gross Beat", "Time slot 3", Way::press, "a slot button" },
                                Case { "Fruity WaveShaper", "Oversampling", Way::pick, "a list" } })
         {
@@ -603,7 +603,7 @@
                         if (under == nullptr)
                             continue;
                         const auto name = Sweep193d::nameAt (*under, local);
-                        if (! name.contains (c.place) || (c.way == Way::knob && name.contains ("Mono")))
+                        if (! name.contains (c.place))
                             continue;
                         if (c.way == Way::knob)
                             pull191p (*under, local, -30), Sweep193d::leaveNothing();
@@ -809,6 +809,9 @@
                             break;
                         ++single;
                         const auto what = hint + " = " + describeAutomationTarget (*made.engine, changed.front());
+                        // (Facet EQ's display and what one listens to while comparing: no undo step and no report, as before)
+                        if (name == "Facet EQ" && (what.endsWith (" - Analyzer") || what.endsWith (" - Listen")))
+                            break;
                         if (std::find (told.begin(), told.end(), changed.front()) == told.end())
                             silent.addIfNotAlreadyThere (what);
                         else if (told.size() > 1)
@@ -823,9 +826,9 @@
             const auto label = "menus of " + name + (right ? " (right click)" : "") + ": " + juce::String (opened) + " opened, " + juce::String (single) + " picks moved one parameter";
             check (silent.isEmpty() && twice.isEmpty(), label, (silent.isEmpty() ? juce::String() : "silent: " + silent.joinIntoString ("; ")) + (twice.isEmpty() ? juce::String() : " more than once: " + twice.joinIntoString ("; ")));
         };
-        for (const auto* name : { "Frequency Splitter", "Fruity WaveShaper", "LYNX Tune", "Facet EQ", "Prism" })
+        for (const auto* name : { "Frequency Splitter", "Fruity WaveShaper", "LYNX Tune", "Facet EQ", "Prism Multiband" })
             menus (name, false, false);
-        for (const auto* name : { "Facet EQ", "Prism" })
+        for (const auto* name : { "Facet EQ", "Prism Multiband" })
             menus (name, false, true);
         for (const auto* name : { "Tetra", "Helix", "LYNX Soundfont" })
             menus (name, true, false);

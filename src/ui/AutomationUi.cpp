@@ -1618,6 +1618,8 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
 
                 if (t.param >= 0 && t.param < (int) info.params.size())
                     param = utf8 (info.params[(std::size_t) t.param].name);
+                else if (const auto* hidden = hiddenEffectParamName (song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind, t.param); hidden != nullptr)
+                    param = utf8 (hidden); // (round 193d: Utility's Bass Mono and the like report themselves too)
             }
 
             return (t.kind == AutomationTargetKind::channelParam ? channelName : trackName) + " - " + param;
