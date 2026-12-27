@@ -2481,7 +2481,7 @@ void AudioEngine::logPlayedNote (int channel, int key, float velocity, bool on, 
         scoreLog.noteOff (ms, channel, key);
     if (on && ! recorded) // (round 190zb: Capture MIDI's dot)
         lastUncapturedMs.store (ms, std::memory_order_relaxed);
-    if (stepEditOn.load (std::memory_order_relaxed) && stepEditQueue.size() < 512)
+    if (stepEditOn.load (std::memory_order_relaxed) && stepEditQueue.size() < stepEditQueueSize)
         stepEditQueue.push_back ({ channel, key, velocity, on });
 }
 
@@ -2497,13 +2497,22 @@ void AudioEngine::logPlayedNoteForTest (double ms, int channel, int key, float v
 void AudioEngine::setStepEdit (bool on) noexcept
 {
     stepEditOn.store (on, std::memory_order_relaxed);
+    std::vector<stepedit::Played> empty; // (made, and the old one let go, outside the lock: the MIDI threads wait for it)
+    if (on)
+        empty.reserve (stepEditQueueSize);
     const juce::SpinLock::ScopedLockType lock (scoreLogLock);
-    stepEditQueue.clear();
+    stepEditQueue.swap (empty);
 }
 
 std::vector<stepedit::Played> AudioEngine::takeStepEditNotes()
 {
     std::vector<stepedit::Played> out;
+    {
+        const juce::SpinLock::ScopedLockType lock (scoreLogLock);
+        if (stepEditQueue.empty())
+            return out;
+    }
+    out.reserve (stepEditQueueSize); // (round 193a: the list never grows under the lock, which the MIDI threads wait for)
     const juce::SpinLock::ScopedLockType lock (scoreLogLock);
     out.swap (stepEditQueue);
     return out;
@@ -3950,6 +3959,23 @@ void AudioEngine::handleIncomingMidiMessage (juce::MidiInput* source, const juce
     handleMidiInput (source, source != nullptr ? source->getName().toStdString() : std::string(), m);
 }
 
+// Round 193a: under the MIDI threads' lock. The queues behind it (midiEvents, midiRecordQueue) take one sender at a time, and these
+// messages come from the message thread, from a controller profile's note pads or a game controller, while a keyboard plays: without
+// the lock a note, or its end, could be lost. The audio thread only reads the queues and never takes this lock. The MIDI threads do
+// wait for it: under it a message is only sorted and pushed, nothing is drawn or allocated.
+void AudioEngine::injectMidiInput (const juce::MidiMessage& message)
+{
+    const juce::SpinLock::ScopedLockType lock (midiInputLock); // (inject: tests/round/193a-midiqueue-tsan.sh takes these two lines out)
+    handleMidiInput (nullptr, {}, message);
+}
+
+void AudioEngine::injectMidiInput (const juce::MidiMessage& message, const juce::String& deviceName)
+{
+    const auto name = deviceName.toStdString(); // (before the lock)
+    const juce::SpinLock::ScopedLockType lock (midiInputLock); // (inject: tests/round/193a-midiqueue-tsan.sh takes these two lines out)
+    handleMidiInput (nullptr, name, message);
+}
+
 // The time a MIDI input message counts from (round 190zn: core/MidiInputTime.h). Round 190zq-B: on Windows' whole-millisecond
 // stamps each input learns its own distance from them (CoarseStampPorts), so a port whose stamps run 1.8 ms early does not
 // keep them for notes that came on time. MIDI threads.
@@ -4157,7 +4183,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
             else if (! stepPedalDown.exchange (true, std::memory_order_relaxed))
             {
                 const juce::SpinLock::ScopedLockType lock (scoreLogLock);
-                if (stepEditQueue.size() < 512)
+                if (stepEditQueue.size() < stepEditQueueSize)
                     stepEditQueue.push_back ({ -1, 0, 0.0f, true, true });
             }
         }
