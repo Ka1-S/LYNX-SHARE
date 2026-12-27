@@ -8,6 +8,13 @@
 // LYNX_TEST_ARA_MODE:
 //   opening (default)  the editor changes its size six times in its first second, 150 ms of work before each
 //   late               one size change 3 s after the editor opened, with no work before it
+// Closing (round 192a, issue #556: LYNX froze while it closed the window of a Windows plugin): IPlugView::removed() also needs the
+// plugin's GUI thread, so a request of that thread that still waits for the host's run loop then holds both for ever. The editor
+// changes nothing by itself in these; a test in the same process asks with lynxTestAsk (below):
+//   close              removed() waits for the GUI thread
+//   close-onsize       the same, and each size the host sends is answered with a size change (asked by the GUI thread)
+//   close-served       removed() itself asks the run loop for something and waits for it: only a host that serves it gets out
+//   close-slow         removed() takes 6 s
 // LYNX_TEST_ARA_LOG = a file path: one line per event ("attached", "update", "resize <k>", "removed").
 // Audio passes through. Linux only (the host's run loop). Built against the VST3 SDK's pluginterfaces and ARA's sources:
 //   V=<JUCE>/modules/juce_audio_processors/format_types/VST3_SDK
@@ -42,6 +49,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <tuple>
 
 #include <sys/socket.h>
 #include <unistd.h>
@@ -72,11 +80,13 @@ void logLine (const std::string& line)
     }
 }
 
-bool lateMode()
+bool modeIs (const char* wanted)
 {
     const char* mode = std::getenv ("LYNX_TEST_ARA_MODE");
-    return mode != nullptr && std::strcmp (mode, "late") == 0;
+    return mode != nullptr && std::strcmp (mode, wanted) == 0;
 }
+bool lateMode() { return modeIs ("late"); }
+bool closeMode() { return modeIs ("close") || modeIs ("close-onsize") || modeIs ("close-served") || modeIs ("close-slow"); }
 
 // The plugin's GUI thread (Wine's, behind a bridge): one job after the other
 class GuiThread
@@ -166,10 +176,25 @@ public:
         }
         const char x = 1;
         if (::write (fds[1], &x, 1) == 1)
+        {
+            ++asked;
             done.wait();
+        }
     }
+    // its socket stays readable whatever the host does (a plugin that always has something for it)
+    void neverQuiet()
+    {
+        flooding = true;
+        const char x = 1;
+        std::ignore = ::write (fds[1], &x, 1);
+    }
+    std::atomic<int> asked { 0 };  // requests handed to the host's run loop so far
+    std::atomic<int> served { 0 }; // calls of the host's run loop
     void PLUGIN_API onFDIsSet (Linux::FileDescriptor fd) override
     {
+        ++served;
+        if (flooding)
+            return;
         char x = 0;
         if (::read (fd, &x, 1) != 1)
             return;
@@ -197,6 +222,7 @@ public:
     uint32 PLUGIN_API release() override { return 1; }
 
 private:
+    std::atomic<bool> flooding { false };
     Linux::IRunLoop* loop = nullptr;
     int fds[2] { -1, -1 };
     std::mutex lock;
@@ -354,6 +380,11 @@ public:
             return kResultOk;
         alive = std::make_shared<std::atomic<bool>> (true);
         tasks = std::make_shared<HostTasks> (frame);
+        if (closeMode())
+        {
+            shown = this;
+            return kResultOk;
+        }
         if (lateMode()) // (the plugin's own timer: its GUI thread answers calls until then)
             std::thread ([this, on = alive, host = tasks] {
                 std::this_thread::sleep_for (std::chrono::seconds (3));
@@ -366,7 +397,22 @@ public:
     tresult PLUGIN_API removed() override
     {
         logLine ("removed");
+        shown = nullptr;
+        if (closeMode())
+        {
+            const auto host = tasks;
+            const auto served = modeIs ("close-served");
+            gui().post ([host, served] {
+                if (served && host != nullptr)
+                    host->runAndWait ([] {});
+                if (modeIs ("close-slow"))
+                    std::this_thread::sleep_for (std::chrono::seconds (6));
+            }).wait();
+            if (host != nullptr)
+                logLine ("served " + std::to_string (host->served.load()));
+        }
         closed();
+        logLine ("removed: done");
         return kResultOk;
     }
     tresult PLUGIN_API onWheel (float) override { return kResultFalse; }
@@ -380,6 +426,12 @@ public:
     tresult PLUGIN_API onSize (ViewRect* r) override
     {
         size = *r;
+        if (shown == this)
+        {
+            logLine ("size " + std::to_string (size.getWidth()) + "x" + std::to_string (size.getHeight()));
+            if (modeIs ("close-onsize"))
+                gui().post ([this, on = alive, host = tasks] { askSize (on, host); });
+        }
         return kResultOk;
     }
     tresult PLUGIN_API onFocus (TBool) override { return kResultOk; }
@@ -391,7 +443,40 @@ public:
     tresult PLUGIN_API canResize() override { return kResultTrue; }
     tresult PLUGIN_API checkSizeConstraint (ViewRect*) override { return kResultTrue; }
 
+    // what the plugin's GUI thread asks of the host's message thread, handed to the run loop when this returns: "size" a size
+    // change, "call" fn (ctx), "never quiet" the run loop's socket stays readable
+    bool ask (const char* what, void (*fn) (void*), void* ctx)
+    {
+        const auto host = tasks;
+        if (host == nullptr)
+            return false;
+        if (std::strcmp (what, "never quiet") == 0)
+        {
+            host->neverQuiet();
+            return true;
+        }
+        const auto before = host->asked.load();
+        if (std::strcmp (what, "size") == 0)
+            gui().post ([this, on = alive, host] { askSize (on, host); });
+        else
+            gui().post ([host, fn, ctx] { host->runAndWait ([fn, ctx] { fn (ctx); }); });
+        for (int i = 0; i < 2000 && host->asked.load() == before; ++i)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        return host->asked.load() != before;
+    }
+    static inline View* shown = nullptr; // (the host's message thread)
+
 private:
+    void askSize (const std::shared_ptr<std::atomic<bool>>& on, const std::shared_ptr<HostTasks>& host)
+    {
+        host->runAndWait ([this, on] {
+            if (! *on)
+                return;
+            ViewRect r (0, 0, 440, 330);
+            const auto answer = frame->resizeView (this, &r);
+            logLine (std::string ("asked for a size: ") + (answer == kResultTrue ? "taken" : "refused"));
+        });
+    }
     // 150 ms of work on the GUI thread, a size change, then the next one (calls from the host come in between)
     void workAndResize (int k, std::shared_ptr<std::atomic<bool>> on, std::shared_ptr<HostTasks> host)
     {
@@ -631,4 +716,9 @@ extern "C"
 LYNX_TEST_EXPORT IPluginFactory* PLUGIN_API GetPluginFactory() { return static_cast<IPluginFactory2*> (&factory); }
 LYNX_TEST_EXPORT bool ModuleEntry (void*) { return true; }
 LYNX_TEST_EXPORT bool ModuleExit() { return true; }
+// (the host's message thread, the modes "close...") View::ask
+LYNX_TEST_EXPORT bool lynxTestAsk (const char* what, void (*fn) (void*), void* ctx)
+{
+    return View::shown != nullptr && View::shown->ask (what, fn, ctx);
+}
 }

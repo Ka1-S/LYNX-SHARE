@@ -21,6 +21,7 @@
 #include "core/LayoutStyle.h"
 #include "core/Performance.h"
 #include "ui/UiTrace.h"
+#include "ui/CloseRescue.h"
 #include "core/ToolbarLayout.h"
 #include "core/ValueMath.h"
 #include "engine/AudioEngine.h"
@@ -1115,6 +1116,9 @@ public:
     // uncleanCause), set before the recovery box shows: the box then names it and opens the backup without third-party
     // plugins by default. Empty: no plugin named ("Open backup" stays the default)
     void setRecoveryPlugin (const juce::String& plugin) { recoveryPlugin = plugin; }
+    // round 192a (#556): the copy that session kept when a plugin's window never finished closing; the box says so for that file
+    void setRecoveryClosing (const closerescue::Kept& kept) { recoveryClosing = kept; }
+    std::string recoveryCandidate (const juce::File& folder, juce::Time sessionStart) const; // the backup the box offers (no extension; "" none)
     // --selftest / --recoverytest: the recovery box for `backup` as checkPreviousSession builds it (not shown), its
     // message and buttons (the default one first)
     juce::String recoveryBoxForTest (const juce::File& backup, juce::StringArray& buttons) const;
@@ -1123,6 +1127,8 @@ public:
     void offerKeptTakes (const std::vector<takes::Journal>& kept);
 private:
     juce::String recoveryPlugin;
+    closerescue::Kept recoveryClosing;
+    bool keptWhileClosing (const juce::File& backup) const { return recoveryClosing.file.isNotEmpty() && backup.getFileName() == recoveryClosing.file; }
     void checkInterruptedTakes(); // round 163: takes left by a crash while recording
     std::vector<takes::Journal> keptTakes; // round 192e: the ones offerKeptTakes offers now
     int keptTakesProject = 0;

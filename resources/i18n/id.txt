@@ -2815,6 +2815,7 @@ countries: id
 "Could not copy: see the reason below, then try again" = "Tidak dapat menyalin: lihat alasannya di bawah, lalu coba lagi"
 "{0} samples copied to {1}. The project now uses the copies." = "{0} sample disalin ke {1}. Proyek kini memakai salinannya."
 "LYNX SHARE did not close properly" = "LYNX SHARE tidak ditutup dengan benar"
+"LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})" = "LYNX SHARE berhenti merespons pada sesi terakhir saat jendela {0} sedang ditutup. Buka proyek seperti keadaannya tepat sebelum jendela itu ditutup? Setelan yang diubah di dalam plugin sejak cadangan terakhir mungkin tidak ada.\n{1}  ({2})"
 "The last session ended unexpectedly. Open the newest backup it saved?\n{0}  ({1})" = "Sesi terakhir berakhir secara tak terduga. Buka cadangan terbaru yang disimpannya?\n{0}  ({1})"
 "Open backup" = "Buka cadangan"
 "Ignore" = "Abaikan"
