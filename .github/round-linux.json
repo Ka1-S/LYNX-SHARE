@@ -1,0 +1,12 @@
+{
+ "checks": [
+  "tests/round/voiceold1.sh",
+  "tests/round/voiceold2.sh",
+  "tests/round/voicenew1.sh",
+  "tests/round/voicenew2.sh"
+ ],
+ "suite": "issue577",
+ "base": "",
+ "targets": "",
+ "minutes": 330
+}
