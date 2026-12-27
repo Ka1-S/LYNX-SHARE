@@ -5247,6 +5247,7 @@ void AudioEngine::setSong (Song newSong)
     undoStack.clear();
     deltaListened.clear(); // (round 190zs, #524: Delta listen is this project's monitoring only)
     lastWheelControl = 0; // (round 190tv)
+    lastTweaked.clear(); // (round 193d: another project, as FL)
     redoStack.clear();
     sessionUndo.clear();
     sessionRedo.clear();
@@ -8084,11 +8085,7 @@ void AudioEngine::noteTweaked (const AutomationTarget& target, bool held)
         publishReleasedTargets();
     }
 
-    if (! (lastTweaked[0] == target))
-    {
-        lastTweaked[1] = lastTweaked[0];
-        lastTweaked[0] = target;
-    }
+    lastTweaked.note (song, target);
 
     const auto now = juce::Time::getMillisecondCounterHiRes();
     auto it = std::find_if (touches.begin(), touches.end(), [&] (const Touch& t) { return t.target == target; });
@@ -8157,10 +8154,8 @@ void AudioEngine::tweakReleased (const AutomationTarget& target)
 
 std::optional<AutomationTarget> AudioEngine::getLastTweaked (int which) const
 {
-    if (which < 0 || which > 1 || lastTweaked[(std::size_t) which].kind == AutomationTargetKind::none
-        || currentTargetValue (lastTweaked[(std::size_t) which]) < 0.0f)
-        return std::nullopt;
-    return lastTweaked[(std::size_t) which];
+    const auto target = lastTweaked.get (song, which);
+    return target && currentTargetValue (*target) >= 0.0f ? target : std::nullopt;
 }
 
 float AudioEngine::currentTargetValue (const AutomationTarget& t) const

@@ -14,6 +14,15 @@ juce::String describeTargetValue (AudioEngine& engine, const AutomationTarget& t
 // Creates an automation for the target, starting at the current value, plus a clip of it in the Playlist
 // (from the start of the song to its end, on a free track), like FL's "Create automation clip".
 void createAutomationClip (AudioEngine& engine, const AutomationTarget& target);
+// A plugin menu's "Automation for last tweaked parameter (<its name>)": creates the automation clip of the last tweaked
+// parameter (AudioEngine::getLastTweaked) when it is one of the plugin `owner` names: a channel (any channel target) or a
+// mixer effect slot (an effectParam target). No action when the last control moved is another one: the item is greyed.
+struct LastTweakedItem
+{
+    juce::String text;
+    std::function<void()> action;
+};
+LastTweakedItem automateLastTweakedItem (AudioEngine& engine, const AutomationTarget& owner);
 // Round 177b: a lane for the target under a Playlist track (`track` < 0: autolanes::trackFor), a flat line at the
 // current value; the existing lane when the track has one for it.
 void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, int track = -1);
