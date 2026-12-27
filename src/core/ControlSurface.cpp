@@ -1,4 +1,5 @@
 #include "core/ControlSurface.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <array>
@@ -720,7 +721,7 @@ std::optional<FlDashboard> parseFlDashboard (const std::vector<std::uint8_t>& st
                                                                                             : std::string (names[(int) sc.kind]) + " " + std::to_string (number);
         // the record's value (parameter k + 1) within its range
         if (rec != nullptr && k + 1 < s->params.size() && rec->high != rec->low)
-            sc.value = std::clamp ((float) (s->params[k + 1] - rec->low) / (float) (rec->high - rec->low), 0.0f, 1.0f);
+            sc.value = std::clamp ((float) aboveLow (s->params[k + 1], rec->low) / (float) aboveLow (rec->high, rec->low), 0.0f, 1.0f);
         if (sc.kind == SurfaceControl::Kind::knob)
             sc.size = std::clamp ((float) c.w / 56.0f, 0.5f, 3.0f);
         else if (sc.kind == SurfaceControl::Kind::slider)
@@ -765,8 +766,8 @@ std::optional<FlDashboard> parseFlDashboard (const std::vector<std::uint8_t>& st
     scale = std::min (scale, 3.0f);
     for (std::size_t i = 0; i < placed.size(); ++i)
     {
-        out.controls[i].x = 20.0f + std::round ((float) (placed[i].fl->x - minX) * scale / 10.0f) * 10.0f;
-        out.controls[i].y = 20.0f + std::round ((float) (placed[i].fl->y - minY) * scale / 10.0f) * 10.0f;
+        out.controls[i].x = 20.0f + std::round ((float) aboveLow (placed[i].fl->x, minX) * scale / 10.0f) * 10.0f;
+        out.controls[i].y = 20.0f + std::round ((float) aboveLow (placed[i].fl->y, minY) * scale / 10.0f) * 10.0f;
     }
     return out;
 }

@@ -40,6 +40,7 @@ public:
             return v - start;
         return (long long) (juce::Time::getHighResolutionTicks() - ticks);
     }
+    bool counts() const { return start >= 0; } // (instructions, not the clock)
 
 private:
     platform::ThreadInstructions counter;

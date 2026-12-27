@@ -18165,6 +18165,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Mpe190hyTests.inc"
 #include "Mpe190hyAlsTests.inc"
 #include "PluginDb190baTests.inc"
+#include "PluginDb192bTests.inc" // round 192b
 #include "PerfWin190gdTests.inc"
 #include "Ram190gnTests.inc"
 #include "Startup190goTests.inc"
@@ -18550,6 +18551,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "ToolsGuide190vgTests.inc" // round 190vg (0.1.34 block D): the Tools guide (core/ToolsGuide.h, core/ToolsGuideCatalog.h)
 #include "ToolsGuide190zcDTests.inc" // round 190zc-D (0.1.35 B5): plugin when / where lines, search-only words, toolbar and chord rows
 #include "AnalyseSample190vjTests.inc" // round 190vj (0.1.34 block C): the Analyse sample panel's logic, Recent downloads' watcher, links
+#include "Convert193cTests.inc" // round 193c: issue #548, the batch converter
 #include "Downloader190xaTests.inc" // round 190xa (0.1.35 "Get from a link" part C): the user's downloader, its logic and translation tables
 #include "Opus190xcTests.inc" // round 190xc: LYNX's Opus / WebM reader (damaged files too), the downloader's JavaScript runtime
 #include "Lmms190txTests.inc" // round 190tx (issue #362, queue 0.1.34 item 9): LMMS .mmp / .mmpz import (core/LmmsImport.h)
@@ -18682,3 +18684,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes
 #include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
 #include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place
+#include "WindowSizeLimits193bTests.inc" // round 193b (issue #581): the size limits LYNX tells an X11 window manager fit X11's own at every scale
+#include "DamagedFiles192dTests.inc" // round 192d: a damaged file for each repair of the readers
+#include "DamagedPlay192dTests.inc" // round 192d: the damaged plug-in states play without a crash or a hang

@@ -434,6 +434,8 @@ target_sources(lynx_core PRIVATE
     src/core/ExportOptions.cpp
     src/core/Mp3Encoder.cpp
     src/core/Mp3Decoder.cpp
+    src/core/AudioTags.cpp
+    src/core/SoundStreams.cpp
     src/core/PluginMonitor.cpp
     src/core/ProjectContents.cpp
     src/core/PlaylistOps.cpp
@@ -649,6 +651,7 @@ endif()
 # normal builds); the readers that go through JUCE (MIDI files, .lynx projects, JUCE's audio formats) are with the app below.
 option(LYNX_BUILD_FUZZERS "Build the libFuzzer harnesses of the file readers (Clang; scripts/fuzz-readers.sh)" OFF)
 if(LYNX_BUILD_FUZZERS)
+    target_compile_definitions(lynx_core PUBLIC LYNX_XML_LOOKUPS=1) # (fuzz_seeds learns the names in a Live set from the reader)
     foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio)
         add_executable(fuzz_${reader} tests/fuzz/fuzz_${reader}.cpp)
         target_include_directories(fuzz_${reader} PRIVATE src)
@@ -944,6 +947,8 @@ if(LYNX_BUILD_APP)
         src/ui/SimpleWorkflow.cpp
         src/ui/LoopInfo.cpp
         src/ui/AnalyseSample.cpp
+        src/engine/AudioConvert.cpp
+        src/ui/ConvertWindow.cpp
         src/ui/RecentDownloads.cpp
         src/ui/FinishDock.cpp
         src/ui/SimpleDock.cpp

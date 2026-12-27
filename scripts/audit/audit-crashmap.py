@@ -45,7 +45,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import auditlib as al  # noqa: E402
 
-DEFAULT_REPORTS = Path("/mnt/e/lynx-work/audit035_190we/crash/full")
+DEFAULT_REPORTS = al.WORK / "audit035_190we/crash/full"
 API = "https://lynx-share.com/api/reports.php"
 KEY_FILE = Path(os.path.expanduser("~/.config/lynx/crash-admin-key"))
 SYS = re.compile(r"^(libc|libpthread|libstdc|libgcc|ntdll|KERNEL|kernelbase|win32u|USER32|gdi32|combase|libsystem|libdispatch|"
@@ -369,7 +369,7 @@ def card_line(iid, entry, build, date):
 # ------------------------------------------------------------------------------------------------- fetch
 def fetch(dest: Path, versions) -> None:
     """List + fetch full reports into dest (skips present ones). The key never leaves this process except as a header."""
-    dest.mkdir(parents=True, exist_ok=True)
+    al.make_dir(dest)
     key = KEY_FILE.read_text().strip()
     hdr = {"X-Admin-Key": key, "User-Agent": "lynx-audit"}
     lst = json.loads(urllib.request.urlopen(urllib.request.Request(API + "?action=list", headers=hdr), timeout=60).read())
@@ -418,6 +418,8 @@ def main(argv=None):
     if a.fetch:
         fetch(fd, a.versions)
     rd = Path(a.reports) if a.reports else (fd if fd.exists() and any(fd.glob("*.json")) else DEFAULT_REPORTS)
+    if not rd.is_dir():
+        ap.error(f"no {rd}: set LYNX_WORK to the work folder, or give --reports (or --fetch)")
     inv = al.Inventory(root)
     reports = load_reports(rd, a.versions)
     m = build_map(reports, inv, Symbolizer(Path(a.symbols) if a.symbols else None))

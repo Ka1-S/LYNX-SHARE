@@ -9,7 +9,7 @@
 #        corpus-gate.sh --selftest | --help
 #   --profile P        baseline tests/corpus/baseline-P.tsv (default "local": the 190we corpus of 306 files)
 #   --list FILE        the "fmt|path" list (default: scripts/audit/corpus-list.sh output, written to OUT/list.txt)
-#   --out DIR          results folder (default /mnt/e/lynx-work/audit035/evidence/L/corpus-<date>)
+#   --out DIR          results folder (default $LYNX_WORK/audit035/evidence/L/corpus-<date>)
 #   --app FILE         LYNX binary (default APP env or the rollup034 Linux build)
 #   --classes          also count the project classes with LYNX --projectjson (silent-drop check; needs that route)
 #   --update-baseline  write the baseline from this run instead of gating (review the diff before committing it)
@@ -66,10 +66,11 @@ STUB
   echo "selftest corpus-gate: FAIL (7 checks, $fails failures)"; exit 1
 fi
 
-OUT=${OUT:-/mnt/e/lynx-work/audit035/evidence/L/corpus-$(date +%F)}
+[[ -n "$OUT" || -n "${LYNX_WORK:-}" ]] || { echo "corpus-gate: give --out, or set LYNX_WORK to the work folder" >&2; exit 2; }
+OUT=${OUT:-$LYNX_WORK/audit035/evidence/L/corpus-$(date +%F)}
 mkdir -p "$OUT"
 BASE="$REPO/tests/corpus/baseline-$PROFILE.tsv"
-if [[ -z "$LIST" ]]; then LIST="$OUT/list.txt"; "$HERE/corpus-list.sh" > "$LIST"; fi
+if [[ -z "$LIST" ]]; then LIST="$OUT/list.txt"; "$HERE/corpus-list.sh" > "$LIST" || exit 2; fi
 echo "corpus-gate: $(wc -l < "$LIST") files, profile $PROFILE, results in $OUT"
 REPORTS="$OUT/reports" "$HERE/corpus-pass.sh" "$LIST" "$OUT/results.tsv" || exit 2
 build=$(cat "${APP:-/home/kauan/projetos/lynx-wt/rollup034/build-linux/LYNX_artefacts/Release/LYNX}.commit" 2>/dev/null | cut -c1-10)

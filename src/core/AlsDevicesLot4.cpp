@@ -8,6 +8,7 @@
 // files only.
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 #include "core/Utf8Path.h"
 
 #include <algorithm>
@@ -54,7 +55,7 @@ bool manualBool (const Element& device, const std::string& name, bool fallback) 
 bool has (const Element& device, const std::string& name) { return (bool) device.path (name + "/Manual"); }
 // a parameter that moves with a rack macro of the set (KeyMidi on channel 16 [DATA, lot 3]) or carries an envelope cannot
 // be seen from here; a macro on it is read by the importer through `links`
-bool macroOn (const Element& device, const std::string& name) { return (int) device.number (name + "/KeyMidi/Channel", -1) == 16; }
+bool macroOn (const Element& device, const std::string& name) { return wholeOf (device.number (name + "/KeyMidi/Channel", -1)) == 16; }
 
 // One Facet EQ band (Facet's prototypes, core/AlsDevices.h: bell / notch / 12 dB cut Q = √2 · Q, a shelf's cookbook Q =
 // 0.7071 · Qfacet^0.4697)
@@ -404,8 +405,8 @@ bool hybridToRack (const Element& device, const Context& context, Translated& ou
     if (! has (device, "Algorithm_Decay") || ! has (device, "Routing"))
         return false;
     auto& notes = out.notes;
-    const auto routing = (HybridRouting) std::clamp ((int) manual (device, "Routing", 0), 0, 3);
-    const auto algorithm = (HybridAlgorithm) std::clamp ((int) manual (device, "Algorithm_Type", 0), 0, 4);
+    const auto routing = (HybridRouting) std::clamp (wholeOf (manual (device, "Routing", 0)), 0, 3);
+    const auto algorithm = (HybridAlgorithm) std::clamp (wholeOf (manual (device, "Algorithm_Type", 0)), 0, 4);
     const auto dryWet = std::clamp (manual (device, "DryWet", 1.0), 0.0, 1.0);
     const auto blend = std::clamp (manual (device, "ConvoAlgoBlend", 0.5), 0.0, 1.0);
     const auto useAlgo = routing != HybridRouting::convolution;
@@ -566,7 +567,7 @@ bool hybridToRack (const Element& device, const Context& context, Translated& ou
         eq = makeEffectSlot (EffectKind::facetEq);
         auto& p = eq.params;
         const auto band = [&] (int b, const char* stem, bool low) {
-            const auto shelf = (int) manual (device, std::string ("Eq_") + stem + "BandType", 0) == 1;
+            const auto shelf = wholeOf (manual (device, std::string ("Eq_") + stem + "BandType", 0)) == 1;
             const auto hz = manual (device, std::string ("Eq_") + stem + "BandFrequency", low ? 80.0 : 12000.0);
             const auto db = dbOfGain (manual (device, std::string ("Eq_") + stem + "BandGain", 1.0));
             if (shelf && std::abs (db) < 0.01)
@@ -575,7 +576,7 @@ bool hybridToRack (const Element& device, const Context& context, Translated& ou
                 facetBand (p, b, low ? facet::Shape::lowShelf : facet::Shape::highShelf, hz, db, 0.7071);
             else
                 facetBand (p, b, low ? facet::Shape::lowCut : facet::Shape::highCut, hz, 0.0, 0.7071,
-                           hybridEqSlopeDb ((int) manual (device, std::string ("Eq_") + stem + "BandSlope", 4)));
+                           hybridEqSlopeDb (wholeOf (manual (device, std::string ("Eq_") + stem + "BandSlope", 4))));
             eqUsed = true;
         };
         band (0, "Low", true);
@@ -598,7 +599,7 @@ bool hybridToRack (const Element& device, const Context& context, Translated& ou
     const auto widthOn = std::abs (width - 1.0) > 1.0e-3 || macroOn (device, "StereoWidth");
     if (manualBool (device, "BassMono", false))
         notes.dropped.push_back ("Bass Mono");
-    if (const auto vintage = (int) manual (device, "Vintage", 0); vintage > 0)
+    if (const auto vintage = wholeOf (manual (device, "Vintage", 0)); vintage > 0)
     {
         static const char* const names[5] { "Off", "Subtle", "Old", "Older", "Extreme" };
         notes.dropped.push_back (std::string ("Vintage ") + names[std::clamp (vintage, 0, 4)]);
@@ -771,7 +772,7 @@ std::vector<EffectSlot> roarFilter (const Element& device, const std::string& st
     std::vector<EffectSlot> out;
     if (! has (device, stem + "Filter_Frequency") || ! manualBool (device, stem + "Filter_On", true))
         return out;
-    auto type = std::clamp ((int) manual (device, stem + "Filter_Type", 0), 0, 8);
+    auto type = std::clamp (wholeOf (manual (device, stem + "Filter_Type", 0)), 0, 8);
     const auto hz = std::clamp (manual (device, stem + "Filter_Frequency", 16000.0), 20.0, 20000.0);
     const auto res = std::clamp (manual (device, stem + "Filter_Resonance", 0.1), 0.0, 1.0);
     // [ASSUMED] the resonance → Q by Auto Filter's (new device) measured law
@@ -830,7 +831,7 @@ int roarStage (RackBuilder& b, int chain, const Element& device, int k, double i
     int node = -1;
     if (manualBool (device, stem + "Shaper_On", true))
     {
-        const auto type = std::clamp ((int) manual (device, stem + "Shaper_Type", 0), 0, 11);
+        const auto type = std::clamp (wholeOf (manual (device, stem + "Shaper_Type", 0)), 0, 11);
         const auto fit = roarShaperFit (type);
         const auto amount = std::clamp (manual (device, stem + "Shaper_Amount", 0.0), 0.0, 1.0);
         const auto trimDb = dbOfGain (manual (device, stem + "Shaper_Trim", 1.0));
@@ -884,7 +885,7 @@ bool roarToRack (const Element& device, Translated& out)
     if (! has (device, "Stage1_Shaper_Amount") || ! has (device, "Output_DryWet"))
         return false;
     auto& notes = out.notes;
-    auto routing = (RoarRouting) std::clamp ((int) device.number ("Input_RoutingMode", 1), 0, 5);
+    auto routing = (RoarRouting) std::clamp (wholeOf (device.number ("Input_RoutingMode", 1)), 0, 5);
     const auto inputDb = dbOfGain (manual (device, "Input_InputGain", 1.0));
     const auto dryWet = std::clamp (manual (device, "Output_DryWet", 1.0), 0.0, 1.0);
     const auto blend = std::clamp (manual (device, "Input_Blend", 0.5), 0.0, 1.0);
@@ -1074,7 +1075,7 @@ bool grainDelayToEchoform (const Element& device, const Context& context, Transl
     // the time: synced = one of the Delay's buttons (1, 2, 3, 4, 5, 6, 8, 16 sixteenths [ASSUMED the same list: DATA
     // BeatDelayEnum 0 … 7]) with its offset (± a third), else MsDelay [DATA 1 … 128 ms]
     const auto synced = manualBool (device, "SyncMode", false);
-    const auto beats = 0.25 * delaySixteenths ((int) manual (device, "BeatDelayEnum", 1)) * (1.0 + manual (device, "BarDelayOffset", 0.0));
+    const auto beats = 0.25 * delaySixteenths (wholeOf (manual (device, "BeatDelayEnum", 1))) * (1.0 + manual (device, "BarDelayOffset", 0.0));
     const auto ms = std::clamp (manual (device, "MsDelay", 40.0), 1.0, 128.0);
     bool fixedMs = false;
     for (const auto right : { false, true })
@@ -1189,7 +1190,7 @@ void autoFilterDrive (const Element& device, Translated& out)
     // (round 190xx) Filter_Drive is about 36 dB per unit [MEASURED 190ug s5 w1, one point (0.1905, circuit 2): Live's net
     // −0.61 dB = Output −7.50 dB + drive +6.89 dB; 24 dB per unit before]
     const auto driveDb = newer ? 36.0 * std::clamp (manual (device, "Filter_Drive", 0.0), 0.0, 1.0) : std::clamp (manual (device, "Drive", 0.0), 0.0, 24.0);
-    const auto circuit = (int) manual (device, newer ? "Filter_Circuit" : "CircuitLpHp", 0);
+    const auto circuit = wholeOf (manual (device, newer ? "Filter_Circuit" : "CircuitLpHp", 0));
     if (driveDb < 0.05)
     {
         if (circuit != 0)

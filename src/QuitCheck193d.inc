@@ -84,6 +84,7 @@
             showMissingFilesDialog (std::move (info), [] (const std::map<std::string, std::string>&) {}, {});
         });
         add ("project files", [] { showProjectFilesWindow ({}, {}); });
+        add ("convert audio files", [&] { convertui::open (*engine); });
         add ("adr", [&] { adrwindow::show (*engine); });
         add ("remote control", [&] { openRemoteControlSettings (*engine, { { AutomationTargetKind::mixerVolume, 0, 0, 0 } }); });
         add ("automation", [&] { openAutomationEditor (*engine, automation); });

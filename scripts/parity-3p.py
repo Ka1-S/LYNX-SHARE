@@ -9,7 +9,7 @@ two can no longer drift apart unseen (190wf: "the Sound column vs later fxparity
 json for its third-party block.
 
     parity-3p.py build [--tsv PARITY-3P.tsv] [--md docs/PARITY.md] [--out docs/data/parity-3p.json]
-        read the 190wf audit table (default /mnt/e/lynx-work/audit035_190wf/PARITY-3P.tsv) + PARITY.md's pairs, apply the
+        read the 190wf audit table (default $LYNX_WORK/audit035_190wf/PARITY-3P.tsv) + PARITY.md's pairs, apply the
         later measurements in UPDATES (each with its round), write the json
     parity-3p.py table [--json docs/data/parity-3p.json] [--md docs/PARITY.md] [--check]
         rewrite PARITY.md's "Current scores" table from the json (--check: exit 1 when the file would change)
@@ -31,7 +31,7 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEF_TSV = "/mnt/e/lynx-work/audit035_190wf/PARITY-3P.tsv"
+DEF_TSV = os.path.join(os.environ.get("LYNX_WORK", "$LYNX_WORK"), "audit035_190wf", "PARITY-3P.tsv")
 DEF_MD = os.path.join(REPO, "docs", "PARITY.md")
 DEF_JSON = os.path.join(REPO, "docs", "data", "parity-3p.json")
 
@@ -232,6 +232,8 @@ def main(argv=None):
     if a.selftest:
         return selftest()
     if a.cmd == "build":
+        if not os.path.exists(a.tsv):
+            ap.error(f"no {a.tsv}: set LYNX_WORK to the work folder, or give --tsv")
         d = build(a.tsv, a.md, a.out)
         s = d["summary"]["all"]
         print(f"{len(d['plugins'])} plugins ({s['measured']} measured, mean {s['mean']}), {len(d['pairs'])} pairs -> {a.out}")

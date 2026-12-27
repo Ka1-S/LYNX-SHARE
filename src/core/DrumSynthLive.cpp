@@ -1,4 +1,5 @@
 #include "core/DrumSynthLive.h"
+#include "core/StateWords.h"
 #include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/DrumParamRanges.h"
@@ -974,13 +975,13 @@ std::optional<std::vector<float>> drumSynthLiveParams (const std::vector<std::ui
             {
                 auto v = (std::int32_t) u32 (8 + names + 4 * (i * (std::size_t) drumSynthPatchParams + (std::size_t) k));
                 if (k == 34)
-                    v += 48;
+                    v = plusWithin (v, 48);
                 if (k == 36 && v == -1)
                     v = 0;
                 for (std::size_t g = 0; g < 5 && g * kit + i < (std::size_t) drumSynthPatches; ++g)
                     out[(g * kit + i) * (std::size_t) drumSynthPatchParams + (std::size_t) k] = (float) v;
             }
-        out[(std::size_t) drumSynthEditorKeyIndex] = (float) std::clamp ((int) u32 (4) + 48, 0, 131);
+        out[(std::size_t) drumSynthEditorKeyIndex] = (float) std::clamp (plusWithin ((std::int32_t) u32 (4), 48), 0, 131);
         out[(std::size_t) drumSynthEditorKeyIndex + 1] = (float) version;
         return out;
     }

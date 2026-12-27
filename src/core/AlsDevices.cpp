@@ -1,4 +1,5 @@
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,7 +42,7 @@ void sideChainEq (const Element& device, const std::string& stem, EffectParams& 
     using namespace dyn::crest;
     if (! manualBool (device, stem + "On", false))
         return;
-    const auto mode = (int) manual (device, stem + "Mode", 5);
+    const auto mode = wholeOf (manual (device, stem + "Mode", 5));
     const auto hz = manual (device, stem + "Freq", 200.0);
     const auto q = manual (device, stem + "Q", 0.7071);
     const auto gain = manual (device, stem + "Gain", 0.0);
@@ -195,7 +196,7 @@ bool eqEightToFacet (const Element& device, EffectSlot& slot, Notes& notes)
         const auto stem = "Bands." + std::to_string (b) + "/" + curve + "/";
         Eq8Band band;
         band.on = manualBool (device, stem + "IsOn", false);
-        band.mode = (Eq8Mode) std::clamp ((int) manual (device, stem + "Mode", 3), 0, 7);
+        band.mode = (Eq8Mode) std::clamp (wholeOf (manual (device, stem + "Mode", 3)), 0, 7);
         band.hz = manual (device, stem + "Freq", 1000.0);
         band.gainDb = manual (device, stem + "Gain", 0.0);
         band.q = manual (device, stem + "Q", 0.7071);
@@ -232,7 +233,7 @@ bool eqEightToFacet (const Element& device, EffectSlot& slot, Notes& notes)
 
     // Mode [DATA: 0 Stereo, 1 L/R, 2 M/S]: in Stereo only curve A sounds; in L/R and M/S curve A is the left / mid
     // channel's and curve B the right / side channel's
-    const auto mode = std::clamp ((int) device.number ("Mode", 0), 0, 2);
+    const auto mode = std::clamp (wholeOf (device.number ("Mode", 0)), 0, 2);
     if (mode == 0)
     {
         for (int b = 0; b < facet::bands; ++b)
@@ -306,7 +307,7 @@ bool compressorToCrest (const Element& device, EffectSlot& slot, Notes& notes, S
     if (! has (device, "Threshold") || ! has (device, "Ratio"))
         return false;
     // Model [DATA: 0 … 2; DOC: Peak, RMS, Expand]: Expand raises what is over the threshold, which no Crest style does
-    const auto model = (int) manual (device, "Model", 0);
+    const auto model = wholeOf (manual (device, "Model", 0));
     if (model == 2)
         return false;
     slot = makeEffectSlot (EffectKind::crestCompressor);
@@ -338,7 +339,7 @@ bool compressorToCrest (const Element& device, EffectSlot& slot, Notes& notes, S
     p[autoRelease] = manualBool (device, "AutoReleaseControlOnOff", false) ? 1.0f : 0.0f;
     p[knee] = linValue (manual (device, "Knee", 6.0), 0.0, 72.0); // [DATA: 0 … 18 dB]
     p[range] = 1.0f;
-    const auto la = compressorLookaheadMs ((int) manual (device, "LookAhead", 0));
+    const auto la = compressorLookaheadMs (wholeOf (manual (device, "LookAhead", 0)));
     p[lookahead] = linValue (la, 0.0, 20.0);
     p[maxLookahead] = la <= 0.0 ? 0.0f : choiceValue (la <= 1.0 ? 1 : 4, 6); // off, 1, 2, 5, 10, 20 ms
     p[output] = linValue (manual (device, "Gain", 0.0), -36.0, 36.0); // [DATA: −36 … 36 dB]
@@ -366,11 +367,11 @@ bool glueToCrest (const Element& device, EffectSlot& slot, Notes& notes, SideInp
     // round 190xx: Glue's static curve per ratio button (glueStatic: Live's threshold offset, effective ratio and knee;
     // before: the button's ratio, the set threshold and a hard knee: 2:1 up to 6.2 dB short of Live's reduction, 10:1
     // 3.3 dB over). Crest's Bus style is that curve (Giannoulis' knee, no offset), so the values go in as they are
-    const auto glue = glueStatic ((int) manual (device, "Ratio", 1));
+    const auto glue = glueStatic (wholeOf (manual (device, "Ratio", 1)));
     p[threshold] = linValue (manual (device, "Threshold", 0.0) + glue.thresholdOffsetDb, -60.0, 0.0); // [DATA: −40 … 0 dB]
     p[ratio] = ratioValue (glue.ratio);
-    p[attack] = attackValue (glueAttackMs ((int) manual (device, "Attack", 3)));
-    const auto releaseIndex = (int) manual (device, "Release", 3);
+    p[attack] = attackValue (glueAttackMs (wholeOf (manual (device, "Attack", 3))));
+    const auto releaseIndex = wholeOf (manual (device, "Release", 3));
     p[autoRelease] = releaseIndex >= 6 ? 1.0f : 0.0f;
     p[release] = releaseValue (releaseIndex >= 6 ? 600.0 : glueReleaseMs (releaseIndex));
     p[range] = linValue (glueRangeDb (manual (device, "Range", 70.0)), 0.0, 60.0);
@@ -472,7 +473,7 @@ LiveUtility readUtility (const Element& device)
     u.mono = manualBool (device, "Mono", false);
     u.bassMono = manualBool (device, "BassMono", false);
     u.dcFilter = manualBool (device, "DcFilter", false);
-    u.channelMode = std::clamp ((int) manual (device, "ChannelMode", 1), 0, 3);
+    u.channelMode = std::clamp (wholeOf (manual (device, "ChannelMode", 1)), 0, 3);
     u.width = manual (device, "StereoWidth", 1.0);
     u.midSideOn = device.boolean ("MidSideBalanceOn", false);
     u.midSide = manual (device, "MidSideBalance", 1.0);
@@ -658,7 +659,7 @@ bool reverbToAtrium (const Element& device, EffectSlot& slot, Notes& notes)
         notes.dropped.push_back ("Shape");
     if (std::abs (manual (device, "AllPassSize", 0.4) - 0.4) > 0.01)
         notes.dropped.push_back ("Scale");
-    if ((int) manual (device, "HighFilterType", 0) != 0)
+    if (wholeOf (manual (device, "HighFilterType", 0)) != 0)
         notes.approximated.push_back ("high filter as a low pass (Atrium damps with a decay multiplier)");
     // [MEASURED 190cz r00–r03: Live's tail energy grows with Decay, −16.7 / −11.5 / −8.3 dB at 1 / 2.5 / 5 s (fully
     // wet); Atrium's stays at −3.7 dB] → round 190xx: Atrium's Live law (hidden liveLaw) trims the wet level with Decay
@@ -690,7 +691,7 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.to = "Facet EQ";
         ok = eqEightToFacet (device, t.slot, t.notes);
         // in Stereo mode band k is Facet's band k: its frequency, gain and Q follow (L/R and M/S pack the bands)
-        if (ok && std::clamp ((int) device.number ("Mode", 0), 0, 2) == 0)
+        if (ok && std::clamp (wholeOf (device.number ("Mode", 0)), 0, 2) == 0)
         {
             const auto scale = std::clamp (manual (device, "Scale", 1.0), -2.0, 2.0);
             const auto sign = scale < 0.0 ? -1.0 : 1.0;
@@ -700,7 +701,7 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
             for (int b = 0; b < facet::bands; ++b)
             {
                 const auto stem = "Bands." + std::to_string (b) + "/ParameterA/";
-                const auto mode = (Eq8Mode) std::clamp ((int) manual (device, stem + "Mode", 3), 0, 7);
+                const auto mode = (Eq8Mode) std::clamp (wholeOf (manual (device, stem + "Mode", 3)), 0, 7);
                 t.links.push_back ({ stem + "Freq", facet::param (b, 1), [] (double hz) { return facet::hzValue (hz); } });
                 if (mode == Eq8Mode::bell || mode == Eq8Mode::lowShelf || mode == Eq8Mode::highShelf)
                     t.links.push_back ({ stem + "Gain", facet::param (b, 2), [sign] (double db) { return facet::gainValue (sign * db); } });
@@ -717,7 +718,7 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
     {
         t.from = "Compressor";
         t.approximate = true;
-        if ((int) manual (device, "Model", 0) == 2)
+        if (wholeOf (manual (device, "Model", 0)) == 2)
         {
             t.to = "Sentry Gate";
             ok = expanderToSentry (device, t);
@@ -745,7 +746,7 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = glueToCrest (device, t.slot, t.notes, t.side);
         t.sideParam = scExternal;
-        link ("Threshold", threshold, [offset = glueStatic ((int) manual (device, "Ratio", 1)).thresholdOffsetDb] (double db) {
+        link ("Threshold", threshold, [offset = glueStatic (wholeOf (manual (device, "Ratio", 1))).thresholdOffsetDb] (double db) {
             return linValue (db + offset, -60.0, 0.0);
         });
         link ("Makeup", output, [] (double db) { return linValue (db, -36.0, 36.0); });
@@ -1040,7 +1041,7 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
     }
     else if (tag == "PhaserNew")
     {
-        const auto mode = (int) device.number ("Mode/Manual", 0.0);
+        const auto mode = wholeOf (device.number ("Mode/Manual", 0.0));
         t.from = "Phaser-Flanger";
         t.to = mode == 1 ? "Fruity Flanger" : mode == 2 ? "Orbit (Doubler)" : "Fruity Phaser";
         t.approximate = true;
@@ -1120,7 +1121,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
     SimplerResult result;
     auto& s = channel.sampler;
     const auto part = device.path ("Player/MultiSampleMap/SampleParts").child ("MultiSamplePart");
-    const auto mode = (int) device.number ("Globals/PlaybackMode", 0); // 0 Classic, 1 One-Shot, 2 Slice [DATA + DOC]
+    const auto mode = wholeOf (device.number ("Globals/PlaybackMode", 0)); // 0 Classic, 1 One-Shot, 2 Slice [DATA + DOC]
     const auto frames = part.number ("SampleRef/DefaultDuration", 0), rate = part.number ("SampleRef/DefaultSampleRate", 0);
     const auto seconds = frames > 0 && rate > 0 ? frames / rate : fileSeconds;
     const auto singleSample = channel.zones.empty();
@@ -1149,7 +1150,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
     const auto filter = device.path ("Filter/Slot/Value/SimplerFilter");
     if (manualBool (device, "Filter/IsOn", false) && filter)
     {
-        const auto type = (int) manual (filter, "Type", 0);
+        const auto type = wholeOf (manual (filter, "Type", 0));
         static constexpr int types[5] { 0, 2, 1, 3, 0 };
         s.filterType = types[std::clamp (type, 0, 4)];
         s.cutoff = (float) std::clamp (manual (filter, "Freq", 22000.0), 20.0, 20000.0);
@@ -1191,7 +1192,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
         if (volume != 0.0 || pan != 0.0 || cutoff != 0.0 || pitch != 0.0)
         {
             ChannelLfo l;
-            const auto type = (int) manual (lfo, "Type", 0);
+            const auto type = wholeOf (manual (lfo, "Type", 0));
             static constexpr int shapes[6] { 0, 2, 1, 1, 1, 2 };
             l.shape = shapes[std::clamp (type, 0, 5)];
             l.period = (float) (1.0 / std::max (0.01, manual (lfo, "Frequency", 1.0)));
@@ -1199,7 +1200,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
             l.global = ! manualBool (lfo, "Retrigger", true);
             if (type >= 3)
                 notes.approximated.push_back ("LFO shape (saw / random as triangle / pulse)");
-            if ((int) manual (lfo, "RateType", 0) != 0)
+            if (wholeOf (manual (lfo, "RateType", 0)) != 0)
                 notes.approximated.push_back ("LFO synced rate (plays at its rate in Hz)");
             auto set = [&] (int target, double amount) {
                 if (amount == 0.0)
@@ -1216,12 +1217,12 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
     }
 
     // Voices and Retrigger: one voice = each note cuts the one before
-    const auto voices = simplerVoices ((int) device.number ("Globals/NumVoices", 5));
+    const auto voices = simplerVoices (wholeOf (device.number ("Globals/NumVoices", 5)));
     channel.maxPolyphony = voices;
     if (voices == 1)
         s.cut = true;
     // Glide [DATA: PortamentoMode 0 … 2; DOC: off, portamento, glide], its time in ms → beats at the set's tempo
-    if ((int) manual (device, "Globals/PortamentoMode", 0) != 0)
+    if (wholeOf (manual (device, "Globals/PortamentoMode", 0)) != 0)
     {
         s.porta = true;
         s.portaBeats = (float) std::clamp (manual (device, "Globals/PortamentoTime", 50.0) / 1000.0 * bpm / 60.0, 0.001, 16.0);
@@ -1268,7 +1269,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
     else if (mode == 1)
     {
         // One-Shot [DOC]: Trigger plays the whole region, Gate stops at note off with the fade out; no ADSR
-        const auto gate = (int) manual (device, "VolumeAndPan/OneShotEnvelope/SustainMode", 0) == 1;
+        const auto gate = wholeOf (manual (device, "VolumeAndPan/OneShotEnvelope/SustainMode", 0)) == 1;
         const auto fadeOut = manual (device, "VolumeAndPan/OneShotEnvelope/FadeOutTime", 0.1) / 1000.0;
         s.attack = (float) std::clamp (manual (device, "VolumeAndPan/OneShotEnvelope/FadeInTime", 0.0) / 1000.0, 0.0, 2.0);
         s.decay = 0.0f;
@@ -1280,7 +1281,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
     else if (seconds > 0.0 && singleSample)
     {
         // Slice [DATA: SlicingStyle 0 … 3; DOC: transient, beat, region, manual]: each slice on its own key from C1
-        const auto style = (int) part.number ("SlicingStyle", 0);
+        const auto style = wholeOf (part.number ("SlicingStyle", 0));
         const auto from = frames > 0 ? region.start / frames : 0.0, to = frames > 0 ? region.end / frames : 1.0;
         std::vector<double> starts;
         const auto take = [&] (const char* list) {
@@ -1290,7 +1291,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
         };
         if (style == 2)
         {
-            const auto n = std::clamp ((int) part.number ("SlicingRegions", 8), 1, 128);
+            const auto n = std::clamp (wholeOf (part.number ("SlicingRegions", 8)), 1, 128);
             for (int k = 0; k < n; ++k)
                 starts.push_back (from + (to - from) * k / n);
         }
@@ -1332,7 +1333,7 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
         }
         if (! first && s1 > s0 + 1.0e-6 && b1 > b0)
         {
-            const auto warpMode = (int) warp.number ("WarpMode", 0);
+            const auto warpMode = wholeOf (warp.number ("WarpMode", 0));
             s.stretchBeats = (float) (seconds * (b1 - b0) / (s1 - s0));
             s.keepPitch = warpMode != 3;
             s.stretchMethod = warpMode == 0 ? StretchMethod::beats : warpMode == 1 ? StretchMethod::tones

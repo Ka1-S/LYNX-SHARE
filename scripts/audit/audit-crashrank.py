@@ -41,7 +41,9 @@ cm = importlib.util.module_from_spec(_spec)
 sys.modules["crashmap"] = cm
 _spec.loader.exec_module(cm)
 
-DEFAULT_REPORTS = "/mnt/e/lynx-work/190wy/crash/full"
+WORK = os.environ.get("LYNX_WORK", "$LYNX_WORK")  # the machine's work folder
+DEFAULT_REPORTS = f"{WORK}/190wy/crash/full"
+DEFAULT_RELEASES = f"{WORK}/190wy/crash/releases.json"
 CRASHY = ("crash", "hang")
 REPO = HERE.parent.parent
 
@@ -289,7 +291,7 @@ def analyse(reports_dir, releases, symdir=None, commits=None):
         if g["sample"] is None or (x["app_offs"] and not g["sample"]["app_offs"]):
             g["sample"] = x
     attr = {}
-    cmj = Path(os.environ.get("AUDIT035_ROOT", "/mnt/e/lynx-work/audit035")) / "evidence/L/crashmap.json"
+    cmj = cm.al.AUDIT_ROOT / "evidence/L/crashmap.json"
     if cmj.exists():
         for r in json.loads(cmj.read_text()).get("reports", []):
             attr[r["signature"]] = (r.get("items") or [], r.get("attributed_by"), r.get("why"))
@@ -418,16 +420,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog=__doc__.split("\n\n", 1)[1])
     ap.add_argument("--reports", default=DEFAULT_REPORTS)
-    ap.add_argument("--releases", default="/mnt/e/lynx-work/190wy/crash/releases.json")
+    ap.add_argument("--releases", default=DEFAULT_RELEASES)
     ap.add_argument("--symbols")
     ap.add_argument("--commits", help="release commits, lines '<tag> <commit>' (default: this repository's v* tags)")
-    ap.add_argument("--out", default="/mnt/e/lynx-work/audit035/evidence/L/crashrank.json")
-    ap.add_argument("--md", default="/mnt/e/lynx-work/audit035/evidence/L/CRASHMAP-W6.md")
+    ap.add_argument("--out", default=str(cm.al.AUDIT_ROOT / "evidence/L/crashrank.json"))
+    ap.add_argument("--md", default=str(cm.al.AUDIT_ROOT / "evidence/L/CRASHMAP-W6.md"))
     ap.add_argument("--top", type=int, default=30)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
+    if not Path(a.reports).is_dir():
+        ap.error(f"no {a.reports}: set LYNX_WORK to the work folder, or give --reports")
     res = analyse(a.reports, load_releases(a.releases), a.symbols, release_commits(a.commits))
     Path(a.out).write_text(json.dumps(res, indent=1, default=str))
     Path(a.md).write_text(md(res, a.top))

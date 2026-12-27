@@ -99,6 +99,59 @@ bool findEncoder()
     CoTaskMemFree (activates);
     return SUCCEEDED (hr) && count > 0;
 }
+
+class SinkFileWriter final : public Writer
+{
+public:
+    SinkFileWriter (int c, int rate) : channels (c), sampleRate (rate) {}
+    bool write (const float* left, const float* right, int frames, std::string& error) override
+    {
+        const auto n = (DWORD) frames;
+        const auto blockAlign = (UINT32) (2 * channels);
+        HRESULT hr = S_OK;
+        Com<IMFMediaBuffer> buffer;
+        if (FAILED (hr = MFCreateMemoryBuffer (n * blockAlign, buffer.put())))
+            return error = failed ("MFCreateMemoryBuffer", hr), false;
+        BYTE* bytes = nullptr;
+        if (FAILED (hr = buffer->Lock (&bytes, nullptr, nullptr)))
+            return error = failed ("locking a buffer", hr), false;
+        auto* pcm = reinterpret_cast<std::int16_t*> (bytes);
+        for (DWORD i = 0; i < n; ++i)
+            for (int c = 0; c < channels; ++c)
+                pcm[i * (DWORD) channels + (DWORD) c] = (std::int16_t) std::lrint (std::clamp ((c == 0 ? left : right)[i], -1.0f, 1.0f) * 32767.0f);
+        buffer->Unlock();
+        buffer->SetCurrentLength (n * blockAlign);
+
+        Com<IMFSample> sample;
+        if (FAILED (hr = MFCreateSample (sample.put())))
+            return error = failed ("MFCreateSample", hr), false;
+        sample->AddBuffer (buffer.p);
+        // (100 ns units, from the frame count so no rounding piles up)
+        const auto start = (LONGLONG) (done * 10000000LL / sampleRate);
+        done += frames;
+        const auto end = (LONGLONG) (done * 10000000LL / sampleRate);
+        sample->SetSampleTime (start);
+        sample->SetSampleDuration (end - start);
+        if (FAILED (hr = writer->WriteSample (stream, sample.p)))
+            return error = failed ("encoding (WriteSample)", hr), false;
+        return true;
+    }
+    bool finish (std::string& error) override
+    {
+        const auto hr = writer->Finalize();
+        writer.reset(); // (closes the file)
+        if (FAILED (hr))
+            return error = failed ("finishing the file (Finalize)", hr), false;
+        return true;
+    }
+
+    Com<IMFSinkWriter> writer;
+    DWORD stream = 0;
+
+private:
+    int channels, sampleRate;
+    long long done = 0;
+};
 } // namespace
 
 bool available()
@@ -114,46 +167,40 @@ std::string unavailableReason()
                                       "(an \"N\" edition needs the Media Feature Pack)");
 }
 
-bool encode (const std::string& utf8Path, const float* left, const float* right, long long frames, int channels, int sampleRate,
-             int kbps, std::string& error)
+std::unique_ptr<Writer> openWriter (const std::string& utf8Path, int channels, int sampleRate, int kbps, std::string& error)
 {
     if (channels != 1 && channels != 2)
         channels = 2;
-    if (right == nullptr)
-        right = left;
     if (sampleRate != 44100 && sampleRate != 48000)
     {
         error = "M4A export: the AAC encoder takes 44100 or 48000 Hz";
-        return false;
+        return nullptr;
     }
     kbps = kbps <= 112 ? 96 : kbps <= 144 ? 128 : kbps <= 176 ? 160 : 192;
-    if (frames <= 0 || left == nullptr)
-    {
-        error = "M4A export: nothing to write";
-        return false;
-    }
     if (! available())
     {
         error = unavailableReason();
-        return false;
+        return nullptr;
     }
 
     Com<IMFAttributes> attributes;
     auto hr = MFCreateAttributes (attributes.put(), 2);
     if (FAILED (hr))
-        return error = failed ("MFCreateAttributes", hr), false;
+        return error = failed ("MFCreateAttributes", hr), nullptr;
     attributes->SetGUID (kContainerType, kContainerMpeg4); // (whatever the file's extension: a temporary name is written first)
     attributes->SetUINT32 (kDisableThrottling, TRUE);       // (offline: as fast as the encoder goes)
 
-    Com<IMFSinkWriter> writer;
+    auto made = std::make_unique<SinkFileWriter> (channels, sampleRate);
+    auto& writer = made->writer;
+    auto& stream = made->stream;
     const auto path = wide (utf8Path);
     hr = MFCreateSinkWriterFromURL (path.c_str(), nullptr, attributes.p, writer.put());
     if (FAILED (hr))
-        return error = failed ("creating the file", hr), false;
+        return error = failed ("creating the file", hr), nullptr;
 
     Com<IMFMediaType> out;
     if (FAILED (hr = MFCreateMediaType (out.put())))
-        return error = failed ("MFCreateMediaType", hr), false;
+        return error = failed ("MFCreateMediaType", hr), nullptr;
     out->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
     out->SetGUID (MF_MT_SUBTYPE, kAudioFormatAac);
     out->SetUINT32 (MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
@@ -162,13 +209,12 @@ bool encode (const std::string& utf8Path, const float* left, const float* right,
     out->SetUINT32 (MF_MT_AUDIO_AVG_BYTES_PER_SECOND, (UINT32) (kbps * 125));
     out->SetUINT32 (kAacPayloadType, 0);          // raw AAC (the MPEG-4 sink writes the AudioSpecificConfig)
     out->SetUINT32 (kAacProfileLevel, 0x29);      // AAC Profile, level 2 (AAC-LC, stereo up to 48 kHz)
-    DWORD stream = 0;
     if (FAILED (hr = writer->AddStream (out.p, &stream)))
-        return error = failed ("the AAC stream (AddStream)", hr), false;
+        return error = failed ("the AAC stream (AddStream)", hr), nullptr;
 
     Com<IMFMediaType> in;
     if (FAILED (hr = MFCreateMediaType (in.put())))
-        return error = failed ("MFCreateMediaType", hr), false;
+        return error = failed ("MFCreateMediaType", hr), nullptr;
     const auto blockAlign = (UINT32) (2 * channels);
     in->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
     in->SetGUID (MF_MT_SUBTYPE, kAudioFormatPcm);
@@ -178,45 +224,31 @@ bool encode (const std::string& utf8Path, const float* left, const float* right,
     in->SetUINT32 (MF_MT_AUDIO_BLOCK_ALIGNMENT, blockAlign);
     in->SetUINT32 (MF_MT_AUDIO_AVG_BYTES_PER_SECOND, blockAlign * (UINT32) sampleRate);
     if (FAILED (hr = writer->SetInputMediaType (stream, in.p, nullptr)))
-        return error = failed ("the encoder's input (SetInputMediaType)", hr), false;
+        return error = failed ("the encoder's input (SetInputMediaType)", hr), nullptr;
     if (FAILED (hr = writer->BeginWriting()))
-        return error = failed ("BeginWriting", hr), false;
+        return error = failed ("BeginWriting", hr), nullptr;
 
+    return made;
+}
+
+bool encode (const std::string& utf8Path, const float* left, const float* right, long long frames, int channels, int sampleRate,
+             int kbps, std::string& error)
+{
+    if (right == nullptr)
+        right = left;
+    if (frames <= 0 || left == nullptr)
+    {
+        error = "M4A export: nothing to write";
+        return false;
+    }
+    const auto writer = openWriter (utf8Path, channels, sampleRate, kbps, error);
+    if (writer == nullptr)
+        return false;
     constexpr long long block = 8192;
     for (long long done = 0; done < frames; done += block)
-    {
-        const auto n = (DWORD) std::min (block, frames - done);
-        Com<IMFMediaBuffer> buffer;
-        if (FAILED (hr = MFCreateMemoryBuffer (n * blockAlign, buffer.put())))
-            return error = failed ("MFCreateMemoryBuffer", hr), false;
-        BYTE* bytes = nullptr;
-        if (FAILED (hr = buffer->Lock (&bytes, nullptr, nullptr)))
-            return error = failed ("locking a buffer", hr), false;
-        auto* pcm = reinterpret_cast<std::int16_t*> (bytes);
-        for (DWORD i = 0; i < n; ++i)
-            for (int c = 0; c < channels; ++c)
-            {
-                const auto v = (c == 0 ? left : right)[done + i];
-                pcm[i * (DWORD) channels + (DWORD) c] = (std::int16_t) std::lrint (std::clamp (v, -1.0f, 1.0f) * 32767.0f);
-            }
-        buffer->Unlock();
-        buffer->SetCurrentLength (n * blockAlign);
-
-        Com<IMFSample> sample;
-        if (FAILED (hr = MFCreateSample (sample.put())))
-            return error = failed ("MFCreateSample", hr), false;
-        sample->AddBuffer (buffer.p);
-        // (100 ns units, from the frame count so no rounding piles up)
-        const auto start = (LONGLONG) (done * 10000000LL / sampleRate);
-        const auto end = (LONGLONG) ((done + (long long) n) * 10000000LL / sampleRate);
-        sample->SetSampleTime (start);
-        sample->SetSampleDuration (end - start);
-        if (FAILED (hr = writer->WriteSample (stream, sample.p)))
-            return error = failed ("encoding (WriteSample)", hr), false;
-    }
-    if (FAILED (hr = writer->Finalize()))
-        return error = failed ("finishing the file (Finalize)", hr), false;
-    return true;
+        if (! writer->write (left + done, right + done, (int) std::min (block, frames - done), error))
+            return false;
+    return writer->finish (error);
 }
 } // namespace lynx::aac
 

@@ -1,4 +1,5 @@
 #include "core/FlmSlicer.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <array>
@@ -232,7 +233,7 @@ public:
             return;
         for (int k = 0; k < paramCount; ++k)
             values[(std::size_t) k].store (std::clamp (c.modelParams[(std::size_t) (head + k)], 0.0f, 1.0f));
-        firstKey.store ((int) c.modelParams[2]);
+        firstKey.store (wholeOf (c.modelParams[2]));
         sensitivity = c.modelParams[1];
     }
 

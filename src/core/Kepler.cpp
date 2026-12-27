@@ -6,6 +6,7 @@
 #include "core/Utf8Path.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
+#include "core/StateWords.h"
 #include "core/KeplerExoDelay.h"
 #include "core/KeplerExoChorus.h"
 #include "core/KeplerExoEq.h"
@@ -872,6 +873,10 @@ float f32At (const std::vector<std::uint8_t>& s, std::size_t at) noexcept
     return v;
 }
 
+// a stored knob in its range (round 192d: 0 to 1 in every preset of both plug-ins; a damaged state's 1e30 read far outside the
+// tables above and crashed when a note played)
+float knobOf (float stored) noexcept { return keptWithin (stored, 0.0f, 1.0f); }
+
 // "Kepler-2" layout (REA_rodada167d §1): u32 version, u32 n, n floats (internal index order, < 0x9b used), u32 matrix
 // flag (1: u32 count, count × (i32 source, i32 destination)), version > 2: arpeggiator-alignment byte, ×4-oversampling
 // byte; version > 3: the alternative-oscillator byte
@@ -899,8 +904,8 @@ Patch parseExoState (const std::vector<std::uint8_t>& s)
             {
                 if (! std::isfinite (v))
                     return p;
-                p.P[(std::size_t) k] = v;
-                p.order.emplace_back (k, v);
+                p.P[(std::size_t) k] = knobOf (v);
+                p.order.emplace_back (k, knobOf (v));
             }
         }
         if (at + 4 > s.size())
@@ -989,8 +994,8 @@ Patch parseState (const std::vector<std::uint8_t>& s)
             return p;
         if (k < 36)
         {
-            p.P[(std::size_t) panelToInternal (k)] = v;
-            p.order.emplace_back (panelToInternal (k), v);
+            p.P[(std::size_t) panelToInternal (k)] = knobOf (v);
+            p.order.emplace_back (panelToInternal (k), knobOf (v));
         }
     }
     if (at + 9 > s.size())
@@ -1000,6 +1005,7 @@ Patch parseState (const std::vector<std::uint8_t>& s)
     p.P[0x0b] = f32At (s, at + 5);
     if (! std::isfinite (p.P[0x49]) || ! std::isfinite (p.P[0x0b]))
         return p;
+    p.P[0x49] = knobOf (p.P[0x49]), p.P[0x0b] = knobOf (p.P[0x0b]);
     p.order.emplace_back (0x49, p.P[0x49]);
     p.order.emplace_back (0x0b, p.P[0x0b]);
     at += 9;
@@ -1016,8 +1022,8 @@ Patch parseState (const std::vector<std::uint8_t>& s)
         // old states with LFO1 BPM sync: the loader rewrites the stored rate (REA_rodada33 §3.4)
         const auto x = p.P[0x30];
         const auto e = powF (2.0f, x * 7.0f);
-        const auto nOld = (int) ((e - 1.0f) * 48.370079f + 1.1f);
-        const auto m = (int) (9216.0f / (float) nOld + 0.1f);
+        const auto nOld = wholeOf ((e - 1.0f) * 48.370079f + 1.1f);
+        const auto m = std::max (1, wholeOf (9216.0f / (float) nOld + 0.1f)); // (a rate of 0 to 1: 1 to 9216)
         const auto l = lnF ((float) (m - 1) * 0.020673936f + 1.0f);
         p.P[0x30] = 1.0f - l * 0.2060993f;
         p.order.emplace_back (-1, p.P[0x30]); // stored without running the setter (REA_rodada33 §3.4)
@@ -2704,8 +2710,8 @@ private:
             auto convert = [this] (int rateIndex) {
                 const auto x = host[(std::size_t) rateIndex];
                 const auto e = powF (2.0f, x * 7.0f);
-                const auto nOld = (int) ((e - 1.0f) * 48.370079f + 1.1f);
-                const auto m = (int) (9216.0f / (float) nOld + 0.1f);
+                const auto nOld = wholeOf ((e - 1.0f) * 48.370079f + 1.1f);
+                const auto m = std::max (1, wholeOf (9216.0f / (float) nOld + 0.1f)); // (a rate of 0 to 1: 1 to 9216)
                 const auto l = lnF ((float) (m - 1) * 0.020673936f + 1.0f);
                 host[(std::size_t) rateIndex] = 1.0f - l * 0.2060993f;
             };

@@ -1,4 +1,5 @@
 #include "core/SafeLimits.h"
+#include "core/StateWords.h"
 #include "core/AlsImport.h"
 #include "core/LinkTracks.h" // round 190zp-B (611380)
 #include "core/AlsExport.h" // (round 190xe: alsElementXml, liveOriginFingerprint)
@@ -268,7 +269,7 @@ struct Ctx
         const auto fileRef = sampleRef.child ("FileRef");
         if (! fileRef)
             return {};
-        const auto type = (int) fileRef.number ("RelativePathType", 0);
+        const auto type = wholeOf (fileRef.number ("RelativePathType", 0));
         auto rel = fileRef.value ("RelativePath");
         if (rel.empty()) // Live ≤ 10 style: a list of folder names [model]
             for (const auto& el : fileRef.path ("RelativePath").children ("RelativePathElement"))
@@ -368,7 +369,7 @@ std::optional<ForeignPlugin> pluginOf (const Element& device)
         if (! buffer.empty())
         {
             FlVst2State s;
-            s.currentProgram = (std::int32_t) preset.number ("ProgramNumber", 0);
+            s.currentProgram = wholeOf (preset.number ("ProgramNumber", 0));
             const auto params = (std::size_t) std::clamp (preset.number ("ParameterCount", 0), 0.0, 1.0e9);
             // VstPreset/Type is the fxp/fxb four-character code [LIVE: kHs Gain VST2 saved by Live 12.4 = 'FBCh', Buffer
             // = the raw effGetChunk bytes]: 'FBCh' / 'FPCh' → a chunk; 'FxBk' / 'FxCk' → the parameter values
@@ -445,17 +446,17 @@ std::vector<SampleZone> zonesOf (Ctx& ctx, const Element& device, const std::str
         z.path = ctx.resolveSample (part.child ("SampleRef"), user);
         if (z.path.empty())
             continue;
-        z.rootKey = (int) part.number ("RootKey", 60);
-        z.lowKey = (int) part.number ("KeyRange/Min", 0);
-        z.highKey = (int) part.number ("KeyRange/Max", 127);
-        z.lowVelocity = (int) part.number ("VelocityRange/Min", 1);
-        z.highVelocity = (int) part.number ("VelocityRange/Max", 127);
+        z.rootKey = wholeOf (part.number ("RootKey", 60));
+        z.lowKey = wholeOf (part.number ("KeyRange/Min", 0));
+        z.highKey = wholeOf (part.number ("KeyRange/Max", 127));
+        z.lowVelocity = wholeOf (part.number ("VelocityRange/Min", 1));
+        z.highVelocity = wholeOf (part.number ("VelocityRange/Max", 127));
         z.tune = (float) (part.number ("Detune", 0) / 100.0);
         z.gain = (float) part.number ("Volume", 1);
         if (part.number ("SustainLoop/Mode", 0) != 0)
         {
-            z.loopStart = (std::int64_t) part.number ("SustainLoop/Start", 0);
-            z.loopEnd = (std::int64_t) part.number ("SustainLoop/End", 0);
+            z.loopStart = wholeOf<std::int64_t> (part.number ("SustainLoop/Start", 0));
+            z.loopEnd = wholeOf<std::int64_t> (part.number ("SustainLoop/End", 0));
             z.loopMode = 1;
         }
         zones.push_back (std::move (z));
@@ -494,10 +495,10 @@ struct LiveMapping
 std::optional<LiveMapping> mappingOf (const Element& parameter)
 {
     const auto key = parameter.child ("KeyMidi");
-    if (! key || (int) key.number ("Channel", -1) != 16)
+    if (! key || wholeOf (key.number ("Channel", -1)) != 16)
         return std::nullopt;
     LiveMapping m;
-    m.macro = (int) key.number ("NoteOrController", -1);
+    m.macro = wholeOf (key.number ("NoteOrController", -1));
     if (m.macro < 0 || m.macro >= rackMacroCount)
         return std::nullopt;
     m.min = parameter.number ("MidiControllerRange/Min", 0.0);
@@ -527,7 +528,7 @@ void pluginMappings (Ctx& ctx, const Element& device, PatcherDoc& doc, int node)
             }
             RackMapping target;
             target.node = node;
-            target.param = (int) p.number ("ParameterId", -1);
+            target.param = wholeOf (p.number ("ParameterId", -1));
             if (target.param >= 0)
                 mapInto (doc, *m, target, (float) m->min, (float) m->max);
         }
@@ -550,7 +551,7 @@ void pluginAutos (Ctx& ctx, const Element& device, const std::string& plugin,
     int slot = 0;
     for (const auto& p : device.path ("ParameterList").children ("PluginFloatParameter"))
     {
-        const auto paramId = (std::int64_t) p.number ("ParameterId", -1);
+        const auto paramId = wholeOf<std::int64_t> (p.number ("ParameterId", -1));
         const auto mySlot = paramId >= 0 ? slot++ : -1;
         const auto id = targetId (p.child ("ParameterValue"));
         if (id.empty() || ctx.automated.count (id) == 0)
@@ -586,7 +587,7 @@ void pluginAutos (Ctx& ctx, const Element& device, const std::string& plugin,
     {
         slot = 0;
         for (const auto& p : device.path ("ParameterList").children ("PluginFloatParameter"))
-            if (const auto paramId = (std::int64_t) p.number ("ParameterId", -1); paramId >= 0)
+            if (const auto paramId = wholeOf<std::int64_t> (p.number ("ParameterId", -1)); paramId >= 0)
             {
                 if ((std::size_t) slot >= vst3Slots->size())
                     vst3Slots->resize ((std::size_t) slot + 1, -1);
@@ -821,8 +822,8 @@ int rackDeviceFrom (Ctx& ctx, const Element& d, PatcherDoc& doc, int chain, bool
         const auto chainNodes = rack::devices (*rack::rackOf (doc), chain);
         const auto hasInstrument = std::any_of (chainNodes.begin(), chainNodes.end(), [&doc] (int n) { return doc.nodes[(std::size_t) n].generator; });
         const auto asInstrument = instrumentRack && ! hasInstrument
-                                  && ((int) d.number ("PluginDesc/Vst3PluginInfo/DeviceType", 0) == 1
-                                      || ((bool) d.path ("PluginDesc/VstPluginInfo") && (int) d.number ("PluginDesc/VstPluginInfo/NumAudioInputs", 2) == 0));
+                                  && (wholeOf (d.number ("PluginDesc/Vst3PluginInfo/DeviceType", 0)) == 1
+                                      || ((bool) d.path ("PluginDesc/VstPluginInfo") && wholeOf (d.number ("PluginDesc/VstPluginInfo/NumAudioInputs", 2)) == 0));
         if (asInstrument)
         {
             node.generator = true;
@@ -955,10 +956,10 @@ RackZone zoneOf (const Element& range, RackZone fallback)
     if (! range)
         return fallback;
     RackZone z;
-    z.lo = std::clamp ((int) range.number ("Min", fallback.lo), 0, 127);
-    z.hi = std::clamp ((int) range.number ("Max", fallback.hi), z.lo, 127);
-    z.fadeLo = std::clamp ((int) range.number ("CrossfadeMin", z.lo), z.lo, z.hi);
-    z.fadeHi = std::clamp ((int) range.number ("CrossfadeMax", z.hi), z.fadeLo, z.hi);
+    z.lo = std::clamp (wholeOf (range.number ("Min", fallback.lo)), 0, 127);
+    z.hi = std::clamp (wholeOf (range.number ("Max", fallback.hi)), z.lo, 127);
+    z.fadeLo = std::clamp (wholeOf (range.number ("CrossfadeMin", z.lo)), z.lo, z.hi);
+    z.fadeHi = std::clamp (wholeOf (range.number ("CrossfadeMax", z.hi)), z.fadeLo, z.hi);
     return z;
 }
 
@@ -969,10 +970,10 @@ RackZone zoneOf (const Element& range, RackZone fallback)
 // rack's output) [DATA: Drums Lesson routes all 16 pads into "a Mix Bus" that way]
 void drumPadFrom (const Element& branch, RackChain& chain, std::vector<std::vector<std::pair<int, RackSend>>>& sends, std::vector<int>& audioTo)
 {
-    const auto receiving = (int) branch.number ("BranchInfo/ReceivingNote", 128 - rack::drumFirstPad);
+    const auto receiving = wholeOf (branch.number ("BranchInfo/ReceivingNote", 128 - rack::drumFirstPad));
     chain.receive = receiving >= 1 && receiving <= 128 ? 128 - receiving : -1;
-    chain.play = std::clamp ((int) branch.number ("BranchInfo/SendingNote", rack::drumPlayNote), 0, 127);
-    chain.choke = std::clamp ((int) branch.number ("BranchInfo/ChokeGroup", 0), 0, rack::drumChokeGroups);
+    chain.play = std::clamp (wholeOf (branch.number ("BranchInfo/SendingNote", rack::drumPlayNote)), 0, 127);
+    chain.choke = std::clamp (wholeOf (branch.number ("BranchInfo/ChokeGroup", 0)), 0, rack::drumChokeGroups);
     std::vector<std::pair<int, RackSend>> mine;
     for (const auto& info : branch.path ("MixerDevice/SendInfos").children ("AudioBranchSendInfo"))
     {
@@ -980,7 +981,7 @@ void drumPadFrom (const Element& branch, RackChain& chain, std::vector<std::vect
         const auto level = info.number ("Send/Manual", 0.0);
         x.level = level > 0.000317 ? (float) std::clamp (level, 0.0, 1.0) : 0.0f; // (Live's floor, −70 dB, is −inf)
         x.on = info.boolean ("EnabledByUser", true);
-        mine.emplace_back ((int) info.number ("Index", (double) mine.size()), x);
+        mine.emplace_back (wholeOf (info.number ("Index", (double) mine.size())), x);
     }
     sends.push_back (std::move (mine));
     const auto target = branch.value ("MixerDevice/RoutingHelper/Routable/Target");
@@ -1123,7 +1124,7 @@ bool rackFrom (Ctx& ctx, const Element& device, PatcherDoc& doc, int depth)
         r->showIO = device.boolean ("IsMidiSectionVisible", false);
         r->showSends = device.boolean ("AreSendsVisible", false);
         r->showReturns = device.boolean ("IsReturnBranchesListVisible", false);
-        r->padScroll = std::clamp ((int) device.number ("PadScrollPosition", rack::drumDefaultScroll), 0, rack::drumPadRows - 4);
+        r->padScroll = std::clamp (wholeOf (device.number ("PadScrollPosition", rack::drumDefaultScroll)), 0, rack::drumPadRows - 4);
     }
     else if (r->chains.empty())
         rack::addChain (doc);
@@ -1146,7 +1147,7 @@ bool rackFrom (Ctx& ctx, const Element& device, PatcherDoc& doc, int depth)
     for (int k = 0; k < rackMacroCount; ++k)
         if (auto& m = r->macros[(std::size_t) k]; m.name.empty() && m.mappings.empty() && droppedTargets[(std::size_t) k].size() == 1)
             m.name = droppedTargets[(std::size_t) k].front();
-    r->shownMacros = std::clamp ((int) device.number ("NumVisibleMacroControls", 8), 1, rackMacroCount);
+    r->shownMacros = std::clamp (wholeOf (device.number ("NumVisibleMacroControls", 8)), 1, rackMacroCount);
     // (round 190ed) the macros an envelope moves (0…127 → the slot's parameter k, 0..1)
     if (ctx.rackAutos != nullptr)
         for (int k = 0; k < rackMacroCount; ++k)
@@ -1235,7 +1236,7 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
         // (round 190bq) a Simpler loops by its own Loop switch in Classic mode (SustainLoop is the Sampler's); a looped
         // sample stays a zone, which holds the loop points
         const auto simpler = tag == "OriginalSimpler" && (bool) device.path ("Globals/PlaybackMode");
-        const auto simplerLoop = simpler && (int) device.number ("Globals/PlaybackMode", 0) == 0
+        const auto simplerLoop = simpler && wholeOf (device.number ("Globals/PlaybackMode", 0)) == 0
                                  && device.boolean ("Player/LoopModulators/LoopOn/Manual", false);
         if (simpler)
             for (auto& zone : zones)
@@ -1255,7 +1256,7 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
         }
         applySimplerEnvelope (device, channel.sampler);
         // one-shot (Player/PlaybackMode 1 [DATA name]): the whole sample plays (release 0 = one-shot in LYNX)
-        if ((int) device.number ("Globals/PlaybackMode", 0) == 1)
+        if (wholeOf (device.number ("Globals/PlaybackMode", 0)) == 1)
             channel.sampler.release = 0.0f;
         // (round 190bq) the rest of a Simpler: transpose, volume, pan, filter, envelopes, LFO, voices, glide, one-shot
         // fades, slices, region, loop, warp (core/AlsDevices.h); what LYNX's Sampler lacks goes to the report
@@ -1317,8 +1318,8 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
             if (pad.name.empty())
                 pad.name = branch.value ("Name/EffectiveName");
             // BranchInfo/ReceivingNote = 128 − the pad's MIDI key [DATA: 92 ↔ C1 (36) in the drum lesson set]
-            pad.key = 128 - (int) branch.number ("BranchInfo/ReceivingNote", 92);
-            pad.cutGroup = (int) branch.number ("BranchInfo/ChokeGroup", 0);
+            pad.key = 128 - std::clamp (wholeOf (branch.number ("BranchInfo/ReceivingNote", 92)), -1024, 1024); // (limited: no number of a damaged file leaves int)
+            pad.cutGroup = wholeOf (branch.number ("BranchInfo/ChokeGroup", 0));
             pad.cutBy = pad.cutGroup;
             for (const auto& inner : branch.path ("DeviceChain/MidiToAudioDeviceChain/Devices").children())
             {
@@ -1951,7 +1952,7 @@ std::optional<projectkey::Key> liveScaleOf (const Element& owner)
     const auto name = info.value ("Name");
     const auto numeric = ! name.empty() && std::all_of (name.begin(), name.end(), [] (char ch) { return ch >= '0' && ch <= '9'; });
     const auto index = numeric ? std::atoi (name.c_str()) : livescales::indexOfName (name);
-    return livescales::keyFor ((int) info.number ("Root", info.number ("RootNote", 0)), index);
+    return livescales::keyFor (wholeOf (info.number ("Root", info.number ("RootNote", 0))), index);
 }
 
 // Live's per-note expression (MPE stage 2, issue #108, round 190hy; core/NoteCurves.h) [DATA: the 5491 lists of Live 12
@@ -1966,7 +1967,7 @@ std::map<int, NoteCurves> perNoteCurvesOf (const Element& clip)
     std::map<int, NoteCurves> out;
     for (const auto& list : clip.path ("Notes/PerNoteEventStore/EventLists").children ("PerNoteEventList"))
     {
-        const auto cc = (int) numberAttr (list, "CC", 0);
+        const auto cc = wholeOf (numberAttr (list, "CC", 0));
         if (cc != -2 && cc != 74 && cc != -1)
             continue; // (no other CC in the data)
         const auto lane = cc == -2 ? NoteCurveLane::pitch : cc == 74 ? NoteCurveLane::timbre : NoteCurveLane::pressure;
@@ -2012,7 +2013,7 @@ std::map<int, NoteCurves> perNoteCurvesOf (const Element& clip)
             }
         }
         // (a recorded take holds a point every few ms: keep what is needed within the lane's tolerance, as a recording does)
-        out[(int) numberAttr (list, "NoteId", -1)].lane (lane) = notecurves::thin (points, notecurves::thinTolerance (lane));
+        out[wholeOf (numberAttr (list, "NoteId", -1))].lane (lane) = notecurves::thin (points, notecurves::thinTolerance (lane));
     }
     return out;
 }
@@ -2029,7 +2030,7 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
     }
     Pattern p;
     p.name = clip.value ("Name");
-    p.colour = alsImportColour ((int) clip.number ("Color", -1));
+    p.colour = alsImportColour (wholeOf (clip.number ("Color", -1)));
     auto passes = passesOf (loopOverride != nullptr ? *loopOverride : loopOf (clip), length);
     // Round 190ug: a one-shot clip (Loop off) keeps the notes outside its window, as Live does (a clip's borders only hide
     // them: Live's own demo set "Patience" holds 22,516 such notes against 12,217 heard in its Arrangement clips [DATA]).
@@ -2069,7 +2070,7 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
     {
         const ChanceGroup group { ++groupCount, g.number ("GroupType", 0) == 1, std::clamp (g.number ("Probability", 1), 0.0, 1.0) };
         for (const auto& id : g.path ("Notes").children ("NoteId"))
-            groupOfNote[(int) numberAttr (id, "NoteId", -1)] = group;
+            groupOfNote[wholeOf (numberAttr (id, "NoteId", -1))] = group;
     }
     const auto curvesOfNote = perNoteCurvesOf (clip);
     // round 191d (B18, robust035_190wx's optional clamps): notes × passes is the work of a looped clip (up to 4096 passes
@@ -2081,14 +2082,14 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
     {
         if (passWork > maxPassWork || p.notes.size() >= saferead::maxPatternNotes)
             break;
-        const auto key = (int) keyTrack.number ("MidiKey", 60);
+        const auto key = wholeOf (keyTrack.number ("MidiKey", 60));
         for (const auto& n : keyTrack.path ("Notes").children ("MidiNoteEvent"))
         {
             if ((passWork += passes.size()) > maxPassWork || p.notes.size() >= saferead::maxPatternNotes)
                 break;
             const auto t = numberAttr (n, "Time"), d = numberAttr (n, "Duration", 0.25);
-            const auto grouped = groupOfNote.find ((int) numberAttr (n, "NoteId", -1));
-            const auto curves = n.hasAttr ("NoteId") ? curvesOfNote.find ((int) numberAttr (n, "NoteId", -1)) : curvesOfNote.end();
+            const auto grouped = groupOfNote.find (wholeOf (numberAttr (n, "NoteId", -1)));
+            const auto curves = n.hasAttr ("NoteId") ? curvesOfNote.find (wholeOf (numberAttr (n, "NoteId", -1))) : curvesOfNote.end();
             for (std::size_t passIndex = 0; passIndex < passes.size() && p.notes.size() < saferead::maxPatternNotes; ++passIndex)
             {
                 const auto& pass = passes[passIndex];
@@ -2152,9 +2153,9 @@ void applyWarpMode (int mode, SamplerSettings& s)
 WarpModeSettings warpModesOf (const Element& clip)
 {
     WarpModeSettings w;
-    w.beatsPreserve = (std::uint8_t) std::clamp ((int) clip.number ("TransientResolution", WarpModeSettings::preserveTransients), 0,
+    w.beatsPreserve = (std::uint8_t) std::clamp (wholeOf (clip.number ("TransientResolution", WarpModeSettings::preserveTransients)), 0,
                                                  WarpModeSettings::preserveTransients);
-    w.beatsLoop = (std::uint8_t) std::clamp ((int) clip.number ("TransientLoopMode", 2), 0, 2);
+    w.beatsLoop = (std::uint8_t) std::clamp (wholeOf (clip.number ("TransientLoopMode", 2)), 0, 2);
     w.beatsEnvelope = (float) std::clamp (clip.number ("TransientEnvelope", 100), 0.0, 100.0);
     w.tonesGrain = (float) std::clamp (clip.number ("GranularityTones", WarpModeSettings::defaultTonesGrain), WarpModeSettings::tonesGrainMin,
                                        WarpModeSettings::tonesGrainMax);
@@ -2330,7 +2331,7 @@ void addAudioClip (Ctx& ctx, const Element& clip, int row, int mixerTrack, doubl
     if (intOf (clip.value ("GrooveSettings/GrooveId", "-1"), -1) >= 0) // (round 190fm)
         ctx.note (&FlpImportReport::notReproduced, "Groove on an audio clip (LYNX's grooves play on MIDI clips; the clip plays straight)");
     const auto warped = clip.boolean ("IsWarped", true);
-    const auto mode = (int) clip.number ("WarpMode", 0);
+    const auto mode = wholeOf (clip.number ("WarpMode", 0));
     const auto bpm = ctx.song.bpm;
 
     // warp: beats of the clip's content ↔ seconds of the sample, piecewise linear [DATA: WarpMarker SecTime/BeatTime].
@@ -2546,14 +2547,14 @@ ClipFollow followOf (const Element& f)
 {
     ClipFollow c;
     c.enabled = f.boolean ("FollowActionEnabled", false);
-    c.a = (FollowKind) std::clamp ((int) f.number ("FollowActionA", 4), 0, 9);
-    c.b = (FollowKind) std::clamp ((int) f.number ("FollowActionB", 0), 0, 9); // [INFERRED] B uses A's numbers
+    c.a = (FollowKind) std::clamp (wholeOf (f.number ("FollowActionA", 4)), 0, 9);
+    c.b = (FollowKind) std::clamp (wholeOf (f.number ("FollowActionB", 0)), 0, 9); // [INFERRED] B uses A's numbers
     c.chanceA = std::clamp ((int) std::lround (f.number ("FollowChanceA", 100)), 0, 100);
     c.chanceB = std::clamp ((int) std::lround (f.number ("FollowChanceB", 0)), 0, 100);
     // the jump target: Live shows the stored number itself, 1-based (5 shows "5", 0 an empty field) [LIVE, 181c];
     // LYNX's jump row counts from 0. [INFERRED] the number counts scenes from the top, not clips of the group
-    c.jumpA = std::clamp ((int) f.number ("JumpIndexA", 1) - 1, 0, launcher::maxScenes - 1);
-    c.jumpB = std::clamp ((int) f.number ("JumpIndexB", 1) - 1, 0, launcher::maxScenes - 1);
+    c.jumpA = std::clamp (plusWithin (wholeOf (f.number ("JumpIndexA", 1)), -1), 0, launcher::maxScenes - 1);
+    c.jumpB = std::clamp (plusWithin (wholeOf (f.number ("JumpIndexB", 1)), -1), 0, launcher::maxScenes - 1);
     c.linked = f.boolean ("IsLinked", true);
     c.iterations = std::clamp ((int) std::lround (f.number ("LoopIterations", 1)), 1, 999);
     c.ticks = std::max<std::int64_t> (1, ticksOf (f.number ("FollowTime", 4)));
@@ -2764,7 +2765,7 @@ void addAutomation (Ctx& ctx, const Element& envelopes, const std::string& owner
             {
                 int num = 4, den = 4;
                 const auto time = numberAttr (e, "Time");
-                if (e.name() != "EnumEvent" || time <= 0.0 || ! alsTimeSignature ((int) numberAttr (e, "Value"), num, den))
+                if (e.name() != "EnumEvent" || time <= 0.0 || ! alsTimeSignature (wholeOf (numberAttr (e, "Value")), num, den))
                     continue;
                 Marker m;
                 m.tick = ticksOf (time);
@@ -3150,9 +3151,9 @@ void sessionToGrid (Ctx& ctx, const Element& set, const std::vector<Element>& tr
                 }
                 auto& slot = song.clipGrid->slots[(std::size_t) id];
                 slot.name = clip.value ("Name");
-                slot.colour = alsImportColour ((int) clip.number ("Color", -1));
-                slot.mode = (LaunchMode) std::clamp ((int) clip.number ("LaunchMode", 0), 0, 3);
-                slot.quant = (LaunchQuant) std::clamp ((int) clip.number ("LaunchQuantisation", 0), 0, 14);
+                slot.colour = alsImportColour (wholeOf (clip.number ("Color", -1)));
+                slot.mode = (LaunchMode) std::clamp (wholeOf (clip.number ("LaunchMode", 0)), 0, 3);
+                slot.quant = (LaunchQuant) std::clamp (wholeOf (clip.number ("LaunchQuantisation", 0)), 0, 14);
                 slot.legato = clip.boolean ("Legato", false);
                 slot.loop = own.on;
                 slot.follow = followOf (clip.child ("FollowAction"));
@@ -3192,11 +3193,11 @@ void sessionToGrid (Ctx& ctx, const Element& set, const std::vector<Element>& tr
     {
         auto& sc = grid.scenes[s];
         sc.name = scenes[s].value ("Name");
-        sc.colour = alsImportColour ((int) scenes[s].number ("Color", -1));
+        sc.colour = alsImportColour (wholeOf (scenes[s].number ("Color", -1)));
         if (scenes[s].boolean ("IsTempoEnabled", false))
             sc.tempo = std::clamp (scenes[s].number ("Tempo", 120), 10.0, 999.0);
         int n = 4, d = 4;
-        if (scenes[s].boolean ("IsTimeSignatureEnabled", false) && alsTimeSignature ((int) scenes[s].number ("TimeSignatureId", 201), n, d))
+        if (scenes[s].boolean ("IsTimeSignatureEnabled", false) && alsTimeSignature (wholeOf (scenes[s].number ("TimeSignatureId", 201)), n, d))
         {
             sc.beatsPerBar = n;
             sc.beatUnit = session::sceneBeatUnit (d); // (round 190em: the scene keeps its denominator)
@@ -3206,7 +3207,7 @@ void sessionToGrid (Ctx& ctx, const Element& set, const std::vector<Element>& tr
             sc.follow = followOf (f);
     }
     // the set-wide value has no Global entry: a clip's number is that + 1 [LIVE: 9 = 1/8 = clip 10]
-    grid.globalQuant = (LaunchQuant) std::clamp ((int) set.number ("GlobalQuantisation", 4) + 1, 1, 14);
+    grid.globalQuant = (LaunchQuant) std::clamp (plusWithin (wholeOf (set.number ("GlobalQuantisation", 4)), 1), 1, 14);
 }
 } // namespace
 
@@ -3422,7 +3423,7 @@ void collectPlugins (const Element& e, std::vector<FlpPluginUse>& out)
             {
                 const auto desc = c.child ("PluginDesc");
                 // VST3 DeviceType 1 = instrument; VST2 Category 2 = kPlugCategSynth [LIVE: 2 / 1 for an effect]
-                const auto instrument = (int) desc.number ("Vst3PluginInfo/DeviceType", 0) == 1 || (int) desc.number ("VstPluginInfo/Category", 0) == 2;
+                const auto instrument = wholeOf (desc.number ("Vst3PluginInfo/DeviceType", 0)) == 1 || wholeOf (desc.number ("VstPluginInfo/Category", 0)) == 2;
                 out.push_back ({ std::move (*p), instrument });
             }
             continue;
@@ -3609,8 +3610,8 @@ std::optional<LiveInstrumentPreset> importLiveInstrumentPreset (const std::vecto
     if (tag == "MidiEffectGroupDevice" || isMidiEffect (tag))
         return fail ("a MIDI effect preset (LYNX has no live counterpart for Live's MIDI effects yet)");
     if (! isInstrumentDevice (tag) && tag != "InstrumentGroupDevice" && tag != "DrumGroupDevice"
-        && ! (tag == "PluginDevice" && (int) d.number ("PluginDesc/Vst3PluginInfo/DeviceType", 0) == 1)
-        && ! (tag == "PluginDevice" && (int) d.number ("PluginDesc/VstPluginInfo/Category", 0) == 2))
+        && ! (tag == "PluginDevice" && wholeOf (d.number ("PluginDesc/Vst3PluginInfo/DeviceType", 0)) == 1)
+        && ! (tag == "PluginDevice" && wholeOf (d.number ("PluginDesc/VstPluginInfo/Category", 0)) == 2))
         return fail ("not an instrument preset");
     Ctx ctx (options);
     LiveInstrumentPreset out;
@@ -3744,7 +3745,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         song.tempoViewHigh = std::clamp (high, song.tempoViewLow + 1.0, maxTempo);
     }
     int num = 4, den = 4;
-    alsTimeSignature ((int) mainMixer.number ("TimeSignature/Manual", 201), num, den);
+    alsTimeSignature (wholeOf (mainMixer.number ("TimeSignature/Manual", 201)), num, den);
     // the song's meter, any denominator (round 190fg; before, a signature that was not n/4 became a marker at 0)
     if (meterUnit (den) == den && num >= 1 && num <= 32)
     {
@@ -3766,7 +3767,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
     readGroovePool (ctx, set, mainMixer); // (round 190fm)
     // round 190kc: Live's crossfader (Main's CrossFade -1..1, LiveSet/CrossfadeCurve 0..6) and its automation target
     song.crossfader = (float) std::clamp (mainMixer.number ("CrossFade/Manual", 0), -1.0, 1.0);
-    song.crossfadeCurve = std::clamp ((int) set.number ("CrossfadeCurve", 2), 0, 6);
+    song.crossfadeCurve = std::clamp (wholeOf (set.number ("CrossfadeCurve", 2)), 0, 6);
     if (const auto id = targetId (mainMixer.child ("CrossFade")); ! id.empty())
         ctx.targets[id] = { AutomationTarget { AutomationTargetKind::crossfader, 0, 0, 0 }, ValueMap::pan, "Crossfade", {} }; // (-1..1 → 0..1, as a pan)
 
@@ -3810,7 +3811,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
             break;
         MixerTrack m;
         m.name = trackName (tracks[i]);
-        m.colour = alsImportColour ((int) tracks[i].number ("Color", -1));
+        m.colour = alsImportColour (wholeOf (tracks[i].number ("Color", -1)));
         song.mixer.push_back (std::move (m));
         insertOf[i] = (int) song.mixer.size() - 1;
         const auto kind = tracks[i].name();
@@ -3884,7 +3885,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
     {
         std::map<int, std::vector<int>> linked;
         for (std::size_t i = 0; i < tracks.size(); ++i)
-            if (const auto id = (int) tracks[i].number ("LinkedTrackGroupId", -1); id >= 0 && rowOf[i] >= 0)
+            if (const auto id = wholeOf (tracks[i].number ("LinkedTrackGroupId", -1)); id >= 0 && rowOf[i] >= 0)
                 linked[id].push_back (rowOf[i]);
         for (const auto& [id, rows] : linked)
             linktracks::link (song, rows);
@@ -3902,7 +3903,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         m.pan = (float) std::clamp (mixer.number ("Pan/Manual", 0), -1.0, 1.0);
         // round 190zp-B (287434): Live's Split Stereo Pan Mode [DATA: every Live 12 track's Mixer has PanMode (0 = Stereo in
         // every set read) and SplitStereoPanL / R Manual -1 / 1]; PanMode 1 = Split, the two values as LYNX keeps them
-        if ((int) mixer.number ("PanMode", 0) == 1)
+        if (wholeOf (mixer.number ("PanMode", 0)) == 1)
         {
             m.splitPan = true;
             m.panLeft = (float) std::clamp (mixer.number ("SplitStereoPanL/Manual", -1), -1.0, 1.0);
@@ -3911,7 +3912,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         m.muted = ! mixer.boolean ("Speaker/Manual", true);
         m.solo = mixer.boolean ("SoloSink", false);
         // round 190kc: Live's Crossfade Assign (CrossFadeState 0 A, 1 none, 2 B)
-        if (const auto state = (int) mixer.number ("CrossFadeState/Manual", 1); state == 0 || state == 2)
+        if (const auto state = wholeOf (mixer.number ("CrossFadeState/Manual", 1)); state == 0 || state == 2)
             m.crossfade = state == 0 ? CrossfadeAssign::a : CrossfadeAssign::b;
         registerMixerTargets (ctx, mixer, insertOf[i], m.name);
         const auto out = t.value ("DeviceChain/AudioOutputRouting/Target", "AudioOut/Main");

@@ -281,6 +281,15 @@
             check ("C a picture that starts with the mix is copied, byte for byte as before", seen.error.isEmpty() && error.isEmpty() && mine.getSize() > 0 && mine == plain,
                    seen.error + error + " " + juce::String (mine.getSize()) + " and " + juce::String (plain.getSize()) + " bytes");
         }
+        {
+            auto s = song (6.0); // (round 192f, #577: a mix at 384 kHz; ffmpeg gives the video's AAC sound the highest rate that has)
+            addClip (s.videoTracks[0], "main.mp4", 0.0, 6.0);
+            exportopts::Options o;
+            o.sampleRate = 384000.0;
+            together ("C a mix at 384 kHz", make ("rate-384", s, o), { 1, 2, 4 }, 6.0);
+            const auto report = run ("-hide_banner -nostdin -i " + quoted ("rate-384.wav") + " -i " + quoted ("rate-384-made.mp4"));
+            check ("C the mix has 384 kHz, the video's sound 96", report.contains ("384000 Hz") && report.contains ("96000 Hz"), report.fromFirstOccurrenceOf ("Input #0", true, false).substring (0, 900).replace ("\n", " "));
+        }
         check ("C nothing unfinished is left", folder.findChildFiles (juce::File::findFilesAndDirectories, true, "*unfinished*").isEmpty());
         {
             auto s = song (6.0);

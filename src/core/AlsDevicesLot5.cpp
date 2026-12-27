@@ -5,6 +5,7 @@
 // renders of probe sets (round 190kk, /mnt/e/lynx-work/livedev190kk: sets k1-render / k2-render, RESULTS.md).
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,10 +31,10 @@ RackZone zoneOf (const Element& e, RackZone fallback)
     if (! e)
         return fallback;
     RackZone z;
-    z.lo = std::clamp ((int) e.number ("Min", fallback.lo), 0, 127);
-    z.hi = std::clamp ((int) e.number ("Max", fallback.hi), 0, 127);
-    z.fadeLo = std::clamp ((int) e.number ("CrossfadeMin", z.lo), 0, 127);
-    z.fadeHi = std::clamp ((int) e.number ("CrossfadeMax", z.hi), 0, 127);
+    z.lo = std::clamp (wholeOf (e.number ("Min", fallback.lo)), 0, 127);
+    z.hi = std::clamp (wholeOf (e.number ("Max", fallback.hi)), 0, 127);
+    z.fadeLo = std::clamp (wholeOf (e.number ("CrossfadeMin", z.lo)), 0, 127);
+    z.fadeHi = std::clamp (wholeOf (e.number ("CrossfadeMax", z.hi)), 0, 127);
     return z;
 }
 
@@ -67,9 +68,9 @@ double liveValue (const Element& device, const std::string& name, double fallbac
         return value;
     const auto p = device.path (name);
     const auto key = p ? p.child ("KeyMidi") : Element {};
-    if (! key || (int) key.number ("Channel", -1) != 16)
+    if (! key || wholeOf (key.number ("Channel", -1)) != 16)
         return value;
-    const auto macro = (int) key.number ("NoteOrController", -1);
+    const auto macro = wholeOf (key.number ("NoteOrController", -1));
     if (macro < 0 || macro >= 16)
         return value;
     const auto lo = p.number ("MidiControllerRange/Min", value), hi = p.number ("MidiControllerRange/Max", value);
@@ -83,7 +84,7 @@ bool midiRackIsPlain (const Element& rack)
         return false;
     const auto& b = branches.front();
     const auto select = zoneOf (b.child ("BranchSelectorRange"), RackZone { 0, 0, 0, 0 });
-    const auto selector = (int) rack.number ("ChainSelector/Manual", 0.0);
+    const auto selector = wholeOf (rack.number ("ChainSelector/Manual", 0.0));
     return b.boolean ("MixerDevice/Speaker/Manual", true) && isFull (zoneOf (b.path ("ZoneSettings/KeyRange"), RackZone {}), 0)
            && isFull (zoneOf (b.path ("ZoneSettings/VelocityRange"), RackZone { 1, 127, 1, 127 }), 1) && select.lo <= selector
            && select.hi >= selector && select.fadeLo <= selector && select.fadeHi >= selector;
@@ -146,7 +147,7 @@ bool erosionToCorrode (const Element& device, Translated& out)
     if (legacy)
     {
         // Mode [MEASURED 190kk: 0 noise (both channels the same), 1 wide noise (independent channels), 2 sine]
-        const auto mode = std::clamp ((int) manual (device, "Mode", 0), 0, 2);
+        const auto mode = std::clamp (wholeOf (manual (device, "Mode", 0)), 0, 2);
         const auto amplitude = manual (device, "Amplitude", 0.0);
         const auto hz = std::clamp (manual (device, "Freq", 1000.0), 20.0, 18000.0);
         p[c::amount] = (float) (mode == 2 ? c::legacySineAmount (amplitude) : c::legacyNoiseAmount (amplitude, hz));
@@ -226,7 +227,7 @@ bool looperToSlot (const Element& device, Translated& out)
     // A set holds no Looper recording (the loop lives only while Live runs [DATA: State 0 = stopped in every shipped
     // preset; no sample reference in the device]): an empty Looper. What it does to its input then follows Monitor
     // [MEASURED 190kk, 4 renders: 0 and 3 pass the input unchanged (bit-exact), 1 and 2 are silent]
-    const auto monitor = std::clamp ((int) manual (device, "Monitor", 0), 0, 3);
+    const auto monitor = std::clamp (wholeOf (manual (device, "Monitor", 0)), 0, 3);
     if (monitor == 1 || monitor == 2)
     {
         out.slot = makeEffectSlot (EffectKind::utility);

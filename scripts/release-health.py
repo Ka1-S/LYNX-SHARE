@@ -10,6 +10,7 @@ before the next one; it writes tracker/CRASH-<version>.md.
 What it reads (nothing personal: no user text, no paths, machine hashes only, as audit-crashrank.py):
   --reports   the crash service's full reports, one JSON per report (`scripts/audit/audit-crashmap.py --fetch` stores them;
               the admin key is read there, never here)
+              (default as in audit-crashrank.py, below $LYNX_WORK = the machine's work folder)
   --releases  the GitHub releases list saved to a file (`gh api repos/Ka1-S/LYNX-SHARE/releases --paginate > releases.json`):
               publish times and download counts per OS
   --symbols   scripts/crash-symbols-fetch.sh's folder (function names, and file:line where the release kept line tables)
@@ -272,7 +273,7 @@ def main(argv=None):
                                  epilog=__doc__.split("\n\n", 1)[1])
     ap.add_argument("version", nargs="?")
     ap.add_argument("--reports", default=cr.DEFAULT_REPORTS)
-    ap.add_argument("--releases", default="/mnt/e/lynx-work/190wy/crash/releases.json")
+    ap.add_argument("--releases", default=cr.DEFAULT_RELEASES)
     ap.add_argument("--symbols")
     ap.add_argument("--sessions")
     ap.add_argument("--commits", help="release commits, lines '<tag> <commit>' (default: this repository's v* tags)")
@@ -286,9 +287,15 @@ def main(argv=None):
         return selftest()
     if not a.version:
         ap.error("the version is needed (e.g. 0.1.35)")
+    if not Path(a.reports).is_dir():
+        ap.error(f"no {a.reports}: set LYNX_WORK to the work folder, or give --reports")
+    if not Path(a.releases).is_file():
+        ap.error(f"no {a.releases}: set LYNX_WORK to the work folder, or give --releases")
+    if not a.out and not Path(cr.WORK, "tracker").is_dir():
+        ap.error(f"no {cr.WORK}/tracker: set LYNX_WORK to the work folder, or give --out")
     version = base(a.version.lstrip("v"))
     res = analyse(version, load_reports(a.reports, cr.release_commits(a.commits)), cr.load_releases(a.releases), a.symbols, a.sessions, a.prev, a.top)
-    out = Path(a.out or f"/mnt/e/lynx-work/tracker/CRASH-{version}.md")
+    out = Path(a.out or f"{cr.WORK}/tracker/CRASH-{version}.md")
     out.write_text(md(res))
     if a.json:
         Path(a.json).write_text(json.dumps(res, indent=1, default=str))

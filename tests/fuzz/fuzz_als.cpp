@@ -31,6 +31,7 @@ extern "C" int LLVMFuzzerTestOneInput (const std::uint8_t* data, std::size_t siz
             if (document.parse (std::string (file.begin(), file.end())))
             {
                 std::string error;
+                options.common = fuzz::samplesExist(); // (Simpler and Sampler stop where their sample is missing)
                 options.sessionOnPlaylist = (size & 1) != 0;
                 (void) importAlsXml (document, options, &error);
             }

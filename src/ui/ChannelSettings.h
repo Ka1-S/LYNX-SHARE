@@ -170,4 +170,20 @@ std::unique_ptr<juce::Component> makeNodeChannelFrame (AudioEngine& engine, std:
 void setChannelPanelBasePicture (bool on);
 int runChannelPanelBaseChecks (juce::Component& c); // (round 192b, checks: the deferred check of each page's base picture, now)
 int channelPanelsUsingBasePicture (juce::Component& c);
+// (checks, round 192b) what has become of the base picture of the designed page inside `c`, and why; none: `c` has no such page
+struct ChannelBasePicture
+{
+    enum State { notAsked, waiting, used, differs, noGain }; // (noGain: elements drawn in their turn, and no cheaper with it)
+    State state = notAsked;                // now (a page that isn't showing drops its picture at its next timer tick)
+    State verdict = notAsked;              // what the last finished check decided
+    int decisions = 0;                     // checks finished so far
+    int elements = 0, inTurn = 0;          // the sections and wells that it could take; those of them drawn in their turn
+    long long without = 0, with = 0;       // what the last check's two paints cost
+    bool instructions = false;             // counted (else the clock's ticks)
+};
+std::optional<ChannelBasePicture> channelBasePicture (juce::Component& c);
+// (checks) how many times any page has asked for its base picture since LYNX started, and how many checks have finished
+std::pair<int, int> channelBasePictureTotals() noexcept;
+// (checks) true: a page keeps its base picture whatever it costs, if its pixels are right
+bool& channelBasePictureAlways() noexcept;
 } // namespace lynx
