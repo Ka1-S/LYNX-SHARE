@@ -10,12 +10,19 @@
 // - `DamagedFile`: the exception a reader throws (or the reason it returns, prefixed by `damagedMark`) when a file is
 //   refused as damaged. The app turns it into one translated "damaged file" message (ui/CouldNotOpen.h).
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+
+#if defined(__SSE2__) || defined(_M_X64)
+ #include <emmintrin.h>
+#elif defined(__ARM_NEON) && defined(__aarch64__)
+ #include <arm_neon.h>
+#endif
 
 namespace lynx::saferead
 {
@@ -35,34 +42,80 @@ struct DamagedFile : std::runtime_error
     explicit DamagedFile (const std::string& detail) : std::runtime_error (damaged (detail)) {}
 };
 
+// (jsonNestingDepth) Which of the 16 characters at `text` the scan has to look at: brackets, braces, quotes, backslashes.
+// `jsonMarkBits` bits for each character, the first one lowest.
+#if defined(__SSE2__) || defined(_M_X64)
+inline constexpr int jsonMarkBits = 1;
+inline std::uint64_t jsonMarks (const char* text) noexcept
+{
+    const auto c = _mm_loadu_si128 (reinterpret_cast<const __m128i*> (text));
+    const auto is = [] (__m128i v, char x) { return _mm_cmpeq_epi8 (v, _mm_set1_epi8 (x)); };
+    const auto folded = _mm_or_si128 (c, _mm_set1_epi8 (0x20)); // '[' and '{', ']' and '}' differ in this bit
+    const auto brackets = _mm_or_si128 (is (folded, '{'), is (folded, '}'));
+    const auto quotes = _mm_or_si128 (_mm_or_si128 (is (c, '"'), is (c, '\'')), is (c, '\\'));
+    return (std::uint64_t) (unsigned) _mm_movemask_epi8 (_mm_or_si128 (brackets, quotes));
+}
+#elif defined(__ARM_NEON) && defined(__aarch64__)
+inline constexpr int jsonMarkBits = 4;
+inline std::uint64_t jsonMarks (const char* text) noexcept
+{
+    const auto c = vld1q_u8 (reinterpret_cast<const std::uint8_t*> (text));
+    const auto is = [] (uint8x16_t v, char x) { return vceqq_u8 (v, vdupq_n_u8 ((std::uint8_t) x)); };
+    const auto folded = vorrq_u8 (c, vdupq_n_u8 (0x20));
+    const auto brackets = vorrq_u8 (is (folded, '{'), is (folded, '}'));
+    const auto quotes = vorrq_u8 (vorrq_u8 (is (c, '"'), is (c, '\'')), is (c, '\\'));
+    const auto nibbles = vshrn_n_u16 (vreinterpretq_u16_u8 (vorrq_u8 (brackets, quotes)), 4);
+    return vget_lane_u64 (vreinterpret_u64_u8 (nibbles), 0) & 0x1111111111111111ull;
+}
+#else
+inline constexpr int jsonMarkBits = 1;
+inline std::uint64_t jsonMarks (const char* text) noexcept
+{
+    std::uint64_t marks = 0;
+    for (int k = 0; k < 16; ++k)
+        if (const char c = text[k]; c == '"' || c == '\'' || c == '\\' || (c | 0x20) == '{' || (c | 0x20) == '}')
+            marks |= 1ull << k;
+    return marks;
+}
+#endif
+
 // The deepest '[' / '{' nesting of a JSON text, outside strings. Stops counting at `stopAt` (returns it): a linear scan
 // with no allocation, run before the (recursive) parser sees the text. Strings in single quotes count too: JUCE's parser
 // takes them (round 190yb: brackets inside a '…' string hid the real nesting from this scan).
+// (round 192d) It runs over every project that is opened, and most of a project is blanks and digits: only the marked
+// characters are visited.
 inline int jsonNestingDepth (const char* text, std::size_t size, int stopAt = maxNesting + 1) noexcept
 {
     int depth = 0, deepest = 0;
-    char quote = 0; // the open string's quote, 0 outside strings
-    for (std::size_t i = 0; i < size; ++i)
-    {
+    char quote = 0;           // the open string's quote, 0 outside strings
+    std::size_t escaped = size; // the character after a string's last backslash
+    const auto visit = [&] (std::size_t i) { // true: `stopAt` is reached
         const char c = text[i];
         if (quote != 0)
         {
+            if (i == escaped)
+                return false;
             if (c == '\\')
-                ++i;
+                escaped = i + 1;
             else if (c == quote)
                 quote = 0;
-            continue;
         }
-        if (c == '"' || c == '\'')
+        else if (c == '"' || c == '\'')
             quote = c;
         else if (c == '[' || c == '{')
-        {
-            if (++depth > deepest && (deepest = depth) >= stopAt)
-                return stopAt;
-        }
+            return ++depth > deepest && (deepest = depth) >= stopAt;
         else if ((c == ']' || c == '}') && depth > 0)
             --depth;
-    }
+        return false;
+    };
+    std::size_t i = 0;
+    for (; size - i >= 16; i += 16)
+        for (auto marks = jsonMarks (text + i); marks != 0; marks &= marks - 1)
+            if (visit (i + (std::size_t) (std::countr_zero (marks) / jsonMarkBits)))
+                return stopAt;
+    for (; i < size; ++i)
+        if (visit (i))
+            return stopAt;
     return deepest;
 }
 

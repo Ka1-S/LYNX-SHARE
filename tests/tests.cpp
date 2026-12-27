@@ -22,6 +22,7 @@
 #include <tuple>
 #include <vector>
 
+#include "core/TweakStore.h"
 #include "core/FlTrackMenus.h" // round 190dx
 #include "core/OneClickRec.h"
 #include "core/StretchDefer.h" // round 190un
@@ -17817,6 +17818,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlTrans165Tests.inc"
 #include "VideoPlayer165Tests.inc"
 #include "Video174dTests.inc"
+#include "VideoExport193cTests.inc"
 #include "Dash165Tests.inc"
 #include "LinuxMouse165Tests.inc"
 #include "Fl165Tests.inc"
@@ -18676,3 +18678,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "InnerRate192fTests.inc" // round 192f (#577): effects at an inner rate above 192 kHz
 #include "Sawer192fTests.inc" // round 192f (#577): Sawer leaves nothing behind after its notes at 176.4 and 384 kHz
 #include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
+#include "Tweaks193dTests.inc" // round 193d (PR #549): the last tweaked parameters follow a moved channel, slot or track
+#include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes
+#include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
+#include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place

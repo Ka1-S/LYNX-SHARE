@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -127,6 +128,9 @@ std::int64_t snapDown (double tick, std::int64_t step);
 // clicks at bar 5.33 / 5.5 / 5.83 → 5:01, 6:01, 6:01), not on the line before it.
 std::int64_t snapRound (double tick, std::int64_t step);
 
+// The candidate closest to `tick` within `maxDistance` ticks (the first of two as close); nothing: none is.
+std::optional<std::int64_t> nearestOf (double tick, const std::vector<std::int64_t>& candidates, double maxDistance);
+
 // The candidate closest to `tick` when it lies within `maxDistance` ticks; otherwise snapDown (tick, fallbackStep).
 std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidates, double maxDistance, std::int64_t fallbackStep);
 
@@ -137,7 +141,8 @@ std::int64_t rangeEdge (double tick, std::int64_t step, const std::vector<std::i
 
 // The finest of the usual grid steps (1/4 step, 1/2 step, step, beat, bar, then whole multiples of bars)
 // whose width on screen is at least `minPixels`, i.e. the lines the editor draws ("Screen" grid).
-std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels = 16.0);
+// `beat`: the signature's (round 193d: 480 in x/8).
+std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels = 16.0, std::int64_t beat = ppq);
 
 // The step of FL's "Line" and "Cell" snaps at a zoom (round 190ax; FL 2026 FLEngine FUN_00e59e90, which both modes
 // share: they differ in how a position is rounded, not in the step; docs/analise/REA_rodada190ax.md). With `min` =

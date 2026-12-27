@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.33 alpha sürümünün bütün formatlarını listeler.
 
@@ -47,7 +47,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.agr` | Groove Pool'daki `Groove dosyası içe aktar...` | Hayır | Ableton Live groove dosyası: şablonun nota zamanlamaları ve vurguları, Base, Quantize, Timing, Random ve Velocity. Bir Live set'inin kendi Groove Pool'u `.als` ile birlikte gelir |
 | `.scr` | Yazı klavyesinin menüsünde `Düzen` altında listelenir; FL Studio'nun `Typing to piano` klasöründen ve LYNX SHARE'in kendi klasöründen | Hayır | FL Studio yazı klavyesi düzeni. Kısmi: tuşların notaları ve kilitli tuşlar okunur |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | Barındırılan bir plugin'in preset menüsündeki `Preset dosyası yükle...` | `Preset kaydet...` ve `Preset dosyası dışa aktar...` | Üçüncü taraf plugin preset'leri. `.fxp` ve `.fxb` VST2 plugin'leri, `.vstpreset` VST3 plugin'leri içindir ve yalnızca plugin LYNX SHARE içinde çalışırken geçerlidir |
-| Video dosyası | `Dosya › İçe aktar › Video dosyası...` bir videoyu Playlist'e koyar | Dışa aktarma penceresindeki `Bu miksle bir video da yaz` | İçe aktarma Windows ve macOS'ta sistem çözücülerini kullanır, Linux'ta FFmpeg gerektirir. Dışa aktarma FFmpeg gerektirir |
+| Video dosyası | `Dosya › İçe aktar › Video dosyası...` bir videoyu Playlist'e koyar | Dışa aktarma penceresindeki `Ayrıca kaydet` altındaki `Video (MP4)` | İçe aktarma Windows ve macOS'ta sistem çözücülerini kullanır, Linux'ta FFmpeg gerektirir. Dışa aktarma FFmpeg gerektirir |
 
 ## Diğer dışa aktarmalar
 

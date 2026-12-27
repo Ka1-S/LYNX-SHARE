@@ -4852,6 +4852,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         (void) instance.release(); // (whatever it made stays as it is: never touched again)
         return switchedOff (madeCode, "it was being made");
     }
+    crashguard::watchExit(); // (before the exit handlers of the library just loaded, round 192a)
     crashguard::note (("loaded plugin " + description->name + (instance == nullptr ? juce::String (" (failed)") : juce::String())).toStdString());
 
     if (instance == nullptr)

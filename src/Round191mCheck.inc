@@ -160,8 +160,13 @@
             AudioEngine engine { false };
             auto panel = makeSettingsPanel (engine, SettingsPage::project);
             panel->setSize (900, 540);
+            // On top, whoever has the foreground: Windows gives the wheel to the window that lies under the pointer, and a check
+            // before this one that closed its last window leaves the foreground to another program (wip/193b's run 52009001842:
+            // the runner's console lay over this window and got the wheel).
+            panel->setAlwaysOnTop (true);
             panel->addToDesktop (juce::ComponentPeer::windowIsTemporary);
             panel->setVisible (true);
+            panel->toFront (false);
             settle (120);
             juce::TabbedComponent* tabs = nullptr;
             std::function<void (juce::Component&)> findTabs = [&] (juce::Component& c) {
@@ -233,7 +238,11 @@
                     if (view != nullptr && view->getViewPosition() != viewBefore)
                         moved.add (name + " (" + viewBefore.toString() + " -> " + view->getViewPosition().toString() + ")");
                     if (s->getValue() == before && ! s->getProperties().contains ("lynxOwnContract"))
+                    {
                         unturned.add (name);
+                        if (unturned.size() == 1 && ! peer->contains (at.roundToInt(), true))
+                            log << "  not turned: another window lies over the Settings window\n";
+                    }
                     s->setValue (before, juce::sendNotificationSync); // (the setting as it was)
                     // the Project page's Tempo bar: a page scroll that started on the page and reaches it goes on as far as
                     // over the page itself (the bar's value box drops the wheel: the slider contract passes it up, JUCE fix 490)

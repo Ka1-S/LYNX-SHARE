@@ -126,6 +126,7 @@ void applyDrawingDots (const themes::Spec& spec)
         return c != 0 ? juce::Colour (c | 0xff000000u) : fallback;
     };
     colour::info = dot (themes::Dot::option, info);
+    colour::flMixLevel = spec.flColours; // (issue #574)
     colour::meterLow = dot (themes::Dot::meters, meterLow);
     colour::audioClip = dot (themes::Dot::waves, audioClip);
     colour::stepOn = theme::stepOn = dot (themes::Dot::steps, colour::accent);
@@ -215,6 +216,8 @@ juce::String toJson (const themes::Spec& spec)
         o->setProperty ("clipsUseNoteColors", true);
     if (spec.soft) // (round 190qw: the Soft look; files without it keep the default look)
         o->setProperty ("look", "soft");
+    if (spec.flColours) // (issue #574, round 193b2: from an FL Studio theme)
+        o->setProperty ("flColors", true);
     if (spec.meterZones) // (round 190qh: the meters' own thresholds; files without them keep each meter's own)
     {
         o->setProperty ("meterYellowDb", spec.meterYellowDb);
@@ -262,6 +265,7 @@ std::optional<themes::Spec> fromJson (const juce::String& json)
     spec.menuStyle = themes::menuStyleFromId (v["menuStyle"].toString().toStdString());
     spec.clipsUseNoteColours = (bool) v.getProperty ("clipsUseNoteColors", false);
     spec.soft = v["look"].toString() == "soft"; // (round 190qw)
+    spec.flColours = (bool) v.getProperty ("flColors", false); // (issue #574)
     if (! v["meterYellowDb"].isVoid() && ! v["meterRedDb"].isVoid())
     {
         spec.meterZones = true;

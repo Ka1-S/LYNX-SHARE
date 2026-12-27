@@ -12,6 +12,103 @@
 
 namespace lynx::windowhints
 {
+// COSMIC by name, because its compositor (Smithay) doesn't report its frames; once it sets _NET_FRAME_EXTENTS, namedBySystem
+// covers it and this can go.
+bool wantsSystemBar (const juce::String& windowManagerName) { return windowManagerName.containsIgnoreCase ("smithay"); }
+
+bool systemBarOnDialogs()
+{
+    if (systemBarForTest >= 0)
+        return systemBarForTest != 0;
+   #if JUCE_LINUX || JUCE_BSD
+    return wantsSystemBar (x11::windowManagerName());
+   #else
+    return false;
+   #endif
+}
+
+namespace
+{
+const juce::Identifier frameTitle ("lynxFrameTitle");
+#if JUCE_LINUX || JUCE_BSD
+// what the window manager did with the last window that asked for no title bar (a new window manager: unknown again)
+struct FramesSeen
+{
+    juce::String manager;
+    bool titled = false, silent = false; // (silent: it reported nothing for one, so no window waits for it again)
+};
+FramesSeen& framesSeen()
+{
+    static FramesSeen seen;
+    if (const auto name = x11::windowManagerName(); name != seen.manager)
+        seen = { name, false, false };
+    return seen;
+}
+
+void applyFrameTitle (juce::Component& window, bool titled)
+{
+    if ((bool) window.getProperties()[frameTitle] == titled)
+        return;
+    window.getProperties().set (frameTitle, titled);
+    window.lookAndFeelChanged(); // (the dialogs lay themselves out again there)
+}
+
+// true: the window manager has said what frame the window has
+bool readFrameTitle (juce::Component& window, int waitMs)
+{
+    auto* peer = window.getPeer();
+    int top = 0, bottom = 0;
+    if (peer == nullptr || ! x11::frameReported (peer->getNativeHandle(), waitMs, top, bottom))
+        return false;
+    const auto titled = isTitleBar (top, bottom);
+    framesSeen().titled = titled;
+    applyFrameTitle (window, titled);
+    return true;
+}
+
+void lookAgain (juce::Component::SafePointer<juce::Component> window, int looks)
+{
+    juce::Timer::callAfterDelay (100, [window, looks] {
+        if (window != nullptr && window->isShowing() && ! readFrameTitle (*window, 0) && looks > 1)
+            lookAgain (window, looks - 1);
+    });
+}
+#endif
+} // namespace
+
+bool namedBySystem (const juce::Component& window)
+{
+    if (const auto* top = dynamic_cast<const juce::TopLevelWindow*> (&window); top != nullptr && top->isUsingNativeTitleBar())
+        return true;
+   #if JUCE_LINUX || JUCE_BSD
+    if (! x11::available())
+        return false;
+    auto& props = const_cast<juce::Component&> (window).getProperties();
+    if (! props.contains (frameTitle))
+        props.set (frameTitle, framesSeen().titled);
+    return (bool) props[frameTitle];
+   #else
+    return false;
+   #endif
+}
+
+void checkFrame (juce::Component& window, int waitMs)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    auto* top = dynamic_cast<juce::TopLevelWindow*> (&window);
+    if (top == nullptr || top->isUsingNativeTitleBar() || ! x11::available() || ! top->isOnDesktop() || ! top->isVisible())
+        return;
+    auto& seen = framesSeen();
+    if (readFrameTitle (window, seen.silent ? 0 : waitMs))
+        return;
+    seen.silent = true;
+    if (x11::reportsFrames())
+        lookAgain (&window, 10); // (1 s)
+   #else
+    juce::ignoreUnused (window, waitMs);
+   #endif
+}
+
 #if JUCE_LINUX || JUCE_BSD
 namespace
 {
@@ -253,6 +350,17 @@ juce::String titleSeenForTest (juce::Component& window)
     juce::ignoreUnused (window);
    #endif
     return {};
+}
+
+int motifItemsForTest (juce::Component& window)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* peer = window.getPeer(); peer != nullptr && x11::available())
+        return x11::motifItems (peer->getNativeHandle());
+   #else
+    juce::ignoreUnused (window);
+   #endif
+    return 0;
 }
 
 void show (juce::Component& window, const juce::String& placeKey)

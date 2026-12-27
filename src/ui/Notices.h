@@ -24,7 +24,7 @@ struct Notice
     juce::String detail;     // a second line: a file name, what to do (optional)
     juce::String actionText; // the button's caption (optional)
     std::function<void()> action;
-    int holdMs = 0;          // 0: 6 s, a problem 10 s
+    int holdMs = 0;          // 0: 6 s, a problem 10 s; < 0 (round 192e): until it is answered or closed
     juce::String id;         // the same id replaces the notice shown (e.g. "plugin.missing")
     // Round 190zg-c (audit K-errors 992535): the wiki page that explains it ("audio-setup"), shown as a "Help" link on the
     // card; empty: the page helpPageFor (id) names, if any
@@ -33,6 +33,8 @@ struct Notice
     // so the notices written as { kind, text, detail, ... } keep their fields)
     juce::String secondText;
     std::function<void()> second;
+    // round 192e: closed with its x (not by a button, not replaced)
+    std::function<void()> dismissed;
 };
 
 // Round 190zg-c: the wiki page (website/_src/wiki/<page>.md) for a notice id ("audio.deviceLost" -> "audio-setup"), or
@@ -71,6 +73,8 @@ inline std::function<void()> openPluginManager;
 
 // (tests / shots) the cards shown, and closing them all
 int shownNoticeCount();
+// (round 192e) the lines a card's small text takes
+int noticeDetailLines (const juce::String& text);
 juce::Component* shownNotice (int index);
 void clearNotices();
 // (shots) a card alone, as notify() would show it

@@ -2115,6 +2115,7 @@ struct Vca
     bool muted = false;
     std::vector<int> members;     // mixer inserts (1…), sorted; kept by mixerops' remap
     int parent = -1;              // the VCA this one follows (index into Song::vcas), -1 = none
+    InstanceTag instance;         // runtime identity (never saved, not compared; round 193d, core/TweakStore.h)
     bool operator== (const Vca&) const = default;
 };
 
@@ -2422,6 +2423,10 @@ struct Pattern
     // rack's Length, the pattern menu) clears it. Saved beside "length" ("draftLength"); false = every FL pattern and
     // every pattern saved before. In the padding after trackClip: Pattern keeps its size.
     bool draftLength = false;
+    // Issue #504 (round 193d): this pattern has time signatures of its own from a LYNX that rounded every automatic length
+    // to the project's bars. It keeps that length (the song would sound different) until a signature in it is edited. Saved
+    // the other way round, "ownBars" beside the markers of the others. In the padding after draftLength.
+    bool projectBars = false;
     std::vector<ChannelLoop> channelLoops; // at most one per channel
     std::uint64_t uid = 0; // stable id (Online Sessions, round 168a)
     // FL's pattern time markers (the Piano roll's ruler; .flp 0x94 / 0x21 / 0x22 / 0xCD inside the pattern's events,
@@ -2435,7 +2440,7 @@ struct Pattern
     CowVector<Note> autoNotes; // (round 190sp: core/CowVector.h)
 
     void sortNotes(); // (autoNotes too)
-    std::int64_t effectiveLength (Meter meter) const noexcept; // (no length: whole bars of the song's meter)
+    std::int64_t effectiveLength (Meter meter) const noexcept; // (no length: whole bars of the song's meter, or of its own signatures)
     // The pattern's set length: lengthTicks, or 0 (automatic) for a draft length once the pattern has notes (round 190uf)
     std::int64_t setLength() const noexcept { return draftLength && (! notes.empty() || ! autoNotes.empty()) ? 0 : lengthTicks; }
 
@@ -2689,6 +2694,7 @@ struct Modulator
     float glide = 0.0f;          // steps: 0..1 of a step spent sliding to the next value
     float smooth = 0.0f;         // random: 0 = stepped (sample and hold) … 1 = smooth curve
     float macro = 0.0f;          // macro: the knob's value, 0..1
+    InstanceTag instance;        // runtime identity (never saved, not compared; round 193d, core/TweakStore.h)
     bool operator== (const Modulator&) const = default;
 
     // The output at `cycles` (cycles since the song start, or since the modulator started when free).
@@ -3107,8 +3113,12 @@ std::int64_t cutFadeTicks (double bpm) noexcept;
 // A bar on the ruler: where it starts, how many beats (quarter notes) it has and its number (1, 2, ...).
 struct Bar
 {
-    std::int64_t tick = 0, length = 0;
+    std::int64_t tick = 0, length = 0; // (a signature change cuts the bar before it short)
     int number = 1;
+    // Issue #504 (round 193d, core/MeterGrid.h): the signature in force there: its beat (480 ticks in x/8) and its whole
+    // bar, the bars since it began (0 = the first) and FL's group of four bars, which starts again with it
+    std::int64_t beat = ppq, whole = (std::int64_t) ppq * 4;
+    int index = 0, group = 0;
 };
 
 // FL's legacy Pattern Blocks (FL ≤ 9, FL 10's "Enable legacy pattern blocks"; issue #60, docs/analise/REA_rodada170f.md):

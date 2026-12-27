@@ -86,6 +86,8 @@ std::vector<Part> loopPasses (const Placement& p, std::int64_t loopStart, std::i
 // playhead that waits for the end of the recording): wrap k went back to `landed[k]`, the loop's start at that moment. The
 // first part is the take from its start on, whatever lies before the region now.
 std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>& wraps, const std::vector<double>& landed, std::int64_t minimum = 0);
+// What of these parts lies in the range (round 192e: a punch or pre-roll take the user jumped in: movedLoopPasses with the jumps).
+std::vector<Part> within (const std::vector<Part>& parts, const PunchRange& range);
 
 // The Playlist track a take recorded through mixer insert `insert` goes to: the first audio track linked to that insert
 // (Playlist track mode "audio", REA round 146a) that is free over [start, end); else a new track after the last one
@@ -359,6 +361,12 @@ bool readWav (const std::string& path, std::vector<std::vector<float>>& channels
 
 // What a take in progress needs to be placed again after a crash: written next to the WAV as "<file>.lynxrec" when
 // its first sample arrives, removed when the take is finished normally.
+// Why a kept take has nothing on the Playlist (round 192e): the recording ended before the part set for recording (punch, pre-roll,
+// recording markers), began after it, never went through it, or is shorter than the delay it is placed earlier by
+enum class Unplaced { unknown, before, after, outside, tooShort };
+// `played`: where the whole recording was played
+Unplaced whyUnplaced (const std::vector<Part>& played, const std::vector<PunchRange>& ranges);
+
 struct Journal
 {
     std::string wav;
@@ -368,6 +376,7 @@ struct Journal
                            // older key "insert" (0 = a new one) is still written and read
     int playlistTrack = -1;
     std::string project;   // project file (empty: unsaved)
+    Unplaced unplaced = Unplaced::unknown; // (not in the file: what the message about a kept take says)
 };
 std::string journalText (const Journal& j);
 bool parseJournal (const std::string& text, Journal& j);

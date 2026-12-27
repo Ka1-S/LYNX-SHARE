@@ -28,6 +28,14 @@
             ui.showDesktopForSnapshot (false);
             offline.dispatchPendingMessages();
             look (ui, "desktop");
+            // round 193b2: the welcome box ("Langua...", "Soun..." in 0.1.35.1): this gate had never opened it
+            {
+                onboardui::WelcomeHost welcome;
+                welcome.updatesShown = true;
+                const auto box = onboardui::makeWelcomeOverlay (std::move (welcome));
+                box->setSize (1408, 880);
+                look (*box, "welcome");
+            }
             const std::pair<int, const char*> tabs[] = { { 0, "channel-rack" }, { 1, "piano-roll" }, { 2, "playlist" }, { 3, "mixer" } };
             for (const auto& [tab, id] : tabs)
             {

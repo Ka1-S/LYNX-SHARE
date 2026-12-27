@@ -43,6 +43,7 @@
 #include "core/ZoomAnchor.h" // round 190qr (#276)
 #include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
 #include "core/ExportDone.h" // round 190qr (#280)
+#include "core/WindowTitle.h" // round 193b (#566)
 #include "core/ClipHandle.h" // round 190qr (#274)
 #include "core/MiddleLine.h" // round 192e (#277)
 #include "core/PluginPicks.h" // round 190qi (rollup 0.1.32 step 3: the extras' switches)
@@ -189,6 +190,8 @@ bool readUiOption (const juce::String& key, bool on)
         loopanalysis::dropDetects() = on;
     else if (key == "escClosesWindows") // issue #217 (round 190ng): FL's Esc closes the focused window
         escclose::enabled() = on;
+    else if (key == "titleVersion") // round 193b (issue #566)
+        windowtitle::versionShown = on;
     else if (key == "escClearsSelection") // round 190td (D1): the first Esc clears the selection
         escclose::clearsSelectionFirst() = on;
     else if (key == "trackClipsShown") // round 190ne: track clips listed in the pattern selector too (the Picker group's switch)
@@ -470,6 +473,7 @@ juce::String uiOptionsText()
            + "\nwToStart=" + juce::String (transportedit::wGoesToStart() ? 1 : 0) // (round 190jz, issue #195)
            + "\nsimpleLoopDetect=" + juce::String (loopanalysis::dropDetects().load() ? 1 : 0) // (round 190kx)
            + "\nescClosesWindows=" + juce::String (escclose::enabled() ? 1 : 0) // (round 190ng, issue #217)
+           + "\ntitleVersion=" + juce::String (windowtitle::versionShown ? 1 : 0) // (round 193b, issue #566)
            + "\nescClearsSelection=" + juce::String (escclose::clearsSelectionFirst() ? 1 : 0) // (round 190td, D1)
            + "\ntrackClipsShown=" + juce::String (trackclips::shownInSelector() ? 1 : 0) // (round 190ne)
            + "\nrulerSeeksAnyTool=" + juce::String (ruler::seekWithAnyTool() ? 1 : 0) // (round 190nq, issue #227)
@@ -641,6 +645,8 @@ std::optional<bool> extraOn (std::string_view id)
         return loopanalysis::dropDetects().load();
     if (id == "general.escCloses") // round 190ng (issue #217)
         return escclose::enabled();
+    if (id == "general.titleVersion") // round 193b (issue #566)
+        return windowtitle::versionShown;
     if (id == "general.escClearsSelection") // round 190td (D1)
         return escclose::clearsSelectionFirst();
     if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
@@ -897,6 +903,8 @@ bool setExtra (std::string_view id, bool on)
         loopanalysis::dropDetects() = on;
     else if (id == "general.escCloses") // round 190ng (issue #217)
         escclose::enabled() = on;
+    else if (id == "general.titleVersion") // round 193b (issue #566)
+        windowtitle::versionShown = on;
     else if (id == "general.escClearsSelection") // round 190td (D1)
         escclose::clearsSelectionFirst() = on;
     else if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)

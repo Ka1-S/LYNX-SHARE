@@ -166,7 +166,15 @@ public:
     // round 190hq (B20): the "Save a copy for an older LYNX" window for project text `json` (its list goes into `list`,
     // which must outlive the window); --tempomarkershot paints it
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
+    void closeAskedBySystem(); // round 192a: a signal asks LYNX to close: unsaved work goes into a backup first
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
+    // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
+    void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }
+    bool backupRunningForTest() const { return autosaveRunning->load(); }
+    // (rollup 0.1.36) runs on the timed backup's thread once its name is taken, before the write; the session marker's place
+    void setBackupWriteForTest (std::function<void()> beforeWrite) { backupWriteForTest = std::move (beforeWrite); }
+    void setSessionMarkerForTest (const juce::File& marker) { sessionMarker = marker; }
+    static juce::File takeBackupOfAskedClose (const juce::File& folder);
     // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
     // `done` runs on the message thread once the file is written
     void saveNowForTest (const juce::File& file, std::function<void()> done) { writeProjectFile (file, std::move (done), false); }
@@ -449,6 +457,7 @@ public:
     liveui::Context getLiveContextForSnapshot() { return liveContext(); } // (rollup 0.1.31 step 3: --rollup031s3shot)
     // issue #232 stage 2 (round 190nz, --tabs2shot190nz): the Window menu and the audio device bar without other windows
     juce::PopupMenu windowMenuForSnapshot() { return windowMenu(); }
+    void refreshWindowTitle() { updateTitle(); } // (once the window holds this; issue #566)
     void setProjectNameForSnapshot (const juce::String& name) { projectName = name; updateTitle(); }
     void saveForSnapshot (bool askForFile) { save (askForFile); } // (PR #373: the Save as window without a menu click)
     void showWindowMenuForSnapshot (bool on) { windowMenuShown = on; menuItemsChanged(); resized(); }
@@ -1056,11 +1065,12 @@ private:
     void rotateBackups (const juce::String& stem);
     // round 190zu-C: the same for any thread (a save's worker rotates after its copy: the deletions waited on the disk's
     // journal behind the project's write when they ran on the message thread)
-    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep);
+    // `justWritten` (round 192b): the copy it follows, the newest whatever its time says
+    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten = {});
 public:
     // Round 190xd (audit W6 J-saveSafety): deletes the hidden ".<stem>_temp<hex>.lynx" files a save cut short left in
-    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are older than this session's start (a save running
-    // now, here or in another LYNX window, is newer). On open (beside the project) and in the backup rotation (the backup
+    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are over an hour older than this session's start (not
+    // a save that runs now, here or in another LYNX window). On open (beside the project) and in the backup rotation (the backup
     // folder). Returns how many went.
     static int sweepSaveTemps (const juce::File& folder, const juce::String& stem);
 private:
@@ -1082,6 +1092,7 @@ private:
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
+    void offerBackupOfAskedClose (const juce::File& backup); // (round 192a)
     // round 190zb_b (audit J-safeStart 3d44a7): the last session crashed after its start finished and left no newer
     // backup: once, a notice offers to open the project again without third-party plugins
     void offerPluginFreeStart();
@@ -1094,11 +1105,16 @@ public:
     // message and buttons (the default one first)
     juce::String recoveryBoxForTest (const juce::File& backup, juce::StringArray& buttons) const;
     void checkPreviousSessionForTest (juce::Time sessionStart) { checkPreviousSession (sessionStart); }
+    // round 192e: recordings that ended with nothing on the Playlist: one message for all of them
+    void offerKeptTakes (const std::vector<takes::Journal>& kept);
 private:
     juce::String recoveryPlugin;
     void checkInterruptedTakes(); // round 163: takes left by a crash while recording
+    std::vector<takes::Journal> keptTakes; // round 192e: the ones offerKeptTakes offers now
+    int keptTakesProject = 0;
     void quickRecordAudio();      // round 163: one key from "record" to a clip
     juce::File sessionMarker;
+    std::function<void()> backupWriteForTest;
     int autosaveTicks = 0;
     std::shared_ptr<std::atomic<bool>> autosaveRunning = std::make_shared<std::atomic<bool>> (false); // the backup file is being written
     int autosaveMinutes = 2, autosaveKeep = 10; // Settings › General › Backup
@@ -1245,6 +1261,7 @@ private:
     bool stepEditKey (bool forward);
     void stepEditSkip (std::int64_t step);
     void syncStepWriter();
+    std::int64_t mainSnapTicks() const;
     std::int64_t stepEditStep() const;
     void seekToStepWriter();
     void refreshRecordOptionButtons();

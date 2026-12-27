@@ -16,6 +16,7 @@
 #include "core/LayoutStyle.h"
 #include "core/LiveScaleControl.h" // (round 190oo, O-5)
 #include "core/MarkerPlan.h"
+#include "core/MeterGrid.h"
 #include "core/SignatureEdit.h"
 #include "core/Timecode.h"
 #include "core/TempoMap.h"
@@ -78,54 +79,37 @@ void paintCapsuleHover (juce::Graphics& g, juce::Rectangle<int> r, bool hover, b
 // Round 190jo (design190ia FM-6, details190if DF-18): FL's time panel in B:S:T, "1:01:00" = bar 1, step 01, tick 00. The
 // steps are the sixteenths of the bar (01-16 in 4/4, with the Playlist's time signatures in Song mode) and the ticks are
 // FL's at its default 96 PPQ: 24 per step (00-23).
-juce::String barStepTick (const Song& song, double ticks, Meter meter)
+// (issue #504, round 193d: in Pattern mode the pattern's own time signatures count, as FL; without any the project's)
+Bar barAtPosition (const Song& song, double ticks)
 {
-    int bar = 0;
-    double intoBar = 0.0;
-    if (song.mode == PlayMode::song)
-    {
-        const auto current = song.barAt ((std::int64_t) ticks);
-        bar = current.number;
-        intoBar = ticks - (double) current.tick;
-    }
-    else
-    {
-        const auto perBar = (double) meter.bar();
-        bar = (int) (ticks / perBar) + 1;
-        intoBar = std::fmod (ticks, perBar);
-    }
-    intoBar = juce::jmax (0.0, intoBar);
+    if (song.mode == PlayMode::song || song.patterns.empty())
+        return song.barAt ((std::int64_t) ticks);
+    return metergrid::barAt (song.activePattern().markers, song.meter(), (std::int64_t) ticks);
+}
+metergrid::Section sectionAtPosition (const Song& song, double ticks)
+{
+    if (song.mode == PlayMode::song || song.patterns.empty())
+        return metergrid::sectionAt (song, (std::int64_t) ticks);
+    return metergrid::sectionAt (song, song.activePattern(), (std::int64_t) ticks);
+}
+juce::String barStepTick (const Song& song, double ticks)
+{
+    const auto bar = barAtPosition (song, ticks);
+    const auto intoBar = juce::jmax (0.0, ticks - (double) bar.tick);
     const auto step = (int) (intoBar / ticksPerStep) + 1;
     constexpr int flTicksPerStep = 24; // (FL: 96 PPQ / 4 steps a beat)
     const auto tick = juce::jlimit (0, flTicksPerStep - 1, (int) (std::fmod (intoBar, (double) ticksPerStep) * flTicksPerStep / ticksPerStep));
-    return juce::String::formatted ("%d:%02d:%02d", bar, step, tick);
+    return juce::String::formatted ("%d:%02d:%02d", bar.number, step, tick);
 }
 
-juce::String barBeatStep (const Song& song, double ticks, Meter meter)
+juce::String barBeatStep (const Song& song, double ticks)
 {
     // (round 190fg: beats of the meter in force, eighths in 6/8; the steps are sixteenths into the beat)
-    int bar = 0;
-    double intoBar = 0.0;
-    auto beatLength = (double) meter.beat();
-
-    if (song.mode == PlayMode::song) // the Playlist ruler applies (with time signature changes)
-    {
-        const auto current = song.barAt ((std::int64_t) ticks);
-        bar = current.number;
-        intoBar = ticks - (double) current.tick;
-        const auto sig = markers::signatureAt (song, (std::int64_t) ticks);
-        beatLength = (double) ppq * 4.0 / (double) juce::jmax (1, sig.second);
-    }
-    else
-    {
-        const auto perBar = (double) meter.bar();
-        bar = (int) (ticks / perBar) + 1;
-        intoBar = std::fmod (ticks, perBar);
-    }
-
-    const auto beat = (int) (intoBar / beatLength) + 1;
-    const auto step = (int) (std::fmod (intoBar, beatLength) / ticksPerStep) + 1;
-    return juce::String::formatted ("%d : %d : %d", bar, beat, step);
+    const auto bar = barAtPosition (song, ticks);
+    const auto intoBar = juce::jmax (0.0, ticks - (double) bar.tick);
+    const auto beat = (int) (intoBar / (double) bar.beat) + 1;
+    const auto step = (int) (std::fmod (intoBar, (double) bar.beat) / ticksPerStep) + 1;
+    return juce::String::formatted ("%d : %d : %d", bar.number, beat, step);
 }
 
 double loopLength (const Song& song)
@@ -278,8 +262,9 @@ ui::Hint SongPositionBar::hintAt (juce::Point<int>)
     ui::Hint h;
     h.text = (song.mode == PlayMode::song ? tr ("Song position") : tr ("Pattern position"))
              + ": " + tr ("[LMB] click or drag to move the playhead  [Wheel] one bar  [Alt] no snap");
-    const auto bars = juce::jmax (1, juce::roundToInt (length() / ((double) song.barTicks())));
-    h.value = tr ("Bar {0} of {1}", { barBeatStep (song, position(), song.meter()).upToFirstOccurrenceOf (" ", false, false), juce::String (bars) });
+    const auto ownBars = song.mode == PlayMode::pattern && ! song.patterns.empty() && metergrid::changes (song.activePattern().markers); // (issue #504)
+    const auto bars = ownBars ? barAtPosition (song, juce::jmax (0.0, length() - 1.0)).number : juce::jmax (1, juce::roundToInt (length() / ((double) song.barTicks())));
+    h.value = tr ("Bar {0} of {1}", { barBeatStep (song, position()).upToFirstOccurrenceOf (" ", false, false), juce::String (bars) });
     return h;
 }
 
@@ -335,14 +320,17 @@ juce::String TimeDisplay::textFor (Mode m) const
     // FL's count-in (round 190jd, live check 190iw Q7): "REC IN 4" ... "REC IN 1", one per beat, before the position
     // (the Pattern layout's FL look; the Clip-launch and Simple layouts keep showing the position)
     if (layoutstyle::current() == layoutstyle::Style::pattern)
-        if (const auto left = countin::beatsLeft (engine.getTransport().countIn.load(), song.beatUnit, ppq); left > 0)
+        if (const auto left = countin::beatsLeft (engine.getTransport().countIn.load(), sectionAtPosition (song, playheadTicks (engine)).unit, ppq); left > 0)
             return tr ("REC IN {0}", { juce::String (left) });
 
     // round 190kn (DL-44, Live 12 manual 19.6): Live's Arrangement Position field shows the count-in "in blue as
     // bars-beats-sixteenths", from -bars.1.1 up to 1.1.1 (the Clip-launch control bar)
     if (look == toolbarlayout::Look::live && engine.isCountingIn())
-        if (const auto p = countin::livePosition (engine.getTransport().countIn.load(), song.meter().beats, song.meter().unit, ppq); p.bar < 0)
+    {
+        const auto s = sectionAtPosition (song, playheadTicks (engine));
+        if (const auto p = countin::livePosition (engine.getTransport().countIn.load(), s.beats, s.unit, ppq); p.bar < 0)
             return juce::String (p.bar) + " : " + juce::String (p.beat) + " : " + juce::String (p.sixteenth);
+    }
 
     const auto ticks = playheadTicks (engine);
 
@@ -357,9 +345,9 @@ juce::String TimeDisplay::textFor (Mode m) const
 
     const auto fl = look == toolbarlayout::Look::fl;
     if (m == Mode::bars && fl)
-        return barStepTick (song, ticks, song.meter());
+        return barStepTick (song, ticks);
     if (m == Mode::bars || m == Mode::beats)
-        return barBeatStep (song, ticks, song.meter());
+        return barBeatStep (song, ticks);
 
     const auto seconds = secondsForTicksCached (song, engine.getSongStamp(), (std::int64_t) ticks);
     if (m == Mode::smpte)
@@ -2875,10 +2863,42 @@ juce::Rectangle<int> CustomizePanel::listArea() const
     return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (130);
 }
 
+// Round 193b: this text had two lines and no more; with Windows' font its end was cut in nl, de, pl and pt-BR ("...")
+static juce::String pinNoteText()
+{
+    return tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them.");
+}
+void CustomizePanel::layoutPinNote (float stretch)
+{
+    pinNoteColour = theme::colour::textSecondary;
+    juce::AttributedString text;
+    text.setJustification (juce::Justification::topLeft);
+    text.setWordWrap (juce::AttributedString::byWord);
+    text.append (pinNoteText(), theme::font (theme::type::small, true).withHorizontalScale (stretch), pinNoteColour);
+    pinNote = {};
+    pinNoteWidth = pageArea().getWidth();
+    pinNote.createLayout (text, (float) juce::jmax (100, pinNoteWidth));
+}
+int CustomizePanel::pinNoteHeight() const { return juce::jmax (36, (int) std::ceil (pinNote.getHeight())); }
+CustomizePanel::PinNote CustomizePanel::pinNoteForCheck (float stretch)
+{
+    layoutPinNote (stretch);
+    resized();
+    PinNote n;
+    int drawn = 0;
+    for (const auto& line : pinNote)
+        for (const auto* run : line.runs)
+            drawn += run->glyphs.size();
+    n.lines = pinNote.getNumLines();
+    n.bottom = pageArea().getY() + (int) std::ceil (pinNote.getHeight());
+    n.next = pinPlaceBox.getY();
+    n.whole = drawn >= pinNoteText().removeCharacters (" ").length() && pinNote.getHeight() > 0.0f;
+    return n;
+}
 juce::Rectangle<int> CustomizePanel::pinListArea() const
 {
     // issue #460 (round 190wc): every row the page has room for (it was 12 at most, with more room below), whole rows
-    auto r = pageArea().withTrimmedTop (40 + 30 + 24);
+    auto r = pageArea().withTrimmedTop (pinNoteHeight() + 4 + 30 + 24);
     return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (130);
 }
 
@@ -3085,8 +3105,10 @@ void CustomizePanel::resized()
         resetButton.setBounds (bottom.removeFromTop (28).removeFromLeft (180));
     }
     // Pinned actions
+    if (pinNote.getNumLines() == 0 || pinNoteWidth != page.getWidth())
+        layoutPinNote();
     {
-        auto r = page.withTrimmedTop (40);
+        auto r = page.withTrimmedTop (pinNoteHeight() + 4);
         auto row = r.removeFromTop (30).reduced (0, 2);
         row.removeFromLeft (130);
         pinPlaceBox.setBounds (row.withWidth (juce::jmin (row.getWidth(), 340)));
@@ -3160,9 +3182,11 @@ void CustomizePanel::paint (juce::Graphics& g)
     }
     else if (tab == 1)
     {
-        g.drawFittedText (tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them."),
-                          page.withHeight (36), juce::Justification::topLeft, 2, 1.0f);
-        g.drawText (tr ("Show them"), page.withTrimmedTop (40).withHeight (30), juce::Justification::centredLeft);
+        if (pinNoteColour != colour::textSecondary) // (another theme)
+            layoutPinNote();
+        pinNote.draw (g, page.withHeight (pinNoteHeight()).toFloat());
+        g.setColour (colour::textSecondary);
+        g.drawText (tr ("Show them"), page.withTrimmedTop (pinNoteHeight() + 4).withHeight (30), juce::Justification::centredLeft);
         auto list = pinListArea();
         g.setColour (colour::bg1);
         g.fillRoundedRectangle (list.toFloat(), radius::md);

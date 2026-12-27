@@ -4217,7 +4217,8 @@ private:
                     if (self != nullptr)
                         self->editLastScript();
                 });
-            openToolWindow (std::move (panel), tr ("Configure script"), "audioeditor-script");
+            // (issue #562: the form's title in the title bar, as the Piano roll's scripts)
+            openToolWindow (std::move (panel), form.title.empty() ? tr ("Configure script") : lynx::utf8text::toJuce (form.title), "audioeditor-script");
             return;
         }
 

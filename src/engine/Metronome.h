@@ -48,6 +48,7 @@ private:
     // local copy of the Transport's time-signature table (start, bar and beat length in ticks)
     std::array<metronome::Span, Transport::maxSignatures> signatures {};
     int signatureCount = 0;
+    bool signaturesOfPattern = false;
     std::uint32_t signatureVersion = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Metronome)

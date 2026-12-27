@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE speichert Text und Bild mit dem Song: deine Notizen, den Songtext und ein Video, zu dem du arbeitest. Alles wird im Projekt gespeichert.
 
@@ -23,7 +23,7 @@ LYNX SHARE speichert Text und Bild mit dem Song: deine Notizen, den Songtext und
 
 Ein Rechtsklick ins Videofenster bietet `Seitenverhältnis beibehalten`, `Immer im Vordergrund`, `Vollbild` und `Timecode einblenden`. Das Fenster kommt in seiner Größe und an seinem Platz wieder, wenn du das Projekt erneut öffnest.
 
-Der Import nutzt unter Windows und macOS die Decoder des Systems und braucht unter Linux FFmpeg. Um das Video mit deinem Mix neu zu schreiben, kreuze im Exportfenster `Auch ein Video mit diesem Mix schreiben` an. Das braucht auf jedem System FFmpeg. Siehe [Export](/wiki/exporting/) und [Fehlerbehebung](/wiki/troubleshooting/).
+Der Import nutzt unter Windows und macOS die Decoder des Systems und braucht unter Linux FFmpeg. Um das Video mit deinem Mix neu zu schreiben, kreuze im Exportfenster `Video (MP4)` unter `Auch speichern` an. Das braucht auf jedem System FFmpeg. Siehe [Export](/wiki/exporting/) und [Fehlerbehebung](/wiki/troubleshooting/).
 
 ## Siehe auch
 

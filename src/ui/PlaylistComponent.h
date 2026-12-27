@@ -22,6 +22,7 @@
 #include "core/FileMarkers.h" // round 190st (#316)
 #include "core/FlClipMenu.h" // round 190vt (regionWindowsOf)
 #include "core/ArrangeOps.h"
+#include "core/MeterGrid.h"
 #include "core/RangeEdit.h"
 #include "core/AutoPointEdit.h"
 #include "core/InsertMark.h"
@@ -163,6 +164,7 @@ public:
     juce::Component* getAddTrackButtonForSnapshot() const noexcept { return addTrackButton.get(); }
     juce::PopupMenu addTrackMenuForCheck() { return buildAddTrackMenu(); } // (round 190vm, issue #415)
     int addAudioTrackNow(); // FL's Add audio track: the new track (selected, in view), −1 when none could be made
+    void linkEmptyTracks (const std::vector<int>& tracks); // issue #573 (round 193b2): Ctrl+L, their inserts before a clip is there
 
     // Double-click on a pattern clip opens it in: 0 = the Piano Roll when it has piano-roll notes, else the
     // Channel Rack; 1 = always the Channel Rack; 2 = always the Piano Roll. Alt+double-click opens the other one.
@@ -234,6 +236,11 @@ public:
     void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     void setTitleBarInsets (int left, int right) override;
+    // Round 193d: the toolbar has no room even for its "More tools" (the smallest window beside the clip grid); the panel's
+    // menu offers it then
+    bool toolbarLeftOut() const { return isVisible() && ! tools.isVisible(); }
+    juce::PopupMenu moreToolsMenu() { return tools.moreToolsMenu(); }
+
     // (round 192e, item 12) what shows on the toolbar now, for the check that nothing runs under the window's buttons
     std::vector<const juce::Component*> toolbarItemsForCheck() const
     {
@@ -483,6 +490,8 @@ public:
     int hoverTrackForCheck (juce::Point<int> p) { return hoverAt (p).track; }
     int dropLaneTrackForCheck() const { return dropLaneTrack(); }
     juce::Rectangle<int> trackIoForCheck (int track) const { return trackIo (track); }
+    juce::Rectangle<int> trackInputForCheck (int track) const { return trackInput (track); }
+    juce::Rectangle<int> trackArmForCheck (int track) const { return trackArm (track); }
     bool simpleNameHitForCheck (int track, juce::Point<int> p) const { return simpleNameHit (track, p); }
     // (round 190wm, #470 checks: the header's own controls under `p`, "" when none)
     juce::String headerPartsAtForCheck (int track, juce::Point<int> p) const
@@ -1018,7 +1027,6 @@ private:
         int scrollY = -1;
         double pixelsPerTick = 0.0;
         int tracksHeight = 0, tracks = 0;
-        bool overlays = false; // the Ripple / Performance tags in the grid's corner (they do not scroll)
         int width = 0, height = 0;
         bool operator== (const CacheView&) const = default;
     };
@@ -1069,6 +1077,7 @@ private:
     } heldTitlesKey;
     std::vector<int> heldTitles;
     void paintPlayhead (juce::Graphics& g);
+    void paintCornerTags (juce::Graphics& g); // issue #570 (round 193b2): the tags in the grid's corner, over the picture
     void paintPlayheadAt (juce::Graphics& g, float x);
     // round 190ip: while the song plays, the playhead is moved by the GPU over the view (ui/MotionOverlay.h) instead of
     // repainting its column every frame; stopped (or when the overlay cannot show it) it is painted as before
@@ -1170,6 +1179,9 @@ private:
     int previewPatternBefore = -1;
     double previewPositionBefore = 0.0;
     std::int64_t gridTicks() const; // the grid step in use (resolving Screen / Nearest note)
+    std::int64_t gridTicksIn (const metergrid::Section& s) const; // ...under that time signature (issue #504, round 193d)
+    metergrid::Section sectionAt (double tick) const;             // the signature in force there
+    double halfOn (double tick, bool snapOn) const;               // half a grid step on: snap() then rounds to the nearest line
     std::int64_t snap (double tick, bool enabled) const;
     std::int64_t snapLine (double tick) const; // the nearest grid line (the ruler, round 169d)
     std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)

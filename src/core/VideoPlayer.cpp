@@ -326,10 +326,13 @@ Info parseFfmpegReport (const std::string& report)
         double sec = 0.0;
         if (std::sscanf (report.c_str() + d + 10, "%d:%d:%lf", &h, &m, &sec) == 3)
             info.duration = h * 3600.0 + m * 60.0 + sec;
+        if (const auto s = report.find (", start: ", d); s != std::string::npos && s < report.find ('\n', d))
+            info.start = std::atof (report.c_str() + s + 9);
     }
     std::size_t at = 0;
     while ((at = report.find ("Stream #", at)) != std::string::npos)
     {
+        const auto streamStart = at;
         const auto lineEnd = report.find ('\n', at);
         const auto line = report.substr (at, lineEnd == std::string::npos ? std::string::npos : lineEnd - at);
         at = lineEnd == std::string::npos ? report.size() : lineEnd;
@@ -360,6 +363,29 @@ Info parseFfmpegReport (const std::string& report)
                     info.fps = std::atof (line.c_str() + b + 1);
             }
         info.hasVideo = info.width > 0;
+        // (round 193c) "[SAR 64:45 DAR 16:9]", "yuv420p(tv, bt709, progressive)" and, in the lines under the stream,
+        // "displaymatrix: rotation of -90.00 degrees": ffmpeg turns the picture as it decodes
+        if (const auto s = line.find ("SAR "); s != std::string::npos)
+        {
+            int num = 0, den = 0;
+            if (std::sscanf (line.c_str() + s, "SAR %d:%d", &num, &den) == 2 && num > 0 && den > 0)
+                info.pixelAspect = (double) num / den;
+        }
+        // (matrix/primaries/curve when they differ: the first one is the matrix)
+        auto first = std::string::npos;
+        for (const char* name : { "bt709", "smpte170m", "bt470bg", "bt2020nc", "smpte240m", "fcc" })
+            if (const auto f = line.find (name); f < first)
+            {
+                first = f;
+                info.matrix = name;
+            }
+        const auto under = report.substr (streamStart, std::min (report.find ("Stream #", streamStart + 1), report.size()) - streamStart);
+        if (const auto r = under.find ("rotation of "); r != std::string::npos)
+            if (const auto turned = std::abs (std::fmod (std::atof (under.c_str() + r + 12), 180.0)); turned > 45.0 && turned < 135.0)
+            {
+                std::swap (info.width, info.height);
+                info.pixelAspect = 1.0 / info.pixelAspect;
+            }
     }
     return info;
 }

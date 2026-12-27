@@ -60,7 +60,8 @@ namespace
 // The file of format `f` in an export whose first file is `main`: the same name with f's extension, and, issue #483
 // (round 191m), the wildcards that depend on the format ($bitdepth, $format...) filled for f (Options::formatRenames,
 // from the Export window)
-juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f)
+// (`make`: the folder a wildcard names is made; the list of an export's files only asks)
+juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f, bool make = true)
 {
     if (f == o.format)
         return main;
@@ -74,7 +75,7 @@ juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::F
     if (renamed == path)
         return file;
     const auto result = juce::File (lynx::utf8text::toJuce (renamed).replace ("/", sep));
-    return result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
+    return ! make || result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
 }
 
 // M4A without a system AAC encoder (Linux; a Windows N edition without the Media Feature Pack): said before the render
@@ -1631,6 +1632,14 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
                                     set, t, makeBounceSong (from, t), o });
 }
 } // namespace
+
+std::vector<juce::File> filesOfExport (const Options& options, const juce::File& main)
+{
+    std::vector<juce::File> files;
+    for (const auto f : formatsOf (options))
+        files.push_back (fileOfFormat (options, main, f, false));
+    return files;
+}
 
 StemPlan planStemExport (const Song& song, const Options& options, const juce::File& base, const std::vector<int>& onlyTracks)
 {

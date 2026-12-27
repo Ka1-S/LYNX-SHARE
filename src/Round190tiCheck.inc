@@ -203,6 +203,141 @@
             // the Browser lists Slicex's masters (FL's Browse parameters)
             check ("Browse parameters opens Slicex's entry", mainUi.getBrowserForSnapshot().revealProjectParameters (false, slx, 0));
         }
+        // ---- the plugin menus' "Automation for last tweaked parameter": the last moved control, when it is the plugin's own
+        {
+            const AutomationTarget pitch { AutomationTargetKind::channelParam, slx, 0, slicex::mPitch };
+            const AutomationTarget slicexOwner { AutomationTargetKind::channelParam, slx, 0, 0 }, firstOwner { AutomationTargetKind::channelParam, 0, 0, 0 };
+            const auto plainText = tr ("Automation for last tweaked parameter");
+            const auto clipsOn = [&offline] (const AutomationTarget& t) {
+                const auto& autos = offline.getSong().automations;
+                return (int) std::count_if (autos.begin(), autos.end(), [&] (const Automation& a) { return a.target == t; });
+            };
+            {
+                auto root = makeChannelWindowForShot (offline, 0, 0);
+                const auto wrapper = channelWrapperMenu (*root);
+                const auto* item = wrapper ? find (*wrapper, plainText) : nullptr;
+                check ("last tweaked item: greyed while nothing was moved in the plugin", item != nullptr && ! item->isEnabled);
+            }
+            const auto offered = [&offline] (const AutomationTarget& owner) { return automateLastTweakedItem (offline, owner).action != nullptr; };
+            offline.noteTweaked (pitch);
+            check ("last tweaked item: only in the menu of the channel it was moved in", offered (slicexOwner) && ! offered (firstOwner));
+            offline.noteTweaked ({ AutomationTargetKind::channelVolume, 0 });
+            check ("last tweaked item: another channel's control moved since", offered (firstOwner) && ! offered (slicexOwner));
+            offline.noteTweaked ({ AutomationTargetKind::tempo, 0 });
+            check ("last tweaked item: greyed once a control outside the plugins was moved", ! offered (firstOwner) && ! offered (slicexOwner));
+            // the song's own master pitch and volume (the toolbar's knobs) are not the "Master pitch" of Slicex above, and in no plugin's menu
+            for (const auto kind : { AutomationTargetKind::masterPitch, AutomationTargetKind::mixerVolume }) // (track 0: the Master)
+            {
+                offline.noteTweaked ({ kind, 0 });
+                check ("last tweaked item: the song's " + describeAutomationTarget (offline, AutomationTarget { kind, 0 }) + " is in no plugin's menu",
+                       offline.getLastTweaked() == std::optional<AutomationTarget> (AutomationTarget { kind, 0 }) && ! offered (firstOwner) && ! offered (slicexOwner)
+                           && ! offered ({ AutomationTargetKind::effectParam, 0, 0, 0 }));
+            }
+            offline.noteTweaked (pitch);
+            {
+                auto root = makeChannelWindowForShot (offline, slx, 0);
+                const auto wrapper = channelWrapperMenu (*root);
+                const auto text = automateLastTweakedItem (offline, slicexOwner).text;
+                const auto* item = wrapper ? find (*wrapper, text) : nullptr;
+                check ("last tweaked item: enabled, with the parameter's name", item != nullptr && item->isEnabled && text.contains (describeAutomationTarget (offline, pitch)), text);
+                if (wrapper)
+                    shootMenu ("last-tweaked-wrapper-menu", *wrapper);
+                const auto before = clipsOn (pitch);
+                if (item != nullptr && item->action != nullptr)
+                    item->action();
+                settle (40);
+                closeModals();
+                check ("last tweaked item: makes the automation clip", clipsOn (pitch) == before + 1);
+            }
+            // a mixer effect slot
+            offline.editSong ([] (Song& s) {
+                EffectSlot fx;
+                fx.kind = EffectKind::filter;
+                s.mixer[1].effects.assign (2, fx);
+            });
+            const AutomationTarget knob { AutomationTargetKind::effectParam, 1, 0, 0 };
+            offline.noteTweaked (knob);
+            {
+                auto& mixer = mainUi.getMixerForSnapshot();
+                mixer.selectTrack (1);
+                settle (40);
+                const auto menu = mixer.slotMenuForSnapshot (0), other = mixer.slotMenuForSnapshot (1);
+                const auto* item = find (menu, automateLastTweakedItem (offline, knob).text);
+                const auto* greyed = find (other, plainText);
+                check ("last tweaked item: in the slot's menu, greyed in the next slot's", item != nullptr && item->isEnabled && greyed != nullptr && ! greyed->isEnabled,
+                       automateLastTweakedItem (offline, knob).text);
+                shootMenu ("last-tweaked-slot-menu", menu);
+            }
+            check ("last tweaked item: an effect slot's own", offered (knob) && ! offered ({ AutomationTargetKind::effectParam, 1, 1, 0 })
+                                                                  && ! offered ({ AutomationTargetKind::channelParam, 1, 0, 0 }));
+            // round 193d: the slot's own on / off switch is a control of the slot as well
+            offline.noteTweaked ({ AutomationTargetKind::effectEnabled, 1, 0, 0 });
+            check ("last tweaked item: an effect slot's switch", offered (knob) && ! offered ({ AutomationTargetKind::effectParam, 1, 1, 0 }));
+
+            // ... and the control stays the one that was moved when the channels, slots and tracks around it change (Tools >
+            // Last tweaked reads the same two)
+            const auto last = [&offline] (int which = 0) {
+                const auto t = offline.getLastTweaked (which);
+                return t ? "kind " + juce::String ((int) t->kind) + " at " + juce::String (t->index) + "." + juce::String (t->slot) : juce::String ("none");
+            };
+            const auto is = [&offline] (const AutomationTarget& t, int which = 0) { return offline.getLastTweaked (which) == std::optional<AutomationTarget> (t); };
+            const auto volumeOf = [] (int channel) { return AutomationTarget { AutomationTargetKind::channelVolume, channel, 0, 0 }; };
+            const auto ownerOf = [] (int channel) { return AutomationTarget { AutomationTargetKind::channelParam, channel, 0, 0 }; };
+            const auto whole = offline.getSong(); // (put back below, for the checks after this one)
+            const auto before = (int) offline.getSong().channels.size();
+            offline.editSong ([before] (Song& s) {
+                for (int i = 0; i < 3; ++i)
+                {
+                    ChannelDef c;
+                    c.name = "Moved " + std::to_string (i);
+                    insertChannel (s, before + i, c);
+                }
+            });
+            const auto a = before, b = before + 1, c = before + 2;
+            offline.noteTweaked (volumeOf (b));
+            offline.editSong ([a] (Song& s) { s.removeChannel (a); });
+            check ("last tweaked: a channel above it deleted, still the same channel's", is (volumeOf (a)) && offered (ownerOf (a)) && ! offered (ownerOf (b)), last());
+            offline.undo();
+            check ("last tweaked: the deletion undone", is (volumeOf (b)) && offered (ownerOf (b)) && ! offered (ownerOf (a)), last());
+            offline.redo();
+            check ("last tweaked: and done again", is (volumeOf (a)) && offered (ownerOf (a)), last());
+            offline.undo();
+            offline.editSong ([b] (Song& s) { std::vector<int> rows { b }; moveChannels (s, rows, 1); });
+            check ("last tweaked: its channel moved down", is (volumeOf (c)) && offered (ownerOf (c)) && ! offered (ownerOf (b)), last());
+            {
+                const auto item = automateLastTweakedItem (offline, ownerOf (c));
+                const auto had = clipsOn (volumeOf (c)), other = clipsOn (volumeOf (b));
+                if (item.action != nullptr)
+                    item.action();
+                settle (40);
+                closeModals();
+                check ("last tweaked: the item automates the moved channel", clipsOn (volumeOf (c)) == had + 1 && clipsOn (volumeOf (b)) == other);
+            }
+            offline.noteTweaked (volumeOf (c));
+            offline.noteTweaked (volumeOf (a));
+            check ("last tweaked: the one before is the moved channel's, once", is (volumeOf (a)) && is (volumeOf (c), 1), last() + ", " + last (1));
+            offline.noteTweaked (volumeOf (c));
+            offline.editSong ([c] (Song& s) { s.removeChannel (c); });
+            check ("last tweaked: its channel deleted, nothing is offered", ! offline.getLastTweaked() && ! offered (ownerOf (c)) && ! offered (ownerOf (b)), last());
+            offline.undo();
+            check ("last tweaked: its channel back by undo", is (volumeOf (c)), last());
+            // the effect slots
+            const auto slotKnob = [] (int track, int slot) { return AutomationTarget { AutomationTargetKind::effectParam, track, slot, 0 }; };
+            offline.noteTweaked (slotKnob (1, 0));
+            offline.editSong ([] (Song& s) { s.swapEffectSlots (1, 0, 1); });
+            check ("last tweaked: two slots swapped", is (slotKnob (1, 1)) && offered (slotKnob (1, 1)) && ! offered (slotKnob (1, 0)), last());
+            offline.undo();
+            check ("last tweaked: the swap undone", is (slotKnob (1, 0)) && ! offered (slotKnob (1, 1)), last());
+            offline.redo();
+            offline.editSong ([] (Song& s) { s.mixer[1].effects[1].kind = EffectKind::delay; });
+            check ("last tweaked: another effect in the slot, its parameter isn't offered", ! offline.getLastTweaked() && ! offered (slotKnob (1, 1)), last());
+            offline.noteTweaked (slotKnob (1, 0));
+            offline.editSong ([] (Song& s) { mixerops::swapTracks (s, 1, 2); });
+            check ("last tweaked: its mixer track moved", is (slotKnob (2, 0)) && offered (slotKnob (2, 0)) && ! offered (slotKnob (1, 0)), last());
+            // another project opened meanwhile (FL empties the two)
+            offline.setSong (whole);
+            check ("last tweaked: another project opened, nothing is offered", ! offline.getLastTweaked() && ! offline.getLastTweaked (1), last());
+        }
         // ---- issue #360: a soloed Playlist track (every other track switched off) draws as FL 2026 does (live check 11-30): the
         // other tracks' clips as muted clips and their header plates grey, their lanes unchanged. PR #268's row veil is a
         // LYNX extra, off by default since this round

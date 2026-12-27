@@ -264,7 +264,7 @@
   "Font": 0,
   "Heap": 0,
   "Image": 0,
-  "Path": 11,
+  "Path": 10,
   "String": 12,
   "String concatenation": 3,
   "Text layout": 2
@@ -288,6 +288,16 @@
   "String": 1,
   "String concatenation": 0,
   "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintCornerTags": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 2,
+  "String concatenation": 1,
+  "Text layout": 1
  },
  "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLaneHeaders": {
   "Container": 0,
@@ -375,9 +385,9 @@
   "Heap": 0,
   "Image": 0,
   "Path": 0,
-  "String": 2,
-  "String concatenation": 1,
-  "Text layout": 1
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
  },
  "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintOverview": {
   "Container": 0,

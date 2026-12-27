@@ -24,7 +24,7 @@ Open the Notes window from the `View` menu. The box at its top picks what the no
 
 Right-click the video window for `Keep aspect ratio`, `Always on top`, `Full screen` and `Burn-in timecode`. The window comes back at its size and place when you open the project again.
 
-Import uses the system's decoders on Windows and macOS, and needs FFmpeg on Linux. To write the video back with your mix, tick `Also write a video with this mix` in the export window. That needs FFmpeg on every system. See [Exporting](/wiki/exporting/) and [Troubleshooting](/wiki/troubleshooting/).
+Import uses the system's decoders on Windows and macOS, and needs FFmpeg on Linux. To write the video back with your mix, tick `Video (MP4)` under `Also save` in the export window. That needs FFmpeg on every system. See [Exporting](/wiki/exporting/) and [Troubleshooting](/wiki/troubleshooting/).
 
 ## Related
 

@@ -307,6 +307,15 @@ jobs:
           if (-not $check) { "no focused check named"; exit 0 }
           if ($check -notmatch '^[A-Za-z0-9_]+$') { throw "bad check name" }
           New-Item -ItemType Directory -Force shots | Out-Null
+          if ($check -eq 'round193cv') {
+            # (#579, the video with the mix) the ffmpeg LYNX's own window tells a Windows user to install; Chocolatey's copy of
+            # the same build when this runner has no winget. LYNX has to find it by itself.
+            if (Get-Command winget -ErrorAction SilentlyContinue) {
+              winget install --id Gyan.FFmpeg --exact --source winget --silent --disable-interactivity --accept-package-agreements --accept-source-agreements | Select-Object -Last 5
+            }
+            if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe")) { choco install ffmpeg --yes --no-progress | Select-Object -Last 5 }
+            $env:LYNX_NEEDS_FFMPEG = '1'
+          }
           $p = Start-Process bin\LYNX.exe -ArgumentList "--${check}test", "$PWD\focused.txt", "$PWD\shots\$check" -Wait -PassThru
           Get-Content focused.txt
           if ($p.ExitCode -ne 0) { throw "--${check}test failed (exit $($p.ExitCode))" }

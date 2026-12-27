@@ -59,6 +59,7 @@ inline juce::Colour playhead { 0xffe5383b }; // = accent
 inline juce::Colour record { themes::fixed::record };
 inline juce::Colour automation { themes::fixed::automation };                   // automation curves and clips
 inline juce::Colour info { themes::fixed::info };                         // secondary values (pan, links)
+inline bool flMixLevel = false; // issue #574 (round 193b2): an effect's mix level in FL's two colours (themes::Spec::flColours)
 inline juce::Colour ledOn { themes::fixed::ledOn };                        // "active/unmuted" LEDs
 inline juce::Colour ledOff { 0xff3a3e47 };
 inline juce::Colour warning { themes::fixed::warning };                      // markers, missing items
@@ -603,6 +604,19 @@ ClipLook clipBody (juce::Colour clipColour, juce::Colour trackColour, ClipKind k
 // WCAG contrast ratio of two colours (1 … 21).
 float contrast (juce::Colour a, juce::Colour b);
 
+// Round 193b (#559): `c` as an icon or a mark on `background`: at least 3:1 (themes::partContrastFloor), lighter or darker
+// only where it falls short. Cached (message thread).
+juce::Colour partOn (juce::Colour c, juce::Colour background);
+// The routing colours, shared by the cables beside the Playlist and the marks in a track header's I/O column: what comes in
+// (colour::info), what goes out (colour::accent), nothing connected. In a light theme darker shades of the same colours, 3:1
+// on the I/O column over any track colour; in a dark theme the colours themselves.
+struct RouteColours
+{
+    juce::Colour in, out, none;
+    bool light = false; // (a light theme)
+};
+const RouteColours& routeColours();
+
 // Live's marks on a clip or track colour (round 190oj, design190oj CS-4/5/6): the colour × k (Live: name ×0.24, waveform
 // ×0.15; 7–10:1 on Live's pastels) when that reaches `ratio` on the fill, else `light` — on LYNX's and FL's darker colours
 // Live's dark ink read 1.5–3:1. Cached per colour (message thread; paint calls it per clip).
@@ -814,6 +828,7 @@ public:
                                           const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType iconType,
                                           int numButtons, juce::Component* associatedComponent) override;
     int getAlertWindowButtonHeight() override { return 30; }
+    int getAlertBoxWindowFlags() override; // issue #562 (round 193b): with the system's title bar where it comes anyway
     juce::Font getAlertWindowTitleFont() override;
     juce::Font getAlertWindowMessageFont() override;
     juce::Font getAlertWindowFont() override;

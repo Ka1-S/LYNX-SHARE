@@ -8,6 +8,7 @@
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
 #endif
+namespace juce { extern bool (*lynxNamedBySystem) (const Component&); } // (JUCE fix 722, issue #562; every platform)
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
@@ -550,6 +551,39 @@ juce::Colour liveMarkOn (juce::Colour fill, float k, float ratio, juce::Colour l
     const auto chosen = contrast (dark, opaque) >= ratio ? dark : light;
     e = { argb, lightArgb, chosen.getARGB(), kKey, ratioKey };
     return chosen;
+}
+
+juce::Colour partOn (juce::Colour c, juce::Colour background)
+{
+    struct Entry
+    {
+        juce::uint32 c = 0, background = 0, chosen = 0;
+    };
+    static std::array<Entry, 64> cache;
+    const auto argb = c.getARGB(), under = background.getARGB();
+    auto& e = cache[(argb ^ (argb >> 9) ^ (under >> 3) ^ (under >> 13)) & 63u];
+    if (e.c != argb || e.background != under)
+        e = { argb, under, themes::withContrast (argb, under, themes::partContrastFloor) };
+    return juce::Colour (e.chosen);
+}
+
+const RouteColours& routeColours()
+{
+    static RouteColours colours;
+    static auto stamp = ~paletteStampNow();
+    if (stamp != paletteStampNow())
+    {
+        stamp = paletteStampNow();
+        colours = { colour::info, colour::accent, colour::textDisabled, themes::relativeLuminance (colour::bg1.getARGB()) > 0.18 };
+        if (colours.light)
+        {
+            // the I/O column (bg1 at 70 % over the header) on a black track: the darkest it gets
+            const auto darkest = colour::bg1.overlaidWith (juce::Colours::black.withAlpha (0.16f));
+            for (auto* c : { &colours.in, &colours.out, &colours.none })
+                *c = partOn (*c, darkest);
+        }
+    }
+    return colours;
 }
 
 float contrast (juce::Colour a, juce::Colour b)
@@ -1565,6 +1599,7 @@ juce::StringArray fontFoldersToScan (const juce::StringArray& fontconfigFolders,
 LookAndFeel::LookAndFeel()
     : juce::LookAndFeel_V4 (juce::LookAndFeel_V4::ColourScheme { bg1, bg2, bg3, borderStrong, textPrimary, bg4, onAccent, accent, textPrimary })
 {
+    juce::lynxNamedBySystem = windowhints::namedBySystem; // (issue #562: a message box whose title the system shows)
     // Segoe UI on Windows (the JUCE default there is Verdana, wider and dated)
    #if JUCE_WINDOWS
     setDefaultSansSerifTypefaceName ("Segoe UI");
@@ -3148,6 +3183,11 @@ void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int 
 juce::Font LookAndFeel::getAlertWindowTitleFont() { return uiFont (type::title, true); }
 juce::Font LookAndFeel::getAlertWindowMessageFont() { return uiFont (type::body); }
 juce::Font LookAndFeel::getAlertWindowFont() { return uiFont (type::body); }
+
+int LookAndFeel::getAlertBoxWindowFlags()
+{
+    return juce::LookAndFeel_V4::getAlertBoxWindowFlags() | (windowhints::systemBarOnDialogs() ? (int) juce::ComponentPeer::windowHasTitleBar : 0);
+}
 
 juce::AlertWindow* LookAndFeel::createAlertWindow (const juce::String& title, const juce::String& message, const juce::String& button1,
                                                    const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType iconType,

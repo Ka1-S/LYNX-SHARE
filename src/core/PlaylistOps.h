@@ -190,10 +190,24 @@ struct LinkedNames
         std::uint32_t trackColour = 0;
         std::string insertName;
         std::uint32_t insertColour = 0;
+        int trackIcon = 0, insertIcon = 0; // (issue #557, round 193b)
     };
     std::vector<Pair> pairs; // the audio tracks linked to an existing insert
 };
 LinkedNames linkedNames (const Song& song);
+// Issue #557 (round 193b): one icon for a linked track and its insert, as FL has it (FUN_012e6010 copies the track's icon
+// to its mixer track, FUN_012be6f0 the mixer track's to its Playlist track). Unlike the name and colour an icon follows on
+// its own: renaming one side never takes away an icon that only the other side has.
+// After an edit: the side whose icon the edit changed gives it to the other. True when something changed.
+bool followIcon (Song& song, int track, int mixer, int trackIconBefore, int insertIconBefore);
+// A new link: one icon on both. When both sides have one, as FL (FUN_012f38f0): the track's, also for an unassigned track
+// that takes the insert's name; the insert's (`insertWins`) for a track that was assigned already and has no name. When only
+// one side has one, that one (FL would let a named track without an icon take the insert's away). True when something changed.
+bool shareIcon (Song& song, int track, int mixer, bool insertWins = false);
+// A project made before: an icon only one side of a linked pair has goes to the other; two different ones stay (nothing the
+// user set is lost). Audio tracks always (FL's link), instrument tracks with "Link Playlist tracks to mixer tracks" on.
+// Returns how many pairs changed.
+int fillLinkedIcons (Song& song);
 // Returns how many tracks or inserts changed.
 int followLinkedNames (Song& song, const LinkedNames& before);
 // Whether `track` can be linked to `mixer`: an existing insert (never the Master), not linked to another Playlist
@@ -404,6 +418,11 @@ struct Report
 int setOn (Song& song, bool on, Report* report = nullptr);
 // What setOn would do (nothing is changed): the UI's confirmation lists it.
 Report planOn (const Song& song);
+// Issue #573 (round 193b2; Ctrl+L in the Playlist, FL has nothing on it there): those of `tracks` that hold no pattern or
+// audio clip and have no link yet get their insert before a clip is placed: track N an audio track on insert N, what
+// else lives at N moves to a free insert as setOn does it (the sound stays). The track's name stays empty when neither side
+// has one, so the first clip still names it. Only while the switch is on. Returns how many were linked.
+int linkEmptyTracks (Song& song, const std::vector<int>& tracks);
 // Before an edit (AudioEngine::editSong), so the edit's new content can follow (followNewContent).
 struct Snapshot
 {
@@ -417,6 +436,7 @@ struct Snapshot
         std::string insertName;
         std::uint32_t insertColour = 0;
         bool trackMuted = false, insertMuted = false; // (issue #389, round 190ut: followMutes)
+        int trackIcon = 0, insertIcon = 0;            // (issue #557, round 193b)
     };
     std::vector<Pair> pairs; // the linked tracks and their inserts' names, colours and mutes
 };

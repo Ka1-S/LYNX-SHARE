@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE は、曲と一緒にテキストと映像も保存します。あなたのメモ、曲の歌詞、そして作業に使うビデオです。どれもプロジェクトに保存されます。
 
@@ -23,7 +23,7 @@ LYNX SHARE は、曲と一緒にテキストと映像も保存します。あな
 
 ビデオウィンドウを右クリックすると、`縦横比を維持`、`常に手前に表示`、`全画面`、`タイムコードを焼き込む` があります。プロジェクトを開き直すと、ウィンドウは同じ大きさで同じ場所に戻ります。
 
-読み込みには、Windows と macOS ではシステムのデコーダーを使い、Linux では FFmpeg が必要です。ミックスと一緒にビデオを書き出すには、書き出しウィンドウで `このミックスでビデオも書き出す` にチェックを入れます。これにはどのシステムでも FFmpeg が必要です。[エクスポート](/wiki/exporting/) と [トラブルシューティング](/wiki/troubleshooting/) を参照してください。
+読み込みには、Windows と macOS ではシステムのデコーダーを使い、Linux では FFmpeg が必要です。ミックスと一緒にビデオを書き出すには、書き出しウィンドウで `同時に保存` の `ビデオ (MP4)` にチェックを入れます。これにはどのシステムでも FFmpeg が必要です。[エクスポート](/wiki/exporting/) と [トラブルシューティング](/wiki/troubleshooting/) を参照してください。
 
 ## 関連
 

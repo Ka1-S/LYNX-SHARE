@@ -33,6 +33,7 @@
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/NoteToolDialogs.h"
 #include "ui/ValueControl.h"
+#include "core/MeterGrid.h"
 #include "core/NoteEdit.h"
 #include "core/MidiImport.h"
 #include "core/ScriptDialog.h"
@@ -568,6 +569,9 @@ private:
     bool ghostShown (int channel) const noexcept;
     void setGhostChannels (const std::function<bool (int channel, bool shown)>& show);
     std::int64_t gridTicks() const;        // the grid step in use (resolving Screen / Nearest note)
+    std::int64_t gridTicksIn (const metergrid::Section& s) const; // ...under that time signature (issue #504, round 193d)
+    metergrid::Section sectionAt (double tick) const;             // the pattern's own signature there, else the project's
+    double halfOn (double tick, bool snapOn) const;               // half a grid step on: snap() then rounds to the nearest line
     std::int64_t snap (double tick, bool enabled) const;
     std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)
     std::int64_t rulerAnchor = 0;                            // ...where the press put its first one (rulerMove: the pointer)

@@ -40,6 +40,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/NoteChance.h" // round 190pm: Fill
 #include "core/EscClose.h"
 #include "core/DetailChain.h"
+#include "core/MeterGrid.h" // round 193d (#504)
 #include "core/MeterScale.h"
 #include "core/FactoryContent.h"
 #include "core/SoundLibrary.h"
@@ -240,9 +241,11 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/TrackClips.h"
 #include "core/TrackStates.h"
 #include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
+#include "core/WindowTitle.h" // round 193b (#566)
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
 #include "ui/VocalAlignDialog.h" // round 192f (#550)
 #include "ui/WindowClipboard.h"
+#include "ui/WindowClosers.h"
 #include "core/SafeNumbers.h"
 #include "ui/ProjectFilesWindow.h" // round 191k-B (191h D4): File › Project files...
 
@@ -536,6 +539,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
         {
             safe->saveUiSettings();
+            safe->updateTitle(); // (round 193b, issue #566: the version in it)
             safe->playlist.refreshViewOptions(); // (round 190jq: header width, pointer click, automation clip lanes)
             safe->applyRoutingCables();          // (round 190sw, issue #292)
             safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
@@ -2061,6 +2065,7 @@ MainComponent::~MainComponent()
     closeAutomationEditors();
     closeChannelSettings();
     closeAllToolWindows(); // note tools, history, quick-add (they edit the song)
+    ui::closeRegisteredWindows(); // (round 193d: videos, the mapping curve, missing and project files)
     engine.removeChangeListener (this);
     stopTimer();
 }
@@ -7923,6 +7928,8 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 workspace.toggleMaximised (Panel::playlist);
                 refreshPanelButtons();
             });
+            if (playlist.toolbarLeftOut()) // (round 193d: no room for the toolbar's own "More tools")
+                menu.addSubMenu (tr ("More tools"), playlist.moreToolsMenu());
             menu.addSeparator();
             // FL's Playlist menu › Edit and › Select (round 189e: FL's items and order; the clip items below moved there)
             menu.addSubMenu (tr ("Edit"), playlist.editMenu());
@@ -8827,19 +8834,26 @@ void MainComponent::showHistory()
 
 // --- recording options ---------------------------------------------------------------------------
 
+// The toolbar's snap in ticks, 0 for "none" and the zoom-dependent ones. Under the time signature at the playhead, in Pattern
+// mode the pattern's own: the grid the editors draw there (issue #504, round 193d)
+std::int64_t MainComponent::mainSnapTicks() const
+{
+    const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
+    if (option.kind != grid::Kind::ticks && option.kind != grid::Kind::bar)
+        return 0;
+    const auto& song = engine.getSong();
+    const auto position = (std::int64_t) juce::jmax (0.0, engine.getTransport().positionTicks.load());
+    const auto here = song.mode == PlayMode::pattern && ! song.patterns.empty()
+                          ? metergrid::sectionAt (song, song.activePattern(), position % juce::jmax<std::int64_t> (1, engine.patternPassTicks()))
+                          : metergrid::sectionAt (song, position);
+    return option.kind == grid::Kind::bar ? here.bar() : grid::fixedStep (option, here.beat());
+}
+
 void MainComponent::updateRecordQuantise()
 {
     // the global grid sets the record quantise; "none" and the zoom-dependent grids record as played
-    std::int64_t ticks = 0;
-
     // (the grid is kept even with "Note start time" off: "Note end time" uses it too)
-    {
-        const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-        if (option.kind == grid::Kind::ticks)
-            ticks = option.ticks;
-        else if (option.kind == grid::Kind::bar)
-            ticks = engine.getSong().barTicks();
-    }
+    const auto ticks = mainSnapTicks();
 
     if (engine.getRecordOptions().quantise != ticks || engine.getRecordOptions().quantiseStarts != recordQuantiseOn)
     {
@@ -10204,6 +10218,8 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     if (const auto notice = engine.takeRecordingNotice(); notice.issue != AudioEngine::InputIssue::none && persistent)
         if (! explainRecordingFailure (notice)) // (round 191s: a take the system did not let LYNX write says why)
             mixerinput::explain (notice);
+    if (const auto kept = engine.takeKeptTakes(); (! kept.empty() && persistent) || (! keptTakes.empty() && keptTakesProject != engine.getProjectCount()))
+        offerKeptTakes (kept);
     // issue #538 (round 191n): the Clip-launch and Simple layouts' note take says which track's new clip has it
     if (const auto take = engine.takeEndedTrackTake(); take.track >= 0 && take.pattern >= 0 && persistent)
         ui::postHint ({ tr ("Notes recorded into a new clip on {0}", { utf8text::toJuce (trackclips::trackLabel (engine.getSong(), take.track)) }), {}, false, false },
@@ -10802,11 +10818,7 @@ void MainComponent::syncStepWriter()
 std::int64_t MainComponent::stepEditStep() const
 {
     // the toolbar (main) snap is FL's step-edit step (round 170e5)
-    const auto& mainSnap = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-    const auto mainTicks = mainSnap.kind == grid::Kind::ticks ? (std::int64_t) mainSnap.ticks
-                           : mainSnap.kind == grid::Kind::bar ? engine.getSong().barTicks()
-                                                              : 0;
-    return stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+    return stepedit::stepLength (mainSnapTicks(), pianoRoll.gridForSnapshot());
 }
 
 void MainComponent::seekToStepWriter()
@@ -11722,6 +11734,10 @@ void MainComponent::timerCallback()
     if (linkAlone.update (engine.getLink().isEnabled(), engine.getLink().peers(), juce::Time::getMillisecondCounterHiRes() / 1000.0))
         ui::postNotice ({ tr ("Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks."), {} }, 12000);
 
+    // round 192a (#572, Linux): the audio threads worked up to the system's limit and run at normal priority for a while
+    if (lynx::rt::takeOverload())
+        ui::postNotice ({ tr ("Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help."), {} }, 12000);
+
     // (lit while the start waits for Link; FL shows its Pause glyph through the count-in too, live check 190iw Q7)
     const auto playing = transport.playing.load() || engine.isLinkWaiting() || (engine.isCountingIn() && layoutStyle == layoutstyle::Style::pattern);
     playButton.setToggleState (playing, juce::dontSendNotification);
@@ -11879,7 +11895,12 @@ void MainComponent::updateTitle()
         // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
         const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
         window->setName ((engine.isModified() ? "* " : "")
-                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff
+                         + lynx::utf8text::toJuce (windowtitle::compose (projectName.toStdString(), // (issue #566: the version, a LYNX extra)
+                                                                         juce::JUCEApplicationBase::getInstance() != nullptr
+                                                                             ? juce::JUCEApplicationBase::getInstance()->getApplicationVersion().toStdString()
+                                                                             : std::string(),
+                                                                         windowtitle::versionShown))
+                         + importedSuffix + pluginsOff
                          + offlineTag + liveState);
     }
 }
@@ -12156,13 +12177,77 @@ std::vector<safety::BackupFile> backupFiles (const juce::File& folder)
     return files;
 }
 
-// "Song (autosaved on 2026-10-20 at 14h19)" in `folder`, "_2"... when that minute is taken (FL's naming, REA round 118)
-juce::File newBackupFile (const juce::File& folder, const juce::String& stem, safety::BackupKind kind)
+// A backup's name while its file is not there yet (rollup 0.1.36). Two guards: a lock for other LYNX windows, and a list for this
+// one, whose threads JUCE's lock does not tell apart on Linux and macOS (fcntl: the locks belong to the process, a second one
+// always succeeds and gives the first one up when it goes). Nothing here waits.
+class HeldBackupName
 {
+public:
+    HeldBackupName() = default;
+    ~HeldBackupName() { release(); }
+    HeldBackupName (const HeldBackupName&) = delete;
+    HeldBackupName& operator= (const HeldBackupName&) = delete;
+
+    enum class Take { taken, inUseHere, noLock };
+    Take take (const juce::File& file, const juce::String& lockName)
+    {
+        release();
+        {
+            const std::scoped_lock guard (names().mutex);
+            for (const auto& [path, lockOfIt] : names().held)
+                if (path == file.getFullPathName() || lockOfIt == lockName) // (the same lock: a second one would give up the first)
+                    return Take::inUseHere;
+            names().held.emplace_back (file.getFullPathName(), lockName);
+        }
+        name = lockName;
+        lock = std::make_unique<juce::InterProcessLock> (lockName);
+        return lock->enter (0) ? Take::taken : Take::noLock;
+    }
+    void release()
+    {
+        lock.reset(); // (the lock first: while the name is listed no other thread here opens the same one)
+        if (name.isEmpty())
+            return;
+        const std::scoped_lock guard (names().mutex);
+        std::erase_if (names().held, [this] (const auto& entry) { return entry.second == name; });
+        name.clear();
+    }
+    static bool inUse (const juce::File& file)
+    {
+        const std::scoped_lock guard (names().mutex);
+        return std::any_of (names().held.begin(), names().held.end(), [&file] (const auto& entry) { return entry.first == file.getFullPathName(); });
+    }
+
+private:
+    struct Names
+    {
+        std::mutex mutex;
+        std::vector<std::pair<juce::String, juce::String>> held; // (the file, its lock's name)
+    };
+    static Names& names()
+    {
+        static auto* const all = new Names(); // (never freed: a backup's thread may outlive the window at the exit)
+        return *all;
+    }
+    std::unique_ptr<juce::InterProcessLock> lock;
+    juce::String name;
+};
+
+// "Song (autosaved on 2026-10-20 at 14h19)" in `folder`, "_2"... when that minute is taken (FL's naming, REA round 118)
+// `held` (round 192b): the name stays this backup's until `held` goes: another window, or another thread of this one, that backs
+// up the same project's name in the same minute takes the next one, though the file is not there yet. (64 locks at most for a
+// folder and kind; a system that gives none: the name is only looked for, as before.)
+juce::File newBackupFile (const juce::File& folder, const juce::String& stem, safety::BackupKind kind, HeldBackupName& held)
+{
+    folder.createDirectory(); // (that it failed is the write's to say: two windows may make the folder at once)
     const auto now = juce::Time::getCurrentTime();
     const auto name = safety::backupName (stem.toStdString(), kind, now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(), now.getMinutes());
-    const auto unique = safety::uniqueName (name, [&folder] (const std::string& n) {
-        return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
+    int refused = 0;
+    const auto unique = safety::uniqueName (name, [&] (const std::string& n) {
+        const auto file = folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension);
+        const auto took = held.take (file, "LYNX-backup-" + juce::String::toHexString (folder.getFullPathName().hashCode())
+                                               + "-" + juce::String ((file.getFileName().hashCode() & 63) + 64 * (int) kind));
+        return took == HeldBackupName::Take::inUseHere || (took == HeldBackupName::Take::noLock && ++refused < 64) || file.exists();
     });
     return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
@@ -12178,8 +12263,6 @@ void MainComponent::autosave()
     // (round 151: 180 ms every two minutes on a project with 71 plugins). One at a time.
     if (autosaveRunning->load())
         return;
-    const auto folder = autosaveFolder();
-    folder.createDirectory();
     const auto stem = projectStem (projectName);
     {
         const uitrace::Scope trace ("autosave: plugin states", false);
@@ -12188,13 +12271,24 @@ void MainComponent::autosave()
     }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
-    const auto file = newBackupFile (folder, stem, safety::BackupKind::autosaved);
     autosaveRunning->store (true);
-    juce::Thread::launch ([copy, layout = std::move (layout), file, running = autosaveRunning, safe = juce::Component::SafePointer<MainComponent> (this), stem] {
+    // (round 192b: the name, the file and the deletion of the oldest copies on that thread: on a busy disk one deletion held
+    // the window for 2 s. What it needs is fixed here: another project may be open before it is done)
+    juce::Thread::launch ([copy, layout = std::move (layout), folder = autosaveFolder(), stem, keep = autosaveKeep, running = autosaveRunning,
+                           beforeWrite = backupWriteForTest, safe = juce::Component::SafePointer<MainComponent> (this)] {
         juce::String error;
-        const auto ok = ProjectFile::save (*copy, file, error, layout);
+        bool ok = false;
+        {
+            HeldBackupName held; // (until the file is there)
+            const auto file = newBackupFile (folder, stem, safety::BackupKind::autosaved, held);
+            if (beforeWrite)
+                beforeWrite();
+            ok = ProjectFile::save (*copy, file, error, layout); // (makes the folder)
+            if (ok) // (only after a good copy; LYNX ended before this: one copy too many until the next one)
+                rotateBackupsIn (folder, stem, keep, file.getFileNameWithoutExtension());
+        }
         running->store (false);
-        juce::MessageManager::callAsync ([safe, ok, error, stem] {
+        juce::MessageManager::callAsync ([safe, ok, error, project = copy->projectId] {
             if (safe == nullptr)
                 return;
             if (! ok)
@@ -12210,9 +12304,8 @@ void MainComponent::autosave()
             }
             else
             {
-                safe->rotateBackups (stem);
                 safe->lastBackupMs = juce::Time::currentTimeMillis(); // (the Simple workflow's "Backed up ... ago")
-                safe->lastBackupProject = safe->engine.getSong().projectId;
+                safe->lastBackupProject = project;
                 // round 190xv (pro audit DET:82 / UX:37): the hint bar says it once, for 2.5 s ("Backup saved 14:19"), then
                 // the hover hints come back
                 ui::Hint saved;
@@ -12289,7 +12382,8 @@ int MainComponent::sweepSaveTemps (const juce::File& folder, const juce::String&
     int removed = 0;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, ".*_temp*" + juce::String (ProjectFile::extension)))
         if (safety::isStaleSaveTemp (f.getFileName().toStdString(), stem.toStdString())
-            && f.getLastModificationTime().toMilliseconds() < sessionStartMs && f.deleteFile())
+            && f.getLastModificationTime().toMilliseconds() < sessionStartMs - 60 * 60 * 1000 // (round 192b: an hour, a write in another window may have waited on the disk since before this start)
+            && f.deleteFile())
             ++removed;
     if (removed > 0)
         juce::Logger::writeToLog ("removed " + juce::String (removed) + " temporary file(s) of interrupted saves in " + folder.getFullPathName());
@@ -12301,15 +12395,17 @@ void MainComponent::rotateBackups (const juce::String& stem)
     rotateBackupsIn (autosaveFolder(), stem, autosaveKeep);
 }
 
-void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep)
+void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten)
 {
     sweepSaveTemps (folder, {}); // (round 190xd: interrupted autosaves' temporary files, any project's)
     // (round 190ap: a backup the user labelled in the Versions panel is one to find again: it is left alone and does
     // not count toward the number kept; without labels the rotation is exactly as before)
-    const auto files = safety::versions::withoutLabelled (backupFiles (folder), backupLabels (folder, stem));
-    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep))
+    const auto files = safety::versions::withoutLabelled (safety::datedAheadIsOld (backupFiles (folder), juce::Time::currentTimeMillis()), backupLabels (folder, stem));
+    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep, justWritten.toStdString()))
     {
         const auto f = folder.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension);
+        if (HeldBackupName::inUse (f)) // (being written, or the copy of a close the system asked for: one too many until the next time)
+            continue;
         f.setReadOnly (false); // (FL clears the read-only flag before deleting an old backup too)
         f.deleteFile();
     }
@@ -12424,7 +12520,7 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
 void MainComponent::revertToLastBackup()
 {
     const auto stem = projectStem (projectName);
-    const auto name = safety::newestBackup (backupFiles (autosaveFolder()), stem.toStdString());
+    const auto name = safety::newestBackup (safety::datedAheadIsOld (backupFiles (autosaveFolder()), juce::Time::currentTimeMillis()), stem.toStdString());
     if (name.empty())
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Revert to last backup"),
@@ -12870,6 +12966,88 @@ void MainComponent::saveToNewProjectFolder()
     });
 }
 
+namespace
+{
+constexpr const char* askedCloseFile = "closed-by-system.txt"; // beside the session markers: the backup's file name
+}
+
+// Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can
+// be asked here and there is little time. The project as LYNX knows it goes into a backup at once, then again with what the plugins
+// answer (one that hangs costs only that); the user's own file is not touched. A take being recorded stays, as after a crash.
+// The caller quits in the usual way after this.
+void MainComponent::closeAskedBySystem()
+{
+    if (! engine.isModified())
+    {
+        sessionMarker.deleteFile(); // (nothing to offer, however far the close gets)
+        return;
+    }
+    commitSongNotes();
+    const auto folder = autosaveFolder();
+    folder.createDirectory();
+    // (a timed backup of the same minute may still be writing: this copy takes a name of its own and does not wait for it. The
+    // name is held until the process ends: that backup's rotation, which comes later, leaves this copy alone)
+    static auto* const held = new HeldBackupName();
+    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved, *held);
+    const auto layout = currentWindowLayout();
+    juce::String error;
+    if (! ProjectFile::save (engine.getSong(), file, error, layout))
+    {
+        crashguard::note ("backup before closing: not written");
+        return; // (the marker stays: the next start offers the newest backup there is)
+    }
+    sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
+    sessionMarker.deleteFile();
+    const ScopedStatePatience patience (StatePatience::background);
+    engine.capturePluginStates();
+    ProjectFile::save (engine.getSong(), file, error, layout); // (written beside it and put in its place: the first copy stays until then)
+}
+
+void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
+{
+    if (juce::Component::getCurrentlyModalComponent() != nullptr) // (another dialog: ask later)
+    {
+        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+            if (safe != nullptr)
+                safe->offerBackupOfAskedClose (backup);
+        });
+        return;
+    }
+    platform::testModeLog ("backup of the last close offered: " + backup.getFileName());
+    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"),
+                                     tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
+                                         "Open the backup with them?\n{0}  ({1})",
+                                         { backup.getFileName(), backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M") }),
+                                     juce::MessageBoxIconType::InfoIcon);
+    w->addButton (tr ("Open backup"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (tr ("Open backup folder"), 2);
+    w->addButton (tr ("Ignore"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), backup] (int result) {
+                            if (safe == nullptr)
+                                return;
+                            if (result == 1)
+                                safe->confirmDiscard ([safe, backup] {
+                                    if (safe != nullptr)
+                                        safe->openLynxProject (backup, false);
+                                });
+                            else if (result == 2)
+                                lynx::openWithSystem (backup.getParentDirectory());
+                        }),
+                        true);
+}
+
+// The backup a close asked for by the system left for this start, once (none: no file); `folder` has the session markers
+juce::File MainComponent::takeBackupOfAskedClose (const juce::File& folder)
+{
+    const auto asked = folder.getChildFile (askedCloseFile);
+    if (! asked.existsAsFile())
+        return {};
+    const auto name = asked.loadFileAsString().trim();
+    asked.deleteFile();
+    const auto backup = autosaveFolder().getChildFile (name);
+    return name.isNotEmpty() && juce::File::createLegalFileName (name) == name && backup.existsAsFile() ? backup : juce::File();
+}
+
 void MainComponent::startSession()
 {
     // Like FL's backup on crash: a marker exists while LYNX runs; finding one at start means the last session
@@ -12879,6 +13057,12 @@ void MainComponent::startSession()
     // windows run (safety::newestEndedSession). The markers of ended sessions are removed once read.
     const auto folder = lynx::platform::settingsFile ("session-running.txt").getParentDirectory();
     folder.createDirectory();
+    // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
+    if (const auto backup = takeBackupOfAskedClose (folder); backup != juce::File())
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+            if (safe != nullptr)
+                safe->offerBackupOfAskedClose (backup);
+        });
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
     {
@@ -12928,6 +13112,7 @@ void MainComponent::checkInterruptedTakes()
     juce::StringArray names;
     for (const auto& j : takes)
         names.add (juce::File (lynx::utf8text::toJuce (j.wav)).getFileName());
+    platform::testModeLog ("interrupted takes offered: " + names.joinIntoString (", "));
     const auto folder = juce::File (lynx::utf8text::toJuce (takes.front().wav)).getParentDirectory();
     auto* w = new juce::AlertWindow (tr ("Recordings recovered"),
                                      tr ("LYNX SHARE was recording when it stopped. These takes were saved and repaired:\n{0}\n\nPut them on the Playlist "
@@ -12952,6 +13137,75 @@ void MainComponent::checkInterruptedTakes()
                             }
                         }),
                         true);
+}
+
+// Round 192e: recordings that ended with nothing on the Playlist (AudioEngine::takeKeptTakes): their files are there. One message
+// for all of them, there until it is answered or closed: whoever records often stands away from the screen.
+void MainComponent::offerKeptTakes (const std::vector<takes::Journal>& kept)
+{
+    if (std::exchange (keptTakesProject, engine.getProjectCount()) != engine.getProjectCount())
+        keptTakes.clear(); // (another project was opened)
+    keptTakes.insert (keptTakes.end(), kept.begin(), kept.end());
+    // (deleted meanwhile, or answered with Keep or Delete when the project was to be closed)
+    const auto& mine = engine.getSessionRecordings();
+    keptTakes.erase (std::remove_if (keptTakes.begin(), keptTakes.end(), [&mine] (const takes::Journal& j) {
+                         const juce::File file (utf8text::toJuce (j.wav));
+                         return ! file.existsAsFile() || std::find (mine.begin(), mine.end(), file) == mine.end();
+                     }), keptTakes.end());
+    if (keptTakes.empty())
+    {
+        ui::dismiss ("recording.kept");
+        return;
+    }
+    juce::StringArray names;
+    for (std::size_t i = 0; i < keptTakes.size() && i < 3; ++i)
+        names.add (juce::File (utf8text::toJuce (keptTakes[i].wav)).getFileName());
+    if (keptTakes.size() > 3)
+        names.add (tr ("...and {0} more", { juce::String ((int) keptTakes.size() - 3) }));
+    const auto one = keptTakes.size() == 1;
+    // why, when all of them have the same reason ("" else)
+    const auto why = [this] (const juce::String& which) -> juce::String {
+        const auto reason = keptTakes.front().unplaced;
+        if (std::any_of (keptTakes.begin(), keptTakes.end(), [reason] (const takes::Journal& j) { return j.unplaced != reason; }))
+            return {};
+        switch (reason)
+        {
+            case takes::Unplaced::before: return tr ("Recording stopped before playback reached the part set for it: {0}", { which });
+            case takes::Unplaced::after: return tr ("Recording started after the part set for it: {0}", { which });
+            case takes::Unplaced::outside: return tr ("Playback didn't pass through the part set for recording: {0}", { which });
+            case takes::Unplaced::tooShort: return tr ("Too short to line up with the song: {0}", { which });
+            case takes::Unplaced::unknown: break;
+        }
+        return {};
+    };
+    const auto all = names.joinIntoString (", ");
+    auto detail = why (all);
+    if (detail.isEmpty() || (! one && ui::noticeDetailLines (detail) > 3)) // (several: the names matter more)
+        detail = all;
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    ui::Notice notice;
+    notice.kind = ui::Notice::Kind::problem;
+    notice.id = "recording.kept";
+    notice.holdMs = -1;
+    notice.text = one ? tr ("The recording is kept, but it isn't on the Playlist") : tr ("Recordings kept, but not on the Playlist: {0}", { juce::String ((int) keptTakes.size()) });
+    notice.detail = detail;
+    notice.actionText = one ? tr ("Put it on the Playlist") : tr ("Put them on the Playlist");
+    notice.action = [safe] {
+        if (safe != nullptr)
+            if (const auto takes = std::exchange (safe->keptTakes, {}); safe->keptTakesProject == safe->engine.getProjectCount())
+                safe->engine.placeRecoveredTakes (takes);
+    };
+    notice.secondText = tr ("Show in folder");
+    notice.second = [safe, file = juce::File (utf8text::toJuce (keptTakes.back().wav))] {
+        file.revealToUser();
+        if (safe != nullptr) // (that was not the answer yet)
+            safe->offerKeptTakes ({});
+    };
+    notice.dismissed = [safe] {
+        if (safe != nullptr)
+            safe->keptTakes.clear();
+    };
+    ui::notify (std::move (notice));
 }
 
 void MainComponent::checkPreviousSession (juce::Time sessionStart)
@@ -13768,6 +14022,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     }
     withoutPlugins = withoutPlugins || std::exchange (nextOpenWithoutPlugins, false);
     // issue #235 (round 190ns): with "Link Playlist tracks to mixer tracks" on, a linked track and insert show one colour
+    trackmodes::fillLinkedIcons (*song); // issue #557 (round 193b): and one icon, where only one of the two has one
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
         platform::testModeLog ("linked track colours matched on open: " + juce::String (matched));
 
@@ -14824,23 +15079,19 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     job->onSaved = std::move (onSaved);
     const auto folder = autosaveFolder();
     // round 190zu-C (M-saveLoad 00d385): whether the file is there to be copied is asked on the worker (a stat of the
-    // project's own drive here could wait behind that drive's writes while the song plays); the copy's name in the
-    // backup folder (LYNX's profile) is made here, and dropped on the worker when there is nothing to copy
+    // project's own drive here could wait behind that drive's writes while the song plays); round 192b: the copy's name in
+    // the backup folder as well (no stem: no copy wanted)
     if (keepReplacedCopy && ! file.isAChildOf (folder))
-    {
-        folder.createDirectory();
         job->stem = projectStem (file.getFileNameWithoutExtension());
-        job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten);
-    }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
     engine.markSaved();
     pendingSave = job;
     juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
-        if (job->backup != juce::File() && ! job->file.existsAsFile()) // (round 190zu-C: asked here; nothing to copy)
-            job->backup = juce::File();
-        if (job->backup != juce::File())
+        if (job->stem.isNotEmpty() && job->file.existsAsFile()) // (round 190zu-C: asked here; else nothing to copy)
         {
+            HeldBackupName held; // (until the copy is there)
+            job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten, held);
             // (a copy that fails keeps the older backups: no rotation, as before; finishSave says so, round 190xu)
             job->backupOk = safewrite::copyFile (job->file, job->backup, job->backupError);
         }
@@ -14848,7 +15099,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
         job->bytes = job->ok ? (std::int64_t) job->file.getSize() : -1; // (round 190zu-C: the size, read on the worker)
         if (job->backupOk) // (round 190zu-C: the rotation here, not on the message thread)
         {
-            rotateBackupsIn (folder, job->stem, keep);
+            rotateBackupsIn (folder, job->stem, keep, job->backup.getFileNameWithoutExtension());
             job->rotated = true;
         }
         copy.reset(); // (the song's copy is freed here, not on the message thread)

@@ -18,6 +18,75 @@ TEST (robust190wx_json_depth_scan_ignores_strings)
     CHECK (jsonNestingDepth (escaped.data(), escaped.size()) == 2);
 }
 
+namespace
+{
+// the scan as rounds 190wx and 190yb wrote it, character by character: the faster one has to give its answers
+int nestingDepthByCharacter (const std::string& text, int stopAt)
+{
+    int depth = 0, deepest = 0;
+    char quote = 0;
+    for (std::size_t i = 0; i < text.size(); ++i)
+    {
+        const char c = text[i];
+        if (quote != 0)
+        {
+            if (c == '\\')
+                ++i;
+            else if (c == quote)
+                quote = 0;
+            continue;
+        }
+        if (c == '"' || c == '\'')
+            quote = c;
+        else if (c == '[' || c == '{')
+        {
+            if (++depth > deepest && (deepest = depth) >= stopAt)
+                return stopAt;
+        }
+        else if ((c == ']' || c == '}') && depth > 0)
+            --depth;
+    }
+    return deepest;
+}
+} // namespace
+
+TEST (json192d_nesting_scan_answers_as_the_plain_one)
+{
+    using lynx::saferead::jsonNestingDepth;
+    int differences = 0;
+    const auto compare = [&] (const std::string& text) {
+        const std::vector<char> exact (text.begin(), text.end()); // (its own block: a sanitizer sees a read past the end)
+        for (const int stopAt : { 1, 3, lynx::saferead::maxNesting + 1 })
+            differences += jsonNestingDepth (exact.data(), exact.size(), stopAt) != nestingDepthByCharacter (text, stopAt);
+    };
+    // cut off at every place: inside a string, right after a backslash, between brackets, in a run of blanks
+    const std::string project = "{\n  \"name\": \"a [b] {c} \\\" ] \\\\\",\n  'single': 'it\\'s \"[[\"',\n  \"notes\": [\n        [\n          7680,\n"
+                                "          0.75\n        ],\n        [ -1e30, \"\\u005b\", {} ]\n  ],\n  \"path\": \"C:\\\\\"\n}\n";
+    for (std::size_t n = 0; n <= project.size(); ++n)
+    {
+        compare (project.substr (0, n));
+        compare (project.substr (n));
+        for (const char c : { '"', '\'', '\\', '[', ']', '{', '}', '\0', '\xff' }) // and damaged at every place
+        {
+            auto damaged = project;
+            damaged.insert (n, 1, c);
+            compare (damaged);
+            if (n < project.size())
+                (damaged = project)[n] = c, compare (damaged);
+        }
+    }
+    std::mt19937 random (192);
+    for (const std::string alphabet : { "\"'\\[]{}", "\"'\\[]{}      0123,:\n", "[{ ", "\\\"[ " })
+        for (int k = 0; k < 20000; ++k)
+        {
+            std::string text (random() % 90, ' ');
+            for (auto& c : text)
+                c = random() % 40 == 0 ? (char) (random() & 0xFF) : alphabet[random() % alphabet.size()];
+            compare (text);
+        }
+    CHECK (differences == 0);
+}
+
 TEST (robust190wx_damaged_mark_and_size_helpers)
 {
     using namespace lynx::saferead;
