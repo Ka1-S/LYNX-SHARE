@@ -620,6 +620,9 @@
                     menu.addItem ("Row " + juce::String (i + 1), [] {});
                 juce::uint32 during = 1;
                 auto sawMenu = true;
+                // (LYNX in front, simulated: run alone, no window of LYNX's is active here and the pointer is beside the red one,
+                // so JUCE closes the menu by itself within 100 ms, as after a change to another program)
+                const auto frontBefore = std::exchange (juce::lynxMenuForegroundOverride, 1);
                 for (int round = 0; round < 5; ++round)
                 {
                     menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ 140, 140, 1, 1 }));
@@ -634,6 +637,7 @@
                         settle (20);
                     settle (100);
                 }
+                juce::lynxMenuForegroundOverride = frontBefore;
                 // the window under it grows: its picture stays until the new one is there
                 const auto growAt = (int) watch.stop().size();
                 const auto dark = [bg] (const std::vector<xdndtest::ScreenWatch::Look>& looks, double& longest) {
