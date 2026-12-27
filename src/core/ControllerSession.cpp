@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace lynx::controller
 {
@@ -150,7 +151,59 @@ void Session::targetsMoved() noexcept
         }
 }
 
+namespace
+{
+constexpr std::uint8_t deviceInquiry[] = { 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 }; // (MIDI 1.0: Universal Device Inquiry, all devices)
+constexpr int askAgainTicks = 60, askAtMost = 3;
+} // namespace
+
 void Session::open (const Surface& surface, const Shared& shared, const Send& send)
+{
+    if (! prof->identity.empty())
+    {
+        answer = Answer::waiting;
+        asked = 1;
+        ticks = 0;
+        send (deviceInquiry, sizeof (deviceInquiry));
+        if (prof->answerNeeded)
+            return; // (nothing else before the answer; what it sends is understood meanwhile)
+    }
+    begin (surface, shared, send);
+}
+
+bool Session::identityReply (const std::uint8_t* bytes, std::size_t size, const Surface& surface, const Shared& shared, const Send& send)
+{
+    if (bytes == nullptr || size < 7 || bytes[0] != 0xF0 || bytes[1] != 0x7E || bytes[3] != 0x06 || bytes[4] != 0x02)
+        return false;
+    if (prof->identity.empty())
+        return true;
+    const auto& id = prof->identity;
+    const auto fits = size >= 5 + id.size() + 1 && std::equal (id.begin(), id.end(), bytes + 5);
+    answer = fits ? Answer::right : Answer::wrong;
+    if (! fits)
+        opened = false; // (another device behind the name: no light and no text any more)
+    else if (! opened)
+        begin (surface, shared, send);
+    return true;
+}
+
+void Session::letGo (const Held& h, Surface& surface)
+{
+    if (h.key >= 0)
+        surface.playNote (h.key, 0.0f, false);
+    if (h.track >= 0)
+        surface.launchClip (h.track, h.scene, false);
+}
+
+void Session::releaseHeld (Surface& surface, Shared& shared)
+{
+    for (const auto& [control, h] : held)
+        letGo (h, surface);
+    held.clear();
+    shared.shift = false;
+}
+
+void Session::begin (const Surface& surface, const Shared& shared, const Send& send)
 {
     for (const auto& m : prof->init)
         send (m.data(), m.size());
@@ -165,6 +218,7 @@ void Session::open (const Surface& surface, const Shared& shared, const Send& se
 
 void Session::close (const Send& send)
 {
+    answer = Answer::none;
     if (! opened)
         return;
     for (std::size_t i = 0; i < prof->feedback.size(); ++i)
@@ -234,6 +288,17 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
     if (kind == MessageKind::cc && surface.linkedByHand (num, ch))
         return false; // the user's own link comes first
 
+    // what a press began ends with its release, also when the bank or the pads' use changed meanwhile
+    const auto control = ((int) kind << 16) | (ch << 8) | num;
+    if (const auto it = held.find (control); it != held.end() && ! is14)
+    {
+        const auto was = it->second;
+        held.erase (it);
+        letGo (was, surface);
+        if (value == 0)
+            return true;
+    }
+
     auto known = false;
     for (std::size_t i = 0; i < prof->bindings.size(); ++i)
     {
@@ -242,7 +307,8 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
         if (e < 0)
             continue;
         known = true;
-        if ((b.layer >= 0 && b.layer != shared.layer) || (b.value >= 0 && b.value != value))
+        if ((b.layer >= 0 && b.layer != shared.layer) || (b.value >= 0 && b.value != value)
+            || (b.pads >= 0 && b.pads != shared.pads) || (b.shift && ! shared.shift))
             continue;
         const auto before = shared;
         auto& state = pickups[i][(std::size_t) e];
@@ -385,6 +451,8 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
                 break;
             case Action::padNote:
                 surface.playNote (std::clamp (b.key + e, 0, 127), (float) value / 127.0f, pressed);
+                if (pressed)
+                    held[control] = { std::clamp (b.key + e, 0, 127) };
                 break;
             case Action::padStep:
                 if (const auto index = b.strip + e; pressed && index >= 0 && index < surface.steps())
@@ -394,9 +462,52 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
                 if (pressed)
                     shared.layer = b.arg;
                 break;
+            case Action::clipLaunch:
+                if (const auto t = shared.clipTrack + offset + strip, row = shared.clipScene + b.scene;
+                    pressed && t < surface.clipTracks() && row < surface.clipScenes())
+                {
+                    surface.launchClip (t, row, true);
+                    held[control] = { -1, t, row };
+                }
+                break;
+            case Action::clipStop:
+                if (const auto t = shared.clipTrack + offset + strip; pressed && t < surface.clipTracks())
+                    surface.stopClipTrack (t);
+                break;
+            case Action::sceneLaunch:
+                if (const auto row = shared.clipScene + strip; pressed && row < surface.clipScenes())
+                    surface.launchScene (row);
+                break;
+            case Action::clipLeft: case Action::clipBankLeft:
+                if (pressed)
+                    shared.clipTrack = std::max (0, shared.clipTrack - (b.action == Action::clipLeft ? 1 : shared.strips));
+                break;
+            case Action::clipRight: case Action::clipBankRight:
+                if (const auto next = shared.clipTrack + (b.action == Action::clipRight ? 1 : shared.strips); pressed && next < surface.clipTracks())
+                    shared.clipTrack = next;
+                break;
+            case Action::clipUp: case Action::clipBankUp:
+                if (pressed)
+                    shared.clipScene = std::max (0, shared.clipScene - (b.action == Action::clipUp ? 1 : shared.sceneRows));
+                break;
+            case Action::clipDown: case Action::clipBankDown:
+                if (const auto next = shared.clipScene + (b.action == Action::clipDown ? 1 : shared.sceneRows); pressed && next < surface.clipScenes())
+                    shared.clipScene = next;
+                break;
+            case Action::pads:
+                if (pressed)
+                    shared.pads = b.arg;
+                break;
+            case Action::padsNext:
+                if (pressed && ! prof->pads.empty())
+                    shared.pads = (shared.pads + 1) % (int) prof->pads.size();
+                break;
+            case Action::shift:
+                shared.shift = pressed;
+                break;
             default: break;
         }
-        if (before.mixerBank != shared.mixerBank || before.channelBank != shared.channelBank || before.page != shared.page || before.layer != shared.layer)
+        if (! before.sameTargets (shared))
             targetsMoved();
         return true;
     }
@@ -425,6 +536,28 @@ int Session::feedbackValue (const FeedbackLine& f, int element, const Surface& s
     {
         case Feedback::command: return led (surface.lit ((Command) f.arg));
         case Feedback::layer: return led (shared.layer == f.arg);
+        case Feedback::pads: return led (shared.pads == f.arg);
+        case Feedback::clipState:
+        {
+            const auto t = shared.clipTrack + offset + strip, row = shared.clipScene + f.scene;
+            const auto state = t < surface.clipTracks() && row < surface.clipScenes() ? surface.clipState (t, row) : ClipState::empty;
+            const auto& c = f.colours[(int) state];
+            return (c.value >= 0 ? c.value : led (state != ClipState::empty)) | (c.channel + 1) << 8; // (sendValue takes it apart)
+        }
+        case Feedback::clipStop:
+        {
+            const auto t = shared.clipTrack + offset + strip;
+            return led (t < surface.clipTracks() && surface.clipTrackPlays (t));
+        }
+        case Feedback::sceneLaunch: // lit while a clip of the bank plays in that row
+        {
+            const auto row = shared.clipScene + strip;
+            auto plays = false;
+            if (row < surface.clipScenes())
+                for (int t = shared.clipTrack; t < std::min (shared.clipTrack + shared.strips, surface.clipTracks()) && ! plays; ++t)
+                    plays = surface.clipState (t, row) == ClipState::playing;
+            return led (plays);
+        }
         case Feedback::mixerMute: case Feedback::mixerSolo: case Feedback::mixerArm:
         {
             const auto t = mixerTrack (strip, surface, shared);
@@ -492,8 +625,14 @@ int Session::feedbackValue (const FeedbackLine& f, int element, const Surface& s
 void Session::sendValue (const FeedbackLine& f, int element, int value, const Send& send) const
 {
     const auto& m = f.message;
-    const auto ch = (std::uint8_t) ((m.channelRange ? m.channel + element : m.channel) & 0x0F);
+    auto ch = (std::uint8_t) ((m.channelRange ? m.channel + element : m.channel) & 0x0F);
     const auto num = (std::uint8_t) ((m.channelRange ? m.number : m.number + element) & 0x7F);
+    if (f.what == Feedback::clipState && m.kind != MessageKind::bend)
+    {
+        if (const auto own = value >> 8; own > 0)
+            ch = (std::uint8_t) (own - 1);
+        value &= 0x7F;
+    }
     std::uint8_t bytes[3] {};
     switch (m.kind)
     {
@@ -552,16 +691,34 @@ std::string Session::displayText (const DisplayRow& row, int cell, const Surface
     return {};
 }
 
+bool Session::shownByAnother (const FeedbackLine& f, int element, const Shared& shared) const noexcept
+{
+    const auto& m = f.message;
+    const auto ch = m.channelRange ? m.channel + element : m.channel, num = m.channelRange ? m.number : m.number + element;
+    return std::any_of (prof->feedback.begin(), prof->feedback.end(), [&] (const FeedbackLine& o) {
+        return (o.layer < 0 || o.layer == shared.layer) && (o.pads < 0 || o.pads == shared.pads) && o.message.element (m.kind, ch, num) >= 0;
+    });
+}
+
 void Session::refresh (const Surface& surface, const Shared& shared, const Send& send)
 {
+    if (answer == Answer::waiting && asked < askAtMost && ++ticks >= askAgainTicks) // (a device that was still starting)
+    {
+        ticks = 0;
+        ++asked;
+        send (deviceInquiry, sizeof (deviceInquiry));
+    }
     if (! opened)
         return;
     for (std::size_t i = 0; i < prof->feedback.size(); ++i)
     {
         const auto& f = prof->feedback[i];
-        if (f.layer >= 0 && f.layer != shared.layer)
+        if ((f.layer >= 0 && f.layer != shared.layer) || (f.pads >= 0 && f.pads != shared.pads))
         {
-            std::fill (sent[i].begin(), sent[i].end(), -1); // (sent again when its layer comes back)
+            // a light no line in use speaks for goes out; the rest is sent again when its layer comes back
+            for (int e = 0; e < f.message.count; ++e)
+                if (auto& was = sent[i][(std::size_t) e]; std::exchange (was, -1) >= 0 && isLed (f.what) && ! shownByAnother (f, e, shared))
+                    sendValue (f, e, f.off, send);
             continue;
         }
         for (int e = 0; e < f.message.count; ++e)
@@ -615,13 +772,47 @@ void Session::refresh (const Surface& surface, const Shared& shared, const Send&
     }
 }
 
+// --- MIDI Machine Control ----------------------------------------------------------------------------------------------
+// (MIDI 1.0 Recommended Practice RP-013: 01 stop, 02 play, 03 deferred play, 04 fast forward, 05 rewind, 06 record strobe,
+// 07 record exit, 08 record pause, 09 pause; 40h-77h carry a count and that many bytes)
+int mmcCommands (const std::uint8_t* bytes, std::size_t size, std::uint8_t (&out)[maxMmcCommands]) noexcept
+{
+    if (bytes == nullptr || size < 6 || bytes[0] != 0xF0 || bytes[1] != 0x7F || bytes[3] != 0x06)
+        return 0;
+    auto n = 0;
+    for (std::size_t i = 4; i < size && bytes[i] != 0xF7 && n < maxMmcCommands; ++i)
+    {
+        if (bytes[i] >= 0x01 && bytes[i] <= 0x09)
+            out[n++] = bytes[i];
+        else if (bytes[i] >= 0x40 && bytes[i] <= 0x77 && i + 1 < size)
+            i += 1u + bytes[i + 1];
+    }
+    return n;
+}
+
+void runMmc (std::uint8_t command, Surface& surface)
+{
+    const auto playing = surface.lit (Command::play), recording = surface.lit (Command::record);
+    switch (command)
+    {
+        case 0x01: surface.command (Command::stop); break;
+        case 0x02: case 0x03: if (! playing) surface.command (Command::play); break;
+        case 0x04: surface.command (Command::forward); break;
+        case 0x05: surface.command (Command::rewind); break;
+        case 0x06: case 0x08: if (! recording) surface.command (Command::record); break;
+        case 0x07: if (recording) surface.command (Command::record); break;
+        case 0x09: if (playing) surface.command (Command::play); break;
+        default: break;
+    }
+}
+
 // --- Hub ------------------------------------------------------------------------------------------------------------
 namespace
 {
 std::string groupKey (const Hub::Device& d) { return d.profile->group.empty() ? std::string ("\x01") + d.input : d.profile->group; }
 } // namespace
 
-void Hub::configure (const std::vector<Device>& devices, const Surface& surface, const DeviceSend& send)
+void Hub::configure (const std::vector<Device>& devices, Surface& surface, const DeviceSend& send)
 {
     // the wanted sessions: each unit's offset within its group
     struct Wanted
@@ -668,19 +859,42 @@ void Hub::configure (const std::vector<Device>& devices, const Surface& surface,
     }
     for (auto& e : entries) // the ones that go
         if (e.session != nullptr)
+        {
+            e.session->releaseHeld (surface, groups[e.group]);
             e.session->close (sendTo (e.input));
+        }
     entries = std::move (next);
 
     for (auto it = groups.begin(); it != groups.end();)
         it = totals.count (it->first) != 0 ? std::next (it) : groups.erase (it);
     for (const auto& [key, strips] : totals)
-        groups[key].strips = strips;
+    {
+        auto& shared = groups[key];
+        shared.strips = strips;
+        shared.sceneRows = 1;
+        for (const auto& w : wanted)
+            if (w.group == key)
+                shared.sceneRows = std::max (shared.sceneRows, w.device.profile->sceneRows);
+    }
     for (const auto i : fresh)
         entries[i].session->open (surface, groups[entries[i].group], sendTo (entries[i].input));
 }
 
-void Hub::closeAll (const DeviceSend& send)
+void Hub::identityReply (const std::string& device, const std::uint8_t* bytes, std::size_t size, const Surface& surface, const DeviceSend& send)
 {
+    for (auto& e : entries)
+        if (e.input == device)
+            e.session->identityReply (bytes, size, surface, groups[e.group], [&] (const std::uint8_t* b, std::size_t n) {
+                if (send)
+                    send (e.input, b, n);
+            });
+}
+
+void Hub::closeAll (const DeviceSend& send, Surface* surface)
+{
+    if (surface != nullptr)
+        for (auto& e : entries)
+            e.session->releaseHeld (*surface, groups[e.group]);
     for (auto& e : entries)
         e.session->close ([&] (const std::uint8_t* bytes, std::size_t size) {
             if (send)
@@ -714,7 +928,7 @@ bool Hub::input (const std::string& device, const std::uint8_t* bytes, std::size
             auto& shared = groups[e.group];
             const auto before = shared;
             const auto handled = e.session->input (bytes, size, surface, shared);
-            if (before.mixerBank != shared.mixerBank || before.channelBank != shared.channelBank || before.page != shared.page || before.layer != shared.layer)
+            if (! before.sameTargets (shared))
                 for (auto& other : entries)
                     if (other.group == e.group)
                         other.session->targetsMoved();

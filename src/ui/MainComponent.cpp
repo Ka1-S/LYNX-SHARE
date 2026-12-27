@@ -1529,7 +1529,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     controllerBridge = std::make_unique<ControllerBridge> (engine, ControllerBridge::Window {
         [this] (const std::string& action) { return runAction (action); },
         [this] { return mixer.getSelectedTrack(); },
-        [this] (int track) { mixer.selectTrack (track); } });
+        [this] (int track) { mixer.selectTrack (track); },
+        [this] { return clipGridView != nullptr ? clipGridSelection (*clipGridView).second : 0; } });
     engine.setControllerSurface (controllerBridge.get());
     // "Omni" links of mixer-slot controls follow the selected mixer track (round 190bt)
     engine.selectedMixerTrackForLinks = [this] { return mixer.getSelectedTrack(); };

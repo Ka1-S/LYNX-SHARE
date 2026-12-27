@@ -14,6 +14,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include "core/ControllerOutbox.h"
 #include "core/ControllerSession.h"
 #include "core/LiveEventQueue.h"
 #include "core/Preferences.h"
@@ -47,6 +48,8 @@ public:
     std::function<void (const std::string& input, const std::uint8_t* bytes, std::size_t size)> onSend;
 
     // --- MIDI thread ---
+    // MIDI Machine Control (round 193a: play, stop, record, rewind, forward, pause) is taken from every device, with a profile
+    // or without, and so is a profile device's answer to the Device Inquiry.
     // True when the device's profile takes the message (it is queued for the message thread and must not play).
     // `linkedCcs`: the controllers linked by hand (bit per CC number), which the profile never takes.
     bool take (const std::string& device, const std::uint8_t* bytes, int size, const std::array<std::atomic<std::uint64_t>, 2>& linkedCcs) noexcept;
@@ -58,17 +61,28 @@ private:
         std::uint8_t device = 0, size = 0;
         std::uint8_t bytes[3] {};
     };
+    struct Answer // a device's answer to the Device Inquiry
+    {
+        std::uint32_t generation = 0;
+        std::uint8_t device = 0, size = 0;
+        std::uint8_t bytes[64] {};
+    };
     struct Claimed
     {
         std::string input;
         controller::Claims claims;
+        bool asked = false;
     };
     struct Port
     {
         std::string name;
         std::string id; // the opened device's identifier (round 190gh, hot-plug)
-        std::unique_ptr<juce::MidiOutput> device;
+        // the thread that sends uses the device through a pointer of its own (`device` goes only once it is done with it)
+        std::shared_ptr<juce::MidiOutput> device;
+        std::unique_ptr<controller::Outbox> outbox;
     };
+    void leave (Port&& port); // closed as soon as its last messages are out
+    void reapLeaving();
 
     void send (const std::string& input, const std::uint8_t* bytes, std::size_t size);
     void apply (bool devicesChanged);
@@ -80,11 +94,13 @@ private:
     std::vector<controller::Hub::Device> wanted; // the devices with a profile, in the list's order
     bool wantOutputs = false;
     std::map<std::string, Port> ports;           // input name -> its output port
+    std::vector<Port> leaving;
 
     juce::SpinLock claimLock;                    // guards `claimed` and `generation` (message thread writes, MIDI thread reads)
     std::vector<Claimed> claimed;
     std::uint32_t generation = 0;
     std::atomic<bool> anyClaimed { false };
     SpscQueue<Event, 2048> queue;                // MIDI thread -> message thread
+    SpscQueue<Answer, 16> answers;
 };
 } // namespace lynx

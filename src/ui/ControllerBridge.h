@@ -23,6 +23,7 @@ public:
         std::function<bool (const std::string& action)> runAction;
         std::function<int()> selectedMixerTrack;
         std::function<void (int)> selectMixerTrack;
+        std::function<int()> selectedScene; // the clip grid's, for Session Record (round 193a)
     };
 
     ControllerBridge (AudioEngine& engine, Window window);
@@ -59,6 +60,14 @@ public:
     int steps() const override;
     bool step (int index) const override;
     void setStep (int index, bool on) override;
+
+    int clipTracks() const override;
+    int clipScenes() const override;
+    controller::ClipState clipState (int track, int scene) const override;
+    bool clipTrackPlays (int track) const override;
+    void launchClip (int track, int scene, bool pressed) override;
+    void stopClipTrack (int track) override;
+    void launchScene (int scene) override;
 
     bool linkedByHand (int cc, int channel) const override;
     void beginBatch() override;
