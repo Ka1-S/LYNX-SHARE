@@ -98,6 +98,25 @@ def views(h):
     return found
 
 
+class GuiThread(c.Structure):
+    _fields_ = [("size", w.DWORD), ("flags", w.DWORD), ("active", w.HWND), ("focus", w.HWND), ("capture", w.HWND), ("menu", w.HWND), ("move", w.HWND), ("caret", w.HWND), ("rect", w.RECT)]
+
+
+def keyboard():
+    """Who has the keyboard: the title of the window in front, and the class and top-level title of the one with the focus."""
+    text, i = c.create_unicode_buffer(300), GuiThread(size=c.sizeof(GuiThread))
+    front = user.GetForegroundWindow()
+    user.GetWindowTextW(front, text, 300)
+    got = [text.value]
+    if user.GetGUIThreadInfo(0, c.byref(i)) and i.focus:
+        user.GetClassNameW(i.focus, text, 300)
+        got.append(text.value)
+        user.GetAncestor.restype = w.HWND
+        user.GetWindowTextW(w.HWND(user.GetAncestor(w.HWND(i.focus), 2)), text, 300)
+        got.append(text.value)
+    return got
+
+
 class Hands:
     def __init__(self):
         self.d = wininput.Driver("Default")
@@ -185,6 +204,9 @@ def case(app, known, out, log, kind, sep, first, hands):
         time.sleep(1)
         r["opened"] = lynx.call("ui.open", file=str(home / "keys.lynx"))  # (--demo starts with its own song)
         time.sleep(4)
+        m = windows("LYNX SHARE")[0][3]
+        hands.click(m[0] + m[2] - 30, m[1] + m[3] - 12)  # (as a person would: LYNX is in front, then the plug-in's window opens)
+        r["before it opens"] = keyboard()
         r["editor"] = lynx.call("ui.editor", channel=0)
         end, mine = time.time() + 40, []
         while time.time() < end:
@@ -233,8 +255,12 @@ def case(app, known, out, log, kind, sep, first, hands):
             hands.key("space", True)
             return states
         shot(out / (name + "-opened.png"))
+        r["opened, not clicked"] = keyboard()
         ask("not clicked: space", lambda: hands.tap("space"))
         focus()
+        r["clicked"] = keyboard()
+        if a_short:
+            return r
         shot(out / (name + ".png"))
         ask("space", lambda: hands.tap("space"))
         ask("space twice", lambda: [hands.tap("space"), time.sleep(0.5), r.update(between=lynx.playing()), hands.tap("space")] and None)
@@ -287,14 +313,20 @@ def case(app, known, out, log, kind, sep, first, hands):
     return r
 
 
+a_short = False
+
+
 def main():
+    global a_short
     p = argparse.ArgumentParser()
     p.add_argument("--app", required=True)
     p.add_argument("--plugins", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--tag", default="new")
     p.add_argument("--only", default="")
+    p.add_argument("--short", action="store_true")
     a = p.parse_args()
+    a_short = a.short
     if not wininput.allowed():
         raise SystemExit("only on a GitHub-hosted machine: it takes the screen and the keyboard")
     out = Path(a.out).resolve() / a.tag
