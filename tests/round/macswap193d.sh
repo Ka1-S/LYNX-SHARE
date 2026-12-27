@@ -17,14 +17,14 @@ begin() { # <folder> <app> <start> [arguments]: $pid runs; $P is its settings fo
 }
 finish() { local i; kill "$pid"; for i in $(seq 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done; kill -9 "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; }
 press() { # the card's button: the card is 380 wide, 16 from the main window's right edge and 52 from its bottom; the button 12 above its lower edge
-    local w X Y WIDTH HEIGHT; w="$(xdotool search --onlyvisible --name 'LYNX SHARE' | tail -1)"; eval "$(xdotool getwindowgeometry --shell "$w" | grep -E '^(X|Y|WIDTH|HEIGHT)=[0-9]+$')"
-    echo "  click at $((X + WIDTH - 346)),$((Y + HEIGHT - 76)), window $w at $X,$Y, ${WIDTH}x$HEIGHT"
-    xdotool mousemove $((X + WIDTH - 346)) $((Y + HEIGHT - 76)); sleep 0.5; xdotool click 1
+    local w WIDTH HEIGHT; w="$(xdotool search --onlyvisible --name 'LYNX SHARE' | tail -1)"; eval "$(xdotool getwindowgeometry --shell "$w" | grep -E '^(WIDTH|HEIGHT)=[0-9]+$')"
+    echo "  click at $((WIDTH - 346)),$((HEIGHT - 76)) in window $w, ${WIDTH}x$HEIGHT" # (in the window: the place on the screen counts the title bar twice)
+    xdotool mousemove --window "$w" $((WIDTH - 346)) $((HEIGHT - 76)); sleep 0.5; xdotool click 1
 }
 page() { # <app>: a user's plain start, no test mode, the set-up answered, the start page on
     local dir="$OUT/page" i; P="$dir/profile/LYNX"; mkdir -p "$P" "$dir/home" "$dir/bin"
     printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/opened.txt"\n' "$dir" | tee "$dir/bin/xdg-open" > "$dir/bin/gio"; chmod +x "$dir/bin/xdg-open" "$dir/bin/gio"
-    : > "$P/setup-done.txt"; printf 'choice=skip\npending=0\n' > "$P/onboarding.txt"; printf 'automatic=0\n' > "$P/updates.txt"; printf 'startPage=1\n' > "$P/ui-options.txt"
+    : > "$P/setup-done.txt"; printf 'choice=skip\npending=0\n' > "$P/onboarding.txt"; printf 'automatic=0\n' > "$P/updates.txt"; echo 99.0.0 > "$P/defaults-seen.txt"; printf 'startPage=1\n' > "$P/ui-options.txt"
     echo "not-swapped the update did not begin after LYNX closed" > "$P/update-swap-result.txt"
     PATH="$dir/bin:$PATH" HOME="$dir/home" LYNX_PROFILE_DIR="$dir/profile" LYNX_NO_SESSION_COUNTER=1 LYNX_UPDATE_FLAVOUR=macos LYNX_UPDATE_VERSION=0.1.36 "$1" > "$dir/app1.log" 2>&1 & pid=$!
     for i in $(seq 60); do sleep 1; [[ -f "$P/update-swap-result.txt" ]] || break; done; sleep 4; shot "$dir/start1.png"
