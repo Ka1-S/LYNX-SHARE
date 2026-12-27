@@ -7,11 +7,10 @@ command -v ffmpeg > /dev/null || sudo apt-get install -y -qq ffmpeg > "$OUT/apt.
 ffmpeg -version | head -n 1
 for mode in without with; do
     [[ $mode == with ]] && export LYNX_TEST_MODE=1 || unset LYNX_TEST_MODE
-    timeout 900 "$APP" --round193cvtest "$OUT/video-$mode.txt" "$OUT/video-$mode" > "$OUT/video-$mode.log" 2>&1
+    LYNX_NEEDS_FFMPEG=1 timeout 900 "$APP" --round193cvtest "$OUT/video-$mode.txt" "$OUT/video-$mode" > "$OUT/video-$mode.log" 2>&1
     sed -i 's/\r$//' "$OUT/video-$mode.txt"
     sed "s/^/$mode LYNX_TEST_MODE: /" "$OUT/video-$mode.txt"
     grep -q '^round193cv=OK$' "$OUT/video-$mode.txt" || rc=1
-    grep -q '^note C was left out' "$OUT/video-$mode.txt" && rc=1 # (this machine has ffmpeg)
 done
 mkdir -p "$OUT/pictures"
 for lang in en pt-BR es fr de it ru pl tr ja ko zh-Hans zh-Hant id nl; do

@@ -19,6 +19,9 @@ constexpr int exportFormatMidi = 7;
 // pictures of the window with MID chosen at 100 % and 150 % (<prefix>-export-mid.png / @150).
 // round 193c (issue #579): the video's line in the Export window and every reason beside it
 juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& shotPrefix = {});
+// ...and one export with it, as the Export button makes it once `file` is chosen: the mix, then the video beside it in the
+// background. Returns the panel, kept until both are done. Tests.
+std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, const juce::File& file);
 juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // Round 190pl (--demo file.export): the song (or the pattern, as the window picks) rendered into `file` in `format` (0 WAV,
 // 1 MP3...) with the Export window's remembered choices, on the calling (message) thread, without a window. `seconds` and

@@ -1843,6 +1843,14 @@ public:
         alsoVideo.setToggleState (on, juce::dontSendNotification);
         readControls();
     }
+    // the video's line ticked, and what the Export button does once the file is chosen
+    void exportWithVideoForCheck (const exportopts::Options& o, const juce::File& file)
+    {
+        options = o;
+        writeControls();
+        clickVideoForCheck (true);
+        startExport (file);
+    }
     bool audioSettingsEnabledForCheck() const { return depthBox.isEnabled() || ditherBox.isEnabled() || rateBox.isEnabled(); }
     bool alsoMidiEnabledForCheck() const { return alsoMidi.isEnabled(); }
     juce::String summaryForCheck() const { return infoLabel.getText(); }
@@ -3597,6 +3605,16 @@ juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, con
     }
     folder.getChildFile ("MIDI").deleteRecursively();
     return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
+}
+
+std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, const juce::File& file)
+{
+    // (not persistent: the user's kept choices stay; no window around it, so it stays when startExport closes its window)
+    auto panel = std::make_shared<ExportPanel> (engine, file.getParentDirectory(), "Song", false, 0);
+    exportopts::Options o;
+    o.tail = exportopts::TailMode::cut;
+    panel->exportWithVideoForCheck (o, file);
+    return panel;
 }
 
 // Issue #579 (round 193c): the Export window's line for the video, for every reason it can give

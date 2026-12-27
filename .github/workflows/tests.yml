@@ -278,6 +278,9 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     env:
+      # (round 193c, #579) this machine installs ffmpeg below: a self-test that does not find it fails instead of leaving the
+      # video's part out (src/Round193cvCheck.inc)
+      LYNX_NEEDS_FFMPEG: ${{ matrix.os == 'ubuntu-24.04' && '1' || '' }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
       CCACHE_COMPILERCHECK: content

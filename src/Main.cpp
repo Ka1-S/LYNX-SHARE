@@ -3168,6 +3168,16 @@ public:
                 log << "FAIL threw: " << e.what() << "\n";
                 result = "FAILED";
             }
+            if (result == "OK" && shots.isNotEmpty() && lynx::findFfmpeg().existsAsFile())
+            {
+                // D: one export through the window itself, with the event loop running (its folder has C's files)
+                round193cvWindowExport (juce::File (shots), [this, report, log] (const juce::String& more, bool ok) {
+                    report.replaceWithText (log + more + "round193cv=" + (ok ? "OK" : "ERROR D") + "\n");
+                    setApplicationReturnValue (ok ? 0 : 1);
+                    quit();
+                });
+                return;
+            }
             report.replaceWithText (log + "round193cv=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();

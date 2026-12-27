@@ -5,7 +5,96 @@
     //  C. With ffmpeg: flashes and clicks at known seconds, exported and measured in the finished file: silence at the start, a
     //     Start marker, a Marker skip and "Play" twice at once; clips of other sizes and rates; a video longer than the
     //     music; at most one frame apart. The picture that is copied: the same bytes as ffmpeg gives by itself.
-    // Without ffmpeg C is left out, and the report says so.
+    //  D. (--round193cvtest alone: it needs the event loop) the window's own Export with the line ticked, the mix named like the
+    //     project's video, up to the finished file (round193cvWindowExport).
+    // Without ffmpeg C and D are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
+    // it: tests.yml, windows-selftest.yml) that is an error, so a missing ffmpeg can't pass for a check that ran.
+    static bool round193cvNeedsFfmpeg() { return juce::SystemStats::getEnvironmentVariable ("LYNX_NEEDS_FFMPEG", {}) == "1"; }
+
+    // What a finished file holds: where the picture turns white and where a click starts, in seconds
+    struct Round193cvSeen
+    {
+        std::vector<double> flashes, clicks;
+        double picture = 0.0, sound = 0.0;
+        juce::String error;
+    };
+    static constexpr double round193cvRate = 25.0;
+    static juce::String round193cvFfmpeg (const juce::String& args)
+    {
+        juce::ChildProcess p;
+        juce::StringArray all;
+        all.addTokens (args, " ", "\"");
+        for (auto& a : all)
+            a = a.unquoted();
+        all.insert (0, lynx::findFfmpeg().getFullPathName());
+        if (! p.start (all, juce::ChildProcess::wantStdErr))
+            return juce::String ("ffmpeg did not start");
+        const auto text = p.readAllProcessOutput();
+        p.waitForProcessToFinish (120000);
+        return p.getExitCode() == 0 ? juce::String() : text.getLastCharacters (300);
+    }
+    static Round193cvSeen round193cvLook (const juce::File& video)
+    {
+        Round193cvSeen seen;
+        const auto grey = video.withFileExtension (".grey"), pcm = video.withFileExtension (".pcm");
+        seen.error = round193cvFfmpeg ("-v error -nostdin -y -i \"" + video.getFullPathName() + "\" -map 0:v:0 -vf crop=iw/10:ih/10,scale=8:8,format=gray -f rawvideo \"" + grey.getFullPathName()
+                          + "\" -map 0:a:0 -ac 1 -ar 48000 -f s16le \"" + pcm.getFullPathName() + "\"");
+        juce::MemoryBlock g, a;
+        grey.loadFileAsData (g);
+        pcm.loadFileAsData (a);
+        const auto* px = static_cast<const juce::uint8*> (g.getData());
+        const auto frames = (int) (g.getSize() / 64);
+        for (int i = 0; i < frames; ++i)
+            if (px[i * 64 + 36] > 180 && (i == 0 || px[(i - 1) * 64 + 36] <= 180))
+                seen.flashes.push_back (i / round193cvRate);
+        const auto* v = static_cast<const juce::int16*> (a.getData());
+        const auto samples = (int) (a.getSize() / 2);
+        for (int i = 0, last = -48000; i < samples; ++i)
+            if (std::abs ((int) v[i]) > 3000)
+            {
+                if (i - last > 4800)
+                    seen.clicks.push_back (i / 48000.0);
+                last = i;
+            }
+        seen.picture = frames / round193cvRate;
+        seen.sound = samples / 48000.0;
+        grey.deleteFile();
+        pcm.deleteFile();
+        return seen;
+    }
+    static juce::String round193cvText (const std::vector<double>& v)
+    {
+        juce::StringArray all;
+        for (const auto t : v)
+            all.add (juce::String (t, 3));
+        return all.joinIntoString (" ");
+    }
+    // a song of `music` seconds at 120 BPM: the clicks' file, and a video track
+    static lynx::Song round193cvSong (const juce::File& clicks, double music)
+    {
+        using namespace lynx;
+        Song s;
+        s.mixer = Song::defaultMixer (2);
+        for (auto& t : s.mixer)
+            t.effects.clear();
+        s.patterns.emplace_back();
+        s.mode = PlayMode::song;
+        s.bpm = 120.0;
+        s.video.rate = { 25, 1, false };
+        ChannelDef c;
+        c.instrument = InstrumentKind::audioClip;
+        c.samplePath = clicks.getFullPathName().toStdString();
+        c.name = "Clicks";
+        c.mixerTrack = 1;
+        s.channels.push_back (c);
+        Clip clip;
+        clip.kind = ClipKind::audio;
+        clip.channel = 0;
+        clip.length = (std::int64_t) (music * 2.0 * ppq);
+        s.playlist.push_back (clip);
+        s.videoTracks.resize (1);
+        return s;
+    }
     juce::String round193cvCheck (juce::String& log, const juce::String& keepIn = {})
     {
         using namespace lynx;
@@ -56,21 +145,10 @@
         if (! ffmpeg.existsAsFile())
         {
             log << "note C was left out: this system has no ffmpeg\n";
+            check ("C ffmpeg is on this machine (LYNX_NEEDS_FFMPEG)", ! round193cvNeedsFfmpeg(), "not found on the PATH or in its usual folders");
             return result;
         }
-        const auto run = [&ffmpeg] (const juce::String& args) {
-            juce::ChildProcess p;
-            juce::StringArray all;
-            all.addTokens (args, " ", "\"");
-            for (auto& a : all)
-                a = a.unquoted();
-            all.insert (0, ffmpeg.getFullPathName());
-            if (! p.start (all, juce::ChildProcess::wantStdErr))
-                return juce::String ("ffmpeg did not start");
-            const auto text = p.readAllProcessOutput();
-            p.waitForProcessToFinish (120000);
-            return p.getExitCode() == 0 ? juce::String() : text.getLastCharacters (300);
-        };
+        const auto run = [] (const juce::String& args) { return round193cvFfmpeg (args); };
         const auto quoted = [&folder] (const char* name) { return "\"" + folder.getChildFile (name).getFullPathName() + "\""; };
 
         // the sources: grey, white for 0.12 s from each of these seconds on; a click at the same seconds
@@ -103,29 +181,7 @@
                     w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
                 }
         }
-        const auto song = [&clicks] (double music) {
-            Song s;
-            s.mixer = Song::defaultMixer (2);
-            for (auto& t : s.mixer)
-                t.effects.clear();
-            s.patterns.emplace_back();
-            s.mode = PlayMode::song;
-            s.bpm = 120.0;
-            s.video.rate = { 25, 1, false };
-            ChannelDef c;
-            c.instrument = InstrumentKind::audioClip;
-            c.samplePath = clicks.getFullPathName().toStdString();
-            c.name = "Clicks";
-            c.mixerTrack = 1;
-            s.channels.push_back (c);
-            Clip clip;
-            clip.kind = ClipKind::audio;
-            clip.channel = 0;
-            clip.length = (std::int64_t) (music * 2.0 * ppq);
-            s.playlist.push_back (clip);
-            s.videoTracks.resize (1);
-            return s;
-        };
+        const auto song = [&clicks] (double music) { return round193cvSong (clicks, music); };
         const auto marker = [] (Song& s, double second, int action, const char* name) {
             Marker m;
             m.tick = (std::int64_t) (second * 2.0 * ppq);
@@ -134,14 +190,9 @@
             s.addMarker (m);
         };
 
-        // Exports `s` with its video and reads the finished file: where the picture turns white and where a click starts
-        struct Seen
-        {
-            std::vector<double> flashes, clicks;
-            double picture = 0.0, sound = 0.0;
-            juce::String error;
-        };
-        constexpr double rate = 25.0;
+        // Exports `s` with its video and reads the finished file
+        constexpr double rate = round193cvRate;
+        using Seen = Round193cvSeen;
         const auto make = [&] (const juce::String& name, const Song& s, exportopts::Options o) {
             Seen seen;
             o.tail = exportopts::TailMode::cut;
@@ -155,38 +206,9 @@
             seen.error = videowriter::write (s, o, { audio, 0.0, o.leadSeconds }, video);
             if (seen.error.isNotEmpty())
                 return seen;
-            const auto grey = folder.getChildFile (name + ".grey"), pcm = folder.getChildFile (name + ".pcm");
-            seen.error = run ("-v error -nostdin -y -i \"" + video.getFullPathName() + "\" -map 0:v:0 -vf crop=iw/10:ih/10,scale=8:8,format=gray -f rawvideo \"" + grey.getFullPathName()
-                              + "\" -map 0:a:0 -ac 1 -ar 48000 -f s16le \"" + pcm.getFullPathName() + "\"");
-            juce::MemoryBlock g, a;
-            grey.loadFileAsData (g);
-            pcm.loadFileAsData (a);
-            const auto* px = static_cast<const juce::uint8*> (g.getData());
-            const auto frames = (int) (g.getSize() / 64);
-            for (int i = 0; i < frames; ++i)
-                if (px[i * 64 + 36] > 180 && (i == 0 || px[(i - 1) * 64 + 36] <= 180))
-                    seen.flashes.push_back (i / rate);
-            const auto* v = static_cast<const juce::int16*> (a.getData());
-            const auto samples = (int) (a.getSize() / 2);
-            for (int i = 0, last = -48000; i < samples; ++i)
-                if (std::abs ((int) v[i]) > 3000)
-                {
-                    if (i - last > 4800)
-                        seen.clicks.push_back (i / 48000.0);
-                    last = i;
-                }
-            seen.picture = frames / rate;
-            seen.sound = samples / 48000.0;
-            grey.deleteFile();
-            pcm.deleteFile();
-            return seen;
+            return round193cvLook (video);
         };
-        const auto text = [] (const std::vector<double>& v) {
-            juce::StringArray all;
-            for (const auto t : v)
-                all.add (juce::String (t, 3));
-            return all.joinIntoString (" ");
-        };
+        const auto text = [] (const std::vector<double>& v) { return round193cvText (v); };
         const auto together = [&] (const juce::String& what, const Seen& s, const std::vector<double>& wanted, double length) {
             auto ok = s.error.isEmpty() && s.flashes.size() == wanted.size() && s.clicks.size() == wanted.size() && std::abs (s.picture - length) < 0.081;
             for (std::size_t i = 0; ok && i < wanted.size(); ++i)
@@ -264,4 +286,62 @@
             check ("C a video that can't be made leaves the older file", error.contains ("gone.mp4") && older.loadFileAsString() == "kept", error);
         }
         return result;
+    }
+
+    // D. One export as a user makes it: the Export window's own Export (only the system's file dialog is left out), the video's
+    // line ticked, the mix saved as "holiday.wav" beside the project's "holiday.mp4". `folder`: C's files. `done` (message
+    // thread) gets the report's lines and whether all is well.
+    static void round193cvWindowExport (const juce::File& folder, std::function<void (juce::String, bool)> done)
+    {
+        using namespace lynx;
+        const auto source = folder.getChildFile ("holiday.mp4"), mix = folder.getChildFile ("holiday.wav"), made = folder.getChildFile ("holiday (video).mp4");
+        mix.deleteFile();
+        made.deleteFile();
+        const auto copied = folder.getChildFile ("main.mp4").copyFileTo (source);
+        auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
+        VideoClip clip;
+        clip.path = source.getFullPathName().toStdString();
+        clip.length = 14.5;
+        clip.start = clip.offset = 1.5; // (not from the start: the picture is made again)
+        clip.duration = 16.0;
+        song.videoTracks[0].clips.push_back (clip);
+        struct Running // (the window goes before the engine)
+        {
+            AudioEngine engine { false };
+            std::shared_ptr<juce::Component> window;
+        };
+        auto running = std::make_shared<Running>();
+        running->engine.setSong (song);
+        const auto started = juce::Time::getMillisecondCounter();
+        running->window = exportWithVideoForCheck (running->engine, mix);
+        auto poll = std::make_shared<std::function<void()>>();
+        *poll = [=] {
+            const auto ms = juce::Time::getMillisecondCounter() - started;
+            if (copied && ! made.existsAsFile() && ms < 180000)
+            {
+                juce::Timer::callAfterDelay (100, *poll);
+                return;
+            }
+            // (a moment more: the export's thread and its plugins go before the engine)
+            juce::Timer::callAfterDelay (1000, [=] {
+                running->window.reset();
+                *poll = {}; // (it holds itself)
+                const auto seen = made.existsAsFile() ? round193cvLook (made) : Round193cvSeen { {}, {}, 0.0, 0.0, "no " + made.getFileName() };
+                const std::vector<double> flashes { 2, 4, 7, 8, 11, 13, 14 }, clicks { 1, 2, 4, 7, 8, 11, 13, 14 };
+                auto ok = seen.error.isEmpty() && seen.flashes.size() == flashes.size() && seen.clicks.size() == clicks.size();
+                for (std::size_t i = 0; ok && i < clicks.size(); ++i)
+                    ok = std::abs (seen.clicks[i] - clicks[i]) < 0.03 && (i == 0 || std::abs (seen.flashes[i - 1] - seen.clicks[i]) <= 1.0 / round193cvRate + 0.002);
+                const auto same = source.hasIdenticalContentTo (folder.getChildFile ("main.mp4"));
+                const auto mixed = mix.getSize() > 100000;
+                juce::String log;
+                log << (ok ? "ok   " : "FAIL ") << "D the Export window's own export wrote the video  [" << seen.error << " " << made.getFileName() << ", " << made.getSize() << " bytes, "
+                    << juce::String (ms / 1000.0, 1) << " s; flashes " << round193cvText (seen.flashes) << " | clicks " << round193cvText (seen.clicks) << " | "
+                    << juce::String (seen.picture, 2) << " s]\n"
+                    << (mixed ? "ok   " : "FAIL ") << "D the mix is there too  [" << mix.getSize() << " bytes]\n"
+                    << (same ? "ok   " : "FAIL ") << "D the project's video with the mix's name is as it was\n"
+                    << "note D ffmpeg: " << findFfmpeg().getFullPathName() << "\n";
+                done (log, ok && same && mixed);
+            });
+        };
+        juce::Timer::callAfterDelay (100, *poll);
     }
