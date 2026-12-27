@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Round 192f (discussion #577): what stays after the sound has ended, per sample rate (filters of a few Hz whose pole single
-# precision rounds onto 1): every effect with tools/restcheck, every instrument with genfuzz's stuck-note check, at usual,
-# odd and DXD rates. Sawer at 176.4 and 384 kHz is the known case and must be found. Then Pitch correction's stress run
+# precision rounds onto 1): every effect and every instrument with tools/restcheck, each setting at every rate, at usual,
+# odd and DXD rates. A made-up fault at each rate must be found first (--control). Then Pitch correction's stress run
 # under ASan alone, since 15 minutes were not enough for it (OUT).
 set -uo pipefail
 export HOME="${GITHUB_WORKSPACE:-$PWD}/.."
@@ -16,17 +16,17 @@ build() { # <folder> <flags> <tools>
         echo "g++ $flags $extra -c $f -o $dir/$(echo "$f" | tr / _).o"
     done | xargs -P 4 -I{} sh -c '{}' > "$OUT/$dir.log" 2>&1 || { tail -n 20 "$OUT/$dir.log"; exit 2; }
 }
-build build-fast "$FAST" tools/restcheck.cpp tools/genfuzz.cpp
+build build-fast "$FAST" tools/restcheck.cpp
 DEC=$(find build-local -mindepth 2 -name '*.o'); LIB=$(ls build-fast/*.o | grep -v '/tools_')
-g++ $LIB build-fast/tools_restcheck.cpp.o $DEC -lpthread -ldl -o build-fast/restcheck && g++ $LIB build-fast/tools_genfuzz.cpp.o $DEC -lpthread -ldl -o build-fast/genfuzz || exit 2
+g++ $LIB build-fast/tools_restcheck.cpp.o $DEC -lpthread -ldl -o build-fast/restcheck || exit 2
 export PATH="$PWD/build-fast:$PATH" RATES=44100,48000,88200,96000,176400,192000,200000,352800,384000
-mkdir -p "$OUT/rest"
+mkdir -p "$OUT/rest"; rc=0
+restcheck --control --rates $RATES || exit 3
 for i in $(seq 1 16); do echo "timeout 3000 restcheck --rates 48000,96000,176400,192000,200000,352800,384000 --shard $i/16 > '$OUT/rest/fx-$i.log' 2>&1; echo \"\$? effects $i/16\" > '$OUT/rest/fx-$i.rc'"
-    echo "timeout 3000 genfuzz --rates $RATES --rounds 9 --shard $i/16 > '$OUT/rest/gen-$i.log' 2>&1; echo \"\$? instruments $i/16\" > '$OUT/rest/gen-$i.rc'"; done | tr '\n' '\0' | xargs -0 -P 4 -I{} bash -c '{}'
+    echo "timeout 3000 restcheck --instruments --rates $RATES --shard $i/16 > '$OUT/rest/gen-$i.log' 2>&1; echo \"\$? instruments $i/16\" > '$OUT/rest/gen-$i.rc'"; done | tr '\n' '\0' | xargs -0 -P 4 -I{} bash -c '{}'
 echo "--- exit codes (1 = findings, 124 = 50 minutes were not enough)"; cat "$OUT"/rest/*.rc | sort | uniq -c -w 3
-echo "--- coverage"; grep -hE "^(restcheck|coverage|genfuzz):" "$OUT"/rest/*.log
-echo "--- findings"; grep -hE "^(REST|STUCK|NON)" "$OUT"/rest/*.log | sort
-if grep -qhE "^STUCK +Sawer" "$OUT"/rest/*.log; then echo "control: Sawer found"; else echo "control: Sawer NOT found, the check is blind"; exit 2; fi
+echo "--- coverage"; grep -hE "^(restcheck:|UNHEARD|not played)" "$OUT"/rest/*.log
+echo "--- findings"; grep -hE "^REST" "$OUT"/rest/*.log | sort && rc=1; cat "$OUT"/rest/*.rc | grep -vq "^[01] " && rc=1
 build build-rate "$ASAN" tools/ratecheck.cpp
 g++ -fsanitize=address,undefined build-rate/*.o $DEC -lpthread -ldl -o build-rate/ratecheck || exit 2
 export ASAN_OPTIONS=detect_leaks=0:halt_on_error=0 UBSAN_OPTIONS=print_stacktrace=1
@@ -34,4 +34,5 @@ export ASAN_OPTIONS=detect_leaks=0:halt_on_error=0 UBSAN_OPTIONS=print_stacktrac
 printf '%s\n' "352800 1 20" "384000 2 20" "352800 3 60" "384000 4 60" | xargs -P 4 -I{} bash -c 'set -- {}; n=$3
     /usr/bin/time -v timeout 4500 build-rate/ratecheck fx --only "Pitch correction" --stress --rates $1 --seconds 2.6 --configs $n > "$OUT/pitch-$2.log" 2>&1; echo "$? Pitch correction, $1 Hz, $n settings" > "$OUT/pitch-$2.rc"'
 cat "$OUT"/pitch-*.rc; grep -hE "Maximum resident|Elapsed" "$OUT"/pitch-*.log
-! grep -hE "AddressSanitizer|runtime error|Assertion|NONFINITE" "$OUT"/pitch-*.log | cut -c1-200
+if grep -hE "AddressSanitizer|runtime error|Assertion|NONFINITE" "$OUT"/pitch-*.log | cut -c1-200 | grep .; then rc=1; fi
+exit "$rc"
