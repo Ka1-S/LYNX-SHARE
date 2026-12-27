@@ -1,0 +1,9 @@
+lynx-layout 1
+panel playlist 1 0 0 0.21484 0.00000 0.78516 1.00000 0 0 0 0
+panel channelRack 1 0 0 0.46875 0.06250 0.51562 0.18750 0 0 0 0
+panel pianoRoll 0 0 0 0.24609 0.05000 0.72266 0.57969 0 0 0 0
+panel mixer 0 0 0 0.22266 0.36250 0.76953 0.62500 0 0 0 0
+panel browser 1 0 0 0.00000 0.00000 0.21484 1.00000 0 0 0 0
+order playlist browser mixer pianoRoll channelRack
+focus channelRack
+dock left

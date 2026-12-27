@@ -1,0 +1,65 @@
+# Issue #441, round 193d, throw-away branch: what ends 0.1.35's swap script, and the whole update with the repaired build
+name: Mac update, the whole way (throw-away)
+on:
+  push:
+    branches: ['screen/193d-swapsafe']
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: The whole way with the repaired build
+    runs-on: macos-15
+    timeout-minutes: 230
+    env:
+      JUCE_VERSION: 8.0.4
+      JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build dependencies
+        run: |
+          brew list ninja > /dev/null 2>&1 || brew install ninja
+          brew list ccache > /dev/null 2>&1 || brew install ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-macos-15-${{ github.sha }}
+          restore-keys: ccache-app-macos-15-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build (this LYNX takes itself for 0.1.35, so that the released 0.1.35.1 is an update for it)
+        timeout-minutes: 170
+        run: |
+          sed -i '' 's/juce::String (JUCE_APPLICATION_VERSION_STRING)));/juce::String ("0.1.35")));/' src/ui/Updater.cpp; grep -c 'juce::String ("0.1.35")' src/ui/Updater.cpp
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
+            -DLYNX_LTO=OFF
+          ccache --zero-stats > /dev/null
+          cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2
+          cmake --build build --target LYNX -- -j 2
+          ccache --show-stats || true
+          ditto build/LYNX_artefacts/Release/LYNX.app "$RUNNER_TEMP/built/LYNX.app"
+          tar -C "$RUNNER_TEMP/built" -cf "$RUNNER_TEMP/built.tar" LYNX.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: built
+          path: ${{ runner.temp }}/built.tar
+          retention-days: 3
+      - name: The list of releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api 'repos/${{ github.repository }}/releases?per_page=30' > "$RUNNER_TEMP/releases.json"
+      - name: The whole way
+        timeout-minutes: 50
+        run: bash mac2/swapsafe.sh "$RUNNER_TEMP/built/LYNX.app"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: route
+          path: out
+          retention-days: 14
