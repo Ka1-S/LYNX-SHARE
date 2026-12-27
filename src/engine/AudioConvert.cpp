@@ -308,7 +308,11 @@ int rateFor (const Settings& settings, int source)
         return (int) exportopts::mp3SampleRate (wanted);
     if (settings.out.format == exportopts::Format::aac)
         return wanted % 11025 == 0 ? 44100 : 48000;
-    return wanted;
+    // (round 192f, #577: no Ogg Vorbis above 192 kHz: half the rate, as in the Export window)
+    auto rate = wanted;
+    while (settings.out.format == exportopts::Format::ogg && ! exportopts::carriesRate (settings.out.format, rate))
+        rate /= 2;
+    return rate;
 }
 
 // 0: the format has no whole-number samples of its own; 32: float
