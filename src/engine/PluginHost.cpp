@@ -4818,7 +4818,9 @@ void PluginHost::takeLoaded (const PluginRef& ref, double sampleRate, PluginLoad
     }
     Preloaded p;
     p.instance = std::move (load.instance);
-    if (p.instance == nullptr)
+    if (p.instance != nullptr)
+        noteSandboxedPluginTaken (*p.instance);
+    else
         p.error = lynx::utf8text::toJuce (ref.name) + ": " + load.error;
     const std::scoped_lock lock (preloadLock);
     preloaded[preloadKey (ref, sampleRate)].push_back (std::move (p));

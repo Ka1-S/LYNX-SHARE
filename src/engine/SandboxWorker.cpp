@@ -220,7 +220,7 @@ public:
         askedAt.compare_exchange_strong (none, stamp());
     }
     bool lynxIsGone() const noexcept { return gone.load(); }
-    // a plugin is there: from now on the end waits for what it may still save. (Known here, not only said by LYNX's last message: on
+    // LYNX has a plugin of this process: from now on the end waits for what it may still save. (Known here, not only said by LYNX's last message: on
     // Windows what this process has not read is lost when LYNX closes the pipe, and it hears of the lost connection only)
     void pluginOpened() noexcept { everOpened = true; }
 
@@ -576,6 +576,11 @@ public:
             EndGuard::get().lynxIs ((int) message["pid"]);
             return;
         }
+        if (message.hasType ("used")) // a slot of LYNX has the plugin that loaded beside its window
+        {
+            EndGuard::get().pluginOpened();
+            return;
+        }
         if (message.hasType ("end")) // LYNX is done with this process
         {
             EndGuard::get().ask ((bool) message["unwanted"]);
@@ -912,7 +917,8 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)
     startThread (juce::Thread::Priority::highest);
     trace ("child: parameters listed, audio thread started");
     reply.setProperty ("ok", true, nullptr);
-    EndGuard::get().pluginOpened();
+    if (! (bool) message["aside"])
+        EndGuard::get().pluginOpened();
     return reply;
 }
 

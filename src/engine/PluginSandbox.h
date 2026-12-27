@@ -172,6 +172,8 @@ std::vector<SandboxDeath> pluginSandboxDeaths();
 
 // True if the plugin is a sandbox proxy and its process died (hung, exited or stopped responding).
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin);
+// Round 192a2: a slot has the plugin that loaded beside LYNX's window (its process may have something to save at its end from now on)
+void noteSandboxedPluginTaken (const juce::AudioPluginInstance& plugin);
 // Round 192a: ... because its connection broke while its process ran on (SandboxDeath::cutOff)
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance& plugin);
 // ... and it is the one LYNX started again by itself after that happened: once is enough, the next time the user decides

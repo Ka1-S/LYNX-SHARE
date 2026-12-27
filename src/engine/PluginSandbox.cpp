@@ -678,7 +678,7 @@ public:
         // round 192a: JUCE's kill message is only looked at by the child's message thread; this one starts the child's own
         // watch over its end (engine/SandboxWorker.cpp EndGuard). Not to a process that ended: Windows would wait for it.
         if (launched && ! (dead && crashedDeath && ! cutOff))
-            sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", false, nullptr).setProperty ("unwanted", ! everMade.load(), nullptr)));
+            sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", false, nullptr).setProperty ("unwanted", ! everUsed.load(), nullptr)));
         killWorkerProcess();
         reapLater (std::move (held));
     }
@@ -699,7 +699,7 @@ public:
     const juce::String group;
     const bool bits32;
     std::atomic<int> pid { 0 };
-    std::atomic<bool> everMade { false }; // (round 192a2: a plugin was finished in it)
+    std::atomic<bool> everUsed { false }; // (round 192a2: LYNX had a plugin of it; one that nobody took has nothing to save)
 
     int nextSlot() noexcept { return slots++; }
     int pluginCount() const
@@ -1969,6 +1969,11 @@ public:
     bool cutOff() const noexcept { return session->isDead() && session->owner().wasCutOff(); } // (round 192a)
     void cutOffForTest() const { session->owner().cutOffForTest(); }
     bool broughtBack = false; // (round 192a, message thread: noteSandboxedPluginBroughtBack)
+    void taken() const // (the process is told too: when it loses LYNX, there may be something to save)
+    {
+        if (! session->owner().everUsed.exchange (true))
+            session->tell (juce::ValueTree ("used"));
+    }
     std::atomic<std::uint64_t> costBlocks { 0 }, costTotalUs { 0 }, costPluginUs { 0 }, costDropped { 0 }; // (round 190zx: processBlock)
     const bool bits32;
     const int pid;
@@ -2417,6 +2422,8 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     open.setProperty ("sampleRate", sampleRate, nullptr);
     open.setProperty ("blockSize", blockSize, nullptr);
     open.setProperty ("state", lynx::utf8text::toJuce (stateBase64), nullptr);
+    if (giveUp != nullptr)
+        open.setProperty ("aside", true, nullptr); // (round 192a2: nobody has it yet: "used" follows)
     if (description.pluginFormatName == JsfxPluginFormat::formatName) // (round 193a: its script may read the project's folder there too)
         open.setProperty ("projectFolder", jsfx::projectFolder().getFullPathName(), nullptr);
 
@@ -2492,7 +2499,8 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         return failWith (SandboxFailure::died);
     }
     session->setLastState (lynx::utf8text::toJuce (stateBase64)); // (round 192a: kept when the plugin gives none back)
-    process->everMade = true;
+    if (giveUp == nullptr) // (a load beside LYNX's window: once a slot takes it, noteSandboxedPluginTaken)
+        process->everUsed = true;
     auto remote = std::make_unique<RemotePlugin> (std::move (session), description, info, bridged32);
     // round 192a: the stand-in knows the rate the plugin was opened at. It said 0 Hz until an export changed the rate: the plugin
     // then stayed at the export's rate and played out of tune, and a late block was waited for up to 500 ms, not a block and a half
@@ -2663,6 +2671,12 @@ bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin)
 {
     const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
     return remote != nullptr && remote->dead();
+}
+
+void noteSandboxedPluginTaken (const juce::AudioPluginInstance& plugin)
+{
+    if (const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin))
+        remote->taken();
 }
 
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance& plugin)
@@ -2843,6 +2857,7 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
     load->done = true;
 }
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
+void noteSandboxedPluginTaken (const juce::AudioPluginInstance&) {}
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance&) { return false; }
 bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance&) { return false; }
 void noteSandboxedPluginBroughtBack (juce::AudioPluginInstance&) {}
