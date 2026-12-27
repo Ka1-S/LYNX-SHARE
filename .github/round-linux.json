@@ -1,0 +1,13 @@
+{
+ "checks": [
+  "tests/round/snapwheel193c.sh",
+  "tests/round/litpin193c.sh",
+  "tests/round/pianoruler193c.sh",
+  "tests/round/trackdrag193c.sh",
+  "tests/round/textbox193c.sh"
+ ],
+ "suite": "",
+ "base": "dc81d413c29b9be5406e4006a7bb44d46912dc97",
+ "targets": "",
+ "minutes": 100
+}
