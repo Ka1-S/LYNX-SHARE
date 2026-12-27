@@ -4621,7 +4621,7 @@ countries: cn sg
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "LYNX SHARE 正在录音或导出。请在完成后重新启动；更新会在提示栏中等待。"
 "another LYNX SHARE window is installing an update" = "另一个 LYNX SHARE 窗口正在安装更新"
 "it was interrupted, and the version before was put back" = "更新被中断，已恢复之前的版本"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "另一个 LYNX SHARE 窗口正打开着。请关闭它，然后选择“立即重启”；更新会在提示栏中等待。"
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "另一个 LYNX SHARE 窗口正打开着。请关闭它，然后选择“{0}”；更新会在提示栏中等待。"
 "{0} is still running: close it and update again" = "{0} 仍在运行：请关闭它，然后重新更新"
 "another program has {0} open: close it and update again" = "其他程序正打开着 {0}：请关闭该程序，然后重新更新"
 "the new version did not start, and the version before was put back" = "新版本未能启动，已恢复之前的版本"

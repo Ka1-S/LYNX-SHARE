@@ -4679,7 +4679,7 @@ countries: br
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "O LYNX SHARE está gravando ou exportando. Reinicie quando isso terminar; a atualização espera na barra."
 "another LYNX SHARE window is installing an update" = "outra janela do LYNX SHARE está instalando uma atualização"
 "it was interrupted, and the version before was put back" = "ela foi interrompida, e a versão anterior foi colocada de volta"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "Outra janela do LYNX SHARE está aberta. Feche-a e escolha \"Reiniciar agora\"; a atualização espera na barra."
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "Outra janela do LYNX SHARE está aberta. Feche-a e escolha \"{0}\"; a atualização espera na barra."
 "{0} is still running: close it and update again" = "{0} ainda está em execução: feche-o e atualize de novo"
 "another program has {0} open: close it and update again" = "outro programa está com {0} aberto: feche-o e atualize de novo"
 "the new version did not start, and the version before was put back" = "a nova versão não iniciou, e a versão anterior foi colocada de volta"

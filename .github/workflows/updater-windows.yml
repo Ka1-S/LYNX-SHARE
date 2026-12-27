@@ -18,6 +18,9 @@
 #   portable (windows)  issue #441 (round 193d): the portable zip of v0.1.35.1-beta updates in place, and every way that can go
 #                       wrong (folder not writable, disk full, a file held open, power cut, a hostile zip, a wrong key):
 #                       scripts/ci-portable-update.ps1
+#   installed (windows) round 193d: the installed 0.1.35.1 updated by this commit's updater and by 0.1.35.1's own (its sources, also
+#                       with the test key: build-base): one window, two windows, a process that stays, unsaved work:
+#                       scripts/ci-installer-update.ps1
 # Runs by hand (workflow_dispatch, once this file is on the default branch) and on a push to audit-ci/updater**.
 # Read-only: contents: read, no secrets (the minisign key is made and dropped inside the install job).
 name: Updater (Windows install path)
@@ -118,6 +121,49 @@ jobs:
             build-win/onnxruntime.dll
             fake/fail-setup.exe
             fake/crash.exe
+
+  build-base:
+    name: Build 0.1.35.1's LYNX.exe (update test key)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.PORTABLE_BASE_TAG }}
+      - name: Cache toolchain
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+      - name: Download Zig and JUCE
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+      - name: Build LYNX.exe (Zig cross compile, LYNX_UPDATER_TEST_KEY=1)
+        shell: bash
+        env:
+          LYNX_UPDATER_TEST_KEY: '1'
+        run: |
+          ulimit -s 1048576 || true
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          ./scripts/fetch-onnxruntime.sh windows build-win
+          # (the marker the release workflows refuse: this binary must hold it)
+          if ./scripts/release/no-test-key.sh build-win/LYNX.exe; then echo "::error::the test build has no update test key"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-bin-base
+          retention-days: 2
+          if-no-files-found: error
+          path: build-win/LYNX.exe
 
   install:
     name: 0.1.34 -> this commit -> failed installer -> Go back (windows-latest)
@@ -312,3 +358,51 @@ jobs:
             ${{ runner.temp }}/portable/steps.txt
             ${{ runner.temp }}/portable/profile-*/Temp/LYNX-update/*.log
             ${{ runner.temp }}/portable/profile-*/**/test-mode.log
+
+  installed:
+    name: Installed version, this commit beside 0.1.35.1 (windows-latest)
+    needs: [build, build-base]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater-bin
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater-bin-base
+          path: bin-base
+      - name: Update the installed version, the new way and the old way
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $t = $env:RUNNER_TEMP
+          function Hash ($f) { (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower() }
+          $setups = foreach ($tag in $env:PORTABLE_BASE_TAG, $env:BASE_TAG) {
+            $d = "$t\$tag"; New-Item -ItemType Directory -Force $d | Out-Null
+            gh release download $tag -R $env:GITHUB_REPOSITORY -p 'LYNX-*-setup-x64.exe' -p 'SHA256SUMS.txt' -D $d
+            $f = Get-ChildItem "$d\LYNX-*-setup-x64.exe" | Select-Object -First 1
+            $want = (Select-String -Path "$d\SHA256SUMS.txt" -Pattern ([regex]::Escape($f.Name) + '$')).Line.Split(' ')[0].ToLower()
+            if ((Hash $f.FullName) -ne $want) { throw "$($f.Name): SHA-256 differs from the release's SHA256SUMS.txt" }
+            $f.FullName }
+          Invoke-WebRequest $env:MINISIGN_URL -OutFile "$t\ms.zip"
+          if ((Hash "$t\ms.zip") -ne $env:MINISIGN_SHA256) { throw "minisign zip: SHA-256 differs" }
+          Expand-Archive "$t\ms.zip" "$t\ms"
+          $base = (Get-ChildItem bin-base -Recurse -Filter LYNX.exe | Select-Object -First 1).FullName
+          ./scripts/ci-installer-update.ps1 -Head "$PWD\bin\build-win\LYNX.exe" -Base $base -Setup $setups[0] -OldSetup $setups[1] -MiniSign "$t\ms\minisign-win64\x86_64\minisign.exe"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: updater-installed
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/installed/steps.txt
+            ${{ runner.temp }}/installed/*.png
+            ${{ runner.temp }}/installed/profile-*/Temp/LYNX-update/*.log
+            ${{ runner.temp }}/installed/profile-*/**/test-mode.log

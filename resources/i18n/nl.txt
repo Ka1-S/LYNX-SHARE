@@ -4620,7 +4620,7 @@ countries: nl be
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "LYNX SHARE is aan het opnemen of exporteren. Start het opnieuw als dat klaar is; de update wacht in de balk."
 "another LYNX SHARE window is installing an update" = "een ander venster van LYNX SHARE installeert een update"
 "it was interrupted, and the version before was put back" = "hij werd onderbroken, en de vorige versie is teruggezet"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "Er is een ander venster van LYNX SHARE open. Sluit het en kies dan \"Nu herstarten\"; de update wacht in de balk."
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "Er is een ander venster van LYNX SHARE open. Sluit het en kies dan \"{0}\"; de update wacht in de balk."
 "{0} is still running: close it and update again" = "{0} draait nog: sluit het en werk opnieuw bij"
 "another program has {0} open: close it and update again" = "een ander programma heeft {0} geopend: sluit het en werk opnieuw bij"
 "the new version did not start, and the version before was put back" = "de nieuwe versie is niet gestart, en de vorige versie is teruggezet"

@@ -4622,7 +4622,7 @@ countries: kr
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "LYNX SHARE가 녹음 중이거나 내보내는 중입니다. 끝난 뒤 다시 시작하세요. 업데이트는 막대에서 기다립니다."
 "another LYNX SHARE window is installing an update" = "다른 LYNX SHARE 창이 업데이트를 설치하고 있습니다"
 "it was interrupted, and the version before was put back" = "중간에 중단되어 이전 버전으로 되돌렸습니다"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "다른 LYNX SHARE 창이 열려 있습니다. 창을 닫은 뒤 \"지금 다시 시작\"을(를) 선택하세요. 업데이트는 막대에서 기다립니다."
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "다른 LYNX SHARE 창이 열려 있습니다. 창을 닫은 뒤 \"{0}\"을(를) 선택하세요. 업데이트는 막대에서 기다립니다."
 "{0} is still running: close it and update again" = "{0}이(가) 아직 실행 중입니다. 종료한 뒤 다시 업데이트하세요"
 "another program has {0} open: close it and update again" = "다른 프로그램이 {0}을(를) 열고 있습니다. 종료한 뒤 다시 업데이트하세요"
 "the new version did not start, and the version before was put back" = "새 버전이 시작되지 않아 이전 버전으로 되돌렸습니다"

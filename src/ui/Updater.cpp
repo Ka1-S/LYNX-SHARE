@@ -771,7 +771,8 @@ bool otherWindowOpen()
         if (mine.isNotEmpty() && programOf ((DWORD) w.pid).equalsIgnoreCase (mine))
         {
             log ("the restart waits: another window is open (process " + juce::String (w.pid) + ")");
-            message (juce::MessageBoxIconType::InfoIcon, tr ("Update"), tr ("Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar."));
+            message (juce::MessageBoxIconType::InfoIcon, tr ("Update"), tr ("Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar.",
+                         { update::methodFor (flavour()) == update::Method::runInstaller ? tr ("Install and restart") : tr ("Restart now") }));
             return true;
         }
    #endif

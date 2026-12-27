@@ -4622,7 +4622,7 @@ countries: id
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "LYNX SHARE sedang merekam atau mengekspor. Mulai ulang setelah selesai; pembaruan menunggu di bilah."
 "another LYNX SHARE window is installing an update" = "jendela LYNX SHARE lain sedang memasang pembaruan"
 "it was interrupted, and the version before was put back" = "pemasangan terputus, dan versi sebelumnya dikembalikan"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "Jendela LYNX SHARE lain sedang terbuka. Tutup jendela itu, lalu pilih \"Mulai ulang sekarang\"; pembaruan menunggu di bilah."
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "Jendela LYNX SHARE lain sedang terbuka. Tutup jendela itu, lalu pilih \"{0}\"; pembaruan menunggu di bilah."
 "{0} is still running: close it and update again" = "{0} masih berjalan: tutup lalu perbarui lagi"
 "another program has {0} open: close it and update again" = "program lain sedang membuka {0}: tutup lalu perbarui lagi"
 "the new version did not start, and the version before was put back" = "versi baru tidak mau mulai, dan versi sebelumnya dikembalikan"

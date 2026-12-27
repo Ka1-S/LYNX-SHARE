@@ -4621,7 +4621,7 @@ countries: jp
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "LYNX SHARE は録音中または書き出し中です。終わってから再起動してください。アップデートはバーで待っています。"
 "another LYNX SHARE window is installing an update" = "別の LYNX SHARE ウィンドウがアップデートをインストール中です"
 "it was interrupted, and the version before was put back" = "途中で中断されたため、前のバージョンに戻しました"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "別の LYNX SHARE ウィンドウが開いています。閉じてから「今すぐ再起動」を選んでください。アップデートはバーで待っています。"
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "別の LYNX SHARE ウィンドウが開いています。閉じてから「{0}」を選んでください。アップデートはバーで待っています。"
 "{0} is still running: close it and update again" = "{0} がまだ動いています。終了してからもう一度アップデートしてください"
 "another program has {0} open: close it and update again" = "{0} をほかのプログラムが開いています。終了してからもう一度アップデートしてください"
 "the new version did not start, and the version before was put back" = "新しいバージョンが起動しなかったため、前のバージョンに戻しました"

@@ -4620,7 +4620,7 @@ countries: tr
 "LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar." = "LYNX SHARE kayıt yapıyor veya dışa aktarıyor. Bitince yeniden başlatın; güncelleme çubukta bekliyor."
 "another LYNX SHARE window is installing an update" = "başka bir LYNX SHARE penceresi güncelleme yüklüyor"
 "it was interrupted, and the version before was put back" = "yarıda kesildi ve önceki sürüm geri konuldu"
-"Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar." = "Başka bir LYNX SHARE penceresi açık. Onu kapatın, sonra \"Şimdi yeniden başlat\" seçin; güncelleme çubukta bekliyor."
+"Another LYNX SHARE window is open. Close it, then choose \"{0}\"; the update waits on the bar." = "Başka bir LYNX SHARE penceresi açık. Onu kapatın, sonra \"{0}\" seçin; güncelleme çubukta bekliyor."
 "{0} is still running: close it and update again" = "{0} hâlâ çalışıyor: kapatıp yeniden güncelleyin"
 "another program has {0} open: close it and update again" = "{0} başka bir programda açık: o programı kapatıp yeniden güncelleyin"
 "the new version did not start, and the version before was put back" = "yeni sürüm başlamadı ve önceki sürüm geri konuldu"
