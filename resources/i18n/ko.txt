@@ -13245,6 +13245,8 @@ countries: kr
 "With the Playlist focused and the typing keyboard off, 1 to 9 move the song position to the first to ninth time marker, as in REAPER. Off, as in FL Studio, where those keys zoom (1-5) and pitch or reverse the selected clips (7-9). \"Jump to time marker 1...9\" can also get keys of their own in Manage shortcuts. Its only switch is here." = "플레이리스트에 포커스가 있고 타이핑 키보드가 꺼져 있을 때, 1부터 9까지가 송 위치를 첫 번째부터 아홉 번째 타임 마커로 옮깁니다(REAPER와 같음). 끄면(FL Studio와 같음) 이 키들은 확대/축소(1-5)와 선택한 클립의 피치 변경 또는 뒤집기(7-9)를 합니다. \"타임 마커 1...9(으)로 이동\"은 단축키 관리에서 전용 키를 줄 수도 있습니다. 전환은 여기에서만 할 수 있습니다."
 "Double-click the empty workspace to show the Playlist (LYNX)" = "빈 작업 공간을 더블 클릭해 플레이리스트 표시 (LYNX)"
 "A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here." = "창 뒤의 빈 공간을 더블 클릭하면 플레이리스트가 돌아오며, 그곳의 카드에도 그렇게 적혀 있습니다. FL Studio는 거기서 아무 일도 하지 않습니다. 스위치는 여기에만 있습니다."
+"Show the Tracker (LYNX)" = "트래커 표시 (LYNX)"
+"The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here." = "트래커는 패턴의 노트를 행과 채널로 보여 줍니다. 끄면 메뉴, 명령 팔레트, 안내, 심플 레이아웃의 독에 나타나지 않고, 창이 닫히며, Shift+F7을 직접 정한 단축키로 쓸 수 있습니다. 노트와 프로젝트는 그대로이며 .mod, .xm, .s3m, .it 파일도 계속 열립니다. 스위치는 여기에만 있습니다."
 "Time marker {0}" = "타임 마커 {0}"
 "No time marker {0} in this arrangement" = "이 어레인지먼트에는 타임 마커 {0}이(가) 없습니다"
 "Mixer rows (LYNX)" = "믹서 행 (LYNX)"

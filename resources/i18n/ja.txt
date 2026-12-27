@@ -13244,6 +13244,8 @@ countries: jp
 "With the Playlist focused and the typing keyboard off, 1 to 9 move the song position to the first to ninth time marker, as in REAPER. Off, as in FL Studio, where those keys zoom (1-5) and pitch or reverse the selected clips (7-9). \"Jump to time marker 1...9\" can also get keys of their own in Manage shortcuts. Its only switch is here." = "プレイリストにフォーカスがあり、タイピングキーボードがオフのとき、1 から 9 のキーでソングの位置を 1 番目から 9 番目のタイムマーカーへ移動します (REAPER と同じ)。オフ (FL Studio と同じ) では、これらのキーはズーム (1-5) と、選択クリップのピッチ変更や反転 (7-9) になります。「タイムマーカー 1...9 へジャンプ」には、ショートカットを管理で専用のキーも割り当てられます。切り替えはここだけです。"
 "Double-click the empty workspace to show the Playlist (LYNX)" = "空のワークスペースをダブルクリックしてプレイリストを表示 (LYNX)"
 "A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here." = "ウィンドウの後ろの空いた場所をダブルクリックするとプレイリストが戻り、そこにあるカードにもそう書かれています。FL Studio ではそこで何も起きません。切り替えはここだけです。"
+"Show the Tracker (LYNX)" = "トラッカーを表示 (LYNX)"
+"The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here." = "トラッカーはパターンのノートを行とチャンネルで表示します。オフにすると、メニュー、コマンドパレット、ガイド、シンプルレイアウトのドックに表示されなくなり、ウィンドウは閉じ、Shift+F7 を自分のショートカットに使えます。ノートとプロジェクトはそのままで、.mod、.xm、.s3m、.it ファイルも引き続き開けます。切り替えはここだけです。"
 "Time marker {0}" = "タイムマーカー {0}"
 "No time marker {0} in this arrangement" = "このアレンジメントにタイムマーカー {0} はありません"
 "Mixer rows (LYNX)" = "ミキサー行 (LYNX)"

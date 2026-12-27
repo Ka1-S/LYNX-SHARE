@@ -384,6 +384,10 @@ inline constexpr Item items[] = {
     { "playlist.markerNumberKeys", TR_NOOP ("Playlist"), TR_NOOP ("Number keys 1-9 jump to time markers (REAPER)"),
       TR_NOOP ("With the Playlist focused and the typing keyboard off, 1 to 9 move the song position to the first to ninth time marker, as in REAPER. Off, as in FL Studio, where those keys zoom (1-5) and pitch or reverse the selected clips (7-9). \"Jump to time marker 1...9\" can also get keys of their own in Manage shortcuts. Its only switch is here."),
       "ui-options.txt:markerNumberKeys" },
+    // Discussion #486 (round 193d): the Tracker is LYNX's own window; someone who doesn't use it can have it out of the way
+    { "general.tracker", TR_NOOP ("Windows"), TR_NOOP ("Show the Tracker (LYNX)"),
+      TR_NOOP ("The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here."),
+      "ui-options.txt:trackerShown" },
     // #305: FL 2026 does nothing on a double-click on its empty workspace (live check 190so, w2-w4)
     { "general.emptyDoubleClick", TR_NOOP ("Windows"), TR_NOOP ("Double-click the empty workspace to show the Playlist (LYNX)"),
       TR_NOOP ("A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here."),

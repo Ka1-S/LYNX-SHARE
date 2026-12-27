@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
+#include "core/TrackerShown.h" // (#486)
 #include "core/SelectionRename.h"
 #include "engine/SafeWrite.h"
 #include "core/FlSettings.h"
@@ -4608,18 +4609,19 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     });
     // round 190ob (LYNX's own, beside FL's Piano roll: the other view of the same notes): the Tracker on this channel's
     // track (the channel is selected first when it is not, so it has a track even without notes)
-    menu.addItem (tr ("Edit in tracker") + (actionKeyText ? actionKeyText ("view.tracker") : juce::String()), [this, channel] {
-        if (channel >= (int) engine.getSong().channels.size())
-            return;
-        const auto& selected = engine.getSelectedChannels();
-        if (std::find (selected.begin(), selected.end(), channel) == selected.end())
-        {
-            selectionAnchor = channel;
-            selectRows ({ channel }, channel);
-        }
-        if (onOpenTracker)
-            onOpenTracker (channel);
-    });
+    if (trackerview::shown) // (#486)
+        menu.addItem (tr ("Edit in tracker") + (actionKeyText ? actionKeyText ("view.tracker") : juce::String()), [this, channel] {
+            if (channel >= (int) engine.getSong().channels.size())
+                return;
+            const auto& selected = engine.getSelectedChannels();
+            if (std::find (selected.begin(), selected.end(), channel) == selected.end())
+            {
+                selectionAnchor = channel;
+                selectRows ({ channel }, channel);
+            }
+            if (onOpenTracker)
+                onOpenTracker (channel);
+        });
     menu.addItem (tr ("Graph editor") + menuKey ("rack.graphEditor", "Ctrl+K"), true, graphLanes, [this] { toggleGraphLanes(); });
     menu.addSeparator();
     menu.addItem (theme::mnemonic (tr ("Rename, color and icon..."), 'R') + menuKey ("rack.rename", "F2"), [this, channel] { rename (channel); }); // (FL's text, round 190ng)

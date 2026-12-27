@@ -82,6 +82,7 @@
 #include "core/Pdc.h" // round 190zk: automatedSlotFade (LYNX extra "mixer.automatedSlotFade")
 #include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
+#include "core/TrackerShown.h" // Discussion #486 (round 193d)
 #include "core/StepPreview.h" // issue #536 (round 191k-B)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
@@ -239,6 +240,8 @@ bool readUiOption (const juce::String& key, bool on)
         simpletracks::dropStripAlways = on;
     else if (key == "crashProneSeparate") // round 190wx (C11): crash-prone plugins in a separate process
         setCrashProneSeparate (on);
+    else if (key == "trackerShown") // Discussion #486 (round 193d)
+        trackerview::shown = on;
     else if (key == "simpleTrackerTab") // round 190yl (C-simpleDock 18b4fd)
         simpletracks::trackerTab = on;
     else if (key == "pluginRecent") // round 190qi's lists (rollup 0.1.32 step 3: switches on the extras page)
@@ -494,6 +497,7 @@ juce::String uiOptionsText()
            + "\nsaveWindowAlways=" + juce::String (saveextras::saveWindowAlways() ? 1 : 0) // (round 190ue, PR #373)
            + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0) // (round 190qu)
            + "\nsimpleTrackerTab=" + juce::String (simpletracks::trackerTab ? 1 : 0) // (round 190yl)
+           + "\ntrackerShown=" + juce::String (trackerview::shown ? 1 : 0) // (#486, round 193d)
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\ncrashProneSeparate=" + juce::String (crashProneSeparate() ? 1 : 0) // (round 190wx)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
@@ -689,6 +693,8 @@ std::optional<bool> extraOn (std::string_view id)
         return simpletracks::dropStripAlways;
     if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         return crashProneSeparate();
+    if (id == "general.tracker") // Discussion #486 (round 193d)
+        return trackerview::shown;
     if (id == "simple.trackerTab") // round 190yl
         return simpletracks::trackerTab;
     if (id == "plugins.recent") // round 190qi (rollup 0.1.32 step 3)
@@ -945,6 +951,8 @@ bool setExtra (std::string_view id, bool on)
         simpletracks::dropStripAlways = on;
     else if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         setCrashProneSeparate (on);
+    else if (id == "general.tracker") // Discussion #486 (round 193d; onChanged closes the window and lays the dock out)
+        trackerview::shown = on;
     else if (id == "simple.trackerTab") // round 190yl (the dock lays its tabs out again when it next shows a track)
         simpletracks::trackerTab = on;
     else if (id == "plugins.recent") // round 190qi's lists (rollup 0.1.32 step 3; the lists read them when they open)

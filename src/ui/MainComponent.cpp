@@ -541,6 +541,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
             safe->output.repaint();              // (round 190so: the meter's numbers)
             safe->workspace.repaint();           // (round 190so: the empty workspace card's second line)
+            safe->applyTrackerShown();           // (#486)
             safe->refreshKeyPanel(); // (round 190oo, O-5: Live's three-part scale control on / off)
             safe->keyPanel.repaint();
             safe->setToolbarLayout (safe->toolbarLayout, false); // (round 190ss: the pinned actions' switch: their row in or out)
@@ -597,6 +598,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     {
         engine.getRollingLog().setEnabled (true); // on by default, as in FL (Tools › Audio logger)
         loadUiSettings();
+        trackerWasShown = trackerview::shown; // (#486)
         autolookui::load(); // issue #239 (round 190od): the user's automatic colour / icon rules
         loadOnboarding(); // round 190np: the welcome card's answer, the Next-3 ticks, the tips seen
         onboardingOn = true;
@@ -1616,7 +1618,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             return known;
         if (kind == "touch-keyboard" && ! isTouchKeyboardOpen()) toggleTouchKeyboard (engine);
         else if (kind == "history") showHistory();
-        else if (kind == "tracker" && ! isTrackerOpen()) openTracker (engine);
+        else if (kind == "tracker" && trackerview::shown && ! isTrackerOpen()) openTracker (engine);
         else if (kind == "tempo-tapper") openTempoTapper (engine);
         else if (kind == "plugin-monitor") showPluginMonitor (engine);
         return true;
@@ -4287,9 +4289,12 @@ bool MainComponent::runAction (const std::string& id)
 
     // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
     // palette and a key the main window gets run them on the editor that has the focus, else the one used last)
-    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::audioEditor)
+    const auto* own = keys::findAction (id);
+    if (own != nullptr && ! keys::isShown (*own)) // (#486: a custom action or a pin may still name a hidden Tracker's action)
+        return false;
+    if (own != nullptr && own->context == keys::Context::audioEditor)
         return audioEditorKeyAction (id);
-    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::tracker)
+    if (own != nullptr && own->context == keys::Context::tracker)
         return trackerKeyAction (id);
 
     if (id == "simple.touchMode") // round 190pm (P23, LYNX extra): View › Touch mode (Simple layout)
@@ -10072,7 +10077,8 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
 
     menu.addSubMenu (tr ("Song time signature"), signatures);
     // round 190nw (LYNX's own, after FL's items): the pattern's notes in the tracker
-    menu.addItem (tr ("Edit in tracker") + shortcutText ("view.tracker"), [this] { openTracker (engine); });
+    if (trackerview::shown) // (#486)
+        menu.addItem (tr ("Edit in tracker") + shortcutText ("view.tracker"), [this] { openTracker (engine); });
     menu.addSeparator();
     menu.addItem (tr ("Delete pattern") + shortcutText ("pattern.delete"), song.patterns.size() > 1, false,
                   [this, index] { engine.editSong ([index] (Song& s) { s.removePattern (index); }); });
@@ -11015,6 +11021,18 @@ juce::String scaleModeLabel (int flScale)
     return name.substring (0, 1).toUpperCase() + name.substring (1);
 }
 } // namespace
+
+// Discussion #486 (round 193d): with "Show the Tracker (LYNX)" off its window closes; the Simple dock lays its tabs out again
+void MainComponent::applyTrackerShown()
+{
+    if (std::exchange (trackerWasShown, trackerview::shown) == trackerview::shown)
+        return;
+    chordOfShortcutText.clear(); // (the Mac menus' keys: a hidden Tracker's are gone from the list)
+    if (! trackerview::shown)
+        closeTracker();
+    if (simpleWorkflow != nullptr)
+        simpleWorkflow->songChanged();
+}
 
 void MainComponent::refreshKeyPanel()
 {
@@ -16152,7 +16170,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         rare.addItem (tr ("Project picker") + shortcutText ("view.projectPicker"), [this] { toggleProjectPicker(); }); // (round 190my, FL's View menu; Windows and tools in Clip-launch / Simple)
         menu.addItem (tr ("Audio editor") + shortcutText ("view.audioEditor"), [this] { openAudioEditorForSelection(); });
         // round 190nw: the tracker editor (LYNX's own; FL has none): Windows and tools in Clip-launch / Simple
-        rare.addItem (tr ("Tracker") + shortcutText ("view.tracker"), true, isTrackerOpen(), [this] { runAction ("view.tracker"); });
+        if (trackerview::shown) // (#486)
+            rare.addItem (tr ("Tracker") + shortcutText ("view.tracker"), true, isTrackerOpen(), [this] { runAction ("view.tracker"); });
         rare.addItem (tr ("Tempo tapper") + shortcutText ("view.tempoTapper"), [this] { openTempoTapper (engine); });
         rare.addItem (tr ("Sample browser (separate window)") + shortcutText ("view.sampleBrowser"), true, findToolWindow ("sampleBrowser") != nullptr,
                       [this] { toggleSampleBrowser(); });
@@ -16371,7 +16390,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         {
             juce::PopupMenu guides;
             for (int w = 0; w < howto::windowCount; ++w)
-                guides.addItem (tr (howto::title ((howto::Window) w)), [this, w] { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); });
+                if (trackerview::shown || (howto::Window) w != howto::Window::tracker) // (#486)
+                    guides.addItem (tr (howto::title ((howto::Window) w)), [this, w] { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); });
             menu.addSubMenu (tr ("How to use..."), guides);
         }
         if (layoutStyle == layoutstyle::Style::simple && simpleWorkflow != nullptr)

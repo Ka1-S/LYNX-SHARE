@@ -3460,6 +3460,8 @@ public: // (round 190zp-B: the members below stay public, as before)
     // round 190nw (LYNX's own): a pattern clip's notes in the tracker editor, on that clip's pattern
     void addEditInTracker (juce::PopupMenu& menu, int track, int scene)
     {
+        if (! trackerview::shown) // (#486)
+            return;
         const auto* grid = gridOf();
         const auto* clip = grid != nullptr ? launcher::clipAt (*grid, track, scene) : nullptr;
         if (clip == nullptr || clip->kind != ClipKind::pattern || clip->pattern < 0 || clip->pattern >= (int) engine.getSong().patterns.size())

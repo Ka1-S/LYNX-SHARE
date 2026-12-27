@@ -83,6 +83,9 @@ struct Action
 // The built-in actions with LYNX's default chords.
 const std::vector<Action>& actions();
 const Action* findAction (const std::string& id);
+// Discussion #486 (round 193d): false for the Tracker's actions while "Show the Tracker (LYNX)" is off (core/TrackerShown.h). A hidden
+// action has no keys (its own stay in the map and its file, and come back with it) and no list shows it.
+bool isShown (const Action& action) noexcept;
 
 // PC keyboard as a piano: MIDI note of a key (upper-case code), or -1. Two rows, Z S X D C V G B H N J M and
 // Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P, the upper one an octave above. As FL 2026 (round 168t2, measured in FL:
