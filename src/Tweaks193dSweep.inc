@@ -802,6 +802,86 @@
             engine.deviceCallback().audioDeviceStopped();
         }
 
+        // (round 193d, wip/193d-deadclips) a control that no clip can move (Facet EQ, band 1's own attack) stays the last tweaked one and can
+        // be linked from there; only what would make a clip leaves it out: the item for the last tweaked, its menu and a recorded take
+        {
+            const juce::String label = "Facet EQ, band 1's own attack: ";
+            const AutomationTarget attack { AutomationTargetKind::effectParam, 1, 0, facet::bandAttackParam0 }, gain { AutomationTargetKind::effectParam, 1, 0, 0 };
+            ChannelDef synth;
+            synth.name = "Synth";
+            synth.instrument = InstrumentKind::synth;
+            synth.mixerTrack = 1;
+            auto song = song191p (synth, 120.0);
+            song.mixer[1].effects.assign (1, makeEffectSlot (EffectKind::facetEq));
+            song.mode = PlayMode::song;
+            Clip clip;
+            clip.length = 32 * ppq;
+            song.playlist.push_back (clip);
+            AudioEngine engine;
+            engine.getDeviceManager().closeAudioDevice();
+            Device193d device;
+            engine.deviceCallback().audioDeviceAboutToStart (&device);
+            engine.setSong (song);
+            auto o = engine.getRecordOptions();
+            o.recordAutomation = true;
+            o.recordNotes = o.recordAudio = o.waitForInput = o.quantiseAutomation = o.punchLoopRegion = false;
+            o.countInBars = o.preRollBars = o.postRollBars = 0;
+            engine.setRecordOptions (o);
+            const auto run = [&engine] (double seconds) {
+                std::vector<float> l (512), r (512);
+                float* outs[] = { l.data(), r.data() };
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                for (int block = 0; block * 512.0 / 48000.0 < seconds; ++block)
+                {
+                    engine.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, {});
+                    while (juce::Time::getMillisecondCounterHiRes() - t0 < block * 512000.0 / 48000.0)
+                        Xm190Kit::settle (1);
+                }
+            };
+            const auto turn = [&engine] (const AutomationTarget& t, float v) {
+                engine.editSong ([&t, v] (Song& s) { s.mixer[1].effects[0].params[(std::size_t) t.param] = v; });
+                engine.noteTweaked (t);
+            };
+            run (0.3);
+            engine.setRecording (true);
+            engine.startPlayback();
+            run (0.6);
+            turn (gain, 0.7f);
+            turn (attack, 0.6f);
+            run (0.8);
+            engine.stop();
+            run (0.2);
+            engine.setRecording (false);
+            run (0.2);
+            const auto& taken = engine.getSong().automations;
+            check (taken.size() == 1 && taken[0].target == gain, label + "a take has the other knob and not this one", juce::String ((int) taken.size()) + " automations");
+            const auto last = engine.getLastTweaked();
+            check (last && *last == attack, label + "it is the last tweaked one", last ? describeAutomationTarget (engine, *last) : juce::String ("none"));
+            const auto item = automateLastTweakedItem (engine, gain);
+            check (item.action == nullptr && item.text.contains (describeAutomationTarget (engine, attack)), label + "named, and no clip is offered for it", item.text);
+            const auto entries = [&engine] (const AutomationTarget& t) {
+                juce::PopupMenu menu;
+                addAutomationItem (menu, engine, t, true);
+                juce::StringArray names;
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    names.add (it.getItem().text);
+                return names;
+            };
+            const auto has = [] (const juce::StringArray& names, const char* text) { return names.contains (tr (text)); };
+            const auto dead = entries (attack), live = entries (gain);
+            const char* const links[] = { "Link to controller...", "Override global link...", "Quick link: move a knob on the controller (LYNX)" };
+            check (std::all_of (std::begin (links), std::end (links), [&] (const char* l) { return has (dead, l) && has (live, l); }) && ! has (dead, "Create automation clip")
+                       && ! has (dead, "Edit events in the pattern") && has (live, "Create automation clip") && has (live, "Edit events in the pattern"),
+                   label + "its menu keeps the links and leaves the clip and the events out", dead.joinIntoString (" | "));
+            engine.learnMidiController (last ? *last : gain); // (Tools > Last tweaked > Quick link)
+            for (int v = 7; v <= 127; v += 10) // (a knob's turn)
+                engine.injectControllerForTest (21, 0, v), run (0.05);
+            run (0.2);
+            const auto now = engine.getSong().targetValue (attack);
+            check (std::abs (now - 1.0f) < 0.01f && engine.getSong().midiLinks.size() == 1, label + "linked from there, the controller moves it", juce::String (now, 3));
+            engine.deviceCallback().audioDeviceStopped();
+        }
+
         // real menus: at each place that opens one, an entry is picked; a pick that moves one parameter reports that one, once
         int menusSeen = 0, picksSeen = 0;
         const auto menus = [&] (const juce::String& name, bool generator, bool right) {
