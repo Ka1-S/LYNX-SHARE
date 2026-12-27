@@ -7925,6 +7925,26 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--tweaksrecord193d")) // (round 193d, the same file)
+        {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto result = tweaksRecord193d (log);
+            juce::File (args[args.indexOf ("--tweaksrecord193d") + 1].unquoted()).replaceWithText (log + "tweaksrecord193d=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--tweaksonce193d")) // (round 193d, the same file)
+        {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto result = tweaksOnce193d (log);
+            juce::File (args[args.indexOf ("--tweaksonce193d") + 1].unquoted()).replaceWithText (log + "tweaksonce193d=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--nofl191p")) // (round 191p, issue #544: src/NoFl191pCheck.inc)
         {
             const auto i = args.indexOf ("--nofl191p");

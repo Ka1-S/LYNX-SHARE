@@ -223,6 +223,17 @@ void reportTweak (const ValueSpec& spec)
         onTweak (*spec.target);
 }
 
+static bool switchReport = false; // (message thread)
+bool reportingSwitch() noexcept { return switchReport; }
+
+void reportTweak (const AutomationTarget& target)
+{
+    if (! onTweak)
+        return;
+    const juce::ScopedValueSetter<bool> reporting (switchReport, true);
+    onTweak (target);
+}
+
 double ValueDrag::update (const juce::MouseEvent& e, const ValueSpec& spec)
 {
     reportTweak (spec);
