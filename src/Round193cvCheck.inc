@@ -14,7 +14,7 @@
     //  I. The View menu's line for the video window: always there, greyed with the reason without a video, ticked while it is open.
     //  H. (as D) the video window's strip: a frame back and on by its buttons and by the keys, each time with the right picture.
     // Without ffmpeg C, D, G and H are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
-    // it: tests.yml, windows-selftest.yml) that is an error, so a missing ffmpeg can't pass for a check that ran.
+    // it: tests.yml, windows-selftest.yml, on every push) that is an error, so a missing ffmpeg can't pass for a check that ran.
     static bool round193cvNeedsFfmpeg() { return juce::SystemStats::getEnvironmentVariable ("LYNX_NEEDS_FFMPEG", {}) == "1"; }
 
     // What a finished file holds: where the picture turns white and where a click starts, in seconds

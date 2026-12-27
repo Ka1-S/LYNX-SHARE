@@ -16028,3 +16028,4 @@ countries: jp
 "Video window" = "ビデオウィンドウ"
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "ビデオなし：{0}"
+"No video was made for this section. Export it again." = "このセクションのビデオは書き出されませんでした。もう一度エクスポートしてください。"

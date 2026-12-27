@@ -16031,3 +16031,4 @@ countries: id
 "Video window" = "Jendela video"
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Tidak ada video di sana: {0}"
+"No video was made for this section. Export it again." = "Tidak ada video yang ditulis untuk bagian ini. Ekspor sekali lagi."

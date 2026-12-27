@@ -16025,3 +16025,4 @@ countries: nl be
 "Video window" = "Videovenster"
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Geen video daar: {0}"
+"No video was made for this section. Export it again." = "Voor deze sectie is geen video geschreven. Exporteer haar opnieuw."

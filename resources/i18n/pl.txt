@@ -16024,3 +16024,4 @@ countries: pl
 "Video window" = "Okno wideo"
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Brak tam wideo: {0}"
+"No video was made for this section. Export it again." = "Dla tej sekcji nie zapisano wideo. Wyeksportuj ją ponownie."

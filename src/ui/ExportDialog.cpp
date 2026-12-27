@@ -85,7 +85,7 @@ std::vector<juce::File> videoFilesFor (const Song& song, const std::vector<juce:
     return list;
 }
 
-juce::String lastVideoMessage; // (the checks: what the finished message said about sections without a video)
+juce::String lastVideoMessage; // (the checks: what the finished message said about videos that are not there)
 
 // The exported mix (or each section's) under the project's video, next to the audio file, one after another (in the
 // background: encoding takes a while)
@@ -96,13 +96,16 @@ struct VideoToWrite
     videowriter::Mix mix;
     juce::File out;
 };
-// `without`: the sections that show no clip, for the finished message
-void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray without = {})
+// `without`: the sections that show no clip, for the finished message. `lost`: videos that should be there and can't be written
+void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray without = {}, const juce::StringArray& lost = {})
 {
-    if (videos.empty() && without.isEmpty())
+    if (videos.empty() && without.isEmpty() && lost.isEmpty())
         return;
-    std::thread ([videos = std::move (videos), without = std::move (without)] {
-        juce::StringArray errors;
+    juce::StringArray notMade;
+    for (const auto& name : lost)
+        notMade.add (name + ": " + tr ("No video was made for this section. Export it again."));
+    std::thread ([videos = std::move (videos), without = std::move (without), notMade] {
+        auto errors = notMade;
         for (std::size_t i = 0; i < videos.size(); ++i)
         {
             const auto& v = videos[i];
@@ -113,7 +116,7 @@ void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray wit
             if (stopped)
                 return; // (LYNX is going)
             if (error.isNotEmpty()) // (the other sections' videos are written all the same)
-                errors.add (videos.size() > 1 ? v.out.getFileName() + ": " + error : error);
+                errors.add (videos.size() > 1 || ! notMade.isEmpty() ? v.out.getFileName() + ": " + error : error);
         }
         juce::MessageManager::callAsync ([errors, without, out = videos.empty() ? juce::File() : videos.front().out, count = (int) videos.size()] {
             constexpr int most = 8;
@@ -121,8 +124,8 @@ void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray wit
             missing.removeRange (most, missing.size());
             const auto noVideo = missing.isEmpty() ? juce::String()
                                                    : tr ("No video there: {0}", { missing.joinIntoString (", ") }) + (without.size() > most ? " " + tr ("...and {0} more", { juce::String (without.size() - most) }) : juce::String());
-            lastVideoMessage = noVideo;
-            if (count == 0)
+            lastVideoMessage = errors.joinIntoString ("; ") + (errors.isEmpty() || noVideo.isEmpty() ? "" : "; ") + noVideo;
+            if (errors.isEmpty() && count == 0)
                 ui::postHint ({ noVideo, {} }, 15000);
             else if (errors.isEmpty())
                 ui::postHint ({ tr ("Video written") + ": "
@@ -134,6 +137,41 @@ void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray wit
                                                         errors.joinIntoString ("\n\n") + (noVideo.isEmpty() ? juce::String() : "\n\n" + noVideo));
         });
     }).detach();
+}
+
+// The videos of an export with a file per section. Each section is in exactly one of the three: nothing is left out in silence
+struct SectionVideos
+{
+    std::vector<VideoToWrite> videos;
+    juce::StringArray without; // no clip there: no video, and the finished message says so
+    juce::StringArray lost;    // a clip is there, but the section's audio was not written or its length isn't known: an error
+};
+SectionVideos sectionVideos (const StemPlan& plan, const std::vector<char>& made, const std::map<std::size_t, StemRunStats::Mix>& mixes)
+{
+    SectionVideos result;
+    std::vector<juce::File> files;
+    for (const auto& item : plan.items)
+        files.push_back (item.file);
+    const auto outs = videoFilesFor (plan.items.empty() ? Song() : plan.items.front().song, files); // (as the question named them)
+    for (std::size_t i = 0; i < plan.items.size(); ++i)
+    {
+        const auto& item = plan.items[i];
+        if (! videoexport::showsVideo (item.song, item.options))
+        {
+            result.without.add (item.file.getFileNameWithoutExtension());
+            continue;
+        }
+        const auto mix = mixes.find (i);
+        if (i >= made.size() || made[i] == 0 || mix == mixes.end())
+        {
+            result.lost.add (outs[i].getFileName());
+            continue;
+        }
+        const auto rate = std::max (1.0, item.options.sampleRate);
+        const auto lead = (double) exportopts::leadFrames (item.options, rate) / rate;
+        result.videos.push_back ({ item.song, item.options, { item.file, lead + (double) mix->second.frames / rate, lead + mix->second.latency / rate, true }, outs[i] });
+    }
+    return result;
 }
 
 // Round 193c (issue #579): one question about every file an export would replace. "Also save"'s files, the MIDI file and the
@@ -443,28 +481,8 @@ public:
 private:
     void writeVideos()
     {
-        std::vector<juce::File> mixes;
-        for (const auto& item : plan.items)
-            mixes.push_back (item.file);
-        const auto outs = videoFilesFor (plan.items.empty() ? Song() : plan.items.front().song, mixes); // (as the question named them)
-        std::vector<VideoToWrite> videos;
-        juce::StringArray without;
-        for (std::size_t i = 0; i < plan.items.size(); ++i)
-        {
-            const auto& item = plan.items[i];
-            const auto mix = stats.mixes.find (i);
-            if (made[i] == 0 || mix == stats.mixes.end())
-                continue;
-            if (! videoexport::showsVideo (item.song, item.options))
-            {
-                without.add (item.file.getFileNameWithoutExtension());
-                continue;
-            }
-            const auto rate = std::max (1.0, item.options.sampleRate);
-            const auto lead = (double) exportopts::leadFrames (item.options, rate) / rate;
-            videos.push_back ({ item.song, item.options, { item.file, lead + (double) mix->second.frames / rate, lead + mix->second.latency / rate, true }, outs[i] });
-        }
-        writeVideosWithMix (std::move (videos), std::move (without));
+        auto all = sectionVideos (plan, made, stats.mixes);
+        writeVideosWithMix (std::move (all.videos), std::move (all.without), all.lost);
     }
 
     TrackRenderDone afterRender;
@@ -4160,6 +4178,23 @@ juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder,
         const auto videos = videoFilesFor (s, { dir.getChildFile ("Rain.wav"), dir.getChildFile ("Rain 2.wav"), dir.getChildFile ("Rain 2 (video).wav") });
         const auto got = videos[0].getFileName() + ", " + videos[1].getFileName() + ", " + videos[2].getFileName();
         expect ("the project's own video is never written over, nor one section's by another's", got == "Rain.mp4, Rain 2 (video).mp4, Rain 2 (video) 2.mp4", got);
+    }
+    // every section ends as a video, as one without a clip, or as an error: a lost length or an unwritten file is never silent
+    {
+        const auto plan = planStemExport (song, o, dir.getChildFile ("$section.wav"));
+        std::map<std::size_t, StemRunStats::Mix> mixes;
+        for (std::size_t i = 0; i < plan.items.size(); ++i)
+            mixes[i] = { 48000, 0 };
+        const auto said = [&] (std::vector<char> made, const std::map<std::size_t, StemRunStats::Mix>& known) {
+            const auto r = sectionVideos (plan, made, known);
+            return juce::String ((int) r.videos.size()) + " | " + r.without.joinIntoString (", ") + " | " + r.lost.joinIntoString (", ");
+        };
+        auto got = said ({ 1, 1, 1, 1 }, mixes);
+        expect ("three sections have a video, one shows none", got == "3 | Door_slam | ", got);
+        got = said ({ 1, 1, 1, 1 }, {});
+        expect ("no length known: each missing video is named", got == "0 | Door_slam | Rain.mp4, Section 2.mp4, Rain 2.mp4", got);
+        got = said ({ 1, 0, 1, 1 }, mixes);
+        expect ("a section whose audio was not written is named", got == "2 | Door_slam | Section 2.mp4", got);
     }
     // the videos beside them, and the question before files are replaced
     if (findFfmpeg().existsAsFile())

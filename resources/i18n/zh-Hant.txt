@@ -16024,3 +16024,4 @@ countries: tw hk mo
 "Video window" = "影片視窗"
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此處沒有影片：{0}"
+"No video was made for this section. Export it again." = "沒有為此段落寫出影片。請重新匯出。"

@@ -16024,3 +16024,4 @@ countries: fr be ch ca lu
 "Video window" = "Fenêtre vidéo"
 "MIDI: {0}" = "MIDI : {0}"
 "No video there: {0}" = "Pas de vidéo à cet endroit : {0}"
+"No video was made for this section. Export it again." = "Aucune vidéo n'a été écrite pour cette section. Exportez-la de nouveau."

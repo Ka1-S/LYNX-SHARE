@@ -16028,3 +16028,4 @@ countries: it ch sm
 "Video window" = "Finestra video"
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Nessun video lì: {0}"
+"No video was made for this section. Export it again." = "Per questa sezione non è stato scritto alcun video. Esportala di nuovo."

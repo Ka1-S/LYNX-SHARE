@@ -16198,3 +16198,4 @@ countries: br
 "Video window" = "Janela de vídeo"
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Sem vídeo ali: {0}"
+"No video was made for this section. Export it again." = "Nenhum vídeo foi gravado para esta seção. Exporte-a de novo."

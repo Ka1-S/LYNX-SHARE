@@ -16025,3 +16025,4 @@ countries: cn sg
 "Video window" = "视频窗口"
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此处没有视频：{0}"
+"No video was made for this section. Export it again." = "没有为此段落写出视频。请重新导出。"

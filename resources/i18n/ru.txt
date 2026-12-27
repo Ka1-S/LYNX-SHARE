@@ -16025,3 +16025,4 @@ countries: ru by kz
 "Video window" = "Окно видео"
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Там нет видео: {0}"
+"No video was made for this section. Export it again." = "Для этого раздела видео не записано. Экспортируйте его ещё раз."
