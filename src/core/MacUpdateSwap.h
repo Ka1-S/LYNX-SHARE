@@ -14,6 +14,8 @@
 // itself before that; only the script takes it away.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
+#include "Utf8Path.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -102,7 +104,7 @@ inline std::string waitingLine (std::uint32_t pid) { return "waiting for " + std
 // Whether the log has them, past its first `from` bytes (what older updates wrote)
 inline bool scriptWaits (const std::string& log, std::int64_t from, std::uint32_t pid)
 {
-    std::ifstream in (std::filesystem::path (log), std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (log), std::ios::binary);
     in.seekg ((std::streamoff) from);
     const std::string text { std::istreambuf_iterator<char> (in), {} };
     return text.find (waitingLine (pid) + "\n") != std::string::npos;
@@ -200,7 +202,7 @@ exit 1
 // "2>&1<CR>" (issue #441). LYNX, scripts/ci-mac-swap.sh and the tests all write it here. false: it can't be written
 inline bool writeSwapScript (const std::string& file, const SwapPlan& p)
 {
-    std::ofstream out (std::filesystem::path (file), std::ios::binary | std::ios::trunc);
+    std::ofstream out (upath::fromUtf8 (file), std::ios::binary | std::ios::trunc);
     out << swapScript (p);
     out.close();
     return ! out.fail();
