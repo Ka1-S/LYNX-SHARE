@@ -97,6 +97,10 @@ private:
 // window passes it to AudioEngine::noteTweaked). Other controls call reportTweak themselves.
 extern std::function<void (const AutomationTarget&)> onTweak;
 void reportTweak (const ValueSpec& spec);
+// a switch, a list, a slot button: what sets a value without a spec. Its undo step stays with "Undo knob tweaks" off (the
+// setting is about knobs, faders and sliders): reportingSwitch() is true while onTweak runs for one of these
+void reportTweak (const AutomationTarget& target);
+bool reportingSwitch() noexcept;
 // Round 190tv (issue #364): a wheel notch of a control in the Pattern layout (wheelValue calls it with the spec's name
 // right before the caller's edit); the main window passes it to AudioEngine::wheelStepForUndo (FL merges a spin's
 // notches into one undo step).

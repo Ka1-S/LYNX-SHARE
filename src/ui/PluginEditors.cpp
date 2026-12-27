@@ -577,7 +577,20 @@ public:
         return peakshapes::idOf (fx.params[(std::size_t) peakshapes::extraShapeParam]);
     }
 
+    // Round 193d: what the user sets with a switch, a list, a step or a slot button is the last tweaked parameter, as a
+    // dragged knob's is (a preset, undo and A / B store the whole slot: they report nothing)
+    void reportMoved (int param) const
+    {
+        // (named parameters only: automation doesn't move the hidden ones, RackRenderer's planSlot, so a recorded one would play nothing)
+        if (param >= 0 && param < (int) effectInfo (kind).params.size() && ! isStateParam (param) && ! node.locate && current() != nullptr)
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::effectParam, track, slot, param });
+    }
     void setValue (int param, float value)
+    {
+        storeValue (param, value);
+        reportMoved (param);
+    }
+    void storeValue (int param, float value)
     {
         if (isStateParam (param))
         {
@@ -601,36 +614,36 @@ public:
         if (kind == EffectKind::echoform) // round 135w: Filter link moves the low and high cut together
             if (const auto edits = echosuite::echoform::linkedEdit (current()->params, param, value); edits.size() > 1)
             {
-                setParams (edits);
+                storeParams (edits);
                 return;
             }
         if (kind == EffectKind::glowLeveler) // round 165x: AUTO MAKEUP's reference point and its make-up kept when off
             if (const auto edits = mixsuite::glow::linkedEdit (current()->params, param, value); edits.size() > 1)
             {
-                setParams (edits);
+                storeParams (edits);
                 return;
             }
         if (kind == EffectKind::ridgeStrip) // round 190le: the 32C voicing and the console voicings exclude each other
             if (const auto edits = mixsuite::ridge::linkedEdit (current()->params, param, value); edits.size() > 1)
             {
-                setParams (edits);
+                storeParams (edits);
                 return;
             }
         if (kind == EffectKind::ember) // round 165: the Classic voicing's Auto moves Output with Drive
             if (const auto edits = mixsuite::ember::linkedEdit (current()->params, param, value); edits.size() > 1)
             {
-                setParams (edits);
+                storeParams (edits);
                 return;
             }
         if (kind == EffectKind::peakController && current()->params[(std::size_t) peakshapes::extraShapeParam] != 0.0f
             && param == plugui::paramIndex (kind, "LFO shape")) // round 190kl: stepping FL's Shape leaves LYNX's extra shape
         {
-            setParams ({ { param, value }, { peakshapes::extraShapeParam, 0.0f } });
+            storeParams ({ { param, value }, { peakshapes::extraShapeParam, 0.0f } });
             return;
         }
         if (layout == &plugui::eqThreeLayout()) // round 190zj: Live's EQ Three face (its kill keys and slope move other controls)
         {
-            setParams (dyn::prism::eqThreeEdit (current()->params, param, juce::jlimit (0.0f, 1.0f, value)));
+            storeParams (dyn::prism::eqThreeEdit (current()->params, param, juce::jlimit (0.0f, 1.0f, value)));
             if (param == dyn::prism::eqThreeFace && value < 0.5f && track >= 0 && node.locate == nullptr)
                 NativeEffectWindows::switchEmberEditor (engine, track, slot, false); // (Prism's own page)
             return;
@@ -5046,6 +5059,18 @@ public: // (the class stays public from here, as before)
 
     void setParams (const std::vector<std::pair<int, float>>& changes)
     {
+        // (one control, or a pick that stores two of which one moves: LYNX Tune's Scale and its list of more scales)
+        auto moved = changes;
+        if (const auto* fx = current(); fx != nullptr && changes.size() > 1)
+            moved.erase (std::remove_if (moved.begin(), moved.end(), [fx] (const std::pair<int, float>& c) {
+                return c.first < 0 || c.first >= maxEffectParams || juce::jlimit (0.0f, 1.0f, c.second) == fx->params[(std::size_t) c.first];
+            }), moved.end());
+        storeParams (changes);
+        if (moved.size() == 1)
+            reportMoved (moved.front().first);
+    }
+    void storeParams (const std::vector<std::pair<int, float>>& changes)
+    {
         if (current() == nullptr)
             return;
         if (usesBar())
@@ -6727,7 +6752,7 @@ public: // (the class stays public from here, as before)
         const auto step = item.steps > 0 ? 1.0f / (float) item.steps : 0.01f;
         const auto v = listedStepper (item) ? stepperValue (item, stepperIndex (item, valueOf (param)) + delta)
                                             : juce::jlimit (0.0f, 1.0f, valueOf (param) + (float) delta * step);
-        setValue (param, v);
+        storeValue (param, v);
         ui::reportTweak (specFor (item));
         ui::flashValueTip (*this, rectOf (item).toNearestInt(), valueText (param, valueOf (param)));
     }
@@ -7484,6 +7509,8 @@ public:
         // has none: Pitcher sets it in its own panel's bottom line, Gross Beat in its Options menu, live FL check 190ew)
         menu.addItem (tr ("Bypass"), true, fx != nullptr && ! fx->enabled, [this] {
             editSlot ([] (EffectSlot& target) { target.enabled = ! target.enabled; });
+            if (! node.locate)
+                ui::reportTweak (AutomationTarget { AutomationTargetKind::effectEnabled, track, slot, 0 });
         });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (menuButton().toNearestInt())));
     }

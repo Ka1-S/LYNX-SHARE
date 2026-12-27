@@ -166,6 +166,8 @@ struct Page
             padHelixState (*c, index >= w::extBase); // (a Helix+ value makes the block live)
             c->modelParams[(std::size_t) index] = (float) v;
         }, undoable);
+        if (undoable && channel >= 0 && w::automatable (index)) // (round 193d: the switches and lists too)
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::channelParam, channel, 0, index });
     }
     // several values in one edit (a handle that sets two at once, round 192c)
     void setAll (const std::vector<std::pair<int, double>>& values) const

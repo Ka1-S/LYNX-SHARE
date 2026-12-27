@@ -1527,7 +1527,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     modring::setEngine (&engine); // round 190ox: the knobs' modulation rings
     ui::onTweak = [this] (const AutomationTarget& t) {
         engine.noteTweaked (t);
-        engine.controlTweakedForUndo(); // (round 190mv, DF-134: FL's "Undo knob tweaks")
+        if (! ui::reportingSwitch())
+            engine.controlTweakedForUndo(); // (round 190mv, DF-134: FL's "Undo knob tweaks")
     };
     // round 190tv (issue #364): FL merges a spin's wheel notches on one control into one undo step
     ui::onWheelStep = [this] (const juce::String& control) {

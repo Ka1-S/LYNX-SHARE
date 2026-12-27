@@ -99,6 +99,8 @@ void setParam (AudioEngine& engine, const SfTarget& target, int index, float val
         params[(std::size_t) index] = value;
         c.modelParams.assign (params.begin(), params.end());
     }, undoable);
+    if (undoable && target.channel >= 0 && sf::automatable (index)) // (round 193d)
+        ui::reportTweak (AutomationTarget { AutomationTargetKind::channelParam, target.channel, 0, index });
 }
 
 void loadInto (AudioEngine& engine, const SfTarget& target, const std::string& path, int bank, int program)
