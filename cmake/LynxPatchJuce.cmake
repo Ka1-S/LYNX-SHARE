@@ -1656,14 +1656,66 @@ function(lynx_patch_juce_file file)
         # time as fit. A frame bigger than that (a damaged header: 16642 channels) fits no time, and the reading never ended:
         # LYNX hung where a dialog opens the file it was given (the sample loader refuses more than 64 channels before it).
         # Such a file is no audio file now. Anything up to 1440 channels of 32 bits reads as before.
+        # --- fix 692 (round 192d, fuzzing): JUCE believed the length and the number of entries a chunk of a WAV or AIFF claims. A
+        # "smpl" chunk of a 541-byte file claiming 1.7 GB made it reserve that much and write six texts for each of 71 million
+        # loops that are not there; a list of labels longer than the file (one cut short) never ended. Now a chunk is as long
+        # as the file still holds and an entry counts when it was read. The end of a list and the numbers are otherwise as before.
         if(file MATCHES "juce_WavAudioFormat.cpp$")
             lynx_juce_fix("a WAV frame bigger than the reading buffer (fix 691)" "LYNX patch (fix 691, round 192d)"
                 "    if (r->sampleRate > 0 && r->numChannels > 0 && r->bytesPerFrame > 0 && r->bitsPerSample <= 32)"
                 "    if (r->sampleRate > 0 && r->numChannels > 0 && r->bytesPerFrame > 0 && r->bitsPerSample <= 32|NL|        && r->bytesPerFrame <= 480 * 3 * 4) // LYNX patch (fix 691, round 192d): readSamples' buffer, it would never end")
+            lynx_juce_fix("WAV chunks: what the file holds (fix 692)" "LYNX patch (fix 692, round 192d): how many of the bytes"
+                "    constexpr inline size_t roundUpSize (size_t sz) noexcept           { return (sz + 3) & ~3u; }|NL|"
+                "    constexpr inline size_t roundUpSize (size_t sz) noexcept           { return (sz + 3) & ~3u; }|NL||NL|    // LYNX patch (fix 692, round 192d): how many of the bytes a chunk claims the file still holds; a stream of unknown length is believed|NL|    static int lynxHeld (InputStream& input, uint32 claimed)|NL|    {|NL|        const auto total = input.getTotalLength();|NL|        const auto left = total < 0 ? (int64) claimed : jmax ((int64) 0, total - input.getPosition());|NL|        return (int) jmin (left, (int64) claimed, (int64) 0x7ffffff0);|NL|    }|NL|")
+            lynx_juce_fix("WAV bext (fix 692)" "LYNX patch (fix 692, round 192d): bwav"
+                "                    bwav.calloc (jmax ((size_t) length + 1, sizeof (BWAVChunk)), 1);|NL|                    input->read (bwav, (int) length);|NL|                    bwav->copyTo (dict, (int) length);|NL|"
+                "                    const auto held = lynxHeld (*input, length); // LYNX patch (fix 692, round 192d): bwav|NL|                    bwav.calloc (jmax ((size_t) held + 1, sizeof (BWAVChunk)), 1);|NL|                    input->read (bwav, held);|NL|                    bwav->copyTo (dict, held);|NL|")
+            lynx_juce_fix("WAV smpl (fix 692)" "LYNX patch (fix 692, round 192d): smpl"
+                "                    smpl.calloc (jmax ((size_t) length + 1, sizeof (SMPLChunk)), 1);|NL|                    input->read (smpl, (int) length);|NL|                    smpl->copyTo (dict, (int) length);|NL|"
+                "                    const auto held = lynxHeld (*input, length); // LYNX patch (fix 692, round 192d): smpl|NL|                    smpl.calloc (jmax ((size_t) held + 1, sizeof (SMPLChunk)), 1);|NL|                    input->read (smpl, held);|NL|                    smpl->copyTo (dict, held);|NL|")
+            lynx_juce_fix("WAV inst (fix 692)" "LYNX patch (fix 692, round 192d): inst"
+                "                    inst.calloc (jmax ((size_t) length + 1, sizeof (InstChunk)), 1);|NL|                    input->read (inst, (int) length);|NL|                    inst->copyTo (dict);|NL|"
+                "                    const auto held = lynxHeld (*input, length); // LYNX patch (fix 692, round 192d): inst|NL|                    inst.calloc (jmax ((size_t) held + 1, sizeof (InstChunk)), 1);|NL|                    input->read (inst, held);|NL|                    inst->copyTo (dict);|NL|")
+            lynx_juce_fix("WAV cue (fix 692)" "LYNX patch (fix 692, round 192d): cue"
+                "                    cue.calloc (jmax ((size_t) length + 1, sizeof (CueChunk)), 1);|NL|                    input->read (cue, (int) length);|NL|                    cue->copyTo (dict, (int) length);|NL|"
+                "                    const auto held = lynxHeld (*input, length); // LYNX patch (fix 692, round 192d): cue|NL|                    cue.calloc (jmax ((size_t) held + 1, sizeof (CueChunk)), 1);|NL|                    input->read (cue, held);|NL|                    cue->copyTo (dict, held);|NL|")
+            lynx_juce_fix("WAV adtl: the end of the file ends the list (fix 692)" "LYNX patch (fix 692, round 192d): a list longer than the file"
+                "                        while (input->getPosition() < chunkEnd)|NL|                        {|NL|                            auto adtlChunkType = input->readInt();|NL|                            auto adtlLength = (uint32) input->readInt();|NL|                            auto adtlChunkEnd = input->getPosition() + (adtlLength + (adtlLength & 1));|NL|"
+                "                        while (input->getPosition() < chunkEnd && ! input->isExhausted()) // LYNX patch (fix 692, round 192d): a list longer than the file never ended|NL|                        {|NL|                            auto adtlChunkType = input->readInt();|NL|                            auto adtlLength = (uint32) input->readInt();|NL|                            auto adtlChunkEnd = input->getPosition() + (int64) adtlLength + (int64) (adtlLength & 1); // (0xffffffff + 1 was 0)|NL|")
+            lynx_juce_fix("WAV labl and note: their own text only (fix 692)" "LYNX patch (fix 692, round 192d): a label shorter"
+                "                                auto stringLength = (int) adtlLength - 4;|NL|"
+                "                                auto stringLength = (ssize_t) jmax ((int64) 0, (int64) adtlLength - 4); // LYNX patch (fix 692, round 192d): a label shorter than its number took the rest of the file|NL|")
+            lynx_juce_fix("WAV ltxt: its own text only (fix 692)" "LYNX patch (fix 692, round 192d): a region shorter"
+                "                                auto stringLength   = adtlLength - 20;|NL||NL|                                MemoryBlock textBlock;|NL|                                input->readIntoMemoryBlock (textBlock, (int) stringLength);|NL|"
+                "                                auto stringLength   = (ssize_t) jmax ((int64) 0, (int64) adtlLength - 20); // LYNX patch (fix 692, round 192d): a region shorter than its fields|NL||NL|                                MemoryBlock textBlock;|NL|                                input->readIntoMemoryBlock (textBlock, stringLength);|NL|")
+            lynx_juce_fix("WAV fmt: a negative rate (fix 692)" "LYNX patch (fix 692, round 192d): a rate of -1"
+                "                    if (bitsPerSample > 64 && (int) sampleRate != 0)|NL|"
+                "                    if (bitsPerSample > 64 && (int) sampleRate > 0) // LYNX patch (fix 692, round 192d): a rate of -1 crashed here (no such file is taken)|NL|")
+            lynx_juce_fix("RF64 data: an end past int64 (fix 692)" "LYNX patch (fix 692, round 192d): no end past int64"
+                "                        if (dataLength > 0)|NL|                            chunkEnd ="
+                "                        if (dataLength > 0 && dataLength < ((int64) 1 << 62)) // LYNX patch (fix 692, round 192d): no end past int64|NL|                            chunkEnd =")
         else()
             lynx_juce_fix("an AIFF frame bigger than the reading buffer (fix 691)" "LYNX patch (fix 691, round 192d)"
                 "    if (w->sampleRate > 0 && w->numChannels > 0)|NL|        return w.release();"
                 "    if (w->sampleRate > 0 && w->numChannels > 0|NL|        && w->bytesPerFrame <= 480 * 3 * 4) // LYNX patch (fix 691, round 192d): readSamples' buffer, it would never end|NL|        return w.release();")
+            lynx_juce_fix("AIFF chunks: what the file holds (fix 692)" "LYNX patch (fix 692, round 192d): how many of the bytes"
+                "namespace AiffFileHelpers|NL|{|NL|"
+                "namespace AiffFileHelpers|NL|{|NL|    // LYNX patch (fix 692, round 192d): how many of the bytes a chunk claims the file still holds; a stream of unknown length is believed|NL|    static int lynxHeld (InputStream& input, uint32 claimed)|NL|    {|NL|        const auto total = input.getTotalLength();|NL|        const auto left = total < 0 ? (int64) claimed : jmax ((int64) 0, total - input.getPosition());|NL|        return (int) jmin (left, (int64) claimed, (int64) 0x7ffffff0);|NL|    }|NL||NL|")
+            lynx_juce_fix("AIFF INST (fix 692)" "LYNX patch (fix 692, round 192d): inst"
+                "                        inst.calloc (jmax ((size_t) length + 1, sizeof (InstChunk)), 1);|NL|                        input->read (inst, (int) length);|NL|                        inst->copyTo (metadataValuesMap);|NL|"
+                "                        const auto held = lynxHeld (*input, length); // LYNX patch (fix 692, round 192d): inst|NL|                        inst.calloc (jmax ((size_t) held + 1, sizeof (InstChunk)), 1);|NL|                        input->read (inst, held);|NL|                        inst->copyTo (metadataValuesMap);|NL|")
+            lynx_juce_fix("AIFF MARK: the chunk ends the marks (fix 692)" "LYNX patch (fix 692, round 192d): marks"
+                "                        for (uint16 i = 0; i < numCues; ++i)|NL|"
+                "                        for (uint16 i = 0; i < numCues && input->getPosition() < chunkEnd && ! input->isExhausted(); ++i) // LYNX patch (fix 692, round 192d): marks that are there|NL|")
+            lynx_juce_fix("AIFF COMT: the chunk ends the notes (fix 692)" "LYNX patch (fix 692, round 192d): notes"
+                "                        for (uint16 i = 0; i < numNotes; ++i)|NL|"
+                "                        for (uint16 i = 0; i < numNotes && input->getPosition() < chunkEnd && ! input->isExhausted(); ++i) // LYNX patch (fix 692, round 192d): notes that are there|NL|")
+            lynx_juce_fix("AIFF cate: its own bytes only (fix 692)" "LYNX patch (fix 692, round 192d): a chunk shorter"
+                "            input.readIntoMemoryBlock (mb, (ssize_t) length - 4);|NL|"
+                "            input.readIntoMemoryBlock (mb, (ssize_t) jmax ((int64) 0, (int64) length - 4)); // LYNX patch (fix 692, round 192d): a chunk shorter than 4 took the rest of the file|NL|")
+            lynx_juce_fix("AIFF cate: a tag has three letters (fix 692)" "LYNX patch (fix 692, round 192d): three letters"
+                "            while (data < dataEnd)|NL|            {|NL|                bool isGenre = false;|NL|"
+                "            while (dataEnd - data >= 3) // LYNX patch (fix 692, round 192d): three letters are looked at, two of them past the end before|NL|            {|NL|                bool isGenre = false;|NL|")
         endif()
     elseif(file MATCHES "juce_Variant.cpp$")
         # --- fix 690 (round 192d, fuzzing): a number with a fraction or an exponent that int or int64 cannot hold (6e240 in a
@@ -1798,8 +1850,8 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/containers/juce_Variant.cpp") # (fix 690)
-    lynx_patch_juce_file("${juce_dir}/modules/juce_audio_formats/codecs/juce_WavAudioFormat.cpp") # (fix 691)
-    lynx_patch_juce_file("${juce_dir}/modules/juce_audio_formats/codecs/juce_AiffAudioFormat.cpp") # (fix 691)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_audio_formats/codecs/juce_WavAudioFormat.cpp") # (fixes 691, 692)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_audio_formats/codecs/juce_AiffAudioFormat.cpp") # (fixes 691, 692)
     # (Linux / BSD / macOS: the posix ChildProcess; a Windows or zig script run leaves it alone)
     if(UNIX AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_SharedCode_posix.h") # (fix 510)
