@@ -9,7 +9,7 @@ set -uo pipefail
 if [ "${1:-}" = --selftest ]; then
     dir="$(mktemp -d)"; bad=0
     make() { printf '#!/bin/bash\n%s\n' "$2" > "$dir/$1"; chmod +x "$dir/$1"; }
-    make good 'echo a=OK > "$2"'
+    make good 'printf "a=OK\r\n" > "$2"'
     make crash 'echo a=OK > "$2"; kill -SEGV $$'       # (after its report)
     make early 'kill -KILL $$'                         # (before it)
     make red 'echo "a=ERROR x" > "$2"'
@@ -33,7 +33,7 @@ one() { # <label> <app> <number>
     local report="$OUT/$1$3.txt" log="$OUT/$1$3.log" rc said
     find "$cores" -type f -delete
     timeout 300 "$2" --qa190rbtest "$report" > "$log" 2>&1; rc=$?
-    said="$(tail -n 1 "$report" 2> /dev/null)"
+    said="$(tail -n 1 "$report" 2> /dev/null | tr -d '\r')" # (LYNX's reports end their lines as on Windows)
     echo "$1 $3: exit $rc, ${said:-no report}"
     if [ $rc = 0 ] && [[ "$said" == *=OK ]]; then rm -f "$log"; return; fi
     for c in "$cores"/core.*; do
