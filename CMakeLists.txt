@@ -746,6 +746,7 @@ if(LYNX_BUILD_APP)
         src/engine/SamplerPitch190udTest.cpp
         src/engine/TempoStretch190unTest.cpp
         src/engine/Export397Test.cpp
+        src/engine/RealtimeRates192fTest.cpp
         src/engine/Morphine399Test.cpp
         src/engine/UnicodePath190viTest.cpp
         src/engine/DeviceGuard.cpp

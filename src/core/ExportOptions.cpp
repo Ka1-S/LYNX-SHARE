@@ -57,6 +57,11 @@ const std::vector<double>& sampleRates()
     return list;
 }
 
+bool carriesRate (Format format, double rate) noexcept
+{
+    return rate <= 192000.0 || format == Format::wav || format == Format::flac || format == Format::aiff;
+}
+
 int mp3VbrKbps (int q) noexcept
 {
     // LAME 3.100's -V table (its usage text / hydrogenaudio's "LAME settings": the average bitrate of typical music)

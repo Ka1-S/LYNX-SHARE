@@ -261,6 +261,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "engine/LiveTest.h"
 #include "engine/ShortExportTest.h"
 #include "engine/Export397Test.h" // (round 190uz, issue #397)
+#include "engine/RealtimeRates192fTest.h" // (round 192f, discussion #577)
 #include "engine/Morphine399Test.h" // (round 190vd, issue #399)
 #include "engine/UnicodePath190viTest.h" // (round 190vi, issue #400)
 #include "core/SessionIds.h"
@@ -3387,6 +3388,19 @@ public:
             }
             juce::File (args[args.indexOf ("--round191kctest") + 1].unquoted()).replaceWithText (log + "round191kc=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--rates192ftest")) // --rates192ftest report.txt [folder for the files] (round 192f, #577): engine/RealtimeRates192fTest.cpp
+        {
+            const auto i = args.indexOf ("--rates192ftest");
+            const auto keep = i + 2 < args.size() && juce::File::isAbsolutePath (args[i + 2].unquoted()) ? juce::File (args[i + 2].unquoted()) : juce::File();
+            if (keep != juce::File())
+                keep.createDirectory();
+            juce::String log;
+            const auto result = lynx::realtimeRates192fSelfTest (log, keep);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "rates192f=" + result + "\n");
+            setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
             quit();
             return;
         }
@@ -15672,6 +15686,8 @@ private:
         const auto round192cResult = LYNX_SELFTEST_CHECK (round192cCheck (round192cLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
+        juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
+        const auto rates192fResult = LYNX_SELFTEST_CHECK (lynx::realtimeRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
         juce::String round193cvLog; // round 193c: #579 the video with the mix (src/Round193cvCheck.inc)
@@ -17568,6 +17584,7 @@ private:
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
                         && round193cvResult == "OK" // (round 193c, #579)
+                        && rates192fResult == "OK" // (round 192f)
                         && round191tResult == "OK" // (round 191t)
                         && round192bResult == "OK" // (round 192b)
                         && round191vResult == "OK" // (round 191v)
@@ -17730,6 +17747,7 @@ private:
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
+               << "rates192f=" << rates192fResult << (rates192fResult == "OK" ? juce::String() : " | " + rates192fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round192b=" << round192bResult << (round192bResult == "OK" ? juce::String() : " | " + round192bLog.replace ("\n", "; ")) << "\n"
                << "round193cv=" << round193cvResult << (round193cvResult == "OK" ? juce::String() : " | " + round193cvLog.replace ("\n", "; ")) << "\n"
