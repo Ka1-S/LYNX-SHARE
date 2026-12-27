@@ -517,8 +517,27 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
             mm->callFunctionOnMessageThread ([] (void* p) -> void* { (*static_cast<std::function<void()>*> (p))(); return nullptr; }, &f);
     };
 
+    // (round 192a2: once the plugins that load beside LYNX's window are there; the progress window says which one it waits for)
     juce::String started;
-    onMessageThread ([this, &started] { started = live->startRealtimeBounce (startTick); });
+    {
+        AudioEngine::BounceWait wait;
+        const auto from = juce::Time::getMillisecondCounterHiRes();
+        const juce::ScopeGuard shown { [] { AudioEngine::setRenderWaitsFor ({}); } };
+        for (;;)
+        {
+            onMessageThread ([this, &started, &wait] { started = live->startRealtimeBounce (startTick, &wait); });
+            if (started.isNotEmpty() || ! wait.loading)
+                break;
+            if (juce::Time::getMillisecondCounterHiRes() - from > 500.0)
+                AudioEngine::setRenderWaitsFor (wait.plugin);
+            if (progress && ! progress (0.0))
+            {
+                error = "cancelled";
+                return false;
+            }
+            juce::Thread::sleep (40);
+        }
+    }
     if (started.isNotEmpty())
     {
         error = started;

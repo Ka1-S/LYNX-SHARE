@@ -1436,6 +1436,13 @@ juce::String AudioEngine::renderWaitsFor()
     return w.plugin;
 }
 
+void AudioEngine::setRenderWaitsFor (const juce::String& plugin)
+{
+    auto& w = renderWait();
+    const std::scoped_lock l (w.lock);
+    w.plugin = plugin;
+}
+
 std::vector<juce::AudioPluginInstance*> AudioEngine::runningHostedPlugins() const
 {
     std::vector<juce::AudioPluginInstance*> all;
@@ -1456,11 +1463,6 @@ juce::String AudioEngine::lostPlugin (const std::vector<juce::AudioPluginInstanc
 
 bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progress)
 {
-    const auto show = [] (const juce::String& name) {
-        auto& w = renderWait();
-        const std::scoped_lock l (w.lock);
-        w.plugin = name;
-    };
     // (the progress window shows the name and has a Cancel. Without one, as in `LYNX --export`, nobody could stop the wait)
     const auto userSees = [] {
         auto& w = renderWait();
@@ -1470,7 +1472,7 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
     std::vector<juce::AudioPluginInstance*> hosted; // (the timer may publish the song again meanwhile; the instances stay)
     forEachHostedPlugin ([&hosted] (juce::AudioPluginInstance& p, bool) { hosted.push_back (&p); });
     const auto start = juce::Time::getMillisecondCounterHiRes();
-    const juce::ScopeGuard shown { [&show] { show ({}); } };
+    const juce::ScopeGuard shown { [] { setRenderWaitsFor ({}); } };
     for (auto* p : hosted)
         for (;;)
         {
@@ -1484,7 +1486,7 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
             }
             const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
             if (waited > 500.0)
-                show (p->getName());
+                setRenderWaitsFor (p->getName());
             if (progress && ! progress (0.0))
                 return false;
             juce::Thread::sleep (waited < 100.0 ? 1 : 20);
@@ -7602,8 +7604,9 @@ void AudioEngine::publishSong()
     };
     // Round 192a2: a plugin added, replaced, duplicated, reloaded or brought back by an undo step loads in its process while LYNX
     // goes on (takeLoadedPlugins). Every other build waits for its plugins as before: a project that opens, an export, a live
-    // session (its host tells the others what it plays), Remote Control (it reads the plugin back at once)
-    if (loadPluginsAside && (takeBackEdit || reloadsPlugins) && ! sessionHistory && ! anotherProject)
+    // session (its host tells the others what it plays), Remote Control (it reads the plugin back at once), a real-time export (none
+    // is taken in before its end)
+    if (loadPluginsAside && ! bouncing && (takeBackEdit || reloadsPlugins) && ! sessionHistory && ! anotherProject)
     {
         const auto keep = [this] (auto unit) {
             if (const auto* loading = lynx::loadingUnit (unit.get()))
@@ -12259,7 +12262,7 @@ void AudioEngine::applyHardwareInsertPings()
 
 // --- real-time bounce (round 165c) ----------------------------------------------------------------------------------
 
-juce::String AudioEngine::startRealtimeBounce (double startTick)
+juce::String AudioEngine::startRealtimeBounce (double startTick, BounceWait* wait)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr || transport.sampleRate.load() <= 0.0)
@@ -12270,6 +12273,24 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
         return tr ("A latency ping is running");
     if (bouncing)
         return tr ("A real-time bounce is already running");
+    if (wait != nullptr) // (round 192a2)
+    {
+        takeLoadedPlugins();
+        for (const auto& load : wait->loads)
+            if (load->failed())
+                return tr ("{0} did not get ready, so the export was stopped.", { load->name });
+        wait->loading = false;
+        for (const auto& where : loadingPlugins())
+            if (const auto load = loadingPlugin (where))
+            {
+                if (std::find (wait->loads.begin(), wait->loads.end(), load) == wait->loads.end())
+                    wait->loads.push_back (load);
+                if (! std::exchange (wait->loading, true))
+                    wait->plugin = load->name;
+            }
+        if (wait->loading)
+            return {};
+    }
 
     // Round 192a: the song may be playing. A block that began before the stop still plays its part, and the recording
     // opened below took it as its first frames: a piece of what played before at the file's start, and everything after

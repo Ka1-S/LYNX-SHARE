@@ -1484,7 +1484,15 @@ public:
     // The song plays through the audio device from `startTick` (song mode; past its end and through the loop region,
     // without starting over) while the Master's output is recorded: hardware inserts send to and return from their gear
     // as they do while playing. Message thread; returns an error (empty: started).
-    juce::String startRealtimeBounce (double startTick);
+    // Round 192a2: with `wait` it starts only once no plugin loads any more (the file would miss it: none is taken in while the song
+    // is recorded). Until then nothing is started, wait->loading is true, wait->plugin names one, and the caller asks again with the same `wait`.
+    struct BounceWait
+    {
+        std::vector<std::shared_ptr<const PluginLoad>> loads; // (all it has waited for: one that failed is an error)
+        juce::String plugin;
+        bool loading = false; // (false, and no error: it plays)
+    };
+    juce::String startRealtimeBounce (double startTick, BounceWait* wait = nullptr);
     // What the Master played since the last call, from the first sample the song played (one consumer thread).
     int pullRealtimeBounce (std::vector<float>& left, std::vector<float>& right) { return meters.bounceTap.pull (left, right); }
     bool isBouncing() const noexcept { return bouncing; }
@@ -1584,6 +1592,7 @@ public:
     // Round 192a: the plugin an offline render waits for now (it is being set up in its own process), for the progress window
     // (any thread; empty: none, or for less than half a second so far)
     static juce::String renderWaitsFor();
+    static void setRenderWaitsFor (const juce::String& plugin); // (any thread)
     float renderOffline (double seconds, double sampleRate, juce::AudioFormatWriter* output = nullptr)
     {
         RenderOptions o;

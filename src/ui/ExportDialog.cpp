@@ -181,11 +181,14 @@ public:
                           + std::to_string (job->livePlugins()) + " playing plugin(s) lent");
         // round 190zc (C-exportDialog a849c6, FL's render window shows where the song is): the position in the song, its
         // length and an estimate of the time left under the bar, four times a second
-        const auto started = juce::Time::getMillisecondCounterHiRes();
+        auto started = juce::Time::getMillisecondCounterHiRes();
         auto shown = 0.0;
-        ok = job->run ([this, started, &shown] (double p) {
+        ok = job->run ([this, &started, &shown] (double p) {
             setProgress (p);
-            if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - shown >= 250.0)
+            const auto now = juce::Time::getMillisecondCounterHiRes();
+            if (p <= 0.0) // (round 192a2: the wait for a plugin is not part of the pace)
+                started = now;
+            if (now - shown >= 250.0)
             {
                 shown = now;
                 setStatusMessage (exportstatus::orWaiting (exportstatus::text (p, job->getMusicSeconds(), (now - started) / 1000.0)));
