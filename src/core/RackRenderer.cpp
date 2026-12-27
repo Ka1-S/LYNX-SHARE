@@ -7443,7 +7443,10 @@ void RackRenderer::process (const RackState* state,
                 auto& instrument = *state->instruments[(std::size_t) clip.channel];
                 if (instrument.clipKeySounding (audioClipKey (i)) != 1)
                     continue;
-                if (const auto j = clipops::seamlessContinuation (playlist, i); j >= 0 && (double) playlist[(std::size_t) j].start <= startTick
+                auto j = clipops::seamlessContinuation (playlist, i);
+                if (j < 0)
+                    j = clipops::alignedContinuation (playlist, i, startTick); // (round 192e: a piece Split at silence left)
+                if (j >= 0 && (double) playlist[(std::size_t) j].start <= startTick
                     && startTick < (double) playlist[(std::size_t) j].end() && instrument.clipKeySounding (audioClipKey ((std::size_t) j)) == 0)
                     instrument.handOverClipKey (audioClipKey (i), audioClipKey ((std::size_t) j));
             }

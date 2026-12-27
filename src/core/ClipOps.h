@@ -981,6 +981,40 @@ inline int seamlessContinuation (const std::vector<Clip>& playlist, std::size_t 
     return -1;
 }
 
+// Round 192e (#493): the clip that reads the same file at the same time as Playlist clip `index` and holds tick `at`, all else
+// as it was: a piece of it that Split at silence left (core/StripSilence.h), with no fade or crossfade where it starts.
+// A voice that sounds `index`, cut short behind the song position, goes on as that clip's: the same samples at the same
+// time, not a second voice of the same place started while the first one's end still sounds. Else −1.
+inline int alignedContinuation (const std::vector<Clip>& playlist, std::size_t index, double at) noexcept
+{
+    if (index >= playlist.size())
+        return -1;
+    const auto& a = playlist[index];
+    if (a.kind != ClipKind::audio || a.reversed)
+        return -1;
+    for (std::size_t j = 0; j < playlist.size(); ++j)
+    {
+        const auto& b = playlist[j];
+        if (j == index || b.kind != ClipKind::audio || b.channel != a.channel || ! ((double) b.start <= at && at < (double) b.end())
+            || b.start - b.offset != a.start - a.offset || b.fadeIn > 0 || b.crossfadeIn > 0)
+            continue;
+        auto same = b; // (everything but where it starts and ends, and its fades there)
+        same.start = a.start;
+        same.offset = a.offset;
+        same.length = a.length;
+        same.fadeIn = a.fadeIn;
+        same.fadeOut = a.fadeOut;
+        same.fadeInTension = a.fadeInTension;
+        same.fadeOutTension = a.fadeOutTension;
+        same.crossfadeIn = a.crossfadeIn;
+        same.crossfadeOut = a.crossfadeOut;
+        same.uid = a.uid;
+        if (same == a)
+            return (int) j;
+    }
+    return -1;
+}
+
 inline void setDeclickChoice (Clip& c, int side, int choice) noexcept
 {
     const auto shift = side == 0 ? 2u : 14u;
