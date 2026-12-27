@@ -151,7 +151,8 @@
             crashguard::endSession();
             check ("... and are gone after a clean end", ! steps.existsAsFile());
             // a disk that does not answer: opening a pipe waits until somebody reads it, here a thread, 1.5 s later
-            const auto pipe = platform::settingsFile ("session-192b.pipe").getFullPathName().toStdString();
+            const auto slowSteps = platform::settingsFile ("session-192b-slow.txt").getFullPathName().toStdString();
+            const auto pipe = slowSteps + ".new"; // (where the writer opens its file)
             if (::mkfifo (pipe.c_str(), 0600) == 0)
             {
                 std::thread reader ([pipe] {
@@ -164,7 +165,7 @@
                     }
                 });
                 const auto start = juce::Time::getMillisecondCounterHiRes();
-                crashguard::beginSession (pipe, "LYNX session\n");
+                crashguard::beginSession (slowSteps, "LYNX session\n");
                 auto ms = juce::Time::getMillisecondCounterHiRes() - start;
                 for (int i = 0; i < 30 && ms < 500.0; ++i) // (thirty more while the same write waits)
                 {
