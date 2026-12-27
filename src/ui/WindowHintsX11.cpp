@@ -72,6 +72,36 @@ bool readFrame (::Display* d, ::Window w, long (&extents)[4])
     }
     return true;
 }
+// how far below the top of its window manager's window `w` lies: at least its title bar, where it is drawn. A window manager
+// that never puts windows into one of its own: no answer, a large number. One that did (Muffin takes a window out of it when
+// devilspie2 takes the title bar away, and goes on telling 37 px): 0
+int insideFrame (::Display* d, ::Window w)
+{
+    static bool framesSeen = false;
+    auto* x = juce::X11Symbols::getInstance();
+    auto outer = w;
+    for (int depth = 0; depth < 8; ++depth)
+    {
+        ::Window root = 0, parent = 0, *children = nullptr;
+        unsigned int count = 0;
+        const auto known = x->xQueryTree (d, outer, &root, &parent, &children, &count) != 0;
+        if (children != nullptr)
+            x->xFree (children);
+        if (! known || parent == 0)
+            return 0x7fffffff;
+        if (parent == root)
+            break;
+        outer = parent;
+    }
+    if (outer == w)
+        return framesSeen ? 0 : 0x7fffffff;
+    framesSeen = true;
+    int left = 0, top = 0;
+    ::Window child = 0;
+    if (x->xTranslateCoordinates (d, w, outer, 0, 0, &left, &top, &child) == 0)
+        return 0x7fffffff;
+    return top;
+}
 } // namespace
 
 bool available()
@@ -126,6 +156,9 @@ std::optional<juce::BorderSize<int>> frameOf (void* window, bool shown)
     long extents[4] {}; // left, right, top, bottom
     if (! readFrame (d, idOf (window), extents))
         return std::nullopt;
+    // (issue #582: Muffin goes on telling 37 px once devilspie2 has taken the title bar away)
+    if (shown && extents[2] > 0 && insideFrame (d, idOf (window)) < extents[2])
+        return juce::BorderSize<int>();
     return juce::BorderSize<int> ((int) extents[2], (int) extents[0], (int) extents[3], (int) extents[1]);
 }
 
@@ -141,6 +174,17 @@ void moveBy (void* window, int dy)
         return;
     x->xMoveResizeWindow (d, idOf (window), a.x, a.y + dy, (unsigned int) a.width, (unsigned int) a.height);
     x->xSync (d, False);
+}
+
+void setTitleBar (void* window, bool shown)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    const auto property = atom (d, "_MOTIF_WM_HINTS");
+    const long hints[5] { 2, 0, shown ? 1 : 2, 0, 0 }; // flags: decorations; decorations: all, or the border
+    juce::X11Symbols::getInstance()->xChangeProperty (d, idOf (window), property, property, 32, PropModeReplace, (const unsigned char*) hints, 5);
 }
 
 void withdraw (void* window)

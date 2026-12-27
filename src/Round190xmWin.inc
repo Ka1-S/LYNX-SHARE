@@ -113,6 +113,44 @@
         // #487: a window moved by the user comes back there, however often it is closed and opened; one that 0.1.35.1 let sink
         // off the screen comes back on it, and stays
         // (a window manager may keep a window above its panel: a sunk one has to be on the screen, not at the pixel asked for)
+        // #582: a window at rest for more than 3 s, without and with its title bar. JUCE has thrown its picture away by then: the
+        // next paint leaves it where it is, and a size LYNX gives it (another page, a zoom, a plugin's own wish) arrives
+        const auto rests = [&] (const juce::String& what, juce::Component& window) {
+            Xm190Kit::settle (700);
+            const auto sized = [&] (int more) {
+                window.setSize (more != 0 ? window.getWidth() + more : window.getWidth(), window.getHeight() + more);
+                Xm190Kit::settle (900);
+                return window.getBounds();
+            };
+            const auto usual = window.getBounds();
+            const auto large = sized (30); // (what comes of the wish while nothing rests: the measure for the ones below)
+            kit.check (what + ": a new size arrives (#582)", large.getWidth() > usual.getWidth() || large.getHeight() > usual.getHeight(), rect (large) + ", was " + rect (usual));
+            for (const auto shown : { false, true })
+            {
+                const auto tag = what + ", title bar " + (shown ? "given back" : "taken away") + ", ";
+                windowhints::setTitleBarForTest (window, shown);
+                Xm190Kit::settle (600);
+                window.setSize (usual.getWidth(), usual.getHeight());
+                Xm190Kit::settle (900);
+                const auto at = window.getScreenPosition();
+                auto made = windowhints::picturesMadeForTest (window);
+                Xm190Kit::settle (3700);
+                window.repaint();
+                Xm190Kit::settle (700);
+                kit.check (tag + "painted after a rest: it stays (#582)", window.getScreenPosition() == at && window.getWidth() == usual.getWidth() && window.getHeight() == usual.getHeight(),
+                           rect (window.getScreenBounds()) + ", was at " + at.toString() + " with " + rect (usual));
+                Xm190Kit::settle (3700);
+                window.setSize (usual.getWidth() + 30, usual.getHeight() + 30);
+                Xm190Kit::settle (900);
+                kit.check (tag + "a new size after a rest: it arrives, the corner stays (#582)",
+                           window.getScreenPosition() == at && window.getWidth() == large.getWidth() && window.getHeight() == large.getHeight(),
+                           rect (window.getScreenBounds()) + ", was at " + at.toString() + ", wanted " + rect (large));
+                made = windowhints::picturesMadeForTest (window) - made;
+                kit.check (tag + "it did rest: its picture was made anew (#582)", made >= 1, juce::String (made) + " times");
+                window.setSize (usual.getWidth(), usual.getHeight());
+                Xm190Kit::settle (400);
+            }
+        };
         const auto comesBack = [&] (const juce::String& what, const juce::String& key, const std::function<void()>& openIt) {
             juce::DocumentWindow* window = nullptr;
             juce::Rectangle<int> size; // (as it is opened: at 200 % Dragonfly asks for half of it for a moment, once its editor is there)
@@ -262,6 +300,26 @@
                 hints ("channel window", *channel, false);
                 kit.check ("channel window: the size it asked for (#581)", channel->getWidth() == asked.getWidth() && channel->getHeight() == asked.getHeight() && asked.getHeight() > 100,
                            rect (channel->getBounds()) + ", asked " + rect (asked));
+                // #582: its title bar taken away from outside (a Cinnamon extension), then given back: a new size of LYNX's own
+                // (what a click on Plugin, Envelope or Misc makes) leaves its top left corner where it is
+                channel->setTopLeftPosition (300, 320);
+                Xm190Kit::settle (1300);
+                for (const auto shown : { false, true })
+                {
+                    windowhints::setTitleBarForTest (*channel, shown);
+                    Xm190Kit::settle (500);
+                    const auto at = channel->getScreenPosition();
+                    const auto size = channel->getBounds();
+                    for (int i = 0; i < 10; ++i)
+                    {
+                        channel->setSize (size.getWidth() + (i % 2 == 0 ? 30 : 0), size.getHeight() + (i % 2 == 0 ? 20 : 0));
+                        Xm190Kit::settle (80);
+                    }
+                    kit.check (juce::String ("channel window, title bar ") + (shown ? "given back" : "taken away") + ": ten new sizes leave it where it is (#582)",
+                               channel->getScreenPosition() == at && channel->getBounds() == size,
+                               rect (channel->getScreenBounds()) + ", was at " + at.toString() + " with " + rect (size));
+                }
+                rests ("channel window", *channel);
                 channel->closeButtonPressed();
                 Xm190Kit::settle (150);
             }
@@ -281,17 +339,33 @@
             {
                 auto& host = engine.getPluginHost();
                 host.addPluginFile (juce::File (path));
-                juce::String error ("not found in " + path), name;
-                std::shared_ptr<juce::AudioPluginInstance> real;
+                juce::String error ("not found in " + path), separateError, name;
+                std::shared_ptr<juce::AudioPluginInstance> real, apart; // (in LYNX's process, in one of its own)
                 for (const auto& type : host.getKnownPlugins().getTypes())
                     if (real == nullptr && juce::File (type.fileOrIdentifier).getFileName() == juce::File (path).getFileName())
                     {
                         real = std::shared_ptr<juce::AudioPluginInstance> (createRightInstance (host.getFormats(), type, 48000.0, 512, error).release());
+                        apart = std::shared_ptr<juce::AudioPluginInstance> (createSandboxedPlugin (type, 48000.0, 512, {}, separateError).release());
                         name = type.name;
                     }
                 kit.check ("hosted plugin: it loaded", real != nullptr, error);
                 if (real != nullptr)
                     comesBack ("hosted plugin's window", windowplaces::slotKey (1, 4), [&] { PluginWindows::open (real, *real, name, inSlot (4)); });
+                kit.check ("hosted plugin: it loaded in a process of its own", apart != nullptr, separateError);
+                for (const auto& [plugin, slot] : { std::pair (real, 5), std::pair (apart, 6) })
+                    if (plugin != nullptr)
+                    {
+                        PluginWindows::closeAll();
+                        Xm190Kit::settle (300);
+                        const auto before = onDesktop();
+                        PluginWindows::open (plugin, *plugin, name, inSlot (slot));
+                        Xm190Kit::settle (3000); // (its editor comes from the other process)
+                        const auto what = juce::String ("hosted plugin's window, ") + (slot == 6 ? "a process of its own" : "LYNX's process");
+                        if (auto* window = newWindow (before))
+                            rests (what, *window);
+                        else
+                            kit.check (what + ": it opened", false);
+                    }
                 PluginWindows::closeAll();
                 Xm190Kit::settle (200);
             }

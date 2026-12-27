@@ -115,5 +115,9 @@ struct PutRight
 std::optional<PutRight> putRightForTest();
 // (check, #487) moves the native window behind LYNX's back, as a window manager does that hands a closed window back
 void moveNativeForTest (juce::Component& window, int dy);
+// (checks, #582) the title bar taken away or given back from outside, as the Cinnamon extension "Cinnamon Maximus" does
+void setTitleBarForTest (juce::Component& window, bool shown);
+// (check, #582) how often the window got a new picture: JUCE drops it after 3 s without a paint. 0 elsewhere.
+int picturesMadeForTest (juce::Component& window);
 std::vector<MapSeen> stopMapSpyForTest();
 } // namespace lynx::windowhints
