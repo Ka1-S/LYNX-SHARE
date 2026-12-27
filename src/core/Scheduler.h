@@ -21,6 +21,9 @@ namespace clipfollow
 {
 // Issue #493 (round 190xm, core/ClipFollow.h): the key a voice of a Playlist clip that is gone takes (no clip has it)
 constexpr int goneKey (int previousIndex) noexcept { return audioClipKeyBase + 1000000 + (previousIndex % 1000000); }
+// Match::to of a clip that is gone, and of one that is still there but starts at another place (round 192e): that one's voice
+// ends as at a jump of the play head (3 ms). A clip's end takes longer: under the new voice it reached 1.7 times one voice.
+constexpr std::int32_t gone = -1, elsewhere = -2;
 } // namespace clipfollow
 
 constexpr float noOffLength = -2.0f; // NoteEvent::lengthTicks of a note that gets no "off" (round 190tc)

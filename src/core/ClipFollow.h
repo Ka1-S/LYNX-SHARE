@@ -47,7 +47,7 @@ inline std::atomic<bool>& enabled() noexcept
 
 struct Match
 {
-    std::vector<std::int32_t> to; // [previous index] the clip's index now, −1 = gone (or not an audio clip)
+    std::vector<std::int32_t> to; // [previous index] the clip's index now, `gone` (or not an audio clip), `elsewhere`
     bool moved = false;           // some audio clip's index or length changed, or one is gone
     // A drag moves its clips on every mouse move. While the button is down an existing clip keeps its voice (found by its
     // uid) instead of ending and starting it again at every step; after the release the normal match runs once more and
@@ -206,10 +206,14 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                     m.behind.push_back ({ before[o].uid, voiceStart (before[o]) });
                 else // the drag is over: this voice ends, the clip goes on from its own place
                 {
-                    m.to[o] = -1;
+                    m.to[o] = elsewhere;
                     m.moved = true;
                 }
             }
+    if (someLost)
+        for (std::size_t o = 0; o < before.size(); ++o)
+            if (m.to[o] == gone && uniqueUid (before[o]))
+                m.to[o] = elsewhere;
     for (std::size_t o = 0; o < before.size() && ! m.moved; ++o)
         if (before[o].kind == ClipKind::audio)
             m.moved = m.to[o] != (std::int32_t) o || now[(std::size_t) m.to[o]].length != before[o].length;
