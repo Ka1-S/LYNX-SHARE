@@ -287,8 +287,15 @@
             exportopts::Options o;
             o.sampleRate = 384000.0;
             together ("C a mix at 384 kHz", make ("rate-384", s, o), { 1, 2, 4 }, 6.0);
-            const auto report = run ("-hide_banner -nostdin -i " + quoted ("rate-384.wav") + " -i " + quoted ("rate-384-made.mp4"));
-            check ("C the mix has 384 kHz, the video's sound 96", report.contains ("384000 Hz") && report.contains ("96000 Hz"), report.fromFirstOccurrenceOf ("Input #0", true, false).substring (0, 900).replace ("\n", " "));
+            // (the sound's rate as ffmpeg reports it: "Audio: aac (LC) (mp4a / 0x6134706D), 96000 Hz, ...")
+            const auto rateOf = [&] (const char* name) {
+                juce::ChildProcess p;
+                if (! p.start (juce::StringArray { ffmpeg.getFullPathName(), "-hide_banner", "-nostdin", "-i", folder.getChildFile (name).getFullPathName() }, juce::ChildProcess::wantStdErr))
+                    return 0;
+                return p.readAllProcessOutput().fromFirstOccurrenceOf ("Audio: ", false, false).upToFirstOccurrenceOf (" Hz", false, false).fromLastOccurrenceOf (" ", false, false).getIntValue();
+            };
+            const auto mixed = rateOf ("rate-384.wav"), made = rateOf ("rate-384-made.mp4");
+            check ("C the mix has 384 kHz, the video's sound 96", mixed == 384000 && made == 96000, juce::String (mixed) + " and " + juce::String (made) + " Hz");
         }
         check ("C nothing unfinished is left", folder.findChildFiles (juce::File::findFilesAndDirectories, true, "*unfinished*").isEmpty());
         {
