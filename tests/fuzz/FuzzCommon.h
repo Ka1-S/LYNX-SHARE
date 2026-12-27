@@ -57,10 +57,12 @@ inline bool isSampler (const std::string& plugin)
 // Keeps a harness away from the user's FL Studio, settings and profile (the readers fall back to their built-in data).
 inline void isolate()
 {
+#ifndef _WIN32 // (the fuzzers are Clang on Linux; the core suite takes this header's readers on Windows too)
     ::setenv ("LYNX_NO_FL", "1", 1);
     ::setenv ("LYNX_TEST_MODE", "1", 1);
     ::setenv ("HOME", "/nonexistent-fuzz-home", 1);
     ::setenv ("XDG_CONFIG_HOME", "/nonexistent-fuzz-home/.config", 1);
+#endif
 }
 } // namespace lynx::fuzz
 

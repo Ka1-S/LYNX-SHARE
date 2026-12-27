@@ -18666,3 +18666,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues191zTests.inc" // round 191z (issues #539 Sytrus / Ogun / Autogun noise, #540 FL note fine pitch)
 #include "Reuse191oTests.inc" // round 191o: a project opened over another plays its own engine revision (RackState::build)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
+#include "DamagedFiles192dTests.inc" // round 192d: a damaged file for each repair of the readers

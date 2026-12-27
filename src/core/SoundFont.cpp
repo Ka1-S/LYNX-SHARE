@@ -1,6 +1,7 @@
 // LYNX Soundfont: parameters, categories, the background font library and the voice engine (round 158). See
 // core/SoundFont.h and docs/analise/REA_rodada158.md.
 
+#include "core/StateWords.h"
 #include "core/SoundFont.h"
 #include "core/Utf8Path.h"
 #include "core/HostSlide.h"
@@ -418,8 +419,8 @@ std::vector<float> paramsFromFl (const FlPlayerState& fl, const std::vector<Pres
     p[pChorusOverride] = fl.chorusLevel ? 1.0f : 0.0f;
     p[pReverbBuiltIn] = fl.reverbBuiltIn ? 1.0f : 0.0f;
     p[pChorusBuiltIn] = fl.chorusBuiltIn ? 1.0f : 0.0f;
-    p[pReverbTrack] = (float) std::clamp (fl.reverbTarget >= 0 ? fl.reverbTarget + 1 : -1, -1, 125);
-    p[pChorusTrack] = (float) std::clamp (fl.chorusTarget >= 0 ? fl.chorusTarget + 1 : -1, -1, 125);
+    p[pReverbTrack] = (float) std::clamp (fl.reverbTarget >= 0 ? plusWithin (fl.reverbTarget, 1) : -1, -1, 125);
+    p[pChorusTrack] = (float) std::clamp (fl.chorusTarget >= 0 ? plusWithin (fl.chorusTarget, 1) : -1, -1, 125);
     // envelope / LFO / cut-off overrides (FL's minimum = the preset's: 0 here), FL's units → LYNX's knob curves
     for (int k = 4; k <= 12; ++k)
         if (const auto mapped = paramFromFl (k, v[(std::size_t) k]))
