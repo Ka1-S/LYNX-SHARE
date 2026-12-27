@@ -2863,10 +2863,42 @@ juce::Rectangle<int> CustomizePanel::listArea() const
     return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (130);
 }
 
+// Round 193b: this text had two lines and no more; with Windows' font its end was cut in nl, de, pl and pt-BR ("...")
+static juce::String pinNoteText()
+{
+    return tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them.");
+}
+void CustomizePanel::layoutPinNote (float stretch)
+{
+    pinNoteColour = theme::colour::textSecondary;
+    juce::AttributedString text;
+    text.setJustification (juce::Justification::topLeft);
+    text.setWordWrap (juce::AttributedString::byWord);
+    text.append (pinNoteText(), theme::font (theme::type::small, true).withHorizontalScale (stretch), pinNoteColour);
+    pinNote = {};
+    pinNoteWidth = pageArea().getWidth();
+    pinNote.createLayout (text, (float) juce::jmax (100, pinNoteWidth));
+}
+int CustomizePanel::pinNoteHeight() const { return juce::jmax (36, (int) std::ceil (pinNote.getHeight())); }
+CustomizePanel::PinNote CustomizePanel::pinNoteForCheck (float stretch)
+{
+    layoutPinNote (stretch);
+    resized();
+    PinNote n;
+    int drawn = 0;
+    for (const auto& line : pinNote)
+        for (const auto* run : line.runs)
+            drawn += run->glyphs.size();
+    n.lines = pinNote.getNumLines();
+    n.bottom = pageArea().getY() + (int) std::ceil (pinNote.getHeight());
+    n.next = pinPlaceBox.getY();
+    n.whole = drawn >= pinNoteText().removeCharacters (" ").length() && pinNote.getHeight() > 0.0f;
+    return n;
+}
 juce::Rectangle<int> CustomizePanel::pinListArea() const
 {
     // issue #460 (round 190wc): every row the page has room for (it was 12 at most, with more room below), whole rows
-    auto r = pageArea().withTrimmedTop (40 + 30 + 24);
+    auto r = pageArea().withTrimmedTop (pinNoteHeight() + 4 + 30 + 24);
     return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (130);
 }
 
@@ -3073,8 +3105,10 @@ void CustomizePanel::resized()
         resetButton.setBounds (bottom.removeFromTop (28).removeFromLeft (180));
     }
     // Pinned actions
+    if (pinNote.getNumLines() == 0 || pinNoteWidth != page.getWidth())
+        layoutPinNote();
     {
-        auto r = page.withTrimmedTop (40);
+        auto r = page.withTrimmedTop (pinNoteHeight() + 4);
         auto row = r.removeFromTop (30).reduced (0, 2);
         row.removeFromLeft (130);
         pinPlaceBox.setBounds (row.withWidth (juce::jmin (row.getWidth(), 340)));
@@ -3148,9 +3182,11 @@ void CustomizePanel::paint (juce::Graphics& g)
     }
     else if (tab == 1)
     {
-        g.drawFittedText (tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them."),
-                          page.withHeight (36), juce::Justification::topLeft, 2, 1.0f);
-        g.drawText (tr ("Show them"), page.withTrimmedTop (40).withHeight (30), juce::Justification::centredLeft);
+        if (pinNoteColour != colour::textSecondary) // (another theme)
+            layoutPinNote();
+        pinNote.draw (g, page.withHeight (pinNoteHeight()).toFloat());
+        g.setColour (colour::textSecondary);
+        g.drawText (tr ("Show them"), page.withTrimmedTop (pinNoteHeight() + 4).withHeight (30), juce::Justification::centredLeft);
         auto list = pinListArea();
         g.setColour (colour::bg1);
         g.fillRoundedRectangle (list.toFloat(), radius::md);

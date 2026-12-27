@@ -79,7 +79,7 @@ private:
     // quieter than asked, so what is missing is offered as a trim of the level the next Match applies.
     double trimDb = 0.0, appliedTrimDb = 0.0, resultOffDb = 0.0;
     refmatch::Suggestion suggestion;
-    juce::Label title, status, fileLabel, amountLabel, note;
+    juce::Label status, fileLabel, amountLabel, note;
     juce::Label statHead[4], statName[4], statCell[4][3];
     juce::TextButton chooseButton, measureButton, matchButton, checkButton, hearWithout, removeButton, masterButton;
     juce::ToggleButton loudnessToggle;

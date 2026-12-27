@@ -301,6 +301,7 @@ struct DialogTextFocus final : juce::FocusChangeListener
         if (props.contains (done)) // only the dialog's first focus: Tab and clicks move it freely afterwards
             return;
         props.set (done, true);
+        windowhints::checkFrame (*dialog, 0); // (issue #562: JUCE's own message boxes; LYNX's dialogs have looked already)
         if (dynamic_cast<juce::TextEditor*> (focused) != nullptr)
             return;
         if (auto* field = firstTextField (*dialog))

@@ -801,6 +801,14 @@ public:
     int pinsScrolled() const noexcept { return pinScroll; }
     int pinRowsShown() const;
     void selectPin (int index); // (and scrolls it into view)
+    // (checks, round 193b) the explanation with letters `stretch` times as wide, laid out again: the end of its text and the top of
+    // the row under it, and whether every letter is there
+    struct PinNote
+    {
+        int bottom = 0, next = 0, lines = 0;
+        bool whole = false;
+    };
+    PinNote pinNoteForCheck (float stretch);
     int currentTab() const noexcept { return tab; }
     void refresh(); // the toolbar changed elsewhere (its menu, the edit mode)
 
@@ -818,6 +826,12 @@ private:
     void refreshHeader();
     juce::Rectangle<int> listArea() const;
     juce::Rectangle<int> pinListArea() const;
+    // (round 193b) the Pinned actions page's explanation, laid out in as many lines as it needs; what is under it moves down
+    void layoutPinNote (float stretch = 1.0f);
+    int pinNoteHeight() const;
+    juce::TextLayout pinNote;
+    juce::Colour pinNoteColour;
+    int pinNoteWidth = 0; // the page's, when it was laid out
     juce::String pinKeysOf (const std::string& id); // (round 190xm, #425: Host::pinKeys, kept per pin)
     std::vector<std::pair<std::string, juce::String>> pinKeyCache;
     std::vector<std::pair<std::string, juce::String>> pinPlaceCache; // (round 190zc-W)

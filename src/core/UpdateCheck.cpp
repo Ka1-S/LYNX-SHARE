@@ -1,4 +1,5 @@
 #include "core/UpdateCheck.h"
+#include "core/AppImageSwap.h"
 
 #include "core/Minisign.h"
 
@@ -1314,7 +1315,8 @@ InstallingNote parseInstalling (const std::string& text)
 
 std::string formatAppImageNote (const AppImageNote& note)
 {
-    return "version=" + note.version + "\nfrom=" + note.from + "\nrollback=" + std::string (note.rollback ? "1" : "0") + "\nold=" + note.oldCopy + "\n";
+    return "version=" + note.version + "\nfrom=" + note.from + "\nrollback=" + std::string (note.rollback ? "1" : "0") + "\nold=" + note.oldCopy
+           + (note.inPlace ? "\ninplace=1\n" : "\n");
 }
 
 AppImageNote parseAppImageNote (const std::string& text)
@@ -1337,6 +1339,8 @@ AppImageNote parseAppImageNote (const std::string& text)
             note.from = trim (value);
         else if (key == "rollback")
             note.rollback = trim (value) == "1";
+        else if (key == "inplace")
+            note.inPlace = trim (value) == "1";
         else if (key == "old")
             note.oldCopy = value; // (a path: its spaces are kept)
     }
@@ -1355,13 +1359,11 @@ AppImageNoteUse appImageNoteUse (const AppImageNote& note, const Version& runnin
     return AppImageNoteUse::drop;
 }
 
-std::string appImageOldCopy (bool byTool, const std::string& current, const std::string& downloaded)
+std::string appImageOldCopy (bool inPlace, const std::string& current, const std::string& placed)
 {
-    if (current.empty())
-        return {};
-    if (byTool)
-        return current + ".zs-old";
-    return downloaded == current ? std::string() : current;
+    if (inPlace)
+        return appImageKept (current);
+    return placed == current ? std::string() : current;
 }
 
 bool cacheFresh (std::int64_t lastCheckMs, std::int64_t nowMs)

@@ -169,8 +169,9 @@ public:
         }
         instrumentsTitle.setText (tr ("Instruments: new channel"), juce::dontSendNotification);
         effectsTitle.setText (targets.effectsTitle.isNotEmpty() ? targets.effectsTitle : tr ("Effects: into the selected insert"), juce::dontSendNotification);
-        hint.setText (targets.effectsOnly ? tr ("Enter adds the highlighted effect, Up/Down move, Esc closes")
-                                          : tr ("Enter adds the highlighted item, Up/Down move, Tab switches lists, Esc closes"),
+        hint.setText (targets.replaces      ? tr ("Enter replaces it with the highlighted effect, Up/Down move, Esc closes")
+                      : targets.effectsOnly ? tr ("Enter adds the highlighted effect, Up/Down move, Esc closes")
+                                            : tr ("Enter adds the highlighted item, Up/Down move, Tab switches lists, Esc closes"),
                       juce::dontSendNotification);
         instrumentsTitle.setVisible (! targets.effectsOnly);
         hint.setFont (theme::font (theme::type::caption));

@@ -4,6 +4,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h> // (USPosition, USSize)
 
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <dlfcn.h>
@@ -791,4 +792,55 @@ bool windowManagerRunning (void* display)
         freeData (data);
     return found;
 }
+
+struct ScreenWatch::Impl
+{
+    std::atomic<bool> running { true };
+    std::atomic<long> last { -2 };
+    std::atomic<int> count { 0 };
+    std::vector<Look> seen;
+    std::thread thread;
+};
+
+ScreenWatch::ScreenWatch (int x, int y, int w, int h) : impl (std::make_unique<Impl>())
+{
+    impl->thread = std::thread ([this, x, y, w, h] {
+        auto* open = x11Function<decltype (&::XOpenDisplay)> ("XOpenDisplay");
+        auto* close = x11Function<decltype (&::XCloseDisplay)> ("XCloseDisplay");
+        auto* rootOf = x11Function<decltype (&::XDefaultRootWindow)> ("XDefaultRootWindow");
+        auto* getImage = x11Function<decltype (&::XGetImage)> ("XGetImage");
+        auto* d = open != nullptr && close != nullptr && rootOf != nullptr && getImage != nullptr ? open (nullptr) : nullptr;
+        if (d == nullptr)
+            return;
+        const auto start = std::chrono::steady_clock::now();
+        while (impl->running)
+        {
+            if (auto* image = getImage (d, rootOf (d), x, y, (unsigned int) w, (unsigned int) h, AllPlanes, ZPixmap))
+            {
+                auto colour = (long) (image->f.get_pixel (image, 0, 0) & 0xffffff);
+                for (int row = 0; row < h && colour >= 0; ++row)
+                    for (int column = 0; column < w && colour >= 0; ++column)
+                        if ((long) (image->f.get_pixel (image, column, row) & 0xffffff) != colour)
+                            colour = -1;
+                image->f.destroy_image (image);
+                if (impl->seen.empty() || impl->seen.back().colour != colour)
+                    impl->seen.push_back ({ std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - start).count(), colour });
+                impl->last = colour;
+                ++impl->count;
+            }
+            std::this_thread::sleep_for (std::chrono::microseconds (100));
+        }
+        close (d);
+    });
+}
+ScreenWatch::~ScreenWatch() { stop(); }
+std::vector<ScreenWatch::Look> ScreenWatch::stop()
+{
+    impl->running = false;
+    if (impl->thread.joinable())
+        impl->thread.join();
+    return impl->seen;
+}
+int ScreenWatch::looks() const { return impl->count; }
+long ScreenWatch::now() const { return impl->last; }
 } // namespace lynx::xdndtest

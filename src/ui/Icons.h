@@ -129,6 +129,7 @@ public:
     // Whether the button is a switch (its hover previews the "on" look) or acts once. By default a switch is a button that
     // toggles on click, sits in a radio group or was given its own "on" colours.
     void setToggleLook (bool isSwitch);
+    bool isSwitchForCheck() const { return actsAsSwitch(); } // (round 193b)
     int getIdealWidth (int height) const;
     // issue #416 (round 190vm): the whole-pixel box the text is drawn in: it starts where the text starts (rounded) and
     // reaches its right end (never a fraction of a pixel short, which made drawFittedText cut "Song" to "So...")

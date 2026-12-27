@@ -18,9 +18,6 @@ class HistoryPanel final : public juce::Component,
 public:
     explicit HistoryPanel (AudioEngine& e) : engine (e)
     {
-        title.setText (tr ("Undo history"), juce::dontSendNotification);
-        title.setFont (theme::font (theme::type::title, true));
-        addAndMakeVisible (title);
         note.setFont (theme::font (theme::type::small));
         note.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (note);
@@ -67,7 +64,6 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced (10);
-        title.setBounds (area.removeFromTop (24));
         // (round 190wt: "...Newest at the b..." at 340 px: the note takes a second line when one doesn't hold it)
         const auto noteFits = juce::GlyphArrangement::getStringWidth (note.getFont(), note.getText())
                               <= (float) (area.getWidth() - note.getBorderSize().getLeftAndRight());
@@ -228,7 +224,7 @@ public:
 private:
 
     AudioEngine& engine;
-    juce::Label title, note;
+    juce::Label note;
     juce::ListBox list;
     juce::StringArray labels;
     int position = 0;

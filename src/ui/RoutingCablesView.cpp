@@ -213,23 +213,26 @@ void RoutingCablesView::paint (juce::Graphics& g)
         g.drawEllipse (juce::Rectangle<float> (socketRadius * 2.0f, socketRadius * 2.0f).withCentre (s.at), 1.6f);
     }
 
+    const auto& route = theme::routeColours(); // (shared with the marks in the track headers, #559)
     const auto drawCable = [&] (const Laid& c, bool hot) {
         const auto incoming = ! c.cable.outgoing();
         auto colourOf = [&] {
             switch (c.cable.kind)
             {
-                case routecables::Kind::master: return colour::accent.withAlpha (theme::alpha::line);
-                case routecables::Kind::send: return colour::accent.withAlpha (0.55f + 0.45f * juce::jlimit (0.0f, 1.0f, c.cable.level));
-                case routecables::Kind::sidechain: return colour::accent.withAlpha (theme::alpha::strong);
-                case routecables::Kind::receive: return colour::info.withAlpha (0.55f + 0.45f * juce::jlimit (0.0f, 1.0f, c.cable.level));
-                case routecables::Kind::sidechainIn: return colour::info.withAlpha (0.9f);
+                case routecables::Kind::master: return route.out.withAlpha (theme::alpha::line);
+                case routecables::Kind::send: return route.out.withAlpha (0.55f + 0.45f * juce::jlimit (0.0f, 1.0f, c.cable.level));
+                case routecables::Kind::sidechain: return route.out.withAlpha (theme::alpha::strong);
+                case routecables::Kind::receive: return route.in.withAlpha (0.55f + 0.45f * juce::jlimit (0.0f, 1.0f, c.cable.level));
+                case routecables::Kind::sidechainIn: return route.in.withAlpha (0.9f);
                 case routecables::Kind::plays: return colour::textSecondary.withAlpha (0.8f);
             }
-            return colour::accent;
+            return route.out;
         };
         auto col = colourOf();
         if (hot)
             col = col.withAlpha (1.0f).brighter (0.25f);
+        if (route.light) // (the dimmed ones too: 3:1 on the light gutter)
+            col = theme::partOn (colour::bg0.overlaidWith (col), colour::bg0);
         const auto thickness = (c.cable.kind == routecables::Kind::master ? 1.4f : 2.0f) + (hot ? 0.8f : 0.0f);
         const juce::PathStrokeType stroke (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
         g.setColour (col);
@@ -271,7 +274,7 @@ void RoutingCablesView::paint (juce::Graphics& g)
     if (l.source >= 0)
     {
         const auto at = l.sockets[(std::size_t) l.source].at;
-        g.setColour (colour::accent);
+        g.setColour (route.out);
         g.fillEllipse (juce::Rectangle<float> (socketRadius * 2.0f + 1.0f, socketRadius * 2.0f + 1.0f).withCentre (at));
     }
 }

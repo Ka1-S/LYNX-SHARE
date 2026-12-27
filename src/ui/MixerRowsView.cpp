@@ -261,6 +261,12 @@ bool MixerRowsView::step (double playheadTick)
     return moving;
 }
 
+// issue #571 (round 193b2): the line between the mixer rows and the tracks shows that it can be dragged, as every other one
+void MixerRowsView::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (dividerArea().contains (e.getPosition().translated (0, offset)) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+}
+
 void MixerRowsView::mouseDown (const juce::MouseEvent& e)
 {
     drag = Drag::none;

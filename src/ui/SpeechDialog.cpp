@@ -123,9 +123,6 @@ public:
     SpeechPanel (AudioEngine& e, const speech::Settings& s, std::function<void (bool, const speech::Settings&)> done)
         : engine (e), settings (s), onDone (std::move (done))
     {
-        title.setText (tr ("Speech properties"), juce::dontSendNotification);
-        title.setFont (theme::font (theme::type::title, true));
-        addAndMakeVisible (title);
 
         text.setText (lynx::utf8text::toJuce (settings.text), false);
         text.setFont (theme::font (theme::type::display - 2.0f));
@@ -215,7 +212,7 @@ public:
         addAndMakeVisible (cancelButton);
 
         showSettings();
-        setSize (560, 330);
+        setSize (560, 300);
     }
 
     ~SpeechPanel() override
@@ -238,8 +235,6 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (12);
-        title.setBounds (r.removeFromTop (24));
-        r.removeFromTop (6);
         auto row = r.removeFromTop (36);
         listenButton.setBounds (row.removeFromRight (80));
         row.removeFromRight (8);
@@ -340,7 +335,7 @@ private:
     bool changed = false, finished = false;
     juce::Rectangle<int> voiceArea;
 
-    juce::Label title, voiceHeader, personalityLabel, styleLabel, modeLabel, rateLabel, pitchLabel;
+    juce::Label voiceHeader, personalityLabel, styleLabel, modeLabel, rateLabel, pitchLabel;
     juce::TextEditor text;
     juce::TextButton listenButton, acceptButton, cancelButton;
     juce::ComboBox personality, style, mode;

@@ -709,6 +709,28 @@
 #    and placed there, or got that monitor's scale. The lookup divides by the global scale now, as logicalToPhysical's own
 #    arithmetic does. Nothing changes at a UI scale of 100 %. LYNX_FIX680=0 turns it off (A/B).
 
+# 722. (round 193b, issue #562: "Rename pattern" with its name twice on COSMIC)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: removeWindowDecorations writes _MOTIF_WM_HINTS with all
+#    five items (JUCE: four). Smithay (COSMIC) reads the hint only with exactly five, wlroots (Sway, labwc) with five or
+#    more, so windows that draw their own title got the system's title bar as well.
+#    Every platform, juce_gui_basics/windows/juce_AlertWindow.cpp: a message box under a title bar of the
+#    system's (LYNX says so: windowhints::namedBySystem through lynxNamedBySystem) leaves its own title line out.
+
+# 720. (round 193b, issue #569: MIX LEVEL stood still while it was dragged)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: the X11 callback handled events until none were left. A
+#    mouse sends 125 to 1000 moves a second; where one move costs more than the time to the next one (a knob whose value
+#    goes into the Song), the loop never ended while the mouse moved, and the timer that paints never came: the picture
+#    caught up on release. Windows folds waiting mouse moves into one and lets paints in between. Now the moves already
+#    waiting for one window, with the same buttons and keys, are handled as their last one, and after 10 ms the callback
+#    goes back to the message loop, which comes back for the rest at once (fix 59).
+
+# 721. (round 193b, issue #415)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp and juce_Windowing_linux.cpp: fix 58 gave every opaque
+#    window LYNX's dark background for good. Without a compositor the X server also fills with it what another window
+#    uncovers, and the whole window at each new size: a dark flash where a menu closed and at each step of a resize, until
+#    LYNX painted. A window has it now until its first whole paint, and again when it is hidden and shown. While a window
+#    grows, its old picture stays until the new one is painted.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -909,6 +931,14 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a bar slider leaves its box's wheel to its contract (fix 490)" "LYNX patch (round 191m, fix 490, issue #519)"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    // LYNX patch (round 191m, fix 490, issue #519): a bar slider gets its value box's wheel events as the box's listener,|NL|    // after the global mouse listeners. With its own wheel off, LYNX's slider contract (one of those listeners) handles them:|NL|    // it turns the value, or passes the event up itself; passing it up here as well moved the page after the contract had|NL|    // put it back.|NL|    if (e.eventComponent != this && e.eventComponent != nullptr && e.eventComponent == pimpl->valueBox.get()|NL|         && isEnabled() && ! isScrollWheelEnabled())|NL|        return;|NL||NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))")
+    elseif(file MATCHES "juce_AlertWindow.cpp$")
+        # (fix 722, issue #562)
+        lynx_juce_fix("message boxes ask LYNX whether the system shows their title (fix 722)" "LYNX patch (fix 722, issue #562): the answer"
+            "void AlertWindow::updateLayout (const bool onlyIncreaseSize)|NL|{|NL|"
+            "// LYNX patch (fix 722, issue #562): the answer is LYNX's (ui/WindowHints.cpp, namedBySystem): the window has a title bar,|NL|// asked for or put there by the window manager|NL|bool (*lynxNamedBySystem) (const Component&) = nullptr;|NL||NL|void AlertWindow::updateLayout (const bool onlyIncreaseSize)|NL|{|NL|    const bool lynxNamed = lynxNamedBySystem != nullptr ? lynxNamedBySystem (*this) : isUsingNativeTitleBar();|NL|")
+        lynx_juce_fix("a message box under the system's title bar has no title line of its own (fix 722)" "LYNX patch (fix 722, issue #562): the title line"
+            "    attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (text.isNotEmpty())|NL|        attributedText.append ("
+            "    // LYNX patch (fix 722, issue #562): the title line only when the system doesn't show it|NL|    if (! lynxNamed)|NL|        attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (lynxNamed)|NL|        attributedText.append (text, messageFont);|NL|    else if (text.isNotEmpty())|NL|        attributedText.append (")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"
@@ -972,6 +1002,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("X11 blits told to LYNX: after a blit" "LYNX patch (round 190jx): the window's pixels"
             "                for (auto& i : originalRepaintRegion)|NL|                   XWindowSystem::getInstance()->blitToWindow (peer.windowH, image, i, totalArea);|NL|"
             "                for (auto& i : originalRepaintRegion)|NL|                   XWindowSystem::getInstance()->blitToWindow (peer.windowH, image, i, totalArea);|NL||NL|                // LYNX patch (round 190jx): the window's pixels there are new (fix 41)|NL|                if (lynxX11AfterBlitHook != nullptr)|NL|                    lynxX11AfterBlitHook ((unsigned long) peer.windowH, originalRepaintRegion);|NL|")
+        # --- fix 721, issue #415 (round 193b): a painted window has no background colour
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 5" "lynxWindowPainted (peer.windowH, originalRepaintRegion);"
+            "                // LYNX patch (round 190jx): the window's pixels there are new (fix 41)|NL|"
+            "                {|NL|                    void lynxWindowPainted (::Window, const RectangleList<int>&); // (juce_XWindowSystem_linux.cpp)|NL|                    lynxWindowPainted (peer.windowH, originalRepaintRegion); // LYNX patch (fix 721, issue #415)|NL|                }|NL||NL|                // LYNX patch (round 190jx): the window's pixels there are new (fix 41)|NL|")
         lynx_juce_fix("a minimised window covers nothing: on the screen" "LYNX patch (issue #188): on the screen"
             "    bool contains (Point<int> localPos, bool trueIfInAChildWindow) const override|NL|    {|NL|"
             "    // LYNX patch (issue #188): on the screen = mapped, viewable (its ancestors mapped too) and not minimised|NL|    bool lynxIsOnScreen() const|NL|    {|NL|        if (windowH == 0)|NL|            return false;|NL||NL|        {|NL|            XWindowSystemUtilities::ScopedXLock xLock;|NL|            XWindowAttributes atts;|NL||NL|            if (! X11Symbols::getInstance()->xGetWindowAttributes (XWindowSystem::getInstance()->getDisplay(), windowH, &atts)|NL|                || atts.map_state != IsViewable)|NL|                return false;|NL|        }|NL||NL|        return ! XWindowSystem::getInstance()->isMinimised (windowH);|NL|    }|NL||NL|    bool contains (Point<int> localPos, bool trueIfInAChildWindow) const override|NL|    {|NL|")
@@ -1013,6 +1047,24 @@ function(lynx_patch_juce_file file)
             "getDisplayForPoint (point.roundToInt(), false);"
             "getDisplayForPoint ((point.toFloat() / lynxPeerScale()).roundToInt(), false); // LYNX patch (fix 680)")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
+        # --- fix 720 (round 193b, issue #569): paints between the moves of a drag
+        lynx_juce_fix("X11: waiting mouse moves become one (fix 720)" "LYNX patch (fix 720, issue #569): the mouse moves"
+            "                                                    X11Symbols::getInstance()->xNextEvent (display, &evt);|NL|                                                }|NL||NL|                                                if (evt.type == SelectionRequest && evt.xany.window == juce_messageWindowHandle)"
+            "                                                    X11Symbols::getInstance()->xNextEvent (display, &evt);|NL||NL|                                                    // LYNX patch (fix 720, issue #569): the mouse moves already waiting become their last one|NL|                                                    while (evt.type == MotionNotify && X11Symbols::getInstance()->xEventsQueued (display, QueuedAlready) > 0)|NL|                                                    {|NL|                                                        XEvent next;|NL|                                                        X11Symbols::getInstance()->xPeekEvent (display, &next);|NL||NL|                                                        if (next.type != MotionNotify || next.xmotion.window != evt.xmotion.window || next.xmotion.state != evt.xmotion.state)|NL|                                                            break;|NL||NL|                                                        X11Symbols::getInstance()->xNextEvent (display, &evt);|NL|                                                    }|NL|                                                }|NL||NL|                                                if (evt.type == SelectionRequest && evt.xany.window == juce_messageWindowHandle)")
+        lynx_juce_fix("X11: the event callback has a time limit (fix 720)" "LYNX patch (fix 720, issue #569): paints and timers"
+            "                                            } while (display != nullptr);|NL|                                        });"
+            "                                                // LYNX patch (fix 720, issue #569): paints and timers get their turn; the message loop comes back for the rest|NL|                                                if (Time::getMillisecondCounterHiRes() - lynxFrom > 10.0)|NL|                                                    return;|NL||NL|                                            } while (display != nullptr);|NL|                                        });")
+        lynx_juce_fix("X11: the event callback's clock (fix 720)" "lynxFrom = Time::getMillisecondCounterHiRes(); // LYNX patch (fix 720"
+            "                                        {|NL|                                            do|NL|                                            {|NL|                                                XEvent evt;"
+            "                                        {|NL|                                            const auto lynxFrom = Time::getMillisecondCounterHiRes(); // LYNX patch (fix 720, issue #569)|NL||NL|                                            do|NL|                                            {|NL|                                                XEvent evt;")
+        # --- fix 722 (round 193b, issue #562): "no title bar" said in full.
+        # _MOTIF_WM_HINTS has five items (as addWindowButtons writes it); removeWindowDecorations wrote four, which Smithay
+        # (COSMIC: exactly five) and wlroots (Sway, labwc, Wayfire: five or more) don't read, so a window that draws its own
+        # title got the system's title bar as well.
+        lynx_juce_fix("windows without a title bar: Motif's hint in full (fix 722)" "LYNX patch (fix 722, issue #562)"
+            "        xchangeProperty (windowH, hints, hints, 32, &motifHints, 4);|NL|    }|NL||NL|    hints = XWindowSystemUtilities::Atoms::getIfExists (display, \"_WIN_HINTS\");"
+            "        // LYNX patch (fix 722, issue #562): all five items; Smithay (COSMIC) and wlroots don't read a shorter hint|NL|        xchangeProperty (windowH, hints, hints, 32, &motifHints, 5);|NL|    }|NL||NL|    hints = XWindowSystemUtilities::Atoms::getIfExists (display, \"_WIN_HINTS\");")
+
         lynx_juce_fix("X11 icon: one BitmapData for the _NET_WM_ICON pixels (fix 397)" "LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON"
             "    for (int y = 0; y < newIcon.getHeight(); ++y)|NL|        for (int x = 0; x < newIcon.getWidth(); ++x)|NL|            data[index++] = (unsigned long) newIcon.getPixelAt (x, y).getARGB();|NL|"
             "    // LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON's pixels from one BitmapData (getPixelAt made one per pixel)|NL|    {|NL|        const Image::BitmapData lynxPixels (newIcon, Image::BitmapData::readOnly);|NL||NL|        for (int y = 0; y < newIcon.getHeight(); ++y)|NL|            for (int x = 0; x < newIcon.getWidth(); ++x)|NL|                data[index++] = (unsigned long) lynxPixels.getPixelColour (x, y).getARGB();|NL|    }|NL|")
@@ -1110,6 +1162,19 @@ function(lynx_patch_juce_file file)
             "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)"
             "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            // LYNX patch (fix 71): a ConfigureNotify of a window that is no peer (a window manager's frame) asked the X|NL|            // server for the window tree of every peer (XQueryTree per level, one round trip each) on every move and|NL|            // restack, to find the peer it frames: with ~50 windows open the message thread waited seconds. Only a frame|NL|            // that moved or changed size, while a menu-like window is the modal one, can dismiss anything: nothing is|NL|            // asked otherwise|NL|            if (! lynxWindowMovedOrResized (event.xconfigure) || ! lynxTemporaryModalShowing())|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)")
         # --- fix 71 end
+        # --- fix 721, issue #415 (round 193b): a painted window has no background colour
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 1" "LYNX patch (fix 721, issue #415): the windows made with that colour"
+            "unsigned long lynxX11WindowBackground = 0;|NL|"
+            "unsigned long lynxX11WindowBackground = 0;|NL||NL|// LYNX patch (fix 721, issue #415): the windows made with that colour, and whether they have it now. The X server also fills|NL|// with it what another window uncovers: without a compositor a menu that closed left a dark hole in the main window until|NL|// LYNX painted there. A window has the colour only until its first whole paint, and again when it is hidden and shown|NL|static std::unordered_map<::Window, bool> lynxFilledWindows;|NL||NL|static void lynxFillWindow (::Display* display, ::Window window, bool fill)|NL|{|NL|    const auto found = lynxFilledWindows.find (window);|NL||NL|    if (found == lynxFilledWindows.end() || found->second == fill || (fill && lynxX11WindowBackground == 0))|NL|        return;|NL||NL|    static DynamicLibrary lib (\"libX11.so.6\");|NL|    static const auto setPixel  = (int (*) (::Display*, ::Window, unsigned long)) lib.getFunction (\"XSetWindowBackground\");|NL|    static const auto setPixmap = (int (*) (::Display*, ::Window, ::Pixmap)) lib.getFunction (\"XSetWindowBackgroundPixmap\");|NL||NL|    if (setPixel == nullptr || setPixmap == nullptr)|NL|        return;|NL||NL|    if (fill)|NL|        setPixel (display, window, lynxX11WindowBackground);|NL|    else|NL|        setPixmap (display, window, None);|NL||NL|    found->second = fill;|NL|}|NL||NL|void lynxWindowPainted (::Window window, const RectangleList<int>& painted)|NL|{|NL|    const auto found = lynxFilledWindows.find (window);|NL||NL|    if (found == lynxFilledWindows.end() || ! found->second)|NL|        return;|NL||NL|    XWindowSystemUtilities::ScopedXLock xLock;|NL|    auto* display = XWindowSystem::getInstance()->getDisplay();|NL|    XWindowAttributes a {};|NL||NL|    if (X11Symbols::getInstance()->xGetWindowAttributes (display, window, &a) != 0|NL|         && painted.containsRectangle ({ 0, 0, jmax (1, a.width - 2), jmax (1, a.height - 2) }))|NL|        lynxFillWindow (display, window, false);|NL|}|NL|")
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 2" "lynxFilledWindows[windowH] = true;"
+            "    // Set window manager hints|NL|    if (auto wmHints = makeXFreePtr (X11Symbols::getInstance()->xAllocWMHints()))"
+            "    if (lynxBackground)|NL|        lynxFilledWindows[windowH] = true; // LYNX patch (fix 721, issue #415)|NL||NL|    // Set window manager hints|NL|    if (auto wmHints = makeXFreePtr (X11Symbols::getInstance()->xAllocWMHints()))")
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 3" "lynxFilledWindows.erase (windowH);"
+            "        shmPaintsPendingMap.erase (windowH);|NL|   #endif|NL|"
+            "        shmPaintsPendingMap.erase (windowH);|NL|   #endif|NL||NL|    lynxFilledWindows.erase (windowH); // LYNX patch (fix 721, issue #415)|NL|")
+        lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 4" "LYNX patch (fix 721, issue #415): shown again"
+            "    if (shouldBeVisible)|NL|        X11Symbols::getInstance()->xMapWindow (display, windowH);|NL|"
+            "    if (shouldBeVisible)|NL|    {|NL|        // LYNX patch (fix 721, issue #415): shown again, it is filled until its paint (not when it is on the screen already)|NL|        if (XWindowAttributes a {}; lynxFilledWindows.count (windowH) != 0|NL|            && X11Symbols::getInstance()->xGetWindowAttributes (display, windowH, &a) != 0 && a.map_state == IsUnmapped)|NL|            lynxFillWindow (display, windowH, true);|NL||NL|        X11Symbols::getInstance()->xMapWindow (display, windowH);|NL|    }|NL|")
     elseif(file MATCHES "juce_audio_plugin_client_LV2.cpp$")
         lynx_juce_fix("LV2: optional audio inputs may stay unconnected (fix 50)" "LYNX patch (fix 50): an input port"
             "        for (auto i = 0, end = processor->getTotalNumInputChannels(); i < end; ++i)|NL|            audio.copyFrom (i, 0, ports.getBufferForAudioInput (i), audio.getNumSamples());|NL|"
@@ -1775,6 +1840,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/mouse/juce_DragAndDropContainer.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/menus/juce_PopupMenu.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_ListBox.cpp")
+    lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_AlertWindow.cpp") # (fix 722)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_Slider.cpp") # (fix 490)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_Windowing_linux.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/desktop/juce_Displays.cpp")

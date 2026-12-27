@@ -22,9 +22,6 @@ class ProjectFilesPanel final : public juce::Component, private juce::ListBoxMod
 public:
     ProjectFilesPanel (ProjectFilesInfo i, ProjectFilesActions a) : info (std::move (i)), actions (std::move (a))
     {
-        title.setText (tr ("Project files"), juce::dontSendNotification);
-        ui::dialog::styleTitle (title);
-        addAndMakeVisible (title);
         summary.setFont (theme::font (theme::type::body));
         summary.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         summary.setJustificationType (juce::Justification::topLeft);
@@ -91,16 +88,12 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (theme::colour::bg2);
-        g.setColour (theme::colour::border);
-        g.drawHorizontalLine (ui::dialog::titleRowHeight, 0.0f, (float) getWidth());
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds()); // (issue #562: named by its title bar)
     }
 
     void resized() override
     {
-        auto area = getLocalBounds();
-        title.setBounds (ui::dialog::titleRow (area));
-        area.removeFromTop (ui::dialog::titleRowHeight + 1);
+        auto area = ui::dialog::bodyUnderBar (getLocalBounds());
         summary.setBounds (area.removeFromTop (64).reduced (20, 12));
         auto footer = area.removeFromBottom (54).reduced (16, 12);
         closeButton.setBounds (footer.removeFromRight (150));
@@ -233,7 +226,7 @@ private:
 
     ProjectFilesInfo info;
     ProjectFilesActions actions;
-    juce::Label title, summary;
+    juce::Label summary;
     juce::ListBox list;
     juce::TextButton missingButton { tr ("Missing files...") }, purgeButton { tr ("Purge unused audio clips") },
         deleteButton { tr ("Delete unused recordings and save...") }, collectButton { tr ("Collect all and save") },

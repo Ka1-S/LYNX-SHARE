@@ -371,9 +371,6 @@ public:
                   fit();
           })
     {
-        title.setText (tr ("Test audio output"), juce::dontSendNotification);
-        ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
-        addAndMakeVisible (title);
         addAndMakeVisible (panel);
         close.setButtonText (tr ("Close"));
         close.onClick = [this] {
@@ -389,17 +386,15 @@ public:
     Panel panel;
 
 private:
-    void fit() { setSize (getWidth(), ui::dialog::titleRowHeight + 1 + 16 + panel.preferredHeight (getWidth() - 32) + 12 + 30 + 16); }
-    void paint (juce::Graphics& g) override { ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window); }
+    void fit() { setSize (getWidth(), ui::dialog::underBarTop + 16 + panel.preferredHeight (getWidth() - 32) + 12 + 30 + 16); }
+    void paint (juce::Graphics& g) override { ui::dialog::paintFrameUnderBar (g, getLocalBounds()); } // (issue #562: named by its title bar)
     void resized() override
     {
-        title.setBounds (ui::dialog::titleRow (getLocalBounds()));
-        auto r = ui::dialog::bodyOf (getLocalBounds()).reduced (16);
+        auto r = ui::dialog::bodyUnderBar (getLocalBounds()).reduced (16);
         close.setBounds (r.removeFromBottom (30).removeFromRight (100));
         r.removeFromBottom (12);
         panel.setBounds (r);
     }
-    juce::Label title;
     juce::TextButton close;
 };
 } // namespace

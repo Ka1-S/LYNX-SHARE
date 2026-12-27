@@ -18678,3 +18678,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Tweaks193dTests.inc" // round 193d (PR #549): the last tweaked parameters follow a moved channel, slot or track
 #include "Sawer192fTests.inc" // round 192f (#577): Sawer leaves nothing behind after its notes at 176.4 and 384 kHz
 #include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes
+#include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
+#include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place

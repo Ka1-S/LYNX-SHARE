@@ -241,6 +241,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/TrackClips.h"
 #include "core/TrackStates.h"
 #include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
+#include "core/WindowTitle.h" // round 193b (#566)
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
 #include "ui/VocalAlignDialog.h" // round 192f (#550)
 #include "ui/WindowClipboard.h"
@@ -538,6 +539,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
         {
             safe->saveUiSettings();
+            safe->updateTitle(); // (round 193b, issue #566: the version in it)
             safe->playlist.refreshViewOptions(); // (round 190jq: header width, pointer click, automation clip lanes)
             safe->applyRoutingCables();          // (round 190sw, issue #292)
             safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
@@ -11891,7 +11893,12 @@ void MainComponent::updateTitle()
         // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
         const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
         window->setName ((engine.isModified() ? "* " : "")
-                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff
+                         + lynx::utf8text::toJuce (windowtitle::compose (projectName.toStdString(), // (issue #566: the version, a LYNX extra)
+                                                                         juce::JUCEApplicationBase::getInstance() != nullptr
+                                                                             ? juce::JUCEApplicationBase::getInstance()->getApplicationVersion().toStdString()
+                                                                             : std::string(),
+                                                                         windowtitle::versionShown))
+                         + importedSuffix + pluginsOff
                          + offlineTag + liveState);
     }
 }
@@ -13944,6 +13951,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     }
     withoutPlugins = withoutPlugins || std::exchange (nextOpenWithoutPlugins, false);
     // issue #235 (round 190ns): with "Link Playlist tracks to mixer tracks" on, a linked track and insert show one colour
+    trackmodes::fillLinkedIcons (*song); // issue #557 (round 193b): and one icon, where only one of the two has one
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
         platform::testModeLog ("linked track colours matched on open: " + juce::String (matched));
 

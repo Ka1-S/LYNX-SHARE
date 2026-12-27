@@ -115,7 +115,7 @@ enum class Method
     runInstaller,       // download setup.exe, verify, save the project, run it silently over the install, relaunch
     downloadAndReveal,  // download the zip / dmg to Downloads, verify, show it in the file manager
     openPage,           // open the release page in the browser
-    appImageUpdate,     // appimageupdatetool (zsync) in place, else download the new AppImage beside the old one
+    appImageUpdate,     // the new AppImage (appimageupdatetool's zsync, else a download) takes the old one's place
     none
 };
 Method methodFor (Flavour);
@@ -289,14 +289,15 @@ InstallingNote parseInstalling (const std::string& text);
 // --- the AppImage's note (round 190sr, QUEUE 0.1.33 item 42) -------------------------------------------------------
 // The Windows installer path tells the next start what it installed (installing.txt + the helper's result); the AppImage
 // had nothing, so after its update there was no "was updated to" bar, and the old copy stayed on disk unmentioned. Once
-// the new AppImage is in place (appimageupdatetool done, or the new file downloaded beside the old one) the updater writes
-// this note (appimage-update.txt in the settings folder): the version now on disk, the one it replaces, whether it went
-// back, and the old copy the user may delete (appimageupdatetool's "<file>.zs-old", or the old AppImage the download
-// was put beside).
+// the new AppImage is in place the updater writes this note (appimage-update.txt in the settings folder): the version now
+// on disk, the one it replaces, whether it went back, and the old copy the user may delete.
+// `inPlace` (issue #576, round 193b): the new AppImage has the old one's path and the old copy is "<file>.old"
+// (core/AppImageSwap.h). Without it the new AppImage lies beside the old one, which menu entries still start: LYNX SHARE up
+// to 0.1.35.1 always left it so, and a folder that can't be written to still does.
 struct AppImageNote
 {
     std::string version, from, oldCopy;
-    bool rollback = false;
+    bool rollback = false, inPlace = false;
 };
 std::string formatAppImageNote (const AppImageNote&);
 AppImageNote parseAppImageNote (const std::string& text);
@@ -304,10 +305,9 @@ AppImageNote parseAppImageNote (const std::string& text);
 // runs: the user started the old copy again before restarting, the new one may still start later), else `drop` it.
 enum class AppImageNoteUse { show, keep, drop };
 AppImageNoteUse appImageNoteUse (const AppImageNote& note, const Version& running);
-// The old copy an AppImage update leaves: appimageupdatetool (`byTool`) replaces `current` in place and keeps the old
-// one as "<current>.zs-old"; the download puts `downloaded` beside it, so `current` itself is the old copy. Empty when
-// there is none (no AppImage path, or the download landed on the same path).
-std::string appImageOldCopy (bool byTool, const std::string& current, const std::string& downloaded);
+// The old copy an AppImage update leaves: "<current>.old" when the new one took its place; `current` itself when `placed`
+// (the new AppImage) lies somewhere else. Empty when there is none.
+std::string appImageOldCopy (bool inPlace, const std::string& current, const std::string& placed);
 
 // --- leftovers of a newer version (round 190nr) --------------------------------------------------------------------
 // Going back runs the OLDER version's installer over the folder, and its uninstall list doesn't know what newer

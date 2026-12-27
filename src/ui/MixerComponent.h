@@ -830,13 +830,15 @@ public:
     // Issue #206 (round 190lw, a LYNX extra): a double-click on an empty slot opens the effect search (the Quick-add
     // palette with the effects alone, its search box focused); the chosen effect lands in that slot. FL's single click
     // (the plugin menu at once) stays: the menu is closed when the second click comes.
-    void showSlotSearch (int row);
+    // Issue #572 (round 193b2, a LYNX extra): `replace` for a filled slot (Ctrl+middle-click): the pick takes its effect's place
+    void showSlotSearch (int row, bool replace = false);
+    void replaceSlot (int slot, EffectSlot fx); // the slot's menu › Replace, and a pick of the search on a filled slot (issue #572)
     // FL 2026's middle-click on a filled slot (round 190tc): its in-place "Plugin name" box over the slot
     void renameSlotInPlace (int slot);
     // issue #206 follow-up (round 190qb): the Playlist header's "+ Add" (its insert effects column) opens this insert's
     // add menu on a click; a second press on that menu soon after is a double-click: the effect search for `row`
     void armSlotSearchOnSecondClick (const juce::MouseEvent& e, int row) { armSecondClick (e, row); }
-    std::unique_ptr<juce::Component> makeSlotSearch (int row); // (the shot route shows it in a window of its own)
+    std::unique_ptr<juce::Component> makeSlotSearch (int row, bool replace = false); // (the shot route shows it in a window of its own)
     std::function<void (juce::PopupMenu&, int slot)> extendSlotMenu; // items put first in a slot's menu (nullptr: none)
     // round 190qh (D2-MX12): the Mixer's selected inserts (a slot LED then acts on all of them); nullptr: this insert only
     std::function<std::vector<int>()> selectedInserts;

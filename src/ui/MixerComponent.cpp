@@ -8918,12 +8918,16 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
         }
 
         // FL 2026 (live check round 190tc, raw/x0c; QUEUE-0.1.33 item 27 asked for Find an effect, FL renames): a middle-click
-        // on a filled slot opens FL's in-place "Plugin name" box over it
+        // on a filled slot opens FL's in-place "Plugin name" box over it. Issue #572 (round 193b2, LYNX extra; FL does the same
+        // with or without Ctrl): with Ctrl held, the effect search, whose pick replaces the slot's effect
         if (e.mods.isMiddleButtonDown() && ! e.mods.isLeftButtonDown() && ! e.mods.isRightButtonDown())
         {
             selectedSlot = i;
             repaint();
-            renameSlotInPlace (i);
+            if (flmods::ctrl (e.mods))
+                showSlotSearch (row, true);
+            else
+                renameSlotInPlace (i);
             return;
         }
 
@@ -9398,7 +9402,7 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
             }
             h.text = used ? (arrowBounds (i).contains (p) ? tr ("Effect slot options: replace, move, delete...")
                              : ledBounds (i).contains (p) ? tr ("Effect on/off: click bypasses.  Ctrl+click or Alt+click: solo this effect (again: all on).  Shift+click: lock its state")
-                                                          : tr ("Effect slot: click shows or hides its window (and its knobs below), the LED bypasses, the wheel or a drag moves it up or down, right-click: options"))
+                                                          : tr ("Effect slot: click shows or hides its window (and its knobs below), the LED bypasses, the wheel or a drag moves it up or down, right-click: options, Ctrl+middle-click: search for a replacement"))
                           : tr ("Empty slot: click to add an effect, double-click or middle-click to search for one");
             h.hasMenu = used;
         }
@@ -10205,28 +10209,38 @@ int EffectsPanel::placeEffectAtRow (int row, EffectSlot fx)
     return at;
 }
 
-std::unique_ptr<juce::Component> EffectsPanel::makeSlotSearch (int row)
+std::unique_ptr<juce::Component> EffectsPanel::makeSlotSearch (int row, bool replace)
 {
     QuickAddTargets targets;
     targets.effectsOnly = true;
     targets.effectsFirst = true;
     targets.effectsTitle = tr ("Effects: into slot {0}", { juce::String (row + 1) });
+    if (const auto filled = replace ? effectIn (row) : -1; filled >= 0) // (issue #572: which effect goes)
+    {
+        targets.replaces = true;
+        targets.effectsTitle = tr ("Effects: replace {0} in slot {1}", { quickpick::slotName (engine, (*slots())[(std::size_t) filled]), juce::String (row + 1) });
+    }
     targets.addInstrument = [] (ChannelDef) {};
-    targets.addEffect = [safe = juce::Component::SafePointer<EffectsPanel> (this), row, t = track] (EffectSlot fx) {
+    targets.addEffect = [safe = juce::Component::SafePointer<EffectsPanel> (this), row, replace, t = track] (EffectSlot fx) {
         if (safe == nullptr || safe->track != t)
             return;
+        if (const auto filled = replace ? safe->effectIn (row) : -1; filled >= 0) // (issue #572: as the slot menu's Replace)
+        {
+            safe->replaceSlot (filled, std::move (fx));
+            return;
+        }
         if (const auto at = safe->placeEffectAtRow (row, std::move (fx)); at >= 0 && (*safe->slots())[(std::size_t) at].kind == EffectKind::plugin)
             safe->openPluginWindow (at);
     };
     return makeQuickAddPalette (engine, std::move (targets));
 }
 
-void EffectsPanel::showSlotSearch (int row)
+void EffectsPanel::showSlotSearch (int row, bool replace)
 {
     disarmSecondClick();
-    if (row < 0 || row >= rowCount() || effectIn (row) >= 0)
-        return; // (the slot was filled meanwhile)
-    openToolWindow (makeSlotSearch (row), tr ("Find an effect"), "slotsearch");
+    if (row < 0 || row >= rowCount() || (effectIn (row) >= 0) != replace)
+        return; // (the slot was filled, or emptied, meanwhile)
+    openToolWindow (makeSlotSearch (row, replace), tr ("Find an effect"), "slotsearch");
 }
 
 // FL's slot "Plugin name" box (TNameEditForm 251 x 51 at the slot's top, from 34 px left of the slot row to the panel's right;
@@ -10259,19 +10273,24 @@ void EffectsPanel::renameSlotInPlace (int slot)
     }, juce::jmax (202, area.getWidth() + 34), getTopLevelComponent(), topLeft);
 }
 
+// Replace (the slot's menu; issue #572, round 193b2: the search too): another effect in the slot, one undo step. The whole slot
+// is the new effect's: its mix, switch and name are new; automation and links go by the slot, so they stay on it.
+void EffectsPanel::replaceSlot (int slot, EffectSlot fx)
+{
+    if (! engine.editSongOrCancel ([t = track, slot, fx] (Song& song) {
+        if (t < (int) song.mixer.size() && slot < (int) song.mixer[(std::size_t) t].effects.size())
+            song.mixer[(std::size_t) t].effects[(std::size_t) slot] = fx;
+    }))
+        return; // (round 192a: the user did not want to wait: the slot keeps its plugin)
+    if (slot < (int) slots()->size() && (*slots())[(std::size_t) slot].kind == EffectKind::plugin)
+        openPluginWindow (slot);
+}
+
 void EffectsPanel::showSlotMenu (int slot)
 {
     // the same categories as the empty slot's menu (rounds 166f / 170b)
     juce::PopupMenu replace;
-    quickpick::addFolderGroups (replace, engine, std::function<void (EffectSlot)> ([this, slot] (EffectSlot fx) {
-        if (! engine.editSongOrCancel ([t = track, slot, fx] (Song& song) {
-            if (t < (int) song.mixer.size() && slot < (int) song.mixer[(std::size_t) t].effects.size())
-                song.mixer[(std::size_t) t].effects[(std::size_t) slot] = fx;
-        }))
-            return; // (round 192a: the user did not want to wait: the slot keeps its plugin)
-        if (slot < (int) slots()->size() && (*slots())[(std::size_t) slot].kind == EffectKind::plugin)
-            openPluginWindow (slot);
-    }));
+    quickpick::addFolderGroups (replace, engine, std::function<void (EffectSlot)> ([this, slot] (EffectSlot fx) { replaceSlot (slot, std::move (fx)); }));
     quickpick::addFolderViewItems (replace, engine);
 
     // FL's FX slot ▸ menu (round 190mp, DF-77; capture 190mp A5, fl-mixer-slot-menu.png; hint "FX slot N options"): FL's
