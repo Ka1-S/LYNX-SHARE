@@ -1,0 +1,49 @@
+# Throw-away (round 192c): the recorded actions of the run that ended with a quit (52106088166, simple, seed 3403) once more, with the
+# window messages and the call stack where LYNX is asked to end; the released 0.1.35.1 beside it
+name: Monkey replay
+on:
+  push:
+    branches: ['bisect/monkey-**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: Replay with the quit's stack (${{ matrix.n }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { n: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v5
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/lanes, run-id: 52106088166, github-token: '${{ github.token }}' } }
+      - name: Replay
+        id: replay
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install pillow frida > /dev/null; python -c 'import frida; print("frida", frida.__version__)'
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
+          7z x -y -oprev prev-zip/*.zip > /dev/null
+          mkdir -p monkey; released=$(find "$PWD/prev" -name LYNX.exe | head -1); ls -l app/*/LYNX.exe "$released"
+          one () { # <name> <app> <addresses>
+            local out="$RUNNER_TEMP/m/$1" n="$1-${{ matrix.n }}"
+            mkdir -p "$RUNNER_TEMP/m"
+            python replay/ownpaths.py replay/simple-os-actions.jsonl "$out" > "$RUNNER_TEMP/list-$n.jsonl"
+            QUIT_ADDR="$3" timeout 900 python replay/run.py "$out" --windows --os-input --app "$2" --out "$out" --layout simple --replay "$RUNNER_TEMP/list-$n.jsonl" > "monkey/$n.log" 2>&1 || true
+            cp "$out/result.json" "monkey/$n-result.json" || true
+            cp "$out/actions.jsonl" "monkey/$n-actions.jsonl" || true
+            tail -n 4000 "$out-hooks.txt" > "monkey/$n-hooks.txt" || true
+            cp "$out"-windows.txt "$out"-shot-*.png monkey/ || true
+            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("REPLAY", sys.argv[2], "actions", r["actions"], r["status"], "|", r["detail"], "|", r["seconds"], "s")' "monkey/$n-result.json" "$n" || true
+            grep -c . "monkey/$n-hooks.txt"; grep -E "CALL|hooks|detached" "monkey/$n-hooks.txt" | tail -5
+          }
+          one lanes "$PWD/app/lanes/LYNX.exe" "[[0x171c20,'quit'],[0x17b3840,'confirmDiscard'],[0x17e2d20,'showLanguageChoice'],[0x30732b0,'relaunchApp'],[0x35858a0,'restartForSettings'],[0x17ba7e0,'closeAskedBySystem']]"
+          one released "$released" "[]"
+          [ "$(ls monkey/*-result.json | wc -l)" = 2 ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'replay-hooks-${{ matrix.n }}', retention-days: 14, path: monkey/ }
