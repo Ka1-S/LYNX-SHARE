@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE şarkıyla birlikte metin ve görüntü de saklar: notlarınız, şarkının sözleri ve üzerinde çalıştığınız bir video. Hepsi projeye kaydedilir.
 
@@ -23,7 +23,7 @@ Not penceresini `Görünüm` menüsünden açın. Üstteki kutu notların neye a
 
 `En boy oranını koru`, `Her zaman üstte`, `Tam ekran` ve `Görüntüye timecode yaz` için video penceresine sağ tıklayın. Projeyi yeniden açtığınızda pencere aynı boyutta ve aynı yerde geri gelir.
 
-İçe aktarma Windows ve macOS'ta sistemin kod çözücülerini kullanır, Linux'ta FFmpeg gerektirir. Videoyu miksinizle yeniden yazmak için dışa aktarma penceresinde `Bu miksle bir video da yaz` seçeneğini işaretleyin. Bunun için her sistemde FFmpeg gerekir. Bkz. [Dışa aktarma](/wiki/exporting/) ve [Sorun giderme](/wiki/troubleshooting/).
+İçe aktarma Windows ve macOS'ta sistemin kod çözücülerini kullanır, Linux'ta FFmpeg gerektirir. Videoyu miksinizle yeniden yazmak için dışa aktarma penceresinde `Ayrıca kaydet` altındaki `Video (MP4)` seçeneğini işaretleyin. Bunun için her sistemde FFmpeg gerekir. Bkz. [Dışa aktarma](/wiki/exporting/) ve [Sorun giderme](/wiki/troubleshooting/).
 
 ## İlgili
 

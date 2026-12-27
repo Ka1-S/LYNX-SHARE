@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.33 alpha 的所有格式。
 
@@ -47,7 +47,7 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.agr` | Groove Pool 的 `匯入律動檔案...` | 否 | Ableton Live 律動檔案：範本的音符時值與重音，以及 Base、Quantize、Timing、Random 和 Velocity。Live 套裝本身的 Groove Pool 會隨 `.als` 一起匯入 |
 | `.scr` | 列在打字鍵盤選單的 `佈局` 下，來自 FL Studio 的 `Typing to piano` 資料夾和 LYNX SHARE 自己的資料夾 | 否 | FL Studio 打字鍵盤配置。部分支援：讀取各鍵的音符和鎖定的鍵 |
 | `.lynxpreset`、`.fxp`、`.fxb`、`.vstpreset` | 被代管外掛的預設集選單中的 `載入預設集檔案...` | `儲存預設集...` 和 `匯出預設集檔案...` | 第三方外掛的預設集。`.fxp` 和 `.fxb` 用於 VST2 外掛，`.vstpreset` 用於 VST3 外掛，而且只在外掛於 LYNX SHARE 內部執行時才可用 |
-| 影片檔案 | `檔案 › 匯入 › 影片檔案...` 會把影片放到播放清單上 | 匯出視窗中的 `同時寫出帶此混音的影片` | 匯入在 Windows 和 macOS 上使用系統解碼器，在 Linux 上需要 FFmpeg。匯出需要 FFmpeg |
+| 影片檔案 | `檔案 › 匯入 › 影片檔案...` 會把影片放到播放清單上 | 匯出視窗中的 `同時儲存` 下的 `影片 (MP4)` | 匯入在 Windows 和 macOS 上使用系統解碼器，在 Linux 上需要 FFmpeg。匯出需要 FFmpeg |
 
 ## 其他匯出
 

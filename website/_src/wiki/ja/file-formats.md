@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHAREは、プロジェクトを `.lynx` ファイルとして保存します。ほかのプログラムのプロジェクトを開いたり、一般的なオーディオファイルを読み込んだり、オーディオ、MIDI、他のプログラム向けのプロジェクトをエクスポートしたりもできます。表には、0.1.33 alphaのすべての形式を載せています。
 
@@ -47,7 +47,7 @@ LYNX SHAREは、プロジェクトを `.lynx` ファイルとして保存しま�
 | `.agr` | Groove Poolの `グルーヴファイルをインポート...` | 不可 | Ableton Liveのグルーヴファイル。テンプレートのノートのタイミングとアクセント、Base、Quantize、Timing、Random、Velocityを読み込みます。Liveのセット自体のGroove Poolは `.als` と一緒に読み込まれます |
 | `.scr` | タイピングキーボードのメニューの `レイアウト` に一覧表示。FL Studioの `Typing to piano` フォルダーとLYNX SHARE独自のフォルダーから | 不可 | FL Studioのタイピングキーボードのレイアウト。一部対応: キーのノートとロックされたキーを読み込みます |
 | `.lynxpreset`、`.fxp`、`.fxb`、`.vstpreset` | ホストしたプラグインのプリセットメニューの `プリセットファイルを読み込む...` | `プリセットを保存...` と `プリセットファイルをエクスポート...` | サードパーティのプラグインのプリセット。`.fxp` と `.fxb` はVST2プラグイン用、`.vstpreset` はVST3プラグイン用で、プラグインがLYNX SHARE内で動作している間だけ使えます |
-| ビデオファイル | `ファイル › インポート › ビデオファイル...` でプレイリストにビデオを置きます | エクスポートウィンドウの `このミックスでビデオも書き出す` | インポートは、WindowsとmacOSではシステムのデコーダーを使い、LinuxではFFmpegが必要です。エクスポートにはFFmpegが必要です |
+| ビデオファイル | `ファイル › インポート › ビデオファイル...` でプレイリストにビデオを置きます | エクスポートウィンドウの `同時に保存` の `ビデオ (MP4)` | インポートは、WindowsとmacOSではシステムのデコーダーを使い、LinuxではFFmpegが必要です。エクスポートにはFFmpegが必要です |
 
 ## そのほかのエクスポート
 

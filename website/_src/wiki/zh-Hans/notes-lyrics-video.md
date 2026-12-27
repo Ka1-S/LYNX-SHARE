@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE 会把文字和画面和歌曲保存在一起：你的笔记、歌曲的歌词，以及你配合着工作的视频。它们都保存在工程中。
 
@@ -23,7 +23,7 @@ LYNX SHARE 会把文字和画面和歌曲保存在一起：你的笔记、歌曲
 
 右键单击视频窗口可以选择 `保持宽高比`、`总在最前`、`全屏` 和 `叠加时间码`。再次打开工程时，窗口会以同样的大小回到同样的位置。
 
-导入在 Windows 和 macOS 上使用系统的解码器，在 Linux 上需要 FFmpeg。要把视频和你的混音一起写出，请在导出窗口中勾选 `同时写出带此混音的视频`。这在所有系统上都需要 FFmpeg。参见 [导出](/wiki/exporting/) 和 [故障排除](/wiki/troubleshooting/)。
+导入在 Windows 和 macOS 上使用系统的解码器，在 Linux 上需要 FFmpeg。要把视频和你的混音一起写出，请在导出窗口中勾选 `同时保存` 下的 `视频 (MP4)`。这在所有系统上都需要 FFmpeg。参见 [导出](/wiki/exporting/) 和 [故障排除](/wiki/troubleshooting/)。
 
 ## 相关
 

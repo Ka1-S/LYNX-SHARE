@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE bewaart tekst en beeld bij het nummer: je notities, de songtekst en een video om op te werken. Alles wordt in het project opgeslagen.
 
@@ -23,7 +23,7 @@ Open het notitievenster via het menu `Beeld`. Het vak bovenaan kiest waar de not
 
 Klik met rechts in het videovenster voor `Beeldverhouding behouden`, `Altijd bovenop`, `Volledig scherm` en `Ingebrande timecode`. Het venster komt terug op zijn formaat en plek als je het project weer opent.
 
-Importeren gebruikt de decoders van het systeem op Windows en macOS, en heeft FFmpeg nodig op Linux. Om de video opnieuw met je mix te schrijven, vink je `Ook een video met deze mix schrijven` aan in het exportvenster. Dat heeft op elk systeem FFmpeg nodig. Zie [Exporteren](/wiki/exporting/) en [Probleemoplossing](/wiki/troubleshooting/).
+Importeren gebruikt de decoders van het systeem op Windows en macOS, en heeft FFmpeg nodig op Linux. Om de video opnieuw met je mix te schrijven, vink je `Video (MP4)` onder `Ook opslaan` aan in het exportvenster. Dat heeft op elk systeem FFmpeg nodig. Zie [Exporteren](/wiki/exporting/) en [Probleemoplossing](/wiki/troubleshooting/).
 
 ## Zie ook
 
