@@ -1,0 +1,14 @@
+{
+ "checks": [
+  "tests/round/oldauto193d.sh",
+  "tests/round/tweaksrecord193d.sh",
+  "tests/round/tweaksonce193d.sh",
+  "tests/round/tweaksweep193d.sh",
+  "tests/round/lasttweaked193d.sh",
+  "selftest"
+ ],
+ "suite": "",
+ "base": "ee72f905993046d12ef3f9944ba01ab7aaf4296e",
+ "targets": "",
+ "minutes": 90
+}
