@@ -759,6 +759,14 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.to = "Utility";
         bool stage = false;
         ok = utilityToUtility (device, t.slot, t.notes, &stage);
+        if (ok && context.utilityWide && *context.utilityWide != t.slot.params[6])
+        {
+            t.slot.params[6] = *context.utilityWide;
+            if (const auto u = readUtility (device); ! u.mute && u.gain > 0.0)
+                t.slot.params[0] = std::max (1.0e-4f, linValue (dbOfGain (u.gain) - (double) utilityWideDb (t.slot.params[6]), -24.0, 24.0));
+            // (the stored gain isn't the one that plays: no line about its distance)
+            std::erase_if (t.notes.approximated, [] (const std::string& n) { return n.rfind ("gain ", 0) == 0; });
+        }
         // (round 190ym: around the hidden rest of a gain beyond ±24 dB, which stays: the knob covers rest ± 24 dB)
         const auto rest = (double) utilityWideDb (t.slot.params[6]);
         if (ok && ! device.boolean ("LegacyMode", false))

@@ -165,6 +165,9 @@ struct Ctx
     // round 190ed: every AutomationTarget Id an arrangement envelope points at; where the rack being read collects its
     // automated parameters; targets on the channel being read (their index is set when the channel is placed)
     std::set<std::string> automated;
+    // (round 192f) those envelopes themselves, for the range they move a parameter over; the rack being read
+    std::map<std::string, std::vector<Element>> envelopesOf;
+    Element rackDevice;
     std::vector<RackAuto>* rackAutos = nullptr;
     std::vector<std::pair<std::string, Target>> channelTargets;
     std::set<std::string> explained; // envelopes already listed with their own reason
@@ -731,6 +734,93 @@ void stampLiveOrigins (Song& song)
 }
 
 
+// Round 192f: a Utility whose Gain a macro or an envelope moves. The Gain's stored value is then only the last one it had
+// (Live's Patience demo: -240 dB under a macro at 127 = 0 dB), so the part beyond the knob's ±24 dB (parameter 6) comes from
+// the range the Gain is moved over: none while its loudest point is within ±24 dB; else the knob's top is the loudest point.
+// A macro over a range that reaches above +24 dB and is wider than the knob's 48 dB (Live's default: silence … +35 dB)
+// cannot be right everywhere: right where the macro stands (automated: at its highest), the top never below 0 dB.
+void noteEnvelope (Ctx& ctx, const Element& env)
+{
+    const auto id = env.path ("EnvelopeTarget/PointeeId").attr ("Value");
+    ctx.automated.insert (id);
+    ctx.envelopesOf[id].push_back (env);
+}
+
+// the lowest and the highest value the envelopes of a parameter give it (false = none; `stored`: what it has outside clips)
+bool envelopeRange (const Ctx& ctx, const std::string& id, double stored, double& low, double& high)
+{
+    const auto it = id.empty() ? ctx.envelopesOf.end() : ctx.envelopesOf.find (id);
+    if (it == ctx.envelopesOf.end())
+        return false;
+    bool any = false;
+    const auto take = [&] (double v) {
+        low = any ? std::min (low, v) : v;
+        high = any ? std::max (high, v) : v;
+        any = true;
+    };
+    for (const auto& env : it->second)
+    {
+        std::vector<std::pair<double, double>> events; // (time, value; in the set in time order)
+        for (const auto& e : env.path ("Automation/Events").children ("FloatEvent"))
+            events.emplace_back (numberAttr (e, "Time"), numberAttr (e, "Value"));
+        const auto inClip = env.name() == "ClipEnvelope";
+        if (events.empty() || (events.size() == 1 && ! inClip)) // (a single point: the parameter keeps its own setting)
+            continue;
+        for (std::size_t i = 0; i < events.size(); ++i)
+            if (i + 1 >= events.size() || events[i + 1].first > 0.0) // (not what only plays before the song)
+                take (events[i].second);
+        if (inClip)
+            take (stored);
+    }
+    return any;
+}
+
+std::optional<float> drivenUtilityWide (const Ctx& ctx, const Element& device)
+{
+    const auto gain = device.child ("Gain");
+    if (device.name() != "StereoGain" || ! gain || device.boolean ("LegacyMode", false))
+        return std::nullopt;
+    double low = 0.0, high = 0.0;
+    const auto automated = envelopeRange (ctx, targetId (gain), gain.number ("Manual", 1.0), low, high);
+    const auto macro = ctx.rackDevice ? mappingOf (gain) : std::nullopt;
+    if (! automated && ! macro)
+        return std::nullopt;
+    if (macro)
+    {
+        const auto a = std::min (macro->min, macro->max), b = std::max (macro->min, macro->max);
+        low = automated ? std::min (low, a) : a;
+        high = automated ? std::max (high, b) : b;
+    }
+    if (high <= 0.0)
+        return 0.0f;
+    const auto dbOf = [] (double g) { return 20.0 * std::log10 (std::max (g, 1.0e-12)); };
+    const auto top = dbOf (high);
+    if (top >= -24.0 && top <= 24.0)
+        return 0.0f;
+    const auto wide = std::clamp (top - 24.0, -48.0, 48.0);
+    if (top < 0.0 || ! macro || dbOf (low) >= top - 48.0)
+        return utilityWideValue (wide);
+    // where the macro stands, and what Live plays there [ASSUMED: a macro moves the Gain along its knob's travel, as a
+    // clip's modulation does (core/LiveFader.h)]
+    const auto control = ctx.rackDevice.child ("MacroControls." + std::to_string (macro->macro));
+    auto stands = control.number ("Manual", 0.0);
+    if (double from = 0.0, to = 0.0; envelopeRange (ctx, targetId (control), stands, from, to))
+        stands = to;
+    const auto v = std::clamp (stands / 127.0, 0.0, 1.0);
+    const auto q0 = livefader::utilityPosition (macro->min), q1 = livefader::utilityPosition (macro->max);
+    const auto live = livefader::utilityGainDb (q0 + (q1 - q0) * v);
+    const auto plays = [&] (double rest) {
+        const auto knob = [&] (double g) { return g <= 0.0 ? 0.0 : std::clamp ((dbOf (g) - rest) / 48.0 + 0.5, 0.0, 1.0); };
+        return rest + (knob (macro->min) + (knob (macro->max) - knob (macro->min)) * v - 0.5) * 48.0;
+    };
+    if (! std::isfinite (live) || std::abs (plays (0.0) - live) < 0.01)
+        return 0.0f;
+    auto from = -24.0, to = wide;
+    for (int i = 0; i < 40; ++i)
+        (plays ((from + to) * 0.5) < live ? from : to) = (from + to) * 0.5;
+    return utilityWideValue ((from + to) * 0.5);
+}
+
 // One of Live's own audio effects as the LYNX effect in its role, settings translated (round 190bq, core/AlsDevices.h).
 // The report lists the pair — under "converted" when the maths is the same, under "kept but approximated" when the
 // pair is fitted — and every setting that is clamped, fitted or has no counterpart. False: not a device LYNX maps (or
@@ -741,6 +831,7 @@ bool nativeEffectFrom (Ctx& ctx, const Element& d, EffectSlot& slot, std::vector
     alsdev::Context context;
     context.bpm = ctx.song.bpm;
     context.findFile = [&ctx] (const Element& ref) { return ctx.findFile (ref); }; // (round 190fm)
+    context.utilityWide = drivenUtilityWide (ctx, d); // (round 192f)
     auto t = alsdev::effectFromLiveDevice (d, context);
     if (! t)
         return false;
@@ -1027,6 +1118,12 @@ void drumReturnsFrom (Ctx& ctx, const Element& device, PatcherDoc& doc, int dept
 // from rack::makeDrumRack for a Drum Rack)
 bool rackFrom (Ctx& ctx, const Element& device, PatcherDoc& doc, int depth)
 {
+    struct Reading // (round 192f: the rack whose devices are being read)
+    {
+        Ctx& ctx;
+        Element outer;
+        ~Reading() { ctx.rackDevice = outer; }
+    } const reading { ctx, std::exchange (ctx.rackDevice, device) };
     auto* r = rack::rackOf (doc);
     if (r == nullptr)
         return false;
@@ -3777,10 +3874,10 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
     // (round 190ed) the parameters an arrangement envelope moves
     for (const auto& owner : { main.child ("AutomationEnvelopes") })
         for (const auto& env : owner.path ("Envelopes").children ("AutomationEnvelope"))
-            ctx.automated.insert (env.path ("EnvelopeTarget/PointeeId").attr ("Value"));
+            noteEnvelope (ctx, env);
     for (const auto& t : tracks)
         for (const auto& env : t.path ("AutomationEnvelopes/Envelopes").children ("AutomationEnvelope"))
-            ctx.automated.insert (env.path ("EnvelopeTarget/PointeeId").attr ("Value"));
+            noteEnvelope (ctx, env);
     // (round 190ug) and the ones a MIDI clip's clip envelope moves (Session automation): every MidiClip of a track, on the
     // arrangement, in its clip slots and on its take lanes
     for (const auto& t : tracks)
@@ -3795,7 +3892,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
             if (e.name() == "MidiClip")
             {
                 for (const auto& env : e.path ("Envelopes/Envelopes").children ("ClipEnvelope"))
-                    ctx.automated.insert (env.path ("EnvelopeTarget/PointeeId").attr ("Value"));
+                    noteEnvelope (ctx, env);
                 continue;
             }
             for (const auto& k : e.children())
