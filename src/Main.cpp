@@ -3309,6 +3309,24 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192crowtest")) // round 192c: the Channel rack's add row and step lights stay in view (src/Round192cRowCheck.inc)
+        {
+            const auto i = args.indexOf ("--round192crowtest");
+            juce::String log, result;
+            try
+            {
+                result = round192cRowCheck (log, i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::File (args[i + 2].unquoted()) : juce::File());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round192crow=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191ztest")) // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
         {
             juce::String log, result;
@@ -15433,6 +15451,8 @@ private:
         const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
         juce::String round192cPlaceLog; // round 192c: a channel's own window has its page's size (src/Round192cPlaceCheck.inc)
         const auto round192cPlaceResult = LYNX_SELFTEST_CHECK (round192cPlaceCheck (round192cPlaceLog));
+        juce::String round192cRowLog; // round 192c: the Channel rack's add row and step lights stay in view (src/Round192cRowCheck.inc)
+        const auto round192cRowResult = LYNX_SELFTEST_CHECK (round192cRowCheck (round192cRowLog));
         juce::String round192cLog; // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         const auto round192cResult = LYNX_SELFTEST_CHECK (round192cCheck (round192cLog));
         juce::String round192cUndoLog; // round 192c: an open instrument page follows undo, redo and presets (src/Round192cUndoCheck.inc)
@@ -17327,6 +17347,7 @@ private:
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191zResult == "OK" // (round 191z)
                         && round192cPlaceResult == "OK" // (round 192c)
+                        && round192cRowResult == "OK" // (round 192c)
                         && round192cResult == "OK" // (round 192c)
                         && round192cUndoResult == "OK" // (round 192c)
                         && round191fResult == "OK" // (round 191f, fix 491)
@@ -17488,6 +17509,7 @@ private:
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "round192cplace=" << round192cPlaceResult << (round192cPlaceResult == "OK" ? juce::String() : " | " + round192cPlaceLog.replace ("\n", "; ")) << "\n"
+               << "round192crow=" << round192cRowResult << (round192cRowResult == "OK" ? juce::String() : " | " + round192cRowLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
                << "round192cundo=" << round192cUndoResult << (round192cUndoResult == "OK" ? juce::String() : " | " + round192cUndoLog.replace ("\n", "; ")) << "\n"
@@ -29134,6 +29156,7 @@ private:
 #include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
+#include "Round192cRowCheck.inc" // round 192c: the Channel rack's add row stays in view
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
 #include "Round191tCheck.inc" // round 191t: docked editors fit the main window, the shell off the UI thread
