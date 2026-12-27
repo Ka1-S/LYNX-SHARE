@@ -1,0 +1,28 @@
+# Throw-away branch (round 192e, #493): audio clips edited while they play, the released 0.1.35.1 beside the repair
+name: Clip edits, the table (throw-away)
+on:
+  push:
+    branches: ['screen/192e-table2']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bits:
+    name: bits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q xvfb xauth openbox ffmpeg python3-numpy libxtst6 libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with: { name: linux-base, path: main, run-id: '52115665002', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: linux-head, path: new, run-id: '52115665002', github-token: '${{ github.token }}' }
+      - run: for v in main new before old; do [[ -d $v ]] && tar -C $v -xzf $v/LYNX-linux.tar.gz; done; true
+      - run: mkdir -p old && gh release download v0.1.35.1-beta -R Ka1-S/LYNX-SHARE -p '*-linux-x86_64.tar.gz' -O rel.tgz && tar -C old -xzf rel.tgz
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: bash t/run.sh bits
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bits, path: out/ }
+
