@@ -81,6 +81,7 @@
         round193cEngine (check, dir.getChildFile ("engine"));
         round193cWindow (check, dir.getChildFile ("window"));
         round193cLow (check);
+        round192fHighRates (check, dir.getChildFile ("rates"));
         round193cPlaces (check, dir.getChildFile ("places"));
         lynx::convertui::shutdown();
         log << "note " << round193cTimes (dir.getChildFile ("times")) << "\n";
@@ -457,6 +458,77 @@
         }
         panel = nullptr;
         convertui::shutdown();
+    }
+
+    // Round 192f (#577, #548): 352.8 and 384 kHz sources to every format with "Same as the source", and those rates chosen for
+    // a 48 kHz source. Each new file is read back: its rate is the one the list says, its length and its tone are the source's.
+    static void round192fHighRates (const Check193c& check, const juce::File& dir)
+    {
+        using namespace lynx;
+        using namespace lynx::convert;
+        using F = exportopts::Format;
+        const auto tone = [&dir] (int rate) {
+            const auto file = dir.getChildFile ("Tone " + juce::String (rate) + ".wav");
+            juce::AudioBuffer<float> b (2, rate);
+            for (int i = 0; i < rate; ++i)
+                for (int c = 0; c < 2; ++c)
+                    b.setSample (c, i, (float) (0.5 * std::sin (juce::MathConstants<double>::twoPi * 1000.0 * i / rate)));
+            file.getParentDirectory().createDirectory();
+            std::unique_ptr<juce::AudioFormatWriter> w (juce::WavAudioFormat().createWriterFor (file.createOutputStream().release(), rate, 2, 24, {}, 0));
+            return w != nullptr && w->writeFromAudioSampleBuffer (b, 0, rate) ? file : juce::File();
+        };
+        const auto low = tone (48000);
+        for (const int rate : { 352800, 384000 })
+            for (const bool chosen : { false, true })
+            {
+                const auto source = chosen ? low : tone (rate);
+                for (int f = 0; f < exportopts::formatCount; ++f)
+                {
+                    Settings s;
+                    s.out.format = (F) f;
+                    s.rate = chosen ? rate : 0;
+                    if (s.out.format == F::aac && ! aac::available())
+                        continue;
+                    const auto what = juce::String (rate) + " Hz " + (chosen ? "chosen for " : "as the source to ") + exportopts::formatName (s.out.format);
+                    const auto wanted = s.out.format == F::mp3 || s.out.format == F::aac ? (s.out.format == F::aac && rate == 352800 ? 44100 : (int) exportopts::mp3SampleRate (rate))
+                                        : s.out.format == F::ogg                         ? rate / 2
+                                                                                         : rate;
+                    Row row;
+                    row.source = source;
+                    const auto known = factsOf (source, row.facts);
+                    const auto shown = shapeOf (row.facts, s).rate;
+                    const auto to = dir.getChildFile (juce::String (rate) + (chosen ? " chosen" : " same") + juce::String (extensionOf (s)));
+                    const auto r = convertFile (source, [to] { return to; }, s, {});
+                    auto got = 0, crossings = 0;
+                    auto seconds = 0.0, level = 0.0;
+                    if (const auto reader = SampleLibrary().openEveryChannel (to); r.state == State::done && reader != nullptr)
+                    {
+                        got = juce::roundToInt (reader->sampleRate);
+                        seconds = (double) reader->lengthInSamples / reader->sampleRate;
+                        juce::AudioBuffer<float> b ((int) reader->numChannels, got / 2); // (its middle)
+                        reader->read (&b, 0, b.getNumSamples(), got / 4, true, true);
+                        level = b.getRMSLevel (0, 0, b.getNumSamples());
+                        for (int i = 1; i < b.getNumSamples(); ++i)
+                            crossings += b.getSample (0, i - 1) < 0.0f && b.getSample (0, i) >= 0.0f;
+                    }
+                    const auto packed = s.out.format == F::mp3 || s.out.format == F::aac; // (padding of the encoder)
+                    check (what, known && got == wanted && shown == wanted && std::abs (seconds - 1.0) < (packed ? 0.1 : 0.0001) && std::abs (level - 0.35355) < 0.01 && std::abs (crossings - 500) <= 1,
+                           (r.note.isNotEmpty() ? r.note + "; " : juce::String()) + "the list says " + juce::String (shown) + ", the file " + juce::String (got) + " Hz, " + juce::String (seconds, 3) + " s, level "
+                               + juce::String (level, 3) + ", " + juce::String (crossings * 2) + " Hz");
+                    if (s.out.format == F::ogg && ! chosen)
+                    {
+                        const auto panel = convertui::makeForShot ({ row }, s, false);
+                        const auto* list = dynamic_cast<juce::ListBox*> (panel->findChildWithID ("convert.list"));
+                        const auto text = list != nullptr ? list->getListBoxModel()->getNameForRow (0) : juce::String();
+                        check (what + ": its row in the list", text.contains (rate == 352800 ? "176.4 kHz" : "192 kHz"), text);
+                    }
+                    if (s.out.format != F::wav && ! packed) // (a file the converter made is a source again)
+                    {
+                        Facts facts;
+                        check (what + ": read again", factsOf (to, facts) && facts.rate == wanted, juce::String (facts.rate));
+                    }
+                }
+            }
     }
 
     // The window on a low screen: the list gives way, the bar at the foot stays whole
