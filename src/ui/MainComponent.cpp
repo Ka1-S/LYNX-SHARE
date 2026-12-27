@@ -12917,7 +12917,8 @@ void MainComponent::closeAskedBySystem()
     commitSongNotes();
     const auto folder = autosaveFolder();
     folder.createDirectory();
-    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved);
+    std::unique_ptr<juce::InterProcessLock> held; // (round 192b: the name is this LYNX's until the file is complete; a timed backup may be writing now)
+    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved, held);
     const auto layout = currentWindowLayout();
     juce::String error;
     if (! ProjectFile::save (engine.getSong(), file, error, layout))
