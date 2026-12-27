@@ -1,0 +1,61 @@
+#!/bin/bash
+# The safer swap script on a Mac (issue #441, throw-away): swapsafe.sh <this checkout's app, which takes itself for 0.1.35>.
+set -u; export LC_ALL=en_US.UTF-8; . "$(dirname "$0")/lib.sh"; exec > >(tee "$out/route.log") 2>&1
+sw_vers; fetch 0.1.35.1; serve; clang -o "$W/box" mac2/box.c -framework ApplicationServices || exit 1
+N="$W/new.app"; ditto "$1" "$N"; /usr/libexec/PlistBuddy -c 'Set CFBundleShortVersionString 0.1.35' "$N/Contents/Info.plist"; codesign --force --deep --sign - "$N"
+P="$HOME/My 'song' ü.lynx"
+
+# 1 the good way, through LYNX's own bar
+cp mac2/song.lynx "$P"; route good "$N" "$P" "" back
+grep -q 'try 2' "$S/update-swap.log" && echo "RESULT good-once: FAIL (opened more than once)" || echo "RESULT good-once: ok"; ls -d "$A".* 2>/dev/null && echo "RESULT good-clean: FAIL (a copy is left)" || echo "RESULT good-clean: ok"
+
+# 2 the same with the app in a folder with an umlaut
+keepA=$A; A="/Applications/Töne ü/LYNX.app"; cp mac2/song.lynx "$P"; route umlaut "$N" "$P" "" back
+grep -c "open, try" "$S/update-swap.log" | sed "s/^/  opens by the script: /"; echo "-- ps as an app's script has it (no LANG), then with the locale the script sets:"; env -i /bin/ps -axwwo pid=,command= | grep '[/]MacOS/LYNX'; env -i LC_ALL=en_US.UTF-8 /bin/ps -axwwo pid=,command= | grep '[/]MacOS/LYNX'
+[ "$(procs | wc -l | tr -d ' ')" = 1 ] && ! grep -q 'try 2' "$S/update-swap.log" && echo "RESULT umlaut-once: ok" || echo "RESULT umlaut-once: FAIL (opened more than once)"
+stop; rm -rf "/Applications/Töne ü"; A=$keepA
+
+# 2b two windows of the same app: "Restart now" in one of them swaps nothing under the other (192d's reading); once it is closed, it does
+echo; echo "== two"; good=1; bad() { echo "  FAIL $*"; good=0; }
+stop; rm -rf "$S" "$HOME/Library/Caches/LYNX" "$A"*; mkdir -p "$S" "$out/two"; ditto "$N" "$A"; cp mac2/profile/* "$S/"; cp mac2/song.lynx "$P"
+/usr/bin/open -n "$A"; sleep 12; first=$(procs | awk '{print $1}' | head -1); echo "  the first window: process $first"
+/usr/bin/open -n --env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json" "$A" --args "$P" --demo; sleep 8; procs
+BOX="$W/box" python3 mac2/drive.py "$out/two" || bad "drive.py"
+if BOX="$W/box" python3 mac2/real.py shown "Another LYNX SHARE window is still open" 15; then
+  screencapture -x "$out/two/box.png"; "$W/box" list; procs
+  [ "$(sum "$A")" = "$(sum "$N")" ] && [ ! -e "$S/update-swap.log" ] || bad "swapped, or the script started, all the same"
+  BOX="$W/box" python3 mac2/real.py click OK 10 || bad "the box's OK"
+  kill -9 "$first"; sleep 4; echo "  the first window is closed" # (as the user does it)
+  BOX="$W/box" python3 mac2/real.py click "Restart now" 20 || bad "Restart now, the second time"
+  BOX="$W/box" python3 mac2/real.py click Discard 4 || true
+  for k in $(seq 90); do grep -q 'LYNX runs' "$S/update-swap.log" 2>/dev/null && break; sleep 1; done; sleep 6
+  sed 's/^/  | /' "$S/update-swap.log"; procs; screencapture -x "$out/two/after.png"
+  [ "$(sum "$A")" = "$(sum "$W/0.1.35.1.app")" ] || bad "the new version is not in place after the other window was closed"
+  [ "$(procs | wc -l | tr -d ' ')" = 1 ] && procs | grep -qF "LYNX $P" || bad "not one LYNX with the project"
+else
+  bad "no box about the other window"; sleep 25; screencapture -x "$out/two/after.png"; procs
+  if kill -0 "$first" 2>/dev/null && [ "$(sum "$A")" != "$(sum "$N")" ]; then bad "the app was swapped under the first window, which still runs (process $first)"; fi
+  sed 's/^/  | /' "$S/update-swap.log" 2>/dev/null
+fi
+[ $good = 1 ] && echo "RESULT two: ok" || echo "RESULT two: FAIL"; stop
+
+# 3 the new version ends at once: the staged app's program is changed before "Restart now"
+echo; echo "== rollback"; good=1; bad() { echo "  FAIL $*"; good=0; }
+stop; rm -rf "$S" "$HOME/Library/Caches/LYNX" "$A"*; mkdir -p "$S" "$out/rollback"; ditto "$N" "$A"; cp mac2/profile/* "$S/"; cp mac2/song.lynx "$P"
+echo 'int main() { return 1; }' > "$W/ends.c"; cc -arch arm64 -arch x86_64 -o "$W/ends" "$W/ends.c"
+printf 'cp "%s" "%s.update/Contents/MacOS/LYNX" && codesign --force --deep --sign - "%s.update" && codesign --verify --deep --strict "%s.update"\n' "$W/ends" "$A" "$A" "$A" > "$W/before.sh"
+/usr/bin/open -n --env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json" "$A" --args "$P" --demo; sleep 8
+BOX="$W/box" python3 mac2/drive.py "$out/rollback" clean "$W/before.sh" || bad "drive.py"; t=$(date +%s)
+for k in $(seq 150); do grep -q 'new version did not start' "$S/update-swap.log" 2>/dev/null && [ "$(grep -c 'LYNX runs' "$S/update-swap.log")" -ge 1 ] && break; sleep 1; done; say "LYNX is back $(( $(date +%s) - t )) s after the click"
+sleep 8; "$W/box" list; screencapture -x "$out/rollback/card.png"; procs; sed 's/^/  | /' "$S/update-swap.log"; ls -la /Applications | grep -i lynx
+[ "$(sum "$A")" = "$(sum "$N")" ] || bad "the old version is not in place"
+[ "$(procs | wc -l | tr -d ' ')" = 1 ] || bad "not one LYNX"
+procs | grep -qF "LYNX $P" || bad "the project was not opened"
+ls -d "$A".* 2>/dev/null && bad "a copy is left"
+[ -e "$S/update-swap-result.txt" ] && bad "the note was not read"
+tail -3 "$HOME/Library/Caches/LYNX/LYNX-update/update.log"; grep -q 'the app swap left the new version did not start' "$HOME/Library/Caches/LYNX/LYNX-update/update.log" || bad "LYNX did not tell it"
+cp "$S"/*.log "$S"/recentes.txt "$out/rollback/" 2>/dev/null; [ $good = 1 ] && echo "RESULT rollback: ok" || echo "RESULT rollback: FAIL"; stop
+echo "-- does the app in /Applications start now?"; /usr/bin/open -n "$A"; sleep 20; procs; [ "$(procs | wc -l | tr -d ' ')" -ge 1 ] && echo "RESULT rollback-starts: ok" || echo "RESULT rollback-starts: FAIL (no LYNX starts from /Applications)"; stop
+
+echo; echo "== scripts/ci-mac-swap.sh with this build"; bash scripts/ci-mac-swap.sh "$1" "$out/ci" && echo "RESULT ci-mac-swap: ok" || echo "RESULT ci-mac-swap: FAIL"
+echo; echo "== all"; grep '^RESULT' "$out/route.log" | sort -u; [ "$(grep -c '^RESULT' "$out/route.log")" -ge 9 ] && ! grep -q '^RESULT.*FAIL' "$out/route.log"
