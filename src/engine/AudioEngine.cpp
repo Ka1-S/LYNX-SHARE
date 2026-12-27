@@ -3523,7 +3523,8 @@ void AudioEngine::finishAudioTake()
         take->stream->finish(); // the audio thread let go of it (takeLock above)
         const juce::ScopedLock lock (take->drainMutex);
         take->drain();
-        lostFrames += take->stream->lostFrames();
+        if (! take->failed.load()) // (round 192e: a file that could not be written has its own message; what came after it was not lost by a slow disk)
+            lostFrames += take->stream->lostFrames();
         take->writer.close();
         if (take->file.existsAsFile())
         {
