@@ -1203,7 +1203,8 @@ public:
     void takeTweaked()
     {
         const auto last = engine.getLastTweaked (0);
-        if (! last || (ignored && *ignored == *last) || last->kind == AutomationTargetKind::none || last->kind == AutomationTargetKind::tempo)
+        if (! last || (ignored && *ignored == *last) || last->kind == AutomationTargetKind::none || last->kind == AutomationTargetKind::tempo
+            || ! automationMoves (engine.getSong(), *last)) // (round 193d: the clip wouldn't move it)
             return;
         ignored = last;
         engine.editSong ([a = automation, t = *last] (Song& s) { cliplinks::link (s, a, t, false); });
@@ -1757,8 +1758,10 @@ LastTweakedItem automateLastTweakedItem (AudioEngine& engine, const AutomationTa
     if (! last || last->index != owner.index
         || ! (onSlot (owner) ? onSlot (*last) && last->slot == owner.slot : onChannel (owner) && onChannel (*last)))
         return { tr ("Automation for last tweaked parameter"), nullptr };
-    return { tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) }),
-             [&engine, t = *last] { createAutomationClip (engine, t); } };
+    const auto text = tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) });
+    if (! automationMoves (engine.getSong(), *last)) // round 193d: it can be linked, a clip would do nothing
+        return { text, nullptr };
+    return { text, [&engine, t = *last] { createAutomationClip (engine, t); } };
 }
 
 void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, int track)
@@ -2958,12 +2961,15 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     const juce::ScopeGuard hinted { [&menu] { hintAutomationItems (menu); } };
     if (headers)
         menu.addSectionHeader (tr ("Automation"));
+    const auto moves = automationMoves (engine.getSong(), target); // round 193d: else no entry that would make a dead clip
     // (the tempo too, issue #86: "Edit events" as in FL; "Edit events in piano roll" is a LYNX addition, FL greyed it in our tests)
-    menu.addItem (tr ("Edit events in the pattern"), [&engine, target] { openEventEditor (engine, target); });
+    if (moves)
+        menu.addItem (tr ("Edit events in the pattern"), [&engine, target] { openEventEditor (engine, target); });
     // round 190zp-c (C-controlMenu 04b814, ledger wrapper_wheel-0028): FL's Param_EditNewMenu "Edit events in new window"
     // (WheelMenu, right under Edit events): the same editor in a window of its own
-    menu.addItem (tr ("Edit events in new window"), [&engine, target] { openEventEditor (engine, target, true); });
-    if (onEditEventsInPianoRoll)
+    if (moves)
+        menu.addItem (tr ("Edit events in new window"), [&engine, target] { openEventEditor (engine, target, true); });
+    if (moves && onEditEventsInPianoRoll)
         menu.addItem (tr ("Edit events in piano roll"), [target] {
             if (onEditEventsInPianoRoll)
                 onEditEventsInPianoRoll (target);
@@ -2978,11 +2984,12 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     menu.addItem (tr ("Delete initial value"), initial >= 0, false, [&engine, target] {
         engine.editSong ([target] (Song& s) { s.removeInitialValue (target); });
     });
-    menu.addItem (tr ("Create automation clip"), [&engine, target] { createAutomationClip (engine, target); });
+    if (moves)
+        menu.addItem (tr ("Create automation clip"), [&engine, target] { createAutomationClip (engine, target); });
     // issue #315 (round 190y1, LYNX extra): right under FL's item, as the issue asked: the same clip, but before the effects
     if (const auto preFx = preFxVolumeItemText (engine, target); preFx.isNotEmpty())
         menu.addItem (preFx, [&engine, track = preFxVolumeTrackOf (engine, target)] { createPreFxVolumeAutomation (engine, track); });
-    if (autolanes::shown()) // round 177b: only while Playlist › Automation lanes is on (FL's menu is unchanged otherwise)
+    if (moves && autolanes::shown()) // round 177b: only while Playlist › Automation lanes is on (FL's menu is unchanged otherwise)
         menu.addItem (tr ("Automate in lane"), [&engine, target] { createAutomationLane (engine, target); });
     {
         // FL's "Edit automation clip..." (the clip that automates this control)
@@ -2991,7 +2998,8 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
         for (int a = 0; a < (int) automations.size(); ++a)
             if (automations[(std::size_t) a].target == target && ! automations[(std::size_t) a].isLive())
                 clip = a;
-        menu.addItem (tr ("Edit automation clip..."), clip >= 0, false, [&engine, clip] { openAutomationEditor (engine, clip); });
+        if (moves || clip >= 0) // (one from before can be opened and removed)
+            menu.addItem (tr ("Edit automation clip..."), clip >= 0, false, [&engine, clip] { openAutomationEditor (engine, clip); });
     }
     if (headers)
         menu.addSectionHeader (tr ("Remote control"));
@@ -3009,7 +3017,7 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
         engine.learnGlobalLink (target);
     });
 
-    if (target.kind != AutomationTargetKind::tempo)
+    if (moves && target.kind != AutomationTargetKind::tempo)
         addControllerLinkItems (menu, engine, target);
 
     const auto& links = engine.getSong().midiLinks;
@@ -3025,7 +3033,8 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     if (const auto global = engine.globalLinkOf (target))
         menu.addItem (tr ("Remove global link (CC {0})", { juce::String (global->cc) }), [&engine, target] { engine.removeGlobalLink (target); });
 
-    addModulationItems (menu, engine, target); // round 177b: LYNX's modulators (after FL's items; LYNX's own controls only)
+    if (moves)
+        addModulationItems (menu, engine, target); // round 177b: LYNX's modulators (after FL's items; LYNX's own controls only)
 }
 
 juce::String midiParamLabel (int param)
