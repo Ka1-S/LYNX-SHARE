@@ -1,0 +1,11 @@
+{
+ "checks": [
+  "tests/round/193b-i582-drawn.sh",
+  "tests/round/193b-i582-all.sh",
+  "tests/round/193b-i582-listed.sh"
+ ],
+ "suite": "",
+ "base": "522d8faef3b4da8f1b53398d50aa0df46495f330",
+ "targets": "",
+ "minutes": 90
+}
