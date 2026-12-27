@@ -139,4 +139,7 @@ bool isVariant (const Clip& clip) noexcept;
 // ratio. `before` is the clip list when the drag started. Lengths and offsets scale with the stretch.
 void stretchAudioClip (Song& song, const std::vector<Clip>& before, int index, std::int64_t newStart, std::int64_t newLength,
                        bool createVariants);
+// Round 192e (issue #291): the same around `anchor` (a song tick inside the clip): the audio there stays where it is, the
+// clip's start and end move (core/StretchGrip.h spanAround). The channel's other clips keep their own starts, as above.
+void stretchAudioClipAround (Song& song, const std::vector<Clip>& before, int index, double anchor, double ratio, bool createVariants);
 } // namespace lynx::pltracks

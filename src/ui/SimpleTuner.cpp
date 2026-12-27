@@ -31,7 +31,7 @@ juce::File referenceFile() { return PluginHost::settingsFolder().getChildFile ("
 double& referenceValue()
 {
     static double hz = [] {
-        const auto text = referenceFile().loadFileAsString().trim();
+        const auto text = safewrite::loadTextLatest (referenceFile()).trim();
         return text.isEmpty() ? st::defaultReference : st::clampReference (text.getDoubleValue());
     }();
     return hz;
@@ -451,6 +451,6 @@ void setReference (double hz)
         return;
     referenceValue() = v;
     referenceFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (referenceFile(), juce::String (v, 1));
+    safewrite::saveSetting (referenceFile(), juce::String (v, 1));
 }
 } // namespace lynx::simpletunerui

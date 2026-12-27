@@ -5784,9 +5784,9 @@ void Engine::slideTo (double toCents, float samples) noexcept
     for (auto* v : impl->act)
         if (v->state < 5)
         {
-            v->slide.start ((float) (toCents - v->noteFinal), samples);
+            v->slide.start ((float) (toCents - v->noteFinal), samples, v->key);
             for (int s = 0; s < v->nslaves; ++s)
-                v->slaves[s]->slide.start ((float) (toCents - v->slaves[s]->noteFinal), samples);
+                v->slaves[s]->slide.start ((float) (toCents - v->slaves[s]->noteFinal), samples, v->key);
         }
 }
 
@@ -6090,7 +6090,7 @@ public:
         // (round 190yp: the rack splits the renders on the slide's ticks until it ends, so none is skipped until then)
         slideLeft = std::max (slideLeft, (long long) std::max (0.0f, std::min (samples, 1.0e9f)) + 8192);
         if (engine != nullptr)
-            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) channelCents.load() + (double) cents, samples);
+            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (channelCents.load()) + (double) cents, samples);
     }
 
     // FL's automation clips on Sytrus' own parameters (round 190pi; Overcome's intro "Cut" / "Res" / "Vol" clips): the

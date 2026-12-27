@@ -1,4 +1,5 @@
 #include "core/EscClose.h"
+#include "engine/SafeWrite.h"
 #include "ui/ToolWindow.h"
 
 #include "platform/Paths.h"
@@ -24,7 +25,7 @@ std::map<juce::String, juce::Rectangle<int>>& places()
     {
         read = true;
         juce::StringArray lines;
-        lines.addLines (placesFile().loadFileAsString());
+        lines.addLines (safewrite::loadTextLatest (placesFile()));
         for (const auto& line : lines)
         {
             juce::StringArray parts;
@@ -41,9 +42,9 @@ void writePlaces()
     for (const auto& [kind, r] : places())
         lines.add (kind + "\t" + juce::String (r.getX()) + "\t" + juce::String (r.getY()) + "\t" + juce::String (r.getWidth()) + "\t" + juce::String (r.getHeight()));
     if (lines.isEmpty())
-        placesFile().deleteFile();
+        safewrite::removeSetting (placesFile());
     else
-        placesFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+        safewrite::saveSetting (placesFile(), lines.joinIntoString ("\n") + "\n");
 }
 // round 190zp-c (K-layoutPattern 3ef80d): the places of the project open now, in the layout style shown now (kept per user in
 // project-views.json, section "toolWindows.<style>"); they come before the app-wide ones

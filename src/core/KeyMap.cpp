@@ -220,6 +220,9 @@ std::vector<Action> makeActions()
         { "edit.history", TR_NOOP ("Undo history"), Context::global, { chord ('H', ctrl | alt) } },
         { "tools.stopSound", TR_NOOP ("Stop sound (all notes off)"), Context::global, { chord ('H', ctrl) } },
         { "help.shortcuts", TR_NOOP ("Shortcut sheet (press again to close)"), Context::global, { chord (f1) } },
+        // issue #296 (round 192e, LYNX extra): while it is held, the whole hint of the control under the mouse. Not a lone Alt or
+        // Shift (they change drags and snapping, and Windows' menus take Alt); FL has no Shift+F1 (F1 and Alt+F1 only)
+        { "help.fullHint", TR_NOOP ("Hold to read the full hint of the control under the mouse"), Context::global, { chord (f1, shift) } },
         // #228 (round 190nq, LYNX extra): the action search. "?" opens it wherever the Clip-launch Info View (Live's "?")
         // doesn't use the key (MainComponent::keyPressed); no other key until the user gives it one
         { "help.searchActions", TR_NOOP ("Search every LYNX action and run it"), Context::global, {} },
@@ -493,6 +496,7 @@ std::vector<Action> makeActions()
         { "playlist.stretchShorter", TR_NOOP ("Stretch the selected audio clips one grid step shorter"), Context::playlist, {} },
         { "playlist.stretchLongerFine", TR_NOOP ("Stretch the selected audio clips a tenth of a grid step longer"), Context::playlist, {} },
         { "playlist.stretchShorterFine", TR_NOOP ("Stretch the selected audio clips a tenth of a grid step shorter"), Context::playlist, {} },
+        { "playlist.stretchFromPosition", TR_NOOP ("Stretch from the song position on/off"), Context::playlist, {} }, // (round 192e, #291)
         { "editing.tempTools", TR_NOOP ("Hold a tool key for a temporary tool on/off"), Context::playlist, {} },
         // LYNX extras (round 190jq: issues #191, #191.3, #164)
         { "playlist.pointerClick", TR_NOOP ("Pointer click (a click on an empty spot selects and moves the song position) on/off"), Context::playlist, {} },
@@ -1720,7 +1724,7 @@ std::string KeyMap::findUserBound (const Chord& c, Context focus, bool typingPia
     if (playsNote (c, typingPiano))
         return {};
 
-    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
+    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt | shift)) == 0; // (issue #551: Shift + a letter plays no note)
     const auto& list = actions();
     const Action* globalMatch = nullptr;
 
@@ -1776,7 +1780,7 @@ std::string KeyMap::find (const Chord& c, Context focus, bool typingPiano) const
     if (playsNote (c, typingPiano))
         return {};
 
-    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
+    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt | shift)) == 0; // (issue #551: Shift + a letter plays no note)
     const auto& list = actions();
     const Action* globalMatch = nullptr;
 

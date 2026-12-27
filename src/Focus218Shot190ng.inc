@@ -31,7 +31,7 @@
         }
         auto t = juce::Time::currentTimeMillis();
         const auto click = [&] (juce::Component& c, juce::Point<int> p) { // press + release through the window, as a real click
-            const auto at = peer->globalToLocal (c.localPointToGlobal (p.toFloat()));
+            const auto at = peer->globalToLocal (c.localPointToGlobal (p.toFloat()) * juce::Desktop::getInstance().getGlobalScaleFactor());
             peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, {}, 1.0f, 0.0f, t += 40, {}, 0);
             peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier),
                                     1.0f, 0.0f, t += 40, {}, 0);

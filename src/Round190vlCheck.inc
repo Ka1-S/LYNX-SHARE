@@ -104,12 +104,12 @@
                         // X11's path: the bubble's window gets the pointer's move (windowIgnoresMouseClicks drops only the clicks)
                         if (auto* tipPeer = tip.getPeer())
                         {
-                            move (*tipPeer, tip.getLocalBounds().getCentre().toFloat());
+                            move (*tipPeer, tip.getLocalBounds().getCentre().toFloat() * tip.getDesktopScaleFactor());
                             onBubble = onBubble || juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse() == &tip;
                             scalesOk = scalesOk && good (tip.getDesktopScaleFactor());
                         }
                         if (auto* windowPeer = window.getPeer())
-                            move (*windowPeer, windowPeer->globalToLocal (control.getScreenBounds().getCentre().toFloat()));
+                            move (*windowPeer, windowPeer->globalToLocal (control.getScreenBounds().getCentre().toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()));
                         scalesOk = scalesOk && good (tip.getDesktopScaleFactor());
                         if (i % 8 == 0)
                             settle (5);

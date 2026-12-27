@@ -1447,7 +1447,84 @@ void slider (juce::Graphics& g, juce::Rectangle<float> t, float value01, bool ve
     g.fillRoundedRectangle (led, 1.0f);
 }
 
+// Round 192b: what a lit button of this style, art and accent looks like where a text stands (measured once on a drawn one)
+struct LitLook
+{
+    juce::Colour text; // white or the dark tone
+    // laid over the end of the fill that is nearest to the text's own tone (below: the lower end), so that the text reaches
+    // 4.5:1 there too, and fading to nothing at the other end: black, or a light tone of the accent. Transparent mostly
+    juce::Colour veil;
+    bool below = true;
+};
+
+static void drawButton (juce::Graphics&, juce::Rectangle<float>, bool lit, bool hover, juce::Colour accent, float corner);
+
+static const LitLook& litLook (juce::Colour accent)
+{
+    static std::unordered_map<std::uint64_t, LitLook> known; // (message thread, as every paint)
+    const auto key = (((std::uint64_t) accent.getARGB() * 11u + (std::uint64_t) currentStyle) * 1021u + (std::uint64_t) currentArt) * 2u + (reduced ? 1u : 0u);
+    if (const auto it = known.find (key); it != known.end())
+        return it->second;
+    if (known.size() > 2048)
+        known.clear();
+    juce::Image image (juce::Image::RGB, 48, 24, true, juce::SoftwareImageType());
+    {
+        juce::Graphics g (image);
+        g.fillAll (juce::Colour (0xff15161b));
+        drawButton (g, { 0.0f, 0.0f, 48.0f, 24.0f }, true, false, accent, 4.0f);
+    }
+    // the least contrast in the rows a text stands in (not the rim)
+    const auto worst = [&image] (juce::Colour text, juce::Colour veil, bool below, int from, int to) {
+        auto least = 21.0f;
+        for (int y = from; y < to; ++y)
+        {
+            const auto part = ((float) y + 0.5f) / 24.0f;
+            const auto over = veil.withMultipliedAlpha (below ? part : 1.0f - part);
+            for (const auto x : { 6, 15, 24, 33, 42 })
+                least = juce::jmin (least, theme::contrast (text, image.getPixelAt (x, y).overlaidWith (over)));
+        }
+        return least;
+    };
+    constexpr int top = 5, middle = 12, bottom = 19;
+    const juce::Colour none, dark (0xff0a0a0c), white (juce::Colours::white);
+    LitLook look;
+    look.text = worst (dark, none, true, top, bottom) >= worst (white, none, true, top, bottom) ? dark : white;
+    look.below = worst (look.text, none, true, middle, bottom) <= worst (look.text, none, true, top, middle);
+    // (the least that does it, at most 40 % at that end; out of reach without another look: as drawn)
+    if (worst (look.text, none, look.below, top, bottom) < 4.6f)
+        for (const auto& tone : look.text == dark ? std::vector<juce::Colour> { accent, accent.interpolatedWith (white, 0.35f) } : std::vector<juce::Colour> { juce::Colours::black })
+            for (int i = 1; i <= 20 && look.veil.isTransparent(); ++i)
+                if (const auto veil = tone.withAlpha (0.02f * (float) i); worst (look.text, veil, look.below, top, bottom) >= 4.6f)
+                    look.veil = veil;
+    return known.emplace (key, look).first->second;
+}
+
+juce::Colour litText (juce::Colour accent) { return litLook (accent).text; }
+
+static std::vector<ButtonKey>* buttonKeys = nullptr;
+void setButtonKeysForCheck (std::vector<ButtonKey>* keys) { buttonKeys = keys; }
+
 void button (juce::Graphics& g, juce::Rectangle<float> r, bool lit, bool hover, juce::Colour accent, float corner)
+{
+    if (buttonKeys != nullptr)
+    {
+        g.setColour (juce::Colour ((juce::uint8) 255, (juce::uint8) (buttonKeys->size() & 127u), (juce::uint8) (254u - buttonKeys->size() / 128u)));
+        g.fillRect (r);
+        buttonKeys->push_back ({ r.getWidth(), r.getHeight(), lit });
+        return;
+    }
+    drawButton (g, r, lit, hover, accent, corner);
+    if (! lit)
+        return;
+    if (const auto& look = litLook (accent); ! look.veil.isTransparent())
+    {
+        const auto clear = look.veil.withAlpha (0.0f);
+        g.setGradientFill (juce::ColourGradient (look.below ? clear : look.veil, 0.0f, r.getY(), look.below ? look.veil : clear, 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r.reduced (1.0f), corner);
+    }
+}
+
+static void drawButton (juce::Graphics& g, juce::Rectangle<float> r, bool lit, bool hover, juce::Colour accent, float corner)
 {
     if (currentStyle == Style::themed && artkit::button (g, r, lit, hover, accent, corner)) return;
     const BaseScope base;

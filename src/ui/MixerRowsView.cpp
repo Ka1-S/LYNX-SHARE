@@ -48,7 +48,7 @@ int MixerRowsView::rowsTop() const { return mixerrows::atTop ? 0 : dividerHeight
 
 void MixerRowsView::refresh()
 {
-    auto now = mixerrows::rows (engine.getSong());
+    auto now = mixerrows::shownRows (engine.getSong());
     if (now != rows)
     {
         rows = std::move (now);
@@ -219,6 +219,13 @@ void MixerRowsView::paint (juce::Graphics& g)
     }
 }
 
+void MixerRowsView::repaintInserts (const std::vector<int>& inserts)
+{
+    for (int r = 0; r < (int) rows.size(); ++r)
+        if (std::find (inserts.begin(), inserts.end(), rows[(std::size_t) r]) != inserts.end())
+            repaint (inView (rowArea (r)));
+}
+
 bool MixerRowsView::step (double playheadTick)
 {
     if (! ui::showingOrShot (*this))
@@ -289,7 +296,12 @@ void MixerRowsView::mouseDown (const juce::MouseEvent& e)
                 workflowextras::onChanged();
         };
         menu.addItem (tr ("Returns"), true, mixerrows::returnsShown, [toggle] { toggle (mixerrows::returnsShown); });
-        menu.addItem (tr ("Master"), true, mixerrows::masterShown, [toggle] { toggle (mixerrows::masterShown); });
+        // (issue #294, round 192e: the tick says what shows; the Master that shows because nothing else does is the last row)
+        const auto masterShows = std::find (rows.begin(), rows.end(), 0) != rows.end();
+        menu.addItem (tr ("Master"), true, masterShows, [toggle, masterShows] {
+            mixerrows::masterShown = masterShows;
+            toggle (mixerrows::masterShown);
+        });
         // issue #410 (round 190vm): the place, pinned or scrolling, the rows' height
         menu.addSeparator();
         const auto changed = [this] {

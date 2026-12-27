@@ -16,11 +16,6 @@ extern int (*lynxExternalDropAtHook) (Point<int> screenPos);
 
 namespace lynx::externaldrag
 {
-#if JUCE_LINUX || JUCE_BSD
-// ui/ExternalDragX11.cpp (a file of its own: X11's macros, Status, None, Bool..., clash with LYNX's names)
-bool otherProgramAt (juce::Point<int> screenPos);
-#endif
-
 namespace
 {
 // LYNX's component at a screen point. On X11 JUCE's own lookup (Desktop::findComponentAt) asks each window whether a

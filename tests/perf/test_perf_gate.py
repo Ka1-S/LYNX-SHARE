@@ -74,6 +74,52 @@ class PerfGateTests(unittest.TestCase):
         d = self.results(rss=28.0)  # +40 % but only 8 MB (floor 12 MB)
         self.assertEqual(perf_gate.compare(d, b), 0)
 
+    # round 192d: a save is timed in memory and its write and sync calls are counted
+    def saves(self, memory=5.0, disk=7.0, syncs=2, name="perfgen-1.txt", d=None):
+        d = d or self.results()
+        write(d, name, "big200: lynx_kb=1547.1 save_ms=%.2f load_ms=4.00 save_mem_ms=%.2f save_writes=3 save_syncs=%d save_sync_ms=%.2f "
+                       "roundtrip=OK text_hash=0a\nresult=OK\n" % (disk, memory, syncs, max(0.0, disk - memory)))
+        return d
+
+    def test_a_slow_disk_is_not_a_slower_save(self):
+        b = self.baseline(self.saves())
+        self.assertAlmostEqual(json.load(open(b))["metrics"]["project/big200/save_norm"], 0.5)
+        d = self.saves(disk=70.0)
+        self.assertEqual(perf_gate.compare(d, b), 0)
+        self.assertIn("big200 70.00 ms, 65.00 waiting", open(os.path.join(d, "summary.md")).read())
+
+    def test_a_slower_save_fails_and_is_measured_again(self):
+        b = self.baseline(self.saves())
+        d = self.saves(memory=9.0)
+        self.assertEqual(perf_gate.compare(d, b), 1)
+        self.assertEqual(open(os.path.join(d, "retry.txt")).read(), "perfgen\n")
+        self.assertEqual(perf_gate.compare(self.saves(memory=5.1, name="perfgen-2.txt", d=d), b), 0)
+
+    def test_one_more_sync_fails_and_a_save_without_counts_too(self):
+        b = self.baseline(self.saves())
+        self.assertEqual(perf_gate.compare(self.saves(syncs=3), b), 1)
+        d = self.results()
+        write(d, "perfgen-1.txt", "big200: save_ms=5.00 load_ms=4.00 text_hash=0a\nresult=OK\n")
+        self.assertEqual(perf_gate.compare(d, b), 1)
+
+    def test_a_processor_without_reference_values_is_said(self):
+        def on(cpu, **kw):
+            d = self.saves(**kw)
+            write(d, "machine.txt", "Linux x86_64, %s, 4 threads, abc\n" % cpu)
+            return d
+        b = self.baseline(on("CPU A"))
+        j = json.load(open(b))
+        j["memory_timed"] = ["CPU A"]
+        j["machines"]["CPU B"] = j["machines"]["CPU A"]
+        json.dump(j, open(b, "w"))
+        for cpu, said in (("CPU A", ""), ("CPU B", "no save times in memory yet for this processor (CPU B)"), ("CPU C", "no reference values for this processor (CPU C)")):
+            d = on(cpu)
+            self.assertEqual(perf_gate.compare(d, b), 0)
+            self.assertIn(said, open(os.path.join(d, "warning.txt")).read())
+            self.assertEqual("WARNING" in open(os.path.join(d, "summary.md")).read(), said != "")
+        perf_gate.update(on("CPU B"), b)
+        self.assertEqual(json.load(open(b))["memory_timed"], ["CPU A", "CPU B"])
+
     def test_a_missing_metric_fails(self):
         b = self.baseline(self.results())
         d = self.results()

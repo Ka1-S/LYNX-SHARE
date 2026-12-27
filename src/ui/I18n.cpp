@@ -227,14 +227,14 @@ juce::String current()
 
 juce::String saved()
 {
-    const auto id = settingsFile().loadFileAsString().trim();
+    const auto id = safewrite::loadTextLatest (settingsFile()).trim();
     return isKnown (id) ? id : juce::String ("en");
 }
 
 void save (const juce::String& id)
 {
     if (isKnown (id))
-        safewrite::replaceWithText (settingsFile(), id);
+        safewrite::saveSetting (settingsFile(), id);
 }
 
 bool hasTable (const juce::String& id)
@@ -261,7 +261,7 @@ void initialise (const juce::StringArray& args)
 
     if (flag >= 0 && isKnown (args[flag + 1].unquoted()))
         id = args[flag + 1].unquoted();
-    else if (! settingsFile().existsAsFile() && ! PluginHost::settingsFolder().getChildFile ("setup-done.txt").existsAsFile()
+    else if (! safewrite::existsLatest (settingsFile()) && ! PluginHost::settingsFolder().getChildFile ("setup-done.txt").existsAsFile()
              && juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_MODE", {}) != "1"
              && ! std::any_of (args.begin(), args.end(), [] (const juce::String& a) { return a.startsWith ("--"); }))
     {

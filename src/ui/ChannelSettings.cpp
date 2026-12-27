@@ -2081,14 +2081,47 @@ private:
                 g.drawImageAt (baseImage, 0, 0);
             return usesBasePicture();
         }
+        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
+        const auto off = baseOffset();
+        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
+            return false;
+        auto key = baseKeyNow (off);
+        if (key != baseKey)
+        {
+            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
+            // resize drag, is drawn straight, without the picture's extra work)
+            if (key != baseCandidate)
+            {
+                baseCandidate = std::move (key);
+                baseImage = {};
+                baseUsable = false;
+                return false;
+            }
+            // Round 192b: the picture and its check ran in this paint: the page's second frame cost four times the first (3x
+            // Osc 141 M instructions, SimSynth 505 M). They run from the message loop now, as the effect editors' do since
+            // 191x; this frame is drawn straight, and the frames after the check use the picture
+            baseKey = std::move (key);
+            baseImage = {};
+            baseUsable = false;
+            fontsAfterSections.clear();
+            baseRound = 0;
+            deferBaseCheck();
+        }
+        if (! usesBasePicture())
+            return false;
+        g.drawImageAt (baseImage, 0, 0);
+        return true;
+    }
+    juce::Point<int> baseOffset() const
+    {
+        const auto* top = getTopLevelComponent();
+        return top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
+    }
+    std::vector<std::int64_t> baseKeyNow (juce::Point<int> off) const
+    {
         const auto& items = layout->items;
         const auto canvasStyle = themedNow() ? skin::Style::themed : skin::style();
         const auto itemStyle = skin::resolve (panelStyle(), pageArt);
-        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
-        const auto* top = getTopLevelComponent();
-        const auto off = top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
-        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
-            return false;
         std::vector<std::int64_t> key { getWidth(), getHeight(), off.x, off.y, (std::int64_t) panelAccent().getARGB(), (std::int64_t) theme::colour::bg2.getARGB(),
                                         (std::int64_t) canvasStyle, (std::int64_t) itemStyle, (std::int64_t) pageArt, page, layoutTop(),
                                         (std::int64_t) (std::intptr_t) layout, (std::int64_t) theme::paletteStampNow(), skin::reducedEffects() ? 1 : 0,
@@ -2110,80 +2143,110 @@ private:
             }
         }
         key.push_back (shownBits);
-        if (key != baseKey)
+        return key;
+    }
+    // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
+    void makeBasePicture (juce::Point<int> off)
+    {
+        juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
         {
-            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
-            // resize drag, is drawn straight, without the picture's extra work)
-            if (key != baseCandidate)
+            juce::Graphics ig (image);
+            ig.setOrigin (off);
+            ig.reduceClipRegion (getLocalBounds());
+            ig.fillAll (theme::colour::bg2);
             {
-                baseCandidate = std::move (key);
-                baseImage = {};
-                baseUsable = false;
-                return false;
+                const skin::StyleScope styleScope (themedNow() ? skin::Style::themed : skin::style(), pageArt);
+                skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
             }
-            baseKey = std::move (key);
-            baseImage = {};
-            fontsAfterSections.clear();
-            if (baseDroppedLayout != layout) // (round 191t: the elements drawn in their turn, per layout)
-            {
-                baseDropped.assign (items.size(), 0);
-                baseDroppedLayout = layout;
-            }
-            dropBaseOverlaps();
-            baseUsable = true; // (and then the whole-paint check below)
-            {
-                // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
-                const auto makeBase = [&] {
-                    juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
-                    {
-                        juce::Graphics ig (image);
-                        ig.setOrigin (off);
-                        ig.reduceClipRegion (getLocalBounds());
-                        ig.fillAll (theme::colour::bg2);
-                        {
-                            const skin::StyleScope styleScope (canvasStyle, pageArt);
-                            skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
-                        }
-                        const skin::StyleScope styleScope (itemStyle, pageArt);
-                        for (const auto& item : items)
-                            if (inBase (item))
-                                paintBaseElement (ig, item);
-                    }
-                    baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
-                };
-                makeBase();
-                // The whole paint with the picture must be the paint without it (what a section's title leaves to the
-                // items after it, e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the
-                // panel draws as before. Round 191t: where they differ, the latest base element there leaves the picture
-                // and is drawn in its turn, and the check runs again (up to 3 times); nothing to leave: refused
-                juce::Rectangle<int> differs;
-                auto paysOff = true;
-                auto same = samePaints (off, &differs, &paysOff);
-                for (int round = 0; round < 3 && ! same && dropBaseElementAt (differs, off); ++round)
-                {
-                    makeBase();
-                    same = samePaints (off, &differs, &paysOff);
-                }
-                // (with elements drawn in their turn, the picture must still make the paint cheaper)
-                if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
-                {
-                    static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
-                    if (diag)
-                        std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
-                    same = false;
-                }
-                if (! same)
-                {
-                    baseImage = {};
-                    baseUsable = false;
-                }
-            }
+            const skin::StyleScope styleScope (skin::resolve (panelStyle(), pageArt), pageArt);
+            for (const auto& item : layout->items)
+                if (inBase (item))
+                    paintBaseElement (ig, item);
         }
-        if (! usesBasePicture())
+        baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+    }
+
+    // Round 192b: the check of a new layout, a round of it at each turn of the message loop
+    bool baseCheckPosted = false;
+    int baseRound = -1; // (-1: nothing to check)
+    void deferBaseCheck()
+    {
+        if (std::exchange (baseCheckPosted, true))
+            return;
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ModelPanel> (this)] {
+            if (safe == nullptr)
+                return;
+            safe->baseCheckPosted = false;
+            if (safe->runBaseCheckRound())
+                safe->deferBaseCheck();
+        });
+    }
+
+public:
+    bool runPendingBaseCheck() // (the harnesses: the whole check at once, without the loop's other messages)
+    {
+        if (baseRound < 0)
             return false;
-        g.drawImageAt (baseImage, 0, 0);
+        while (runBaseCheckRound()) {}
         return true;
     }
+
+private:
+    // true: another round is needed
+    bool runBaseCheckRound()
+    {
+        if (baseRound < 0)
+            return false;
+        const auto round = std::exchange (baseRound, -1);
+        const auto off = baseOffset();
+        // (what changed since the paint that asked for it, e.g. a resize or another page: its next paints ask again)
+        if (! baseCache || ! ui::paintCache() || layout == nullptr || engineFilesMissing || getWidth() <= 0 || getHeight() <= 0 || baseKey != baseKeyNow (off))
+        {
+            baseKey.clear();
+            baseCandidate.clear();
+            return false;
+        }
+        // (round 191t: the elements drawn in their turn, per layout; round 192b: remembered for the layout's next editor, so
+        // its check needs no rounds to find them again)
+        static std::map<const void*, std::vector<char>> droppedBefore;
+        if (baseDroppedLayout != layout)
+        {
+            const auto known = droppedBefore.find (layout);
+            baseDropped = known != droppedBefore.end() && known->second.size() == layout->items.size() ? known->second : std::vector<char> (layout->items.size(), 0);
+            baseDroppedLayout = layout;
+        }
+        if (round == 0)
+            dropBaseOverlaps();
+        baseUsable = true; // (and then the whole-paint check)
+        makeBasePicture (off);
+        // The whole paint with the picture must be the paint without it (what a section's title leaves to the items after it,
+        // e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the panel draws as before. Round
+        // 191t: where they differ, the latest base element there leaves the picture and is drawn in its turn, and the check
+        // runs again (up to 3 times); nothing to leave: refused
+        juce::Rectangle<int> differs;
+        auto paysOff = true;
+        auto same = samePaints (off, &differs, &paysOff);
+        const auto again = ! same && round < 3 && dropBaseElementAt (differs, off);
+        // (with elements drawn in their turn, the picture must still make the paint cheaper)
+        if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
+        {
+            static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+            if (diag)
+                std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
+            same = false;
+        }
+        if (! same)
+        {
+            baseImage = {};
+            baseUsable = false;
+        }
+        if (again)
+            baseRound = round + 1;
+        else if (layout != &hostedLayout) // (this panel's own: its address says nothing about another panel's)
+            droppedBefore[layout] = baseDropped;
+        return again;
+    }
+
     // an item listed ahead of a section or well whose own rectangle meets it: what it draws there may move with a value,
     // which the whole-paint check sees in one state only. Round 191t: that element leaves the picture and is drawn in its
     // turn (it refused the whole picture before)
@@ -2366,6 +2429,22 @@ public:
         return { r.getX() + w * (float) (o % columns), r.getY() + h * (float) (o / columns), w, h };
     }
 
+    // the button drawn in a cell: 3 units smaller all round; in a tight row (PoiZone's six LFO targets) the gap above and
+    // below gives way to the text, down to 1 unit (round 192b: 6 units high, the button cut its text at the top and bottom).
+    // The letters stay off the button's rim when the text has at most `textShare` of its height
+    static constexpr float textShare = 0.85f;
+    juce::Rectangle<float> buttonIn (juce::Rectangle<float> cell, float textHeight) const
+    {
+        const auto f = layoutFactor();
+        return cell.reduced (3.0f * f, juce::jlimit (f, 3.0f * f, (cell.getHeight() - textHeight / textShare) * 0.5f));
+    }
+
+    juce::Rectangle<float> optionButton (const plugui::LayoutItem& item, int o, int count, float textHeight) const
+    {
+        const auto cell = optionCell (item, o, count);
+        return item.columns > 0 ? cell.reduced (3.0f * layoutFactor()) : buttonIn (cell, textHeight);
+    }
+
     // a tabs item's segment o of `count` (left to right)
     juce::Rectangle<float> tabCell (const plugui::LayoutItem& item, int o, int count) const
     {
@@ -2485,7 +2564,15 @@ public:
                 const auto left = (item.style & plugui::alignLeft) != 0;
                 const auto x0 = left ? r.getX() : r.getRight() - juce::jmin (w, r.getWidth());
                 if (pageArt == skin::Art::toxic)
-                    return { x0 - r.getHeight() * 1.5f, r.getY() - r.getHeight() * 0.15f, r.getHeight() * 1.3f, r.getHeight() * 1.3f };
+                {
+                    // (round 192b: in the room between the section on its left and the name. It lay over the Glide TIME knob)
+                    auto from = 0.0f;
+                    for (const auto& other : layout->items)
+                        if (const auto o = layoutRect (other); other.type == plugui::Item::section && o.getRight() <= r.getX() && o.getY() < r.getBottom() && o.getBottom() > r.getY())
+                            from = juce::jmax (from, o.getRight());
+                    const auto side = juce::jmin (r.getHeight() * 1.3f, x0 - from - 4.0f * f);
+                    return juce::Rectangle<float> (side, side).withCentre ({ (from + x0) * 0.5f, r.getCentreY() });
+                }
                 juce::Rectangle<float> stage { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
                 // round 192c: it keeps clear of the knobs beside it and their captions (Harmor's bars ran over "Wet")
                 if (! left)
@@ -2574,7 +2661,7 @@ public:
                         {
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == page, false, accent, radius::sm * f);
-                            g.setColour (o == page ? colour::onAccent : colour::textSecondary);
+                            g.setColour (o == page ? skin::litText (accent) : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
                             ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
@@ -2588,7 +2675,7 @@ public:
                         {
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == chosen, false, accent, radius::sm * f);
-                            g.setColour (o == chosen ? colour::onAccent : colour::textSecondary);
+                            g.setColour (o == chosen ? skin::litText (accent) : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
                             ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
@@ -2680,15 +2767,16 @@ public:
                         const auto optionFont = g.getCurrentFont(); // (round 190zj: a fitted option does not shrink the next ones)
                         for (int o = 0; o < (int) labels.size(); ++o)
                         {
-                            const auto cell = optionCell (item, o, (int) labels.size()).reduced (3.0f * f);
+                            const auto cell = optionButton (item, o, (int) labels.size(), optionFont.getHeight());
                             skin::button (g, cell, o == chosen, false, accent, radius::md * f);
-                            g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
+                            g.setColour (o == chosen ? skin::litText (accent) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
                             else // (round 190zj: shrinks to 7 px before any "…")
                             {
                                 const auto label = choiceShown190zz (item, labels, o);
-                                const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
+                                const auto room = juce::jmin (optionFont.getHeight(), juce::jmax (7.0f, cell.getHeight() * textShare)); // (round 192b: nor higher than the button)
+                                const auto h = fittedHeight (label, optionFont.withHeight (room), cell.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f)));
                                 if (h != optionFont.getHeight())
                                     g.setFont (optionFont.withHeight (h));
                                 lynx::textcache::drawFittedText (g, label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
@@ -2704,12 +2792,13 @@ public:
                         const auto on = normalised (*k) >= 0.5f;
                         if ((item.style & plugui::boxed) != 0)
                         {
-                            const auto box = r.reduced (3.0f * f);
-                            skin::button (g, box, on, false, accent, radius::md * f);
-                            g.setColour (on ? colour::onAccent : colour::textSecondary);
                             const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
+                            const auto box = buttonIn (r, keyFont.getHeight());
+                            skin::button (g, box, on, false, accent, radius::md * f);
+                            g.setColour (on ? skin::litText (accent) : colour::textSecondary);
                             const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
-                            const auto h = fittedHeight (keyText, keyFont, box.getWidth(), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                            const auto room = juce::jmin (keyFont.getHeight(), juce::jmax (7.0f, box.getHeight() * textShare)); // (round 192b: nor higher than the button)
+                            const auto h = fittedHeight (keyText, keyFont.withHeight (room), box.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f))); // (round 190zj: whole, 7 px floor)
                             if (h == keyFont.getHeight())
                             {
                                 g.setFont (keyFont);
@@ -2844,6 +2933,9 @@ public:
                                 else
                                     wave.lineTo (pt);
                             }
+                            // (round 192b: inside the display; a sharp corner's point drew a faint line across the page)
+                            const juce::Graphics::ScopedSaveState clip (g);
+                            g.reduceClipRegion (r.toNearestInt());
                             g.setColour (accent.withAlpha (theme::alpha::tint));
                             g.strokePath (wave, juce::PathStrokeType (3.0f * f));
                             g.setColour (accent.brighter (0.3f));
@@ -2956,7 +3048,7 @@ public:
             const auto keyValue = drumaxxParam (def.pluginState, 44 * pad + 4);
             const auto key = std::isfinite (keyValue) ? (int) keyValue : -1;
             skin::button (g, r.reduced (2.0f * f), pad == drumPart, false, accent, radius::md * f);
-            g.setColour (pad == drumPart ? colour::onAccent : colour::textSecondary);
+            g.setColour (pad == drumPart ? skin::litText (accent) : colour::textSecondary);
             g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
             g.drawFittedText (juce::String (pad + 1) + "\n" + (key >= 0 && key < 128 ? keyName (key) : juce::String()), r.toNearestInt(),
                               juce::Justification::centred, 2, 1.0f);
@@ -3791,7 +3883,7 @@ private:
             {
                 const auto cell = transistorBassRowButton (r, i);
                 skin::button (g, cell, i == 1 && bank->edited, false, accent, radius::sm * f);
-                g.setColour (colour::textPrimary);
+                g.setColour (i == 1 && bank->edited ? skin::litText (accent) : colour::textPrimary);
                 g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
                 lynx::textcache::drawFittedText (g, (i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (FL: READ / WRITE)
             }
@@ -10394,6 +10486,15 @@ std::unique_ptr<juce::Component> makeChannelPrecomputePanel (AudioEngine& engine
 void setChannelPanelBasePicture (bool on)
 {
     ModelPanel::baseCache = on;
+}
+
+int runChannelPanelBaseChecks (juce::Component& c)
+{
+    auto* panel = dynamic_cast<ModelPanel*> (&c);
+    auto n = panel != nullptr && panel->runPendingBaseCheck() ? 1 : 0;
+    for (auto* child : c.getChildren())
+        n += runChannelPanelBaseChecks (*child);
+    return n;
 }
 
 int channelPanelsUsingBasePicture (juce::Component& c)

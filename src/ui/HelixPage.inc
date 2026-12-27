@@ -794,17 +794,17 @@ public:
     // --- "Show all controls": one choice for every Helix window
     static bool& showAll()
     {
-        static bool all = allFile().loadFileAsString().contains ("showAll=1");
+        static bool all = safewrite::loadTextLatest (allFile()).contains ("showAll=1");
         return all;
     }
     static bool& gridChosen() // (the Modulation page: the grid instead of the list)
     {
-        static bool grid = allFile().loadFileAsString().contains ("grid=1");
+        static bool grid = safewrite::loadTextLatest (allFile()).contains ("grid=1");
         return grid;
     }
     static void keepChoices()
     {
-        safewrite::replaceWithText (allFile(), juce::String ("showAll=") + (showAll() ? "1" : "0") + "\ngrid=" + (gridChosen() ? "1" : "0") + "\n");
+        safewrite::saveSetting (allFile(), juce::String ("showAll=") + (showAll() ? "1" : "0") + "\ngrid=" + (gridChosen() ? "1" : "0") + "\n");
     }
     static juce::File allFile() { return platform::settingsFile ("helix-page.txt"); }
 

@@ -260,7 +260,7 @@
             check ("b1 the Plugin picker's LYNX SHARE group lists the own instruments", picked.contains ("Helix") && picked.contains ("Tetra"),
                    picked.joinIntoString (", "));
             // the start page's strip: three cards, × takes one away for good, the tick hides them
-            platform::settingsFile ("did-you-know.txt").deleteFile();
+            safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
             ui.showStartPage();
             auto* overlay = ui.setupOverlayForTest();
             const auto cards = overlay != nullptr ? startpageui::suggestionsForSnapshot (*overlay) : juce::StringArray();
@@ -293,7 +293,7 @@
             engine.dispatchPendingMessages();
             pump191u();
             discover::startSuggestions = true;
-            platform::settingsFile ("did-you-know.txt").deleteFile();
+            safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
             // the "New in" card
             auto* card = ui.showWhatsNewCard ("0.1.35", "0.1.34");
             check ("b1 Help's What's new opens the New in 0.1.35 card", card != nullptr && card->getComponentID() == "whatsNew.card");
@@ -400,7 +400,7 @@
             MainComponent ui (engine, false);
             ui.setSize (1600, 900);
             ui.setOnboardingForSnapshot (true);
-            platform::settingsFile ("did-you-know.txt").deleteFile();
+            safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
             ui::clearNotices();
             ui::addNoticeHost (&ui);
             ui.secondsSinceStartOverrideForCheck = 120.0;
@@ -415,8 +415,8 @@
             ui.noteTipSignal ("exportAudio");
             ui.tipTick();
             check ("f1 one tip a session", ui::shownNoticeCount() == 0);
-            check ("f1 it is remembered as shown", platform::settingsFile ("did-you-know.txt").loadFileAsString().contains ("tip=helix"));
-            platform::settingsFile ("did-you-know.txt").deleteFile();
+            check ("f1 it is remembered as shown", safewrite::flushPendingWrites (10000) && platform::settingsFile ("did-you-know.txt").loadFileAsString().contains ("tip=helix"));
+            safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
             ui::clearNotices();
             ui::removeNoticeHost (&ui);
         }
@@ -464,8 +464,8 @@
             pump191u();
             const auto tools = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Tools"))));
             const auto at = tools.indexOf ("# LYNX SHARE");
-            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Reference match, Chord helper",
-                   at > 0 && tools.size() - at == 6 && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
+            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Align to a lead vocal, Reference match, Chord helper",
+                   at > 0 && tools.size() - at == 7 && tools.indexOf (tr ("Align to a lead vocal...")) == tools.indexOf (tr ("Get audio from a link...")) + 1 && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
                    tools.joinIntoString (" | ").fromLastOccurrenceOf ("Collect", true, false));
             const auto options = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Options"))));
             check ("e1 Options: a LYNX SHARE section with Customize and LYNX extras", options.contains ("# LYNX SHARE")
@@ -484,7 +484,7 @@
             check ("e1 FL-exact menus: no LYNX SHARE sections", ! oldTools.contains ("# LYNX SHARE") && ! oldOptions.contains ("# LYNX SHARE"));
             juce::StringArray fl (tools), flOld (oldTools);
             fl.removeRange (at, fl.size() - at);
-            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link..." })
+            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link...", "Align to a lead vocal..." })
                 for (int i = flOld.size(); --i >= 0;)
                     if (flOld[i].startsWith (tr (own)))
                         flOld.remove (i);
@@ -728,7 +728,7 @@
                 palette->setQueryAndSelectForCheck ({}, 0);
                 note ("palette-footer-" + tag + " " + palette->footerForCheck().fromLastOccurrenceOf ("|", false, false).trim(), true);
             }
-            platform::settingsFile ("did-you-know.txt").deleteFile();
+            safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
             ui.showStartPage();
             engine.dispatchPendingMessages();
             pump191u();
@@ -737,7 +737,7 @@
             engine.dispatchPendingMessages();
             pump191u();
         }
-        platform::settingsFile ("did-you-know.txt").deleteFile();
+        safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
         AudioEngine engine (false);
         MainComponent ui (engine, false);
         ui.setLayoutStyle (layoutstyle::Style::pattern);
@@ -853,14 +853,14 @@
         ui.noteLiveSignal (true);
         shot (ui::shownNoticeCount() > 0 ? ui::shownNotice (0) : nullptr, "r3-notice-layout-suggest");
         ui::clearNotices();
-        platform::settingsFile ("did-you-know.txt").deleteFile();
+        safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
         ui.secondsSinceStartOverrideForCheck = 700.0;
         for (int i = 0; i < 3; ++i)
             ui.noteTipSignal ("addSynth");
         shot (ui::shownNoticeCount() > 0 ? ui::shownNotice (0) : nullptr, "r3-notice-didyouknow");
         ui::clearNotices();
         ui::removeNoticeHost (&ui);
-        platform::settingsFile ("did-you-know.txt").deleteFile();
+        safewrite::removeSetting (platform::settingsFile ("did-you-know.txt"));
         ui.setOnboardingForSnapshot (false);
         // the welcome card asked again
         ui.showWelcomeCard (false, true);

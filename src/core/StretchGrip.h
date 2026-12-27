@@ -21,6 +21,10 @@ namespace lynx::stretchgrip
 inline bool patternOn = false; // "playlist.stretchGrip": the Pattern (FL) layout
 inline bool otherOn = true;    // "playlist.stretchGripOther": the Clip-launch and Simple layouts
 
+// Issue #291, round 192e (LYNX extra "playlist.stretchFromPosition", off by default): the clip stretches around the song
+// position instead of from its start, when the position is inside it: the audio there stays (a pin on the grip shows it)
+inline bool fromSongPosition = false;
+
 inline bool enabled (bool patternLayout) noexcept { return patternLayout ? patternOn : otherOn; }
 
 inline constexpr int bandHeight = 8;     // px under the clip's title (the warp markers' flag strip)
@@ -50,5 +54,45 @@ inline double dragTarget (double grabTick, double downTick, double pointerTick, 
 inline std::int64_t lengthForSteps (std::int64_t length, double grab, double step, double notches, double stretch = 1.0) noexcept
 {
     return lengthFor (length, grab, grab + step * notches, stretch);
+}
+
+// --- around a held point (round 192e; all in song ticks) ----------------------------------------------------------------
+inline bool inside (std::int64_t start, std::int64_t length, double position) noexcept
+{
+    return position > (double) start && position < (double) (start + length);
+}
+
+// The stretch that takes the point at `grab` to `target` while `anchor` stays, within the clip stretch's range around
+// `stretch`. 0: none (the point is the anchor itself, or would change sides).
+inline double ratioAround (double anchor, double grab, double target, double stretch = 1.0) noexcept
+{
+    const auto from = grab - anchor, to = target - anchor;
+    if (! (std::abs (from) >= 1.0) || ! (from * to > 0.0))
+        return 0.0;
+    return std::clamp (to / from, minStretch / std::max (1.0e-9, stretch), maxStretch / std::max (1.0e-9, stretch));
+}
+
+// `notches` wheel notches of `step` ticks at `grab`: > 0 is longer on either side of the anchor
+inline double ratioForSteps (double anchor, double grab, double step, double notches, double stretch = 1.0) noexcept
+{
+    return ratioAround (anchor, grab, grab + step * notches * (grab < anchor ? -1.0 : 1.0), stretch);
+}
+
+// The clip after it. Its start is a whole tick at or after the exact place and never before the song's start; `skipped` is
+// the content cut there (ticks of the stretched clip, added to its offset), so the audio at the anchor stays exactly.
+struct Span
+{
+    std::int64_t start = 0, length = 1;
+    double skipped = 0.0;
+};
+inline Span spanAround (std::int64_t start, std::int64_t length, double anchor, double ratio) noexcept
+{
+    const auto exact = anchor - (anchor - (double) start) * ratio;
+    const auto end = (std::int64_t) std::llround (anchor + ((double) (start + length) - anchor) * ratio);
+    Span s;
+    s.start = std::max<std::int64_t> (0, (std::int64_t) std::ceil (exact - 1.0e-6));
+    s.skipped = std::max (0.0, (double) s.start - exact);
+    s.length = std::max<std::int64_t> (1, end - s.start);
+    return s;
 }
 } // namespace lynx::stretchgrip

@@ -808,18 +808,18 @@ private:
 
 std::vector<std::string> loadSearchFolders()
 {
-    return parseFolderList (searchFoldersFile().loadFileAsString().toStdString());
+    return parseFolderList (safewrite::loadTextLatest (searchFoldersFile()).toStdString());
 }
 
 void saveSearchFolders (const std::vector<std::string>& folders)
 {
-    safewrite::replaceWithText (searchFoldersFile(), u8 (folderListText (folders)));
+    safewrite::saveSetting (searchFoldersFile(), u8 (folderListText (folders)));
 }
 
 juce::StringArray browserSearchFolders()
 {
     juce::StringArray list;
-    list.addLines (PluginHost::settingsFolder().getChildFile ("browser-folders.txt").loadFileAsString());
+    list.addLines (safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("browser-folders.txt")));
     list.trim();
     list.removeEmptyStrings();
     return list;

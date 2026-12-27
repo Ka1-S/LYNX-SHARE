@@ -54,6 +54,15 @@ void setQuickTip (juce::Component& c, const juce::String& name, const juce::Stri
 void titleFromHint (juce::Component& c, const juce::String& text);
 juce::String quickTipOf (const juce::Component& c); // "name\tshortcut" ("" when none)
 
+// Round 192e (issue #553): a component that draws several controls itself (the pinned actions' row) names the one at a
+// point: "name\tshortcut" ("" when none), `target` = that control's area in the component. It comes before setQuickTip's.
+class QuickTipSource
+{
+public:
+    virtual ~QuickTipSource() = default;
+    virtual juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const = 0;
+};
+
 // The bubble: its size for a tip, and its drawing (shared by the window and the UI snapshots).
 juce::Rectangle<int> quickTipSize (const juce::String& tip);
 void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce::String& tip);
@@ -79,10 +88,15 @@ public:
     // stack overflow as soon as the pointer touched a quick tip. The scale for `underMouse` as the window uses it: the last
     // good one while the pointer is on the bubble (or the question comes back round), else scaleFor.
     float scaleForPointerOn (const juce::Component* underMouse) const;
+    // Issue #296 (round 192e): while a shortcut is held the bubble has `text` (a control's whole hint) at the pointer and no
+    // quick tip; an empty one takes it away. A click or the wheel closes it as any tip, until the text changes.
+    void showHeld (const juce::String& text);
+    juce::String heldText() const { return isVisible() ? held : juce::String(); }
 
 private:
     struct Look;
     std::unique_ptr<Look> look;
+    juce::String held;
     mutable float lastScale = 0.0f;  // (0 = none yet: the global zoom)
     mutable bool askingScale = false; // (a question that comes back round gets lastScale)
 };
@@ -174,6 +188,5 @@ private:
     }
 
     juce::String name, value;
-    double changedMs = 0.0; // the value changed at (drawn in the accent colour for a moment)
 };
 } // namespace lynx::ui

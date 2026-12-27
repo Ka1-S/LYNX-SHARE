@@ -968,7 +968,7 @@ public:
 Guide::Guide (Host h, bool p) : host (std::move (h)), persistent (p)
 {
     if (persistent)
-        saved = parse (stateFile().loadFileAsString().toStdString());
+        saved = parse (safewrite::loadTextLatest (stateFile()).toStdString());
     follow = std::make_unique<Follow> (*this);
     retryTimer = std::make_unique<Retry> (*this);
 }
@@ -988,7 +988,7 @@ juce::File Guide::stateFile() { return platform::settingsFile ("tools-guide.txt"
 void Guide::save()
 {
     if (persistent)
-        safewrite::replaceWithText (stateFile(), str (serialize (saved)));
+        safewrite::saveSetting (stateFile(), str (serialize (saved)));
 }
 
 std::vector<Row> Guide::rows (bool withPlugins) const

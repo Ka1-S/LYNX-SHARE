@@ -1654,11 +1654,11 @@ private:
                                      if (fc.getResult() == juce::File())
                                          return;
                                      // (the same list the LYNX Soundfont editor's "SoundFont folders" menu keeps)
-                                     auto lines = juce::StringArray::fromLines (soundFontFoldersFile().loadFileAsString());
+                                     auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (soundFontFoldersFile()));
                                      lines.removeEmptyStrings();
                                      lines.addIfNotAlreadyThere (fc.getResult().getFullPathName());
                                      soundFontFoldersFile().getParentDirectory().createDirectory();
-                                     safewrite::replaceWithText (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
+                                     safewrite::saveSetting (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
                                      ensureSoundFontIndex (true);
                                      if (safe != nullptr)
                                          safe->refilter();

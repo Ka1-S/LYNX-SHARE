@@ -55,8 +55,8 @@ bool installed (const stemsplit::ModelFile& m) { return fileOf (m).getSize() == 
 
 // the options of the last extraction (round 190jr): kept in the settings folder
 juce::File optionsFile() { return platform::settingsFile ("stem-options.txt"); }
-stemsplit::Options savedOptions() { return stemsplit::optionsFromText (optionsFile().loadFileAsString().trim().toStdString()); }
-void saveOptions (const stemsplit::Options& o) { safewrite::replaceWithText (optionsFile(), juce::String (stemsplit::toText (o)) + "\n"); }
+stemsplit::Options savedOptions() { return stemsplit::optionsFromText (safewrite::loadTextLatest (optionsFile()).trim().toStdString()); }
+void saveOptions (const stemsplit::Options& o) { safewrite::saveSetting (optionsFile(), juce::String (stemsplit::toText (o)) + "\n"); }
 
 juce::String runtimeLoadError()
 {

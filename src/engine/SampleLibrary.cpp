@@ -1769,6 +1769,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
     // the end of LYNX: std::bad_alloc from a decoder went uncaught (L-6, L-9)
     std::shared_ptr<const SampleData> data;
     budgetMappedNow = false;
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        ++messageThreadDecodesForTest;
     try
     {
         data = decode (path, mapped);

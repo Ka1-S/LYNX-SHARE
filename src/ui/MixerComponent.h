@@ -369,6 +369,7 @@ public:
     // round 190pl (--demo cells of mixer.strips): the fader's cap where it is now, the pan knob, the solo switch
     juce::Rectangle<int> faderCapForSnapshot (int track) const { return tipArea (Part::fader, track); }
     juce::Rectangle<int> panAreaForSnapshot (int track) const { return panArea (track); }
+    juce::Rectangle<int> stereoAreaForSnapshot (int track) const { return stereoArea (track); } // (round 192b)
     juce::Rectangle<int> soloAreaForSnapshot (int track) const { return soloArea (track); }
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
     juce::String nameShownForSnapshot (int track) const; // (round 190ye: the strip name as drawn, middle ellipsis included)
@@ -585,7 +586,7 @@ private:
     std::vector<int> sendAutomatedStrips;           // strips whose route knob shows an automated send
     std::uint32_t shownAutomation = 0;
     double lastFrameMs = 0.0;
-    std::vector<std::array<float, 2>> automatedShown; // the volume and pan drawn per strip while automated (round 174e)
+    std::vector<std::array<float, 3>> automatedShown; // the volume, pan and separation drawn per strip while automated (rounds 174e, 192b)
     std::uint64_t seenPublish = 0;                     // AudioEngine::getPublishCount at the last full refresh
     std::vector<std::array<float, 3>> shownLevels;   // volume, pan, separation per strip then (round 171c)
     std::vector<int> automatedStrips;
@@ -844,6 +845,7 @@ public:
     // Round 191u (round 2, item a1): `fx` into the insert's first empty slot, its window opened as a menu pick opens it;
     // the slot's index, -1 when the insert is full
     int addEffectToFreeSlot (EffectSlot fx);
+    static constexpr int cancelledAdd = -2; // (round 192a: the user did not want to wait for the plugin's turn: nothing was added)
     // Round 190ce: the slot menu's "Hot-swap in the Browser" (set once by the main window; nullptr: no such item)
     static inline std::function<void (int track, int slot)> onHotSwapSlot;
     // the knob of parameter `param` of effect `slot` (param -1: the slot's Mix), as the Mixer shows and sets it
@@ -1124,7 +1126,8 @@ public:
     bool runAction (const std::string& id);
 
     // Adds an effect to the first free slot of the selected insert (quick-add palette). False when full.
-    bool addEffectToSelected (EffectSlot slot);
+    // `cancelled` (round 192a): the user did not want to wait for the plugin's turn in its group's process: nothing was added
+    bool addEffectToSelected (EffectSlot slot, bool* cancelled = nullptr);
     // A mixer preset opened from the Browser (FL: onto the selected tracks)
     bool loadPresetOnSelection (const juce::File& file);
     // A generator dragged from the Browser onto a strip (the owner has the Channel Rack that adds the channel).

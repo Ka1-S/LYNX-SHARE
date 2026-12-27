@@ -849,10 +849,48 @@ void EmptyHintCard::watch (juce::Component* view)
     }
 }
 
-int EmptyHintCard::idealHeight() const
+static int hintButtonWidth (const juce::Button& b)
 {
-    return 24 + 56 + 14 + 22 + 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), width - 64, juce::Justification::centredTop) + 18
-         + (buttons.isEmpty() ? 0 : 30) + 22;
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 28;
+}
+
+std::vector<std::vector<juce::TextButton*>> EmptyHintCard::buttonRows (int cardWidth) const
+{
+    std::vector<std::vector<juce::TextButton*>> rows;
+    int used = 0;
+    for (auto* b : buttons)
+    {
+        const auto w = hintButtonWidth (*b);
+        if (rows.empty() || used + 8 + w > cardWidth - 24)
+            rows.push_back ({}), used = -8;
+        rows.back().push_back (b);
+        used += 8 + w;
+    }
+    return rows;
+}
+
+int EmptyHintCard::idealHeight (int cardWidth) const { return heightWith (cardWidth, {}); }
+
+int EmptyHintCard::heightWith (int cardWidth, Parts parts) const
+{
+    const auto rows = (int) buttonRows (cardWidth).size();
+    return 24 + (parts.picture ? 56 + 14 : 0) + 22
+         + (parts.text ? 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), cardWidth - 64, juce::Justification::centredTop) : 0) + 18
+         + (rows == 0 ? 0 : rows * 30 + (rows - 1) * 8) + 22;
+}
+
+EmptyHintCard::Parts EmptyHintCard::partsFor (int cardWidth, int cardHeight) const
+{
+    for (const auto parts : { Parts {}, Parts { false, true } })
+        if (heightWith (cardWidth, parts) <= cardHeight)
+            return parts;
+    return { false, false };
+}
+
+int EmptyHintCard::textBottom() const
+{
+    const auto parts = partsFor (getWidth(), getHeight());
+    return heightWith (getWidth(), parts) - heightWith (getWidth(), { false, false }) + 24 + 22;
 }
 
 // Issue #313 (round 190rs): the card is an overlay ABOVE its view, a sibling of it in the view's parent, never a child of the
@@ -922,8 +960,9 @@ void EmptyHintCard::place (bool force)
     placedFor = viewBounds;
     auto area = where ? where() : view->getLocalBounds();
     area = area.getIntersection (view->getLocalBounds()).reduced (12);
-    const auto w = juce::jmin (width, area.getWidth()), h = juce::jmin (idealHeight(), area.getHeight());
-    placedFits = w >= 260 && h >= 120; // (a tiny view: no hint)
+    const auto w = juce::jmin (width, area.getWidth());
+    const auto h = heightWith (w, partsFor (w, area.getHeight()));
+    placedFits = w >= 260 && h <= area.getHeight(); // (a tiny view: no hint)
     setBounds (area.withSizeKeepingCentre (w, h) + viewBounds.getPosition());
     show (placedFits);
     placed = getBounds();
@@ -939,19 +978,25 @@ void EmptyHintCard::paint (juce::Graphics& g)
     g.setColour (borderStrong);
     g.drawRoundedRectangle (box, 8.0f, 1.0f);
     auto r = getLocalBounds().reduced (32, 0).withTrimmedTop (24);
-    const auto icon = r.removeFromTop (56).withSizeKeepingCentre (56, 56).toFloat();
-    if (kind == onboarding::EmptyHint::playlist)
+    const auto parts = partsFor (getWidth(), getHeight());
+    if (parts.picture)
     {
-        g.setColour (bg5);
-        g.fillRoundedRectangle (icon, 8.0f);
-        playlistGlyph (g, icon, textPrimary);
+        const auto icon = r.removeFromTop (56).withSizeKeepingCentre (56, 56).toFloat();
+        if (kind == onboarding::EmptyHint::playlist)
+        {
+            g.setColour (bg5);
+            g.fillRoundedRectangle (icon, 8.0f);
+            playlistGlyph (g, icon, textPrimary);
+        }
+        else
+            paintChoiceIcon (g, icon, kind == onboarding::EmptyHint::clipGrid ? Choice::live : Choice::mobile);
+        r.removeFromTop (14);
     }
-    else
-        paintChoiceIcon (g, icon, kind == onboarding::EmptyHint::clipGrid ? Choice::live : Choice::mobile);
-    r.removeFromTop (14);
     g.setFont (theme::font (theme::type::title + 1.0f, true));
     g.setColour (textPrimary);
     g.drawText (tr (onboarding::emptyTitle (kind)), r.removeFromTop (22), juce::Justification::centred);
+    if (! parts.text)
+        return;
     r.removeFromTop (6);
     drawWrapped (g, tr (onboarding::emptyText (kind)), theme::font (theme::type::body), textSecondary,
                  r.removeFromTop (wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), r.getWidth(), juce::Justification::centredTop) + 2),
@@ -962,15 +1007,21 @@ void EmptyHintCard::resized()
 {
     if (buttons.isEmpty())
         return;
-    const auto w = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 28; };
-    int total = (buttons.size() - 1) * 8;
-    for (auto* b : buttons)
-        total += w (*b);
-    auto row = juce::Rectangle<int> (0, getHeight() - 22 - 30, getWidth(), 30).withSizeKeepingCentre (juce::jmin (total, getWidth() - 24), 30);
-    for (auto* b : buttons)
+    // (round 192e: a narrow card cut the last button to "O...": it goes to a row of its own)
+    const auto rows = buttonRows (getWidth());
+    auto y = getHeight() - 22 - (int) rows.size() * 30 - ((int) rows.size() - 1) * 8;
+    for (const auto& list : rows)
     {
-        b->setBounds (row.removeFromLeft (w (*b)));
-        row.removeFromLeft (8);
+        int total = ((int) list.size() - 1) * 8;
+        for (auto* b : list)
+            total += hintButtonWidth (*b);
+        auto row = juce::Rectangle<int> (0, y, getWidth(), 30).withSizeKeepingCentre (juce::jmin (total, getWidth() - 24), 30);
+        for (auto* b : list)
+        {
+            b->setBounds (row.removeFromLeft (hintButtonWidth (*b)));
+            row.removeFromLeft (8);
+        }
+        y += 38;
     }
 }
 

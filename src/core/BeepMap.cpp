@@ -616,12 +616,12 @@ public:
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents);
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents);
         for (int i = 0; i < engine->count; ++i)
         {
             auto& v = engine->voices[(std::size_t) engine->order[(std::size_t) i]];
             if (! v.proc.released)
-                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples);
+                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples, v.key);
         }
     }
 

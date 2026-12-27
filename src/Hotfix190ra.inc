@@ -75,7 +75,7 @@
         auto* peer = target.getPeer();
         if (peer == nullptr)
             return false;
-        const auto at = peer->getComponent().getLocalPoint (&target, local.toFloat());
+        const auto at = peer->getComponent().getLocalPoint (&target, local.toFloat()) * peer->getComponent().getDesktopScaleFactor();
         juce::MouseWheelDetails wheel;
         wheel.deltaX = 0.0f;
         wheel.deltaY = deltaY;
@@ -90,7 +90,7 @@
         auto* peer = target.getPeer();
         if (peer == nullptr)
             return false;
-        const auto at = peer->getComponent().getLocalPoint (&target, local.toFloat());
+        const auto at = peer->getComponent().getLocalPoint (&target, local.toFloat()) * peer->getComponent().getDesktopScaleFactor();
         const auto mods = down ? juce::ModifierKeys::currentModifiers.withoutMouseButtons().withFlags (button)
                                : juce::ModifierKeys::currentModifiers.withoutMouseButtons();
         juce::ModifierKeys::currentModifiers = mods; // (as the platform layer keeps it)

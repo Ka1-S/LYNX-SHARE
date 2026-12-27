@@ -49,6 +49,7 @@ public:
 
     void refresh();                 // the song or the rows changed
     bool step (double playheadTick); // a display frame: meters and playhead; true while a meter moves
+    void repaintInserts (const std::vector<int>& inserts); // (round 192b: their volume moved elsewhere)
     const std::vector<int>& insertsShown() const noexcept { return rows; }
     std::function<void (int insert)> onSelectInsert;   // (the main window: the Mixer's selection)
     std::function<void (int insert)> onOpenMixer;

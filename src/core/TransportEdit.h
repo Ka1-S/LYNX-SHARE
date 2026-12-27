@@ -57,7 +57,7 @@ inline void quantizeClipStarts (std::vector<Clip>& clips, const std::vector<int>
 // inside a clip of that pattern (the clip's offset counts; the clip shown first in the Playlist wins).
 // `linearOrigin` >= 0: a Loop-record-off take in Pattern mode plays the pattern once from there (round 170e5), so the
 // playhead runs on past the pattern's end instead of going back
-inline double patternPlayhead (const Song& song, int pattern, double transportTick, double linearOrigin = -1.0)
+inline double patternPlayhead (const Song& song, int pattern, double transportTick, double linearOrigin = -1.0, std::int64_t passTicks = 0)
 {
     if (pattern < 0 || pattern >= (int) song.patterns.size() || transportTick < 0.0)
         return -1.0;
@@ -68,7 +68,8 @@ inline double patternPlayhead (const Song& song, int pattern, double transportTi
             return -1.0;
         if (linearOrigin >= 0.0 && transportTick >= linearOrigin)
             return transportTick - linearOrigin;
-        const auto length = (double) std::max<std::int64_t> (1, song.patterns[(std::size_t) pattern].effectiveLength (song.meter()));
+        // (passTicks > 0: AudioEngine::patternPassTicks, longer than the pattern under a time selection past its end, round 192e)
+        const auto length = (double) std::max<std::int64_t> (1, passTicks > 0 ? passTicks : song.patterns[(std::size_t) pattern].effectiveLength (song.meter()));
         return std::fmod (transportTick, length);
     }
 

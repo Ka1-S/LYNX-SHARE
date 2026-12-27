@@ -2538,7 +2538,7 @@ public:
     {
         for (auto* v : order)
             if (! v->lynxReleased && ! v->dead)
-                v->slide.start ((float) (to - (v->FP - (double) v->slide.cents)), samples);
+                v->slide.start ((float) (to - (v->FP - (double) v->slide.cents)), samples, v->lynxKey);
     }
 
     void render (float* outL, float* outR, int n) noexcept
@@ -4200,7 +4200,7 @@ public:
     {
         take();
         if (engine != nullptr)
-            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) channelCents.load() + (double) cents, samples);
+            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (channelCents.load()) + (double) cents, samples);
     }
 
     void noteOff (int key) noexcept override

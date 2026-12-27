@@ -1020,9 +1020,10 @@ private:
             const auto half = c.r.withWidth (c.r.getWidth() / 2.0f);
             skin::button (g, half, ! ext, half.contains (mouse), accent, radius::sm);
             skin::button (g, half.translated (half.getWidth(), 0.0f), ext, half.translated (half.getWidth(), 0.0f).contains (mouse), accent, radius::sm);
-            g.setColour (colour::textPrimary);
             g.setFont (font (type::small, true));
+            g.setColour (ext ? colour::textPrimary : skin::litText (accent));
             g.drawText (tr ("In"), half, juce::Justification::centred, false);
+            g.setColour (ext ? skin::litText (accent) : colour::textPrimary);
             g.drawText (tr ("Ext"), half.translated (half.getWidth(), 0.0f), juce::Justification::centred, false);
             caption (g, { c.r.getX() - 92.0f, c.r.getY(), 88.0f, c.r.getHeight() }, tr ("Side chain"), juce::Justification::centredRight);
         }

@@ -41,6 +41,7 @@ inline std::vector<DefaultsRelease> defaultsReleases()
         { "0.1.35", of ({ { std::begin (onSince0135), std::end (onSince0135) },
                           { std::begin (onSince0135Hosting), std::end (onSince0135Hosting) },
                           { std::begin (onSince0135Simple), std::end (onSince0135Simple) } }) },
+        { "0.1.36", of ({ { std::begin (onSince0136), std::end (onSince0136) } }) },
     };
 }
 
