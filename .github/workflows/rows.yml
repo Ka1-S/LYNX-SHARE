@@ -1,0 +1,48 @@
+# Throw-away branch (round 192e, #493): the engine's rows in main's code, the earlier candidate and the final one; the mouse check without ffmpeg
+name: Clip edits, the rows (throw-away)
+on:
+  push:
+    branches: ['screen/192e-rows']
+permissions:
+  contents: read
+  actions: read
+env:
+  APT_APP: xvfb xauth openbox xsettingsd xdotool imagemagick python3-numpy libxtst6 libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev
+jobs:
+  rows:
+    name: rows (${{ matrix.v }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { v: main, run: '52115646859', app: linux-base }
+          - { v: before, run: '52115646859', app: linux-head }
+          - { v: new, run: '52115665002', app: linux-head }
+    steps:
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with: { name: '${{ matrix.app }}', path: a, run-id: '${{ matrix.run }}', github-token: '${{ github.token }}' }
+      - run: |
+          tar -C a -xzf a/LYNX-linux.tar.gz; mkdir -p out
+          for k in 1 2; do LYNX_PROFILE_DIR=$PWD/p$k LYNX_OFFLINE=1 LYNX_NO_FL=1 timeout 1200 xvfb-run -a -s "-screen 0 1920x1080x24" a/LYNX --round190untest "$PWD/out/rows-$k.txt" 20 > out/log-$k.txt 2>&1; echo "== ${{ matrix.v }} $k: exit $?"; grep -E "[ER]: |round190un" out/rows-$k.txt | cut -c1-260; done; true
+  mouse:
+    name: the mouse check, no ffmpeg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; sleep 30; done; command -v ffmpeg || echo "no ffmpeg here"
+      - uses: actions/download-artifact@v4
+        with: { name: linux-base, path: old, run-id: '52115665002', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: linux-head, path: new, run-id: '52115665002', github-token: '${{ github.token }}' }
+      - run: |
+          for v in old new; do tar -C $v -xzf $v/LYNX-linux.tar.gz; done
+          mkdir -p "$RUNNER_TEMP/t" out; export TMPDIR="$RUNNER_TEMP/t" OUT="$PWD/out" APP="$PWD/new/LYNX" BASE_APP="$PWD/old/LYNX" LYNX_OFFLINE=1 LYNX_NO_FL=1
+          xvfb-run -a -s "-screen 0 1920x1080x24" bash tests/round/clipedits192e.sh; echo "check exit $?"
+          find out -name '*.raw*' -delete; find out -name '*.wav' -delete
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mouse, path: out/, retention-days: 3 }
