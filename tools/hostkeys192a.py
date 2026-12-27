@@ -24,6 +24,9 @@ class Lynx:
     def __init__(self, app, home, args, log):
         self.home = home
         home.mkdir(parents=True, exist_ok=True)
+        (home / "LYNX").mkdir(exist_ok=True)  # (the first start's welcome page lies over everything)
+        for name, text in {"setup-done.txt": "1", "language.txt": "en", "onboarding.txt": "choice=fl\npending=0\nnext3Hidden=1\nticked=0\ntipsOff=1\ntipsSeen=0\nhintsOff=1\n"}.items():
+            (home / "LYNX" / name).write_text(text, "utf-8")
         disc = home / "control/connection.json"
         env = dict(os.environ, LYNX_OFFLINE="1", LYNX_NO_FL="1", LYNX_PROFILE_DIR=str(home), LYNX_CONTROL_ENABLED="1", LYNX_CONTROL_DISCOVERY=str(disc),
                    LYNX_KEYS_LOG=str(log), LYNX_KEYS_RUN=home.name)
@@ -172,11 +175,17 @@ def case(app, known, out, log, kind, sep, first, hands):
     shutil.copy(listed, home / "LYNX/plugins.xml")
     project(home / "keys.lynx", ident, kind, sep, first)
     r = {"case": name}
-    lynx = Lynx(app, home, [home / "keys.lynx"], log)
+    lynx = Lynx(app, home, [], log)
     seen = lambda: [l.split(" ", 2)[2] for l in (log.read_text("utf-8").splitlines() if log.exists() else []) if l.split(" ", 2)[1] == name]  # noqa: E731
     try:
         time.sleep(3)
-        lynx.call("ui.editor", channel=0)
+        for main in windows("LYNX SHARE")[:1]:
+            user.SetForegroundWindow(main[0])
+        hands.tap("escape")  # (the start page)
+        time.sleep(1)
+        r["opened"] = lynx.call("ui.open", file=str(home / "keys.lynx"))  # (--demo starts with its own song)
+        time.sleep(4)
+        r["editor"] = lynx.call("ui.editor", channel=0)
         end, mine = time.time() + 40, []
         while time.time() < end:
             mine = windows("LYNX Keys")
@@ -189,7 +198,6 @@ def case(app, known, out, log, kind, sep, first, hands):
         if not mine:
             r["error"] = "no window"
             r["titles"] = [x[2:] for x in windows("") if x[2]]
-            r["editor"] = lynx.call("ui.editor", channel=0)
             shot(out / (name + ".png"))
             return r
         h = mine[0][0]
