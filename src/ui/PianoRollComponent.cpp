@@ -3084,6 +3084,7 @@ void PianoRollComponent::visibilityChanged()
     {
         previewOff();
         stopListening();
+        engine.endDragEdits(); // (PR #427: hidden in the middle of a drag)
     }
 }
 
@@ -4114,6 +4115,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
 {
     if (touchInput.mouseDrag (e)) // round 190pm (P23)
         return;
+    const AudioEngine::DragEdits dragEdits (engine); // (PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
     // round 190rw: the song changed under the drag (not by it): go on only with the same notes
     if (dragAbandoned || ! dragSurvivesSwap())
         return;
@@ -4738,6 +4740,7 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
 {
     if (touchInput.mouseUp (e)) // round 190pm (P23)
         return;
+    const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (PR #427: the audio has the last move)
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::end); // (closes when mouseUp returns)
     // round 190rw: a drag the song changed under (see mouseDrag) ends here with no write
     if (dragAbandoned || ! dragSurvivesSwap())

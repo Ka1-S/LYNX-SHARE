@@ -3004,6 +3004,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--dragpublish192dtest")) // round 192d, PR #427: few snapshots while something is dragged (src/DragPublish192dCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = dragPublish192dCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--dragpublish192dtest") + 1].unquoted()).replaceWithText (log + "dragpublish192d=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192btest")) // round 192b: controls follow the mouse, the demo's drag paints nothing (src/Round192bCheck.inc)
         {
             juce::String log, result;
@@ -15398,6 +15415,8 @@ private:
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
         juce::String round191tLog; // round 191t: docked editors fit the main window, the shell off the UI thread (src/Round191tCheck.inc)
         const auto round191tResult = LYNX_SELFTEST_CHECK (round191tCheck (round191tLog));
+        juce::String dragPublish192dLog; // round 192d, PR #427: few snapshots while something is dragged (src/DragPublish192dCheck.inc)
+        const auto dragPublish192dResult = LYNX_SELFTEST_CHECK (dragPublish192dCheck (dragPublish192dLog));
         juce::String round192bLog; // round 192b: controls follow the mouse, the demo's drag paints nothing (src/Round192bCheck.inc)
         const auto round192bResult = LYNX_SELFTEST_CHECK (round192bCheck (round192bLog));
         juce::String round191vLog; // round 191v: the Envelope / instrument tab as FL 2026's (src/Env191vShot.inc)
@@ -17287,6 +17306,7 @@ private:
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
                         && round192bResult == "OK" // (round 192b)
+                        && dragPublish192dResult == "OK" // (round 192d, PR #427)
                         && round191vResult == "OK" // (round 191v)
                         && round191yResult == "OK" // (round 191y)
                         && round191aaResult == "OK" // (round 191aa)
@@ -17446,6 +17466,7 @@ private:
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
+               << "dragpublish192d=" << dragPublish192dResult << (dragPublish192dResult == "OK" ? juce::String() : " | " + dragPublish192dLog.replace ("\n", "; ")) << "\n"
                << "round192b=" << round192bResult << (round192bResult == "OK" ? juce::String() : " | " + round192bLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
@@ -29166,6 +29187,7 @@ private:
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
+#include "DragPublish192dCheck.inc" // round 192d, PR #427: few snapshots while something is dragged (--dragpublish192dtest)
 #include "Round192bCheck.inc" // round 192b: controls follow the mouse (--round192btest)
 #include "DragSweep192b.inc" // round 192b: every control dragged (--dragsweep192b)
 #include "SlowDisk192b.inc" // round 192b: no menu waits for a disk (--slowdisk192b)

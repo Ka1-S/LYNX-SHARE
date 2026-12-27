@@ -9157,6 +9157,7 @@ void PlaylistComponent::abandonDrag()
     edgeDragEvent.reset();
     dragWatch.disarm();
     dragAbandoned = true;
+    engine.endDragEdits(); // (PR #427: what it moved so far stays, and is heard)
     const auto& playlist = engine.getSong().playlist;
     std::vector<int> kept;
     for (const auto i : selection)
@@ -9184,11 +9185,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 {
     if (touchInput.mouseDrag (e)) // round 190pm (P23)
         return;
-    // FL's Song mode (owner 2026-12-05): a clip drag updates the UI on every move, the audio graph waits for the next bar
-    engine.setAudioEditsDeferred (drag == Drag::move || drag == Drag::resize || drag == Drag::trimLeft || drag == Drag::slip
-                                  || drag == Drag::fadeIn || drag == Drag::fadeOut || drag == Drag::fadeTension || drag == Drag::clipGain
-                                  || drag == Drag::paint || drag == Drag::erase || drag == Drag::muting || drag == Drag::timeMove
-                                  || drag == Drag::regionLoop);
+    const AudioEngine::DragEdits dragEdits (engine); // (PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
     // round 190rw: the song changed under the drag (not by it): go on only with the same clips
     if (dragAbandoned || ! dragSurvivesSwap())
         return;
@@ -10225,6 +10222,7 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
 {
     if (touchInput.mouseUp (e)) // round 190pm (P23)
         return;
+    const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (PR #427: the audio has the last move)
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::end); // (closes when mouseUp returns)
     // round 190rw: a drag the song changed under (see mouseDrag) ends here with no write
     if (dragAbandoned || ! dragSurvivesSwap())
@@ -10590,7 +10588,6 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
     autoClip = autoPoint = -1;
     laneTrack = laneIndex = -1;
 
-    engine.setAudioEditsDeferred (false);
     drag = Drag::none;
     dragClip = -1;
     dragIndices.clear();
@@ -16296,6 +16293,8 @@ void PlaylistComponent::normalizeClips (const std::vector<int>& targets, bool as
 
 void PlaylistComponent::visibilityChanged()
 {
+    if (! isShowing())
+        engine.endDragEdits(); // (PR #427: hidden in the middle of a drag: no mouse up will come here)
     // hidden while a clip preview or the Listen tool is sounding (no mouse up will come here): stop it
     if (! isShowing() && (drag == Drag::preview || drag == Drag::listen))
     {
@@ -19138,9 +19137,6 @@ bool addAudioClip (AudioEngine& engine, const juce::File& file, std::int64_t sta
 
 void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int y)
 {
-    // owner 2026-12-05 (FL Song mode): the new clip/sample shows at once, the audio takes it on Stop/Start
-    engine.setAudioEditsDeferred (true);
-    const juce::ScopeGuard deferredReset { [this] { engine.setAudioEditsDeferred (false); } };
     FilesPlace place;
     place.track = yToTrack (y);
     place.start = juce::jmax<std::int64_t> (0, snap (xToTick (x), true));
@@ -21080,9 +21076,6 @@ void PlaylistComponent::dragOverForSnapshot (const juce::var& description, juce:
 
 void PlaylistComponent::itemDropped (const SourceDetails& details)
 {
-    // owner 2026-12-05 (FL Song mode): the new clip/sample shows at once, the audio takes it on Stop/Start
-    engine.setAudioEditsDeferred (true);
-    const juce::ScopeGuard deferredReset { [this] { engine.setAudioEditsDeferred (false); } };
     clearDropGhost();
     setDropLaneHot (false);
     // issue #177: entries dragged out of the Picker panel

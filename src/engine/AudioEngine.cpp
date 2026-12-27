@@ -1869,12 +1869,7 @@ void AudioEngine::startPlayback()
         sendChangeMessage();
         return;
     }
-    if (audioPublishPending)
-    {
-        // Start is FL's safe point: the arrangement edited during the last playback reaches the audio now
-        audioPublishPending = false;
-        publishSong();
-    }
+    endDragEdits(); // (PR #427: a drag still going on: Play starts with what the window shows)
     if (! transport.recording.load())
     {
         // FL's Wait for input with "Only when recording" off (round 190ld): Play alone waits for the first note too
@@ -5547,6 +5542,7 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     const auto linkBefore = autolink::snapshot (song);
     const auto namesBefore = trackmodes::linkedNames (song); // (round 190ns, issue #235: FL's audio track ⇄ mixer track)
     const auto channelsBefore = song.channels.size(); // (round 190iu: Track-only mode, core/TrackOnly.h)
+    const auto insertsBefore = song.mixer.size();
     const auto looksBefore = autolook::names (song); // (issue #239: the user's colour / icon rules; nothing when off)
     const auto automationsBefore = song.automations.size(); // (round 190od: FL's "clips use note colors")
     const auto mp3Before = gaplessmp3::snapshot (song); // (round 190zb_c: empty unless the LYNX extra is on)
@@ -5575,14 +5571,8 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     comp::checkAudition (song, auditioned);
     followPatternLengths (lengthsBefore, song);
     clipops::updateCrossfades (song); // FL's automatic crossfades follow every edit (round 166e)
-    if (transport.playing.load() && (audioEditsDeferred || audioPublishPending
-                                     || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
-    {
-        // FL's Song mode: the UI shows the edit at once; the audio takes it at the next bar (a short, musical wait)
-        scheduleDeferredAudioPublish();
-        sendChangeMessage();
+    if (waitsForDrag (channelsBefore, insertsBefore))
         return;
-    }
     publishSong();
 }
 
@@ -5615,24 +5605,30 @@ bool AudioEngine::editSongOrCancel (const std::function<void (Song&)>& edit)
     return kept;
 }
 
-void AudioEngine::setAudioEditsDeferred (bool deferred)
+bool AudioEngine::waitsForDrag (std::size_t channelsBefore, std::size_t insertsBefore)
 {
-    audioEditsDeferred = deferred;
+    // PR #427: a drag can send hundreds of moves a second, and each used to build a whole snapshot. The first one goes to
+    // the audio at once, the next ones at most every dragPublishMs, the last one at the release (endDragEdits). The Song, the
+    // undo history and the views have every move at once.
+    // (new or removed channels and inserts, and a live session's edits, do not wait)
+    if (dragEdits == 0 || sessionHistory || song.channels.size() != channelsBefore || song.mixer.size() != insertsBefore
+        || juce::Time::getMillisecondCounterHiRes() - lastPublishEndMs >= dragPublishMs)
+        return false;
+    dragPublishPending = true;
+    uids::normalize (song); // (as publishSong does after every edit: a drag finds its clips by their ids)
+    ++songStamp;
+    ++publishCount; // (the views' "was something edited?")
+    sendChangeMessage();
+    return true;
 }
 
-void AudioEngine::scheduleDeferredAudioPublish()
+void AudioEngine::endDragEdits()
 {
-    audioPublishPending = true;
-    auto dueMs = 150.0;
-    if (transport.playing.load())
-    {
-        // the next bar: at 140 BPM 4/4 that is between 0 and ~1.7 s (FL's "wait a moment and it plays")
-        const auto bar = juce::jmax<std::int64_t> (1, song.barTicks());
-        const auto pos = (std::int64_t) std::llround (transport.positionTicks.load());
-        const auto toBar = bar - (pos % bar);
-        dueMs = juce::jmax (150.0, 1000.0 * song.secondsForTicks (toBar));
-    }
-    audioPublishDueMs = juce::Time::getMillisecondCounterHiRes() + dueMs;
+    if (! dragPublishPending)
+        return;
+    // (no new edit: the stamps stay, or the drag would take this publish for somebody else's change of the song and end)
+    publishingDragEdit = true;
+    publishSong();
 }
 
 bool AudioEngine::setChannelAra (int channel, const std::string& pluginId, const std::string& pluginName)
@@ -5666,17 +5662,13 @@ void AudioEngine::takeAraArchive (const AraDocumentArchive& archive, bool undoab
 
 void AudioEngine::editSongPatternOrder (const std::function<void (Song&)>& edit)
 {
+    const auto channelsBefore = song.channels.size(), insertsBefore = song.mixer.size();
     saveUndoStep();
     modified = true;
     edit (song);
     clipops::updateCrossfades (song);
-    if (transport.playing.load() && (audioEditsDeferred || audioPublishPending
-                                     || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
-    {
-        scheduleDeferredAudioPublish();
-        sendChangeMessage();
+    if (waitsForDrag (channelsBefore, insertsBefore))
         return;
-    }
     publishSong();
 }
 
@@ -7501,6 +7493,7 @@ void AudioEngine::setMainVolume (float position)
 
 void AudioEngine::publishSong()
 {
+    const auto dragEditOnly = std::exchange (publishingDragEdit, false); // PR #427 (endDragEdits)
     mainVolumeGain.store (faderGain (song.mainVolume), std::memory_order_relaxed); // (round 190oa: a loaded / undone song's main volume)
     // Issue #134: a hosted plugin may run the message loop while it is created (a licence or trial box, COM, a splash
     // window), and what that loop dispatches can ask for a publish while this one is still building its rack: the
@@ -7517,11 +7510,17 @@ void AudioEngine::publishSong()
     publishing = true;
     const juce::ScopeGuard published { [this] {
         publishing = false;
+        lastPublishEndMs = juce::Time::getMillisecondCounterHiRes(); // (its end: the window gets its 30 ms whatever a publish takes)
         if (std::exchange (publishAgain, false))
             publishSong();
     } };
-    ++songStamp;
-    ++publishCount;
+    dragPublishPending = false;
+    ++rackPublishCount;
+    if (! dragEditOnly)
+    {
+        ++songStamp;
+        ++publishCount;
+    }
     if (! openEditors.empty()) // (round 190ks: a channel moved or its option changed: its index / mark follows)
         publishOwnNoteChannels();
     // round 190jl: a MIDI Out channel added, or moved to a port a hardware output has, renders live
@@ -9028,13 +9027,8 @@ void AudioEngine::timerCallback()
     rackExchange.collectGarbage();
     if (levelsPending && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         flushLevels(); // a level drag ended: the full snapshot catches up (round 171c)
-    if (audioPublishPending && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()
-        && juce::Time::getMillisecondCounterHiRes() >= audioPublishDueMs)
-    {
-        // the mouse has been up for the short delay: the snapshot the UI shows goes to the audio, once per gesture
-        audioPublishPending = false;
-        publishSong();
-    }
+    if (dragPublishPending && juce::Time::getMillisecondCounterHiRes() - lastPublishEndMs >= dragPublishMs)
+        endDragEdits(); // PR #427: the mouse rests, or its release got lost: the last move is heard
 
     // Plugins are prepared at a fixed rate; if the device changed rate, recreate them.
     // A plugin whose latency changed (preset change, lookahead) requests a new PDC plan.
