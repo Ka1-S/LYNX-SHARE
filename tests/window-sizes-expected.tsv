@@ -5,3 +5,6 @@ instrument hat	728 x 182	491 x 182	kept empty space of the window before it on t
 instrument clap	728 x 182	499 x 182	kept empty space of the window before it on that channel (the snare's); now its page's size (round 192c, 0.1.36)
 instrument audioClip	698 x 701	698 x 534	kept empty space of the window before it on that channel (the sampler's); now its page's size (round 192c, 0.1.36)
 instrument LYNX Soundfont	800 x 560	800 x 546	kept empty space of the window before it on that channel (MIDI Out's); now its page's size (round 192c, 0.1.36)
+File > Export > For other apps...	542 x 380	542 x 358	its title stood twice, in the title bar and in the window; the second is gone, and its row with it (issue #562, round 193b, 0.1.36)
+Tools > Chord progression tool...	720 x 986	720 x 944	its title stood twice, in the title bar and in the window; the second is gone, and its row with it (issue #562, round 193b, 0.1.36)
+Tools > Riff machine...	440 x 633	440 x 591	its title stood twice, in the title bar and in the window; the second is gone, and its row with it (issue #562, round 193b, 0.1.36)
