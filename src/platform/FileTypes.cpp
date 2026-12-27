@@ -107,7 +107,8 @@ bool writeEntry (const juce::File& appImage)
     lines.insert (2, "TryExec=" + appImage.getFullPathName());
     lines.add (marker);
 
-    const auto ok = entryFile().getParentDirectory().createDirectory() && safewrite::replaceWithText (entryFile(), lines.joinIntoString ("\n") + "\n");
+    // (round 193d: Unix line ends. With JUCE's CR LF registerFileTypes never found its own TryExec line, and wrote the entry again at every start)
+    const auto ok = entryFile().getParentDirectory().createDirectory() && safewrite::replaceWithText (entryFile(), lines.joinIntoString ("\n") + "\n", false, false, "\n");
     if (const auto icon = appDir().getChildFile ("lynx.png"); icon.existsAsFile() && iconFile().getParentDirectory().createDirectory())
         icon.copyFileTo (iconFile());
     if (const auto mime = appDir().getChildFile ("usr/share/mime/packages/lynx-mime.xml"); mime.existsAsFile() && mimeFile().getParentDirectory().createDirectory())
