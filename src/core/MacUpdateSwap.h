@@ -20,6 +20,7 @@
 // decomposed (an "ü" as "u" and two dots), LYNX has it composed, and ps writes what it got.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
+#include "HelperDock.h"
 #include "Utf8Path.h"
 
 #include <cstdint>
@@ -50,6 +51,7 @@ struct SwapPlan
     std::uint32_t group = 0;    // the process group of the LYNX that ends (0 = its pid): its own helpers are in it, other windows are not
     std::string groupCommand = "/bin/ps -o pgid= -p"; // a process's group, for its pid as the last word (tests: another)
     int othersSeconds = 5;      // how long another window of the bundle may take to end before nothing is swapped
+    std::string sandboxId = "lynx-plugin-host"; // the plugin sandbox's worker id (engine/PluginSandbox.h pluginSandboxId; LYNX sets it)
     int waitSeconds = 120;      // gives up when LYNX is still running after this
     int openTries = 3;          // times `open` is asked, then the program itself is started
     int startSeconds = 20;      // for LYNX to show up among the running programs after a try `open` calls good
@@ -94,8 +96,10 @@ struct OtherWindow
 };
 // `list`: `ps -axwwo pid=,pgid=,command=`, a line each. A process counts when the program it runs is `program` (the same file, however
 // its path is written) and it is in another process group than `ownGroup` (LYNX's own helpers, such as the browser indexer, share it).
-// One entry per group: the leader's when it is listed
-inline std::vector<OtherWindow> otherWindows (const std::string& list, const std::string& program, std::uint32_t ownGroup)
+// A helper (core/HelperDock.h: a plugin sandbox, the scan's child, the indexer...) never counts: one left behind by a session that
+// crashed has no window to close, and would stop every update (192d's reading). One entry per group: the leader's when it is listed
+inline std::vector<OtherWindow> otherWindows (const std::string& list, const std::string& program, std::uint32_t ownGroup,
+                                              const std::string& sandboxId = "lynx-plugin-host")
 {
     std::vector<OtherWindow> found;
     std::vector<std::uint32_t> groups;
@@ -116,6 +120,14 @@ inline std::vector<OtherWindow> otherWindows (const std::string& list, const std
         if (command.substr (0, at + tail.size()) != program && ! std::filesystem::equivalent (upath::fromUtf8 (command.substr (0, at + tail.size())), upath::fromUtf8 (program), e))
             continue;
         auto rest = command.size() > at + tail.size() + 1 ? command.substr (at + tail.size() + 1) : std::string();
+        {
+            std::vector<std::string> args;
+            std::istringstream split (rest);
+            for (std::string a; split >> a;)
+                args.push_back (a);
+            if (helperdock::forArgs (args, sandboxId) != helperdock::Policy::regular)
+                continue;
+        }
         if (rest.rfind ("-", 0) == 0) // (an option first: the browser indexer, -psn_..., --demo: no project to name)
             rest.clear();
         OtherWindow w { (std::uint32_t) pid, rest };
@@ -177,6 +189,17 @@ inline bool scriptWaits (const std::string& log, std::int64_t from, std::uint32_
     return text.find (waitingLine (pid) + "\n") != std::string::npos;
 }
 
+// The case patterns of a helper's command line, for the script (the words of core/HelperDock.h, as it reads them)
+inline std::string helperPatterns (const std::string& sandboxId)
+{
+    std::string s;
+    for (const auto& o : helperdock::helperOptions())
+        s += (s.empty() ? "" : "|") + std::string ("*\" ") + o + "\"|*\" " + o + " \"*";
+    if (! sandboxId.empty())
+        s += "|*\" --" + sandboxId + ":\"*";
+    return s;
+}
+
 inline std::string swapScript (const SwapPlan& p)
 {
     const auto n = [] (int v) { return std::to_string (v); };
@@ -196,8 +219,10 @@ inline std::string swapScript (const SwapPlan& p)
     s += R"sh(say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 tell() { say "$*"; if [ -n "$result" ]; then echo "$*" > "$result"; fi; }
 # the LYNX processes of this bundle, "<pid> " each: the program's path compared as text, whatever is in it
+# `running windows`: only those with a window of their own, no helper (a plugin sandbox, the scan's child, the indexer...)
 running() {
   )sh" + p.listCommand + R"sh( | while read -r p c; do
+    if [ "${1:-}" = windows ]; then case "$c" in )sh" + helperPatterns (p.sandboxId) + R"sh() continue;; esac; fi
     case "$c" in
       "$program"|"$program "*|"$real"|"$real "*) printf '%s ' "$p";;
       */Contents/MacOS/LYNX|*/Contents/MacOS/LYNX\ *) # (the same file written otherwise: decomposed, or through a link)
@@ -208,7 +233,7 @@ running() {
 }
 # the LYNX windows of this bundle but the one that ended (its own helpers are in its process group)
 others() {
-  for p in $(running); do
+  for p in $(running windows); do
     g=$()sh" + p.groupCommand + R"sh( "$p" 2>/dev/null | tr -d ' ')
     if [ -n "$g" ] && [ "$g" != "$group" ]; then printf '%s ' "$p"; fi
   done

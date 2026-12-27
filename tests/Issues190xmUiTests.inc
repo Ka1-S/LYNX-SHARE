@@ -376,6 +376,17 @@ TEST (issues193d_441_mac_swap_not_under_another_window)
                             true, "exit 0", {}, "66 4194000\n");
         CHECK (r.code == 0 && r.version == "new" && r.result.empty() && ! r.has ("LYNX runs from this app"));
     }
+    {
+        // helpers left behind by a session that crashed (a scan child stuck in a plug-in's box, a plugin sandbox, an indexer): in
+        // groups of their own now, with no window to close. They must not stop the update (192d's reading)
+        const auto exe = program ("leftovers");
+        const auto r = run ("leftovers", comesUp, "exit 0", {}, {}, true,
+                            "56 " + exe + " --scan-one AudioUnit AudioUnit:Effects/aufx,dely,appl /tmp/r.xml\n"
+                            "57 " + exe + " --lynx-plugin-host:lynx_0a1b\n"
+                            "58 " + exe + " --browser-indexer 999 /tmp/roots.txt\n"
+                            "59 " + exe + " --pluginthumbs /tmp/t\n");
+        CHECK (r.code == 0 && r.version == "new" && r.opens == 1 && r.result.empty() && ! r.has ("LYNX runs from this app"));
+    }
 }
 
 // macOS opens an app with the path decomposed (an "ü" as "u" and two dots), LYNX has it composed: the same program written otherwise
@@ -410,12 +421,23 @@ TEST (issues193d_441_other_windows_before_restart)
                              "  300   300 " + (dir / "Other.app" / "Contents" / "MacOS" / "LYNX").string() + "\n" // (another copy of LYNX)
                              "  400   400 /usr/bin/tail " + program + "\n"
                              "  501   500 " + program + " --browser-indexer 500 z\n"
-                             "  502   500 " + program + "X\n";
+                             "  502   500 " + program + "X\n"
+                             // helpers in groups of their own (left behind by a session that crashed): no window to close
+                             "  600   600 " + program + " --scan-one VST3 /x.vst3 /tmp/r.xml\n"
+                             "  601   601 " + alias + " --lynx-plugin-host:lynx_0a1b\n"
+                             "  602   602 " + program + " --browser-indexer 77 /tmp/roots.txt\n";
     const auto found = lynx::macupdate::otherWindows (list, program, 100);
-    CHECK (found.size() == 2);
-    CHECK (found.size() == 2 && found[0].pid == 200 && found[0].project == "/Users/x/My 'song' \xc3\xbc.lynx");
-    CHECK (found.size() == 2 && found[1].pid == 501 && found[1].project.empty());
-    CHECK (lynx::macupdate::otherWindows (list, program, 200).size() == 2); // (asked from the other one: 100 and 500)
+    // (group 500 is only an indexer whose window has gone: a helper left behind, no window)
+    CHECK (found.size() == 1 && found[0].pid == 200 && found[0].project == "/Users/x/My 'song' \xc3\xbc.lynx");
+    CHECK (lynx::macupdate::otherWindows (list, program, 200).empty()); // (asked from the other one: 100 is its indexer only)
+    CHECK (lynx::macupdate::otherWindows ("  700   700 " + program + " --demo\n  800   800 " + program + "\n", program, 100).size() == 2);
+    // every helper option HelperDock knows is one; the script's patterns name each, and the sandbox id is the sandbox's own
+    for (const auto& o : lynx::helperdock::helperOptions())
+    {
+        CHECK (lynx::helperdock::forArgs ({ "LYNX", o, "x" }, "lynx-plugin-host") != lynx::helperdock::Policy::regular);
+        CHECK (lynx::macupdate::helperPatterns ("lynx-plugin-host").find ("\" " + o + "\"") != std::string::npos);
+    }
+    CHECK (lynx::macupdate::SwapPlan {}.sandboxId == "lynx-plugin-host"); // (= engine/PluginSandbox.h, helperdock190ur checks that one)
     fs::remove (dir.string() + " alias");
     fs::remove_all (dir);
 }

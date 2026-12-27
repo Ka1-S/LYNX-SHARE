@@ -39,6 +39,14 @@ inline const char* name (Policy p)
     return "?";
 }
 
+// The options that start a helper (each with its policy below); the macOS update (core/MacUpdateSwap.h) skips these processes
+// when it looks for other LYNX windows: a helper left behind by a session that crashed has no window to close (round 193d)
+inline const std::vector<std::string>& helperOptions()
+{
+    static const std::vector<std::string> all { "--scan-one", "--pluginthumbs", "--apply-update", "--browser-indexer", "--faulttest", "--recoverychild" };
+    return all;
+}
+
 // The helper a command line starts and its policy. `sandboxId` is JUCE's worker id of the plugin sandboxes
 // (engine/PluginSandbox.h pluginSandboxId): JUCE passes "--<id>:<pipe name>".
 inline Policy forArgs (const std::vector<std::string>& args, const std::string& sandboxId)

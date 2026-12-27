@@ -8,6 +8,7 @@
 # Then what must not leave a user without a LYNX that starts: an app folder with an umlaut (LYNX has to be found among the running
 # programs), a new version that ends at once and a staged copy that is not whole: the old one is there and open, with the project.
 # And another window of the same app that still runs: nothing is swapped under it (192d's reading), the window that quit comes back.
+# A helper of the same app left behind by a session that crashed (here: a scan child) is no window: the update goes on.
 # tests/Issues190xmUiTests.inc runs the same script on Linux with stand-ins.
 #
 #   scripts/ci-mac-swap.sh <the dmg, or a LYNX.app> <folder for the logs>        green: "macswap=OK"
@@ -68,14 +69,15 @@ nfc() { perl -MUnicode::Normalize -CS -ne 'print NFC($_)'; }
 pids() { LC_ALL=en_US.UTF-8 ps -axwwo pid=,command= | nfc | while read -r p c; do case "$c" in "$(printf '%s' "$T" | nfc)/Contents/MacOS/LYNX"*) echo "$p";; esac; done; }
 end() { local p; for p in $(pids); do kill -9 "$p" 2>/dev/null; done; sleep 1; }
 bad=0
-one() { # <name> <project or ""> [the staged app, when it must not stay] [what the next start is told then] [other: another window runs]
+one() { # <name> <project or ""> [the staged app, when it must not stay] [what the next start is told then] [other: another window runs; helper: a scan child left running]
   local name=$1 project=$2 staged=${3:-$W/new.app} told=${4:-} other=${5:-} want=$W/new.app pid new k watcher log="$out/$1.log" result="$out/$1.result" sh="$out/$1.sh" o=""
   T="$W/$name app/LYNX.app"; mkdir -p "$W/$name app"
   ditto "$old" "$T"; ditto "$staged" "$T.update"; [ -z "$told" ] || want=$old
   rm -f "$log" "$result"
   echo "== $name"
   if [ -n "$other" ]; then
-    /usr/bin/open -n "$T"; for k in $(seq 50); do o=$(pids | head -1); [ -n "$o" ] && break; sleep 0.1; done; echo "  another window of the old one: process $o"
+    if [ "$other" = helper ]; then /usr/bin/open -n "$T" --args --scan-one VST3 /x.vst3 "$W/r.xml"; else /usr/bin/open -n "$T"; fi
+    for k in $(seq 50); do o=$(pids | head -1); [ -n "$o" ] && break; sleep 0.1; done; echo "  $other of the old one: process $o"
   fi
   /usr/bin/open -n "$T" --args "$T" "$project" "$log" "$result" "$sh"; echo "  open for the old one: $?"
   for k in $(seq 50); do pid=$(pids | grep -vx "${o:-none}" | head -1); [ -n "$pid" ] && break; sleep 0.1; done
@@ -88,7 +90,7 @@ one() { # <name> <project or ""> [the staged app, when it must not stay] [what t
   done
   sleep 2; wait "$watcher" # (the script takes the old app away right after that line)
   sed 's/^/  | /' "$log" 2>/dev/null
-  new=$(pids); ps -axwwo pid=,command= | grep -F "$T/" | grep -v grep | sed 's/^/  /'
+  new=$(pids | grep -vx "${o:-none}"); ps -axwwo pid=,command= | grep -F "$T/" | grep -v grep | sed 's/^/  /'
   if cmp -s "$T/Contents/Info.plist" "$want/Contents/Info.plist" && [ ! -e "$T.old" ] && [ ! -e "$T.failed" ]; then echo "  ok   the right app is in place"; else echo "  FAIL the wrong app is in place, or a copy is left"; bad=1; fi
   if [ -n "$new" ] && [ "$new" != "$pid" ]; then echo "  ok   LYNX is back (process $(echo $new))"; else echo "  FAIL LYNX is not back"; bad=1; fi
   if [ -n "$told" ]; then
@@ -109,6 +111,7 @@ one "Töne ü" "$W/My 'song' ü.lynx"
 one ends "$W/My 'song' ü.lynx" "$ends" "not-swapped the new version did not start"
 one half "$W/My 'song' ü.lynx" "$half" "not-swapped the new app is not complete"
 one busy "$W/My 'song' ü.lynx" "$W/new.app" "not-swapped another LYNX window was still open" other
+one leftover "$W/My 'song' ü.lynx" "" "" helper
 rm -rf "${W:?}"
 if [ $bad = 0 ]; then echo "macswap=OK"; else echo "macswap=FAIL"; fi
 exit $bad
