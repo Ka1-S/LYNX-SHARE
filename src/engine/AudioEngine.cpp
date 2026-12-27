@@ -11,6 +11,7 @@
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "engine/DeviceSetupSave.h" // issue #512 (round 190yw): the PipeWire buffer saved
 #include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include <cstring> // (round 190nw: the module import's sample files)
@@ -2161,7 +2162,7 @@ void AudioEngine::previewFile (const juce::File& file, double startFraction, boo
     previewTiming = {};
     if (preview == nullptr)
         return;
-    if (! file.existsAsFile())
+    if (! drives::isFile (file)) // (round 193c)
     {
         previewHeld = nullptr;
         setPreviewRange (nullptr);

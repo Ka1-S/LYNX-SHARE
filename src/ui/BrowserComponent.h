@@ -560,6 +560,7 @@ private:
     void loadView();
     void saveView() const;
     bool viewLoaded = false, viewFromFile = false;
+    bool listsName (const juce::File& file) const; // the same for what is known to be a file: no look at the disk
     bool lists (const juce::File& file) const; // a file listed under the content filter (and the user's file types)
     // Round 190qi (core/BrowserView.h): the user's "File types..." and "Hide folders named..." (Browser ▾)
     bool userHides (const juce::File& file) const;        // a search answer left out by them

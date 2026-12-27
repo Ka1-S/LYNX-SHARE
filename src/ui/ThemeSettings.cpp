@@ -1,4 +1,5 @@
 #include "ui/ThemeSettings.h"
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
@@ -356,8 +357,10 @@ void paintWorkspaceBackdrop (juce::Graphics& g, juce::Rectangle<int> area)
     {
         b = {};
         b.path = path;
-        if (file.existsAsFile() && file.getSize() < 64 * 1024 * 1024)
-            b.source = juce::ImageFileFormat::loadFrom (file);
+        bool waiting = false; // (round 193c: a silent drive: the plain colour until the picture is there)
+        b.source = drives::picture (file, waiting);
+        if (waiting)
+            b.path = {};
     }
     if (! b.source.isValid())
         return;

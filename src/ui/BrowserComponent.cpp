@@ -45,6 +45,7 @@
 #include "core/SearchIndex.h"
 #include "core/SearchQuery.h"
 #include "core/FileReads.h"
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "core/SearchService.h"
 #include "core/SampleFiles.h"
 #include "core/SampleSimilarity.h"
@@ -834,6 +835,7 @@ public:
         Category category = Category::samples;
         projectcontents::Item item; // kind == item (history: item.index = the step)
         bool history = false, missing = false, current = false;
+        bool waiting = false; // round 193c: its drive has not answered yet; listed as soon as it does
         // round 191k-B (191h D3): kind == plugin: a file FL's fast scan listed without verifying it (Installed and New of
         // both Effects and Generators, as FL lists an unverified VST); a double-click verifies it, then adds it
         bool unverified = false;
@@ -1538,7 +1540,7 @@ public:
         std::function<void (Node&)> again = [&] (Node& n) {
             for (auto& c : n.children)
             {
-                if (c->kind == Kind::fsFolder && c->folder && c->loaded && c->expanded && c->file.isDirectory())
+                if (c->kind == Kind::fsFolder && c->folder && c->loaded && c->expanded && ! c->waiting && drives::isFolder (c->file))
                 {
                     c->children.clear();
                     c->loaded = false;
@@ -1570,7 +1572,7 @@ public:
             for (const auto& c : n.children)
                 if (c->expanded && paths.size() < 64)
                 {
-                    if (c->kind == Kind::fsFolder && c->folder && c->file.isDirectory())
+                    if (c->kind == Kind::fsFolder && c->folder && ! c->waiting && drives::isFolder (c->file))
                         paths.push_back (c->file.getFullPathName().toStdString());
                     collect (*c);
                 }
@@ -1594,6 +1596,36 @@ public:
         }, o);
     }
     static inline bool watchesFolders = true; // (checks that time the tree switch it off)
+
+    // the folders that wait: listed again now that something arrived, or their drive answers
+    void listWaiting()
+    {
+        if (root == nullptr)
+            return;
+        const auto keep = selectionKey();
+        bool any = false, still = false;
+        std::function<void (Node&)> again = [&] (Node& n) {
+            if (n.waiting)
+            {
+                n.children.clear();
+                n.loaded = false;
+                load (n);
+                any = true;
+                still = still || n.waiting;
+            }
+            for (auto& c : n.children)
+                again (*c);
+        };
+        again (*root);
+        if (! still) // (a listing nobody waits for any more would be an old one the next time)
+            arrivedListings.clear();
+        if (! any)
+            return;
+        hovered = pressedRow = -1;
+        rebuild();
+        restoreSelection (keep);
+        repaint();
+    }
 
     // round 190vj: Recent downloads' files changed (the watcher): its rows again, the selection kept
     void refreshDownloads()
@@ -1867,7 +1899,7 @@ public:
                 continue;
             juce::Array<juce::File> bases { top->file };
             bases.addArray (top->also);
-            const auto holds = [&file] (const juce::File& folder) { return folder.isDirectory() && (file == folder || file.isAChildOf (folder)); };
+            const auto holds = [&file] (const juce::File& folder) { return drives::isFolder (folder) && (file == folder || file.isAChildOf (folder)); };
             if (std::none_of (bases.begin(), bases.end(), holds))
                 continue;
             auto* node = top.get();
@@ -2336,7 +2368,7 @@ public:
         const Node* n = rows[(std::size_t) row];
         if (n->kind == Kind::file)
             n = n->parent;
-        if (n == nullptr || n->kind != Kind::fsFolder || ! n->file.isDirectory())
+        if (n == nullptr || n->kind != Kind::fsFolder || ! drives::isFolder (n->file))
             return -1;
         const auto it = std::find (rows.begin(), rows.end(), n);
         return it != rows.end() ? (int) (it - rows.begin()) : -1;
@@ -2348,7 +2380,7 @@ public:
         // (issue #200: folders alone go to the Browser itself, which adds them to its list)
         return ! flat && std::any_of (files.begin(), files.end(), [] (const juce::String& f) {
             const juce::File file (f);
-            return file.existsAsFile() && isListed (file);
+            return drives::isFile (file) && isListed (file);
         });
     }
 
@@ -2382,7 +2414,7 @@ public:
         // issue #200 (round 190ll): folders dropped with the files join the Browser's folder list (FL)
         juce::StringArray folders;
         for (const auto& path : files)
-            if (juce::File (path).isDirectory())
+            if (drives::isFolder (juce::File (path)))
                 folders.add (path);
         if (! folders.isEmpty() && browser.addUserFolders (folders) > 0)
             return; // (the tree was built again: its rows are gone; the files stay where they are)
@@ -2399,7 +2431,7 @@ public:
         for (const auto& path : files)
         {
             const juce::File source (path);
-            if (! source.existsAsFile() || ! isListed (source) || source.getParentDirectory() == folder)
+            if (! drives::isFile (source) || ! isListed (source) || source.getParentDirectory() == folder)
                 continue;
             // never over a file that is there: "Kick (2).wav"
             auto target = folder.getChildFile (source.getFileName());
@@ -2461,7 +2493,7 @@ public:
         }
         else if (n.kind == Kind::plugin)
             browser.sendPluginToSelected (n.generator, n.effect);
-        else if (! n.folder && n.file.existsAsFile() && ! n.missing)
+        else if (! n.folder && drives::isFile (n.file) && ! n.missing)
             browser.sendToSelected (n.file);
     }
 
@@ -2603,7 +2635,7 @@ public:
             ghost = dragImage (n);
             return juce::String (patternDragDescription) + "|" + juce::String (n.item.index);
         }
-        if (n.file.existsAsFile())
+        if (drives::isFile (n.file))
         {
             ghost = dragImage (n);
             return juce::String (dragDescription) + "|" + n.file.getFullPathName();
@@ -2983,7 +3015,7 @@ private:
             list.setMaxNumberOfItems (50);
             list.restoreFromString (PluginHost::settingsFolder().getChildFile ("recentes.txt").loadFileAsString());
             for (int i = 0; i < list.getNumFiles(); ++i)
-                if (const auto file = list.getFile (i); file.existsAsFile())
+                if (const auto file = list.getFile (i); drives::isFile (file) || drives::silent (file))
                 {
                     auto c = std::make_unique<Node>();
                     c->kind = Kind::file;
@@ -3028,7 +3060,7 @@ private:
                 listCategory (*child, browser.engine.getSong(), &browser.engine, true); // the counts show while closed
                 child->children.clear();
                 n.children.push_back (std::move (child));
-                if (c == Category::initialized && browser.projectFile.existsAsFile()) // then the project's folder (FL's "Project data")
+                if (c == Category::initialized && drives::isFile (browser.projectFile)) // then the project's folder (FL's "Project data")
                 {
                     auto folder = makeFolder (browser.projectFile.getParentDirectory(), tr ("Project folder"), juce::Colour());
                     folder->icon = Icon::folder;
@@ -3046,15 +3078,33 @@ private:
             return;
         }
 
-        auto list = [] (const juce::File& folder, juce::Array<juce::File>& folders, juce::Array<juce::File>& files) {
-           #if JUCE_MAC
-            // not JUCE's iterator on macOS: one name NSString rejects would end the app as the folder opens (issue #42)
-            for (const auto& c : childrenOf (folder))
-                (c.isDirectory() ? folders : files).add (c);
-           #else
-            folders = folder.findChildFiles (juce::File::findDirectories, false, "*", juce::File::FollowSymlinks::noCycles);
-            files = folder.findChildFiles (juce::File::findFiles, false, "*", juce::File::FollowSymlinks::noCycles);
-           #endif
+        // round 193c: the disk is read aside. A folder that takes longer (a drive waking up, or one that is gone) says that it
+        // waits, and fills in when the answer is there; the window goes on meanwhile
+        if (std::exchange (n.waiting, false))
+            n.detail = {};
+        auto list = [this, &n] (const juce::File& folder, juce::Array<juce::File>& folders, juce::Array<juce::File>& files) {
+            const auto path = folder.getFullPathName();
+            auto known = arrivedListings.find (path);
+            if (known == arrivedListings.end())
+            {
+                std::optional<DiskListing> now;
+                if (drives::answers (folder))
+                    now = drives::ask<DiskListing> ([folder] { return readFolder (folder); },
+                                                    [safe = juce::Component::SafePointer<FileTree> (this), path] (DiskListing l) {
+                                                        if (safe == nullptr)
+                                                            return;
+                                                        safe->arrivedListings[path] = std::move (l);
+                                                        safe->listWaiting();
+                                                    });
+                if (! now)
+                {
+                    n.waiting = true;
+                    return;
+                }
+                known = arrivedListings.emplace (path, std::move (*now)).first;
+            }
+            folders = known->second.folders;
+            files = known->second.files;
         };
         juce::Array<juce::File> folders, files;
         std::map<juce::String, juce::Array<juce::File>> alsoOf; // a merged subfolder's other copies (by its path)
@@ -3092,13 +3142,21 @@ private:
             for (const auto& e : merged.files)
                 files.add (find (srcFiles[(std::size_t) e.from], e.name));
         }
+        if (n.waiting)
+            n.detail = tr ("waiting for the drive");
+        else // (kept until all of a merged folder is there)
+        {
+            arrivedListings.erase (n.file.getFullPathName());
+            for (const auto& f : n.also)
+                arrivedListings.erase (f.getFullPathName());
+        }
         auto byName = [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; };
         std::sort (folders.begin(), folders.end(), byName);
         std::sort (files.begin(), files.end(), byName);
 
         for (const auto& f : folders)
         {
-            if (f.isHidden() || f.getFileName().startsWithChar ('.') || browser.hidesFolderNamed (f.getFileName())) // (round 190qi)
+            if (f.getFileName().startsWithChar ('.') || browser.hidesFolderNamed (f.getFileName())) // (round 190qi)
                 continue;
             const auto also = alsoOf.count (f.getFullPathName()) ? alsoOf[f.getFullPathName()] : juce::Array<juce::File>();
             if (browser.filterHides (f) && std::all_of (also.begin(), also.end(), [this] (const juce::File& a) { return browser.filterHides (a); }))
@@ -3114,7 +3172,7 @@ private:
         }
 
         for (const auto& f : files)
-            if (browser.lists (f))
+            if (browser.listsName (f))
             {
                 auto c = std::make_unique<Node>();
                 c->file = f;
@@ -3123,6 +3181,27 @@ private:
                 n.children.push_back (std::move (c));
             }
     }
+
+    // round 193c: a folder as it is on the disk (hidden folders left out); read on a thread of its own
+    struct DiskListing
+    {
+        juce::Array<juce::File> folders, files;
+    };
+    static DiskListing readFolder (const juce::File& folder)
+    {
+        DiskListing l;
+       #if JUCE_MAC
+        // not JUCE's iterator on macOS: one name NSString rejects would end the app as the folder opens (issue #42)
+        for (const auto& c : childrenOf (folder))
+            (c.isDirectory() ? l.folders : l.files).add (c);
+       #else
+        l.folders = folder.findChildFiles (juce::File::findDirectories, false, "*", juce::File::FollowSymlinks::noCycles);
+        l.files = folder.findChildFiles (juce::File::findFiles, false, "*", juce::File::FollowSymlinks::noCycles);
+       #endif
+        l.folders.removeIf ([] (const juce::File& f) { return f.isHidden(); });
+        return l;
+    }
+    std::map<juce::String, DiskListing> arrivedListings; // (what came after the window had gone on)
 
     void loadCategory (Node& n)
     {
@@ -3237,7 +3316,9 @@ private:
                         colour = PlaylistComponent::audioClipColour (song.channels[(std::size_t) item.index]);
                     auto& node = add (std::move (item), Icon::audioFile, colour);
                     node.file = file;
-                    node.missing = ! countOnly && ! file.existsAsFile();
+                    node.missing = ! countOnly && ! drives::isFile (file) && ! drives::silent (file);
+                    if (! countOnly && drives::silent (file))
+                        node.detail = tr ("waiting for the drive");
                     if (node.missing)
                         node.detail = tr ("missing");
                 }
@@ -3581,8 +3662,8 @@ private:
                 safe->browser.engine.getPluginHost().startBackgroundScanOfFiles ({ file });
             });
             menu.addSectionHeader (tr ("System"));
-            menu.addItem (tr ("Open parent folder"), n.file.exists(), false, [file = n.file] { lynx::openWithSystem (file.getParentDirectory()); });
-            menu.addItem (tr ("Locate file"), n.file.exists(), false, [file = n.file] { file.revealToUser(); });
+            menu.addItem (tr ("Open parent folder"), drives::isFile (n.file) || drives::isFolder (n.file), false, [file = n.file] { lynx::openWithSystem (file.getParentDirectory()); });
+            menu.addItem (tr ("Locate file"), drives::isFile (n.file) || drives::isFolder (n.file), false, [file = n.file] { file.revealToUser(); });
             present (menu);
             return;
         }
@@ -3899,7 +3980,7 @@ private:
         }
         if (n.expanded)
             load (n);
-        if (n.expanded && n.file.isDirectory()) // round 190lr (DF-96): an opened folder is a place in the history
+        if (n.expanded && ! n.waiting && drives::isFolder (n.file)) // round 190lr (DF-96): an opened folder is a place in the history
             browser.noteLocation (n.file);
         rebuild();
         restoreSelection (keep);
@@ -4560,7 +4641,12 @@ public:
     {
         file = f;
         rows.clear();
-        if (file != juce::File())
+        if (file != juce::File() && ! drives::answers (file.getParentDirectory())) // (round 193c)
+        {
+            rows.push_back ({ tr ("Date"), tr ("waiting for the drive") });
+            rows.push_back ({ tr ("Path"), file.getFullPathName() });
+        }
+        else if (file != juce::File())
         {
             rows.push_back ({ tr ("Date"), file.getLastModificationTime().formatted ("%Y-%m-%d %H:%M:%S") });
             if (file.existsAsFile())
@@ -4741,6 +4827,7 @@ BrowserComponent::BrowserComponent (AudioEngine& e, Role r)
     searcher = SearchShared::get();
     searcher->statusChanged.addChangeListener (this);
     searcher->indexChanged.addChangeListener (this);
+    drives::changes().addChangeListener (this); // (round 193c)
     loopLengthsRead().addChangeListener (this); // (round 190mf: the Simple loop rows' lengths)
     juce::Timer::callAfterDelay (4000, [safe = juce::Component::SafePointer<BrowserComponent> (this)] {
         if (safe != nullptr && safe->role == Role::main && ! safe->allRoots.isEmpty())
@@ -5147,13 +5234,13 @@ void BrowserComponent::beginHotSwap (const hotswap::Target& target)
         {
             const juce::File sample (lynx::utf8text::toJuce (song.channels[(std::size_t) c].samplePath));
             setTab (allTab);
-            if (sample.existsAsFile())
+            if (drives::isFile (sample))
                 if (const auto row = tree->revealFile (sample); row >= 0)
                 {
                     tree->select (row, false);
                     shown = true;
                 }
-            shown = shown || sample == juce::File() || ! sample.existsAsFile(); // (no sample yet: the folders as they are)
+            shown = shown || sample == juce::File() || ! drives::isFile (sample); // (no sample yet: the folders as they are)
         }
     // an effect with a preset: that preset, as Live starts hot-swap on the device's current preset (round 190cy)
     if (! shown && target.kind == hotswap::Kind::effect)
@@ -5244,7 +5331,7 @@ bool BrowserComponent::hotSwapLoadSelected()
             hotSwapRefused();
         return true;
     }
-    if (n->kind == FileTree::Kind::file && n->file.existsAsFile())
+    if (n->kind == FileTree::Kind::file && drives::isFile (n->file))
     {
         if (! hotSwapLoadFile (n->file))
             hotSwapRefused();
@@ -5445,8 +5532,12 @@ void BrowserComponent::saveView() const
 bool BrowserComponent::lists (const juce::File& file) const
 {
     // (round 190iz: under the tab's / Live entry's own filter: PRESETS, SOUNDS, Samples...)
-    return (browserview::listed (file.getFileName().toStdString(), activeFilter()) && browserview::typeChosen (file.getFileName().toStdString(), view.types))
-           || file.isDirectory();
+    return listsName (file) || drives::isFolder (file);
+}
+
+bool BrowserComponent::listsName (const juce::File& file) const
+{
+    return browserview::listed (file.getFileName().toStdString(), activeFilter()) && browserview::typeChosen (file.getFileName().toStdString(), view.types);
 }
 
 std::shared_ptr<const search::FolderMatches> BrowserComponent::filterMatches() const
@@ -6053,7 +6144,7 @@ juce::File BrowserComponent::firstSampleFolder() const
     using browserview::RootKind;
     for (auto wanted : { RootKind::flSamples, RootKind::user, RootKind::music })
         for (int i = 0; i < allRoots.size() && i < (int) allRootKinds.size(); ++i)
-            if (allRootKinds[(std::size_t) i] == wanted && allRoots[i].isDirectory())
+            if (allRootKinds[(std::size_t) i] == wanted && drives::isFolder (allRoots[i]))
                 return allRoots[i];
     return {};
 }
@@ -6075,7 +6166,7 @@ void BrowserComponent::rebuildRoots()
     const auto fl = flInstall.installDir;
 
     auto add = [this] (const juce::String& name, const juce::File& folder, RootKind kind) {
-        if (folder.isDirectory() && ! allRoots.contains (folder))
+        if ((drives::isFolder (folder) || drives::silent (folder)) && ! allRoots.contains (folder)) // (a silent drive's folder stays listed)
         {
             allRoots.add (folder);
             allRootNames.add (name);
@@ -6085,7 +6176,7 @@ void BrowserComponent::rebuildRoots()
     // one root for several folders, as FL's Browser shows its Scores and Mixer presets (the user's Presets folder and
     // its own Data\\Patches one, round 178a): the first folder that exists is the root, the others are merged into it
     auto addMerged = [this, &add] (const juce::String& name, juce::Array<juce::File> folders, RootKind kind) {
-        folders.removeIf ([] (const juce::File& f) { return ! f.isDirectory(); });
+        folders.removeIf ([] (const juce::File& f) { return ! drives::isFolder (f) && ! drives::silent (f); });
         if (folders.isEmpty())
             return;
         const auto root = folders.removeAndReturn (0);
@@ -6180,9 +6271,9 @@ std::vector<std::unique_ptr<BrowserComponent::FileTree::Node>> BrowserComponent:
                 plugins.push_back (std::move (n));
             continue;
         }
-        if (const juce::File f (lynx::utf8text::toJuce (item)); f.isDirectory())
+        if (const juce::File f (lynx::utf8text::toJuce (item)); drives::isFolder (f))
             folders.add (f);
-        else if (f.existsAsFile())
+        else if (drives::isFile (f) || drives::silent (f))
             files.add (f);
     }
     const auto byName = [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; };
@@ -6594,6 +6685,13 @@ void BrowserComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
         loopLengthsArrived();
         return;
     }
+    if (source == &drives::changes()) // (round 193c: a silent drive answers again)
+    {
+        tree->listWaiting();
+        if (details != nullptr && details->hasFile())
+            details->show (getSelectedFile());
+        return;
+    }
     if (source == &searcher->statusChanged)
     {
         indexStatusChanged();
@@ -6654,7 +6752,7 @@ int BrowserComponent::addUserFolders (const juce::StringArray& paths)
     std::vector<std::string> dropped;
     juce::StringArray names;
     for (const auto& path : paths)
-        if (const juce::File folder (path); folder.isDirectory())
+        if (const juce::File folder (path); drives::isFolder (folder))
             dropped.push_back (folder.getFullPathName().toStdString());
     if (dropped.empty())
         return 0;
@@ -6685,7 +6783,7 @@ int BrowserComponent::addUserFolders (const juce::StringArray& paths)
 
 bool BrowserComponent::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    return std::any_of (files.begin(), files.end(), [] (const juce::String& f) { return juce::File (f).isDirectory(); });
+    return std::any_of (files.begin(), files.end(), [] (const juce::String& f) { return drives::isFolder (juce::File (f)); });
 }
 
 void BrowserComponent::fileDragEnter (const juce::StringArray&, int, int)
@@ -6702,7 +6800,7 @@ void BrowserComponent::fileDragExit (const juce::StringArray&)
 
 bool BrowserComponent::pasteSystemFiles()
 {
-    const auto files = osclip::filesToPaste (false, [] (const juce::String& f) { return juce::File (f).exists(); });
+    const auto files = osclip::filesToPaste (false, [] (const juce::String& f) { return drives::isFile (juce::File (f)) || drives::isFolder (juce::File (f)); });
     if (files.isEmpty() || tree == nullptr)
         return false;
     tree->pasteFiles (files);
@@ -6743,6 +6841,7 @@ BrowserComponent::~BrowserComponent()
     engine.removeChangeListener (this);
     searcher->statusChanged.removeChangeListener (this);
     searcher->indexChanged.removeChangeListener (this);
+    drives::changes().removeChangeListener (this);
     loopLengthsRead().removeChangeListener (this);
     searcher->service->cancelSearch();
     similar->statusChanged.removeChangeListener (this);
@@ -6912,13 +7011,21 @@ void BrowserComponent::fileSelected (const juce::File& file, bool preview)
             resized();
     }
 
+    if (file != juce::File() && ! drives::answers (file.getParentDirectory())) // (round 193c: the window doesn't wait for it)
+    {
+        engine.previewFile ({});
+        stopMidiPreview();
+        showNote (tr ("This drive isn't answering. You can go on working, and save; its files work again as soon as it does."));
+        return;
+    }
+
     // round 190qi: a MIDI file plays on the selected channel at the project's tempo (core/MidiPreview.h); any other
     // preview ends it
     if (preview || isMidiFile190qi (file))
         stopMidiPreview();
     if (isMidiFile190qi (file))
     {
-        if (preview && file.existsAsFile() && midipreview::enabled()) // (rollup 0.1.32 step 3: the extra's switch)
+        if (preview && drives::isFile (file) && midipreview::enabled()) // (rollup 0.1.32 step 3: the extra's switch)
         {
             engine.previewFile ({}); // (the sample preview stops, as one preview replaces another)
             startMidiPreview (file);
@@ -6929,7 +7036,7 @@ void BrowserComponent::fileSelected (const juce::File& file, bool preview)
         return;
     }
 
-    if (preview && file.hasFileExtension ("sf2;sf3;sfz") && file.existsAsFile())
+    if (preview && file.hasFileExtension ("sf2;sf3;sfz") && drives::isFile (file))
     {
         int bank = 0, program = 0;
         if (firstSoundFontPreset (file.getFullPathName().toStdString(), bank, program))
@@ -6939,7 +7046,7 @@ void BrowserComponent::fileSelected (const juce::File& file, bool preview)
     if (! isAudio (file))
         return;
 
-    if (preview && file.existsAsFile())
+    if (preview && drives::isFile (file))
     {
         engine.previewFile (file, startFraction, full); // (round 190iz: FL's 5 seconds unless full)
         previewedFile = file;
@@ -6980,7 +7087,7 @@ void BrowserComponent::addSystemItems (juce::PopupMenu& menu, const juce::File& 
     system.addItem (tr ("Locate file"), [file] { file.revealToUser(); });
     system.addItem (tr ("Copy the file path"), [file] { juce::SystemClipboard::copyTextToClipboard (file.getFullPathName()); });
     system.addSeparator();
-    system.addItem (tr ("Delete file..."), file.existsAsFile(), false, [this, file] { confirmDeleteFile (file); });
+    system.addItem (tr ("Delete file..."), drives::isFile (file), false, [this, file] { confirmDeleteFile (file); });
     menu.addSubMenu (tr ("File"), system);
 }
 
@@ -7045,7 +7152,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
     if (liveLayout)
     {
         menu.addItem (tr ("Show in Places"), [this, file] { locateFile (file); });
-        menu.addItem (tr ("Show in Explorer"), file.exists(), false, [file] { file.revealToUser(); });
+        menu.addItem (tr ("Show in Explorer"), drives::isFile (file) || drives::isFolder (file), false, [file] { file.revealToUser(); });
         // (Live's Ctrl+Shift+F is LYNX's Follow in this layout (core/LiveKeys.h): the item has no key here)
         menu.addItem (tr ("Show Similar Files"),
                       isAudio (file) && ! file.hasFileExtension ("speech"), false, [this, file] { findSimilar (file); });
@@ -7068,7 +7175,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
                                           { TR_NOOP ("Open in new Fruity Granulizer channel"), InstrumentKind::granulizer },
                                           { TR_NOOP ("Open in new Fruity Slicer channel"), InstrumentKind::fruityslicer },
                                           { TR_NOOP ("Open in new Slicex channel"), InstrumentKind::slicex } })
-            menu.addItem (tr (text), file.existsAsFile() && openInNewChannelHandler() != nullptr, false, [file, kind = kind] {
+            menu.addItem (tr (text), drives::isFile (file) && openInNewChannelHandler() != nullptr, false, [file, kind = kind] {
                 if (openInNewChannelHandler())
                     openInNewChannelHandler() (file, kind);
             });
@@ -7078,7 +7185,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
         if (! file.hasFileExtension ("speech"))
             menu.addItem (tr ("Find similar samples"), [this, file] { findSimilar (file); });
         // round 190vj (LYNX's own): tempo, key, Camelot, length and loudness, and Use in project
-        menu.addItem (tr ("Analyze sample..."), onAnalyseSample != nullptr && file.existsAsFile(), false, [this, file] {
+        menu.addItem (tr ("Analyze sample..."), onAnalyseSample != nullptr && drives::isFile (file), false, [this, file] {
             if (onAnalyseSample)
                 onAnalyseSample (file);
         });
@@ -7137,8 +7244,8 @@ void BrowserComponent::showFolderMenu (const juce::File& folder, std::function<v
     menu.addSectionHeader (folder.getFileName());
     menu.addItem (tr ("Expand all"), expandAll != nullptr, false, [expandAll] { expandAll(); });
     menu.addItem (tr ("Collapse all"), [this] { tree->collapseAll(); });
-    menu.addItem (tr ("Starred"), folder.isDirectory(), isStarred (folder), [this, folder] { setStarred (folder, ! isStarred (folder)); });
-    if (folder.isDirectory())
+    menu.addItem (tr ("Starred"), drives::isFolder (folder), isStarred (folder), [this, folder] { setStarred (folder, ! isStarred (folder)); });
+    if (drives::isFolder (folder))
         addCollectionItems (menu, folder.getFullPathName().toStdString());
     menu.addItem (tr ("Open in the file manager"), [folder] { lynx::openWithSystem (folder); });
     menu.addItem (tr ("Copy the file path"), [folder] { juce::SystemClipboard::copyTextToClipboard (folder.getFullPathName()); });
@@ -7210,13 +7317,13 @@ void BrowserComponent::focusSearch()
 juce::Array<juce::File> BrowserComponent::searchRoots() const
 {
     // the top-level folder holding the selection; nothing selected there: every folder
-    if (const auto root = tree->selectedRoot(); root.isDirectory())
+    if (const auto root = tree->selectedRoot(); drives::isFolder (root))
         return withMerged ({ root });
     if (liveLayout && liveSelection.category == browserplaces::Category::collection) // round 190iz: Live's collection
     {
         juce::Array<juce::File> folders;
         for (const auto& item : collectionStore().itemsOf (liveSelection.collection))
-            if (const juce::File f (lynx::utf8text::toJuce (item)); ! collections::isPluginItem (item) && f.isDirectory())
+            if (const juce::File f (lynx::utf8text::toJuce (item)); ! collections::isPluginItem (item) && drives::isFolder (f))
                 folders.addIfNotAlreadyThere (f);
         return folders;
     }
@@ -7235,7 +7342,7 @@ juce::Array<juce::File> BrowserComponent::searchRoots() const
         juce::Array<juce::File> folders;
         for (const auto c : collectionStore().shown())
             for (const auto& item : collectionStore().itemsOf (c))
-                if (const juce::File f (lynx::utf8text::toJuce (item)); ! collections::isPluginItem (item) && f.isDirectory())
+                if (const juce::File f (lynx::utf8text::toJuce (item)); ! collections::isPluginItem (item) && drives::isFolder (f))
                     folders.addIfNotAlreadyThere (f);
         return folders;
     }
@@ -7705,7 +7812,7 @@ juce::Array<juce::File> BrowserComponent::collectionMatches (const juce::String&
     juce::Array<juce::File> out;
     for (const auto& item : collectionStore().search (query.toStdString(), &names))
         if (! collections::isPluginItem (item))
-            if (const juce::File f (lynx::utf8text::toJuce (item)); f.existsAsFile() && (activeFilter() == browserview::ContentFilter::all || lists (f)) && ! userHides (f))
+            if (const juce::File f (lynx::utf8text::toJuce (item)); drives::isFile (f) && (activeFilter() == browserview::ContentFilter::all || lists (f)) && ! userHides (f))
                 out.add (f);
     return out;
 }
@@ -7804,7 +7911,7 @@ juce::Array<juce::File> BrowserComponent::similarScope() const
 
 void BrowserComponent::findSimilar (const juce::File& file)
 {
-    if (! file.existsAsFile())
+    if (! drives::isFile (file))
         return;
     if (shownTab() == projectTab)
         setTab (allTab);
@@ -7823,7 +7930,7 @@ void BrowserComponent::findSimilarSamples (const juce::File& file, std::function
     for (auto* b : liveBrowsers())
         if (b->role == Role::main)
             main = b;
-    if (main == nullptr || main->similar == nullptr || ! file.existsAsFile())
+    if (main == nullptr || main->similar == nullptr || ! drives::isFile (file))
     {
         if (done)
             juce::MessageManager::callAsync ([done] { done ({}); });
@@ -8015,10 +8122,10 @@ void BrowserComponent::step (int delta, bool load)
 
     const auto file = list.selectedFile();
 
-    if (file.existsAsFile())
+    if (drives::isFile (file) || drives::silent (file))
         fileSelected (file, true);
 
-    if (load && file.existsAsFile() && onLoadIntoChannel)
+    if (load && drives::isFile (file) && onLoadIntoChannel)
         onLoadIntoChannel (file);
 }
 
@@ -8070,7 +8177,7 @@ void BrowserComponent::findMatch (int delta)
     const auto at = list.getSelectedRow();
     const auto row = at < 0 ? (delta > 0 ? 0 : count - 1) : ((at + delta) % count + count) % count;
     list.select (row, false);
-    if (const auto file = list.selectedFile(); file.existsAsFile())
+    if (const auto file = list.selectedFile(); drives::isFile (file) || drives::silent (file))
         fileSelected (file, true);
 }
 
@@ -8093,7 +8200,7 @@ void BrowserComponent::openFolder (bool open)
 bool BrowserComponent::previewSelected()
 {
     const auto file = getSelectedFile();
-    if (! file.existsAsFile())
+    if (! drives::isFile (file))
         return false;
     const juce::ScopedValueSetter<bool> force (forcePreview, true);
     fileSelected (file, true);
@@ -8112,7 +8219,7 @@ void BrowserComponent::loadSelected()
         return;
     const auto file = getSelectedFile();
 
-    if (! file.existsAsFile())
+    if (! drives::isFile (file))
         return;
 
     if (isSamplerInstrumentFile (file))
@@ -8632,9 +8739,9 @@ void BrowserComponent::runTagFilter()
         const juce::File f (lynx::utf8text::toJuce (item));
         if (! browsertags::nameHasWords (f.getFileName().toStdString(), query.rest))
             continue;
-        if (f.isDirectory())
+        if (drives::isFolder (f))
             nodes.push_back (FileTree::makeFolder (f, f.getFileName(), juce::Colour()));
-        else if (f.existsAsFile() && lists (f))
+        else if (drives::isFile (f) && lists (f))
         {
             auto n = std::make_unique<FileTree::Node>();
             n->file = f;

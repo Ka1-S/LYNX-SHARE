@@ -1,4 +1,5 @@
 #include "platform/Paths.h"
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "engine/SafeText.h"
 #include "core/SafeLimits.h"
 #include "ui/I18n.h"
@@ -153,10 +154,22 @@ bool collectIntoProject (const Song& song, const juce::File& projectFolder, std:
     result.flData = flDataUsed (song);
     relink.clear();
     const auto target = projectFolder.getChildFile ("Samples").getChildFile ("Imported");
-    for (const auto& original : safety::referencedSamples (song))
+    const auto used = safety::referencedSamples (song);
+    const auto pathOf = [] (const std::string& f) { return fileFor (f).getFullPathName().toStdString(); };
+    std::vector<std::string> paths;
+    for (const auto& f : used)
+        paths.push_back (pathOf (f));
+    const auto known = drives::there (paths);
+    for (const auto& original : used)
     {
         const auto source = fileFor (original);
-        if (! source.existsAsFile())
+        const auto answer = known.find (pathOf (original));
+        if (answer == known.end()) // round 193c: its drive does not answer: it stays where it is, and the project is saved
+        {
+            result.silent.add (str (original));
+            continue;
+        }
+        if (! answer->second)
         {
             result.missing.add (str (original));
             continue;

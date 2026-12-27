@@ -16151,3 +16151,11 @@ countries: id
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Tidak ada video di sana: {0}"
 "No video was made for this section. Export it again." = "Tidak ada video yang ditulis untuk bagian ini. Ekspor sekali lagi."
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "menunggu drive"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "Drive ini tidak merespons. Anda bisa terus bekerja dan menyimpan; filenya berfungsi lagi begitu drive merespons."
+"{0} files were not copied: their drive isn't answering" = "{0} file tidak disalin: drive-nya tidak merespons"
+"The project still names them where they are. Save again once the drive is back to copy them." = "Proyek masih menunjuk ke tempat file itu sekarang. Simpan lagi setelah drive kembali untuk menyalinnya."
+"The project isn't saved: its drive isn't answering" = "Proyek belum disimpan: drive-nya tidak merespons"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "Gunakan Simpan sebagai... dan pilih drive lain. Tidak ada yang hilang selama LYNX terbuka."

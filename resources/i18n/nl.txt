@@ -16147,3 +16147,11 @@ countries: nl be
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Geen video daar: {0}"
 "No video was made for this section. Export it again." = "Voor deze sectie is geen video geschreven. Exporteer haar opnieuw."
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "wacht op de schijf"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "Deze schijf antwoordt niet. Je kunt doorwerken en opslaan; de bestanden werken weer zodra de schijf antwoordt."
+"{0} files were not copied: their drive isn't answering" = "{0} bestanden zijn niet gekopieerd: hun schijf antwoordt niet"
+"The project still names them where they are. Save again once the drive is back to copy them." = "Het project verwijst nog naar hun huidige plek. Sla opnieuw op zodra de schijf terug is om ze te kopiëren."
+"The project isn't saved: its drive isn't answering" = "Het project is niet opgeslagen: de schijf antwoordt niet"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "Gebruik Opslaan als... en kies een andere schijf. Zolang LYNX open is, gaat er niets verloren."

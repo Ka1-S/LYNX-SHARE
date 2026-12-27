@@ -16147,3 +16147,11 @@ countries: kr
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "비디오 없음: {0}"
 "No video was made for this section. Export it again." = "이 섹션의 비디오가 만들어지지 않았습니다. 다시 내보내세요."
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "드라이브 응답 대기 중"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "이 드라이브가 응답하지 않습니다. 작업과 저장은 계속할 수 있으며, 응답하는 대로 파일을 다시 쓸 수 있습니다."
+"{0} files were not copied: their drive isn't answering" = "파일 {0}개가 복사되지 않음: 드라이브가 응답하지 않습니다"
+"The project still names them where they are. Save again once the drive is back to copy them." = "프로젝트는 여전히 파일의 현재 위치를 가리킵니다. 드라이브가 돌아온 뒤 다시 저장하면 복사됩니다."
+"The project isn't saved: its drive isn't answering" = "프로젝트가 저장되지 않음: 드라이브가 응답하지 않습니다"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "다른 이름으로 저장...에서 다른 드라이브를 선택하세요. LYNX가 열려 있는 동안에는 아무것도 사라지지 않습니다."

@@ -16147,3 +16147,11 @@ countries: jp
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "ビデオなし：{0}"
 "No video was made for this section. Export it again." = "このセクションのビデオは書き出されませんでした。もう一度エクスポートしてください。"
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "ドライブの応答待ち"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "このドライブは応答していません。作業と保存は続けられます。応答があり次第、ファイルはまた使えます。"
+"{0} files were not copied: their drive isn't answering" = "{0} 個のファイルはコピーされませんでした: ドライブが応答していません"
+"The project still names them where they are. Save again once the drive is back to copy them." = "プロジェクトは今も元の場所を参照しています。ドライブが戻ったらもう一度保存するとコピーされます。"
+"The project isn't saved: its drive isn't answering" = "プロジェクトは保存されていません: ドライブが応答していません"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "「名前を付けて保存...」で別のドライブを選んでください。LYNX を開いている間は何も失われません。"

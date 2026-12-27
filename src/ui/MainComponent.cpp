@@ -1,5 +1,6 @@
 #include <cstring> // (round 190xw: alsSavedView)
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
@@ -1587,6 +1588,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
     addAndMakeVisible (snapToggleButton);
     engine.addChangeListener (this);
+    drives::changes().addChangeListener (this); // (round 193c)
     // MIDI controller profiles (round 190aw): LYNX as the controllers see it
     controllerBridge = std::make_unique<ControllerBridge> (engine, ControllerBridge::Window {
         [this] (const std::string& action) { return runAction (action); },
@@ -1944,8 +1946,10 @@ MainComponent::~MainComponent()
    #if LYNX_DOWNLOADER
     downloader::stopAutomaticUpdate(); // round 190xa (its thread reads this window's engine)
    #endif
-    if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
-        job->written.wait (-1);
+    if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes; round 193c: unless its drive does not answer at all)
+        while (! job->written.wait (3000) && drives::answers (job->file.getParentDirectory()))
+        {
+        }
     if (ui::keytext::liveMap() == &keyMap)
         ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
@@ -2065,6 +2069,7 @@ MainComponent::~MainComponent()
     closeChannelSettings();
     closeAllToolWindows(); // note tools, history, quick-add (they edit the song)
     engine.removeChangeListener (this);
+    drives::changes().removeChangeListener (this);
     stopTimer();
 }
 
@@ -10196,8 +10201,13 @@ void MainComponent::refreshModeButton()
     multilinkButton.setToggleState (engine.isMultilinkOn(), juce::dontSendNotification);
 }
 
-void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
+void MainComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    if (source == &drives::changes()) // (round 193c: a silent drive answers again: the pictures on it)
+    {
+        repaint();
+        return;
+    }
     // round 190ap: the title says while third-party plugins are off; the last one switched on takes the note away
     if (const auto off = engine.pluginsOff(); off != shownPluginsOff)
     {
@@ -14306,8 +14316,6 @@ void MainComponent::showMissingFiles (bool afterOpening)
     info.projectName = projectName;
     const auto fromFlp = importedFlpFile.existsAsFile() && currentFile == juce::File();
     info.fromFlStudio = fromFlp && importedFlpFile.hasFileExtension ("flp");
-    const auto exists = [] (const std::string& path) { return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile(); };
-
     if (fromFlp)
     {
         // the import dropped the samples it couldn't find: its report keeps them (minus the ones located since)
@@ -14321,7 +14329,8 @@ void MainComponent::showMissingFiles (bool afterOpening)
     else
     {
         const auto& song = engine.getSong();
-        info.files = findMissingSamples (song, songFileExists (song, exists, afterOpening)); // (at opening, a film without an answer is no news yet: its window tells)
+        info.files = findMissingSamples (song, songFileExists (song, drives::fileLooks (safety::referencedSamples (song), true), afterOpening)); // (round 193c: a sound whose drive does not answer is not called missing)
+        // (at opening, a film without an answer is no news yet: its window tells)
         auto& host = engine.getPluginHost();
         auto addPlugin = [&info] (const PluginRef& ref, const std::string& user, const char* replacement) {
             const auto name = ref.name.empty() ? ref.id : ref.name;
@@ -14819,9 +14828,29 @@ void MainComponent::tellStatesNotSaved (const juce::StringArray& plugins, std::f
     });
 }
 
+// Round 193c: a notice that stays until it is read (nothing waits for an answer)
+static void saveNote (const juce::String& id, const juce::String& text, const char* detail)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = id;
+    n.text = text;
+    n.detail = trKeys (detail, {});
+    n.holdMs = 10 * 60 * 1000;
+    ui::notify (std::move (n));
+}
+
 void MainComponent::writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved)
 {
     finishPendingSave();
+    // round 193c: a save that hangs in this file's drive still owns the file: a later one must not be overtaken by it
+    std::erase_if (stuckSaves, [] (const auto& j) { return j->written.wait (0); });
+    if (std::any_of (stuckSaves.begin(), stuckSaves.end(), [&file] (const auto& j) { return j->file == file; }))
+    {
+        engine.markModified();
+        tellSaveStuck();
+        return;
+    }
     auto job = std::make_shared<SaveJob>();
     job->file = file;
     job->onSaved = std::move (onSaved);
@@ -14840,6 +14869,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     engine.markSaved();
     pendingSave = job;
     juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
+        const filereads::Scope busy; // (round 193c: the end of LYNX never cuts this thread off in the middle)
         if (job->backup != juce::File() && ! job->file.existsAsFile()) // (round 190zu-C: asked here; nothing to copy)
             job->backup = juce::File();
         if (job->backup != juce::File())
@@ -14867,9 +14897,25 @@ void MainComponent::finishPendingSave()
 {
     if (const auto job = pendingSave)
     {
-        job->written.wait (-1);
+        // round 193c: waited for as long as the project's drive is alive, however slow. One that does not answer at all would
+        // hold the window for good, and with it the way to save somewhere else: the save is let go, the project counts as not saved
+        while (! job->written.wait (3000))
+            if (! drives::answers (job->file.getParentDirectory()))
+            {
+                job->onSaved = nullptr;
+                stuckSaves.push_back (job);
+                pendingSave.reset();
+                engine.markModified();
+                tellSaveStuck();
+                return;
+            }
         finishSave (job);
     }
+}
+
+void MainComponent::tellSaveStuck()
+{
+    saveNote ("save.driveSilent", tr ("The project isn't saved: its drive isn't answering"), "Use Save as... and choose another drive. Nothing you did is lost while LYNX is open.");
 }
 
 void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
@@ -14955,8 +15001,10 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 {
     // the regular file dialog (FL's Save as... of a saved project, and the Save as window's Skip)
     auto write = [this, afterSaved] (const juce::File& file) { writeProjectFile (file, afterSaved, true); };
-    const auto startFolder = currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                                                                       : currentFile.getParentDirectory();
+    const auto ownPlace = currentFile.getParentDirectory(); // (round 193c: a drive that does not answer would hold the dialog)
+    const auto startFolder = currentFile.isAChildOf (autosaveFolder()) || (currentFile != juce::File() && ! drives::answers (ownPlace))
+                                 ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                                 : ownPlace;
     // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never
     // saved as a .lynx: untitled, from a template, imported, or a backup being looked at) makes a folder named after it,
     // as Live does, and the dialog's title says so. Off: saved where the dialog says (FL).
@@ -15083,6 +15131,9 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
                 ui::postHint ({ tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
                                     { juce::String (collected.files), file.getParentDirectory().getChildFile ("Samples").getChildFile ("Imported").getFullPathName() }),
                                 {}, false, false }, 5000);
+            if (! collected.silent.isEmpty()) // (round 193c)
+                saveNote ("save.notCollected", tr ("{0} files were not copied: their drive isn't answering", { juce::String (collected.silent.size()) }),
+                          "The project still names them where they are. Save again once the drive is back to copy them.");
         }
     }
 

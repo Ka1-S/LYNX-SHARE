@@ -1,4 +1,5 @@
 #include "ui/WindowHints.h"
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "engine/SafeText.h"
 #include "ui/VisualEditors.h"
 #include "engine/SafeWrite.h"
@@ -1191,10 +1192,14 @@ struct SceneRenderer::State
         auto it = images.find (path);
         if (it != images.end())
             return it->second;
-        juce::Image img;
         const auto file = platform::localFile (path);
-        if (file.existsAsFile())
-            img = juce::ImageFileFormat::loadFrom (file);
+        bool waiting = false; // (round 193c: a silent drive: the scene without this picture until it is there)
+        auto img = drives::picture (file, waiting);
+        if (waiting)
+        {
+            static const juce::Image none;
+            return none;
+        }
         if (img.isValid() && (img.getWidth() > 2048 || img.getHeight() > 2048)) // keep drawing cheap
         {
             const auto s = 2048.0f / (float) juce::jmax (img.getWidth(), img.getHeight());

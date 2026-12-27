@@ -16143,3 +16143,11 @@ countries: tr
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Orada video yok: {0}"
 "No video was made for this section. Export it again." = "Bu bölüm için video yazılmadı. Yeniden dışa aktarın."
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "sürücü bekleniyor"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "Bu sürücü yanıt vermiyor. Çalışmaya ve kaydetmeye devam edebilirsiniz; yanıt verdiği anda dosyaları yeniden çalışır."
+"{0} files were not copied: their drive isn't answering" = "{0} dosya kopyalanmadı: sürücüleri yanıt vermiyor"
+"The project still names them where they are. Save again once the drive is back to copy them." = "Proje onları hâlâ bulundukları yerde gösteriyor. Kopyalamak için sürücü geri geldiğinde yeniden kaydedin."
+"The project isn't saved: its drive isn't answering" = "Proje kaydedilmedi: sürücüsü yanıt vermiyor"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "Farklı kaydet... ile başka bir sürücü seçin. LYNX açık olduğu sürece hiçbir şey kaybolmaz."
