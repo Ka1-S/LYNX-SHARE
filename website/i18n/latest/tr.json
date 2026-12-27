@@ -1,6 +1,0 @@
-{
-"u.0.1.35.1.t": "Windows, 0.1.35 penceresini yeniden doğru boyutta çiziyor",
-"u.0.1.35.1.s": "LYNX SHARE 0.1.35.1, Windows'taki 0.1.35 sürümünün bir hatasını düzeltir: araç çubuğu, Browser, Playlist ve diğer paneller %6 ila %28 fazla büyük çizilebiliyor, tıklama gördüğünüzden farklı bir düğmeye denk geliyordu. Başka bir değişiklik yok; macOS ve Linux etkilenmedi.",
-"u.0.1.35.1.f0": "Windows: paneller yeniden kendi boyutunda çizilir ve tıklamalar gördüğünüz düğmeye denk gelir.",
-"u.0.1.35.1.f1": "Windows'taki LYNX eklentileri: pencereleri boyut değişikliğinden sonra doğru boyutta kalır. Eklenti paketini yeniden indirin."
-}

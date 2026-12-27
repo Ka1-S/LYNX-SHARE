@@ -1,6 +1,0 @@
-{
-"u.0.1.35.1.t": "Windows disegna di nuovo la finestra di 0.1.35 alla dimensione giusta",
-"u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 corregge un difetto di 0.1.35 su Windows: la barra degli strumenti, il Browser, la Playlist e altri pannelli potevano essere disegnati dal 6 al 28 % più grandi, e un clic colpiva un pulsante diverso da quello visibile. Non cambia nient'altro; macOS e Linux non erano interessati.",
-"u.0.1.35.1.f0": "Windows: i pannelli sono di nuovo disegnati alla loro dimensione e i clic colpiscono il pulsante che vedi.",
-"u.0.1.35.1.f1": "I plugin LYNX su Windows: le finestre mantengono la dimensione giusta dopo un ridimensionamento. Scarica di nuovo il pacchetto di plugin."
-}

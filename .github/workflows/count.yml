@@ -1,0 +1,82 @@
+# Throw-away branch (round 192e): instructions of one edit and of the first audio block after it, old and new, counted by callgrind; the released 0.1.35.1 with the new tests
+name: Edit cost, counted (throw-away)
+on:
+  push:
+    branches: ['screen/192e-count']
+permissions:
+  contents: read
+  actions: read
+env:
+  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  edits:
+    name: One edit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP valgrind libc6-dbg && break; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with: { name: linux-base, path: old, run-id: '52106464520', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: linux-head, path: new, run-id: '52115638025', github-token: '${{ github.token }}' }
+      - run: |
+          for v in old new; do tar -C $v -xzf $v/LYNX-linux.tar.gz; done
+          mkdir -p out; python3 t/projects.py "$PWD/t"
+          for p in clips1501 tempo; do for k in 1 2; do for v in old new; do
+            bash t/count.sh "$PWD/$v/LYNX" "$PWD/t/$p.lynx" "$PWD/work/$v-$p-$k"; cp "work/$v-$p-$k/report.txt" "out/$v-$p-$k-report.txt"; cp "work/$v-$p-$k/log.txt" "out/$v-$p-$k-log.txt"
+          done; done; done
+          python3 t/counted.py work/* | tee out/edits.txt; ! grep -q FAIL out/edits.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: edits, path: out/ }
+  blocks:
+    name: First audio block after an edit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env: { CCACHE_DIR: '${{ github.workspace }}/.ccache', CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: 'dc81d413c29b9be5406e4006a7bb44d46912dc97', path: src-0.1.35.1 }
+      - uses: actions/checkout@v5
+        with: { ref: '03aabe0b1f11054de6f72edf248a11791cf64933', path: src-main }
+      - uses: actions/checkout@v5
+        with: { ref: 'd46cdc78403a73c55f94d99de4e2fe0cd23df6c3', path: src-new }
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build valgrind libc6-dbg && break; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: 'ccache-app-ubuntu-24.04-${{ github.sha }}', restore-keys: ccache-app-ubuntu-24.04- }
+      - run: |
+          set -e; mkdir -p out
+          for v in 0.1.35.1 main new; do
+            cmake -S src-$v -B b-$v -G Ninja -DCMAKE_BUILD_TYPE=Release -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache > /dev/null
+            cmake --build b-$v -- -j 4 > out/build-$v.txt 2>&1 || { tail -30 out/build-$v.txt; exit 1; }
+            on=""; [[ $v == new ]] && on=-DHANDS_ON
+            g++ -std=gnu++20 -O2 -DNDEBUG $on -Isrc-$v/src t/fb.cpp -Wl,--start-group $(find b-$v -name '*.a') -Wl,--end-group -lpthread -ldl -o fb-$v
+            mkdir -p w-$v; valgrind --tool=callgrind --collect-atstart=no --callgrind-out-file=w-$v/cg ./fb-$v > out/run-$v.txt 2>&1 || { tail -20 out/run-$v.txt; exit 1; }
+          done
+          python3 t/blocks.py 0.1.35.1=w-0.1.35.1 main=w-main new=w-new | tee out/blocks.txt; ! grep -q FAIL out/blocks.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: blocks, path: out/ }
+  released:
+    name: The released 0.1.35.1 with the new tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env: { CCACHE_DIR: '${{ github.workspace }}/.ccache', CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: '9ef3482f03c47a2d67499c359dc76c036392bf1e' }
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: 'ccache-app-ubuntu-24.04-${{ github.sha }}', restore-keys: ccache-app-ubuntu-24.04- }
+      - run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"; echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-released, path: LYNX-linux.tar.gz, compression-level: 0, if-no-files-found: error }
