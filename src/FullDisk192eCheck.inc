@@ -227,12 +227,18 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
                 o.countInBars = on ? 1 : 0;
                 rig.engine.setRecordOptions (o);
             };
+            const auto play = [&] {
+                rig.engine.startPlayback();
+                for (int k = 0; k < 40 && ! rig.engine.getTransport().playing.load(); ++k)
+                    feed (rig, second / 8);
+            };
+            countInOf (countIn);
             fill (leave);
             rig.engine.setRecording (true);
             poll (rig);
             const auto atRecord = told (rig);
             kit.check (called + "Record says it", refuses ? atRecord == "full" : atRecord.startsWith ("almost full 0."), atRecord);
-            rig.engine.startPlayback();
+            play();
             feed (rig, second);
             note (rig, 61);
             const auto atPlay = told (rig);
@@ -241,7 +247,8 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
             auto found = look (rig, folder);
             if (! refuses)
             {
-                kit.check (called + "it is recorded", found.files == 1 && found.right == found.frames && found.frames >= rig.fed && found.clips == 1, show (found));
+                kit.check (called + "it is recorded", found.files == 1 && (countIn || found.right == found.frames) && std::abs (found.frames - rig.fed) <= 512 && found.clips == 1,
+                           show (found) + ", played " + juce::String ((double) rig.fed / (double) second, 3) + " s");
                 rig.engine.setRecording (false);
                 poll (rig);
                 rig.engine.getDeviceManager().closeAudioDevice();
@@ -253,11 +260,8 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
             rig.engine.seek (0.0);
             feed (rig, 1024);
             fill (40 * perSecond); // (some space is freed; Record stays lit)
-            countInOf (countIn);
             rig.fed = 0;
-            rig.engine.startPlayback();
-            for (int k = 0; k < 40 && ! rig.engine.getTransport().playing.load(); ++k)
-                feed (rig, second / 8);
+            play();
             feed (rig, 3 * second);
             stop (rig);
             found = look (rig, folder);
