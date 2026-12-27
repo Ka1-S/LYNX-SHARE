@@ -38,6 +38,38 @@ TEST (safety_backup_rotation_by_time)
     CHECK (newestBackup (ow, "A", false) == "A (autosaved on 2026-10-20 at 08h00)");
 }
 
+TEST (safety_backup_rotation_never_costs_the_new_or_a_rescue_copy) // round 192b
+{
+    using namespace lynx::safety;
+    // the clock was set back: the copy just written carries the oldest time
+    const std::vector<BackupFile> back { { "Song (autosaved on 2026-10-20 at 10h00)", 100 },
+                                         { "Song (autosaved on 2026-10-20 at 11h00)", 200 },
+                                         { "Song (autosaved on 2026-10-20 at 09h00)", 50 } };
+    CHECK (backupsToRemove (back, "Song", 2) == std::vector<std::string> { "Song (autosaved on 2026-10-20 at 09h00)" });
+    CHECK (backupsToRemove (back, "Song", 2, "Song (autosaved on 2026-10-20 at 09h00)") == std::vector<std::string> { "Song (autosaved on 2026-10-20 at 10h00)" });
+    CHECK (backupsToRemove (back, "Song", 1, "Song (autosaved on 2026-10-20 at 09h00)").size() == 2);
+    CHECK (backupsToRemove (back, "Song", 0, "Song (autosaved on 2026-10-20 at 09h00)").size() == 2); // (one at least)
+    CHECK (backupsToRemove (back, "Song", 3, "Song (autosaved on 2026-10-20 at 09h00)").empty());
+    CHECK (backupsToRemove (back, "Song", 2, "gone").size() == 1);
+    // the clock was ahead: copies dated over two hours ahead go first, and are not the last backup
+    const std::int64_t hour = 60 * 60 * 1000, now = 1000000 * hour;
+    const std::vector<BackupFile> ahead { { "Song (autosaved on 2027-01-20 at 10h00)", now + 600 * hour },
+                                          { "Song (autosaved on 2027-01-20 at 10h02)", now + 601 * hour },
+                                          { "Song (autosaved on 2026-12-26 at 10h00)", now - hour },
+                                          { "Song (autosaved on 2026-12-26 at 11h30)", now + hour } }; // (a little ahead: as it is)
+    CHECK (backupsToRemove (datedAheadIsOld (ahead, now), "Song", 3) == std::vector<std::string> { "Song (autosaved on 2027-01-20 at 10h00)" });
+    CHECK (backupsToRemove (datedAheadIsOld (ahead, now), "Song", 2).back() == "Song (autosaved on 2027-01-20 at 10h02)");
+    CHECK (backupsToRemove (datedAheadIsOld (ahead, now), "Song", 1).back() == "Song (autosaved on 2026-12-26 at 10h00)");
+    CHECK (newestBackup (ahead, "Song") == "Song (autosaved on 2027-01-20 at 10h02)" && newestBackup (datedAheadIsOld (ahead, now), "Song") == "Song (autosaved on 2026-12-26 at 11h30)");
+    // a rescue copy opened as the project: its backups are counted, itself never
+    const std::string rescue = "recovered 2026-10-20 10-05-00";
+    const std::vector<BackupFile> opened { { rescue, 1 }, { rescue + " (autosaved on 2026-10-20 at 10h10)", 2 }, { rescue + " (autosaved on 2026-10-20 at 10h12)", 3 } };
+    CHECK (backupsToRemove (opened, rescue, 2).empty());
+    CHECK (backupsToRemove (opened, rescue, 1) == std::vector<std::string> { rescue + " (autosaved on 2026-10-20 at 10h10)" });
+    CHECK (isRescueCopy (rescue) && ! isRescueCopy (rescue + "_2") && ! isRescueCopy ("recovered 2026-10-20") && ! isRescueCopy ("Recovered 2026-10-20 10-05-00")
+           && ! isRescueCopy ("recovered 2026-10-20 10-05-0x") && ! isRescueCopy (""));
+}
+
 TEST (safety_crash_recovery_candidate)
 {
     using namespace lynx::safety;
