@@ -182,6 +182,7 @@ inline constexpr std::string_view gestureOn[] = {
     "simple.pastePreview", // (round 190yv: Ctrl+V in the Simple layout)
     "audioEditor.alternateUndo", // (round 190zg: Ctrl+Z in the audio editor)
     "rack.stepPreview", // (issue #536, round 191k-B: a step click plays the channel)
+    "general.tracker", // (#486, round 193d: off, Shift+F7 is the user's)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {

@@ -225,9 +225,17 @@
             openTracker (engine);
             Xm190Kit::settle (40);
             kit.check ("its window is open", isTrackerOpen());
+            const auto layout = toolWindowsState(); // (as a project keeps it: the Tracker open, at its place)
+            kit.check ("a project's saved layout has it open", juce::JSON::toString (layout["open"]).contains ("tracker") && layout["places"].hasProperty ("tracker"));
             workflowextras::setExtra ("general.tracker", false);
             Xm190Kit::settle (40);
             kit.check ("switched off, its window closes", ! isTrackerOpen());
+            closeTracker();
+            const auto windowsWas = juce::Desktop::getInstance().getNumComponents();
+            restoreToolWindowsState (layout);
+            Xm190Kit::settle (40);
+            kit.check ("off: a project whose saved layout has it open brings no window, no empty one either",
+                       findToolWindow ("tracker") == nullptr && juce::Desktop::getInstance().getNumComponents() == windowsWas);
             closeTracker();
             kit.check ("the switch is kept", workflowextras::uiOptionsText().contains ("trackerShown=0"));
             look ("off", false);
@@ -279,6 +287,10 @@
 
             workflowextras::setExtra ("general.tracker", true);
             Xm190Kit::settle (40);
+            restoreToolWindowsState (layout);
+            Xm190Kit::settle (40);
+            kit.check ("on again: that layout opens it", isTrackerOpen());
+            closeTracker();
             look ("on again", true);
             closeTracker();
         }
