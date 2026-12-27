@@ -15,7 +15,6 @@ jobs:
       matrix:
         include:
           - { v: head, src: '' }
-          - { v: base, src: cc2965f906 }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 40 }
