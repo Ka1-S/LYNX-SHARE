@@ -78,7 +78,7 @@ for l in (out / "places.txt").read_text().splitlines():
     who, case, sc, step, x, y, w, h, *rest = l.split(); got.setdefault((who, case, sc), []).append((step, int(x), int(y), int(w), int(h), " ".join(rest)))
 def fail(*w):
     global bad; bad = 1; print("FAIL", *w)
-scaled = {}; rests = {"rest": "workspace", "restbare": "workspace", "mixed": "back-again", "cross": "main-back4-hovered", "kept": "settings-back-moved"} # (the step each has to reach)
+scaled = {}; grown = {}; rests = {"rest": "workspace", "restbare": "workspace", "mixed": "back-again", "cross": "main-back4-hovered", "kept": "settings-back-moved"} # (the step each has to reach)
 rose = False; bare = ("listed", "all", "devil", "helper")
 for (who, case, sc), rows in sorted(got.items()):
     at = page = None; line = []
@@ -105,8 +105,21 @@ for (who, case, sc), rows in sorted(got.items()):
     if case in rests:
         if who == "head" and rests[case] not in names: fail(case, "not every step was reached")
         continue
+    grown[(who, case, sc)] = [r[2 + 2] for r in rows if r[0].startswith("settings")]
     if who == "head" and ("idle" not in names or "reopened3" not in names): fail(case, sc + "00 %: not every step was reached")
     if len({r[3:5] for r in rows if r[0].startswith(("plugin", "envelope", "misc"))}) < 2: (print if (who, sc) == ("rel", "2") else fail)(who, case, sc + "00 %: the clicks changed no size, they missed the buttons")
+for (who, case, sc), rows in sorted(got.items()): # (the heights of the window at each opening)
+    high = [r[4] for r in rows if r[0].startswith("reopened")]; own = grown.get((who, case, sc), [])
+    if high or own: print(who, case, sc + "00 %: heights when opened again:", "/".join(map(str, high)), "; Settings opened:", "/".join(map(str, own)))
+    size = {r[0].removesuffix("-moved"): r[4] for r in rows if r[0].startswith(("userset", "tall"))}
+    if size: print(who, case, sc + "00 %: Settings' height:", "; ".join(f"{k} {v}" for k, v in size.items()))
+    if who == "head" and own:
+        by = 37 * int(sc)
+        for step, was, more in (("userset-after", "userset-before", by), ("userset-again", "userset-after", 0), ("tall-again", "tall-set", 0)):
+            if step not in size or was not in size or abs(size[step] - size[was] - more) > int(sc): fail(case, sc + "00 %: Settings", step, f"{size.get(step)} px high, {size.get(was, 0) + more} wanted")
+    if who == "head":
+        for name, h in (("Synth's window", high), ("Settings", own)):
+            if len(h) > 1 and h[-1] - h[0] > 1: fail(case, sc + "00 %:", name, "grows each time it is opened:", "/".join(map(str, h)))
 for (who, case, step), at in sorted(scaled.items()): # (the desktop's scale changed: the size in points stays; where the window goes is the window manager's, no worse than 0.1.35.1)
     old = scaled.get(("rel", case, step)); size = (1440, 1112) if step == "scaled2" else (720, 556)
     if who == "head" and max(abs(a - b) for a, b in zip(at[2:], size)) > 2: fail(case, step, "is", at[2:], "in size,", size, "wanted")
@@ -385,6 +398,20 @@ xdotool windowactivate --sync "$id" key space; quiet stopped 15; note stopped; p
 if [[ "$case" == helper ]]; then xprop -id "$(synth)" -f _MOTIF_WM_HINTS 32c -set _MOTIF_WM_HINTS "0x2, 0x0, 0x1, 0x0, 0x0"; sleep 1.5; note back; series 3 -back-; fi
 xdotool windowmove "$(synth)" $((ox + 420 * sc)) $((380 * sc)); sleep 1.5; note user; series 3 -user-
 for k in 1 2 3; do wmctrl -i -c "$(synth)"; sleep 1; open && note "reopened$k"; done; import -window root "$O/end.png"
+if [[ "$case" == all || "$case" == devil || "$case" == off ]] && [[ -z "$wire" ]]; then # Settings, whose size LYNX keeps, opened and closed four times: does it grow by the title bar taken away?
+    wmctrl -i -c "$(synth)"; sleep 1
+    for k in 1 2 3 4; do
+        xdotool windowactivate "$id"; sleep 1; before="$(xdotool search --onlyvisible --name . 2> /dev/null | sort)"; xdotool key F10; sleep 5
+        w="$(comm -13 <(echo "$before") <(xdotool search --onlyvisible --name . 2> /dev/null | sort) | tail -n 1)"; [[ -n "$w" ]] || { echo "$who $case $sc: no Settings at opening $k" >> "$OUT/told.txt"; break; }
+        echo "$who $case $sc settings$k-moved $(where "$w") $(hints "$w")" >> "$OUT/places.txt"; import -window root "$O/settings$k.png"; wmctrl -i -c "$w"; sleep 1.5
+    done
+    # (made a title bar taller by the user a second after it came up: that stays, and is kept. As tall as the screen: it stays so)
+    openset() { xdotool windowactivate "$id"; sleep 1; before="$(xdotool search --onlyvisible --name . 2> /dev/null | sort)"; xdotool key F10; w=""; local i; for i in {1..50}; do w="$(comm -13 <(echo "$before") <(xdotool search --onlyvisible --name . 2> /dev/null | sort) | tail -n 1)"; [[ -z "$w" ]] || break; sleep 0.1; done; }
+    told() { echo "$who $case $sc $1-moved $(where "$w") $(hints "$w")" >> "$OUT/places.txt"; }
+    openset; sleep 1; told userset-before; set -- $(where "$w"); xdotool windowsize "$w" "$3" $(($4 + 37 * sc)); sleep 3; told userset-after; wmctrl -i -c "$w"; sleep 1.5
+    openset; sleep 4; told userset-again; xdotool windowmove "$w" 500 0; sleep 1; xdotool windowsize "$w" $((760 * sc)) $((1200 * sc - 40 * sc)); sleep 2; told tall-set; wmctrl -i -c "$w"; sleep 1.5
+    openset; sleep 4; told tall-again; import -window root "$O/tall.png"; wmctrl -i -c "$w"; sleep 1.5
+fi
 if [[ -n "$wire" ]]; then # what LYNX asked of its windows, by phase; the whole of it for reading
     awk 'FNR == NR { from[++k] = $2; name[k] = $1; next } { while (p < k && FNR > from[p + 1]) ++p; if (/Request.*(ConfigureWindow|MapWindow|UnmapWindow|WM_NORMAL_HINTS|_MOTIF_WM_HINTS|_NET_WM_STATE)|Event.*(ConfigureNotify|_NET_FRAME_EXTENTS)/) print (p ? name[p] : "before"), $0 }' "$O/phases.txt" "$T/x.log" > "$O/windows.txt"
     grep -E '^(idle|hover|playing|stopped)-[0-9]+ .*Request' "$O/windows.txt" > "$O/unasked.txt"; grep "ConfigureWindow window=$(awk '{print $2}' "$O/ids.txt")" "$O/unasked.txt" > "$O/synth.txt"; head -c 60000000 "$T/x.log" | gzip > "$O/x.txt.gz"
