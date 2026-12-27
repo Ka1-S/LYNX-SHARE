@@ -1267,7 +1267,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     lastRenderStats = {};
     // Round 192a: a plugin in a separate process is set up there, and this thread waits for it (the message thread, which
     // keeps the progress window alive, does not). Without it nothing is rendered: a file it is missing in helps nobody.
-    if (! waitForPluginSetUps (progress))
+    if (! waitForPluginSetUps (progress) || ! loadVideoSounds (progress))
     {
         giveBack();
         return -1.0f;
@@ -1487,6 +1487,45 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
                 return false;
             juce::Thread::sleep (waited < 100.0 ? 1 : 20);
         }
+    return true;
+}
+
+namespace
+{
+void videoPlayersIn (patcher::Graph* graph, std::vector<std::shared_ptr<Instrument>>& out)
+{
+    if (graph == nullptr)
+        return;
+    for (int n = 0; n < graph->nodeCount(); ++n)
+    {
+        const auto instrument = graph->instrumentAt (n);
+        if (video::playerOf (instrument.get()) != nullptr)
+            out.push_back (instrument);
+        videoPlayersIn (patcher::graphOf (instrument.get()), out);
+        videoPlayersIn (patcher::graphOf (graph->effectAt (n).get()), out);
+    }
+}
+} // namespace
+
+bool AudioEngine::loadVideoSounds (const std::function<bool (double)>& progress)
+{
+    std::vector<std::shared_ptr<Instrument>> players; // (the timer may publish the song again meanwhile; the instances stay)
+    for (std::size_t c = 0; c < song.channels.size(); ++c)
+    {
+        const auto instrument = getChannelInstrument ((int) c);
+        if (video::playerOf (instrument.get()) != nullptr)
+            players.push_back (instrument);
+        videoPlayersIn (patcher::graphOf (instrument.get()), players);
+    }
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        for (std::size_t s = 0; s < song.mixer[t].effects.size(); ++s)
+            videoPlayersIn (patcher::graphOf (getEffect ((int) t, (int) s).get()), players);
+    std::function<bool()> cancelled;
+    if (progress)
+        cancelled = [&progress] { return ! progress (0.0); };
+    for (const auto& p : players)
+        if (! video::playerOf (p.get())->loadSound (cancelled))
+            return false;
     return true;
 }
 

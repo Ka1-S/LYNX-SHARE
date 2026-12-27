@@ -42,17 +42,36 @@ struct ThumbStrip
     std::vector<juce::Image> images;
     std::atomic<int> ready { 0 };
     std::atomic<bool> done { false };
+    std::atomic<bool> looked { false }; // (round 193c) the disk has answered
     std::mutex lock;
 };
 
 std::mutex stripLock;
 std::map<juce::String, std::shared_ptr<ThumbStrip>> strips;
 
-juce::ThreadPool& thumbPool()
+// (round 193c) A film that was missing, unreadable or half copied when its thumbnails were made: they are made again
+std::atomic<bool> thumbsDropped { false }; // (the Playlist is drawn again: there are, or will be, others)
+void dropThumbs (const juce::String& path, bool again)
 {
-    static juce::ThreadPool pool (juce::ThreadPoolOptions {}.withThreadName ("LYNX video thumbnails").withNumberOfThreads (1)
-                                                            .withDesiredThreadPriority (juce::Thread::Priority::background));
-    return pool;
+    std::lock_guard<std::mutex> lock (stripLock);
+    const auto it = strips.find (path);
+    if (it == strips.end())
+        return;
+    if (! again)
+    {
+        std::lock_guard<std::mutex> l (it->second->lock);
+        if (! it->second->done || ! it->second->images.empty())
+            return;
+    }
+    strips.erase (it);
+    thumbsDropped = true;
+}
+const bool thumbsListen = (media::setWatchListener (dropThumbs), true);
+
+media::AsideQueue& thumbQueue()
+{
+    static media::AsideQueue queue (juce::Thread::Priority::background);
+    return queue;
 }
 
 void makeThumbs (const juce::String& path, std::shared_ptr<ThumbStrip> strip, int stride = 8)
@@ -95,7 +114,7 @@ void makeThumbs (const juce::String& path, std::shared_ptr<ThumbStrip> strip, in
             const auto frameDur = 1.0 / (info.fps > 1.0 ? info.fps : 30.0);
             // coarse to fine (every 8th thumbnail, then 4th, 2nd, all), each pass a new job: every video on the
             // Playlist gets a whole strip quickly, not one file's strip after another's (round 174d review)
-            for (int i = 0; i < count; i += stride)
+            for (int i = 0; i < count && ! media::asideEnding(); i += stride)
             {
                 {
                     std::lock_guard<std::mutex> l (strip->lock);
@@ -118,7 +137,7 @@ void makeThumbs (const juce::String& path, std::shared_ptr<ThumbStrip> strip, in
                     store (i, bgra.data(), fw, fh);
             }
             if (stride > 1)
-                thumbPool().addJob ([path, strip, stride] { makeThumbs (path, strip, stride / 2); });
+                thumbQueue().add ([path, strip, stride] { makeThumbs (path, strip, stride / 2); });
             else
                 strip->done = true;
             return;
@@ -135,7 +154,7 @@ void makeThumbs (const juce::String& path, std::shared_ptr<ThumbStrip> strip, in
                         juce::ChildProcess::wantStdOut))
         {
             std::vector<std::uint8_t> bytes ((std::size_t) w * (std::size_t) h * 4);
-            for (int i = 0; i < count; ++i)
+            for (int i = 0; i < count && ! media::asideEnding(); ++i)
             {
                 std::size_t got = 0;
                 while (got < bytes.size())
@@ -162,7 +181,12 @@ std::shared_ptr<ThumbStrip> thumbsFor (const juce::String& path)
     if (s == nullptr)
     {
         s = std::make_shared<ThumbStrip>();
-        thumbPool().addJob ([path, strip = s] { makeThumbs (path, strip); });
+        media::runAside ([path, strip = s] {
+            (void) juce::File (path).existsAsFile(); // (a drive that is gone holds up no other file's thumbnails)
+            strip->looked = true;
+            thumbsDropped = true;
+            thumbQueue().add ([path, strip] { makeThumbs (path, strip); });
+        });
     }
     return s;
 }
@@ -376,24 +400,21 @@ private:
         const auto show = videotrack::showing (vt, seconds);
         juce::String path;
         if (show)
-        {
             path = lynx::utf8text::toJuce (vt.clips[(std::size_t) show->clip].path);
-            path = platform::localFile (path).getFullPathName();
-        }
-        media::Probe probed;
-        // (round 190zc-W, 4a5a54: the probe runs on a thread; this timer asks again until it is there)
-        if (path != shownPath && (path.isEmpty() || media::probeCached (path, probed)))
+        // (round 193c: no disk access here, at 60 times a second; watch() looks on a thread, once a second)
+        media::Watched seen;
+        const auto known = path.isEmpty() || media::watch (path, seen);
+        if (known && (path != shownPath || seen.version != shownVersion))
         {
             shownPath = path;
-            info = path.isNotEmpty() ? probed.info : video::Info {};
-            decoder.setSource (info.hasVideo ? path : juce::String(), info);
+            shownVersion = seen.version;
+            info = seen.probe.info;
+            decoder.setSource (info.hasVideo ? seen.file : juce::String(), info, seen.version);
             sizeDecoder();
             frames = -1;
         }
-        else if (path != shownPath)
-            media::probeInBackground (path, {});
-        const auto name = title + (show ? juce::String (" - ") + juce::File (path).getFileName() : juce::String());
-        if (name != getName())
+        const auto name = title + (show ? juce::String (" - ") + juce::File (seen.file).getFileName() : juce::String());
+        if (known && name != getName())
             setName (name);
         if (show && info.hasVideo)
         {
@@ -413,10 +434,12 @@ private:
             juce::String msg;
             if (! show)
                 msg = vt.muted ? tr ("This video track is muted") : tr ("No video at this position");
-            else if (! juce::File (path).existsAsFile())
-                msg = tr ("The video was not found:") + "\n" + path;
+            else if (! known)
+                msg = surface.message; // (it is being looked at)
+            else if (seen.missing)
+                msg = tr ("The video was not found:") + "\n" + (seen.file.isNotEmpty() ? seen.file : path);
             else
-                msg = media::cannotReadMessage (path);
+                msg = media::cannotReadMessage (seen.file);
             if (surface.image.isValid() || msg != surface.message)
             {
                 surface.image = {};
@@ -434,8 +457,10 @@ private:
 
     AudioEngine& engine;
     Surface surface;
-    media::FrameDecoder decoder;
+    media::DecoderPtr ownDecoder { new media::FrameDecoder };
+    media::FrameDecoder& decoder { *ownDecoder };
     juce::String shownPath;
+    int shownVersion = 0;
     video::Info info;
     int frames = -1;
 };
@@ -979,10 +1004,10 @@ void VideoLanesView::timerCallback()
     {
         std::lock_guard<std::mutex> lock (stripLock);
         for (const auto& [path, s] : strips)
-            if (! s->done)
+            if (! s->done && s->looked) // (not again and again while a drive does not answer)
                 pending = true;
     }
-    if (pending || std::exchange (thumbsWerePending, pending))
+    if (thumbsDropped.exchange (false) || pending || std::exchange (thumbsWerePending, pending))
         repaint();
 }
 

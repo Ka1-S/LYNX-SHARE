@@ -3337,6 +3337,18 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round193cfilmtest")) // round 193c: a film that was missing, half copied or on a drive that is gone (src/Round193cFilmCheck.inc)
+        {
+            const auto i = args.indexOf ("--round193cfilmtest");
+            const auto report = juce::File (args[i + 1].unquoted());
+            const auto folder = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::File (args[i + 2].unquoted()) : report.getSiblingFile ("round193cfilm");
+            round193cFilmCheck (folder, [this, report] (const juce::String& log, bool ok) {
+                report.replaceWithText (log + "round193cfilm=" + (ok ? "OK" : "ERROR") + "\n");
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
+            return;
+        }
         if (args.contains ("--round191ftest")) // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         {
             const auto report = juce::File (args[args.indexOf ("--round191ftest") + 1].unquoted());
@@ -10463,9 +10475,13 @@ public:
             lynx::crashguard::note ("settings still being written at the end");
         quitMark ("quit: settings written");
 
+        // round 193c: a look at a video on a network drive that is gone may never end: nobody waits for it
+        const auto videosDone = lynx::media::finishAside (500);
+        quitMark ("quit: video files let go");
+
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded())
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || ! videosDone)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
@@ -29086,6 +29102,7 @@ private:
 #include "Round192cCheck.inc" // round 192c: the faults of Helix's page (what it showed, dragged or named wrongly)
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
+#include "Round193cFilmCheck.inc" // round 193c: a film that was missing, half copied or on a drive that is gone
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
 #include "Round191tCheck.inc" // round 191t: docked editors fit the main window, the shell off the UI thread

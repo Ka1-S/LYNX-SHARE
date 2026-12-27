@@ -112,7 +112,10 @@ TEST (video165_instrument_plays_the_track)
         track->samples.push_back ((std::int16_t) (i % 30000));
         track->samples.push_back ((std::int16_t) -(i % 30000));
     }
-    video::setAudioProvider ([track] (const std::string& path, bool) -> std::shared_ptr<const video::AudioTrack> {
+    int waits = 0;
+    video::setAudioProvider ([track, &waits] (const std::string& path, bool wait, const std::function<bool()>& cancelled) -> std::shared_ptr<const video::AudioTrack> {
+        if (wait && ++waits > 0 && path == "dead drive.mp4") // (never answers)
+            while (! cancelled()) {}
         return path == "clip.mp4" ? track : nullptr;
     });
     auto inst = video::makeInstrument();
@@ -165,5 +168,18 @@ TEST (video165_instrument_plays_the_track)
     inst->setSongPosition (480 * ticksPerSample);
     inst->render (l.data(), r.data(), 480, 1.0f, 1.0f);
     CHECK (std::all_of (l.begin(), l.end(), [] (float x) { return x == 0.0f; }));
+    // (round 193c) only an export waits for the sound, and Cancel ends it
+    CHECK (waits == 0);
+    auto* player = video::playerOf (inst.get());
+    CHECK (player->loadSound ({}) && waits == 1);
+    s.path = "dead drive.mp4";
+    def.pluginState = video::write (s);
+    inst->configure (def, bpm);
+    int asked = 0;
+    CHECK (! player->loadSound ([&asked] { return ++asked > 3; }) && waits == 2);
+    s.path = "missing.mp4";
+    def.pluginState = video::write (s);
+    inst->configure (def, bpm);
+    CHECK (player->loadSound ([] { return false; }));
     video::setAudioProvider (nullptr);
 }

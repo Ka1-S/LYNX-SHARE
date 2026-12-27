@@ -448,14 +448,14 @@ void publishTempo (const Song& song)
 
 namespace
 {
-std::shared_ptr<const AudioTrack> provide (const std::string& path, bool wait)
+std::shared_ptr<const AudioTrack> provide (const std::string& path, bool wait, const std::function<bool()>& cancelled = {})
 {
     AudioProvider p;
     {
         std::lock_guard<std::mutex> lock (providerLock());
         p = provider();
     }
-    return p ? p (path, wait) : nullptr;
+    return p ? p (path, wait, cancelled) : nullptr;
 }
 
 class VideoInstrument final : public Instrument, public Player
@@ -482,23 +482,32 @@ public:
         end.store ((double) s.end / (double) unitsPerSecond, std::memory_order_relaxed);
         if (bpm > 0.0)
             songBpm.store (bpm, std::memory_order_relaxed);
-        if (s.path != path || (track == nullptr && ! s.path.empty()))
+        // (round 193c: never waits here, on the message thread; an export asks for the sound in loadSound)
+        auto fresh = s.path.empty() || ! s.enableAudio ? nullptr : provide (s.path, false);
+        const std::scoped_lock lock (trackLock);
+        if (s.path != path || (s.enableAudio && ! s.path.empty() && (track == nullptr || fresh != nullptr))) // (`fresh`: the file is another one by now)
         {
             path = s.path;
-            auto fresh = s.path.empty() || ! s.enableAudio ? nullptr : provide (s.path, offlineRendering());
-            if (fresh != track)
-            {
-                if (track != nullptr)
-                    retired.push_back (track); // (the audio thread may still read it; freed with the instrument)
-                track = std::move (fresh);
-                audio.store (track.get(), std::memory_order_release);
-            }
+            take (std::move (fresh));
         }
-        else if (s.enableAudio && track == nullptr && ! path.empty())
+    }
+
+    bool loadSound (const std::function<bool()>& cancelled) override
+    {
+        std::string wanted;
         {
-            track = provide (path, offlineRendering());
-            audio.store (track.get(), std::memory_order_release);
+            const std::scoped_lock lock (trackLock);
+            wanted = path;
         }
+        if (wanted.empty() || ! enableAudio.load (std::memory_order_relaxed))
+            return true;
+        auto fresh = provide (wanted, true, cancelled);
+        if (fresh == nullptr)
+            return ! (cancelled && cancelled());
+        const std::scoped_lock lock (trackLock);
+        if (wanted == path)
+            take (std::move (fresh));
+        return true;
     }
 
     std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
@@ -595,13 +604,24 @@ public:
     }
 
 private:
+    void take (std::shared_ptr<const AudioTrack> fresh) // (under trackLock)
+    {
+        if (fresh == track)
+            return;
+        if (track != nullptr)
+            retired.push_back (track); // (the audio thread may still read it; freed with the instrument)
+        track = std::move (fresh);
+        audio.store (track.get(), std::memory_order_release);
+    }
+
     double rate = 44100.0;
     std::atomic<double> songBpm { 130.0 };
     std::atomic<bool> loop { false }, enableAudio { true }, ignoreTempo { false }, slave { true };
     std::atomic<float> gain { 1.0f };
     std::atomic<double> delay { 0.0 }, start { 0.0 }, end { 0.0 };
     std::atomic<const AudioTrack*> audio { nullptr };
-    std::shared_ptr<const AudioTrack> track; // (UI thread)
+    std::mutex trackLock; // (UI thread, and an export's: loadSound)
+    std::shared_ptr<const AudioTrack> track;
     std::vector<std::shared_ptr<const AudioTrack>> retired;
     std::string path;
 

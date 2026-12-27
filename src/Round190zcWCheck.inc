@@ -465,16 +465,13 @@
             const auto text = videoProblemBoxForCheck (nullptr);
             check ("763da0 a file no decoder reads is not imported, and the box says why", ! imported && text.contains (fake.getFileName()), text);
             check ("763da0 without ffmpeg the box offers Locate ffmpeg...", findFfmpeg().existsAsFile() || text.startsWith ("[Locate ffmpeg] "), text);
-            auto ready = std::make_shared<std::atomic<bool>> (false); // (shared: a late answer finds it)
             const auto other = scratch.getChildFile ("other.mp4");
             other.replaceWithText ("still no video");
-            media::Probe probed;
-            check ("4a5a54 nothing is known of a new file", ! media::probeCached (other.getFullPathName(), probed));
-            media::probeInBackground (other.getFullPathName(), [ready] { ready->store (true); });
-            for (int i = 0; i < 300 && ! ready->load(); ++i)
+            media::Watched seen;
+            check ("4a5a54 nothing is known of a new file", ! media::watch (other.getFullPathName(), seen));
+            for (int i = 0; i < 300 && ! media::watch (other.getFullPathName(), seen); ++i)
                 settle (10);
-            check ("4a5a54 the background probe answers on the message thread", ready->load());
-            check ("4a5a54 and its result is kept", media::probeCached (other.getFullPathName(), probed) && ! probed.info.hasVideo);
+            check ("4a5a54 the look on a thread answers, and its result is kept", media::watch (other.getFullPathName(), seen) && seen.version > 0 && ! seen.missing && ! seen.probe.info.hasVideo);
             media::clearCaches();
         }
 
