@@ -17,7 +17,7 @@ A controller often shows two or more ports. The first one usually carries the ke
 
 Look at `Controller type` beside each port.
 
-- **A profile's name in brackets:** buttons, faders, knobs, pads and lights work now. Go to step 5.
+- **A profile's name in brackets:** buttons, faders, knobs, pads and lights are set up. Go to step 5.
 - **`Generic controller`:** your controller plays notes. Link its other controls as in steps 3 and 4.
 
 These have a profile. Most work through a second port, and some need a setting on the device.
@@ -30,6 +30,8 @@ These have a profile. Most work through a second port, and some need a setting o
 | Akai APC Key 25 mk2 | Tick its second port |
 | Korg nanoKONTROL2 | Start it in a Mackie Control mode, then choose its type by hand |
 | Another controller with a Mackie Control mode | Switch it to that mode. If it is not found by name, choose `Mackie Control Universal` by hand |
+
+The profiles were written from the makers' documents. They have not been tried on a real device yet, so please [tell us](https://github.com/Ka1-S/LYNX-SHARE/issues) how yours works.
 
 The Akai MPK mini and the Akai Fire have no profile yet. Link them as in steps 3 and 4.
 
@@ -48,7 +50,7 @@ For an instrument's knobs, open the instrument and do the same on each knob.
 3. Press the button or pad on your controller.
 4. Turn `MIDI Map Mode` off the same way. The mappings work now.
 
-If your keyboard's transport buttons can send MMC (MIDI Machine Control), choose that on the keyboard, with device number 127 (all) or 0. Play, stop, record, rewind and forward then work with nothing to link. The switch for it is `Play, stop and record from MMC buttons (LYNX)` in the MIDI settings, on by default.
+If your keyboard's transport buttons can send MMC (MIDI Machine Control), choose that on the keyboard, with device number 127 (all) or 0. Play, stop and record then work with nothing to link, and rewind and forward move by one bar. A press that arrives both as MMC and as a mapped note counts once. The switch for it is `Play, stop and record from MMC buttons (LYNX)` in the MIDI settings, on by default.
 
 ## 5. Play clips from the pads
 
@@ -66,11 +68,11 @@ A lit pad holds a clip. It turns green while the clip plays, blinks while the cl
 
 ## If nothing happens
 
-- On Windows many controllers can be used by one program at a time. Close other music programs and the maker's own app, then click `Refresh device list`.
+- On Windows many controllers can be used by only one program at a time. Close other music programs and the maker's own app, then click `Refresh device list`.
 - Lights stay dark: read the line beside `Controller type`. It names the port the lights are sent to.
-- A knob does nothing at first: it takes over once it reaches the value on the screen, so that nothing jumps.
+- A knob or fader of a profile does nothing at first: it takes over once it reaches the value on the screen, so that nothing jumps. One you linked by hand moves the value at once. Turn on `Pickup (takeover mode)` in the MIDI settings to make it wait too.
 
-The profiles were written from the makers' documents. They have not been tried on a real device yet. If something is wrong on yours, please [tell us](https://github.com/Ka1-S/LYNX-SHARE/issues).
+Something wrong on yours? Please [tell us](https://github.com/Ka1-S/LYNX-SHARE/issues).
 
 ## Related
 

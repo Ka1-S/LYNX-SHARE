@@ -234,19 +234,23 @@ constexpr std::uint8_t mmcAll = 0x7F, mmcNumber = 0x00;
 int mmcCommands (const std::uint8_t* bytes, std::size_t size, MmcCommand (&out)[maxMmcCommands]) noexcept;
 
 // A keyboard may send Machine Control AND a note or controller for one press of one button; when that is mapped too, the press
-// arrives twice and a Play switch would start and pause. The second one, from another source, within this time does nothing.
+// arrives twice and a Play switch would start and pause. What comes by the OTHER way within this time is that press again and
+// does nothing, once per press; presses by the same way all count, however quick.
 class PressGuard
 {
 public:
     static constexpr double window = 300.0; // milliseconds
     // `source`: 0 = a mapped note, controller or profile button; others: Machine Control, by its device
-    bool first (Command c, int source, double nowMs) noexcept;
+    // Whether this press acts. `wanted`: it would do something now (Play while playing by Machine Control does not); one that
+    // does nothing is not remembered as a press.
+    bool acts (Command c, int source, double nowMs, bool wanted = true);
 
 private:
     struct Last
     {
         double at = -1.0e9;
-        int source = 0;
+        int source = 0, presses = 0;
+        std::map<int, int> again; // by other ways: how many of the presses arrived once more
     };
     std::array<Last, (std::size_t) Command::count> last;
 };

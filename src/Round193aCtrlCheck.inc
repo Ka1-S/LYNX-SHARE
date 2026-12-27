@@ -167,6 +167,17 @@
                 check ("... Record exit switches it off", ! e.getTransport().recording.load());
                 e.stop();
                 run (4);
+                // a pad mapped as Play and one as Stop, pressed play, stop, play within 300 ms: every press counts
+                pause();
+                const auto pad = [&ui] (RemoteAction a) { ui.fireRemote ({ remotemap::Target::of (a), remotemap::Edge::press }); };
+                pad (RemoteAction::play);
+                const auto one = on();
+                pad (RemoteAction::stop);
+                const auto two = ! on();
+                pad (RemoteAction::play);
+                check ("quick presses of mapped pads all count: play, stop, play", one && two && on());
+                e.stop();
+                run (4);
                 // locate: 4 seconds, at the project's tempo
                 play (other, { 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x60, 0x00, 0x04, 0x00, 0x00, 0xF7 });
                 tick();

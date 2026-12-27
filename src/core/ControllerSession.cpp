@@ -807,21 +807,35 @@ int mmcCommands (const std::uint8_t* bytes, std::size_t size, MmcCommand (&out)[
     return n;
 }
 
-bool PressGuard::first (Command c, int source, double nowMs) noexcept
+bool PressGuard::acts (Command c, int source, double nowMs, bool wanted)
 {
     if (c >= Command::count)
-        return true;
+        return wanted;
     auto& l = last[(std::size_t) c];
-    if (l.source != source && nowMs - l.at >= 0.0 && nowMs - l.at < window)
+    const auto recent = nowMs - l.at >= 0.0 && nowMs - l.at < window;
+    if (recent && l.source != source)
+        if (auto& again = l.again[source]; again < l.presses)
+        {
+            ++again;
+            return false;
+        }
+    if (! wanted)
         return false;
-    l = { nowMs, source };
+    if (! recent || l.source != source)
+    {
+        l.presses = 0;
+        l.again.clear();
+    }
+    l.at = nowMs;
+    l.source = source;
+    ++l.presses;
     return true;
 }
 
 void runMmc (const MmcCommand& command, Surface& surface, PressGuard& guard, int source, double nowMs)
 {
     const auto press = [&] (Command c, bool wanted) {
-        if (wanted && guard.first (c, source, nowMs)) // (only what does something counts as the press)
+        if (guard.acts (c, source, nowMs, wanted))
             surface.command (c);
     };
     const auto playing = surface.lit (Command::play), recording = surface.lit (Command::record);

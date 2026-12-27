@@ -321,7 +321,7 @@ TEST (controller193a_one_press_that_arrives_twice_acts_once)
     FakeSurface lynx;
     PressGuard guard;
     auto now = 0.0;
-    const auto button = [&] (Command c) { if (guard.first (c, 0, now)) lynx.command (c); };
+    const auto button = [&] (Command c) { if (guard.acts (c, 0, now)) lynx.command (c); };
     const auto mmc = [&] (std::uint8_t code, int source = 5) { runMmc ({ code, 0.0 }, lynx, guard, source, now); };
     // stopped: Play starts, in either order; playing: the button pauses, in either order
     for (const auto noteFirst : { true, false })
@@ -355,15 +355,56 @@ TEST (controller193a_one_press_that_arrives_twice_acts_once)
         noteFirst ? mmc (1) : button (Command::stop);
         CHECK (lynx.log.size() == 1 && ! lynx.playing);
     }
-    // the same keyboard's message on two ports; and two presses of one source are two presses, however quick
+    // the same keyboard's message on two ports, and the note as well: one press
     now += 1000.0;
     lynx.log.clear();
-    mmc (4, 5), mmc (4, 9);
+    mmc (4, 5), mmc (4, 9), button (Command::forward);
     CHECK (lynx.log.size() == 1);
-    now += 1000.0;
-    lynx.log.clear();
-    button (Command::play), button (Command::play);
-    CHECK (lynx.log.size() == 2);
+    // quick presses by one way all count
+    for (const auto byMmc : { false, true })
+    {
+        now += 1000.0;
+        lynx.log.clear();
+        for (int k = 0; k < 4; ++k)
+        {
+            now += 60.0;
+            byMmc ? mmc (4) : button (Command::play);
+        }
+        CHECK (lynx.log.size() == 4);
+    }
+    // play, stop, play again within 300 ms, each by the note, each by Machine Control, and each by both in either order
+    for (int way = 0; way < 4; ++way)
+    {
+        now += 1000.0;
+        lynx.playing = false;
+        lynx.log.clear();
+        for (const auto& [command, code] : { std::pair<Command, std::uint8_t> { Command::play, 2 }, { Command::stop, 1 }, { Command::play, 2 } })
+        {
+            now += 80.0;
+            if (way == 0 || way == 2)
+                button (command);
+            if (way != 0)
+                mmc (code);
+            if (way == 3)
+                button (command);
+            CHECK (lynx.playing == (command == Command::play));
+        }
+        CHECK (lynx.log.size() == 3);
+    }
+    // a pad mapped as Play (it pauses while playing) pressed twice within 300 ms, sent both ways: it plays, then pauses
+    for (const auto noteFirst : { true, false })
+    {
+        now += 1000.0;
+        lynx.playing = false;
+        for (const auto plays : { true, false, true })
+        {
+            now += 90.0;
+            noteFirst ? button (Command::play) : mmc (2);
+            now += 10.0;
+            noteFirst ? mmc (2) : button (Command::play);
+            CHECK (lynx.playing == plays);
+        }
+    }
     // the switch in the settings: on, and written only when off
     lynx::prefs::MidiPrefs p;
     CHECK (p.machineControl && p.toText().find ("machineControl") == std::string::npos && lynx::prefs::MidiPrefs::fromText ("velocity=hard").machineControl);

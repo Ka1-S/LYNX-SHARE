@@ -267,9 +267,11 @@ bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, i
     return true;
 }
 
-bool ControllerIo::firstPress (controller::Command c)
+bool ControllerIo::firstPress (controller::Command c, bool wanted)
 {
-    return pressSource != 0 || presses.first (c, 0, juce::Time::getMillisecondCounterHiRes()); // (Machine Control asked already: runMmc)
+    if (pressSource != 0)
+        return wanted; // (Machine Control asked already: runMmc)
+    return presses.acts (c, 0, juce::Time::getMillisecondCounterHiRes(), wanted);
 }
 
 void ControllerIo::pump (bool learning)

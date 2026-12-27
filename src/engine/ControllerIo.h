@@ -47,8 +47,8 @@ public:
     // Settings > MIDI "Play, stop and record by Machine Control" (on; round 193a). Off, those messages go on as any SysEx.
     void setMachineControl (bool on) noexcept { machineControl.store (on); }
     // A button of LYNX is about to be pressed by a note, a controller or a profile: false when Machine Control pressed it just
-    // now for the same press (controller::PressGuard).
-    bool firstPress (controller::Command c);
+    // now for the same press (controller::PressGuard), or when it is not `wanted`.
+    bool firstPress (controller::Command c, bool wanted = true);
 
     // The system's output ports, by name and identifier, and how one is opened (tests put their own here).
     struct Opened
