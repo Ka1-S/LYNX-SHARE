@@ -223,6 +223,25 @@
                 hints ("channel window", *channel, false);
                 kit.check ("channel window: the size it asked for (#581)", channel->getWidth() == asked.getWidth() && channel->getHeight() == asked.getHeight() && asked.getHeight() > 100,
                            rect (channel->getBounds()) + ", asked " + rect (asked));
+                // #582: its title bar taken away from outside (a Cinnamon extension), then given back: a new size of LYNX's own
+                // (what a click on Plugin, Envelope or Misc makes) leaves its top left corner where it is
+                channel->setTopLeftPosition (300, 320);
+                Xm190Kit::settle (1300);
+                for (const auto shown : { false, true })
+                {
+                    windowhints::setTitleBarForTest (*channel, shown);
+                    Xm190Kit::settle (500);
+                    const auto at = channel->getScreenPosition();
+                    const auto size = channel->getBounds();
+                    for (int i = 0; i < 10; ++i)
+                    {
+                        channel->setSize (size.getWidth() + (i % 2 == 0 ? 30 : 0), size.getHeight() + (i % 2 == 0 ? 20 : 0));
+                        Xm190Kit::settle (80);
+                    }
+                    kit.check (juce::String ("channel window, title bar ") + (shown ? "given back" : "taken away") + ": ten new sizes leave it where it is (#582)",
+                               channel->getScreenPosition() == at && channel->getBounds() == size,
+                               rect (channel->getScreenBounds()) + ", was at " + at.toString() + " with " + rect (size));
+                }
                 channel->closeButtonPressed();
                 Xm190Kit::settle (150);
             }

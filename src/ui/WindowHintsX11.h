@@ -35,6 +35,9 @@ juce::String readNames (void* window);
 // (a plugin's editor being made under its "Loading" frame)
 void flush();
 
+// (checks, issue #582) _MOTIF_WM_HINTS as the Cinnamon extension "Cinnamon Maximus" writes them: a title bar, or a border only
+void setTitleBar (void* window, bool shown);
+
 struct Read
 {
     bool transientForParent = false, dialogType = false, minMax = false, fixedSize = false, hasFrame = false;
