@@ -166,6 +166,7 @@ public:
     // round 190hq (B20): the "Save a copy for an older LYNX" window for project text `json` (its list goes into `list`,
     // which must outlive the window); --tempomarkershot paints it
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
+    void closeAskedBySystem(); // round 192a: a signal asks LYNX to close: unsaved work goes into a backup first
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
     // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
     void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }
@@ -1086,6 +1087,7 @@ private:
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
+    void offerBackupOfAskedClose (const juce::File& backup); // (round 192a)
     // round 190zb_b (audit J-safeStart 3d44a7): the last session crashed after its start finished and left no newer
     // backup: once, a notice offers to open the project again without third-party plugins
     void offerPluginFreeStart();

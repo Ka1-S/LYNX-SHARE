@@ -14,6 +14,7 @@
 #include "core/Denormals.h"
 #include "core/HostEnd.h"
 #include "core/HostQueue.h"
+#include "platform/LinuxRealtime.h"
 #include "platform/NativeEmbed.h"
 #include "platform/PowerThrottling.h"
 #include "engine/BlocksHeldOff.h"
@@ -545,7 +546,15 @@ private:
 class SandboxWorker final : public juce::ChildProcessWorker, private juce::Timer
 {
 public:
-    SandboxWorker() { startTimer (1000); }
+    SandboxWorker()
+    {
+        startTimer (1000);
+       #if JUCE_LINUX
+        // round 192a (#572): LYNX's limit for real-time threads holds here too; a plugin that makes one of its own and overruns it
+        // must not end the process
+        limitWatch.startTimer (250);
+       #endif
+    }
     ~SandboxWorker() override
     {
         stopTimer();
@@ -607,6 +616,10 @@ public:
         if (! sendMessageToCoordinator (data) && data.getSize() > wholeMessageBytes)
             handleConnectionLost();
     }
+
+   #if JUCE_LINUX
+    juce::TimedCallback limitWatch { [] { rt::promotePending(); } };
+   #endif
 
 private:
     static hostqueue::Kind kindOf (const juce::ValueTree& m)

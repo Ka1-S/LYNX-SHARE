@@ -1,3 +1,4 @@
+#include "core/ReportFacts.h"
 #include "core/Offline.h"
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
@@ -272,7 +273,8 @@ cr::ReportInput makeInput (const Session& session, const juce::String& kind, juc
         in.hangText = utf8 (session.hangFile.loadFileAsString());
     }
     for (const auto& step : session.steps)
-        in.steps.push_back (utf8 (step));
+        if (! reportfacts::leaveOut (utf8 (step))) // (round 192a: core/ReportFacts.h)
+            in.steps.push_back (utf8 (step));
     for (const auto& p : session.plugins)
     {
         const auto f = juce::StringArray::fromTokens (p, "|", "");

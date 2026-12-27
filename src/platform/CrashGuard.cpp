@@ -1951,9 +1951,62 @@ std::string pluginInFrames (const std::vector<std::uintptr_t>& frames)
     return {};
 }
 
+#if defined(__linux__)
+std::int64_t procValue (const char* path, const char* key) // "key  <number>" of a /proc file; -1: not there
+{
+    std::int64_t value = -1;
+    if (auto* f = openUtf8 (path, "rb"))
+    {
+        char line[256];
+        const auto length = std::strlen (key);
+        while (value < 0 && std::fgets (line, sizeof (line), f) != nullptr)
+            if (std::strncmp (line, key, length) == 0)
+                value = std::atoll (line + length);
+        std::fclose (f);
+    }
+    return value;
+}
+
+std::int64_t asleepMs() // how long the computer has slept since it was started
+{
+    timespec all {}, awake {};
+    ::clock_gettime (CLOCK_BOOTTIME, &all);
+    ::clock_gettime (CLOCK_MONOTONIC, &awake);
+    return ((std::int64_t) all.tv_sec - awake.tv_sec) * 1000 + (all.tv_nsec - awake.tv_nsec) / 1000000;
+}
+#endif
+
+// Once a minute, on the watch's thread: the session's sign of life (core/SessionLife.h)
+class SignsOfLife
+{
+public:
+    void tick()
+    {
+#if defined(__linux__)
+        const auto now = nowMs();
+        const auto asleep = asleepMs();
+        if (asleep - sleptBefore > 2000)
+            ++sleeps;
+        else if (last != 0 && now - last < 60000)
+            return;
+        sleptBefore = asleep;
+        last = now;
+        auto facts = lifeFacts();
+        facts.sleeps = sleeps;
+        setSessionInfo ("life", sessionlife::toText (facts));
+#endif
+    }
+
+private:
+#if defined(__linux__)
+    std::int64_t last = 0, sleptBefore = asleepMs(), sleeps = 0;
+#endif
+};
+
 void watchLoop()
 {
     auto& w = hangWatch();
+    SignsOfLife life;
     std::int64_t reportedStallStart = -1;
     int samples = 0;
     std::string file;
@@ -1965,6 +2018,7 @@ void watchLoop()
             if (w.quit)
                 return;
         }
+        life.tick();
         const auto beat = w.lastBeat.load();
         const auto stalled = nowMs() - beat;
         if (stalled < w.stallMs)
@@ -2023,6 +2077,10 @@ namespace
 {
 int endSignalPipe[2] = { -1, -1 };
 
+std::atomic<void (*)()> endHook { nullptr };
+std::atomic<bool> endCame { false }, endIsAnswered { false };
+std::atomic<std::int64_t> firstEndSignal { 0 };
+
 void onEndSignal (int sig)
 {
     if (inForkedCopy())
@@ -2031,6 +2089,16 @@ void onEndSignal (int sig)
         return;
     }
     // async-signal-safe: only write(); the thread below notes it (the note takes a lock and allocates)
+    timespec t {};
+    ::clock_gettime (CLOCK_MONOTONIC, &t);
+    const auto now = (std::int64_t) t.tv_sec * 1000 + t.tv_nsec / 1000000 + 1;
+    std::int64_t first = 0;
+    if (! firstEndSignal.compare_exchange_strong (first, now) && now - first > 1000)
+    {
+        ::signal (sig, SIG_DFL); // (asked again: at once)
+        ::raise (sig);
+        return;
+    }
     const auto byte = (unsigned char) sig;
     if (endSignalPipe[1] >= 0)
         (void) ::write (endSignalPipe[1], &byte, 1);
@@ -2049,7 +2117,7 @@ void resetHandlersInForkedChild()
     // jack_client_open blocks SIGPIPE; DeviceGuard puts the message thread's back, this covers every other thread)
     if (startMaskKept)
         sigprocmask (SIG_SETMASK, &startMask, nullptr);
-    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGPIPE })
+    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGINT, SIGQUIT, SIGPIPE })
     {
         struct sigaction current {};
         // (rollup 0.1.33 step 30) SIGPIPE also when it is ignored: a library may set SIG_IGN after LYNX's start (CI's step
@@ -2070,10 +2138,52 @@ std::string endSignalStep (int sig)
 {
     return sig == SIGTERM ? "ended by SIGTERM (the system or another program asked LYNX to close)"
          : sig == SIGHUP  ? "ended by SIGHUP (the terminal or session that started LYNX closed)"
+         : sig == SIGINT  ? "ended by SIGINT (Ctrl+C in the terminal that started LYNX)"
+         : sig == SIGQUIT ? "ended by SIGQUIT (Ctrl+\\ in the terminal that started LYNX)"
                           : "ended by signal " + std::to_string (sig);
 }
 } // namespace
 #endif
+
+sessionlife::Facts lifeFacts()
+{
+    sessionlife::Facts f;
+    f.time = (std::int64_t) std::time (nullptr);
+#if defined(__linux__)
+    const auto firstWord = [] (const char* path) {
+        char text[80] = {};
+        if (auto* file = openUtf8 (path, "rb"))
+        {
+            if (std::fscanf (file, "%79s", text) != 1)
+                text[0] = 0;
+            std::fclose (file);
+        }
+        return std::string (text);
+    };
+    f.boot = firstWord ("/proc/sys/kernel/random/boot_id");
+    if (const auto* id = std::getenv ("XDG_SESSION_ID"))
+        f.desktopSession = id;
+    f.ownMb = std::max ((std::int64_t) 0, procValue ("/proc/self/status", "VmRSS:")) / 1024;
+    f.freeMb = procValue ("/proc/meminfo", "MemAvailable:") / 1024;
+    f.totalMb = procValue ("/proc/meminfo", "MemTotal:") / 1024;
+    f.swapUsedMb = (procValue ("/proc/meminfo", "SwapTotal:") - procValue ("/proc/meminfo", "SwapFree:")) / 1024;
+    f.oomKills = procValue ("/proc/vmstat", "oom_kill ");
+#endif
+    return f;
+}
+
+std::string lifeSince (const std::string& life, const std::string& closing)
+{
+    sessionlife::Facts last;
+    if (! sessionlife::fromText (life, last))
+        return {};
+#if defined(__linux__)
+    const auto bootedAt = std::max ((std::int64_t) 0, procValue ("/proc/stat", "btime "));
+#else
+    const std::int64_t bootedAt = 0;
+#endif
+    return sessionlife::describe (last, lifeFacts(), bootedAt, closing);
+}
 
 void hardenSignals() noexcept
 {
@@ -2130,10 +2240,20 @@ void hardenSignals() noexcept
                         return;
                 const int sig = byte;
                 note (endSignalStep (sig)); // (the session file is written and closed here)
+                if (const auto ask = endHook.load(); ask != nullptr && nowMs() - hangWatch().lastBeat.load() < hangWatch().stallMs)
+                {
+                    endCame = true;
+                    ask();
+                    // (the process ends in the usual way meanwhile; this is the limit)
+                    for (int i = 0; i < 100; ++i)
+                        ::usleep (100000);
+                    if (endIsAnswered)
+                        ::_exit (128 + sig);
+                }
                 ::signal (sig, SIG_DFL);
                 ::raise (sig); // ends as before
             }).detach();
-            for (const auto sig : { SIGTERM, SIGHUP })
+            for (const auto sig : { SIGTERM, SIGHUP, SIGINT, SIGQUIT })
             {
                 struct sigaction action {};
                 if (sigaction (sig, nullptr, &action) == 0 && action.sa_handler == SIG_IGN)
@@ -2147,6 +2267,32 @@ void hardenSignals() noexcept
         }
     }
     catch (...) {}
+#endif
+}
+
+void watchEndSignals (void (*ask)()) noexcept
+{
+#if defined(_WIN32)
+    (void) ask;
+#else
+    endHook = ask;
+#endif
+}
+
+void endAnswered() noexcept
+{
+#if ! defined(_WIN32)
+    endIsAnswered = true;
+    setSessionInfo ("end", "asked");
+#endif
+}
+
+bool endSignalCame() noexcept
+{
+#if defined(_WIN32)
+    return false;
+#else
+    return endCame;
 #endif
 }
 
@@ -2222,16 +2368,174 @@ void heartbeat() noexcept
     hangWatch().lastBeat.store (nowMs());
 }
 
-#if defined(__linux__) || defined(__FreeBSD__)
+#if ! defined(_WIN32)
 namespace
 {
 void (*displayLostHook)() = nullptr;
 
+// Round 192a (issue #572): exit() called by a library. No signal and no exception: the crash handler never saw it, and
+// the next start could only say "closed". Xlib's own error handler does it, as do some plugins.
+std::atomic<pid_t> exitWatched { 0 };
+std::atomic<bool> exitSeen { false };
+
+#if defined(__linux__) || defined(__FreeBSD__)
+// Xlib's XErrorEvent (Xlib.h), as far as it is read here
+struct DisplayError
+{
+    int type;
+    void* display;
+    unsigned long resource, serial;
+    unsigned char error, request, minor;
+};
+std::atomic<unsigned> lastDisplayError { 0 }; // 1 << 24 | error << 16 | request << 8 | minor
+std::atomic<std::int64_t> lastDisplayErrorAt { 0 };
+
+int onDisplayError (void*, DisplayError* e)
+{
+    if (e != nullptr)
+    {
+        lastDisplayError.store (1u << 24 | (unsigned) e->error << 16 | (unsigned) e->request << 8 | e->minor);
+        lastDisplayErrorAt.store (nowMs());
+    }
+    return 0; // (as JUCE's: LYNX goes on)
+}
+
+using DisplayErrorHandler = int (*) (void*, DisplayError*);
+using SetDisplayErrorHandler = DisplayErrorHandler (*) (DisplayErrorHandler);
+
+SetDisplayErrorHandler setDisplayErrorHandler() noexcept
+{
+    // (libX11 as JUCE loaded it: nothing happens in a process that never opened a display)
+    auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD);
+    return xlib != nullptr ? (SetDisplayErrorHandler) dlsym (xlib, "XSetErrorHandler") : nullptr;
+}
+
+std::string displayErrorState()
+{
+    std::string text;
+    if (const auto last = lastDisplayError.load(); last != 0)
+        text = "; last X error " + std::to_string (last >> 16 & 255) + " (request " + std::to_string (last >> 8 & 255) + "." + std::to_string (last & 255)
+             + "), " + std::to_string (nowMs() - lastDisplayErrorAt.load()) + " ms before";
+    if (const auto set = setDisplayErrorHandler())
+        if (const auto current = set (onDisplayError); current != onDisplayError)
+            text += "; X errors were no longer LYNX's to handle but " + describeAddress (reinterpret_cast<void*> (current)) + "'s";
+    return text;
+}
+#else
+std::string displayErrorState() { return {}; }
+#endif
+
+// A step without waiting for the session's lock longer than a moment (its holder may be the thread that is ending, or stuck)
+enum class Noted { yes, noSession, locked };
+Noted noteWithoutWaiting (const std::string& step, bool insteadOfTheLast)
+{
+    std::unique_lock<std::mutex> lock (sessionLock, std::defer_lock);
+    for (int i = 0; ! lock.try_lock(); ++i)
+    {
+        if (i == 50)
+            return Noted::locked;
+        ::usleep (10000);
+    }
+    if (sessionFile.empty())
+        return Noted::noSession;
+    char stamp[32] = {};
+    const auto now = std::time (nullptr);
+    if (std::tm parts {}; const auto* t = localTime (now, parts))
+        std::strftime (stamp, sizeof (stamp), "%H:%M:%S ", t);
+    if (insteadOfTheLast && ! sessionSteps.empty())
+        sessionSteps.back() = stamp + step;
+    else
+        sessionSteps.push_back (stamp + step);
+    while (sessionSteps.size() > maxSteps)
+        sessionSteps.pop_front();
+    writeSession();
+    return Noted::yes;
+}
+
+// Any thread. Once endSession ran there is nothing to tell: LYNX's own ways to end all go through it, its command-line modes and
+// a plugin's own process never begin a session
+void onProcessExit (int code, const char* codeText)
+{
+    if (::getpid() != exitWatched.load()) // (a plugin's forked child ends: not LYNX)
+        return;
+    static std::atomic<pthread_t> first {};
+    if (exitSeen.exchange (true))
+    {
+        if (pthread_equal (first.load(), pthread_self())) // (what runs below called exit() itself)
+            exitNow (code);
+        for (;;) // (a second thread: the first one ends the process, at the latest at its time limit)
+            ::pause();
+    }
+    first = pthread_self();
+    // The time limit: whatever holds a lock that is needed below, the process ends
+    ::signal (SIGALRM, SIG_DFL);
+    sigset_t alarmOnly;
+    sigemptyset (&alarmOnly);
+    sigaddset (&alarmOnly, SIGALRM);
+    pthread_sigmask (SIG_UNBLOCK, &alarmOnly, nullptr);
+    ::alarm (10);
+    bool open = true;
+    try
+    {
+        open = noteWithoutWaiting ("exit called (" + std::string (codeText) + ")", false) != Noted::noSession; // (first what needs no loader lock)
+        if (open)
+        {
+            // the caller: the first frames after the C library's
+            std::string by;
+            int named = 0;
+           #if defined(LYNX_EXECINFO)
+            void* raw[64] = {};
+            const auto n = backtrace (raw, 64);
+            bool inLibrary = false;
+            for (int i = 0; i < n && named < 5; ++i)
+            {
+                Dl_info info {};
+                const auto system = dladdr (raw[i], &info) != 0 && info.dli_fname != nullptr && runtimeLibrary (info.dli_fname);
+                inLibrary = inLibrary || system;
+                if (inLibrary && (! system || named > 0))
+                    by += (named++ == 0 ? "" : " < ") + describeAddress (raw[i]);
+            }
+           #endif
+            noteWithoutWaiting ("exit called (" + std::string (codeText) + ") by " + (by.empty() ? "?" : by) + displayErrorState(), true);
+            if (displayLostHook != nullptr)
+                displayLostHook();
+        }
+    }
+    catch (...) {}
+    if (open)
+        exitNow (code); // (LYNX's threads still run: no static destructor, as when the display is lost)
+    ::alarm (0);
+    exitSeen = false; // (watchExit is called more than once: the next of its handlers does nothing either)
+}
+
+void registerExitWatch() noexcept
+{
+   #if defined(__GLIBC__)
+    ::on_exit ([] (int code, void*) { onProcessExit (code, ("code " + std::to_string (code)).c_str()); }, nullptr);
+   #else
+    std::atexit ([] { onProcessExit (1, "code not known"); });
+   #endif
+}
+} // namespace
+
+void watchExit() noexcept
+{
+    exitWatched.store (::getpid());
+    registerExitWatch();
+}
+#else
+void watchExit() noexcept {}
+#endif
+
+#if defined(__linux__) || defined(__FreeBSD__)
+namespace
+{
 int onDisplayIoError (void*)
 {
     static std::atomic<bool> once { false };
     if (! once.exchange (true))
     {
+        exitSeen.store (true);
         note ("the display connection was lost (the X server went away): LYNX ends");
         if (displayLostHook != nullptr)
             displayLostHook();
@@ -2249,9 +2553,18 @@ void watchDisplayConnection (void (*lost)()) noexcept
     if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD))
         if (auto set = (SetHandler) dlsym (xlib, "XSetIOErrorHandler"))
             set (onDisplayIoError);
+    if (const auto set = setDisplayErrorHandler())
+        set (onDisplayError);
 }
 #else
-void watchDisplayConnection (void (*)()) noexcept {}
+void watchDisplayConnection (void (*lost)()) noexcept
+{
+   #if ! defined(_WIN32)
+    displayLostHook = lost;
+   #else
+    (void) lost;
+   #endif
+}
 #endif
 
 void stopHangWatch() noexcept

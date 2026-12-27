@@ -16131,3 +16131,6 @@ countries: it ch sm
 "Align to a lead vocal..." = "Allinea a una voce principale..."
 "After (the aligned version)" = "Dopo"
 "Not in time with the lead" = "Fuori tempo rispetto alla principale"
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "La riproduzione era in sovraccarico. L'audio può interrompersi, ma LYNX SHARE continua. Aiutano un buffer più grande o meno plugin."
+"Your last changes are in a backup" = "Le ultime modifiche sono in un backup"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "A LYNX SHARE è stato chiesto di chiudersi, per esempio da una disconnessione o da uno spegnimento, prima che le ultime modifiche fossero salvate. Aprire il backup che le contiene?\n{0}  ({1})"

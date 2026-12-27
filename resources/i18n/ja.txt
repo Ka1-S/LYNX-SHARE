@@ -16131,3 +16131,6 @@ countries: jp
 "Align to a lead vocal..." = "リードボーカルにそろえる..."
 "After (the aligned version)" = "変更後"
 "Not in time with the lead" = "リードとずれている部分"
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "再生が過負荷になりました。音が途切れることがありますが、LYNX SHARE は動作を続けます。バッファを大きくするか、プラグインを減らすと改善します。"
+"Your last changes are in a backup" = "最後の変更はバックアップにあります"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "ログアウトやシャットダウンなどにより、最後の変更が保存される前に LYNX SHARE の終了が求められました。変更を含むバックアップを開きますか？\n{0}  ({1})"
