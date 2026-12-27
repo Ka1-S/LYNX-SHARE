@@ -16,7 +16,7 @@
 // --levels: per unit, setting and rate: fine, peak, RMS, then peak and mean of the last half second (instruments' notes end at 2.2 s).
 // --hash: no comparison, a line per unit, setting and rate with a hash of the raw output: the null test of two builds.
 // --where: also where the largest band and level difference is, and how far under the loudest.
-// --stress: no comparison, only the renders at the rates above 192 kHz (for a sanitizer build).
+// --stress: no comparison, only the renders at the rates above 192 kHz (for a sanitizer build) and their number at the end.
 // One line per unit, setting and pair of rates: unit, setting, rate a, rate b, level, band, env, lag, cents, lat a, lat b, note.
 
 #include <algorithm>
@@ -306,6 +306,7 @@ double cents (const Measured& a, const Measured& b)
 }
 
 // ---- the renders
+int stressed = 0; // (--stress: the renders that made a sound)
 bool stress = false, hashes = false, places = false, levels = false;
 int blockFor (double rate) { return std::clamp ((int) std::lround (512.0 * rate / 96000.0), 64, 2048); }
 double msNow() { return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -599,8 +600,12 @@ void compareAll (const std::string& unit, const std::string& setting, const Def&
     {
         for (const double rate : rates)
             if (rate > 192000.0)
-                if (const auto s = render (def, rate, false); s.made && ! s.finite)
+            {
+                const auto s = render (def, rate, false);
+                stressed += s.made ? 1 : 0;
+                if (s.made && ! s.finite)
                     std::printf ("%s\t%s\t%.0f\tNONFINITE\n", unit.c_str(), setting.c_str(), rate);
+            }
         std::fflush (stdout);
         return;
     }
@@ -848,5 +853,7 @@ int main (int argc, char** argv)
                     compareAll (name, clean (k.name) + text, d, renderInstrument, true);
                 }
         }
+    if (stress)
+        std::printf ("STRESS %d renders\n", stressed); // (none: nothing was tested)
     return 0;
 }
