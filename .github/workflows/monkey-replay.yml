@@ -1,0 +1,46 @@
+# Throw-away (round 193r): the same recorded actions replayed to their end on four apps on ONE machine per layout, in turn, two rounds (the
+# second backwards). The five-minute runs compared apps over different numbers of actions.
+name: Monkey replay
+on:
+  push:
+    branches: ['bisect/monkey-**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: Replay ${{ matrix.layout }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        layout: [clipLaunch, pattern, simple]
+    steps:
+      - uses: actions/checkout@v5
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/before, run-id: 51986419574, github-token: '${{ github.token }}' } }
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/files, run-id: 51956119444, github-token: '${{ github.token }}' } }
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/a192, run-id: 51974468773, github-token: '${{ github.token }}' } }
+      - name: Replay in turn
+        shell: bash
+        env:
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          mkdir -p monkey
+          one () { # <name> <app> <grow> <round>
+            local out="$RUNNER_TEMP/m/$1-$4"
+            LYNX_D2D_GROW="$3" timeout 1200 python tools/ui_monkey.py --windows --api-only --app "$PWD/app/$2/LYNX.exe" --out "$out" --layout "$LAYOUT" --replay "replay/$LAYOUT-actions.jsonl" > "monkey/$LAYOUT-$1-$4.log" 2>&1 || true
+            cp "$out/result.json" "monkey/$LAYOUT-$1-$4-result.json" || true
+            cp "$out/actions.jsonl" "monkey/$LAYOUT-$1-$4-actions.jsonl" || true
+            for f in "$out"/profile/LYNX/autosave/hang*.txt; do [[ -f "$f" ]] && cp "$f" "monkey/$LAYOUT-$1-$4-$(basename "$f" | tr ' ' '_')"; done
+            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("STALLS", sys.argv[2], len(r["ui_stalls"]), "actions", r["actions"], r["status"], r["detail"], r["seconds"], "s, crash files", len(r["sanitizer_reports"]))' "monkey/$LAYOUT-$1-$4-result.json" "$LAYOUT $1 $4" || true
+          }
+          one before before '' 1; one files files '' 1; one grow files 1 1; one a192 a192 '' 1
+          one a192 a192 '' 2; one grow files 1 2; one files files '' 2; one before before '' 2
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: replay-${{ matrix.layout }}
+          retention-days: 14
+          path: monkey/

@@ -1,0 +1,1197 @@
+{"k": "welcome", "choice": "skip", "n": 0, "t": 0.53}
+{"k": "start_layout", "style": "clipLaunch", "n": 1, "t": 0.63}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": false, "at": {"x": 0.961, "y": 0.048}, "n": 2, "t": 0.75}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.813, "y": 0.927}, "n": 3, "t": 0.83}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.455, "y": 0.367}, "n": 4, "t": 0.92}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.365, "y": 0.71}, "n": 5, "t": 1.01}
+{"k": "action", "id": "file.recent3", "n": 6, "t": 1.1}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.235, "y": 0.319}, "n": 7, "t": 1.2}
+{"k": "action", "id": "playlist.wheelZones", "n": 8, "t": 1.29}
+{"k": "repaint", "n": 9, "t": 1.38}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.531, "y": 0.065}, "n": 10, "t": 1.49}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": false, "at": {"x": 0.847, "y": 0.455}, "n": 11, "t": 1.59}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.undo", "edit.undo", "edit.redo", "edit.undo"], "n": 12, "t": 1.67}
+{"k": "api_click", "target": "toolbar.link", "right": true, "double": false, "at": {"x": 0.93, "y": 0.17}, "n": 13, "t": 1.81}
+{"k": "action", "id": "playlist.cloneTracks", "n": 14, "t": 1.93}
+{"k": "layout", "style": "pattern", "n": 15, "t": 2.02}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.songMode", "dx": -50, "dy": -13, "mods": ["shift"], "n": 16, "t": 2.14}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.88, "y": 0.075}, "n": 17, "t": 2.57}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 18, "t": 2.66}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.1, "y": 0.79}, "n": 19, "t": 2.78}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": true, "at": {"x": 0.381, "y": 0.22}, "n": 20, "t": 2.88}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": true, "at": {"x": 0.063, "y": 0.885}, "n": 21, "t": 2.98}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.258, "y": 0.871}, "n": 22, "t": 3.07}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.303, "y": 0.897}, "n": 23, "t": 3.16}
+{"k": "action", "id": "playlist.zoomAll", "n": 24, "t": 3.25}
+{"k": "show", "panel": "loops", "n": 25, "t": 3.34}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.691, "y": 0.216}, "n": 26, "t": 3.45}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.136, "y": 0.43}, "n": 27, "t": 3.55}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.485, "y": 0.022}, "n": 28, "t": 3.64}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.633, "y": 0.257}, "n": 29, "t": 3.74}
+{"k": "action", "id": "mixer.inputMonitoring", "n": 30, "t": 3.84}
+{"k": "action", "id": "file.exportWav", "n": 31, "t": 3.94}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.519, "y": 0.737}, "n": 32, "t": 4.06}
+{"k": "action", "id": "tools.analyseSample", "n": 33, "t": 4.16}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 34, "t": 4.27}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.979, "y": 0.17}, "n": 35, "t": 4.39}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.629, "y": 0.957}, "n": 36, "t": 4.47}
+{"k": "editor", "channel": 4, "n": 37, "t": 4.57}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.381, "y": 0.702}, "n": 38, "t": 4.72}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.086, "y": 0.204}, "n": 39, "t": 4.81}
+{"k": "action", "id": "playlist.changeIcon", "n": 40, "t": 4.91}
+{"k": "action", "id": "file.recent10", "n": 41, "t": 5.0}
+{"k": "action", "id": "view.midiSettings", "n": 42, "t": 5.09}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.17, "y": 0.017}, "n": 43, "t": 5.34}
+{"k": "action", "id": "rack.unzipAll", "n": 44, "t": 5.45}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.redo", "edit.redo", "edit.redo"], "n": 45, "t": 5.54}
+{"k": "show", "panel": "browser", "n": 46, "t": 5.65}
+{"k": "escape", "n": 47, "t": 5.75}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo"], "n": 48, "t": 5.84}
+{"k": "show", "panel": "versions", "n": 49, "t": 5.94}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.477, "y": 0.646}, "n": 50, "t": 6.12}
+{"k": "show", "panel": "pianoRoll", "n": 51, "t": 6.2}
+{"k": "api_drag", "from": "browser.search", "to": "browser.tree", "dx": -66, "dy": -38, "mods": ["ctrl"], "n": 52, "t": 6.31}
+{"k": "show", "panel": "mixer", "n": 53, "t": 6.75}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.916, "y": 0.458}, "n": 54, "t": 6.87}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.707, "y": 0.175}, "n": 55, "t": 6.96}
+{"k": "layout", "style": "simple", "n": 56, "t": 7.06}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.768, "y": 0.338}, "n": 57, "t": 7.21}
+{"k": "action", "id": "rack.rotateLeft", "n": 58, "t": 7.3}
+{"k": "action", "id": "playlist.shiftLeft", "n": 59, "t": 7.39}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.568, "y": 0.596}, "n": 60, "t": 7.49}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.912, "y": 0.148}, "n": 61, "t": 7.58}
+{"k": "editor", "channel": 4, "n": 62, "t": 7.67}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.791, "y": 0.848}, "n": 63, "t": 7.77}
+{"k": "action", "id": "browser.swapNext", "n": 64, "t": 7.86}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": false, "at": {"x": 0.408, "y": 0.961}, "n": 65, "t": 7.95}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.164, "y": 0.672}, "n": 66, "t": 8.09}
+{"k": "api_drag", "from": "toolbar.record", "to": "toolbar.stop", "dx": 11, "dy": 26, "mods": ["ctrl"], "n": 67, "t": 8.18}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.tempo", "dx": 17, "dy": 22, "mods": ["shift"], "n": 68, "t": 8.63}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 69, "t": 9.07}
+{"k": "action", "id": "browser.reread", "n": 70, "t": 9.17}
+{"k": "action", "id": "playlist.prevTransient", "n": 71, "t": 9.26}
+{"k": "layout", "style": "pattern", "n": 72, "t": 9.34}
+{"k": "api_drag", "from": "toolbar.stop", "to": "toolbar.songMode", "dx": -80, "dy": 16, "mods": [], "n": 73, "t": 9.49}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.661, "y": 0.448}, "n": 74, "t": 9.93}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.redo"], "n": 75, "t": 10.02}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo"], "n": 76, "t": 10.11}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.05, "y": 0.867}, "n": 77, "t": 10.21}
+{"k": "layout", "style": "pattern", "n": 78, "t": 10.3}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.644, "y": 0.158}, "n": 79, "t": 10.4}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.967, "y": 0.775}, "n": 80, "t": 10.51}
+{"k": "action", "id": "tools.autoWarp", "n": 81, "t": 10.59}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.784, "y": 0.145}, "n": 82, "t": 10.68}
+{"k": "action", "id": "playlist.perfTrackProgress", "n": 83, "t": 10.78}
+{"k": "show", "panel": "dock", "n": 84, "t": 10.87}
+{"k": "editor", "channel": 12, "n": 85, "t": 10.95}
+{"k": "show", "panel": "pluginManager", "n": 86, "t": 11.04}
+{"k": "action", "id": "playlist.loopSwitch", "n": 87, "t": 11.19}
+{"k": "show", "panel": "loops", "n": 88, "t": 11.28}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.92, "y": 0.323}, "n": 89, "t": 11.39}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.707, "y": 0.285}, "n": 90, "t": 11.47}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.503, "y": 0.8}, "n": 91, "t": 11.56}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.031, "y": 0.165}, "n": 92, "t": 11.65}
+{"k": "escape", "n": 93, "t": 11.75}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.978, "y": 0.06}, "n": 94, "t": 11.85}
+{"k": "action", "id": "transport.toggleMode", "n": 95, "t": 11.94}
+{"k": "action", "id": "tracker.cut", "n": 96, "t": 12.03}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": true, "at": {"x": 0.882, "y": 0.942}, "n": 97, "t": 12.12}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.redo"], "n": 98, "t": 12.34}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": true, "at": {"x": 0.981, "y": 0.623}, "n": 99, "t": 12.48}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "browser.tree", "dx": 70, "dy": -39, "mods": ["shift"], "n": 100, "t": 12.57}
+{"k": "show", "panel": "loops", "n": 101, "t": 13.01}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.421, "y": 0.59}, "n": 102, "t": 13.1}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": false, "at": {"x": 0.903, "y": 0.541}, "n": 103, "t": 13.19}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.194, "y": 0.448}, "n": 104, "t": 13.35}
+{"k": "action", "id": "panel.playlist", "n": 105, "t": 13.44}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.279, "y": 0.099}, "n": 106, "t": 13.55}
+{"k": "action", "id": "panel.maximisePlaylist", "n": 107, "t": 13.64}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.584, "y": 0.181}, "n": 108, "t": 13.75}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.641, "y": 0.764}, "n": 109, "t": 13.83}
+{"k": "action", "id": "record.loop", "n": 110, "t": 13.93}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 111, "t": 14.02}
+{"k": "api_drag", "from": "toolbar.patternMode", "to": "toolbar.tempo", "dx": 68, "dy": 23, "mods": [], "n": 112, "t": 14.11}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.559, "y": 0.213}, "n": 113, "t": 14.55}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.216, "y": 0.417}, "n": 114, "t": 14.66}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.667, "y": 0.403}, "n": 115, "t": 14.75}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.574, "y": 0.308}, "n": 116, "t": 14.84}
+{"k": "show", "panel": "mixer", "n": 117, "t": 14.93}
+{"k": "action", "id": "pattern.next", "n": 118, "t": 15.03}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.456, "y": 0.017}, "n": 119, "t": 15.13}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 120, "t": 15.24}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.292, "y": 0.427}, "n": 121, "t": 15.36}
+{"k": "action", "id": "playlist.loopDouble", "n": 122, "t": 15.44}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 123, "t": 15.53}
+{"k": "action", "id": "custom.5", "n": 124, "t": 15.65}
+{"k": "show", "panel": "browser", "n": 125, "t": 15.74}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.undo", "edit.redo", "edit.redo"], "n": 126, "t": 15.84}
+{"k": "layout", "style": "pattern", "n": 127, "t": 15.97}
+{"k": "show", "panel": "versions", "n": 128, "t": 16.05}
+{"k": "action", "id": "view.pinPageNext", "n": 129, "t": 16.15}
+{"k": "show", "panel": "pluginManager", "n": 130, "t": 16.25}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save1.lynx", "n": 131, "t": 16.4}
+{"k": "action", "id": "file.saveAs", "n": 132, "t": 16.52}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.892, "y": 0.301}, "n": 133, "t": 16.73}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.408, "y": 0.063}, "n": 134, "t": 16.81}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.421, "y": 0.234}, "n": 135, "t": 16.9}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.387, "y": 0.62}, "n": 136, "t": 17.1}
+{"k": "show", "panel": "versions", "n": 137, "t": 17.3}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.854, "y": 0.647}, "n": 138, "t": 17.42}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.906, "y": 0.587}, "n": 139, "t": 17.51}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": true, "at": {"x": 0.23, "y": 0.107}, "n": 140, "t": 17.61}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.29, "y": 0.76}, "n": 141, "t": 17.99}
+{"k": "show", "panel": "dock", "n": 142, "t": 18.08}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.629, "y": 0.258}, "n": 143, "t": 18.24}
+{"k": "editor", "channel": 20, "n": 144, "t": 18.47}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": true, "at": {"x": 0.182, "y": 0.952}, "n": 145, "t": 18.56}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.653, "y": 0.401}, "n": 146, "t": 18.66}
+{"k": "action", "id": "playlist.zoom2", "n": 147, "t": 18.75}
+{"k": "action", "id": "help.shortcuts", "n": 148, "t": 18.9}
+{"k": "action", "id": "custom.4", "n": 149, "t": 19.06}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.262, "y": 0.614}, "n": 150, "t": 19.15}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.475, "y": 0.42}, "n": 151, "t": 19.24}
+{"k": "editor", "channel": 6, "n": 152, "t": 19.34}
+{"k": "action", "id": "transport.pause", "n": 153, "t": 19.42}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 154, "t": 19.51}
+{"k": "layout", "style": "simple", "n": 155, "t": 19.6}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.65, "y": 0.53}, "n": 156, "t": 19.75}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.015, "y": 0.95}, "n": 157, "t": 19.85}
+{"k": "show", "panel": "pianoRoll", "n": 158, "t": 19.95}
+{"k": "escape", "n": 159, "t": 20.14}
+{"k": "layout", "style": "pattern", "n": 160, "t": 20.24}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.603, "y": 0.982}, "n": 161, "t": 20.44}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.tempo", "dx": 32, "dy": -24, "mods": ["ctrl"], "n": 162, "t": 20.7}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.214, "y": 0.768}, "n": 163, "t": 21.14}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.497, "y": 0.114}, "n": 164, "t": 21.23}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.746, "y": 0.904}, "n": 165, "t": 21.32}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": true, "at": {"x": 0.185, "y": 0.848}, "n": 166, "t": 21.41}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": true, "at": {"x": 0.664, "y": 0.973}, "n": 167, "t": 21.6}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.317, "y": 0.223}, "n": 168, "t": 21.69}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.layoutSwitch", "dx": 21, "dy": -19, "mods": ["shift"], "n": 169, "t": 21.78}
+{"k": "show", "panel": "mixer", "n": 170, "t": 22.24}
+{"k": "show", "panel": "browser", "n": 171, "t": 22.34}
+{"k": "show", "panel": "dock", "n": 172, "t": 22.43}
+{"k": "api_drag", "from": "toolbar.patternMode", "to": "toolbar.layoutSwitch", "dx": -13, "dy": -15, "mods": ["shift"], "n": 173, "t": 22.53}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.595, "y": 0.527}, "n": 174, "t": 22.98}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.redo"], "n": 175, "t": 23.06}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.662, "y": 0.993}, "n": 176, "t": 23.24}
+{"k": "layout", "style": "clipLaunch", "n": 177, "t": 23.33}
+{"k": "editor", "channel": 16, "n": 178, "t": 23.46}
+{"k": "editor", "channel": 18, "n": 179, "t": 23.55}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": false, "at": {"x": 0.657, "y": 0.502}, "n": 180, "t": 23.65}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.79, "y": 0.218}, "n": 181, "t": 23.74}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.077, "y": 0.457}, "n": 182, "t": 23.83}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo"], "n": 183, "t": 24.02}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 184, "t": 24.11}
+{"k": "action", "id": "playlist.stretchShorterFine", "n": 185, "t": 24.2}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.65, "y": 0.42}, "n": 186, "t": 24.3}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.514, "y": 0.214}, "n": 187, "t": 24.38}
+{"k": "editor", "channel": 0, "n": 188, "t": 24.65}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save2.lynx", "n": 189, "t": 24.88}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.356, "y": 0.036}, "n": 190, "t": 25.01}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 191, "t": 25.11}
+{"k": "show", "panel": "versions", "n": 192, "t": 25.19}
+{"k": "api_click", "target": "toolbar.cpu", "right": true, "double": false, "at": {"x": 0.626, "y": 0.54}, "n": 193, "t": 25.32}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": false, "at": {"x": 0.55, "y": 0.395}, "n": 194, "t": 25.62}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 195, "t": 25.71}
+{"k": "show", "panel": "dock", "n": 196, "t": 25.81}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.646, "y": 0.409}, "n": 197, "t": 25.9}
+{"k": "action", "id": "playlist.tool.zoom", "n": 198, "t": 26.2}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "browser.tree", "dx": 53, "dy": 23, "mods": ["shift"], "n": 199, "t": 26.3}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 200, "t": 26.75}
+{"k": "editor", "channel": 6, "n": 201, "t": 26.83}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.242, "y": 0.79}, "n": 202, "t": 26.92}
+{"k": "api_drag", "from": "toolbar.key", "to": "toolbar.record", "dx": -80, "dy": -17, "mods": [], "n": 203, "t": 27.02}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.578, "y": 0.941}, "n": 204, "t": 27.46}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.616, "y": 0.853}, "n": 205, "t": 27.55}
+{"k": "api_drag", "from": "toolbar.link", "to": "toolbar.tempo", "dx": -21, "dy": -30, "mods": [], "n": 206, "t": 27.63}
+{"k": "escape", "n": 207, "t": 28.07}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.912, "y": 0.363}, "n": 208, "t": 28.18}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.64, "y": 0.77}, "n": 209, "t": 28.3}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.713, "y": 0.144}, "n": 210, "t": 28.4}
+{"k": "api_click", "target": "toolbar.key", "right": true, "double": false, "at": {"x": 0.375, "y": 0.256}, "n": 211, "t": 28.53}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 212, "t": 28.83}
+{"k": "action", "id": "mixer.saveTrackState", "n": 213, "t": 28.92}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.853, "y": 0.157}, "n": 214, "t": 29.01}
+{"k": "show", "panel": "mixer", "n": 215, "t": 29.19}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.22, "y": 0.232}, "n": 216, "t": 29.4}
+{"k": "repaint", "n": 217, "t": 29.79}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo"], "n": 218, "t": 29.88}
+{"k": "action", "id": "pattern.clone", "n": 219, "t": 30.0}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.236, "y": 0.972}, "n": 220, "t": 30.09}
+{"k": "action", "id": "pattern.delete", "n": 221, "t": 30.17}
+{"k": "editor", "channel": 18, "n": 222, "t": 30.26}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.283, "y": 0.558}, "n": 223, "t": 30.36}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": false, "at": {"x": 0.635, "y": 0.674}, "n": 224, "t": 30.45}
+{"k": "api_drag", "from": "toolbar.link", "to": "browser.tree", "dx": 3, "dy": 14, "mods": ["shift"], "n": 225, "t": 30.54}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.855, "y": 0.433}, "n": 226, "t": 30.98}
+{"k": "action", "id": "tracker.clear", "n": 227, "t": 31.11}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.097, "y": 0.157}, "n": 228, "t": 31.21}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.388, "y": 0.575}, "n": 229, "t": 31.3}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save3.lynx", "n": 230, "t": 31.39}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.57, "y": 0.679}, "n": 231, "t": 31.49}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.791, "y": 0.542}, "n": 232, "t": 31.58}
+{"k": "layout", "style": "pattern", "n": 233, "t": 31.68}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.443, "y": 0.948}, "n": 234, "t": 31.89}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.592, "y": 0.598}, "n": 235, "t": 31.98}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.253, "y": 0.053}, "n": 236, "t": 32.27}
+{"k": "action", "id": "record.blend", "n": 237, "t": 32.36}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.redo"], "n": 238, "t": 32.45}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": true, "at": {"x": 0.559, "y": 0.424}, "n": 239, "t": 32.56}
+{"k": "action", "id": "playlist.automationLanes", "n": 240, "t": 33.13}
+{"k": "show", "panel": "playlist", "n": 241, "t": 33.23}
+{"k": "action", "id": "record.blend", "n": 242, "t": 33.34}
+{"k": "action", "id": "playlist.blocksToClips", "n": 243, "t": 33.43}
+{"k": "show", "panel": "versions", "n": 244, "t": 33.52}
+{"k": "show", "panel": "pianoRoll", "n": 245, "t": 33.66}
+{"k": "action", "id": "rack.mixerSelectors", "n": 246, "t": 33.77}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.028, "y": 0.798}, "n": 247, "t": 33.88}
+{"k": "show", "panel": "pluginManager", "n": 248, "t": 33.96}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.642, "y": 0.884}, "n": 249, "t": 34.27}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.687, "y": 0.026}, "n": 250, "t": 34.65}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": true, "at": {"x": 0.963, "y": 0.167}, "n": 251, "t": 34.73}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.621, "y": 0.088}, "n": 252, "t": 34.94}
+{"k": "action", "id": "view.pluginPicker", "n": 253, "t": 35.02}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.undo"], "n": 254, "t": 35.29}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.822, "y": 0.148}, "n": 255, "t": 35.39}
+{"k": "action", "id": "browser.swapNext", "n": 256, "t": 35.47}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.117, "y": 0.214}, "n": 257, "t": 35.56}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.972, "y": 0.363}, "n": 258, "t": 35.65}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.626, "y": 0.623}, "n": 259, "t": 35.74}
+{"k": "show", "panel": "mixer", "n": 260, "t": 35.9}
+{"k": "api_drag", "from": "browser.tree", "to": "toolbar.songMode", "dx": 6, "dy": 15, "mods": ["alt"], "n": 261, "t": 36.02}
+{"k": "action", "id": "panel.quickAdd", "n": 262, "t": 36.46}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.851, "y": 0.346}, "n": 263, "t": 36.84}
+{"k": "action", "id": "edit.history", "n": 264, "t": 36.95}
+{"k": "action", "id": "rack.clone", "n": 265, "t": 37.5}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 266, "t": 37.61}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.768, "y": 0.29}, "n": 267, "t": 37.7}
+{"k": "show", "panel": "playlist", "n": 268, "t": 37.85}
+{"k": "editor", "channel": 1, "n": 269, "t": 37.95}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.003, "y": 0.065}, "n": 270, "t": 38.26}
+{"k": "action", "id": "playlist.deselect", "n": 271, "t": 38.35}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo"], "n": 272, "t": 38.47}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.122, "y": 0.836}, "n": 273, "t": 38.58}
+{"k": "action", "id": "mixer.renderSelected", "n": 274, "t": 38.84}
+{"k": "escape", "n": 275, "t": 39.11}
+{"k": "action", "id": "rack.mixerSelectors", "n": 276, "t": 39.2}
+{"k": "action", "id": "edit.undo", "n": 277, "t": 39.29}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.398, "y": 0.11}, "n": 278, "t": 39.62}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 279, "t": 40.01}
+{"k": "editor", "channel": 14, "n": 280, "t": 40.12}
+{"k": "action", "id": "browser.collection4", "n": 281, "t": 40.2}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.032, "y": 0.612}, "n": 282, "t": 40.29}
+{"k": "action", "id": "browser.load", "n": 283, "t": 40.37}
+{"k": "action", "id": "playlist.shiftRight", "n": 284, "t": 40.45}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.598, "y": 0.259}, "n": 285, "t": 40.56}
+{"k": "action", "id": "playlist.performanceMode", "n": 286, "t": 40.67}
+{"k": "action", "id": "playlist.nudgeRight", "n": 287, "t": 40.76}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 288, "t": 40.85}
+{"k": "action", "id": "playlist.stretchLongerFine", "n": 289, "t": 40.97}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.865, "y": 0.998}, "n": 290, "t": 41.09}
+{"k": "layout", "style": "clipLaunch", "n": 291, "t": 41.18}
+{"k": "api_click", "target": "toolbar.cpu", "right": true, "double": false, "at": {"x": 0.759, "y": 0.424}, "n": 292, "t": 41.35}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.429, "y": 0.665}, "n": 293, "t": 41.79}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.468, "y": 0.661}, "n": 294, "t": 41.88}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.104, "y": 0.784}, "n": 295, "t": 42.04}
+{"k": "action", "id": "playlist.stretchLongerFine", "n": 296, "t": 42.13}
+{"k": "action", "id": "custom.3", "n": 297, "t": 42.21}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 298, "t": 42.3}
+{"k": "show", "panel": "mixer", "n": 299, "t": 42.39}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.135, "y": 0.372}, "n": 300, "t": 42.52}
+{"k": "editor", "channel": 6, "n": 301, "t": 42.6}
+{"k": "editor", "channel": 12, "n": 302, "t": 42.69}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": false, "at": {"x": 0.33, "y": 0.33}, "n": 303, "t": 42.79}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.619, "y": 0.822}, "n": 304, "t": 42.87}
+{"k": "show", "panel": "pluginManager", "n": 305, "t": 42.96}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.249, "y": 0.499}, "n": 306, "t": 43.35}
+{"k": "layout", "style": "simple", "n": 307, "t": 43.45}
+{"k": "action", "id": "custom.4", "n": 308, "t": 43.69}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.589, "y": 0.868}, "n": 309, "t": 43.85}
+{"k": "action", "id": "view.closeWindows", "n": 310, "t": 44.29}
+{"k": "action", "id": "browser.findPrevious", "n": 311, "t": 44.39}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.112, "y": 0.981}, "n": 312, "t": 44.48}
+{"k": "show", "panel": "pianoRoll", "n": 313, "t": 44.57}
+{"k": "editor", "channel": 19, "n": 314, "t": 44.69}
+{"k": "action", "id": "record.loop", "n": 315, "t": 44.78}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.967, "y": 0.285}, "n": 316, "t": 44.88}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.99, "y": 0.358}, "n": 317, "t": 44.97}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.444, "y": 0.912}, "n": 318, "t": 45.13}
+{"k": "show", "panel": "channelRack", "n": 319, "t": 45.59}
+{"k": "action", "id": "file.open", "n": 320, "t": 45.79}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.525, "y": 0.725}, "n": 321, "t": 45.92}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.958, "y": 0.827}, "n": 322, "t": 46.01}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.588, "y": 0.013}, "n": 323, "t": 46.43}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo", "edit.undo"], "n": 324, "t": 46.53}
+{"k": "show", "panel": "mixer", "n": 325, "t": 46.64}
+{"k": "api_drag", "from": "simple.finish", "to": "toolbar.play", "dx": -5, "dy": 22, "mods": [], "n": 326, "t": 46.82}
+{"k": "action", "id": "playlist.zoom2", "n": 327, "t": 47.29}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": true, "at": {"x": 0.505, "y": 0.574}, "n": 328, "t": 47.4}
+{"k": "action", "id": "playlist.deleteSpace", "n": 329, "t": 47.61}
+{"k": "action", "id": "playlist.sliceAtMouse", "n": 330, "t": 47.71}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.085, "y": 0.08}, "n": 331, "t": 47.81}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo"], "n": 332, "t": 47.9}
+{"k": "action", "id": "view.detailInfo", "n": 333, "t": 47.99}
+{"k": "repaint", "n": 334, "t": 48.08}
+{"k": "api_drag", "from": "toolbar.record", "to": "toolbar.record", "dx": 75, "dy": -29, "mods": [], "n": 335, "t": 48.18}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.031, "y": 0.5}, "n": 336, "t": 48.66}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo", "edit.undo", "edit.redo", "edit.redo"], "n": 337, "t": 48.78}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.782, "y": 0.374}, "n": 338, "t": 48.89}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.99, "y": 0.876}, "n": 339, "t": 48.97}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.412, "y": 0.868}, "n": 340, "t": 49.08}
+{"k": "escape", "n": 341, "t": 49.17}
+{"k": "action", "id": "rack.deleteSelected", "n": 342, "t": 49.26}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.226, "y": 0.439}, "n": 343, "t": 49.34}
+{"k": "show", "panel": "loops", "n": 344, "t": 49.43}
+{"k": "api_click", "target": "simple.finish", "right": true, "double": false, "at": {"x": 0.12, "y": 0.035}, "n": 345, "t": 49.53}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.layoutSwitch", "dx": -12, "dy": 35, "mods": ["ctrl"], "n": 346, "t": 49.62}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": true, "at": {"x": 0.563, "y": 0.01}, "n": 347, "t": 50.06}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": true, "at": {"x": 0.774, "y": 0.972}, "n": 348, "t": 50.15}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.55, "y": 0.432}, "n": 349, "t": 50.25}
+{"k": "action", "id": "tracker.paste", "n": 350, "t": 50.38}
+{"k": "editor", "channel": 13, "n": 351, "t": 50.47}
+{"k": "escape", "n": 352, "t": 50.56}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.097, "y": 0.755}, "n": 353, "t": 50.65}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.282, "y": 0.337}, "n": 354, "t": 50.74}
+{"k": "show", "panel": "versions", "n": 355, "t": 50.83}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.872, "y": 0.437}, "n": 356, "t": 51.51}
+{"k": "show", "panel": "browser", "n": 357, "t": 51.59}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": false, "at": {"x": 0.349, "y": 0.093}, "n": 358, "t": 51.69}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": true, "at": {"x": 0.115, "y": 0.791}, "n": 359, "t": 52.11}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.106, "y": 0.696}, "n": 360, "t": 52.21}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": true, "at": {"x": 0.586, "y": 0.117}, "n": 361, "t": 52.35}
+{"k": "action", "id": "custom.8", "n": 362, "t": 53.12}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.778, "y": 0.109}, "n": 363, "t": 53.21}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.35, "y": 0.302}, "n": 364, "t": 53.3}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.512, "y": 0.477}, "n": 365, "t": 53.41}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.432, "y": 0.469}, "n": 366, "t": 53.52}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.706, "y": 0.898}, "n": 367, "t": 53.61}
+{"k": "show", "panel": "pluginManager", "n": 368, "t": 53.7}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.859, "y": 0.827}, "n": 369, "t": 54.09}
+{"k": "editor", "channel": 15, "n": 370, "t": 54.19}
+{"k": "layout", "style": "pattern", "n": 371, "t": 54.28}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.867, "y": 0.596}, "n": 372, "t": 54.7}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.552, "y": 0.216}, "n": 373, "t": 55.13}
+{"k": "action", "id": "playlist.stretchShorter", "n": 374, "t": 55.22}
+{"k": "action", "id": "transport.metronome", "n": 375, "t": 55.3}
+{"k": "show", "panel": "playlist", "n": 376, "t": 55.39}
+{"k": "api_drag", "from": "toolbar.patternMode", "to": "toolbar.layoutSwitch", "dx": -10, "dy": 10, "mods": [], "n": 377, "t": 55.5}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.893, "y": 0.637}, "n": 378, "t": 55.94}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.677, "y": 0.448}, "n": 379, "t": 56.03}
+{"k": "layout", "style": "simple", "n": 380, "t": 56.16}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.083, "y": 0.866}, "n": 381, "t": 56.33}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.115, "y": 0.213}, "n": 382, "t": 56.42}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.223, "y": 0.316}, "n": 383, "t": 56.89}
+{"k": "show", "panel": "pianoRoll", "n": 384, "t": 57.39}
+{"k": "action", "id": "panel.browser", "n": 385, "t": 57.52}
+{"k": "action", "id": "playlist.clipsToLanes", "n": 386, "t": 57.61}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 387, "t": 57.7}
+{"k": "action", "id": "playlist.snapFadeHandles", "n": 388, "t": 57.81}
+{"k": "action", "id": "panel.channelRack", "n": 389, "t": 57.9}
+{"k": "action", "id": "file.importAudio", "n": 390, "t": 58.03}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.665, "y": 0.051}, "n": 391, "t": 58.3}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.232, "y": 0.171}, "n": 392, "t": 58.39}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.665, "y": 0.523}, "n": 393, "t": 58.56}
+{"k": "action", "id": "mixer.saveTrackState", "n": 394, "t": 58.64}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.973, "y": 0.233}, "n": 395, "t": 58.86}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 396, "t": 58.96}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.redo", "edit.undo"], "n": 397, "t": 59.05}
+{"k": "show", "panel": "dock", "n": 398, "t": 59.14}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.828, "y": 0.124}, "n": 399, "t": 59.24}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.646, "y": 0.241}, "n": 400, "t": 59.36}
+{"k": "editor", "channel": 4, "n": 401, "t": 59.44}
+{"k": "show", "panel": "versions", "n": 402, "t": 59.67}
+{"k": "repaint", "n": 403, "t": 59.81}
+{"k": "action", "id": "playlist.blocksToClips", "n": 404, "t": 59.9}
+{"k": "repaint", "n": 405, "t": 60.06}
+{"k": "layout", "style": "pattern", "n": 406, "t": 60.15}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 407, "t": 60.53}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.879, "y": 0.03}, "n": 408, "t": 60.65}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.768, "y": 0.039}, "n": 409, "t": 60.73}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.816, "y": 0.176}, "n": 410, "t": 60.85}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.785, "y": 0.798}, "n": 411, "t": 60.94}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.062, "y": 0.564}, "n": 412, "t": 61.04}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.513, "y": 0.166}, "n": 413, "t": 61.29}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.408, "y": 0.86}, "n": 414, "t": 61.38}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.269, "y": 0.212}, "n": 415, "t": 61.47}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.307, "y": 0.528}, "n": 416, "t": 61.61}
+{"k": "show", "panel": "playlist", "n": 417, "t": 61.7}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.1, "y": 0.764}, "n": 418, "t": 61.82}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.575, "y": 0.076}, "n": 419, "t": 61.91}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.redo", "edit.redo", "edit.redo", "edit.undo"], "n": 420, "t": 62.0}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.325, "y": 0.849}, "n": 421, "t": 62.34}
+{"k": "api_drag", "from": "browser.tree", "to": "toolbar.play", "dx": 44, "dy": -17, "mods": [], "n": 422, "t": 62.57}
+{"k": "action", "id": "file.recent7", "n": 423, "t": 63.03}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.017, "y": 0.171}, "n": 424, "t": 63.12}
+{"k": "action", "id": "mixer.moveLeft", "n": 425, "t": 63.21}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": true, "at": {"x": 0.196, "y": 0.617}, "n": 426, "t": 63.3}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.383, "y": 0.954}, "n": 427, "t": 63.41}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save4.lynx", "n": 428, "t": 63.5}
+{"k": "editor", "channel": 10, "n": 429, "t": 63.62}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo"], "n": 430, "t": 63.72}
+{"k": "action", "id": "record.captureMidi", "n": 431, "t": 63.82}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.222, "y": 0.275}, "n": 432, "t": 63.91}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo"], "n": 433, "t": 64.3}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo", "edit.undo"], "n": 434, "t": 64.41}
+{"k": "action", "id": "transport.record", "n": 435, "t": 64.51}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.776, "y": 0.553}, "n": 436, "t": 64.67}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo"], "n": 437, "t": 64.76}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.redo", "edit.undo"], "n": 438, "t": 64.86}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.614, "y": 0.036}, "n": 439, "t": 64.97}
+{"k": "show", "panel": "pianoRoll", "n": 440, "t": 65.07}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.547, "y": 0.369}, "n": 441, "t": 65.19}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo"], "n": 442, "t": 65.28}
+{"k": "layout", "style": "clipLaunch", "n": 443, "t": 65.61}
+{"k": "show", "panel": "mixer", "n": 444, "t": 65.74}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.154, "y": 0.39}, "n": 445, "t": 65.87}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.stop", "dx": 36, "dy": 29, "mods": ["shift"], "n": 446, "t": 65.96}
+{"k": "action", "id": "automation.lastTweaked", "n": 447, "t": 66.4}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 448, "t": 66.49}
+{"k": "action", "id": "browser.collection7", "n": 449, "t": 66.57}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.956, "y": 0.456}, "n": 450, "t": 66.66}
+{"k": "action", "id": "playlist.pointerClick", "n": 451, "t": 66.76}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": true, "at": {"x": 0.881, "y": 0.711}, "n": 452, "t": 66.85}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.431, "y": 0.3}, "n": 453, "t": 67.21}
+{"k": "api_click", "target": "toolbar.link", "right": true, "double": false, "at": {"x": 0.04, "y": 0.177}, "n": 454, "t": 67.31}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.802, "y": 0.836}, "n": 455, "t": 67.72}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.233, "y": 0.597}, "n": 456, "t": 67.81}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 457, "t": 68.25}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.133, "y": 0.958}, "n": 458, "t": 68.35}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.228, "y": 0.39}, "n": 459, "t": 68.45}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo", "edit.undo"], "n": 460, "t": 68.55}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.426, "y": 0.746}, "n": 461, "t": 68.66}
+{"k": "action", "id": "playlist.unlockAllFromContent", "n": 462, "t": 68.75}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo"], "n": 463, "t": 69.11}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.119, "y": 0.367}, "n": 464, "t": 69.21}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": false, "at": {"x": 0.831, "y": 0.804}, "n": 465, "t": 69.61}
+{"k": "repaint", "n": 466, "t": 70.09}
+{"k": "api_drag", "from": "toolbar.link", "to": "toolbar.link", "dx": 23, "dy": 27, "mods": [], "n": 467, "t": 70.18}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": false, "at": {"x": 0.443, "y": 0.738}, "n": 468, "t": 70.71}
+{"k": "api_drag", "from": "toolbar.play", "to": "toolbar.play", "dx": -2, "dy": -18, "mods": ["alt"], "n": 469, "t": 70.8}
+{"k": "action", "id": "browser.next", "n": 470, "t": 71.25}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.139, "y": 0.153}, "n": 471, "t": 71.34}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.439, "y": 0.053}, "n": 472, "t": 71.5}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.312, "y": 0.329}, "n": 473, "t": 71.99}
+{"k": "repaint", "n": 474, "t": 72.07}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": false, "at": {"x": 0.927, "y": 0.685}, "n": 475, "t": 72.16}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo"], "n": 476, "t": 72.34}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.721, "y": 0.134}, "n": 477, "t": 72.45}
+{"k": "show", "panel": "versions", "n": 478, "t": 72.54}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.622, "y": 0.956}, "n": 479, "t": 72.7}
+{"k": "action", "id": "view.detailClip", "n": 480, "t": 73.2}
+{"k": "action", "id": "edit.undoBackwards", "n": 481, "t": 73.29}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.298, "y": 0.048}, "n": 482, "t": 73.38}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save5.lynx", "n": 483, "t": 73.88}
+{"k": "show", "panel": "pianoRoll", "n": 484, "t": 73.98}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 485, "t": 74.16}
+{"k": "editor", "channel": 9, "n": 486, "t": 74.25}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.record", "dx": 70, "dy": -6, "mods": ["ctrl"], "n": 487, "t": 74.34}
+{"k": "action", "id": "playlist.follow", "n": 488, "t": 74.83}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo"], "n": 489, "t": 74.93}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.364, "y": 0.445}, "n": 490, "t": 75.03}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.776, "y": 0.386}, "n": 491, "t": 75.12}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.502, "y": 0.244}, "n": 492, "t": 75.22}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.129, "y": 0.414}, "n": 493, "t": 75.31}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.723, "y": 0.85}, "n": 494, "t": 75.72}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.688, "y": 0.004}, "n": 495, "t": 76.15}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.298, "y": 0.752}, "n": 496, "t": 76.32}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": true, "at": {"x": 0.839, "y": 0.706}, "n": 497, "t": 76.41}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.321, "y": 0.34}, "n": 498, "t": 77.44}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 499, "t": 77.53}
+{"k": "action", "id": "view.pinPageNext", "n": 500, "t": 77.65}
+{"k": "action", "id": "tracker.addColumn", "n": 501, "t": 77.74}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.039, "y": 0.287}, "n": 502, "t": 77.83}
+{"k": "layout", "style": "simple", "n": 503, "t": 77.92}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.875, "y": 0.99}, "n": 504, "t": 78.18}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 505, "t": 78.26}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.872, "y": 0.615}, "n": 506, "t": 78.36}
+{"k": "editor", "channel": 4, "n": 507, "t": 78.45}
+{"k": "layout", "style": "pattern", "n": 508, "t": 79.21}
+{"k": "layout", "style": "simple", "n": 509, "t": 79.35}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.285, "y": 0.588}, "n": 510, "t": 79.54}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.813, "y": 0.561}, "n": 511, "t": 79.62}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo", "edit.redo"], "n": 512, "t": 79.7}
+{"k": "repaint", "n": 513, "t": 80.22}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": false, "at": {"x": 0.381, "y": 0.481}, "n": 514, "t": 80.32}
+{"k": "action", "id": "view.typingPiano", "n": 515, "t": 80.52}
+{"k": "action", "id": "pattern.rename", "n": 516, "t": 80.61}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": true, "at": {"x": 0.368, "y": 0.427}, "n": 517, "t": 80.78}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save6.lynx", "n": 518, "t": 80.87}
+{"k": "show", "panel": "dock", "n": 519, "t": 80.97}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.624, "y": 0.104}, "n": 520, "t": 81.09}
+{"k": "action", "id": "custom.3", "n": 521, "t": 81.18}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.layoutSwitch", "dx": -13, "dy": -14, "mods": ["ctrl"], "n": 522, "t": 81.27}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.423, "y": 0.915}, "n": 523, "t": 81.71}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.195, "y": 0.196}, "n": 524, "t": 81.8}
+{"k": "repaint", "n": 525, "t": 82.42}
+{"k": "action", "id": "playlist.snapFadeHandles", "n": 526, "t": 82.52}
+{"k": "action", "id": "playlist.arrowUp", "n": 527, "t": 82.73}
+{"k": "action", "id": "record.quickAudio", "n": 528, "t": 82.81}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.991, "y": 0.995}, "n": 529, "t": 82.96}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.501, "y": 0.489}, "n": 530, "t": 83.07}
+{"k": "editor", "channel": 12, "n": 531, "t": 83.15}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": false, "at": {"x": 0.556, "y": 0.846}, "n": 532, "t": 83.24}
+{"k": "show", "panel": "versions", "n": 533, "t": 83.32}
+{"k": "api_drag", "from": "toolbar.play", "to": "browser.search", "dx": 45, "dy": 17, "mods": ["alt"], "n": 534, "t": 83.49}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.512, "y": 0.036}, "n": 535, "t": 83.94}
+{"k": "editor", "channel": 18, "n": 536, "t": 84.49}
+{"k": "action", "id": "rack.follow", "n": 537, "t": 84.58}
+{"k": "escape", "n": 538, "t": 84.68}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.226, "y": 0.369}, "n": 539, "t": 84.77}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.902, "y": 0.002}, "n": 540, "t": 84.87}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": true, "at": {"x": 0.726, "y": 0.403}, "n": 541, "t": 84.96}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.023, "y": 0.416}, "n": 542, "t": 86.11}
+{"k": "show", "panel": "dock", "n": 543, "t": 86.21}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.909, "y": 0.379}, "n": 544, "t": 86.3}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.tempo", "dx": -56, "dy": -29, "mods": ["shift"], "n": 545, "t": 86.39}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.306, "y": 0.678}, "n": 546, "t": 86.83}
+{"k": "api_drag", "from": "browser.tree", "to": "browser.search", "dx": 13, "dy": -7, "mods": ["ctrl"], "n": 547, "t": 86.93}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo"], "n": 548, "t": 87.37}
+{"k": "action", "id": "playlist.tool.lasso", "n": 549, "t": 87.47}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.582, "y": 0.339}, "n": 550, "t": 87.58}
+{"k": "show", "panel": "loops", "n": 551, "t": 87.66}
+{"k": "layout", "style": "clipLaunch", "n": 552, "t": 87.75}
+{"k": "show", "panel": "loops", "n": 553, "t": 87.91}
+{"k": "show", "panel": "mixer", "n": 554, "t": 88.0}
+{"k": "action", "id": "tracker.octaveUp", "n": 555, "t": 88.14}
+{"k": "show", "panel": "playlist", "n": 556, "t": 88.24}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.821, "y": 0.715}, "n": 557, "t": 88.37}
+{"k": "editor", "channel": 17, "n": 558, "t": 88.46}
+{"k": "action", "id": "tools.consolidateSelection", "n": 559, "t": 88.55}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo"], "n": 560, "t": 88.65}
+{"k": "show", "panel": "mixer", "n": 561, "t": 88.75}
+{"k": "show", "panel": "versions", "n": 562, "t": 88.87}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.921, "y": 0.943}, "n": 563, "t": 89.05}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.202, "y": 0.596}, "n": 564, "t": 89.18}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.323, "y": 0.062}, "n": 565, "t": 89.27}
+{"k": "layout", "style": "pattern", "n": 566, "t": 89.37}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save7.lynx", "n": 567, "t": 89.6}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.867, "y": 0.738}, "n": 568, "t": 89.71}
+{"k": "show", "panel": "mixer", "n": 569, "t": 89.8}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.448, "y": 0.814}, "n": 570, "t": 89.93}
+{"k": "editor", "channel": 16, "n": 571, "t": 90.03}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.054, "y": 0.469}, "n": 572, "t": 90.12}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.74, "y": 0.714}, "n": 573, "t": 90.21}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.undo", "edit.undo", "edit.undo"], "n": 574, "t": 90.92}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.layoutSwitch", "dx": -32, "dy": 34, "mods": [], "n": 575, "t": 91.04}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.793, "y": 0.896}, "n": 576, "t": 91.49}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 577, "t": 91.58}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.redo", "edit.undo", "edit.undo", "edit.redo"], "n": 578, "t": 91.67}
+{"k": "show", "panel": "pluginManager", "n": 579, "t": 91.79}
+{"k": "action", "id": "file.recent5", "n": 580, "t": 92.38}
+{"k": "editor", "channel": 2, "n": 581, "t": 92.48}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.298, "y": 0.886}, "n": 582, "t": 92.95}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.676, "y": 0.763}, "n": 583, "t": 93.04}
+{"k": "show", "panel": "dock", "n": 584, "t": 93.13}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.793, "y": 0.273}, "n": 585, "t": 93.22}
+{"k": "editor", "channel": 19, "n": 586, "t": 93.96}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.706, "y": 0.533}, "n": 587, "t": 94.05}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.647, "y": 0.674}, "n": 588, "t": 94.13}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 589, "t": 94.27}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.979, "y": 0.73}, "n": 590, "t": 94.39}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.tempo", "dx": 35, "dy": -5, "mods": ["shift"], "n": 591, "t": 94.5}
+{"k": "repaint", "n": 592, "t": 94.94}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.patternMode", "dx": -57, "dy": 4, "mods": ["shift"], "n": 593, "t": 95.03}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.842, "y": 0.097}, "n": 594, "t": 95.6}
+{"k": "action", "id": "rack.cut", "n": 595, "t": 95.69}
+{"k": "show", "panel": "dock", "n": 596, "t": 95.78}
+{"k": "action", "id": "playlist.mergeSimilarClips", "n": 597, "t": 95.87}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.124, "y": 0.292}, "n": 598, "t": 95.96}
+{"k": "api_drag", "from": "toolbar.record", "to": "toolbar.play", "dx": -9, "dy": 39, "mods": [], "n": 599, "t": 96.61}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 600, "t": 97.05}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.092, "y": 0.968}, "n": 601, "t": 97.15}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.011, "y": 0.833}, "n": 602, "t": 97.23}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.955, "y": 0.983}, "n": 603, "t": 97.32}
+{"k": "action", "id": "playlist.automationFollowsClips", "n": 604, "t": 97.41}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo"], "n": 605, "t": 97.51}
+{"k": "escape", "n": 606, "t": 97.61}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.stop", "dx": 16, "dy": -26, "mods": ["alt"], "n": 607, "t": 97.7}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 608, "t": 98.15}
+{"k": "action", "id": "playlist.expandAllGroups", "n": 609, "t": 98.24}
+{"k": "action", "id": "file.recent5", "n": 610, "t": 98.33}
+{"k": "escape", "n": 611, "t": 98.47}
+{"k": "show", "panel": "browser", "n": 612, "t": 98.56}
+{"k": "repaint", "n": 613, "t": 98.65}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.332, "y": 0.36}, "n": 614, "t": 98.88}
+{"k": "editor", "channel": 15, "n": 615, "t": 98.97}
+{"k": "show", "panel": "mixer", "n": 616, "t": 99.62}
+{"k": "action", "id": "view.lyrics", "n": 617, "t": 99.76}
+{"k": "api_click", "target": "toolbar.patternMode", "right": true, "double": false, "at": {"x": 0.349, "y": 0.108}, "n": 618, "t": 99.85}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.208, "y": 0.373}, "n": 619, "t": 100.0}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save8.lynx", "n": 620, "t": 100.75}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.934, "y": 0.041}, "n": 621, "t": 100.84}
+{"k": "action", "id": "tracker.previousTrack", "n": 622, "t": 101.6}
+{"k": "show", "panel": "channelRack", "n": 623, "t": 101.69}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.376, "y": 0.477}, "n": 624, "t": 101.85}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.redo", "edit.undo"], "n": 625, "t": 101.93}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.804, "y": 0.227}, "n": 626, "t": 102.06}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": true, "at": {"x": 0.157, "y": 0.952}, "n": 627, "t": 102.27}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.709, "y": 0.938}, "n": 628, "t": 102.36}
+{"k": "api_drag", "from": "browser.tree", "to": "toolbar.record", "dx": -3, "dy": 5, "mods": ["alt"], "n": 629, "t": 103.14}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.371, "y": 0.15}, "n": 630, "t": 103.59}
+{"k": "editor", "channel": 11, "n": 631, "t": 103.68}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 632, "t": 103.78}
+{"k": "api_click", "target": "toolbar.patternMode", "right": true, "double": false, "at": {"x": 0.339, "y": 0.67}, "n": 633, "t": 103.88}
+{"k": "editor", "channel": 19, "n": 634, "t": 104.03}
+{"k": "show", "panel": "mixer", "n": 635, "t": 104.13}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.play", "dx": -22, "dy": -6, "mods": [], "n": 636, "t": 104.27}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 637, "t": 104.72}
+{"k": "action", "id": "mixer.rename", "n": 638, "t": 104.83}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.101, "y": 0.124}, "n": 639, "t": 105.05}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.697, "y": 0.839}, "n": 640, "t": 105.14}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.429, "y": 0.875}, "n": 641, "t": 105.22}
+{"k": "action", "id": "record.captureAutomation", "n": 642, "t": 105.31}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.513, "y": 0.071}, "n": 643, "t": 105.41}
+{"k": "show", "panel": "mixer", "n": 644, "t": 105.49}
+{"k": "action", "id": "rack.selectionControls", "n": 645, "t": 105.64}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": false, "at": {"x": 0.345, "y": 0.964}, "n": 646, "t": 105.73}
+{"k": "editor", "channel": 13, "n": 647, "t": 105.83}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.618, "y": 0.284}, "n": 648, "t": 105.92}
+{"k": "layout", "style": "pattern", "n": 649, "t": 106.01}
+{"k": "action", "id": "playlist.purgeUnusedAudio", "n": 650, "t": 106.11}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.821, "y": 0.669}, "n": 651, "t": 106.21}
+{"k": "layout", "style": "pattern", "n": 652, "t": 106.3}
+{"k": "show", "panel": "dock", "n": 653, "t": 106.39}
+{"k": "layout", "style": "clipLaunch", "n": 654, "t": 106.48}
+{"k": "action", "id": "rack.shiftDragSelection", "n": 655, "t": 106.66}
+{"k": "show", "panel": "versions", "n": 656, "t": 106.75}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.redo"], "n": 657, "t": 106.96}
+{"k": "action", "id": "tracker.transposeOctaveUp", "n": 658, "t": 107.06}
+{"k": "show", "panel": "browser", "n": 659, "t": 107.16}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": false, "at": {"x": 0.81, "y": 0.837}, "n": 660, "t": 107.25}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": true, "at": {"x": 0.196, "y": 0.572}, "n": 661, "t": 108.09}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.894, "y": 0.746}, "n": 662, "t": 109.79}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.redo"], "n": 663, "t": 109.89}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": false, "at": {"x": 0.731, "y": 0.319}, "n": 664, "t": 109.99}
+{"k": "repaint", "n": 665, "t": 110.08}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo"], "n": 666, "t": 110.17}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": false, "at": {"x": 0.243, "y": 0.27}, "n": 667, "t": 110.42}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.925, "y": 0.538}, "n": 668, "t": 110.52}
+{"k": "show", "panel": "pluginManager", "n": 669, "t": 110.76}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.605, "y": 0.17}, "n": 670, "t": 111.54}
+{"k": "repaint", "n": 671, "t": 111.62}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.709, "y": 0.674}, "n": 672, "t": 111.74}
+{"k": "repaint", "n": 673, "t": 111.99}
+{"k": "action", "id": "panel.quickAdd", "n": 674, "t": 112.07}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.777, "y": 0.831}, "n": 675, "t": 113.0}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": true, "at": {"x": 0.296, "y": 0.204}, "n": 676, "t": 113.09}
+{"k": "action", "id": "playlist.delete", "n": 677, "t": 113.18}
+{"k": "show", "panel": "playlist", "n": 678, "t": 113.27}
+{"k": "action", "id": "custom.7", "n": 679, "t": 113.42}
+{"k": "api_drag", "from": "toolbar.record", "to": "browser.tree", "dx": 9, "dy": -4, "mods": ["ctrl"], "n": 680, "t": 113.53}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo", "edit.redo"], "n": 681, "t": 113.97}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 682, "t": 114.1}
+{"k": "api_drag", "from": "toolbar.key", "to": "toolbar.key", "dx": 31, "dy": 33, "mods": ["alt"], "n": 683, "t": 114.18}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.017, "y": 0.438}, "n": 684, "t": 114.62}
+{"k": "api_click", "target": "toolbar.link", "right": true, "double": false, "at": {"x": 0.532, "y": 0.576}, "n": 685, "t": 114.72}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo"], "n": 686, "t": 116.43}
+{"k": "show", "panel": "loops", "n": 687, "t": 116.53}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.31, "y": 0.316}, "n": 688, "t": 116.62}
+{"k": "action", "id": "playlist.automationFollowsClips", "n": 689, "t": 116.71}
+{"k": "layout", "style": "pattern", "n": 690, "t": 117.67}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.016, "y": 0.746}, "n": 691, "t": 118.04}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo"], "n": 692, "t": 118.12}
+{"k": "action", "id": "playlist.purgeUnusedAudio", "n": 693, "t": 118.21}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.573, "y": 0.269}, "n": 694, "t": 118.29}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.079, "y": 0.473}, "n": 695, "t": 118.39}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.51, "y": 0.94}, "n": 696, "t": 118.47}
+{"k": "show", "panel": "pianoRoll", "n": 697, "t": 118.56}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 698, "t": 118.73}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.025, "y": 0.721}, "n": 699, "t": 118.85}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": true, "at": {"x": 0.446, "y": 0.388}, "n": 700, "t": 119.86}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.196, "y": 0.371}, "n": 701, "t": 119.95}
+{"k": "api_drag", "from": "browser.tree", "to": "toolbar.patternMode", "dx": 40, "dy": -5, "mods": ["shift"], "n": 702, "t": 120.04}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.821, "y": 0.599}, "n": 703, "t": 120.58}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.772, "y": 0.148}, "n": 704, "t": 120.67}
+{"k": "show", "panel": "pluginManager", "n": 705, "t": 120.75}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.721, "y": 0.477}, "n": 706, "t": 121.53}
+{"k": "show", "panel": "pluginManager", "n": 707, "t": 121.63}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.record", "dx": 0, "dy": 16, "mods": ["shift"], "n": 708, "t": 122.41}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": true, "at": {"x": 0.258, "y": 0.593}, "n": 709, "t": 122.92}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.841, "y": 0.723}, "n": 710, "t": 123.0}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.082, "y": 0.564}, "n": 711, "t": 124.15}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.242, "y": 0.775}, "n": 712, "t": 124.24}
+{"k": "action", "id": "panel.channelRack", "n": 713, "t": 124.33}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.292, "y": 0.69}, "n": 714, "t": 124.49}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.564, "y": 0.52}, "n": 715, "t": 124.66}
+{"k": "action", "id": "tracker.transposeOctaveDown", "n": 716, "t": 124.75}
+{"k": "show", "panel": "pluginManager", "n": 717, "t": 124.83}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.393, "y": 0.625}, "n": 718, "t": 125.7}
+{"k": "show", "panel": "browser", "n": 719, "t": 125.78}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.redo", "edit.redo"], "n": 720, "t": 125.88}
+{"k": "escape", "n": 721, "t": 126.0}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.songMode", "dx": -50, "dy": -14, "mods": ["shift"], "n": 722, "t": 126.08}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 723, "t": 126.53}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.351, "y": 0.16}, "n": 724, "t": 126.62}
+{"k": "escape", "n": 725, "t": 126.86}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.839, "y": 0.666}, "n": 726, "t": 126.95}
+{"k": "action", "id": "pattern.previous", "n": 727, "t": 127.04}
+{"k": "escape", "n": 728, "t": 127.14}
+{"k": "editor", "channel": 4, "n": 729, "t": 127.23}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": false, "at": {"x": 0.301, "y": 0.478}, "n": 730, "t": 127.88}
+{"k": "action", "id": "playlist.reverseClips", "n": 731, "t": 128.83}
+{"k": "action", "id": "tracker.interpolate", "n": 732, "t": 128.92}
+{"k": "api_click", "target": "toolbar.patternMode", "right": true, "double": false, "at": {"x": 0.107, "y": 0.337}, "n": 733, "t": 129.01}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.141, "y": 0.317}, "n": 734, "t": 129.18}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.256, "y": 0.731}, "n": 735, "t": 129.26}
+{"k": "show", "panel": "pianoRoll", "n": 736, "t": 129.35}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": true, "at": {"x": 0.169, "y": 0.837}, "n": 737, "t": 129.51}
+{"k": "editor", "channel": 0, "n": 738, "t": 129.6}
+{"k": "layout", "style": "pattern", "n": 739, "t": 130.27}
+{"k": "show", "panel": "dock", "n": 740, "t": 130.38}
+{"k": "show", "panel": "pluginManager", "n": 741, "t": 130.46}
+{"k": "editor", "channel": 17, "n": 742, "t": 131.28}
+{"k": "editor", "channel": 19, "n": 743, "t": 131.39}
+{"k": "layout", "style": "clipLaunch", "n": 744, "t": 131.48}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.117, "y": 0.068}, "n": 745, "t": 131.73}
+{"k": "editor", "channel": 12, "n": 746, "t": 131.82}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.052, "y": 0.149}, "n": 747, "t": 132.7}
+{"k": "layout", "style": "clipLaunch", "n": 748, "t": 132.79}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": false, "at": {"x": 0.085, "y": 0.625}, "n": 749, "t": 132.89}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.608, "y": 0.93}, "n": 750, "t": 132.99}
+{"k": "action", "id": "transport.nextMarker", "n": 751, "t": 133.08}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.782, "y": 0.18}, "n": 752, "t": 133.95}
+{"k": "editor", "channel": 5, "n": 753, "t": 134.92}
+{"k": "show", "panel": "playlist", "n": 754, "t": 135.0}
+{"k": "show", "panel": "dock", "n": 755, "t": 135.15}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save9.lynx", "n": 756, "t": 135.24}
+{"k": "action", "id": "playlist.delete", "n": 757, "t": 135.35}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.438, "y": 0.503}, "n": 758, "t": 135.59}
+{"k": "editor", "channel": 15, "n": 759, "t": 135.84}
+{"k": "api_drag", "from": "toolbar.record", "to": "toolbar.layoutSwitch", "dx": -9, "dy": -14, "mods": ["shift"], "n": 760, "t": 135.94}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.925, "y": 0.236}, "n": 761, "t": 136.38}
+{"k": "action", "id": "mixer.unmuteAll", "n": 762, "t": 137.39}
+{"k": "layout", "style": "pattern", "n": 763, "t": 137.47}
+{"k": "action", "id": "tracker.deleteRow", "n": 764, "t": 137.82}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.425, "y": 0.964}, "n": 765, "t": 137.92}
+{"k": "repaint", "n": 766, "t": 138.0}
+{"k": "action", "id": "edit.redo", "n": 767, "t": 138.1}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.63, "y": 0.612}, "n": 768, "t": 138.35}
+{"k": "action", "id": "pattern.nextEmpty", "n": 769, "t": 138.45}
+{"k": "api_drag", "from": "toolbar.songMode", "to": "toolbar.tempo", "dx": -33, "dy": 31, "mods": [], "n": 770, "t": 138.71}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.263, "y": 0.462}, "n": 771, "t": 139.15}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.192, "y": 0.078}, "n": 772, "t": 140.15}
+{"k": "show", "panel": "loops", "n": 773, "t": 140.24}
+{"k": "show", "panel": "pluginManager", "n": 774, "t": 140.34}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.754, "y": 0.614}, "n": 775, "t": 141.23}
+{"k": "action", "id": "edit.redo", "n": 776, "t": 141.31}
+{"k": "layout", "style": "simple", "n": 777, "t": 142.28}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.136, "y": 0.175}, "n": 778, "t": 142.55}
+{"k": "action", "id": "rack.mixerSelectors", "n": 779, "t": 143.6}
+{"k": "api_click", "target": "simple.finish", "right": false, "double": true, "at": {"x": 0.264, "y": 0.891}, "n": 780, "t": 143.7}
+{"k": "show", "panel": "pianoRoll", "n": 781, "t": 143.79}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.238, "y": 0.281}, "n": 782, "t": 143.97}
+{"k": "show", "panel": "versions", "n": 783, "t": 144.23}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.97, "y": 0.614}, "n": 784, "t": 144.51}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.38, "y": 0.344}, "n": 785, "t": 144.6}
+{"k": "api_drag", "from": "simple.finish", "to": "browser.tree", "dx": 38, "dy": -3, "mods": [], "n": 786, "t": 144.86}
+{"k": "editor", "channel": 0, "n": 787, "t": 145.3}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": true, "at": {"x": 0.95, "y": 0.344}, "n": 788, "t": 146.03}
+{"k": "layout", "style": "simple", "n": 789, "t": 146.12}
+{"k": "editor", "channel": 9, "n": 790, "t": 146.23}
+{"k": "action", "id": "tracker.paste", "n": 791, "t": 146.31}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.983, "y": 0.226}, "n": 792, "t": 146.42}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": true, "at": {"x": 0.915, "y": 0.881}, "n": 793, "t": 146.5}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.508, "y": 0.721}, "n": 794, "t": 148.59}
+{"k": "api_drag", "from": "browser.tree", "to": "simple.finish", "dx": -68, "dy": 12, "mods": ["ctrl"], "n": 795, "t": 148.68}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.981, "y": 0.988}, "n": 796, "t": 150.17}
+{"k": "editor", "channel": 3, "n": 797, "t": 150.27}
+{"k": "show", "panel": "browser", "n": 798, "t": 152.1}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.redo", "edit.undo"], "n": 799, "t": 152.18}
+{"k": "editor", "channel": 17, "n": 800, "t": 152.3}
+{"k": "action", "id": "view.projectInfo", "n": 801, "t": 152.39}
+{"k": "action", "id": "playlist.tool.brush", "n": 802, "t": 153.59}
+{"k": "action", "id": "playlist.deselect", "n": 803, "t": 153.71}
+{"k": "layout", "style": "pattern", "n": 804, "t": 153.81}
+{"k": "escape", "n": 805, "t": 154.0}
+{"k": "editor", "channel": 1, "n": 806, "t": 154.09}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.758, "y": 0.444}, "n": 807, "t": 154.85}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo"], "n": 808, "t": 154.93}
+{"k": "api_drag", "from": "toolbar.stop", "to": "toolbar.patternMode", "dx": -13, "dy": -1, "mods": [], "n": 809, "t": 156.07}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.766, "y": 0.447}, "n": 810, "t": 156.53}
+{"k": "action", "id": "playlist.copy", "n": 811, "t": 156.61}
+{"k": "action", "id": "mixer.deleteEffect", "n": 812, "t": 156.69}
+{"k": "action", "id": "layout.trackOnly", "n": 813, "t": 156.78}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.27, "y": 0.48}, "n": 814, "t": 156.88}
+{"k": "escape", "n": 815, "t": 158.0}
+{"k": "action", "id": "view.projectPicker", "n": 816, "t": 158.09}
+{"k": "editor", "channel": 7, "n": 817, "t": 158.8}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save10.lynx", "n": 818, "t": 158.9}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.646, "y": 0.02}, "n": 819, "t": 159.3}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 820, "t": 159.39}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.486, "y": 0.747}, "n": 821, "t": 159.48}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.585, "y": 0.83}, "n": 822, "t": 159.57}
+{"k": "editor", "channel": 2, "n": 823, "t": 159.66}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.599, "y": 0.621}, "n": 824, "t": 160.58}
+{"k": "action", "id": "playlist.selectAll", "n": 825, "t": 160.78}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.808, "y": 0.851}, "n": 826, "t": 160.87}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo"], "n": 827, "t": 160.95}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 828, "t": 161.05}
+{"k": "action", "id": "playlist.zoomOut", "n": 829, "t": 161.15}
+{"k": "action", "id": "tools.consolidateSelectionSongStart", "n": 830, "t": 161.23}
+{"k": "repaint", "n": 831, "t": 161.32}
+{"k": "action", "id": "browser.collection4", "n": 832, "t": 161.45}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo"], "n": 833, "t": 161.81}
+{"k": "action", "id": "file.saveNewVersion", "n": 834, "t": 161.91}
+{"k": "layout", "style": "simple", "n": 835, "t": 162.0}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.411, "y": 0.62}, "n": 836, "t": 162.68}
+{"k": "action", "id": "playlist.perfTrackProgress", "n": 837, "t": 162.76}
+{"k": "show", "panel": "dock", "n": 838, "t": 162.84}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save11.lynx", "n": 839, "t": 162.93}
+{"k": "action", "id": "playlist.cutTime", "n": 840, "t": 163.18}
+{"k": "action", "id": "playlist.arrowDown", "n": 841, "t": 163.28}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.282, "y": 0.474}, "n": 842, "t": 163.36}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.992, "y": 0.042}, "n": 843, "t": 163.44}
+{"k": "action", "id": "mixer.moveRight", "n": 844, "t": 163.61}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.849, "y": 0.308}, "n": 845, "t": 163.7}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 846, "t": 163.79}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": true, "at": {"x": 0.756, "y": 0.145}, "n": 847, "t": 163.94}
+{"k": "action", "id": "playlist.pitchClipsUpIncremental", "n": 848, "t": 164.36}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.362, "y": 0.388}, "n": 849, "t": 164.45}
+{"k": "show", "panel": "dock", "n": 850, "t": 164.55}
+{"k": "escape", "n": 851, "t": 164.63}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.024, "y": 0.321}, "n": 852, "t": 164.73}
+{"k": "layout", "style": "simple", "n": 853, "t": 164.81}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.273, "y": 0.775}, "n": 854, "t": 164.91}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo", "edit.undo", "edit.redo", "edit.undo"], "n": 855, "t": 164.99}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save12.lynx", "n": 856, "t": 165.11}
+{"k": "layout", "style": "pattern", "n": 857, "t": 165.33}
+{"k": "api_drag", "from": "toolbar.stop", "to": "toolbar.songMode", "dx": -38, "dy": 38, "mods": [], "n": 858, "t": 165.74}
+{"k": "editor", "channel": 9, "n": 859, "t": 166.18}
+{"k": "show", "panel": "playlist", "n": 860, "t": 166.28}
+{"k": "action", "id": "playlist.muteTracks", "n": 861, "t": 166.68}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.051, "y": 0.981}, "n": 862, "t": 166.77}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.848, "y": 0.665}, "n": 863, "t": 166.87}
+{"k": "action", "id": "tracker.clear", "n": 864, "t": 167.02}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.345, "y": 0.328}, "n": 865, "t": 167.11}
+{"k": "editor", "channel": 8, "n": 866, "t": 167.19}
+{"k": "show", "panel": "mixer", "n": 867, "t": 167.28}
+{"k": "repaint", "n": 868, "t": 167.66}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 869, "t": 167.75}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.961, "y": 0.461}, "n": 870, "t": 168.16}
+{"k": "show", "panel": "dock", "n": 871, "t": 168.37}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.redo", "edit.undo", "edit.undo"], "n": 872, "t": 168.45}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save13.lynx", "n": 873, "t": 168.56}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 874, "t": 168.65}
+{"k": "escape", "n": 875, "t": 168.76}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo"], "n": 876, "t": 168.84}
+{"k": "layout", "style": "pattern", "n": 877, "t": 168.95}
+{"k": "escape", "n": 878, "t": 169.04}
+{"k": "editor", "channel": 16, "n": 879, "t": 169.12}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.581, "y": 0.53}, "n": 880, "t": 169.22}
+{"k": "action", "id": "tracker.transposeOctaveDown", "n": 881, "t": 169.3}
+{"k": "show", "panel": "loops", "n": 882, "t": 169.39}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.138, "y": 0.607}, "n": 883, "t": 169.47}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.443, "y": 0.302}, "n": 884, "t": 169.57}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 885, "t": 169.65}
+{"k": "action", "id": "playlist.selectedClipsToLanes", "n": 886, "t": 169.74}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.record", "dx": 67, "dy": -31, "mods": ["shift"], "n": 887, "t": 169.83}
+{"k": "show", "panel": "browser", "n": 888, "t": 170.27}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.73, "y": 0.443}, "n": 889, "t": 170.36}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.615, "y": 0.829}, "n": 890, "t": 170.44}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.redo", "edit.redo", "edit.undo", "edit.undo"], "n": 891, "t": 170.52}
+{"k": "escape", "n": 892, "t": 170.62}
+{"k": "editor", "channel": 16, "n": 893, "t": 170.71}
+{"k": "show", "panel": "playlist", "n": 894, "t": 170.79}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 895, "t": 170.98}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.redo"], "n": 896, "t": 171.06}
+{"k": "show", "panel": "pianoRoll", "n": 897, "t": 171.16}
+{"k": "layout", "style": "clipLaunch", "n": 898, "t": 171.35}
+{"k": "action", "id": "playlist.magicLasso", "n": 899, "t": 171.57}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.866, "y": 0.859}, "n": 900, "t": 171.68}
+{"k": "show", "panel": "loops", "n": 901, "t": 171.76}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.513, "y": 0.086}, "n": 902, "t": 171.84}
+{"k": "action", "id": "mixer.changeIcon", "n": 903, "t": 172.04}
+{"k": "api_drag", "from": "toolbar.cpu", "to": "toolbar.link", "dx": -52, "dy": -36, "mods": ["ctrl"], "n": 904, "t": 172.33}
+{"k": "api_click", "target": "toolbar.link", "right": false, "double": true, "at": {"x": 0.824, "y": 0.053}, "n": 905, "t": 172.76}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.361, "y": 0.895}, "n": 906, "t": 175.36}
+{"k": "action", "id": "playlist.soloTrack", "n": 907, "t": 176.81}
+{"k": "show", "panel": "loops", "n": 908, "t": 176.89}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 909, "t": 176.98}
+{"k": "action", "id": "rack.clone", "n": 910, "t": 177.07}
+{"k": "action", "id": "rack.filterPrevious", "n": 911, "t": 177.15}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 912, "t": 177.25}
+{"k": "action", "id": "playlist.tool.listen", "n": 913, "t": 177.33}
+{"k": "action", "id": "pattern.insert", "n": 914, "t": 177.42}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.401, "y": 0.102}, "n": 915, "t": 177.53}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.557, "y": 0.095}, "n": 916, "t": 177.61}
+{"k": "api_click", "target": "toolbar.link", "right": true, "double": false, "at": {"x": 0.378, "y": 0.288}, "n": 917, "t": 177.7}
+{"k": "editor", "channel": 10, "n": 918, "t": 179.2}
+{"k": "editor", "channel": 12, "n": 919, "t": 179.3}
+{"k": "api_click", "target": "toolbar.cpu", "right": true, "double": false, "at": {"x": 0.46, "y": 0.789}, "n": 920, "t": 179.39}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.616, "y": 0.793}, "n": 921, "t": 180.9}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.354, "y": 0.216}, "n": 922, "t": 180.99}
+{"k": "layout", "style": "pattern", "n": 923, "t": 181.33}
+{"k": "api_drag", "from": "browser.tree", "to": "toolbar.tempo", "dx": 27, "dy": -5, "mods": ["alt"], "n": 924, "t": 181.59}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save14.lynx", "n": 925, "t": 182.03}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "toolbar.layoutSwitch", "dx": 31, "dy": -23, "mods": [], "n": 926, "t": 182.12}
+{"k": "api_drag", "from": "toolbar.songMode", "to": "toolbar.stop", "dx": -8, "dy": -29, "mods": [], "n": 927, "t": 182.56}
+{"k": "action", "id": "playlist.pitchClipsDown", "n": 928, "t": 183.0}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 929, "t": 183.08}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.428, "y": 0.173}, "n": 930, "t": 183.17}
+{"k": "editor", "channel": 11, "n": 931, "t": 183.27}
+{"k": "editor", "channel": 14, "n": 932, "t": 183.35}
+{"k": "editor", "channel": 3, "n": 933, "t": 183.44}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.488, "y": 0.646}, "n": 934, "t": 184.5}
+{"k": "editor", "channel": 2, "n": 935, "t": 186.13}
+{"k": "action", "id": "record.captureMidi", "n": 936, "t": 187.19}
+{"k": "action", "id": "panel.mixer", "n": 937, "t": 187.27}
+{"k": "api_click", "target": "toolbar.tempo", "right": true, "double": false, "at": {"x": 0.711, "y": 0.829}, "n": 938, "t": 187.48}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.395, "y": 0.698}, "n": 939, "t": 189.22}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.432, "y": 0.671}, "n": 940, "t": 189.31}
+{"k": "repaint", "n": 941, "t": 189.39}
+{"k": "action", "id": "playlist.splitAtPlayhead", "n": 942, "t": 189.58}
+{"k": "action", "id": "playlist.blocksToClips", "n": 943, "t": 189.97}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.211, "y": 0.349}, "n": 944, "t": 190.07}
+{"k": "action", "id": "pattern.clone", "n": 945, "t": 190.16}
+{"k": "action", "id": "playlist.automationLanes", "n": 946, "t": 190.25}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save15.lynx", "n": 947, "t": 190.33}
+{"k": "api_drag", "from": "toolbar.play", "to": "toolbar.layoutSwitch", "dx": -44, "dy": -39, "mods": ["alt"], "n": 948, "t": 190.45}
+{"k": "action", "id": "rack.restretchAll", "n": 949, "t": 191.14}
+{"k": "show", "panel": "versions", "n": 950, "t": 191.23}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.025, "y": 0.592}, "n": 951, "t": 191.61}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": true, "at": {"x": 0.468, "y": 0.178}, "n": 952, "t": 191.82}
+{"k": "action", "id": "playlist.arrowDown", "n": 953, "t": 192.3}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.715, "y": 0.483}, "n": 954, "t": 192.39}
+{"k": "layout", "style": "pattern", "n": 955, "t": 192.48}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.48, "y": 0.803}, "n": 956, "t": 192.57}
+{"k": "escape", "n": 957, "t": 192.66}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.329, "y": 0.831}, "n": 958, "t": 192.75}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.28, "y": 0.549}, "n": 959, "t": 192.85}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.145, "y": 0.847}, "n": 960, "t": 194.29}
+{"k": "action", "id": "file.exportMaster", "n": 961, "t": 194.38}
+{"k": "show", "panel": "versions", "n": 962, "t": 195.04}
+{"k": "action", "id": "playlist.pointerClick", "n": 963, "t": 195.4}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.543, "y": 0.916}, "n": 964, "t": 195.49}
+{"k": "action", "id": "panel.channelRack", "n": 965, "t": 195.58}
+{"k": "editor", "channel": 10, "n": 966, "t": 196.11}
+{"k": "show", "panel": "mixer", "n": 967, "t": 196.2}
+{"k": "action", "id": "playlist.tool.listen", "n": 968, "t": 196.4}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo"], "n": 969, "t": 196.49}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.251, "y": 0.487}, "n": 970, "t": 196.61}
+{"k": "show", "panel": "channelRack", "n": 971, "t": 196.7}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.351, "y": 0.284}, "n": 972, "t": 196.9}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 973, "t": 196.98}
+{"k": "editor", "channel": 4, "n": 974, "t": 197.08}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": true, "at": {"x": 0.488, "y": 0.29}, "n": 975, "t": 198.07}
+{"k": "show", "panel": "versions", "n": 976, "t": 198.16}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.036, "y": 0.557}, "n": 977, "t": 198.5}
+{"k": "action", "id": "playlist.mergeSimilarClips", "n": 978, "t": 198.71}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.5, "y": 0.179}, "n": 979, "t": 198.85}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 980, "t": 198.94}
+{"k": "action", "id": "view.closePluginWindows", "n": 981, "t": 199.04}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.645, "y": 0.453}, "n": 982, "t": 199.14}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.85, "y": 0.2}, "n": 983, "t": 199.22}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.057, "y": 0.036}, "n": 984, "t": 200.54}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.06, "y": 0.561}, "n": 985, "t": 200.63}
+{"k": "action", "id": "view.tracker", "n": 986, "t": 202.08}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": true, "at": {"x": 0.937, "y": 0.742}, "n": 987, "t": 203.23}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": true, "at": {"x": 0.93, "y": 0.336}, "n": 988, "t": 203.99}
+{"k": "escape", "n": 989, "t": 206.97}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.393, "y": 0.979}, "n": 990, "t": 207.08}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.803, "y": 0.783}, "n": 991, "t": 207.16}
+{"k": "repaint", "n": 992, "t": 207.24}
+{"k": "action", "id": "playlist.clipGainReset", "n": 993, "t": 207.33}
+{"k": "action", "id": "playlist.perfClipProgress", "n": 994, "t": 207.66}
+{"k": "action", "id": "panel.mixer", "n": 995, "t": 207.75}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.423, "y": 0.438}, "n": 996, "t": 207.97}
+{"k": "api_click", "target": "toolbar.play", "right": true, "double": false, "at": {"x": 0.958, "y": 0.045}, "n": 997, "t": 208.07}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.039, "y": 0.587}, "n": 998, "t": 208.16}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.999, "y": 0.68}, "n": 999, "t": 209.78}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.46, "y": 0.24}, "n": 1000, "t": 209.87}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.551, "y": 0.277}, "n": 1001, "t": 209.95}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.909, "y": 0.921}, "n": 1002, "t": 211.54}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.stop", "dx": 53, "dy": -12, "mods": [], "n": 1003, "t": 213.15}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.241, "y": 0.095}, "n": 1004, "t": 213.58}
+{"k": "show", "panel": "pluginManager", "n": 1005, "t": 213.67}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.533, "y": 0.06}, "n": 1006, "t": 215.2}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 1007, "t": 215.29}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": false, "at": {"x": 0.885, "y": 0.653}, "n": 1008, "t": 215.38}
+{"k": "action", "id": "playlist.splitAtPlayhead", "n": 1009, "t": 217.1}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.505, "y": 0.099}, "n": 1010, "t": 217.2}
+{"k": "show", "panel": "mixer", "n": 1011, "t": 217.29}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.295, "y": 0.718}, "n": 1012, "t": 217.61}
+{"k": "action", "id": "rack.copy", "n": 1013, "t": 217.69}
+{"k": "show", "panel": "channelRack", "n": 1014, "t": 217.78}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.054, "y": 0.799}, "n": 1015, "t": 218.02}
+{"k": "show", "panel": "dock", "n": 1016, "t": 218.1}
+{"k": "show", "panel": "pluginManager", "n": 1017, "t": 218.3}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.166, "y": 0.961}, "n": 1018, "t": 219.68}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": true, "at": {"x": 0.555, "y": 0.912}, "n": 1019, "t": 219.85}
+{"k": "show", "panel": "playlist", "n": 1020, "t": 221.5}
+{"k": "show", "panel": "mixer", "n": 1021, "t": 221.73}
+{"k": "action", "id": "view.commandPalette", "n": 1022, "t": 221.97}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 1023, "t": 222.07}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.556, "y": 0.853}, "n": 1024, "t": 222.29}
+{"k": "editor", "channel": 15, "n": 1025, "t": 222.38}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.905, "y": 0.124}, "n": 1026, "t": 222.47}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.9, "y": 0.075}, "n": 1027, "t": 222.56}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo"], "n": 1028, "t": 222.65}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.284, "y": 0.866}, "n": 1029, "t": 222.87}
+{"k": "action", "id": "mixer.inputMonitoring", "n": 1030, "t": 222.96}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.undo"], "n": 1031, "t": 223.06}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.redo"], "n": 1032, "t": 223.15}
+{"k": "api_click", "target": "toolbar.record", "right": false, "double": false, "at": {"x": 0.755, "y": 0.948}, "n": 1033, "t": 223.26}
+{"k": "action", "id": "file.recent3", "n": 1034, "t": 223.34}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.221, "y": 0.27}, "n": 1035, "t": 223.75}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.599, "y": 0.223}, "n": 1036, "t": 223.83}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.838, "y": 0.828}, "n": 1037, "t": 225.57}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.291, "y": 0.689}, "n": 1038, "t": 225.67}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.429, "y": 0.267}, "n": 1039, "t": 227.45}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.994, "y": 0.523}, "n": 1040, "t": 227.54}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": true, "at": {"x": 0.103, "y": 0.953}, "n": 1041, "t": 227.64}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.834, "y": 0.36}, "n": 1042, "t": 227.73}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.redo", "edit.undo", "edit.undo"], "n": 1043, "t": 229.63}
+{"k": "action", "id": "layout.trackOnly", "n": 1044, "t": 229.77}
+{"k": "show", "panel": "mixer", "n": 1045, "t": 229.85}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.9, "y": 0.449}, "n": 1046, "t": 230.1}
+{"k": "show", "panel": "dock", "n": 1047, "t": 230.19}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 1048, "t": 230.28}
+{"k": "layout", "style": "pattern", "n": 1049, "t": 230.38}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.569, "y": 0.255}, "n": 1050, "t": 230.5}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.undo"], "n": 1051, "t": 230.58}
+{"k": "editor", "channel": 13, "n": 1052, "t": 232.44}
+{"k": "action", "id": "file.export", "n": 1053, "t": 232.52}
+{"k": "api_click", "target": "palette", "right": false, "double": false, "at": {"x": 0.528, "y": 0.629}, "n": 1054, "t": 233.31}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.729, "y": 0.59}, "n": 1055, "t": 233.4}
+{"k": "show", "panel": "pluginManager", "n": 1056, "t": 233.58}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo", "edit.undo"], "n": 1057, "t": 236.99}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.redo", "edit.redo", "edit.undo"], "n": 1058, "t": 237.22}
+{"k": "show", "panel": "pluginManager", "n": 1059, "t": 237.33}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.931, "y": 0.201}, "n": 1060, "t": 239.12}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.928, "y": 0.929}, "n": 1061, "t": 239.37}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.undo"], "n": 1062, "t": 239.46}
+{"k": "action", "id": "custom.8", "n": 1063, "t": 239.56}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save16.lynx", "n": 1064, "t": 239.65}
+{"k": "action", "id": "playlist.tool.lasso", "n": 1065, "t": 239.73}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.466, "y": 0.761}, "n": 1066, "t": 239.95}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.961, "y": 0.717}, "n": 1067, "t": 240.04}
+{"k": "api_drag", "from": "toolbar.record", "to": "toolbar.tempo", "dx": -19, "dy": 37, "mods": ["ctrl"], "n": 1068, "t": 242.4}
+{"k": "action", "id": "rack.mute1", "n": 1069, "t": 242.84}
+{"k": "action", "id": "file.export", "n": 1070, "t": 242.93}
+{"k": "action", "id": "playlist.makeUnique", "n": 1071, "t": 243.75}
+{"k": "api_click", "target": "toolbar.stop", "right": true, "double": false, "at": {"x": 0.327, "y": 0.872}, "n": 1072, "t": 243.86}
+{"k": "action", "id": "playlist.deselect", "n": 1073, "t": 245.83}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.879, "y": 0.471}, "n": 1074, "t": 245.93}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.509, "y": 0.347}, "n": 1075, "t": 246.02}
+{"k": "action", "id": "mixer.altSoloSelected", "n": 1076, "t": 246.46}
+{"k": "api_click", "target": "toolbar.record", "right": true, "double": false, "at": {"x": 0.497, "y": 0.211}, "n": 1077, "t": 246.54}
+{"k": "action", "id": "panel.maximisePlaylist", "n": 1078, "t": 248.66}
+{"k": "api_click", "target": "toolbar.songMode", "right": true, "double": false, "at": {"x": 0.539, "y": 0.978}, "n": 1079, "t": 248.92}
+{"k": "action", "id": "playlist.markerAuto", "n": 1080, "t": 249.2}
+{"k": "action", "id": "browser.collection2", "n": 1081, "t": 249.28}
+{"k": "action", "id": "file.recent8", "n": 1082, "t": 249.38}
+{"k": "escape", "n": 1083, "t": 249.65}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.635, "y": 0.207}, "n": 1084, "t": 249.75}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.34, "y": 0.995}, "n": 1085, "t": 249.83}
+{"k": "layout", "style": "pattern", "n": 1086, "t": 249.92}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.644, "y": 0.967}, "n": 1087, "t": 250.02}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.record", "dx": -32, "dy": 28, "mods": ["alt"], "n": 1088, "t": 252.19}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.undo", "edit.undo"], "n": 1089, "t": 252.62}
+{"k": "api_drag", "from": "toolbar.play", "to": "toolbar.tempo", "dx": 11, "dy": -32, "mods": [], "n": 1090, "t": 252.73}
+{"k": "repaint", "n": 1091, "t": 253.18}
+{"k": "show", "panel": "channelRack", "n": 1092, "t": 253.27}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo"], "n": 1093, "t": 253.81}
+{"k": "action", "id": "playlist.tool.mute", "n": 1094, "t": 253.9}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.728, "y": 0.382}, "n": 1095, "t": 253.99}
+{"k": "action", "id": "automation.pan", "n": 1096, "t": 254.46}
+{"k": "editor", "channel": 0, "n": 1097, "t": 255.69}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.496, "y": 0.152}, "n": 1098, "t": 257.12}
+{"k": "layout", "style": "pattern", "n": 1099, "t": 257.2}
+{"k": "show", "panel": "loops", "n": 1100, "t": 257.3}
+{"k": "editor", "channel": 19, "n": 1101, "t": 257.39}
+{"k": "api_click", "target": "toolbar.patternMode", "right": false, "double": false, "at": {"x": 0.977, "y": 0.005}, "n": 1102, "t": 257.48}
+{"k": "action", "id": "record.stepEdit", "n": 1103, "t": 257.58}
+{"k": "editor", "channel": 18, "n": 1104, "t": 257.67}
+{"k": "api_drag", "from": "toolbar.tempo", "to": "toolbar.stop", "dx": -2, "dy": 35, "mods": [], "n": 1105, "t": 257.76}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.027, "y": 0.95}, "n": 1106, "t": 258.2}
+{"k": "action", "id": "playlist.pitchClipsUpIncremental", "n": 1107, "t": 258.29}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 1108, "t": 260.44}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.285, "y": 0.563}, "n": 1109, "t": 260.54}
+{"k": "api_drag", "from": "toolbar.play", "to": "toolbar.patternMode", "dx": -34, "dy": -40, "mods": [], "n": 1110, "t": 260.63}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": true, "at": {"x": 0.776, "y": 0.157}, "n": 1111, "t": 261.07}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.195, "y": 0.519}, "n": 1112, "t": 261.15}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.undo", "edit.undo", "edit.undo"], "n": 1113, "t": 261.25}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.068, "y": 0.29}, "n": 1114, "t": 261.37}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo"], "n": 1115, "t": 261.45}
+{"k": "show", "panel": "versions", "n": 1116, "t": 261.54}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.595, "y": 0.016}, "n": 1117, "t": 262.0}
+{"k": "repaint", "n": 1118, "t": 262.09}
+{"k": "show", "panel": "mixer", "n": 1119, "t": 262.18}
+{"k": "escape", "n": 1120, "t": 262.75}
+{"k": "escape", "n": 1121, "t": 262.84}
+{"k": "api_drag", "from": "toolbar.play", "to": "browser.search", "dx": -78, "dy": -16, "mods": ["alt"], "n": 1122, "t": 262.93}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save17.lynx", "n": 1123, "t": 263.36}
+{"k": "api_click", "target": "toolbar.songMode", "right": false, "double": false, "at": {"x": 0.017, "y": 0.846}, "n": 1124, "t": 263.46}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.511, "y": 0.121}, "n": 1125, "t": 263.69}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.414, "y": 0.849}, "n": 1126, "t": 263.78}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.135, "y": 0.802}, "n": 1127, "t": 266.01}
+{"k": "api_click", "target": "browser.search", "right": true, "double": false, "at": {"x": 0.621, "y": 0.481}, "n": 1128, "t": 266.1}
+{"k": "show", "panel": "playlist", "n": 1129, "t": 268.39}
+{"k": "action", "id": "playlist.zoom3", "n": 1130, "t": 268.66}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.undo", "edit.redo", "edit.undo"], "n": 1131, "t": 268.74}
+{"k": "show", "panel": "channelRack", "n": 1132, "t": 268.86}
+{"k": "action", "id": "playlist.pitchClipsDownIncremental", "n": 1133, "t": 269.14}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.072, "y": 0.597}, "n": 1134, "t": 269.25}
+{"k": "action", "id": "playlist.sliceAtMouse", "n": 1135, "t": 269.33}
+{"k": "api_click", "target": "toolbar.stop", "right": false, "double": false, "at": {"x": 0.006, "y": 0.506}, "n": 1136, "t": 269.42}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.984, "y": 0.412}, "n": 1137, "t": 269.51}
+{"k": "layout", "style": "clipLaunch", "n": 1138, "t": 269.6}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.159, "y": 0.445}, "n": 1139, "t": 269.94}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 1140, "t": 272.27}
+{"k": "show", "panel": "versions", "n": 1141, "t": 272.37}
+{"k": "action", "id": "mixer.deleteEffect", "n": 1142, "t": 272.86}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 1143, "t": 272.95}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.33, "y": 0.685}, "n": 1144, "t": 273.05}
+{"k": "api_click", "target": "toolbar.cpu", "right": false, "double": true, "at": {"x": 0.25, "y": 0.499}, "n": 1145, "t": 273.13}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.redo", "edit.redo", "edit.redo", "edit.undo", "edit.redo"], "n": 1146, "t": 275.06}
+{"k": "action", "id": "playlist.cutTime", "n": 1147, "t": 275.36}
+{"k": "undo_redo", "seq": ["edit.undo"], "n": 1148, "t": 275.44}
+{"k": "action", "id": "playlist.shiftDown", "n": 1149, "t": 275.53}
+{"k": "action", "id": "automation.pan", "n": 1150, "t": 275.62}
+{"k": "api_click", "target": "toolbar.play", "right": false, "double": false, "at": {"x": 0.305, "y": 0.477}, "n": 1151, "t": 276.13}
+{"k": "api_click", "target": "browser.search", "right": false, "double": true, "at": {"x": 0.221, "y": 0.522}, "n": 1152, "t": 276.22}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 1153, "t": 276.31}
+{"k": "api_click", "target": "toolbar.cpu", "right": true, "double": true, "at": {"x": 0.789, "y": 0.835}, "n": 1154, "t": 276.4}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.785, "y": 0.362}, "n": 1155, "t": 281.13}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.743, "y": 0.528}, "n": 1156, "t": 281.22}
+{"k": "api_drag", "from": "toolbar.record", "to": "toolbar.record", "dx": 10, "dy": 6, "mods": ["ctrl"], "n": 1157, "t": 281.72}
+{"k": "show", "panel": "dock", "n": 1158, "t": 282.16}
+{"k": "api_click", "target": "toolbar.key", "right": false, "double": false, "at": {"x": 0.77, "y": 0.483}, "n": 1159, "t": 282.26}
+{"k": "action", "id": "browser.swapPrevious", "n": 1160, "t": 284.75}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": true, "double": false, "at": {"x": 0.025, "y": 0.257}, "n": 1161, "t": 284.84}
+{"k": "api_click", "target": "toolbar.tempo", "right": false, "double": false, "at": {"x": 0.505, "y": 0.567}, "n": 1162, "t": 284.93}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo", "edit.redo", "edit.undo"], "n": 1163, "t": 285.44}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.895, "y": 0.106}, "n": 1164, "t": 285.6}
+{"k": "action", "id": "view.toolbar", "n": 1165, "t": 285.69}
+{"k": "action", "id": "transport.fill", "n": 1166, "t": 286.43}
+{"k": "editor", "channel": 6, "n": 1167, "t": 286.51}
+{"k": "show", "panel": "dock", "n": 1168, "t": 286.6}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "browser.search", "dx": -25, "dy": 28, "mods": ["ctrl"], "n": 1169, "t": 286.69}
+{"k": "action", "id": "playlist.zoom3", "n": 1170, "t": 287.15}
+{"k": "api_drag", "from": "toolbar.layoutSwitch", "to": "browser.tree", "dx": 10, "dy": -39, "mods": ["alt"], "n": 1171, "t": 287.24}
+{"k": "undo_redo", "seq": ["edit.undo", "edit.redo"], "n": 1172, "t": 287.67}
+{"k": "api_click", "target": "browser.search", "right": false, "double": false, "at": {"x": 0.338, "y": 0.076}, "n": 1173, "t": 287.78}
+{"k": "api_drag", "from": "browser.search", "to": "toolbar.layoutSwitch", "dx": -80, "dy": -22, "mods": [], "n": 1174, "t": 287.86}
+{"k": "editor", "channel": 13, "n": 1175, "t": 288.3}
+{"k": "editor", "channel": 3, "n": 1176, "t": 288.39}
+{"k": "action", "id": "playlist.autoCrossfades", "n": 1177, "t": 290.2}
+{"k": "action", "id": "playlist.snapFadeHandles", "n": 1178, "t": 290.3}
+{"k": "show", "panel": "loops", "n": 1179, "t": 290.39}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.721, "y": 0.157}, "n": 1180, "t": 290.51}
+{"k": "undo_redo", "seq": ["edit.redo"], "n": 1181, "t": 290.59}
+{"k": "api_click", "target": "browser.tree", "right": false, "double": false, "at": {"x": 0.199, "y": 0.603}, "n": 1182, "t": 293.05}
+{"k": "api_click", "target": "browser.tree", "right": true, "double": false, "at": {"x": 0.382, "y": 0.203}, "n": 1183, "t": 293.14}
+{"k": "action", "id": "playlist.paste", "n": 1184, "t": 295.69}
+{"k": "action", "id": "panel.quickAdd", "n": 1185, "t": 295.78}
+{"k": "save_reload", "path": "D:\\a\\_temp\\monkey\\clipLaunch\\save18.lynx", "n": 1186, "t": 295.88}
+{"k": "editor", "channel": 3, "n": 1187, "t": 296.21}
+{"k": "editor", "channel": 10, "n": 1188, "t": 298.3}
+{"k": "layout", "style": "clipLaunch", "n": 1189, "t": 298.39}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": true, "at": {"x": 0.884, "y": 0.513}, "n": 1190, "t": 298.51}
+{"k": "undo_redo", "seq": ["edit.redo", "edit.undo", "edit.redo", "edit.undo", "edit.redo"], "n": 1191, "t": 298.59}
+{"k": "action", "id": "browser.collection3", "n": 1192, "t": 298.7}
+{"k": "action", "id": "tracker.copy", "n": 1193, "t": 298.79}
+{"k": "api_click", "target": "toolbar.layoutSwitch", "right": false, "double": false, "at": {"x": 0.461, "y": 0.476}, "n": 1194, "t": 298.88}
+{"k": "action", "id": "playlist.markerSignature", "n": 1195, "t": 298.98}
+{"k": "quit", "n": 1196, "t": 301.76}
