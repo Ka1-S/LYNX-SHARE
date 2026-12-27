@@ -14,6 +14,7 @@ import sys
 HEAD = """# LYNX's own plugins: the controls that change something and don't report it as the last tweaked parameter (round 193d).
 # Measured WITHOUT menus: the sweep closes every popup menu, so a choice that can only be made in one is not in here, neither as
 # silent nor as good. --tweaksrecord193d picks entries in a few menus of several kinds. Pages shown with FL installed: not measured.
+# VFX Sequencer's "?" (a random sequence) is left out.
 """
 
 

@@ -181,7 +181,7 @@
                         auto* c = under (*made.page, at, local); // (looked up each time: an edit may rebuild the page)
                         if (c == nullptr)
                             break;
-                        juce::Random::getSystemRandom().setSeed (193); // (dice buttons, VFX Sequencer's "?": the same pick in every sweep)
+                        juce::Random::getSystemRandom().setSeed (193); // (dice buttons: the same pick in every sweep)
                         made.engine->noteTweaked (nothing);
                         const auto spot = nameAt (*c, local);
                         if (isSwitch)
@@ -214,6 +214,8 @@
                             continue;
                         const auto isSwitch = dynamic_cast<juce::Button*> (c) != nullptr;
                         const auto name = nameAt (*c, local);
+                        if (isSwitch && name == "?" && what.endsWith ("VFX Sequencer"))
+                            continue; // (a random sequence: what is found after it, and "?" itself as a page or a switch, would differ from sweep to sweep)
                         // (a slider, a button or a small component is one control; a drawn page goes by the name under the mouse)
                         const auto single = isSwitch || dynamic_cast<juce::Slider*> (c) != nullptr || c->getWidth() * c->getHeight() < 90 * 90;
                         const auto key = single ? made.page->getLocalArea (c, c->getLocalBounds()).toString() : name.isNotEmpty() ? name : juce::String (x) + "," + juce::String (y);
