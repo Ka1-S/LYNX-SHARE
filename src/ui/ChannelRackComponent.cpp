@@ -1344,6 +1344,23 @@ void ChannelRackComponent::paintKeycap (juce::Graphics& g, juce::Rectangle<int> 
     theme::drawKeycap (g, r, fill, lit);
 }
 
+
+// Round 192f (issue #575, diagnostics only): LYNX_RACK_PLAYHEAD_LOG=<file>: a line for each paint of the rack while a column
+// shows, and for each frame step that moves the column: the time, the step drawn, where the audio is (in steps, with the
+// advance between two audio blocks, as the step is computed) and the rack's step grid on screen (physical pixels), so a
+// check can compare the column on screen, the column painted and the audio position. Off (one flag read) without it.
+namespace rack575log
+{
+static std::FILE* file()
+{
+    static std::FILE* f = [] () -> std::FILE* {
+        const auto path = juce::SystemStats::getEnvironmentVariable ("LYNX_RACK_PLAYHEAD_LOG", {});
+        return path.isEmpty() ? nullptr : std::fopen (path.toRawUTF8(), "w");
+    }();
+    return f;
+}
+} // namespace rack575log
+
 void ChannelRackComponent::paint (juce::Graphics& g)
 {
     const uitrace::Scope trace ("ChannelRackComponent paint", true, g.getClipBounds());
@@ -1363,6 +1380,19 @@ void ChannelRackComponent::paint (juce::Graphics& g)
     const auto& selection = engine.getSelectedChannels();
     const auto palette = theme::currentPalette();
     const auto column = playheadColumn.load (std::memory_order_relaxed) && playheadStep >= 0 && playheadStep < steps;
+    if (auto* log = rack575log::file()) // (round 192f, #575: diagnostics)
+    {
+        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load() + engine.playheadAdvanceTicks(),
+                                                          -1.0, engine.patternPassTicks());
+        const auto scale = juce::Component::getApproximateScaleFactorForComponent (this) * juce::Desktop::getInstance().getGlobalScaleFactor();
+        const auto origin = localPointToGlobal (juce::Point<int> (gridLeft(), rowY (0)));
+        const auto rows = (int) song.channels.size();
+        std::fprintf (log, "%.3f paint step=%d expect=%.3f playing=%d clip=%d,%d,%d,%d geom=%d,%d,%.3f,%.3f,%d,%.3f\n", juce::Time::getMillisecondCounterHiRes(),
+                      column ? playheadStep : -1, tick >= 0.0 ? tick / ticksPerStep : -1.0, engine.getTransport().playing.load() ? 1 : 0, clip.getX(), clip.getY(),
+                      clip.getWidth(), clip.getHeight(), juce::roundToInt (origin.x * scale), juce::roundToInt (origin.y * scale), stepWidth * scale,
+                      rowHeight * scale, rows, scale);
+        std::fflush (log);
+    }
     g.setFont (theme::font (theme::type::body));
     // round 190gr: which (channel, step) cells hold a Piano Roll note, from one pass over the pattern's notes (cellHasNote
     // walks every note of the pattern for each cell: rows x steps x notes per frame)
@@ -5864,6 +5894,11 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
 
     if (step != playheadStep && ui::FrameTicker::readoutFrame()) // (round 190y4: the step shows on the readouts' frames)
     {
+        if (auto* log = rack575log::file()) // (round 192f, #575: diagnostics)
+        {
+            std::fprintf (log, "%.3f frame step=%d expect=%.3f\n", juce::Time::getMillisecondCounterHiRes(), step, playheadTicks >= 0.0 ? playheadTicks / ticksPerStep : -1.0);
+            std::fflush (log);
+        }
         // (fitted miniatures draw their own playhead line, at the pattern's scale)
         const auto span = previewSpan();
         const auto total = numSteps();

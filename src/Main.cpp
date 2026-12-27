@@ -10785,6 +10785,16 @@ public:
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
         lynx::startRenderingWatch();
         startupTrace.mark ("main window built");
+        // round 192f (issue #575's check, diagnostics): LYNX_STANDIN_AUDIO=<rate>:<block>: with no audio device (a CI machine) the
+        // self-tests' stand-in device plays in real time, a block of <block> samples every <block> / <rate> seconds
+        if (const auto standIn = juce::SystemStats::getEnvironmentVariable ("LYNX_STANDIN_AUDIO", {}); standIn.containsChar (':'))
+            juce::Timer::callAfterDelay (3000, [this, standIn] {
+                if (engine == nullptr || engine->getDeviceManager().getCurrentAudioDevice() != nullptr)
+                    return;
+                const auto e = engine->openStandInDevice (standIn.upToFirstOccurrenceOf (":", false, false).getDoubleValue(),
+                                                          standIn.fromFirstOccurrenceOf (":", false, false).getIntValue(), {}, -1);
+                std::fprintf (stderr, "stand-in audio device: %s\n", e.isEmpty() ? "open" : e.toRawUTF8());
+            });
         lynx::remoteui::install ([this] (bool enabled) {
             remoteControl = nullptr;
             if (enabled)

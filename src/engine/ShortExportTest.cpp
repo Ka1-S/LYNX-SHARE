@@ -949,7 +949,15 @@ juce::String AudioEngine::openStandInDevice (double sampleRate, int blockSize, s
 {
     player.setProcessor (&graph);
     deviceManager.addAudioDeviceType (std::make_unique<standin::Type> (sampleRate, blockSize, pauseMs, std::move (tap)));
-    if (const auto e = deviceManager.initialise (0, 2, nullptr, true); e.isNotEmpty())
+    auto e = deviceManager.initialise (0, 2, nullptr, true);
+    // (round 192f, #575's check: in the running program the system's own device types come first, and initialise() opens
+    // one of them, or fails on a machine without a sound card: the stand-in is chosen by name)
+    if (deviceManager.getCurrentAudioDeviceType() != "LYNX self-test")
+    {
+        deviceManager.setCurrentAudioDeviceType ("LYNX self-test", true);
+        e = deviceManager.getCurrentAudioDevice() != nullptr ? juce::String() : "the stand-in device did not open (" + e + ")";
+    }
+    if (e.isNotEmpty())
         return e;
     deviceManager.addAudioCallback (this);
     return {};

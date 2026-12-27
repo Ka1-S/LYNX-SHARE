@@ -75,6 +75,9 @@ struct Device final : juce::AudioIODevice, private juce::Thread
 private:
     void run() override
     {
+        // pause < 0 (round 192f, #575's check): real time, a block every block / rate seconds on a steady clock, as a
+        // sound card's driver calls back (the last millisecond waited by spinning: the system's sleep is too coarse)
+        auto due = juce::Time::getMillisecondCounterHiRes();
         while (! threadShouldExit())
         {
             {
@@ -86,7 +89,19 @@ private:
                         tap (data);
                 }
             }
-            juce::Thread::sleep (pause);
+            if (pause >= 0)
+            {
+                juce::Thread::sleep (pause);
+                continue;
+            }
+            due += 1000.0 * block / rate;
+            for (auto now = juce::Time::getMillisecondCounterHiRes(); now < due && ! threadShouldExit(); now = juce::Time::getMillisecondCounterHiRes())
+                if (due - now > 2.0)
+                    juce::Thread::sleep (1);
+                else
+                    juce::Thread::yield();
+            if (juce::Time::getMillisecondCounterHiRes() - due > 100.0)
+                due = juce::Time::getMillisecondCounterHiRes(); // (far behind: start again from now, as a driver after a stall)
         }
     }
 
