@@ -74,6 +74,22 @@ Placement place (double firstTick, double takeTicks, double ticksPerSample, int 
     return p;
 }
 
+Unplaced whyUnplaced (const std::vector<Part>& played, const std::vector<PunchRange>& ranges)
+{
+    if (played.empty())
+        return Unplaced::tooShort;
+    if (ranges.empty())
+        return Unplaced::unknown;
+    auto from = ranges.front().in, to = ranges.front().out;
+    for (const auto& r : ranges)
+        from = std::min (from, r.in), to = std::max (to, r.out);
+    if (std::all_of (played.begin(), played.end(), [&] (const Part& p) { return p.start + p.length <= from; }))
+        return Unplaced::before;
+    if (std::all_of (played.begin(), played.end(), [&] (const Part& p) { return p.start >= to; }))
+        return Unplaced::after;
+    return Unplaced::outside;
+}
+
 std::vector<Part> punch (const Placement& p, const std::vector<PunchRange>& ranges)
 {
     if (! p.valid())
@@ -150,6 +166,18 @@ std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>
     }
     if (out.size() > 1 && minimum > 0)
         out.erase (std::remove_if (out.begin(), out.end(), [minimum] (const Part& x) { return x.length < minimum; }), out.end());
+    return out;
+}
+
+std::vector<Part> within (const std::vector<Part>& parts, const PunchRange& range)
+{
+    std::vector<Part> out;
+    for (const auto& p : parts)
+    {
+        const auto from = std::max (p.start, range.in), to = std::min (p.start + p.length, range.out);
+        if (to > from)
+            out.push_back ({ from, to - from, p.offset + (from - p.start), p.offsetFraction });
+    }
     return out;
 }
 

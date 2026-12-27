@@ -1105,9 +1105,13 @@ public:
     // message and buttons (the default one first)
     juce::String recoveryBoxForTest (const juce::File& backup, juce::StringArray& buttons) const;
     void checkPreviousSessionForTest (juce::Time sessionStart) { checkPreviousSession (sessionStart); }
+    // round 192e: recordings that ended with nothing on the Playlist: one message for all of them
+    void offerKeptTakes (const std::vector<takes::Journal>& kept);
 private:
     juce::String recoveryPlugin;
     void checkInterruptedTakes(); // round 163: takes left by a crash while recording
+    std::vector<takes::Journal> keptTakes; // round 192e: the ones offerKeptTakes offers now
+    int keptTakesProject = 0;
     void quickRecordAudio();      // round 163: one key from "record" to a clip
     juce::File sessionMarker;
     std::function<void()> backupWriteForTest;
