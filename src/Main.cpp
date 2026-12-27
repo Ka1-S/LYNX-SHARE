@@ -3694,7 +3694,9 @@ public:
             if (keep != juce::File())
                 keep.createDirectory();
             juce::String log;
-            const auto result = lynx::realtimeRates192fSelfTest (log, keep);
+            auto result = lynx::realtimeRates192fSelfTest (log, keep);
+            if (const auto offline = lynx::dxdRates192fSelfTest (log); ! offline.startsWith ("OK"))
+                result = "ERROR " + offline + " | " + result;
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "rates192f=" + result + "\n");
             setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
             quit();
@@ -16221,7 +16223,9 @@ private:
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
-        const auto rates192fResult = LYNX_SELFTEST_CHECK (lynx::realtimeRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
+        const auto rates192fLive = LYNX_SELFTEST_CHECK (lynx::realtimeRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
+        const auto rates192fFiles = LYNX_SELFTEST_CHECK (lynx::dxdRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
+        const auto rates192fResult = rates192fLive == "OK" ? rates192fFiles : rates192fLive;
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
         juce::String round193cvLog; // round 193c: #579 the video with the mix (src/Round193cvCheck.inc)

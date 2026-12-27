@@ -53,7 +53,8 @@ const std::vector<double>& sampleRates()
 {
     // round 190yw (audit G-audioExport:3.0): 22.05 / 32 / 176.4 kHz added in order (the window lists them; settings saved
     // with the old five keep their rate)
-    static const std::vector<double> list { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
+    // (round 192f, discussion #577: 352.8 / 384 kHz at the end, for the formats of carriesRate)
+    static const std::vector<double> list { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0 };
     return list;
 }
 
@@ -61,6 +62,16 @@ bool carriesRate (Format format, double rate) noexcept
 {
     return rate <= 192000.0 || format == Format::wav || format == Format::flac || format == Format::aiff;
 }
+
+bool carriesRate (const Options& o, double rate)
+{
+    for (const auto f : formatsOf (o))
+        if (! carriesRate (f, rate))
+            return false;
+    return true;
+}
+
+double rateFor (const Options& o, double rate) { return carriesRate (o, rate) ? rate : rate * 0.5; }
 
 int mp3VbrKbps (int q) noexcept
 {
@@ -298,6 +309,7 @@ Options clamped (Options o)
     if ((int) o.stems < 0 || (int) o.stems > (int) Stems::channelsDry) o.stems = d.stems;
     if ((int) o.channels < 0 || (int) o.channels > (int) Channels::masterChannels) o.channels = d.channels;
     o.moreFormats &= allFormatsMask & ~(1u << (int) o.format);
+    o.sampleRate = rateFor (o, o.sampleRate); // (round 192f: 352.8 / 384 kHz for lossless files alone)
     if (o.midiFile < 0 || o.midiFile > 2) o.midiFile = d.midiFile; // (round 190zz-b)
     if (! (o.masterLufs >= -30.0 && o.masterLufs <= -5.0)) o.masterLufs = d.masterLufs;
     return o;

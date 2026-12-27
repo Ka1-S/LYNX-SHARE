@@ -2096,6 +2096,14 @@ private:
         refreshName(); // (round 190ng: the name follows the format, rate, stems...)
         // the depth list: FLAC and AIFF have no float
         depthBox.setItemEnabled (3, options.format == Format::wav);
+        // round 192f (discussion #577): 352.8 / 384 kHz are for lossless files (clamped() has halved the rate already
+        // when a lossy one was ticked)
+        for (int i = 0; i < (int) sampleRates().size(); ++i)
+        {
+            rateBox.setItemEnabled (i + 1, carriesRate (options, sampleRates()[(std::size_t) i]));
+            if (! realtime && sampleRates()[(std::size_t) i] == options.sampleRate && rateBox.getSelectedItemIndex() != i)
+                rateBox.setSelectedItemIndex (i, juce::dontSendNotification);
+        }
         tailLengthBox.setEnabled (options.tail != TailMode::cut);
         stemsMaster.setEnabled (options.stems != Stems::none);
         const auto& songNow = clip != nullptr ? clip->song : engine.getSong();

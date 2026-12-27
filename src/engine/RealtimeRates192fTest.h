@@ -10,4 +10,6 @@
 namespace lynx
 {
 juce::String realtimeRates192fSelfTest (juce::String& log, const juce::File& keep = {});
+// 352.8 and 384 kHz offline: the Export window's WAV, FLAC and AIFF and their stems, Consolidate, a 384 kHz sample
+juce::String dxdRates192fSelfTest (juce::String& log);
 }
