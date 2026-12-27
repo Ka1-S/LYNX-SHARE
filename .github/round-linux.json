@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/lv2windows192a.sh"
+ ],
+ "suite": "all",
+ "base": "",
+ "targets": "",
+ "minutes": 90
+}
