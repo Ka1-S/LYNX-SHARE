@@ -7798,7 +7798,12 @@ void AudioEngine::publishSong()
         const ShareCopies share;
         lastPublishedShape.song.channels = played.channels;
         lastPublishedShape.song.mixer = played.mixer;
+        // the Playlist and its clips' steps (round 192e): without them the next build compared its audio clips with an empty
+        // Playlist, so a sounding clip that was moved, deleted or renumbered kept its voice (issue #493's repair,
+        // core/ClipFollow.h, worked only where a test handed the whole previous snapshot over)
+        lastPublishedShape.song.playlist = played.playlist;
     }
+    lastPublishedShape.clipStep = state->clipStep;
     // the tempo too (round 149): a channel that plays a time-stretched copy is kept when its stretch and the tempo
     // did not change; without it every edit rebuilt them (sample reloaded and stretch looked up, ~0.5 s on Thief)
     lastPublishedShape.song.bpm = song.bpm;
