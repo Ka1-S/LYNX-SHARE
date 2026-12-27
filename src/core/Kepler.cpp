@@ -873,6 +873,10 @@ float f32At (const std::vector<std::uint8_t>& s, std::size_t at) noexcept
     return v;
 }
 
+// a stored knob in its range (round 192d: 0 to 1 in every preset of both plug-ins; a damaged state's 1e30 read far outside the
+// tables above and crashed when a note played)
+float knobOf (float stored) noexcept { return keptWithin (stored, 0.0f, 1.0f); }
+
 // "Kepler-2" layout (REA_rodada167d §1): u32 version, u32 n, n floats (internal index order, < 0x9b used), u32 matrix
 // flag (1: u32 count, count × (i32 source, i32 destination)), version > 2: arpeggiator-alignment byte, ×4-oversampling
 // byte; version > 3: the alternative-oscillator byte
@@ -900,8 +904,8 @@ Patch parseExoState (const std::vector<std::uint8_t>& s)
             {
                 if (! std::isfinite (v))
                     return p;
-                p.P[(std::size_t) k] = v;
-                p.order.emplace_back (k, v);
+                p.P[(std::size_t) k] = knobOf (v);
+                p.order.emplace_back (k, knobOf (v));
             }
         }
         if (at + 4 > s.size())
@@ -990,8 +994,8 @@ Patch parseState (const std::vector<std::uint8_t>& s)
             return p;
         if (k < 36)
         {
-            p.P[(std::size_t) panelToInternal (k)] = v;
-            p.order.emplace_back (panelToInternal (k), v);
+            p.P[(std::size_t) panelToInternal (k)] = knobOf (v);
+            p.order.emplace_back (panelToInternal (k), knobOf (v));
         }
     }
     if (at + 9 > s.size())
@@ -1001,6 +1005,7 @@ Patch parseState (const std::vector<std::uint8_t>& s)
     p.P[0x0b] = f32At (s, at + 5);
     if (! std::isfinite (p.P[0x49]) || ! std::isfinite (p.P[0x0b]))
         return p;
+    p.P[0x49] = knobOf (p.P[0x49]), p.P[0x0b] = knobOf (p.P[0x0b]);
     p.order.emplace_back (0x49, p.P[0x49]);
     p.order.emplace_back (0x0b, p.P[0x0b]);
     at += 9;

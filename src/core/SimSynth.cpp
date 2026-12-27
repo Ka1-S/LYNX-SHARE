@@ -1656,9 +1656,12 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& b)
     std::memcpy (st.p, b.data(), sizeof st.p);
     std::memcpy (st.s, b.data() + 0x168 + 19 * 4, sizeof st.s);
     std::memcpy (&st.version, b.data() + 0x168 + 19 * 4 + 0x4c + 12 * 4, 4);
-    for (auto x : st.p)
+    for (auto& x : st.p)
+    {
         if (! std::isfinite (x))
             return std::nullopt;
+        x = keptWithin (x, -10.0, 10.0); // (round 192d: a knob is 0 to 1; a damaged file's 1e300 ran past int in the engine's times and tables)
+    }
     return st;
 }
 

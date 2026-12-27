@@ -10,6 +10,7 @@
 // The float/double operation order is the plugins': includers keep FP contraction off.
 
 #include "core/IppCos.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <array>
@@ -150,6 +151,7 @@ inline int toTicks (int v, double E) noexcept
 {
     if (v < 0x65)
         return 0;
+    v = std::min (v, 4 * 65536); // (round 192d: a knob is 0 to 65536; a damaged state's ran past the exponential)
     const auto x = (float) ((double) v * 1.52587890625e-05);
     const auto d = std::exp ((double) x * std::log (1001.0));
     return (int) roundEven ((double) (float) (d - 1.0) * E);
@@ -291,6 +293,13 @@ struct Settings
         {
             std::int32_t r[17];
             std::memcpy (r, s + 0x44 * k, sizeof (r));
+            // (round 192d: twice a knob's travel: sustain, amounts and tensions end at 128, the pitch's two amounts at 2400
+            // cents; a damaged state's took the pitch past int)
+            for (const int i : { 6, 8, 11, 14, 15, 16 })
+            {
+                const auto most = k == 4 && (i == 8 || i == 11) ? 4800 : 256;
+                r[i] = keptWithin (r[i], -most, most);
+            }
             recs[(std::size_t) k].build (r, ppq, tempo);
             hasGlobal = hasGlobal || (recs[(std::size_t) k].flags & 0x20) != 0;
         }

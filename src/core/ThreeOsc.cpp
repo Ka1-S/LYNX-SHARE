@@ -1,3 +1,4 @@
+#include "core/StateWords.h"
 #include "core/ThreeOsc.h"
 #include "core/Utf8Path.h"
 #include "core/FlVoiceSettings.h"
@@ -59,6 +60,8 @@ struct Params
     std::array<bool, 3> freeRun {};
 };
 
+std::pair<int, int> rangeOf (int index) noexcept;
+
 // FUN_00738580 (load): versions below 10 (4 fields per oscillator, the version word doubling as osc 1's shape), 10 and
 // 11 (20 parameters, no phase randomness; version 10 without the invert/AM bytes), 12 and 13 (21 parameters + invert,
 // AM and the HQ byte), 14 and above (the same + the 364-byte snapshot)
@@ -114,6 +117,12 @@ bool parse (const std::vector<std::uint8_t>& d, Params& out, std::vector<std::ui
         if (version == 15 && size >= 0x1cc) // (round 191k-A: LYNX's own version; FL's plugin writes 14)
             for (int k = 0; k < 3; ++k)
                 p.freeRun[(std::size_t) k] = (i32At (body + 0x1c8) >> k & 1) != 0;
+    }
+    // (round 192d: twice a knob's travel past either end; a damaged state's pitch went past int and to infinity)
+    for (std::size_t i = 0; i < p.P.size(); ++i)
+    {
+        const auto [low, high] = rangeOf ((int) i);
+        p.P[i] = keptWithin (p.P[i], low - 2 * (high - low), high + 2 * (high - low));
     }
     out = p;
     return true;

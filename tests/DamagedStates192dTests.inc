@@ -246,7 +246,7 @@ TEST (states192d_values_a_reader_works_out_stay_whole_numbers)
         CHECK (s.has_value());
         return s ? s->p[12] : -1;
     };
-    CHECK (delay (96) == 960 && delay (0) == 0 && delay (high) == 2'000'000'000 && delay (low) == -2'000'000'000);
+    CHECK (delay (96) == 960 && delay (0) == 0 && delay (high) == 384'000 && delay (low) == -384'000);
 
     const auto morph = [] (std::int32_t stored) { // Fruity DrumSynth Live, a kit of 24 patches: patch 1's morph target moves by 48
         auto d = c192d::state ({ 1, 12 }, 8 + 0x240 + 24 * 38 * 4);

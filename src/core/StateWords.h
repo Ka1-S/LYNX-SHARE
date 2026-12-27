@@ -26,6 +26,14 @@ constexpr Whole wholeOf (Float stored) noexcept
     return stored >= low && stored < -low ? (Whole) stored : std::numeric_limits<Whole>::min();
 }
 
+// A stored knob held in its range where it enters an instrument or an effect (a NaN is the lower end). The ranges are the
+// plug-in's own or wider: no state of FL Studio's presets and demo songs has a value outside them, only a damaged one.
+template <typename Number>
+constexpr Number keptWithin (Number stored, Number low, Number high) noexcept
+{
+    return stored >= low ? (stored <= high ? stored : high) : low;
+}
+
 // A stored word plus a small number, staying at int's ends.
 constexpr std::int32_t plusWithin (std::int32_t stored, std::int32_t more) noexcept
 {
