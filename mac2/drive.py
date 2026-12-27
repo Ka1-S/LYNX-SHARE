@@ -52,7 +52,7 @@ say("welcome", call("ui.welcome", choice="skip"))
 time.sleep(2)
 shot("1-open")
 found = False
-for attempt in range(4):  # (GitHub's anonymous limit is shared by all machines behind the runner's address)
+for attempt in range(2):  # (GitHub's anonymous limit is shared by all machines behind the runner's address)
     if not good(call("ui.find", target="text:Check now")):
         say("settings", call("ui.action", id="view.settings"))
     if click("Check now") is None:

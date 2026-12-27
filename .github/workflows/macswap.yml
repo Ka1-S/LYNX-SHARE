@@ -9,9 +9,8 @@ jobs:
   mac:
     name: Who ends the script
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 22
     env:
-      GH_TOKEN: ${{ github.token }}
       JUCE_VERSION: 8.0.4
       JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -19,6 +18,10 @@ jobs:
       CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v5
+      - name: The list of releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api 'repos/${{ github.repository }}/releases?per_page=30' > "$RUNNER_TEMP/releases.json"
       - name: Cause
         run: bash mac2/cause.sh
       - uses: actions/upload-artifact@v7
