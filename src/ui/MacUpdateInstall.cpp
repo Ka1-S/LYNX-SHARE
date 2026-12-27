@@ -116,7 +116,7 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
     plan.log = logFile.getFullPathName().toStdString();
     plan.result = swapResultFile (logFile).getFullPathName().toStdString();
     const auto script = logFile.getSiblingFile ("lynx-swap-update.sh");
-    if (! script.replaceWithText (lynx::utf8text::toJuce (swapScript (plan))))
+    if (! writeSwapScript (script.getFullPathName().toStdString(), plan))
     {
         error = "can't write " + script.getFullPathName();
         return false;

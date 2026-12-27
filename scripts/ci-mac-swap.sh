@@ -3,8 +3,8 @@
 # the way LYNX starts it (src/platform/DetachedProcess.h), the real /usr/bin/open and the packaged app as the new version.
 # The old version is a stand-in: a bundle with LYNX's name and identifier whose program does what LYNX does at "Restart now":
 # it writes the script, starts it, waits for its first line, and ends. It is opened the way the Finder opens an app. Once without
-# and once with a project (a path with a space, a quote and an umlaut). (0.1.35's fault does not show with a stand-in: the script
-# started its way lives on here. In the real LYNX it was gone before its first line.)
+# and once with a project (a path with a space, a quote and an umlaut). (0.1.35's fault did not show with a stand-in that wrote the
+# script itself: LYNX had written it with Windows' line ends. Both use writeSwapScript now.)
 # tests/Issues190xmUiTests.inc runs the same script on Linux with stand-ins.
 #
 #   scripts/ci-mac-swap.sh <the dmg, or a LYNX.app> <folder for the logs>        green: "macswap=OK"
@@ -30,7 +30,7 @@ int main (int, char** v)
     lynx::macupdate::SwapPlan p;
     p.pid = (std::uint32_t) ::getpid();
     p.target = v[1]; p.staged = lynx::macupdate::stagedPathFor (p.target); p.project = v[2]; p.log = v[3]; p.result = v[4];
-    if (auto* f = std::fopen (v[5], "w")) { std::fputs (lynx::macupdate::swapScript (p).c_str(), f); std::fclose (f); }
+    if (! lynx::macupdate::writeSwapScript (v[5], p)) return 1;
     if (auto* f = std::fopen (v[4], "w")) { std::fprintf (f, "%s\n", lynx::macupdate::swapNotBegun); std::fclose (f); }
     if (lynx::platform::startDetached ({ "/bin/sh", v[5] }, p.log) < 0) return 1;
     for (int i = 0; i < 100; ++i)

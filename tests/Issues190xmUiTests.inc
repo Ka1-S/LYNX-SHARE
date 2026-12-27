@@ -191,7 +191,7 @@ TEST (issues190xm_441_mac_swap_script_runs)
     p.listCommand = "( [ ! -f " + shellQuote ((dir / "up").string()) + " ] || echo " + shellQuote ("77 " + p.target + "/Contents/MacOS/LYNX") + " )";
     p.startSeconds = 1;
     p.staySeconds = 0;
-    std::ofstream (dir / "swap.sh") << swapScript (p);
+    CHECK (writeSwapScript ((dir / "swap.sh").string(), p));
     CHECK (runSwapScript (dir / "swap.sh", p.log) == 0);
     std::string v, log;
     std::getline (std::ifstream (dir / "LYNX.app" / "v"), v);
@@ -265,7 +265,7 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     p.startSeconds = 1;
     p.staySeconds = 0;
     p.pauseSeconds = 0;
-    std::ofstream (dir / "swap.sh") << swapScript (p);
+    CHECK (writeSwapScript ((dir / "swap.sh").string(), p));
     std::ofstream (dir / "result.txt") << swapNotBegun << "\n"; // (as LYNX leaves it before it quits)
     Run r;
     r.code = runSwapScript (dir / "swap.sh", p.log);
@@ -434,7 +434,7 @@ TEST (issues193d_441_the_swap_script_says_that_it_waits)
     p.log = (dir / "swap.log").string();
     const auto before = lynx::macupdate::waitingLine (p.pid) + "\n";
     std::ofstream (dir / "swap.log") << before; // (an older update with the same number)
-    std::ofstream (dir / "swap.sh") << lynx::macupdate::swapScript (p);
+    CHECK (lynx::macupdate::writeSwapScript ((dir / "swap.sh").string(), p));
     CHECK (lynx::macupdate::scriptWaits (p.log, 0, p.pid) && ! lynx::macupdate::scriptWaits (p.log, (std::int64_t) before.size(), p.pid));
     CHECK (! lynx::macupdate::scriptWaits ((dir / "none.log").string(), 0, p.pid));
     const auto child = lynx::platform::startDetached ({ "/bin/sh", (dir / "swap.sh").string() }, p.log);
@@ -454,7 +454,33 @@ TEST (issues193d_441_the_swap_script_says_that_it_waits)
     fs::remove_all (dir);
 }
 
-// 0.1.35's script redirected itself to the log; its shell ended with 1 and its reason was lost (#441). Now the log is open before the
+// 0.1.35 wrote its script with Windows' line ends (#441), and the shell gave up at the first redirection. The file has none now, and
+// LYNX writes it with the function that is tested here, not with juce::File::replaceWithText, which changes line ends
+TEST (issues193d_441_the_swap_script_has_unix_line_ends)
+{
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() / ("lynx 193d-ends it's " + std::to_string (::getpid()));
+    fs::create_directories (dir);
+    lynx::macupdate::SwapPlan p;
+    p.pid = 4194000; // (no such process)
+    p.target = (dir / "LYNX.app").string();
+    p.staged = lynx::macupdate::stagedPathFor (p.target);
+    const auto file = (dir / "swap.sh").string();
+    CHECK (lynx::macupdate::writeSwapScript (file, p));
+    const auto bytes = macswap193d::read (file);
+    CHECK (bytes == lynx::macupdate::swapScript (p) && bytes.find ('\r') == std::string::npos && bytes.find ("#!/bin/sh\n") == 0);
+    CHECK (! lynx::macupdate::writeSwapScript ((dir / "none" / "swap.sh").string(), p));
+    // what 0.1.35 wrote: the shell ends with an error, no word of the script's own is in the log
+    std::string windows = "exec >>" + lynx::macupdate::shellQuote ((dir / "old.log").string()) + " 2>&1\r\ntrap '' HUP\r\necho never\r\n";
+    std::ofstream (dir / "old.sh", std::ios::binary) << windows;
+    CHECK (runSwapScript (dir / "old.sh", (dir / "shell.log").string()) > 0);
+    CHECK (macswap193d::read (dir / "old.log").find ("never") == std::string::npos && ! macswap193d::read (dir / "shell.log").empty());
+    const auto source = macswap193d::read ("src/ui/MacUpdateInstall.cpp");
+    CHECK (source.find ("writeSwapScript (") != std::string::npos && source.find ("swapScript (plan)") == std::string::npos);
+    fs::remove_all (dir);
+}
+
+// The script redirected itself to the log; its shell ended with 1 and its reason was lost (#441). Now the log is open before the
 // shell starts: the script has no such line, whatever the shell complains about is in the log, and without a log nothing starts
 TEST (issues193d_441_lynx_opens_the_log_of_the_swap_script)
 {
