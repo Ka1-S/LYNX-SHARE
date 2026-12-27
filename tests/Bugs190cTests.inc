@@ -68,6 +68,7 @@ TEST (issue134_the_master_limiter_stays_inside_its_delay_line_above_192_khz)
 {
     // The default project's Master limiter keeps 1.5 ms of look-ahead in a delay line sized for 192 kHz. A device
     // above that (352.8 / 384 kHz USB converters) made the look-ahead longer than the line: it wrote past its end.
+    // (Round 190c cut the look-ahead to the line above 192 kHz; round 192f, #577, makes the line as long as it has to be.)
     auto slot = lynx::makeEffectSlot (lynx::EffectKind::limiter);
     slot.params = { 11.7f / 12.0f, 0.0f, 0.5f }; // (Song::makeDefault's)
     for (const auto rate : { 44100.0, 192000.0, 352800.0, 384000.0, 768000.0 })
@@ -75,9 +76,7 @@ TEST (issue134_the_master_limiter_stays_inside_its_delay_line_above_192_khz)
         auto fx = lynx::makeEffect (slot);
         fx->prepare (rate);
         const auto latency = fx->latencySamples();
-        CHECK (latency >= 1 && latency <= (int) (0.0015 * 192000.0) + 4); // what the line holds
-        if (rate <= 192000.0)
-            CHECK (latency == (int) std::lround (0.0015 * rate)); // unchanged where it fitted
+        CHECK (latency == (int) std::lround (0.0015 * rate)); // 1.5 ms at every rate: since round 192f the line follows the rate
 
         // an impulse comes out exactly `latency` samples later, at its level (under the ceiling), and nothing else
         std::vector<float> l (4096, 0.0f), r (4096, 0.0f);
