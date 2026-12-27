@@ -210,5 +210,7 @@ if not alive: lines.append('FAIL LYNX ended by itself'); bad += 1
 if len(marks) < (len(ONLY) or len(CASES)): lines.append('FAIL only %d cases ran' % len(marks)); bad += 1
 text = '\n'.join(['== %s, render ahead %s%s' % (NAME, 'on' if AHEAD == '1' else 'off', ', project: ' + KIND if KIND else '')] + lines + ['result=' + ('OK' if not bad else 'RED %d' % bad)])
 open(os.path.join(OUT, NAME + '.txt'), 'w').write(text + '\n'); print(text)
+# (each case's moments as frames of the recording: before the edit, after it, its end, the undo, its end; for a closer look)
+json.dump([[m[0]] + [index(t) for t in m[2:]] for m in marks], open(os.path.join(OUT, NAME + '-marks.json'), 'w'))
 for f in ('out.raw', 'sweep.wav'): os.remove(os.path.join(W, f))
 sys.exit(1 if bad else 0)
