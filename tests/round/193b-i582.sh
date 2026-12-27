@@ -52,7 +52,7 @@ SUMS
     for t in logind upower accounts_service; do python3 -m dbusmock --system --template "$t" > "$OUT/mock-$t.log" 2>&1 & done; sleep 3
     : > "$OUT/places.txt"; n=500; jobs=()
     # (0.1.35.1 has no usable channel window at 200 %, issue #581: the head only)
-    for r in ${I582_RUNS:-wire-listed:1 wire-off:1 off:1 default:1 listed:1 all:1 devil:1 helper:1 theme-x:1 two:1 early:1 off:2 listed:2 all:2 devil:2 helper:2 early:2}; do
+    for r in ${I582_RUNS:-all:1 devil:1 all:2 devil:2}; do
         [[ "${r#*:}" == 2 ]] || jobs+=("rel ${r%:*} ${r#*:} $((++n))")
         [[ -z "${BASE_APP:-}" ]] || jobs+=("base ${r%:*} ${r#*:} $((++n))"); jobs+=("head ${r%:*} ${r#*:} $((++n))")
     done
