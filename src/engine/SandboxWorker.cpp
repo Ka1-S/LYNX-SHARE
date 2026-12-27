@@ -214,11 +214,14 @@ public:
     // the one that still loads: there is nothing to save, and it does not get the time a state gets
     void ask (bool unwanted = false) noexcept
     {
-        nothingToSave = nothingToSave || unwanted;
+        nothingToSave = nothingToSave || unwanted || ! everOpened.load();
         std::uint32_t none = 0;
         askedAt.compare_exchange_strong (none, stamp());
     }
     bool lynxIsGone() const noexcept { return gone.load(); }
+    // a plugin is there: from now on the end waits for what it may still save. (Known here, not only said by LYNX's last message: on
+    // Windows what this process has not read is lost when LYNX closes the pipe, and it hears of the lost connection only)
+    void pluginOpened() noexcept { everOpened = true; }
 
     // Windows, LYNX's first message: there a process does not see that its parent ended
     void lynxIs (int pid)
@@ -295,7 +298,7 @@ private:
 
     const hostend::Limits limits;
     std::atomic<std::uint32_t> askedAt { 0 }, stateSince { 0 };
-    std::atomic<bool> gone { false }, nothingToSave { false };
+    std::atomic<bool> gone { false }, nothingToSave { false }, everOpened { false };
    #if JUCE_WINDOWS
     std::atomic<HANDLE> lynxProcess { nullptr };
    #else
@@ -893,6 +896,7 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)
     startThread (juce::Thread::Priority::highest);
     trace ("child: parameters listed, audio thread started");
     reply.setProperty ("ok", true, nullptr);
+    EndGuard::get().pluginOpened();
     return reply;
 }
 
