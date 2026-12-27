@@ -36,6 +36,7 @@
 #include "core/SessionIds.h"
 #include "core/TimeStretch.h"
 #include "core/VideoTrack.h"
+#include "core/Vfx.h"
 #include "core/XmlLite.h"
 
 // Evidence tags as in docs/analise/ALS_FORMAT.md: [DATA] the sets Live 12 ships, [BIN] Live 12.4's member-name table.
@@ -907,7 +908,29 @@ int rackDeviceFrom (Ctx& ctx, const Element& d, PatcherDoc& doc, int chain, bool
         {
             node.generator = true;
             node.channel = std::move (channel);
-            return rack::addDevice (doc, chain, std::move (node));
+            // (round 192f) an instrument's transposition (Electric, Collision) is its channel's key shift (Add to key),
+            // which plays on a channel only; what a chain plays is a note device in front of the instrument
+            auto& misc = node.channel.misc;
+            const auto semitones = misc.addToKey && node.channel.instrument != InstrumentKind::sampler ? 60 - misc.rootNote : 0;
+            if (semitones != 0)
+                misc.addToKey = false, misc.rootNote = 60;
+            const auto n = rack::addDevice (doc, chain, std::move (node));
+            if (n >= 0 && semitones != 0)
+            {
+                auto splitter = vfx::defaultKeyboardSplitter(); // (zone 1: the whole keyboard at full level)
+                splitter.zones[0].transpose = semitones;
+                vfx::State state;
+                state.kind = vfx::Kind::keyboardSplitter;
+                state.fl = vfx::writeKeyboardSplitter (splitter);
+                PatchNode transpose;
+                transpose.generator = true;
+                vfx::makeChannel (transpose.channel, state.kind);
+                transpose.channel.pluginState = vfx::writeState (state);
+                transpose.label = (semitones > 0 ? "Transpose +" : "Transpose ") + std::to_string (semitones);
+                if (rack::addDevice (doc, chain, std::move (transpose)) < 0) // (a MIDI effect: placed before the instrument)
+                    ctx.note (&FlpImportReport::partialEffects, deviceName (d) + ": transposition in a rack (not applied)");
+            }
+            return n;
         }
         return -1;
     }
@@ -1530,6 +1553,10 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
                 ctx.note (&FlpImportReport::partialEffects, from + ": " + n);
             for (const auto& n : notes.dropped)
                 ctx.note (&FlpImportReport::partialEffects, from + ": " + n + " (not applied)");
+            // (round 192f) the transposition is a fixed value here: say so when the set moves it
+            for (const auto* path : { "KeyboardTranspose", "Resonator1/Transpose", "Resonator2/Transpose" })
+                if (const auto transpose = device.path (path); transpose && (mappingOf (transpose) || ctx.automated.count (targetId (transpose)) != 0))
+                    ctx.note (&FlpImportReport::partialEffects, from + ": a macro or an envelope on its transposition (not applied: the saved value plays)");
             return true;
         }
     }

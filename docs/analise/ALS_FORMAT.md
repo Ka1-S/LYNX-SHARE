@@ -117,6 +117,10 @@ Native devices found in the shipped sets, with counts **[DATA]**:
 - Instruments:
   - OriginalSimpler 330, Operator 25, InstrumentVector 23, Drift 23, MultiSampler 3;
   - StringStudio 8, UltraAnalog 7, InstrumentMeld 2, LoungeLizard 2, Tension, Collision.
+  - Electric (LoungeLizard, `KeyboardTranspose`) and Collision (`Resonator1/Transpose`) come in as LYNX Model with their
+    transposition: on a track's channel as its key shift (Add to key), in a rack as a "Transpose" VFX Keyboard Splitter in
+    front of the instrument, because a rack doesn't play a channel's key shift (round 192f). A macro or an envelope on it is
+    reported and not applied. Neither goes back to Live.
 - Racks:
   - InstrumentGroupDevice 129, AudioEffectGroupDevice 115, DrumGroupDevice 12, MidiEffectGroupDevice 2.
   - Each has `Branches/(InstrumentBranch|AudioEffectBranch|DrumBranch|MidiEffectBranch){DeviceChain/…/Devices, MixerDevice, KeyRange, VelocityRange, BranchSelectorRange, ReceivingNote (drum pad)}` and `MacroControls.0–15`.
