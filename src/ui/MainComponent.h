@@ -171,6 +171,10 @@ public:
     // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
     void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }
     bool backupRunningForTest() const { return autosaveRunning->load(); }
+    // (rollup 0.1.36) runs on the timed backup's thread once its name is taken, before the write; the session marker's place
+    void setBackupWriteForTest (std::function<void()> beforeWrite) { backupWriteForTest = std::move (beforeWrite); }
+    void setSessionMarkerForTest (const juce::File& marker) { sessionMarker = marker; }
+    static juce::File takeBackupOfAskedClose (const juce::File& folder);
     // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
     // `done` runs on the message thread once the file is written
     void saveNowForTest (const juce::File& file, std::function<void()> done) { writeProjectFile (file, std::move (done), false); }
@@ -1105,6 +1109,7 @@ private:
     void checkInterruptedTakes(); // round 163: takes left by a crash while recording
     void quickRecordAudio();      // round 163: one key from "record" to a clip
     juce::File sessionMarker;
+    std::function<void()> backupWriteForTest;
     int autosaveTicks = 0;
     std::shared_ptr<std::atomic<bool>> autosaveRunning = std::make_shared<std::atomic<bool>> (false); // the backup file is being written
     int autosaveMinutes = 2, autosaveKeep = 10; // Settings › General › Backup

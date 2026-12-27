@@ -1,8 +1,8 @@
     // Round 192b: the timed backup (MainComponent::autosave). Its file work, the name, the write and the deletion of the
     // oldest copies, runs on its own thread, and no order of events costs a copy that should be there: the write fails, a
     // copy cannot be deleted, the project changes or is saved meanwhile, the clock was set back, a rescue copy is the open
-    // project, two LYNX windows back up at once. Included in the app class of Main.cpp; part of stab190rpCheck
-    // (LYNX --recoverytest report.txt; --selftest "stab190rp").
+    // project, two LYNX windows back up at once, the system asks LYNX to close meanwhile. Included in the app class of
+    // Main.cpp; part of stab190rpCheck (LYNX --recoverytest report.txt; --selftest "stab190rp").
     static void pumpFor192b (int ms, const std::function<bool()>& done = {})
     {
         const auto start = juce::Time::getMillisecondCounter();
@@ -207,6 +207,53 @@
                 }
             }
             project.getParentDirectory().deleteRecursively();
+
+            // --- the system asks LYNX to close while the timed backup of the same minute is still writing (rollup 0.1.36): the
+            // close waits for nothing and has a copy of its own, with the newest state; the timed one, which ends later with an
+            // older state and keeps one copy only, neither replaces it nor deletes it; the next start offers it
+            {
+                const auto marks = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-close192b-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()));
+                marks.createDirectory();
+                ui.setSessionMarkerForTest (marks.getChildFile ("session-running-test.txt"));
+                ui.setBackupsForTest (stem, 1);
+                const auto comments = [] (const juce::File& f) {
+                    juce::String why;
+                    const auto song = ProjectFile::load (f, why);
+                    return song ? juce::String (song->info.comments) : "not read: " + why;
+                };
+                for (int k = 0; k < 3; ++k) // (a minute that ends in between gives two names by itself: again)
+                {
+                    clear (stem);
+                    const auto minute = juce::Time::currentTimeMillis() / 60000;
+                    juce::WaitableEvent named, go;
+                    ui.setBackupWriteForTest ([&named, &go] { named.signal(); go.wait (20000); });
+                    offline.editSong ([] (Song& song) { song.info.comments = "older"; });
+                    ui.backupNowForTest();
+                    const auto isNamed = named.wait (20000);
+                    offline.editSong ([] (Song& song) { song.info.comments = "newest"; });
+                    ui.closeAskedBySystem();
+                    const auto stillWriting = ui.backupRunningForTest();
+                    const auto sameMinute = juce::Time::currentTimeMillis() / 60000 == minute;
+                    go.signal();
+                    settle();
+                    ui.setBackupWriteForTest ({});
+                    const auto offered = MainComponent::takeBackupOfAskedClose (marks);
+                    if (! sameMinute && k < 2)
+                        continue;
+                    const auto names = copiesOf (stem);
+                    juce::StringArray states;
+                    for (const auto& name : names)
+                        states.add (comments (folder.getChildFile (name + ext)));
+                    const auto detail = names.joinIntoString (", ") + " = " + states.joinIntoString (", ") + "; offered: " + offered.getFileName();
+                    check ("backup: a close the system asks for does not wait for the timed backup", isNamed && stillWriting && sameMinute, detail);
+                    check ("backup: both have a copy of their own in the same minute", names.size() == 2 && states.contains ("older") && states.contains ("newest"), detail);
+                    check ("backup: the next start offers the close's copy, with the newest state", offered.existsAsFile() && comments (offered) == "newest", detail);
+                    break;
+                }
+                ui.setSessionMarkerForTest ({});
+                marks.deleteRecursively();
+                clear (stem);
+            }
 
            #if ! JUCE_WINDOWS
             // --- the disk is full (here: no file may grow past 1 KB): nothing is deleted, no half file is left
