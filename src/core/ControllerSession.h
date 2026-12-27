@@ -40,6 +40,8 @@ public:
     virtual void command (Command c) = 0;
     virtual bool lit (Command c) const = 0; // play: playing, stop: stopped, record, loop: pattern mode, metronome
     virtual void jog (int steps) = 0;       // the song position, in beats
+    virtual bool busy() const = 0;          // playing, counting in or waiting for the first note: there is something to stop
+    virtual void locate (double seconds) = 0; // the song position, in seconds from the start
 
     // mixer
     virtual int mixerTracks() const = 0;
@@ -220,11 +222,37 @@ private:
 };
 
 // MIDI Machine Control (round 193a, issue #497: transport buttons of keyboards that send neither notes nor controllers).
-// The commands LYNX follows in F0 7F <device> 06 <command>... F7, in their order; 0 for any other message.
+struct MmcCommand
+{
+    std::uint8_t code = 0;
+    double seconds = 0.0; // Locate (44h)
+};
 constexpr int maxMmcCommands = 8;
-int mmcCommands (const std::uint8_t* bytes, std::size_t size, std::uint8_t (&out)[maxMmcCommands]) noexcept;
-// Play never pauses and Record never switches off (they are orders there, not switches).
-void runMmc (std::uint8_t command, Surface& surface);
+// LYNX follows what is addressed to every device (127) and to device 0, its own number.
+constexpr std::uint8_t mmcAll = 0x7F, mmcNumber = 0x00;
+// The commands LYNX follows in F0 7F <device> 06 <command>... F7, in their order; 0 for any other message.
+int mmcCommands (const std::uint8_t* bytes, std::size_t size, MmcCommand (&out)[maxMmcCommands]) noexcept;
+
+// A keyboard may send Machine Control AND a note or controller for one press of one button; when that is mapped too, the press
+// arrives twice and a Play switch would start and pause. The second one, from another source, within this time does nothing.
+class PressGuard
+{
+public:
+    static constexpr double window = 300.0; // milliseconds
+    // `source`: 0 = a mapped note, controller or profile button; others: Machine Control, by its device
+    bool first (Command c, int source, double nowMs) noexcept;
+
+private:
+    struct Last
+    {
+        double at = -1.0e9;
+        int source = 0;
+    };
+    std::array<Last, (std::size_t) Command::count> last;
+};
+// Play never pauses, Record never switches off and Stop never goes on to the start (they are orders there, not switches: a device
+// that repeats them, or answers LYNX's own clock with them, changes nothing). Record is a press of the Record button, no more.
+void runMmc (const MmcCommand& command, Surface& surface, PressGuard& guard, int source, double nowMs);
 
 // Display helpers (also used by tests): a value as a controller's small display shows it.
 std::string volumeText (float value01);    // "80%"

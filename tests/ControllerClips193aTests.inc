@@ -262,38 +262,113 @@ TEST (controller193a_apc_and_launchkey_play_clips)
 TEST (controller193a_machine_control_runs_the_transport)
 {
     using namespace c193a;
-    std::uint8_t out[maxMmcCommands] {};
-    const auto read = [&out] (std::initializer_list<std::uint8_t> b) { return mmcCommands (b.begin(), b.size(), out); };
-    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x02, 0xF7 }) == 1 && out[0] == 2 && read ({ 0xF0, 0x7F, 0x10, 0x06, 0x06, 0x02, 0xF7 }) == 2 && out[0] == 6 && out[1] == 2);
-    // a locate (44 06 01 hh mm ss ff sf) is stepped over, not read as commands; cut or foreign messages are nothing
-    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x01, 0x02, 0x03, 0x04, 0x05, 0x02, 0xF7 }) == 1 && out[0] == 2);
+    MmcCommand out[maxMmcCommands] {};
+    const auto read = [&out] (std::vector<std::uint8_t> b) { return mmcCommands (b.data(), b.size(), out); };
+    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x02, 0xF7 }) == 1 && out[0].code == 2 && read ({ 0xF0, 0x7F, 0x00, 0x06, 0x06, 0x02, 0xF7 }) == 2 && out[0].code == 6 && out[1].code == 2);
+    // another device's number: not for LYNX (so are answers and any other message)
+    CHECK (read ({ 0xF0, 0x7F, 0x10, 0x06, 0x02, 0xF7 }) == 0 && read ({ 0xF0, 0x7F, 0x01, 0x06, 0x02, 0xF7 }) == 0 && read ({ 0xF0, 0x7F, 0x7F, 0x07, 0x02, 0xF7 }) == 0);
+    // locate: 01:02:03:04.05 at 25 frames, then play; a status byte instead of hundredths; one minute at 29.97 drop is frame 1800
+    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x21, 0x02, 0x03, 0x04, 0x05, 0x02, 0xF7 }) == 2 && out[0].code == 0x44 && out[1].code == 2
+           && std::abs (out[0].seconds - (3723.0 + 4.05 / 25.0)) < 1.0e-9);
+    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x60, 0x00, 0x02, 0x2F, 0x05, 0xF7 }) == 1 && std::abs (out[0].seconds - 2.5) < 1.0e-9);
+    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x40, 0x01, 0x00, 0x02, 0x00, 0xF7 }) == 1 && std::abs (out[0].seconds - 1800.0 * 1001.0 / 30000.0) < 1.0e-9);
+    // a locate to a memory (44 02 00 01) or a cut one is stepped over, not read as commands
+    CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x02, 0x00, 0x01, 0xF7 }) == 0 && read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x01, 0x02, 0xF7 }) == 0);
     CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x7F, 0xF7 }) == 0 && read ({ 0xF0, 0x7F, 0x7F, 0x06, 0xF7 }) == 0 && read ({ 0xF0, 0x7F, 0x7F, 0x01, 0x01, 0x02, 0xF7 }) == 0
            && read ({ 0xF0, 0x7E, 0x7F, 0x06, 0x02, 0x47, 0xF7 }) == 0 && read ({ 0x90, 0x02, 0x7F }) == 0);
     CHECK (read ({ 0xF0, 0x7F, 0x7F, 0x06, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0xF7 }) == maxMmcCommands);
 
     FakeSurface lynx;
+    PressGuard guard;
+    auto now = 0.0;
     const auto asked = [&] (Command c) { return lynx.did ("command " + std::to_string ((int) c)); };
-    runMmc (2, lynx);
+    const auto send = [&] (std::uint8_t code) { lynx.log.clear(); runMmc ({ code, 12.5 }, lynx, guard, 5, now += 1000.0); };
+    send (2);
     CHECK (lynx.playing);
-    lynx.log.clear();
-    runMmc (2, lynx);
+    send (2);
     CHECK (lynx.playing && lynx.log.empty()); // (play while playing: no pause)
-    runMmc (6, lynx);
-    CHECK (lynx.recording);
-    lynx.log.clear();
-    runMmc (6, lynx);
+    send (6);
+    CHECK (lynx.recording && lynx.log.size() == 1); // (a press of Record, nothing else)
+    send (6);
     CHECK (lynx.recording && lynx.log.empty());
-    runMmc (7, lynx);
+    send (7);
     CHECK (! lynx.recording);
-    runMmc (4, lynx), runMmc (5, lynx);
-    CHECK (asked (Command::forward) && asked (Command::rewind));
-    runMmc (9, lynx);
+    send (8);
+    CHECK (lynx.log.empty()); // (record pause: not a press of Record)
+    send (4);
+    CHECK (asked (Command::forward));
+    send (5);
+    CHECK (asked (Command::rewind));
+    send (9);
     CHECK (! lynx.playing);
-    lynx.log.clear();
-    runMmc (9, lynx), runMmc (0x0D, lynx);
+    send (9);
     CHECK (lynx.log.empty());
-    runMmc (1, lynx);
-    CHECK (asked (Command::stop));
+    send (0x0D);
+    CHECK (lynx.log.empty());
+    send (0x44);
+    CHECK (lynx.did ("locate 12.500"));
+    send (2);
+    send (1);
+    CHECK (! lynx.playing && asked (Command::stop));
+    send (1);
+    CHECK (lynx.log.empty()); // (stop while stopped does not go on to the start)
+}
+
+TEST (controller193a_one_press_that_arrives_twice_acts_once)
+{
+    using namespace c193a;
+    // what a mapped note or a profile's button does: through the guard as source 0
+    FakeSurface lynx;
+    PressGuard guard;
+    auto now = 0.0;
+    const auto button = [&] (Command c) { if (guard.first (c, 0, now)) lynx.command (c); };
+    const auto mmc = [&] (std::uint8_t code, int source = 5) { runMmc ({ code, 0.0 }, lynx, guard, source, now); };
+    // stopped: Play starts, in either order; playing: the button pauses, in either order
+    for (const auto noteFirst : { true, false })
+    {
+        now += 1000.0;
+        lynx.playing = false;
+        noteFirst ? button (Command::play) : mmc (2);
+        now += 20.0;
+        noteFirst ? mmc (2) : button (Command::play);
+        CHECK (lynx.playing);
+        now += 1000.0;
+        noteFirst ? button (Command::play) : mmc (2);
+        now += 20.0;
+        noteFirst ? mmc (2) : button (Command::play);
+        CHECK (! lynx.playing);
+        // Record on, then off with the button (its Machine Control message says "on" again)
+        now += 1000.0;
+        lynx.recording = false;
+        noteFirst ? button (Command::record) : mmc (6);
+        noteFirst ? mmc (6) : button (Command::record);
+        CHECK (lynx.recording);
+        now += 1000.0;
+        noteFirst ? button (Command::record) : mmc (6);
+        noteFirst ? mmc (6) : button (Command::record);
+        CHECK (! lynx.recording);
+        // Stop is pressed once (a second press would go to the start)
+        now += 1000.0;
+        lynx.playing = true;
+        lynx.log.clear();
+        noteFirst ? button (Command::stop) : mmc (1);
+        noteFirst ? mmc (1) : button (Command::stop);
+        CHECK (lynx.log.size() == 1 && ! lynx.playing);
+    }
+    // the same keyboard's message on two ports; and two presses of one source are two presses, however quick
+    now += 1000.0;
+    lynx.log.clear();
+    mmc (4, 5), mmc (4, 9);
+    CHECK (lynx.log.size() == 1);
+    now += 1000.0;
+    lynx.log.clear();
+    button (Command::play), button (Command::play);
+    CHECK (lynx.log.size() == 2);
+    // the switch in the settings: on, and written only when off
+    lynx::prefs::MidiPrefs p;
+    CHECK (p.machineControl && p.toText().find ("machineControl") == std::string::npos && lynx::prefs::MidiPrefs::fromText ("velocity=hard").machineControl);
+    p.machineControl = false;
+    CHECK (lynx::prefs::MidiPrefs::fromText (p.toText()) == p);
 }
 
 TEST (controller193a_a_device_that_takes_nothing_holds_nothing_up)

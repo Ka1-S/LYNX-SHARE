@@ -1,9 +1,11 @@
     // Round 193a (issues #497, #447): MIDI controllers in the real window, with an engine that plays without a device.
     //  1. an Akai APC Key 25 mk2 by its port name: Shift + Play turns the pads to clips, a pad plays its clip, the lights
     //     follow, Stop All Clips stops; another device gets nothing sent; MIDI Machine Control works from any device; the
-    //     device is pulled out while a clip plays;
+    //     device is pulled out while a clip plays; a button that arrives as Machine Control and as a note acts once;
     //  2. the Pattern layout: MIDI Map Mode is in the Options menu and works, Ctrl+M stays the metronome, a key mapped in the
     //     project does not act there until "Key Map Mode in the Pattern layout" is on.
+    //  3. a device whose output blocks, disappears or never comes back holds nothing up, at quit neither
+    //     (LYNX_CTL_BLOCKED_QUIT=1: the process ends with such an output; tests/round/193a-ctrl.sh measures it).
     // Included in the app class of Main.cpp; --round193actrltest <report> [<picture prefix>] and --selftest "round193actrl".
     juce::String round193aCtrlCheck (juce::String& log, const juce::String& shots = {})
     {
@@ -137,6 +139,52 @@
             play (other, { 0xF0, 0x7F, 0x7F, 0x06, 0x01, 0xF7 });
             tick();
             check ("... and stops", ! e.getTransport().playing.load());
+            {
+                // one press of Play that the keyboard sends twice: as Machine Control and as the note its profile (or a mapping) uses
+                const std::vector<std::uint8_t> mmcPlay { 0xF0, 0x7F, 0x7F, 0x06, 0x02, 0xF7 }, mmcStop { 0xF0, 0x7F, 0x7F, 0x06, 0x01, 0xF7 },
+                    mmcRecord { 0xF0, 0x7F, 0x7F, 0x06, 0x06, 0xF7 };
+                const auto pause = [&] { juce::Thread::sleep ((int) controller::PressGuard::window + 20); };
+                const auto on = [&e] { return e.getTransport().playing.load(); };
+                pause();
+                play (apc, mmcPlay), play (apc, { 0x90, 91, 127 }), play (apc, { 0x80, 91, 0 });
+                tick();
+                check ("Play as Machine Control and as a profile's note: it plays", on());
+                pause();
+                play (apc, { 0x90, 91, 127 }), play (apc, { 0x80, 91, 0 }), play (apc, mmcPlay);
+                tick();
+                check ("... and the next press pauses, once", ! on());
+                e.stop();
+                run (4);
+                pause();
+                const auto was = e.getTransport().recording.load();
+                ui.fireRemote ({ remotemap::Target::of (RemoteAction::record), remotemap::Edge::press }); // (as MIDI Map Mode's mapping does)
+                play (other, mmcRecord);
+                tick();
+                check ("Record as a mapping and as Machine Control: pressed once", ! was && e.getTransport().recording.load());
+                pause();
+                play (other, { 0xF0, 0x7F, 0x7F, 0x06, 0x07, 0xF7 });
+                tick();
+                check ("... Record exit switches it off", ! e.getTransport().recording.load());
+                e.stop();
+                run (4);
+                // locate: 4 seconds, at the project's tempo
+                play (other, { 0xF0, 0x7F, 0x7F, 0x06, 0x44, 0x06, 0x01, 0x60, 0x00, 0x04, 0x00, 0x00, 0xF7 });
+                tick();
+                const auto want = 4.0 * e.getSong().bpm / 60.0 * ppq;
+                check ("Locate moves the song position", std::abs (e.getTransport().positionTicks.load() - want) < 2.0, juce::String (e.getTransport().positionTicks.load()) + ", wanted " + juce::String (want));
+                play (other, mmcStop);
+                tick();
+                check ("Stop while stopped stays there", std::abs (e.getTransport().positionTicks.load() - want) < 2.0);
+                // addressed to another device; and switched off in the settings
+                pause();
+                check ("Play for another device's number is not taken", ! play (other, { 0xF0, 0x7F, 0x11, 0x06, 0x02, 0xF7 }));
+                io.setMachineControl (false);
+                check ("switched off, Machine Control is not taken", ! play (other, mmcPlay));
+                tick();
+                check ("... and nothing plays", ! on());
+                io.setMachineControl (true);
+                e.seek (0.0);
+            }
             check ("nothing was sent to the device without a profile", std::none_of (sent.begin(), sent.end(), [&other] (const auto& m) { return m.first == other; }));
 
             play (apc, { 0x90, 33, 127 }); // (held while the device is pulled out)
@@ -148,6 +196,109 @@
             e.stop();
             run (4);
             io.onSend = nullptr;
+
+            // ---- 3. outputs that hang and disappear
+            {
+                struct Port
+                {
+                    std::mutex m;
+                    std::condition_variable cv;
+                    bool blocked = false;
+                    std::atomic<int> taken { 0 };
+                    void take()
+                    {
+                        std::unique_lock lock (m);
+                        cv.wait (lock, [this] { return ! blocked; });
+                        ++taken;
+                    }
+                    void set (bool block)
+                    {
+                        {
+                            const std::lock_guard lock (m);
+                            blocked = block;
+                        }
+                        cv.notify_all();
+                    }
+                };
+                const auto waitFor = [] (const std::function<bool()>& done) {
+                    for (int k = 0; k < 2000 && ! done(); ++k)
+                        juce::Thread::sleep (5);
+                    return done();
+                };
+                auto& leaked = *new std::vector<std::shared_ptr<Port>>(); // (a blocked thread may outlive this check)
+                std::vector<std::pair<std::string, std::string>> listed;
+                std::weak_ptr<int> device; // the one opened last
+                std::shared_ptr<Port> port;
+                const auto prepare = [&] (ControllerIo& c) {
+                    c.loadProfiles ({});
+                    c.listOutputs = [&listed] { return listed; };
+                    c.openOutput = [&] (const std::string&) -> ControllerIo::Opened {
+                        port = std::make_shared<Port>();
+                        leaked.push_back (port);
+                        auto d = std::make_shared<int> (1);
+                        device = d;
+                        return { d, [p = port] (const std::uint8_t*, std::size_t) { p->take(); } };
+                    };
+                };
+                ControllerBridge bridge (e, {});
+                const auto timed = [] (const std::function<void()>& f) {
+                    const auto from = juce::Time::getMillisecondCounterHiRes();
+                    f();
+                    return juce::Time::getMillisecondCounterHiRes() - from;
+                };
+                auto own = std::make_unique<ControllerIo>();
+                prepare (*own);
+                own->setSurface (&bridge);
+                listed = { { "MIDIOUT2 (APC Key 25 mk2)", "first" } };
+                own->configure (midiSettings, { apc }, true);
+                own->pump (false);
+                check ("a device's output is opened and gets its lights", port != nullptr && waitFor ([&] { return port->taken.load() > 10; }), own->outputOf (apc));
+                if (port != nullptr)
+                {
+                    // it blocks: LYNX goes on, also when it is pulled out then and comes back
+                    port->set (true);
+                    const auto first = port;
+                    const auto firstDevice = device;
+                    const auto ms = timed ([&] {
+                        for (int k = 0; k < 200; ++k)
+                        {
+                            const std::vector<std::uint8_t> shift { 0x90, 98, 127 }, change { 0x90, 91, 127 }, up { 0x80, 98, 0 };
+                            for (const auto* m : { &shift, &change, &up })
+                                own->take (apc, m->data(), (int) m->size(), none);
+                            own->pump (false);
+                        }
+                    });
+                    check ("an output that blocks: 200 rounds of new lights do not wait for it", ms < 1000.0, juce::String (ms, 1) + " ms");
+                    const auto out = timed ([&] {
+                        listed.clear();
+                        own->configure (midiSettings, { other }, true);
+                        own->devicesChanged();
+                        own->pump (false);
+                    });
+                    check ("... pulling it out neither", out < 500.0 && own->profileOf (apc) == nullptr, juce::String (out, 1) + " ms");
+                    listed = { { "MIDIOUT2 (APC Key 25 mk2)", "second" } };
+                    own->configure (midiSettings, { apc }, true);
+                    own->pump (false);
+                    check ("... plugged in again it works, on a thread of its own", port != first && waitFor ([&] { return port->taken.load() > 10; }));
+                    check ("... the old device is still there for its thread", ! firstDevice.expired());
+                    first->set (false);
+                    check ("... and goes once that is done", waitFor ([&] { own->pump (false); return firstDevice.expired(); }));
+                    // it disappears without a word
+                    const auto second = device;
+                    listed.clear();
+                    own->configure (midiSettings, {}, true);
+                    check ("an output that disappears is closed", waitFor ([&] { own->pump (false); return second.expired(); }) && own->outputOf (apc).empty());
+                    // LYNX quits while one blocks
+                    listed = { { "MIDIOUT2 (APC Key 25 mk2)", "third" } };
+                    own->configure (midiSettings, { apc }, true);
+                    port->set (true);
+                    own->pump (false);
+                    const auto quit = timed ([&] { own.reset(); });
+                    check ("quitting while an output blocks", quit < 1500.0, juce::String (quit, 1) + " ms");
+                    if (juce::SystemStats::getEnvironmentVariable ("LYNX_CTL_BLOCKED_QUIT", {}) != "1")
+                        port->set (false); // (else it stays blocked for good, and the process has to end with it)
+                }
+            }
 
             // ---- 2. the Pattern layout
             ui.setClipLaunchWorkflow (false);

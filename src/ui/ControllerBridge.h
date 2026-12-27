@@ -31,6 +31,8 @@ public:
     void command (controller::Command c) override;
     bool lit (controller::Command c) const override;
     void jog (int steps) override;
+    bool busy() const override;
+    void locate (double seconds) override;
 
     int mixerTracks() const override;
     int selectedMixerTrack() const override;

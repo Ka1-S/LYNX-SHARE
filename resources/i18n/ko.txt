@@ -8150,6 +8150,8 @@ countries: kr
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "게임 컨트롤러"
+"Play, stop and record from MMC buttons (LYNX)" = "MMC 버튼으로 재생, 정지, 녹음 (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "켜져 있는 모든 입력 장치의 MIDI Machine Control을 따릅니다. 키보드의 MMC 장치 번호를 127(전체) 또는 0으로 설정하세요. 녹음은 녹음 버튼을 누르는 것과 같습니다."
 "Use a game controller" = "게임 컨트롤러 사용"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A는 재생/정지, B는 녹음, X는 실행 취소, 방향 패드는 트랙 선택과 마디 단위 이동, 트리거는 트랙 볼륨을 조절합니다. Back을 누르고 있으면 전체 배치가 표시됩니다. 모든 버튼과 스틱은 MIDI 컨트롤처럼 링크할 수 있습니다."
 "LT / RT: track volume down / up" = "LT / RT: 트랙 볼륨 낮추기 / 높이기"

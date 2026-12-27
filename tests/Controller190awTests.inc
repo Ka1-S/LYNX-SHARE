@@ -66,6 +66,8 @@ struct FakeSurface final : Surface
             default: return false;
         }
     }
+    bool busy() const override { return playing; }
+    void locate (double seconds) override { log.push_back ("locate " + f ((float) seconds)); }
     void jog (int steps) override { log.push_back ("jog " + std::to_string (steps)); }
 
     int mixerTracks() const override { return (int) tracks.size(); }

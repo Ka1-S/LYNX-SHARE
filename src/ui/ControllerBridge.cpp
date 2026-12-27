@@ -7,6 +7,7 @@
 #include "core/ClipOps.h"
 #include "core/ModelParams.h"
 #include "core/ProjectContents.h"
+#include "core/VideoTrack.h" // videotrack::ticksForSeconds
 #include "engine/ClapFormat.h"
 #include "ui/ClipGridComponent.h"
 
@@ -66,9 +67,10 @@ void ControllerBridge::endBatch()
 // --- transport --------------------------------------------------------------------------------------------------------
 void ControllerBridge::command (Command c)
 {
+    if (! engine.getControllers().firstPress (c)) // (round 193a: the same button, by Machine Control and by a note or controller)
+        return;
     flush(); // (an action reads the song)
     const auto& transport = engine.getTransport();
-    const auto busy = transport.playing.load() || engine.isWaitingForInput() || engine.isCountingIn();
     auto run = [this] (const char* action) {
         if (window.runAction)
             window.runAction (action);
@@ -84,7 +86,7 @@ void ControllerBridge::command (Command c)
     {
         case Command::play: run (transport.playing.load() ? "transport.pause" : "transport.playStop"); break;
         case Command::stop:
-            if (busy)
+            if (busy())
                 run ("transport.playStop"); // stops and goes back to where playback started
             else
                 engine.seek (0.0);
@@ -126,6 +128,16 @@ bool ControllerBridge::lit (Command c) const
 void ControllerBridge::jog (int steps)
 {
     engine.seek (juce::jmax (0.0, engine.getTransport().positionTicks.load() + (double) steps * ppq));
+}
+
+bool ControllerBridge::busy() const { return engine.getTransport().playing.load() || engine.isWaitingForInput() || engine.isCountingIn(); }
+
+void ControllerBridge::locate (double seconds)
+{
+    flush();
+    const auto ticks = videotrack::ticksForSeconds (engine.getSong(), juce::jmax (0.0, seconds)); // (with the tempo's automation)
+    if (std::isfinite (ticks) && std::abs (ticks - engine.getTransport().positionTicks.load()) >= 1.0) // (already there: nothing, whoever repeats it)
+        engine.seek (ticks);
 }
 
 // --- mixer ------------------------------------------------------------------------------------------------------------

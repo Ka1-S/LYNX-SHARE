@@ -8150,6 +8150,8 @@ countries: tw hk mo
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "遊戲手把"
+"Play, stop and record from MMC buttons (LYNX)" = "用 MMC 按鈕播放、停止和錄音 (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "回應每個已啟用輸入裝置的 MIDI Machine Control。請將鍵盤的 MMC 裝置編號設為 127（全部）或 0。錄音只等於按下錄音按鈕。"
 "Use a game controller" = "使用遊戲手把"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A 播放/停止，B 錄音，X 復原，方向鍵選擇音軌並按小節移動，扳機鍵調整音軌音量。按住 Back 可查看完整對應。每個按鈕和搖桿都可以像 MIDI 控制器一樣連結。"
 "LT / RT: track volume down / up" = "LT / RT：降低 / 提高音軌音量"

@@ -8285,6 +8285,8 @@ countries: br
 "Activate output {0}" = "Ativar saída {0}"
 # --- Game controller (round 184a, S16)
 "Game controller" = "Controle de videogame"
+"Play, stop and record from MMC buttons (LYNX)" = "Tocar, parar e gravar com botões MMC (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "Segue o MIDI Machine Control de cada dispositivo de entrada ligado. Ajuste o número de dispositivo MMC do teclado para 127 (todos) ou 0. Gravar só aperta o botão Gravar."
 "Use a game controller" = "Usar um controle de videogame"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A toca e para, B grava, X desfaz, o direcional escolhe a faixa e anda por compassos, os gatilhos ajustam o volume da faixa. Segure Back para ver o mapa inteiro. Todo botão e analógico pode ser vinculado como um controle MIDI."
 "LT / RT: track volume down / up" = "LT / RT: diminui / aumenta o volume da faixa"

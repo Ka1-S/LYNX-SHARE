@@ -8150,6 +8150,8 @@ countries: id
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "Pengontrol game"
+"Play, stop and record from MMC buttons (LYNX)" = "Putar, stop, dan rekam dari tombol MMC (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "Mengikuti MIDI Machine Control dari setiap perangkat input yang aktif. Atur nomor perangkat MMC keyboard ke 127 (semua) atau 0. Rekam hanya menekan tombol Rekam."
 "Use a game controller" = "Gunakan pengontrol game"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A memutar dan menghentikan, B merekam, X membatalkan, D-pad memilih track dan bergerak per bar, pemicu mengatur volume track. Tahan Back untuk melihat seluruh peta. Setiap tombol dan stik dapat ditautkan seperti kontrol MIDI."
 "LT / RT: track volume down / up" = "LT / RT: volume track turun / naik"

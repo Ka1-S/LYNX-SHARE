@@ -1,4 +1,5 @@
 #include "core/ControllerSession.h"
+#include "core/MidiSync.h"
 
 #include <algorithm>
 #include <cmath>
@@ -168,6 +169,9 @@ void Session::open (const Surface& surface, const Shared& shared, const Send& se
         if (prof->answerNeeded)
             return; // (nothing else before the answer; what it sends is understood meanwhile)
     }
+    // Without `answer = needed` (APC Key 25 mk2, Launchkey MK3) the lights start by the port's name alone, and a wrong answer stops
+    // them (identityReply): the makers' documents don't say which of a device's ports answers, so waiting could leave a real
+    // one dark for good. The question itself goes only to a port whose name fits a profile, or whose profile the user chose.
     begin (surface, shared, send);
 }
 
@@ -774,34 +778,63 @@ void Session::refresh (const Surface& surface, const Shared& shared, const Send&
 
 // --- MIDI Machine Control ----------------------------------------------------------------------------------------------
 // (MIDI 1.0 Recommended Practice RP-013: 01 stop, 02 play, 03 deferred play, 04 fast forward, 05 rewind, 06 record strobe,
-// 07 record exit, 08 record pause, 09 pause; 40h-77h carry a count and that many bytes)
-int mmcCommands (const std::uint8_t* bytes, std::size_t size, std::uint8_t (&out)[maxMmcCommands]) noexcept
+// 07 record exit, 09 pause; 40h-77h carry a count and that many bytes, 44h 06 01 hr mn sc fr ff = locate to a time)
+int mmcCommands (const std::uint8_t* bytes, std::size_t size, MmcCommand (&out)[maxMmcCommands]) noexcept
 {
-    if (bytes == nullptr || size < 6 || bytes[0] != 0xF0 || bytes[1] != 0x7F || bytes[3] != 0x06)
+    if (bytes == nullptr || size < 6 || bytes[0] != 0xF0 || bytes[1] != 0x7F || bytes[3] != 0x06 || (bytes[2] != mmcAll && bytes[2] != mmcNumber))
         return 0;
     auto n = 0;
     for (std::size_t i = 4; i < size && bytes[i] != 0xF7 && n < maxMmcCommands; ++i)
     {
-        if (bytes[i] >= 0x01 && bytes[i] <= 0x09)
-            out[n++] = bytes[i];
-        else if (bytes[i] >= 0x40 && bytes[i] <= 0x77 && i + 1 < size)
-            i += 1u + bytes[i + 1];
+        const auto code = bytes[i];
+        if ((code >= 0x01 && code <= 0x07) || code == 0x09)
+            out[n++] = { code, 0.0 };
+        else if (code >= 0x40 && code <= 0x77 && i + 1 < size)
+        {
+            const std::size_t count = bytes[i + 1];
+            if (code == 0x44 && count >= 6 && i + 2 + count < size && bytes[i + 2] == 0x01)
+            {
+                const auto* t = bytes + i + 3;
+                constexpr midisync::SyncType rates[] { midisync::SyncType::mtc24, midisync::SyncType::mtc25, midisync::SyncType::mtc2997Drop, midisync::SyncType::mtc30 };
+                const auto rate = midisync::mtcRate (rates[(t[0] >> 5) & 3]);
+                const auto frame = midisync::timecodeToFrame ({ t[0] & 0x1F, t[1] & 0x3F, t[2] & 0x3F, t[3] & 0x1F }, rate);
+                const auto part = (t[3] & 0x20) != 0 ? 0 : t[4] & 0x7F; // (that bit: a status byte instead of hundredths of a frame)
+                out[n++] = { code, ((double) std::max<std::int64_t> (0, frame) + (part < 100 ? part / 100.0 : 0.0)) / rate.fps };
+            }
+            i += 1 + count;
+        }
     }
     return n;
 }
 
-void runMmc (std::uint8_t command, Surface& surface)
+bool PressGuard::first (Command c, int source, double nowMs) noexcept
 {
+    if (c >= Command::count)
+        return true;
+    auto& l = last[(std::size_t) c];
+    if (l.source != source && nowMs - l.at >= 0.0 && nowMs - l.at < window)
+        return false;
+    l = { nowMs, source };
+    return true;
+}
+
+void runMmc (const MmcCommand& command, Surface& surface, PressGuard& guard, int source, double nowMs)
+{
+    const auto press = [&] (Command c, bool wanted) {
+        if (wanted && guard.first (c, source, nowMs)) // (only what does something counts as the press)
+            surface.command (c);
+    };
     const auto playing = surface.lit (Command::play), recording = surface.lit (Command::record);
-    switch (command)
+    switch (command.code)
     {
-        case 0x01: surface.command (Command::stop); break;
-        case 0x02: case 0x03: if (! playing) surface.command (Command::play); break;
-        case 0x04: surface.command (Command::forward); break;
-        case 0x05: surface.command (Command::rewind); break;
-        case 0x06: case 0x08: if (! recording) surface.command (Command::record); break;
-        case 0x07: if (recording) surface.command (Command::record); break;
-        case 0x09: if (playing) surface.command (Command::play); break;
+        case 0x01: press (Command::stop, surface.busy()); break;
+        case 0x02: case 0x03: press (Command::play, ! surface.busy()); break; // (counting in: it is about to play)
+        case 0x04: press (Command::forward, true); break;
+        case 0x05: press (Command::rewind, true); break;
+        case 0x06: press (Command::record, ! recording); break;
+        case 0x07: press (Command::record, recording); break;
+        case 0x09: press (Command::play, playing); break;
+        case 0x44: surface.locate (command.seconds); break;
         default: break;
     }
 }

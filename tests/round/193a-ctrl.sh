@@ -7,6 +7,13 @@ code=$?
 cat "$OUT/report.txt"
 grep -q '^result=OK' "$OUT/report.txt"; rc=$?
 echo "exit $code"
+[[ $code == 0 ]] || rc=1
+
+# an output that never comes back, at quit: the process has to end by itself, soon after the report is written
+LYNX_CTL_BLOCKED_QUIT=1 timeout 300 "$APP" --round193actrltest "$OUT/blocked.txt" > "$OUT/blocked.log" 2>&1; code=$?
+late=$(( $(date +%s%3N) - $(date -r "$OUT/blocked.txt" +%s%3N) ))
+echo "quit with a blocked output: exit $code, $late ms after the report" | tee -a "$OUT/summary.txt"
+[[ $code == 0 && $late -lt 5000 ]] || rc=1
 
 python3 website/_src/build.py | tail -n 1
 browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser || command -v firefox)"

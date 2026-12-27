@@ -44,6 +44,20 @@ public:
     // Each timer tick: the queued messages into the sessions, then what changed back to the devices. `learning`:
     // a MIDI learn was waiting this tick, so controller moves made the link and are not also run by the profile.
     void pump (bool learning);
+    // Settings > MIDI "Play, stop and record by Machine Control" (on; round 193a). Off, those messages go on as any SysEx.
+    void setMachineControl (bool on) noexcept { machineControl.store (on); }
+    // A button of LYNX is about to be pressed by a note, a controller or a profile: false when Machine Control pressed it just
+    // now for the same press (controller::PressGuard).
+    bool firstPress (controller::Command c);
+
+    // The system's output ports, by name and identifier, and how one is opened (tests put their own here).
+    struct Opened
+    {
+        std::shared_ptr<void> device; // goes on the message thread, once the thread that sends is done with it
+        controller::Outbox::Sink send; // null: another program holds it
+    };
+    std::function<std::vector<std::pair<std::string, std::string>>()> listOutputs;
+    std::function<Opened (const std::string& id)> openOutput;
     // Instead of the output ports (tests, --snapshot).
     std::function<void (const std::string& input, const std::uint8_t* bytes, std::size_t size)> onSend;
 
@@ -60,6 +74,7 @@ private:
         std::uint32_t generation = 0;
         std::uint8_t device = 0, size = 0;
         std::uint8_t bytes[3] {};
+        double seconds = 0.0; // (Machine Control's Locate)
     };
     struct Answer // a device's answer to the Device Inquiry
     {
@@ -78,7 +93,7 @@ private:
         std::string name;
         std::string id; // the opened device's identifier (round 190gh, hot-plug)
         // the thread that sends uses the device through a pointer of its own (`device` goes only once it is done with it)
-        std::shared_ptr<juce::MidiOutput> device;
+        std::shared_ptr<void> device;
         std::unique_ptr<controller::Outbox> outbox;
     };
     void leave (Port&& port); // closed as soon as its last messages are out
@@ -95,6 +110,9 @@ private:
     bool wantOutputs = false;
     std::map<std::string, Port> ports;           // input name -> its output port
     std::vector<Port> leaving;
+    controller::PressGuard presses;
+    int pressSource = 0;                         // who presses now: a Machine Control message's device, else 0
+    std::atomic<bool> machineControl { true };
 
     juce::SpinLock claimLock;                    // guards `claimed` and `generation` (message thread writes, MIDI thread reads)
     std::vector<Claimed> claimed;

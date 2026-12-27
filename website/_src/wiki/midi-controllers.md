@@ -86,7 +86,7 @@ A controller profile sets up a device's transport buttons, faders, knobs, pads, 
 | `Arturia MiniLab 3 (Mackie Control port)` | The Mackie Control map, on the keyboard's MCU port |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | The Mackie Control map. It is not detected: start the unit in a Mackie Control mode and choose this type by hand |
 
-MIDI Machine Control (MMC) works from every device: play, stop, record, rewind, forward and pause.
+MIDI Machine Control (MMC) works from every device that is ticked: play, stop, record, rewind, forward, pause and locate. LYNX SHARE follows messages for device 127 (all) and 0. `Play, stop and record from MMC buttons (LYNX)` on the MIDI page turns it off.
 
 Knobs and faders that send a position use soft takeover: they move a control only after reaching its value. Controls you linked by hand keep their links. `Controller profiles folder` opens the folder for your own profiles (`*.lynxctl`), and `Refresh device list` reads them again.
 

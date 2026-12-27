@@ -2648,7 +2648,7 @@ public:
                                                                  &pickupNote, &linksLabel, &links, &removeLink, &removeAll, &outputsTitle,
                                                                  &outputsNote, &noOutputs, &syncTitle, &clockLabel, &clockBox, &clockOffsetLabel,
                                                                  &clockOffset, &clockStatusLabel, &clockStatus, &clockNote, &jumpLabel, &jumpBox,
-                                                                 &jumpNote, &gamepadToggle, &gamepadNote })
+                                                                 &jumpNote, &mmcToggle, &mmcNote, &gamepadToggle, &gamepadNote })
             add (*c);
         styleNote (outputsNote, tr ("Give a device a port number and the MIDI Out channels on that port play it: their notes, controllers, "
                                     "program and bank changes and pitch bend. Send master sync drives drum machines, synths and other "
@@ -2793,6 +2793,14 @@ public:
             set (p);
         };
         styleNote (pickupNote, tr ("A controller moves a parameter only after reaching its current value, so nothing jumps."));
+        // round 193a (issue #497): MIDI Machine Control (core/ControllerSession.h)
+        styleToggle (mmcToggle, tr ("Play, stop and record from MMC buttons (LYNX)"));
+        mmcToggle.onClick = [this] {
+            auto p = engine.getMidiPrefs();
+            p.machineControl = mmcToggle.getToggleState();
+            set (p);
+        };
+        styleNote (mmcNote, tr ("Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more."));
         // round 184a, S16: a game controller as one more controller (core/GamepadMap.h)
         styleToggle (gamepadToggle, tr ("Use a game controller"));
         gamepadToggle.onClick = [this] {
@@ -2960,6 +2968,8 @@ private:
         pickup.setBounds (r.full (24));
         pickupNote.setBounds (r.note (pickupNote, 16));
         footPedal.setBounds (r.full (24)); // (FL: right under Pickup, round 187a [UI shots/fl d07c])
+        mmcToggle.setBounds (r.full (24));
+        mmcNote.setBounds (r.note (mmcNote, 32));
         gamepadToggle.setBounds (r.full (24));
         gamepadNote.setBounds (r.note (gamepadNote, 32));
         {
@@ -2998,6 +3008,7 @@ private:
         velocityBox.setSelectedId ((int) p.velocity + 1, juce::dontSendNotification);
         pickup.setToggleState (p.pickup, juce::dontSendNotification);
         footPedal.setToggleState (p.footPedalNoteOff, juce::dontSendNotification);
+        mmcToggle.setToggleState (p.machineControl, juce::dontSendNotification);
         gamepadToggle.setToggleState (p.gamepad, juce::dontSendNotification);
         jumpBox.setSelectedId (p.songMarkerJumpChannel + 1, juce::dontSendNotification);
         perfBox.setSelectedId (p.performanceChannel + 1, juce::dontSendNotification);
@@ -3418,8 +3429,8 @@ private:
             g.strokePath (p, juce::PathStrokeType (1.4f));
         }
     } velocityCurve { engine };
-    juce::ToggleButton pickup, footPedal, gamepadToggle;
-    juce::Label gamepadNote;
+    juce::ToggleButton pickup, footPedal, mmcToggle, gamepadToggle;
+    juce::Label mmcNote, gamepadNote;
     juce::ListBox links;
 
     // ---- issue #474 (round 190xm): raw MIDI ports on Linux (engine/RawMidiInput.h). When ALSA's sequencer is missing

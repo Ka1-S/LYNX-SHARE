@@ -6,10 +6,24 @@ namespace lynx
 {
 namespace
 {
-constexpr std::uint8_t mmcEvent = 0xFF; // Event::device of a Machine Control command (bytes[0])
+constexpr std::uint8_t mmcEvent = 0xFF; // Event::device of a Machine Control command (bytes[0]; bytes[1]: the sending device)
 }
 
-ControllerIo::ControllerIo() : profiles (controller::Library::builtIn()) {}
+ControllerIo::ControllerIo() : profiles (controller::Library::builtIn())
+{
+    listOutputs = [] {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const auto& d : juce::MidiOutput::getAvailableDevices())
+            out.push_back ({ d.name.toStdString(), d.identifier.toStdString() });
+        return out;
+    };
+    openOutput = [] (const std::string& id) -> Opened {
+        const std::shared_ptr<juce::MidiOutput> device = juce::MidiOutput::openDevice (juce::String::fromUTF8 (id.c_str()));
+        if (device == nullptr)
+            return {};
+        return { device, [out = device.get()] (const std::uint8_t* bytes, std::size_t size) { out->sendMessageNow (juce::MidiMessage (bytes, (int) size)); } };
+    };
+}
 
 ControllerIo::~ControllerIo() { setSurface (nullptr); }
 
@@ -56,7 +70,7 @@ void ControllerIo::setSurface (controller::Surface* s)
             port.outbox->done (std::chrono::milliseconds (300));
         reapLeaving();
         for (auto& port : leaving)
-            new std::shared_ptr<juce::MidiOutput> (port.device);
+            new std::shared_ptr<void> (port.device);
         leaving.clear();
         surface = nullptr;
         return;
@@ -97,31 +111,28 @@ void ControllerIo::apply (bool devicesChanged)
     // the output ports first, so a new session's opening messages reach its device
     if (wantOutputs && ! wanted.empty())
     {
-        const auto available = juce::MidiOutput::getAvailableDevices();
+        const auto available = listOutputs();
         std::vector<std::string> names;
-        for (const auto& d : available)
-            names.push_back (d.name.toStdString());
+        for (const auto& [name, id] : available)
+            names.push_back (name);
         for (const auto& d : wanted)
         {
             auto& port = ports[d.input];
             const auto name = controller::pairedOutput (d.input, names);
-            const auto listed = std::any_of (available.begin(), available.end(), [&port] (const juce::MidiDeviceInfo& info) {
-                return info.identifier.toStdString() == port.id;
-            });
+            const auto listed = std::any_of (available.begin(), available.end(), [&port] (const auto& info) { return info.second == port.id; });
             if (port.device != nullptr && port.name == name && listed)
                 continue;
             leave (std::exchange (port, {}));
             port.name = name;
             if (! name.empty())
-                for (const auto& info : available)
-                    if (info.name.toStdString() == name)
+                for (const auto& [listedName, id] : available)
+                    if (listedName == name)
                     {
-                        port.device = juce::MidiOutput::openDevice (info.identifier); // (null when another program holds it)
-                        port.id = info.identifier.toStdString();
-                        if (port.device != nullptr)
-                            port.outbox = std::make_unique<controller::Outbox> ([out = port.device.get()] (const std::uint8_t* bytes, std::size_t size) {
-                                out->sendMessageNow (juce::MidiMessage (bytes, (int) size));
-                            });
+                        auto opened = openOutput (id); // (nothing when another program holds it)
+                        port.device = std::move (opened.device);
+                        port.id = id;
+                        if (port.device != nullptr && opened.send)
+                            port.outbox = std::make_unique<controller::Outbox> (std::move (opened.send));
                         break;
                     }
         }
@@ -198,16 +209,21 @@ bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, i
         return false;
     if (bytes[0] == 0xF0)
     {
-        std::uint8_t commands[controller::maxMmcCommands];
-        if (const auto n = controller::mmcCommands (bytes, (std::size_t) size, commands); n > 0)
+        controller::MmcCommand commands[controller::maxMmcCommands];
+        if (const auto n = machineControl.load (std::memory_order_relaxed) ? controller::mmcCommands (bytes, (std::size_t) size, commands) : 0; n > 0)
         {
+            std::uint8_t sender = 0; // (tells two devices apart, no more)
+            for (const auto c : device)
+                sender = (std::uint8_t) (sender * 31 + (std::uint8_t) c);
             const juce::SpinLock::ScopedLockType lock (claimLock); // (each device has a thread of its own: one writes at a time)
             for (int i = 0; i < n; ++i)
             {
                 Event e;
                 e.device = mmcEvent;
                 e.size = 1;
-                e.bytes[0] = commands[i];
+                e.bytes[0] = commands[i].code;
+                e.bytes[1] = sender;
+                e.seconds = commands[i].seconds;
                 queue.push (e);
             }
             return true;
@@ -251,6 +267,11 @@ bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, i
     return true;
 }
 
+bool ControllerIo::firstPress (controller::Command c)
+{
+    return pressSource != 0 || presses.first (c, 0, juce::Time::getMillisecondCounterHiRes()); // (Machine Control asked already: runMmc)
+}
+
 void ControllerIo::pump (bool learning)
 {
     Event e;
@@ -268,7 +289,9 @@ void ControllerIo::pump (bool learning)
     {
         if (e.device == mmcEvent)
         {
-            controller::runMmc (e.bytes[0], *surface);
+            pressSource = 1 + e.bytes[1];
+            controller::runMmc ({ e.bytes[0], e.seconds }, *surface, presses, pressSource, juce::Time::getMillisecondCounterHiRes());
+            pressSource = 0;
             continue;
         }
         if (e.generation != generation || e.device >= wanted.size())

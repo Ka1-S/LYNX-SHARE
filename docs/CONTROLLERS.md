@@ -20,10 +20,13 @@ device, so you can write a profile for your own controller.
 - **A file with a mistake is left out.** Every mistake is reported with its line number, for example
   `line 12: unknown action 'mixer.volum'`.
 - **What a profile does not name plays as before:** keys, pads, wheels and pedals go to the selected channels.
-- **MIDI Machine Control** works from every device, with a profile or without: play, stop, record, rewind, forward and
-  pause. Many keyboards can send it from their transport buttons (often a setting named "MMC").
-- **Lights and text go only to the device they are meant for.** LYNX asks a device who it is. When the answer is
-  another device's, LYNX sends it nothing more; a profile can also ask to wait for the right answer first. A device
+- **MIDI Machine Control (MMC)** works from every device, with a profile or without: play, stop, record, rewind, forward,
+  pause and locate. Many keyboards can send it from their transport buttons (often a setting named "MMC"). LYNX follows
+  messages for device 127 (all) and 0; the switch is Settings › MIDI › *Play, stop and record from MMC buttons*. LYNX sends
+  no MMC and no answer to it. When a keyboard sends MMC and a mapped note or controller for one press, the press counts once.
+- **Lights and text go only to the device they are meant for.** LYNX sends to a port only when its name fits a profile or
+  you chose the profile, and asks it who it is. When the answer is another device's, LYNX sends it nothing more; a profile
+  can also ask to wait for the right answer first (`answer = needed`). A device
   that is pulled out while playing never holds LYNX up, and the notes it held are released.
 
 The built-in profiles are the files in `resources/controllers/`. They are compiled into the program by
@@ -236,7 +239,7 @@ Text is sent as plain ASCII: accented Latin letters lose their accent, other cha
 
 - `src/core/ControllerProfile.h`: the file's model, the parser, the library and detection by port name.
 - `src/core/ControllerSession.h`: `Surface` (LYNX as a controller sees it), `Session` (one device running one
-  profile), `Hub` (all devices; groups), `Claims` (the quick test on the MIDI thread).
+  profile), `Hub` (all devices; groups), `Claims` (the quick test on the MIDI thread), Machine Control and its `PressGuard`.
 - `src/engine/ControllerIo.h`: the device side. It takes a profile's messages out of the normal MIDI path, queues
   them to the message thread and owns the output ports. `src/core/ControllerOutbox.h` sends on a thread per port.
 - `src/ui/ControllerBridge.h`: the app's `Surface`. Values go through the same path as MIDI links; buttons run the
@@ -245,5 +248,6 @@ Text is sent as plain ASCII: accented Latin letters lose their accent, other cha
   `Surface` and the bytes sent back.
   `tests/ControllerProfiles190awTests.inc` does the same with each built-in profile and checks detection by
   port name. `tests/ControllerClips193aTests.inc`: clips, the device's answer, Machine Control, a device that hangs.
+  `src/Round193aCtrlCheck.inc` (self-test) runs the same in the real window, with outputs that block and disappear.
 
 The next phases of the plan (the local control API of issue #75, FL-style device scripts) use the same `Surface`.

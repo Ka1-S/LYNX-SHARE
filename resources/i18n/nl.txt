@@ -8149,6 +8149,8 @@ countries: nl be
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "Gamecontroller"
+"Play, stop and record from MMC buttons (LYNX)" = "Afspelen, stoppen en opnemen met MMC-knoppen (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "Volgt MIDI Machine Control van elk ingeschakeld invoerapparaat. Zet het MMC-apparaatnummer van het keyboard op 127 (alle) of 0. Opnemen drukt op de opnameknop, meer niet."
 "Use a game controller" = "Een gamecontroller gebruiken"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A speelt en stopt, B neemt op, X maakt ongedaan, de D-pad kiest de track en verspringt per maat, de triggers regelen het volume van de track. Houd Back ingedrukt om de hele indeling te zien. Elke knop en stick kan als MIDI-regelaar worden gekoppeld."
 "LT / RT: track volume down / up" = "LT / RT: trackvolume omlaag / omhoog"

@@ -48,7 +48,7 @@ For an instrument's knobs, open the instrument and do the same on each knob.
 3. Press the button or pad on your controller.
 4. Turn `MIDI Map Mode` off the same way. The mappings work now.
 
-If your keyboard's transport buttons can send MMC (MIDI Machine Control), choose that on the keyboard. Play, stop, record, rewind and forward then work with nothing to link.
+If your keyboard's transport buttons can send MMC (MIDI Machine Control), choose that on the keyboard, with device number 127 (all) or 0. Play, stop, record, rewind and forward then work with nothing to link. The switch for it is `Play, stop and record from MMC buttons (LYNX)` in the MIDI settings, on by default.
 
 ## 5. Play clips from the pads
 
@@ -58,7 +58,7 @@ Choose `View › Layout › Clip-launch (Ableton Live)` to see the clip grid. Wi
 |---|---|---|
 | Change the pads from steps to clips | Shift + Play | Device Lock |
 | Play a clip, or record into an empty slot of an armed track | Its pad | Its pad |
-| Play a scene | Scene Launch | The `>` button |
+| Play a scene | Scene Launch, one button per row | The `>` button plays the upper row |
 | Stop | A track button, or Stop All Clips | Stop / Solo / Mute stops all clips |
 | Move to other tracks and scenes | Shift + track buttons 1 to 4 | The track and scene buttons |
 
@@ -68,7 +68,7 @@ A lit pad holds a clip. It turns green while the clip plays, blinks while the cl
 
 - On Windows many controllers can be used by one program at a time. Close other music programs and the maker's own app, then click `Refresh device list`.
 - Lights stay dark: read the line beside `Controller type`. It names the port the lights are sent to.
-- A knob jumps or does nothing at first: it takes over once it reaches the value on the screen.
+- A knob does nothing at first: it takes over once it reaches the value on the screen, so that nothing jumps.
 
 The profiles were written from the makers' documents. They have not been tried on a real device yet. If something is wrong on yours, please [tell us](https://github.com/Ka1-S/LYNX-SHARE/issues).
 

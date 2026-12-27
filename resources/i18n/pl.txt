@@ -8150,6 +8150,8 @@ countries: pl
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "Kontroler do gier"
+"Play, stop and record from MMC buttons (LYNX)" = "Odtwarzanie, stop i nagrywanie przyciskami MMC (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "Reaguje na MIDI Machine Control z każdego włączonego urządzenia wejściowego. Ustaw numer urządzenia MMC klawiatury na 127 (wszystkie) lub 0. Nagrywanie tylko naciska przycisk nagrywania."
 "Use a game controller" = "Używaj kontrolera do gier"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A odtwarza i zatrzymuje, B nagrywa, X cofa, krzyżak wybiera ścieżkę i przeskakuje o takty, spusty ustawiają głośność ścieżki. Przytrzymaj Back, aby zobaczyć cały układ. Każdy przycisk i drążek można powiązać jak kontroler MIDI."
 "LT / RT: track volume down / up" = "LT / RT: głośność ścieżki w dół / w górę"

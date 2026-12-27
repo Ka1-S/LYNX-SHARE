@@ -8149,6 +8149,8 @@ countries: tr
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "Oyun kumandası"
+"Play, stop and record from MMC buttons (LYNX)" = "MMC düğmeleriyle çalma, durdurma ve kayıt (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "Açık olan her giriş aygıtından gelen MIDI Machine Control komutlarını izler. Klavyenin MMC aygıt numarasını 127 (tümü) veya 0 yapın. Kayıt yalnızca Kayıt düğmesine basar."
 "Use a game controller" = "Oyun kumandası kullan"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A çalar ve durdurur, B kaydeder, X geri alır, yön tuşları izi seçer ve ölçü ölçü ilerler, tetikler izin ses düzeyini ayarlar. Tüm eşlemeyi görmek için Back'i basılı tutun. Her düğme ve çubuk bir MIDI kontrolü gibi bağlanabilir."
 "LT / RT: track volume down / up" = "LT / RT: iz ses düzeyi azalt / artır"

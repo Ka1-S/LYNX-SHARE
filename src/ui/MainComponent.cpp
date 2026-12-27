@@ -4925,15 +4925,15 @@ void MainComponent::fireRemote (const remotemap::Fire& f)
                 engine.launcherCommand ({ launcher::Command::Type::stopAll });
             break;
         case RemoteAction::play:
-            if (press && ! engine.getTransport().playing.load())
+            if (press && ! engine.getTransport().playing.load() && engine.getControllers().firstPress (controller::Command::play))
                 playStop();
             break;
         case RemoteAction::stop:
-            if (press && engine.getTransport().playing.load())
+            if (press && engine.getTransport().playing.load() && engine.getControllers().firstPress (controller::Command::stop))
                 playStop();
             break;
         case RemoteAction::record:
-            if (press)
+            if (press && engine.getControllers().firstPress (controller::Command::record)) // (round 193a: not once more by Machine Control)
                 runAction ("transport.record");
             break;
         case RemoteAction::sessionRecord:

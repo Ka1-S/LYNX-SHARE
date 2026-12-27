@@ -8148,6 +8148,8 @@ countries: ru by kz
 
 # --- Game controller (round 184a, S16)
 "Game controller" = "Геймпад"
+"Play, stop and record from MMC buttons (LYNX)" = "Воспроизведение, стоп и запись кнопками MMC (LYNX)"
+"Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more." = "Выполняет команды MIDI Machine Control от каждого включённого устройства ввода. Задайте на клавиатуре номер устройства MMC 127 (все) или 0. Запись только нажимает кнопку записи."
 "Use a game controller" = "Использовать геймпад"
 "A plays and stops, B records, X undoes, the D-pad picks the track and moves by bars, the triggers set the track's volume. Hold Back to see the whole map. Every button and stick can be linked like a MIDI control." = "A запускает и останавливает, B записывает, X отменяет, крестовина выбирает дорожку и переходит по тактам, курки меняют громкость дорожки. Удерживайте Back, чтобы увидеть всю схему. Любую кнопку и стик можно привязать как MIDI-контроллер."
 "LT / RT: track volume down / up" = "LT / RT: громкость дорожки тише / громче"
