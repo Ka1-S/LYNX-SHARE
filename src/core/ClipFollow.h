@@ -31,6 +31,7 @@
 #include <cstring>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "core/Scheduler.h"
@@ -355,30 +356,43 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                 }
             }
     // Round 192e (192d's reading): a clip gone into a clip of `now` that plays all of it on, the same file at the same time
-    // (an Undo of Split at silence brings the whole clip back while the voice plays its later piece): the voice goes on as
-    // that clip's instead of ending under a new one started at the same place. (A few gone clips only: a cost per clip of now.)
+    // (an Undo of Split at silence brings the whole clip back while the voice plays one of its pieces): the voice goes on as
+    // that clip's instead of ending under a new one started at the same place. Found by channel and file time (start −
+    // offset), so a split into many pieces is followed wherever the song position is. Not when the clip there kept its own
+    // voice (one of the same clip twice on one spot was deleted: the other sounds on alone), nor when that clip ends later
+    // with a fade-out or crossfade there: the voice keeps the fades of the piece it began as, so it starts again from there.
     {
-        int asked = 0;
-        for (std::size_t o = 0; o < before.size() && asked <= 16; ++o)
+        using Key = std::pair<std::int64_t, std::int64_t>; // (channel, start − offset)
+        std::vector<std::pair<Key, std::size_t>> goneAt;
+        for (std::size_t o = 0; o < before.size(); ++o)
+            if (m.to[o] == gone && before[o].kind == ClipKind::audio)
+                goneAt.push_back ({ { before[o].channel, before[o].start - before[o].offset }, o });
+        if (! goneAt.empty())
         {
-            const auto& a = before[o];
-            if (m.to[o] != gone || a.kind != ClipKind::audio || ++asked > 16)
-                continue;
+            std::sort (goneAt.begin(), goneAt.end());
+            std::vector<char> kept (now.size(), 0);
+            for (std::size_t k = 0; k < before.size(); ++k)
+                if (const auto n = m.to[k]; n >= 0 && before[k].start == now[(std::size_t) n].start && before[k].length == now[(std::size_t) n].length)
+                    kept[(std::size_t) n] = 1;
             for (std::size_t n = 0; n < now.size(); ++n)
-                if (const auto& b = now[n]; b.start <= a.start && a.end() <= b.end() && (a.start > b.start || b.fadeIn <= 0) && sameBetweenEdges (a, b))
+            {
+                const auto& b = now[n];
+                if (b.kind != ClipKind::audio || kept[n])
+                    continue;
+                const Key key { b.channel, b.start - b.offset };
+                for (auto it = std::lower_bound (goneAt.begin(), goneAt.end(), std::pair<Key, std::size_t> { key, 0 });
+                     it != goneAt.end() && it->first == key; ++it)
                 {
-                    // (not when the clip there kept its own voice, the same clip as before: one of the same clip twice on
-                    // one spot was deleted, the other one sounds on alone)
-                    auto kept = false;
-                    for (std::size_t k = 0; k < before.size() && ! kept; ++k)
-                        kept = m.to[k] == (std::int32_t) n && before[k].start == b.start && before[k].length == b.length;
-                    if (! kept)
+                    const auto o = it->second;
+                    const auto& a = before[o];
+                    if (m.to[o] == gone && b.start <= a.start && a.end() <= b.end() && (a.start > b.start || b.fadeIn <= 0)
+                        && (b.end() == a.end() || (b.fadeOut <= 0 && b.crossfadeOut <= 0)) && sameBetweenEdges (a, b))
                     {
                         m.to[o] = (std::int32_t) n;
                         m.moved = true;
                     }
-                    break;
                 }
+            }
         }
     }
     if (someLost)
