@@ -1184,7 +1184,9 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                         // (round 190un: keep pitch turned on — Auto-warp, a stretch mode chosen — may keep it while its
                         // first stretch renders, below)
                         || (channel.sampler.keepPitch && factories.deferStretch && stretchDeferrable (previous->song.channels[p], channel)))
-                    && clipShiftWanted (previous->song, p, pitchedBefore()) == clipShiftWanted (song, i, pitchedNow)
+                    // (round 192e: its last pitched clip pitched back or gone: it stays, as in 0.1.35.1; built again it would cut off
+                    // the clips sounding now dead, a click)
+                    && (! clipShiftWanted (song, i, pitchedNow) || clipShiftWanted (previous->song, p, pitchedBefore()))
                     // FL's precomputed effects (round 167h): the sample is processed when the channel is built
                     && previous->song.channels[p].sampler.precompute == channel.sampler.precompute
                     && previous->song.channels[p].sampler.useLoopPoints == channel.sampler.useLoopPoints
