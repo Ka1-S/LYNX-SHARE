@@ -23,6 +23,7 @@
 // JUCE sets them but its next move or resize wrote the hints again without them). Also on stacking window managers this
 // keeps them above the main window and minimised with it, as their owner does on Windows.
 
+#include <memory>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -56,6 +57,13 @@ void markSecondaryWindow (juce::Component& window);
 // Round 192a, Linux: the size limits again, for a window on the screen that can be resized now and could not before, or the other
 // way round (they follow its moves and sizes, and this is neither). Elsewhere: nothing.
 void resizableChanged (juce::Component& window);
+
+// Round 192b, Linux: `dialog` (a window of LYNX's own, on the desktop) stays above `owner`: transient for it, not for the main
+// window. And the same for the window of the dialog program (zenity, kdialog) LYNX has just started: looked for ten times a
+// second, for at most 15 s and only while `wanted` lives (a search left over from a dialog that is gone would tie the next
+// one to the wrong window), among the window manager's windows whose process LYNX started. Elsewhere: nothing.
+void setDialogOwner (juce::Component& dialog, juce::Component& owner);
+void followDialogProgram (juce::Component& owner, std::weak_ptr<void> wanted);
 
 // Round 190zs (issue #521: a plugin window's title bar sometimes stayed empty on Linux until the window was used again):
 // names the window (JUCE writes the X11 WM_NAME) and, on Linux, writes EWMH's _NET_WM_NAME too, which window managers
