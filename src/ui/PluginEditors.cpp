@@ -581,8 +581,8 @@ public:
     // dragged knob's is (a preset, undo and A / B store the whole slot: they report nothing)
     void reportMoved (int param) const
     {
-        const auto named = param >= 0 && (param < (int) effectInfo (kind).params.size() || hiddenEffectParamName (kind, param) != nullptr);
-        if (named && ! isStateParam (param) && ! node.locate && current() != nullptr)
+        // (named parameters only: automation doesn't move the hidden ones, RackRenderer's planSlot, so a recorded one would play nothing)
+        if (param >= 0 && param < (int) effectInfo (kind).params.size() && ! isStateParam (param) && ! node.locate && current() != nullptr)
             ui::reportTweak (AutomationTarget { AutomationTargetKind::effectParam, track, slot, param });
     }
     void setValue (int param, float value)

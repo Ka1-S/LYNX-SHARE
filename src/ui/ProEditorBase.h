@@ -308,7 +308,7 @@ protected:
             for (const auto& [p, x] : changes)
                 if (p >= 0 && p < maxEffectParams) params[(std::size_t) p] = juce::jlimit (0.0f, 1.0f, x);
         }, undoable);
-        if (moved >= 0 && moved < maxEffectParams)
+        if (const auto* fx = current(); fx != nullptr && moved >= 0 && moved < (int) effectInfo (fx->kind).params.size()) // (the hidden ones: automation doesn't move them)
             ui::reportTweak (AutomationTarget { AutomationTargetKind::effectParam, track, slot, moved });
     }
     juce::String text (int p) const { return text (p, v (p)); }

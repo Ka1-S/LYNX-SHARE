@@ -120,6 +120,16 @@
             return out;
         }
 
+        // does automation move it? (an effect's hidden parameters it doesn't: RackRenderer.cpp, planSlot)
+        static bool automationMoves (const lynx::Song& song, const lynx::AutomationTarget& t)
+        {
+            using namespace lynx;
+            if (t.kind != AutomationTargetKind::effectParam || t.index >= (int) song.mixer.size() || t.slot >= (int) song.mixer[(std::size_t) t.index].effects.size())
+                return true;
+            const auto& fx = song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot];
+            return fx.kind == EffectKind::plugin || fx.kind == EffectKind::patcher || t.param < (int) effectInfo (fx.kind).params.size();
+        }
+
         // one plugin: `make` gives a new one each time (a page is reached by its clicks from the start)
         static void sweep (const juce::String& what, const std::function<Made()>& make, juce::String& rows, juce::String& silent)
         {
@@ -171,6 +181,7 @@
                         if (c == nullptr)
                             break;
                         made.engine->noteTweaked (nothing);
+                        const auto spot = nameAt (*c, local);
                         if (isSwitch)
                             click (*made.page, at);
                         else
@@ -180,6 +191,9 @@
                         {
                             changed = changedTargets (was, made.engine->getSong());
                             const auto last = made.engine->getLastTweaked();
+                            if (last && ! automationMoves (made.engine->getSong(), *last))
+                                named.addIfNotAlreadyThere (what + "\t" + where + "\treported\t" + at.toString() + "\t" + spot + "\tnot moved by automation: "
+                                                            + describeAutomationTarget (*made.engine, *last));
                             return last && ! (*last == nothing) ? 1 : -1;
                         }
                         if (isSwitch)
@@ -540,7 +554,7 @@
         enum class Way { knob, press, pick };
         struct Case { const char* effect; const char* place; Way way; const char* what; };
         int knobSteps = 0;
-        for (const auto& c : { Case { "Utility", "Utility - Gain", Way::knob, "a knob (the reference)" }, Case { "Utility", "Bass Mono", Way::press, "a switch" },
+        for (const auto& c : { Case { "Utility", "Utility - Gain", Way::knob, "a knob (the reference)" }, Case { "Fruity Phase Inverter", "Fruity Phase Inverter - Invert", Way::press, "a switch" },
                                Case { "Gross Beat", "Effect on/off", Way::press, "the on / off button" }, Case { "Gross Beat", "Time slot 3", Way::press, "a slot button" },
                                Case { "Fruity WaveShaper", "Oversampling", Way::pick, "a list" } })
         {
@@ -698,7 +712,8 @@
                         d = std::max (d, std::abs (a[i] - b[i]));
                     return d;
                 };
-                log << "     " << label << "the last half second, clip against hand " << juce::String (apart (x, y), 5) << ", against as it was " << juce::String (apart (x, z), 5) << "\n";
+                check (apart (x, y) < 1.0e-4f || apart (x, y) * 100.0f < apart (y, z), label + "sounds as when set by hand",
+                       "the last half second, clip against hand " + juce::String (apart (x, y), 5) + ", hand against as it was " + juce::String (apart (y, z), 5));
             }
             check (told.empty(), label + "opening the window and playing the automation report nothing", juce::String ((int) told.size()) + " reports");
 
@@ -805,7 +820,7 @@
                         const auto changed = Sweep193d::changedTargets (was, made.engine->getSong());
                         if (changed.empty())
                             continue;
-                        if (changed.size() > 1)
+                        if (changed.size() > 1 || ! Sweep193d::automationMoves (was, changed.front()))
                             break;
                         ++single;
                         const auto what = hint + " = " + describeAutomationTarget (*made.engine, changed.front());

@@ -3,6 +3,7 @@
 
 silent-knobs.py <silent.tsv> <known.txt> [--write]   Lines: plugin, class, what stays silent. Class "parameter": LYNX has a
 parameter for it, the control doesn't report it. Class "value": no parameter behind it (the control's name stands for it).
+Class "reported, not automated": an effect's hidden parameter that is reported, though automation doesn't move it.
 Presets, undo, A / B and pages are left out. --write makes the known list from this run.
 """
 import re
@@ -24,6 +25,8 @@ def silent(path):
         plugin, name, what = cells[0], cells[4].strip(), cells[5]
         if what.startswith("parameter: "):
             found.add((plugin, "parameter", what[11:]))
+        elif what.startswith("not moved by automation: "):
+            found.add((plugin, "reported, not automated", what[25:]))
         elif what.startswith("no parameter") and name:
             found.add((plugin, "value", re.sub(r"\d+([.,]\d+)?", "#", name)))  # (names that show the value moved)
     return found

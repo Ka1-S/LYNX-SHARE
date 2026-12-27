@@ -93,6 +93,13 @@ effect Pocket EQ	parameter	Insert 1 - Gain 4
 effect Pocket MultiFX	parameter	Insert 1 - X
 effect Pocket Waveshaper	parameter	Insert 1 - X
 effect Ridge Strip	parameter	Insert 1 - 4K voicing
+effect Ridge Strip	parameter	Insert 1 - Param 93
+effect Utility	parameter	Insert 1 - Param 10
+effect Utility	parameter	Insert 1 - Param 11
+effect Utility	parameter	Insert 1 - Param 12
+effect Utility	parameter	Insert 1 - Param 13
+effect Utility	parameter	Insert 1 - Param 8
+effect Utility	parameter	Insert 1 - Param 9
 effect Vocoder	value	Band # - #Hz  #%
 effect Vocodex	value	Insert # - Vocodex - Attack
 effect Vocodex	value	Insert # - Vocodex - Attack curve
