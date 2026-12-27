@@ -980,6 +980,25 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             s.playlist.edit().push_back (b);
             s.playlist.edit().push_back (c);
         };
+        // two clips the same stacked on one spot (twice as loud, on purpose), both Split at silence as `split` does (192d's case)
+        const auto stack = [pl] (Song& s) {
+            pl (s).uid = 0x1000000000000002ull;
+            auto c = pl (s);
+            c.uid = 0x1000000000000003ull;
+            s.playlist.edit().insert (s.playlist.edit().begin() + 2, c);
+        };
+        const auto splitBoth = [] (Song& s) {
+            auto& p = s.playlist.edit();
+            auto b = p[1], c = p[2];
+            for (auto* x : { &b, &c })
+            {
+                x->start = x->offset = 2 * ppq;
+                x->length = 18 * ppq;
+            }
+            p[1].length = p[2].length = ppq;
+            p.push_back (b);
+            p.push_back (c);
+        };
         const Edit edits[] = {
             { "a sounding clip is deleted", true, 0.0, false, false, [] (Song& s, double) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); } },
             { "the clip before it is deleted: it plays on", false, 0.0, false, false, [] (Song& s, double) { s.playlist.edit().erase (s.playlist.edit().begin()); } },
@@ -1003,6 +1022,8 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
               [pl] (Song& s) { pl (s).uid = 0x1000000000000002ull; }, false, {}, 1.0, true, true },
             { "Split at silence into 40 pieces, the song position in the 30th, then Undo and Redo while it sounds", false, 0.0, false, false, {},
               150.0, 1.0, {}, false, undoRedo (split40, true, 0.0), 1.0, true, true },
+            { "two clips the same stacked, both Split at silence, then Undo and Redo while they sound: never louder", false, 0.0, false, false, {},
+              150.0, 1.0, stack, false, undoRedo (splitBoth, true, 0.0), 1.0, true, true },
             { "a clip with a fade-out Split at silence, Undo while a middle piece sounds: the fade-out at its end", true, 0.0, false, false, {},
               150.0, 1.0, fadeClip, false, undoRedo (split3, false, 1300.0), 1.0, false, true, 3.0 },
             // (round 192e, 192d's reading: the voice goes on as the later piece's; the engine's own Undo brings the whole clip

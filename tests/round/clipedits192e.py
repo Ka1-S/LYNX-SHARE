@@ -12,7 +12,8 @@ AHEAD = sys.argv[4] if len(sys.argv) > 4 else '1'
 ONLY = sys.argv[5:]
 # which project: '' = as LYNX saves it now; 'old' = the same one saved by LYNX 0.1.31; 'no-ids' = as before clips had ids (0.1.20);
 # 'same-ids' = a silent clip that starts earlier has the sounding one's id; 'pieces' = a file that Split at silence cuts into 40
-# pieces, the song position in the 30th; 'fade-out' = the clip 14.5 s long with a fade-out over its last half second (round 192e)
+# pieces, the song position in the 30th; 'fade-out' = the clip 14.5 s long with a fade-out over its last half second; 'stacked' =
+# the clip twice on one spot (twice as loud), Split at silence takes both (round 192e)
 KIND = os.environ.get('CLIPEDITS_SONG', '')
 W = os.path.join(OUT, 'work-' + NAME)
 RATE, TONE, GAP = 44100, 3.0, 1.0
@@ -64,6 +65,8 @@ song = {"format": "lynx-project", "version": 1, "savedBy": "0.1.35.1", "beatsLaw
         "mixer": [{"name": "Master", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}, {"name": "Insert 1", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}]}
 if KIND == 'fade-out':
     song['playlist'][1][3], song['playlist'][1][8] = int(CLIPLEN * 1920), int(FADE * 1920)   # (ticks: 960 a beat, 2 beats a second)
+if KIND == 'stacked':
+    twin = list(song['playlist'][1]); twin[-1] = '0000010000000004'; song['playlist'].insert(2, twin)
 if KIND == 'old':
     song = json.load(open(os.path.join(HERE, 'clipedits192e_031.lynx'))); assert song['savedBy'].startswith('0.1.31')
     song['channels'][0]['sample'] = os.path.join(W, 'sweep.wav')
@@ -133,7 +136,10 @@ def slice_():
     press(*SLICE); time.sleep(.15); x = BAR(8); drag(x, 215, [(x, 215 + 3 * i) for i in range(1, 16)]); press(*DRAW)
 def menu(at, b, entry): press(*at, b); time.sleep(.6); press(*entry)
 def pitch(): X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('8')   # (selected, then a semitone up)
-def silence(): menu((659, 219), 1, (1124, 383)); time.sleep(.6); key('Return')
+def silence():
+    if KIND == 'stacked': # (both selected: the clip clicked with Ctrl, then Ctrl+A; the menu's Split at silence takes the selection)
+        X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('Control_L+a'); time.sleep(.3)
+    menu((659, 219), 1, (1124, 383)); time.sleep(.6); key('Return')
 CASES = [  # name, the edit, what is heard after it: None = nothing, else how much later in the file (s), against before
     ('delete', lambda: press(900, Y, 3), None),
     ('delete-track', lambda: menu((545, 222), 3, (795, 472)), None),
