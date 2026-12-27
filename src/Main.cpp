@@ -577,6 +577,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/LynxBanks.h"
 #include "core/Morphine.h"
 #include "core/ToolsGuideCatalog.h" // round 190vg
+#include "core/UncleanSession.h" // round 192a (the "closed unexpectedly" window)
 #include "ui/AnalyseSample.h" // round 190vj: --round190vjtest
 #include "core/AudioTags.h" // round 193c: --round193ctest
 #include "core/ConvertPresets.h"
@@ -871,10 +872,20 @@ juce::String uncleanSessionText; // the newest unclean session's whole file (rou
 struct UncleanCause
 {
     juce::String editorPlugin; // the last steps were that plugin's editor
+    enum class Editor { none, opening, open, crashedBefore } editor = Editor::none; // (round 192a: what is known of it)
     bool gpuDriver = false;    // the crash file's top frames are in a GPU driver / Direct3D / Direct2D module
     juce::String driverModule;
+    lynx::uncleansession::DriverPart driverPart = lynx::uncleansession::DriverPart::none; // (round 192a: the crash's address in it, or the last call)
     juce::String crashedPlugin; // issue #507 (round 190yr): the plugin module the crash file's top frames are in
 };
+
+std::vector<std::string> uncleanStepList()
+{
+    std::vector<std::string> steps;
+    for (const auto& step : uncleanSteps)
+        steps.push_back (step.toStdString());
+    return steps;
+}
 
 UncleanCause uncleanCause()
 {
@@ -887,7 +898,12 @@ UncleanCause uncleanCause()
             crashFile = lynx::platform::settingsFolder().getChildFile (step.fromFirstOccurrenceOf ("backtrace in ", false, false).replaceCharacter ('\\', '/'));
         for (const auto* prefix : { "opening the editor of ", "editor open: ", "editor shown: " })
             if (cause.editorPlugin.isEmpty() && step.startsWith (prefix))
+            {
                 cause.editorPlugin = step.fromFirstOccurrenceOf (prefix, false, false).trim();
+                cause.editor = lynx::uncleansession::openingUnfinished (uncleanStepList(), step.fromFirstOccurrenceOf (prefix, false, false).toStdString())
+                                 ? UncleanCause::Editor::opening
+                                 : UncleanCause::Editor::open;
+            }
         if (step.startsWith ("closing the editor of ") || step.startsWith ("loaded plugin") || step.startsWith ("opening project"))
             break; // older steps than these did not end the session
     }
@@ -895,14 +911,17 @@ UncleanCause uncleanCause()
     // likely cause when the session then ended without a word: offer it a separate process too
     for (int i = uncleanSteps.size(); --i >= 0 && cause.editorPlugin.isEmpty();)
         if (const auto editor = lynx::crashreport::parseEditorCrashStep (uncleanSteps[i].toStdString()); ! editor.plugin.empty())
+        {
             cause.editorPlugin = lynx::utf8text::toJuce (editor.plugin);
+            cause.editor = UncleanCause::Editor::crashedBefore;
+        }
     if (crashFile.existsAsFile())
     {
         // the first frames after the crash handler's own (the "--- frames" part lists the faulting thread)
         auto text = crashFile.loadFileAsString();
         cause.crashedPlugin = lynx::utf8text::toJuce (lynx::crashreport::pluginOfCrashFrames (text.toStdString()));
         if (text.contains ("--- frames"))
-            text = text.fromFirstOccurrenceOf ("--- frames", false, false);
+            text = text.fromFirstOccurrenceOf ("--- frames", true, false);
         auto lines = juce::StringArray::fromLines (text);
         int looked = 0;
         for (const auto& line : lines)
@@ -918,6 +937,7 @@ UncleanCause uncleanCause()
                 {
                     cause.gpuDriver = true;
                     cause.driverModule = module;
+                    cause.driverPart = lynx::uncleansession::driverPart (text.toStdString(), module.toStdString());
                     break;
                 }
             if (cause.gpuDriver)
@@ -6412,6 +6432,22 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--crashwindow192atest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --crashwindow192atest report.txt [folder for pictures] (round 192a): src/CrashWindow192aCheck.inc. Its own
+            // profile only (LYNX_PROFILE_DIR): the window's offers write settings
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto at = args.indexOf ("--crashwindow192atest");
+            const auto result = crashWindow192aCheck (log, args[at + 2].isEmpty() || args[at + 2].startsWith ("--") ? juce::File() : juce::File (args[at + 2].unquoted()));
+            juce::File (args[at + 1].unquoted()).replaceWithText (log + "crashwindow192a=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--qa190rbtest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -10752,10 +10788,15 @@ public:
             }
             return;
         }
-        auto message = lynx::tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
-                                 "LYNX SHARE's autosave folder; details in crash-history.log.",
-                                 { uncleanLastStep });
+        // (round 192a: a step that can't be told is not told as one; "doesn't know why" below says it once)
+        auto message = uncleanLastStep == lynx::uncleansession::unknownStep
+                           ? lynx::tr ("The last session ended without closing normally. Backup copies of your project are in LYNX SHARE's "
+                                       "autosave folder; details in crash-history.log.")
+                           : lynx::tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
+                                       "LYNX SHARE's autosave folder; details in crash-history.log.",
+                                       { uncleanLastStep });
         uncleanLastStep.clear();
+        bool explained = lynx::startupguard::active() || uncleanDevice.isNotEmpty() || lynx::uncleansession::toldByLastStep (uncleanStepList());
         if (lynx::startupguard::active()) // issue #433 (round 190vu): it stopped before its start finished
             message << "\n\n" << safeStartText();
         if (uncleanDevice.isNotEmpty()) // (round 190rp)
@@ -10809,6 +10850,7 @@ public:
                 if (lynx::visualgl::enabled())
                 {
                     lynx::visualgl::setEnabled (false);
+                    explained = true;
                     message << "\n\n"
                             << lynx::tr ("The Visualizer was drawing with the GPU (OpenGL) when it happened. It now draws without the GPU; its GPU "
                                          "button turns it back on.");
@@ -10820,10 +10862,27 @@ public:
         auto* devices = engine != nullptr ? &engine->getDeviceManager() : nullptr;
         const auto action = lynx::crashreport::actionFor (lynx::crashreporter::consent());
         lynx::crashreporter::retryPending();
-        if (editorOffered)
+        // round 192a: a window that was only open, or had crashed before, is named as that, never as the cause; and where nothing on
+        // file explains the end, LYNX says so
+        using Editor = UncleanCause::Editor;
+        explained = explained || session.kind() != "unclean" || cause.crashedPlugin.isNotEmpty() || cause.gpuDriver || cause.editor == Editor::opening;
+        if (! explained)
+            message << "\n\n" << lynx::tr ("LYNX SHARE doesn't know why it ended.");
+        using DriverPart = lynx::uncleansession::DriverPart;
+        if (editorOffered && cause.driverPart == DriverPart::lastCall)
+            message << "\n\n" << lynx::tr ("The last call was into the graphics driver ({0}).", { cause.driverModule });
+        if (editorOffered && cause.editor == Editor::opening)
             message << "\n\n"
                     << lynx::tr ("It happened while the window of {0} was opening{1}.",
-                                 { offer.plugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() });
+                                 { offer.plugin, cause.driverPart == DriverPart::address ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() });
+        else if (editorOffered)
+        {
+            if (cause.driverPart == DriverPart::address)
+                message << "\n\n" << lynx::tr ("The crash was in the graphics driver ({0}).", { cause.driverModule });
+            message << (explained ? "\n\n" : " ")
+                    << (cause.editor == Editor::open ? lynx::tr ("The window of {0} was open at the time. That needn't be the cause.", { offer.plugin })
+                                                     : lynx::tr ("The window of {0} had crashed earlier in that session. That needn't be the cause.", { offer.plugin }));
+        }
         if (action == lynx::crashreport::Action::askUser)
         {
             lynx::crashreporter::showStartupDialog (session, message, offer, devices);
@@ -29965,6 +30024,7 @@ private:
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
 #include "Backup192b.inc" // round 192b: the timed backup, off the window's thread, and what it never deletes
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
+#include "CrashWindow192aCheck.inc" // round 192a: what the "closed unexpectedly" window says of made-up sessions
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
 #include "Issues190rtShot.inc" // round 190rt: issues #309 / #310 / #311 (--issues190rtshot, --issues190rttest)
 #include "Env191vShot.inc" // round 191v: the Envelope / instrument tab as FL 2026's (--env191vshot, --round191vtest)
