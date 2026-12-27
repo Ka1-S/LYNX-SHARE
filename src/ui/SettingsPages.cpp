@@ -2863,6 +2863,7 @@ public:
         perfBox.setTooltip (perfNote.getText());
         jumpBox.setTooltip (jumpNote.getText());
         pickup.setTooltip (pickupNote.getText());
+        mmcToggle.setTooltip (mmcNote.getText());
         gamepadToggle.setTooltip (gamepadNote.getText());
         // round 190qx: one-line tooltips where a control had neither a tooltip nor a note, and Settings' search words
         refresh.setTooltip (tr ("Looks for MIDI devices again and reads your controller profiles again"));
