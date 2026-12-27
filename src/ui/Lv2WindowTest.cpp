@@ -340,9 +340,10 @@ struct ViewSizeTest final : juce::Timer
     static constexpr int handful = 8;     // sizes of one window after a step
     static constexpr int settleMs = 3500; // a step's time to come to rest
     static constexpr int stillMs = 1000;  // and then nothing may change
-    // (tools/testplugin/lynx_test_view.h: "fixed" or none)
+    // (tools/testplugin/lynx_test_view.h: "fixed", "limited", "restless" or none)
     const juce::String kind = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_VIEW_KIND", {});
-    static constexpr int closing = 3; // the last phase
+    int closing() const { return ownLimits() ? 4 : 3; } // the last phase
+    bool ownLimits() const { return kind == "limited" || kind == "restless"; }
     // a view the user may not resize in LYNX's own window. (LYNX gives every CLAP and VST2 view one size)
     bool oneSize() const { return ! cases[next].ref.separateProcess && (kind == "fixed" || cases[next].name.startsWith ("CLAP") || cases[next].name == "VST"); }
 
@@ -364,6 +365,7 @@ struct ViewSizeTest final : juce::Timer
     int pulls = 0;
     xdndtest::SizeWatch::View pulled;
     std::map<bool, std::pair<int, int>> firstSize; // (by "separate process") the first format's window as it opened: the view is the same in all
+    juce::Point<int> place; // (before its edge is pulled)
     int rim = 0; // the window's title bar and frame: what its height is more than the view's when it opens
     xdndtest::SizeWatch sizes;
     xdndtest::SizeWatch::Changes before, after; // (until a step should be at rest, and in the second after that)
@@ -398,6 +400,8 @@ struct ViewSizeTest final : juce::Timer
             pulls = 1;
             sizes.resize (view.holder, view.holderWidth + 150, view.holderHeight + 90);
         }
+        else if (phase < closing()) // the edge again, to less than the view's least size
+            sizes.resize (view.holder, 100, 80);
         else
             engine->editSong ([this] (Song& song) { song.mixer[next + 1].effects.clear(); });
         settling = true;
@@ -427,9 +431,9 @@ struct ViewSizeTest final : juce::Timer
         }
         if (settling || ms < stillMs)
             return;
-        if (phase < closing)
+        if (phase < closing())
             look();
-        phase = phase == closing ? 0 : phase + 1;
+        phase = phase == closing() ? 0 : phase + 1;
         next += phase == 0 ? 1 : 0;
         since = 0;
     }
@@ -449,7 +453,7 @@ struct ViewSizeTest final : juce::Timer
     }
     void look()
     {
-        const char* const did[] = { "opened", "the plugin asked for 600x300", "the window pulled by 150x90" };
+        const char* const did[] = { "opened", "the plugin asked for 600x300", "the window pulled by 150x90", "the window pulled to 100x80" };
         const auto view = sizes.find (viewName);
         const auto screen = xdndtest::readScreen();
         const auto shown = (int) std::count (screen.pixels.begin(), screen.pixels.end(), viewColour);
@@ -466,12 +470,19 @@ struct ViewSizeTest final : juce::Timer
         const auto sameSize = std::abs (view.holderWidth - first.first) <= 4 && std::abs (view.holderHeight - first.second) <= 4;
         const auto limits = wrongLimits();
         const auto kept = phase != 2 || ! oneSize() || (view.holderWidth == pulled.holderWidth && view.holderHeight == pulled.holderHeight);
-        const auto good = still && whole && sameSize && limits.isEmpty() && kept && (fills || phase != 2 || kind.isNotEmpty() || ! cases[next].name.startsWith ("LV2"));
+        // (a view with limits of its own keeps them, and the window follows it: its height, the width may be LYNX's narrowest)
+        const auto obeyed = kind != "limited" || (view.width >= 240 && std::abs (view.width - 2 * view.height) <= 3 && std::abs (view.holderHeight - view.height - rim) <= 2);
+        // (the window of a view with limits of its own is whole again after each pull, and has not moved)
+        const auto follows = kind != "restless" || std::abs (view.holderHeight - view.height - rim) <= 2;
+        if (phase == 1)
+            place = { view.holderX, view.holderY };
+        const auto stays = ! ownLimits() || phase < 2 || (std::abs (view.holderX - place.x) <= 1 && std::abs (view.holderY - place.y) <= 1);
+        const auto good = still && whole && sameSize && limits.isEmpty() && kept && obeyed && follows && stays && (fills || phase != 2 || kind.isNotEmpty() || ! cases[next].name.startsWith ("LV2"));
         ok = ok && good;
         line (juce::String (good ? "ok   " : "FAIL ") + cases[next].name + ", " + did[phase] + ": view " + juce::String (view.width) + "x" + juce::String (view.height) + " in a window of "
               + juce::String (view.holderWidth) + "x" + juce::String (view.holderHeight) + (fills ? ", which it fills, " : ", which it does NOT fill, ") + juce::String (shown) + " px of it on the screen; " + (sameSize ? juce::String() : "the first format's window opened " + juce::String (first.first) + "x" + juce::String (first.second) + "; ") + juce::String (before.all)
               + " sizes changed (at most " + juce::String (before.most) + " of one window), " + juce::String (after.all) + " in the second after that"
-              + (kept ? "" : "; a window of one size was PULLED")
+              + (kept ? "" : "; a window of one size was PULLED") + (obeyed && follows ? "" : "; the view's own limits are NOT kept") + (stays ? "" : "; the window MOVED to " + juce::String (view.holderX) + "," + juce::String (view.holderY) + " from " + place.toString())
               + (limits.isEmpty() ? juce::String() : "; the window manager may not resize it as it should: " + limits));
     }
     void finish()

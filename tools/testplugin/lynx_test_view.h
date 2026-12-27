@@ -2,7 +2,8 @@
  * LYNX --viewsizetest opens the same view as VST3, CLAP, VST2 and LV2 and compares its size. Xlib is looked up at run time.
  * Its window is named "LYNX test view"; a test that names it "LYNX test view 600x300" asks the plugin to take that size by
  * itself, as when the user pulls the plugin's own handle: view_asked() gives it once, and the plugin tells its host.
- * LYNX_TEST_VIEW_KIND=fixed: the user may not resize it. */
+ * LYNX_TEST_VIEW_KIND=fixed: the user may not resize it; =limited: at least 240x120 and always twice as wide as high;
+ * =restless: it answers every size with a slightly larger one. */
 #ifndef LYNX_TEST_VIEW_H
 #define LYNX_TEST_VIEW_H
 #include <dlfcn.h>

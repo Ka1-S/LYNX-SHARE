@@ -191,6 +191,25 @@ bool hasSizeLimits (void* window)
     return (flags & PMinSize) != 0 && (flags & PMaxSize) != 0;
 }
 
+bool isMaximised (void* window)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    juce::XWindowSystemUtilities::GetXProperty prop (d, idOf (window), atom (d, "_NET_WM_STATE"), 0, 64, false, XA_ATOM);
+    if (! prop.success || prop.data == nullptr || prop.actualFormat != 32)
+        return false;
+    for (unsigned long i = 0; i < prop.numItems; ++i)
+    {
+        unsigned long state = 0;
+        std::memcpy (&state, prop.data + (std::size_t) i * sizeof (state), sizeof (state));
+        if (state == atom (d, "_NET_WM_STATE_MAXIMIZED_HORZ") || state == atom (d, "_NET_WM_STATE_MAXIMIZED_VERT"))
+            return true;
+    }
+    return false;
+}
+
 bool requestFrame (void* window, int timeoutMs)
 {
     auto* d = display();

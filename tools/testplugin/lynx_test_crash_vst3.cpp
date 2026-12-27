@@ -473,6 +473,17 @@ public:
     tresult PLUGIN_API canResize() override { return view_is ("fixed") ? kResultFalse : kResultTrue; }
     tresult PLUGIN_API checkSizeConstraint (ViewRect* size) override
     {
+        if (view_is ("limited"))
+        {
+            const auto w = size->getWidth() > 240 ? size->getWidth() : 240;
+            size->right = size->left + w;
+            size->bottom = size->top + w / 2;
+        }
+        else if (view_is ("restless"))
+        {
+            size->right += 11;
+            size->bottom += 7;
+        }
         return kResultOk;
     }
 

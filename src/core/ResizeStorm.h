@@ -57,4 +57,34 @@ private:
     bool blocked = false;
     std::uint64_t refused = 0;
 };
+
+// Round 192a: a plugin's view with limits of its own answers the size its window was pulled to with another one, and the window
+// takes that once the pulling is over. This counts those steps: a view that is never content, or a window manager that puts the
+// size back, gets `most` of them and no more until the user pulls again (or, where the held button can't be seen, until the
+// window has been left alone for `restMs`).
+class LimitSteps
+{
+public:
+    static constexpr int most = 2;
+    static constexpr double restMs = 2000.0;
+
+    // the view answered a layout that no step of ours made
+    void laidOut (double nowMs, bool buttonHeld) noexcept
+    {
+        if (buttonHeld || nowMs - last > restMs)
+            used = 0;
+    }
+    bool take (double nowMs) noexcept
+    {
+        if (used >= most)
+            return false;
+        ++used;
+        last = nowMs;
+        return true;
+    }
+
+private:
+    int used = 0;
+    double last = -1.0e12;
+};
 } // namespace lynx

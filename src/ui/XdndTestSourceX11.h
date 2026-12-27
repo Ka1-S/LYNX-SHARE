@@ -142,6 +142,7 @@ public:
     {
         unsigned long window = 0, holder = 0;
         int width = 0, height = 0, holderWidth = 0, holderHeight = 0;
+        int holderX = 0, holderY = 0; // (on the screen)
     };
     View find (const std::string& name);
     void rename (unsigned long window, const std::string& name);

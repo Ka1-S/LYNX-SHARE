@@ -2,6 +2,27 @@
 
 #include "core/ResizeStorm.h"
 
+// Round 192a: a plugin window's steps after a view that answers with a size of its own: two for each pull, never a loop
+TEST (limits192a_a_view_never_content_gets_two_steps_for_each_pull)
+{
+    using lynx::LimitSteps;
+    LimitSteps steps;
+    CHECK (steps.take (0.0));
+    CHECK (steps.take (5.0));
+    CHECK (! steps.take (10.0));
+    int more = 0; // (something that sends another size back after every step, for ever)
+    for (int i = 0; i < 1000; ++i)
+    {
+        steps.laidOut (20.0 + 1.5 * i, false);
+        more += steps.take (20.0 + 1.5 * i) ? 1 : 0;
+    }
+    CHECK (more == 0);
+    steps.laidOut (1600.0, true); // the user pulls again
+    CHECK (steps.take (1900.0) && steps.take (1901.0) && ! steps.take (1902.0));
+    steps.laidOut (1901.0 + LimitSteps::restMs + 1.0, false); // left alone for a while: no button seen, still a new pull
+    CHECK (steps.take (5000.0));
+}
+
 // A resizable plugin editor (LSP's Parametric Equalizer at a UI scale of 150 %, Linux) and its LYNX window resized each
 // other for ever: the app stopped answering. Past a burst of editor-driven refits the window stops following until the
 // editor has been quiet for the window of time; normal resizes (a few a second, or a drag at 60 Hz for a moment) pass.

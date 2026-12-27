@@ -74,6 +74,12 @@ juce::String loadingFrameCheck (juce::String& log, const juce::File& loadingPng 
 // "Dock back" docks it again, and with the extra off the docked title has no button. Where docking is off, only that the
 // detached window offers no "Dock back". `shots` (optional): the docked title and the detached header as PNG files there.
 juce::String popOutCheck (juce::String& log, const juce::File& shots = {});
+// Round 192a: --selftest "stab190xd" #7c, on every system (nothing in it waits for the message loop): the window of a plugin whose
+// resizable view has limits of its own. The view answers each size with one it likes (at least 240 wide, twice as wide as high;
+// or never content: always a little more): the window takes it once the button is up, in two steps at most and without moving;
+// not when it fills its screen, or beyond the workspace when docked; a size the view asks for by itself is taken at once; a
+// kept size the view refuses opens whole. "OK" or "ERROR ...", the steps in `log`.
+juce::String ownLimitsCheck (juce::String& log);
 // Closes now the windows whose plugin is no longer in the song (removed, replaced, its channel deleted); a timer
 // also does it on its own while a window is open.
 void closeOrphans();

@@ -322,6 +322,10 @@
             const auto loading = PluginWindows::loadingFrameCheck (loadingLog);
             log << loadingLog;
             check ("#7b: a plugin window opens loading and its editor comes after", loading == "OK", loading);
+            juce::String limitsLog; // (round 192a)
+            const auto limits = PluginWindows::ownLimitsCheck (limitsLog);
+            log << limitsLog;
+            check ("#7c: a plugin window follows its view's own limits, and never for ever", limits == "OK", limits);
         }
 
         // #4: the update bar's ✕ and "Skip this version"; the crash dialog's update offer

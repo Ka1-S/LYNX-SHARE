@@ -57,6 +57,10 @@ void markSecondaryWindow (juce::Component& window);
 // way round (they follow its moves and sizes, and this is neither). Elsewhere: nothing.
 void resizableChanged (juce::Component& window);
 
+// Round 192a: `window` is maximised, full screen or minimised, or its frame reaches from one end of its screen to the other (a
+// window put on one half of it, a zoomed one on macOS): its size is not LYNX's to change.
+bool fillsItsScreen (juce::Component& window);
+
 // Round 190zs (issue #521: a plugin window's title bar sometimes stayed empty on Linux until the window was used again):
 // names the window (JUCE writes the X11 WM_NAME) and, on Linux, writes EWMH's _NET_WM_NAME too, which window managers
 // read first. `again`: written even when the name is the same, so the window manager gets a property change for it (a

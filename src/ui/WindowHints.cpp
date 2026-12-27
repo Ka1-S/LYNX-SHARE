@@ -240,6 +240,23 @@ void prepare (juce::Component&, const juce::String&) {}
 Seen seenForTest (juce::Component&) { return {}; }
 #endif
 
+bool fillsItsScreen (juce::Component& window)
+{
+    auto* peer = window.getPeer();
+    if (auto* w = dynamic_cast<juce::ResizableWindow*> (&window); w != nullptr && (w->isFullScreen() || w->isMinimised()))
+        return true;
+    if (peer == nullptr)
+        return false;
+   #if JUCE_LINUX || JUCE_BSD
+    if (x11::available() && x11::isMaximised (peer->getNativeHandle())) // (JUCE hears nothing of the window manager's)
+        return true;
+   #endif
+    const auto frame = peer->getFrameSizeIfPresent();
+    const auto bounds = frame ? frame->addedTo (window.getScreenBounds()) : window.getScreenBounds();
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (bounds);
+    return display != nullptr && (bounds.getWidth() >= display->userArea.getWidth() - 8 || bounds.getHeight() >= display->userArea.getHeight() - 8);
+}
+
 void setTitle (juce::Component& window, const juce::String& title, bool again)
 {
     const auto changed = window.getName() != title;

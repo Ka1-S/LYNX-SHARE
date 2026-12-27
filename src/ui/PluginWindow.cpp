@@ -1561,11 +1561,52 @@ public:
         if (editor != nullptr && ! settings && ! down)
         {
             const juce::ScopedValueSetter<bool> guard (laying, true);
-            if (editor->isResizable())
+            // (round 192a: the window took the view's own size, limitsRested: the view is given no other one, not even the pixel
+            // more under the strip's line; one that answers every size with another would never be whole)
+            const auto taken = followingLimits && editor->getWidth() == getWidth() && editor->getHeight() == getHeight() - hh;
+            if (editor->isResizable() && ! taken)
                 editor->setBounds (area);
             else
                 editor->setTopLeftPosition (area.getPosition());
         }
+        limitsAwait = awayFromLimits();
+        if (limitsAwait)
+        {
+            if (! followingLimits)
+                limitSteps.laidOut (juce::Time::getMillisecondCounterHiRes(), buttonHeld());
+            awaitRest();
+        }
+    }
+
+    // round 192a: a resizable view with limits of its own (a VST3's least size or fixed ratio) answers the size it is given with
+    // another one, while it is laid out: once the pulling is over the window takes that size, else it cut the view off or left a
+    // gap. Never while a button is held, where its host says no (a maximised window, a docked one at the workspace's edge), or
+    // more than LimitSteps::most times for one pull.
+    std::function<bool (int, int)> mayTakeSize; // the host's answer for a size of this component
+    bool isFollowingLimits() const noexcept { return followingLimits; }
+    static std::function<bool()>& buttonHeldForTest()
+    {
+        static std::function<bool()> held;
+        return held;
+    }
+    // the moment the size has been at rest for a while; true: the window took a step
+    bool limitsRested()
+    {
+        if (! limitsAwait)
+            return false;
+        if (buttonHeld())
+        {
+            limitSteps.laidOut (juce::Time::getMillisecondCounterHiRes(), true);
+            awaitRest();
+            return false;
+        }
+        limitsAwait = false;
+        if (! awayFromLimits() || (mayTakeSize && ! mayTakeSize (juce::jmax (minimumWidth(), editor->getWidth()), editor->getHeight() + currentHeaderHeight()))
+            || ! limitSteps.take (juce::Time::getMillisecondCounterHiRes()))
+            return false;
+        const juce::ScopedValueSetter<bool> following (followingLimits, true);
+        fitEditor();
+        return true;
     }
 
     void childBoundsChanged (juce::Component* child) override
@@ -1723,6 +1764,28 @@ private:
     bool settings = false, laying = false, down = false, presetsInTitle = false;
     bool headerCollapsed = false, hasSidechain = false;
     ResizeStorm resizeStorm; // (round 190rk: see childBoundsChanged)
+
+    // round 192a: see limitsRested
+    LimitSteps limitSteps;
+    std::uint32_t limitsTurn = 0;
+    bool limitsAwait = false, followingLimits = false;
+    static bool buttonHeld() { return buttonHeldForTest() ? buttonHeldForTest()() : juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown(); }
+    // the view has another size than its place in the window. (Two pixels are rounding at a UI scale; a view narrower than the
+    // strip needs keeps its size in a wider window)
+    bool awayFromLimits() const
+    {
+        if (editor == nullptr || ! editor->isResizable() || settings || down)
+            return false;
+        const auto wider = editor->getWidth() - getWidth(), taller = editor->getHeight() - (getHeight() - currentHeaderHeight());
+        return std::abs (taller) > 2 || (std::abs (wider) > 2 && (wider > 0 || getWidth() > minimumWidth()));
+    }
+    void awaitRest()
+    {
+        juce::Timer::callAfterDelay (200, [safe = juce::Component::SafePointer<juce::Component> (this), this, turn = ++limitsTurn] {
+            if (safe != nullptr && turn == limitsTurn)
+                limitsRested();
+        });
+    }
 };
 
 // Issue #116: FL's docked plugin windows (developer switch, ui/NativeChild.h). The desktop that hosts them, and whether
@@ -2410,6 +2473,7 @@ public:
         // round 190ao: LYNX's "Pin on top", remembered with the plugin in the project
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent))
         {
+            wrapped->mayTakeSize = [this] (int, int) { return ! windowhints::fillsItsScreen (*this); }; // (round 192a)
             wrapped->setPin ([this] (bool on) { setPinned (on, true); }, pinnable());
             // round 191u (d2): "Dock back" when this plugin can dock (not in a separate process, docking on, a DPI-aware editor)
             if (discover::popOutButton && canDock (p) && ! dpiUnawareEditor (p, getContext()))
@@ -2719,6 +2783,7 @@ public:
         };
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (content.get()))
         {
+            wrapped->mayTakeSize = [this] (int w, int h) { return ! minimised && roomInWorkspace (w, h + titleHeight); }; // (round 192a)
             wrapped->movePresetsTo (*this);
             titlePresets = &wrapped->presetComponent();
         }
@@ -2957,6 +3022,8 @@ public:
         if (child == shownContent && ! laying && ! minimised)
         {
             setSize (child->getWidth(), child->getHeight() + titleHeight);
+            if (auto* wrapped = dynamic_cast<WrappedEditor*> (child); wrapped != nullptr && wrapped->isFollowingLimits())
+                return; // (round 192a: roomInWorkspace has said yes; the frame stays where it is)
             // round 191t: past the desktop, it fits again (a resizable editor is asked once per size it grew to: one that
             // refuses keeps its size, placed with its strip inside)
             if (const auto grown = getBounds(); grown.getWidth() != fittedFrom.x || grown.getHeight() != fittedFrom.y)
@@ -2998,6 +3065,14 @@ public:
 
 private:
     static constexpr int titleHeight = 24;
+
+    // round 192a: a frame that grows to this size where it is stays inside the workspace
+    bool roomInWorkspace (int w, int h)
+    {
+        const auto* area = editorDockArea() != nullptr ? editorDockArea() : &workspace;
+        const auto now = nativechild::boundsIn (*this, *area);
+        return (w <= now.getWidth() || now.getX() + w <= area->getWidth()) && (h <= now.getHeight() || now.getY() + h <= area->getHeight());
+    }
 
     // FL's minimise of a docked window: only the title strip stays
     void setMinimisedFrame (bool shouldBe)
@@ -3980,7 +4055,7 @@ juce::String deferredAttachCheck (juce::String& log)
 namespace
 {
 // round 190zy-C: a stand-in plugin whose editor takes `makeMs` to make (as a big synth's does), counted
-class SlowEditorProbe final : public juce::AudioPluginInstance
+class SlowEditorProbe : public juce::AudioPluginInstance
 {
 public:
     explicit SlowEditorProbe (int ms, int width = 560)
@@ -4229,6 +4304,197 @@ juce::String popOutCheck (juce::String& log, const juce::File& shots)
     discover::popOutButton = extraWas;
     return result;
    #endif
+}
+
+namespace
+{
+// round 192a: a resizable editor that answers every size as a VST3's view does through JUCE (checkSizeConstraint, inside the layout)
+class LimitsProbe final : public SlowEditorProbe
+{
+public:
+    enum class Kind { free, limited, restless };
+    explicit LimitsProbe (Kind k) : SlowEditorProbe (0), kind (k) {}
+    const Kind kind;
+    int asked = 0; // sizes it was given
+    juce::AudioProcessorEditor* createEditor() override { return new Editor (*this); }
+
+private:
+    struct Editor final : juce::AudioProcessorEditor
+    {
+        explicit Editor (LimitsProbe& p) : juce::AudioProcessorEditor (p), probe (p)
+        {
+            setResizable (true, false);
+            setSize (480, 240);
+            ready = true;
+        }
+        void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
+        void resized() override
+        {
+            if (! ready || answering)
+                return;
+            ++probe.asked;
+            const juce::ScopedValueSetter<bool> guard (answering, true);
+            const auto w = juce::jmax (240, getWidth());
+            if (probe.kind == Kind::limited)
+                setSize (w, w / 2);
+            else if (probe.kind == Kind::restless)
+                setSize (getWidth() + 11, getHeight() + 7);
+        }
+        LimitsProbe& probe;
+        bool ready = false, answering = false;
+    };
+};
+} // namespace
+
+juce::String ownLimitsCheck (juce::String& log)
+{
+    using Kind = LimitsProbe::Kind;
+    juce::String result = "OK";
+    AudioEngine engine (false);
+    auto song = Song::makeDefault();
+    if (song.mixer.size() < 2)
+        song.mixer = Song::defaultMixer (3);
+    EffectSlot slot;
+    slot.kind = EffectKind::plugin;
+    slot.plugin.id = "CLAP-LimitsCheck192a";
+    slot.plugin.name = "LYNX limits probe";
+    slot.plugin.detached = true;
+    song.mixer[1].effects = { slot };
+    engine.setSong (song);
+    const auto places = windowplaces::all();
+    bool held = false;
+    WrappedEditor::buttonHeldForTest() = [&held] { return held; };
+    const juce::ScopeGuard back { [&places] {
+        WrappedEditor::buttonHeldForTest() = nullptr;
+        windowplaces::all() = places;
+    } };
+
+    for (const auto docked : { false, true })
+        for (const auto kind : { Kind::free, Kind::limited, Kind::restless })
+        {
+            const juce::String name = juce::String (docked ? "docked, " : "own window, ") + (kind == Kind::free ? "a free view" : kind == Kind::limited ? "a view of 2:1" : "a view never content");
+            const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+                log << (ok ? "ok   " : "FAIL ") << name << ": " << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+                if (! ok && result == "OK")
+                    result = "ERROR " + name + ": " + what;
+            };
+            auto probe = std::make_shared<LimitsProbe> (kind);
+            if (docked && ! canDock (*probe))
+            {
+                log << "     docking is off here\n";
+                break;
+            }
+            engine.editSong ([docked] (Song& s) { s.mixer[1].effects[0].plugin.detached = ! docked; });
+            windowplaces::all().erase (windowplaces::slotKey (1, 0));
+            WrapperContext context;
+            context.engine = &engine;
+            context.find = [] (Song& s) -> PluginRef* { return s.mixer.size() > 1 && ! s.mixer[1].effects.empty() ? &s.mixer[1].effects[0].plugin : nullptr; };
+            context.track = 1;
+            context.slot = 0;
+            struct Now { EditorHost* host = nullptr; juce::Component* window = nullptr; WrappedEditor* wrapped = nullptr; juce::Component* editor = nullptr; } now;
+            const auto openIt = [&] {
+                open (probe, *probe, "LYNX limits probe", context);
+                const auto it = windows().find (probe.get());
+                now = {};
+                if (it == windows().end())
+                    return false;
+                now.host = it->second.get();
+                now.window = dynamic_cast<juce::Component*> (now.host);
+                now.wrapped = dynamic_cast<WrappedEditor*> (now.host->contentForShot()); // (its editor is made now)
+                now.editor = probe->getActiveEditor();
+                return now.window != nullptr && now.wrapped != nullptr && now.editor != nullptr;
+            };
+            const auto size = [] (const juce::Component& c) { return juce::String (c.getWidth()) + "x" + juce::String (c.getHeight()); };
+            const auto sizes = [&] { return "view " + size (*now.editor) + " in " + size (*now.wrapped); };
+            // the view fills its place: as wide as the window (or that is the narrowest the strip needs) and down to its end
+            const auto whole = [&] {
+                return std::abs (now.editor->getBottom() - now.wrapped->getHeight()) <= 2 && now.editor->getWidth() <= now.wrapped->getWidth() + 2;
+            };
+            // (a docked window is a native child window: its place is the workspace's, as fitDockedWindow has it)
+            const auto* area = ! docked ? nullptr : editorDockArea() != nullptr ? editorDockArea() : static_cast<juce::Component*> (dockWorkspace());
+            const auto where = [&] { return docked ? nativechild::boundsIn (*now.window, *area) : now.window->getBounds(); };
+            const auto put = [&] (juce::Rectangle<int> r) {
+                if (docked && nativechild::isAttached (*now.window))
+                    nativechild::place (*now.window, *area, r);
+                else
+                    now.window->setBounds (r);
+            };
+            const auto pull = [&] (int w, int h) { // (by the mouse: the button is down)
+                probe->asked = 0;
+                const auto before = std::exchange (held, true);
+                put (where().withSize (w, h));
+                held = before;
+            };
+            const auto rest = [&] { // (as if the moment had passed, many times)
+                int steps = 0;
+                for (int i = 0; i < 20; ++i)
+                    steps += now.wrapped->limitsRested() ? 1 : 0;
+                return steps;
+            };
+
+            if (! openIt())
+            {
+                check ("the window opened", false);
+                continue;
+            }
+            if (kind == Kind::restless) // (it answers the first size too: whole a moment later)
+                rest();
+            check ("opened whole", whole(), sizes());
+            rest();
+            put (where().withPosition (docked ? 10 : 60, docked ? 10 : 60));
+            const auto place = where().getPosition();
+
+            held = true; // pulled by its corner, the button still down
+            pull (700, 500);
+            const auto pulled = where();
+            check ("while a button is held the window has the size it is pulled to", rest() == 0 && where() == pulled && pulled.getWidth() == 700 && pulled.getHeight() == 500,
+                   size (*now.window));
+            held = false;
+            const auto steps = rest();
+            check (kind == Kind::free ? "nothing to do after that" : "then it takes the view's size, in two steps at most",
+                   whole() && (kind == Kind::free ? steps == 0 : steps >= 1 && steps <= LimitSteps::most) && probe->asked == 1,
+                   sizes() + ", " + juce::String (steps) + " steps, " + juce::String (probe->asked) + " sizes given to the view");
+            check ("where it was", where().getPosition() == place, where().getPosition().toString() + " after " + place.toString());
+            const auto rested = where();
+            check ("and rests", rest() == 0 && where() == rested);
+            pull (120, 90);
+            rest();
+            check ("pulled very small: whole again", whole() && where().getPosition() == place, sizes());
+
+            // the view asks for a size by itself (resizeView): at once, whatever is held
+            held = true;
+            now.editor->setSize (560, 280);
+            held = false;
+            if (kind == Kind::restless) // (it answers its own size as well)
+                rest();
+            check ("a size the view asks for is taken at once", whole() && now.editor->getWidth() >= 560, sizes());
+            rest();
+
+            if (docked)
+            {
+                const auto h = now.window->getHeight();
+                put ({ 10, juce::jmax (0, area->getHeight() - h), juce::jmin (area->getWidth() - 20, 900), h });
+                rest();
+                check ("at the workspace's lower edge it does not grow out of it", where().getBottom() <= juce::jmax (h, area->getHeight()), where().toString());
+            }
+            else if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            {
+                now.window->setBounds (display->userArea);
+                const auto filled = where();
+                check ("a window that fills its screen keeps its size", rest() == 0 && where() == filled, filled.toString());
+                close (*probe);
+                // a project saved with a size this view refuses
+                windowplaces::all()[windowplaces::slotKey (1, 0)].bounds = display->userArea.withSizeKeepingCentre (640, 200);
+                if (check ("opened again", openIt()); now.editor != nullptr)
+                {
+                    rest();
+                    check ("a kept size it refuses: whole all the same", whole() && (kind != Kind::free || now.wrapped->getWidth() == 640), sizes());
+                }
+            }
+            close (*probe);
+            check ("closed", ! isOpen (*probe));
+        }
+    return result;
 }
 
 std::optional<std::pair<int, bool>> windowTab (const juce::AudioPluginInstance& plugin)

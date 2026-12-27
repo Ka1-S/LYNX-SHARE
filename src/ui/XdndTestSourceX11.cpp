@@ -837,6 +837,7 @@ struct SizeWatch::Impl
     decltype (&::XResizeWindow) resizeWindow = nullptr;
     decltype (&::XFree) freeData = nullptr;
     decltype (&::XSync) sync = nullptr;
+    decltype (&::XTranslateCoordinates) translate = nullptr;
     std::map<Window, std::pair<int, int>> sizes; // (a move is no change of size)
     std::map<Window, int> counts;
 
@@ -850,7 +851,7 @@ struct SizeWatch::Impl
             return fn != nullptr;
         };
         if (! get (queryTree, "XQueryTree") || ! get (getName, "XGetWMName") || ! get (storeName, "XStoreName") || ! get (getGeometry, "XGetGeometry")
-            || ! get (resizeWindow, "XResizeWindow") || ! get (freeData, "XFree") || ! get (sync, "XSync"))
+            || ! get (resizeWindow, "XResizeWindow") || ! get (freeData, "XFree") || ! get (sync, "XSync") || ! get (translate, "XTranslateCoordinates"))
             return;
         if (d = x.openDisplay (nullptr); d != nullptr)
             watch (x.defaultRootWindow (d));
@@ -904,6 +905,8 @@ struct SizeWatch::Impl
                 std::tie (out.holderWidth, out.holderHeight) = sizeOf (holder);
                 out.window = child;
                 out.holder = holder;
+                Window over = 0;
+                translate (d, holder, x.defaultRootWindow (d), 0, 0, &out.holderX, &out.holderY, &over);
                 return true;
             }
             if (find (child, holder == 0 && ! named.empty() ? child : holder, name, out))

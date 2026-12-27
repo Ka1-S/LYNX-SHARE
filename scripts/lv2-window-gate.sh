@@ -11,7 +11,7 @@
 # second time, lies complete behind LYNX's own window for the plugin.
 # Then LYNX --viewsizetest at 100, 150 and 200 %: the same view as VST3, CLAP, VST2 and LV2 (tools/testplugin/lynx_test_view.h),
 # in LYNX and in a separate process, sized by the plugin and by the window: all of it on the screen, and the windows at rest.
-# Once more with views of one size (KINDS=0 leaves these out),
+# Once more with views of one size, and with a VST3 view that has a least size and a fixed ratio, or is never content (KINDS=0 leaves these out),
 # and LYNX's own resizable windows (detached Mixer and Piano roll, a tool window), which keep their least sizes.
 # env: ONLY=windows | sizes (one half of it), VST3_SDK=<JUCE's folder of that name> (default: under build/),
 #      LV2_INCLUDE=<folder with lv2/core/lv2.h> (default: JUCE's under build/, else the system's), XVFB, OPENBOX, TMO (s, 400)
@@ -74,6 +74,11 @@ if [ "${ONLY:-sizes}" = sizes ]; then
         sed -i 's/lv2:optionalFeature ui:parent/lv2:optionalFeature ui:parent , ui:noUserResize/' "$fixed/manifest.ttl"
         LYNX_TEST_VIEW_KIND=fixed LV2_PATH="$views/fixed" run view-sizes-fixed $((dn + 3)) 0 100 --viewsizetest "$out/view-sizes-fixed.txt" \
             "$views/LYNX Test Crash.vst3" "$views/LYNX Test Child.clap" "$views/LYNX Test SC.so" "$fixed"
+        for kind in limited restless; do
+            for scale in 100 150; do
+                LYNX_TEST_VIEW_KIND=$kind run "view-sizes-$kind-$scale" $((dn + 3)) 0 "$scale" --viewsizetest "$out/view-sizes-$kind-$scale.txt" "$views/LYNX Test Crash.vst3"
+            done
+        done
         LYNX_TEST_VIEW_KIND=windows run own-windows $((dn + 3)) 0 100 --viewsizetest "$out/own-windows.txt" none
     fi
 fi
