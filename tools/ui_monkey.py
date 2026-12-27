@@ -35,6 +35,13 @@ Windows with operating-system input (round 191h-C, audit L-uiMonkey ba7bad): `--
 actions (x_click, x_drag, x_wheel, x_key, Escape) to the same sandbox: tools/wininput.py plays them through SendInput on
 the run's hidden desktop, which it makes the input desktop for the run. GitHub-hosted runners only (it takes the screen,
 mouse and keyboard over): refused anywhere else. result.json then has "os_input": the events sent and refused.
+
+Slow answers, counted so that two builds can be compared (round 192b): a faster build gets further in the same minutes, and
+the late actions (more menus open) are the slow ones, so "stalls in five minutes" makes the faster build look worse. Each run
+ends with one line: the actions done and the gaps of more than 2 s within the first 1000 actions (--first). For two builds
+run with the same seed and layout, --compare reads their recordings and counts over the actions all of them did:
+
+  ui_monkey.py --compare before/actions.jsonl after/actions.jsonl
 """
 import argparse
 import json
@@ -68,6 +75,52 @@ def key_not_sent(key):
     """F4 alone or in any chord (Alt+F4 = File > Exit; the window manager's close)."""
     k = str(key).lower()
     return k == "f4" or k.endswith("+f4")
+
+
+GAP_SECONDS = 2.0  # (as LYNX's own hang watch: a message thread that does not answer for about 2 s)
+
+
+def read_actions(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def same_action(a, b):
+    """The same step of two runs: all but its time and number; of a file only the name (each run has its own folder)."""
+    def key(act):
+        return {k: str(v).replace("\\", "/").rsplit("/", 1)[-1] if k in ("path", "file") else v
+                for k, v in act.items() if k not in ("t", "n")}
+    return key(a) == key(b)
+
+
+def gaps(actions):
+    """The places (from 0) of the actions after which the next one, or the quit, started more than GAP_SECONDS later."""
+    return [i for i in range(len(actions) - 1) if actions[i + 1].get("t", 0) - actions[i].get("t", 0) > GAP_SECONDS]
+
+
+def done(actions):
+    return sum(1 for a in actions if a.get("k") != "quit")
+
+
+def gap_line(actions, first, what="actions"):
+    slow, n = gaps(actions), done(actions)
+    within = f"{sum(1 for i in slow if i < first)} within the first {first} {what}"
+    if n < first:
+        within = f"only {n} of the first {first} {what} done, not comparable"
+    return f"{n} actions done, gaps over {GAP_SECONDS:g} s: {within}, {len(slow)} in all"
+
+
+def compare(paths):
+    """One line per recording, counted over the actions all of them did in the same order."""
+    runs = [read_actions(p) for p in paths]
+    # (the last common action is left out: only a recording that goes on says how long it took)
+    limit = min(len(r) for r in runs) - 1
+    common = next((i for i in range(limit) if not all(same_action(runs[0][i], r[i]) for r in runs[1:])), max(limit, 0))
+    for path, run in zip(paths, runs):
+        print(f"{path}: {gap_line(run, common, 'common actions')}")
+    if common < limit:
+        print(f"the runs differ from action {common} on")
+    return 0 if common else 1
 
 
 WEIGHTS = {
@@ -417,6 +470,9 @@ class Monkey:
         result = {"status": status, "detail": detail, "actions": self.count, "rc": rc, "seed": self.a.seed,
                   "layout": self.a.layout, "project": self.a.project, "sanitizer_reports": reports,
                   "ui_stalls": stalls, "slow_actions": self.slow, "seconds": round(time.time() - self.t0, 1)}
+        if not self.a.hover_sweep:  # (the sweep rests on each point for about 2 s: no gap)
+            actions = read_actions(self.out / "actions.jsonl")
+            result["gaps_after"] = gaps(actions)  # (the numbers of the actions that took more than 2 s)
         if self.input_stats is not None:
             result["os_input"] = self.input_stats
         (self.out / "result.json").write_text(json.dumps(result, indent=1))
@@ -424,6 +480,8 @@ class Monkey:
             import shutil
             shutil.rmtree(self.profile / "cache", ignore_errors=True)
         print(json.dumps(result))
+        if not self.a.hover_sweep:
+            print(f"monkey: {gap_line(actions, self.a.first)}")
         return 0 if status == "timeout" and not reports else 1  # (a quit that crashed or hung is a failure too)
 
     # --- the hover-dwell sweep (round 190xq) --------------------------------------------------------------------------
@@ -598,13 +656,16 @@ class Monkey:
 
 def parse():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--app", required=True)
+    p.add_argument("--app", default="")
+    p.add_argument("--compare", nargs="+", default=[], metavar="actions.jsonl",
+                   help="start nothing: count the gaps of these recordings over the actions all of them did")
+    p.add_argument("--first", type=int, default=1000, help="the summary line counts the gaps within this many actions")
     p.add_argument("--display", default="")
     p.add_argument("--windows", action="store_true", help="LYNX.exe on a hidden desktop, low integrity (tools/winsandbox.py)")
     p.add_argument("--api-only", action="store_true", help="Remote Control / --demo operations only, no OS input")
     p.add_argument("--os-input", action="store_true",
                    help="with --windows: real input too (SendInput on the hidden desktop, tools/wininput.py; GitHub-hosted runners only)")
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", default="")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--layout", default="pattern", choices=LAYOUTS)
@@ -626,6 +687,12 @@ def parse():
     p.add_argument("--sweep-layouts", nargs="*", default=LAYOUTS, choices=LAYOUTS)
     p.add_argument("--max-points", type=int, default=0, help="hover sweep: stop after this many points (0: all)")
     a = p.parse_args()
+    if a.compare:
+        if len(a.compare) < 2:
+            p.error("--compare needs two recordings or more")
+        return a
+    if not a.app or not a.out:
+        p.error("--app and --out are needed (or --compare)")
     if a.os_input and (not a.windows or a.api_only):
         p.error("--os-input goes with --windows (and not with --api-only)")
     if a.os_input:
@@ -643,4 +710,5 @@ def parse():
 
 
 if __name__ == "__main__":
-    sys.exit(Monkey(parse()).main())
+    arguments = parse()
+    sys.exit(compare(arguments.compare) if arguments.compare else Monkey(arguments).main())
