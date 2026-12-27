@@ -139,6 +139,8 @@
 "wk.recording.s": "Bir girişten ses, klavyeden nota ve oynattığınız kontrolleri kaydedin.",
 "wk.exporting.t": "Dışa aktarma",
 "wk.exporting.s": "Şarkıyı ses, stem veya MIDI olarak render edin ya da başka bir DAW için kaydedin.",
+"wk.connect-a-controller.t": "Bir kontrolcü bağlamak",
+"wk.connect-a-controller.s": "Takmaktan klip çalmaya kadar, herhangi bir klavye veya pad kontrolcüsüyle.",
 "wk.midi-controllers.t": "MIDI kontrolcüleri",
 "wk.midi-controllers.s": "Klavyeden nota çalın ve donanım düğmelerini kontrollere bağlayın.",
 "wk.undo-history.t": "Geri alma ve geçmiş",

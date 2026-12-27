@@ -17,8 +17,8 @@ A controller often shows two or more ports. The first one usually carries the ke
 
 Look at `Controller type` beside each port.
 
-- **A profile's name in brackets:** buttons, faders, knobs, pads and lights are set up. Go to step 5.
-- **`Generic controller`:** your controller plays notes. Link its other controls as in steps 3 and 4.
+- A profile's name in brackets: buttons, faders, knobs, pads and lights are set up. Go to step 5.
+- `Generic controller`: your controller plays notes. Link its other controls as in steps 3 and 4.
 
 These have a profile. Most work through a second port, and some need a setting on the device.
 

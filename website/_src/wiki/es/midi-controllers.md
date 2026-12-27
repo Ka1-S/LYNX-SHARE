@@ -1,10 +1,12 @@
 ---
-source: a5e400b4e0
-review: machine-translated, native review due in 0.1.36 (round 190xn)
+source: 79599bb9f6
+review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 ![La página MIDI de la configuración: dispositivos de entrada, dispositivos de salida con sincronización maestra y sincronización externa](/assets/img/wiki/settings-midi.webp)
 
 LYNX SHARE recibe notas y movimientos de controladores de cualquier dispositivo de entrada MIDI. Los dispositivos se configuran en la página MIDI de la configuración: `Opciones › Configuración MIDI...`, o `F10`. Sin hardware, el teclado del ordenador y el teclado táctil también tocan notas.
+
+¿Es tu primera vez? [Conectar un controlador](/wiki/connect-a-controller/) lo explica paso a paso.
 
 ## Conectar un teclado
 
@@ -77,10 +79,13 @@ Un perfil de controlador configura los botones de transporte, faders, mandos, pa
 |---|---|
 | `Mackie Control Universal` | Faders a los volúmenes de los inserts y al Master. V-Pots al pan, a los parámetros del plugin del canal seleccionado o a los volúmenes del Channel Rack. Armar, solo, silenciar y seleccionar por tira, bancos de faders, reproducir, detener, grabar, rebobinar, avanzar, modo Pattern o Song, metrónomo, deshacer y la rueda jog. La pantalla muestra nombres y valores |
 | `Mackie Control Extender (XT)` | Lo mismo para 8 tiras más. Las unidades comparten un banco, en el orden de la lista `Dispositivos de entrada` |
-| `Novation Launchkey MK3 (DAW mode)` | Potenciómetros al pan, al volumen o a parámetros de plugin, faders al volumen, los botones de fader seleccionan un insert. Botones de banco, reproducir, detener, grabar, bucle, metrónomo y deshacer. Los pads de Session son los 16 pasos del canal seleccionado. Úsalo en el segundo puerto del teclado |
-| `Akai APC Key 25 mk2` | Mandos al volumen, al pan o a parámetros de plugin. Las dos filas de pads superiores son los 16 pasos del canal seleccionado y las tres de abajo tocan notas. Los botones de pista seleccionan un insert. Detener, reproducir y grabar. Úsalo en el segundo puerto |
+| `Novation Launchkey MK3 (DAW mode)` | Potenciómetros al pan, al volumen o a parámetros de plugin, faders al volumen, los botones de fader seleccionan un insert. Botones de banco, reproducir, detener, grabar, bucle, metrónomo y deshacer. Los pads de Session son los 16 pasos del canal seleccionado, o 8 x 2 clips: el botón Device Lock cambia entre ambos. Úsalo en el segundo puerto del teclado |
+| `Akai APC Key 25 mk2` | Mandos al volumen, al pan o a parámetros de plugin. Las dos filas de pads superiores son los 16 pasos del canal seleccionado y las tres de abajo tocan notas. Los botones de pista seleccionan un insert. Detener, reproducir y grabar. Shift + Play cambia los pads a 8 x 5 clips. Úsalo en el segundo puerto |
 | `Arturia KeyLab Essential mk3 (Mackie Control port)` | El mapa de Mackie Control, en el puerto MCU/HUI del teclado |
+| `Arturia MiniLab 3 (Mackie Control port)` | El mapa de Mackie Control, en el puerto MCU del teclado |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | El mapa de Mackie Control. No se detecta: inicia la unidad en un modo Mackie Control y elige este tipo a mano |
+
+MIDI Machine Control (MMC) funciona con todos los dispositivos marcados: reproducir, detener, grabar, rebobinar, avanzar, pausa y localizar. LYNX SHARE atiende los mensajes para el dispositivo 127 (todos) y el 0. `Reproducir, detener y grabar con botones MMC (LYNX)` en la página MIDI lo desactiva.
 
 Los mandos y faders que envían una posición usan soft takeover: solo mueven un control después de alcanzar su valor. Los controles que vinculaste a mano conservan sus vínculos. `Carpeta de perfiles de controlador` abre la carpeta para tus propios perfiles (`*.lynxctl`), y `Actualizar lista de dispositivos` los vuelve a leer.
 
@@ -108,6 +113,8 @@ En el [diseño Clip-launch](/wiki/layouts/), los clips, las escenas y los botone
 3. Mueve un control o pulsa una tecla de tu dispositivo MIDI, o pulsa una tecla del ordenador en el Key Map Mode. El elemento muestra su asignación, por ejemplo `1/19` (canal y controlador).
 4. Las asignaciones se listan en lugar del Browser: Channel, Note/Control o Key, Path, Name, Min y Max. Arrastra Min o Max, o haz doble clic para escribir un valor. Haz clic derecho en una fila para ver `Invertir rango` y `Delete`.
 5. Pulsa la misma tecla de nuevo para terminar el modo.
+
+En el diseño de patrones, MIDI Map Mode está en el menú `Opciones`. Key Map Mode también aparece ahí después de activarlo en `Opciones › Extras de LYNX...`, porque una tecla asignada deja de hacer lo que hace en FL Studio.
 
 ## El teclado del ordenador
 
@@ -146,7 +153,7 @@ En el [diseño Clip-launch](/wiki/layouts/), los clips, las escenas y los botone
 - Una nota mantenida por un pedal se graba hasta el momento en que el pedal se suelta.
 - Un clip de automatización no recupera un control mientras lo mueves desde un controlador. El control vuelve a seguir su automatización la próxima vez que empiece la reproducción.
 - Los vínculos de nota creados en `Configuración de control remoto` no se escriben en una exportación .flp.
-- `Ctrl+M` y `Ctrl+K` inician los modos de asignación solo en el diseño Clip-launch. El Map Mode aún no tiene asignación de macros ni rangos de notas.
+- `Ctrl+M` y `Ctrl+K` inician los modos de asignación solo en el diseño Clip-launch. En el diseño de patrones, `Ctrl+M` sigue siendo el metrónomo. El Map Mode aún no tiene asignación de macros ni rangos de notas.
 
 ## Relacionado
 

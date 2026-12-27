@@ -1,10 +1,12 @@
 ---
-source: a5e400b4e0
-review: machine-translated, native review due in 0.1.36 (round 190xn)
+source: 79599bb9f6
+review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 ![Ayarların MIDI sayfası: giriş aygıtları, master sync'li çıkış aygıtları ve harici sync](/assets/img/wiki/settings-midi.webp)
 
 LYNX SHARE, notaları ve kontrolcü hareketlerini herhangi bir MIDI giriş aygıtından alır. Aygıtlar ayarların MIDI sayfasında kurulur: `Seçenekler › MIDI ayarları...` ya da `F10`. Donanımınız yoksa klavye ve dokunmatik klavye de nota çalar.
+
+Yeni misiniz? [Bir kontrolcü bağlamak](/wiki/connect-a-controller/) bunu adım adım anlatır.
 
 ## Bir klavye bağlamak
 
@@ -77,10 +79,13 @@ Bir kontrolcü profili, bağlanacak hiçbir şey olmadan cihazın transport dü�
 |---|---|
 | `Mackie Control Universal` | Fader'lar insert'lerin sesine ve Master'a. V-Pot'lar pan'a, seçili kanalın plugin'inin parametrelerine veya Channel rack'in seslerine. Her strip için arm, solo, mute ve select, fader bank'ları, play, stop, record, rewind, forward, Pattern veya Song modu, metronom, undo ve jog tekerleği. Ekran adları ve değerleri gösterir |
 | `Mackie Control Extender (XT)` | 8 strip daha için aynısı. Cihazlar tek bir bank'ı paylaşır, sıra `Giriş aygıtları` listesindeki gibidir |
-| `Novation Launchkey MK3 (DAW mode)` | Pot'lar pan, ses veya plugin parametrelerine, fader'lar sese, fader düğmeleri bir insert seçer. Bank, play, stop, record, loop, metronom ve undo düğmeleri. Session pad'leri seçili kanalın 16 step'idir. Klavyenin ikinci portunda kullanın |
-| `Akai APC Key 25 mk2` | Düğmeler ses, pan veya plugin parametrelerine. Üstteki iki pad sırası seçili kanalın 16 step'idir, alttaki üçü nota çalar. İz düğmeleri bir insert seçer. Stop, play ve record. İkinci portta kullanın |
+| `Novation Launchkey MK3 (DAW mode)` | Pot'lar pan, ses veya plugin parametrelerine, fader'lar sese, fader düğmeleri bir insert seçer. Bank, play, stop, record, loop, metronom ve undo düğmeleri. Session pad'leri seçili kanalın 16 step'i veya 8 x 2 kliptir: Device Lock düğmesi ikisi arasında geçiş yapar. Klavyenin ikinci portunda kullanın |
+| `Akai APC Key 25 mk2` | Düğmeler ses, pan veya plugin parametrelerine. Üstteki iki pad sırası seçili kanalın 16 step'idir, alttaki üçü nota çalar. İz düğmeleri bir insert seçer. Stop, play ve record. Shift + Play pad'leri 8 x 5 klibe geçirir. İkinci portta kullanın |
 | `Arturia KeyLab Essential mk3 (Mackie Control port)` | Klavyenin MCU/HUI portunda Mackie Control eşlemesi |
+| `Arturia MiniLab 3 (Mackie Control port)` | Klavyenin MCU portunda Mackie Control eşlemesi |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | Mackie Control eşlemesi. Otomatik algılanmaz: cihazı bir Mackie Control modunda başlatın ve bu türü elle seçin |
+
+MIDI Machine Control (MMC) işaretli her cihazdan çalışır: çalma, durdurma, kayıt, geri sarma, ileri sarma, duraklatma ve konuma gitme. LYNX SHARE 127 (tümü) ve 0 numaralı cihaza gelen mesajları izler. MIDI sayfasındaki `MMC düğmeleriyle çalma, durdurma ve kayıt (LYNX)` bunu kapatır.
 
 Konum gönderen düğmeler ve fader'lar soft takeover kullanır: bir kontrolü yalnızca değerine ulaştıktan sonra hareket ettirirler. Elle bağladığınız kontroller bağlantılarını korur. `Denetleyici profilleri klasörü` kendi profilleriniz (`*.lynxctl`) için klasörü açar, `Aygıt listesini yenile` onları yeniden okur.
 
@@ -108,6 +113,8 @@ MPE ilk aşamadadır. Bir MPE kontrolcüsü her notayı kendi pitch bend'i, timb
 3. MIDI cihazınızda bir kontrolü oynatın veya bir tuşa basın; Key Map Mode'da ise bilgisayar tuşuna basın. Öğe atamasını gösterir, örneğin `1/19` (kanal ve kontrolcü).
 4. Eşlemeler Browser'ın yerine listelenir: Channel, Note/Control veya Key, Path, Name, Min ve Max. Min veya Max'ı sürükleyin ya da bir değer yazmak için çift tıklayın. Bir satıra sağ tıklayınca `Aralığı ters çevir` ve `Delete` çıkar.
 5. Moddan çıkmak için aynı tuşa tekrar basın.
+
+Pattern düzeninde MIDI Map Mode `Seçenekler` menüsündedir. Key Map Mode da `Seçenekler › LYNX ekstraları...` içinde açtıktan sonra oradadır, çünkü eşlediğiniz bir tuş artık FL Studio'daki işini yapmaz.
 
 ## Bilgisayar klavyesi
 
@@ -146,7 +153,7 @@ MIDI sayfasındaki `Çıkış aygıtları`, aktarımı donanıma ve diğer yazı
 - Pedalla tutulan bir nota, pedal kalkana kadar kaydedilir.
 - Bir otomasyon klibi, bir kontrolü kontrolcüden oynatırken onu geri almaz. Kontrol, çalma bir sonraki başladığında otomasyonunu yeniden izler.
 - `Uzaktan kontrol ayarları` içinde yapılan nota bağlantıları bir .flp export'una yazılmaz.
-- `Ctrl+M` ve `Ctrl+K` eşleme modlarını yalnızca Klip başlatma iş akışında başlatır. Map Mode'da henüz makro eşleme veya nota aralığı yoktur.
+- `Ctrl+M` ve `Ctrl+K` eşleme modlarını yalnızca Klip başlatma iş akışında başlatır. Pattern düzeninde `Ctrl+M` metronom olarak kalır. Map Mode'da henüz makro eşleme veya nota aralığı yoktur.
 
 ## İlgili sayfalar
 
