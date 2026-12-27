@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""grow192c.py <LYNX> <out folder> [rounds]: an instrument's window as a user has it, under the window manager that runs: opened with a click in the
+Channel rack, its corner drawn with the mouse, then closed (Alt+F4) and opened again `rounds` times. Prints each size the X server tells.
+The end: "same" when every one is the drawn size to the pixel. Nothing in LYNX is asked: 0.1.35.1 and this build are used alike."""
+import ctypes, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+
+app, out, rounds = sys.argv[1], Path(sys.argv[2]).resolve(), int(sys.argv[3]) if len(sys.argv) > 3 else 10
+kind, name = os.environ.get("KIND", "kick"), "Drawn"
+shutil.rmtree(out, ignore_errors=True)
+out.mkdir(parents=True)
+(out / "profile/LYNX").mkdir(parents=True, exist_ok=True)
+(out / "profile/LYNX/setup-done.txt").write_text("done\n")
+(out / "profile/LYNX/onboarding.txt").write_text("choice=skip\npending=0\ntipsOff=1\n")
+(out / "profile/LYNX/language.txt").write_text("en\n")
+project = out / "song.lynx"
+json.dump({"format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 4, "currentPattern": 0, "mode": "pattern",
+           "channels": [{"name": name, "instrument": kind, "engineRev": 32, "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 0, "uid": "0000010000000001"}],
+           "patterns": [{"name": "", "notes": [], "uid": "0000010000000004"}], "playlist": [],
+           "nextUid": "0000000000000018", "arrangementUids": ["0000010000000009"]}, open(project, "w"))
+env = dict(os.environ, LYNX_OFFLINE="1", LYNX_DOCKED_PLUGINS="0", LYNX_PROFILE_DIR=str(out / "profile"), XDG_CONFIG_HOME=str(out / "config"),
+           XDG_DATA_HOME=str(out / "data"))
+env.pop("WAYLAND_DISPLAY", None)
+
+
+def told(*a):
+    return subprocess.run(["xdotool", *map(str, a)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+
+
+def window():
+    """LYNX's own window (id, x, y, width, height), not the window manager's around it"""
+    return named("^" + name)
+
+
+def until(what, seconds=20):
+    end = time.time() + seconds
+    while time.time() < end:
+        r = what()
+        if r:
+            return r
+        time.sleep(0.2)
+    return None
+
+
+def shot(n):
+    subprocess.run(["import", "-window", "root", str(out / f"{n}.png")], check=False)
+
+
+X = ctypes.CDLL("libX11.so.6")
+X.XOpenDisplay.restype = ctypes.c_void_p
+display = X.XOpenDisplay(None)
+handler = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda *_: 0)  # (a window that closed meanwhile is no end)
+X.XSetErrorHandler(handler)
+
+
+def place(w):
+    """x, y, width, height of the page itself on the screen (xdotool counts the title bar twice)"""
+    d, i, u = ctypes.c_void_p(display), ctypes.c_int, ctypes.c_uint
+    root, child, x, y, wide, high, border, depth = ctypes.c_ulong(), ctypes.c_ulong(), i(), i(), u(), u(), u(), u()
+    b = ctypes.byref
+    if not X.XGetGeometry(d, ctypes.c_ulong(int(w)), b(root), b(x), b(y), b(wide), b(high), b(border), b(depth)):
+        return 0, 0, 0, 0
+    X.XTranslateCoordinates(d, ctypes.c_ulong(int(w)), root, 0, 0, b(x), b(y), b(child))
+    return x.value, y.value, wide.value, high.value
+
+
+def hints(w):
+    """what the window tells the window manager: its smallest and largest size, and what Motif's hint allows"""
+    class Size(ctypes.Structure):
+        _fields_ = [("flags", ctypes.c_long)] + [(n, ctypes.c_int) for n in "x y w h minw minh maxw maxh incw inch ax ay bx by bw bh g".split()]
+    d, win, b, h, got = ctypes.c_void_p(display), ctypes.c_ulong(int(w)), ctypes.byref, Size(), ctypes.c_long()
+    X.XGetWMNormalHints(d, win, b(h), b(got))
+    X.XInternAtom.restype = ctypes.c_ulong
+    atom = ctypes.c_ulong(X.XInternAtom(d, b"_MOTIF_WM_HINTS", 0))
+    kind, fmt, n, more, data = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)()
+    X.XGetWindowProperty(d, win, atom, ctypes.c_long(0), ctypes.c_long(5), 0, atom, b(kind), b(fmt), b(n), b(more), b(data))
+    motif = [data[k] for k in range(n.value)]
+    can = "no hint" if not motif or not motif[0] & 1 else ", ".join(name for bit, name in ((1, "all"), (2, "resize"), (4, "move"), (8, "minimise"), (16, "maximise"), (32, "close")) if motif[1] & bit)
+    return f"smallest {h.minw} x {h.minh}, largest {h.maxw} x {h.maxh}; Motif: may {can}; {motif}"
+
+
+def allow_resize(w):
+    """RESIZE_BIT=1: JUCE leaves "may be resized" out of Motif's hint, and openbox and Xfce obey it: set from outside for them"""
+    if os.environ.get("RESIZE_BIT") != "1":
+        return
+    X.XInternAtom.restype = ctypes.c_ulong
+    d, atom = ctypes.c_void_p(display), ctypes.c_ulong(X.XInternAtom(ctypes.c_void_p(display), b"_MOTIF_WM_HINTS", 0))
+    bits = (ctypes.c_ulong * 5)(3, 4 | 8 | 16 | 32 | 2, 2 | 8 | 16 | 32 | 64 | 4, 0, 0)
+    X.XChangeProperty(d, ctypes.c_ulong(int(w)), atom, atom, 32, 0, bits, 5); X.XSync(d, 0); time.sleep(0.6)
+
+
+def named(what):
+    for w in told("search", "--onlyvisible", "--name", what).split():
+        r = place(w)
+        if r[2] > 100:
+            return (w, *r)
+    return None
+
+
+def window():
+    """LYNX's own window (id, x, y, width, height), not the window manager's around it"""
+    return named("^" + name)
+
+
+def until(what, seconds=20):
+    end = time.time() + seconds
+    while time.time() < end:
+        r = what()
+        if r:
+            return r
+        time.sleep(0.2)
+    return None
+
+
+def shot(n):
+    subprocess.run(["import", "-window", "root", str(out / f"{n}.png")], check=False)
+
+
+def open_it():
+    m = main_window()
+    told("windowactivate", "--sync", m[0]); told("mousemove", m[1] + 713, m[2] + 164); time.sleep(0.3); told("click", 1)  # (the rack's first channel)
+    if not until(window):
+        return None
+    time.sleep(float(os.environ.get("REST", "2.5")))
+    return window()
+
+
+def close_it():
+    w = window()
+    told("windowactivate", "--sync", w[0]); time.sleep(0.3); told("key", "alt+F4")
+    return until(lambda: window() is None, 10)
+
+
+def start():
+    return subprocess.Popen([app, str(project)], env=env, stdout=open(out / "app.log", "a"), stderr=subprocess.STDOUT)
+
+
+proc = start()
+code = 2
+try:
+    main_window = lambda: named("LYNX SHARE")
+    until(main_window, 90)
+    time.sleep(5); shot("start")
+    first = open_it()
+    if not first:
+        print("the window did not open; main window", main_window()); shot("not-open"); raise SystemExit(2)
+    print("opened", first[3], "x", first[4], "-", hints(first[0]), flush=True); shot("opened")
+    allow_resize(first[0]); first = window()
+    x, y = first[1] + first[3], first[2] + first[4]
+    grabbed = None
+    # the frame's edge where the window manager's theme gives one to take, else its own gesture (Alt and the right button)
+    for how, dx, dy in (("corner", -6, 3), ("corner", 0, 0), ("right edge", 0, -40), ("alt and the right button", -30, -20), ("super and the right button", -30, -20)):
+        key = how.split()[0] if "button" in how else ""
+        told("mousemove", x + dx, y + dy); time.sleep(0.4)
+        if key:
+            told("keydown", key)
+        told("mousedown", 3 if key else 1); time.sleep(0.3)
+        for k in range(1, 21):
+            told("mousemove", x + dx + 12 * k, y + dy + 5 * k); time.sleep(0.04)
+        time.sleep(0.3); told("mouseup", 3 if key else 1)
+        if key:
+            told("keyup", key)
+        time.sleep(2.5)
+        w = window()
+        if w and w[3] > first[3] + 100:
+            grabbed = w; print("drawn by the", how, flush=True); break
+    if not grabbed:
+        print("FAIL the mouse did not make the window larger:", window()); shot("not-drawn"); raise SystemExit(2)
+    print("drawn", grabbed[3], "x", grabbed[4], flush=True); shot("drawn")
+    # the project saved with the window open, LYNX closed and started again
+    m = main_window()
+    told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s"); time.sleep(2)
+    told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "alt+F4")
+    try:
+        proc.wait(90)  # (it waits for its last files to be on the disk: long on a busy one)
+    except subprocess.TimeoutExpired:
+        ticks = lambda: sum(map(int, open(f"/proc/{proc.pid}/stat").read().split()[13:15]))
+        before = ticks(); time.sleep(2)
+        print("FAIL LYNX did not close: busy", (ticks() - before) / 2, "% of a core; active window", told("getactivewindow").strip(), "focus", told("getwindowfocus").strip(),
+              "main window", main_window(), "instrument", window(), "all", [(w, told("getwindowname", w).strip()) for w in told("search", "--onlyvisible", "--name", ".").split()])
+        shot("not-closed")
+        told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "alt+F4")
+        try:
+            proc.wait(20); print("a second Alt+F4 closed it")
+        except subprocess.TimeoutExpired:
+            print("a second one neither")
+        raise SystemExit(2)
+    proc = start(); until(main_window, 90); w = until(window, 30); time.sleep(5); w = window()
+    print("project saved, LYNX started again:", f"{w[3]} x {w[4]}" if w else "no window", flush=True); shot("restarted")
+    if not w:
+        raise SystemExit(2)
+    restarted = w[3:]
+    sizes = []
+    for k in range(rounds):
+        if not close_it():
+            print("it did not close"); raise SystemExit(2)
+        time.sleep(0.6); w = open_it()
+        if not w:
+            print("it did not open again"); raise SystemExit(2)
+        sizes.append(w[3:]); print("opened again", k + 1, ":", w[3], "x", w[4], "at", w[1], w[2], flush=True)
+    shot("last")
+    code = 0 if all(s == grabbed[3:] for s in [restarted, *sizes]) else 1
+    print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "restarted", restarted, "then", sorted(set(sizes)))
+finally:
+    proc.terminate()
+    try:
+        proc.wait(8)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+sys.exit(code)
