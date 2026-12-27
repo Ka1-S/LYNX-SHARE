@@ -981,6 +981,7 @@ public:
 private:
     struct SaveJob
     {
+        juce::Time started = juce::Time::getCurrentTime(); // (round 193c)
         juce::File file, backup; // the project's file; the copy of the version it replaces (none: no copy)
         juce::String stem;       // the backups' name (rotated once the copy is good)
         std::function<void()> onSaved; // message thread, after a good write

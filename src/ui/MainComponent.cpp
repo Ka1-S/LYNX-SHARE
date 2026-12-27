@@ -12768,9 +12768,13 @@ void MainComponent::collectAllAndSave()
     save (false, [safe = juce::Component::SafePointer<MainComponent> (this), result, folder] {
         if (safe == nullptr)
             return;
-        auto text = result.files == 0 ? tr ("Every file of the project is already in its folder. Saved.")
+        tellNotCollected (result.silent); // (round 193c)
+        auto text = result.files == 0 ? (result.silent.isEmpty() ? tr ("Every file of the project is already in its folder. Saved.")
+                                                                 : tr ("The project isn't complete for another computer yet. Save again once the drive is back to copy them."))
                                       : tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
                                             { juce::String (result.files), folder.getChildFile ("Samples").getChildFile ("Imported").getFullPathName() });
+        if (! result.silent.isEmpty())
+            text << "\n\n" << tr ("{0} files were not copied: their drive isn't answering", { juce::String (result.silent.size()) }) << "\n" << result.silent.joinIntoString ("\n");
         if (! result.missing.isEmpty())
             text << "\n\n" << tr ("Not on this PC (left out):") << "\n" << result.missing.joinIntoString ("\n");
         if (! result.flData.isEmpty()) // (round 190zb, G-packages: FL's own data, never packed)
@@ -14828,6 +14832,34 @@ void MainComponent::tellStatesNotSaved (const juce::StringArray& plugins, std::f
     });
 }
 
+// Round 193c: files a silent drive did not hand over. The project is not complete for another computer, and the user is told which
+// ones are missing in it: the first ones on the card, all of them behind its button.
+static void tellNotCollected (const juce::StringArray& silent)
+{
+    if (silent.isEmpty())
+    {
+        ui::dismiss ("save.notCollected");
+        return;
+    }
+    juce::StringArray names;
+    for (int i = 0; i < juce::jmin (3, silent.size()); ++i)
+        names.add (juce::File (silent[i]).getFileName());
+    if (silent.size() > 3)
+        names.add (tr ("and {0} more", { juce::String (silent.size() - 3) }));
+    const auto why = tr ("The project isn't complete for another computer yet. Save again once the drive is back to copy them.");
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = "save.notCollected";
+    n.text = tr ("{0} files were not copied: their drive isn't answering", { juce::String (silent.size()) });
+    n.detail = why + "\n" + names.joinIntoString (", ");
+    n.actionText = tr ("Show the files");
+    n.action = [silent, why, title = n.text] {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, title, why + "\n\n" + silent.joinIntoString ("\n"));
+    };
+    n.holdMs = 10 * 60 * 1000;
+    ui::notify (std::move (n));
+}
+
 // Round 193c: a notice that stays until it is read (nothing waits for an answer)
 static void saveNote (const juce::String& id, const juce::String& text, const char* detail)
 {
@@ -14902,7 +14934,13 @@ void MainComponent::finishPendingSave()
         while (! job->written.wait (3000))
             if (! drives::answers (job->file.getParentDirectory()))
             {
-                job->onSaved = nullptr;
+                job->onSaved = [at = job->started] { // (it got there after all: whole, as every save, but without what was changed since)
+                    ui::Notice n;
+                    n.kind = ui::Notice::Kind::done;
+                    n.id = "save.driveSilent"; // (in place of the message below)
+                    n.text = tr ("The drive answered: the project is saved there as it was at {0}", { at.formatted ("%H:%M:%S") });
+                    ui::notify (std::move (n));
+                };
                 stuckSaves.push_back (job);
                 pendingSave.reset();
                 engine.markModified();
@@ -15116,12 +15154,15 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
     engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
     // issue #251 (round 190qo, LYNX extra "Always collect and save"): the files from outside the project's folder are
     // copied into <folder>/Samples/Imported and the project uses them, before it is written
+    auto writtenAlready = false;
     if (collectSamples && saveextras::alwaysCollect() && ! file.isAChildOf (autosaveFolder()))
     {
         std::map<std::string, std::string> relink;
         ProjectPackage::Result collected;
         juce::String collectError;
-        if (! ProjectPackage::collectIntoProject (engine.getSong(), file.getParentDirectory(), relink, collected, collectError))
+        // (round 193c: a drive that has to wake up: the project is written first, as it is, and again with the copies)
+        if (! ProjectPackage::collectIntoProject (engine.getSong(), file.getParentDirectory(), relink, collected, collectError,
+                                                  [&] { writeProjectInBackground (file, true, nullptr); writtenAlready = true; }))
             ui::postHint ({ tr ("Could not copy: see the reason below, then try again"), collectError, false, false }, 5000);
         else
         {
@@ -15131,15 +15172,13 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
                 ui::postHint ({ tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
                                     { juce::String (collected.files), file.getParentDirectory().getChildFile ("Samples").getChildFile ("Imported").getFullPathName() }),
                                 {}, false, false }, 5000);
-            if (! collected.silent.isEmpty()) // (round 193c)
-                saveNote ("save.notCollected", tr ("{0} files were not copied: their drive isn't answering", { juce::String (collected.silent.size()) }),
-                          "The project still names them where they are. Save again once the drive is back to copy them.");
+            tellNotCollected (collected.silent); // (round 193c)
         }
     }
 
     // round 190sp: the version this save replaces goes to the backup folder (like FL), then the project is written: both
     // on a worker, in that order (they were 0.1-1.4 s of the message thread's time)
-    writeProjectInBackground (file, true, [this, file, afterSaved, notRead] {
+    writeProjectInBackground (file, ! writtenAlready, [this, file, afterSaved, notRead] {
         // round 190mr (DF-147); round 190zu-C: the size the worker wrote (a stat of the file here waited behind a slow
         // disk's flush: the message thread stalled 2 s, once 98 s, saving to a network / WSL drive while playing)
         warnIfProjectTooBig (file, pendingSaveBytes);
@@ -15253,6 +15292,7 @@ void MainComponent::saveFromWindow (const SaveProjectRequest& request, std::func
             {
                 if (! relink.empty())
                     self.engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
+                tellNotCollected (collected.silent); // (round 193c)
                 if (collected.files > 0 || ! collected.missing.isEmpty())
                     ui::postHint ({ tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
                                         { juce::String (collected.files), folder.getChildFile ("Samples").getChildFile ("Imported").getFullPathName() }),
