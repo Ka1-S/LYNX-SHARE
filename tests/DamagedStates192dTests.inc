@@ -2,11 +2,19 @@
 // numbers; before, `raw - low end` ran past int in 22 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
 // with more values, and the sanitizer run of this suite reports an overflow here. The states are LYNX's own defaults.
 
+#include "core/AlsDevices.h"
+#include "core/DrumSynthLive.h"
+#include "core/FlmEffects.h"
+#include "core/FlmFormat.h"
 #include "core/FruityDance.h"
+#include "core/FruityDelayBank.h"
+#include "core/FruitySlicer.h"
 #include "core/LmmsImport.h"
 #include "core/EmphasisFx.h"
 #include "core/Scratcher.h"
 #include "core/SoundFont.h"
+#include "core/StateWords.h"
+#include "core/XmlLite.h"
 namespace c192d
 {
 inline void putWord (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t w)
@@ -220,4 +228,83 @@ TEST (states192d_a_damaged_old_mixer_preset_level_stays_an_int)
     constexpr auto low = std::numeric_limits<std::int32_t>::min(), high = std::numeric_limits<std::int32_t>::max();
     for (const std::uint32_t control : { 0x20001F60u, 0x20001F01u }) // (the track's level, a slot's mix)
         CHECK (level (control, 100) == 10000 && level (control, -64) == -6400 && level (control, high) == high && level (control, low) == low);
+}
+
+// The same rule for sums and conversions behind the first list: each value FL writes comes out as before, the ends of an int stay in it
+TEST (states192d_values_a_reader_works_out_stay_whole_numbers)
+{
+    using namespace lynx;
+    constexpr auto low = std::numeric_limits<std::int32_t>::min(), high = std::numeric_limits<std::int32_t>::max();
+    CHECK (plusWithin (60, 48) == 108 && plusWithin (high, 48) == high && plusWithin (low, -1) == low && plusWithin (-1, 1) == 0);
+    CHECK (wholeOf (2.9) == 2 && wholeOf (-2.9f) == -2 && wholeOf<std::int64_t> (3.0e10) == 30'000'000'000);
+    CHECK (wholeOf (1.0e30) == low && wholeOf (-1.0e30) == low && wholeOf<std::int64_t> (1.0e30) == std::numeric_limits<std::int64_t>::min()); // (as x86 gave it)
+
+    const auto delay = [] (std::int32_t stored) { // Fruity Delay Bank, version 15: a time counts tenfold
+        auto d = c192d::state ({ 15 }, 800);
+        c192d::putWord (d, 4 + 4 * 12, (std::uint32_t) stored);
+        const auto s = fldbank::parse (d);
+        CHECK (s.has_value());
+        return s ? s->p[12] : -1;
+    };
+    CHECK (delay (96) == 960 && delay (0) == 0 && delay (high) == 384'000 && delay (low) == -384'000);
+
+    const auto morph = [] (std::int32_t stored) { // Fruity DrumSynth Live, a kit of 24 patches: patch 1's morph target moves by 48
+        auto d = c192d::state ({ 1, 12 }, 8 + 0x240 + 24 * 38 * 4);
+        c192d::putWord (d, 8 + 0x240 + 34 * 4, (std::uint32_t) stored);
+        const auto p = drumSynthLiveParams (d);
+        CHECK (p.has_value());
+        return p ? p->at (34) : -1.0f;
+    };
+    CHECK (morph (3) == 51.0f && morph (high) == (float) high && morph (low) == (float) (low + 48));
+
+    const auto method = [] (std::int32_t version, std::int32_t stored) { // Fruity Slicer: version 15 renumbered the stretching method
+        auto d = c192d::state ({ version, 0, 0, 0, 0, stored }, 80);
+        const auto s = fslicer::parse (d);
+        CHECK (s.has_value());
+        return s ? s->method : -1;
+    };
+    CHECK (method (14, 1) == 1 && method (14, 2) == 4 && method (15, 2) == 2 && method (14, high) == high);
+}
+
+// Ableton Live's MIDI devices: a note moves by the device's own range at most (the numbers came from no real set; 60 + int's end overflowed)
+TEST (damaged192d_live_devices)
+{
+    using namespace lynx;
+    const auto read = [] (const std::string& device) {
+        xml::Document document;
+        CHECK (document.parse (device));
+        alsdev::Notes notes;
+        return alsdev::noteEffectFromLiveDevice (document.root(), alsdev::Context {}, notes);
+    };
+    const auto pitch = [&] (const std::string& stored) {
+        const auto e = read ("<MidiPitcher><Pitch><Manual Value=\"" + stored + "\" /></Pitch></MidiPitcher>");
+        CHECK (e.has_value());
+        return e ? e->semitones : -1000;
+    };
+    CHECK (pitch ("7") == 7 && pitch ("-128") == -128 && pitch ("128") == 128 && pitch ("2147483647") == 128 && pitch ("-1e300") == -128);
+
+    const auto chord = [&] (const std::string& stored) {
+        const auto e = read ("<MidiChord><Shift1><Manual Value=\"" + stored + "\" /></Shift1></MidiChord>");
+        CHECK (e.has_value() && e->chord.size() == 1);
+        return e && e->chord.size() == 1 ? e->chord[0].first : -1000;
+    };
+    CHECK (chord ("-12") == -12 && chord ("36") == 36 && chord ("2147483647") == 128 && chord ("-1e300") == -128);
+}
+
+// FL Studio Mobile: an automation lane's parameter number from a damaged song (939,524,096 of them were prepared: 3.7 GB)
+TEST (damaged192d_mobile_lane_parameter)
+{
+    using namespace lynx;
+    flm::Module module;
+    for (std::uint32_t type = 1; type < 1000 && module.type == 0; ++type)
+        if (flm::moduleName (type) != nullptr && ! flm::isGenerator (type) && flm::moduleCategory (type) != flm::ModuleCategory::noteEffect)
+        {
+            module.type = type;
+            module.params.assign (32, 0.5f);
+            if (flmfx::automate (module, 2, { 0.25f, 0.75f }).empty())
+                module.type = 0;
+        }
+    CHECK (module.type != 0); // (a module with a parameter that moves)
+    CHECK (flmfx::automate (module, 0x38000000, { 0.25f, 0.75f }).empty());
+    CHECK (flmfx::automate (module, std::numeric_limits<int>::max(), { 0.25f, 0.75f }).empty());
 }

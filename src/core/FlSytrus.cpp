@@ -715,7 +715,7 @@ bool synthFromSytrus (const std::vector<std::uint8_t>& state, double bpm, SynthS
             if (std::abs (ratio - nearest) < 0.02 && nearest >= 1.0)
             {
                 if (osc.wave == Waveform::sine || osc.wave == Waveform::triangle)
-                    osc.wave = ((int) nearest % 2 == 0) ? Waveform::square : Waveform::saw;
+                    osc.wave = (std::fmod (nearest, 2.0) == 0.0) ? Waveform::square : Waveform::saw;
             }
             else if (carriers.size() < 3 && out.osc[2].level == 0.0f) // inharmonic: extra sine at the modulator ratio
             {
@@ -763,7 +763,7 @@ bool synthFromSytrus (const std::vector<std::uint8_t>& state, double bpm, SynthS
                 if (op.ratio <= 1e-6 || std::abs (op.offsetHz) > 1e-6 || multiple < 1.0 || std::abs (m - multiple) > 1e-3 * multiple
                     || std::abs (out.osc[k].pan - out.osc[0].pan) > 0.02f || fmOn (carriers[k]) >= 0.15)
                     continue;
-                if (add (op, (int) multiple, out.osc[k].level / mainLevel))
+                if (add (op, (int) std::min (multiple, SynthSettings::spectrumSize + 1.0), out.osc[k].level / mainLevel))
                     merged.push_back ((int) k);
             }
         if (! merged.empty())
@@ -1202,7 +1202,8 @@ bool synthFromHarmor (const std::vector<std::uint8_t>& state, SynthSettings& syn
         const auto mix = k == 0 ? 1.0 - abMix : abMix;
         // part volume (REA_rodada18 §1.3): g(x) = (3^x − 1)/2, x = |p11|/1000 (1000 → 1.0; 2000 → 4.0)
         // × p12 "Frequency domain envelope volume" on the same curve (multiplies the volume articulator level)
-        osc.level = (float) std::clamp (harmorGain (std::abs ((double) p[11]) / 1000.0) * harmorGain (std::clamp (p[12], 0, 2000) / 1000.0) * mix, 0.0, 4.0); // A&B mix = crossfade (up to +12 dB)
+        // (a damaged p11 made it infinite, and infinite x 0 is no number: then the part that is not there was read; 192d)
+        osc.level = (float) std::clamp (harmorGain (std::min (std::abs ((double) p[11]), 100000.0) / 1000.0) * harmorGain (std::clamp (p[12], 0, 2000) / 1000.0) * mix, 0.0, 4.0); // A&B mix = crossfade (up to +12 dB)
     }
 
     if (out.osc[0].level + out.osc[1].level < 0.01f)
@@ -1214,7 +1215,7 @@ bool synthFromHarmor (const std::vector<std::uint8_t>& state, SynthSettings& syn
     // main part timbre (REA_rodada23 §1.7): A(n) = [(1 − m)(4y₁)² + m(4y₂)²]·(4y_L(log2 n/9))²/n and
     // φ(n) = y_φ − 0.5, x = (n − 1)/515; static case (no modulation, no curve filter) and harmonic partials
     if (main.shaping.size() == 26 && main.partialMode >= 1 && main.blendMode >= 0 && main.blendMode <= 4
-        && main.p.size() > 43 && main.p[42] == 10000 * std::max (1, main.p[43]))
+        && main.p.size() > 43 && main.p[42] == 10000ll * std::max (1, main.p[43]))
     {
         const auto m = std::clamp (main.p[4] / 1000.0, 0.0, 1.0);
         for (int n = 1; n <= SynthSettings::spectrumSize; ++n)

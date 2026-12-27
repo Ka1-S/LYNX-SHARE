@@ -1,4 +1,5 @@
 #include "core/KontaktFile.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -525,16 +526,16 @@ std::optional<KProgram> readXml (const std::string& text, bool k2, Report& repor
             const auto gi = std::atoi (z.attr ("groupIdx").c_str());
             kz.group = groupAt.count (gi) ? groupAt[gi] : (k.groups.size() == 1 ? 0 : -1);
             const auto zv = values (z);
-            kz.lowKey = (int) num (zv, "lowKey", 0.0);
-            kz.highKey = (int) num (zv, "highKey", 127.0);
-            kz.lowVel = (int) num (zv, "lowVelocity", 1.0);
-            kz.highVel = (int) num (zv, "highVelocity", 127.0);
-            kz.root = (int) num (zv, "rootKey", 60.0);
+            kz.lowKey = wholeOf (num (zv, "lowKey", 0.0));
+            kz.highKey = wholeOf (num (zv, "highKey", 127.0));
+            kz.lowVel = wholeOf (num (zv, "lowVelocity", 1.0));
+            kz.highVel = wholeOf (num (zv, "highVelocity", 127.0));
+            kz.root = wholeOf (num (zv, "rootKey", 60.0));
             kz.volume = num (zv, "zoneVolume", 1.0);
             const double zp = num (zv, "zonePan", k2 ? 0.0 : 0.5);
             kz.pan = k2 ? zp : (zp - 0.5) / 0.5;
             kz.tune = num (zv, "zoneTune", 1.0);
-            kz.start = (std::int64_t) num (zv, "sampleStart", 0.0);
+            kz.start = wholeOf<std::int64_t> (num (zv, "sampleStart", 0.0));
             kz.customEnd = num (zv, "sampleEnd", 0.0) != 0.0;
             if (const auto smp = z.child ("Sample"))
             {
@@ -558,8 +559,8 @@ std::optional<KProgram> readXml (const std::string& text, bool k2, Report& repor
                     if (mode != "until_end" && mode != "until_release")
                         continue;
                     kz.loopMode = mode == "until_release" ? 2 : 1;
-                    kz.loopStart = (std::int64_t) num (lv, "loopStart", 0.0);
-                    kz.loopLength = (std::int64_t) num (lv, "loopLength", 0.0);
+                    kz.loopStart = wholeOf<std::int64_t> (num (lv, "loopStart", 0.0));
+                    kz.loopLength = wholeOf<std::int64_t> (num (lv, "loopLength", 0.0));
                     kz.alternating = yes (lv, "alternatingLoop");
                     break;
                 }

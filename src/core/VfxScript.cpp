@@ -1,4 +1,5 @@
 #include "core/VfxScript.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <array>
@@ -999,7 +1000,7 @@ void compileInto (const std::string& source, Info& info, std::function<void (con
                 if (! py_istuple (&item) || py_tuple_len (&item) < 9)
                     continue;
                 Control c;
-                const auto type = (int) numOf (py_tuple_getitem (&item, 0));
+                const auto type = wholeOf (numOf (py_tuple_getitem (&item, 0)));
                 c.type = (Control::Type) std::clamp (type, 0, 6);
                 c.name = strOf (py_tuple_getitem (&item, 1));
                 c.group = strOf (py_tuple_getitem (&item, 2));
@@ -1471,7 +1472,7 @@ double decodeValue (const Control& c, const std::string& stored)
             const auto lo = c.type == Control::Type::value ? 0.0 : c.minimum, hi = c.type == Control::Type::value ? 1.0 : c.maximum;
             return c.clampValue (lo + (hi - lo) * raw / 262144.0);
         }
-        case Control::Type::surface: return std::clamp ((double) floatOfBits ((std::int64_t) parseDouble (stored, 0.0)), 0.0, 1.0);
+        case Control::Type::surface: return std::clamp ((double) floatOfBits (wholeOf<std::int64_t> (parseDouble (stored, 0.0))), 0.0, 1.0);
         case Control::Type::text: return 0.0;
         default: return c.clampValue (parseDouble (stored, c.defaultValue));
     }

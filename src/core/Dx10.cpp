@@ -62,7 +62,7 @@ std::optional<Params> parseState (const std::vector<std::uint8_t>& d)
         return std::nullopt;
     Params P;
     for (int i = 0; i < paramCount; ++i)
-        P.raw[(std::size_t) i] = i32At (d, 4 + 4 * (std::size_t) i);
+        P.raw[(std::size_t) i] = keptWithin (i32At (d, 4 + 4 * (std::size_t) i), i == 21 ? -3 : 0, i == 21 ? 3 : 65536); // (Params::p's ranges)
     return P;
 }
 

@@ -16,6 +16,7 @@
 // as approximated, with what it assumes.
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,9 +66,9 @@ struct Put
 // through lot 2's table, ASSUMED for these devices (their BeatRate runs 0 … 14)]
 double legacyLfoHz (const Element& device, double bpm, bool& synced)
 {
-    synced = (int) manual (device, "Lfo/RateType", 0) == 1;
+    synced = wholeOf (manual (device, "Lfo/RateType", 0)) == 1;
     if (synced)
-        return std::max (bpm, 1.0) / 60.0 / std::max (liveBeatRateBeats ((int) manual (device, "Lfo/BeatRate", 4)), 1.0e-3);
+        return std::max (bpm, 1.0) / 60.0 / std::max (liveBeatRateBeats (wholeOf (manual (device, "Lfo/BeatRate", 4))), 1.0e-3);
     return std::max (0.0, manual (device, "Lfo/Frequency", 1.0));
 }
 } // namespace
@@ -123,7 +124,7 @@ bool shifterTo (const Element& device, const Context& context, Translated& out)
     (void) context;
     // Global_ShifterMode [DATA 0 … 2; the presets: "Wobbly Octave Down" 0 with Pitch_Coarse −12, "Ring" 2 at 440 Hz]:
     // 0 Pitch, 1 Frequency, 2 Ring
-    const auto mode = std::clamp ((int) manual (device, "Global_ShifterMode", 0), 0, 2);
+    const auto mode = std::clamp (wholeOf (manual (device, "Global_ShifterMode", 0)), 0, 2);
     const auto dryWet = std::clamp (manual (device, "Global_DryWet", 1.0), 0.0, 1.0);
     const auto wide = manualBool (device, "Global_Wide", false);
     const Put put { device, out };
@@ -140,7 +141,7 @@ bool shifterTo (const Element& device, const Context& context, Translated& out)
         put ("Pitch_WindowSize", 3, [] (double s) { return linValue (s * 1000.0, 20.0, 120.0); }, 0.06);
         if (windowMs < 19.5 || windowMs > 120.5)
             out.notes.approximated.push_back (text ("window %.0f ms held at Pitch shift's 20 … 120 ms", windowMs));
-        if ((int) device.number ("Global_PitchMode", 0) != 0)
+        if (wholeOf (device.number ("Global_PitchMode", 0)) != 0)
             out.notes.dropped.push_back ("MIDI pitch mode (the pitch played from a MIDI track)");
         if (std::abs (manual (device, "Lfo_AmountPitch", 0.0)) > 1.0e-3)
             out.notes.dropped.push_back (text ("the LFO on the pitch (%.2f semitones)", manual (device, "Lfo_AmountPitch", 0.0)));
@@ -186,7 +187,7 @@ bool frequencyShifterTo (const Element& device, const Context& context, Translat
         return false;
     // ModulationMode [DATA 0 / 1: "Ring (Legacy)" 1 at RingModCoarse 440] 0 Shift, 1 Ring; Coarse / RingModCoarse + Fine
     // in Hz as the Shifter's; Amount = Dry/Wet [ASSUMED: 0 … 1, "Freq Shift Flanger" 0.5]; InvertR = Wide
-    const auto ring = (int) manual (device, "ModulationMode", 0) == 1;
+    const auto ring = wholeOf (manual (device, "ModulationMode", 0)) == 1;
     const auto fine = manual (device, "Fine", 0.0);
     const auto coarseName = ring ? "RingModCoarse" : "Coarse";
     const auto hz = manual (device, coarseName, ring ? 1000.0 : 0.0) + fine;
@@ -221,7 +222,7 @@ bool phaserLegacyTo (const Element& device, const Context& context, Translated& 
     s.notches = manual (device, "PoleCount", 4.0);
     s.feedback = manual (device, "Feedback", 0.0);
     s.dryWet = manual (device, "DryWet", 1.0);
-    s.offset = (int) manual (device, "Lfo/StereoMode", 0) == 0 ? std::fmod (std::abs (manual (device, "Lfo/Phase", 180.0)), 360.0) : 180.0;
+    s.offset = wholeOf (manual (device, "Lfo/StereoMode", 0)) == 0 ? std::fmod (std::abs (manual (device, "Lfo/Phase", 180.0)), 360.0) : 180.0;
     if (s.offset > 180.0)
         s.offset = 360.0 - s.offset;
     s.gain = 1.0;
@@ -230,7 +231,7 @@ bool phaserLegacyTo (const Element& device, const Context& context, Translated& 
         out.notes.approximated.push_back (text ("synced LFO rate held at %.3g Hz (the set's tempo)", s.hz));
     if (std::abs (manual (device, "EnvelopeFollower/Amount", 0.0)) > 1.0e-3)
         out.notes.dropped.push_back ("the envelope follower");
-    if ((int) manual (device, "Lfo/StereoMode", 0) != 0)
+    if (wholeOf (manual (device, "Lfo/StereoMode", 0)) != 0)
         out.notes.dropped.push_back ("Spin");
     if (! manualBool (device, "SecondOrder", true))
         out.notes.approximated.push_back ("first-order stages (Fruity Phaser's are its own)");
@@ -250,7 +251,7 @@ bool flangerLegacyTo (const Element& device, const Context& context, Translated&
     s.delayMs = manual (device, "DelayTime", 2.5);
     s.feedback = manual (device, "Feedback", 0.0) * (manualBool (device, "FeedbackSign", true) ? 1.0 : -1.0);
     s.dryWet = manual (device, "DryWet", 1.0);
-    s.offset = (int) manual (device, "Lfo/StereoMode", 0) == 0 ? std::fmod (std::abs (manual (device, "Lfo/Phase", 180.0)), 360.0) : 180.0;
+    s.offset = wholeOf (manual (device, "Lfo/StereoMode", 0)) == 0 ? std::fmod (std::abs (manual (device, "Lfo/Phase", 180.0)), 360.0) : 180.0;
     s.gain = 1.0;
     fruityFlangerOf (s, out);
     if (synced)
@@ -259,7 +260,7 @@ bool flangerLegacyTo (const Element& device, const Context& context, Translated&
         out.notes.dropped.push_back (text ("the high pass at %.0f Hz", manual (device, "Hipass", 20.0)));
     if (std::abs (manual (device, "EnvelopeFollower/Amount", 0.0)) > 1.0e-3)
         out.notes.dropped.push_back ("the envelope follower");
-    if ((int) manual (device, "Lfo/StereoMode", 0) != 0)
+    if (wholeOf (manual (device, "Lfo/StereoMode", 0)) != 0)
         out.notes.dropped.push_back ("Spin");
     return true;
 }
@@ -320,7 +321,7 @@ bool autoPanTremoloTo (const Element& device, const Context& context, Translated
     bool synced = false;
     const auto hz = std::max (legacyLfoHz (device, context.bpm, synced), 1.0e-3);
     // Lfo/Type [ASSUMED as Auto Filter's legacy LFO, measured in 190ei: 0 sine, 1 square, 2 triangle, 3 / 4 saws, 5 random]
-    const auto type = (int) manual (device, "Lfo/Type", 0);
+    const auto type = wholeOf (manual (device, "Lfo/Type", 0));
     tremoloToPanOMatic (manual (device, "Lfo/LfoAmount", 1.0), 1.0 / hz, type == 0 ? 0 : type == 2 ? 1 : type == 1 ? 2 : -1, out);
     const auto phase = std::fmod (std::abs (manual (device, "Lfo/Phase", 0.0)), 360.0);
     if (std::min (phase, 360.0 - phase) > 1.0)
@@ -392,7 +393,7 @@ bool filterDelayToRack (const Element& device, const Context& context, Translate
         p[style] = styleValue (Style::dual);
         p[mix] = 1.0f;
         const auto synced = manualBool (device, "DelayTimeSwitch" + k, true);
-        const auto beats = 0.25 * delaySixteenths ((int) manual (device, "BeatDelayEnum" + k, 2)) * (1.0 + manual (device, "BeatDelayOffset" + k, 0.0));
+        const auto beats = 0.25 * delaySixteenths (wholeOf (manual (device, "BeatDelayEnum" + k, 2))) * (1.0 + manual (device, "BeatDelayOffset" + k, 0.0));
         const auto ms = manual (device, "DelayTime" + k, 100.0);
         for (const auto right : { false, true })
         {
@@ -464,7 +465,7 @@ bool autoShiftToTune (const Element& device, Translated& out)
     put ("Quantizer_SmoothingTime", lt::retune, [smooth] (double s) { return smooth ? unit (std::sqrt (std::max (0.0, s) * 1000.0 / 400.0)) : 0.0f; }, 0.05);
     p[lt::key] = unit (std::clamp (manual (device, "Quantizer_RootNote", 0.0), 0.0, 11.0) / 11.0);
     p[lt::scale] = 0.0f; // chromatic
-    if ((int) manual (device, "Quantizer_InternalScale", 0) != 0)
+    if (wholeOf (manual (device, "Quantizer_InternalScale", 0)) != 0)
         out.notes.approximated.push_back (text ("Live's scale %.0f as chromatic (its scale list is not read)", manual (device, "Quantizer_InternalScale", 0.0)));
     if (manualBool (device, "Global_UseScale", false))
         out.notes.approximated.push_back ("Use Current Scale as chromatic (the set's scale is not applied)");
@@ -547,7 +548,7 @@ bool collisionToLynxModel (const Element& device, ChannelDef& channel, Notes& no
         return false;
     const auto first = manualBool (device, "Resonator1/OnOff", true) || ! manualBool (device, "Resonator2/OnOff", false) ? 1 : 2;
     const auto stem = "Resonator" + std::to_string (first) + "/";
-    const auto model = collisionModel ((int) manual (device, stem + "Type", 1), manual (device, stem + "Decay", 0.5));
+    const auto model = collisionModel (wholeOf (manual (device, stem + "Type", 1)), manual (device, stem + "Decay", 0.5));
     if (model < 0)
         return false;
     channel.instrument = InstrumentKind::lynxModel;
@@ -605,7 +606,7 @@ bool analogToSynth (const Element& device, ChannelDef& channel, double bpm, Note
     {
         const auto stem = "SignalChain" + std::to_string (k + 1) + "/";
         auto& o = s.osc[(std::size_t) k];
-        o.wave = waves[std::clamp ((int) manual (device, stem + "OscillatorWaveShape", 1), 0, 3)];
+        o.wave = waves[std::clamp (wholeOf (manual (device, stem + "OscillatorWaveShape", 1)), 0, 3)];
         setOscillatorPitch (o, manual (device, stem + "OscillatorOct", 0.0) * 12.0 + manual (device, stem + "OscillatorSemi", 0.0) + transpose);
         o.detune = (float) std::clamp ((manual (device, stem + "OscillatorDetune", 0.5) - 0.5) * 200.0, -100.0, 100.0);
         o.level = manualBool (device, stem + "OscillatorToggle", true) ? (float) std::clamp (manual (device, stem + "OscillatorLevel", 1.0), 0.0, 1.0) : 0.0f;
@@ -616,7 +617,7 @@ bool analogToSynth (const Element& device, ChannelDef& channel, double bpm, Note
     s.osc[2].level = manualBool (device, "NoiseToggle", false) ? (float) std::clamp (manual (device, "NoiseLevel", 0.0), 0.0, 1.0) : 0.0f;
     // filter 1 [ASSUMED: FilterType 0 low pass 12 dB, 1 low pass 24 dB, 2 notch ("Mellow Notch Brass"); the others as the
     // low pass]; cutoff 0 … 1 as 20 Hz … 20 kHz (log) [ASSUMED], Q 0 … 1 as the resonance
-    const auto type = (int) manual (device, "SignalChain1/FilterType", 0);
+    const auto type = wholeOf (manual (device, "SignalChain1/FilterType", 0));
     s.filterType = type == 2 ? 3 : 0;
     s.ladder = type == 1;
     if (type > 2)
@@ -633,7 +634,7 @@ bool analogToSynth (const Element& device, ChannelDef& channel, double bpm, Note
     s.sustain = (float) std::clamp (manual (device, "SignalChain1/Envelope.1/SustainLevel", 1.0), 0.0, 1.0);
     s.release = seconds (manual (device, "SignalChain1/Envelope.1/ReleaseTime", 0.5));
     // Polyphony [DATA 0 … 9; ASSUMED 0 = mono]; glide
-    s.mono = (int) manual (device, "Polyphony", 5) == 0;
+    s.mono = wholeOf (manual (device, "Polyphony", 5)) == 0;
     if (manualBool (device, "PortamentoToggle", false))
     {
         s.porta = true;

@@ -2,6 +2,7 @@
 // plugin's operation order; doubles where the plugin computes in double; long double for FL's x87 pan law.
 
 #include "core/FruitKick.h"
+#include "core/StateWords.h"
 #include "core/Vfx.h"
 #include "core/FlVoiceProcessor.h"
 #include "core/FlangusFastDist.h"
@@ -91,7 +92,9 @@ struct Params
     void init (const std::vector<std::uint8_t>& state, double fs)
     {
         for (int i = 0; i < 6; ++i)
-            p[i] = i32At (state, 4 + 4 * (std::size_t) i);
+            // (round 192d: the pitches are knobs of -2400 to 3600 and -1200 to 1200 cents, the rest 0 to 256 or less; a
+            // damaged state's pitch went past int)
+            p[i] = i < 2 ? keptWithin (i32At (state, 4 + 4 * (std::size_t) i), -7200, 7200) : keptWithin (i32At (state, 4 + 4 * (std::size_t) i), 0, 512);
         derive (fs);
     }
 

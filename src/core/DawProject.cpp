@@ -1,4 +1,5 @@
 #include "core/SafeLimits.h"
+#include "core/StateWords.h"
 #include "core/DawProject.h"
 #include "core/TrackVersions.h"
 #include "core/MixerOps.h"
@@ -916,7 +917,7 @@ struct Imp
                 explained[id] = "Automation of a device parameter without an id";
                 continue;
             }
-            auto param = (int) num (p, "parameterID", -1);
+            auto param = wholeOf (num (p, "parameterID", -1));
             if (vst3 != nullptr)
             {
                 // a VST3's ParamID → its slot, FL's VST3 automation slots (record 4) the plug-in host resolves (round 190ek)
@@ -1060,7 +1061,7 @@ struct Imp
                     break;
                 }
                 const auto type = band.attr ("type");
-                const auto order = (int) num (band, "order", 2);
+                const auto order = wholeOf (num (band, "order", 2));
                 alsdev::Eq8Band e;
                 if (type == "highPass")
                     e.mode = order >= 6 ? alsdev::Eq8Mode::lowCut48 : alsdev::Eq8Mode::lowCut12;
@@ -1530,10 +1531,10 @@ struct Imp
                 x.start = ticksOf (t + shift);
                 x.length = std::max<std::int64_t> (1, ticksOf (spanBeats (num (n, "time", 0.0), num (n, "duration", 0.0), s)));
                 x.channel = ch->second;
-                x.key = std::clamp ((int) num (n, "key", 60), 0, 127);
+                x.key = std::clamp (wholeOf (num (n, "key", 60)), 0, 127);
                 x.velocity = (float) std::clamp (num (n, "vel", 100.0 / 127.0), 0.0, 1.0);
                 x.release = (float) std::clamp (num (n, "rel", 0.5), 0.0, 1.0);
-                midiChannels = midiChannels || (int) num (n, "channel", 0) != 0;
+                midiChannels = midiChannels || wholeOf (num (n, "channel", 0)) != 0;
                 expressions = expressions || ! n.children().empty();
                 p.notes.push_back (x);
             }
@@ -1835,7 +1836,7 @@ struct Imp
             for (const auto& w : s.wins)
                 if (! w.bounded() || (t >= w.from - 1e-9 && t <= w.to + 1e-9))
                 {
-                    raw.push_back ({ t + w.off, v, p.attr ("interpolation") == "linear", (int) num (p, "numerator", 4), (int) num (p, "denominator", 4) });
+                    raw.push_back ({ t + w.off, v, p.attr ("interpolation") == "linear", wholeOf (num (p, "numerator", 4)), wholeOf (num (p, "denominator", 4)) });
                     break;
                 }
         }
@@ -2235,7 +2236,7 @@ std::optional<Song> importDawProject (const std::vector<std::uint8_t>& bytes, co
     if (const auto ts = transport.child ("TimeSignature"))
     {
         imp.signatureParam = ts.attr ("id");
-        const auto n = (int) num (ts, "numerator", 4), d = (int) num (ts, "denominator", 4);
+        const auto n = wholeOf (num (ts, "numerator", 4)), d = wholeOf (num (ts, "denominator", 4));
         if (meterUnit (d) == d && n >= 1 && n <= 32)
         {
             song.beatsPerBar = n;
@@ -2276,7 +2277,7 @@ std::optional<Song> importDawProject (const std::vector<std::uint8_t>& bytes, co
         {
             Scope s;
             s.seconds = tsa.attr ("timeUnit") == "seconds";
-            imp.signaturePoints.push_back ({ imp.toBeats (num (p, "time", 0.0), s), (int) num (p, "numerator", 4), (int) num (p, "denominator", 4) });
+            imp.signaturePoints.push_back ({ imp.toBeats (num (p, "time", 0.0), s), wholeOf (num (p, "numerator", 4)), wholeOf (num (p, "denominator", 4)) });
         }
 
     // structure

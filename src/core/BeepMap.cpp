@@ -1,5 +1,6 @@
 // FL Studio's BeepMap (REA_rodada65 §2). See BeepMap.h.
 
+#include "core/StateWords.h"
 #include "core/FlVoiceSettings.h"
 #include "core/BeepMap.h"
 #include "core/Vfx.h"
@@ -141,6 +142,7 @@ bool parse (const std::vector<std::uint8_t>& d, Params& out, std::size_t* settin
         return false;
     for (int k = 0; k < settingCount; ++k)
         p.P[(std::size_t) k] = i32At (d.data() + at + 4 * (std::size_t) k);
+    p.P[0] = keptWithin (p.P[0], 0, 9600), p.P[1] = keptWithin (p.P[1], 0, 4096); // (round 192d: a damaged state's length made columns of no samples and crashed)
     if (settingsAt != nullptr)
         *settingsAt = at;
     if (version == 1)
@@ -293,6 +295,12 @@ public:
             S.advanceGlobal();
     }
 
+    // a 32-bit product as the plug-in's: a tall image at the highest "Frequency" goes past int and wraps there too
+    static std::int32_t product (std::int32_t a, std::int32_t b, std::int32_t c) noexcept
+    {
+        return (std::int32_t) ((std::uint32_t) a * (std::uint32_t) b * (std::uint32_t) c);
+    }
+
     // FUN_0072f7e0: the rows' phase increments for the voice's pitch (cents from C5), by "Scale"
     void increments (Voice& v) noexcept
     {
@@ -303,7 +311,7 @@ public:
             for (int r = 0; r < height; ++r)
             {
                 auto& o = v.rows[(std::size_t) r];
-                auto c = (std::int64_t) (v.cents - ((r * 2 - H1) * P.P[0] * o.w) / (H1 * 0x200));
+                auto c = (std::int64_t) (v.cents - product (r * 2 - H1, P.P[0], o.w) / (H1 * 0x200));
                 c = std::clamp<std::int64_t> (c, -4800, 4800);
                 o.inc = (std::uint32_t) roundEven ((double) rate * std::exp ((double) (std::int32_t) c * ln2Cents));
             }
@@ -326,7 +334,7 @@ public:
             auto& o = v.rows[(std::size_t) r];
             std::int32_t f;
             if (mode == 1)
-                f = hz - ((r * 2 - H1) * span * o.w) / (H1 * 0x200);
+                f = hz - product (r * 2 - H1, span, o.w) / (H1 * 0x200);
             else
                 f = (height - r) * hz * (9 - o.w / 32);
             o.freq = f;

@@ -1,4 +1,5 @@
 #include "core/FruityDelayBank.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -579,7 +580,7 @@ std::optional<State> parse (const std::vector<std::uint8_t>& d)
     if (s.version < 15 || s.version > 16)
         return std::nullopt;
     for (int i = 0; i < stateControls; ++i)
-        s.p[(std::size_t) i] = i32At (d, 4 + 4 * (std::size_t) i);
+        s.p[(std::size_t) i] = keptWithin (i32At (d, 4 + 4 * (std::size_t) i), -200'000'000, 200'000'000);
     for (int b = 0; b < banks; ++b)
     {
         const std::size_t o = 4 + 4 * (std::size_t) stateControls + 32 * (std::size_t) b;
@@ -603,7 +604,15 @@ std::optional<State> parse (const std::vector<std::uint8_t>& d)
         }
         k.mode = std::clamp (k.mode, 0, 3);
         if (s.version < 16) // version 15 times were in units of 1/384 s (or 1/192 beat)
-            s.p[(std::size_t) (16 * b + 12)] *= 10;
+        {
+            auto& time = s.p[(std::size_t) (16 * b + 12)];
+            time = std::clamp (time, -200'000'000, 200'000'000) * 10; // (a damaged state's stays within int)
+        }
+        // (round 192d: FL's knob ends at 7680; a damaged state's delay ran past int and asked for a line of that length)
+        auto& time = s.p[(std::size_t) (16 * b + 12)];
+        time = keptWithin (time, -384'000, 384'000);
+        auto& offset = s.p[(std::size_t) (16 * b + 13)]; // (and the stereo offset, an exponential of -512 to 512)
+        offset = keptWithin (offset, -1024, 1024);
     }
     s.p[132] = std::clamp (s.p[132], 0, 2);
     s.version = 16;

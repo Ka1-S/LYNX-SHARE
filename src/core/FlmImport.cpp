@@ -15,6 +15,7 @@
 #include "core/FlmDwSampler.h"
 #include "core/FlmSlicer.h"
 #include "core/SoundLibrary.h"
+#include "core/StateWords.h"
 #include "core/Effects.h" // round 190fn: makeEffectSlot (the Rack FX container)
 #include "core/FlmEffects.h"
 #include "core/FlmNoteFx.h"
@@ -420,7 +421,7 @@ int addPattern (Ctx& ctx, const flm::Clip& clip, const std::string& name, bool d
             for (int i = 1; i <= e.repeat; ++i)
             {
                 // (FLM's own arithmetic: the fraction and the offset in float, the tick truncated)
-                const auto tick = (int) ((double) ((float) ((double) ((float) i / (float) (e.repeat + 1)) * step) * 128.0f) + startBeats * 128.0);
+                const auto tick = wholeOf<std::int64_t> ((double) ((float) ((double) ((float) i / (float) (e.repeat + 1)) * step) * 128.0f) + startBeats * 128.0);
                 auto hit = n;
                 hit.start = ticksOf ((double) tick / flm::ticksPerBeat);
                 if (hit.start <= n.start || hit.start >= p.lengthTicks)
