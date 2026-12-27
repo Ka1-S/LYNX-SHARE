@@ -27,6 +27,13 @@ bool needs (const EffectSlot& slot) noexcept
         case EffectKind::luxeVerb: case EffectKind::flPitchShifter:
         // feedback filters made for 44.1 kHz at every rate: their 10 Hz is 44 Hz at 192 kHz (FL's sound) and would be 87 Hz at 384
         case EffectKind::fruityDelay3:
+        // likewise its fixed values: the 7 bands designed for 44.1 kHz, the phaser's all-pass coefficients, the shifters' 90 degree
+        // networks (and FL's low-pass before one), the chorus's noise gate counted in samples
+        case EffectKind::fl7BandEq: case EffectKind::fruityPhaser: case EffectKind::flFrequencyShifter: case EffectKind::freqShift: case EffectKind::hyperChorus:
+        // looks at its input every 256 samples only
+        case EffectKind::pocketGate:
+        // frames of 2048 and up to 4096 samples: at twice the rate half as long, and coarser in the bass
+        case EffectKind::harmonia: case EffectKind::timeprism:
         // LYNX's own pitch detectors, made for up to 192 kHz
         case EffectKind::lynxTune: case EffectKind::voiceShift:
             return true;
