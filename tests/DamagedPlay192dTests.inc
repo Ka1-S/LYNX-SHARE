@@ -105,7 +105,7 @@ TEST (damaged192d_states_play)
 TEST (damaged192d_convolver_predelay)
 {
     using namespace lynx;
-    const auto bytes = c192d::seed ("flpstate", "damaged-convolver");
+    const auto bytes = damaged192d::seed ("flpstate", "damaged-convolver");
     const auto zero = std::find (bytes.begin() + (bytes.empty() ? 0 : 1), bytes.end(), 0);
     CHECK (zero != bytes.end());
     if (zero == bytes.end())
