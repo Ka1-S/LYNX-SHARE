@@ -210,9 +210,11 @@ public:
         catch (...) {} // (no thread to be had: as before; LYNX itself ends a process that stays)
     }
 
-    // the process is to end (the first call counts; any thread)
-    void ask() noexcept
+    // the process is to end (the first call counts; any thread). `unwanted` (round 192a2): no plugin ever ran here, LYNX gave up
+    // the one that still loads: there is nothing to save, and it does not get the time a state gets
+    void ask (bool unwanted = false) noexcept
     {
+        nothingToSave = nothingToSave || unwanted;
         std::uint32_t none = 0;
         askedAt.compare_exchange_strong (none, stamp());
     }
@@ -280,7 +282,7 @@ private:
             if (asked == 0)
                 continue;
             const auto now = stamp(), state = stateSince.load();
-            if (watch.expired ((int) (now - asked), ownActivity(), state != 0 ? (int) (now - state) : -1))
+            if ((nothingToSave.load() && (int) (now - asked) >= hostend::unwantedMs) || watch.expired ((int) (now - asked), ownActivity(), state != 0 ? (int) (now - state) : -1))
             {
                #if JUCE_WINDOWS
                 TerminateProcess (GetCurrentProcess(), 1);
@@ -293,7 +295,7 @@ private:
 
     const hostend::Limits limits;
     std::atomic<std::uint32_t> askedAt { 0 }, stateSince { 0 };
-    std::atomic<bool> gone { false };
+    std::atomic<bool> gone { false }, nothingToSave { false };
    #if JUCE_WINDOWS
     std::atomic<HANDLE> lynxProcess { nullptr };
    #else
@@ -564,7 +566,7 @@ public:
         }
         if (message.hasType ("end")) // LYNX is done with this process
         {
-            EndGuard::get().ask();
+            EndGuard::get().ask ((bool) message["unwanted"]);
             ending = true;
             const std::scoped_lock l (waitingLock);
             waiting.end ((bool) message["reads"], message);

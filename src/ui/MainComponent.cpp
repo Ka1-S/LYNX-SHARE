@@ -15480,11 +15480,9 @@ void MainComponent::setTweakedValue (const AutomationTarget& target, float value
     if (plugin)
     {
         if (target.kind == AutomationTargetKind::channelParam)
-            if (auto* p = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (target.index).get()))
-                p->setParameterFromUi (target.param, value);
+            engine.setHostedParameter ({ target.index, -1, -1 }, target.param, value);
         if (target.kind == AutomationTargetKind::effectParam)
-            if (auto* p = dynamic_cast<PluginEffect*> (engine.getEffect (target.index, target.slot).get()))
-                p->setParameterFromUi (target.param, value);
+            engine.setHostedParameter ({ -1, target.index, target.slot }, target.param, value);
     }
     engine.noteTweaked (target);
 }

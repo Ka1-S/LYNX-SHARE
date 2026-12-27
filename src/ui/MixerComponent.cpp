@@ -67,6 +67,7 @@
 #include "ui/FacetEqEditor.h"
 #include "ui/ParametricEqEditor.h"
 #include "ui/PluginEditors.h"
+#include "ui/PluginLoadingWindow.h"
 #include "ui/PluginWindow.h"
 #include "ui/PluginPresetMenu.h"
 #include "ui/WrapperMenu.h"
@@ -1766,6 +1767,26 @@ int MixerStrips::insertsItemAt (int t, juce::Point<int> p) const
     return stripinserts::itemAt (geo, effects, insertsFirst (t), stripinserts::rowsThatFit (geo, box.getHeight()), p.y - box.getY());
 }
 
+// round 192a2: "Loading <plugin>..." for the row at `p` whose plugin still loads in its own process, else ""
+juce::String MixerStrips::loadingInsertAt (int t, juce::Point<int> p) const
+{
+    const auto item = insertsItemAt (t, p);
+    return item >= 0 && item != trackinserts::addRow ? ui::loadingOr (engine, { -1, t, item }) : juce::String();
+}
+
+juce::String MixerStrips::quickTipAt (juce::Point<int> p, juce::Rectangle<int>& target) const
+{
+    const auto t = trackAt (p.x);
+    const auto tip = t >= 0 && t < (int) engine.getSong().mixer.size() ? loadingInsertAt (t, p) : juce::String();
+    if (tip.isNotEmpty())
+    {
+        const auto box = insertsArea (t);
+        const auto rowHeight = insertsGeometry().rowHeight;
+        target = { box.getX(), box.getY() + (p.y - box.getY()) / rowHeight * rowHeight, box.getWidth(), rowHeight };
+    }
+    return tip;
+}
+
 void MixerStrips::paintStripInserts (juce::Graphics& g, int t)
 {
     using namespace theme;
@@ -1817,6 +1838,7 @@ void MixerStrips::paintStripInserts (juce::Graphics& g, int t)
         // (round 190to: the names dim while the insert's effects switch is off; the dots keep each slot's own switch, as FL's LEDs)
         const auto playing = slot.enabled && engine.getSong().mixer[(std::size_t) t].effectsOn;
         g.setColour (playing ? colour::textPrimary : colour::textSecondary.withAlpha (0.6f));
+        // (round 192a2: the name also while its plugin loads, "Loading..." has no room here; the hint and the tip say it)
         textcache::drawText (g, quickpick::slotName (engine, slot), row.withTrimmedLeft (led + 1).withTrimmedRight (2), juce::Justification::centredLeft, true);
     }
     // more rows than fit: a thin scroll mark at the right edge
@@ -1879,7 +1901,8 @@ void MixerStrips::paintFlInsertList (juce::Graphics& g, int t)
         const auto& slot = fx[(std::size_t) item];
         const auto text = row.withTrimmedLeft (4).withTrimmedRight (2);
         g.setColour (juce::Colour (0xffc6d3d9).withAlpha (playing ? 1.0f : 0.5f)); // (FL's text; a bypassed one dims, no mark)
-        textcache::drawText (g, theme::fitMiddle (quickpick::slotName (engine, slot), f, (float) text.getWidth()), text, juce::Justification::centredLeft, false);
+        const auto shownName = ui::loadingOr (engine, { -1, t, item }, quickpick::slotName (engine, slot), f, (float) text.getWidth()); // (round 192a2)
+        textcache::drawText (g, theme::fitMiddle (shownName, f, (float) text.getWidth()), text, juce::Justification::centredLeft, false);
     }
     if (const auto items = stripinserts::itemCount (geo, effects); items > rows)
     {
@@ -1987,7 +2010,7 @@ bool MixerStrips::insertsMouseUp (const juce::MouseEvent& e)
             if (engine.getSong().mixer[(std::size_t) insert].effects.size() >= (std::size_t) maxEffectSlots)
                 full();
             else
-                engine.editSong ([insert, item, dropAt] (Song& s) { detailchain::duplicateEffect (s, insert, item, dropAt); });
+                std::ignore = engine.editSongOrCancel ([insert, item, dropAt] (Song& s) { detailchain::duplicateEffect (s, insert, item, dropAt); });
         }
         else if (target == insert)
             engine.editSongStructural ([insert, item, dropAt] (Song& s) { detailchain::moveEffectBefore (s, insert, item, dropAt); });
@@ -4056,7 +4079,10 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
         case Part::route: h.text = name + " - " + tr ("Route the selected inserts to this one (drag after enabling: level). Ctrl+click: this track only, Shift: sidechain, Ctrl+Shift: sidechain only, right-click: menu"); h.hasMenu = true; break;
         case Part::add: h.text = tr ("Add a mixer insert"); break;
         case Part::inserts: // issue #154 part 2 (round 190io); FL's Extra large list has no dots (round 190jd)
-            h.text = name + " - " + (flInsertList() ? tr ("Insert effects: [LMB] opens one  drag: reorder or onto another strip, [Ctrl] copies  [RMB] slot menu  [Wheel] scrolls") : tr ("Insert effects: [LMB] opens one  [LMB] on its dot: bypass  drag: reorder or onto another strip, [Ctrl] copies  [RMB] slot menu  [Wheel] scrolls"));
+            if (const auto loading = loadingInsertAt (t, p); loading.isNotEmpty()) // (round 192a2)
+                h.text = loading;
+            else
+                h.text = name + " - " + (flInsertList() ? tr ("Insert effects: [LMB] opens one  drag: reorder or onto another strip, [Ctrl] copies  [RMB] slot menu  [Wheel] scrolls") : tr ("Insert effects: [LMB] opens one  [LMB] on its dot: bypass  drag: reorder or onto another strip, [Ctrl] copies  [RMB] slot menu  [Wheel] scrolls"));
             h.hasMenu = true;
             break;
         case Part::fold:
@@ -8457,7 +8483,8 @@ void EffectsPanel::paint (juce::Graphics& g)
                 g.setFont (keep);
                 g.setColour (slot.enabled ? colour::textPrimary : colour::textDisabled);
             }
-            textcache::drawText (g, name, text, juce::Justification::centredLeft);
+            textcache::drawText (g, ui::loadingOr (engine, { -1, track, i }, name, g.getCurrentFont(), (float) text.getWidth()), text,
+                                 juce::Justification::centredLeft); // (round 192a2)
 
             // slot's dry/wet knob
             const auto mixActive = (hoverParam == mixParam && hoverSlot == row) || (dragParam == mixParam && selectedSlot == i);
@@ -9976,6 +10003,8 @@ void EffectsPanel::toggleEditor (int slot)
             PluginWindows::close (p->getInstance());
             return;
         }
+        if (PluginLoadingWindows::close (engine, { -1, track, slot })) // (round 192a2)
+            return;
         openPluginWindow (slot);
         return;
     }
@@ -10053,6 +10082,21 @@ void EffectsPanel::openPluginWindow (int slot)
     // Online Sessions P5-A1: an effect the session's host plays on this insert opens its parameter editor
     if (liveui::showHostedEditor ({ { live::Kind::insert, (std::uint64_t) juce::jmax (0, track), 0 }, slot }))
         return;
+    // round 192a2: its plugin still loads in its own process: a window that says so, and the plugin's once it is there
+    if (engine.loadingPlugin ({ -1, track, slot }) != nullptr)
+    {
+        PluginLoadingWindows::open (engine, { -1, track, slot },
+                                    [safe = juce::Component::SafePointer<EffectsPanel> (this),
+                                     tag = engine.getSong().mixer[(std::size_t) track].effects[(std::size_t) slot].instance.id] {
+            if (safe == nullptr || safe->slots() == nullptr)
+                return;
+            const auto& now = *safe->slots(); // (the insert shown; another one: its slot opens it)
+            for (std::size_t i = 0; i < now.size(); ++i)
+                if (now[i].instance.id == tag && now[i].kind == EffectKind::plugin)
+                    return safe->openPluginWindow ((int) i);
+        });
+        return;
+    }
     auto effect = engine.getEffect (track, slot);
 
     if (auto* plugin = dynamic_cast<PluginEffect*> (effect.get()))

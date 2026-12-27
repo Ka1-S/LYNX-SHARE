@@ -38,6 +38,7 @@
 #include "core/Rack.h"
 #include "core/NativeEngines.h"
 #include "engine/AudioEngine.h"
+#include "engine/PluginLoads.h"
 #include "engine/FlStudio.h"
 #include "ui/BrowserComponent.h"
 #include "ui/PluginDropUi.h" // round 190wt
@@ -1510,8 +1511,8 @@ private:
         }
         engine.capturePluginStates();
         int added = -1;
-        engine.editSong ([t = insert, slot, position, &added] (Song& song) { added = detailchain::duplicateEffect (song, t, slot, position); });
-        if (added >= 0)
+        const auto kept = engine.editSongOrCancel ([t = insert, slot, position, &added] (Song& song) { added = detailchain::duplicateEffect (song, t, slot, position); });
+        if (added >= 0 && kept)
         {
             selectedTag = tagOf (added);
             instrumentSelected = false;
@@ -1639,6 +1640,9 @@ private:
     juce::String cardName (const Card& c) const
     {
         const auto& song = engine.getSong();
+        // (round 192a2: its plugin still loads in its own process)
+        if (const auto load = engine.loadingPlugin (c.kind == Card::instrument ? AudioEngine::HostedSlot { c.index, -1, -1 } : AudioEngine::HostedSlot { -1, insert, c.index }))
+            return tr ("Loading {0}...", { load->name });
         if (c.kind == Card::instrument)
             return c.index >= 0 && c.index < (int) song.channels.size() ? utf8 (song.channels[(std::size_t) c.index].name) : juce::String();
         if (const auto* fx = effectAt (c.index))

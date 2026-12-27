@@ -209,6 +209,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/PluginPicks.h" // round 190qi
 #include "engine/PluginHost.h"
 #include "engine/Vst3NoteTuning.h"
+#include "engine/PluginLoads.h"
 #include "engine/PluginSandbox.h"
 #include "platform/HelperDock.h" // (round 190ur: #385)
 #include "platform/DisplayCheck.h" // (round 190xq: audit W6-L-1, no X display)
@@ -319,6 +320,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "ui/PluginPresetMenu.h"
 #include "ui/GeneratorPresetMenu.h"
 #include "core/GeneratorPresets.h"
+#include "ui/PluginLoadingWindow.h"
 #include "ui/PluginWindow.h"
 #include "core/Discover.h" // round 191u
 #include "core/FeatureMap.h" // round 191u
@@ -3640,6 +3642,22 @@ public:
             const auto result = nameBox192bCheck (log, at < args.size() ? args[at].unquoted() : juce::String());
             juce::File (args[at - 1].unquoted()).replaceWithText (log + "namebox192b=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--loadaside192atest")) // round 192a2: a plugin loads in its process while LYNX goes on (src/LoadAside192aCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto at = args.indexOf ("--loadaside192atest");
+            LoadAside192a r { log, juce::File (args[at + 2].unquoted()) };
+            r.folder = juce::File (args[at + 1].unquoted()).getParentDirectory();
+            r.run (juce::StringArray::fromTokens (args[at + 3], ",", {}));
+            juce::File (args[at + 1].unquoted()).replaceWithText (log + "loadaside192a=" + r.result + "\nresult=" + (r.result == "OK" ? "OK" : "FAIL") + "\n");
+            setApplicationReturnValue (r.result == "OK" ? 0 : 1);
             quit();
             return;
             wentOn = true; }))
@@ -29165,6 +29183,7 @@ private:
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
+#include "LoadAside192aCheck.inc" // round 192a2: a plugin loads in its process while LYNX goes on (--loadaside192atest)
 #include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
 #include "Round192bCheck.inc" // round 192b: controls follow the mouse (--round192btest)
 #include "DragSweep192b.inc" // round 192b: every control dragged (--dragsweep192b)

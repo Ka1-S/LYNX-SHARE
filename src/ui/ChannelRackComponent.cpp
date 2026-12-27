@@ -68,6 +68,7 @@
 #include "ui/WorkflowExtras.h"
 #include "engine/MidiFileIo.h"
 
+#include "ui/PluginLoadingWindow.h"
 #include "ui/PluginWindow.h"
 #include "ui/Theme.h"
 #include "ui/AudioEditor.h"
@@ -1738,7 +1739,8 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     leftTrim += 15.0f;
                 }
                 const auto textArea = nameArea.withTrimmedLeft (leftTrim).withTrimmedRight (rightTrim);
-                textcache::drawText (g, theme::fitMiddle (lynx::utf8text::toJuce (channel.name), g.getCurrentFont(), textArea.getWidth()), textArea,
+                const auto shownName = ui::loadingOr (engine, { row, -1, -1 }, lynx::utf8text::toJuce (channel.name), g.getCurrentFont(), textArea.getWidth()); // (round 192a2)
+                textcache::drawText (g, theme::fitMiddle (shownName, g.getCurrentFont(), textArea.getWidth()), textArea,
                                      left ? juce::Justification::centredLeft : juce::Justification::centred, false);
                 g.setFont (theme::font (theme::type::body));
             }
@@ -2779,11 +2781,14 @@ void ChannelRackComponent::cloneSelected()
     auto rows = engine.getSelectedChannels();
     std::vector<int> clones;
 
-    engine.editSong (undonames::Action::channelClone, [&] (Song& s) { // (round 190td: FL's "clone channel(s)")
+    engine.nameNextStep (undonames::Action::channelClone); // (round 190td: FL's "clone channel(s)")
+    const auto kept = engine.editSongOrCancel ([&] (Song& s) { // (round 192a2: a clone's plugin loads while LYNX goes on, as an added one)
         // from the bottom up, so earlier clones don't shift the rows still to clone
         for (auto it = rows.rbegin(); it != rows.rend(); ++it)
             cloneChannel (s, *it);
     });
+    if (! kept)
+        return;
 
     // each clone sits right below its original: original i (sorted) ends at rows[i] + i, its clone one below
     for (std::size_t i = 0; i < rows.size(); ++i)
@@ -2866,7 +2871,7 @@ bool ChannelRackComponent::isEditorOpen (int channel)
     {
         if (auto* plugin = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (channel).get()))
             return PluginWindows::isOpen (plugin->getInstance());
-        return false;
+        return PluginLoadingWindows::isOpen (engine, { channel, -1, -1 }); // (round 192a2)
     }
 
     return isChannelSettingsOpen (channel);
@@ -2881,6 +2886,8 @@ void ChannelRackComponent::closeEditor (int channel)
     {
         if (auto* plugin = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (channel).get()))
             PluginWindows::close (plugin->getInstance());
+        else
+            PluginLoadingWindows::close (engine, { channel, -1, -1 }); // (round 192a2)
     }
     else
         closeChannelSettings (channel);
@@ -5251,6 +5258,20 @@ void ChannelRackComponent::openPluginWindow (int channel)
     if (channel >= 0 && channel < (int) engine.getSong().channels.size()
         && liveui::showHostedEditor ({ { live::Kind::channel, engine.getSong().channels[(std::size_t) channel].uid, 0 }, -1 }))
         return;
+    // round 192a2: its plugin still loads in its own process: a window that says so, and the plugin's once it is there
+    if (engine.loadingPlugin ({ channel, -1, -1 }) != nullptr)
+    {
+        PluginLoadingWindows::open (engine, { channel, -1, -1 },
+                                    [safe = juce::Component::SafePointer<ChannelRackComponent> (this), tag = engine.getSong().channels[(std::size_t) channel].instance.id] {
+            if (safe == nullptr)
+                return;
+            const auto& channels = safe->engine.getSong().channels;
+            for (std::size_t i = 0; i < channels.size(); ++i)
+                if (channels[i].instance.id == tag && channels[i].instrument == InstrumentKind::plugin)
+                    return safe->openPluginWindow ((int) i);
+        });
+        return;
+    }
     auto instrument = engine.getChannelInstrument (channel);
 
     if (auto* plugin = dynamic_cast<PluginInstrument*> (instrument.get()))

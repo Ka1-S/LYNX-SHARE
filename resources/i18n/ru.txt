@@ -10735,6 +10735,7 @@ countries: ru by kz
 "The other plugins in the same process stopped with it: {0}." = "Другие плагины того же процесса остановились вместе с ним: {0}."
 "All {0} instances of {1} run in one process and stopped together." = "Все {0} экземпляров {1} работают в одном процессе и остановились вместе."
 "Loading {0}..." = "Загрузка {0}..."
+"Loading..." = "Загрузка..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "Автоматизация с точностью до сэмпла для плагинов CLAP и VST3"
 "Each plugin instance in its own process" = "Каждый экземпляр плагина в своём процессе"
 "One process per plugin (all its instances)" = "Один процесс на плагин (все его экземпляры)"
