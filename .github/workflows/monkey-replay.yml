@@ -1,48 +1,38 @@
-# Throw-away (round 193r): the same recorded actions replayed to their end on four apps on ONE machine per layout, in turn, two rounds (the
-# second backwards). The five-minute runs compared apps over different numbers of actions.
-name: Monkey replay
+# Throw-away (round 192b): the same recorded actions on two apps, with LYNX's own status around every undo (tools/undo_state.py): is an
+# undo faster in the newer one, or does it do less?
+name: Undo state
 on:
   push:
-    branches: ['bisect/monkey-**']
+    branches: ['bisect/undo-**']
 permissions:
   contents: read
   actions: read
 jobs:
-  replay:
-    name: Replay ${{ matrix.layout }}
+  undo:
+    name: Undo state
     runs-on: windows-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        layout: [clipLaunch, pattern, simple]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/before, run-id: 51986419574, github-token: '${{ github.token }}' } }
       - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/files, run-id: 51956119444, github-token: '${{ github.token }}' } }
-      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/a192, run-id: 51974468773, github-token: '${{ github.token }}' } }
-      - name: Replay in turn
+      - name: Undo state on both
         shell: bash
-        env:
-          LAYOUT: ${{ matrix.layout }}
         run: |
-          mkdir -p monkey
-          one () { # <name> <app> <grow> <round>
-            local out="$RUNNER_TEMP/m/$1-$4"
-            python replay/ownpaths.py "replay/$LAYOUT-actions.jsonl" "$out" > "$RUNNER_TEMP/list-$1-$4.jsonl"
-            LYNX_D2D_GROW="$3" timeout 1200 python tools/ui_monkey.py --windows --api-only --app "$PWD/app/$2/LYNX.exe" --out "$out" --layout "$LAYOUT" --replay "$RUNNER_TEMP/list-$1-$4.jsonl" > "monkey/$LAYOUT-$1-$4.log" 2>&1 || true
-            echo "saves $(ls "$out"/save*.lynx 2> /dev/null | wc -l) of $(grep -c save_reload "$RUNNER_TEMP/list-$1-$4.jsonl")"
-            cp "$out/result.json" "monkey/$LAYOUT-$1-$4-result.json" || true
-            cp "$out/actions.jsonl" "monkey/$LAYOUT-$1-$4-actions.jsonl" || true
-            for f in "$out"/profile/LYNX/autosave/hang*.txt; do [[ -f "$f" ]] && cp "$f" "monkey/$LAYOUT-$1-$4-$(basename "$f" | tr ' ' '_')"; done
-            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("STALLS", sys.argv[2], len(r["ui_stalls"]), "actions", r["actions"], r["status"], r["detail"], r["seconds"], "s, crash files", len(r["sanitizer_reports"]))' "monkey/$LAYOUT-$1-$4-result.json" "$LAYOUT $1 $4" || true
-          }
-          one before before '' 1; one files files '' 1; one grow files 1 1; one a192 a192 '' 1
-          one a192 a192 '' 2; one grow files 1 2; one files files '' 2; one before before '' 2
+          mkdir -p undo; bad=0; L=clipLaunch
+          for a in before files; do
+            out="$RUNNER_TEMP/u/$a"
+            python replay/ownpaths.py "replay/$L-actions.jsonl" "$out" > "$RUNNER_TEMP/list-$a.jsonl"
+            timeout 1300 python tools/undo_state.py --windows --api-only --app "$PWD/app/$a/LYNX.exe" --out "$out" --layout $L --replay "$RUNNER_TEMP/list-$a.jsonl" > "undo/$a.log" 2>&1 || true
+            echo "saves $(ls "$out"/save*.lynx 2> /dev/null | wc -l) of $(grep -c save_reload "$RUNNER_TEMP/list-$a.jsonl")"
+            cp "$out/undo.jsonl" "undo/$a-undo.jsonl" && cp "$out/result.json" "undo/$a-result.json" || bad=1
+            tail -n 3 "undo/$a.log" | cut -c 1-600
+          done
+          python tools/undo_state.py --report undo/before-undo.jsonl undo/files-undo.jsonl | tee undo/report.txt || bad=1
+          exit $bad
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: replay-${{ matrix.layout }}
+          name: undo-state
           retention-days: 14
-          path: monkey/
+          path: undo/
