@@ -1,6 +1,6 @@
 #!/bin/bash
 # The next start after a swap that did not begin, with the message as a card in the main window (issue #441, throw-away).
-# The first time over the whole way (drive.py); then six full-screen starts and two in a window: the fault came by timing.
+# The first time over the whole way (drive.py); then full screen and in a window, with the start page and without it: the fault came by timing.
 set -u; . "$(dirname "$0")/lib.sh"; exec > >(tee "$out/route.log") 2>&1
 sw_vers; serve; clang -o "$W/box" mac2/box.c -framework ApplicationServices || exit 1
 N="$W/new.app"; ditto "$1" "$N"; /usr/libexec/PlistBuddy -c 'Set CFBundleShortVersionString 0.1.35' "$N/Contents/Info.plist"; codesign --force --deep --sign - "$N"
@@ -27,9 +27,10 @@ echo "  note: $(cat "$S/update-swap-result.txt")"; [ "$(sum "$A")" = "$(sum "$N"
 : > "$S/setup-done.txt"; start next; click next; stop
 echo "-- the start after that"; /usr/bin/open -n "${U[@]}" "$A"; sleep 14; screencapture -x "$out/next-3-second.png"; [ "$(told)" = 1 ] || bad "told $(told) times"; tail -3 "$L"; cp "$L" "$S"/*.log "$S"/*.txt "$out/n/" 2>/dev/null; stop
 result() { [ $good = 1 ] && echo "RESULT $1: ok" || echo "RESULT $1: FAIL"; }; result next-start
-for i in full1 full2 full3 full4 full5 full6 window1 window2; do
+for i in full1 full2 full3 full4 full5 full-nopage1 full-nopage2 window1 window-nopage1; do
   say "== $i"; good=1; stop; rm -rf "$S" "$HOME/Library/Caches/LYNX" /Applications/LYNX.app*; mkdir -p "$S"; ditto "$N" "$A"; cp mac2/profile/* "$S/"
   case $i in full*) printf 'fs 40 60 940 600' ;; *) printf '40 60 940 600' ;; esac > "$S/main-window.txt"
+  case $i in *nopage*) sed -i '' "s/^startPage=.*/startPage=0/" "$S/ui-options.txt" ;; esac; grep "^startPage" "$S/ui-options.txt"
   echo "not-swapped the update did not begin after LYNX closed" > "$S/update-swap-result.txt"; start $i; click $i; result $i
 done
 stop; grep '^RESULT' "$out/route.log"; [ $all = 1 ]
