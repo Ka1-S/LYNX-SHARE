@@ -7819,7 +7819,7 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     if (const auto open = engine.getOpenCount(); std::exchange (knownOpenCount, open) != open)
     {
         setTimeSelection (-1, -1);
-        if (clipLaneIndex() >= 0) // (round 192c: the clip shown was the other project's)
+        if (clipLaneChosen() >= 0) // (round 192c: the clip shown was the other project's)
             laneBox.setSelectedId (lastNoteLane, juce::dontSendNotification);
     }
     if (const auto mode = (int) song.mode; std::exchange (knownMode, mode) != mode && song.mode == PlayMode::pattern && timeFrom >= 0)
@@ -7887,7 +7887,7 @@ void PianoRollComponent::rebuildLaneBox (std::optional<AutomationTarget> shown, 
     auto targets = lanetargets::list (engine.getSong(), currentPattern (engine.getSong()), channel, recentTargets, kept);
     // round 192c: the automation clips over the pattern's place; the one shown stays in the list where it does not play
     std::optional<rollclips::Lane> clipShown;
-    if (const auto k = clipLaneIndex(); k >= 0 && ! asked)
+    if (const auto k = clipLaneChosen(); k >= 0 && ! asked)
         clipShown = clipLanes[(std::size_t) k];
     auto lanes = rollclips::lanesAt (engine.getSong(), clipLanePlace());
     int clipAt = -1;
@@ -7921,7 +7921,7 @@ void PianoRollComponent::rebuildLaneBox (std::optional<AutomationTarget> shown, 
     if (shown)
         id = eventLaneIdBase + juce::jmax (0, eventTargets.find (*shown));
     laneBox.setSelectedId (id, juce::dontSendNotification);
-    if (laneBox.getText() != name && (eventLaneTarget() || clipLaneIndex() >= 0)) // (round 192c: another channel's name: the chooser's width follows it)
+    if (laneBox.getText() != name && (eventLaneTarget() || clipLaneChosen() >= 0)) // (round 192c: another channel's name: the chooser's width follows it)
         resized();
     rebuildStackedBoxes(); // (round 190on: their lists hold the same event lanes)
 }

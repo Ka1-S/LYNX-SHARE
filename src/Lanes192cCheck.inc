@@ -314,6 +314,33 @@
                 kit.check ("...one step too", points().size() == 3, told());
             }
 
+            // ===== the MPE tab open (192d): its lanes are the notes', a press there leaves the picked clip alone; closed, the clip is back
+            {
+                const auto before = told();
+                const auto notesBefore = offline.getSong().patterns[(std::size_t) pattern].notes;
+                const auto title = roll.clipLaneTitleForCheck();
+                const auto at = roll.clipLanePointForCheck (1).toInt();
+                roll.setMpeView (true);
+                Xm190Kit::settle (20);
+                const auto lanes = roll.laneAreaForSnapshot();
+                const auto hidden = roll.clipLaneTitleForCheck().isEmpty() && roll.clipLanePiecesForCheck() == 0;
+                for (const auto part : { 1, 3, 5 }) // (a press and a drag in the upper, the middle and the lower lane, over the clip)
+                {
+                    const auto y = lanes.getY() + lanes.getHeight() * part / 6;
+                    drag ({ { xOf (ppq + third), y }, { xOf (ppq + 2 * third), y - 6 } }, left);
+                }
+                drag ({ at }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier));
+                const auto unchanged = told() == before;
+                offline.editSong ([] (Song& s) { s.playlist.edit()[1].muted = true; }); // (the list is made anew under the tab)
+                Xm190Kit::settle (40);
+                offline.editSong ([&] (Song& s) { s.playlist.edit()[1].muted = false, s.patterns[(std::size_t) pattern].notes = notesBefore; }); // (the presses drew in the notes' lanes)
+                Xm190Kit::settle (40);
+                roll.setMpeView (false);
+                Xm190Kit::settle (20);
+                kit.check ("the MPE tab open: a press in its lanes leaves the picked clip's points alone", unchanged && hidden, told() + ", was " + before + (hidden ? "" : "; the clip's curve still shows"));
+                kit.check ("...closed again, the lane shows the clip as before", roll.clipLaneTitleForCheck() == title && title.isNotEmpty(), roll.clipLaneTitleForCheck());
+            }
+
             // ===== the place follows the song position into the pattern's next clip
             offline.editSong ([&] (Song& s) {
                 auto c = s.playlist[0], d = s.playlist[1];

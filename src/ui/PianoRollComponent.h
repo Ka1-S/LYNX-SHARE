@@ -1107,7 +1107,8 @@ private:
     } clipDrag;
     rollclips::Place shownPlace; // (the place painted last: the lane follows the song position)
     bool clipDragging() const noexcept { return drag == Drag::clipPoint || drag == Drag::clipBend; }
-    int clipLaneIndex() const noexcept;
+    int clipLaneIndex() const noexcept;  // the clip the lane shows (-1: another lane)
+    int clipLaneChosen() const noexcept; // the chooser's, also while the MPE tab hides it
     rollclips::Place clipLanePlace() const;
     ClipLaneView clipLaneView() const;
     juce::Point<float> clipPointAt (const ClipLaneView& v, const rollclips::Piece& piece, int point) const;

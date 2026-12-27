@@ -18,7 +18,13 @@
 
 namespace lynx
 {
+// the clip picked in the chooser; under the MPE tab the lanes are the notes' and none shows, but the choice stays for afterwards
 int PianoRollComponent::clipLaneIndex() const noexcept
+{
+    return mpeStacked ? -1 : clipLaneChosen();
+}
+
+int PianoRollComponent::clipLaneChosen() const noexcept
 {
     const auto k = laneId() - clipLaneIdBase;
     return k >= 0 && k < (int) clipLanes.size() ? k : -1;
