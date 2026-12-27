@@ -10532,6 +10532,10 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         rulerMark = -1;
         if (! flmods::of (downMods).shift)
             setSelection ({});
+        // issue #592 (round 193c): a Ctrl+click also moves the song position there, with every tool, as in the Piano roll
+        // (a Ctrl+click on a marker's tag selects up to the next marker and never comes here; Ctrl+Shift keeps its meanings)
+        if (flmods::of (downMods).ctrl && ! flmods::of (downMods).shift && ! rulerDoubleDrag)
+            seekTo (e.getMouseDownX(), ! downMods.isAltDown());
     }
     else if (drag == Drag::loop && rulerMenuOnClick && ruler::isClick (e.getDistanceFromDragStartX(), e.getDistanceFromDragStartY()))
     {
