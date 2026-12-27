@@ -431,6 +431,16 @@ Read read (void* window, void* parent)
             r.fixedSize = r.minMax && r.minW == r.maxW && r.minH == r.maxH;
         }
     }
+    {
+        // flags (1: the functions are told), functions (2: resize), decorations, input mode, status
+        juce::XWindowSystemUtilities::GetXProperty prop (d, w, atom (d, "_MOTIF_WM_HINTS"), 0, 5, false, AnyPropertyType);
+        if (prop.success && prop.data != nullptr && prop.actualFormat == 32 && prop.numItems >= 2)
+        {
+            unsigned long v[2] {};
+            std::memcpy (v, prop.data, sizeof (v));
+            r.mayResize = (v[0] & 1) == 0 ? -1 : (v[1] & 2) != 0 ? 1 : 0;
+        }
+    }
     long extents[4] {};
     if (readFrame (d, w, extents))
     {

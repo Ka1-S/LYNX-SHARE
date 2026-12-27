@@ -556,6 +556,7 @@ Seen seenForTest (juce::Component& window)
     seen.transientForMain = r.transientForParent;
     seen.dialogType = r.dialogType;
     seen.fixedSize = r.fixedSize;
+    seen.mayResize = r.mayResize;
     const auto l = limitsOf (window, *peer);
     seen.sizeHintsMatch = r.minMax && r.minW == l.min.x && r.minH == l.min.y && r.maxW == l.max.x && r.maxH == l.max.y;
     if (r.minMax)

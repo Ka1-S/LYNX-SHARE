@@ -87,6 +87,7 @@ constexpr bool isTitleBar (int top, int bottom) noexcept { return top >= 12 && t
 struct Seen
 {
     bool transientForMain = false, dialogType = false, fixedSize = false, sizeHintsMatch = false, frameKnown = false;
+    int mayResize = -1;         // what the window manager is told: the user may resize it (1), may not (0), nothing (-1)
     juce::Rectangle<int> frame; // left, top, right, bottom in x, y, width, height
     juce::String detail;        // the size limits read and wanted
     juce::int64 largest = 0;    // the larger of the two maximum sizes, each with the frame at its two sides (issue #581)

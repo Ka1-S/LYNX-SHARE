@@ -90,7 +90,9 @@
             const auto right = windowhints::putRightForTest();
             return moved.isOrigin() || (first && right && moved == right->by && std::abs (moved.y) < corner->y && right->ms <= 800);
         };
-        const auto hints = [&kit] (const juce::String& what, juce::Component& window, bool fixed) {
+        // (`offered`: the window manager is told that the user may resize it. Not so for a window that keeps its page's
+        // proportions: a window manager doesn't know them)
+        const auto hints = [&kit] (const juce::String& what, juce::Component& window, bool fixed, bool offered) {
             const auto seen = windowhints::seenForTest (window);
             kit.check (what + ": WM_TRANSIENT_FOR the main window (#499)", seen.transientForMain);
             kit.check (what + ": _NET_WM_WINDOW_TYPE_DIALOG (#499)", seen.dialogType);
@@ -99,6 +101,8 @@
             // the window at a height of 1 px at 200 %)
             kit.check (what + ": no size it tells is above X11's largest, 32767 (#581)", seen.largest > 0 && seen.largest <= 32767, seen.detail + ", with the frame " + juce::String (seen.largest));
             kit.check (what + (fixed ? ": a fixed size (min = max, #499)" : ": not a fixed size (it can be resized)"), seen.fixedSize == fixed, seen.detail);
+            kit.check (what + (offered ? ": the window manager may resize it (Xfce, openbox)" : ": the window manager isn't told to resize it"), (seen.mayResize == 1) == offered,
+                       "told " + juce::String (seen.mayResize));
         };
 
         // the stand-in main window (the windows are transient for it)
@@ -272,7 +276,12 @@
                                "mapped " + rect (seen.front().bounds) + ", then " + rect (seen.front().last) + "; the client now " + rect (final) + "; " + windowhints::frameNoteForTest());
                 if (round == 0)
                 {
-                    hints ("Delay window", *window, false);
+                    hints ("Delay window", *window, false, true);
+                    window->setResizable (false, false); // (shown: the hint follows, both ways)
+                    const auto off = windowhints::seenForTest (*window).mayResize;
+                    window->setResizable (true, false);
+                    const auto on = windowhints::seenForTest (*window).mayResize;
+                    kit.check ("Delay window: what the window manager is told follows setResizable", off == 0 && on == 1, juce::String (off) + ", " + juce::String (on));
                     window->setTopLeftPosition (movedTo); // (the user moves it: the place is kept)
                     Xm190Kit::settle (120);
                     kept = window->getScreenBounds();
@@ -287,6 +296,21 @@
             NativeEffectWindows::closeAll();
             Xm190Kit::settle (60);
 
+            // an effect window that is scaled as a whole
+            {
+                const auto shown = onDesktop();
+                engine.editSong ([] (Song& s) { s.mixer[1].effects.push_back (makeEffectSlot (EffectKind::apexLimiter)); });
+                engine.dispatchPendingMessages();
+                ProEditorWindows::open (engine, 1, 1);
+                Xm190Kit::settle (250);
+                auto* limiter = newWindow (shown);
+                kit.check ("Apex Limiter window: it opened", limiter != nullptr && limiter->isShowing());
+                if (limiter != nullptr)
+                    hints ("Apex Limiter window", *limiter, false, false);
+                ProEditorWindows::closeAll();
+                Xm190Kit::settle (60);
+            }
+
             // #581: a channel's window has no maximum of its own; at 200 % Muffin and Mutter held it at a height of 1 px
             const auto before = onDesktop();
             openChannelSettings (engine, 0);
@@ -297,7 +321,7 @@
             kit.check ("channel window: it opened", channel != nullptr && channel->isShowing());
             if (channel != nullptr)
             {
-                hints ("channel window", *channel, false);
+                hints ("channel window", *channel, false, false);
                 kit.check ("channel window: the size it asked for (#581)", channel->getWidth() == asked.getWidth() && channel->getHeight() == asked.getHeight() && asked.getHeight() > 100,
                            rect (channel->getBounds()) + ", asked " + rect (asked));
                 // #582: its title bar taken away from outside (a Cinnamon extension), then given back: a new size of LYNX's own
@@ -402,7 +426,7 @@
                 host = window;
                 if (round == 0)
                 {
-                    hints ("plugin window", *window, true);
+                    hints ("plugin window", *window, true, false);
                     const auto* content = window->getContentComponent();
                     kit.check ("plugin window: the editor's own size (#499)", content != nullptr && content->getWidth() >= 360 && content->getHeight() >= 220,
                                content != nullptr ? rect (content->getBounds()) : juce::String ("no content"));
@@ -442,7 +466,7 @@
             Xm190Kit::settle (200);
             const auto maps = spying ? windowhints::stopMapSpyForTest() : std::vector<windowhints::MapSeen>();
             kit.check ("dialog: shown", dialog.isShowing());
-            hints ("dialog", dialog, true);
+            hints ("dialog", dialog, true, false);
             const auto seen = mapsOf (maps, dialog);
             kit.check ("dialog: mapped once, where it stays (#487)",
                        seen.size() == 1 && seen.front().bounds == seen.front().last,
@@ -471,7 +495,7 @@
             kit.check ("tool window: opened, its content scrolls", window != nullptr && content != nullptr && content->getParentComponent() != window->getContentComponent());
             if (window != nullptr && content != nullptr)
             {
-                hints ("tool window", *window, false);
+                hints ("tool window", *window, false, true);
                 const auto start = window->getBounds();
                 window->setSize (start.getWidth() + 400, start.getHeight());
                 Xm190Kit::settle (120);
