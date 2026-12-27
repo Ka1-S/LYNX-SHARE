@@ -157,7 +157,7 @@ def project(to, ident, kind, sep, first):
     if first:
         ref["hostKeysFirst"] = True
     song = {"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 4, "channelGroups": [], "currentPattern": 0,
-            "channels": [{"name": "Keys", "instrument": "plugin", "volume": 0.8, "pan": 0.0, "muted": False, "mixer": 0, "plugin": ref}],
+            "channels": [{"name": "LYNX Keys", "instrument": "plugin", "volume": 0.8, "pan": 0.0, "muted": False, "mixer": 0, "plugin": ref}],
             "patterns": [{"name": "Pattern 1", "notes": []}], "automations": [], "playlist": [], "playlistTrackColours": [], "playlistTrackGroups": [],
             "mixer": [{"name": "Master" if i == 0 else "Insert %d" % i, "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []} for i in range(5)],
             "mode": "pattern"}
@@ -179,15 +179,18 @@ def case(app, known, out, log, kind, sep, first, hands):
         lynx.call("ui.editor", channel=0)
         end, mine = time.time() + 40, []
         while time.time() < end:
-            mine = [x for x in windows("LYNX Keys") if (x[1] != lynx.p.pid) == sep]
+            mine = windows("LYNX Keys")
             if mine and any("focus" not in v[0] and v[1][2] >= 300 for v in views(mine[0][0])):
                 break
             time.sleep(0.3)
         time.sleep(1.5)
-        mine = [x for x in windows("LYNX Keys") if (x[1] != lynx.p.pid) == sep]
-        r["windows"] = [x[2:] for x in windows("LYNX Keys")]
+        mine = windows("LYNX Keys")
+        r["windows"] = [x[2:] + ("LYNX" if x[1] == lynx.p.pid else "its process",) for x in windows("LYNX Keys")]
         if not mine:
             r["error"] = "no window"
+            r["titles"] = [x[2:] for x in windows("") if x[2]]
+            r["editor"] = lynx.call("ui.editor", channel=0)
+            shot(out / (name + ".png"))
             return r
         h = mine[0][0]
         inner = [v for v in views(h) if 330 <= v[1][2] <= 400 and 180 <= v[1][3] <= 230] or [("", mine[0][3])]
