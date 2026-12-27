@@ -14,9 +14,9 @@ if [[ -z "${I581_INSIDE:-}" ]]; then
     rc=$?; sudo chmod -R a+rwX "$OUT" 2> /dev/null; exit "$rc"
 fi
 if ! command -v muffin > /dev/null; then
-    export DEBIAN_FRONTEND=noninteractive; apt-get update -qq > /dev/null 2>&1; apt-get install -y -qq ca-certificates curl > /dev/null 2>&1
+    export DEBIAN_FRONTEND=noninteractive; apt-get update -qq > /dev/null 2>&1; apt-get install -y -qq ca-certificates curl gnupg > /tmp/first.log 2>&1 || tail -n 5 /tmp/first.log
     curl -fsSL -o /tmp/key.deb http://packages.linuxmint.com/pool/main/l/linuxmint-keyring/linuxmint-keyring_2022.06.21_all.deb
-    echo "b71be690c543112ea7b65f43e9bbce9a3f17dd5cc784074858f0824154942a99  /tmp/key.deb" | sha256sum -c > /dev/null && dpkg -i /tmp/key.deb > /dev/null 2>&1 || { echo "no Mint keyring"; exit 8; }
+    echo "b71be690c543112ea7b65f43e9bbce9a3f17dd5cc784074858f0824154942a99  /tmp/key.deb" | sha256sum -c > /dev/null && dpkg -i /tmp/key.deb > /tmp/key.log 2>&1 || { echo "no Mint keyring"; cat /tmp/key.log; exit 8; }
     echo 'deb http://packages.linuxmint.com zena main upstream import backport' > /etc/apt/sources.list.d/mint.list
     printf 'Package: *\nPin: origin packages.linuxmint.com\nPin-Priority: 700\n' > /etc/apt/preferences.d/mint; apt-get update -qq > /tmp/apt.log 2>&1
     apt-get install -y -qq --no-install-recommends muffin cinnamon-settings-daemon cinnamon-desktop-data cinnamon-common mint-themes mutter kwin-x11 breeze xfwm4 openbox xvfb xdotool \
