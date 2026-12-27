@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/lanes192c.sh"
+ ],
+ "suite": "all",
+ "base": "cb58f8a93a10ea3f65669abf44d94c526865f57a",
+ "targets": "",
+ "minutes": 120
+}
