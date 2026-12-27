@@ -67,6 +67,7 @@ struct Piece
 {
     int clip = -1;
     std::int64_t from = 0, to = 0;
+    bool endHeard = true; // false: on its last tick another automation's clip decides already
     bool operator== (const Piece&) const = default;
 };
 
@@ -76,19 +77,53 @@ struct Lane
     std::uint64_t uid = 0;
     std::string name;
     std::vector<Piece> pieces; // in order, none over another
+    std::vector<Piece> covered; // where one of its clips lies, but another automation of the same control decides
     AutomationTarget target;
     int track = -1;          // its first clip over the place, in the Playlist's order (lanesAt; -1: none there)
     std::int64_t start = 0;  // that clip's start
 };
 
-inline bool plays (const Song& song, const Clip& c) noexcept
+// zoneEnd: Song::performanceZoneEnd() (a clip before it plays only when it is launched)
+inline bool plays (const Song& song, const Clip& c, std::int64_t zoneEnd) noexcept
 {
     return c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) song.automations.size() && c.length > 0 && ! c.muted
-           && ! song.isTrackMuted (c.track);
+           && ! song.isTrackMuted (c.track) && c.start >= zoneEnd;
 }
 
-// The automation's pieces over the place. Clips of it that lie over each other: the one that started last, as the engine
-// plays them (RackRenderer's automationValueAt).
+// an automation lane of a Playlist track draws it: its clips are silent
+inline bool ownsALane (const Song& song, int automation) noexcept
+{
+    return std::any_of (song.playlistTracks.begin(), song.playlistTracks.end(), [automation] (const auto& t) {
+        return std::any_of (t.lanes.begin(), t.lanes.end(), [automation] (const auto& l) { return l.automation == automation; });
+    });
+}
+
+// The automations whose clips decide `automation`'s control together (issue #97: the clip that started last), `automation` among
+// them, as RackState::build groups them: by the target or a link to it. One with links of its own has several controls and stays alone.
+inline std::vector<int> sharing (const Song& song, int automation, std::int64_t zoneEnd)
+{
+    const auto count = (int) song.automations.size();
+    const auto inZone = [&] (int i) {
+        return zoneEnd > 0 && std::any_of (song.playlist.begin(), song.playlist.end(), [&] (const Clip& c) { return c.automation == i && c.start < zoneEnd && plays (song, c, 0); });
+    };
+    const auto& a = song.automations[(std::size_t) automation];
+    std::vector<int> out;
+    const auto alone = ! a.links.empty() || a.target.kind == AutomationTargetKind::none || inZone (automation);
+    for (int i = 0; i < count; ++i)
+    {
+        const auto& b = song.automations[(std::size_t) i];
+        if (i != automation
+            && (alone || b.muted || b.isLive() || ownsALane (song, i)
+                || ! (b.links.empty() ? b.target == a.target && ! inZone (i)
+                                      : std::any_of (b.links.begin(), b.links.end(), [&a] (const auto& l) { return l.target == a.target; }))))
+            continue;
+        out.push_back (i);
+    }
+    return out;
+}
+
+// The automation's pieces over the place. Clips that lie over each other: the one that started last, as the engine plays them
+// (RackRenderer's automationValueAt), also when that one is another automation's of the same control.
 inline Lane laneOf (const Song& song, const Place& place, int automation)
 {
     Lane out;
@@ -102,10 +137,13 @@ inline Lane laneOf (const Song& song, const Place& place, int automation)
     if (! place.valid() || a.muted)
         return out;
     const auto from = place.origin + place.from, to = place.origin + place.to;
+    const auto zoneEnd = song.performanceZoneEnd();
+    const auto group = sharing (song, automation, zoneEnd);
     std::vector<int> clips;
     std::vector<std::int64_t> edges { from, to };
     for (int i = 0; i < (int) song.playlist.size(); ++i)
-        if (const auto& c = song.playlist[(std::size_t) i]; plays (song, c) && c.automation == automation && c.start < to && c.end() > from)
+        if (const auto& c = song.playlist[(std::size_t) i]; plays (song, c, zoneEnd) && c.start < to && c.end() > from
+                                                            && std::find (group.begin(), group.end(), c.automation) != group.end())
         {
             clips.push_back (i);
             edges.push_back (std::max (from, c.start));
@@ -116,17 +154,32 @@ inline Lane laneOf (const Song& song, const Place& place, int automation)
     {
         if (edges[k] == edges[k + 1])
             continue;
-        int playing = -1;
+        int playing = -1, own = -1; // (of all, of this automation)
         for (const auto i : clips)
-            if (const auto& c = song.playlist[(std::size_t) i]; c.start <= edges[k] && c.end() > edges[k]
-                && (playing < 0 || c.start > song.playlist[(std::size_t) playing].start))
-                playing = i;
-        if (playing < 0)
+            if (const auto& c = song.playlist[(std::size_t) i]; c.start <= edges[k] && c.end() > edges[k])
+            {
+                const auto later = [&] (int than) { // (two that start together: the lower automation's, as in the engine)
+                    if (than < 0)
+                        return true;
+                    const auto& d = song.playlist[(std::size_t) than];
+                    return c.start != d.start ? c.start > d.start : c.automation < d.automation;
+                };
+                if (later (playing))
+                    playing = i;
+                if (c.automation == automation && later (own))
+                    own = i;
+            }
+        if (own < 0)
             continue;
-        if (! out.pieces.empty() && out.pieces.back().clip == playing && out.pieces.back().to == edges[k])
-            out.pieces.back().to = edges[k + 1];
+        auto& list = own == playing ? out.pieces : out.covered;
+        if (! list.empty() && list.back().clip == own && list.back().to == edges[k])
+            list.back().to = edges[k + 1];
         else
-            out.pieces.push_back ({ playing, edges[k], edges[k + 1] });
+            list.push_back ({ own, edges[k], edges[k + 1] });
+        list.back().endHeard = std::none_of (clips.begin(), clips.end(), [&] (int i) {
+            const auto& c = song.playlist[(std::size_t) i];
+            return c.automation != automation && c.start <= edges[k + 1] && c.end() > edges[k + 1];
+        });
     }
     return out;
 }
@@ -157,9 +210,9 @@ inline std::vector<Lane> lanesAt (const Song& song, const Place& place)
     if (! place.valid())
         return out;
     std::vector<int> order;
-    const auto from = place.origin + place.from, to = place.origin + place.to;
+    const auto from = place.origin + place.from, to = place.origin + place.to, zoneEnd = song.performanceZoneEnd();
     for (int i = 0; i < (int) song.playlist.size(); ++i)
-        if (const auto& c = song.playlist[(std::size_t) i]; plays (song, c) && c.start < to && c.end() > from)
+        if (const auto& c = song.playlist[(std::size_t) i]; plays (song, c, zoneEnd) && c.start < to && c.end() > from)
             order.push_back (i);
     std::stable_sort (order.begin(), order.end(), [&song] (int x, int y) {
         const auto &a = song.playlist[(std::size_t) x], &b = song.playlist[(std::size_t) y];
@@ -169,10 +222,7 @@ inline std::vector<Lane> lanesAt (const Song& song, const Place& place)
     {
         const auto automation = song.playlist[(std::size_t) i].automation;
         const auto& a = song.automations[(std::size_t) automation];
-        const auto ownLane = std::any_of (song.playlistTracks.begin(), song.playlistTracks.end(), [automation] (const auto& t) {
-            return std::any_of (t.lanes.begin(), t.lanes.end(), [automation] (const auto& l) { return l.automation == automation; });
-        });
-        if (a.muted || a.isLive() || a.tempoMarkers || a.points.empty() || ownLane
+        if (a.muted || a.isLive() || a.tempoMarkers || a.points.empty() || ownsALane (song, automation)
             || std::any_of (out.begin(), out.end(), [automation] (const Lane& l) { return l.automation == automation; }))
             continue;
         out.push_back (laneOf (song, {}, automation));
@@ -199,6 +249,12 @@ inline NameNeeds nameNeeds (const std::vector<Lane>& lanes, const Lane& lane) no
     return needs;
 }
 
+// the part at a song tick where one of its clips lies under another automation's
+inline bool isCovered (const Lane& lane, double songTick) noexcept
+{
+    return std::any_of (lane.covered.begin(), lane.covered.end(), [songTick] (const Piece& p) { return songTick >= (double) p.from && songTick < (double) p.to; });
+}
+
 // the piece at a song tick (its end counts where no other begins, so a point on a clip's last tick is reached)
 inline const Piece* pieceAt (const Lane& lane, double songTick) noexcept
 {
@@ -207,7 +263,7 @@ inline const Piece* pieceAt (const Lane& lane, double songTick) noexcept
     {
         if (songTick >= (double) p.from && songTick < (double) p.to)
             return &p;
-        if (songTick == (double) p.to)
+        if (songTick == (double) p.to && p.endHeard)
             ending = &p;
     }
     return ending;

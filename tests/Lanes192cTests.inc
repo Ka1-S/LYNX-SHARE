@@ -100,7 +100,8 @@ inline lynx::Song song()
 }
 
 // every note of the lane's place against the engine: how many had a value, -1 at the first that differs
-inline int againstTheEngineTimed (const lynx::Song& s, const lynx::rollclips::Place& place, const lynx::rollclips::Lane& lane)
+// (slot: where the engine has the control's value, the highest of the automations that share it)
+inline int againstTheEngineTimed (const lynx::Song& s, const lynx::rollclips::Place& place, const lynx::rollclips::Lane& lane, int slot)
 {
     using namespace lynx;
     const auto state = RackState::build (s, nullptr, 48000.0);
@@ -131,7 +132,7 @@ inline int againstTheEngineTimed (const lynx::Song& s, const lynx::rollclips::Pl
         // the end of FL's tick, for the whole tick)
         const auto flTick = flAutomationTicksOf (s);
         const auto read = flTick > 0.0 ? std::min ((std::floor ((double) at / flTick) + 1.0) * flTick, (double) s.playlist[(std::size_t) piece->clip].end()) : (double) at;
-        const auto heard = renderer.automationValueForCheck (lane.automation), drawn = rollclips::valueAt (s, lane, *piece, read);
+        const auto heard = renderer.automationValueForCheck (slot), drawn = rollclips::valueAt (s, lane, *piece, read);
         if (! (std::abs (heard - drawn) < 1.0e-4f))
         {
             std::printf ("  the note at %d: the engine has %.4f, the lane %.4f\n", (int) n.start, (double) heard, (double) drawn);
@@ -143,11 +144,11 @@ inline int againstTheEngineTimed (const lynx::Song& s, const lynx::rollclips::Pl
 }
 
 // ...with LYNX's own timing and as an imported FL project
-inline int againstTheEngine (const lynx::Song& s, const lynx::rollclips::Place& place, const lynx::rollclips::Lane& lane)
+inline int againstTheEngine (const lynx::Song& s, const lynx::rollclips::Place& place, const lynx::rollclips::Lane& lane, int slot = -1)
 {
     auto fl = s;
     fl.flAutomationPpq = 96;
-    const auto own = againstTheEngineTimed (s, place, lane), imported = againstTheEngineTimed (fl, place, lane);
+    const auto own = againstTheEngineTimed (s, place, lane, slot < 0 ? lane.automation : slot), imported = againstTheEngineTimed (fl, place, lane, slot < 0 ? lane.automation : slot);
     if (own != imported)
         std::printf ("  notes compared: %d with LYNX's timing, %d with FL's\n", own, imported);
     return own == imported ? own : -1;
@@ -235,6 +236,57 @@ TEST (lanes192c_a_clips_curve_under_the_notes_is_what_they_play_with)
     s.automations[0].lfo.speed = 30000;
     place = rollclips::placeOf (s, 0, 0.0);
     CHECK (againstTheEngine (s, place, rollclips::laneOf (s, place, 0)) == 12);
+}
+
+TEST (lanes192c_two_automations_of_one_control)
+{
+    using namespace lynx;
+    using namespace lanes192c;
+    using Pieces = std::vector<rollclips::Piece>;
+    constexpr auto bar = 4 * (std::int64_t) ppq;
+    auto s = song();
+    s.automations.push_back (Automation (s.automations[0]));
+    s.automations[1].name = "Kick volume 2";
+    AutomationPoint low;
+    low.value = 0.05f;
+    s.automations[1].points = std::vector<AutomationPoint> { low };
+
+    // the clip that started last decides, whichever automation it is of (issue #97): each lane is what the engine has where it
+    // decides, and knows where its own clip lies under the other's
+    s.playlist = std::vector<Clip> { patternClip (0, bar), automationClip (0, 0, bar), automationClip (1, ppq, ppq, 0, 2) };
+    const auto place = rollclips::placeOf (s, 0, 0.0);
+    auto first = rollclips::laneOf (s, place, 0), second = rollclips::laneOf (s, place, 1);
+    CHECK (first.pieces == Pieces ({ { 1, 0, ppq, false }, { 1, 2 * ppq, bar } }) && first.covered == Pieces ({ { 1, ppq, 2 * ppq } }));
+    CHECK (second.pieces == Pieces ({ { 2, ppq, 2 * ppq, false } }) && second.covered.empty());
+    CHECK (rollclips::isCovered (first, ppq) && ! rollclips::isCovered (first, 2.0 * ppq) && ! rollclips::isCovered (second, ppq));
+    // (3 + 6 notes under the first, 3 under the second: the one on a clip's last tick belongs to the clip that decides there)
+    CHECK (againstTheEngine (s, place, first, 1) == 9 && againstTheEngine (s, place, second, 1) == 3);
+
+    // two that start together: the lower automation, also when the Playlist has the other first
+    s.playlist = std::vector<Clip> { patternClip (0, bar), automationClip (1, 0, bar, 0, 1), automationClip (0, 0, bar, 0, 2) };
+    first = rollclips::laneOf (s, place, 0), second = rollclips::laneOf (s, place, 1);
+    CHECK (first.pieces == Pieces ({ { 2, 0, bar } }) && second.pieces.empty() && second.covered == Pieces ({ { 1, 0, bar } }));
+    CHECK (againstTheEngine (s, place, first, 1) == 12);
+
+    // not covered by one that is muted, of another control, or that an automation lane draws
+    s.playlist = std::vector<Clip> { patternClip (0, bar), automationClip (0, 0, bar), automationClip (1, ppq, ppq, 0, 2) };
+    auto other = s;
+    other.automations[1].muted = true;
+    CHECK (rollclips::laneOf (other, place, 0).covered.empty() && againstTheEngine (other, place, rollclips::laneOf (other, place, 0)) == 12);
+    other = s;
+    other.automations[1].target.kind = AutomationTargetKind::channelPan;
+    CHECK (rollclips::laneOf (other, place, 0).covered.empty() && againstTheEngine (other, place, rollclips::laneOf (other, place, 0)) == 12);
+
+    // Performance mode: a clip before the song's start plays only when it is launched
+    auto stage = s;
+    stage.performanceMode = true;
+    Marker start;
+    start.tick = bar;
+    start.action = Marker::songStart;
+    stage.markers() = { start };
+    CHECK (stage.performanceZoneEnd() == bar && rollclips::laneOf (stage, place, 0).pieces.empty() && rollclips::lanesAt (stage, place).empty());
+    stage.performanceMode = false;
+    CHECK (rollclips::laneOf (stage, place, 0).pieces.size() == 2 && rollclips::lanesAt (stage, place).size() == 2);
 }
 
 TEST (lanes192c_which_place_and_which_clips)

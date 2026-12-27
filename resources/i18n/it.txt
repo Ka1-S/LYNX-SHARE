@@ -16158,6 +16158,7 @@ countries: it ch sm
 "Channel controls" = "Controlli del canale"
 "Recent controls" = "Controlli recenti"
 "This automation clip does not play here" = "Questa clip di automazione non suona qui"
+"Another automation clip of this control plays here" = "Qui suona un'altra clip di automazione di questo controllo"
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist battuta {1}, traccia {2} (alla posizione nel brano)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist battuta {1}, traccia {2} (la prima clip del pattern)"
 "Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used" = "Clip di automazione: [LMB] aggiunge o sposta un punto  trascinare un anello: curva  [Alt][LMB] su un punto: lo elimina  [RMB] su un punto: menu. Cambia la clip ovunque sia usata"

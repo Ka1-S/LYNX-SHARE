@@ -1116,6 +1116,7 @@ private:
     juce::String clipLaneName (int index) const;
     juce::String clipLaneTitle (const ClipLaneView& v) const;
     void paintClipLane (juce::Graphics& g);
+    juce::String clipLaneClosedText (const ClipLaneView& v, int x) const;
     void clipLaneDown (const juce::MouseEvent& e);
     void clipLaneDrag (const juce::MouseEvent& e);
     std::int64_t clipLaneTick (int x, bool snapped) const;

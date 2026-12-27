@@ -139,7 +139,7 @@ void PianoRollComponent::paintClipLane (juce::Graphics& g)
     const auto xOf = [&] (std::int64_t songTick) { return (float) tickToX ((double) (songTick - v.place.origin)); };
     const auto clip = g.getClipBounds().toFloat().getIntersection (v.area.toFloat());
 
-    // where the clip does not play: dimmed, nothing to draw there
+    // where the clip does not play, or another automation of the same control decides: dimmed, nothing to draw there
     auto dimFrom = (float) v.area.getX();
     const auto dim = [&] (float to) {
         if (to > dimFrom)
@@ -154,7 +154,7 @@ void PianoRollComponent::paintClipLane (juce::Graphics& g)
         dimFrom = juce::jmax (dimFrom, xOf (piece.to));
     }
     dim ((float) v.area.getRight());
-    if (v.lane.pieces.empty())
+    if (v.lane.pieces.empty() && v.lane.covered.empty())
     {
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
@@ -163,11 +163,10 @@ void PianoRollComponent::paintClipLane (juce::Graphics& g)
     }
 
     const auto points = (int) automation.points.size();
-    for (const auto& piece : v.lane.pieces)
-    {
+    const auto paintPiece = [&] (const rollclips::Piece& piece, bool covered) {
         const auto x0 = xOf (piece.from), x1 = xOf (piece.to);
         if (x1 < clip.getX() - 5.0f || x0 > clip.getRight() + 5.0f)
-            continue;
+            return;
         // (as on the Playlist's clip: a sample every 2 px on the piece's own grid, square corners where the curve jumps)
         juce::Path curve;
         auto lastX = 0.0f, lastY = 0.0f;
@@ -189,8 +188,10 @@ void PianoRollComponent::paintClipLane (juce::Graphics& g)
             if (x >= x1 || x > clip.getRight() + 4.0f)
                 break;
         }
-        g.setColour (theme::colour::automation.brighter (0.3f));
+        g.setColour (theme::colour::automation.brighter (0.3f).withMultipliedAlpha (covered ? 0.35f : 1.0f));
         ui::paths::strokePath (g, curve, 1.5f);
+        if (covered) // (its curve goes on under the other one's: no points to move, that would not be heard)
+            return;
 
         g.setColour (theme::colour::automation.brighter (0.2f).withAlpha (0.9f));
         for (int i = 0; i + 1 < points; ++i)
@@ -209,7 +210,18 @@ void PianoRollComponent::paintClipLane (juce::Graphics& g)
             g.setColour (theme::colour::automation.brighter (0.5f));
             ui::paths::fillEllipse (g, { p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f });
         }
-    }
+    };
+    for (const auto& piece : v.lane.covered)
+        paintPiece (piece, true);
+    for (const auto& piece : v.lane.pieces)
+        paintPiece (piece, false);
+}
+
+// why nothing can be drawn at `x`
+juce::String PianoRollComponent::clipLaneClosedText (const ClipLaneView& v, int x) const
+{
+    return rollclips::isCovered (v.lane, xToTick (x) + (double) v.place.origin) ? tr ("Another automation clip of this control plays here")
+                                                                                 : tr ("This automation clip does not play here");
 }
 
 void PianoRollComponent::clipLaneDown (const juce::MouseEvent& e)
@@ -218,7 +230,7 @@ void PianoRollComponent::clipLaneDown (const juce::MouseEvent& e)
     const auto hit = clipLaneHit (v, e.getPosition());
     if (hit.piece < 0) // (nothing is drawn there, and no clip made longer for it)
     {
-        ui::postHint ({ tr ("This automation clip does not play here"), {} }, 2500);
+        ui::postHint ({ clipLaneClosedText (v, e.x), {} }, 2500);
         return;
     }
     const auto a = v.lane.automation;
@@ -269,13 +281,21 @@ void PianoRollComponent::clipLaneDown (const juce::MouseEvent& e)
             AutomationPoint p;
             p.tick = clipLaneTick (e.x, ! e.mods.isAltDown());
             p.value = e.mods.isShiftDown() ? song.automations[(std::size_t) a].valueAt ((double) p.tick) : v.valueOf ((float) e.y);
-            // on the tick of the clip's first point: that one moves. Its value holds up to and on its tick, so a second point there left the
-            // note that starts on it with the old value, and a jump right after
-            const auto first = ! points.empty() && points.front().tick == p.tick;
-            engine.editSong ([a, p, m, first, &added = clipDrag.point] (Song& s) {
+            // on the tick of one of the clip's points: that one moves. A second point there left a jump, and at the first point the
+            // note that starts on it with the old value (its value holds up to and on its tick). Of several on one tick the one that is
+            // heard there: the first of the clip, else the last
+            auto there = -1;
+            for (int i = 0; i < (int) points.size(); ++i)
+                if (points[(std::size_t) i].tick == p.tick)
+                {
+                    there = i;
+                    if (i == 0)
+                        break;
+                }
+            engine.editSong ([a, p, m, there, &added = clipDrag.point] (Song& s) {
                 auto& list = s.automations[(std::size_t) a].points.edit();
-                if (first)
-                    list.front().value = p.value, added = 0;
+                if (there >= 0)
+                    list[(std::size_t) there].value = p.value, added = there;
                 else
                     added = insertAutomationPoint (list, p, m.mode, m.tension);
             });
@@ -289,7 +309,7 @@ void PianoRollComponent::clipLaneDown (const juce::MouseEvent& e)
 // the point's tick (in the automation) for a place in the lane, kept inside the piece the press was on
 std::int64_t PianoRollComponent::clipLaneTick (int x, bool snapped) const
 {
-    const auto at = juce::jlimit (clipDrag.piece.from, clipDrag.piece.to, snap (xToTick (x), snapped) + clipDrag.place.origin);
+    const auto at = juce::jlimit (clipDrag.piece.from, juce::jmax (clipDrag.piece.from, clipDrag.piece.to - (clipDrag.piece.endHeard ? 0 : 1)), snap (xToTick (x), snapped) + clipDrag.place.origin);
     return rollclips::pointTickOf (engine.getSong(), clipDrag.piece, at);
 }
 
@@ -342,7 +362,7 @@ ui::Hint PianoRollComponent::clipLaneHint (juce::Point<int> p) const
     const auto v = clipLaneView();
     const auto hit = clipLaneHit (v, p);
     if (hit.piece < 0)
-        hint.text = clipLaneTitle (v) + ": " + tr ("This automation clip does not play here");
+        hint.text = clipLaneTitle (v) + ": " + clipLaneClosedText (v, p.x);
     else
     {
         hint.text = tr ("Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used");

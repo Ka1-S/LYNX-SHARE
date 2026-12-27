@@ -16158,6 +16158,7 @@ countries: kr
 "Channel controls" = "채널 컨트롤"
 "Recent controls" = "최근 컨트롤"
 "This automation clip does not play here" = "이 오토메이션 클립은 여기서 재생되지 않습니다"
+"Another automation clip of this control plays here" = "여기서는 이 컨트롤의 다른 오토메이션 클립이 재생됩니다"
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - 플레이리스트 {1}마디, 트랙 {2} (송 위치)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - 플레이리스트 {1}마디, 트랙 {2} (패턴의 가장 앞 클립)"
 "Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used" = "오토메이션 클립: [LMB] 점 추가 또는 이동  고리 드래그: 곡선  점에서 [Alt][LMB]: 삭제  점에서 [RMB]: 메뉴. 클립이 쓰이는 모든 곳에서 바뀝니다"
