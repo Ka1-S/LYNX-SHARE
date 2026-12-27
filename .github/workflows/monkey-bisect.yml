@@ -1,0 +1,53 @@
+# Throw-away (round 193r): the UI monkey's three API runs on apps that older Windows runs have built. Counts the UI stalls.
+name: Monkey bisect
+on:
+  push:
+    branches: ['bisect/monkey-**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  monkey:
+    name: ${{ matrix.p.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        p:
+          - { name: '192b-files 4f923d8ad7', run: 51956119444 }
+          - { name: '192e 69c19b75b1', run: 51986042036 }
+          - { name: '192a 491bd10478', run: 51974468773 }
+          - { name: 'first group f12afc93c5', run: 52029561297 }
+          - { name: 'main before 51ca7545d6', run: 51986419574 }
+          - { name: '192c-tall 2bf17a1f39', run: 51978524372 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+          run-id: ${{ matrix.p.run }}
+          github-token: ${{ github.token }}
+      - name: Three API runs, the seeds of the monkey job
+        shell: bash
+        run: |
+          mkdir -p monkey; seed=3301
+          for layout in pattern clipLaunch simple; do
+            out="$RUNNER_TEMP/monkey/$layout"
+            python tools/ui_monkey.py --windows --api-only --app "$PWD/bin/LYNX.exe" --out "$out" --seed $seed --minutes 5 --layout $layout > "monkey/$layout.log" 2>&1 || true
+            cp "$out/result.json" "monkey/$layout-result.json" || true
+            [[ -f "$out/actions.jsonl" ]] && cp "$out/actions.jsonl" "monkey/$layout-actions.jsonl"
+            for f in "$out"/profile/LYNX/autosave/hang*.txt; do [[ -f "$f" ]] && cp "$f" "monkey/$layout-$(basename "$f" | tr ' ' '_')"; done
+            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("STALLS", sys.argv[2], sys.argv[3], len(r["ui_stalls"]), "actions", r["actions"], r["status"], "crash files", len(r["sanitizer_reports"]))' "monkey/$layout-result.json" "$POINT" "$layout"
+            seed=$((seed + 1))
+          done
+        env:
+          POINT: ${{ matrix.p.name }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: monkey-${{ matrix.p.run }}
+          retention-days: 14
+          path: monkey/
