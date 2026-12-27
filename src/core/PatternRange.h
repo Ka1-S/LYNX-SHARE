@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 // The Piano roll's time selection plays in Pattern mode (round 192e, after issue #558): FL's play start and end come from
 // it (FUN_011d4800 -> FUN_00e4e970, tried live, docs/analise/REA_rodada192e.md): the whole pattern, every channel, loops
@@ -79,27 +80,80 @@ inline double rebased (double position, std::int64_t before, std::int64_t now, b
     return ! active && local >= (double) now ? 0.0 : local;
 }
 
-// A recorded tick as it was heard: with the output's delay taken off, an event just after a wrap falls outside the range,
-// where nothing played: it belongs to the end of the pass before. (Before the range in the first pass is no such place:
-// there playback may run into the range.)
-inline double heardTick (Range r, std::int64_t length, double tick) noexcept
+// The ranges a recording was played under, for a recorded tick as it was heard. A pass is entered by a wrap, from the range's end to
+// its start: with the output's delay taken off, an event just after that falls before the start, where nothing played, and belongs to
+// the end of the pass before; one stamped a hair past the end belongs to the start of the next. What counts is the range of that wrap:
+// one that moved ahead since then is run into, and the notes on the way to it were heard where they are.
+class Played
 {
-    if (! r.active() || length < r.to || tick < 0.0)
-        return tick;
-    const auto local = std::fmod (tick, (double) length);
-    if (local < (double) r.to && (local >= (double) r.from || tick < (double) length))
-        return tick;
-    return std::max (0.0, tick - (double) (length - (r.to - r.from)));
-}
+public:
+    void reset (Range r) { changes.assign (1, { r, -1.0 }); }
+    void change (Range r, double tick) // from this transport tick on
+    {
+        if (changes.empty() || ! (changes.back().range == r))
+            changes.push_back ({ r, std::max (0.0, tick) });
+    }
+    Range now() const noexcept { return changes.empty() ? Range {} : changes.back().range; }
 
-// How long a note held from tick `on` to tick `off` sounded: the ticks between the passes that the range left out are none
-// of it (a recorded note held across the range's end).
-inline double heldTicks (Range r, std::int64_t length, double on, double off) noexcept
-{
-    const auto held = off - on;
-    if (! r.active() || length < r.to || held <= 0.0)
-        return held;
-    const auto passes = std::floor (off / (double) length) - std::floor (on / (double) length);
-    return passes > 0.0 ? std::max (0.0, held - passes * (double) (length - (r.to - r.from))) : held;
-}
+    // `length`: the ticks of one pass
+    double heard (std::int64_t length, double tick) const noexcept
+    {
+        if (tick < 0.0 || length <= 0)
+            return tick;
+        const auto pass = std::floor (tick / (double) length);
+        const auto local = tick - pass * (double) length;
+        // (the ticks a wrap leaves out: the few past the range's end were stamped before the block of the wrap, all others with the
+        // output's delay taken off after it)
+        const auto across = [tick] (const Wrap& w, double past) {
+            return past < std::min (0.5 * w.gap, 120.0) ? tick + w.gap : std::max (0.0, tick - w.gap);
+        };
+        if (const auto w = wrapInto (length, pass); w.active() && local < (double) w.range.from)
+            return across (w, local + (double) length - w.left);
+        if (const auto w = wrapInto (length, pass + 1.0); w.active() && local >= w.left)
+            return across (w, local - w.left);
+        return tick;
+    }
+
+    // How long a note held from tick `on` to tick `off` sounded: the ticks between the passes that the ranges left out are none of it
+    double held (std::int64_t length, double on, double off) const noexcept
+    {
+        auto played = off - on;
+        if (length <= 0 || played <= 0.0)
+            return played;
+        const auto last = std::floor (off / (double) length);
+        for (auto pass = std::floor (on / (double) length) + 1.0; pass <= last && pass < 1.0e6; pass += 1.0)
+            played -= wrapInto (length, pass).gap;
+        return std::max (0.0, played);
+    }
+
+private:
+    struct Change
+    {
+        Range range;
+        double tick;
+    };
+    struct Wrap
+    {
+        Range range;
+        double left = 0.0; // where the pass before ended: the range's end, or further on where playback was when it came
+        double gap = 0.0;  // the ticks from there to the range's start in this pass
+        bool active() const noexcept { return range.active(); }
+    };
+    Wrap wrapInto (std::int64_t length, double pass) const noexcept
+    {
+        if (pass < 1.0)
+            return {};
+        const auto line = pass * (double) length;
+        const Change* c = nullptr;
+        for (const auto& x : changes)
+            if (x.tick < line)
+                c = &x;
+        if (c == nullptr || ! c->range.active() || length < c->range.to)
+            return {};
+        const auto set = c->tick - (line - (double) length); // (in the pass before)
+        const auto left = std::max ((double) c->range.to, set);
+        return { c->range, left, (double) length - left + (double) c->range.from };
+    }
+    std::vector<Change> changes;
+};
 } // namespace lynx::patternrange

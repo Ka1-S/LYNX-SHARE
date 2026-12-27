@@ -802,7 +802,7 @@ void NoteRecorder::begin (std::int64_t loopLength)
     active = true;
     linear = false;
     patternOrigin = -1.0;
-    range = {};
+    ranges.reset ({});
     loop = std::max<std::int64_t> (1, loopLength);
     origin = -1;
     reach = -1;
@@ -916,11 +916,11 @@ Note NoteRecorder::makeNote (const Song& song, int channel, int key, const Held&
     else
     {
         n.start = patternOrigin >= 0.0 ? (std::int64_t) std::floor (std::max (0.0, h.tick - patternOrigin))
-                                       : patternPositionForTick (song, patternrange::heardTick (range, loop, h.tick), loop);
+                                       : patternPositionForTick (song, ranges.heard (loop, h.tick), loop);
     }
     // Song mode loops (the loop region, or the whole song): a note held across the loop's end ends after the wrap
     auto played = song.mode == PlayMode::pattern
-                      ? patternrange::heldTicks (range, loop, patternrange::heardTick (range, loop, h.tick), patternrange::heardTick (range, loop, endTick))
+                      ? ranges.held (loop, ranges.heard (loop, h.tick), ranges.heard (loop, endTick))
                       : endTick - h.tick;
     if (played < 0.0 && song.mode == PlayMode::song)
         played += (double) (song.hasLoop() ? song.loopEnd - song.loopStart : std::max<std::int64_t> (1, song.songLength()));

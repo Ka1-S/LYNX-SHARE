@@ -543,11 +543,15 @@ TEST (pattern_range_loops_inside_the_pass)
 
     // recorded: just after the wrap minus the output's delay = the end of the pass before; the first pass may come from before it
     const auto pass = 2.0 * bar;
-    CHECK (pr::heardTick (r, 2 * bar, pass + 950.0) == 2630.0);
-    CHECK (pr::heardTick (r, 2 * bar, pass + 970.0) == pass + 970.0 && pr::heardTick (r, 2 * bar, 100.0) == 100.0);
-    CHECK (pr::heardTick ({}, 2 * bar, pass + 950.0) == pass + 950.0);
-    CHECK (pr::heldTicks (r, 2 * bar, 2600.0, pass + 1000.0) == 80.0); // 40 before the end, 40 after the start
-    CHECK (pr::heldTicks (r, 2 * bar, 1000.0, 1100.0) == 100.0 && pr::heldTicks ({}, bar, 100.0, bar + 100.0) == bar);
+    pr::Played played, none;
+    played.reset (r);
+    none.reset ({});
+    CHECK (played.heard (2 * bar, pass + 950.0) == 2630.0); // (just after a wrap, the output's delay taken off)
+    CHECK (played.heard (2 * bar, pass + 970.0) == pass + 970.0 && played.heard (2 * bar, 100.0) == 100.0);
+    CHECK (played.heard (2 * bar, 2645.0) == pass + 965.0); // (a hair past the end: the wrap was heard)
+    CHECK (none.heard (2 * bar, pass + 950.0) == pass + 950.0);
+    CHECK (played.held (2 * bar, 2600.0, pass + 1000.0) == 80.0); // 40 before the end, 40 after the start
+    CHECK (played.held (2 * bar, 1000.0, 1100.0) == 100.0 && none.held (bar, 100.0, bar + 100.0) == bar);
 
     // where the playhead is drawn
     auto s = Song::makeDefault();
@@ -563,6 +567,94 @@ TEST (pattern_range_loops_inside_the_pass)
     const auto wrap = hostPositionWrap (s, s.songLength(), run);
     CHECK (wrap.at == 2640.0 && wrap.to == 960.0);
     CHECK (hostPositionTick (s, 2.0 * bar + 1000.0, s.songLength(), run) == 1000.0);
+}
+
+// The range moved while a take records: every note where it was heard. Playback is walked through as the audio callback does it, tick
+// by tick, and each event stamped with the output's delay
+TEST (round192e_notes_while_the_pattern_range_moves)
+{
+    using namespace lynx;
+    namespace pr = patternrange;
+    constexpr std::int64_t bar = 3840, length = 4 * bar;
+    struct Step
+    {
+        std::int64_t after; // ticks played
+        pr::Range range;
+    };
+    struct Case
+    {
+        const char* name;
+        pr::Range first;
+        std::int64_t from;
+        std::vector<Step> steps;
+    };
+    const pr::Range two { bar, 3 * bar }, three { 2 * bar, 4 * bar }, one { 0, 2 * bar }, last { 3 * bar, 4 * bar };
+    const std::vector<Case> cases {
+        { "it stays", two, bar, {} },
+        { "moved ahead in a later pass", two, bar, { { 2 * bar + 2800, three } } },
+        { "moved ahead in the first pass", two, bar, { { 1000, three } } },
+        { "moved back behind the position", three, 2 * bar, { { 2 * bar + 5000, one } } },
+        { "moved back, still ahead", last, 0, { { 1000, two } } },
+        { "moved twice in one pass", two, bar, { { 2 * bar + 500, three }, { 2 * bar + 2000, last } } },
+        { "ahead and back again in one pass", two, bar, { { 2 * bar + 500, last }, { 2 * bar + 2000, two } } },
+        { "taken away and made again", two, bar, { { 2 * bar + 500, {} }, { 6 * bar, two } } },
+        { "made in a later pass", {}, bar, { { 5 * bar, three } } },
+    };
+    for (const auto& c : cases)
+        for (const auto delay : { 0, 30 })
+        {
+            Song song = Song::makeDefault();
+            song.mode = PlayMode::pattern;
+            song.currentPattern = 0;
+            song.patterns[0].lengthTicks = length;
+            NoteRecorder recorder;
+            recorder.begin (length);
+            recorder.setRange (c.first, length);
+            auto range = c.first;
+            auto position = (double) c.from;
+            std::vector<double> way; // the position at every tick played
+            std::vector<std::pair<int, double>> notes; // key, where it was heard
+            std::size_t step = 0;
+            for (std::int64_t played = 0; played < 16 * bar; ++played)
+            {
+                if (step < c.steps.size() && played == c.steps[step].after)
+                {
+                    range = c.steps[step++].range;
+                    recorder.changeRange (range, length, position);
+                }
+                const auto loop = pr::loopAt (range, length, position);
+                if (loop.active() && position >= loop.end) // (past a range that came behind it)
+                    position = loop.wrap;
+                way.push_back (position);
+                // (every 317 ticks, so that some fall right behind each wrap; stamped with the position less the delay)
+                const auto event = [&] (bool on, int key) {
+                    RecordedEvent e;
+                    e.tick = position - (double) delay;
+                    e.channel = 0;
+                    e.key = key;
+                    e.velocity = 1.0f;
+                    e.on = on;
+                    recorder.add (song, e);
+                };
+                if (played >= delay && played % 317 == 0 && (int) notes.size() < 128)
+                {
+                    notes.push_back ({ (int) notes.size(), std::fmod (way[(std::size_t) (played - delay)], (double) length) });
+                    event (true, notes.back().first);
+                }
+                else if (! notes.empty() && played % 317 == 200)
+                    event (false, notes.back().first);
+                position += 1.0;
+                if (const auto now = pr::loopAt (range, length, position - 1.0); now.active() && position >= now.end)
+                    position = now.wrap;
+            }
+            recorder.end (song, position);
+            auto right = 0;
+            for (const auto& n : recorder.takeFinished())
+                right += std::abs ((double) n.start - notes[(std::size_t) n.key].second) <= 1.0 && n.length == 200 ? 1 : 0;
+            if (right != (int) notes.size())
+                std::printf ("  %s, delay %d: %d of %d notes\n", c.name, delay, right, (int) notes.size());
+            CHECK (right == (int) notes.size());
+        }
 }
 
 // Render-ahead goes the way the audio callback goes: the same blocks, whatever their size and tempo

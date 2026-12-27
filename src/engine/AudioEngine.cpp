@@ -2055,6 +2055,8 @@ void AudioEngine::seek (double ticks) noexcept
     transport.pendingJumpAt.store (-1.0); // a direct seek replaces a quantized jump still waiting
     if (transport.playing.load())
         resetToInitialValues(); // a jump while the song plays (FL sets the position the same way)
+    if (recorder.isActive() && song.mode == PlayMode::pattern)
+        recorder.setRange (liveInput.playedRange(), patternPassTicks()); // (round 192e: the passes count from there)
     transport.seekRequest.store (juce::jmax (0.0, ticks));
 }
 

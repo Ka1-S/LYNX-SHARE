@@ -693,11 +693,11 @@ public:
     // Pattern mode, a take with Loop record off (round 170e5): the transport tick the pattern plays once from, < 0: none
     // Pattern mode: the Piano roll's time selection, which plays and loops (round 192e, core/PatternRange.h). A state of the
     // editor, not of the song: nothing is changed or saved, exports never see it.
-    void setPatternRange (patternrange::Range range) noexcept
+    void setPatternRange (patternrange::Range range)
     {
         liveInput.patternRange.store (patternrange::pack (range), std::memory_order_release);
         if (recorder.isActive() && song.mode == PlayMode::pattern) // (changed under a take)
-            recorder.setRange (liveInput.playedRange(), patternPassTicks());
+            recorder.changeRange (liveInput.playedRange(), patternPassTicks(), transport.positionTicks.load (std::memory_order_relaxed));
     }
     patternrange::Range patternRange() const noexcept { return patternrange::unpack (liveInput.patternRange.load (std::memory_order_relaxed)); }
     // the ticks one pass of the current pattern takes (longer than the pattern under a range that ends past it)
