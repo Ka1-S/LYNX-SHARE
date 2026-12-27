@@ -1,0 +1,55 @@
+# Issue #404, round 193c, throw-away branch: the frame steps on a Mac, and what ends LYNX with signal 9 when it quits
+name: Mac video step (throw-away)
+on:
+  push:
+    branches: ['screen/193c-macvideo2']
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: Video step on a Mac
+    runs-on: macos-15
+    timeout-minutes: 200
+    env:
+      JUCE_VERSION: 8.0.4
+      JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+      LYNX_NEEDS_FFMPEG: 1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build dependencies
+        run: |
+          brew list ninja > /dev/null 2>&1 || brew install ninja
+          brew list ccache > /dev/null 2>&1 || brew install ccache
+          command -v ffmpeg > /dev/null 2>&1 || brew install ffmpeg
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-macos-15-${{ github.sha }}
+          restore-keys: ccache-app-macos-15-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        timeout-minutes: 170
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
+            -DLYNX_LTO=OFF
+          cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2
+          cmake --build build --target LYNX -- -j 2
+          ccache --show-stats || true
+          mkdir -p out && tar -C build/LYNX_artefacts/Release -czf out/LYNX-mac.tar.gz LYNX.app
+      # (the built app before the runs: whatever they do, nobody has to build it again)
+      - uses: actions/upload-artifact@v4
+        with: { name: LYNX-mac, path: out/LYNX-mac.tar.gz, retention-days: 3, compression-level: 0 }
+      - name: The video step, five times and in parts
+        timeout-minutes: 45
+        run: bash tests/round/macvideo193c.sh "$PWD/build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX" "$PWD/macvideo"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: macvideo, path: macvideo, retention-days: 7 }
