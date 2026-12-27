@@ -4,7 +4,7 @@
 # (Sawer at 176.4 kHz is meant to differ: its guard filter ran away there, wip/192f-sawer.) The base runs twice: what isn't the same twice in one
 # build (a random start) is listed on its own and counts for nothing.
 set -uo pipefail
-BASE=385926ec39
+BASE=03aabe0b1f
 export HOME="${GITHUB_WORKSPACE:-$PWD}/.."
 LYNX_DECODERS_ONLY=1 scripts/build-local.sh > "$OUT/decoders.log" 2>&1 || { tail -n 20 "$OUT/decoders.log"; exit 2; }
 CORE=$(bash -c 'source <(grep -E "^CORE=" scripts/build-local.sh); echo $CORE')

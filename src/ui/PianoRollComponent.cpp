@@ -3551,12 +3551,6 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         && ((e.mods.isLeftButtonDown() && (flmods::ctrl (e.mods) || e.getNumberOfClicks() >= 2 || (tools.getTool() == EditTool::lasso && ! ruler::seekWithAnyTool()) || shiftOnRuler)) // (#227: LYNX extra)
             || (e.mods.isRightButtonDown() && ! flmods::ctrl (e.mods))))
     {
-        // round 192e: no time selection is drawn while audio records (FL, FUN_00e56bf0); in Pattern mode only it would play
-        if (engine.isRecordingAudioTakes() && engine.getSong().mode == PlayMode::pattern && layoutstyle::current() != layoutstyle::Style::clipLaunch)
-        {
-            ui::postHint ({ tr ("The time selection can't be changed while audio is being recorded") }, 3000);
-            return;
-        }
         if (shiftOnRuler && hasRange)
         {
             drag = Drag::rulerMove;

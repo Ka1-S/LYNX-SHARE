@@ -129,11 +129,16 @@ void quietCrashReports() noexcept;
 // the process without running any crash handler, so nothing tells what happened. While the UI runs, a small file
 // (%APPDATA%\LYNX\sessions\session-<pid>.txt) holds a header and the last few steps (plugin being loaded, editor being
 // opened, project being opened...). A clean exit removes it; the next start finds the file of a session whose process
-// is gone and reports it (Main.cpp). Steps are written synchronously (the file survives the process dying right after);
-// never call note() from the audio thread.
+// is gone and reports it (Main.cpp). A step is on file when note() returns (the file survives the process dying right after),
+// unless the disk needs more than 50 ms for it (round 192b: then it follows, and the crash handler waits for it: only a
+// process that ends without any handler within that moment loses the step); never call note() from the audio thread.
 void beginSession (const std::string& fileUtf8, const std::string& header) noexcept;
 void note (const std::string& step) noexcept; // no-op without a session
 void endSession() noexcept;                   // removes the file
+void finishSessionFile (int mostMs) noexcept; // the crash handler: waits until the last step is on file; on the thread that writes it, writes it
+void delaySessionFileForTest (int ms) noexcept; // (each write that much later: a slow disk)
+void faultInSessionForTest (int where) noexcept; // (the next step: 1 = a fault in the thread that writes it, 2 = while its lock is held)
+void dieForTest() noexcept;                     // (the process ends at once, no handler runs)
 // Round 159 (crash reports): facts of the session kept in its file as "info.<key>=value" (e.g. the audio device, set
 // again when it changes) and the third-party plugins it loaded as "plugin=name|vendor|format|version" (each once).
 void setSessionInfo (const std::string& key, const std::string& value) noexcept;

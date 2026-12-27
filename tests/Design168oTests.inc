@@ -2,6 +2,7 @@
 // Ogun / Autogun, MiniSynth, GMS, Morphine), their automatable parameters (core/ModelParamsSynths.h) and LYNX's own
 // preset banks of Harmless, DX10 and SimSynth.
 
+#include "core/Braid.h"
 #include "core/Dx10.h"
 #include "core/Harmless.h"
 #include "core/LynxBanks.h"
@@ -23,6 +24,7 @@ const std::vector<lynx::EngineParam>& tableOf (lynx::InstrumentKind kind)
         case InstrumentKind::autogun: return autogunEngineParams();
         case InstrumentKind::minisynth: return miniSynthEngineParams();
         case InstrumentKind::gms: return gmsEngineParams();
+        case InstrumentKind::braid: return braidEngineParams(); // (round 192c)
         default: return morphineEngineParams();
     }
 }

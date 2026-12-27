@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![La ventana Gestionar atajos: una lista con búsqueda de acciones con las teclas de cada una](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Algunas de estas teclas hacen otra cosa dentro de un editor que tiene el foco. E
 | `Alt+F7` | Teclado táctil |
 | `Ctrl+F5` | Tap tempo |
 | `F1` | Hoja de atajos |
+| `Shift+F1` | Mantén pulsado para leer la ayuda completa del control bajo el ratón. Al soltar no cambia nada |
 
 ## Clip View y Device View
 

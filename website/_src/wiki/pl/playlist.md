@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Playlist z klipami na ścieżkach](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Litery działają, gdy pianino z klawiatury komputera (`Ctrl+T`) jest wyłączon
 - Przytrzymaj `Alt` podczas przeciągania, aby zignorować przyciąganie.
 - Klipy audio mają uchwyty fade i wzmocnienie klipu, które przeciągasz w górę lub w dół. Kliknij prawym przyciskiem uchwyt fade, żeby otworzyć jego menu z `Utwórz przenikanie`. Kliknij prawym przyciskiem uchwyt wzmocnienia, żeby dostać `Resetuj gain` i `Normalizuj`.
 - `Shift+M` przełącza Stretch: zmiana rozmiaru klipu audio rozciąga wtedy dźwięk zamiast go przycinać.
+- Żeby podczas rozciągania punkt dźwięku został na miejscu, kliknij prawym przyciskiem przycisk STRETCH i włącz `Rozciąganie od pozycji utworu (LYNX)`. Ustaw pozycję utworu wewnątrz klipu: pinezka pokazuje ją na pasku pod tytułem klipu. Przeciągnij uderzenie na tym pasku do wybranej linii siatki, po dowolnej stronie pinezki, albo obróć nad nim kółko.
+- Przy powiększeniu, w którym widać próbki klipu audio, linia przez jego środek blednie, więc falę łatwo odczytać. `Playlist › Widok › Linia środkowa na klipach audio` ma też linię z FL Studio i brak linii.
 - `Shift+Left` i `Shift+Right` przesuwają zaznaczone klipy o jeden krok przyciągania, `Shift+Up` i `Shift+Down` o jedną ścieżkę. `Alt+Left` i `Alt+Right` przesuwają je o jeden piksel ekranu przy bieżącym zoomie, bez przyciągania. Gdy nie zaznaczono żadnego klipu, przesuwają się wszystkie klipy.
 - `Uczyń unikalnym jako sampel` w menu klipu audio daje klipowi nowy plik z tym, co klip grał, z jego wysokością, rozciągnięciem i odwróceniem już zapisanymi w audio.
 - Klip audio z markerami warp pokazuje je jako małe flagi na górnej krawędzi. Przeciągnij flagę w bok, żeby przesunąć marker.

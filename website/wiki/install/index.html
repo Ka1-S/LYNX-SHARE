@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="4216713e";
+window.LYNX_LANG=lang;window.LYNX_V="5cf1f731";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=4216713e">
+<link rel="stylesheet" href="/assets/site.css?v=5cf1f731">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -115,7 +115,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <p>The folder holds your options, the chosen language (<code>language.txt</code>), your shortcuts (<code>keys.json</code>), your plugin folders (<code>plugin-folders.txt</code>) and the list of scanned plugins (<code>plugins.xml</code>).</p>
 <h2 id="update">Update</h2>
 <p>At start-up LYNX SHARE asks GitHub for the newest version number. Nothing about you is sent. When a new version is out, a bar shows <code>LYNX SHARE &lt;version&gt; is available</code> with a <code>What's new</code> button and an update button. <code>Help › Check for updates...</code> asks at any time.</p>
-<div class="tablewrap"><table><thead><tr><th>Build</th><th>How it updates</th></tr></thead><tbody><tr><td>Windows installer</td><td><code>Update</code> downloads the new installer, asks about unsaved changes, installs and restarts</td></tr><tr><td>Windows portable zip, macOS</td><td><code>Update</code> downloads the new file and shows it in its folder</td></tr><tr><td>Linux AppImage</td><td><code>Update</code> updates the AppImage file in place. Gear Lever and AppImageUpdate can do the same from outside</td></tr><tr><td>Linux <code>.tar.gz</code></td><td><code>Download...</code> opens the download page</td></tr><tr><td>Microsoft Store</td><td>The Store updates it. This build has no update check of its own</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Build</th><th>How it updates</th></tr></thead><tbody><tr><td>Windows installer</td><td><code>Update</code> downloads the new installer, asks about unsaved changes, installs and restarts</td></tr><tr><td>Windows portable zip</td><td><code>Update</code> downloads the new zip and shows it in its folder</td></tr><tr><td>macOS</td><td><code>Update</code> downloads the new version, asks about unsaved changes, replaces the app and restarts</td></tr><tr><td>Linux AppImage</td><td><code>Update</code> updates the AppImage file in place. Gear Lever and AppImageUpdate can do the same from outside</td></tr><tr><td>Linux <code>.tar.gz</code></td><td><code>Download...</code> opens the download page</td></tr><tr><td>Microsoft Store</td><td>The Store updates it. This build has no update check of its own</td></tr></tbody></table></div>
 <p>To turn the check off, open <code>Options › General settings...</code> and clear <code>Check for updates automatically</code>.</p>
 <h2 id="files-lynx-opens-from-the-desktop">Files LYNX opens from the desktop</h2>
 <p>Double-clicking a file in your file manager starts LYNX SHARE with it, when the system knows that LYNX SHARE opens that type. What is registered depends on how you installed it.</p>
@@ -137,8 +137,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=4216713e" defer></script>
-<script src="/assets/wiki.js?v=4216713e" defer></script>
-<script src="/assets/motion.js?v=4216713e" defer></script>
+<script src="/assets/site.js?v=5cf1f731" defer></script>
+<script src="/assets/wiki.js?v=5cf1f731" defer></script>
+<script src="/assets/motion.js?v=5cf1f731" defer></script>
 </body>
 </html>

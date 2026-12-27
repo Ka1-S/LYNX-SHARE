@@ -17,6 +17,7 @@
 #include "core/TransportEdit.h"
 #include "core/SoundFont.h"
 #include "core/StretchGrip.h"
+#include "core/TempoMap.h"
 
 // Issue #556: the ARA heartbeat keeps out of the plugins while their GUI thread may wait for the message thread
 TEST (issue556_ara_heartbeat_gate)
@@ -634,6 +635,28 @@ TEST (pattern_range_recording)
     CHECK ((take (2500.0, pass + 1060.0, 0) == std::pair<std::int64_t, std::int64_t> { 2500, 240 }));                    // held over its end
     CHECK ((take (pass + 940.0, pass + 1160.0, 0) == std::pair<std::int64_t, std::int64_t> { 2620, 220 }));             // stamped before the wrap
     CHECK ((take (2600.0, pass + 1000.0, 240) == std::pair<std::int64_t, std::int64_t> { 960, 80 }));                   // quantised to its end: its start
+}
+
+// ... and the tempo of its events holds past the pattern's end as the other events' values do
+TEST (round192e_the_patterns_tempo_events_follow_the_played_pass)
+{
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    song.mode = PlayMode::pattern;
+    song.bpm = 120.0;
+    song.currentPattern = 0;
+    auto& p = song.patterns[0];
+    p.notes.clear();
+    p.lengthTicks = 3840;
+    PatternEvents tempo;
+    tempo.target.kind = AutomationTargetKind::tempo;
+    tempo.events = { { 0, valueFromTempo (120.0) }, { 2880, valueFromTempo (122.0) } };
+    p.events.clear();
+    p.events.push_back (tempo);
+    const auto at = [&song] (double tick, double pass) { return (int) std::lround (tempomap::tempoAt (song, tick, pass)); };
+    CHECK (at (480.0, 0.0) == 120 && at (3000.0, 0.0) == 122 && at (3840.0 + 480.0, 0.0) == 120); // the pattern's own length
+    const auto pass = (double) patternrange::period (song, { 0, 4 * 3840 });
+    CHECK (at (3840.0 + 480.0, pass) == 122 && at (3 * 3840.0 + 480.0, pass) == 122 && at (4 * 3840.0 + 480.0, pass) == 120);
 }
 
 // Issue #565: an edge of a range drawn on a ruler is the grid line nearest to the pointer, never before the start

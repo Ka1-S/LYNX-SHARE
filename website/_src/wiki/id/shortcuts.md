@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![Jendela Kelola pintasan: daftar aksi yang bisa dicari beserta tombol masing-masing](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Beberapa tombol ini melakukan hal lain di dalam editor yang sedang fokus. Di Pia
 | `Alt+F7` | Keyboard sentuh |
 | `Ctrl+F5` | Tempo tapper |
 | `F1` | Daftar pintasan |
+| `Shift+F1` | Tahan untuk membaca petunjuk lengkap kontrol di bawah mouse. Melepasnya tidak mengubah apa pun |
 
 ## Tampilan Clip dan tampilan Device
 

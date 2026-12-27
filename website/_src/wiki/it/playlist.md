@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clip sulle tracce](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è s
 - Tieni premuto `Alt` mentre trascini per ignorare lo snap.
 - Le clip audio hanno maniglie di fade e un gain della clip che trascini su o giù. Clicca con il tasto destro su una maniglia di fade per il suo menu, con `Crea dissolvenza incrociata`. Clicca con il tasto destro sulla maniglia del gain per `Azzera gain` e `Normalizza`.
 - `Shift+M` attiva Stretch: ridimensionare una clip audio allora allunga l'audio invece di tagliarlo.
+- Per tenere fermo un punto dell'audio mentre allunghi, fai clic destro sul pulsante STRETCH e attiva `Stretch dalla posizione nel brano (LYNX)`. Metti la posizione nel brano dentro la clip: uno spillo la mostra sulla striscia sotto il titolo della clip. Trascina un battito di quella striscia fino alla linea della griglia che vuoi, da un lato o dall'altro dello spillo, oppure gira la rotellina sopra di essa.
+- Quando lo zoom mostra i campioni di una clip audio, la linea al suo centro si attenua, così l'onda si legge da sola. `Playlist › Vista › Linea centrale sulle clip audio` offre anche la linea di FL Studio e nessuna linea.
 - `Shift+Left` e `Shift+Right` spostano le clip selezionate di uno step di snap, `Shift+Up` e `Shift+Down` di una traccia. `Alt+Left` e `Alt+Right` le spostano di un pixel dello schermo allo zoom corrente, senza snap. Se nessuna clip è selezionata, si spostano tutte le clip.
 - `Rendi unico come campione` nel menu di una clip audio dà alla clip un nuovo file che contiene ciò che ha suonato, con intonazione, stretch e reverse già nell'audio.
 - Una clip audio con warp marker li mostra come piccole bandiere sul bordo superiore. Trascina una bandiera di lato per spostare il marker.

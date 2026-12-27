@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![İzlerde kliplerle Playlist](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Harfler, yazı klavyesi piyanosu (`Ctrl+T`) kapalıyken çalışır.
 - Snap'i yok saymak için sürüklerken `Alt` tuşunu basılı tutun.
 - Ses kliplerinin fade tutamaçları ve yukarı veya aşağı sürüklediğiniz bir klip gain'i vardır. Bir fade tutamacına sağ tıklarsanız `Çapraz geçiş oluştur` içeren menüsü açılır. Gain tutamacına sağ tıklarsanız `Gain'i sıfırla` ve `Normalize et` çıkar.
 - `Shift+M` Stretch'i açıp kapatır: açıkken bir ses klibini boyutlandırmak sesi kesmek yerine uzatıp sıkıştırır.
+- Esnetirken sesin bir noktasını yerinde tutmak için STRETCH düğmesine sağ tıklayın ve `Şarkı konumundan esnet (LYNX)` seçeneğini açın. Şarkı konumunu klibin içine getirin: klibin başlığının altındaki şeritte bir iğne onu gösterir. O şeritteki bir vuruşu, iğnenin hangi yanında olursa olsun, istediğiniz ızgara çizgisine sürükleyin veya şeridin üzerinde tekerleği çevirin.
+- Bir ses klibi örneklerini gösterecek kadar yakınlaştırıldığında ortasındaki çizgi solar, böylece dalga tek başına okunur. `Playlist › Görünüm › Ses kliplerinde orta çizgi` menüsünde FL Studio'nun çizgisi ve çizgisiz seçenek de vardır.
 - `Shift+Left` ve `Shift+Right` seçili klipleri bir snap adımı, `Shift+Up` ve `Shift+Down` bir iz kaydırır. `Alt+Left` ve `Alt+Right` onları snap olmadan, geçerli zoom'da bir ekran pikseli kaydırır. Hiç klip seçili değilse tüm klipler kayar.
 - Bir ses klibinin menüsündeki `Sample olarak benzersiz yap`, kliple çaldığı şeyi tutan yeni bir dosya verir; klibin pitch'i, stretch'i ve reverse'ü artık sesin içindedir.
 - Warp işaretçileri olan bir ses klibi bunları üst kenarında küçük bayraklar olarak gösterir. İşaretçiyi taşımak için bayrağı yana sürükleyin.
@@ -147,7 +149,7 @@ Araç çubuğundaki aranjman kutusu aranjmanlar arasında geçiş yapar. Bir pro
 ## Bilmekte fayda var
 
 - Playlist yalnızca Song modunda duyulur. Pattern modunda `Space`, izlerde ne olursa olsun geçerli pattern'i çalar.
-- `Görünüm › Yerleşim › Klip başlatma (Ableton Live)`, Playlist'in yanına bir klip ve sahne gridi ekler. İsteğe bağlıdır. Bkz. [Yerleşimler](/wiki/layouts/).
+- `Görünüm › Düzen › Klip başlatma (Ableton Live)`, Playlist'in yanına bir klip ve sahne gridi ekler. İsteğe bağlıdır. Bkz. [Yerleşimler](/wiki/layouts/).
 - Tek bir kontrolde üst üste binen birkaç otomasyon klibi varsa hangisinin çalacağı seçimi FL Studio'dan farklı olabilir (0.1.25 sürüm notları).
 - FL Studio'daki gibi bir pattern aynı anda tek bir klipten çalar. Aynı pattern'in sonraki bir klibi, herhangi bir izde başladığında, önceki klip oradan sonra yeni nota başlatmaz. Farklı pattern'lerin klipleri birlikte çalar. Bu, yeni projelerde ve FL Studio projelerinde geçerlidir. 0.1.27'den önce kaydedilmiş bir .lynx projesi her klibi tam olarak çalmaya devam eder.
 - Bağlı bir MIDI kontrolcüsüyle taşınan tempo ses kliplerini yeniden boyutlandırmaz.

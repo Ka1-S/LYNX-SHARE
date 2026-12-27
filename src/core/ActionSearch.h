@@ -74,6 +74,7 @@ inline constexpr Synonym synonyms[] {
     { "channel rack", "step sequencer drum rack" },
     { "mixer", "console" },
     { "stretch from the song position", "anchor pin fixed point" }, // (round 192e, issue #291)
+    { "align to a lead vocal", "vocal align doubles harmonies tighten vocals sync backing vocals" },
 };
 
 inline std::string synonymsFor (const std::string& english)

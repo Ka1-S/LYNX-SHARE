@@ -17,7 +17,7 @@ Files in the results folder (written by perf-gate.sh):
   bench-<cell>-<n>.txt       perfbench <scenario> --gate (one GATE line); <cell> = <scenario>@<block>
   paint-<project>-<n>.txt    LYNX --paintbench report (open line, "<view>, whole frame: median X ms ...")
   open-<project>-<n>.txt     LYNX --opentime report (key=value lines)
-  perfgen.txt                LYNX --perfgen report (save_ms / load_ms per project)
+  perfgen-<k>.txt            LYNX --perfgen report (save and load times, write and sync calls per project)
 
 Metrics are "lower is better". With several runs of a cell the best (lowest) value counts: noise on a shared machine
 only ever adds time. Times are divided by the run's calibration (a fixed piece of work, perfbench calibrate), so a
@@ -70,6 +70,9 @@ DEFAULT_THRESHOLDS = {
     "open_norm": [0.30, 0.2],
     "open_rss_mb": [0.10, 24.0],
     "save_norm": [0.30, 0.2],
+    # (round 192d) the calls of one save, counted: save and load times are taken in memory, where a sync costs nothing
+    "save_syncs": [0.0, 0.5],
+    "save_writes": [0.25, 2.0],
     "load_norm": [0.30, 0.2],
     "opentime_load_norm": [0.30, 40.0],
     "opentime_rss_mb": [0.12, 32.0],
@@ -108,6 +111,7 @@ COUNTED_BY = {"cpu_norm": "instr_per_sample", "edit_norm": "edit_instr", "paint_
 def collect(d, pick=min):
     calib, calibs = calibration(d)
     runs = defaultdict(list)  # metric -> values
+    disk = []
     info = {}
 
     def add(key, value):
@@ -173,16 +177,20 @@ def collect(d, pick=min):
             add("opentime/" + proj + "/opentime_rss_mb", float(g["working_set_mb"]))
             add("opentime/" + proj + "/idle_cpu_pct", float(g["idle_cpu_pct"]))
             continue
-        if f == "perfgen.txt":
+        if re.match(r"perfgen(-\d+)?\.txt$", f):
             for line in open(p, errors="replace"):
                 pm = re.match(r"(\w+): (.*)", line)
                 if pm and "save_ms=" in line:
                     g = kv(pm.group(2))
-                    add("project/" + pm.group(1) + "/save_norm", float(g["save_ms"]) / calib)
-                    add("project/" + pm.group(1) + "/load_norm", float(g["load_ms"]) / calib)
+                    add("project/" + pm.group(1) + "/save_norm", float(g.get("save_mem_ms", g["save_ms"])) / calib)
+                    for k in ("save_writes", "save_syncs"):
+                        if k in g:
+                            add("project/" + pm.group(1) + "/" + k, float(g[k]))
+                    disk.append("%s %s ms%s" % (pm.group(1), g["save_ms"], ", %s waiting" % g["save_sync_ms"] if "save_sync_ms" in g else ""))
+                    add("project/" + pm.group(1) + "/load_norm", float(g.get("load_mem_ms", g["load_ms"])) / calib)
                     info["lynx_hash/" + pm.group(1)] = g.get("text_hash", "")
     metrics = {k: pick(v) for k, v in runs.items()}
-    return {"calib_ms": calib, "calib_runs": calibs, "metrics": metrics, "runs": dict(runs), "info": info,
+    return {"calib_ms": calib, "calib_runs": calibs, "metrics": metrics, "runs": dict(runs), "info": info, "save_on_disk": disk,
             "machine": open(os.path.join(d, "machine.txt")).read().strip() if os.path.exists(os.path.join(d, "machine.txt")) else ""}
 
 
@@ -244,6 +252,15 @@ def compare(d, baseline_path, show=False):
     model = cpu_model(res["machine"])
     own = base.get("machines", {}).get(model)
     bm, cm = (own if own else base.get("metrics", {})), res["metrics"]
+    if os.environ.get("PARTS") == "save":  # (perf-gate.sh measured the save and load cells only)
+        bm = {k: v for k, v in bm.items() if k.startswith("project/")}
+    # (round 192d) a CPU model without its own reference values is judged more loosely: said in the summary and, on GitHub, as a
+    # warning on the run (perf-gate.sh prints warning.txt), never passed over in silence
+    missing = ""
+    if not own:
+        missing = "no reference values for this processor (%s): every cell is compared with another one's, limits x %.1f" % (model, float(base.get("cross_machine_factor", 1.5)))
+    elif model not in base.get("memory_timed", [model]):
+        missing = "no save times in memory yet for this processor (%s): saving is compared with its older times on the disk, so it can get slower than the limit says without failing" % model
     factor = 1.0 if own else float(base.get("cross_machine_factor", 1.5))
     rows, failed, retry = [], [], set()
     project_of = lambda key: key.split("/")[1].split("@")[0]
@@ -288,11 +305,14 @@ def compare(d, baseline_path, show=False):
            "Baseline `%s` (%s, calibration %.2f ms); this run: %s, calibration %.2f ms (runs %s)." % (
                os.path.basename(baseline_path), base.get("machine", "?"), base.get("calib_ms", 0), res["machine"], res["calib_ms"],
                ", ".join("%.2f" % x for x in res["calib_runs"])), "",
+           *(["**WARNING: %s.** Add this run's values: docs/RELEASE.md step 2b." % missing, ""] if missing else []),
            "Times are divided by the calibration (\\_norm); lower is better; best of the runs.", "",
            "| metric | baseline | now | change | verdict |", "|---|---|---|---|---|"]
     out += ["| %s |" % " | ".join(r) for r in rows]
     if failed:
         out += ["", "**Regressed:** " + ", ".join(failed)]
+    if res["save_on_disk"]:
+        out += ["", "Saving on this machine's disk (not gated; the gate times saving and loading in memory): " + "; ".join(res["save_on_disk"]) + "."]
     changed, rounding = output_changes(res["info"], base)
     if changed:
         out += ["", "Output hash changed (not a performance failure; a sound change must be intended): " + ", ".join(changed)]
@@ -301,6 +321,7 @@ def compare(d, baseline_path, show=False):
         out += ["", "Output hash differs, level the same within %s dB (RMS and peak): %s. %s" % (tol["db"], ", ".join(rounding), tol.get("reason", ""))]
     text = "\n".join(out) + "\n"
     open(os.path.join(d, "summary.md"), "w").write(text)
+    open(os.path.join(d, "warning.txt"), "w").write(missing + ("\n" if missing else ""))
     open(os.path.join(d, "retry.txt"), "w").write("\n".join(sorted(retry)) + ("\n" if retry else ""))
     if show:
         print(text)
@@ -321,6 +342,8 @@ def update(d, baseline_path, show=False):
         machines = {m: dict(v) for m, v in old.get("machines", {}).items()}
         if model in machines:
             machines[model].update(picked)
+            if "memory_timed" in old and "save_norm" in only:
+                new["memory_timed"] = sorted(set(old["memory_timed"]) | {model})
         if model not in machines or cpu_model(old.get("machine", "")) == model:
             new["metrics"] = dict(old.get("metrics", {}), **picked)
         new["machines"] = machines
@@ -336,6 +359,8 @@ def update(d, baseline_path, show=False):
            "machine": old["machine"] if keep_default else res["machine"], "calib_ms": old["calib_ms"] if keep_default else res["calib_ms"],
            "metrics": old["metrics"] if keep_default else res["metrics"], "info": res["info"],
            "machines": machines, "thresholds": old.get("thresholds", {})}
+    if "memory_timed" in old:
+        new["memory_timed"] = sorted(set(old["memory_timed"]) | {cpu_model(res["machine"])})
     for k in ("note", "cross_machine_factor", "level_tolerance"):
         if k in old:
             new[k] = old[k]

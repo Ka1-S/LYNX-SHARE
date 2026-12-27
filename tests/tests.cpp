@@ -18028,6 +18028,8 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Helix190mtTests.inc" // round 190mt
 #include "Helix190ocTests.inc" // round 190oc: Helix round 4 (grain / spectral unison, reverse grains)
 #include "Helix190yzTests.inc" // round 190yz: helixfuzz findings (backwards grains on a shorter sample, a NaN sample rate, the take hand-over)
+#include "Helix192cTests.inc" // round 192c: the filter picture's law against the engine
+#include "Braid192cTests.inc" // round 192c: Braid's page has every parameter
 #include "Dspfix190yzTests.inc" // round 190yz: Lattice Mod's bounded tap glide, Utility's Live controls, Pitch shift's reported delay
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
@@ -18673,3 +18675,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rates192fTests.inc" // round 192f (#577): 352.8 / 384 kHz exports for lossless files
 #include "InnerRate192fTests.inc" // round 192f (#577): effects at an inner rate above 192 kHz
 #include "Sawer192fTests.inc" // round 192f (#577): Sawer leaves nothing behind after its notes at 176.4 and 384 kHz
+#include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers

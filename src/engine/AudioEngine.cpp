@@ -2685,16 +2685,12 @@ void AudioEngine::noteTakeWrap (double to) noexcept
     }
 }
 
-void AudioEngine::setRegionAside()
+void AudioEngine::noteTakeRegion()
 {
     const auto region = song.loopPlays() ? std::pair { song.loopStart, song.loopEnd } : std::pair<std::int64_t, std::int64_t> { 0, 0 };
     if (std::exchange (publishedRegion, region) == region)
         return;
-    regionAside = region.second > region.first && song.mode == PlayMode::song && transport.playing.load() && transport.recording.load()
-                  && layoutstyle::current() != layoutstyle::Style::clipLaunch && transport.positionTicks.load() >= (double) region.first;
-    takeRegionMoved = takeRegionMoved || takeCount > 0;
-    if (regionAside)
-        updateLinearSong();
+    takeRegionMoved = takeRegionMoved || (takeCount > 0 && takeFrames.load() > 0); // (the files open with Record: before Play nothing has moved)
 }
 
 double AudioEngine::songPlayheadTicks() const noexcept
@@ -4854,8 +4850,6 @@ void AudioEngine::updateRecording()
         recordPassTrimmed = 0;
     }
     recordPassActive = active;
-    if (! active && std::exchange (regionAside, false)) // (the recording is over: the time selection loops)
-        updateLinearSong();
     // (rollup 0.1.28, REA 190hb action 3: no sleep in the middle of a take; this timer runs on the message thread)
     if (active && ! awakeForRecording)
         awakeForRecording = powerhints::keepAwakeBegin();
@@ -7582,7 +7576,7 @@ void AudioEngine::publishSong()
         transport.signatureCount.store (count, std::memory_order_relaxed);
         transport.signatureVersion.fetch_add (1, std::memory_order_acq_rel); // even: ready
     }
-    setRegionAside(); // (before the region is there for the audio thread)
+    noteTakeRegion(); // (before the region is there for the audio thread)
     transport.patternLength.store (patternrange::period (song, {})); // (for the Piano roll's range, before the mode)
     transport.barLength.store (song.barTicks());
     transport.songMode.store (song.mode == PlayMode::song);
@@ -11225,7 +11219,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             if (transportReached (position, loopEnd))
             {
                 position = songWrap;
-                noteTakeWrap (position); // (the region moved behind the playhead in the middle of a take: the Clip-launch layout)
+                noteTakeWrap (position); // (the region moved behind the playhead in the middle of a take)
                 transport.positionTicks.store (position, std::memory_order_relaxed);
             }
 
