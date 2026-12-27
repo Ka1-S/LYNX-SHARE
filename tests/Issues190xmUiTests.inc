@@ -350,7 +350,7 @@ TEST (issues193d_441_mac_swap_falls_back)
         const auto r = run ("second", "echo \"88 /usr/bin/tail $dir/LYNX.app/Contents/MacOS/LYNX\" >> \"$dir/ps\"", "exit 0", {}, {}, true,
                             "55 " + program + "\n");
         // (round 193d, 192d's reading: and nothing is swapped under it)
-        CHECK (r.code != 0 && r.opens == 3 && r.version == "old" && ! r.has ("LYNX runs") && r.has ("LYNX runs from this app in process 55"));
+        CHECK (r.code != 0 && r.opens == 3 && r.version == "old" && ! r.has ("LYNX runs (") && r.has ("LYNX runs from this app in process 55"));
     }
 }
 

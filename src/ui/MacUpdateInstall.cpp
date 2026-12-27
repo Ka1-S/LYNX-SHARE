@@ -114,7 +114,7 @@ juce::StringArray otherWindows (const juce::File& installed)
         return names;
     const auto program = installed.getChildFile ("Contents/MacOS/LYNX").getFullPathName().toStdString();
     for (const auto& w : macupdate::otherWindows (list.toStdString(), program, (std::uint32_t) getpgrp()))
-        names.add (w.project.empty() ? juce::String() : juce::File (juce::String::fromUTF8 (w.project.c_str())).getFileNameWithoutExtension());
+        names.add (w.project.empty() ? juce::String() : juce::File (utf8text::toJuce (w.project)).getFileNameWithoutExtension());
    #else
     juce::ignoreUnused (installed);
    #endif
