@@ -8,6 +8,7 @@
 #include <mutex>
 #include <thread>
 
+#include "core/FileReads.h"
 #include "core/FlPluginDb.h"
 #include "core/LoadTrace.h"
 #include "flp/Flp.h"
@@ -36,10 +37,18 @@ std::mutex prepareMutex;
 std::condition_variable prepareIdle;
 int preparesRunning = 0;
 
-void waitForPrepares()
+// (round 193c: with a limit. One that hangs on a drive that doesn't answer owns, or shares, all it touches but the engine's
+// sample library, which stays as long as it reads: core/FileReads.h)
+bool waitForPrepares (int ms)
 {
     std::unique_lock<std::mutex> lock (prepareMutex);
-    prepareIdle.wait (lock, [] { return preparesRunning == 0; });
+    return prepareIdle.wait_for (lock, std::chrono::milliseconds (ms), [] { return preparesRunning == 0; });
+}
+void beginPrepare()
+{
+    (void) waitForPrepares (3000); // (a cancelled open still reading)
+    const std::lock_guard<std::mutex> lock (prepareMutex);
+    ++preparesRunning;
 }
 
 class LoadPanel;
@@ -95,6 +104,7 @@ public:
         prep->cancel = true; // (round 191d: the window closing waits only for the reading's current step)
         if (worker.joinable())
             worker.join();
+        (void) reading.leave (500);
         running = false;
         if (current == this)
             current = nullptr;
@@ -239,12 +249,8 @@ private:
         step = Step::preparing;
         stageDone = false;
         // (round 190wx: the thread uses only its own state, never the panel: a cancelled open leaves it to finish alone)
-        worker = std::thread ([state = prep, f = file, &library = engine.getSampleLibrary()] {
-            {
-                std::unique_lock<std::mutex> lock (prepareMutex);
-                prepareIdle.wait (lock, [] { return preparesRunning == 0; }); // (a cancelled open still reading)
-                ++preparesRunning;
-            }
+        reading.start ([state = prep, f = file, &library = engine.getSampleLibrary()] {
+            beginPrepare();
             try
             {
                 AudioEngine::prepareFlpImport (f, {}, library, state->prepared, &state->cancel);
@@ -290,8 +296,8 @@ private:
             resized();
             repaint();
         }
-        if (cancelled && step == Step::preparing && worker.joinable())
-            worker.detach(); // (it finishes on its own state; the next open waits for it)
+        if (cancelled && step == Step::preparing)
+            (void) reading.leave (0); // (it finishes on its own state; the next open gives it a moment)
         if (cancelled && early && (step == Step::preparing || stageDone))
         {
             if (worker.joinable())
@@ -306,7 +312,7 @@ private:
             startPrepare();
         else if (step == Step::preparing && prep->done)
         {
-            worker.join();
+            (void) reading.leave (5000);
             if (! prep->prepared.ok)
             {
                 finish (false, prep->prepared.error);
@@ -430,7 +436,8 @@ private:
     juce::File file;
     std::function<void (bool, const juce::String&)> done;
     std::shared_ptr<PrepareState> prep = std::make_shared<PrepareState>();
-    std::thread worker;
+    std::thread worker;        // the plugin scan
+    filereads::Reader reading; // the project and its samples
     std::atomic<bool> stageDone { false }, abort { false };
     bool resumeBackground = false;
     Step step = Step::scanning;
@@ -485,13 +492,9 @@ public:
         cancelButton.onClick = [this] { cancel(); };
         addChildComponent (cancelButton);
         // (the thread uses only its own state and the engine's sample library: a cancelled open leaves it to finish alone;
-        // the next open's reading, and the window closing, wait for it)
-        worker = std::thread ([state = prep, &library = engine.getSampleLibrary()] {
-            {
-                std::unique_lock<std::mutex> lock (prepareMutex);
-                prepareIdle.wait (lock, [] { return preparesRunning == 0; });
-                ++preparesRunning;
-            }
+        // the next open's reading, and the window closing, give it a moment)
+        reading.start ([state = prep, &library = engine.getSampleLibrary()] {
+            beginPrepare();
             try
             {
                 AudioEngine::preloadSongSamples (library, state->song, state->preload);
@@ -514,8 +517,7 @@ public:
         stopTimer();
         engine.getPluginHost().onInstantiate = nullptr;
         prep->preload.cancel = true;
-        if (worker.joinable())
-            worker.join(); // (the window is closing: the file being read finishes, no other one starts)
+        (void) reading.leave (500); // (the window is closing: no other file starts; one that never comes is left behind)
         if (! applied)
         {
             engine.setOpeningProject (false);
@@ -627,8 +629,7 @@ private:
         {
             // nothing of the new project reached the engine: the one you had goes on at once. A file being decoded
             // finishes alone on the reading's own state (its samples dropped); the next open's reading waits for it.
-            if (worker.joinable())
-                worker.detach();
+            (void) reading.leave (0);
             engine.restoreClipOnlySamples(); // (the reading noted the new project's clip-only samples for the RAM budget)
             engine.setOpeningProject (false);
             engine.takePlayAfterOpen();
@@ -664,8 +665,7 @@ private:
             return;
         }
         // 3. the project into the engine (its samples decoded: setSong finds them), its plugins named as they are made
-        if (worker.joinable())
-            worker.join();
+        (void) reading.leave (5000);
         applied = true;
         cancelButton.setVisible (false);
         engine.setOpeningProject (false);
@@ -725,7 +725,7 @@ private:
     juce::File file;
     std::function<void (Song)> apply;
     std::shared_ptr<LynxPrepare> prep = std::make_shared<LynxPrepare>();
-    std::thread worker;
+    filereads::Reader reading;
     juce::TextButton cancelButton;
     bool cancelled = false, applied = false, playQueued = false;
     double shown = 0.0;
@@ -782,7 +782,7 @@ void cancelProjectLoad()
 {
     delete current;    // (joins its thread; the project being opened is dropped)
     delete currentLynx; // (round 190zo-D: stops and joins its reading; the project being opened is dropped)
-    waitForPrepares(); // (round 190wx: and a cancelled open's reading, which uses the engine's sample library)
+    (void) waitForPrepares (500); // (round 190wx: and a cancelled open's reading, which uses the engine's sample library)
 }
 
 void writeLoadLog()

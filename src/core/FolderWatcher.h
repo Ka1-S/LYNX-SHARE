@@ -38,19 +38,19 @@ class Watcher
 public:
     // `folders`: the trees to watch (missing ones are watched for appearing, by the poll)
     Watcher (std::vector<std::string> folders, std::function<void()> changed, Options options = {});
-    ~Watcher(); // stops the thread (returns once it has ended)
+    ~Watcher(); // stops the thread; `changed` isn't called after it (one that hangs on a drive is left behind: core/FileReads.h)
 
     Watcher (const Watcher&) = delete;
     Watcher& operator= (const Watcher&) = delete;
 
     // "windows", "inotify", "kqueue" or "poll": how it learns of changes (tests, the log)
     std::string method() const;
-    int reports() const noexcept { return count.load(); } // how many times `changed` was called
+    int reports() const noexcept { return count->load(); } // how many times `changed` was called
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> impl;
-    std::atomic<int> count { 0 };
+    std::shared_ptr<Impl> impl; // (its thread shares it)
+    std::shared_ptr<std::atomic<int>> count = std::make_shared<std::atomic<int>> (0);
 };
 
 // The poll's view of a tree: every folder's path and modification time ("" for a missing tree). Changes when a file or

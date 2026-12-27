@@ -44,6 +44,7 @@
 #include "core/SoundLibrary.h"
 #include "core/SearchIndex.h"
 #include "core/SearchQuery.h"
+#include "core/FileReads.h"
 #include "core/SearchService.h"
 #include "core/SampleFiles.h"
 #include "core/SampleSimilarity.h"
@@ -156,10 +157,12 @@ search::FileSystem diskFileSystem()
     search::FileSystem fs;
     fs.separator = juce::File::getSeparatorChar() == '\\' ? '\\' : '/';
     fs.folderTime = [] (const std::string& path) -> std::int64_t {
+        const filereads::Scope reads; // (round 193c)
         const juce::File folder (lynx::utf8text::toJuce (path));
         return folder.isDirectory() ? folder.getLastModificationTime().toMilliseconds() : -1;
     };
     fs.list = [] (const std::string& path) {
+        const filereads::Scope reads;
         search::FolderListing listing;
         const juce::File folder (lynx::utf8text::toJuce (path));
         if (! folder.isDirectory())
@@ -669,6 +672,7 @@ struct BrowserComponent::SimilarShared
         similarity::Service::Callbacks cb;
         cb.fs = diskFileSystem();
         cb.stat = [] (const std::string& path, std::int64_t& size, std::int64_t& time) {
+            const filereads::Scope reads;
             const juce::File f (lynx::utf8text::toJuce (path));
             if (! f.existsAsFile())
                 return false;
@@ -701,7 +705,7 @@ struct BrowserComponent::SimilarShared
         };
         cb.statusChanged = [raw = s.get()] { raw->statusChanged.sendChangeMessage(); };
         // (the engine outlives every Browser; these are atomics)
-        cb.shouldPause = [&engine] { return engine.bounceStillPlaying() || engine.isRecording() || AudioEngine::offlineRendersRunning().load() > 0; };
+        cb.shouldPause = [&engine] { return filereads::ending() || engine.bounceStillPlaying() || engine.isRecording() || AudioEngine::offlineRendersRunning().load() > 0; };
         s->service = std::make_unique<similarity::Service> (std::move (cb));
         current = s;
         return s;
@@ -6755,6 +6759,10 @@ BrowserComponent::~BrowserComponent()
         searchBox.removeKeyListener (searchKeys.get());
     if (searchGhost != nullptr)
         searchBox.removeChildComponent (searchGhost.get());
+    // round 193c: their workers are joined with them; one that hangs on a drive while LYNX ends is left, with what it uses
+    filereads::keepIfReading (searcher);
+    filereads::keepIfReading (similar);
+    filereads::keepIfReading (loopInfo);
 }
 
 void BrowserComponent::waitForListing (int)

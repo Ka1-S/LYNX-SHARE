@@ -6,6 +6,8 @@
 #include <cmath>
 
 #include "core/ClipOps.h"
+#include "core/FileReads.h"
+#include "engine/ReadingThread.h"
 #include "core/Instruments.h"
 #include "core/LynxTune.h"
 #include "core/VocalPitch.h"
@@ -460,8 +462,7 @@ public:
     ~Panel() override
     {
         stopTimer();
-        if (analyser != nullptr)
-            analyser->stopThread (15000);
+        letGoOfReader (analyser);
         if (fetcher != nullptr)
             fetcher->stopThread (15000);
        #if LYNX_DOWNLOADER
@@ -654,6 +655,7 @@ private:
         Analyser (Panel& p, AudioEngine& e, juce::File f, int g) : juce::Thread ("LYNX analyse sample"), panel (&p), engine (e), file (std::move (f)), gen (g) {}
         void run() override
         {
+            const filereads::Scope reads; // (round 193c)
             loopanalysis::Stamp stamp { file.getFullPathName().toStdString(), file.getSize(), file.getLastModificationTime().toMilliseconds() };
             auto cached = sampleanalysis::ReportCache::shared().find (stamp);
             if (cached)
@@ -811,8 +813,7 @@ private:
 
     void analyse()
     {
-        if (analyser != nullptr)
-            analyser->stopThread (15000);
+        letGoOfReader (analyser);
         analyser = std::make_unique<Analyser> (*this, engine, current.file, generation);
         analyser->startThread (juce::Thread::Priority::low);
         status.setText (tr ("Analysing..."), juce::dontSendNotification);

@@ -1027,8 +1027,12 @@ AudioLogger& AudioEngine::getAudioLogger()
     return *audioLogger;
 }
 
-AudioEngine::~AudioEngine()
+AudioEngine::~AudioEngine() { shutDown (true); }
+
+void AudioEngine::shutDown (bool waitForReaders)
 {
+    if (std::exchange (shutDownDone, true))
+        return;
     liveEngines190tg (this, false); // (round 190tg: no damaged-sample reload reaches it any more)
     // round 190rn: with LYNX_TRACE_STARTUP the engine's part of a quit is in startup.log (where a slow quit's time goes)
     static const bool traceQuit = std::getenv ("LYNX_TRACE_STARTUP") != nullptr;
@@ -1041,9 +1045,14 @@ AudioEngine::~AudioEngine()
         endPluginHold();
     }
     previewAlive->store (false); // (round 190aq: a preview still being prepared ends without touching the engine)
-    previewJobs.stop();
-    stopLazySamples(); // (round 190xe: its reader is joined before the engine goes)
-    stretchWorker = nullptr; // (round 190un: its render reads the sample library; it is cancelled and joined first)
+    if (waitForReaders)
+    {
+        previewJobs.stop();
+        stretchWorker = nullptr; // (round 190un: its render reads the sample library; it is cancelled and joined first)
+    }
+    else
+        tellStretchWorkerToStop();
+    stopLazySamples(); // (round 190xe)
     stopTimer();
     rackExchange.dispose = nullptr; // (from here the racks are freed at once)
     rackDisposer.flush();
@@ -1090,6 +1099,12 @@ AudioEngine::~AudioEngine()
         sessionUndo.clear();
         sessionRedo.clear();
         mark ("quit:   engine: undo history freed");
+    }
+    if (! waitForReaders) // (what the members' destructors would have done, but for the readers and what they use)
+    {
+        fileJobs.stop();
+        deviceManager.closeAudioDevice();
+        mark ("quit:   engine: closed, its readers left");
     }
 }
 
@@ -4631,10 +4646,9 @@ bool AudioEngine::isLazySample (const std::string& path) const
 
 void AudioEngine::stopLazySamples()
 {
-    lazyStop = true;
-    if (lazyReader.joinable())
-        lazyReader.join();
-    lazyStop = false;
+    if (lazyStop != nullptr)
+        *lazyStop = true;
+    (void) lazyReader.leave (filereads::Reader::patienceMs);
     ++lazyGeneration;
     const std::scoped_lock l (lazyLock);
     lazyPending.clear();
@@ -4673,9 +4687,10 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
     }
     const auto bpm = std::max (1.0, song.bpm);
     const auto generation = lazyGeneration.load();
-    lazyReader = std::thread ([this, generation, bpm, paths = std::move (paths), stretches = std::move (stretches)] {
+    lazyStop = std::make_shared<std::atomic<bool>> (false);
+    lazyReader.start ([this, stop = lazyStop, generation, bpm, paths = std::move (paths), stretches = std::move (stretches)] {
         powerhints::lowerWorkerThread();
-        const stretchdetail::CancelScope cancel (&lazyStop); // (a stretch under way gives up when the project goes)
+        const stretchdetail::CancelScope cancel (stop.get()); // (a stretch under way gives up when the project goes)
         SampleLibrary library; // (the process's one cache: the rack finds what this reads)
         std::vector<std::string> batch;
         std::vector<std::shared_ptr<const SampleData>> held; // kept until the rack that plays them is built
@@ -4701,7 +4716,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
         };
         for (const auto& p : paths)
         {
-            if (lazyStop.load())
+            if (stop->load())
                 return;
             const auto t = std::chrono::steady_clock::now();
             const auto name = lynx::utf8text::toJuce (p);
@@ -4710,7 +4725,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
                 if (const auto it = stretches.find (p); it != stretches.end() && data->frames() > 0)
                     for (const auto& st : it->second)
                     {
-                        if (lazyStop.load())
+                        if (stop->load())
                             return;
                         const auto target = st.sampler.stretchBeats * 60.0 / bpm;
                         const auto ratio = target / ((double) precompute::stretchedFrames (data, st.sampler, st.clip) / data->sampleRate);
@@ -7395,7 +7410,7 @@ struct AudioEngine::StretchWorker
 
     static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 
-    ~StretchWorker()
+    void stop()
     {
         {
             const std::scoped_lock l (lock);
@@ -7403,6 +7418,10 @@ struct AudioEngine::StretchWorker
             queue.clear();
         }
         wake.notify_all();
+    }
+    ~StretchWorker()
+    {
+        stop();
         if (thread.joinable())
             thread.join();
     }
@@ -7439,6 +7458,12 @@ struct AudioEngine::StretchWorker
         }
     }
 };
+
+void AudioEngine::tellStretchWorkerToStop()
+{
+    if (stretchWorker != nullptr)
+        stretchWorker->stop();
+}
 
 AudioEngine::StretchWorker& AudioEngine::stretchWorkerNow()
 {

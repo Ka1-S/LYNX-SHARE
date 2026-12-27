@@ -3,6 +3,7 @@
 #include "engine/SafeWrite.h"
 
 #include "core/CacheCheck.h"
+#include "core/FileReads.h"
 #include "core/SampleFiles.h"
 #include "engine/AudioEngine.h"
 #include "engine/SampleLibrary.h"
@@ -60,6 +61,7 @@ Shared::Shared (AudioEngine& engine) : reader (std::make_unique<Reader>())
     }
     loopanalysis::Service::Callbacks cb;
     cb.stat = [] (const std::string& path, std::int64_t& size, std::int64_t& modified) {
+        const filereads::Scope reads; // (round 193c)
         const juce::File f (lynx::utf8text::toJuce (path));
         if (! f.existsAsFile())
             return false;
@@ -72,7 +74,7 @@ Shared::Shared (AudioEngine& engine) : reader (std::make_unique<Reader>())
     };
     cb.analysed = [this] (const std::string& path) { answered (path); };
     // (the engine outlives every holder; these are atomics)
-    cb.shouldPause = [&engine] { return engine.isRecording() || AudioEngine::offlineRendersRunning().load() > 0; };
+    cb.shouldPause = [&engine] { return filereads::ending() || engine.isRecording() || AudioEngine::offlineRendersRunning().load() > 0; };
     worker = std::make_unique<loopanalysis::Service> (std::move (cb));
 }
 

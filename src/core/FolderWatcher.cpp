@@ -1,4 +1,5 @@
 #include "core/FolderWatcher.h"
+#include "core/FileReads.h"
 #include "core/Utf8Path.h"
 #include "platform/CvWait.h"
 
@@ -44,6 +45,7 @@ fs::path u8path (const std::string& s) { return upath::fromUtf8 (s); }
 // false: the folder alone (round 190vj)
 std::map<std::string, std::int64_t> folderTimes (const std::string& folder, bool recursive = true)
 {
+    const filereads::Scope reads; // (round 193c)
     std::map<std::string, std::int64_t> out;
     std::error_code ec;
     const auto base = u8path (folder);
@@ -79,6 +81,7 @@ public:
 
     bool changed()
     {
+        const filereads::Scope reads;
         bool any = false;
         for (std::size_t i = 0; i < folders.size(); ++i)
         {
@@ -129,7 +132,7 @@ struct Watcher::Impl
     std::string how = "poll";
     std::mutex lock;
     std::condition_variable wake; // (the poll's sleep)
-    std::thread thread;
+    filereads::Reader thread;
 #if defined(_WIN32)
     HANDLE stopEvent = nullptr;
     std::vector<HANDLE> handles;
@@ -141,7 +144,9 @@ struct Watcher::Impl
     std::vector<int> folderFds;
 #endif
     std::unique_ptr<Poll> poll;
-    std::atomic<int>* count = nullptr;
+    std::shared_ptr<std::atomic<int>> count;
+
+    ~Impl() { closeNative(); }
 
     void openNative()
     {
@@ -363,6 +368,8 @@ struct Watcher::Impl
                 pending = false;
                 if (how == "poll")
                     poll = std::make_unique<Poll> (folders, options.recursive); // (what was seen is the new normal)
+                if (stopping)
+                    break; // (round 193c: that can have hung on a drive; nobody is there to be told any more)
                 count->fetch_add (1);
                 if (changed)
                     changed();
@@ -371,16 +378,16 @@ struct Watcher::Impl
     }
 };
 
-Watcher::Watcher (std::vector<std::string> folders, std::function<void()> changed, Options options) : impl (std::make_unique<Impl>())
+Watcher::Watcher (std::vector<std::string> folders, std::function<void()> changed, Options options) : impl (std::make_shared<Impl>())
 {
     impl->folders = std::move (folders);
     impl->changed = std::move (changed);
     impl->options = options;
-    impl->count = &count;
+    impl->count = count;
     impl->openNative();
     if (impl->how == "poll")
         impl->poll = std::make_unique<Poll> (impl->folders, impl->options.recursive);
-    impl->thread = std::thread ([i = impl.get()] { i->run(); });
+    impl->thread.start ([i = impl] { i->run(); }, false); // (it counts its reads itself: it mostly sleeps)
 }
 
 Watcher::~Watcher()
@@ -406,9 +413,7 @@ Watcher::~Watcher()
         [[maybe_unused]] const auto written = write (impl->stopPipe[1], &one, 1);
     }
 #endif
-    if (impl->thread.joinable())
-        impl->thread.join();
-    impl->closeNative();
+    (void) impl->thread.leave (filereads::Reader::patienceMs); // (its handles go with the last one that uses them)
 }
 
 std::string Watcher::method() const

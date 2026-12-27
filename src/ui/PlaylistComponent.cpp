@@ -3,6 +3,7 @@
 #include <mutex>
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/ClipCues.h" // (issues #376, #377)
+#include "core/FileReads.h"
 #include "core/PastePreview.h" // round 190yv (B-Q2)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
@@ -1966,6 +1967,7 @@ PlaylistComponent::~PlaylistComponent()
     engine.removeChangeListener (this);
     if (auto* cache = ui::WaveformCache::getInstanceWithoutCreating())
         cache->removeChangeListener (this);
+    filereads::keepIfReading (loopInfo); // (round 193c: as the Browser)
 }
 
 juce::Colour PlaylistComponent::patternColour (const Song& song, int pattern)

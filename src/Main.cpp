@@ -38,6 +38,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
 #include "core/CacheView.h" // round 190zo-C (src/ResFix190zoCCheck.inc)
+#include "core/FileReads.h" // (round 193c)
 #include "core/FlmDwSampler.h" // round 190zo-D (src/ResFix190zoDCheck.inc; with FlmSlicer, FruitySlicer, ProjectLoading)
 #include "core/DrumControls.h"
 #include "core/FlmSlicer.h"
@@ -11199,6 +11200,10 @@ public:
         lynx::closeModalWindows(); // (round 190rf: a call-out box or dialog still open goes before the UI and the engine)
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
         quitMark ("quit: window state saved, remote control closed");
+        // round 193c: from here no file read starts, those under way get a moment. One on a drive that doesn't answer may never
+        // come back: everything below saves and closes as always, but leaves alone what it uses (core/FileReads.h)
+        (void) lynx::filereads::finish (500);
+        quitMark ("quit: file reads stopped");
         mainWindow = nullptr; // the UI goes before the engine
         quitCheckAfterUi();
         // round 190wv: the drawing caches' pictures (some drawn without readback, ui/ImageReadback.h) go while the graphics
@@ -11208,6 +11213,11 @@ public:
         graphicsDeviceJob = {}; // (round 190hd: the graphics device's holder, after every window)
         lynx::updater::shutdown(); // (a check or download in flight stops)
         crashEngine = nullptr;
+        if (engine != nullptr && lynx::filereads::reading() > 0)
+        {
+            engine->shutDown (false);
+            (void) engine.release(); // (its sample library is what the hanging read uses; the process ends below)
+        }
         engine = nullptr;
         quitMark ("quit: engine deleted");
         // separate-process plugins end on threads of their own (issue #159): a moment for them, never the 10 s a dead
@@ -11233,12 +11243,14 @@ public:
         // round 193c: a look at a video on a network drive that is gone may never end: nobody waits for it
         const auto videosDone = lynx::media::finishAside (500);
         quitMark ("quit: video files let go");
+        // (and the same for any other file: the waveforms' and the Browser's workers are static objects, killed by their destructors)
+        const auto readsDone = lynx::filereads::finish (500);
 
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
-        // process whose static data is gone; round 193c: nor while a video look or write still waits on such a drive)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || ! videosDone || ! videosWritten)
+        // process whose static data is gone; round 193c: nor while a video look or write still waits on such a drive, nor a file read: round 193c)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || ! videosDone || ! videosWritten || ! readsDone)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 

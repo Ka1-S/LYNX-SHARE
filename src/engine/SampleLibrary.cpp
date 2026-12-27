@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "core/SafeLimits.h"
 #include "engine/SampleLibrary.h"
+#include "core/FileReads.h" // (round 193c)
 #include "core/FlSettings.h"
 #include "core/CacheBudget.h"
 #include "core/CacheView.h" // round 190zb_b: the budget of the sample copies (Settings › General › Cache)
@@ -448,6 +449,7 @@ bool SampleLibrary::isSampleFile (const juce::File& file)
 
 bool SampleLibrary::readMono (const juce::File& file, double seconds, std::vector<float>& mono, double& sampleRate)
 {
+    const filereads::Scope reads; // (never refused while LYNX ends: the caller would keep the file as unreadable)
     mono.clear();
     const auto reader = createReader (file);
     if (reader == nullptr || reader->sampleRate <= 0.0 || reader->numChannels == 0 || reader->lengthInSamples <= 0)
@@ -1746,6 +1748,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadMapped (const juce::String&
 
 std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& path, bool mapped)
 {
+    const filereads::Scope reads;
     auto& shared = sharedCache();
     {
         std::unique_lock l (shared.lock);
@@ -1759,9 +1762,11 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
                     if (! (cached->isMapped() && ! mapped && shared.budgetMapped.count (path) > 0 && shared.mappable.count (path) == 0))
                         return cached;
                 }
+            if (filereads::ending())
+                return nullptr; // (round 193c: LYNX ends; no read starts, and one that hangs is not waited for)
             if (shared.loading.count (path) == 0)
                 break;
-            shared.done.wait (l);
+            shared.done.wait_for (l, std::chrono::milliseconds (100));
         }
         shared.loading.insert (path);
     }
@@ -2161,6 +2166,7 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
 // Round 190kx: what the loop analysis reads (see the header)
 bool SampleLibrary::readForAnalysis (const juce::File& file, double seconds, SampleData& out, double& totalSeconds)
 {
+    const filereads::Scope reads; // (as readMono)
     out = SampleData {};
     totalSeconds = 0.0;
     const auto reader = createReader (file);
