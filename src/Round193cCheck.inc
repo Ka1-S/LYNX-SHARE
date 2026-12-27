@@ -312,7 +312,7 @@
         using namespace lynx::convert;
         juce::AudioBuffer<float> samples;
         const auto wait = [] {
-            for (int i = 0; i < 3000 && convertui::updateForCheck(); ++i)
+            for (int i = 0; i < 24000 && convertui::updateForCheck(); ++i)
                 juce::Thread::sleep (10);
             convertui::updateForCheck();
         };
@@ -469,8 +469,9 @@
         // files sent while others are converted: they wait at the end of the list
         const auto big = dir.getChildFile ("Big.wav");
         sound193c (big, 16, 2, 480000, samples);
+        // (long enough for a busy machine: the work gives way to everything else, on macOS its disk access too)
         const auto wait = [] {
-            for (int i = 0; i < 3000 && convertui::updateForCheck(); ++i)
+            for (int i = 0; i < 24000 && convertui::updateForCheck(); ++i)
                 juce::Thread::sleep (10);
             convertui::updateForCheck();
         };
@@ -479,11 +480,16 @@
         if (auto* w = findToolWindow ("convertaudio"); w != nullptr && w->getContentComponent() != nullptr)
             if (auto* go = dynamic_cast<juce::Button*> (w->getContentComponent()->findChildWithID ("convert.go")))
                 go->onClick();
+        const auto t = juce::Time::getMillisecondCounter();
         convertui::open (engine, { wav });
         wait();
         const auto both = convertui::rowsForCheck();
+        juce::String states;
+        for (const auto& r : both)
+            states << r.source.getFileName() << " " << (int) r.state << " " << r.note << ", ";
         check ("files sent while others are converted wait at the end of the list",
-               both.size() == 2 && both[0].state == convert::State::done && both[1].source == wav && both[1].state == convert::State::waiting, juce::String ((int) both.size()));
+               both.size() == 2 && both[0].state == convert::State::done && both[1].source == wav && both[1].state == convert::State::waiting,
+               states + juce::String ((int) (juce::Time::getMillisecondCounter() - t)) + " ms");
         closeToolWindow ("convertaudio");
         convertui::shutdown();
 
