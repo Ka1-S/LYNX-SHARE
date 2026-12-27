@@ -382,7 +382,7 @@ APP_SOURCES+=(src/core/CrashReport.cpp src/ui/CrashReporter.cpp)
 # opt-in anonymous session counter (round 190xv)
 APP_SOURCES+=(src/ui/SessionCounter.cpp)
 # in-app update check + Update button (round 166b)
-APP_SOURCES+=(src/core/UpdateCheck.cpp src/core/Minisign.cpp src/ui/Updater.cpp)
+APP_SOURCES+=(src/core/UpdateCheck.cpp src/core/PortableUpdate.cpp src/core/Minisign.cpp src/ui/Updater.cpp)
 APP_SOURCES+=(src/core/AudioCheck.cpp src/ui/AudioCheck.cpp)
 # visual plugins: Wave Candy, Visualizer, video export (round 164c)
 APP_SOURCES+=(src/core/VisualFx.cpp src/ui/VisualEditors.cpp)
@@ -414,7 +414,7 @@ echo "the downloader: $([[ "$LYNX_DOWNLOADER" != 0 ]] && echo "in (GitHub / site
 APP_SOURCES+=(src/core/ClipTools.cpp src/ui/ClipToolsDialog.cpp) # round 190xy (#367: Tame sibilance, Level the clip)
 APP_SOURCES+=(src/ui/VocalAlignDialog.cpp) # round 192f (#550: Align to a lead vocal)
 APP_SOURCES+=(src/ui/EditorCloseStorm.cpp) # round 192a (--editorstorm)
-APP_SOURCES+=(src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/engine/RawMidiInput.cpp src/ui/WindowHints.cpp src/ui/WindowHintsX11.cpp src/ui/MacUpdateInstall.cpp) # round 190xm (#472 FPC envelope, #474 raw MIDI, #487 #499 window hints, #441 mac update)
+APP_SOURCES+=(src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/engine/RawMidiInput.cpp src/ui/WindowHints.cpp src/ui/WindowHintsX11.cpp src/ui/MacUpdateInstall.cpp src/ui/PortableUpdateInstall.cpp) # round 190xm (#472 FPC envelope, #474 raw MIDI, #487 #499 window hints, #441 mac update)
 APP_SOURCES+=(src/ui/WaitClick.cpp) # round 192a (a click or Esc while a new plugin waits in line)
 
 for lib in wavpack vorbis opus lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done

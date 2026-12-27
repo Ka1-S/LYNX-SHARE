@@ -1,4 +1,5 @@
 #include "engine/Exporter.h"
+#include <atomic> // (round 193d)
 #include "engine/SafeText.h"
 #include "core/ExportNaming.h"
 #include "engine/SafeWrite.h"
@@ -641,8 +642,17 @@ struct ExportJob::Sink
     std::shared_ptr<safewrite::StreamState> state = std::make_shared<safewrite::StreamState>();
 };
 
+static std::atomic<int> jobsRunning { 0 };
+bool ExportJob::anyRunning() noexcept { return jobsRunning.load() > 0; }
+
 bool ExportJob::run (const std::function<bool (double)>& progress, juce::String& error)
 {
+    struct Running
+    {
+        Running() noexcept { ++jobsRunning; }
+        ~Running() { --jobsRunning; }
+    };
+    const Running running;
     // rollup 0.1.28 (REA 190hb action 3, FL's rule): the PC does not sleep during an export, and an offline render's
     // thread runs below normal priority so the desktop stays usable (its workers do too: AudioEngine's offline pool)
     const powerhints::KeepAwake awake;

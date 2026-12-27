@@ -23,6 +23,8 @@
         juce::String nextName; // (the running block's or check's key, for the timing file)
         double lastEnd = 0.0;
         std::vector<juce::String> heavyNames; // (the heaviest, in the order they are dealt out)
+        int layoutAtStart = 0; // (round 193d: the shown layout when the running block or check started, and who left another one)
+        juce::StringArray leftLayout;
         // a check's key: the function it calls ("lynx::fooSelfTest", "issue258Check"), or a named block's name
         static juce::String keyOf (const char* name)
         {
@@ -79,6 +81,7 @@
         auto& plan = selfTestPlan();
         juce::ignoreUnused (line);
         plan.nextName = name != nullptr ? SelfTestPlan::keyOf (name) : juce::String();
+        plan.layoutAtStart = (int) lynx::layoutstyle::current();
         return ! skippable || plan.picks (plan.nextCheck++, name);
     }
     static void selfTestBlockEnds (int line, double started, bool ran)
@@ -88,18 +91,23 @@
         if (plan.times != juce::File())
             plan.times.appendText (juce::String (plan.next) + "\t" + juce::String (line) + "\t" + juce::String (ran ? now - started : 0.0, 1) + "\t"
                                    + juce::String (started - plan.lastEnd, 1) + "\t" + plan.nextName + (ran ? "" : "\tskipped") + "\n", false, false, "\n");
+        if (const auto layout = lynx::layoutstyle::current(); (int) layout != plan.layoutAtStart)
+            plan.leftLayout.add ((plan.nextName.isNotEmpty() ? plan.nextName : juce::String ("line ") + juce::String (line)) + " " + lynx::layoutstyle::id (layout));
+        plan.layoutAtStart = (int) lynx::layoutstyle::current(); // (selfTestCall has no begin of its own)
         plan.nextName = {};
         plan.ran += ran ? 1 : 0;
         ++plan.next;
         plan.lastEnd = now;
     }
-    // the report's first line under --selftest-group ("" otherwise)
+    // the report's first lines: who left another layout shown (if any), and the group under --selftest-group
     static juce::String selfTestPlanLine()
     {
         const auto& plan = selfTestPlan();
+        // (round 193d: not a fault by itself, but the next check starts in that layout, and another group's checks follow another one)
+        const auto left = plan.leftLayout.isEmpty() ? juce::String() : "selftest_layout_left_by=" + plan.leftLayout.joinIntoString (", ") + "\n";
         if (plan.groups <= 1)
-            return {};
-        return "selftest_group=" + juce::String (plan.group) + "/" + juce::String (plan.groups) + " ran=" + juce::String (plan.ran)
+            return left;
+        return left + "selftest_group=" + juce::String (plan.group) + "/" + juce::String (plan.groups) + " ran=" + juce::String (plan.ran)
                + " of " + juce::String (plan.next) + " (blocks and checks; the other groups' checks were not run here: their results read OK)\n";
     }
     // A check that needs FL's Pattern layout with the Playlist's automation lanes off (as a fresh profile starts) sets them

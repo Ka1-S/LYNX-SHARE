@@ -66,6 +66,7 @@ struct Host
 {
     std::function<void (std::function<void()> then)> confirmDiscard;
     std::function<juce::File()> currentProject;
+    std::function<bool()> busy; // recording or exporting: the restart waits (round 193d)
 };
 void setHost (Host host);
 
@@ -116,9 +117,10 @@ public:
     static constexpr int height = 30;
     void paint (juce::Graphics&) override;
     void resized() override;
-    void showForSnapshot (int state); // --snapshot: 0 available, 1 downloading, 2 failed, 3 ready, 4 going back, 5 went back, 6 AppImage updated (old copy)
+    void showForSnapshot (int state); // --snapshot: 0 available, 1 downloading, 2 failed, 3 ready, 4 going back, 5 went back, 6 AppImage updated (old copy), 7 the same under its old file name, 8 preparing, 9 saved because the program's folder is read-only, -1 nothing
     juce::Button& closeButtonForChecks() { return closeButton; } // (round 190xd: --selftest "stab190xd")
     juce::Button& otherButtonForChecks() { return otherButton; }
+    juce::Button& updateButtonForChecks() { return updateButton; } // (round 193d)
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

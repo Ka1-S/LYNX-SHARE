@@ -123,8 +123,9 @@ is kept for three hours (`update-cache.json` in the settings folder), so LYNX SH
   release's `SHA256SUMS.txt` before it is used; since 0.1.35 that `SHA256SUMS.txt` must also carry a valid signature
   (`SHA256SUMS.txt.minisig`, made with the LYNX SHARE release key whose public half is built into the app), or nothing
   is installed. The signature check runs on your computer; the signature file comes from the same GitHub release. The Windows installer version then installs it over itself (after
-  asking to save your project) and starts again; the portable and macOS versions save the file to your Downloads
-  folder; the Linux AppImage updates itself through AppImageUpdate when it is installed; the Linux .tar.gz opens the
+  asking to save your project) and starts again; the portable and macOS versions replace the
+  program's own files beside themselves and start again, or save the file to your Downloads folder when they can't write
+  there; the Linux AppImage updates itself through AppImageUpdate when it is installed; the Linux .tar.gz opens the
   release page.
 - **Going back** (*Help › Go back to …*, *Settings › General › Updates*) happens only when you choose it: the same
   release list and the earlier release's file come from GitHub, checked against its `SHA256SUMS.txt` like an update.

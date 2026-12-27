@@ -1,5 +1,5 @@
 ---
-source: 75cee3828b
+source: 81cb31fc74
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 O LYNX SHARE é atualizado com frequência. Ele pode avisar quando há uma nova versão, instalá-la e recolocar a anterior se a nova não servir para você. Não há conta nem servidor do LYNX nisso: a lista de versões vem da página pública de releases do projeto no GitHub.
@@ -21,7 +21,7 @@ Para desligar a verificação automática, abra `Opções › Configurações ge
 | Sua build | O que acontece |
 |---|---|
 | Instalador do Windows | Baixa o novo instalador, pede para salvar o projeto, instala e inicia de novo |
-| Zip portátil do Windows | Baixa o novo zip para a sua pasta Downloads e o mostra |
+| Zip portátil do Windows | A partir da 0.1.36: baixa a nova versão, pede para salvar o projeto, substitui os arquivos do programa e inicia de novo. Os seus próprios arquivos na pasta ficam. Se não der para gravar na pasta, o zip vai para a sua pasta Downloads |
 | macOS | Baixa a nova versão, pede para salvar o projeto, substitui o app e inicia de novo. Se não der para gravar na pasta do app, o `.dmg` vai para a sua pasta Downloads |
 | AppImage do Linux | Atualiza o arquivo AppImage no lugar, baixando só o que mudou quando possível |
 | Linux `.tar.gz` | `Baixar...` abre a página da release no navegador |

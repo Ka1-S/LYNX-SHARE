@@ -36,7 +36,7 @@ ok=0
 for k in $(seq 0 $((n - 1))); do
     r="$out/selftest-$k/selftest.txt"
     echo "::group::selftest group $k/$n"; cat "$r" || tail -n 50 "$out/selftest-$k/run.out"; echo "::endgroup::"
-    grep -aE '^(selftest_group=|result=)' "$r" || true
+    grep -aE '^(selftest_group=|selftest_layout_left_by=|result=)' "$r" || true
     grep -aE '^[A-Za-z0-9_]+=(ERROR|FAIL)' "$r" | cut -c1-600
     # (a group that crashed after it wrote its report is red too)
     scripts/ended.sh "${codes[$k]}" "selftest group $k/$n" && grep -q '^result=OK' "$r" && ok=$((ok + 1))

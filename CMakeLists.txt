@@ -461,6 +461,7 @@ target_sources(lynx_core PRIVATE
 # in-app update check: versions, release list, build flavours, checksums, release notes (round 166b)
 target_sources(lynx_core PRIVATE
     src/core/UpdateCheck.cpp
+    src/core/PortableUpdate.cpp
     src/core/Minisign.cpp) # (round 190zt: the signed SHA256SUMS.txt check)
 # the first-start audio check: verdict and the devices to try (round 190gh, B23)
 target_sources(lynx_core PRIVATE
@@ -1004,6 +1005,7 @@ if(LYNX_BUILD_APP)
         src/ui/SessionCounter.cpp
         src/ui/Updater.cpp
         src/ui/MacUpdateInstall.cpp
+        src/ui/PortableUpdateInstall.cpp
         src/ui/AudioCheck.cpp
         src/ui/StemExtract.cpp
         src/ui/AudioToMidi.cpp

@@ -145,7 +145,7 @@ CORE="$CORE src/core/Layer.cpp src/core/XyController.cpp src/core/FlCurve.cpp sr
 # crash / freeze reports: consent, anonymiser, report JSON, GitHub issue URL (round 159)
 CORE="$CORE src/core/CrashReport.cpp"
 # in-app update check: versions, release list, flavours, checksums, release notes (round 166b)
-CORE="$CORE src/core/UpdateCheck.cpp src/core/Minisign.cpp"
+CORE="$CORE src/core/UpdateCheck.cpp src/core/PortableUpdate.cpp src/core/Minisign.cpp"
 # the first-start audio check: verdict and the devices to try (round 190gh, B23)
 CORE="$CORE src/core/AudioCheck.cpp"
 # the Browser's "Find similar samples" (round 190as)
