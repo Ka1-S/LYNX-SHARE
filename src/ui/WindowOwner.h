@@ -163,6 +163,10 @@ bool isOwnedByMainWindow (juce::Component& window);
 // True when `window` is above the main window in the z-order (Windows; elsewhere: isOwnedByMainWindow).
 bool isAboveMainWindow (juce::Component& window);
 
+// Round 192b: chooser.launchAsync, and Escape cancels JUCE's built-in dialog while its name field has the keyboard too (the
+// field used the key up). ui/FileChoosers.h launches every chooser of the UI through this.
+void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback);
+
 // Keeps a top-level window reachable (round 163, UI zoom 150%+): a resizable window larger than its screen shrinks
 // to it, and the window moves so its title bar and close button are on the screen. keepAboveMainWindow does it the
 // first time; the UI scale change does it for every LYNX window.

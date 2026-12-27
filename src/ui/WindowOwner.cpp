@@ -2214,4 +2214,35 @@ bool appLeftFront()
 #endif
 }
 
+// round 192b
+namespace
+{
+juce::FileChooserDialogBox* openBuiltInDialog()
+{
+    auto* modal = juce::ModalComponentManager::getInstanceWithoutCreating();
+    return modal != nullptr ? dynamic_cast<juce::FileChooserDialogBox*> (modal->getModalComponent (0)) : nullptr;
+}
+
+// Escape cancels the built-in dialog while its name field has the keyboard too: the field used the key up, and the Cancel
+// button's shortcut never saw it.
+void escapeCancels (juce::Component& part, juce::FileChooserDialogBox& box)
+{
+    for (auto* child : part.getChildren())
+        if (auto* field = dynamic_cast<juce::TextEditor*> (child))
+            field->onEscapeKey = [safe = juce::Component::SafePointer<juce::FileChooserDialogBox> (&box)] {
+                if (safe != nullptr)
+                    safe->setVisible (false); // (what its Cancel button does)
+            };
+        else
+            escapeCancels (*child, box);
+}
+} // namespace
+
+void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback)
+{
+    chooser.launchAsync (flags, std::move (callback));
+    if (auto* box = openBuiltInDialog())
+        escapeCancels (*box, *box);
+}
+
 } // namespace lynx

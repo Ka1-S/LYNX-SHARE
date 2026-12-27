@@ -16,8 +16,11 @@
 // Windows and macOS keep their native dialogs, always: the "never showed" fallback below is Linux / BSD only (round
 // 190rx, Discord sidthenugget 11-26: on Windows a native dialog closed within a second (Esc right after Ctrl+O, a
 // double click) was taken for one that never showed, and every later chooser of the session was JUCE's built-in one,
-// opened in LYNX's install folder). Every chooser of the UI goes through makeFileChooser / launchChooser.
+// opened in LYNX's install folder). Every chooser of the UI goes through makeFileChooser / launchChooser, and is launched by
+// ui/WindowOwner.h launchFileDialog (round 192b).
 // Message thread only.
+
+#include "ui/WindowOwner.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -170,7 +173,7 @@ void launchFallback (const Made& m, int flags, std::function<void (const juce::F
     auto next = makeBuiltInFileChooser (m.title, m.start, m.filters);
     auto* raw = next.get();
     replace (std::move (next));
-    raw->launchAsync (flags, std::move (callback));
+    lynx::launchFileDialog (*raw, flags, std::move (callback));
 }
 
 // the callback, watching a native dialog that ends at once without a file
@@ -213,7 +216,7 @@ inline void launchChooser (std::unique_ptr<juce::FileChooser>& holder, int flags
         return;
     auto* chooser = holder.get();
     flags = chooserFlags (flags);
-    chooser->launchAsync (flags, filechooser::watched (chooser, flags, std::move (callback), [&holder] (std::unique_ptr<juce::FileChooser> next) {
+    lynx::launchFileDialog (*chooser, flags, filechooser::watched (chooser, flags, std::move (callback), [&holder] (std::unique_ptr<juce::FileChooser> next) {
                               // (called from inside the old chooser's callback: it is deleted after it returns)
                               std::shared_ptr<juce::FileChooser> old (holder.release());
                               holder = std::move (next);
@@ -227,7 +230,7 @@ inline void launchChooser (const std::shared_ptr<juce::FileChooser>& chooser, in
     if (chooser == nullptr)
         return;
     flags = chooserFlags (flags);
-    chooser->launchAsync (flags, filechooser::watched (chooser.get(), flags, std::move (callback), [] (std::unique_ptr<juce::FileChooser> next) {
+    lynx::launchFileDialog (*chooser, flags, filechooser::watched (chooser.get(), flags, std::move (callback), [] (std::unique_ptr<juce::FileChooser> next) {
                               // the built-in one replacing it lives until the end of the session (at most one per
                               // dialog that failed: the later ones are built-in from the start)
                               static std::vector<std::unique_ptr<juce::FileChooser>> kept;
