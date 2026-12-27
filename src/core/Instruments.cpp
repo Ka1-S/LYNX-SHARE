@@ -4817,6 +4817,18 @@ public:
     {
         return std::any_of (voices.begin(), voices.end(), [key] (const auto& v) { return v.active && ! v.stolen && v.key == key; }) ? 1 : 0;
     }
+    int soundingClipKeys (int* keys, int max) const noexcept override // (round 192e, #493)
+    {
+        int n = 0;
+        for (const auto& v : voices)
+            if (v.active && ! v.stolen && v.key >= audioClipKeyBase && v.key < audioClipKeyBase + 1000000)
+            {
+                if (n < max)
+                    keys[n] = v.key;
+                ++n;
+            }
+        return n;
+    }
     void handOverClipKey (int fromKey, int toKey) noexcept override // (round 190yj: 190xx's seamless Slice)
     {
         for (auto& v : voices)

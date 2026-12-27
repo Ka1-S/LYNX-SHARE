@@ -8339,7 +8339,22 @@ void RackRenderer::followClipsNow (const RackState& state, double startTick, dou
         return x.state->instruments[(std::size_t) channel]->clipKeySounding (key);
     };
     const auto wrap = ! playFlags.linear;
-    if (followClipsAt (state.song, startTick, tps, events, state.schedule.songLength, wrap, sounding, &context) > 0)
+    // (round 192e: the clip voices that sound, channel by channel; more than the list holds: each clip is asked, as before)
+    int listed = 0;
+    std::array<int, 64> keys {};
+    for (std::size_t c = 0; c < state.instruments.size() && listed >= 0; ++c)
+    {
+        if (state.instruments[c] == nullptr || foreignChannel ((int) c))
+            continue;
+        const auto n = state.instruments[c]->soundingClipKeys (keys.data(), (int) keys.size());
+        if (n > (int) keys.size() || listed + n > (int) clipVoices.size())
+            listed = -1;
+        for (int k = 0; k < n && listed >= 0; ++k)
+            clipVoices[(std::size_t) listed++] = { (int) c, keys[(std::size_t) k] };
+    }
+    if (followClipsAt (state.song, startTick, tps, events, state.schedule.songLength, wrap, sounding, &context, listed >= 0 ? clipVoices.data() : nullptr,
+                       std::max (listed, 0))
+        > 0)
         events.sortByOffset();
 }
 

@@ -212,8 +212,16 @@ NoteEvent audioClipNote (const Song& song, const Clip& clip, std::size_t clipInd
 // (sounding (context, channel, key) == 0; −1 = not this renderer's channel, left alone) starts there, mid-way, as a
 // start of playback starts it; each audio clip already over (cut or trimmed before the play head) whose voice still
 // sounds gets its "off". Returns how many events it added (unsorted).
+// Round 192e: `voices` (if given) are all the clip voices that sound, as channel and key: a clip already over is asked about
+// only when one of them plays it, not each clip of the Playlist (1,500 clips: a sixth more work in the first block after
+// an edit than 0.1.35.1 did).
+struct ClipVoice
+{
+    int channel = -1, key = -1;
+};
 int followClipsAt (const Song& song, double startTick, double ticksPerSampleValue, EventBuffer& out, std::int64_t songLength, bool wrap,
-                   int (*sounding) (void* context, int channel, int key), void* context) noexcept;
+                   int (*sounding) (void* context, int channel, int key), void* context, const ClipVoice* voices = nullptr,
+                   int voiceCount = 0) noexcept;
 
 // Generates the pattern's events (playing in a loop) in the interval [startTick, startTick + numSamples * tps).
 // A note starting at t generates "on" at t and "off" at t + length.

@@ -1405,7 +1405,7 @@ void scheduleSongAround (const Song& song, const TrackMask& taken, const TrackMa
 }
 
 int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& out, std::int64_t songLength, bool wrap,
-                   int (*sounding) (void*, int, int), void* context) noexcept
+                   int (*sounding) (void*, int, int), void* context, const ClipVoice* voices, int voiceCount) noexcept
 {
     if (tps <= 0.0 || song.playlist.empty() || sounding == nullptr)
         return 0;
@@ -1417,27 +1417,29 @@ int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& 
     const auto at = std::fmod (startTick, (double) loop);
     const auto zoneEnd = song.performanceZoneEnd();
     int added = 0;
+    // A clip dragged ahead of the play head has no voice there any more; one that used to sound behind the play head
+    // but was moved forward would otherwise play on until its file ended. (At the clip's own start the scheduler
+    // starts it afresh, so an old voice of it must end here as well.)
+    const auto over = [at] (const Clip& clip) { return at <= (double) clip.start || at >= (double) clip.end(); }; // (at its end: cut short behind the play head)
+    const auto end = [&out, &added] (int channel, int key) {
+        NoteEvent off;
+        off.type = NoteEvent::Type::off;
+        off.channel = channel;
+        off.key = key;
+        off.sampleOffset = 0;
+        out.add (off);
+        ++added;
+    };
     for (std::size_t i = 0; i < song.playlist.size(); ++i) // (once per snapshot while playing)
     {
         const auto& clip = song.playlist[i];
         if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
             continue;
         const auto key = audioClipKey (i);
-        // A clip dragged ahead of the play head has no voice there any more; one that used to sound behind the play head
-        // but was moved forward would otherwise play on until its file ended. (At the clip's own start the scheduler
-        // starts it afresh, so an old voice of it must end here as well.)
-        if (at <= (double) clip.start || at >= (double) clip.end()) // (at its end: cut short behind the play head)
+        if (over (clip))
         {
-            if (sounding (context, clip.channel, key) == 1)
-            {
-                NoteEvent off;
-                off.type = NoteEvent::Type::off;
-                off.channel = clip.channel;
-                off.key = key;
-                off.sampleOffset = 0;
-                out.add (off);
-                ++added;
-            }
+            if (voices == nullptr && sounding (context, clip.channel, key) == 1)
+                end (clip.channel, key);
             continue;
         }
         if (clip.length <= 0)
@@ -1458,6 +1460,22 @@ int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& 
             continue;
         if (resumeAudioClipAt (song, clip, i, at, tps, out))
             ++added;
+    }
+    // (the same for the clips the sounding voices play, given: each once)
+    for (int k = 0; voices != nullptr && k < voiceCount; ++k)
+    {
+        const auto [channel, key] = voices[k];
+        const auto i = (std::size_t) (key - audioClipKeyBase);
+        if (key < audioClipKeyBase || i >= song.playlist.size())
+            continue;
+        const auto& clip = song.playlist[i];
+        if (clip.kind != ClipKind::audio || clip.channel != channel || clip.channel >= (int) song.channels.size() || ! over (clip))
+            continue;
+        auto twice = false;
+        for (int j = k - 1; j >= 0 && voices[j].channel == channel && ! twice; --j)
+            twice = voices[j].key == key;
+        if (! twice && sounding (context, channel, key) == 1)
+            end (channel, key);
     }
     return added;
 }

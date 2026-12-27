@@ -1719,6 +1719,7 @@ private:
     // clips in progress that no voice plays start (resumeUnplayedClips)
     bool followClips = false;
     void followClipsNow (const RackState& state, double startTick, double tps) noexcept;
+    std::array<ClipVoice, 512> clipVoices {}; // (round 192e: followClipsNow's list of the sounding clip voices)
     std::atomic<int> voicesNow { 0 };
     int publishedTop = 0;                                   // channels past it have nothing published
     void publishSoundingKeys (int channels) noexcept;

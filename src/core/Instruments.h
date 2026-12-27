@@ -283,6 +283,9 @@ public:
     virtual void moveClipKeys (const std::int32_t* /*to*/, int /*count*/) noexcept {}
     // whether a voice plays Playlist clip key `key` now (not ending): 1 / 0, −1 = it doesn't say (core/ClipFollow.h)
     virtual int clipKeySounding (int /*key*/) const noexcept { return -1; }
+    // Round 192e (#493): the Playlist clip keys its voices play now (not ending), the first `max` of them written to `keys`;
+    // returns how many there are, also past `max`. An instrument that doesn't say (clipKeySounding −1) has none.
+    virtual int soundingClipKeys (int* /*keys*/, int /*max*/) const noexcept { return 0; }
     // Round 190yj (190xx's item 4 with 190xm's clip follow): a voice that plays Playlist clip key `fromKey` now plays
     // `toKey` (a Slice behind the play head: the right piece reads on from where the left one stopped, so the voice goes
     // on, as in FL, instead of ending and the right piece starting again). Audio thread, no allocation.
