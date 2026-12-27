@@ -18690,5 +18690,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "DamagedPlay192dTests.inc" // round 192d: the damaged plug-in states play without a crash or a hang
 #include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note
 #include "Sfz193aTests.inc" // round 193a (issue #586): an SFZ's key switches and fil_veltrack
+#include "SoundFontLock193aTests.inc" // round 193a (issue #586): no lock held while a preview waits for a file
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did

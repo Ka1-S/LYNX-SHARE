@@ -515,19 +515,25 @@ std::shared_ptr<FontHandle> FontLibrary::obtain (const std::string& path, bool n
 {
     const auto key = path + "|" + fileStamp (path);
     std::shared_ptr<FontHandle> handle;
+    bool loading = false; // (somebody else's load, or one that is done)
     {
         std::lock_guard<std::mutex> g (lock);
         cache.erase (std::remove_if (cache.begin(), cache.end(), [] (const auto& e) { return e.second.expired(); }), cache.end());
         for (const auto& [k, weak] : cache)
-            if (k == key)
-                if (auto h = weak.lock())
-                {
-                    if (now)
-                        h->wait();
-                    return h;
-                }
-        handle = std::make_shared<FontHandle> (path);
-        cache.emplace_back (key, handle);
+            if (k == key && handle == nullptr)
+                handle = weak.lock();
+        loading = handle != nullptr;
+        if (! loading)
+        {
+            handle = std::make_shared<FontHandle> (path);
+            cache.emplace_back (key, handle);
+        }
+    }
+    if (loading)
+    {
+        if (now) // without the library's lock: a preview waiting here for a big file held up the window's thread (issue #586)
+            handle->wait();
+        return handle;
     }
     auto load = [this, handle] {
         std::string error;
