@@ -4281,6 +4281,7 @@ public:
         setContentOwned (holder.release(), true);
         aspect = std::make_unique<ContentAspectConstrainer> (*this, w, h);
         setConstrainer (aspect.get());
+        getProperties().set ("lynxKeepsProportion", true); // (JUCE fix 731: X11 window managers aren't told to resize it freely)
         setResizable (true, false);
         centreWithSize (w, h);
         windowhints::prepare (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)

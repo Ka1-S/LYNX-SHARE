@@ -50,6 +50,7 @@ void setTitleBar (void* window, bool shown);
 struct Read
 {
     bool transientForParent = false, dialogType = false, minMax = false, fixedSize = false, hasFrame = false;
+    int mayResize = -1; // _MOTIF_WM_HINTS: whether the user may resize it, -1: not told
     int minW = 0, minH = 0, maxW = 0, maxH = 0;
     int frameLeft = 0, frameRight = 0, frameTop = 0, frameBottom = 0;
 };

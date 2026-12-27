@@ -756,6 +756,14 @@
 #    That repeated request also gave a window its size back after its scale changed (a monitor of another scale, the desktop set
 #    to 200 %). LYNX does that itself now (ui/WindowHints.cpp, watchScale); the peer says when the desktop's scale changes.
 
+# 731. (round 193b; number given by the coordinator: in Xfce and openbox no window of LYNX's could be resized)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp and windows/juce_ResizableWindow.cpp: on Linux a peer never
+#    has windowIsResizable (Desktop::supportsBorderlessNonClientResize is false), so _MOTIF_WM_HINTS left "resize" out for
+#    every window. xfwm4 and openbox then allow neither a resize nor a maximise; Mutter, Muffin and KWin don't look at it. The
+#    hint now says what the window's ResizableWindow says, when JUCE makes the native window and when setResizable changes it.
+#    Windows that keep their page's proportions are left as they were (lynxKeepsProportion, lynxPageGivesSize): a window
+#    manager doesn't know the proportions and would leave an empty strip. The peer's style flags stay the same.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1234,6 +1242,30 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 4" "LYNX patch (fix 721, issue #415): shown again"
             "    if (shouldBeVisible)|NL|        X11Symbols::getInstance()->xMapWindow (display, windowH);|NL|"
             "    if (shouldBeVisible)|NL|    {|NL|        // LYNX patch (fix 721, issue #415): shown again, it is filled until its paint (not when it is on the screen already)|NL|        if (XWindowAttributes a {}; lynxFilledWindows.count (windowH) != 0|NL|            && X11Symbols::getInstance()->xGetWindowAttributes (display, windowH, &a) != 0 && a.map_state == IsUnmapped)|NL|            lynxFillWindow (display, windowH, true);|NL||NL|        X11Symbols::getInstance()->xMapWindow (display, windowH);|NL|    }|NL|")
+        # --- fix 731 (round 193b): the window manager is told which windows the user may resize
+        lynx_juce_fix("X11: the window manager may resize LYNX's windows (fix 731) part 1" "static bool lynxUserResizes (ComponentPeer* peer)"
+            "void XWindowSystem::addWindowButtons (::Window windowH, int styleFlags) const|NL|{|NL|    jassert (windowH != 0);|NL||NL|    XWindowSystemUtilities::ScopedXLock xLock;|NL|    auto motifAtom = "
+            "// LYNX patch (fix 731): whether the user may resize this window. On Linux the peer's flags never say so, the window itself does|NL|static bool lynxUserResizes (ComponentPeer* peer)|NL|{|NL|    auto* window = peer != nullptr ? dynamic_cast<ResizableWindow*> (&peer->getComponent()) : nullptr;|NL|    return window != nullptr && window->isResizable()|NL|        && ! (bool) window->getProperties().getWithDefault (\"lynxKeepsProportion\", false)|NL|        && ! (bool) window->getProperties().getWithDefault (\"lynxPageGivesSize\", false);|NL|}|NL||NL|static void lynxWriteMotifHints (::Display* display, ::Window windowH, int styleFlags, bool resizes)|NL|{|NL|    XWindowSystemUtilities::ScopedXLock xLock;|NL|    auto motifAtom = ")
+        lynx_juce_fix("X11: the window manager may resize LYNX's windows (fix 731) part 2" "if (resizes) // LYNX patch (fix 731)"
+            "        if ((styleFlags & ComponentPeer::windowIsResizable) != 0)|NL|        {|NL|            motifHints.functions |= 2; /* MWM_FUNC_RESIZE */"
+            "        if (resizes) // LYNX patch (fix 731)|NL|        {|NL|            motifHints.functions |= 2; /* MWM_FUNC_RESIZE */")
+        lynx_juce_fix("X11: the window manager may resize LYNX's windows (fix 731) part 3" "void lynxWindowButtons (ComponentPeer& peer)"
+            "        xchangeProperty (windowH, motifAtom, motifAtom, 32, &motifHints, 5);|NL|    }|NL||NL|    auto actionsAtom = "
+            "        X11Symbols::getInstance()->xChangeProperty (display, windowH, motifAtom, motifAtom, 32, PropModeReplace, reinterpret_cast<const unsigned char*> (&motifHints), 5);|NL|    }|NL|}|NL||NL|// LYNX patch (fix 731): written again for a window that has become resizable, or no longer is. (_NET_WM_ALLOWED_ACTIONS is the|NL|// window manager's own once the window is shown)|NL|void lynxWindowButtons (ComponentPeer& peer)|NL|{|NL|    if (auto* linuxPeer = dynamic_cast<LinuxComponentPeer*> (&peer); linuxPeer != nullptr && (peer.getStyleFlags() & ComponentPeer::windowHasTitleBar) != 0)|NL|        lynxWriteMotifHints (XWindowSystem::getInstance()->getDisplay(), (::Window) peer.getNativeHandle(), peer.getStyleFlags(), lynxUserResizes (&peer));|NL|}|NL||NL|void XWindowSystem::addWindowButtons (::Window windowH, int styleFlags) const|NL|{|NL|    jassert (windowH != 0);|NL||NL|    XWindowSystemUtilities::ScopedXLock xLock;|NL|    const auto lynxResizes = (styleFlags & ComponentPeer::windowIsResizable) != 0 || lynxUserResizes (getPeerFor (windowH)); // LYNX patch (fix 731)|NL|    lynxWriteMotifHints (display, windowH, styleFlags, lynxResizes);|NL||NL|    auto actionsAtom = ")
+        lynx_juce_fix("X11: the window manager may resize LYNX's windows (fix 731) part 4" "addAtomIfExists (lynxResizes,"
+            "        addAtomIfExists ((styleFlags & ComponentPeer::windowIsResizable)       != 0, \"_NET_WM_ACTION_RESIZE\",     display, netHints);"
+            "        addAtomIfExists (lynxResizes, \"_NET_WM_ACTION_RESIZE\", display, netHints); // LYNX patch (fix 731)")
+    elseif(file MATCHES "juce_ResizableWindow.cpp$")
+        # --- fix 731 (round 193b): the X11 window manager hint follows setResizable
+        lynx_juce_fix("a window says when it becomes resizable (fix 731) part 1" "void lynxWindowButtons (ComponentPeer&); // LYNX patch"
+            "namespace juce|NL|{|NL||NL|ResizableWindow::ResizableWindow (const String& name, bool shouldAddToDesktop)"
+            "namespace juce|NL|{|NL||NL|#if JUCE_LINUX || JUCE_BSD|NL|void lynxWindowButtons (ComponentPeer&); // LYNX patch (fix 731): native/juce_XWindowSystem_linux.cpp|NL|#endif|NL||NL|ResizableWindow::ResizableWindow (const String& name, bool shouldAddToDesktop)")
+        lynx_juce_fix("a window says when it becomes resizable (fix 731) part 2" "lynxChanged = resizable != shouldBeResizable"
+            "    resizable = shouldBeResizable;|NL||NL|    if (shouldBeResizable)"
+            "    [[maybe_unused]] const auto lynxChanged = resizable != shouldBeResizable; // LYNX patch (fix 731)|NL|    resizable = shouldBeResizable;|NL||NL|    if (shouldBeResizable)")
+        lynx_juce_fix("a window says when it becomes resizable (fix 731) part 3" "the peer stays the same on Linux"
+            "    if (isOnDesktop())|NL|        recreateDesktopWindow();|NL||NL|    childBoundsChanged (contentComponent);|NL|    resized();|NL|}|NL||NL|bool ResizableWindow::isResizable() const noexcept"
+            "    if (isOnDesktop())|NL|        recreateDesktopWindow();|NL||NL|   #if JUCE_LINUX || JUCE_BSD|NL|    // LYNX patch (fix 731): the peer stays the same on Linux, so its window manager hint is written again|NL|    if (auto* peer = getPeer(); lynxChanged && isOnDesktop() && peer != nullptr)|NL|        lynxWindowButtons (*peer);|NL|   #endif|NL||NL|    childBoundsChanged (contentComponent);|NL|    resized();|NL|}|NL||NL|bool ResizableWindow::isResizable() const noexcept")
     elseif(file MATCHES "juce_audio_plugin_client_LV2.cpp$")
         lynx_juce_fix("LV2: optional audio inputs may stay unconnected (fix 50)" "LYNX patch (fix 50): an input port"
             "        for (auto i = 0, end = processor->getTotalNumInputChannels(); i < end; ++i)|NL|            audio.copyFrom (i, 0, ports.getBufferForAudioInput (i), audio.getNumSamples());|NL|"
@@ -1971,6 +2003,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/menus/juce_PopupMenu.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_ListBox.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_AlertWindow.cpp") # (fix 722)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_ResizableWindow.cpp") # (fix 731)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_Slider.cpp") # (fix 490)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_Windowing_linux.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/desktop/juce_Displays.cpp")
