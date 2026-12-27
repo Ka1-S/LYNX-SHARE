@@ -2482,6 +2482,10 @@ private:
     SnapshotExchange<RackState> rackExchange;
     std::shared_ptr<LiveLevels> publishedLevels; // the last snapshot's live levels (editLevels writes them)
     bool levelsPending = false;                  // editLevels changed the Song since the last publish
+    // A drag's edits: the Song and the UI update on every move, the audio snapshot at most every 30 ms and once on release.
+    bool editPublishPending = false;
+    double lastPublishMs = 0.0;
+    void publishAfterEdit();
     juce::ChangeBroadcaster levelsChanged;
     std::uint64_t levelEdits = 0;                // (diagnostics / tests)
     std::uint64_t publishCount = 0;

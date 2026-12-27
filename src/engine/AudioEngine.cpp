@@ -1869,6 +1869,8 @@ void AudioEngine::startPlayback()
         sendChangeMessage();
         return;
     }
+    if (editPublishPending)
+        publishSong(); // Start is a safe point for a drag still pending
     if (! transport.recording.load())
     {
         // FL's Wait for input with "Only when recording" off (round 190ld): Play alone waits for the first note too
@@ -5524,6 +5526,25 @@ void AudioEngine::endUndoGesture() noexcept
     gestureEnding = false;
 }
 
+void AudioEngine::publishAfterEdit()
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (transport.playing.load (std::memory_order_relaxed)
+        && (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || editPublishPending))
+    {
+        if (now - lastPublishMs < 30.0)
+        {
+            // the UI sees every move now; the audio gets the last 30 ms as one update (and the release after it)
+            editPublishPending = true;
+            ++songStamp;
+            sendChangeMessage();
+            return;
+        }
+    }
+    editPublishPending = false;
+    publishSong();
+}
+
 void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoable)
 {
     if (undoable)
@@ -5569,7 +5590,7 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     comp::checkAudition (song, auditioned);
     followPatternLengths (lengthsBefore, song);
     clipops::updateCrossfades (song); // FL's automatic crossfades follow every edit (round 166e)
-    publishSong();
+    publishAfterEdit();
 }
 
 bool AudioEngine::editSongOrCancel (const std::function<void (Song&)>& edit)
@@ -5636,7 +5657,7 @@ void AudioEngine::editSongPatternOrder (const std::function<void (Song&)>& edit)
     modified = true;
     edit (song);
     clipops::updateCrossfades (song);
-    publishSong();
+    publishAfterEdit();
 }
 
 void AudioEngine::editLevels (const std::function<void (Song&)>& edit, bool undoable)
@@ -7474,6 +7495,8 @@ void AudioEngine::publishSong()
         return;
     }
     publishing = true;
+    editPublishPending = false;
+    lastPublishMs = juce::Time::getMillisecondCounterHiRes();
     const juce::ScopeGuard published { [this] {
         publishing = false;
         if (std::exchange (publishAgain, false))
@@ -8952,6 +8975,10 @@ void AudioEngine::timerCallback()
     }
 
     updateRealtimeStats();
+    if (editPublishPending
+        && (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()
+            || juce::Time::getMillisecondCounterHiRes() >= lastPublishMs + 30.0))
+        publishSong(); // a drag: at most every 30 ms, and immediately after the mouse is released
     // round 190un (issue #381): a deferred stretch is ready: the channel is built again from it (a cache hit, no render here)
     if (stretchWorker != nullptr && stretchWorker->ready.exchange (false))
         publishSong();
