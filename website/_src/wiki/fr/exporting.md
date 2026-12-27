@@ -1,5 +1,5 @@
 ---
-source: fe32b9f08b
+source: 1c4efde359
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![La fenêtre d'export avec WAV sélectionné : étendue, queue et fichiers à gauche, format à droite, options de mixage en dessous](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Cochez `Et le mixage complet` pour obtenir le mixage à côté des stems. La lig
 Quand le morceau a des sections dans la piste des sections, `Un fichier par section` le découpe aux sections et nomme chaque fichier d'après sa section. Avec les stems, chaque section a son propre jeu. Le bouton à côté (`Tous` au départ) ouvre la liste des sections : décochez celles dont vous ne voulez pas de fichier. Les coches sont enregistrées avec le projet. Pour choisir les noms vous-même, mettez `$section` dans le nom du fichier : `$section` seul donne `Rain.wav` et `Door.wav`, et une deuxième section nommée Rain devient `Rain 2.wav`. Si `Vidéo (MP4)` est coché, chaque section reçoit aussi sa propre vidéo. Une section sans clip vidéo n'en reçoit pas, et le message de fin la nomme.
 
 `Fichier › Exporter › Toutes les pistes de la Playlist` et `Tous les groupes de pistes de la Playlist` écrivent un fichier par piste ou par groupe de la Playlist. Dans le menu du Mixer, `Enregistrement sur disque › Rendre les pistes armées en fichier(s) WAV...` (`Alt+R`) ouvre la fenêtre d'export pour les seuls inserts armés.
+
+## Convertir beaucoup de fichiers à la fois
+
+`Outils › Convertir des fichiers audio...` convertit des fichiers audio ou des dossiers entiers en WAV, AIFF, FLAC, MP3, OGG ou M4A, sans projet. M4A n'est disponible que sous Windows et macOS.
+
+1. Déposez des fichiers ou des dossiers sur la fenêtre, ou utilisez `Ajouter des fichiers...`.
+2. Choisissez le format sous `Convertir en`, puis si les nouveaux fichiers vont `À côté de chaque fichier source` ou `Dans un seul dossier`.
+3. Cliquez sur `Convertir`.
+
+Les fichiers source ne sont jamais modifiés, et aucun fichier existant n'est remplacé : sous `Si le nom est pris`, vous choisissez entre `Ajouter un numéro` et `Sauter le fichier`. `Garder tags, marqueurs et boucles` les emporte quand le nouveau format peut les contenir. `Niveau`, `Silence aux extrémités` et `Fondus entrée/sortie` ne changent rien tant que vous ne les réglez pas.
+
+Si un fichier ne peut pas être converti, la liste dit pourquoi. Dans le Browser, faites un clic droit sur un fichier ou un dossier et choisissez `Convertir...`.
 
 ## Autres entrées du menu Export
 

@@ -1,5 +1,5 @@
 ---
-source: fe32b9f08b
+source: 1c4efde359
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![La ventana de exportación con WAV seleccionado: rango, cola y archivos a la izquierda, formato a la derecha, opciones de mezcla debajo](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Marca `Y la mezcla completa` para obtener la mezcla junto a los stems. La línea
 Cuando la canción tiene secciones en el carril de secciones, `Un archivo por sección` la corta en las secciones y nombra cada archivo con el nombre de su sección. Con stems, cada sección recibe su propio juego. El botón de al lado (al principio, `Todos`) abre la lista de secciones: quita la marca de las que no quieras como archivo. Las marcas se guardan con el proyecto. Para elegir tú los nombres, pon `$section` en el nombre del archivo: `$section` solo da `Rain.wav` y `Door.wav`, y una segunda sección llamada Rain pasa a ser `Rain 2.wav`. Con `Video (MP4)` marcado, cada sección recibe además su propio video. Una sección sin clip de video no recibe ninguno, y el mensaje del final la nombra.
 
 `Archivo › Exportar › Todas las pistas de la Playlist` y `Todos los grupos de pistas de la Playlist` escriben un archivo por pista de la Playlist o por grupo. En el menú del Mixer, `Grabación en disco › Renderizar las pistas armadas a archivo(s) WAV...` (`Alt+R`) abre la ventana de exportación solo para los inserts armados.
+
+## Convertir muchos archivos a la vez
+
+`Herram. › Convertir archivos de audio...` convierte archivos de audio o carpetas enteras a WAV, AIFF, FLAC, MP3, OGG o M4A, sin un proyecto. M4A solo está en Windows y macOS.
+
+1. Suelta archivos o carpetas en la ventana, o usa `Añadir archivos...`.
+2. Elige el formato en `Convertir a` y si los archivos nuevos van `Junto a cada archivo de origen` o `En una sola carpeta`.
+3. Haz clic en `Convertir`.
+
+Los archivos de origen nunca se modifican, y ningún archivo existente se reemplaza: en `Si ya existe` eliges entre `Añadir un número` y `Saltar el archivo`. `Conservar etiquetas, marcadores y loops` los lleva consigo cuando el formato nuevo puede guardarlos. `Nivel`, `Silencio en los extremos` y `Fundido entrada/salida` no cambian nada hasta que los ajustas.
+
+Si un archivo no se puede convertir, la lista dice por qué. En el Browser, haz clic derecho en un archivo o una carpeta y elige `Convertir...`.
 
 ## Otras entradas del menú Exportar
 
