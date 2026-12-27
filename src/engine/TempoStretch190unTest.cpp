@@ -1170,6 +1170,12 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             { "the same clip twice on one spot, a clip before them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin()); }, 2.0, 2.0 },
             { "the same clip twice on one spot, one of them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); }, 2.0, 1.0 },
             { "the same clip twice on one spot, one of them to another track", twin, [pl] (Song& s) { pl (s).track = 5; }, 2.0, 2.0 },
+            // (round 192e, 192d's reading of the Undo of Split at silence: one voice goes on as the new clip's, not both)
+            { "the same clip twice on one spot, both replaced by one like them", twin, [pl] (Song& s) {
+                 auto c = pl (s);
+                 c.uid = 0x1000000000000099ull;
+                 s.playlist.edit().erase (s.playlist.edit().begin() + 1, s.playlist.edit().begin() + 3);
+                 s.playlist.edit().push_back (c); }, 2.0, 1.0 },
         };
         auto one = 0.0;
         for (const auto& row : rows)
