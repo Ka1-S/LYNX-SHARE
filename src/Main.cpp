@@ -904,11 +904,11 @@ juce::String uncleanDeviceOpen()
     return {};
 }
 
-juce::String collectUncleanSessions()
+juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder())
 {
     juce::String lastStep;
     juce::Time newest;
-    for (const auto& file : sessionsFolder().findChildFiles (juce::File::findFiles, false, "session-*.txt"))
+    for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt"))
     {
         const auto text = file.loadFileAsString();
         juce::StringPairArray values;
@@ -1315,19 +1315,66 @@ public:
             // the disk needs 0.7 s for each write, and with no handler at all: the step has to be in <folder>/session.txt.
             // step-writer / step-locked = the fault is in the thread that writes the step, or while its lock is held: the
             // handler does not wait for itself (the second leaves the steps before it)
+            // step-cut1 / 2 / 3 = LYNX is killed in the middle of the write: the steps before it stay. step-read / step-held =
+            // another program reads the file (step-held, Windows: and lets nobody replace it): nothing is lost for that
             if (args[i + 1].startsWith ("step"))
             {
+                if (args[i + 1].startsWith ("step-first") && args[i + 1].getTrailingIntValue() > 0) // (ends in its first write: the file is open, half written, closed)
+                    lynx::crashguard::dieInSessionWriteForTest (args[i + 1].getTrailingIntValue());
                 lynx::crashguard::beginSession (crashFolderForTest.getChildFile ("session.txt").getFullPathName().toStdString(), "LYNX session\n");
+                if (args[i + 1].startsWith ("step-first") && args[i + 1].getTrailingIntValue() > 0)
+                    std::this_thread::sleep_for (std::chrono::seconds (15)); // (the writer's thread ends LYNX)
                 if (args[i + 1] == "step-slow")
                     lynx::crashguard::delaySessionFileForTest (700);
                 lynx::crashguard::note ("an earlier step");
+                const auto problem = [] (const char* text) { crashFolderForTest.getChildFile ("problem.txt").replaceWithText (text); };
+                if (args[i + 1].startsWith ("step-cut") || args[i + 1] == "step-read" || args[i + 1] == "step-held")
+                {
+                    const auto session = crashFolderForTest.getChildFile ("session.txt");
+                    if (! lynx::crashguard::finishSessionFile (20000))
+                        problem ("the earlier step was not written");
+                    if (args[i + 1].startsWith ("step-cut"))
+                    {
+                        lynx::crashguard::dieInSessionWriteForTest (args[i + 1].getTrailingIntValue());
+                        lynx::crashguard::note ("the last click");
+                        std::this_thread::sleep_for (std::chrono::seconds (15));
+                        problem ("the write went on");
+                    }
+                    else if (args[i + 1] == "step-read")
+                    {
+                        juce::FileInputStream reader (session);
+                        lynx::crashguard::note ("the last click");
+                        if (! reader.openedOk() || ! lynx::crashguard::finishSessionFile (20000))
+                            problem ("the last step was not written");
+                    }
+                    else // (step-held)
+                    {
+                        auto* const reader = lynx::crashguard::holdFileForTest (session.getFullPathName().toStdString());
+                        lynx::crashguard::note ("the last click");
+                        std::this_thread::sleep_for (std::chrono::milliseconds (400));
+                        if (reader == nullptr || ! session.loadFileAsString().contains ("an earlier step"))
+                            problem ("the earlier step is gone while the file is read");
+                        lynx::crashguard::releaseFileForTest (reader);
+                        std::this_thread::sleep_for (std::chrono::milliseconds (600));
+                        lynx::crashguard::finishSessionFile (20000);
+                    }
+                    lynx::crashguard::dieForTest();
+                }
                 if (args[i + 1] == "step-writer" || args[i + 1] == "step-locked")
                     lynx::crashguard::faultInSessionForTest (args[i + 1] == "step-writer" ? 1 : 2);
+                // (step-killed: the earlier step is on file and has to stay; step-first, for tests/round/session192b.sh: LYNX ends
+                // while its first text may still be on the way to the disk)
+                if (args[i + 1] == "step-killed" && ! lynx::crashguard::finishSessionFile (20000))
+                    problem ("the earlier step was not written");
                 lynx::crashguard::note ("the last click");
                 if (args[i + 1] == "step-writer") // (the fault is in the other thread)
                     std::this_thread::sleep_for (std::chrono::seconds (50));
-                if (args[i + 1] == "step-killed")
+                if (args[i + 1] == "step-killed" || args[i + 1] == "step-first")
+                {
+                    if (! lynx::crashguard::finishSessionFile (0)) // (a disk slower than the 50 ms a step waits: only the last one may be missing)
+                        crashFolderForTest.getChildFile ("late.txt").create();
                     lynx::crashguard::dieForTest();
+                }
                 lynx::crashguard::faultForTest (false);
             }
             if (args[i + 1] == "recovery")
@@ -10732,6 +10779,53 @@ private:
         return problems.isEmpty() ? juce::String ("OK") : "ERROR " + problems;
     }
 
+    // Round 192b: what the next start tells of a session whose file was cut off: nothing in it (LYNX up to 0.1.35.1), or only
+    // the file beside it, because LYNX ended in the write of its first text (CrashGuard.cpp). It ended without closing all the
+    // same; a step is told only if it is whole, else "unknown". A session still running is left alone.
+    static juce::StringArray cutOffSessions192b (const juce::File& folder)
+    {
+        const auto keptSteps = uncleanSteps;
+        const auto keptText = uncleanSessionText;
+        const juce::String head ("LYNX session\nversion=0\n"), whole (head + "step=10:00:00 an earlier step\n");
+        struct Case
+        {
+            const char* what;
+            std::optional<juce::String> file, beside;
+            juce::String told;
+            bool running = false;
+        };
+        const Case cases[] = { { "an empty file", "", {}, "unknown" },
+                               { "an empty file beside none", {}, "", "unknown" },
+                               { "a header beside none", {}, head, "start-up" },
+                               { "a whole text beside none", {}, whole, "an earlier step" },
+                               { "half a step beside none", {}, whole + "step=10:00:01 the la", "an earlier step" },
+                               { "half a step", whole + "step=10:00:01 the la", {}, "an earlier step" },
+                               { "half a header", juce::String ("LYNX ses"), {}, "unknown" },
+                               { "an empty file beside a whole one", whole, "", "an earlier step" },
+                               { "an empty file of a running LYNX", "", {}, "", true },
+                               { "an empty file beside none, of a running LYNX", {}, "", "", true } };
+        juce::StringArray problems;
+        for (const auto& c : cases)
+        {
+            folder.createDirectory();
+            // (2100000001: over every system's highest process id)
+            const auto file = folder.getChildFile ("session-" + (c.running ? juce::String (lynx::crashguard::processId()) : juce::String (2100000001)) + ".txt");
+            if (c.file)
+                file.create(), file.appendText (*c.file, false, false, "\n");
+            if (const auto beside = file.getSiblingFile (file.getFileName() + ".new"); c.beside)
+                beside.create(), beside.appendText (*c.beside, false, false, "\n");
+            const auto before = folder.getNumberOfChildFiles (juce::File::findFiles);
+            const auto told = collectUncleanSessions (folder);
+            const auto left = folder.getNumberOfChildFiles (juce::File::findFiles);
+            if (told != c.told || left != (c.running ? before : 0))
+                problems.add ("the next start after " + juce::String (c.what) + ": told \"" + told + "\", wanted \"" + c.told + "\", " + juce::String (left) + " files left");
+            folder.deleteRecursively();
+        }
+        uncleanSteps = keptSteps;
+        uncleanSessionText = keptText;
+        return problems;
+    }
+
     static juce::String faultReportSelfTest()
     {
        #if (JUCE_WINDOWS && (defined (_M_X64) || defined (__x86_64__))) \
@@ -10805,9 +10899,15 @@ private:
                               + " (exit code 0x" + juce::String::toHexString ((juce::int64) child.getExitCode()) + ")");
         }
         // round 192b: the step noted right before the end is in the session file (crash reports are read by it)
-        for (int k = 0; k < 16; ++k)
+        juce::StringArray endings { "step", "step", "step-slow", "step-slow", "step-writer", "step-locked", "step-cut1", "step-cut2", "step-cut3", "step-read" };
+       #if JUCE_WINDOWS
+        endings.add ("step-held");
+       #endif
+        for (int k = 0; k < 10; ++k)
+            endings.add ("step-killed");
+        for (int k = 0; k < endings.size(); ++k)
         {
-            const auto kind = juce::String (k < 2 ? "step" : k < 4 ? "step-slow" : k == 4 ? "step-writer" : k == 5 ? "step-locked" : "step-killed");
+            const auto kind = endings[k];
             const auto folder = root.getChildFile (kind + juce::String (k));
             folder.createDirectory();
             const auto t0 = juce::Time::getMillisecondCounterHiRes();
@@ -10822,12 +10922,48 @@ private:
             const auto text = folder.getChildFile ("session.txt").loadFileAsString();
             if (seconds > 20.0)
                 problems.add (kind + ": ended after " + juce::String (seconds, 1) + " s");
-            if (kind != "step-killed" && folder.findChildFiles (juce::File::findFiles, false, "crash *.txt").isEmpty())
+            const auto cut = kind.startsWith ("step-cut"), handled = k < 6; // (the first six end by a fault)
+            if (handled && folder.findChildFiles (juce::File::findFiles, false, "crash *.txt").isEmpty())
                 problems.add (kind + ": no crash file");
-            if (kind == "step-locked" ? ! text.contains ("an earlier step")
-                                      : ! text.contains ("the last click") || (kind != "step-killed" && ! text.contains ("crashed: backtrace")))
+            if (const auto told = folder.getChildFile ("problem.txt"); told.existsAsFile())
+                problems.add (kind + ": " + told.loadFileAsString());
+            // the steps before the last one are there however LYNX ended, and the last one too unless it ended in its write
+            const auto last = kind != "step-locked" && ! cut && ! folder.getChildFile ("late.txt").existsAsFile();
+            if (! text.startsWith ("LYNX session") || ! text.contains ("an earlier step") || (last && ! text.contains ("the last click"))
+                || (handled && kind != "step-locked" && ! text.contains ("crashed: backtrace")))
                 problems.add (kind + " " + juce::String (k) + ": the session file has \"" + text.trim().replace ("\n", " | ") + "\"");
         }
+        // round 192b: LYNX ends in the first write of its session (the file is open, half written, closed): no text was ever on
+        // file, and the next start says so without naming a step ("start-up": the whole header is there)
+        for (int point = 1; point <= 3; ++point)
+        {
+            const auto kind = "step-first" + juce::String (point);
+            const auto folder = root.getChildFile (kind);
+            folder.createDirectory();
+            juce::ChildProcess child;
+            if (! child.start (juce::StringArray { exe.getFullPathName(), "--faulttest", kind, folder.getFullPathName() }, 0) || ! child.waitForProcessToFinish (60000))
+            {
+                child.kill();
+                problems.add (kind + ": did not start or end");
+                continue;
+            }
+            const auto sessions = root.getChildFile (kind + " sessions");
+            sessions.createDirectory();
+            juce::StringArray found;
+            for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session.txt*"))
+            {
+                found.add (file.getFileName() + " (" + juce::String (file.getSize()) + ")");
+                file.moveFileTo (sessions.getChildFile (file.getFileName().replace ("session.txt", "session-2100000001.txt")));
+            }
+            const auto keptSteps = uncleanSteps;
+            const auto keptText = uncleanSessionText;
+            const auto told = collectUncleanSessions (sessions);
+            uncleanSteps = keptSteps;
+            uncleanSessionText = keptText;
+            if (const auto left = sessions.getNumberOfChildFiles (juce::File::findFiles); found.size() != 1 || told != (point == 3 ? "start-up" : "unknown") || left != 0)
+                problems.add (kind + ": left " + found.joinIntoString (", ") + "; the next start told \"" + told + "\", " + juce::String (left) + " files left");
+        }
+        problems.addArray (cutOffSessions192b (root.getChildFile ("cut off")));
         root.deleteRecursively();
        #if JUCE_WINDOWS
         _putenv_s ("LYNX_CRASH_WATCHDOG_S", "");

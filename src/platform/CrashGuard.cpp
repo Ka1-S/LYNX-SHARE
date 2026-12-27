@@ -625,6 +625,7 @@ struct SessionHold // sessionLock, and who has it
 bool onSessionWriter() noexcept { return sessionWriterId.load() == std::this_thread::get_id(); }
 bool insideSession() noexcept { return sessionHolder.load() == std::this_thread::get_id() || (writerLocked.load() && onSessionWriter()); }
 std::atomic<int> sessionFaultForTest { 0 }; // 1 = in the writer's thread, 2 = while a step holds the lock
+std::atomic<int> sessionDeathForTest { 0 }; // the process ends in the write: 1 = the file is open, 2 = half written, 3 = closed
 
 struct SessionWriter
 {
@@ -640,8 +641,19 @@ struct SessionWriter
     {
         if (auto* f = openUtf8 (file, "wb"))
         {
+            const auto death = sessionDeathForTest.load();
+            if (death == 1)
+                dieForTest();
+            if (death == 2)
+            {
+                std::fwrite (text.data(), 1, text.size() / 2, f);
+                std::fflush (f);
+                dieForTest();
+            }
             std::fwrite (text.data(), 1, text.size(), f);
             std::fclose (f);
+            if (death == 3)
+                dieForTest();
         }
     }
 
@@ -865,19 +877,20 @@ void notePlugin (const std::string& description) noexcept
     catch (...) {}
 }
 
-void finishSessionFile (int mostMs) noexcept
+bool finishSessionFile (int mostMs) noexcept
 {
     auto* writer = sessionWriterMade.load();
     if (writer == nullptr || insideSession()) // (a fault in this code: its own lock is held, nothing to wait for)
-        return;
-    if (onSessionWriter())
+        return writer == nullptr;
+    if (onSessionWriter()) // (nobody else writes: nothing to wait for after it)
     {
         writer->writeHere();
-        return;
+        return writer->written.load() == writer->asked.load();
     }
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (mostMs);
     while (writer->written.load() != writer->asked.load() && std::chrono::steady_clock::now() < end)
         std::this_thread::sleep_for (std::chrono::milliseconds (2));
+    return writer->written.load() == writer->asked.load();
 }
 
 void delaySessionFileForTest (int ms) noexcept
@@ -886,6 +899,32 @@ void delaySessionFileForTest (int ms) noexcept
 }
 
 void faultInSessionForTest (int where) noexcept { sessionFaultForTest = where; }
+void dieInSessionWriteForTest (int where) noexcept { sessionDeathForTest = where; }
+
+void* holdFileForTest (const std::string& fileUtf8) noexcept
+{
+#if defined(_WIN32)
+    try
+    {
+        const auto h = CreateFileW (upath::wide (fileUtf8).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        return h != INVALID_HANDLE_VALUE ? h : nullptr;
+    }
+    catch (...) {}
+#else
+    (void) fileUtf8;
+#endif
+    return nullptr;
+}
+
+void releaseFileForTest (void* held) noexcept
+{
+#if defined(_WIN32)
+    if (held != nullptr)
+        CloseHandle (held);
+#else
+    (void) held;
+#endif
+}
 
 void dieForTest() noexcept
 {
