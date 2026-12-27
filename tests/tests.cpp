@@ -18679,6 +18679,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rates192fTests.inc" // round 192f (#577): 352.8 / 384 kHz exports for lossless files
 #include "InnerRate192fTests.inc" // round 192f (#577): effects at an inner rate above 192 kHz
 #include "Sawer192fTests.inc" // round 192f (#577): Sawer leaves nothing behind after its notes at 176.4 and 384 kHz
+#include "PitchRates192fTests.inc" // round 192f (#577): a sung note through LYNX Tune and Voice Shift, PoiZone's delay, above 192 kHz
 #include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
 #include "Tweaks193dTests.inc" // round 193d (PR #549): the last tweaked parameters follow a moved channel, slot or track
 #include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes

@@ -12,10 +12,15 @@
 //
 //   ratecheck list
 //   ratecheck fx|gen|mix [--only <name>] [--rates 96000,192000,352800,384000] [--configs <n>] [--shard i/n] [--fl <FL Data>]
-//             [--seconds <s>] [--default-only] [--stress | --hash | --levels] > table.tsv
+//             [--seconds <s>] [--default-only] [--signal voice] [--stress | --hash | --levels | --reach] > table.tsv
 // --levels: per unit, setting and rate: fine, peak, RMS, then peak and mean of the last half second (instruments' notes end at 2.2 s).
 // --hash: no comparison, a line per unit, setting and rate with a hash of the raw output: the null test of two builds.
 // --where: also where the largest band and level difference is, and how far under the loudest.
+// --signal voice: another input for the effects. The usual one holds an exact A, which a pitch corrector leaves as it is, and is loud
+// nearly all the time. This one is sung notes 30 cents flat (A3, then G2) and a tone in eight steps from -60 to +6 dB, for what an
+// effect decides by its input's pitch or level. The cents column is then the effects' too: the larger one of both notes.
+// --reach: no comparison between rates: how far an effect's output at 96 kHz is from following its input's level (the same input
+// 20 dB lower, the output 20 dB up again), with the usual signal and with the voice; below -80 dB the level decides nothing.
 // --stress: no comparison, only the renders at the rates above 192 kHz (for a sanitizer build) and their number at the end.
 // One line per unit, setting and pair of rates: unit, setting, rate a, rate b, level, band, env, lag, cents, lat a, lat b, note.
 
@@ -30,6 +35,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "CtlAudit.h"
@@ -77,8 +83,40 @@ double fade (double t, double from, double to, double ramp = 0.01)
     return 0.5 - 0.5 * std::cos (M_PI * a);
 }
 
+bool voiceSignal = false; // --signal voice
+double inputGain = 1.0;   // --reach
+
+// a sung note: harmonics up to 8 kHz with one formant
+double sung (double t, double hz)
+{
+    double v = 0.0;
+    for (int k = 1; k * hz < 8000.0; ++k)
+    {
+        const double away = (k * hz - 700.0) / 350.0;
+        v += 0.12 / k * (1.0 + 5.0 * std::exp (-away * away)) * std::sin (2.0 * M_PI * k * hz * t);
+    }
+    return v;
+}
+
+double voice (double t, bool right)
+{
+    static const double flat = std::exp2 (-30.0 / 1200.0), a3 = 220.0 * flat, g2 = 440.0 * std::exp2 (-26.0 / 12.0) * flat;
+    double v = 0.0;
+    if (const double g = fade (t, 0.05, 1.0); g > 0.0)
+        v += g * sung (t, a3);
+    if (const double g = fade (t, 1.05, 1.7); g > 0.0)
+        v += g * sung (t, g2);
+    static constexpr double steps[] { -60.0, -45.0, -30.0, -20.0, -12.0, -6.0, 0.0, 6.0 };
+    for (int k = 0; k < 8; ++k)
+        if (const double g = fade (t, 1.75 + 0.15 * k, 1.9 + 0.15 * k); g > 0.0)
+            v += g * std::pow (10.0, steps[k] / 20.0) * (0.6 * std::sin (2.0 * M_PI * 330.0 * t) + 0.25 * std::sin (2.0 * M_PI * 1320.0 * t) + 0.15 * std::sin (2.0 * M_PI * 5280.0 * t));
+    return right ? 0.85 * v : v;
+}
+
 double programme (double t, bool right, double pitch = 1.0) // pitch: its frequencies times this, its times unchanged
 {
+    if (voiceSignal)
+        return voice (t, right);
     double v = 0.8 * sincPulse (t - 0.02) + 0.5 * sincPulse (t - 2.2);
     if (const double g = fade (t, 0.1, 0.9); g > 0.0)
     {
@@ -105,14 +143,14 @@ struct Input
 
 const Input& input (double rate)
 {
-    static std::map<int, Input> made;
-    auto& in = made[(int) rate];
+    static std::map<std::tuple<int, bool, double>, Input> made;
+    auto& in = made[{ (int) rate, voiceSignal, inputGain }];
     if (in.l.empty())
     {
         const auto n = (std::size_t) (seconds * rate);
         in.l.resize (n), in.r.resize (n);
         for (std::size_t i = 0; i < n; ++i)
-            in.l[i] = (float) programme ((double) i / rate, false), in.r[i] = (float) programme ((double) i / rate, true);
+            in.l[i] = (float) (inputGain * programme ((double) i / rate, false)), in.r[i] = (float) (inputGain * programme ((double) i / rate, true));
     }
     return in;
 }
@@ -189,6 +227,7 @@ struct Measured
     std::vector<double> bands, env;
     double rms = 0.0;
     std::vector<double> peaks; // the strongest partials of the held note, Hz
+    std::vector<double> low;   // --signal voice: those of the second note
 };
 
 Measured measure (const Sound& s, bool pitch)
@@ -221,12 +260,12 @@ Measured measure (const Sound& s, bool pitch)
             b += (double) s.l[i] * s.l[i] + (double) s.r[i] * s.r[i];
         m.env.push_back (b / win);
     }
-    if (pitch && s.l.size() > 48000)
-    {
-        const std::size_t len = 32768, from = 9600;
+    auto partials = [&s] (std::size_t from, std::size_t used) {
+        std::vector<double> peaks;
+        const std::size_t len = 32768;
         std::vector<Cx> a (len);
-        for (std::size_t i = 0; i < len; ++i)
-            a[i] = (double) (s.l[from + i] + s.r[from + i]) * (0.5 - 0.5 * std::cos (2.0 * M_PI * (double) i / (double) len));
+        for (std::size_t i = 0; i < used; ++i)
+            a[i] = (double) (s.l[from + i] + s.r[from + i]) * (0.5 - 0.5 * std::cos (2.0 * M_PI * (double) i / (double) used));
         fft (a);
         std::vector<std::pair<double, double>> found;
         for (std::size_t k = 20; k + 1 < len / 3; ++k)
@@ -240,8 +279,13 @@ Measured measure (const Sound& s, bool pitch)
         }
         std::sort (found.begin(), found.end(), [] (const auto& p, const auto& q) { return p.first > q.first; });
         for (std::size_t i = 0; i < std::min<std::size_t> (6, found.size()); ++i)
-            m.peaks.push_back (found[i].second);
-    }
+            peaks.push_back (found[i].second);
+        return peaks;
+    };
+    if (pitch && s.l.size() > 48000)
+        m.peaks = partials (9600, 32768);
+    if (pitch && voiceSignal && s.l.size() > 82000)
+        m.low = partials (57600, 23040);
     return m;
 }
 
@@ -287,13 +331,13 @@ double lagMs (const Measured& a, const Measured& b)
     return at / common * 1000.0;
 }
 
-double cents (const Measured& a, const Measured& b)
+double cents (const std::vector<double>& a, const std::vector<double>& b)
 {
     std::vector<double> all;
-    for (const double f : a.peaks)
+    for (const double f : a)
     {
         double best = 1e9;
-        for (const double g : b.peaks)
+        for (const double g : b)
             if (const double c = 1200.0 * std::log2 (g / f); std::abs (c) < std::abs (best))
                 best = c;
         if (best < 1e8)
@@ -304,10 +348,15 @@ double cents (const Measured& a, const Measured& b)
     std::sort (all.begin(), all.end(), [] (double p, double q) { return std::abs (p) < std::abs (q); });
     return all[all.size() / 2];
 }
+double cents (const Measured& a, const Measured& b)
+{
+    const double high = cents (a.peaks, b.peaks), low = cents (a.low, b.low);
+    return std::abs (low) > std::abs (high) ? low : high;
+}
 
 // ---- the renders
 int stressed = 0; // (--stress: the renders that made a sound)
-bool stress = false, hashes = false, places = false, levels = false;
+bool stress = false, hashes = false, places = false, levels = false, reach = false;
 int blockFor (double rate) { return std::clamp ((int) std::lround (512.0 * rate / 96000.0), 64, 2048); }
 double msNow() { return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -629,6 +678,31 @@ void compareAll (const std::string& unit, const std::string& setting, const Def&
         std::fflush (stdout);
         return;
     }
+    if (reach)
+    {
+        const bool asked = voiceSignal;
+        std::printf ("%s\t%s", unit.c_str(), setting.c_str());
+        for (const bool sungOne : { false, true })
+        {
+            voiceSignal = sungOne;
+            const auto full = render (def, 96000.0, true);
+            inputGain = 0.1;
+            const auto less = render (def, 96000.0, true);
+            inputGain = 1.0;
+            double sum = 0.0, apart = 0.0;
+            for (std::size_t i = 0; i < std::min (full.l.size(), less.l.size()); ++i)
+                for (const auto side : { &Sound::l, &Sound::r })
+                {
+                    const double a = (full.*side)[i], b = 10.0 * (less.*side)[i];
+                    sum += a * a, apart += (a - b) * (a - b);
+                }
+            std::printf ("\t%.1f", ! full.finite || ! less.finite ? 999.0 : sum < 1e-9 ? -999.0 : 10.0 * std::log10 (std::max (1e-20, apart / sum)));
+        }
+        voiceSignal = asked;
+        std::printf ("\n");
+        std::fflush (stdout);
+        return;
+    }
     std::map<double, Sound> sounds;
     std::map<double, Measured> measured;
     for (const double rate : rates)
@@ -722,6 +796,8 @@ int main (int argc, char** argv)
         else if (a == "--hash") hashes = true;
         else if (a == "--levels") levels = true;
         else if (a == "--where") places = true;
+        else if (a == "--reach") reach = true;
+        else if (a == "--signal") voiceSignal = next() == "voice";
         else if (a == "--shard") std::sscanf (next().c_str(), "%d/%d", &shard, &shards);
         else if (a == "--rates")
         {
@@ -743,7 +819,7 @@ int main (int argc, char** argv)
     }
     if ((what != "fx" && what != "gen" && what != "mix") || rates.size() < 2 || shard < 1 || shard > shards)
     {
-        std::printf ("ratecheck fx|gen|mix [--only <name>] [--rates a,b,..] [--configs n] [--shard i/n] [--fl <FL Data>] [--seconds s] [--default-only] [--stress | --hash | --levels]\n");
+        std::printf ("ratecheck fx|gen|mix [--only <name>] [--rates a,b,..] [--configs n] [--shard i/n] [--fl <FL Data>] [--seconds s] [--default-only] [--signal voice] [--stress | --hash | --levels | --reach]\n");
         return 2;
     }
     const auto fl = flAccess (flData);
@@ -810,7 +886,7 @@ int main (int argc, char** argv)
                 if (const auto made = natives::makeSlot (kind, fl, 120.0))
                     slot = *made;
             std::fprintf (stderr, "%s\n", name.c_str());
-            compareAll (name, "default", slot, renderEffect, false);
+            compareAll (name, "default", slot, renderEffect, voiceSignal);
             if (defaultOnly)
                 continue;
             const auto controls = fxaudit::controlsOf (slot);
@@ -819,7 +895,7 @@ int main (int argc, char** argv)
                 {
                     auto s = slot;
                     fxaudit::setValue (s, controls[c / 2].param, (float) (c % 2));
-                    compareAll (name, clean (controls[c / 2].name) + " = " + clean (fxaudit::textOf (s, controls[c / 2].param, (float) (c % 2))), s, renderEffect, false);
+                    compareAll (name, clean (controls[c / 2].name) + " = " + clean (fxaudit::textOf (s, controls[c / 2].param, (float) (c % 2))), s, renderEffect, voiceSignal);
                 }
         }
     }
