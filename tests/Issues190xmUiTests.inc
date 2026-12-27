@@ -347,6 +347,13 @@ TEST (issues193d_441_mac_swap_failure_is_told)
     CHECK (none.kind == K::notSwapped && ! none.detail.empty());
 }
 
+TEST (issues193d_441_a_translocated_app_is_not_swapped)
+{
+    using lynx::macupdate::isTranslocated;
+    CHECK (isTranslocated ("/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/099FF34A-57ED-44A4-8EFB-D9936FC8D1A0/d/LYNX.app"));
+    CHECK (! isTranslocated ("/Applications/LYNX.app") && ! isTranslocated ("/Users/x/AppTranslocation tests/LYNX.app") && ! isTranslocated (""));
+}
+
 TEST (issues193d_441_leftover_is_a_lynx_bundle)
 {
     using lynx::macupdate::lynxBundleVersion;
