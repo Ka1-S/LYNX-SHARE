@@ -2577,6 +2577,34 @@ RollingAudioLog& AudioEngine::getRollingLog() noexcept
     return meters.rollingLog;
 }
 
+// A pad of a controller that plays (round 193a, controller::PadKeys): on the MIDI thread, as a key of a plain keyboard, or one
+// channel's own note whatever is selected.
+void AudioEngine::playPad (int what, int velocity, const std::string& deviceName, const juce::MidiMessage& from)
+{
+    const auto on = velocity > 0;
+    const auto channel = what - controller::PadKeys::channel;
+    if (channel < 0)
+    {
+        auto m = on ? juce::MidiMessage::noteOn (1, what & 127, (juce::uint8) velocity) : juce::MidiMessage::noteOff (1, what & 127);
+        m.setTimeStamp (from.getTimeStamp());
+        handleMidiInput (nullptr, {}, m);
+        return;
+    }
+    if (on)
+        startOnInput();
+    NoteEvent e;
+    e.type = on ? NoteEvent::Type::on : NoteEvent::Type::off;
+    e.channel = channel;
+    e.key = Note {}.key;
+    e.velocity = (float) velocity / 127.0f;
+    midiEvents.push (e);
+    const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
+    const auto tick = recordTickFor (midiEventTimeMs (deviceName, from));
+    logPlayedNote (channel, e.key, e.velocity, on, transport.playing.load() ? tick : -1.0, taking);
+    if (taking)
+        midiRecordQueue.push ({ tick, channel, e.key, e.velocity, on });
+}
+
 void AudioEngine::sendLiveNote (int channel, int key, float velocity, bool on, bool record)
 {
     if (record) // played notes (the PC keyboard) follow the scale snap; previews don't
@@ -4072,8 +4100,13 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
 
     // a controller profile's buttons, knobs and faders (round 190aw): to the message thread, not into the instruments.
     // Controllers linked by hand stay with their links.
-    if (source != nullptr && controllerIo.take (deviceName, m.getRawData(), m.getRawDataSize(), linkedCcs))
+    controller::PadKeys::Now pad;
+    if ((source != nullptr || ! deviceName.empty()) && controllerIo.take (deviceName, m.getRawData(), m.getRawDataSize(), linkedCcs, &pad))
     {
+        if (pad.ends != controller::PadKeys::none)
+            playPad (pad.ends, 0, deviceName, m);
+        if (pad.starts != controller::PadKeys::none)
+            playPad (pad.starts, pad.velocity, deviceName, m);
         if (m.isController()) // (still offered to MIDI learn)
             controllerQueue.push ({ m.getControllerNumber(), m.getChannel() - 1, m.getControllerValue(), device.port });
         return;

@@ -14,11 +14,13 @@
 // No JUCE.
 
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/ControllerProfile.h"
@@ -132,6 +134,72 @@ struct Claims
 using Send = std::function<void (const std::uint8_t* bytes, std::size_t size)>;
 
 // One device running one profile.
+// Pads that play notes sound at once: they do not wait for the window's timer (30 times a second; round 193a). The message thread says
+// what each of the device's notes plays, the MIDI thread plays it and remembers it until the pad comes up. The audio thread has no
+// part in this: it gets the notes as those of any keyboard.
+class PadKeys
+{
+public:
+    static constexpr int none = -1, channel = 256; // 0…127: that key on the selected channels; channel + n: Channel Rack row n
+    explicit PadKeys (int fixedVelocity = 0) noexcept : velocity ((std::int16_t) fixedVelocity)
+    {
+        for (std::size_t i = 0; i < places; ++i)
+            play[i].store (none), sounding[i] = none;
+    }
+
+    // message thread
+    void set (int midiChannel, int note, int what) noexcept { play[place (midiChannel, note)].store ((std::int16_t) what, std::memory_order_relaxed); }
+    void setVelocity (int fixed) noexcept { velocity.store ((std::int16_t) fixed, std::memory_order_relaxed); } // 1…127; 0: the pad's own
+    void open() noexcept { const Guard g (busy); closed = false; }
+    // The device goes: nothing starts any more, and what sounds is handed to `end` (what).
+    template <typename End> void close (End&& end)
+    {
+        for (std::size_t i = 0; i < places; ++i)
+        {
+            auto was = none;
+            {
+                const Guard g (busy);
+                closed = true;
+                was = std::exchange (sounding[i], none);
+            }
+            if (was != none)
+                end (was);
+        }
+    }
+
+    // MIDI thread, for a note message of the device: what ends and what starts now (none: nothing).
+    struct Now { int ends = none, starts = none, velocity = 0; };
+    Now message (int midiChannel, int note, int value) noexcept
+    {
+        const auto i = place (midiChannel, note);
+        const Guard g (busy);
+        Now now;
+        now.ends = std::exchange (sounding[i], none);
+        if (value > 0 && ! closed && (now.starts = play[i].load (std::memory_order_relaxed)) != none)
+        {
+            const auto fixed = velocity.load (std::memory_order_relaxed);
+            now.velocity = fixed > 0 ? fixed : value;
+            sounding[i] = now.starts;
+        }
+        return now;
+    }
+
+private:
+    struct Guard // (held for a few instructions; between the MIDI and the message thread only)
+    {
+        explicit Guard (std::atomic_flag& f) noexcept : flag (f) { while (flag.test_and_set (std::memory_order_acquire)) {} }
+        ~Guard() { flag.clear (std::memory_order_release); }
+        std::atomic_flag& flag;
+    };
+    static constexpr std::size_t places = 16 * 128;
+    static std::size_t place (int midiChannel, int note) noexcept { return (std::size_t) ((midiChannel & 15) << 7 | (note & 127)); }
+    std::array<std::atomic<std::int16_t>, places> play;
+    std::atomic<std::int16_t> velocity;
+    std::atomic_flag busy = ATOMIC_FLAG_INIT;
+    std::array<int, places> sounding; // (under busy)
+    bool closed = false;              // (under busy)
+};
+
 class Session
 {
 public:
@@ -146,7 +214,10 @@ public:
     void close (const Send& send);
 
     // A message from the device. Returns false when the profile has nothing for it (it then plays as before).
-    bool input (const std::uint8_t* bytes, std::size_t size, Surface& surface, Shared& shared);
+    // `played`: the MIDI thread has played this pad already (padKeys).
+    bool input (const std::uint8_t* bytes, std::size_t size, Surface& surface, Shared& shared, bool played = false);
+    // What its pads play, for the MIDI thread (null: none of its lines is a pad.note).
+    std::shared_ptr<PadKeys> padKeys() const { return keys; }
     // Sends what changed since the last call.
     void refresh (const Surface& surface, const Shared& shared, const Send& send);
     // The device's answer to the Universal Device Inquiry (the whole message F0 7E ... F7). Returns false for another message.
@@ -160,6 +231,7 @@ private:
     struct Target;
     struct Held { int key = -1, track = -1, scene = -1; }; // a pad's note, or its clip
     void begin (const Surface& surface, const Shared& shared, const Send& send);
+    void publishKeys (const Shared& shared);
     static void letGo (const Held& h, Surface& surface);
     int mixerTrack (int strip, const Surface& surface, const Shared& shared) const noexcept;
     int channelIndex (int strip, const Surface& surface, const Shared& shared) const noexcept;
@@ -172,6 +244,8 @@ private:
     void invalidateMotor (Feedback what, int strip) noexcept;
 
     std::shared_ptr<const Profile> prof;
+    std::shared_ptr<PadKeys> keys;
+    std::array<int, 3> keysFor { -1, -1, -1 }; // the layer, the pads' use and Shift that `keys` were last told for
     int offset = 0;
     std::vector<std::vector<prefs::PickupState>> pickups; // [binding][element]
     std::vector<std::vector<int>> sent;                   // [feedback line][element], −1 = nothing sent yet
@@ -207,7 +281,7 @@ public:
 
     bool has (const std::string& input) const noexcept;
     const Session* session (const std::string& input) const noexcept;
-    bool input (const std::string& device, const std::uint8_t* bytes, std::size_t size, Surface& surface);
+    bool input (const std::string& device, const std::uint8_t* bytes, std::size_t size, Surface& surface, bool played = false);
     void refresh (const Surface& surface, const DeviceSend& send);
     const Shared* shared (const std::string& group) const noexcept;
 

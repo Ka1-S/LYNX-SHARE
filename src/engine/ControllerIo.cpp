@@ -156,7 +156,7 @@ void ControllerIo::apply (bool devicesChanged)
     std::vector<Claimed> next;
     for (const auto& d : wanted)
         if (const auto* session = hub.session (d.input))
-            next.push_back ({ d.input, controller::Claims (session->profile()), ! session->profile().identity.empty() });
+            next.push_back ({ d.input, controller::Claims (session->profile()), ! session->profile().identity.empty(), session->padKeys() });
     {
         const juce::SpinLock::ScopedLockType lock (claimLock);
         claimed.swap (next);
@@ -204,7 +204,8 @@ void ControllerIo::reapLeaving()
     std::erase_if (leaving, [] (Port& port) { return port.outbox->done(); });
 }
 
-bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, int size, const std::array<std::atomic<std::uint64_t>, 2>& linkedCcs) noexcept
+bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, int size, const std::array<std::atomic<std::uint64_t>, 2>& linkedCcs,
+                         controller::PadKeys::Now* pad) noexcept
 {
     if (bytes == nullptr || size < 2)
         return false;
@@ -264,6 +265,11 @@ bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, i
     e.size = (std::uint8_t) size;
     for (int i = 0; i < size; ++i)
         e.bytes[i] = bytes[i];
+    if (const auto kind = bytes[0] & 0xF0; pad != nullptr && claimed[(std::size_t) index].keys != nullptr && size == 3 && (kind == 0x80 || kind == 0x90))
+    {
+        *pad = claimed[(std::size_t) index].keys->message (bytes[0] & 0x0F, bytes[1] & 0x7F, kind == 0x90 ? bytes[2] & 0x7F : 0);
+        e.played = pad->starts != controller::PadKeys::none;
+    }
     queue.push (e);
     return true;
 }
@@ -306,7 +312,7 @@ void ControllerIo::pump (bool learning)
             surface->beginBatch();
             began = true;
         }
-        hub.input (wanted[e.device].input, e.bytes, e.size, *surface);
+        hub.input (wanted[e.device].input, e.bytes, e.size, *surface, e.played);
     }
     if (began)
         surface->endBatch();

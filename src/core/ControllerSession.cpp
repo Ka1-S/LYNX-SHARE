@@ -120,6 +120,30 @@ Session::Session (std::shared_ptr<const Profile> profile, int unitOffset)
         pickups.emplace_back ((std::size_t) std::max (1, b.message.count));
     for (const auto& f : prof->feedback)
         sent.emplace_back ((std::size_t) std::max (1, f.message.count), -1);
+    if (std::any_of (prof->bindings.begin(), prof->bindings.end(), [] (const Binding& b) { return b.action == Action::padNote; }))
+        keys = std::make_shared<PadKeys>();
+}
+
+// Which of the device's notes plays what now: the first line that acts on it, as input() takes it.
+void Session::publishKeys (const Shared& shared)
+{
+    const std::array<int, 3> now { shared.layer, shared.pads, shared.shift ? 1 : 0 };
+    if (keys == nullptr || now == std::exchange (keysFor, now))
+        return;
+    for (int c = 0; c < 16; ++c)
+        for (int n = 0; n < 128; ++n)
+        {
+            auto what = PadKeys::none;
+            for (const auto& b : prof->bindings)
+                if (const auto e = b.message.element (MessageKind::note, c, n);
+                    e >= 0 && (b.layer < 0 || b.layer == shared.layer) && (b.pads < 0 || b.pads == shared.pads) && (! b.shift || shared.shift))
+                {
+                    if (b.action == Action::padNote && b.value < 0)
+                        what = std::clamp (b.key + e, 0, 127);
+                    break;
+                }
+            keys->set (c, n, what);
+        }
 }
 
 int Session::mixerTrack (int strip, const Surface& surface, const Shared& shared) const noexcept
@@ -160,6 +184,7 @@ constexpr int askAgainTicks = 60, askAtMost = 3;
 
 void Session::open (const Surface& surface, const Shared& shared, const Send& send)
 {
+    publishKeys (shared);
     if (! prof->identity.empty())
     {
         answer = Answer::waiting;
@@ -204,6 +229,8 @@ void Session::releaseHeld (Surface& surface, Shared& shared)
     for (const auto& [control, h] : held)
         letGo (h, surface);
     held.clear();
+    if (keys != nullptr)
+        keys->close ([&surface] (int key) { surface.playNote (key, 0.0f, false); });
     shared.shift = false;
 }
 
@@ -265,7 +292,7 @@ void Session::close (const Send& send)
     opened = false;
 }
 
-bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surface, Shared& shared)
+bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surface, Shared& shared, bool played)
 {
     if (bytes == nullptr || size < 2)
         return false;
@@ -302,6 +329,8 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
         if (value == 0)
             return true;
     }
+    if (played)
+        return true; // (it sounds already)
 
     auto known = false;
     for (std::size_t i = 0; i < prof->bindings.size(); ++i)
@@ -454,9 +483,12 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
                     ++shared.page;
                 break;
             case Action::padNote:
-                surface.playNote (std::clamp (b.key + e, 0, 127), (float) value / 127.0f, pressed);
+                // (only when the MIDI thread did not play it: the pads' use changed just before; its release ended above)
                 if (pressed)
+                {
+                    surface.playNote (std::clamp (b.key + e, 0, 127), (float) value / 127.0f, true);
                     held[control] = { std::clamp (b.key + e, 0, 127) };
+                }
                 break;
             case Action::padStep:
                 if (const auto index = b.strip + e; pressed && index >= 0 && index < surface.steps())
@@ -513,6 +545,7 @@ bool Session::input (const std::uint8_t* bytes, std::size_t size, Surface& surfa
         }
         if (! before.sameTargets (shared))
             targetsMoved();
+        publishKeys (shared);
         return true;
     }
     return known; // (a line of another layer: taken, nothing to do)
@@ -706,6 +739,7 @@ bool Session::shownByAnother (const FeedbackLine& f, int element, const Shared& 
 
 void Session::refresh (const Surface& surface, const Shared& shared, const Send& send)
 {
+    publishKeys (shared); // (another device of the group may have changed the layer)
     if (answer == Answer::waiting && asked < askAtMost && ++ticks >= askAgainTicks) // (a device that was still starting)
     {
         ticks = 0;
@@ -967,14 +1001,14 @@ const Shared* Hub::shared (const std::string& group) const noexcept
     return it != groups.end() ? &it->second : nullptr;
 }
 
-bool Hub::input (const std::string& device, const std::uint8_t* bytes, std::size_t size, Surface& surface)
+bool Hub::input (const std::string& device, const std::uint8_t* bytes, std::size_t size, Surface& surface, bool played)
 {
     for (auto& e : entries)
         if (e.input == device)
         {
             auto& shared = groups[e.group];
             const auto before = shared;
-            const auto handled = e.session->input (bytes, size, surface, shared);
+            const auto handled = e.session->input (bytes, size, surface, shared, played);
             if (! before.sameTargets (shared))
                 for (auto& other : entries)
                     if (other.group == e.group)

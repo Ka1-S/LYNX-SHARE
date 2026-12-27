@@ -111,6 +111,30 @@
             check ("the device is asked who it is", std::any_of (sent.begin(), sent.end(), [] (const auto& m) { return m.second == std::vector<std::uint8_t> { 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 }; }));
             check ("its answer is taken", play (apc, { 0xF0, 0x7E, 0x00, 0x06, 0x02, 0x47, 0x4E, 0x00, 0x19, 0x00, 0x01, 0x00, 0x00, 0x00, 0xF7 }));
             tick();
+            {
+                // a pad that plays a note is heard without the window's timer (nothing is pumped between the press and the sound)
+                const auto loudest = [&] (int blocks) {
+                    std::vector<float> l (256), r (256);
+                    float* outs[] = { l.data(), r.data() };
+                    juce::AudioIODeviceCallbackContext context;
+                    auto peak = 0.0f;
+                    for (int k = 0; k < blocks; ++k)
+                    {
+                        e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 256, context);
+                        for (const auto v : l)
+                            peak = juce::jmax (peak, std::abs (v));
+                    }
+                    return peak;
+                };
+                e.injectMidiInput (juce::MidiMessage (0x90, 0, 100), apc);
+                const auto heard = loudest (30);
+                e.injectMidiInput (juce::MidiMessage (0x80, 0, 0), apc);
+                loudest (800);
+                const auto after = loudest (30);
+                check ("a note pad sounds at once and ends with its release", heard > 0.001f && after < 0.0001f, juce::String (heard, 5) + ", then " + juce::String (after, 6));
+                tick();
+                check ("... and the window does not play it again", loudest (30) < 0.0001f);
+            }
             for (const auto& m : std::vector<std::vector<std::uint8_t>> { { 0x90, 98, 127 }, { 0x90, 91, 127 }, { 0x80, 91, 0 }, { 0x80, 98, 0 } })
                 play (apc, m);
             tick();

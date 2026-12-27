@@ -1793,6 +1793,7 @@ private:
     void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& message) override;
     // the input's handling; `deviceName` is the source's name (an injected message: given, or none)
     // `rawPort`: from one of LYNX's raw MIDI ports (issue #474: the external clock follows it too)
+    void playPad (int what, int velocity, const std::string& deviceName, const juce::MidiMessage& from); // (under midiInputLock)
     void handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& message, bool rawPort = false);
     void enableAllMidiInputs();
     void saveAudioDeviceState();

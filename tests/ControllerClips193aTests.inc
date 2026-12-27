@@ -448,3 +448,64 @@ TEST (controller193a_a_device_that_takes_nothing_holds_nothing_up)
     gate->cv.notify_all();
     CHECK (box.done (std::chrono::seconds (20)));
 }
+
+TEST (controller193a_pads_that_play_notes_sound_without_waiting)
+{
+    using namespace c193a;
+    Library lib;
+    CHECK (lib.add (clipProfile, "clips", false));
+    const auto profile = lib.find ("clips");
+    FakeSurface lynx;
+    Shared shared;
+    shared.strips = 4;
+    const Send nothing = [] (const std::uint8_t*, std::size_t) {};
+    Session s (profile, 0);
+    const auto keys = s.padKeys();
+    CHECK (keys != nullptr);
+    s.open (lynx, shared, nothing);
+    const auto press = [&] (int note, int value, bool played = false) {
+        const std::uint8_t m[] { (std::uint8_t) (value > 0 ? 0x90 : 0x80), (std::uint8_t) note, (std::uint8_t) value };
+        s.input (m, 3, lynx, shared, played);
+    };
+
+    // the MIDI thread's side: the note at once, with the pad's own velocity; its release ends that note
+    auto now = keys->message (0, 3, 77);
+    CHECK (now.ends == PadKeys::none && now.starts == 63 && now.velocity == 77);
+    CHECK (keys->message (1, 3, 77).starts == PadKeys::none && keys->message (0, 91, 77).starts == PadKeys::none); // (another channel, a button)
+    // the window's side then plays nothing more, neither at the press nor at the release
+    press (3, 77, true);
+    now = keys->message (0, 3, 0);
+    press (3, 0);
+    CHECK (now.ends == 63 && now.starts == PadKeys::none && lynx.log.empty());
+    // struck twice without a release between: the first note ends
+    keys->message (0, 3, 50);
+    now = keys->message (0, 3, 60);
+    CHECK (now.ends == 63 && now.starts == 63);
+
+    // the pads' use changed while it is held (Shift + 91: Clips): its note still ends, and pads are clips now
+    press (90, 127);
+    press (91, 127);
+    press (90, 0);
+    now = keys->message (0, 3, 0);
+    CHECK (now.ends == 63 && keys->message (0, 3, 70).starts == PadKeys::none);
+    press (90, 127);
+    press (91, 127);
+    press (90, 0);
+    CHECK (keys->message (0, 4, 70).starts == 64);
+    // a pad the MIDI thread did not play (its use changed just before the press) is played by the window, and let go by it
+    lynx.log.clear();
+    press (5, 127);
+    press (5, 0);
+    CHECK (lynx.did ("note on 65 1.000") && lynx.did ("note off 65 0.000") && lynx.log.size() == 2);
+
+    // the device goes with a pad down: its note ends once, and nothing starts any more
+    lynx.log.clear();
+    s.releaseHeld (lynx, shared);
+    CHECK (lynx.log == std::vector<std::string> { "note off 64 0.000" });
+    now = keys->message (0, 4, 0);
+    CHECK (now.ends == PadKeys::none && keys->message (0, 4, 90).starts == PadKeys::none);
+
+    // a profile without such pads has none of this
+    CHECK (Session (Library::builtIn().find ("mackie-control"), 0).padKeys() == nullptr);
+    CHECK (Session (Library::builtIn().find ("akai-apc-key-25-mk2"), 0).padKeys() != nullptr);
+}
