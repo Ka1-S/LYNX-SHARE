@@ -15998,3 +15998,4 @@ countries: pl
 "Save again" = "Zapisz ponownie"
 "Continue without them" = "Kontynuuj bez nich"
 "Waiting for the settings of {0}..." = "Oczekiwanie na ustawienia {0}..."
+"not for this control" = "nie dla tego pokrętła"

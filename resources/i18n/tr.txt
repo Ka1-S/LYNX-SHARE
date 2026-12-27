@@ -15998,3 +15998,4 @@ countries: tr
 "Save again" = "Yeniden kaydet"
 "Continue without them" = "Onlar olmadan devam et"
 "Waiting for the settings of {0}..." = "{0} ayarları bekleniyor..."
+"not for this control" = "bu kontrol için değil"

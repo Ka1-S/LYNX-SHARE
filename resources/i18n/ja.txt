@@ -16002,3 +16002,4 @@ countries: jp
 "Save again" = "もう一度保存"
 "Continue without them" = "そのまま続行"
 "Waiting for the settings of {0}..." = "{0} の設定を待っています..."
+"not for this control" = "このコントロールでは使えません"

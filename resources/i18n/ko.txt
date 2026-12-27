@@ -16002,3 +16002,4 @@ countries: kr
 "Save again" = "다시 저장"
 "Continue without them" = "그대로 계속"
 "Waiting for the settings of {0}..." = "{0}의 설정을 기다리는 중..."
+"not for this control" = "이 컨트롤에서는 사용할 수 없음"

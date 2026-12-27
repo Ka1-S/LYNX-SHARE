@@ -16005,3 +16005,4 @@ countries: id
 "Save again" = "Simpan lagi"
 "Continue without them" = "Lanjutkan tanpa pengaturan itu"
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
+"not for this control" = "tidak untuk kontrol ini"

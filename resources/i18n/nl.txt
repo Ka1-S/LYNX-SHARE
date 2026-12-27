@@ -15999,3 +15999,4 @@ countries: nl be
 "Save again" = "Opnieuw opslaan"
 "Continue without them" = "Doorgaan zonder"
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
+"not for this control" = "niet voor deze regelaar"

@@ -15999,3 +15999,4 @@ countries: ru by kz
 "Save again" = "Сохранить ещё раз"
 "Continue without them" = "Продолжить без них"
 "Waiting for the settings of {0}..." = "Ожидание настроек {0}..."
+"not for this control" = "не для этого регулятора"

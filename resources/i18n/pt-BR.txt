@@ -16172,3 +16172,4 @@ countries: br
 "Save again" = "Salvar de novo"
 "Continue without them" = "Continuar sem elas"
 "Waiting for the settings of {0}..." = "Aguardando as configurações de {0}..."
+"not for this control" = "não para este controle"
