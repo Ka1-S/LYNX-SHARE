@@ -653,7 +653,7 @@ juce::String mainText()
     return tr ("Main: {0}", { name });
 }
 
-int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem)
+int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem, const juce::StringArray& alsoTexts)
 {
     juce::Label* label = nullptr;
     for (auto* child : box.getChildren())
@@ -666,13 +666,23 @@ int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestI
     if (widestItem)
         for (int i = 0; i < box.getNumItems(); ++i)
             textWidth = juce::jmax (textWidth, juce::GlyphArrangement::getStringWidth (font, box.getItemText (i)));
+    for (const auto& t : alsoTexts)
+        textWidth = juce::jmax (textWidth, juce::GlyphArrangement::getStringWidth (font, t));
     const auto around = box.getWidth() - label->getWidth() + label->getBorderSize().getLeftAndRight();
     return juce::jlimit (minWidth, juce::jmax (minWidth, maxWidth), (int) std::ceil (textWidth) + around + 2);
 }
 
 int editorBoxWidth (juce::ComboBox& box)
 {
-    return comboWidthFor (box, 128, 190);
+    // (issue #590: the "Main" entry follows the toolbar snap, so each name it can take counts as well)
+    juce::StringArray mains;
+    for (const auto& option : options())
+    {
+        const auto name = shortName (tr (option.name));
+        mains.add (tr ("Main: {0}", { name }));
+        mains.add (tr ("Snap: {0}", { name }));
+    }
+    return comboWidthFor (box, 128, 190, true, mains);
 }
 
 void fillEditorBox (juce::ComboBox& box)
@@ -791,6 +801,13 @@ SnapBox::~SnapBox()
 {
     if (editor)
         EditorGlobals::get().removeChangeListener (&watch);
+}
+
+void SnapBox::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // (JUCE's box hands every notch it doesn't use to its parent: issue #590 saw the Playlist's tracks scroll)
+    if (isEnabled() && ! isPopupActive() && ! juce::approximatelyEqual (wheel.deltaY, 0.0f))
+        juce::ComboBox::mouseWheelMove (e.getEventRelativeTo (this), wheel);
 }
 
 void SnapBox::refreshMainText()

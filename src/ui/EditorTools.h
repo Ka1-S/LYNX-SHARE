@@ -182,13 +182,14 @@ juce::String mainText(); // "Main: Line": the editors' entry that follows the to
 // snap boxes cut them.
 juce::String shortName (const juce::String& translatedName);
 void fillEditorBox (juce::ComboBox& box);
-// Round 190wt (audit W3: "Principal: Lí...", "Основная: ..."): the editors' snap box width for its current text, at
-// least the 128 px it always had, at most 180
+// Round 190wt (audit W3: "Principal: Lí...", "Основная: ..."): the editors' snap box width, at least the 128 px it always
+// had, at most 190. Issue #590: one width for every option (the widest, the "Main" entry naming each option included), so
+// the tools to its right never move while the wheel or the menu goes through the options
 int editorBoxWidth (juce::ComboBox& box);
-// The width a combo box needs to show `text` (its current text when empty; the widest of its items with `widestItem`)
-// whole, measured with its own label's font and the room its look takes around that label (the arrow, borders); within
-// minWidth..maxWidth. A box not laid out yet gets minWidth (lay it out again once it has bounds).
-int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem = false);
+// The width a combo box needs to show `text` (its current text when empty; the widest of its items with `widestItem`, and of
+// `alsoTexts`) whole, measured with its own label's font and the room its look takes around that label (the arrow,
+// borders); within minWidth..maxWidth. A box not laid out yet gets minWidth (lay it out again once it has bounds).
+int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem = false, const juce::StringArray& alsoTexts = {});
 void fillGlobalBox (juce::ComboBox& box);
 
 // The option an editor combo stands for (resolving "Follow global").
@@ -238,6 +239,9 @@ public:
     ui::Hint hintAt (juce::Point<int>) override;
     // the "Main" entry names the toolbar snap it follows ("Main: Line"); called when that snap changes
     void refreshMainText();
+    // Issue #590: the wheel over the box steps through its options and never reaches the view behind it (the Playlist's
+    // tracks, the Piano roll's keys), also for a notch that is less than a step, at the first or last option, or sideways
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
 private:
     struct Watch final : juce::ChangeListener
