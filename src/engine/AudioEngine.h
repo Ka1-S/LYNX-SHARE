@@ -2482,9 +2482,8 @@ private:
     SnapshotExchange<RackState> rackExchange;
     std::shared_ptr<LiveLevels> publishedLevels; // the last snapshot's live levels (editLevels writes them)
     bool levelsPending = false;                  // editLevels changed the Song since the last publish
-    bool editPublishPending = false; // (from the pull request's first commit, which isn't taken here)
-    // A drag preview kept a sounding clip's voice on its old reading position (core/ClipFollow.h); the first publish
-    // after the button is released puts it at the clip's final place. Kept until that publish really happens.
+    // A drag preview kept a sounding clip's voice on its old reading position (core/ClipFollow.h Match::behind); the first
+    // publish after the button is up puts it at the clip's final place (timerCallback makes one if no edit does).
     bool clipFollowReleasePending = false;
     juce::ChangeBroadcaster levelsChanged;
     std::uint64_t levelEdits = 0;                // (diagnostics / tests)

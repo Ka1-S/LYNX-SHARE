@@ -1117,9 +1117,11 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                 if (const auto f = channelOrigin[c]; f >= 0 && (std::size_t) f < channelNow.size())
                     channelNow[(std::size_t) f] = (int) c;
         }
-        if (! song.playlist.sharesWith (previous->song.playlist))
+        // (the voices a drag left behind: the snapshot after it puts them right, also when the Playlist is the same by then)
+        const auto* behind = previous->clipStep != nullptr && ! previous->clipStep->match.behind.empty() ? &previous->clipStep->match.behind : nullptr;
+        if (behind != nullptr || ! song.playlist.sharesWith (previous->song.playlist))
             if (auto m = clipfollow::match (previous->song.playlist.vec(), song.playlist.vec(), state->channelsMoved ? &channelNow : nullptr,
-                                            factories.keepMovedClips); m.moved || m.held)
+                                            factories.keepMovedClips, behind); m.moved || ! m.behind.empty())
                 step->match = std::move (m);
         if (previous->clipStep != nullptr && previous->clipStep->depth < clipfollow::Step::maxDepth)
         {
