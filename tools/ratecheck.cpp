@@ -37,6 +37,7 @@
 #include "core/MetronomeVoice.h"
 #include "core/NativeEngines.h"
 #include "core/RackRenderer.h"
+#include "core/TimeStretch.h"
 
 namespace fs = std::filesystem;
 using namespace lynx;
@@ -70,7 +71,7 @@ double fade (double t, double from, double to, double ramp = 0.01)
     return 0.5 - 0.5 * std::cos (M_PI * a);
 }
 
-double programme (double t, bool right)
+double programme (double t, bool right, double pitch = 1.0) // pitch: its frequencies times this, its times unchanged
 {
     double v = 0.8 * sincPulse (t - 0.02) + 0.5 * sincPulse (t - 2.2);
     if (const double g = fade (t, 0.1, 0.9); g > 0.0)
@@ -78,15 +79,15 @@ double programme (double t, bool right)
         const double f = right ? 110.3 : 110.0;
         double s = 0.0;
         for (int k = 1; k * f < 12000.0; ++k)
-            s += std::sin (2.0 * M_PI * k * f * t + (right ? 0.3 : 0.0) * k) / k;
+            s += std::sin (2.0 * M_PI * k * f * pitch * t + (right ? 0.3 : 0.0) * k) / k;
         v += 0.2 * g * s;
     }
     if (const double g = fade (t, 1.0, 1.2); g > 0.0)
-        v += 0.5 * g * std::sin (2.0 * M_PI * 1000.0 * t);
+        v += 0.5 * g * std::sin (2.0 * M_PI * 1000.0 * pitch * t);
     if (const double g = fade (t, 1.4, 1.8); g > 0.0)
     {
         const double u = t - 1.4, k = std::log (15000.0 / 40.0) / 0.4;
-        v += 0.35 * g * std::sin (2.0 * M_PI * 40.0 * (std::exp (k * u) - 1.0) / k);
+        v += 0.35 * g * std::sin (2.0 * M_PI * 40.0 * pitch * (std::exp (k * u) - 1.0) / k);
     }
     return v;
 }
@@ -423,7 +424,12 @@ Sound renderMix (const MixCase& m, double rate, bool compare)
         }
         return s;
     };
-    auto rack = RackState::build (m.song, nullptr, rate, provider);
+    RackState::Factories factories;
+    factories.samples = provider;
+    factories.stretchedSamples = [&provider] (const std::string& path, double ratio, StretchMethod method, double semitones, const StretchMap&, const StretchOptions& options) -> std::shared_ptr<const SampleData> {
+        return timeStretch (*provider (path), ratio, method, semitones, options); // (as the app's, without its cache)
+    };
+    auto rack = RackState::build (m.song, nullptr, rate, factories);
     auto renderer = std::make_unique<RackRenderer>();
     renderer->prepare (rate, 2048);
     auto live = std::make_unique<LiveEventQueue>();
@@ -485,20 +491,25 @@ std::vector<MixCase> mixCases()
     add ("audio clip, 352.8 kHz file", [] (MixCase& m) { m.fileRate = 352800.0; });
     add ("audio clip, 384 kHz file", [] (MixCase& m) { m.fileRate = 384000.0; });
     add ("clip fades and pan", [] (MixCase& m) { auto& k = m.song.playlist[0]; k.fadeIn = ppq, k.fadeOut = ppq * 2, k.length = ppq * 5, k.pan = -0.4f; });
+    add ("clip reversed", [] (MixCase& m) { m.song.playlist[0].reversed = true; });
+    add ("clip +3 semitones", [] (MixCase& m) { m.song.playlist[0].pitch = 3.0f; });
     add ("clip reversed, +3 semitones", [] (MixCase& m) { auto& k = m.song.playlist[0]; k.pitch = 3.0f, k.reversed = true; });
     add ("stretch x1.3, resampled", [] (MixCase& m) { m.song.channels[0].sampler.stretchBeats = 7.8f; });
     for (int method = 0; method < stretchMethodCount; ++method)
-        add ("stretch x1.3, keeps pitch, method " + std::to_string (method), [method] (MixCase& m) { auto& p = m.song.channels[0].sampler; p.stretchBeats = 7.8f, p.keepPitch = true, p.stretchMethod = (StretchMethod) method; });
+        add ("stretch x1.3, +5 semitones, method " + std::to_string (method), [method] (MixCase& m) { auto& p = m.song.channels[0].sampler; p.stretchBeats = 7.8f, p.keepPitch = true, p.stretchMethod = (StretchMethod) method, p.stretchPitch = 5.0f; });
     add ("track EQ, three bands", [] (MixCase& m) { m.song.mixer[1].eq.gainDb = { 9.0f, -9.0f, 9.0f }; });
     add ("track EQ, 16 kHz shelf", [] (MixCase& m) { m.song.mixer[1].eq.gainDb = { 0.0f, 12.0f, 12.0f }; m.song.mixer[1].eq.hz = { 40.0f, 12000.0f, 16000.0f }; });
     add ("fader, pan, separation", [] (MixCase& m) { auto& t = m.song.mixer[1]; t.volume = 0.5f, t.pan = 0.3f, t.stereo = 0.5f; });
     add ("send, two paths to Master", [] (MixCase& m) { m.song.mixer[1].sends = { { 2, 0.7f, false } }; });
-    add ("latency compensation: send through the limiter, dry path inverted", [put] (MixCase& m) {
-        m.song.mixer[1].sends = { { 2, 1.0f, false }, { 3, 1.0f, false } };
-        m.song.mixer[1].toMaster = false;
-        put (m.song, 2, EffectKind::pitchShift);
-        m.song.mixer[3].invertPhase = true;
-    });
+    // two paths, one through the Limiter (its look-ahead delays it): added, then subtracted. The first has to sound, the
+    // second to be silent, which it only is when the other path is delayed by exactly the same
+    for (const bool inverted : { false, true })
+        add (std::string ("latency compensation: a path through the Limiter ") + (inverted ? "minus" : "plus") + " a dry one", [put, inverted] (MixCase& m) {
+            m.song.mixer[1].sends = { { 2, 0.25f, false }, { 3, 0.25f, false } };
+            m.song.mixer[1].toMaster = false;
+            put (m.song, 2, EffectKind::limiter);
+            m.song.mixer[3].invertPhase = inverted;
+        });
     add ("volume automation", [] (MixCase& m) {
         Automation a;
         a.target.kind = AutomationTargetKind::mixerVolume;
@@ -692,6 +703,31 @@ int main (int argc, char** argv)
             {
                 std::fprintf (stderr, "%s\n", m.name.c_str());
                 compareAll ("mixer", m.name, m, renderMix, false);
+                // a clip backwards and / or transposed: every rate against the exact result (the signal computed that way)
+                if (m.name.rfind ("clip reversed", 0) == 0 || m.name.rfind ("clip +3", 0) == 0)
+                {
+                    const auto asked = rates;
+                    rates = { 1.0, 1.0, 44100.0, 48000.0, 96000.0, 192000.0, 352800.0, 384000.0 };
+                    compareAll ("mixer, against the exact result", m.name, m, [] (const MixCase& c, double rate, bool compare) {
+                        if (rate > 1.0)
+                            return renderMix (c, rate, compare);
+                        const auto& clip = c.song.playlist[0];
+                        Sound ideal;
+                        ideal.made = true;
+                        const auto n = (std::size_t) (seconds * common);
+                        for (std::size_t i = 0; i < n; ++i)
+                        {
+                            const auto t = clip.reversed ? seconds - (double) (i + 1) / common : (double) i / common;
+                            ideal.l.push_back ((float) programme (t, false, std::exp2 (clip.pitch / 12.0)));
+                            ideal.r.push_back ((float) programme (t, true, std::exp2 (clip.pitch / 12.0)));
+                        }
+                        return ideal;
+                    }, false);
+                    rates = asked;
+                }
+                // the stretcher works at the FILE's rate: the same sound from files at each rate, played at 96 kHz
+                if (m.name.rfind ("stretch", 0) == 0)
+                    compareAll ("mixer, by the file's rate", m.name, m, [] (MixCase c, double rate, bool compare) { c.fileRate = rate; return renderMix (c, 96000.0, compare); }, false);
             }
         return 0;
     }
