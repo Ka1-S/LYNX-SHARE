@@ -15,9 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: before-e5a3564d76, run: 52015600078 }
-          - { name: head-7024f9f741, run: 52076183202 }
-          - { name: main-03aabe0b1f, run: 52057291546 }
+          - { name: without-f32111e60a, run: 51965738561 }
+          - { name: without-ccdc3f0b40, run: 51929040236 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v8
@@ -33,7 +32,7 @@ jobs:
           gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
           7z x -y -oprev prev-zip/*.zip > /dev/null
           pwsh -NoProfile -File scripts/ci-windows-gui.ps1 -Part windows -Exe bin/LYNX.exe -Base "$(find prev -name LYNX.exe | head -n 1)" -Scale 150 -Out gui || true
-          grep -c '^- FAIL instrument' gui/window-gate-150.md; [ -s gui/head-150-1.tsv ]
+          grep -c '^- FAIL instrument' gui/window-gate-150.md || true; [ -s gui/head-150-1.tsv ]
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
