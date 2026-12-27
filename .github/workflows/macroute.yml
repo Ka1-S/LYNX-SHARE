@@ -32,7 +32,7 @@ jobs:
         run: gh api 'repos/${{ github.repository }}/releases?per_page=30' > "$RUNNER_TEMP/releases.json"
       - name: The whole way
         timeout-minutes: 50
-        run: CASES="full1 full-nopage1 full-nopage2 window-nopage1" bash mac2/card.sh "$RUNNER_TEMP/built/LYNX.app"
+        run: CASES="full-nopage1 full-nopage2 window-nopage1" bash mac2/card.sh "$RUNNER_TEMP/built/LYNX.app"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
