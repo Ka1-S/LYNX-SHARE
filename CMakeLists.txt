@@ -838,6 +838,7 @@ if(LYNX_BUILD_APP)
         src/ui/EditorCloseStorm.cpp
         src/ui/PluginWindow.cpp
         src/ui/CloseRescue.cpp
+        src/ui/PluginLoadingWindow.cpp
         src/ui/PluginPresetMenu.cpp
         src/ui/GeneratorPresetMenu.cpp
         src/ui/ProjectLoading.cpp

@@ -31,6 +31,7 @@
 #include "engine/JsfxFormat.h"
 #include "engine/Vst3NoteTuning.h"
 #include "engine/OwnActivity.h" // (round 191p)
+#include "engine/PluginLoads.h"
 #include "engine/PluginSandbox.h"
 #include "engine/TimedParameters.h"
 #include "engine/FlStudio.h"
@@ -4731,6 +4732,98 @@ private:
 };
 } // namespace
 
+// the block size the plugin is told (FL's wrapper, REA rounds 134/139): with fixed size buffers it is only ever
+// called with that block, so it is prepared for it — unless "Use maximum buffer size from host" is on
+int PluginHost::preparedBlockOf (const PluginRef& ref)
+{
+    return ref.fixedBuffers && ! ref.hostMaxBuffer ? fixedPluginBlock (ref.maxSizeBuffers) : maxBlockSize;
+}
+
+PluginHost::WhereItRuns PluginHost::whereItRuns (const PluginRef& ref, const juce::PluginDescription& description)
+{
+    // a 32-bit plugin always runs in the 32-bit bridge (round 176a; FL bridges them the same way, whatever "Make bridged" says)
+    // round 190wx (C11): a crash-prone plugin runs in a separate process too (LYNX extra, on by default); when that
+    // process can't start, it loads here as before. (Each of these reads a settings file: once per creation, round 190zo.)
+    WhereItRuns w;
+    w.bits32 = isPlugin32Bit (description);
+    const auto sandboxMode = pluginSandboxMode();
+    const auto alwaysSeparate = pluginAlwaysSeparate (description.name);
+    const auto separateByDefault = pluginSeparateByDefault (description.name);
+    w.crashProne = ! w.bits32 && sandboxMode == SandboxMode::inProcess && ! ref.separateProcess && ! alwaysSeparate && separateByDefault;
+    w.separate = w.bits32 || sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || w.crashProne;
+    // Round 190jg: with the option's per-vendor / all-together modes the plugin joins its group's process; one the user
+    // separated by itself ("Make bridged", "Always run in a separate process") keeps a process of its own.
+    // Round 190zo (audit 190zl finding 3): a crash-prone plugin's instances share ONE process per plugin type (Bitwig's
+    // "By plug-in"), still apart from LYNX and from every other plugin: 8 x ValhallaVintageVerb were 9 processes and
+    // 13.6 MB per instance (FL in its own process: 3.9). A crash there silences that plugin's instances together (the
+    // prompt names them); another plugin type is never taken along.
+    if (w.separate && ! ref.separateProcess && ! alwaysSeparate)
+        w.group = sandboxGroupFor (description, w.crashProne ? SandboxMode::perPluginType : sandboxMode);
+    return w;
+}
+
+// the session's plugin list (round 159: an opt-in crash report names the third-party plugins that were loaded)
+void PluginHost::notePluginRuns (const juce::PluginDescription& d, const WhereItRuns& where)
+{
+    crashguard::notePlugin ((d.name + "|" + d.manufacturerName + "|" + d.pluginFormatName + "|" + d.version
+                             + (where.bits32 ? "|32-bit bridge" : where.separate ? "|separate process" : "")).toStdString());
+}
+
+std::shared_ptr<PluginLoad> PluginHost::loadAside (const PluginRef& ref, double sampleRate)
+{
+    if (ref.id.empty() || pluginHeld (ref.id) || playedElsewhere (ref) || onInstantiate != nullptr) // (the last: a project opens)
+        return nullptr;
+    const auto key = preloadKey (ref, sampleRate);
+    if (hereInstead.count (key) > 0)
+        return nullptr;
+    {
+        const std::scoped_lock lock (preloadLock);
+        if (preloaded.count (key) > 0) // (one is ready: it is handed out)
+            return nullptr;
+    }
+    const auto description = buildFor (ref);
+    if (description == nullptr)
+        return nullptr;
+    const auto where = whereItRuns (ref, *description);
+    if (! where.separate)
+        return nullptr;
+    notePluginRuns (*description, where);
+    auto load = std::make_shared<PluginLoad>();
+    load->name = lynx::utf8text::toJuce (ref.name);
+    loadSandboxedPluginAside (load, *description, sampleRate, preparedBlockOf (ref), ref.state, where.group, where.crashProne,
+                              [dpi = ref.dpiAware, dims = ref.scaleEditorDimensions] (juce::AudioPluginInstance& p) { setSandboxedEditorScaling (p, dpi, dims); });
+    return load;
+}
+
+std::shared_ptr<Instrument> PluginHost::loadInstrumentAside (const PluginRef& ref, double sampleRate)
+{
+    if (auto load = loadAside (ref, sampleRate))
+        return std::make_shared<LoadingInstrument> (std::move (load));
+    return nullptr;
+}
+
+std::shared_ptr<Effect> PluginHost::loadEffectAside (const PluginRef& ref, double sampleRate)
+{
+    if (auto load = loadAside (ref, sampleRate))
+        return std::make_shared<LoadingEffect> (std::move (load));
+    return nullptr;
+}
+
+void PluginHost::takeLoaded (const PluginRef& ref, double sampleRate, PluginLoad& load)
+{
+    if (load.hereInstead)
+    {
+        hereInstead.insert (preloadKey (ref, sampleRate));
+        return;
+    }
+    Preloaded p;
+    p.instance = std::move (load.instance);
+    if (p.instance == nullptr)
+        p.error = lynx::utf8text::toJuce (ref.name) + ": " + load.error;
+    const std::scoped_lock lock (preloadLock);
+    preloaded[preloadKey (ref, sampleRate)].push_back (std::move (p));
+}
+
 std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const PluginRef& ref, double sampleRate, juce::String* error)
 {
     // round 190ap: switched off ("Open without third-party plugins"): before anything of the plugin is looked up,
@@ -4771,34 +4864,17 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
 
     loadedAny.store (true); // (even a failed load may leave the module mapped)
     juce::String message;
-    // the block size the plugin is told (FL's wrapper, REA rounds 134/139): with fixed size buffers it is only ever
-    // called with that block, so it is prepared for it — unless "Use maximum buffer size from host" is on
-    const auto preparedBlock = ref.fixedBuffers && ! ref.hostMaxBuffer ? fixedPluginBlock (ref.maxSizeBuffers) : maxBlockSize;
-    const auto bits32 = isPlugin32Bit (*description);
-    // a 32-bit plugin always runs in the 32-bit bridge (round 176a; FL bridges them the same way, whatever "Make bridged" says)
-    // round 190wx (C11): a crash-prone plugin runs in a separate process too (LYNX extra, on by default); when that
-    // process can't start, it loads here as before. (Each of these reads a settings file: once per creation, round 190zo.)
-    const auto sandboxMode = pluginSandboxMode();
-    const auto alwaysSeparate = pluginAlwaysSeparate (description->name);
-    const auto separateByDefault = pluginSeparateByDefault (description->name);
-    const auto crashProne = ! bits32 && sandboxMode == SandboxMode::inProcess && ! ref.separateProcess && ! alwaysSeparate && separateByDefault;
-    // the session's plugin list (round 159: an opt-in crash report names the third-party plugins that were loaded)
-    crashguard::notePlugin ((description->name + "|" + description->manufacturerName + "|" + description->pluginFormatName + "|" + description->version
-                             + (bits32 ? "|32-bit bridge" : (sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || separateByDefault ? "|separate process" : "")))
-                                .toStdString());
-    if (bits32 || sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || crashProne)
+    const auto preparedBlock = preparedBlockOf (ref);
+    const auto where = whereItRuns (ref, *description);
+    notePluginRuns (*description, where);
+    const auto crashProne = where.crashProne;
+    // round 192a2: a load of its own found out already that its process can't run it (takeLoaded)
+    const auto triedThere = isUiThread() && hereInstead.erase (preloadKey (ref, sampleRate)) > 0;
+    if (where.separate && ! triedThere)
     {
         // separate process (for every plugin, or this one only — FL's "Make bridged"): the child prepares the plugin and applies the state.
-        // Round 190jg: with the option's per-vendor / all-together modes the plugin joins its group's process; one the user
-        // separated by itself ("Make bridged", "Always run in a separate process") keeps a process of its own.
-        // Round 190zo (audit 190zl finding 3): a crash-prone plugin's instances share ONE process per plugin type (Bitwig's
-        // "By plug-in"), still apart from LYNX and from every other plugin: 8 x ValhallaVintageVerb were 9 processes and
-        // 13.6 MB per instance (FL in its own process: 3.9). A crash there silences that plugin's instances together (the
-        // prompt names them); another plugin type is never taken along.
-        const auto own = ref.separateProcess || alwaysSeparate;
-        const auto group = own ? juce::String() : sandboxGroupFor (*description, crashProne ? SandboxMode::perPluginType : sandboxMode);
         auto failure = SandboxFailure::none;
-        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure, isUiThread() && cancelOffered))
+        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, where.group, &failure, isUiThread() && cancelOffered))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
             return remote;

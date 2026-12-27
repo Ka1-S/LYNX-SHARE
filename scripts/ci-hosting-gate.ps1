@@ -60,6 +60,9 @@ $cases = @(
     # LYNX is stopped for 15 s; one log per process. Then a report: the blocks dropped with the old wait and with the deadline
     @{ Name = 'busy-pc'; Args = @('--busyhost192atest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap')); Env = @{ LYNX_SANDBOX_LOG = (Join-Path $Out 'busy-pc.log') } }
     @{ Name = 'live-waits'; Args = @('--busyhost192atest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'deadline') }
+    # round 192a2 (issue #556): a plugin loads in its process while LYNX goes on: the window's thread is not held, saving, undo,
+    # another project and closing LYNX meanwhile, the other channels sample for sample
+    @{ Name = 'load-aside'; Args = @('--loadaside192atest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap')); Env = @{ LYNX_SANDBOX_LOG = (Join-Path $Out 'load-aside.log') } }
     # the connection to a plugin's process: LYNX or the process stopped for a while, a connection that breaks
     @{ Name = 'connection'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'Q') }
     # round 191d (NOTES-SWEEP C12, QUALITY-SCORECARD gap: issue #450's class): a VST2 with 8 programs, each program set

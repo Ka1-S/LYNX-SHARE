@@ -8,6 +8,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <mutex>
 #include <string_view>
@@ -28,6 +29,7 @@
 #include "core/PluginScanPolicy.h"
 #include "engine/JsfxFormat.h"
 #include "engine/PluginHost.h"
+#include "engine/PluginLoads.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
@@ -676,7 +678,7 @@ public:
         // round 192a: JUCE's kill message is only looked at by the child's message thread; this one starts the child's own
         // watch over its end (engine/SandboxWorker.cpp EndGuard). Not to a process that ended: Windows would wait for it.
         if (launched && ! (dead && crashedDeath && ! cutOff))
-            sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", false, nullptr)));
+            sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", false, nullptr).setProperty ("unwanted", ! everMade.load(), nullptr)));
         killWorkerProcess();
         reapLater (std::move (held));
     }
@@ -697,6 +699,7 @@ public:
     const juce::String group;
     const bool bits32;
     std::atomic<int> pid { 0 };
+    std::atomic<bool> everMade { false }; // (round 192a2: a plugin was finished in it)
 
     int nextSlot() noexcept { return slots++; }
     int pluginCount() const
@@ -844,9 +847,10 @@ public:
     // `inLine` (round 192a, with `working`; the seconds waited, the plugin it waits for, whether its turn has come): called
     // from the first time it is seen to stand in line. False = it is not wanted any more: whatever the process does with it is
     // ignored, and nothing is held against the process for it.
+    // `giveUp` (round 192a2, with `working`): turns true when the answer is not wanted any more, whatever the process is doing.
     using InLine = std::function<bool (double, const juce::String&, bool)>;
     Answer ask (juce::ValueTree message, int slot, hostrequests::Kind kind, int timeoutMs, const std::function<void (double)>& whileWaiting = {},
-                const std::function<bool (int)>& working = {}, const InLine& inLine = {})
+                const std::function<bool (int)>& working = {}, const InLine& inLine = {}, const std::atomic<bool>* giveUp = nullptr)
     {
         if (dead)
             return {};
@@ -891,6 +895,13 @@ public:
                 if (sofar >= timeoutMs)
                     break;
                 continue;
+            }
+            if (giveUp != nullptr && giveUp->load())
+            {
+                const std::scoped_lock l (requestsLock);
+                waiters.erase (seq);
+                book.cancel (seq);
+                return { {}, false, own >= 0.0, true };
             }
             auto stuckInLine = false;
             auto busySlot = -1;
@@ -2340,7 +2351,8 @@ std::uint64_t currentStatePass() noexcept { return statePass; }
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
-                                                                  const juce::String& group, SandboxFailure* failure, bool canCancel)
+                                                                  const juce::String& group, SandboxFailure* failure, bool canCancel,
+                                                                  const std::atomic<bool>* giveUp)
 {
     trace ("parent: session");
     const auto failWith = [failure] (SandboxFailure why) {
@@ -2435,7 +2447,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         reportActivity (watch, beat, *block, elapsedMs);
         return ! watch.expired (elapsedMs);
     };
-    const auto answer = process->ask (open, session->slotIndex(), hostrequests::Kind::open, scanpolicy::baseTimeoutMs, whileWaiting, working, inLine);
+    const auto answer = process->ask (open, session->slotIndex(), hostrequests::Kind::open, scanpolicy::baseTimeoutMs, whileWaiting, working, inLine, giveUp);
     const auto info = answer.message;
     session->childAttached();
     if (answer.cancelled) // (the session's end tells the process: the plugin is not made there, or closed once it is)
@@ -2451,7 +2463,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         trace ("parent: the group's process is gone, a new one");
         process = nullptr;
         retireSession (std::move (session));
-        return createSandboxedPlugin (description, sampleRate, blockSize, stateBase64, error, group, failure, canCancel);
+        return createSandboxedPlugin (description, sampleRate, blockSize, stateBase64, error, group, failure, canCancel, giveUp);
     }
     if (info.isValid())
         process->watchChild ((int) info["pid"]);
@@ -2478,6 +2490,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         return failWith (SandboxFailure::died);
     }
     session->setLastState (lynx::utf8text::toJuce (stateBase64)); // (round 192a: kept when the plugin gives none back)
+    process->everMade = true;
     auto remote = std::make_unique<RemotePlugin> (std::move (session), description, info, bridged32);
     // round 192a: the stand-in knows the rate the plugin was opened at. It said 0 Hz until an export changed the rate: the plugin
     // then stayed at the export's rate and played out of tune, and a late block was waited for up to 500 ms, not a block and a half
@@ -2485,6 +2498,71 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     remote->openedAt (sampleRate);
     trace ("parent: proxy ready");
     return remote;
+}
+
+// --- round 192a2: plugins that load while LYNX goes on ---
+namespace
+{
+// At most three at a time (an undo can bring twenty back), in the order they were asked for
+struct LoadsAside
+{
+    static constexpr int atOnce = 3;
+    std::mutex lock;
+    std::deque<std::function<void()>> waiting;
+    int running = 0;
+};
+LoadsAside& loadsAside()
+{
+    static auto* l = new LoadsAside(); // (never destroyed, as retirements())
+    return *l;
+}
+} // namespace
+
+void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::PluginDescription& description, double sampleRate, int blockSize,
+                               std::string stateBase64, const juce::String& group, bool mayLoadHere,
+                               std::function<void (juce::AudioPluginInstance&)> ready)
+{
+    auto work = [load, description, sampleRate, blockSize, state = std::move (stateBase64), group, mayLoadHere, ready = std::move (ready)] {
+        if (load->cancelled)
+            return;
+        auto failure = SandboxFailure::none;
+        auto instance = createSandboxedPlugin (description, sampleRate, blockSize, state, load->error, group, &failure, false, &load->cancelled);
+        if (instance != nullptr && ready)
+            ready (*instance);
+        if (load->cancelled) // (its session ends on a thread of its own)
+            return;
+        // (as PluginHost::createInstance: never after a crash or a hang, which LYNX would repeat in its own process)
+        load->hereInstead = instance == nullptr && mayLoadHere && failure != SandboxFailure::died;
+        load->instance = std::move (instance);
+        load->done = true;
+    };
+    auto& q = loadsAside();
+    {
+        const std::scoped_lock l (q.lock);
+        q.waiting.push_back (std::move (work));
+        if (q.running >= LoadsAside::atOnce)
+            return;
+        ++q.running;
+    }
+    const auto run = [&q] {
+        for (;;)
+        {
+            std::function<void()> next;
+            {
+                const std::scoped_lock l (q.lock);
+                if (q.waiting.empty())
+                {
+                    --q.running;
+                    return;
+                }
+                next = std::move (q.waiting.front());
+                q.waiting.pop_front();
+            }
+            next();
+        }
+    };
+    if (! runAside (run))
+        run(); // (no thread to be had: here, as before)
 }
 
 int sandboxProcessCount()
@@ -2712,10 +2790,43 @@ void endProcessForTest (int pid)
 
 int ownProcessIdForTest() { return OwnChild::ownPid(); }
 
+int runningChildrenForTest()
+{
+    const auto us = OwnChild::look (OwnChild::ownPid());
+    if (! us)
+        return -1;
+    int n = 0;
+    const auto count = [&us, &n] (int pid) {
+        if (const auto seen = OwnChild::look (pid); seen && hostend::isChildOf (*seen, *us))
+            ++n;
+    };
+   #if JUCE_WINDOWS
+    const auto snapshot = CreateToolhelp32Snapshot (TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return -1;
+    PROCESSENTRY32W entry {};
+    entry.dwSize = sizeof (entry);
+    for (auto more = Process32FirstW (snapshot, &entry); more; more = Process32NextW (snapshot, &entry))
+        if ((int) entry.th32ParentProcessID == us->pid)
+            count ((int) entry.th32ProcessID);
+    CloseHandle (snapshot);
+   #elif JUCE_MAC
+    std::vector<pid_t> pids ((std::size_t) std::max (0, proc_listallpids (nullptr, 0)) + 64);
+    pids.resize ((std::size_t) std::max (0, proc_listallpids (pids.data(), (int) (pids.size() * sizeof (pid_t)))));
+    for (const auto pid : pids)
+        count ((int) pid);
+   #else
+    for (const auto& entry : juce::File ("/proc").findChildFiles (juce::File::findDirectories, false))
+        if (entry.getFileName().containsOnly ("0123456789"))
+            count (entry.getFileName().getIntValue());
+   #endif
+    return n;
+}
+
 #else // other platforms: not yet
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription&, double, int, const std::string&, juce::String& error,
-                                                                  const juce::String&, SandboxFailure* failure, bool)
+                                                                  const juce::String&, SandboxFailure* failure, bool, const std::atomic<bool>*)
 {
     error = juce::String::fromUTF8 ("out-of-process plugins: Windows, macOS and Linux only");
     if (failure != nullptr)
@@ -2723,6 +2834,12 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     return nullptr;
 }
 
+void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::PluginDescription&, double, int, std::string, const juce::String&, bool here,
+                               std::function<void (juce::AudioPluginInstance&)>)
+{
+    load->hereInstead = here;
+    load->done = true;
+}
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance&) { return false; }
 bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance&) { return false; }
@@ -2746,6 +2863,7 @@ int sandboxedPluginProcessId (const juce::AudioPluginInstance&) { return 0; }
 bool processRunsForTest (int) { return false; }
 void endProcessForTest (int) {}
 int ownProcessIdForTest() { return 0; }
+int runningChildrenForTest() { return 0; }
 bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance&) { return {}; }
 std::atomic<int>& sandboxLiveWaitMs() noexcept

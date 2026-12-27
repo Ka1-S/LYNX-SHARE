@@ -21,6 +21,7 @@
 #include "engine/AudioEngine.h"
 #include "ui/TimerWhileShowing.h"
 #include "ui/FrameTicker.h"
+#include "ui/HintBar.h"
 #include "ui/SlotCopyDrag.h"
 #include "ui/ValueControl.h"
 #include "ui/Icons.h" // round 190vt (the title bar's +)
@@ -152,6 +153,7 @@ class EffectsPanel;
 
 class MixerStrips final : public juce::Component,
                           public ui::HintSource,
+                          public ui::QuickTipSource,
                           public juce::DragAndDropTarget,
                           public slotdrag::Target,
                           private juce::ChangeListener
@@ -173,6 +175,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     ui::Hint hintAt (juce::Point<int> position) override;
+    juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const override; // (round 192a2)
 
     void updateSize();
     void setVisibleHeight (int height);
@@ -608,6 +611,7 @@ private:
     juce::Rectangle<int> insertsArea (int track) const;
     int insertsFirst (int track) const;
     int insertsItemAt (int track, juce::Point<int> p) const;
+    juce::String loadingInsertAt (int track, juce::Point<int> p) const;
     void paintStripInserts (juce::Graphics& g, int track);
     void paintFlInsertList (juce::Graphics& g, int track); // FL's Extra large list (round 190jd)
     bool insertsMouseDown (const juce::MouseEvent& e, int track);
@@ -745,6 +749,7 @@ private:
 //    (frequency, width)
 class EffectsPanel final : public juce::Component,
                            public ui::HintSource,
+                           public ui::QuickTipSource,
                            public demo::CellSource,
                            public juce::DragAndDropTarget,
                            public juce::FileDragAndDropTarget,
@@ -873,6 +878,7 @@ public:
     void mouseMove (const juce::MouseEvent& e) override;
     void mouseExit (const juce::MouseEvent& e) override;
     ui::Hint hintAt (juce::Point<int> position) override;
+    juce::String quickTipAt (juce::Point<int> p, juce::Rectangle<int>& target) const override; // (round 192a2: a slot that loads)
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
@@ -981,6 +987,7 @@ public:
     void toggleAllWindows(); // (round 190tm: also the strip's "Enable effect slots / view editors" icon, right-click)
 private:
     int slotAt (juce::Point<int> p) const;
+    juce::String loadingNameAt (juce::Point<int> p) const; // (round 192a2)
     int dragSlot = -1, dropSlot = -1; // dragging a slot (an effect index) to another slot (a row)
     // the rows of FL's slot places (round 170b): the row an effect shows in, the effect in a row (-1 = empty)
     int rowOf (int index) const;

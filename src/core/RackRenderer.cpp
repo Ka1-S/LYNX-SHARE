@@ -360,7 +360,9 @@ std::shared_ptr<Instrument> buildInstrument (const ChannelDef& channel, double s
     {
         std::shared_ptr<Instrument> instrument;
 
-        if (factories.pluginInstruments && ! channel.plugin.id.empty())
+        if (factories.loadingInstruments && ! channel.plugin.id.empty())
+            instrument = factories.loadingInstruments (channel.plugin, sampleRate);
+        if (instrument == nullptr && factories.pluginInstruments && ! channel.plugin.id.empty())
             instrument = factories.pluginInstruments (channel.plugin, sampleRate);
         if (instrument != nullptr)
             instrument->configure (channel, bpm); // (its outputs' routes, wrapper Processing › Connections, round 188d)
@@ -505,7 +507,9 @@ std::shared_ptr<Effect> buildEffect (const EffectSlot& slot, double sampleRate, 
 
     if (kind == EffectKind::plugin)
     {
-        if (factories.pluginEffects && ! slot.plugin.id.empty())
+        if (factories.loadingEffects && ! slot.plugin.id.empty())
+            effect = factories.loadingEffects (slot.plugin, sampleRate);
+        if (effect == nullptr && factories.pluginEffects && ! slot.plugin.id.empty())
             effect = factories.pluginEffects (slot.plugin, sampleRate);
 
         if (effect == nullptr)
@@ -572,8 +576,10 @@ bool rebuildsInside (const RackState::Factories& factories, const PatcherDoc& do
 }
 
 // What a Patcher builds its nodes with: the same builders as the rack's channels and slots
-patcher::Factories patcherFactories (double sampleRate, double bpm, const RackState::Factories& factories)
+patcher::Factories patcherFactories (double sampleRate, double bpm, RackState::Factories factories)
 {
+    factories.loadingInstruments = nullptr; // (round 192a2: a Patcher is built with its plugins)
+    factories.loadingEffects = nullptr;
     patcher::Factories f;
     f.effect = [sampleRate, bpm, factories] (const EffectSlot& slot) -> std::shared_ptr<Effect> {
         if (slot.kind == EffectKind::patcher)

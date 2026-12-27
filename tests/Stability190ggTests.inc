@@ -279,8 +279,28 @@ TEST (stability190gg_always_separate_offered_after_a_crash)
     // the creation path uses the list (Reload of a down plugin starts it in its own process)
     // (round 190wx: + the crash-prone plugins, a LYNX extra on by default)
     // (round 190zo: each settings file read once per creation: sandboxMode / alwaysSeparate are those reads)
-    CHECK (host.find ("const auto alwaysSeparate = pluginAlwaysSeparate (description->name);") != std::string::npos);
-    CHECK (host.find ("if (bits32 || sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || crashProne)") != std::string::npos);
+    // (round 192a: decided in one place, whereItRuns, for both ways a plugin is made)
+    const auto part = [&host] (const char* from, const char* to) {
+        const auto a = host.find (from);
+        const auto b = a == std::string::npos ? a : host.find (to, a);
+        return b == std::string::npos ? std::string() : host.substr (a, b - a);
+    };
+    const auto decision = part ("PluginHost::WhereItRuns PluginHost::whereItRuns (", "\n}\n");
+    CHECK (decision.find ("const auto alwaysSeparate = pluginAlwaysSeparate (description.name);") != std::string::npos);
+    CHECK (decision.find ("w.separate = w.bits32 || sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || w.crashProne;") != std::string::npos);
+    const auto reads = host.find ("pluginAlwaysSeparate (");
+    CHECK (reads != std::string::npos && host.find ("pluginAlwaysSeparate (", reads + 1) == std::string::npos); // (nobody else decides)
+    // waiting for the plugin: asked before it is made, in its own process or here
+    const auto waits = part ("std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const PluginRef& ref, double sampleRate, juce::String* error)", "\n}\n");
+    const auto asked = waits.find ("const auto where = whereItRuns (ref, *description);");
+    const auto taken = waits.find ("if (where.separate && ! triedThere)");
+    const auto apart = waits.find ("createSandboxedPlugin (*description");
+    CHECK (asked != std::string::npos && taken != std::string::npos && apart != std::string::npos && asked < taken && taken < apart);
+    // loading beside LYNX's window: only a plugin of a separate process, the others are left to the way above
+    const auto beside = part ("std::shared_ptr<PluginLoad> PluginHost::loadAside (", "\n}\n");
+    const auto askedToo = beside.find ("const auto where = whereItRuns (ref, *description);\n    if (! where.separate)\n        return nullptr;");
+    const auto apartToo = beside.find ("loadSandboxedPluginAside (load, *description");
+    CHECK (askedToo != std::string::npos && apartToo != std::string::npos && askedToo < apartToo);
     // the Plugin manager's column: a tick per plugin, not for 32-bit ones (always in the bridge)
     const auto manager = readFile ("src/ui/PluginManager.cpp");
     CHECK (manager.find ("header.addColumn (tr (\"Separate process\"), separateColumn") != std::string::npos);

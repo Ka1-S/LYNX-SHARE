@@ -117,6 +117,7 @@
 #include "core/SamplePrecompute.h"
 #include "engine/PreviewPlayer.h"
 #include "engine/RenderStream.h"
+#include "engine/PluginLoads.h"
 #include "engine/PluginSandbox.h"
 #include "core/PluginPresets.h"
 #include "flp/Flp.h"
@@ -872,6 +873,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
     vfx::script::setRealtime (openAudioDevice);
     liveDevice = openAudioDevice; // (round 190qh)
     deferStretches = openAudioDevice; // (round 190un: an export renders its stretches in place)
+    loadPluginsAside = openAudioDevice; // (round 192a2)
     const auto mark = [] (const char* step) { if (startupMark != nullptr) startupMark (step); };
     mark ("  engine: workers + default song");
     if (juce::JUCEApplicationBase::getInstance() != nullptr) // issue #36: retired racks are freed from their own message
@@ -1751,11 +1753,9 @@ void AudioEngine::resetToInitialValues() noexcept
         for (const auto& v : plugins)
         {
             if (v.target.kind == AutomationTargetKind::channelParam)
-                if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument (v.target.index).get()))
-                    p->setParameterFromUi (v.target.param, v.value);
+                setHostedParameter ({ v.target.index, -1, -1 }, v.target.param, v.value);
             if (v.target.kind == AutomationTargetKind::effectParam)
-                if (auto* p = dynamic_cast<PluginEffect*> (getEffect (v.target.index, v.target.slot).get()))
-                    p->setParameterFromUi (v.target.param, v.value);
+                setHostedParameter ({ -1, v.target.index, v.target.slot }, v.target.param, v.value);
         }
     }
     catch (...)
@@ -7667,6 +7667,19 @@ void AudioEngine::publishSong()
             duringPluginCreation();
         return plugins.makeEffect (ref, sr);
     };
+    // Round 192a2: a plugin added, replaced, duplicated, reloaded or brought back by an undo step loads in its process while LYNX
+    // goes on (takeLoadedPlugins). Every other build waits for its plugins as before: a project that opens, an export, a live
+    // session (its host tells the others what it plays), Remote Control (it reads the plugin back at once)
+    if (loadPluginsAside && (takeBackEdit || reloadsPlugins) && ! sessionHistory && ! anotherProject)
+    {
+        const auto keep = [this] (auto unit) {
+            if (const auto* loading = lynx::loadingUnit (unit.get()))
+                loads.push_back (loading->load);
+            return unit;
+        };
+        factories.loadingInstruments = [this, keep] (const PluginRef& ref, double sr) { return keep (plugins.loadInstrumentAside (ref, sr)); };
+        factories.loadingEffects = [this, keep] (const PluginRef& ref, double sr) { return keep (plugins.loadEffectAside (ref, sr)); };
+    }
     factories.freshInstances = std::exchange (remoteFreshInstances, {});
     factories.liveInstrument = liveInstrumentSource; // (round 190jb: an export engine renders with the live plugins)
     factories.liveEffect = liveEffectSource;
@@ -7886,6 +7899,7 @@ void AudioEngine::publishSong()
     // follows, Link and played notes count it, as they count the output buffer)
     masterPdcSamples.store (state->pdc.total, std::memory_order_relaxed);
     lastPublishedShape.shifterStock = state->shifterStock; // (round 190gn: the next build keeps the rack's shifter stock)
+    giveUpLoadsWithoutSlot(); // (round 192a2)
 
     const auto mark = [&] (const char* what) {
         if (traceEdits)
@@ -8251,6 +8265,11 @@ float AudioEngine::currentTargetValue (const AutomationTarget& t) const
 
     if (midiValue >= 0.0f)
         return midiValue;
+    if (plugin == nullptr) // (round 192a2: one that still loads: where it was moved to meanwhile)
+        if (const auto* loading = t.kind == AutomationTargetKind::channelParam ? lynx::loadingUnit (getChannelInstrument (t.index).get())
+                                                                                : lynx::loadingUnit (getEffect (t.index, t.slot).get()))
+            if (const auto moved = loading->changedTo (t.param); moved >= 0.0f)
+                return moved;
     if (plugin != nullptr && t.param >= 0 && t.param < plugin->getParameters().size())
         return plugin->getParameters()[t.param]->getValue();
     return base;
@@ -8974,8 +8993,7 @@ void AudioEngine::applyTargetValues (const std::vector<std::pair<AutomationTarge
     {
         if (target.kind == AutomationTargetKind::channelParam)
         {
-            if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument (target.index).get()))
-                p->setParameterFromUi (target.param, v);
+            setHostedParameter ({ target.index, -1, -1 }, target.param, v);
             // a MIDI Out's controls: the plugins on its port (REA_rodada133 §4)
             if (target.index >= 0 && target.index < (int) song.channels.size()
                 && song.channels[(std::size_t) target.index].instrument == InstrumentKind::midiOut)
@@ -8983,21 +9001,35 @@ void AudioEngine::applyTargetValues (const std::vector<std::pair<AutomationTarge
                 const auto port = midictl::parseMidiOut (song.channels[(std::size_t) target.index].pluginState).port;
                 for (int c = 0; c < (int) song.channels.size(); ++c)
                     if (song.channels[(std::size_t) c].instrument == InstrumentKind::plugin && song.channels[(std::size_t) c].plugin.midiInPort == port)
-                        if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument (c).get()))
-                            p->setParameterFromUi (target.param, v);
+                        setHostedParameter ({ c, -1, -1 }, target.param, v);
             }
         }
 
         if (target.kind == AutomationTargetKind::effectParam)
-            if (auto* p = dynamic_cast<PluginEffect*> (getEffect (target.index, target.slot).get()))
-                p->setParameterFromUi (target.param, v);
+            setHostedParameter ({ -1, target.index, target.slot }, target.param, v);
     }
+}
+
+// a parameter of a hosted plugin; one that still loads gets it when it is there (round 192a2)
+void AudioEngine::setHostedParameter (HostedSlot where, int param, float value)
+{
+    const auto instrument = where.track < 0 ? getChannelInstrument (where.channel) : nullptr;
+    const auto effect = where.track < 0 ? nullptr : getEffect (where.track, where.slot);
+    if (auto* p = dynamic_cast<PluginInstrument*> (instrument.get()))
+        p->setParameterFromUi (param, value);
+    else if (auto* e = dynamic_cast<PluginEffect*> (effect.get()))
+        e->setParameterFromUi (param, value);
+    else if (auto* i = lynx::loadingUnit (instrument.get()))
+        i->setParameterFromUi (param, value);
+    else if (auto* l = lynx::loadingUnit (effect.get()))
+        l->setParameterFromUi (param, value);
 }
 
 void AudioEngine::timerCallback()
 {
     liveBacklog.flush (liveEvents); // (round 190yb: the note-offs that did not fit the live queue)
     pingAfterDeviceOpen(); // (round 190zn)
+    takeLoadedPlugins(); // (round 192a2)
 
     // MIDI inputs: open the enabled devices that appeared (or were not ready) and reopen the ones that came back
     if (midiOpen && ++midiCheckTicks >= 60) // every 2 s
@@ -10966,6 +10998,108 @@ bool pluginIsDown (Effect* effect)
 }
 } // namespace
 
+// --- round 192a2: the plugins that load while LYNX goes on (engine/PluginLoads.h) ---
+namespace
+{
+LoadingUnit* loadingUnit (const std::shared_ptr<Instrument>& instrument, const std::shared_ptr<Effect>& effect)
+{
+    if (auto* i = lynx::loadingUnit (instrument.get()))
+        return i;
+    return lynx::loadingUnit (effect.get());
+}
+} // namespace
+
+std::shared_ptr<const PluginLoad> AudioEngine::loadingPlugin (HostedSlot where) const
+{
+    if (where.track < 0 && where.channel < 0)
+        return nullptr;
+    const auto* unit = where.track < 0 ? lynx::loadingUnit (getChannelInstrument (where.channel).get()) : lynx::loadingUnit (getEffect (where.track, where.slot).get());
+    return unit != nullptr ? unit->load : nullptr;
+}
+
+std::vector<AudioEngine::HostedSlot> AudioEngine::loadingPlugins() const
+{
+    std::vector<HostedSlot> out;
+    if (loads.empty()) // (nearly always)
+        return out;
+    for (std::size_t c = 0; c < lastPublishedShape.instruments.size(); ++c)
+        if (lynx::loadingUnit (lastPublishedShape.instruments[c].get()) != nullptr)
+            out.push_back ({ (int) c, -1, -1 });
+    for (std::size_t t = 0; t < lastPublishedShape.effects.size(); ++t)
+        for (std::size_t s = 0; s < lastPublishedShape.effects[t].size(); ++s)
+            if (lynx::loadingUnit (lastPublishedShape.effects[t][s].get()) != nullptr)
+                out.push_back ({ -1, (int) t, (int) s });
+    return out;
+}
+
+void AudioEngine::giveUpLoadsWithoutSlot()
+{
+    if (loads.empty())
+        return;
+    std::vector<const PluginLoad*> kept;
+    for (const auto& where : loadingPlugins())
+        if (const auto load = loadingPlugin (where))
+            kept.push_back (load.get());
+    std::erase_if (loads, [&kept] (const std::shared_ptr<PluginLoad>& load) {
+        const auto gone = std::find (kept.begin(), kept.end(), load.get()) == kept.end();
+        if (gone && ! load->done)
+            load->cancelled = true;
+        return gone;
+    });
+}
+
+// Their slots are built again with them. That is no edit: the song stays as it is, so there is no undo step, the project is not
+// marked as changed and Redo is kept; what the user did with the slot meanwhile is in the song (its bypass, mix and place) or in
+// its unit (a parameter that was moved).
+bool AudioEngine::takeLoadedPlugins()
+{
+    if (publishing || heldForExport() || bouncing) // (a plugin's own message loop: the next tick; an export: after it)
+        return false;
+    struct Arrived
+    {
+        HostedSlot where;
+        std::shared_ptr<PluginLoad> load;
+        std::vector<std::pair<int, float>> changes;
+    };
+    std::vector<Arrived> arrived;
+    for (const auto& w : loadingPlugins())
+    {
+        auto* unit = w.track < 0 ? lynx::loadingUnit (lastPublishedShape.instruments[(std::size_t) w.channel].get())
+                                 : lynx::loadingUnit (lastPublishedShape.effects[(std::size_t) w.track][(std::size_t) w.slot].get());
+        if (unit != nullptr && unit->load->done)
+            arrived.push_back ({ w, unit->load, unit->changes });
+    }
+    if (arrived.empty())
+        return false;
+    const auto rate = lastPublishedShape.sampleRate;
+    const Song& shape = lastPublishedShape.song;
+    for (auto& a : arrived)
+    {
+        const auto& ref = a.where.track < 0 ? shape.channels[(std::size_t) a.where.channel].plugin
+                                            : shape.mixer[(std::size_t) a.where.track].effects[(std::size_t) a.where.slot].plugin;
+        plugins.takeLoaded (ref, rate, *a.load);
+    }
+    for (const auto& a : arrived)
+        (void) (a.where.track < 0 ? forgetHostedPlugin (lastPublishedShape, a.where.channel) : forgetHostedPlugin (lastPublishedShape, a.where.track, a.where.slot));
+    publishSong();
+    for (const auto& a : arrived)
+    {
+        a.load->taken = true;
+        const auto instrument = a.where.track < 0 ? getChannelInstrument (a.where.channel) : nullptr;
+        const auto effect = a.where.track < 0 ? nullptr : getEffect (a.where.track, a.where.slot);
+        auto* i = dynamic_cast<PluginInstrument*> (instrument.get());
+        auto* e = dynamic_cast<PluginEffect*> (effect.get());
+        for (const auto& [index, value] : a.changes)
+            if (i != nullptr)
+                i->setParameterFromUi (index, value);
+            else if (e != nullptr)
+                e->setParameterFromUi (index, value);
+        if (a.load->broughtBack && (i != nullptr || e != nullptr))
+            noteSandboxedPluginBroughtBack (i != nullptr ? i->getInstance() : e->getInstance());
+    }
+    return true;
+}
+
 bool AudioEngine::hostedPluginDown (HostedSlot where) const
 {
     return where.track < 0 ? pluginIsDown (getChannelInstrument (where.channel).get()) : pluginIsDown (getEffect (where.track, where.slot).get());
@@ -11022,6 +11156,8 @@ void AudioEngine::noteBroughtBack (const std::vector<HostedSlot>& which)
         const auto effect = w.track < 0 ? nullptr : getEffect (w.track, w.slot);
         if (auto* p = hostedInstance (instrument.get(), effect.get()); p != nullptr)
             noteSandboxedPluginBroughtBack (*p);
+        else if (auto* loading = loadingUnit (instrument, effect); loading != nullptr) // (round 192a2: once it is there)
+            loading->load->broughtBack = true;
     }
 }
 
@@ -11036,10 +11172,18 @@ int AudioEngine::reloadHostedPlugins (const std::vector<HostedSlot>& which)
             asked.push_back (w);
     if (asked.empty())
         return 0;
-    publishSong();
+    {
+        const juce::ScopedValueSetter<bool> aside (reloadsPlugins, true); // (round 192a2)
+        publishSong();
+    }
     auto running = 0;
     for (const auto& w : asked)
     {
+        if (loadingPlugin (w) != nullptr) // (round 192a2: whether it runs shows when it is there)
+        {
+            ++running;
+            continue;
+        }
         const auto loaded = w.track < 0 ? dynamic_cast<PluginInstrument*> (getChannelInstrument (w.channel).get()) != nullptr
                                         : dynamic_cast<PluginEffect*> (getEffect (w.track, w.slot).get()) != nullptr;
         running += loaded && ! hostedPluginDown (w) ? 1 : 0;

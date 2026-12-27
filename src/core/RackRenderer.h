@@ -546,6 +546,10 @@ struct RackState
         StretchedSpanProvider stretchedSpans;
         PluginInstrumentFactory pluginInstruments;
         PluginEffectFactory pluginEffects;
+        // Round 192a2: asked before those two for a plugin of the song's own slots (not one in a Patcher): a unit that stands for a
+        // plugin still loading (engine/PluginLoads.h), or nullptr for one that is made here. Unset: every plugin is made here.
+        PluginInstrumentFactory loadingInstruments;
+        PluginEffectFactory loadingEffects;
         // Round 190ap ("Open without third-party plugins"): true for a plugin whose slots must be created anew in this
         // build although the slot did not change (a plugin switched back on: its slot holds the silent placeholder of
         // when it was off). A Patcher that holds such a plugin is built anew as a whole. Unset: nothing is forced.
