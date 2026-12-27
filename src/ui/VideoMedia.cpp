@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <map>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -320,6 +321,43 @@ bool watch (const juce::String& path, Watched& out)
 
 void setWatchListener (std::function<void (const juce::String&, bool)> listener) { watchListener() = std::move (listener); }
 
+namespace
+{
+// The folders with a look that has not come back yet. A project being opened asks twice (the loader, then the Missing files
+// window): a drive that let the first question wait for nothing is not waited for again, so the limit is one per opening
+struct OpenLooks
+{
+    std::mutex lock;
+    std::set<juce::String> folders;
+};
+struct OpenLook
+{
+    explicit OpenLook (juce::String f) : folder (std::move (f))
+    {
+        const std::scoped_lock l (all().lock);
+        all().folders.insert (folder);
+    }
+    ~OpenLook()
+    {
+        const std::scoped_lock l (all().lock);
+        all().folders.erase (folder);
+    }
+    OpenLook (const OpenLook&) = delete;
+    OpenLook& operator= (const OpenLook&) = delete;
+    static bool open (const juce::String& folder)
+    {
+        const std::scoped_lock l (all().lock);
+        return all().folders.count (folder) > 0;
+    }
+    static OpenLooks& all()
+    {
+        static auto* looks = new OpenLooks(); // (never destroyed: a look may come back at any time)
+        return *looks;
+    }
+    const juce::String folder;
+};
+} // namespace
+
 std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, int ms)
 {
     struct Answers
@@ -344,12 +382,20 @@ std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, i
                 ++asked;
         }
     for (const auto& folder : folders)
-        runAside ([answers, list = folder.second] {
+    {
+        if (OpenLook::open (folder.first)) // (asked before, no answer yet: none now either)
+        {
+            asked -= folder.second.size();
+            continue;
+        }
+        runAside ([answers, list = folder.second, look = std::make_shared<OpenLook> (folder.first)]() mutable {
             for (const auto& film : list)
             {
                 if (asideEnding())
                     return;
                 const auto there = juce::File (utf8text::toJuce (film)).existsAsFile();
+                if (&film == &list.back())
+                    look.reset(); // (before the last answer is told: the next question may come at once)
                 {
                     const std::scoped_lock lock (answers->lock);
                     answers->known[film] = there;
@@ -357,6 +403,7 @@ std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, i
                 answers->news.notify_one();
             }
         });
+    }
     std::unique_lock<std::mutex> lock (answers->lock);
     answers->news.wait_for (lock, std::chrono::milliseconds (ms), [&] { return answers->known.size() >= asked; });
     return answers->known;
