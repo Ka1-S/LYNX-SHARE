@@ -16121,3 +16121,6 @@ countries: nl be
 "Align to a lead vocal..." = "Uitlijnen met een hoofdstem..."
 "After (the aligned version)" = "Erna"
 "Not in time with the lead" = "Niet gelijk met de hoofdstem"
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Het afspelen was overbelast. Het geluid kan haperen, maar LYNX SHARE gaat door. Een grotere buffer of minder plugins helpen."
+"Your last changes are in a backup" = "Je laatste wijzigingen staan in een back-up"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "LYNX SHARE werd gevraagd te sluiten, bijvoorbeeld door afmelden of afsluiten, voordat je laatste wijzigingen waren opgeslagen. De back-up ermee openen?\n{0}  ({1})"

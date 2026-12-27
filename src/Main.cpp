@@ -286,6 +286,8 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "core/PreFxVolume.h" // round 190y1 (#315: the selftest check)
 #include "core/Surround.h" // round 190ya (#289: the selftest check)
 #include "ui/ValueControl.h" // (round 190sr: #302 check)
+#include "core/ReportFacts.h" // (round 192a)
+#include "ui/EditorCloseStorm.h" // (round 192a, #572)
 #include "ui/EditorTools.h" // (round 190ul: #379 check, the snap box)
 #include "ui/TextCache.h"   // (round 190ul: #379 check)
 #include "core/KnobWheel.h"
@@ -807,12 +809,34 @@ void onCrash (void* exceptionPointers)
         crashFile.appendText ("--- emergency save: " + (saved ? "recovered " + stamp + lynx::ProjectFile::extension : "failed (" + error + ")") + "\n");
     }
 }
+// Round 192a: a signal asks LYNX to close (crashguard::watchEndSignals)
+juce::Component::SafePointer<lynx::MainComponent> windowToClose;
+void closeAskedOnMessageThread()
+{
+    static bool once = false;
+    if (std::exchange (once, true))
+        return;
+    lynx::crashguard::endAnswered();
+    if (windowToClose != nullptr)
+        windowToClose->closeAskedBySystem();
+}
+void onEndAsked()
+{
+    juce::MessageManager::callAsync ([] {
+        closeAskedOnMessageThread();
+        juce::JUCEApplication::quit();
+    });
+}
+
 // Round 190rf (Linux): the X server went away (crashguard::watchDisplayConnection): the project in memory is saved as a
 // recovered project, as after a crash, before the process ends (it cannot go on without a display)
 void onDisplayLost()
 {
     if (crashEngine == nullptr)
         return;
+    // round 192a: a log-out ends LYNX and its display together
+    if (lynx::crashguard::endSignalCame() && juce::MessageManager::existsAndIsCurrentThread())
+        return closeAskedOnMessageThread();
     const auto folder = lynx::platform::settingsFile ("autosave");
     folder.createDirectory();
     juce::String error;
@@ -927,6 +951,13 @@ juce::String collectUncleanSessions()
         const auto start = (std::uint64_t) values["start"].getLargeIntValue();
         if (pid == lynx::crashguard::processId() || lynx::crashguard::processRunning (pid, start))
             continue; // this run, or another LYNX window still open
+        // round 192a: the system or the user asked it to close and it was closing (crashguard::watchEndSignals): a normal end,
+        // also when its time was up before it was done. A crash on the way stays one
+        if (values["info.end"] == "asked" && ! text.contains (" crashed: "))
+        {
+            file.deleteFile();
+            continue;
+        }
 
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log")
             .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + text + "\n");
@@ -939,6 +970,10 @@ juce::String collectUncleanSessions()
             newest = modified;
             lastStep = steps.isEmpty() ? juce::String ("start-up") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);
             uncleanSessionText = text;
+            // round 192a: what this start can tell about the end, for the report. Before the last step: that one names the report
+            if (const auto since = lynx::crashguard::lifeSince (values["info.life"].toStdString(), values["info.closing"].toStdString()); ! since.empty() && ! steps.isEmpty())
+                uncleanSessionText = text.upToLastOccurrenceOf ("step=", false, false) + "step=" + steps[steps.size() - 1].upToFirstOccurrenceOf (" ", false, false)
+                                   + " seen by the next start: " + lynx::utf8text::toJuce (since) + "\nstep=" + text.fromLastOccurrenceOf ("step=", false, false);
             uncleanSteps.clear();
             for (const auto& step : steps)
                 uncleanSteps.add (step.fromFirstOccurrenceOf (" ", false, false));
@@ -3496,6 +3531,22 @@ public:
             return;
         }
 
+        if (args.contains ("--editorstorm"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --editorstorm report.txt <rounds> <own|docked|separate|pinned> plugin... (round 192a, #572): ui/EditorCloseStorm.h
+            const auto i = args.indexOf ("--editorstorm");
+            juce::StringArray plugins;
+            for (int k = i + 4; k < args.size() && ! args[k].startsWith ("--"); ++k)
+                plugins.add (args[k].unquoted());
+            lynx::runEditorCloseStorm (args[i + 1].unquoted(), args[i + 2].getIntValue(), args[i + 3], plugins, &lookAndFeel, [this] (bool ok) {
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--multieditor255test"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -5708,7 +5759,7 @@ public:
         if (args.contains ("--qa190rfchild"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
-            // LYNX --qa190rfchild exit|display <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
+            // LYNX --qa190rfchild exit|display|xerror|watched|thread|stuck|closed|forked|rtlimit|rtlimit-before <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
             // watch's thread running that ends through exit() ("exit": exit code 3 expected; the static hang watch's
             // destructor called std::terminate before) or whose display connection breaks ("display", Linux: exit code 1
             // through crashguard::watchDisplayConnection, its session file names the lost display)
@@ -5720,7 +5771,58 @@ public:
             lynx::crashguard::startHangWatch (folder.getFullPathName().toStdString());
             if (mode == "exit")
                 std::exit (3);
+           #if ! JUCE_WINDOWS
+            // round 192a (#572): "watched": exit() with LYNX's note; "thread": on another thread; "stuck": with a save that
+            // never ends; "closed": after a clean end; "forked": in a child process
+            if (mode == "watched" || mode == "closed" || mode == "forked" || mode == "thread" || mode == "stuck")
+            {
+                lynx::crashguard::watchExit();
+                lynx::crashguard::watchExit(); // (as after a plugin was loaded)
+                if (mode == "stuck") // (the save never comes back)
+                    lynx::crashguard::watchDisplayConnection ([] { for (;;) ::pause(); });
+                if (mode == "thread")
+                {
+                    std::thread ([] { std::exit (3); }).detach();
+                    for (;;)
+                        ::pause();
+                }
+                if (mode == "closed")
+                    lynx::crashguard::endSession();
+                if (mode == "forked")
+                    if (const auto child = ::fork(); child != 0)
+                    {
+                        int status = 0;
+                        ::waitpid (child, &status, 0);
+                        std::_Exit (WIFEXITED (status) ? WEXITSTATUS (status) : 9);
+                    }
+                std::exit (3);
+            }
+           #endif
            #if JUCE_LINUX
+            if (mode == "rtlimit" || mode == "rtlimit-before") // (round 192a: tests/round/exitnote192a.sh, with real-time priority)
+                std::_Exit (lynx::rt::timeLimitForTest (mode == "rtlimit"));
+            if (mode == "xerror") // (round 192a: an X error with Xlib's own handler back in place, which calls exit (1))
+                if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL))
+                {
+                    using OpenDisplay = void* (*) (const char*);
+                    using Unmap = int (*) (void*, unsigned long);
+                    using Sync = int (*) (void*, int);
+                    using SetHandler = void* (*) (void*);
+                    const auto open = (OpenDisplay) dlsym (xlib, "XOpenDisplay");
+                    const auto unmap = (Unmap) dlsym (xlib, "XUnmapWindow");
+                    const auto sync = (Sync) dlsym (xlib, "XSync");
+                    const auto set = (SetHandler) dlsym (xlib, "XSetErrorHandler");
+                    if (auto* display = open != nullptr && unmap != nullptr && sync != nullptr && set != nullptr ? open (nullptr) : nullptr)
+                    {
+                        lynx::crashguard::watchExit();
+                        lynx::crashguard::watchDisplayConnection (nullptr);
+                        unmap (display, 1); // (no such window: LYNX's handler notes it and goes on)
+                        sync (display, 0);
+                        set (nullptr);
+                        unmap (display, 1);
+                        sync (display, 0);
+                    }
+                }
             if (mode == "display")
                 if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL))
                 {
@@ -9590,6 +9692,7 @@ public:
              + "\nstart=" + juce::String ((juce::int64) lynx::crashguard::processStartTime())
              + "\nstarted=" + juce::Time::getCurrentTime().toISO8601 (true) + "\n"
              + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n").toStdString());
+        lynx::crashguard::watchExit(); // (round 192a, #572: a library that calls exit() is named)
         if (lynx::startupguard::active())
             lynx::crashguard::note (std::string (lynx::startupguard::safeStartStep));
         // round 190yi (notes C19 / 190we S9): the start mode goes with a report of this session
@@ -10159,6 +10262,9 @@ public:
         lynx::setMainWindowForOwnership (mainWindow.get());
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
+        windowToClose = &mainWindow->getContent();
+        lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
+        endingsForTest();
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
         lynx::startRenderingWatch();
         startupTrace.mark ("main window built");
@@ -10194,7 +10300,11 @@ public:
         if (lynx::platform::testMode()) // LYNX_TEST_MODE: no prompt, no report sent (written to test-mode.log)
         {
             if (uncleanLastStep.isNotEmpty())
+            {
                 lynx::platform::testModeLog ("\"closed unexpectedly\" notice (last step: " + uncleanLastStep + ")");
+                if (const auto seen = uncleanSessionText.fromFirstOccurrenceOf ("seen by the next start: ", true, false).upToFirstOccurrenceOf ("\n", false, false); seen.isNotEmpty())
+                    lynx::platform::testModeLog (seen);
+            }
             if (lynx::startupguard::active()) // (round 190vu)
                 lynx::platform::testModeLog ("safe start notice: " + safeStartText());
             return;
@@ -10415,6 +10525,82 @@ public:
         juce::Timer::callAfterDelay (3000, [] { lynx::updater::startAutomaticCheck(); });
     }
 
+    // LYNX_QA_END=recording: a take of insert 1 (a sampler channel plays into it) through the "Answers" test device
+    // (LYNX_TEST_DEVICE_HANG=1); <settings folder>/recording-started.txt is written as it starts, with what is wrong if it does not
+    void recordForTest()
+    {
+        using namespace lynx;
+        const auto folder = PluginHost::settingsFolder();
+        const auto wav = folder.getChildFile ("tone.wav");
+        {
+            juce::AudioBuffer<float> b (1, 24000);
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                b.setSample (0, i, 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / 48000.0));
+            std::unique_ptr<juce::AudioFormatWriter> w (juce::WavAudioFormat().createWriterFor (wav.createOutputStream().release(), 48000.0, 1, 24, {}, 0));
+            if (w != nullptr)
+                w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        }
+        auto& devices = engine->getDeviceManager();
+        devices.setCurrentAudioDeviceType (deviceguard::hangTestTypeName, true);
+        auto setup = devices.getAudioDeviceSetup();
+        setup.outputDeviceName = "Answers";
+        setup.inputDeviceName = {};
+        auto error = devices.setAudioDeviceSetup (setup, true);
+        engine->editSong ([&wav] (Song& s) {
+            ChannelDef ch;
+            ch.instrument = InstrumentKind::sampler;
+            ch.samplePath = wav.getFullPathName().toStdString();
+            ch.name = "Tone";
+            ch.mixerTrack = 1;
+            s.channels.push_back (ch);
+            while (s.mixer.size() < 2)
+                s.mixer.emplace_back();
+            s.mixer[1].recordSource = RecordSource::postEq;
+            if (s.patterns.empty())
+                s.patterns.emplace_back();
+            for (int k = 0; k < 8; ++k)
+                s.patterns[0].notes.push_back ({ (std::int64_t) k * ppq / 2, ppq / 3, (int) s.channels.size() - 1, 60, 0.8f });
+            s.patterns[0].sortNotes();
+            s.mode = PlayMode::pattern;
+        });
+        engine->setRecordingTarget (folder.getChildFile ("Recorded"), "endings192a");
+        juce::Timer::callAfterDelay (1000, [this, folder, error] {
+            auto o = engine->getRecordOptions();
+            o.recordAudio = true;
+            o.countInBars = 0;
+            o.waitForInput = false;
+            engine->setRecordOptions (o);
+            engine->setInsertArmed (1, true);
+            engine->setRecording (true);
+            juce::Timer::callAfterDelay (200, [this, folder, error] {
+                engine->startPlayback();
+                folder.getChildFile ("recording-started.txt").replaceWithText ((error.isNotEmpty() ? "device: " + error : juce::String (engine->isRecording() ? "recording" : "not recording")) + "\n");
+            });
+        });
+    }
+
+    // tests/round/endings192a.py (test mode only): LYNX_QA_END=modified | recording | frozen | blocked (the close hangs after the
+    // backup) | recording+blocked
+    void endingsForTest()
+    {
+        const auto how = juce::SystemStats::getEnvironmentVariable ("LYNX_QA_END", {});
+        if (how.isEmpty() || ! lynx::platform::testMode())
+            return;
+        juce::Timer::callAfterDelay (6000, [how, this] { // (after "start-up finished")
+            if (engine == nullptr)
+                return;
+            if (how.startsWith ("recording"))
+                recordForTest();
+            else if (how != "frozen")
+                engine->editSong ([] (lynx::Song& song) { song.info.comments = "endings192a " + std::to_string (lynx::crashguard::processId()); });
+            if (how == "frozen")
+                for (;;)
+                    juce::Thread::sleep (1000);
+            blockedCloseForTest = how.endsWith ("blocked");
+        });
+    }
+    bool blockedCloseForTest = false;
+
     void openStartupFile()
     {
         startupFileHandled = true;
@@ -10439,8 +10625,14 @@ public:
         lynx::crashguard::note ("closing");
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
-        const auto quitMark = [] (const char* step) { if (startupTrace.eachStep) startupTrace.mark (step); };
+        const auto quitMark = [] (const char* step) {
+            if (startupTrace.eachStep)
+                startupTrace.mark (step);
+            lynx::crashguard::setSessionInfo ("closing", juce::String (step).fromFirstOccurrenceOf ("quit: ", false, false).toStdString()); // (round 192a)
+        };
         quitMark ("quit: starts");
+        while (blockedCloseForTest)
+            juce::Thread::sleep (1000);
         lynx::shutdownPluginSandboxWorker();
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)

@@ -11724,6 +11724,10 @@ void MainComponent::timerCallback()
     if (linkAlone.update (engine.getLink().isEnabled(), engine.getLink().peers(), juce::Time::getMillisecondCounterHiRes() / 1000.0))
         ui::postNotice ({ tr ("Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks."), {} }, 12000);
 
+    // round 192a (#572, Linux): the audio threads worked up to the system's limit and run at normal priority for a while
+    if (lynx::rt::takeOverload())
+        ui::postNotice ({ tr ("Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help."), {} }, 12000);
+
     // (lit while the start waits for Link; FL shows its Pause glyph through the count-in too, live check 190iw Q7)
     const auto playing = transport.playing.load() || engine.isLinkWaiting() || (engine.isCountingIn() && layoutStyle == layoutstyle::Style::pattern);
     playButton.setToggleState (playing, juce::dontSendNotification);
@@ -12872,6 +12876,73 @@ void MainComponent::saveToNewProjectFolder()
     });
 }
 
+namespace
+{
+constexpr const char* askedCloseFile = "closed-by-system.txt"; // beside the session markers: the backup's file name
+}
+
+// Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can
+// be asked here and there is little time. The project as LYNX knows it goes into a backup at once, then again with what the plugins
+// answer (one that hangs costs only that); the user's own file is not touched. A take being recorded stays, as after a crash.
+// The caller quits in the usual way after this.
+void MainComponent::closeAskedBySystem()
+{
+    if (! engine.isModified())
+    {
+        sessionMarker.deleteFile(); // (nothing to offer, however far the close gets)
+        return;
+    }
+    commitSongNotes();
+    const auto folder = autosaveFolder();
+    folder.createDirectory();
+    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved);
+    const auto layout = currentWindowLayout();
+    juce::String error;
+    if (! ProjectFile::save (engine.getSong(), file, error, layout))
+    {
+        crashguard::note ("backup before closing: not written");
+        return; // (the marker stays: the next start offers the newest backup there is)
+    }
+    sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
+    sessionMarker.deleteFile();
+    const ScopedStatePatience patience (StatePatience::background);
+    engine.capturePluginStates();
+    ProjectFile::save (engine.getSong(), file, error, layout); // (written beside it and put in its place: the first copy stays until then)
+}
+
+void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
+{
+    if (juce::Component::getCurrentlyModalComponent() != nullptr) // (another dialog: ask later)
+    {
+        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+            if (safe != nullptr)
+                safe->offerBackupOfAskedClose (backup);
+        });
+        return;
+    }
+    platform::testModeLog ("backup of the last close offered: " + backup.getFileName());
+    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"),
+                                     tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
+                                         "Open the backup with them?\n{0}  ({1})",
+                                         { backup.getFileName(), backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M") }),
+                                     juce::MessageBoxIconType::InfoIcon);
+    w->addButton (tr ("Open backup"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (tr ("Open backup folder"), 2);
+    w->addButton (tr ("Ignore"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), backup] (int result) {
+                            if (safe == nullptr)
+                                return;
+                            if (result == 1)
+                                safe->confirmDiscard ([safe, backup] {
+                                    if (safe != nullptr)
+                                        safe->openLynxProject (backup, false);
+                                });
+                            else if (result == 2)
+                                lynx::openWithSystem (backup.getParentDirectory());
+                        }),
+                        true);
+}
+
 void MainComponent::startSession()
 {
     // Like FL's backup on crash: a marker exists while LYNX runs; finding one at start means the last session
@@ -12881,6 +12952,17 @@ void MainComponent::startSession()
     // windows run (safety::newestEndedSession). The markers of ended sessions are removed once read.
     const auto folder = lynx::platform::settingsFile ("session-running.txt").getParentDirectory();
     folder.createDirectory();
+    // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
+    if (const auto asked = folder.getChildFile (askedCloseFile); asked.existsAsFile())
+    {
+        const auto name = asked.loadFileAsString().trim();
+        asked.deleteFile();
+        if (const auto backup = autosaveFolder().getChildFile (name); name.isNotEmpty() && juce::File::createLegalFileName (name) == name && backup.existsAsFile())
+            juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+                if (safe != nullptr)
+                    safe->offerBackupOfAskedClose (backup);
+            });
+    }
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
     {
@@ -12930,6 +13012,7 @@ void MainComponent::checkInterruptedTakes()
     juce::StringArray names;
     for (const auto& j : takes)
         names.add (juce::File (lynx::utf8text::toJuce (j.wav)).getFileName());
+    platform::testModeLog ("interrupted takes offered: " + names.joinIntoString (", "));
     const auto folder = juce::File (lynx::utf8text::toJuce (takes.front().wav)).getParentDirectory();
     auto* w = new juce::AlertWindow (tr ("Recordings recovered"),
                                      tr ("LYNX SHARE was recording when it stopped. These takes were saved and repaired:\n{0}\n\nPut them on the Playlist "

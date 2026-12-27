@@ -16118,3 +16118,6 @@ countries: cn sg
 "Align to a lead vocal..." = "对齐到主唱..."
 "After (the aligned version)" = "之后"
 "Not in time with the lead" = "与主唱不齐的部分"
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "播放过载。声音可能会断断续续，但 LYNX SHARE 会继续运行。增大缓冲区或减少插件会有帮助。"
+"Your last changes are in a backup" = "您最近的更改在备份中"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "在保存您最近的更改之前，LYNX SHARE 被要求关闭，例如由于注销或关机。要打开包含这些更改的备份吗？\n{0}  ({1})"

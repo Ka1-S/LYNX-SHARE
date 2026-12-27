@@ -16121,3 +16121,6 @@ countries: kr
 "Align to a lead vocal..." = "리드 보컬에 맞추기..."
 "After (the aligned version)" = "이후"
 "Not in time with the lead" = "리드와 어긋난 부분"
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "재생에 과부하가 걸렸습니다. 소리가 끊길 수 있지만 LYNX SHARE는 계속 실행됩니다. 버퍼를 늘리거나 플러그인을 줄이면 도움이 됩니다."
+"Your last changes are in a backup" = "마지막 변경 내용이 백업에 있습니다"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "로그아웃이나 시스템 종료 등으로 마지막 변경 내용이 저장되기 전에 LYNX SHARE에 종료 요청이 있었습니다. 변경 내용이 담긴 백업을 열까요?\n{0}  ({1})"

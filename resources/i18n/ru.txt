@@ -16118,3 +16118,6 @@ countries: ru by kz
 "Align to a lead vocal..." = "Выровнять по основному вокалу..."
 "After (the aligned version)" = "После"
 "Not in time with the lead" = "Не совпадает с основным вокалом"
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Воспроизведение было перегружено. Звук может прерываться, но LYNX SHARE продолжает работать. Поможет буфер большего размера или меньше плагинов."
+"Your last changes are in a backup" = "Последние изменения находятся в резервной копии"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "LYNX SHARE получил запрос на закрытие, например при выходе из системы или выключении, до сохранения последних изменений. Открыть резервную копию с ними?\n{0}  ({1})"
