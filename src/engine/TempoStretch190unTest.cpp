@@ -950,6 +950,24 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
               {}, false, {}, 1.0, true, true },
             { "Split at silence, the pieces keep the clip's id", false, 0.0, false, false, [split] (Song& s, double) { split (s); }, 150.0, 1.0,
               [pl] (Song& s) { pl (s).uid = 0x1000000000000002ull; }, false, {}, 1.0, true, true },
+            // (round 192e, 192d's reading: the voice goes on as the later piece's; the engine's own Undo brings the whole clip
+            // back while that voice sounds, Redo cuts it again: one voice all the time)
+            { "Split at silence, then Undo and Redo while it sounds", false, 0.0, false, false, {}, 150.0, 1.0, {}, false,
+              [split] (AudioEngine& e) {
+                  const auto wait = [&e] (double msec) {
+                      for (const auto t0 = juce::Time::getMillisecondCounterHiRes(); juce::Time::getMillisecondCounterHiRes() - t0 < msec;)
+                      {
+                          e.timerCallback();
+                          juce::Thread::sleep (5);
+                      }
+                  };
+                  e.editSong ([&split] (Song& s) { split (s); });
+                  wait (250.0);
+                  e.undo();
+                  wait (250.0);
+                  e.redo();
+              },
+              1.0, true, true },
             { "a sounding clip gets another sample", false, 0.0, false, false, [&other] (Song& s, double) { s.channels[1].samplePath = other.getFullPathName().toStdString(); }, 600.0 },
             { "keep pitch is switched off for a sounding clip", false, 0.0, false, false, [] (Song& s, double) { s.channels[1].sampler.keepPitch = false; }, 150.0, 1.0,
               [] (Song& s) { s.channels[1].sampler.keepPitch = true; s.channels[1].sampler.stretchBeats = 24.0f; } },
