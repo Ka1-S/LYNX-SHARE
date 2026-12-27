@@ -4,8 +4,7 @@
 # Builds side by side: rel = 0.1.35.1 as published, base = LYNX_CI_BASE when asked for, head = this tree.
 # env: ROWS (names, separated by spaces; none: all), BUILDS
 set -uo pipefail
-command -v wmctrl > /dev/null && python3 -c 'import PIL' 2> /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q wmctrl python3-pil xclip; } > /dev/null 2>&1
-command -v wmctrl > /dev/null || { echo "no wmctrl"; exit 2; }
+python3 -c 'import PIL' 2> /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q python3-pil; } > /dev/null 2>&1
 work="$TMPDIR/slowreal"; mkdir -p "$work/clap" "$work/rel"
 tag=v0.1.35.1-beta
 curl -fsSL -o "$work/rel.tar.gz" "https://github.com/Ka1-S/LYNX-SHARE/releases/download/$tag/LYNX-0.1.35.1-beta-linux-x86_64.tar.gz" || { echo "no $tag to compare with"; exit 2; }

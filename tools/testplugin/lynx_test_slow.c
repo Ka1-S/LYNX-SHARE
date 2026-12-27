@@ -17,6 +17,7 @@
  * for an export, or at another rate, that takes long). LYNX_TEST_SLOW_ACTIVATE_BUSY=1: it works meanwhile, as busy=1.
  * LYNX_TEST_SLOW_MEMORY=<MB> (round 192a): the memory each instance holds, as a sampler with a loaded library.
  * Built with -DLYNX_TEST_SLOW_EFFECT (round 192a2): "LYNX Test Slow FX", the same as an effect that lets the sound through.
+ * LYNX_TEST_SLOW_GAIN=<g>: times g, so that a file made without the effect can be told from one made with it.
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -265,11 +266,15 @@ static clap_process_status p_process (const clap_plugin_t* p, const clap_process
     int sounding = 0;
     for (int k = 0; k < 128; ++k) sounding += s->held[k];
     if ((sounding > 0) != s->wasSounding) { s->wasSounding = sounding > 0; line (s, s->samples, beat, sounding ? "sound" : "silent", sounding); }
+   #ifdef LYNX_TEST_SLOW_EFFECT
+    const char* times_ = getenv ("LYNX_TEST_SLOW_GAIN");
+    const float gain = times_ != NULL ? (float) atof (times_) : 1.0f;
+   #endif
     if (proc->audio_outputs_count > 0)
         for (uint32_t c = 0; c < proc->audio_outputs[0].channel_count; ++c)
             for (uint32_t i = 0; i < proc->frames_count; ++i)
                #ifdef LYNX_TEST_SLOW_EFFECT
-                proc->audio_outputs[0].data32[c][i] = proc->audio_inputs_count > 0 && c < proc->audio_inputs[0].channel_count ? proc->audio_inputs[0].data32[c][i] : 0.0f;
+                proc->audio_outputs[0].data32[c][i] = proc->audio_inputs_count > 0 && c < proc->audio_inputs[0].channel_count ? gain * proc->audio_inputs[0].data32[c][i] : 0.0f;
                #else
                 proc->audio_outputs[0].data32[c][i] = sounding ? (i & 32 ? 0.1f : -0.1f) : 0.0f;
                #endif
