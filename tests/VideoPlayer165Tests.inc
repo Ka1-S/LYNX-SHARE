@@ -183,3 +183,51 @@ TEST (video165_instrument_plays_the_track)
     CHECK (player->loadSound ([] { return false; }));
     video::setAudioProvider (nullptr);
 }
+
+// Round 193c: a project's films are asked about apart from its samples, and one whose drive does not answer does not count as gone
+TEST (missing_files_film_without_answer_193c)
+{
+    using namespace lynx;
+    Song song = Song::makeDefault();
+    song.channels.clear();
+    ChannelDef sampler, player;
+    sampler.instrument = InstrumentKind::sampler;
+    sampler.samplePath = "/x/kick.wav";
+    player.instrument = InstrumentKind::videoplayer;
+    player.name = "Film";
+    video::Settings v;
+    v.path = "/dead/scene.mp4";
+    player.pluginState = video::write (v);
+    song.channels = { sampler, player };
+    song.videoTracks.resize (1);
+    for (const auto* path : { "/dead/scene.mp4", "/gone/scene 2.mp4", "/here/scene 3.mp4" })
+    {
+        VideoClip clip;
+        clip.path = path;
+        song.videoTracks[0].clips.push_back (clip);
+    }
+    std::vector<std::string> looked, asked;
+    const auto disk = [&looked] (const std::string& path) { looked.push_back (path); return path.rfind ("/x/", 0) == 0 && path != "/x/kick.wav"; };
+    const auto missing = [&] (bool unanswered) {
+        std::vector<std::string> paths;
+        for (const auto& m : findMissingSamples (song, songFileExists (song, disk, unanswered)))
+            paths.push_back (m.path);
+        return paths;
+    };
+    setFilmsThere ([&asked] (const std::vector<std::string>& films) {
+        asked = films;
+        return std::map<std::string, bool> { { "/gone/scene 2.mp4", false }, { "/here/scene 3.mp4", true } };
+    });
+    CHECK ((missing (true) == std::vector<std::string> { "/x/kick.wav", "/gone/scene 2.mp4" }));
+    CHECK ((asked == std::vector<std::string> { "/dead/scene.mp4", "/gone/scene 2.mp4", "/here/scene 3.mp4" }));
+    CHECK ((looked == std::vector<std::string> { "/x/kick.wav" })); // (no film)
+    CHECK ((missing (false) == std::vector<std::string> { "/x/kick.wav", "/dead/scene.mp4", "/gone/scene 2.mp4" }));
+    looked.clear();
+    auto moved = song;
+    CHECK (safety::resolveProjectSamples (moved, "/x", songFileExists (moved, disk, true)) > 0);
+    CHECK (moved.videoTracks[0].clips[0].path == "/dead/scene.mp4");
+    CHECK (moved.videoTracks[0].clips[1].path == "/x/scene 2.mp4"); // (one that is gone is found beside the project, as before)
+    CHECK (std::find (looked.begin(), looked.end(), "/dead/scene.mp4") == looked.end());
+    setFilmsThere (nullptr);
+    CHECK (missing (true).size() == 4); // (nothing installed: the disk is asked)
+}

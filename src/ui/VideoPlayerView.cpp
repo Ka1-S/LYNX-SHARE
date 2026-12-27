@@ -1100,6 +1100,7 @@ namespace videoview
 void install (AudioEngine& engine)
 {
     installedEngine = &engine;
+    setFilmsThere ([] (const std::vector<std::string>& films) { return media::filmsThere (films, 400); }); // (asked twice while a project opens)
     video::setAudioProvider ([] (const std::string& path, bool wait, const std::function<bool()>& cancelled) { return provideTrack (path, wait, cancelled); });
 }
 
