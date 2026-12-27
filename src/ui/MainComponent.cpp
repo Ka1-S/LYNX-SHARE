@@ -11428,7 +11428,8 @@ void MainComponent::timerCallback()
     // a backup copy every few minutes (Settings › General) when there are changes
     // (not in the middle of a recording: FL also postpones the timed backup until the transport is free; round 177d:
     // with "Wait with backups..." on, also while playing and for a few seconds after MIDI input, so writing the plugin
-    // states never stutters the sound, up to the longest wait set there)
+    // states never stutters the sound, up to the longest wait set there; round 192e: Record lit and nothing playing is no
+    // recording: many leave it on for hours, and no backup was made)
     if (const auto midi = engine.getMidiPlayed(); midi != backupMidiSeen)
     {
         backupMidiSeen = midi;
@@ -11438,7 +11439,7 @@ void MainComponent::timerCallback()
     if (! engine.heldForExport() && takeBackupAfterSetUp()) // (round 192a: the last one has a plugin's settings from before)
         autosaveTicks = juce::jmax (autosaveTicks, backupDueTicks);
     if (autosaveMinutes > 0 && ++autosaveTicks >= backupDueTicks
-        && prefs::backupMayRun (engine.isRecording(), engine.getTransport().playing.load(),
+        && prefs::backupMayRun (engine.isTakeRunning(), engine.getTransport().playing.load(),
                                 juce::Time::getMillisecondCounterHiRes() - backupMidiMs, backupWaitsForQuiet,
                                 autosaveTicks * 1000.0 / 30.0, backupLongestWaitMinutes * 60000.0))
     {

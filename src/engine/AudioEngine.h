@@ -678,6 +678,12 @@ public:
     // turns off, the armed inserts stay armed and playback goes on. false: not recording. UI thread.
     bool cancelRecording();
     bool isRecording() const noexcept { return transport.recording.load(); }
+    // Round 192e: a take runs now: Record is on and the song plays, counts in or waits for the first note; after Stop until the
+    // take lies in the song (updateRecording, the next tick). Record lit and nothing playing is no take. UI thread.
+    bool isTakeRunning() const noexcept
+    {
+        return recordPassActive || (isRecording() && (transport.playing.load() || isCountingIn() || isWaitingForInput()));
+    }
     // Issue #538 (round 191n): the Playlist track a note take recorded now goes into, as a new clip (the Clip-launch and
     // Simple layouts: the armed track playing the channel the keys play, else that channel's instrument track); -1: FL's
     // take into the current pattern. The take that is running keeps the track it began with.

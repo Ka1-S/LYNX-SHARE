@@ -4,6 +4,7 @@
 //    free the next Play records from its first sample without Record being touched
 //  - full while it records: one message, no second one about a disk too slow, what fitted is in the file sample by sample
 //  - the project is saved to a slow, a full, and a slow and full disk: the star stays until the file is there
+//  - the timed backup: made while Record is lit and nothing plays, none while a take runs, the first after it has the take
 // Uses only what 0.1.35.1 has, or asks for it. Part of the app's class in Main.cpp, after KeepTakes192eCheck.inc.
 template <class Issue>
 static bool isDriveFull192e (Issue i)
@@ -563,6 +564,87 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         }
         slow (0);
         kit.check ("the window closes while a save is written: the file is there", std::abs (tempoOf (project) - 77.0) < 1.0e-6, juce::String (tempoOf (project), 1) + " BPM");
+    }
+
+    // 4. the timed backup: Record lit and nothing playing is no recording; none while a take waits, counts in or runs, and the first after
+    // Stop has the take (many leave Record lit for hours: no backup was made)
+    {
+        const auto songFile = disk.getChildFile ("Lit").getChildFile ("Lit.lynx");
+        songFile.getParentDirectory().createDirectory();
+        Rig rig;
+        const auto card = open (rig, songFile.getParentDirectory());
+        juce::String error;
+        kit.check ("backup: a project and a sound card", card && ProjectFile::save (rig.engine.getSong(), songFile, error), error);
+        MainComponent ui (rig.engine, false);
+        ui.setSize (1280, 720);
+        ui.openFile (songFile);
+        poll (rig, 20);
+        rig.engine.setInsertArmed (1, true);
+        const auto options = [&] (bool wait, int bars) {
+            auto o = rig.engine.getRecordOptions();
+            o.recordNotes = o.recordAudio = true;
+            o.loopRecord = o.askWhatToRecord = o.punchLoopRegion = o.recordingMarkers = false;
+            o.waitForInput = wait;
+            o.countInBars = bars;
+            o.preRollBars = o.postRollBars = 0;
+            rig.engine.setRecordOptions (o);
+        };
+        const auto names = [] {
+            juce::StringArray all;
+            for (const auto& f : lynx::autosaveFolder().findChildFiles (juce::File::findFiles, false, "*.lynx"))
+                all.add (f.getFullPathName());
+            return all;
+        };
+        int changes = 0;
+        const auto change = [&] { rig.engine.editSong ([n = ++changes] (Song& s) { s.channels[0].name = "change " + std::to_string (n); }); };
+        // the timer's tick, the last backup `minutes` ago (11: longer than a backup may wait for a quiet moment). What it wrote
+        const auto backup = [&] (int minutes) -> std::optional<Song> {
+            const auto before = names();
+            change();
+            ui.backupTickForCheck (minutes);
+            for (int k = 0; k < 500 && ui.backupWritingForCheck(); ++k)
+                Xm190Kit::settle (10);
+            for (const auto& n : names())
+                if (! before.contains (n))
+                    return ProjectFile::load (juce::File (n), error);
+            return {};
+        };
+        const auto newest = [&] (const std::optional<Song>& s) { return s.has_value() && s->channels[0].name == rig.engine.getSong().channels[0].name; };
+        const auto sounds = [] (const std::optional<Song>& s) {
+            return ! s.has_value() ? -1 : (int) std::count_if (s->playlist.begin(), s->playlist.end(), [] (const Clip& c) { return c.kind == ClipKind::audio; });
+        };
+        options (false, 0);
+        kit.check ("backup, Record off: written when it is due", newest (backup (3)));
+        rig.engine.setRecording (true);
+        poll (rig);
+        kit.check ("backup, Record lit and nothing playing: written when it is due", rig.engine.isRecording() && newest (backup (3)));
+        options (true, 0);
+        rig.engine.startPlayback();
+        kit.check ("backup, the recording waits for the first note: none", rig.engine.isWaitingForInput() && ! backup (11).has_value());
+        rig.engine.stop();
+        poll (rig);
+        options (false, 1);
+        rig.engine.startPlayback();
+        kit.check ("backup, the count-in: none", rig.engine.isCountingIn() && ! backup (11).has_value());
+        for (int k = 0; k < 60 && ! rig.engine.getTransport().playing.load(); ++k)
+            feed (rig, second / 8);
+        feed (rig, 2 * second);
+        kit.check ("backup, while it records: none", rig.engine.getTransport().playing.load() && ! backup (11).has_value());
+        const auto clips = sounds (rig.engine.getSong());
+        change();
+        const auto before = names();
+        rig.engine.stop();
+        ui.backupTickForCheck (11); // (before the engine's own tick, which puts the take into the song)
+        const auto early = names().size() - before.size();
+        poll (rig, 5);
+        const auto after = backup (3);
+        kit.check ("backup, Stop with Record still lit: not before the take is in the song, then with it",
+                   early == 0 && clips == 0 && rig.engine.isRecording() && newest (after) && sounds (after) == 1,
+                   juce::String (early) + " too early, " + juce::String (sounds (after)) + " clip(s) in the one after it, " + juce::String (sounds (rig.engine.getSong())) + " in the song");
+        rig.engine.setRecording (false);
+        poll (rig);
+        rig.engine.getDeviceManager().closeAudioDevice();
+        Xm190Kit::closeModals();
     }
     return finish();
 }

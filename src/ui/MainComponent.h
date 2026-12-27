@@ -593,6 +593,15 @@ public:
     // round 190vl (#408): the "save changes?" question's ways in, as the toolbar and the File menu run them
     void chooseFileToOpenForCheck() { chooseFileToOpen(); }
     void newProjectForCheck() { newProject (false); }
+    // round 192e (src/FullDisk192eCheck.inc): the timer's next tick with the last timed backup `minutes` ago
+    void backupTickForCheck (int minutes)
+    {
+        autosaveMinutes = 2;
+        autosaveTicks = 30 * 60 * minutes;
+        timerCallback();
+        autosaveTicks = 0; // (else its own timer goes on from there)
+    }
+    bool backupWritingForCheck() const { return autosaveRunning->load(); }
     juce::Button& openButtonForCheck() { return openButton; }
     juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
     // round 191s: a recording the system refused (the notice the engine sends), the folder recordings go to now
