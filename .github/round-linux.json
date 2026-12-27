@@ -1,0 +1,7 @@
+{
+ "checks": ["tests/round/macswap193d.sh"],
+ "suite": "",
+ "base": "03aabe0b1f11054de6f72edf248a11791cf64933",
+ "targets": "",
+ "minutes": 90
+}
