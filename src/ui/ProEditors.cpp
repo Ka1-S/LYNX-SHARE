@@ -4261,15 +4261,17 @@ public:
     }
 
     static constexpr double minScale = 0.7, maxScale = 2.0;
+    KeepsProportion::Page page() const noexcept { return { baseW, baseH, 0, true, minScale, maxScale }; }
 
 private:
     juce::Component& window;
     int baseW, baseH;
 };
 
-class ProEditorWindow final : public juce::DocumentWindow
+class ProEditorWindow final : public juce::DocumentWindow, public KeepsProportion
 {
 public:
+    Page proportionPage() const override { return aspect != nullptr ? aspect->page() : Page {}; } // (round 192c)
     ProEditorWindow (std::unique_ptr<ProEditor> editor, const juce::String& title, AudioEngine& engine, int track, int slot)
         : DocumentWindow (title, colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
