@@ -2063,8 +2063,24 @@ public:
     static inline bool baseCache = false;
    #endif
     bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
+    static inline int baseAsked = 0, baseDecided = 0; // (round 192b, checks: channelBasePictureTotals)
+    static inline bool baseAlways = false; // (round 192b, checks: channelBasePictureAlways)
+    std::optional<ChannelBasePicture> basePictureNow() const // (round 192b, checks)
+    {
+        if (layout == nullptr || engineFilesMissing)
+            return std::nullopt;
+        auto r = baseReport;
+        r.verdict = baseReport.state;
+        r.state = usesBasePicture() ? ChannelBasePicture::used : baseRound >= 0 ? ChannelBasePicture::waiting : baseKey.empty() ? ChannelBasePicture::notAsked : baseReport.state;
+        r.elements = r.inTurn = 0;
+        for (const auto& item : layout->items)
+            if (baseElement (item))
+                ++r.elements, r.inTurn += inBase (item) ? 0 : 1;
+        return r;
+    }
 
 private:
+    ChannelBasePicture baseReport;
     juce::Image baseImage;
     std::vector<std::int64_t> baseKey, baseCandidate;
     bool baseUsable = false, based = false;
@@ -2105,6 +2121,7 @@ private:
             baseUsable = false;
             fontsAfterSections.clear();
             baseRound = 0;
+            ++baseAsked;
             deferBaseCheck();
         }
         if (! usesBasePicture())
@@ -2228,8 +2245,10 @@ private:
         auto same = samePaints (off, &differs, &paysOff);
         const auto again = ! same && round < 3 && dropBaseElementAt (differs, off);
         // (with elements drawn in their turn, the picture must still make the paint cheaper)
-        if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
+        baseReport.state = same ? ChannelBasePicture::used : ChannelBasePicture::differs;
+        if (same && ! paysOff && ! baseAlways && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
         {
+            baseReport.state = ChannelBasePicture::noGain;
             static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
             if (diag)
                 std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
@@ -2240,6 +2259,8 @@ private:
             baseImage = {};
             baseUsable = false;
         }
+        baseReport.decisions += again ? 0 : 1;
+        baseDecided += again ? 0 : 1;
         if (again)
             baseRound = round + 1;
         else if (layout != &hostedLayout) // (this panel's own: its address says nothing about another panel's)
@@ -2325,8 +2346,10 @@ private:
         const auto without = render (1);
         const auto withoutCost = cost.now();
         const auto with = render (2);
+        const auto withCost = cost.now() - withoutCost;
         if (paysOff != nullptr)
-            *paysOff = cost.now() - withoutCost < withoutCost;
+            *paysOff = withCost < withoutCost;
+        baseReport.without = withoutCost, baseReport.with = withCost, baseReport.instructions = cost.counts();
         based = basedBefore;
         const juce::Image::BitmapData a (without, juce::Image::BitmapData::readOnly), b (with, juce::Image::BitmapData::readOnly);
         for (int y = 0; y < a.height; ++y)
@@ -10506,6 +10529,24 @@ int runChannelPanelBaseChecks (juce::Component& c)
     for (auto* child : c.getChildren())
         n += runChannelPanelBaseChecks (*child);
     return n;
+}
+
+std::pair<int, int> channelBasePictureTotals() noexcept { return { ModelPanel::baseAsked, ModelPanel::baseDecided }; }
+
+std::optional<ChannelBasePicture> channelBasePicture (juce::Component& c)
+{
+    if (const auto* panel = dynamic_cast<ModelPanel*> (&c))
+        if (const auto r = panel->basePictureNow())
+            return r;
+    for (auto* child : c.getChildren())
+        if (const auto r = channelBasePicture (*child))
+            return r;
+    return std::nullopt;
+}
+
+bool& channelBasePictureAlways() noexcept
+{
+    return ModelPanel::baseAlways;
 }
 
 int channelPanelsUsingBasePicture (juce::Component& c)

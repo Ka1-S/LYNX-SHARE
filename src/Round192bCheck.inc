@@ -15,7 +15,7 @@
     //  J. a level moved in one window is followed by the others (Playlist headers, mixer rows, Simple, Clip-launch) while the
     //     mouse is still down; an automation clip's MIN / MAX too.
     //  K. (Linux) a page's base picture is made and checked by the message loop, not inside the page's second paint, and the
-    //     page looks the same with it.
+    //     page looks the same with it (src/BasePictures192bCheck.inc).
     //  M. what a native plugin writes on a button is inside the button. (L, a line of its own: a lit button's text has 4.5:1.)
     //  N. Toxic Biohazard's emblem lies over no knob.
     //  H. Linux with LYNX_DOCKED_PLUGINS=1, with the X server's mouse (XTEST): LYNX Tune docked in the main window of a
@@ -690,28 +690,14 @@
             const juce::ScopeGuard motionBack { [motionBefore] { skin::setArtMotion (motionBefore); } };
             juce::StringArray wrong;
             int tiles = 0;
-            juce::StringArray early, changed; // (K)
-            int based = 0;
-            const auto partsOf = [&] (AudioEngine& offline, juce::Component& page, const juce::String& name) {
+            channelBasePictureAlways() = true;
+            const juce::ScopeGuard choiceBack { [] { channelBasePictureAlways() = false; } };
+            const auto partsOf = [&] (juce::Component& page, const juce::String& name) {
                 page.setVisible (true);
                 const auto all = page.getLocalBounds();
                 page.createComponentSnapshot (all, true, 1.0f); // (its pictures are made)
-                const auto straight = page.createComponentSnapshot (all, true, 1.0f).convertedToFormat (juce::Image::ARGB);
-                if (channelPanelsUsingBasePicture (page) > 0)
-                    early.add (name);
-                pump (offline, 30); // (the base picture's check runs from the message loop)
-                const auto whole = page.createComponentSnapshot (all, true, 1.0f).convertedToFormat (juce::Image::ARGB);
-                if (channelPanelsUsingBasePicture (page) > 0)
-                {
-                    ++based;
-                    int off = 0;
-                    const juce::Image::BitmapData one (straight, juce::Image::BitmapData::readOnly), two (whole, juce::Image::BitmapData::readOnly);
-                    for (int y = 0; y < all.getHeight(); ++y)
-                        for (int x = 0; x < all.getWidth(); ++x)
-                            off += one.getPixelColour (x, y) != two.getPixelColour (x, y) ? 1 : 0;
-                    if (off > 0)
-                        changed.add (name + " " + juce::String (off) + " px");
-                }
+                page.createComponentSnapshot (all, true, 1.0f);
+                runChannelPanelBaseChecks (page); // (each page that can have a base picture uses it: K)
                 // (as a window's repaint: the same origin, the clip on the part)
                 // (both by the software renderer: a snapshot on Windows is Direct2D's, whose text has other edges)
                 const auto inParts = [&page, all] (float scale, int partWidth, int partHeight) {
@@ -778,15 +764,15 @@
                 offline.setSong (std::move (song));
                 offline.dispatchPendingMessages();
                 if (auto frame = makeChannelFrame (offline, 0, 0))
-                    partsOf (offline, *frame, name);
+                    partsOf (*frame, name);
             }
             check ("I a part of an instrument's page painted alone is the same as in the whole page", wrong.isEmpty() && tiles > 1000,
                    juce::String ((int) pages.size()) + " pages, " + juce::String (tiles) + " parts" + (wrong.isEmpty() ? juce::String() : ": " + wrong.joinIntoString ("; ")));
-           #if JUCE_LINUX // (the picture is used on Linux only)
-            check ("K no page makes and checks its base picture inside a paint", early.isEmpty(), early.joinIntoString (", "));
-            check ("K the message loop makes it, and the page keeps every pixel", based > 5 && changed.isEmpty(), juce::String (based) + " pages use it" + (changed.isEmpty() ? juce::String() : ": " + changed.joinIntoString ("; ")));
-           #endif
         }
+
+        // ---- K: the pages' base pictures (src/BasePictures192bCheck.inc)
+        if (const auto pictures = basePictures192b (log); pictures != "OK" && result == "OK")
+            result = pictures;
 
         // ---- L, M, N: what the native plugins write on their buttons, and Toxic Biohazard's emblem
         {
