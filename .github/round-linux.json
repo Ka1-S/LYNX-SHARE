@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "tests/round/fulldisk192e.sh"
+ ],
+ "suite": "none",
+ "base": "",
+ "targets": "",
+ "minutes": 100
+}
