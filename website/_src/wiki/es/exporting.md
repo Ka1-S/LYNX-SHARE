@@ -1,6 +1,6 @@
 ---
-source: 4503c9376a
-review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![La ventana de exportación con WAV seleccionado: rango, cola y archivos a la izquierda, formato a la derecha, opciones de mezcla debajo](/assets/img/wiki/export.webp)
 
@@ -154,7 +154,7 @@ El `.dawproject` contiene pistas, carpetas, clips, notas, audio con sus marcador
 - `Dither` aparece atenuado en MP3, OGG, M4A y WAV de 32 bits, y las opciones de tempo y marcadores aparecen atenuadas en todos los formatos salvo WAV.
 - Con `Selección de la Playlist` y sin selección en la Playlist, se renderiza toda la canción. La ventana te avisa.
 - Si el insert Master está silenciado, la ventana avisa de que el archivo quedará en silencio.
-- `Video (MP4)` bajo `Guardar también` aparece solo cuando el proyecto tiene un video en una pista activada, y necesita FFmpeg. Escribe tus pistas de video tal como las muestra la ventana de video, con la mezcla como sonido: primero la pista de arriba, en negro donde no hay clip. El sonido de los propios archivos de video queda fuera, igual que cuando LYNX SHARE reproduce. Para usarlo, haz clic derecho en el clip y elige `Extraer el sonido a un clip de audio`. Con `Canción (Playlist)` el video sigue hasta el final de su último clip, en silencio cuando la música ya ha terminado. No se escribe con un solo patrón, con stems, con un archivo por sección ni en una exportación en tiempo real; la ventana lo dice junto a la casilla.
+- `Video (MP4)` bajo `Guardar también` aparece solo cuando el proyecto tiene un video en una pista activada, y necesita FFmpeg. Escribe tus pistas de video tal como las muestra la ventana de video, con la mezcla como sonido: primero la pista de arriba, en negro donde no hay clip. El sonido del video conserva la frecuencia de muestreo de la mezcla hasta 96 kHz; si la mezcla tiene una frecuencia mayor, queda en 96 kHz. El sonido de los propios archivos de video queda fuera, igual que cuando LYNX SHARE reproduce. Para usarlo, haz clic derecho en el clip y elige `Extraer el sonido a un clip de audio`. Con `Canción (Playlist)` el video sigue hasta el final de su último clip, en silencio cuando la música ya ha terminado. No se escribe con un solo patrón, con stems, con un archivo por sección ni en una exportación en tiempo real; la ventana lo dice junto a la casilla.
 - `Renderizar a través del hardware en tiempo real` aparece solo cuando el proyecto tiene un insert de hardware activo. Esa exportación dura tanto como la canción.
 - Excesos: los archivos de 16 y 24 bits y MP3, OGG y M4A recortan a escala completa cualquier muestra por encima de ella (0 dBFS), lo que puede sonar áspero. Un WAV de 32 bits en coma flotante conserva los excesos, así que se puede bajar después sin daño. Mira [Margen y excesos](/wiki/mixer/#headroom-and-overs).
 - Pruebas de nulo: dos exportaciones del mismo proyecto son idénticas, muestra a muestra. Fruity Reeverb 2 añade una constante de 10⁻²⁰ (unos −400 dB) dentro de su tanque para que su cola no ralentice la CPU (números desnormalizados), así que en una parte en silencio un nulo contra otro render puede mostrar un residuo así de pequeño. Está muy por debajo de lo que un archivo puede guardar.
