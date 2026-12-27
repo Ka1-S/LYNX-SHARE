@@ -101,8 +101,9 @@ struct Watched
     int version = 0;
 };
 bool watch (const juce::String& path, Watched& out);
-// Which of these films are there, for a question asked once (a project opens). Each folder is asked on a thread aside, all of
-// them for `ms` together: a film whose disk has not answered by then is not in the result.
+// Which of these films are there, for a question asked once (a project opens). Each folder is asked on a thread aside, and all of
+// them are waited for `ms` together, however many they are: a film whose disk has not answered by then is not in the result. Asked
+// again meanwhile, only what is left of its `ms` is waited: the questions of one opening have one limit.
 std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, int ms);
 // Called (message thread) when a look had news; `again`: something else was known before
 void setWatchListener (std::function<void (const juce::String& path, bool again)> listener);

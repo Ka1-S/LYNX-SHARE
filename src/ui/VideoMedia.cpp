@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <map>
+#include <optional>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -322,44 +323,69 @@ void setWatchListener (std::function<void (const juce::String&, bool)> listener)
 
 std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, int ms)
 {
-    struct Answers
+    struct Ask
+    {
+        double since = 0.0;
+        std::optional<bool> there;
+    };
+    struct Asked
     {
         std::mutex lock;
         std::condition_variable news;
-        std::map<std::string, bool> known;
+        std::map<std::string, Ask> films;
     };
-    const auto answers = std::make_shared<Answers>(); // (shared: a look may outlive the question)
+    static const auto asked = std::make_shared<Asked>(); // (shared: a look may outlive the question)
+    std::map<std::string, bool> known;
     std::map<juce::String, std::vector<std::string>> folders;
-    std::size_t asked = 0;
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    auto until = now;
+    std::unique_lock<std::mutex> lock (asked->lock);
     for (const auto& film : films)
-        if (const auto path = utf8text::toJuce (film); juce::File::isAbsolutePath (path))
+    {
+        const auto path = utf8text::toJuce (film);
+        if (! juce::File::isAbsolutePath (path))
         {
+            known[film] = false;
+            continue;
+        }
+        // a look that is still on its way is not asked for again, and its time goes on: the questions of one opening share it
+        auto& ask = asked->films[film];
+        if (ask.since == 0.0 || ask.there.has_value())
+        {
+            ask = { now, {} };
             folders[juce::File (path).getParentDirectory().getFullPathName()].push_back (film);
-            ++asked;
         }
-        else
-        {
-            const std::scoped_lock lock (answers->lock);
-            if (answers->known.emplace (film, false).second)
-                ++asked;
-        }
+        until = std::max (until, ask.since + ms);
+    }
+    lock.unlock();
     for (const auto& folder : folders)
-        runAside ([answers, list = folder.second] {
-            for (const auto& film : list)
-            {
-                if (asideEnding())
-                    return;
-                const auto there = juce::File (utf8text::toJuce (film)).existsAsFile();
+        if (! runAside ([a = asked, list = folder.second] {
+                for (const auto& film : list)
                 {
-                    const std::scoped_lock lock (answers->lock);
-                    answers->known[film] = there;
+                    const auto there = ! asideEnding() && juce::File (utf8text::toJuce (film)).existsAsFile();
+                    {
+                        const std::scoped_lock answer (a->lock);
+                        a->films[film].there = there;
+                    }
+                    a->news.notify_all();
                 }
-                answers->news.notify_one();
-            }
+            }))
+        {
+            const std::scoped_lock none (asked->lock);
+            for (const auto& film : folder.second)
+                asked->films.erase (film);
+        }
+    lock.lock();
+    asked->news.wait_for (lock, std::chrono::duration<double, std::milli> (std::max (0.0, until - juce::Time::getMillisecondCounterHiRes())), [&] {
+        return std::all_of (films.begin(), films.end(), [&] (const std::string& film) {
+            const auto it = asked->films.find (film);
+            return it == asked->films.end() || it->second.there.has_value();
         });
-    std::unique_lock<std::mutex> lock (answers->lock);
-    answers->news.wait_for (lock, std::chrono::milliseconds (ms), [&] { return answers->known.size() >= asked; });
-    return answers->known;
+    });
+    for (const auto& film : films)
+        if (const auto it = asked->films.find (film); it != asked->films.end() && it->second.there.has_value())
+            known[film] = *it->second.there;
+    return known;
 }
 
 void clearCaches()
