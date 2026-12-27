@@ -1,0 +1,154 @@
+# frames193c.ps1 (round 193c, #404, throw-away branch): which picture does the video window show when a user moves through a
+# film by hand? Real input only (SendInput): LYNX opens the project given as its argument (as a double-click on the file does),
+# a double-click on the film in the Playlist opens the video window, Alt+Numpad* (Jump to the next song marker, in 0.1.35.1
+# and now) moves the song position to each marker, and with -Steps, Right / Left and the window's own frame buttons step frame
+# by frame. After each press the window is photographed and the frame read from the picture: every frame of the films of
+# frames193c.py shows its own number as stripes. What was right comes from ffprobe's frame times (plan.json).
+#
+#   frames193c.ps1 -Exe LYNX.exe -Plan films\plan.json -Out <new folder> [-Steps]
+# Prints "ok   ..." / "FAIL ..." lines and writes them to <Out>\report.txt. Exit 0: all ok, 1: a FAIL, 2: the check could not run.
+param([string]$Exe, [string]$Plan, [string]$Out, [switch]$Steps)
+$ErrorActionPreference = 'Stop'
+Add-Type -ReferencedAssemblies System.Drawing @'
+using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
+public static class U {
+  public struct R { public int l, t, r, b; }
+  delegate bool P (IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows (P p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId (IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible (IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetClientRect (IntPtr h, out R r);
+  [DllImport("user32.dll")] static extern bool GetWindowRect (IntPtr h, out R r);
+  [DllImport("user32.dll")] static extern bool ClientToScreen (IntPtr h, ref Point p);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext (IntPtr c);
+  [DllImport("user32.dll")] static extern bool SetWindowPos (IntPtr h, IntPtr a, int x, int y, int w, int g, uint f);
+  [DllImport("user32.dll")] static extern bool SetCursorPos (int x, int y);
+  [DllImport("user32.dll")] static extern uint SendInput (uint n, INPUT[] i, int size);
+  [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Explicit)] struct UNION { [FieldOffset(0)] public MOUSEINPUT m; [FieldOffset(0)] public KEYBDINPUT k; }
+  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public UNION u; }
+  public static void Aware() { SetThreadDpiAwarenessContext ((IntPtr) (-4)); }
+  public static Rectangle Rect (IntPtr h) { R r; GetWindowRect (h, out r); return Rectangle.FromLTRB (r.l, r.t, r.r, r.b); }
+  public static Rectangle Client (IntPtr h) { R r; GetClientRect (h, out r); var p = new Point (0, 0); ClientToScreen (h, ref p); return new Rectangle (p.X, p.Y, r.r, r.b); }
+  public static IntPtr[] Tops (uint pid) { var o = new List<IntPtr>(); EnumWindows ((h, l) => { uint p; GetWindowThreadProcessId (h, out p); var r = Rect (h); if (p == pid && IsWindowVisible (h) && r.Width >= 120 && r.Height >= 90) o.Add (h); return true; }, IntPtr.Zero);
+    o.Sort ((a, b) => { var x = Rect (a); var y = Rect (b); return ((long) y.Width * y.Height).CompareTo ((long) x.Width * x.Height); }); return o.ToArray(); }
+  public static void OnTop (IntPtr h) { SetWindowPos (h, new IntPtr (-1), 0, 0, 0, 0, 0x0013); } // HWND_TOPMOST, no move / size / activation
+  static INPUT Mouse (uint flags) { var i = new INPUT(); i.type = 0; i.u.m.flags = flags; return i; }
+  static INPUT Key (ushort vk, bool up) { var i = new INPUT(); i.type = 1; i.u.k.vk = vk; uint f = up ? 2u : 0u; if (vk >= 0x21 && vk <= 0x28) f |= 1u; i.u.k.flags = f; return i; }
+  public static void Click (int x, int y, int count) {
+    SetCursorPos (x, y); System.Threading.Thread.Sleep (120);
+    for (int c = 0; c < count; ++c) { SendInput (2, new[] { Mouse (0x2), Mouse (0x4) }, Marshal.SizeOf (typeof (INPUT))); System.Threading.Thread.Sleep (60); }
+  }
+  public static void Press (ushort vk, bool alt) {
+    var l = new List<INPUT>(); if (alt) l.Add (Key (0x12, false)); l.Add (Key (vk, false)); l.Add (Key (vk, true)); if (alt) l.Add (Key (0x12, true));
+    SendInput ((uint) l.Count, l.ToArray(), Marshal.SizeOf (typeof (INPUT)));
+  }
+  public static Bitmap Grab (Rectangle r) { var b = new Bitmap (r.Width, r.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage (b)) g.CopyFromScreen (r.X, r.Y, 0, 0, b.Size); return b; }
+  static int Lum (Bitmap b, int x, int y) { var c = b.GetPixel (x, y); return (c.R + c.G + c.B) / 3; }
+  // The frame number in a picture of the video window: on rows across it, the stripes white | black | 6 bits | black | white
+  public static int Frame (Bitmap b, out string how) {
+    var votes = new Dictionary<int, int>(); int rows = 0;
+    for (int k = 4; k <= 16; ++k) {
+      int y = b.Height * k / 20; if (y >= b.Height) continue; ++rows;
+      int L = -1, Rt = -1; for (int x = 0; x < b.Width; ++x) if (Lum (b, x, y) > 200) { if (L < 0) L = x; Rt = x; }
+      if (L < 0 || Rt - L < 40) continue;
+      double s = (Rt - L + 1) / 10.0; var st = new int[10]; bool sure = true;
+      for (int i = 0; i < 10; ++i) { int v = Lum (b, (int) (L + (i + 0.5) * s), y); st[i] = v > 128 ? 1 : 0; if (v > 70 && v < 185) sure = false; }
+      if (! sure || st[0] != 1 || st[1] != 0 || st[8] != 0 || st[9] != 1) continue;
+      int n = 0; for (int i = 2; i < 8; ++i) n = n * 2 + st[i];
+      votes[n] = votes.ContainsKey (n) ? votes[n] + 1 : 1;
+    }
+    int best = -1, most = 0; foreach (var v in votes) if (v.Value > most) { best = v.Key; most = v.Value; }
+    how = most + " of " + rows + " rows" + (votes.Count > 1 ? ", " + votes.Count + " different readings" : "");
+    return most >= 2 && votes.Count == 1 ? best : (most >= 3 ? best : -1);
+  }
+  // Where the film's thumbnails are in a picture of the main window: a row with a white run followed by a black run at least as
+  // long, many rows in a column (the first and second stripe of a frame)
+  public static Point Film (Bitmap b) {
+    var hits = new List<Point>();
+    for (int y = 0; y < b.Height; y += 2) {
+      for (int x = 0; x + 8 < b.Width; ) {
+        var c = b.GetPixel (x, y); if (c.R < 235 || c.G < 235 || c.B < 235) { ++x; continue; }
+        int w0 = x; while (x < b.Width && Lum (b, x, y) > 225) ++x; int wl = x - w0;
+        int b0 = x; while (x < b.Width && Lum (b, x, y) < 25) ++x; int bl = x - b0;
+        if (wl >= 2 && wl <= 60 && bl >= wl && bl <= wl * 12) hits.Add (new Point (b0 + Math.Min (bl / 2, 6), y));
+      }
+    }
+    if (hits.Count < 6) return new Point (-1, -1);
+    // the column with the most hits, and the middle of its rows
+    var byX = new Dictionary<int, List<int>>(); foreach (var h in hits) { int k = h.X / 8; if (! byX.ContainsKey (k)) byX[k] = new List<int>(); byX[k].Add (h.Y); }
+    int bestK = -1; foreach (var e in byX) if (bestK < 0 || e.Value.Count > byX[bestK].Count) bestK = e.Key;
+    var ys = byX[bestK]; ys.Sort(); if (ys.Count < 15) return new Point (-1, -1);
+    int xs = 0, n = 0; foreach (var h in hits) if (h.X / 8 == bestK) { xs += h.X; ++n; }
+    return new Point (xs / n, ys[ys.Count / 2]);
+  }
+}
+'@
+[U]::Aware()
+if (-not $Exe -or -not $Plan -or -not $Out) { throw 'usage: frames193c.ps1 -Exe <LYNX.exe> -Plan <plan.json> -Out <new folder> [-Steps]' }
+if (Test-Path $Out) { throw "$Out exists" }
+[void](New-Item -ItemType Directory $Out); $Out = (Resolve-Path $Out).ProviderPath; $Exe = (Resolve-Path $Exe).ProviderPath
+$films = Get-Content -Raw $Plan | ConvertFrom-Json
+$report = "$Out\report.txt"; $fails = 0; $cannot = 0; $shot = 0
+function Say($line) { Write-Host $line; Add-Content -Path $report -Value $line }
+function Picture($win, $tag) {
+  $script:shot++; $c = [U]::Client($win); $b = [U]::Grab($c); $how = ''
+  try { $n = [U]::Frame($b, [ref]$how); $b.Save(("$Out\{0:000}-{1}.png" -f $script:shot, $tag), [Drawing.Imaging.ImageFormat]::Png) } finally { $b.Dispose() }
+  return @($n, $how)
+}
+function Look($film, $win, $label, $want) {
+  Start-Sleep -Milliseconds 1500
+  $r = Picture $win $film.name; $got = $r[0]
+  if ($got -eq $want) { Say ("ok   {0}: {1}  [frame {2}; {3}]" -f $film.name, $label, $got, $r[1]) }
+  else { $script:fails++; Say ("FAIL {0}: {1}  [frame {2} shown, {3} is right; {4}]" -f $film.name, $label, $(if ($got -lt 0) { 'none' } else { $got }), $want, $r[1]) }
+  return $got
+}
+
+foreach ($film in $films) {
+  $prof = "$Out\prof-$($film.name)"; [void](New-Item -ItemType Directory "$prof\LYNX"); [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en')
+  $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
+  $p = Start-Process $Exe -ArgumentList ('"' + $film.project + '"') -PassThru
+  try {
+    $main = $null
+    for ($k = 0; $k -lt 60 -and -not $main; $k++) { Start-Sleep -Milliseconds 500; $t = @([U]::Tops($p.Id)); if ($t.Count -gt 0) { $main = $t[0] } }
+    if (-not $main) { $cannot++; Say "FAIL $($film.name): no LYNX window"; continue }
+    # the film's thumbnails in the Playlist (they come a moment after the window), then a double-click on them
+    $at = New-Object Drawing.Point -1, -1
+    for ($k = 0; $k -lt 20 -and $at.X -lt 0; $k++) {
+      Start-Sleep -Seconds 1; $c = [U]::Client($main); $b = [U]::Grab($c)
+      try { $f = [U]::Film($b); if ($f.X -ge 0) { $at = New-Object Drawing.Point ($f.X + $c.X), ($f.Y + $c.Y) } ; if ($k -eq 0 -or $f.X -ge 0) { $b.Save("$Out\$($film.name)-main.png", [Drawing.Imaging.ImageFormat]::Png) } } finally { $b.Dispose() }
+    }
+    if ($at.X -lt 0) { $cannot++; Say "FAIL $($film.name): the film's pictures are not in the Playlist (see $($film.name)-main.png)"; continue }
+    [U]::Click($at.X, $at.Y, 2)
+    $video = $null
+    for ($k = 0; $k -lt 20 -and -not $video; $k++) { Start-Sleep -Milliseconds 500; $t = @([U]::Tops($p.Id)); if ($t.Count -ge 2) { $video = $t | ? { $_ -ne $main } | select -First 1 } }
+    if (-not $video) { $cannot++; Say "FAIL $($film.name): a double-click on the film at $($at.X),$($at.Y) opened no video window"; continue }
+    [U]::OnTop($video); $vr = [U]::Rect($video); Say "note $($film.name): video window $($vr.Width)x$($vr.Height) at $($vr.X),$($vr.Y); film found at $($at.X),$($at.Y)"
+    [void](Look $film $video 'the song start' 0)
+    # the main window gets the keys: a click on its title bar
+    $mr = [U]::Rect($main); [U]::Click($mr.X + [int]($mr.Width * 0.62), $mr.Y + 8, 1); Start-Sleep -Milliseconds 600
+    foreach ($m in $film.markers) { [U]::Press(0x6A, $true); [void](Look $film $video ("Alt+Numpad*, the next marker: " + $m.label) $m.frame) }
+    if ($Steps) {
+      # back to the third marker (inside the long frame of phone.mp4), then the keys and the buttons of the video window
+      for ($k = 0; $k -lt 3; $k++) { [U]::Press(0x6F, $true); Start-Sleep -Milliseconds 300 }
+      $m = $film.markers[2]; $e = Look $film $video ("Alt+Numpad/ three times, back to: " + $m.label) $m.frame
+      $e = $m.frame; $vc = [U]::Client($video)
+      [U]::Click($vc.X + [int]($vc.Width / 2), $vc.Y + [int](($vc.Height - 36) / 2), 1); Start-Sleep -Milliseconds 700 # (the picture takes the keys)
+      foreach ($s in @(@(0x27, 1, 'Right'), @(0x27, 1, 'Right again'), @(0x25, -1, 'Left'), @(0x25, -1, 'Left again'), @(0x25, -1, 'and Left once more'))) {
+        [U]::Press([uint16]$s[0], $false); $e += $s[1]; [void](Look $film $video $s[2] $e)
+      }
+      # the frame buttons under the picture: back at 8..40, forward at 80..112 px, in the middle of the strip of 36 px
+      $vc = [U]::Client($video); $y = $vc.Bottom - 18
+      foreach ($s in @(@(96, 1, 'the Next frame button'), @(96, 1, 'the Next frame button again'), @(24, -1, 'the Previous frame button'))) {
+        [U]::Click($vc.X + $s[0], $y, 1); Start-Sleep -Milliseconds 400; $e += $s[1]; [void](Look $film $video $s[2] $e)
+      }
+    }
+  } finally {
+    $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+    if ($q -and $q.Path -eq $Exe) { Stop-Process -Id $p.Id -Force; $q.WaitForExit() }
+  }
+}
+Say ("== {0} FAIL line(s){1}" -f $fails, $(if ($cannot) { ", $cannot film(s) could not be checked" } else { '' }))
+if ($cannot) { exit 2 }
+exit $(if ($fails) { 1 } else { 0 })

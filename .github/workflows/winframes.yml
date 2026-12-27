@@ -1,0 +1,79 @@
+# Issue #404, round 193c, throw-away branch: the still picture and the frame steps of the video window on Windows, by hand
+# (real mouse and keys, tests/round/frames193c.ps1), 0.1.35.1 beside the repaired build (LYNX-selftest-bin of the Windows
+# self-test run named in RUN_NEW). 0.1.35.1 has no frame steps: only its marker jumps are compared.
+name: Windows frame steps by hand (throw-away)
+on:
+  push:
+    branches: ['screen/193c-winframes']
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN_NEW: '52182202646'
+jobs:
+  frames:
+    name: Frame steps by hand (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: new
+          run-id: ${{ env.RUN_NEW }}
+          github-token: ${{ github.token }}
+      - name: 0.1.35.1 and ffmpeg
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo $env:GITHUB_REPOSITORY --pattern '*-windows-x64.zip' --dir dl
+          Expand-Archive (Get-ChildItem dl\*.zip | Select-Object -First 1).FullName old
+          $exe = Get-ChildItem old -Recurse -Filter LYNX.exe | Select-Object -First 1
+          "old: $($exe.FullName)"; "OLD_EXE=$($exe.FullName)" | Out-File -Append $env:GITHUB_ENV
+          if (Get-Command winget -ErrorAction SilentlyContinue) {
+            winget install --id Gyan.FFmpeg --exact --source winget --silent --disable-interactivity --accept-package-agreements --accept-source-agreements | Select-Object -Last 3
+            "$env:LOCALAPPDATA\Microsoft\WinGet\Links" | Out-File -Append $env:GITHUB_PATH
+          }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe")) { choco install ffmpeg --yes --no-progress | Select-Object -Last 3 }
+      - name: Films
+        shell: pwsh
+        run: |
+          python tests/round/frames193c.py "$PWD\films"
+          if ($LASTEXITCODE -ne 0) { throw "no films" }
+      - name: 0.1.35.1 (marker jumps)
+        id: old
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\frames193c.ps1 -Exe $env:OLD_EXE -Plan films\plan.json -Out out\old
+          "exit $LASTEXITCODE"; exit $LASTEXITCODE
+      - name: Repaired build (marker jumps, keys and buttons)
+        id: new
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\frames193c.ps1 -Exe new\LYNX.exe -Plan films\plan.json -Out out\new -Steps
+          "exit $LASTEXITCODE"; exit $LASTEXITCODE
+      - name: Verdict
+        shell: pwsh
+        run: |
+          "== 0.1.35.1"; Get-Content out\old\report.txt -ErrorAction SilentlyContinue
+          "== repaired"; Get-Content out\new\report.txt -ErrorAction SilentlyContinue
+          $oldPhone = @(Select-String -Path out\old\report.txt -Pattern '^FAIL phone: .*long frame' -ErrorAction SilentlyContinue).Count
+          $newFails = @(Select-String -Path out\new\report.txt -Pattern '^FAIL' -ErrorAction SilentlyContinue).Count
+          $newOk = @(Select-String -Path out\new\report.txt -Pattern '^ok ' -ErrorAction SilentlyContinue).Count
+          "0.1.35.1: $oldPhone red line(s) inside the long frame of phone.mp4 (must be at least 1)"
+          "repaired: $newOk ok, $newFails FAIL (must be 0 FAIL)"
+          if ($oldPhone -lt 1 -or $newFails -gt 0 -or $newOk -lt 20) { throw "not proven" }
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        if: ${{ !cancelled() }}
+        with:
+          name: frames193c
+          retention-days: 7
+          path: |
+            out/*/report.txt
+            out/*/*.png
+            films/plan.json
