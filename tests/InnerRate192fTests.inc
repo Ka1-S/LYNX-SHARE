@@ -68,6 +68,27 @@ TEST (inner192f_nothing_is_made_up_to_192_khz)
         std::printf ("  %-20s 384 kHz: %d samples late, %d of them the converter's\n", effectInfo (kind).name, high->latencySamples(), innerrate::latencyOf (1));
     }
     CHECK (innerrate::halvings (makeEffectSlot (EffectKind::reverb), 384000.0) == 0); // (one that runs at any rate)
+    // one made for a rate fits it at the next edit (else every edit would start it again), also two inside each other
+    for (const auto kind : kinds)
+        for (const double rate : { 352800.0, 384000.0, 768000.0 })
+        {
+            const auto slot = makeEffectSlot (kind);
+            const auto fx = innerrate::make (slot, rate);
+            CHECK (innerrate::fits (slot, *fx, rate));
+            CHECK (fx->latencySamples() >= innerrate::latencyOf (innerrate::halvings (slot, rate)));
+        }
+    // prepared for a usual rate on the audio thread, none of the two converts any more
+    for (const double rate : { 48000.0, 176400.0, 192000.0 })
+    {
+        auto through = std::make_shared<Through>();
+        const auto fx = innerrate::around (through, 2);
+        fx->prepare (352800.0);
+        CHECK (std::abs (through->rate - 88200.0) < 1.0e-6 && fx->latencySamples() == innerrate::latencyOf (2));
+        fx->prepareInPlace (rate);
+        std::vector<float> l (700, 0.25f), r (700, -0.5f);
+        fx->process (l.data(), r.data(), 700, plain().params, 120.0);
+        CHECK (through->rate == rate && fx->latencySamples() == 0 && l == std::vector<float> (700, 0.25f) && r == std::vector<float> (700, -0.5f));
+    }
 }
 
 TEST (inner192f_the_filters_figures)
@@ -83,9 +104,12 @@ TEST (inner192f_the_filters_figures)
             for (std::size_t i = 0; i < l.size(); ++i)
                 l[i] = (float) std::sin (2.0 * 3.14159265358979 * hz * (double) i / c.rate);
             r = l;
+            // against the same stretch of the input (a few cycles only at 20 Hz: their level by itself says nothing)
+            const auto late = (std::size_t) innerrate::latencyOf (c.halvings);
+            const auto before = levelDb (std::vector<float> (l.begin() + 4096 - (std::ptrdiff_t) late, l.end() - (std::ptrdiff_t) late), 0);
             fx->process (l.data(), r.data(), (int) l.size(), plain().params, 120.0);
             CHECK (l == r);
-            return levelDb (l, 4096);
+            return levelDb (l, 4096) - before;
         };
         double worst = 0.0;
         for (double hz = 20.0; hz <= c.flat; hz *= 1.12)
@@ -254,6 +278,7 @@ TEST (inner192f_allocates_nothing_on_the_audio_thread)
         auto fx = innerrate::around (std::make_shared<Through>(), halvings);
         fx->prepare (384000.0);
         std::vector<float> l (5000, 0.1f), r (5000, 0.1f), side (5000, 0.1f), send (5000);
+        const auto& params = plain().params; // (made now, not while it counts)
         rt95::allocs.store (0);
         rt95::countAllocs.store (true);
         for (const int n : { 1, 511, 2048, 5000 })
@@ -262,13 +287,13 @@ TEST (inner192f_allocates_nothing_on_the_audio_thread)
             fx->setSidechain (side.data(), side.data());
             fx->setExtraOutput (0, send.data(), send.data());
             fx->takeSlotMix (0.5f);
-            fx->process (l.data(), r.data(), n, plain().params, 120.0);
+            fx->process (l.data(), r.data(), n, params, 120.0);
         }
         fx->reset();
         for (const double rate : { 48000.0, 352800.0 }) // (a snapshot made for another rate reaches the renderer)
         {
             fx->prepareInPlace (rate);
-            fx->process (l.data(), r.data(), 512, plain().params, 120.0);
+            fx->process (l.data(), r.data(), 512, params, 120.0);
         }
         rt95::countAllocs.store (false);
         CHECK (rt95::allocs.load() == 0);

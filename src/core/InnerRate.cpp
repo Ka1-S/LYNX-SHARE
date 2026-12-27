@@ -138,7 +138,7 @@ struct Up
 class HalfRate final : public Effect
 {
 public:
-    HalfRate (std::shared_ptr<Effect> e, bool shortOne) : fx (std::move (e)), t (taps (shortOne))
+    HalfRate (std::shared_ptr<Effect> e, bool shortOne) : fx (std::move (e)), nested (dynamic_cast<HalfRate*> (fx.get())), t (taps (shortOne))
     {
         for (auto* pair : { &in, &side, &side2 })
             for (auto& d : *pair)
@@ -150,9 +150,9 @@ public:
             s.assign ((std::size_t) (block / 2 + 1), 0.0f);
     }
 
-    void prepare (double rate) noexcept override { set (rate), fx->prepare (inner); }
-    void prepareInPlace (double rate) noexcept override { set (rate), fx->prepareInPlace (inner); }
-    bool holdsRate (double rate) const noexcept override { return rate > limit && fx->holdsRate (rate * 0.5); }
+    void prepare (double rate) noexcept override { set (rate, rate > limit, false); }
+    void prepareInPlace (double rate) noexcept override { set (rate, rate > limit, true); }
+    bool holdsRate (double rate) const noexcept override { return rate > limit && holds (rate); }
     int innerHalvings() const noexcept override { return 1 + fx->innerHalvings(); }
     const Effect* insideRate() const noexcept override { return fx->insideRate(); }
 
@@ -237,13 +237,21 @@ public:
     bool acceptState (const std::vector<std::uint8_t>& state) noexcept override { return fx->acceptState (state); }
 
 private:
-    void set (double rate) noexcept
+    // (one inside another halves when the outer one does, also from 176.4 to 88.2 kHz)
+    void set (double rate, bool halve, bool inPlace) noexcept
     {
         outer = rate > 0.0 ? rate : 44100.0;
-        halved = outer > limit;
-        inner = halved ? outer * 0.5 : outer;
+        halved = halve;
+        const auto inner = halved ? outer * 0.5 : outer;
         clear();
+        if (nested != nullptr)
+            nested->set (inner, halved, inPlace);
+        else if (inPlace)
+            fx->prepareInPlace (inner);
+        else
+            fx->prepare (inner);
     }
+    bool holds (double rate) const noexcept { return nested != nullptr ? nested->holds (rate * 0.5) : fx->holdsRate (rate * 0.5); }
     void clear() noexcept
     {
         for (auto* pair : { &in, &side, &side2 })
@@ -307,6 +315,7 @@ private:
     }
 
     std::shared_ptr<Effect> fx;
+    HalfRate* const nested; // `fx`, when it is a converter too
     const Taps& t;
     std::array<Down, 2> in, side, side2;
     std::array<Up, 2> out;
@@ -314,7 +323,7 @@ private:
     std::array<std::vector<float>, 12> scratch; // at the inner rate: in/out, side, side 2, dry, two sends
     const float *sideL = nullptr, *sideR = nullptr, *side2L = nullptr, *side2R = nullptr;
     std::array<float*, 2> sendL {}, sendR {};
-    double outer = 44100.0, inner = 44100.0, ticks = 0.0;
+    double outer = 44100.0, ticks = 0.0;
     float mix = 1.0f;
     bool keyed = false, keyed2 = false; // a side input was set
     bool halved = false, odd = false; // odd: the next sample is an odd one
