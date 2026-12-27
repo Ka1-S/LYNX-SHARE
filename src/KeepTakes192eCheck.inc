@@ -369,6 +369,8 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
                 run (512);
                 engine.setRecording (true);
                 settle(); // (the file is ready before Play)
+                // (a click came in later than it was played by the delay the device reports: the take is placed that much earlier)
+                const auto delay = (double) engine.currentLatency().total() * (double) bar / (double) barSamples;
                 fed = 0; // (the clicks are counted from here)
                 takes = true;
                 engine.startPlayback();
@@ -431,7 +433,7 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
                                 if (c.kind == ClipKind::audio && c.channel < (int) s.channels.size() && s.channels[(std::size_t) c.channel].samplePath == f.getFullPathName().toStdString())
                                     if (const auto tick = (double) i * (double) bar / (double) barSamples - (double) c.offset - (double) c.offsetFraction; tick >= 0.0 && tick < (double) c.length)
                                         ++times, place = (double) c.start + tick;
-                            good += times == 1 && std::abs (place - heard[click]) < 0.05 ? 1 : 0;
+                            good += times == 1 && std::abs (place - (heard[click] - delay)) < 0.05 ? 1 : 0;
                             ++click;
                         }
                     return good;
