@@ -8,7 +8,8 @@
     //     (LYNX_CTL_BLOCKED_QUIT=1: the process ends with such an output; tests/round/193a-ctrl.sh measures it).
     //  4. an Akai Fire (issue #380, core/FirePads.h) by its port name, from the message at its port to the song and back to its
     //     lights: steps, a melody and a set length left alone, controls linked by hand, clips, another project, pulled out and
-    //     put back, switched off.
+    //     put back, switched off. Its notes: none hangs whatever changes under the finger, recorded at the time played, once; the audio
+    //     callback takes none of the MIDI threads' locks; everything at once on threads of their own (tests/round/193a-fire-tsan.sh).
     // Included in the app class of Main.cpp; --round193actrltest <report> [<picture prefix>] and --selftest "round193actrl".
     juce::String round193aCtrlCheck (juce::String& log, const juce::String& shots = {})
     {
@@ -649,6 +650,306 @@
                 check ("Fire: put back, everything is sent once more", opened == 2 && lit.padsTold == 64 && lit.button.count (0x2C) != 0, juce::String (lit.padsTold));
                 read();
                 check ("Fire: nothing changes, nothing is sent", lit.padMessages == 0);
+                // Notes from the pads, played on the MIDI thread. A synth that sounds for as long as it is held, so a note left behind is heard.
+                {
+                    Song held = s;
+                    held.channels.resize (2);
+                    for (auto& c : held.channels)
+                    {
+                        c = ChannelDef {};
+                        c.name = "Held";
+                        c.instrument = InstrumentKind::synth;
+                    }
+                    held.patterns[0].notes.clear();
+                    held.patterns[0].lengthTicks = 16 * held.barTicks();
+                    held.mode = PlayMode::pattern;
+                    const auto loudest = [&] (int blocks) {
+                        std::vector<float> l (256), r (256);
+                        float* outs[] = { l.data(), r.data() };
+                        juce::AudioIODeviceCallbackContext context;
+                        auto peak = 0.0f;
+                        for (int k = 0; k < blocks; ++k)
+                        {
+                            e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 256, context);
+                            for (const auto v : l)
+                                peak = juce::jmax (peak, std::abs (v));
+                        }
+                        return peak;
+                    };
+                    constexpr int drumKey = 0x2E, shiftKey = 0x30, selectKey = 0x19, selectWheel = 0x76, gridRight = 0x23, pad = pads + 49;
+                    const auto wheel = [&] (int by) { e.injectMidiInput (juce::MidiMessage::controllerEvent (1, selectWheel, by), fire); look(); };
+                    const auto open = [&] (int mode) {
+                        e.stop();
+                        e.setSong (held);
+                        e.setSelectedChannel (0);
+                        io.configure (midiSettings, { other, fire }, true);
+                        look();
+                        press (mode);
+                    };
+                    // whatever happens while a pad is down: it sounds until then, and nothing sounds after it
+                    const auto noneHangs = [&] (const juce::String& what, int mode, const std::function<void()>& change, bool release = true) {
+                        open (mode);
+                        down (pad);
+                        look();
+                        loudest (200);
+                        const auto before = loudest (30);
+                        change();
+                        look();
+                        if (release)
+                            up (pad);
+                        look();
+                        e.stop();
+                        loudest (800);
+                        const auto after = loudest (30);
+                        check ("Fire: no note hangs: " + what, before > 0.001f && after < 0.0001f, juce::String (before, 5) + ", then " + juce::String (after, 6));
+                    };
+                    noneHangs ("held and let go", noteKey, [] {});
+                    noneHangs ("the mode changes (STEP)", noteKey, [&] { press (stepKey); });
+                    noneHangs ("the mode changes (NOTE to DRUM)", noteKey, [&] { press (drumKey); });
+                    noneHangs ("the octave changes", noteKey, [&] { press (gridRight); });
+                    noneHangs ("the layout changes", noteKey, [&] { press (selectKey); wheel (1); });
+                    noneHangs ("another channel is selected", noteKey, [&] { e.setSelectedChannel (1); });
+                    noneHangs ("the song is stopped", noteKey, [&] { e.play(); look(); e.stop(); });
+                    noneHangs ("the port goes while a pad is held", noteKey, [&] { io.configure (midiSettings, { other }, true); }, false);
+                    noneHangs ("pulled out and put back at once", noteKey, [&] { portId = portId == "b" ? "c" : "b"; io.devicesChanged(); io.configure (midiSettings, { other, fire }, true); }, false);
+                    noneHangs ("another project is loaded", noteKey, [&] { e.setSong (held); });
+
+                    // Recording: at the time the pad was played (the window's timer comes 120 ms later), once, with the pad's velocity.
+                    // A plain keyboard's key struck at the same moment is the measure.
+                    {
+                        open (noteKey);
+                        const auto oldOptions = e.getRecordOptions();
+                        auto options = oldOptions;
+                        options.recordNotes = true;
+                        options.recordAudio = options.recordAutomation = options.waitForInput = false;
+                        options.countInBars = options.quantise = options.preRollBars = options.postRollBars = 0;
+                        e.setRecordOptions (options);
+                        e.rewind();
+                        e.setRecording (true);
+                        e.play();
+                        const auto start = juce::Time::getMillisecondCounterHiRes();
+                        auto blocks = 0;
+                        const auto until = [&] (double ms, bool timer) { // the device's pace, the window's timer or not
+                            while (juce::Time::getMillisecondCounterHiRes() - start < ms)
+                            {
+                                if (blocks * 256.0 / 48.0 <= juce::Time::getMillisecondCounterHiRes() - start)
+                                {
+                                    loudest (1);
+                                    if (++blocks % 6 == 0 && timer)
+                                    {
+                                        e.dispatchPendingMessages();
+                                        e.timerCallbackForTests(); // (what was recorded goes into the pattern)
+                                    }
+                                }
+                                else
+                                    juce::Thread::sleep (1);
+                            }
+                        };
+                        std::vector<double> at;
+                        const auto strike = [&] (double ms, int key) {
+                            until (ms, true);
+                            at.push_back (e.getTransport().positionTicks.load());
+                            e.injectMidiInput (juce::MidiMessage (0x90, key, 77), other);
+                            e.injectMidiInput (juce::MidiMessage (0x90, pad, 41), fire);
+                            until (ms + 120.0, false);
+                            e.injectMidiInput (juce::MidiMessage (0x80, key, 0), other);
+                            e.injectMidiInput (juce::MidiMessage (0x80, pad, 0), fire);
+                            until (ms + 240.0, false);
+                        };
+                        strike (500.0, 100);
+                        until (900.0, true);
+                        e.injectMidiInput (juce::MidiMessage (0x90, shiftKey, 90), fire); // (Shift + STEP: ACCENT, the pads' own velocity)
+                        e.injectMidiInput (juce::MidiMessage (0x90, stepKey, 90), fire);
+                        e.injectMidiInput (juce::MidiMessage (0x80, stepKey, 0), fire);
+                        e.injectMidiInput (juce::MidiMessage (0x80, shiftKey, 0), fire);
+                        strike (1200.0, 101);
+                        until (1700.0, true);
+                        e.stop();
+                        e.timerCallbackForTests();
+                        e.setRecording (false);
+                        look();
+                        const auto& notes = e.getSong().activePattern().notes;
+                        const auto find = [&] (int key, std::size_t nth) -> const Note* {
+                            for (const auto& n : notes)
+                                if ((key < 0 ? n.key < 100 : n.key == key) && nth-- == 0)
+                                    return &n;
+                            return nullptr;
+                        };
+                        const auto msPerTick = 60000.0 / (e.getSong().bpm * ppq);
+                        juce::String told;
+                        for (const auto& n : notes)
+                            told << n.key << " at " << juce::String ((double) n.start * msPerTick, 1) << " ms for " << juce::String ((double) n.length * msPerTick, 1) << " ms, "
+                                 << juce::String (n.velocity * 127.0f, 1) << "; ";
+                        check ("Fire: recorded notes are in the pattern once each", notes.size() == 4, told);
+                        for (std::size_t k = 0; k < 2; ++k)
+                        {
+                            const auto *padNote = find (-1, k), *keyNote = find (100 + (int) k, 0);
+                            const auto name = juce::String (k == 0 ? "first" : "second") + " pad";
+                            check ("Fire: ... at the time played, as a keyboard's key struck with it, " + name,
+                                   padNote != nullptr && keyNote != nullptr && std::abs ((double) (padNote->start - keyNote->start)) * msPerTick < 15.0
+                                       && std::abs ((double) padNote->start - at[k]) * msPerTick < 60.0 && std::abs ((double) (padNote->length - keyNote->length)) * msPerTick < 15.0);
+                            check ("Fire: ... with its velocity (100, with ACCENT the pad's own 41), " + name,
+                                   padNote != nullptr && std::abs (padNote->velocity * 127.0f - (k == 0 ? 100.0f : 41.0f)) < 0.6f);
+                        }
+                        e.setRecordOptions (oldOptions);
+                    }
+
+                    // The audio callback takes none of the locks on a pad's way in: it runs through while all of them are held.
+                    {
+                        open (noteKey);
+                        e.play();
+                        down (pad);
+                        std::atomic<int> done { 0 };
+                        std::thread audio;
+                        auto through = false;
+                        e.holdMidiLocksForTest ([&] {
+                            audio = std::thread ([&] {
+                                for (int k = 0; k < 400; ++k)
+                                {
+                                    loudest (1);
+                                    done.fetch_add (1);
+                                }
+                            });
+                            const auto from = juce::Time::getMillisecondCounter();
+                            while (done.load() < 400 && juce::Time::getMillisecondCounter() - from < 20000)
+                                juce::Thread::sleep (1);
+                            through = done.load() == 400;
+                        });
+                        audio.join();
+                        check ("Fire: the audio callback runs through while midiInputLock, claimLock, midiPrefsLock, coarseStampLock and scoreLogLock are held", through, juce::String (done.load()) + " of 400 blocks");
+                        up (pad);
+                    }
+
+                    // All at once, for the round's ThreadSanitizer build too: pads and a keyboard played on threads of their own while the
+                    // sound runs, the project is edited, the device's mode changes and other projects are loaded.
+                    {
+                        open (noteKey);
+                        e.play();
+                        std::atomic<bool> go { true };
+                        std::atomic<int> played { 0 };
+                        std::thread audio ([&] {
+                            while (go.load())
+                            {
+                                loudest (1);
+                                juce::Thread::sleep (2);
+                            }
+                        });
+                        const auto player = [&] (const std::string& from, int first, int count) {
+                            juce::Random random (first);
+                            while (go.load())
+                            {
+                                const auto key = first + random.nextInt (count);
+                                e.injectMidiInput (juce::MidiMessage (0x90, key, 1 + random.nextInt (127)), from);
+                                juce::Thread::sleep (1 + random.nextInt (4));
+                                e.injectMidiInput (juce::MidiMessage (0x80, key, 0), from);
+                                played.fetch_add (1);
+                            }
+                        };
+                        std::thread firePads (player, fire, pads, 64), keyboard (player, other, 40, 40);
+                        for (int k = 0; k < 90; ++k)
+                        {
+                            e.editSong ([k] (Song& song) {
+                                song.channels[0].volume = 0.4f + 0.004f * (float) k;
+                                Note n;
+                                n.channel = k % 2;
+                                n.key = 50 + k % 20;
+                                n.start = (k % 64) * ticksPerStep;
+                                n.length = ticksPerStep;
+                                song.patterns[0].notes.push_back (n);
+                            });
+                            if (k % 15 == 14)
+                                e.setSong (held);
+                            if (k % 10 == 9)
+                            {
+                                const int modes[] { drumKey, noteKey, stepKey, noteKey };
+                                const auto mode = modes[k / 10 % 4];
+                                down (mode), up (mode);
+                            }
+                            if (k % 30 == 20)
+                                io.configure (midiSettings, { other }, true);
+                            if (k % 30 == 22)
+                                io.configure (midiSettings, { other, fire }, true);
+                            e.dispatchPendingMessages();
+                            io.pump (false);
+                            juce::Thread::sleep (15);
+                        }
+                        go = false;
+                        firePads.join();
+                        keyboard.join();
+                        audio.join();
+                        look();
+                        e.stop();
+                        look();
+                        loudest (800);
+                        const auto after = loudest (30);
+                        check ("Fire: pads and keys played while everything changes: nothing hangs", played.load() > 100 && after < 0.0001f,
+                               juce::String (played.load()) + " played, then " + juce::String (after, 6));
+                    }
+                    e.stop();
+                    e.setSong (s);
+                    press (stepKey);
+                    read();
+                }
+
+                // what the device is sent, for the report's picture: every message in hex, one per line
+                if (shots.isNotEmpty())
+                {
+                    const auto keep = [&] (const char* name, const std::function<void()>& show) {
+                        io.configure (midiSettings, { other }, true);
+                        look();
+                        {
+                            const std::lock_guard hold (gotLock);
+                            got.clear();
+                        }
+                        io.configure (midiSettings, { other, fire }, true);
+                        show();
+                        look();
+                        juce::String text;
+                        const std::lock_guard hold (gotLock);
+                        for (const auto& m : got)
+                            text << juce::String::toHexString (m.data(), (int) m.size()) << "\n";
+                        juce::File (shots + "-fire-" + name + ".txt").replaceWithText (text);
+                    };
+                    Song beat = Song::makeDefault();
+                    beat.channels.resize (juce::jmin<std::size_t> (beat.channels.size(), 4));
+                    beat.patterns.assign (1, Pattern {});
+                    beat.currentPattern = 0;
+                    const char* rowsOfSteps[] { "x...x...x...x...", "....x.......x..x", "x.x.x.x.x.x.x.x.", "" };
+                    for (int c = 0; c < (int) beat.channels.size(); ++c)
+                        for (int k = 0; rowsOfSteps[c][k] != 0; ++k)
+                            if (rowsOfSteps[c][k] == 'x')
+                                beat.patterns[0].toggleStep (c, k);
+                    e.setSong (beat);
+                    keep ("step", [&] { press (stepKey); });
+                    ui.setClipLaunchWorkflow (true);
+                    ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+                    ui.setClipGridView (PlaylistArea::GridView::grid);
+                    ui.resized();
+                    e.editSong ([] (Song& song) {
+                        for (const auto& [track, scene] : std::vector<std::pair<int, int>> { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 2 }, { 2, 1 }, { 2, 3 }, { 3, 0 } })
+                        {
+                            Clip c;
+                            c.kind = ClipKind::pattern;
+                            c.pattern = 0;
+                            c.length = 16 * ticksPerStep;
+                            launcher::setClip (song, track, scene, c);
+                        }
+                        song.clipGrid->globalQuant = LaunchQuant::none;
+                    });
+                    keep ("perform", [&] {
+                        press (performKey);
+                        press (pads);
+                        press (pads + 16 + 2);
+                        run (8);
+                    });
+                    log << "     (the picture's PERFORM: the clip grid is " << (ui.clipGridShown() ? "on" : "NOT on") << " the screen)\n";
+                    e.stop();
+                    ui.setClipLaunchWorkflow (false);
+                    e.setSong (s);
+                    press (stepKey);
+                    read();
+                }
+
                 // the mode switched off (Controller type: Generic): lights out, and the pads are plain notes again
                 auto generic = midiSettings;
                 auto in = midiSettings.input (fire);
@@ -665,6 +966,38 @@
                 check ("Fire: switched off, every light is out", ! anyLit && io.profileOf (fire) == nullptr);
                 press (pads + 5);
                 check ("Fire: ... and its pads are plain MIDI", steps (0) == 0 && got.empty());
+                // LYNX quits with a pad down (the last thing here: the window's side is gone after it)
+                {
+                    e.setSong (s);
+                    e.editSong ([] (Song& song) {
+                        song.channels[0] = ChannelDef {};
+                        song.channels[0].instrument = InstrumentKind::synth;
+                    });
+                    e.setSelectedChannel (0);
+                    io.configure (midiSettings, { other, fire }, true);
+                    look();
+                    press (noteKey);
+                    down (pads + 49);
+                    run (200);
+                    std::vector<float> l (256), r (256);
+                    float* outs[] = { l.data(), r.data() };
+                    juce::AudioIODeviceCallbackContext context;
+                    const auto peak = [&] {
+                        auto p = 0.0f;
+                        for (int k = 0; k < 30; ++k)
+                        {
+                            e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 256, context);
+                            for (const auto v : l)
+                                p = juce::jmax (p, std::abs (v));
+                        }
+                        return p;
+                    };
+                    const auto before = peak();
+                    io.setSurface (nullptr);
+                    run (800);
+                    const auto after = peak();
+                    check ("Fire: no note hangs: LYNX quits with a pad held", before > 0.001f && after < 0.0001f, juce::String (before, 5) + ", then " + juce::String (after, 6));
+                }
                 io.configure (midiSettings, {}, false);
                 io.listOutputs = oldList;
                 io.openOutput = oldOpen;
