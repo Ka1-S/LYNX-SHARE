@@ -54,6 +54,10 @@ struct Match
     // puts the voice at the clip's final place. Without this each step started a voice under the one still fading out:
     // a 30-step drag of a sounding stem reached 1.37 times one voice for 10 ms at a time.
     bool held = false;
+    // The clips (by uid) whose sounding voice still reads from where a drag took them up, and the start they had there.
+    // Carried from snapshot to snapshot while the drag goes on; the first one after it ends those voices, and
+    // followClipsAt starts them at the clip's place. Empty = none.
+    std::vector<std::pair<std::uint64_t, std::int64_t>> behind;
 };
 
 // One snapshot's step from the snapshot it was built from (`from`, its serial). The steps chain back (`before`) so a
@@ -72,9 +76,17 @@ struct Step
 // removed or moved between the two (RackState::channelFrom, by identity); null = the same numbers. Before, a channel put in
 // before others renumbered every later audio clip's channel, none matched, and every clip in progress started again.
 inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& now, const std::vector<int>* channelNow = nullptr,
-                    bool keepMovedClips = false)
+                    bool keepMovedClips = false, const std::vector<std::pair<std::uint64_t, std::int64_t>>* behindBefore = nullptr)
 {
     Match m;
+    // (the start its voice was started from, when a drag left it behind; else the clip's own)
+    const auto voiceStart = [behindBefore] (const Clip& c) {
+        if (behindBefore != nullptr && c.uid != 0)
+            for (const auto& [uid, start] : *behindBefore)
+                if (uid == c.uid)
+                    return start;
+        return c.start;
+    };
     const auto channelOf = [channelNow] (const Clip& c) {
         return channelNow != nullptr && c.channel >= 0 && (std::size_t) c.channel < channelNow->size() ? (*channelNow)[(std::size_t) c.channel] : c.channel;
     };
@@ -132,17 +144,24 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             m.to[o] = best;
         }
     // Clips keep their uid through a move (Clip::uid). A uid that is unique among the audio clips on both sides names
-    // the same clip; two clips that merely look alike on other tracks stay distinct.
+    // the same clip; two clips that merely look alike on other tracks stay distinct. (Only when some clip was not found at
+    // its place: most edits move none, and a big song's tables would be built for nothing.)
+    auto someLost = false;
+    for (std::size_t o = 0; o < before.size() && ! someLost; ++o)
+        someLost = before[o].kind == ClipKind::audio && m.to[o] < 0;
     std::unordered_map<std::uint64_t, int> beforeUids, afterUids, afterAt;
-    for (const auto& c : before)
-        if (c.kind == ClipKind::audio && c.uid != 0)
-            ++beforeUids[c.uid];
-    for (std::size_t n = 0; n < now.size(); ++n)
-        if (now[n].kind == ClipKind::audio && now[n].uid != 0)
-        {
-            ++afterUids[now[n].uid];
-            afterAt[now[n].uid] = (int) n;
-        }
+    if (someLost)
+    {
+        for (const auto& c : before)
+            if (c.kind == ClipKind::audio && c.uid != 0)
+                ++beforeUids[c.uid];
+        for (std::size_t n = 0; n < now.size(); ++n)
+            if (now[n].kind == ClipKind::audio && now[n].uid != 0)
+            {
+                ++afterUids[now[n].uid];
+                afterAt[now[n].uid] = (int) n;
+            }
+    }
     const auto uniqueUid = [&] (const Clip& c) {
         return c.kind == ClipKind::audio && c.uid != 0 && beforeUids[c.uid] == 1 && afterUids[c.uid] == 1;
     };
@@ -177,7 +196,20 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             continue;
         used[(std::size_t) n] = 1;
         m.to[o] = n;
+        m.moved = true; // (its index may be the same: the new track may be muted, or the old one was)
     }
+    if (behindBefore != nullptr || m.held)
+        for (std::size_t o = 0; o < before.size(); ++o)
+            if (const auto n = m.to[o]; n >= 0 && before[o].uid != 0 && voiceStart (before[o]) != now[(std::size_t) n].start)
+            {
+                if (keepMovedClips)
+                    m.behind.push_back ({ before[o].uid, voiceStart (before[o]) });
+                else // the drag is over: this voice ends, the clip goes on from its own place
+                {
+                    m.to[o] = -1;
+                    m.moved = true;
+                }
+            }
     for (std::size_t o = 0; o < before.size() && ! m.moved; ++o)
         if (before[o].kind == ClipKind::audio)
             m.moved = m.to[o] != (std::int32_t) o || now[(std::size_t) m.to[o]].length != before[o].length;
