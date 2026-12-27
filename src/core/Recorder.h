@@ -320,12 +320,20 @@ public:
     double getPatternOrigin() const noexcept { return patternOrigin; }
     // Pattern mode, playback loops the Piano roll's time selection (round 192e): the notes stay inside it, where they were
     // heard. `passTicks`: one pass of the pattern under it (patternrange::period)
-    void setRange (patternrange::Range r, std::int64_t passTicks) noexcept
+    void setRange (patternrange::Range r, std::int64_t passTicks)
     {
-        range = r;
+        ranges.reset (r);
         loop = std::max<std::int64_t> (1, passTicks);
     }
-    patternrange::Range playedRange() const noexcept { return range; }
+    // Changed under the take, at this transport tick (a pass of another length goes on in its first pass: rebased())
+    void changeRange (patternrange::Range r, std::int64_t passTicks, double tick)
+    {
+        if (std::max<std::int64_t> (1, passTicks) != loop)
+            setRange (r, passTicks);
+        else
+            ranges.change (r, tick);
+    }
+    patternrange::Range playedRange() const noexcept { return ranges.now(); }
     // Song mode: the take's origin (see takeOriginFor), -1 until its first note; `originFromClip` = it is a clip's.
     std::int64_t songOrigin() const noexcept { return origin; }
     bool originFromClip() const noexcept { return fromClip; }
@@ -381,7 +389,7 @@ private:
     bool active = false;
     bool linear = false;
     double patternOrigin = -1.0;
-    patternrange::Range range {};
+    patternrange::Played ranges;
     std::int64_t loop = 0;
     std::int64_t origin = -1;
     std::int64_t reach = -1;
