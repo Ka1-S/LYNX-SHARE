@@ -187,30 +187,66 @@
 
             // ===== the value under a note's start is the one the engine has when the note sounds
             {
+                ui.workspaceForTest().activate (workspace::Panel::pianoRoll); // (for the picture)
                 const auto before = points();
                 const auto place = roll.clipLanePlaceForCheck();
-                juce::String off;
+                const auto wantedAt = [] (int note) { return 0.15f + 0.12f * (float) (note - 3); };
+                const auto drawn = [&] (int note) { drag ({ { xOf (note * third) + 1, yOf (wantedAt (note)) } }, left); };
+                const auto against = [&] (int from, int to, int without) { // (what the engine has at the notes' starts, where it isn't the value drawn)
+                    juce::String off;
+                    const auto state = RackState::build (offline.getSong(), nullptr, 48000.0);
+                    for (int i = from; i < to; ++i)
+                    {
+                        if (i == without)
+                            continue;
+                        const auto at = place.origin + i * third;
+                        RackRenderer renderer;
+                        renderer.prepare (48000.0, 64);
+                        std::vector<float> l (1), r (1);
+                        renderer.process (state.get(), true, (double) at, 1, l.data(), r.data());
+                        const auto heard = renderer.automationValueForCheck (0);
+                        if (! (std::abs (heard - wantedAt (i)) < 0.04f)) // (a pixel of the lane, and without snap a pixel beside the note's start)
+                            off << "note " << i << ": drawn " << juce::String (wantedAt (i), 3) << ", engine " << juce::String (heard, 3) << "; ";
+                    }
+                    return off;
+                };
+                const auto restore = [&] {
+                    offline.editSong ([&before] (Song& s) { s.automations[0].points = before; });
+                    Xm190Kit::settle (20);
+                };
+
+                // no snap: a press is up to a pixel beside the note's start. Note 6 is left out, the clip has a point of its own exactly there: it
+                // stays and still decides at its own tick, as in the Playlist
                 for (int i = 3; i < 9; ++i) // (the notes under the clip: beats 2 and 3)
-                {
-                    const auto wanted = 0.15f + 0.12f * (float) (i - 3);
-                    drag ({ { xOf (i * third) + 1, yOf (wanted) } }, left);
-                }
-                const auto state = RackState::build (offline.getSong(), nullptr, 48000.0);
+                    if (i != 6)
+                        drawn (i);
+                auto off = against (3, 9, 6);
+                kit.check ("a value drawn at each note's start is what the engine has as the note starts, no snap", off.isEmpty(), off + told());
+                restore();
+
+                // with a snap each press is on the note's start itself, also where the clip has a point already
+                const auto& options = grid::options();
+                const auto thirds = std::find_if (options.begin(), options.end(), [] (const grid::Option& o) { return o.kind == grid::Kind::ticks && o.ticks == ppq / 3; });
+                kit.check ("the snap has a third of a beat", thirds != options.end());
+                EditorGlobals::get().setGridOption ((int) (thirds - options.begin()));
                 for (int i = 3; i < 9; ++i)
-                {
-                    const auto at = place.origin + i * third;
-                    RackRenderer renderer;
-                    renderer.prepare (48000.0, 64);
-                    std::vector<float> l (1), r (1);
-                    renderer.process (state.get(), true, (double) at, 1, l.data(), r.data());
-                    const auto heard = renderer.automationValueForCheck (0), wanted = 0.15f + 0.12f * (float) (i - 3);
-                    if (! (std::abs (heard - wanted) < 0.04f)) // (a pixel of the lane, and the point under the press is up to a pixel beside the note's start)
-                        off << "note " << i << ": drawn " << juce::String (wanted, 3) << ", engine " << juce::String (heard, 3) << "; ";
-                }
-                kit.check ("a value drawn at each note's start is what the engine has as the note starts", off.isEmpty(), off + told());
+                    drawn (i);
+                off = against (3, 9, -1);
+                kit.check ("...and with a snap, also on a point the clip has there", off.isEmpty(), off + told());
                 kit.snap (ui, {}, "lane-drawn");
-                offline.editSong ([&before] (Song& s) { s.automations[0].points = before; });
+                restore();
+
+                // the clip's first point under a note, the press far from it: no second point on its tick, the note starts with the value drawn
+                offline.editSong ([] (Song& s) { auto& f = s.automations[0].points.edit().front(); f.tick = ppq, f.value = 0.6f; });
                 Xm190Kit::settle (20);
+                drag ({ { xOf (3 * third) + 1, yOf (0.95f) }, { xOf (3 * third) + 2, yOf (wantedAt (3)) } }, left);
+                off = against (3, 4, -1);
+                kit.check ("...and on the clip's first point", off.isEmpty() && points().size() == before.size(), off + told());
+                kit.snap (ui, {}, "lane-first-point");
+                undoIn (workspace::Panel::pianoRoll);
+                kit.check ("...one step too, on the first point", points().size() == before.size() && std::abs (points().front().value - 0.6f) < 1.0e-4f, told());
+                restore();
+                EditorGlobals::get().setGridOption (grid::noneOption);
             }
 
             // ===== beside the clip nothing is drawn, a point stays inside it

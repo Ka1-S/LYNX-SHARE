@@ -4,6 +4,11 @@
 set -uo pipefail
 timeout 300 "$APP" --lanes192ctest "$OUT/lanes.txt" "$OUT/shot" > /dev/null 2>&1; rc=$?
 echo "--- lanes192c (exit $rc)"; cat "$OUT/lanes.txt"
+# (the same check in the build it is compared with, only told: the build may be from before the check, or before a repair)
+if [[ -n "${BASE_APP:-}" ]]; then
+    timeout 300 "$BASE_APP" --lanes192ctest "$OUT/lanes-before.txt" > /dev/null 2>&1; code=$?
+    echo "--- before (exit $code)"; grep -v "^ok" "$OUT/lanes-before.txt" 2> /dev/null
+fi
 python3 - "$OUT/lanes.lynx" <<'PY'
 import json, sys
 uid = lambda i: "%016x" % (0x10000000000 + i)
