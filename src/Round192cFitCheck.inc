@@ -304,7 +304,7 @@
             Xm190Kit::settle (20);
         }
 
-        // 4a. a page of fixed proportion in a slot where a flat window was open before: drawn at the kept width, never smaller than without
+        // 4a. each built-in effect in a slot where a flat window was open before: its page drawn at the kept width, never smaller than without
         // the repair (fitted into the flat window's height, Aether went from 844 x 631 to 537 x 401)
         {
             juce::StringArray bad, sizes;
@@ -312,8 +312,7 @@
             for (const auto* kinds : { &plugui::flLayoutKinds(), &plugui::ownLayoutKinds() })
                 for (const auto kind : *kinds)
                 {
-                    if (! ProEditorWindows::handles (kind))
-                        continue;
+                    const auto own = ProEditorWindows::handles (kind);
                     AudioEngine engine (false);
                     Song song;
                     song.mixer = Song::defaultMixer (2);
@@ -328,17 +327,21 @@
                     {
                         setKeepsProportionForTest (on);
                         windowplaces::fromVar (juce::JSON::parse ("[[\"fx:1:0\", 40, 60, 844, 401, false]]"));
-                        ProEditorWindows::open (engine, 1, 0);
+                        if (own)
+                            ProEditorWindows::open (engine, 1, 0);
+                        else
+                            NativeEffectWindows::open (engine, 1, 0);
                         Xm190Kit::settle (20);
-                        if (auto* w = shown())
+                        if (auto* w = shown(); w != nullptr && dynamic_cast<KeepsProportion*> (w) != nullptr)
                         {
                             const auto page = dynamic_cast<KeepsProportion&> (*w).proportionPage();
                             const auto border = w->getContentComponentBorder();
                             size[on ? 1 : 0] = { w->getWidth(), w->getHeight() };
-                            drawn[on ? 1 : 0] = juce::jmin ((w->getWidth() - border.getLeftAndRight()) / (double) page.width, (w->getHeight() - border.getTopAndBottom()) / (double) page.height);
+                            drawn[on ? 1 : 0] = juce::jmin ((w->getWidth() - border.getLeftAndRight()) / (double) page.width, (w->getHeight() - border.getTopAndBottom() - page.fixedHeight) / (double) page.height);
                             room = roomOf (*w);
                         }
                         ProEditorWindows::closeAll();
+                        NativeEffectWindows::closeAll();
                         Xm190Kit::settle (5);
                     }
                     ++seen;
@@ -351,7 +354,7 @@
             setKeepsProportionForTest (true);
             windowplaces::fromVar (juce::var());
             log << "     after a window of 844 x 401: " << sizes.joinIntoString ("; ") << "\n";
-            check (juce::String (seen) + " pages of fixed proportion after a flat window: none drawn smaller than before", bad.isEmpty() && seen > 30, bad.joinIntoString ("; "));
+            check (juce::String (seen) + " effects after a flat window: no page drawn smaller than before", bad.isEmpty() && seen > 30, bad.joinIntoString ("; "));
         }
 
         // 4b. the effect of one slot changed again and again, windows of fixed and of free proportion in turn: the size that was
@@ -428,6 +431,19 @@
                 });
             log << "     " << which << ", first " << text (first) << ": " << seen.joinIntoString (", ") << "\n";
             check ("the effect of a slot changed 20 times (" + which + "): the first one has its size again, none is below its smallest", bad.isEmpty() && changes == 20, bad.joinIntoString ("; "));
+
+            // a size the window has for a moment while it is open (Linux reports sizes late) is nobody's wish: two effects later the slot has
+            // the size it had
+            with (EffectKind::aether, [&] (juce::DocumentWindow& w) {
+                const auto given = w.getBounds();
+                w.setBounds (given.withHeight (given.getHeight() - 40));
+                w.setBounds (given);
+                Xm190Kit::settle (30);
+            });
+            juce::Point<int> after;
+            with (chain[0], [] (juce::DocumentWindow&) {});
+            with (chain[1], [&] (juce::DocumentWindow& w) { after = { w.getWidth(), w.getHeight() }; });
+            check ("a size for a moment only (" + which + "): the slot keeps the one it had", after == sizes[chain[1]], sizes[chain[1]].toString() + ", now " + after.toString());
 
             // a small screen in between
             juce::Rectangle<int> small, back;

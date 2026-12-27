@@ -41,6 +41,9 @@ struct Place
     // smallest size; before a fit to the screen. The next effect in the slot begins with the larger of the two on each side: a tall
     // page opened in between takes nothing from the size a user gave, and what it added is not lost at once
     juce::Point<int> asked, made;
+    // what the window that is open now was given, and the wish that came from. Linux reports a size late: while a page is fitted
+    // to the screen its window has an older size for a moment, which nobody asked for. Back at the given size, the wish is the old one
+    juce::Point<int> given, givenFor;
 };
 
 namespace detail
@@ -62,7 +65,10 @@ inline void keep (Place& place, const juce::Component& window)
     place.bounds = ownBounds (window);
     place.docked = false;
     const juce::Point<int> size (place.bounds.getWidth(), place.bounds.getHeight());
-    if (place.asked == juce::Point<int>() || std::abs (size.x - place.made.x) > 2 || std::abs (size.y - place.made.y) > 2)
+    const auto is = [size] (juce::Point<int> other) { return std::abs (size.x - other.x) <= 2 && std::abs (size.y - other.y) <= 2; };
+    if (place.given != juce::Point<int>() && is (place.given))
+        place.asked = place.givenFor, place.made = place.given;
+    else if (place.asked == juce::Point<int>() || ! is (place.made))
         place.asked = place.made = size;
 }
 } // namespace detail
@@ -157,7 +163,8 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
             place.asked = place.made = { r.getWidth(), r.getHeight() };
         const auto size = sizeWithin (window, { juce::jmax (place.asked.x, place.made.x), juce::jmax (place.asked.y, place.made.y) }, { 1 << 20, 1 << 20 }, true);
         r.setSize (size.x, size.y);
-        place.made = size;
+        place.made = place.given = size;
+        place.givenFor = place.asked;
     }
     const auto& displays = juce::Desktop::getInstance().getDisplays();
     if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
