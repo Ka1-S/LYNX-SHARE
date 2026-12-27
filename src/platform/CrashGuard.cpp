@@ -1036,7 +1036,9 @@ void endSession() noexcept
         if (sessionFile.empty())
             return;
         sessionWriter().drop();
-        for (const auto* ending : { "", ".new", ".end" })
+        // (the file itself last: a write that hung longer than drop() waits may still move ".new" into its place meanwhile, and a
+        // clean end would be told as a crash)
+        for (const auto* ending : { ".new", ".end", "" })
             removeSessionFile (sessionFile + ending);
         sessionFile.clear();
     }
