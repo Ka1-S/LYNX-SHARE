@@ -74,6 +74,24 @@ bool available()
     return display() != nullptr;
 }
 
+std::optional<juce::BorderSize<int>> frameOf (void* window, bool shown)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return std::nullopt;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    if (shown)
+    {
+        XWindowAttributes attributes {};
+        if (juce::X11Symbols::getInstance()->xGetWindowAttributes (d, idOf (window), &attributes) == 0 || attributes.map_state != IsViewable)
+            return std::nullopt;
+    }
+    long extents[4] {}; // left, right, top, bottom
+    if (! readFrame (d, idOf (window), extents))
+        return std::nullopt;
+    return juce::BorderSize<int> ((int) extents[2], (int) extents[0], (int) extents[3], (int) extents[1]);
+}
+
 void withdraw (void* window)
 {
     auto* d = display();

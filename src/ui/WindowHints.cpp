@@ -10,6 +10,14 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
+
+#if JUCE_LINUX || JUCE_BSD
+namespace juce
+{
+void lynxWindowFrame (ComponentPeer&, BorderSize<int> physical); // (cmake/LynxPatchJuce.cmake, fix 730)
+}
+#endif
 
 namespace lynx::windowhints
 {
@@ -72,6 +80,58 @@ void applySizeHints (juce::Component& window)
     }
 }
 
+// Issue #487: a frame (physical pixels) around one of LYNX's own windows, and what it depends on
+struct FrameSeen
+{
+    std::optional<juce::BorderSize<int>> frame, announced; // (none: not known, no answer)
+    int mainTitleBar = 0;
+    double scale = 1.0;
+    int putRightAfter = -1; // (ms after it was shown; -1: placed right at once)
+    // (a main window without a title bar, in full screen say, tells nothing)
+    bool sameDesktop (const FrameSeen& o) const { return announced == o.announced && scale == o.scale && (o.mainTitleBar == 0 || mainTitleBar == o.mainTitleBar); }
+};
+
+std::optional<FrameSeen>& lastSeen()
+{
+    static std::optional<FrameSeen> seen;
+    return seen;
+}
+
+bool isNone (const juce::BorderSize<int>& frame) { return frame.getTopAndBottom() == 0 && frame.getLeftAndRight() == 0; }
+
+// The frame the window will get. The window manager's announcement can't be relied on: GNOME answers "none" and then draws
+// a title bar, Muffin at 200 % announces 82 px and draws 74. So, first the frame LYNX has seen on such a window of its own
+// under the same conditions; then the announcement, unless the main window's title bar shows another height; then the
+// main window's own frame. With none of these (the first window beside a main window without a title bar) the window is put
+// right once it is on the screen; it is never hidden for that: a window nobody sees would still take clicks and keys.
+FrameSeen frameToExpect (juce::ComponentPeer& peer, std::optional<juce::BorderSize<int>> announced)
+{
+    FrameSeen f;
+    f.announced = announced;
+    f.scale = peer.getPlatformScaleFactor();
+    const auto around = x11::frameOf (mainWindowHandle(), true);
+    f.mainTitleBar = around ? around->getTop() : 0;
+    if (const auto& last = lastSeen(); last && last->sameDesktop (f))
+        f.frame = last->frame;
+    else
+    {
+        const auto* main = dynamic_cast<juce::ResizableWindow*> (mainWindowComponent());
+        const auto differs = f.mainTitleBar > 0 && main != nullptr && ! main->isFullScreen() && announced && announced->getTop() != f.mainTitleBar;
+        if (announced && ! isNone (*announced) && ! differs)
+            f.frame = announced;
+        else if (f.mainTitleBar > 0)
+            f.frame = around;
+    }
+    return f;
+}
+
+// asks for the place again, also when JUCE holds it already
+void moveTo (juce::Component& window, juce::Point<int> place)
+{
+    window.setTopLeftPosition (place.translated (1, 0));
+    window.setTopLeftPosition (place);
+}
+
 // JUCE writes WM_NORMAL_HINTS again (position and size only) on every move or resize it asks for, and once more after
 // the window's first paint (LinuxRepaintManager's forceSetBounds when it makes its image, no move message then): the
 // limits follow the moves, and are checked a while after the window is shown
@@ -83,8 +143,18 @@ public:
     void componentMovedOrResized (juce::Component& c, bool, bool) override { applySizeHints (c); }
     void componentVisibilityChanged (juce::Component& c) override
     {
-        if (c.isVisible())
-            watchAWhile();
+        if (! c.isVisible())
+            return;
+        watchAWhile();
+        wanted = c.getPosition(); // (LYNX has placed it; the window manager has not had its say yet)
+        shownAt = juce::Time::getMillisecondCounter();
+    }
+    // Issue #487: the frame the window was placed with, to be compared with the one it gets
+    void expect (const FrameSeen& placedWith)
+    {
+        expected = placedWith;
+        wanted = window.getPosition();
+        shownAt = juce::Time::getMillisecondCounter();
     }
     void componentBeingDeleted (juce::Component& c) override
     {
@@ -104,8 +174,40 @@ public:
     }
 
 private:
+    // Issue #487: the real frame, known once the window is on the screen: remembered for the next windows, and a window
+    // placed with another one is put where it was meant to be
+    void compareFrame()
+    {
+        auto* peer = window.getPeer();
+        if (! expected || peer == nullptr || ! window.isVisible())
+            return;
+        const auto age = juce::Time::getMillisecondCounter() - shownAt;
+        const auto real = x11::frameOf (peer->getNativeHandle(), true);
+        const auto nothingYet = ! real || isNone (*real);
+        if (nothingYet && age < 1500) // (GNOME says "none" for a moment; a window may really have none)
+            return;
+        settle (*peer, real);
+    }
+    void settle (juce::ComponentPeer& peer, const std::optional<juce::BorderSize<int>>& real)
+    {
+        auto placedWith = *expected;
+        expected.reset();
+        if (real && *real != placedWith.frame.value_or (juce::BorderSize<int>()))
+        {
+            juce::lynxWindowFrame (peer, *real);
+            moveTo (window, wanted);
+            applySizeHints (window);
+            placedWith.putRightAfter = (int) (juce::Time::getMillisecondCounter() - shownAt);
+        }
+        if (real)
+        {
+            placedWith.frame = *real;
+            lastSeen() = placedWith;
+        }
+    }
     void timerCallback() override
     {
+        compareFrame();
         if (++ticks > 50) // (2 s)
             stopTimer();
         if (auto* peer = window.getPeer(); peer != nullptr && window.isVisible() && ! x11::hasSizeLimits (peer->getNativeHandle()))
@@ -114,6 +216,9 @@ private:
 
     juce::Component& window;
     int ticks = 0;
+    std::optional<FrameSeen> expected;
+    juce::Point<int> wanted;
+    juce::uint32 shownAt = 0;
 };
 
 void followSize (juce::Component& window)
@@ -134,21 +239,39 @@ bool frameKnown (juce::ComponentPeer& peer)
     return frame && (frame->getTopAndBottom() != 0 || frame->getLeftAndRight() != 0);
 }
 
-// Issue #487: JUCE learns the frame the window manager will give the window before the window is shown. JUCE reads
-// _NET_FRAME_EXTENTS after each of its own position requests and uses it from the next one on, so the window is moved
-// by a pixel and back once the window manager has answered.
+// Issue #487: JUCE is told the frame the window will get before the window is shown, and asks for its place again with it
+// (it subtracts the frame from the next request on).
 void learnFrame (juce::Component& window)
 {
     auto* peer = window.getPeer();
-    if (peer == nullptr || (peer->getStyleFlags() & juce::ComponentPeer::windowHasTitleBar) == 0 || frameKnown (*peer))
+    if (peer == nullptr || (peer->getStyleFlags() & juce::ComponentPeer::windowHasTitleBar) == 0)
         return;
+    if (frameKnown (*peer))
+    {
+        // hidden and shown again: a window manager that doesn't announce its frame may have moved it by that frame
+        if (const auto& last = lastSeen(); last && (! last->announced || isNone (*last->announced)) && ! window.isVisible())
+            moveTo (window, window.getPosition());
+        return;
+    }
     static bool answeredOnce = false; // (the first request may wait for a busy window manager a little longer)
-    if (! x11::requestFrame (peer->getNativeHandle(), answeredOnce ? 60 : 150))
+    const auto answered = x11::requestFrame (peer->getNativeHandle(), answeredOnce ? 60 : 150);
+    answeredOnce = answeredOnce || answered;
+    if (! secondaryTopLevel (window))
+    {
+        if (answered)
+            moveTo (window, window.getPosition());
         return;
-    answeredOnce = true;
-    const auto bounds = window.getBounds();
-    window.setBounds (bounds.translated (1, 0));
-    window.setBounds (bounds);
+    }
+    const auto expected = frameToExpect (*peer, x11::frameOf (peer->getNativeHandle(), false));
+    if (! answered && ! expected.frame)
+        return; // (no window manager, or one that says nothing: as JUCE has it)
+    if (expected.frame)
+    {
+        juce::lynxWindowFrame (*peer, *expected.frame);
+        moveTo (window, window.getPosition());
+    }
+    followSize (window);
+    SizeHintFollower::all()[&window]->expect (expected);
 }
 } // namespace
 
@@ -213,6 +336,18 @@ Seen seenForTest (juce::Component& window)
     return seen;
 }
 
+bool frameAnnouncedForTest()
+{
+    const auto& last = lastSeen();
+    return ! last || (last->announced && ! isNone (*last->announced));
+}
+juce::String frameNoteForTest()
+{
+    const auto text = [] (const std::optional<juce::BorderSize<int>>& f) { return f ? juce::String (f->getTop()) + "," + juce::String (f->getLeft()) : juce::String ("-"); };
+    const auto& last = lastSeen();
+    return last ? "announced " + text (last->announced) + ", got " + text (last->frame) + ", main window " + juce::String (last->mainTitleBar) + (last->putRightAfter < 0 ? juce::String() : ", put right after " + juce::String (last->putRightAfter) + " ms") : juce::String ("no frame seen");
+}
+
 bool startMapSpyForTest() { return x11::startMapSpy(); }
 std::vector<MapSeen> stopMapSpyForTest()
 {
@@ -222,6 +357,8 @@ std::vector<MapSeen> stopMapSpyForTest()
     return out;
 }
 #else
+bool frameAnnouncedForTest() { return true; }
+juce::String frameNoteForTest() { return {}; }
 bool startMapSpyForTest() { return false; }
 std::vector<MapSeen> stopMapSpyForTest() { return {}; }
 void markSecondaryWindow (juce::Component&) {}
