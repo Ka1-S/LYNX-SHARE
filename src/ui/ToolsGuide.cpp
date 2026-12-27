@@ -998,7 +998,7 @@ std::vector<Row> Guide::rows (bool withPlugins) const
     const auto keysOf = [this] (const std::string& action) { return action.empty() || ! host.keys ? std::string() : utf8 (host.keys (action)); };
     std::vector<Row> out;
     for (const auto& i : items())
-        if ((i.layouts & bit) != 0)
+        if ((i.layouts & bit) != 0 && (trackerview::shown || i.howto != howtowin::tracker)) // (#486: a hidden Tracker)
         {
             Row r;
             r.id = i.id;
@@ -1045,7 +1045,7 @@ std::vector<Row> Guide::rows (bool withPlugins) const
     }
     // round 191u (round 2, item b1): "LYNX's own", the FeatureMap's features of this layout; Show me runs their Try it
     for (const auto& f : featuremap::features())
-        if (f.own && featuremap::fits (f, bit))
+        if (f.own && featuremap::fits (f, bit) && featuremap::available (f))
         {
             Row r;
             r.id = std::string ("lynx.") + f.id;

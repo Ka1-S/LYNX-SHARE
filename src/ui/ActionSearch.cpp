@@ -41,6 +41,8 @@ std::vector<actionsearch::Entry> actionSearchEntries (const keys::KeyMap& map)
     std::vector<actionsearch::Entry> out;
     for (const auto& a : keys::actions())
     {
+        if (! keys::isShown (a)) // (#486)
+            continue;
         actionsearch::Entry e;
         e.id = a.id;
         e.text = tr (a.description).toStdString();

@@ -13268,6 +13268,8 @@ countries: tw hk mo
 "With the Playlist focused and the typing keyboard off, 1 to 9 move the song position to the first to ninth time marker, as in REAPER. Off, as in FL Studio, where those keys zoom (1-5) and pitch or reverse the selected clips (7-9). \"Jump to time marker 1...9\" can also get keys of their own in Manage shortcuts. Its only switch is here." = "當播放清單取得焦點且電腦鍵盤關閉時，1 到 9 會把歌曲位置移到第一到第九個時間標記，與 REAPER 相同。關閉時，與 FL Studio 相同，這些鍵用於縮放 (1-5) 以及改變所選片段的音高或將其反轉 (7-9)。「跳到時間標記 1...9」也可以在管理快速鍵中設定專用按鍵。唯一的開關在這裡。"
 "Double-click the empty workspace to show the Playlist (LYNX)" = "按兩下空白工作區顯示播放清單 (LYNX)"
 "A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here." = "按兩下視窗後面的空白處會讓播放清單回來，那裡的卡片也這樣說明。FL Studio 在那裡什麼也不做。唯一的開關就在這裡。"
+"Show the Tracker (LYNX)" = "顯示追蹤器 (LYNX)"
+"The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here." = "追蹤器以列和通道顯示樣式的音符。關閉後，選單、命令面板、指南和簡易版面的停靠面板都不再提供它，它的視窗會關閉，Shift+F7 可用作你自己的快速鍵。你的音符和專案保持不變，.mod、.xm、.s3m 和 .it 檔案仍可開啟。唯一的開關就在這裡。"
 "Time marker {0}" = "時間標記 {0}"
 "No time marker {0} in this arrangement" = "此編排中沒有時間標記 {0}"
 "Mixer rows (LYNX)" = "混音器列 (LYNX)"

@@ -165,7 +165,8 @@ inline constexpr std::string_view onSince0136[] = {
 // and the stretched clips' loop (issue #25, the owner's choice)
 // issue #501 (round 190yr): appearance.smoothView, the wheel's glide every version had (FL's own too), now with a switch
 inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop",
-                                                     "appearance.smoothView" };
+                                                     "appearance.smoothView",
+                                                     "general.tracker" }; // (#486, round 193d: the Tracker as every version since 0.1.31 had it)
 // What FL Studio does: on for the two that are FL's own; every other extra off
 inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage",
                                                     "appearance.smoothView", // (issue #501: FL's Playlist and Piano roll glide too)
@@ -181,6 +182,7 @@ inline constexpr std::string_view gestureOn[] = {
     "simple.pastePreview", // (round 190yv: Ctrl+V in the Simple layout)
     "audioEditor.alternateUndo", // (round 190zg: Ctrl+Z in the audio editor)
     "rack.stepPreview", // (issue #536, round 191k-B: a step click plays the channel)
+    "general.tracker", // (#486, round 193d: off, Shift+F7 is the user's)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {
