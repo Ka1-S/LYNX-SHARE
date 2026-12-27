@@ -587,6 +587,8 @@
                     MidiLink knob (0x10, -1, { AutomationTargetKind::mixerVolume, 2, 0, 0 });
                     song.midiLinks = { pad, knob };
                 });
+                const auto links = [&] { e.timerCallbackForTests(); }; // (the engine's timer applies links; it never comes round while this check runs)
+                links();
                 read();
                 const auto pan = e.getSong().mixer[1].pan, volume = e.getSong().mixer[2].volume;
                 const auto channelVolume = e.getSong().channels[(std::size_t) e.getSelectedChannel()].volume;
@@ -594,12 +596,17 @@
                 down (pads + 1);
                 look();
                 e.injectMidiInput (juce::MidiMessage::controllerEvent (1, 0x10, 5), fire);
+                links();
                 look();
                 check ("Fire: a pad and a knob linked by hand keep their links", std::abs (e.getSong().mixer[1].pan - pan) > 0.01f && std::abs (e.getSong().mixer[2].volume - volume) > 0.01f
                                                                                   && steps (0) == 0
                                                                                   && std::abs (e.getSong().channels[(std::size_t) e.getSelectedChannel()].volume - channelVolume) < 1.0e-6f);
                 up (pads + 1);
-                look();
+                links();
+                e.editSong ([] (Song& song) { song.midiLinks.clear(); });
+                links();
+                read();
+                check ("Fire: the link taken away, the pad has its light again", ! dark (1));
 
                 // PERFORM: nothing to play in the Pattern layout, the grid in Clip-launch
                 press (performKey);
