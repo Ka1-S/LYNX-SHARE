@@ -605,27 +605,92 @@
                 under.setBounds (area);
                 under.addToDesktop (0);
                 under.setVisible (true);
-                settle (400);
                 const auto before = juce::lynxX11WindowBackground;
+                const auto bg = (long) (theme::colour::bg1.getARGB() & 0xffffff);
+                // (round 193b2) the screen itself, read all the time in a square the menu covers: the menu came without a dark
+                // frame, but at its closing the X server filled what it had covered with the dark background of the window
+                // under it (6 to 23 ms, no compositor); one pixel read once at the opening could not see that
+                const auto square = juce::Desktop::getInstance().getDisplays().logicalToPhysical (juce::Rectangle<int> (156, 156, 48, 80));
+                xdndtest::ScreenWatch watch (square.getX(), square.getY(), square.getWidth(), square.getHeight());
+                for (int k = 0; k < 60 && watch.now() != 0xff0000; ++k)
+                    settle (50);
+                const auto redUnder = watch.now() == 0xff0000;
                 juce::PopupMenu menu;
                 for (int i = 0; i < 6; ++i)
                     menu.addItem ("Row " + juce::String (i + 1), [] {});
-                std::set<juce::ComponentPeer*> peers;
-                for (int i = 0; i < juce::ComponentPeer::getNumPeers(); ++i)
-                    peers.insert (juce::ComponentPeer::getPeer (i));
-                menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ 140, 140, 1, 1 }));
-                long pixel = -2;
-                for (int i = 0; i < juce::ComponentPeer::getNumPeers(); ++i)
-                    if (auto* p = juce::ComponentPeer::getPeer (i); peers.count (p) == 0 && p->getComponent().isVisible())
-                        pixel = xdndtest::probePixel (display, (unsigned long) (juce::pointer_sized_uint) p->getNativeHandle(), 10, 10);
-                const auto during = juce::lynxX11WindowBackground;
-                juce::PopupMenu::dismissAllActiveMenus();
-                settle (300);
-                const auto bg = (long) (theme::colour::bg1.getARGB() & 0xffffff);
-                check ("#415 a new menu window shows no dark background before its first paint (what is under it: red)", pixel == 0xff0000 && pixel != bg,
-                       "#" + juce::String::toHexString ((int) pixel));
+                juce::uint32 during = 1;
+                auto sawMenu = true;
+                for (int round = 0; round < 5; ++round)
+                {
+                    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ 140, 140, 1, 1 }));
+                    if (round == 0)
+                        during = (juce::uint32) juce::lynxX11WindowBackground;
+                    settle (150);
+                    sawMenu = sawMenu && watch.now() != 0xff0000;
+                    juce::PopupMenu::dismissAllActiveMenus();
+                    settle (150);
+                }
+                // the window under it grows: its picture stays until the new one is there
+                const auto growAt = (int) watch.stop().size();
+                const auto dark = [bg] (const std::vector<xdndtest::ScreenWatch::Look>& looks, double& longest) {
+                    int n = 0;
+                    for (std::size_t k = 0; k < looks.size(); ++k)
+                        if (looks[k].colour == bg)
+                        {
+                            ++n;
+                            if (k + 1 < looks.size())
+                                longest = juce::jmax (longest, looks[k + 1].atMs - looks[k].atMs);
+                        }
+                    return n;
+                };
+                // (the first look is before the red window is there: its own first showing has the dark background, #337)
+                auto looks = watch.stop();
+                while (! looks.empty() && looks.front().colour != 0xff0000)
+                    looks.erase (looks.begin());
+                double longest = 0;
+                const auto flashes = dark (looks, longest);
+                check ("#415 a menu opens and closes without a dark flash, every frame looked at (5 times, over red)", redUnder && sawMenu && looks.size() >= 10 && flashes == 0,
+                       juce::String (watch.looks()) + " looks, " + juce::String (growAt) + " changes, dark " + juce::String (flashes) + " times, " + juce::String (longest, 1) + " ms at most"
+                           + (redUnder ? "" : ", no red under it") + (sawMenu ? "" : ", no menu seen"));
                 check ("#415 new windows get LYNX's background again once the menu is up (fix 58 for the others)",
                        during == 0 && juce::lynxX11WindowBackground == before && before != 0);
+                {
+                    xdndtest::ScreenWatch grow (square.getX(), square.getY(), square.getWidth(), square.getHeight());
+                    for (int k = 1; k <= 6; ++k)
+                    {
+                        under.setSize (area.getWidth() + 20 * k, area.getHeight() + 12 * k);
+                        settle (60);
+                    }
+                    const auto grown = grow.stop();
+                    double ms = 0;
+                    const auto times = dark (grown, ms);
+                    check ("#415 a window that grows doesn't turn dark at each step", grow.looks() > 50 && times == 0,
+                           juce::String (grow.looks()) + " looks, dark " + juce::String (times) + " times, " + juce::String (ms, 1) + " ms at most");
+                }
+                {
+                    // #337 stays: a window shown for the first time, and one hidden and shown again, is LYNX's background
+                    // until its paint, not the screen under it (no message is dispatched before the probe, so no paint)
+                    Fill top;
+                    top.colour = juce::Colours::blue;
+                    top.setOpaque (true);
+                    top.setBounds (area);
+                    top.addToDesktop (0);
+                    const auto shown = [&] {
+                        top.setVisible (true);
+                        auto window = (unsigned long) (juce::pointer_sized_uint) top.getPeer()->getNativeHandle();
+                        xdndtest::waitViewable (display, window, 3000);
+                        const auto pixel = xdndtest::probePixel (display, window, 20, 20);
+                        settle (200); // (painted)
+                        return pixel;
+                    };
+                    const auto first = shown();
+                    top.setVisible (false);
+                    settle (100);
+                    const auto again = shown();
+                    check ("#337 a window hidden and shown again has LYNX's background until its paint, as at its first showing", first == bg && again == bg,
+                           "first #" + juce::String::toHexString ((int) first) + ", again #" + juce::String::toHexString ((int) again));
+                    top.removeFromDesktop();
+                }
                 under.removeFromDesktop();
                 settle (100);
             }
