@@ -201,6 +201,10 @@
                                     + "',format=yuv420p\" -fps_mode vfr " + quoted ("phone.mp4"));
             check ("C a source was made: phone.mp4", error.isEmpty(), error);
         }
+        {
+            const auto error = run ("-v error -nostdin -y -f lavfi -i color=c=0x5a5a5a:s=320x180:r=25:d=3 -vf \"drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(t,2.955)',format=yuv420p\" " + quoted ("last.mp4"));
+            check ("C a source was made: last.mp4", error.isEmpty(), error);
+        }
         const auto clicks = folder.getChildFile ("clicks.wav");
         {
             juce::AudioBuffer<float> b (1, 48000 * 16);
@@ -540,11 +544,25 @@
             int frame;  // the frame then
             bool white; // and its picture (white for three frames from 2.00 s on)
         };
-        static constexpr Step steps[] = {
+        static constexpr Step allSteps[] = {
             { "in the middle of the frame before the flash", 1.975, 0, 49, false }, { "a step on: the flash", -1.0, 1, 50, true }, { "a step back", -1.0, -1, 49, false },
             { "Right", -1.0, 2, 50, true },     { "Right again", -1.0, 2, 51, true }, { "and again", -1.0, 2, 52, true }, { "past the flash", -1.0, 2, 53, false },
             { "Left", -1.0, -2, 52, true },     { "inside a frame of 0.6 s", 1.7, 0, 42, false }, { "the last moment of the flash", 2.115, 0, 52, true }, { "the first after it", 2.121, 0, 53, false },
+            // (a step inside that long frame; from a frame's own start; from the middle, back; the last frame has a film of its own, below)
+            { "0.6 s: again inside", 1.7, 0, 42, false }, { "0.6 s: one on", -1.0, 1, 43, false }, { "0.6 s: two on", -1.0, 1, 44, false }, { "0.6 s: three on", -1.0, 2, 45, false }, { "0.6 s: one back", -1.0, -1, 44, false },
+            { "a frame's own start", 1.96, 0, 49, false }, { "a step on from there", -1.0, 1, 50, true },
+            { "the flash's own start", 2.0, 0, 50, true }, { "a step back from there", -1.0, -1, 49, false },
+            { "the middle of the flash's first frame", 2.02, 0, 50, true }, { "a step back from the middle", -1.0, -2, 49, false },
+            { "the middle of the frame after the flash", 2.14, 0, 53, false }, { "a step back into the flash", -1.0, -1, 52, true },
         };
+        // last.mp4: 3 s, only its last frame is white
+        static constexpr Step lastSteps[] = {
+            { "in the middle of the last frame but one", 2.94, 0, 73, false }, { "a step on: the last frame", -1.0, 1, 74, true }, { "a step back from it", -1.0, -1, 73, false },
+            { "in the middle of the last frame", 2.98, 0, 74, true }, { "back from its middle", -1.0, -2, 73, false }, { "and on again", -1.0, 2, 74, true },
+        };
+        const auto isLast = film == "last.mp4";
+        const auto* const steps = isLast ? lastSteps : allSteps;
+        const auto count = isLast ? std::size (lastSteps) : std::size (allSteps);
         struct Running
         {
             AudioEngine engine { false };
@@ -557,7 +575,7 @@
         auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
         VideoClip clip;
         clip.path = folder.getChildFile (film).getFullPathName().toStdString();
-        clip.length = clip.duration = 16.0;
+        clip.length = clip.duration = isLast ? 3.0 : 16.0;
         song.videoTracks[0].clips.push_back (clip);
         song.video.startTimecode = 3600.0;
         running->engine.setSong (song);
@@ -571,7 +589,7 @@
                 if (auto* w = dynamic_cast<juce::DocumentWindow*> (juce::TopLevelWindow::getTopLevelWindow (i)); w != nullptr && w->getContentComponent() != nullptr)
                     if (auto* strip = w->getContentComponent()->getChildComponent (1); strip != nullptr && strip->findChildWithID ("video.frameBack") != nullptr)
                         content = w->getContentComponent();
-            const auto finished = r.step >= (int) std::size (steps);
+            const auto finished = r.step >= (int) count;
             if (content == nullptr || finished)
             {
                 if (videotracks::isWindowOpen())
@@ -623,16 +641,66 @@
         juce::Timer::callAfterDelay (300, *poll);
     }
 
-    // D, G, H and K one after another
+    // What the system's decoder says the frames' times are after a jump (H's films; a note, read by no check)
+    static juce::String round193cvReaderTimes (const juce::File& folder)
+    {
+        juce::String log;
+        for (const auto* film : { "main.mp4", "phone.mp4", "last.mp4" })
+            if (const auto reader = lynx::media::openNative (folder.getChildFile (film)))
+                for (const auto at : { 1.96, 1.975, 2.0, 2.02, 1.7, 2.94, 2.98 })
+                {
+                    log << "note H " << film << ": a jump to " << juce::String (at, 3) << " gives";
+                    reader->seek (at);
+                    std::vector<std::uint8_t> bgra;
+                    int w = 0, h = 0;
+                    for (auto i = 0; i < 3; ++i)
+                        if (double time = 0.0; reader->next (bgra, w, h, time))
+                            log << " " << juce::String (time, 6) << (bgra.size() > 5000 && bgra[5000] > 200 ? " white" : " grey");
+                        else
+                            log << " none";
+                    log << "\n";
+                }
+        return log;
+    }
+
+    // D, G, H and K one after another. LYNX_VIDEO_PARTS=<letters>: only these, e.g. "DK"; "-": none
     void round193cvWithWindows (const juce::File& folder, std::function<void (juce::String, bool)> done)
     {
-        round193cvWindowExport (folder, [this, folder, done] (const juce::String& d, bool okD) {
-            round193cvSectionsExport (folder, [this, folder, done, d, okD] (const juce::String& g, bool okG) {
-                round193cvWindowSteps (folder, "main.mp4", [this, folder, done, d, okD, g, okG] (const juce::String& h, bool okH) {
-                    round193cvWindowSteps (folder, "phone.mp4", [this, folder, done, d, okD, g, okG, h, okH] (const juce::String& p, bool okP) {
-                        round193cFilmCheck (folder, [done, d, okD, g, okG, h, okH, p, okP] (const juce::String& k, bool okK) { done (d + g + h + p + k, okD && okG && okH && okP && okK); });
-                    });
+        using Next = std::function<void (juce::String, bool)>;
+        struct Parts
+        {
+            std::vector<std::pair<char, std::function<void (Next)>>> list;
+            juce::String log;
+            bool ok = true;
+            std::size_t at = 0;
+        };
+        const auto wanted = juce::SystemStats::getEnvironmentVariable ("LYNX_VIDEO_PARTS", "DGHK");
+        auto parts = std::make_shared<Parts>();
+        parts->list = {
+            { 'D', [folder] (Next n) { round193cvWindowExport (folder, n); } },
+            { 'G', [folder] (Next n) { round193cvSectionsExport (folder, n); } },
+            { 'H', [folder] (Next n) { round193cvWindowSteps (folder, "main.mp4", n); } },
+            { 'H', [folder] (Next n) { round193cvWindowSteps (folder, "phone.mp4", n); } },
+            { 'H', [folder] (Next n) { round193cvWindowSteps (folder, "last.mp4", [folder, n] (const juce::String& l, bool ok) { n (l + round193cvReaderTimes (folder), ok); }); } },
+            { 'K', [this, folder] (Next n) { round193cFilmCheck (folder, n); } },
+        };
+        auto run = std::make_shared<std::function<void()>>();
+        *run = [parts, run, wanted, done] {
+            while (parts->at < parts->list.size() && ! wanted.containsChar ((juce::juce_wchar) parts->list[parts->at].first))
+                ++parts->at;
+            if (parts->at >= parts->list.size())
+            {
+                juce::MessageManager::callAsync ([run, parts, done] {
+                    *run = {}; // (it holds itself)
+                    done (parts->log, parts->ok);
                 });
+                return;
+            }
+            parts->list[parts->at++].second ([parts, run] (const juce::String& log, bool ok) {
+                parts->log << log;
+                parts->ok = parts->ok && ok;
+                (*run)();
             });
-        });
+        };
+        (*run)();
     }

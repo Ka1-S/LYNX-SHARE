@@ -9,6 +9,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/VideoFrameWalk.h"
 #include "platform/Paths.h"
 #include "ui/I18n.h"
 #include "ui/VisualEditors.h"
@@ -720,14 +721,18 @@ void FrameDecoder::run()
 // late ones. Returns when the source changes or the thread stops.
 void FrameDecoder::runNative (Reader& reader, const juce::String& p)
 {
-    std::vector<std::uint8_t> next, held;
-    int nw = 0, nh = 0, hw = 0, hh = 0;
-    double heldTime = -1e9, lastDecoded = -1e9;
-    bool haveHeld = false, atEnd = false;
+    video::FrameWalk walk ([&reader] (video::FrameWalk::Frame& f) { return reader.next (f.bgra, f.w, f.h, f.time); });
     const auto readerFps = reader.info().fps;
     const auto frameDur = 1.0 / (readerFps > 1.0 && readerFps < 1000.0 ? readerFps : 30.0);
     int w = 0, h = 0;
     lastShown = -1e9;
+    const auto show = [&] {
+        const auto& f = walk.held();
+        if (std::abs (f.time - lastShown) <= 1e-6)
+            return;
+        publish (f.bgra.data(), f.w, f.h, w, h, f.time);
+        lastShown = f.time;
+    };
     while (! threadShouldExit())
     {
         double t;
@@ -751,49 +756,34 @@ void FrameDecoder::runNative (Reader& reader, const juce::String& p)
         if (fresh)
             lastShown = -1e9; // (a new size: draw the frame again)
         // the held frame covers t: show it (once)
-        if (haveHeld && heldTime <= t + 1e-4 && (t < heldTime + frameDur || atEnd))
+        if (walk.covers (t, moving, frameDur))
         {
-            if (std::abs (heldTime - lastShown) > 1e-6)
-            {
-                publish (held.data(), hw, hh, w, h, heldTime);
-                lastShown = heldTime;
-            }
-            if (! moving || atEnd)
+            show();
+            if (! moving || walk.isLast())
             {
                 wait (moving ? 20 : 100);
                 continue;
             }
         }
         // a jump back, or far ahead: seek (scrubbing); else decode on from where we are
-        if (! haveHeld || t < heldTime - 1e-4 || t > lastDecoded + 2.0)
+        if (! walk.holds() || t < walk.held().time - video::FrameWalk::close || t > walk.lastRead() + 2.0)
         {
             reader.seek (t);
-            haveHeld = false;
-            atEnd = false;
-            lastDecoded = -1e9;
+            walk.jumped();
         }
         // decode up to the frame of t (one frame ahead at most)
         bool interrupted = false;
-        while (! threadShouldExit() && ! atEnd && (! haveHeld || heldTime + frameDur <= t + 1e-4))
+        while (! threadShouldExit() && walk.isLater (t, moving, frameDur))
         {
-            double ft = 0.0;
-            if (! reader.next (next, nw, nh, ft))
-            {
-                atEnd = true;
+            const auto left = walk.holds() ? walk.held().time : -1e9;
+            if (! walk.advance())
                 break;
-            }
-            lastDecoded = ft;
-            if (haveHeld && moving && heldTime > lastShown + 1e-6)
+            if (moving && left > lastShown + 1e-6)
                 ++dropped; // decoded but never shown (late)
-            std::swap (next, held);
-            hw = nw;
-            hh = nh;
-            heldTime = ft;
-            haveHeld = true;
             {
                 // the wanted time moved back / the source changed meanwhile: start over
                 std::lock_guard<std::mutex> lock (want);
-                if (path != p || version != running || restart || wantTime < heldTime - 1.0)
+                if (path != p || version != running || restart || wantTime < walk.held().time - 1.0)
                 {
                     interrupted = true;
                     break;
@@ -803,17 +793,14 @@ void FrameDecoder::runNative (Reader& reader, const juce::String& p)
         }
         if (interrupted)
             continue;
-        if (haveHeld && (heldTime <= t + 1e-4 || ! moving) && std::abs (heldTime - lastShown) > 1e-6)
-        {
-            // (a still before the video's first frame shows the first frame)
-            publish (held.data(), hw, hh, w, h, heldTime);
-            lastShown = heldTime;
-        }
-        if (! haveHeld)
+        if (! walk.holds())
         {
             wait (100); // unreadable here
             continue;
         }
+        const auto heldTime = walk.held().time;
+        if (heldTime <= t + video::FrameWalk::close || ! moving)
+            show(); // (a still before the video's first frame shows the first frame)
         if (moving)
         {
             // until the held frame is due (ahead), or until the next one is (shown)
