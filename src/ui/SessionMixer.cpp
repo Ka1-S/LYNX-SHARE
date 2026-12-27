@@ -886,7 +886,9 @@ void SessionMixerComponent::mapSpots (std::vector<mapmode::Spot>& out)
         if (insertFor (column) < 0) // (a track that plays through no insert of its own shows no controls)
             continue;
         auto add = [&] (Part part, int row) {
-            const auto area = partBounds (column, part, row);
+            auto area = partBounds (column, part, row);
+            if (column >= 0 && ! isReturn (column)) // (round 193a: a track scrolled behind the returns shows nothing there)
+                area = area.getIntersection ({ 0, 0, tracksWidth, getHeight() });
             if (area.isEmpty())
                 return;
             if (const auto target = specFor ({ column, part, row }).target)

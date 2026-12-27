@@ -1,5 +1,5 @@
 ---
-source: 29a12db49f
+source: 43432f5ff9
 review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![La finestra di esportazione con WAV selezionato: intervallo, coda e file a sinistra, formato a destra, opzioni del mix sotto](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Spunta `Anche il mix completo` per avere il mix accanto agli stem. La riga in ba
 Quando il brano ha delle sezioni nella corsia delle sezioni, `Un file per sezione` lo taglia alle sezioni e dà a ogni file il nome della sua sezione. Con gli stem, ogni sezione ha il proprio set.
 
 `File › Esporta › Tutte le tracce della Playlist` e `Tutti i gruppi di tracce della Playlist` scrivono un file per ogni traccia della Playlist o per ogni gruppo. Nel menu del Mixer, `Registrazione su disco › Renderizza le tracce armate in file WAV...` (`Alt+R`) apre la finestra di esportazione solo per gli insert armati.
+
+## Convertire molti file in una volta
+
+`Strumenti › Converti file audio...` trasforma file audio o intere cartelle in WAV, AIFF, FLAC, MP3, OGG o M4A, senza un progetto. M4A c'è solo su Windows e macOS.
+
+1. Trascina file o cartelle sulla finestra, oppure usa `Aggiungi file...`.
+2. Scegli il formato in `Converti in`, e se i nuovi file vanno `Accanto a ogni file sorgente` o `In una sola cartella`.
+3. Fai clic su `Converti`.
+
+I file di origine non vengono mai modificati, e nessun file esistente viene sostituito: in `Se il nome esiste` scegli tra `Aggiungi un numero` e `Salta il file`. `Mantieni tag, marker e loop` li porta con sé quando il nuovo formato può contenerli. `Livello`, `Silenzio agli estremi` e `Fade in e fade out` non cambiano nulla finché non li imposti.
+
+Se un file non può essere convertito, l'elenco dice perché. Nel Browser, fai clic destro su un file o una cartella e scegli `Converti...`.
 
 ## Altre voci del menu Esporta
 

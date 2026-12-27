@@ -31,6 +31,11 @@
 <p>勾選 <code>同時匯出完整混音</code>，就能在分軌之外同時得到完整混音。底部那一行會顯示將寫出多少個檔案。</p>
 <p>當歌曲在段落軌中有段落時，<code>每個段落一個檔案</code> 會依段落把它切開，並以各段落的名稱命名每個檔案。匯出分軌時，每個段落有自己的一組檔案。</p>
 <p><code>檔案 › 匯出 › 所有播放清單軌道</code> 和 <code>所有播放清單軌道群組</code> 會為每條播放清單軌道或每個群組寫出一個檔案。在混音器的選單中，<code>磁碟錄音 › 將錄音預備的軌道渲染為WAV檔案...</code>（<code>Alt+R</code>）只為預備錄音的插入軌開啟匯出視窗。</p>
+<h2 id="convert-many-files-at-once">一次轉換多個檔案</h2>
+<p><code>工具 › 轉換音訊檔案...</code> 可以把音訊檔案或整個資料夾轉換為 WAV、AIFF、FLAC、MP3、OGG 或 M4A，不需要專案。M4A 只在 Windows 和 macOS 上提供。</p>
+<ol><li>把檔案或資料夾拖放到視窗上，或使用 <code>加入檔案...</code>。</li><li>在 <code>轉換為</code> 中選擇格式，再選擇新檔案的位置：<code>放在各來源檔案旁邊</code> 或 <code>放入一個資料夾</code>。</li><li>按一下 <code>轉換</code>。</li></ol>
+<p>來源檔案永遠不會被更改，既有的檔案也不會被取代：在 <code>名稱已存在時</code> 中，你可以選擇 <code>加上編號</code> 或 <code>略過該檔案</code>。<code>保留標籤、標記和循環</code> 會在新格式能夠儲存時一併保留它們。<code>電平</code>、<code>頭尾靜音</code> 和 <code>淡入和淡出</code> 在你設定之前不會改變任何內容。</p>
+<p>無法轉換的檔案會在清單中說明原因。在瀏覽器中，在檔案或資料夾上按右鍵並選擇 <code>轉換...</code>。</p>
 <h2 id="other-entries-of-the-export-menu">匯出選單的其他項目</h2>
 <div class="tablewrap"><table><thead><tr><th>指令</th><th>按鍵</th><th>作用</th></tr></thead><tbody><tr><td><code>MIDI檔案...</code></td><td><code>Ctrl+Shift+M</code></td><td>把音符寫成標準 MIDI 檔案（<code>.mid</code>）</td></tr><tr><td><code>母帶處理...</code></td><td><code>Ctrl+Alt+M</code></td><td>算繪專案並在你的電腦上母帶處理到以 LUFS 表示的響度目標</td></tr><tr><td><code>壓縮循環包...</code></td><td>無</td><td>把專案及其用到的每個取樣放進一個 <code>.zip</code>，也就是 FL Studio 的壓縮循環包</td></tr><tr><td><code>專案資料檔案...</code></td><td>無</td><td>把專案用到的每個檔案複製到你選擇的資料夾；專案仍使用它自己的檔案</td></tr><tr><td><code>FL Studio 專案...</code></td><td>無</td><td>一個 <code>.flp</code>，或含有全部取樣的壓縮循環包</td></tr><tr><td><code>Ableton Live 套裝 (.als)...</code></td><td>無</td><td>適用於 Live 12 或 Live 11 的套裝</td></tr><tr><td><code>DAWproject (.dawproject)...</code></td><td>無</td><td>給 Bitwig Studio、Studio One、Cubase 以及其他能讀取 DAWproject 的程式使用的專案</td></tr><tr><td><code>用於其他應用程式...</code></td><td>無</td><td>一個資料夾，內含分軌、MIDI 檔案、Live 套裝、FL Studio 專案、完整混音和 README，可依需要壓縮成 zip</td></tr><tr><td><code>專案骨架...</code></td><td>無</td><td>通道與效果器預設集及樂譜，存放在一個資料夾中</td></tr></tbody></table></div>
 <h2 id="exporting-to-fl-studio-ableton-live-and-dawproject">匯出到 FL Studio、Ableton Live 和 DAWproject</h2>

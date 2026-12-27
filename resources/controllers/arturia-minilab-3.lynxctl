@@ -1,0 +1,22 @@
+# Arturia MiniLab 3 through its Mackie Control port. docs/CONTROLLERS.md explains the format.
+#
+# Source (maker document only): "MiniLab 3 User Manual" (Arturia), chapter on the MIDI ports: the port "MiniLab 3 MCU" lets
+# the keyboard act as a universal Mackie Control surface. (Sound On Sound's review names the same mode, since firmware 1.1.)
+# The manual does not list which control sends which Mackie message; this profile is the plain Mackie Control map
+# (resources/controllers/mackie-control.lynxctl).
+#
+# The manual says to leave that port off for a program that supports the keyboard by its own script: LYNX SHARE has none, so
+# here it is the port to turn on. The port "MiniLab 3 MIDI" (keys, pads, wheels) stays a generic controller.
+#
+# identity: Arturia's MIDI manufacturer number (00 20 6B). Whether this port answers the question is not documented:
+# without the answer LYNX SHARE only listens and sends no light and no text.
+
+[device]
+extends = mackie-control
+name = Arturia MiniLab 3 (Mackie Control port)
+maker = Arturia
+source = MiniLab 3 User Manual (Arturia), chapter on the MIDI ports
+match = *MiniLab*3*MCU*
+group = minilab-3
+identity = 00 20 6B
+answer = needed

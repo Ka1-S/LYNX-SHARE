@@ -1,5 +1,5 @@
 ---
-source: 75cee3828b
+source: 81cb31fc74
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE sering diperbarui. Ia bisa memberi tahu saat versi baru keluar, memasangnya, dan mengembalikan versi sebelumnya kalau yang baru tidak cocok untukmu. Tidak ada akun dan tidak ada server LYNX di sini: daftar versi datang dari halaman rilis publik proyek di GitHub.
@@ -21,7 +21,7 @@ Untuk mematikan pemeriksaan otomatis, buka `Opsi › Pengaturan umum...` dan hap
 | Build-mu | Yang terjadi |
 |---|---|
 | Installer Windows | Mengunduh installer baru, meminta menyimpan proyekmu, memasangnya, dan mulai lagi |
-| Zip portable Windows | Mengunduh zip baru ke folder Downloads-mu dan menampilkannya |
+| Zip portable Windows | Mulai 0.1.36: mengunduh versi baru, meminta menyimpan proyekmu, mengganti file programnya, dan mulai lagi. File milikmu di folder itu tetap ada. Kalau foldernya tidak bisa ditulisi, zip masuk ke folder Downloads-mu |
 | macOS | Mengunduh versi baru, meminta menyimpan proyekmu, mengganti aplikasinya, dan mulai lagi. Kalau folder aplikasinya tidak bisa ditulisi, `.dmg` masuk ke folder Downloads-mu |
 | AppImage Linux | Memperbarui file AppImage di tempat, mengunduh hanya yang berubah kalau bisa |
 | `.tar.gz` Linux | `Unduh...` membuka halaman rilis di browsermu |

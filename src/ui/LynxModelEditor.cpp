@@ -83,6 +83,8 @@ struct Page
             }
             c->modelParams[(std::size_t) index] = (float) v;
         }, undoable);
+        if (undoable && channel >= 0 && index >= 0 && index < lm::paramCount) // (round 193d)
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::channelParam, channel, 0, index });
     }
     // a new model: its own starting values for the strike point and release (the knobs the tables define); the rest
     // stays as the user set it

@@ -624,9 +624,32 @@ static juce::TextLayout wrappedTip (const juce::String& text)
     return layout;
 }
 
+// Round 193b (#561, #553): a tip's parts, see quickTipNote
+static juce::String tipHead (const juce::String& tip) { return tip.upToFirstOccurrenceOf (juce::String::charToString (quickTipNote), false, false); }
+static juce::String tipNote (const juce::String& tip) { return tip.fromFirstOccurrenceOf (juce::String::charToString (quickTipNote), false, false).trim(); }
+static juce::StringArray tipKeys (const juce::String& head)
+{
+    auto keys = juce::StringArray::fromTokens (head.fromFirstOccurrenceOf ("\t", false, false), "\t", {});
+    keys.removeEmptyStrings();
+    return keys;
+}
+
+static constexpr float tipNoteWidth = 360.0f; // (a longer note wraps)
+
+static juce::TextLayout noteLayout (const juce::String& note)
+{
+    juce::AttributedString s (note);
+    s.setFont (theme::font (theme::type::small));
+    s.setColour (theme::colour::textSecondary);
+    s.setWordWrap (juce::AttributedString::byWord);
+    juce::TextLayout layout;
+    layout.createLayout (s, tipNoteWidth);
+    return layout;
+}
+
 static bool tipWraps (const juce::String& tip)
 {
-    return ! tip.containsChar ('\t') && textcache::stringWidth (tipNameFont(), tip) + 2.0f * tipPadX > tipWrapWidth;
+    return ! tip.containsChar ('\t') && ! tip.containsChar (quickTipNote) && textcache::stringWidth (tipNameFont(), tip) + 2.0f * tipPadX > tipWrapWidth;
 }
 
 juce::Rectangle<int> quickTipSize (const juce::String& tip)
@@ -636,17 +659,25 @@ juce::Rectangle<int> quickTipSize (const juce::String& tip)
         const auto layout = wrappedTip (tip);
         return { 0, 0, (int) std::ceil (tipWrapWidth) + 2, (int) std::ceil (layout.getHeight()) + 10 };
     }
-    const auto name = tip.upToFirstOccurrenceOf ("\t", false, false), key = tip.fromFirstOccurrenceOf ("\t", false, false);
-    auto w = textcache::stringWidth (tipNameFont(), name) + 2.0f * tipPadX;
-    if (key.isNotEmpty())
+    const auto head = tipHead (tip);
+    const auto name = head.upToFirstOccurrenceOf ("\t", false, false);
+    auto w = textcache::stringWidth (tipNameFont(), name);
+    for (const auto& key : tipKeys (head))
         w += tipGap + textcache::stringWidth (tipKeyFont(), key) + tipCapPad;
-    return { 0, 0, (int) std::ceil (w) + 2, tipHeight };
+    auto h = tipHeight;
+    if (const auto note = tipNote (tip); note.isNotEmpty())
+    {
+        const auto layout = noteLayout (note);
+        w = juce::jmax (w, layout.getWidth() + 1.0f);
+        h += (int) std::ceil (layout.getHeight()) + 5;
+    }
+    return { 0, 0, (int) std::ceil (w + 2.0f * tipPadX) + 2, h };
 }
 
 void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce::String& tip)
 {
     using namespace theme;
-    const auto name = tip.upToFirstOccurrenceOf ("\t", false, false), key = tip.fromFirstOccurrenceOf ("\t", false, false);
+    const auto head = tipHead (tip), name = head.upToFirstOccurrenceOf ("\t", false, false);
     g.setColour (colour::bg0.withAlpha (0.96f));
     g.fillRoundedRectangle (bubble, radius::sm);
     g.setColour (colour::borderStrong.withAlpha (0.9f));
@@ -658,12 +689,15 @@ void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce
         return;
     }
     auto text = bubble.reduced (tipPadX, 0.0f);
+    if (const auto note = tipNote (tip); note.isNotEmpty())
+        noteLayout (note).draw (g, text.withTrimmedTop ((float) tipHeight));
+    text = text.withHeight (juce::jmin (text.getHeight(), (float) tipHeight));
     g.setColour (colour::textPrimary); // (round 190je, SG-25: the full token, was × 0.92)
     g.setFont (tipNameFont());
     const auto nameWidth = textcache::stringWidth (tipNameFont(), name);
     g.drawText (name, text.removeFromLeft (nameWidth + 1.0f), juce::Justification::centredLeft, false);
 
-    if (key.isNotEmpty())
+    for (const auto& key : tipKeys (head))
     {
         // the shortcut as a key cap, the way the hint bar shows keys (round 190je, SG-25: the text read 4.6:1 at × 0.85)
         text.removeFromLeft (tipGap);
@@ -677,6 +711,7 @@ void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce
         g.setColour (colour::textPrimary);
         g.setFont (tipKeyFont());
         g.drawText (key, cap, juce::Justification::centred, false);
+        text.removeFromLeft (cap.getWidth());
     }
 }
 

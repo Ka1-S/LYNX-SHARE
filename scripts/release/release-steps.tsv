@@ -54,7 +54,7 @@ asan-app-2	here	ASan app self-test, group 3 of 3	**ASan app self-test once per R
 fuzz-effects	here	fxfuzz: every effect from LYNX's defaults	**Fuzz:**	
 fuzz-instruments	here	genfuzz: every instrument from LYNX's defaults	**Fuzz:**	
 fuzz-fl	local	fxfuzz and genfuzz with FL Studio's presets and songs	**Fuzz:**	FL Studio's files (licence)
-fuzz-readers	fuzz.yml|Readers (ASan + UBSan + libFuzzer)|Replay the seeds and fuzz every reader|File readers	Fuzzing of the 13 file readers	**Fuzz:**	from the seeds in the repository
+fuzz-readers	fuzz.yml|Readers (ASan + UBSan + libFuzzer)|Replay the seeds and fuzz every reader|File readers	Fuzzing of the 15 file readers	**Fuzz:**	from the seeds in the repository
 fuzz-readers-corpora	local	The readers over the big grown corpora	**Fuzz:**	the big corpora are not in the repository
 fuzz-smoke	tests.yml|App (ubuntu-24.04)|Damaged files (fuzz smoke)	Damaged files	**Fuzz:**	
 soak-openbox	call:linux-soak.yml|UI monkey (Xvfb + openbox)|Result|Soak (openbox)	UI monkey, Clip-launch gate, openbox	**UI monkey:**	empty projects
@@ -89,6 +89,8 @@ site-deploy	local	Site deployed	Deploy site	publishing, with a secret
 release-published	local	Release published with its files	GitHub release published	publishing
 appimage-update	local	AppImage update file	publish-appimage-update.sh	publishing, with a secret
 updater-ci	updater-windows.yml|0.1.34 -> this commit -> failed installer -> Go back (windows-latest)|Install path	Updater on Windows: update, failed installer, Go back	In-app updater: after publishing	dispatch updater-windows.yml on a branch at this commit (its build has a test key and refuses a tag)
+updater-portable	updater-windows.yml|Portable zip in place (windows-latest)|Update the portable folder, and force every fault	Updater on Windows: the portable zip updates in place, and every fault puts the old version back	In-app updater: after publishing	dispatch updater-windows.yml on a branch at this commit (the same run as updater-ci)
+updater-installed	updater-windows.yml|Installed version, this commit beside 0.1.35.1 (windows-latest)|Update the installed version, the new way and the old way	Updater on Windows: the installed 0.1.35.1 updates by its own updater and by this commit's	In-app updater: after publishing	dispatch updater-windows.yml on a branch at this commit (the same run as updater-ci)
 updater-real	local	In-app updater from the published release	In-app updater: after publishing	dispatch updater-candidate.yml: before publishing with the draft's signed files, after it with public_list
 updater-0133	local	0.1.33 users are offered the version	**0.1.33 users too**	updater-candidate.yml with v0.1.33-alpha in "from" (Windows); the AppImage by hand
 updater-signature	local	Updater's signature line	In-app updater signature	in updater-candidate.yml's update.log ("signature ok")

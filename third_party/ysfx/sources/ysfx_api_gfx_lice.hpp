@@ -51,14 +51,50 @@
 
 #define LICE_FUNCTION_VALID(x) (sizeof(int) > 0)
 
+static std::atomic<uint32_t> ysfx_lynx_panel_colour{0x2a2a2a}; // LYNX: what gfx_getsyscol() returns (0xRRGGBB)
+
+static inline EEL_F lynx_num(EEL_F v, EEL_F limit = 1048576.0);
+static inline void lynx_clean_state(ysfx_t *fx)
+{
+    for (EEL_F *v : {fx->var.gfx_x, fx->var.gfx_y, fx->var.gfx_r, fx->var.gfx_g, fx->var.gfx_b, fx->var.gfx_mode, fx->var.gfx_dest})
+        if (!(*v > -1048576.0 && *v < 1048576.0)) *v = lynx_num(*v);
+    for (EEL_F *v : {fx->var.gfx_a, fx->var.gfx_a2})
+        if (!(*v > -1024.0 && *v < 1024.0)) *v = lynx_num(*v, 1024.0);
+    if (!(*fx->var.gfx_clear > -2147483648.0 && *fx->var.gfx_clear < 2147483648.0)) *fx->var.gfx_clear = lynx_num(*fx->var.gfx_clear, 2147483647.0);
+}
+
 static eel_lice_state *ysfx_get_lice_context(ysfx_t *fx)
 {
     auto gfx_state = ysfx_gfx_get_context(fx);  /* Returns null if not @gfx thread */
     if (!gfx_state)
         return nullptr;
 
-    return gfx_state->lice.get();
+    eel_lice_state *lice = gfx_state->lice.get();
+    if (lice)
+        lynx_clean_state(fx); // LYNX
+    return lice;
 }
+
+// LYNX: the numbers of a script, before LICE counts with them as int (NaN is 0; no picture is a million pixels wide)
+static inline EEL_F lynx_num(EEL_F v, EEL_F limit)
+{
+  return v >= limit ? limit : v <= -limit ? -limit : v == v ? v : 0.0;
+}
+struct lynx_numbers // the parameters of a call; `from`: the first one that is a number, not a string
+{
+  enum { maxn = 1040 };
+  EEL_F v[maxn], *p[maxn];
+  int n;
+  lynx_numbers(INT_PTR np, EEL_F **parms, int from = 0) : n(np > maxn ? (int)maxn : (int)np)
+  {
+    for (int i = 0; i < n; i++)
+    {
+      if (i < from) { p[i] = parms[i]; continue; }
+      v[i] = lynx_num(parms[i][0]);
+      p[i] = v + i;
+    }
+  }
+};
 
 static HDC LICE__GetDC(LICE_IBitmap *bm)
 {
@@ -111,7 +147,7 @@ static bool LICE__resize(LICE_IBitmap *bm, int w, int h)
 
 static LICE_IBitmap *__LICE_CreateBitmap(int mode, int w, int h)
 {
-  if (mode==1) return new LICE_SysBitmap(w,h);
+  (void)mode; // LYNX: no system bitmaps (they only served text drawn by GDI / SWELL)
   return new LICE_MemBitmap(w,h);
 }
 
@@ -175,6 +211,17 @@ public:
   EEL_F *m_mouse_x, *m_mouse_y, *m_mouse_cap, *m_mouse_wheel, *m_mouse_hwheel;
   EEL_F *m_gfx_ext_retina;
 
+  // LYNX: the memory a script's pictures take, together: at most 512 MB. A picture keeps the memory of its largest size
+  // (LICE), so that counts. False: this picture (img) of w x h would pass the limit
+  enum { LYNX_MAX_IMAGE_MB = 512 };
+  WDL_TypedBuf<WDL_INT64> m_lynx_bytes;
+  bool lynx_room_for(int img, int w, int h)
+  {
+    WDL_INT64 sum = (WDL_INT64)w*h*4;
+    for (int x=0;x<m_lynx_bytes.GetSize();x++) if (x != img) sum += m_lynx_bytes.Get()[x];
+    return sum <= (WDL_INT64)LYNX_MAX_IMAGE_MB*1024*1024;
+  }
+
   NSEEL_VMCTX m_vmref;
   void *m_user_ctx;
 
@@ -198,6 +245,7 @@ public:
   void gfx_transformblit(EEL_F **parms, int div_w, int div_h, EEL_F *tab); // parms[0]=src, 1-4=x,y,w,h
   void gfx_circle(float x, float y, float r, bool fill, bool aaflag);
   void gfx_triangle(EEL_F** parms, int nparms);  
+  WDL_FastString m_lynx_text; // LYNX: gfx_drawstr's copy
   void gfx_drawstr(void *opaque, EEL_F **parms, int nparms, int formatmode); // formatmode=1 for format, 2 for purely measure no format, 3 for measure char
   EEL_F gfx_loadimg(void *opaque, int img, EEL_F loadFrom);
   EEL_F gfx_setfont(void *opaque, int np, EEL_F **parms);
@@ -223,6 +271,8 @@ eel_lice_state::eel_lice_state(NSEEL_VMCTX vm, void *ctx, int image_slots, int f
   memset(m_gfx_images.Get(),0,m_gfx_images.GetSize()*sizeof(m_gfx_images.Get()[0]));
   m_framebuffer=m_framebuffer_extra=0;
   m_framebuffer_dirty=0;
+  m_lynx_bytes.Resize(image_slots); // LYNX
+  memset(m_lynx_bytes.Get(),0,m_lynx_bytes.GetSize()*sizeof(WDL_INT64));
 
   m_gfx_r = NSEEL_VM_regvar(vm,"gfx_r");
   m_gfx_g = NSEEL_VM_regvar(vm,"gfx_g");
@@ -311,46 +361,46 @@ LICE_pixel eel_lice_state::getCurColor()
 static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_lineto(void *opaque, EEL_F *xpos, EEL_F *ypos, EEL_F *useaa)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_lineto(*xpos, *ypos, *useaa);
+  if (ctx) ctx->gfx_lineto(lynx_num(*xpos), lynx_num(*ypos), *useaa);
   return xpos;
 }
 static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_lineto2(void *opaque, EEL_F *xpos, EEL_F *ypos)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_lineto(*xpos, *ypos, 1.0f);
+  if (ctx) ctx->gfx_lineto(lynx_num(*xpos), lynx_num(*ypos), 1.0f);
   return xpos;
 }
 
 static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_rectto(void *opaque, EEL_F *xpos, EEL_F *ypos)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_rectto(*xpos, *ypos);
+  if (ctx) ctx->gfx_rectto(lynx_num(*xpos), lynx_num(*ypos));
   return xpos;
 }
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_line(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_line((int)np,parms);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_line(c.n,c.p); }
   return 0.0;
 }
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_rect(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_rect((int)np,parms);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_rect(c.n,c.p); }
   return 0.0;
 }
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_roundrect(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_roundrect((int)np,parms);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_roundrect(c.n,c.p); }
   return 0.0;
 }
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_arc(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_arc((int)np,parms);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_arc(c.n,c.p); }
   return 0.0;
 }
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_set(void *opaque, INT_PTR np, EEL_F **parms)
@@ -362,21 +412,21 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_set(void *opaque, INT_PTR np, EEL_F **
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_gradrect(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_grad_or_muladd_rect(0,(int)np,parms);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_grad_or_muladd_rect(0,c.n,c.p); }
   return 0.0;
 }
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_muladdrect(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_grad_or_muladd_rect(1,(int)np,parms);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_grad_or_muladd_rect(1,c.n,c.p); }
   return 0.0;
 }
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_deltablit(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_blitext2((int)np,parms,1);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_blitext2(c.n,c.p,1); }
   return 0.0;
 }
 
@@ -386,9 +436,12 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_transformblit(void *opaque, INT_PTR np
   if (ctx) 
   {
 #ifndef EEL_LICE_NO_RAM
+    if (np < 8) return 0.0;
+    lynx_numbers lynx_c(np,parms); // LYNX
+    parms = lynx_c.p;
     const int divw = (int) (parms[5][0]+0.5);
     const int divh = (int) (parms[6][0]+0.5);
-    if (divw < 1 || divh < 1) return 0.0;
+    if (divw < 1 || divh < 1 || (WDL_INT64)divw*divh > 1024*1024) return 0.0;
     const int sz = divw*divh*2;
 
 #ifdef EEL_LICE_RAMFUNC
@@ -422,28 +475,28 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_circle(void *opaque, INT_PTR np, EEL_F
   bool aa = true, fill = false;
   if (np>3) fill = parms[3][0] > 0.5;
   if (np>4) aa = parms[4][0] > 0.5;
-  if (ctx) ctx->gfx_circle((float)parms[0][0], (float)parms[1][0], (float)parms[2][0], fill, aa);
+  if (ctx) ctx->gfx_circle((float)lynx_num(parms[0][0]), (float)lynx_num(parms[1][0]), (float)lynx_num(parms[2][0]), fill, aa);
   return 0.0;
 }
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_triangle(void* opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_triangle(parms, (int)np);
+  if (ctx) { lynx_numbers c(np,parms); ctx->gfx_triangle(c.p, c.n); }
   return 0.0;
 }
 
 static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_drawnumber(void *opaque, EEL_F *n, EEL_F *nd)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_drawnumber(*n, *nd);
+  if (ctx) ctx->gfx_drawnumber(*n, lynx_num(*nd));
   return n;
 }
 
 static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_drawchar(void *opaque, EEL_F *n)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_drawchar(*n);
+  if (ctx) ctx->gfx_drawchar(lynx_num(*n, 2147483647.0));
   return n;
 }
 
@@ -471,7 +524,7 @@ static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_measurechar(void *opaque, EEL_F *str
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_drawstr(void *opaque, INT_PTR nparms, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_drawstr(opaque,parms,(int)nparms,0);
+  if (ctx) { lynx_numbers c(nparms,parms,1); ctx->gfx_drawstr(opaque,c.p,c.n,0); }
   return parms[0][0];
 }
 
@@ -504,7 +557,13 @@ static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_getpixel(void *opaque, EEL_F *r, EEL
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_setfont(void *opaque, INT_PTR np, EEL_F **parms)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) return ctx->gfx_setfont(opaque,(int)np,parms);
+  if (ctx)
+  {
+    lynx_numbers c(np,parms,0); // LYNX (the face stays a string, the flags are up to four characters)
+    if (np > 1) c.p[1] = parms[1];
+    if (np > 3) c.v[3] = parms[3][0] >= 0.0 && parms[3][0] <= 4294967295.0 ? parms[3][0] : 0.0;
+    return ctx->gfx_setfont(opaque,c.n,c.p);
+  }
   return 0.0;
 }
 
@@ -538,7 +597,7 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_blit2(void *opaque, INT_PTR np, EEL_F 
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
   if (ctx && np>=3) 
   {
-    ctx->gfx_blitext2((int)np,parms,0);
+    { lynx_numbers c(np,parms); ctx->gfx_blitext2(c.n,c.p,0); }
     return *(parms[0]);
   }
   return 0.0;
@@ -571,7 +630,8 @@ static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_blitext(void *opaque, EEL_F *img, EE
     }
 #endif
     // read megabuf
-    ctx->gfx_blitext(*img,buf,*rotate);
+    for (x = 0; x < 10; x ++) buf[x] = lynx_num(buf[x]); // LYNX
+    ctx->gfx_blitext(*img,buf,lynx_num(*rotate));
 #endif
   }
   return img;
@@ -581,7 +641,7 @@ static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_blitext(void *opaque, EEL_F *img, EE
 static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_blurto(void *opaque, EEL_F *x, EEL_F *y)
 {
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_blurto(*x,*y);
+  if (ctx) ctx->gfx_blurto(lynx_num(*x),lynx_num(*y));
   return x;
 }
 
@@ -589,7 +649,7 @@ static EEL_F * NSEEL_CGEN_CALL ysfx_api_gfx_getimgdim(void *opaque, EEL_F *img, 
 {
   EEL_IMG_MUTEXLOCK_SCOPE
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) ctx->gfx_getimgdim(*img,w,h);
+  if (ctx) ctx->gfx_getimgdim(lynx_num(*img),w,h);
   return img;
 }
 
@@ -597,7 +657,7 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_loadimg(void *opaque, EEL_F *img, EEL_
 {
   EEL_IMG_MUTEXLOCK_SCOPE
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) return ctx->gfx_loadimg(opaque,(int)*img,*fr);
+  if (ctx) return ctx->gfx_loadimg(opaque,(int)lynx_num(*img),*fr);
   return 0.0;
 }
 
@@ -605,13 +665,13 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_setimgdim(void *opaque, EEL_F *img, EE
 {
   EEL_IMG_MUTEXLOCK_SCOPE
   eel_lice_state *ctx=EEL_LICE_GET_CONTEXT(opaque);
-  if (ctx) return ctx->gfx_setimgdim((int)*img,w,h);
+  if (ctx) return ctx->gfx_setimgdim((int)lynx_num(*img),w,h);
   return 0.0;
 }
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_getsyscol(void* ctxe, INT_PTR np, EEL_F **parms)
 {
-  return (EEL_F)LICE_RGBA_FROMNATIVE(GetSysColor(COLOR_3DFACE));
+  return (EEL_F)ysfx_lynx_panel_colour.load(); // LYNX: the host's panel colour
 }
 
 void eel_lice_state::gfx_lineto(EEL_F xpos, EEL_F ypos, EEL_F aaflag)
@@ -835,8 +895,14 @@ EEL_F eel_lice_state::gfx_loadimg(void *opaque, int img, EEL_F loadFrom)
     if (ok && fs.GetLength())
     {
       LICE_IBitmap *bm = LICE_LoadImage(fs.Get(),NULL,false);
+      if (bm && !lynx_room_for(img,bm->getWidth(),bm->getHeight())) // LYNX
+      {
+        LICE__Destroy(bm);
+        bm=NULL;
+      }
       if (bm)
       {
+        m_lynx_bytes.Get()[img] = (WDL_INT64)bm->getWidth()*bm->getHeight()*4; // LYNX
         LICE__Destroy(m_gfx_images.Get()[img]);
         m_gfx_images.Get()[img]=bm;
         return img;
@@ -857,13 +923,28 @@ EEL_F eel_lice_state::gfx_setimgdim(int img, EEL_F *w, EEL_F *h)
   int use_w = (int)*w;
   int use_h = (int)*h;
   if (use_w<1 || use_h < 1) use_w=use_h=0;
-  if (use_w > 8192) use_w=8192;
-  if (use_h > 8192) use_h=8192;
+#ifdef LYNX_FUZZING // LYNX
+  const int most=512;
+#else
+  const int most=8192;
+#endif
+  if (use_w > most) use_w=most;
+  if (use_h > most) use_h=most;
   
   LICE_IBitmap *bm=NULL;
   if (img >= 0 && img < m_gfx_images.GetSize()) 
   {
     bm=m_gfx_images.Get()[img];  
+    // LYNX: the limit; and a picture that gets much smaller gives its memory back
+    if (!lynx_room_for(img,use_w,use_h)) return 0.0;
+    const WDL_INT64 lynx_need = (WDL_INT64)use_w*use_h*4;
+    if (bm && lynx_need < m_lynx_bytes.Get()[img]/4)
+    {
+      LICE__Destroy(bm);
+      m_gfx_images.Get()[img] = bm = NULL;
+      m_lynx_bytes.Get()[img] = 0;
+    }
+    if (lynx_need > m_lynx_bytes.Get()[img]) m_lynx_bytes.Get()[img] = lynx_need;
     if (!bm) 
     {
       m_gfx_images.Get()[img] = bm = __LICE_CreateBitmap(1,use_w,use_h);
@@ -872,6 +953,7 @@ EEL_F eel_lice_state::gfx_setimgdim(int img, EEL_F *w, EEL_F *h)
     else 
     {
       rv=LICE__resize(bm,use_w,use_h);
+      if (rv && bm->getBits()) memset(bm->getBits(),0,(size_t)bm->getRowSpan()*use_h*sizeof(LICE_pixel)); // LYNX: a new size starts empty
     }
   }
 
@@ -1009,6 +1091,16 @@ EEL_F eel_lice_state::gfx_setfont(void *opaque, int np, EEL_F **parms)
           const int fw = (fontflag&EELFONT_FLAG_BOLD) ? FW_BOLD : FW_NORMAL;
           const bool italic = !!(fontflag&EELFONT_FLAG_ITALIC);
           const bool underline = !!(fontflag&EELFONT_FLAG_UNDERLINE);
+#ifdef LYNX_LICE_HOST_FONT // LYNX
+          s->actual_fontname[0]=0;
+          HFONT hf = lynx_lice_font_create(s->last_fontname,sz,fw==FW_BOLD,italic,underline,s->actual_fontname,(int)sizeof(s->actual_fontname));
+          if (!hf) s->use_fonth=0;
+          else
+          {
+            s->use_fonth = wdl_max(lynx_lice_font_line_height(hf),1);
+            LICE__SetFromHFont(s->font,hf, (fontflag & ~EELFONT_FLAG_MASK) | 512 /*LICE_FONT_FLAG_OWNS_HFONT*/);
+          }
+#else
           HFONT hf=NULL;
 #if defined(_WIN32) && !defined(WDL_NO_SUPPORT_UTF8)
           WCHAR wf[256];
@@ -1058,6 +1150,7 @@ EEL_F eel_lice_state::gfx_setfont(void *opaque, int np, EEL_F **parms)
             s->use_fonth=wdl_max(tm.tmHeight,1);
             LICE__SetFromHFont(s->font,hf, (fontflag & ~EELFONT_FLAG_MASK) | 512 /*LICE_FONT_FLAG_OWNS_HFONT*/);
           }
+#endif // LYNX
         }
       }
     }
@@ -1362,13 +1455,13 @@ void eel_lice_state::gfx_drawstr(void *opaque, EEL_F **parms, int nparms, int fo
   if (!LICE__GetWidth || !LICE__GetHeight) return;
 #endif
 
-  EEL_STRING_MUTEXLOCK_SCOPE
-
   WDL_FastString *fs=NULL;
   char buf[4096];
   int s_len=0;
 
   const char *s;
+  { // LYNX: the lock only while the string is read (it is copied): the sound's sections use the same one
+  EEL_STRING_MUTEXLOCK_SCOPE
   if (formatmode==3) 
   {
     s_len = WDL_MakeUTFChar(buf, (int)parms[0][0], sizeof(buf));
@@ -1395,8 +1488,11 @@ void eel_lice_state::gfx_drawstr(void *opaque, EEL_F **parms, int nparms, int fo
     else 
     {
       s_len = fs?fs->GetLength():(int)strlen(s);
+      m_lynx_text.SetRaw(s,s_len); // LYNX
+      s=m_lynx_text.Get();
     }
   }
+  } // LYNX
 
   if (s_len)
   {

@@ -426,9 +426,9 @@ for guests who don't have the host's plugins. The host can let a guest only list
 
 - **Hosts** VST3 and CLAP on every system, plus Audio Units on macOS, LV2 on Linux and VST2 on Windows and Linux;
   32-bit plugins on Windows run through a bridge.
-- **JSFX scripts**, REAPER's effect and instrument format, run on every system, in slots and as instruments, with their
-  sliders in LYNX SHARE's own panel; 31 free scripts (MIT) come with it, and your own folders or REAPER's Effects folder
-  are found too.
+- **JSFX scripts**, REAPER's effect and instrument format, run on every system, in slots and as instruments, with the
+  display a script draws itself or its sliders in LYNX SHARE's own panel; 31 free scripts (MIT) come with it, and your own
+  folders or REAPER's Effects folder are found too.
 - **Crash-safe:** plugin scanning always runs in separate processes, and a plugin can run in its own process too, so
   one that crashes goes silent instead of taking your project down. A performance monitor shows what each plugin costs.
 - **The plugin pack:** 39 of LYNX SHARE's own effects and instruments, from Facet EQ to LYNX Model, also work in other

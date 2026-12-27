@@ -83,6 +83,7 @@
 #include "core/Pdc.h" // round 190zk: automatedSlotFade (LYNX extra "mixer.automatedSlotFade")
 #include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
+#include "core/TrackerShown.h" // Discussion #486 (round 193d)
 #include "core/StepPreview.h" // issue #536 (round 191k-B)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
@@ -242,6 +243,8 @@ bool readUiOption (const juce::String& key, bool on)
         simpletracks::dropStripAlways = on;
     else if (key == "crashProneSeparate") // round 190wx (C11): crash-prone plugins in a separate process
         setCrashProneSeparate (on);
+    else if (key == "trackerShown") // Discussion #486 (round 193d)
+        trackerview::shown = on;
     else if (key == "simpleTrackerTab") // round 190yl (C-simpleDock 18b4fd)
         simpletracks::trackerTab = on;
     else if (key == "pluginRecent") // round 190qi's lists (rollup 0.1.32 step 3: switches on the extras page)
@@ -294,7 +297,13 @@ bool readUiOption (const juce::String& key, bool on)
     else if (key == "workTimeActive") // issue #498 (round 190xm)
         workclock::activeOnly = on;
     else if (key == "mapModesPattern") // round 190yw (F-midiLearn)
+    {
+        // (until 0.1.35 one switch for both, written only when on; since round 193a written only when off)
         inputextras::mapModesInPattern = on;
+        inputextras::keyMapInPattern = on;
+    }
+    else if (key == "keyMapPattern") // round 193a
+        inputextras::keyMapInPattern = on;
     else if (key == "typingVelocityKeys") // round 190yw (F-typingKeyboard)
         inputextras::velocityKeys = on;
     else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
@@ -498,6 +507,7 @@ juce::String uiOptionsText()
            + "\nsaveWindowAlways=" + juce::String (saveextras::saveWindowAlways() ? 1 : 0) // (round 190ue, PR #373)
            + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0) // (round 190qu)
            + "\nsimpleTrackerTab=" + juce::String (simpletracks::trackerTab ? 1 : 0) // (round 190yl)
+           + "\ntrackerShown=" + juce::String (trackerview::shown ? 1 : 0) // (#486, round 193d)
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\ncrashProneSeparate=" + juce::String (crashProneSeparate() ? 1 : 0) // (round 190wx)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
@@ -560,7 +570,8 @@ juce::String uiOptionsText()
            + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0)
            + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0) // (round 190xw, B8)
            // (round 190yw: written only when on)
-           + (inputextras::mapModesInPattern ? juce::String ("\nmapModesPattern=1") : juce::String())
+           + (inputextras::mapModesInPattern ? juce::String() : juce::String ("\nmapModesPattern=0")) // (round 193a: only when off; the key one after it)
+           + (inputextras::keyMapInPattern ? juce::String ("\nkeyMapPattern=1") : juce::String())
            + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
            + (gaplessmp3::newSamples ? juce::String ("\nmp3GaplessNew=1") : juce::String()) // (round 190zb_c: written only when on)
            + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0) // (round 190yw, J-undo: on by default)
@@ -695,6 +706,8 @@ std::optional<bool> extraOn (std::string_view id)
         return simpletracks::dropStripAlways;
     if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         return crashProneSeparate();
+    if (id == "general.tracker") // Discussion #486 (round 193d)
+        return trackerview::shown;
     if (id == "simple.trackerTab") // round 190yl
         return simpletracks::trackerTab;
     if (id == "plugins.recent") // round 190qi (rollup 0.1.32 step 3)
@@ -762,6 +775,8 @@ std::optional<bool> extraOn (std::string_view id)
         return workclock::activeOnly;
     if (id == "midi.mapModesPattern") // round 190yw
         return inputextras::mapModesInPattern;
+    if (id == "midi.keyMapPattern") // round 193a
+        return inputextras::keyMapInPattern;
     if (id == "metronome.accents") // round 190zb
         return metronome::extrasOn.load();
     if (id == "record.captureReady") // round 190zb
@@ -953,6 +968,8 @@ bool setExtra (std::string_view id, bool on)
         simpletracks::dropStripAlways = on;
     else if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         setCrashProneSeparate (on);
+    else if (id == "general.tracker") // Discussion #486 (round 193d; onChanged closes the window and lays the dock out)
+        trackerview::shown = on;
     else if (id == "simple.trackerTab") // round 190yl (the dock lays its tabs out again when it next shows a track)
         simpletracks::trackerTab = on;
     else if (id == "plugins.recent") // round 190qi's lists (rollup 0.1.32 step 3; the lists read them when they open)
@@ -1028,6 +1045,8 @@ bool setExtra (std::string_view id, bool on)
         workclock::activeOnly = on;
     else if (id == "midi.mapModesPattern") // round 190yw (MainComponent turns a map mode off at its next layout check)
         inputextras::mapModesInPattern = on;
+    else if (id == "midi.keyMapPattern") // round 193a
+        inputextras::keyMapInPattern = on;
     else if (id == "metronome.accents") // round 190zb
         metronome::extrasOn.store (on);
     else if (id == "record.captureReady") // round 190zb (the main window's timer redraws the dot)

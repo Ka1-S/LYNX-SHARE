@@ -792,6 +792,8 @@ void SandboxSlot::handle (const juce::ValueTree& message)
                 if (unaware || scaleDims)
                     platform::setEditorScaling (*ed, unaware, scaleDims);
                 window->setContentOwned (ed, true);
+                if (plugin->getPluginDescription().pluginFormatName == "JSFX") // (its display takes the size the user gives it; round 193a)
+                    window->setResizable (ed->isResizable(), false);
             }
             window->centreWithSize (window->getWidth(), window->getHeight());
         }
@@ -845,6 +847,7 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)
     juce::String error;
     applyFloatMode();
     trace ("child: open " + description.name); // (round 190zs, follow-up 5a: where an instance's open goes)
+    sandboxhost::setProjectFolder (message["projectFolder"].toString());
     plugin = sandboxhost::open (description, sampleRate, blockSize, error);
     trace ("child: made");
     if (plugin == nullptr)

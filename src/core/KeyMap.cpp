@@ -1,4 +1,5 @@
 #include "core/KeyMap.h"
+#include "core/TrackerShown.h"
 #include "core/KeyText.h"
 #include "core/ModifierMap.h"
 
@@ -1024,6 +1025,11 @@ const std::vector<Action>& actions()
     return list;
 }
 
+bool isShown (const Action& a) noexcept
+{
+    return trackerview::shown || (a.context != Context::tracker && std::string_view (a.id) != "view.tracker");
+}
+
 const Action* findAction (const std::string& id)
 {
     for (const auto& a : actions())
@@ -1572,7 +1578,7 @@ bool KeyMap::userBinds (const Chord& c) const
     if (! c.isValid())
         return false;
     for (std::size_t i = 0; i < chords.size(); ++i)
-        if (userSet[i] && std::find (chords[i].begin(), chords[i].end(), c) != chords[i].end())
+        if (userSet[i] && isShown (actions()[i]) && std::find (chords[i].begin(), chords[i].end(), c) != chords[i].end())
         {
             const auto defaults = defaultChords (i);
             if (std::find (defaults.begin(), defaults.end(), c) == defaults.end())
@@ -1738,6 +1744,8 @@ std::string KeyMap::findUserBound (const Chord& c, Context focus, bool typingPia
     for (std::size_t i = 0; i < list.size(); ++i)
     {
         const auto& a = list[i];
+        if (! isShown (a))
+            continue;
 
         const auto defaults = defaultChords (i);
         if ((a.context != Context::global && a.context != focus) || chords[i] == defaults)
@@ -1767,7 +1775,7 @@ std::vector<std::string> KeyMap::shadowedBy (const Chord& c, const std::string& 
     for (std::size_t i = 0; i < list.size(); ++i)
     {
         const auto& a = list[i];
-        if (actionId == a.id || a.context == owner->context)
+        if (actionId == a.id || a.context == owner->context || ! isShown (a))
             continue;
         if (owner->context != Context::global && a.context != Context::global)
             continue; // two different panels never meet
@@ -1795,7 +1803,7 @@ std::string KeyMap::find (const Chord& c, Context focus, bool typingPiano) const
     {
         const auto& a = list[i];
 
-        if (a.context != Context::global && a.context != focus)
+        if ((a.context != Context::global && a.context != focus) || ! isShown (a))
             continue;
 
         if (std::find (chords[i].begin(), chords[i].end(), c) == chords[i].end())
@@ -1831,7 +1839,7 @@ const std::vector<Chord>& KeyMap::chordsFor (const std::string& actionId) const
 
     for (std::size_t i = 0; i < list.size(); ++i)
         if (actionId == list[i].id)
-            return chords[i];
+            return isShown (list[i]) ? chords[i] : empty; // (#486: a hidden action's keys run nothing, so nothing names them)
 
     return empty;
 }
@@ -1961,7 +1969,7 @@ std::vector<KeyMap::Binding> KeyMap::functionKeyBindings() const
     const auto& list = actions();
     for (std::size_t i = 0; i < list.size(); ++i)
         for (const auto& c : chords[i])
-            if (c.key >= f1 && c.key <= f12)
+            if (c.key >= f1 && c.key <= f12 && isShown (list[i]))
                 out.push_back ({ c, list[i].id, list[i].context });
     // plain, Shift, Ctrl, Alt, then the combinations; global before a panel's own
     auto modRank = [] (std::uint8_t m) {
@@ -1992,7 +2000,7 @@ std::vector<std::pair<std::string, std::string>> KeyMap::conflicts() const
     for (std::size_t a = 0; a < list.size(); ++a)
         for (std::size_t b = a + 1; b < list.size(); ++b)
         {
-            if (! contextsOverlap (list[a].context, list[b].context))
+            if (! contextsOverlap (list[a].context, list[b].context) || ! isShown (list[a]) || ! isShown (list[b]))
                 continue;
 
             for (const auto& c : chords[a])
@@ -2011,7 +2019,7 @@ std::vector<std::string> KeyMap::actionsWith (const Chord& chord, Context contex
     const auto& list = actions();
 
     for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].context == context && except != list[i].id
+        if (list[i].context == context && except != list[i].id && isShown (list[i])
             && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
             out.push_back (list[i].id);
 

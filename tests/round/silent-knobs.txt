@@ -1,0 +1,341 @@
+# LYNX's own plugins: the controls that change something and don't report it as the last tweaked parameter (round 193d).
+# Measured WITHOUT menus: the sweep closes every popup menu, so a choice that can only be made in one is not in here, neither as
+# silent nor as good. --tweaksrecord193d picks entries in a few menus of several kinds. Pages shown with FL installed: not measured.
+# VFX Sequencer's "?" (a random sequence) is left out.
+effect Apex Limiter	parameter	Insert 1 - Loudness reset
+effect Distructor	value	Insert # - Distructor - M# Center
+effect Distructor	value	Insert # - Distructor - M# Fast dist mix
+effect Distructor	value	Insert # - Distructor - M# Fast dist post gain
+effect Distructor	value	Insert # - Distructor - M# Fast dist pre amp
+effect Distructor	value	Insert # - Distructor - M# Fast dist threshold
+effect Distructor	value	Insert # - Distructor - M# Fast dist type
+effect Distructor	value	Insert # - Distructor - M# On
+effect Distructor	value	Insert # - Distructor - M# Oversampling: arrows step, click for the list, drag or mouse wh
+effect Distructor	value	Insert # - Distructor - M# Stereo separation in
+effect Distructor	value	Insert # - Distructor - M# Stereo separation out
+effect EQUO	value	Drag a handle (frequency and gain); mouse wheel = Q; right-click = type and key; double-cl
+effect Effector	parameter	Insert 1 - X
+effect Facet EQ	parameter	Insert 1 - Display Range
+effect Fruity Convolver	value	Insert # - Fruity Convolver - EQ
+effect Fruity Convolver	value	Insert # - Fruity Convolver - Normalize
+effect Fruity Convolver	value	Insert # - Fruity Convolver - Predelay
+effect Fruity Convolver	value	Insert # - Fruity Convolver - Self-conv
+effect Fruity Convolver	value	Insert # - Fruity Convolver - Stretch
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Feedback cross
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Feedback level
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Feedback pan
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Filter # cutoff
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Filter # gain
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Filter # order
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Filter # post
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Filter # resonance
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Input pan
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Input volume
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Mode
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# On
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Output pan
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Output volume
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Send to next
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Shape
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Steps
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Stereo offset
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Sync
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Tap
+effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Time
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Center
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - HQ envelopes
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Oversampling: arrows step, click for the list, drag or mo
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Smooth
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # ALT
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # mode
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # on
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # pan envelope on
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # pan envelope tempo
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # shaper on
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # shaper unipolar
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # type: arrows step, click for the list, drag or mou
+effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Use unit #
+effect Fruity WaveShaper	value	Point: [LMB] drag moves ([Shift] keeps the level, [Ctrl] the position)  [Alt][LMB] delete
+effect Fruity WaveShaper	value	Tension: [LMB] drag up / down bends the segment ([Ctrl] fine)  [RMB] straight
+effect Gross Beat	value	Key-held (back to previous slot on key release)
+effect Gross Beat	value	Link volume slot
+effect Gross Beat	value	One-shot (back to first slot once done)
+effect Gross Beat	value	Point: [LMB] drag moves it ([Alt] no snap)  [RMB] shape, value, delete  [Alt][RMB] delete
+effect Hush De-esser	parameter	Insert 1 - Display
+effect Hyper Chorus	parameter	Insert 1 - Delay
+effect Kiln Channel	parameter	Insert 1 - Console
+effect Kiln Channel	parameter	Insert 1 - Group I/O
+effect Kiln Channel	parameter	Insert 1 - Group bypass
+effect Kiln Channel	parameter	Insert 1 - Link I/O
+effect Kiln Channel	parameter	Insert 1 - Noise reduction
+effect Maximus	value	Insert # - Maximus - High band slope
+effect Maximus	value	Insert # - Maximus - LMH lookahead delay
+effect Maximus	value	Insert # - Maximus - LMH mix
+effect Maximus	value	Insert # - Maximus - Low attack
+effect Maximus	value	Insert # - Maximus - Low attack curve: arrows step, click for the list, drag or mouse whee
+effect Maximus	value	Insert # - Maximus - Low band slope
+effect Maximus	value	Insert # - Maximus - Low cut
+effect Maximus	value	Insert # - Maximus - Low post gain
+effect Maximus	value	Insert # - Maximus - Low pre gain
+effect Maximus	value	Insert # - Maximus - Low release
+effect Maximus	value	Insert # - Maximus - Low release #
+effect Maximus	value	Insert # - Maximus - Low release curve: arrows step, click for the list, drag or mouse whe
+effect Maximus	value	Insert # - Maximus - Low saturation ceiling
+effect Maximus	value	Insert # - Maximus - Low saturation threshold
+effect Maximus	value	Insert # - Maximus - Low stereo separation
+effect Maximus	value	Insert # - Maximus - Low sustain
+effect Maximus	value	Point: [LMB] drag moves  [RMB] shape, value, delete  [Alt][RMB] delete
+effect Multiband Delay	value	Drag a handle (frequency and gain); mouse wheel = Q; right-click = type and key; double-cl
+effect Multiband Delay	value	Insert # - Multiband Delay - Bank
+effect Pitch Shifter	parameter	Insert 1 - Pitch
+effect Pitch correction	parameter	Insert 1 - MIDI port
+effect Pocket EQ	parameter	Insert 1 - Gain 4
+effect Pocket MultiFX	parameter	Insert 1 - X
+effect Pocket Waveshaper	parameter	Insert 1 - X
+effect Ridge Strip	parameter	Insert 1 - 4K voicing
+effect Ridge Strip	parameter	Insert 1 - Param 93
+effect Utility	parameter	Insert 1 - Param 10
+effect Utility	parameter	Insert 1 - Param 11
+effect Utility	parameter	Insert 1 - Param 12
+effect Utility	parameter	Insert 1 - Param 13
+effect Utility	parameter	Insert 1 - Param 8
+effect Utility	parameter	Insert 1 - Param 9
+effect Vocoder	value	Band # - #Hz  #%
+effect Vocodex	value	Insert # - Vocodex - Attack
+effect Vocodex	value	Insert # - Vocodex - Attack curve
+effect Vocodex	value	Insert # - Vocodex - Band width
+effect Vocodex	value	Insert # - Vocodex - Bands
+effect Vocodex	value	Insert # - Vocodex - Car LP
+effect Vocodex	value	Insert # - Vocodex - Car input: arrows step, click for the list, drag or mouse wheel to ch
+effect Vocodex	value	Insert # - Vocodex - Car level
+effect Vocodex	value	Insert # - Vocodex - Draft
+effect Vocodex	value	Insert # - Vocodex - Flatness
+effect Vocodex	value	Insert # - Vocodex - Freeze
+effect Vocodex	value	Insert # - Vocodex - From car
+effect Vocodex	value	Insert # - Vocodex - From consonants
+effect Vocodex	value	Insert # - Vocodex - Hold
+effect Vocodex	value	Insert # - Vocodex - L-R encoding
+effect Vocodex	value	Insert # - Vocodex - Min times
+effect Vocodex	value	Insert # - Vocodex - Mod HP
+effect Vocodex	value	Insert # - Vocodex - Mod band width
+effect Vocodex	value	Insert # - Vocodex - Mod input: arrows step, click for the list, drag or mouse wheel to ch
+effect Vocodex	value	Insert # - Vocodex - Mod level
+effect Vocodex	value	Insert # - Vocodex - Mod pitch
+effect Vocodex	value	Insert # - Vocodex - Noise
+effect Vocodex	value	Insert # - Vocodex - Noise HP
+effect Vocodex	value	Insert # - Vocodex - Order
+effect Vocodex	value	Insert # - Vocodex - Release
+effect Vocodex	value	Insert # - Vocodex - Release curve
+effect Vocodex	value	Insert # - Vocodex - SG
+effect Vocodex	value	Insert # - Vocodex - Threaded
+effect Vocodex	value	Insert # - Vocodex - To mod
+effect Vocodex	value	Insert # - Vocodex - To noise
+effect Vocodex	value	Insert # - Vocodex - Unison
+effect Vocodex	value	Insert # - Vocodex - Unison pan
+effect Vocodex	value	Insert # - Vocodex - Unison pitch
+effect Vocodex	value	Insert # - Vocodex - Wet
+effect Vocodex	value	Point: [LMB] drag moves  [RMB] shape, value, delete  [Alt][RMB] delete
+generator 3x Osc	value	Osc # coarse
+generator 3x Osc	value	Osc # detune
+generator 3x Osc	value	Osc # fine
+generator 3x Osc	value	Osc # mix
+generator 3x Osc	value	Osc # pan
+generator 3x Osc	value	Osc # phase
+generator 3x Osc	value	Phase rand
+generator Dashboard	parameter	Dashboard - Knob 1
+generator Dashboard	parameter	Dashboard - Knob 2
+generator Envelope Controller	parameter	Envelope Controller - Mod X
+generator Envelope Controller	value	+
+generator Envelope Controller	value	-
+generator Envelope Controller	value	Attack
+generator Envelope Controller	value	Base
+generator Envelope Controller	value	Decay
+generator Envelope Controller	value	Envelope amount
+generator Envelope Controller	value	LFO amount
+generator Envelope Controller	value	Release
+generator Envelope Controller	value	Sustain
+generator Envelope Controller	value	The keys this output follows
+generator FL Keys	value	Decay
+generator FL Keys	value	Detune
+generator FL Keys	value	Hardness
+generator FL Keys	value	LFO rate
+generator FL Keys	value	Muffle
+generator FL Keys	value	Overdrive
+generator FL Keys	value	Pan/Trem
+generator FL Keys	value	Release
+generator FL Keys	value	Stereo
+generator FL Keys	value	Stretch
+generator FL Keys	value	Treble
+generator FL Keys	value	Tune
+generator FL Keys	value	Vel > Hard
+generator FL Keys	value	Vel > Muffle
+generator FL Keys	value	Vel sens
+generator FPC	value	Cut by which group?
+generator FPC	value	Cut which group?
+generator FPC	value	Enable envelope
+generator FPC	value	Mute
+generator FPC	value	Pad output offset
+generator FPC	value	Scale volume with velocity
+generator FPC	value	Solo
+generator FPC	value	Trigger overlapping layers randomly
+generator Fruity Dance	value	Bevel size / reflection opacity
+generator Fruity Dance	value	Don't minimize window along with application LYNX's dancers stay inside the main window: t
+generator Fruity Dance	value	Keep window on top
+generator Fruity Dance	value	Set window clickable
+generator Fruity Dance	value	Show the dancer
+generator Fruity Dance	value	Synchronize changes with song
+generator Fruity Slicer	value	+
+generator Fruity Slicer	value	-
+generator Harmor	value	A: Auto gain
+generator Harmor	value	A: Blur mix
+generator Harmor	value	A: Clip threshold
+generator Harmor	value	A: FX send
+generator Harmor	value	A: Filter # / # mix
+generator Harmor	value	A: Filter # envelope amount
+generator Harmor	value	A: Filter # frequency
+generator Harmor	value	A: Filter # key tracking
+generator Harmor	value	A: Filter # width
+generator Harmor	value	A: Harmonic blur
+generator Harmor	value	A: Harmonizer amount
+generator Harmor	value	A: Harmonizer strength
+generator Harmor	value	A: Harmonizer width
+generator Harmor	value	A: Low harmonics protection
+generator Harmor	value	A: Phase randomness
+generator Harmor	value	A: Phase start
+generator Harmor	value	A: Phaser key tracking
+generator Harmor	value	A: Phaser mix
+generator Harmor	value	A: Phaser offset
+generator Harmor	value	A: Phaser speed
+generator Harmor	value	A: Phaser width
+generator Harmor	value	A: Pluck time
+generator Harmor	value	A: Prism amount
+generator Harmor	value	A: Resonance # amount
+generator Harmor	value	A: Resonance # offset
+generator Harmor	value	A: Resonance # width
+generator Harmor	value	A: Self-oscillation
+generator Harmor	value	A: Sub level #
+generator Harmor	value	A: Timbre mix
+generator Harmor	value	A: Time blur attack
+generator Harmor	value	A: Time blur decay
+generator Harmor	value	A: Tremolo depth
+generator Harmor	value	A: Tremolo stereo gap
+generator Harmor	value	A: Unison panning
+generator Harmor	value	A: Unison phase
+generator Harmor	value	A: Unison pitch
+generator Harmor	value	A: Vibrato depth
+generator Harmor	value	A: Vibrato speed
+generator Harmor	value	A: Volume
+generator Harmor	value	A: Volume envelope amount
+generator Harmor	value	Delay feedback
+generator Harmor	value	Delay volume
+generator Harmor	value	Global LFO amount
+generator Harmor	value	Global pitch
+generator Harmor	value	Mod X
+generator Harmor	value	Mod Y
+generator Harmor	value	Mod Z
+generator Harmor	value	Part A / B mix
+generator Harmor	value	Reverb wet
+generator Harmor	value	Volume post-FX
+generator Harmor	value	Volume pre-FX
+generator Keyboard Controller	value	Drag to draw each key's value; right-drag draws a straight line
+generator Keyboard Controller	value	Note off value
+generator Layer	value	Layer - Fade
+generator MIDI Out	value	+
+generator Slicex	parameter	Slicex - Modulation X
+generator Slicex	value	Crossfade
+generator Slicex	value	Editor target
+generator Slicex	value	Enable envelope / LFO
+generator Slicex	value	Keyboard base octave
+generator Slicex	value	Loop
+generator Synth	value	Osc # modulates the amplitude of osc # and # (like #x Osc's AM); its level is the depth
+generator Synth	value	Portamento: the new note glides from the previous one (notes marked porta invert this)
+generator Synth	value	Single voice: the new note takes over the one currently sounding (basses and leads)
+generator Synth	value	With AM on: ring modulation, (osc # + #) × (# − level + osc #), like Sytrus's RM
+generator Sytrus	value	FM op # to filter #
+generator Sytrus	value	FM op # to op #
+generator Sytrus	value	Filter # FX
+generator Sytrus	value	Filter # out
+generator Sytrus	value	Filter # pan
+generator Sytrus	value	Flt attack
+generator Sytrus	value	Flt decay
+generator Sytrus	value	Flt release
+generator Sytrus	value	Flt sustain
+generator Sytrus	value	Master LFO
+generator Sytrus	value	Master level
+generator Sytrus	value	Master pitch
+generator Sytrus	value	Mod X
+generator Sytrus	value	Mod Y
+generator Sytrus	value	Op # FX
+generator Sytrus	value	Op # out
+generator Sytrus	value	Op # pan
+generator Sytrus	value	Uni env var
+generator Sytrus	value	Uni pan
+generator Sytrus	value	Uni phase
+generator Sytrus	value	Uni pitch
+generator Sytrus	value	Uni sub
+generator Sytrus	value	Uni volume
+generator Sytrus	value	Vol attack
+generator Sytrus	value	Vol decay
+generator Sytrus	value	Vol release
+generator Sytrus	value	Vol sustain
+generator VFX Color Mapper	value	+
+generator VFX Color Mapper	value	-
+generator VFX Envelope	value	+
+generator VFX Envelope	value	-
+generator VFX Envelope	value	Attack
+generator VFX Envelope	value	Base level
+generator VFX Envelope	value	Decay
+generator VFX Envelope	value	Envelope level
+generator VFX Envelope	value	High key
+generator VFX Envelope	value	LFO level
+generator VFX Envelope	value	LFO pulse width
+generator VFX Envelope	value	LFO skew
+generator VFX Envelope	value	LFO speed
+generator VFX Envelope	value	LFO tension
+generator VFX Envelope	value	Low key
+generator VFX Envelope	value	Release
+generator VFX Envelope	value	Sustain
+generator VFX Key Mapper	value	+
+generator VFX Key Mapper	value	-
+generator VFX Key Mapper	value	Base key
+generator VFX Key Mapper	value	D# plays E
+generator VFX Key Mapper	value	Offset
+generator VFX Key Mapper	value	Pitch slide
+generator VFX Key Mapper	value	▶
+generator VFX Key Mapper	value	◀
+generator VFX Keyboard Splitter	value	+
+generator VFX Keyboard Splitter	value	-
+generator VFX Keyboard Splitter	value	Transpose
+generator VFX Level Scaler	value	+
+generator VFX Level Scaler	value	-
+generator VFX Level Scaler	value	Center
+generator VFX Level Scaler	value	Multiply
+generator VFX Level Scaler	value	Offset
+generator VFX Level Scaler	value	Tension
+generator VFX Level Scaler	value	◀
+generator VFX Script	value	+
+generator VFX Script	value	-
+generator VFX Sequencer	value	+
+generator VFX Sequencer	value	-
+generator VFX Sequencer	value	<<
+generator VFX Sequencer	value	>
+generator VFX Sequencer	value	>>
+generator VFX Sequencer	value	Fixed key
+generator VFX Sequencer	value	Gate
+generator VFX Sequencer	value	Octave
+generator VFX Sequencer	value	Out high
+generator VFX Sequencer	value	Out low
+generator VFX Sequencer	value	Rand
+generator VFX Sequencer	value	Smart bend
+generator VFX Sequencer	value	Steps
+generator VFX Sequencer	value	Swing
+generator VFX Sequencer	value	Transpose
+generator Voltage Controller	value	Polarity of the offset
+generator Voltage Controller	value	Pulse length
+generator Wave Traveller	value	Attack
+generator Wave Traveller	value	Drag a point
+generator Wave Traveller	value	End
+generator Wave Traveller	value	Release
+generator Wave Traveller	value	Speed
+generator Wave Traveller	value	Start
+generator Wave Traveller	value	The key whose patch is shown

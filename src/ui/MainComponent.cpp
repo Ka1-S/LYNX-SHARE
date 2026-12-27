@@ -3,6 +3,7 @@
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/Exporter.h" // (round 193d: ExportJob::anyRunning)
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
 #include "core/Discover.h" // round 191u: the discoverability package
@@ -527,6 +528,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                            },
                             [safe = juce::Component::SafePointer<MainComponent> (this)] {
                                 return safe != nullptr ? safe->currentFile : juce::File();
+                            },
+                            [safe = juce::Component::SafePointer<MainComponent> (this)] { // (round 193d)
+                                return safe != nullptr && (safe->engine.isRecording() || safe->engine.isRecordingAudioTakes() || safe->engine.isLiveRecording() || ExportJob::anyRunning());
                             } });
     mixeroptions::changed = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
@@ -546,6 +550,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
             safe->output.repaint();              // (round 190so: the meter's numbers)
             safe->workspace.repaint();           // (round 190so: the empty workspace card's second line)
+            safe->applyTrackerShown();           // (#486)
             safe->refreshKeyPanel(); // (round 190oo, O-5: Live's three-part scale control on / off)
             safe->keyPanel.repaint();
             safe->setToolbarLayout (safe->toolbarLayout, false); // (round 190ss: the pinned actions' switch: their row in or out)
@@ -602,6 +607,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     {
         engine.getRollingLog().setEnabled (true); // on by default, as in FL (Tools › Audio logger)
         loadUiSettings();
+        trackerWasShown = trackerview::shown; // (#486)
         autolookui::load(); // issue #239 (round 190od): the user's automatic colour / icon rules
         loadOnboarding(); // round 190np: the welcome card's answer, the Next-3 ticks, the tips seen
         onboardingOn = true;
@@ -1521,7 +1527,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     modring::setEngine (&engine); // round 190ox: the knobs' modulation rings
     ui::onTweak = [this] (const AutomationTarget& t) {
         engine.noteTweaked (t);
-        engine.controlTweakedForUndo(); // (round 190mv, DF-134: FL's "Undo knob tweaks")
+        if (! ui::reportingSwitch())
+            engine.controlTweakedForUndo(); // (round 190mv, DF-134: FL's "Undo knob tweaks")
     };
     // round 190tv (issue #364): FL merges a spin's wheel notches on one control into one undo step
     ui::onWheelStep = [this] (const juce::String& control) {
@@ -1596,7 +1603,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     controllerBridge = std::make_unique<ControllerBridge> (engine, ControllerBridge::Window {
         [this] (const std::string& action) { return runAction (action); },
         [this] { return mixer.getSelectedTrack(); },
-        [this] (int track) { mixer.selectTrack (track); } });
+        [this] (int track) { mixer.selectTrack (track); },
+        [this] { return clipGridView != nullptr ? clipGridSelection (*clipGridView).second : 0; } });
     engine.setControllerSurface (controllerBridge.get());
     // "Omni" links of mixer-slot controls follow the selected mixer track (round 190bt)
     engine.selectedMixerTrackForLinks = [this] { return mixer.getSelectedTrack(); };
@@ -1621,7 +1629,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             return known;
         if (kind == "touch-keyboard" && ! isTouchKeyboardOpen()) toggleTouchKeyboard (engine);
         else if (kind == "history") showHistory();
-        else if (kind == "tracker" && ! isTrackerOpen()) openTracker (engine);
+        else if (kind == "tracker" && trackerview::shown && ! isTrackerOpen()) openTracker (engine);
         else if (kind == "tempo-tapper") openTempoTapper (engine);
         else if (kind == "plugin-monitor") showPluginMonitor (engine);
         return true;
@@ -3400,16 +3408,8 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
         return place;
     };
     host.renamePin = [safe] (int i) {
-        if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
-            return;
-        askText (*safe, tr ("Rename the pinned action"), lynx::utf8text::toJuce (safe->toolbarLayout.pins[(std::size_t) i].name), [safe, i] (const juce::String& name) {
-            if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
-                return;
-            auto layout = safe->toolbarLayout;
-            layout.pins[(std::size_t) i].name = name.toStdString();
-            layout.pins[(std::size_t) i].renamed = true;
-            safe->setToolbarLayout (layout);
-        });
+        if (safe != nullptr)
+            safe->askPinTexts (i);
     };
     host.headerChanged = [safe] {
         if (safe == nullptr)
@@ -4293,9 +4293,12 @@ bool MainComponent::runAction (const std::string& id)
 
     // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
     // palette and a key the main window gets run them on the editor that has the focus, else the one used last)
-    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::audioEditor)
+    const auto* own = keys::findAction (id);
+    if (own != nullptr && ! keys::isShown (*own)) // (#486: a custom action or a pin may still name a hidden Tracker's action)
+        return false;
+    if (own != nullptr && own->context == keys::Context::audioEditor)
         return audioEditorKeyAction (id);
-    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::tracker)
+    if (own != nullptr && own->context == keys::Context::tracker)
         return trackerKeyAction (id);
 
     if (id == "simple.touchMode") // round 190pm (P23, LYNX extra): View › Touch mode (Simple layout)
@@ -4914,7 +4917,8 @@ bool MainComponent::keyStateChanged (bool)
 void MainComponent::setMapMode (remotemap::Mode mode)
 {
     // (round 190yw, LYNX extra "midi.mapModesPattern": the Pattern layout too)
-    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern,
+                                        mode == remotemap::Mode::key ? inputextras::keyMapInPattern : inputextras::mapModesInPattern))
         mode = remotemap::Mode::off;
     if (mode != remotemap::Mode::off && mapOverlay == nullptr)
     {
@@ -4968,7 +4972,9 @@ void MainComponent::layoutMapMode()
 bool MainComponent::mapKeyPressed (const juce::KeyPress& key)
 {
     const auto clipLaunch = layoutStyle == layoutstyle::Style::clipLaunch;
-    if (! inputextras::mapModesAllowed (clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    const auto patternLayout = layoutStyle == layoutstyle::Style::pattern;
+    const auto keysAct = inputextras::mapModesAllowed (clipLaunch, patternLayout, inputextras::keyMapInPattern); // (round 193a)
+    if (getMapMode() == remotemap::Mode::midi ? ! inputextras::mapModesAllowed (clipLaunch, patternLayout, inputextras::mapModesInPattern) : ! keysAct)
     {
         if (getMapMode() != remotemap::Mode::off) // (the extra was switched off while a map mode was on)
             setMapMode (remotemap::Mode::off);
@@ -5049,15 +5055,15 @@ void MainComponent::fireRemote (const remotemap::Fire& f)
                 engine.launcherCommand ({ launcher::Command::Type::stopAll });
             break;
         case RemoteAction::play:
-            if (press && ! engine.getTransport().playing.load())
+            if (press && engine.getControllers().firstPress (controller::Command::play, ! engine.getTransport().playing.load())) // (round 193a: not once more by Machine Control)
                 playStop();
             break;
         case RemoteAction::stop:
-            if (press && engine.getTransport().playing.load())
+            if (press && engine.getControllers().firstPress (controller::Command::stop, engine.getTransport().playing.load()))
                 playStop();
             break;
         case RemoteAction::record:
-            if (press)
+            if (press && engine.getControllers().firstPress (controller::Command::record))
                 runAction ("transport.record");
             break;
         case RemoteAction::sessionRecord:
@@ -7182,7 +7188,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
     // (round 190ef: the map modes belong to the Clip-launch layout; round 190yw: and to the Pattern layout with the extra)
     if (getMapMode() != remotemap::Mode::off
-        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern, inputextras::mapModesInPattern))
+        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern,
+                                           getMapMode() == remotemap::Mode::key ? inputextras::keyMapInPattern : inputextras::mapModesInPattern))
         setMapMode (remotemap::Mode::off);
     browser.setLiveItemMenus (clipLaunch); // (round 190cy: Live's flat collection labels in the rows' menus)
     browser.setLiveLayout (clipLaunch);    // (round 190iz: Live's sidebar + list; the other layouts keep FL's tabs and tree)
@@ -10090,7 +10097,8 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
 
     menu.addSubMenu (tr ("Song time signature"), signatures);
     // round 190nw (LYNX's own, after FL's items): the pattern's notes in the tracker
-    menu.addItem (tr ("Edit in tracker") + shortcutText ("view.tracker"), [this] { openTracker (engine); });
+    if (trackerview::shown) // (#486)
+        menu.addItem (tr ("Edit in tracker") + shortcutText ("view.tracker"), [this] { openTracker (engine); });
     menu.addSeparator();
     menu.addItem (tr ("Delete pattern") + shortcutText ("pattern.delete"), song.patterns.size() > 1, false,
                   [this, index] { engine.editSong ([index] (Song& s) { s.removePattern (index); }); });
@@ -11031,6 +11039,18 @@ juce::String scaleModeLabel (int flScale)
     return name.substring (0, 1).toUpperCase() + name.substring (1);
 }
 } // namespace
+
+// Discussion #486 (round 193d): with "Show the Tracker (LYNX)" off its window closes; the Simple dock lays its tabs out again
+void MainComponent::applyTrackerShown()
+{
+    if (std::exchange (trackerWasShown, trackerview::shown) == trackerview::shown)
+        return;
+    chordOfShortcutText.clear(); // (the Mac menus' keys: a hidden Tracker's are gone from the list)
+    if (! trackerview::shown)
+        closeTracker();
+    if (simpleWorkflow != nullptr)
+        simpleWorkflow->songChanged();
+}
 
 void MainComponent::refreshKeyPanel()
 {
@@ -16411,7 +16431,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         rare.addItem (tr ("Project picker") + shortcutText ("view.projectPicker"), [this] { toggleProjectPicker(); }); // (round 190my, FL's View menu; Windows and tools in Clip-launch / Simple)
         menu.addItem (tr ("Audio editor") + shortcutText ("view.audioEditor"), [this] { openAudioEditorForSelection(); });
         // round 190nw: the tracker editor (LYNX's own; FL has none): Windows and tools in Clip-launch / Simple
-        rare.addItem (tr ("Tracker") + shortcutText ("view.tracker"), true, isTrackerOpen(), [this] { runAction ("view.tracker"); });
+        if (trackerview::shown) // (#486)
+            rare.addItem (tr ("Tracker") + shortcutText ("view.tracker"), true, isTrackerOpen(), [this] { runAction ("view.tracker"); });
         rare.addItem (tr ("Tempo tapper") + shortcutText ("view.tempoTapper"), [this] { openTempoTapper (engine); });
         rare.addItem (tr ("Sample browser (separate window)") + shortcutText ("view.sampleBrowser"), true, findToolWindow ("sampleBrowser") != nullptr,
                       [this] { toggleSampleBrowser(); });
@@ -16470,12 +16491,11 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // round 190yw (LYNX extra "midi.mapModesPattern", audit F-midiLearn): Live's map modes in the Pattern layout, here
         // (their Ctrl+M / Ctrl+K are the Clip-launch layout's)
         if (layoutStyle == layoutstyle::Style::pattern && inputextras::mapModesInPattern)
-        {
             menu.addItem (tr ("MIDI Map Mode"), true, getMapMode() == remotemap::Mode::midi,
                           [this] { setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi); });
+        if (layoutStyle == layoutstyle::Style::pattern && inputextras::keyMapInPattern)
             menu.addItem (tr ("Key Map Mode"), true, getMapMode() == remotemap::Mode::key,
                           [this] { setMapMode (getMapMode() == remotemap::Mode::key ? remotemap::Mode::off : remotemap::Mode::key); });
-        }
         // round 190gl: Ableton Link (LYNX's own in FL's menu: FL has no Link), the switch and its settings page
         menu.addItem (tr ("Ableton Link"), true, engine.getLink().isEnabled(), [this] { engine.setLinkEnabled (! engine.getLink().isEnabled()); });
         menu.addItem (tr ("Ableton Link settings..."), [this] { openSettings ((int) SettingsPage::link); });
@@ -16630,7 +16650,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         {
             juce::PopupMenu guides;
             for (int w = 0; w < howto::windowCount; ++w)
-                guides.addItem (tr (howto::title ((howto::Window) w)), [this, w] { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); });
+                if (trackerview::shown || (howto::Window) w != howto::Window::tracker) // (#486)
+                    guides.addItem (tr (howto::title ((howto::Window) w)), [this, w] { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); });
             menu.addSubMenu (tr ("How to use..."), guides);
         }
         if (layoutStyle == layoutstyle::Style::simple && simpleWorkflow != nullptr)

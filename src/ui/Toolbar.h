@@ -421,7 +421,8 @@ public:
     {
         bool enabled = true, lit = false;
         juce::String why;  // the hint when it can't run
-        juce::String keys; // round 190xm (#425): its shortcut ("" = none)
+        juce::String keys; // round 190xm (#425): its shortcuts ("" = none), the first one first, three spaces between them
+                           // (round 193b, #561: all of them)
         juce::String function; // round 192e (#553): what it runs, by the function's own name (a renamed pin's tooltip)
     };
     // the pins the bar shows (one page's); `indices`: their places in the layout's pins (empty: 0, 1, 2...). The callbacks
@@ -454,6 +455,7 @@ public:
     juce::Rectangle<int> pagePartBounds (int part) const;
     bool keyShownForCheck (int chip) const noexcept { return juce::isPositiveAndBelow (chip, (int) keyShown.size()) && keyShown[(std::size_t) chip]; }
     bool keyRoomForCheck (int chip) const; // (shown, and its room holds the whole text)
+    juce::String keysShownForCheck (int chip) const { return keyShownForCheck (chip) ? keysShown (chip) : juce::String(); } // (#561)
     float flashLevelForCheck (int chip) const;
     int pageControlWidth() const;               // 0: no page control
     int captionLead() const;                    // (round 190xm) the "PINNED" caption's room (its translation's width)
@@ -469,13 +471,16 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override; // (#458: over the pages)
     ui::Hint hintAt (juce::Point<int> position) override;
     // round 192e (#553): a pin's whole name, the function's own name when it was renamed, and its shortcut, also when the
-    // row doesn't show shortcuts or cuts the name
+    // row doesn't show shortcuts or cuts the name; round 193b: every shortcut (#561) and the user's note below (#553)
     juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const override;
 
 private:
     void layoutChips();
+    void layoutChips (bool allKeys); // (round 193b, #561) true: every shortcut of each pin, false: the first and "..."
+    juce::String keysShown (int chip) const;
     void timerCallback() override;
-    juce::StringArray names, ids;
+    juce::StringArray names, ids, notes; // (notes: round 193b, #553)
+    bool everyKey = true;                // (#561) as laid out
     std::vector<int> pinIndex;              // chip -> the pin's index in the layout
     std::vector<juce::Colour> colours;      // (#430) transparent: none
     std::vector<State> states;

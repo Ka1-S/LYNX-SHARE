@@ -139,6 +139,8 @@
 "wk.recording.s": "Nagrywanie audio z wejścia, nut z klawiatury i ruchów kontrolek.",
 "wk.exporting.t": "Eksport",
 "wk.exporting.s": "Renderowanie utworu do audio, stemów lub MIDI albo zapis dla innego DAW-a.",
+"wk.connect-a-controller.t": "Podłączanie kontrolera",
+"wk.connect-a-controller.s": "Od podłączenia po granie klipów, z dowolną klawiaturą lub kontrolerem z padami.",
 "wk.midi-controllers.t": "Kontrolery MIDI",
 "wk.midi-controllers.s": "Granie nut z klawiatury i łączenie pokręteł sprzętu z kontrolkami.",
 "wk.undo-history.t": "Cofanie i historia",

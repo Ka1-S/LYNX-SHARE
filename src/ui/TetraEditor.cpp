@@ -98,6 +98,8 @@ struct Page
             }
             c->modelParams[(std::size_t) index] = (float) v;
         }, undoable);
+        if (undoable && channel >= 0 && index >= 0 && index < (int) tetraEngineParams().size()) // (round 193d: the switches too)
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::channelParam, channel, 0, index });
     }
     juce::String name() const
     {

@@ -482,7 +482,7 @@ bool ysfx_compile(ysfx_t *fx, uint32_t compileopts)
     // compile
 
     auto compile_section =
-        [fx](ysfx_section_t *section, const char *name, NSEEL_CODEHANDLE_u &dest) -> bool
+        [fx](ysfx_section_t *section, const char *name, NSEEL_CODEHANDLE_u &dest, int lynx_flags = 0) -> bool // LYNX: flags
         {
             NSEEL_VMCTX vm = fx->vm.get();
             if (section->text.empty()) {
@@ -490,7 +490,7 @@ bool ysfx_compile(ysfx_t *fx, uint32_t compileopts)
                 dest.reset();
                 return true;
             }
-            NSEEL_CODEHANDLE_u code{NSEEL_code_compile_ex(vm, section->text.c_str(), section->line_offset, NSEEL_CODE_COMPILE_FLAG_COMMONFUNCS)};
+            NSEEL_CODEHANDLE_u code{NSEEL_code_compile_ex(vm, section->text.c_str(), section->line_offset, NSEEL_CODE_COMPILE_FLAG_COMMONFUNCS | lynx_flags)};
             if (!code) {
                 ysfx_logf(*fx->config, ysfx_log_error, "%s: %s", name, NSEEL_code_getcodeerror(vm));
                 return false;
@@ -536,7 +536,7 @@ bool ysfx_compile(ysfx_t *fx, uint32_t compileopts)
         return false;
     if (sample && !compile_section(sample, "@sample", fx->code.sample))
         return false;
-    if (gfx && !compile_section(gfx, "@gfx", fx->code.gfx))
+    if (gfx && !compile_section(gfx, "@gfx", fx->code.gfx, NSEEL_CODE_COMPILE_FLAG_LYNX_STOPPABLE)) // LYNX: ysfx_lynx_stop_gfx
         return false;
     if (serialize && !compile_section(serialize, "@serialize", fx->code.serialize))
         return false;
@@ -1931,7 +1931,7 @@ bool ysfx_find_data_file(ysfx_t *fx, EEL_F *file, std::string &result)
     for (const std::string &filepath : filecandidates) {
         if (ysfx::exists(filepath.c_str())) {
             // LYNX: the host's file policy (the script's own folders only, by default) decides whether it may be read
-            if (ysfx_lynx_path_filter && !ysfx_lynx_path_filter(filepath.c_str()))
+            if (ysfx_lynx_path_filter && !ysfx_lynx_path_filter(fx->config->userdata, filepath.c_str()))
                 continue;
             result.assign(filepath);
             return true;
@@ -1943,6 +1943,21 @@ bool ysfx_find_data_file(ysfx_t *fx, EEL_F *file, std::string &result)
 
 // LYNX: the file policy for scripts' file_open / file sliders / gfx_loadimg (nullptr = every existing file, as upstream)
 ysfx_lynx_path_filter_t *ysfx_lynx_path_filter = nullptr;
+
+void ysfx_lynx_stop_gfx(ysfx_t *fx, bool stop)
+{
+    NSEEL_VM_lynx_set_loops_run(fx->vm.get(), stop ? 0 : 1);
+}
+
+bool ysfx_lynx_gfx_reads_keys(ysfx_t *fx)
+{
+#if !defined(YSFX_NO_GFX)
+    return fx->gfx.lynx_reads_keys.load(std::memory_order_relaxed);
+#else
+    (void)fx;
+    return false;
+#endif
+}
 
 void ysfx_lynx_set_path_filter(ysfx_lynx_path_filter_t *filter)
 {
@@ -2077,6 +2092,7 @@ void ysfx_gfx_update_mouse(ysfx_t *fx, uint32_t mods, int32_t xpos, int32_t ypos
 
 bool ysfx_gfx_run(ysfx_t *fx)
 {
+    ysfx_lynx_fp_guard lynx_fp_guard; // LYNX
 #if !defined(YSFX_NO_GFX)
     bool doinit = true;
     ysfx_scoped_gfx_t scope{fx, doinit};

@@ -1548,6 +1548,7 @@ private:
     toolbar::WorkTimePanel workTimePanel;
     toolbar::PinnedBar pinnedBar;
     void initCustomise();
+    void askPinTexts (int index); // (round 193b, #553: a pin's name and its note)
     static void askText (juce::Component& owner, const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done);
     void showCustomize (int tab);                           // Customize: 0 Toolbar, 1 Pinned actions, 2 Track header
     toolbar::CustomizePanel::Host customizeHost();
@@ -1697,6 +1698,8 @@ private:
     void showKeyMenu();
     juce::PopupMenu makeKeyMenu();
     void refreshKeyPanel();
+    bool trackerWasShown = true;
+    void applyTrackerShown(); // Discussion #486 (round 193d): "Show the Tracker (LYNX)" switched
     void setProjectKey (std::optional<projectkey::Key> key);
     // Round 190oo (O-5, core/LiveScaleControl.h): Live's scale switch / root / mode in the Clip-launch control bar. The key
     // the choosers show while the switch is off (the last one set; Major on C at first), not saved, as Live keeps them.

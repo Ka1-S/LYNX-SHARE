@@ -26,6 +26,8 @@
 //
 // No JUCE: tests/Discover191uTests.inc.
 
+#include "core/TrackerShown.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <string>
@@ -164,6 +166,9 @@ inline const std::vector<Feature>& features()
     return list;
 }
 
+// Discussion #486 (round 193d): false for the Tracker's entry while "Show the Tracker (LYNX)" is off
+inline bool available (const Feature& f) noexcept { return trackerview::shown || std::string_view (f.id) != "tracker"; }
+
 inline const Feature* find (std::string_view id)
 {
     for (const auto& f : features())
@@ -205,7 +210,7 @@ inline std::vector<const Feature*> newSince (std::string_view lastSeen, std::str
     for (const auto& f : features())
     {
         const auto v = versionNumber (f.since);
-        if (v < 0 || v > now)
+        if (v < 0 || v > now || ! available (f))
             continue;
         if (seen >= 0 ? v > seen : v == now)
             out.push_back (&f);
@@ -335,7 +340,7 @@ inline std::vector<const Feature*> pickCards (const CardState& s, unsigned layou
     std::vector<const Feature*> fresh, old;
     for (const auto& f : features())
     {
-        if (! f.own || ! fits (f, layoutBit) || *f.tryIt == 0)
+        if (! f.own || ! fits (f, layoutBit) || *f.tryIt == 0 || ! available (f))
             continue;
         if (std::find (s.closed.begin(), s.closed.end(), f.id) != s.closed.end())
             continue;

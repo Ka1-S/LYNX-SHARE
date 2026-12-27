@@ -1,10 +1,12 @@
 ---
-source: a5e400b4e0
-review: machine-translated, native review due in 0.1.36 (round 190xn)
+source: 79599bb9f6
+review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 ![Halaman MIDI di pengaturan: perangkat input, perangkat output dengan sinkronisasi master, dan sinkronisasi eksternal](/assets/img/wiki/settings-midi.webp)
 
 LYNX SHARE menerima not dan gerakan kontroler dari perangkat input MIDI mana pun. Perangkatnya diatur di halaman MIDI pada pengaturan: `Opsi › Pengaturan MIDI...`, atau `F10`. Tanpa hardware, keyboard ketik dan keyboard sentuh juga memainkan not.
+
+Baru pertama kali? [Menghubungkan kontroler](/wiki/connect-a-controller/) menjelaskannya langkah demi langkah.
 
 ## Menghubungkan keyboard
 
@@ -77,10 +79,13 @@ Profil kontroler mengatur tombol transport, fader, knob, pad, lampu, dan layar s
 |---|---|
 | `Mackie Control Universal` | Fader ke volume insert dan Master. V-Pot ke pan, ke parameter plugin channel terpilih, atau ke volume Channel rack. Arm, solo, mute, dan select per strip, bank fader, play, stop, record, rewind, forward, mode Pattern atau Song, metronom, undo, dan jog wheel. Layar menampilkan nama dan nilai |
 | `Mackie Control Extender (XT)` | Hal yang sama untuk 8 strip tambahan. Unit-unit berbagi satu bank, sesuai urutan daftar `Perangkat input` |
-| `Novation Launchkey MK3 (DAW mode)` | Pot ke pan, volume, atau parameter plugin, fader ke volume, tombol fader memilih sebuah insert. Tombol bank, play, stop, record, loop, metronom, dan undo. Pad Session adalah 16 step channel terpilih. Pakai di port kedua keyboard |
-| `Akai APC Key 25 mk2` | Knob ke volume, pan, atau parameter plugin. Dua baris pad teratas adalah 16 step channel terpilih dan tiga baris di bawahnya memainkan not. Tombol track memilih sebuah insert. Stop, play, dan record. Pakai di port kedua |
+| `Novation Launchkey MK3 (DAW mode)` | Pot ke pan, volume, atau parameter plugin, fader ke volume, tombol fader memilih sebuah insert. Tombol bank, play, stop, record, loop, metronom, dan undo. Pad Session adalah 16 step channel terpilih, atau 8 x 2 clip: tombol Device Lock menggantinya. Pakai di port kedua keyboard |
+| `Akai APC Key 25 mk2` | Knob ke volume, pan, atau parameter plugin. Dua baris pad teratas adalah 16 step channel terpilih dan tiga baris di bawahnya memainkan not. Tombol track memilih sebuah insert. Stop, play, dan record. Shift + Play mengubah pad ke 8 x 5 clip. Pakai di port kedua |
 | `Arturia KeyLab Essential mk3 (Mackie Control port)` | Pemetaan Mackie Control, di port MCU/HUI milik keyboard |
+| `Arturia MiniLab 3 (Mackie Control port)` | Pemetaan Mackie Control, di port MCU milik keyboard |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | Pemetaan Mackie Control. Ia tidak terdeteksi: jalankan unit dalam mode Mackie Control dan pilih tipe ini secara manual |
+
+MIDI Machine Control (MMC) bekerja dari setiap perangkat yang dicentang: play, stop, record, mundur, maju, jeda, dan pindah posisi. LYNX SHARE mengikuti pesan untuk perangkat 127 (semua) dan 0. `Putar, stop, dan rekam dari tombol MMC (LYNX)` di halaman MIDI mematikannya.
 
 Knob dan fader yang mengirim posisi memakai soft takeover: mereka baru menggerakkan kontrol setelah mencapai nilainya. Kontrol yang kamu tautkan sendiri tetap dengan tautannya. `Folder profil pengontrol` membuka folder untuk profilmu sendiri (`*.lynxctl`), dan `Segarkan daftar perangkat` membacanya lagi.
 
@@ -108,6 +113,8 @@ Dalam [Clip-launch layout](/wiki/layouts/), clip, scene, dan tombol bisa dipetak
 3. Gerakkan kontrol atau tekan tuts di perangkat MIDI-mu, atau tekan tombol komputer di Key Map Mode. Elemen menampilkan penetapannya, misalnya `1/19` (channel dan kontroler).
 4. Pemetaan dicantumkan sebagai ganti Browser: Channel, Note/Control atau Key, Path, Name, Min, dan Max. Seret Min atau Max, atau klik ganda untuk mengetik nilai. Klik kanan sebuah baris untuk `Balik rentang` dan `Delete`.
 5. Tekan tombol yang sama lagi untuk mengakhiri mode.
+
+Di layout Pattern, MIDI Map Mode ada di menu `Opsi`. Key Map Mode juga ada di sana setelah Anda mengaktifkannya di `Opsi › Ekstra LYNX...`, karena tombol yang dipetakan tidak lagi melakukan fungsinya seperti di FL Studio.
 
 ## Keyboard ketik
 
@@ -146,7 +153,7 @@ Dalam [Clip-launch layout](/wiki/layouts/), clip, scene, dan tombol bisa dipetak
 - Not yang ditahan pedal direkam sampai saat pedal dilepas.
 - Clip otomasi tidak mengambil kembali kontrol saat kamu menggerakkannya dari kontroler. Kontrol mengikuti otomasinya lagi saat pemutaran dimulai berikutnya.
 - Tautan not yang dibuat di `Pengaturan kontrol jarak jauh` tidak ditulis ke ekspor .flp.
-- `Ctrl+M` dan `Ctrl+K` memulai mode peta hanya dalam Clip-launch layout. Map Mode belum punya pemetaan makro atau rentang not.
+- `Ctrl+M` dan `Ctrl+K` memulai mode peta hanya dalam Clip-launch layout. Di layout Pattern, `Ctrl+M` tetap metronom. Map Mode belum punya pemetaan makro atau rentang not.
 
 ## Terkait
 

@@ -1,5 +1,5 @@
 ---
-source: d77ecaafa2
+source: bafb44841f
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 每個版本都在[發行頁面](https://github.com/Ka1-S/LYNX-SHARE/releases)提供 Windows、macOS 和 Linux 的建置版本。這些檔案由 GitHub Actions 從標記的原始碼建置，並連同 SHA-256 列在 `SHA256SUMS.txt` 中。[下載](/download/)頁面連結到目前的版本。
@@ -72,7 +72,7 @@ chmod +x LYNX-*.AppImage
 | 版本 | 更新方式 |
 |---|---|
 | Windows 安裝程式 | `更新` 會下載新的安裝程式，詢問未儲存的變更，然後安裝並重新啟動 |
-| Windows 可攜式 zip | `更新` 會下載新的 zip，並在其資料夾中顯示 |
+| Windows 可攜式 zip | 從 0.1.36 起，`更新` 會下載新版本，詢問未儲存的變更，取代其資料夾中的程式檔案並重新啟動 |
 | macOS | `更新` 會下載新版本，詢問未儲存的變更，取代應用程式並重新啟動 |
 | Linux AppImage | `更新` 會就地更新 AppImage 檔案。Gear Lever 和 AppImageUpdate 也能從外部做到同樣的事 |
 | Linux `.tar.gz` | `下載...` 會開啟下載頁面 |

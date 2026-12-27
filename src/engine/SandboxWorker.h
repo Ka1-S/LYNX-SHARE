@@ -11,6 +11,7 @@
 namespace lynx::sandboxhost
 {
 // Creates the plugin (not prepared yet). nullptr + `error` on failure.
+void setProjectFolder (const juce::String& path); // (sent for JSFX scripts only, else empty: what they may read; round 193a)
 std::unique_ptr<juce::AudioPluginInstance> open (const juce::PluginDescription& description, double sampleRate, int blockSize,
                                                  juce::String& error);
 // Stereo layout when the plugin takes it, rate and block size, prepareToPlay (PluginHost's preparePlugin).

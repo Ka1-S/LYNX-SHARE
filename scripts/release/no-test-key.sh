@@ -8,6 +8,7 @@ set -u
 bad=0
 for f in "$@"; do
     [ -f "$f" ] || { echo "no-test-key: $f: no such file" >&2; bad=1; continue; }
+    ! LC_ALL=C grep -a -q 'LYNX-JSFX-TEST-HOOKS' "$f" || { echo "::error::$f is a test build (LYNX_JSFX_TEST_HOOKS): never release it" >&2; bad=1; continue; } # (round 193a)
     if LC_ALL=C grep -a -q 'LYNX-UPDATER-TEST-KEY' "$f"; then
         echo "::error::$f is a CI test build (it trusts the update test key): never release it" >&2; bad=1
     else

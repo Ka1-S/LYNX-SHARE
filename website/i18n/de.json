@@ -139,6 +139,8 @@
 "wk.recording.s": "Audio von einem Eingang aufnehmen, Noten von einer Tastatur und die Regler, die du bewegst.",
 "wk.exporting.t": "Export",
 "wk.exporting.s": "Den Song als Audio, Stems oder MIDI rendern oder für eine andere DAW speichern.",
+"wk.connect-a-controller.t": "Einen Controller anschließen",
+"wk.connect-a-controller.s": "Vom Anstecken bis zum Spielen von Clips, mit jedem Keyboard oder Pad-Controller.",
 "wk.midi-controllers.t": "MIDI-Controller",
 "wk.midi-controllers.s": "Noten von einer Tastatur spielen und Hardware-Regler mit Reglern im Programm verknüpfen.",
 "wk.undo-history.t": "Rückgängig und Verlauf",

@@ -217,6 +217,8 @@ inline const std::vector<Allowed>& allowList()
         { "core/SearchIndex.cpp", "opendir (folder.c_str())", "the POSIX branch (#ifndef _WIN32): paths are UTF-8 bytes there" },
         { "platform/ChildHygiene.cpp", "::opendir (\"/proc/self/fd\")", "Linux only, a fixed ASCII path" },
         { "platform/PrefaultMemory.h", "std::fopen (\"/proc/self/maps\"", "Linux only, a fixed ASCII path" },
+        { "core/PortableUpdate.cpp", "std::ofstream out (file,", "file is a const std::filesystem::path& (built with utf8Path = upath::fromUtf8)" },
+        { "core/PortableUpdate.cpp", "std::ifstream in (file,", "file is a const std::filesystem::path& (built with utf8Path = upath::fromUtf8)" },
         { "platform/Package.cpp", "juce::String (name.c_str())", "name is a std::wstring: JUCE's wide-character constructor" },
     };
     return list;

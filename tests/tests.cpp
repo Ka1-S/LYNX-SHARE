@@ -18155,6 +18155,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Similar190asTests.inc"
 #include "Controller190awTests.inc"
 #include "ControllerProfiles190awTests.inc"
+#include "ControllerClips193aTests.inc"
 #include "Bugs190axInsert6Tests.inc"
 #include "Snap190axTests.inc"
 #include "PluginState190azTests.inc"
@@ -18296,6 +18297,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlFacts190gwTests.inc"
 #include "Flvsti190fwTests.inc"
 #include "HostEnd192aTests.inc"
+#include "UncleanSession192aTests.inc"
 #include "Stability190ggTests.inc"
 #include "StemPass190gjTests.inc"
 #include "Small190ghTests.inc"
@@ -18642,6 +18644,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions
 #include "Update190ztTests.inc" // round 190zt (audit J-updater 7bb084, I-updateCheck a271b0): signed update metadata (minisign over SHA256SUMS.txt)
 #include "Update191hcTests.inc" // round 191h-C (audit J-updater bbb0dc): the Windows helper keeps the installed version aside (ownedInstallNames)
+#include "Portable193dTests.inc" // round 193d (issue #441): the Windows portable zip updates in place (core/PortableUpdate.h)
 #include "Engine190zuTests.inc" // round 190zu (0.1.35 engine part 10, lead): item 4, solo renders of stretched audio clips repeat
 #include "Engine190zuATests.inc" // round 190zu-A (190zq decision 1): automated values move inside their units (RackState::unitSplit, revision 23 LYNX songs); old law kept for rev 22 / FL
 #include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws
@@ -18686,3 +18689,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "WindowSizeLimits193bTests.inc" // round 193b (issue #581): the size limits LYNX tells an X11 window manager fit X11's own at every scale
 #include "DamagedFiles192dTests.inc" // round 192d: a damaged file for each repair of the readers
 #include "DamagedPlay192dTests.inc" // round 192d: the damaged plug-in states play without a crash or a hang
+#include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note
+#include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
+#include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did

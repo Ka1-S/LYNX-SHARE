@@ -602,12 +602,31 @@
             }
             // round 192a (issue #572): a library that calls exit() is named in the session; a clean end and a forked child are not
             const auto sessionFile = folder.getChildFile ("session.txt");
+            const auto noted = [&sessionFile] { // (what the session says about it, to tell a missing note from a wrong one)
+                const auto step = sessionFile.loadFileAsString().fromFirstOccurrenceOf ("exit called", true, false).upToFirstOccurrenceOf ("\n", false, false);
+                return " [" + (step.isEmpty() ? juce::String ("no note") : step.substring (0, 160)) + "]";
+            };
             const auto watched = runChild ("watched");
             auto session = sessionFile.loadFileAsString();
-            check ("exit() called: the session says so, with its code (" + juce::String (watched) + ")", watched == 3 && session.contains ("exit called (code 3) by "));
+            check ("exit() called: the session says so, with its code (" + juce::String (watched) + ")" + noted(), watched == 3 && session.contains ("exit called (code 3) by "));
             const auto onThread = runChild ("thread");
             session = sessionFile.loadFileAsString();
-            check ("exit() on another thread: the same (" + juce::String (onThread) + ")", onThread == 3 && session.contains ("exit called (code 3) by "));
+            check ("exit() on another thread: the same (" + juce::String (onThread) + ")" + noted(), onThread == 3 && session.contains ("exit called (code 3) by "));
+            // The session's file is written on a thread of its own (round 192b), which ends with the process: exit() waits for it, 100 ms at
+            // most and never on an audio thread
+            const auto waitedFile = folder.getChildFile ("waited.txt");
+            const auto slowDisk = runChild ("slowdisk");
+            check ("exit() on a slow disk: the session still says so (" + juce::String (slowDisk) + ")" + noted(), slowDisk == 3 && sessionFile.loadFileAsString().contains ("exit called (code 3) by "));
+            const auto hungAt = juce::Time::getMillisecondCounter();
+            const auto hungDisk = runChild ("hungdisk");
+            const auto hungFor = (int) (juce::Time::getMillisecondCounter() - hungAt);
+            const auto hungWait = waitedFile.loadFileAsString().getIntValue();
+            check ("exit() while the disk hangs: the process ends after a tenth of a second's wait (" + juce::String (hungDisk) + ", waited " + juce::String (hungWait) + " ms, the whole process "
+                       + juce::String (hungFor) + " ms)", hungDisk == 3 && hungWait >= 95 && hungWait < 1000 && hungFor < 9000);
+           #if JUCE_LINUX
+            const auto audio = runChild ("audio");
+            check ("exit() on an audio thread while the disk hangs: no wait (" + juce::String (audio) + ", " + waitedFile.loadFileAsString() + ")", audio == 3 && waitedFile.loadFileAsString() == "-1");
+           #endif
             const auto began = juce::Time::getMillisecondCounter();
             const auto stuck = runChild ("stuck");
             const auto took = (int) (juce::Time::getMillisecondCounter() - began);

@@ -17,6 +17,7 @@
         const juce::ScopedValueSetter<bool> shown (lynx::ui::showingForShots(), true);
         using namespace lynx;
         const juce::ScopedValueSetter<bool> held (edgescroll::buttonHeldForTests, true);
+        const SelfTestPatternLayout patternLayout; // (round 193d: the edge scroll's law is the shown layout's, whatever ran before)
         const auto motionBefore = ui::motion::enabled();
         const auto keepBefore = keeplabels::on;
         const auto layoutBefore = layoutstyle::current();

@@ -22,7 +22,7 @@ To turn the automatic check off, open `Options › General settings...` and clea
 | Your build | What happens |
 |---|---|
 | Windows installer | Downloads the new installer, asks to save your project, installs it and starts again |
-| Windows portable zip | Downloads the new zip into your Downloads folder and shows it |
+| Windows portable zip | From 0.1.36 on: downloads the new version, asks to save your project, replaces the program's files and starts again. Your own files in the folder stay. If the folder can't be written, the zip goes into your Downloads folder |
 | macOS | Downloads the new version, asks to save your project, replaces the app and starts again. If the app's folder can't be written, the `.dmg` goes into your Downloads folder |
 | Linux AppImage | Updates the AppImage file in place, downloading only what changed when it can |
 | Linux `.tar.gz` | `Download...` opens the release page in your browser |

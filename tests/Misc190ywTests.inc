@@ -86,16 +86,19 @@ TEST (misc190yw_map_modes_and_typing_velocity_extras)
     CHECK (inputextras::stepTypingVelocity (100, -1) == 80);
     CHECK (inputextras::stepTypingVelocity (20, -1) == 1);
     CHECK (inputextras::stepTypingVelocity (1, -1) == 1);
-    // both are LYNX extras, off by default and in FL-exact, as their variables start
-    CHECK (! extras::defaultOn ("midi.mapModesPattern") && ! extras::flExactOn ("midi.mapModesPattern") && ! inputextras::mapModesInPattern);
+    // LYNX extras, off in FL-exact, their variables start as their defaults: MIDI Map Mode on (round 193a, #497), the ones that take
+    // keys from FL's off
+    CHECK (extras::defaultOn ("midi.mapModesPattern") && ! extras::flExactOn ("midi.mapModesPattern") && inputextras::mapModesInPattern);
+    CHECK (! extras::defaultOn ("midi.keyMapPattern") && ! extras::flExactOn ("midi.keyMapPattern") && ! inputextras::keyMapInPattern);
     CHECK (! extras::defaultOn ("typing.velocityKeys") && ! extras::flExactOn ("typing.velocityKeys") && ! inputextras::velocityKeys);
-    bool mapListed = false, velocityListed = false;
+    bool mapListed = false, keyMapListed = false, velocityListed = false;
     for (const auto& item : extras::items)
     {
         mapListed = mapListed || (item.id == "midi.mapModesPattern" && extras::uiKeyOf (item) == "mapModesPattern");
+        keyMapListed = keyMapListed || (item.id == "midi.keyMapPattern" && extras::uiKeyOf (item) == "keyMapPattern");
         velocityListed = velocityListed || (item.id == "typing.velocityKeys" && extras::uiKeyOf (item) == "typingVelocityKeys");
     }
-    CHECK (mapListed && velocityListed);
+    CHECK (mapListed && keyMapListed && velocityListed);
 }
 
 // J-undo (the coordinator's decision): FL's Piano roll Edit menu has no Undo, so the Undo items there are a LYNX extra,

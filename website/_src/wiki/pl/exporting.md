@@ -1,5 +1,5 @@
 ---
-source: 29a12db49f
+source: 43432f5ff9
 review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![Okno eksportu z wybranym WAV: zakres, ogon i pliki po lewej, format po prawej, opcje miksu poniżej](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Zaznacz `Także pełny miks`, żeby dostać miks obok stemów. Linia na dole pok
 Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sekcjach i nazywa każdy plik od jego sekcji. Przy stemach każda sekcja dostaje własny zestaw.
 
 `Plik › Eksportuj › Wszystkie ścieżki Playlisty` i `Wszystkie grupy ścieżek Playlisty` zapisują po jednym pliku na ścieżkę Playlisty albo na grupę. W menu Mixera `Nagrywanie na dysk › Renderuj uzbrojone ścieżki do pliku(-ów) WAV...` (`Alt+R`) otwiera okno eksportu tylko dla uzbrojonych insertów.
+
+## Konwersja wielu plików naraz
+
+`Narzędzia › Konwersja plików audio...` zamienia pliki audio albo całe foldery na WAV, AIFF, FLAC, MP3, OGG lub M4A, bez projektu. M4A jest dostępne tylko w Windows i macOS.
+
+1. Upuść pliki lub foldery na okno albo użyj `Dodaj pliki...`.
+2. Wybierz format w `Konwertuj na` oraz to, czy nowe pliki trafią `Obok każdego pliku źródłowego`, czy `Do jednego folderu`.
+3. Kliknij `Konwertuj`.
+
+Pliki źródłowe nigdy nie są zmieniane i żaden istniejący plik nie jest zastępowany: w `Gdy nazwa zajęta` wybierasz między `Dodaj numer` a `Pomiń plik`. `Zachowaj tagi, znaczniki i pętle` zabiera je ze sobą, jeśli nowy format może je przechować. `Poziom`, `Cisza na końcach` i `Fade in i fade out` niczego nie zmieniają, dopóki ich nie ustawisz.
+
+Przy pliku, którego nie da się przekonwertować, lista podaje powód. W Browserze kliknij prawym przyciskiem plik lub folder i wybierz `Konwertuj...`.
 
 ## Pozostałe pozycje menu Eksportuj
 

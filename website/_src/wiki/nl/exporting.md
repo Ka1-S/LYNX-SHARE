@@ -1,5 +1,5 @@
 ---
-source: 29a12db49f
+source: 43432f5ff9
 review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![Het exportvenster met WAV gekozen: bereik, staart en bestanden links, formaat rechts, mixopties eronder](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Vink `Ook de volledige mix` aan om de mix naast de stems te krijgen. De regel on
 Als het nummer secties in de sectiebaan heeft, knipt `Eén bestand per sectie` het bij de secties en noemt elk bestand naar zijn sectie. Bij stems krijgt elke sectie een eigen set.
 
 `Bestand › Exporteren › Alle Playlist-tracks` en `Alle Playlist-trackgroepen` schrijven één bestand per Playlist-track of per groep. In het menu van de Mixer opent `Opnemen naar schijf › Gearmde tracks renderen naar wave-bestand(en)...` (`Alt+R`) het exportvenster alleen voor de gearmde inserts.
+
+## Veel bestanden in één keer omzetten
+
+`Extra › Audiobestanden omzetten...` maakt van audiobestanden of hele mappen WAV, AIFF, FLAC, MP3, OGG of M4A, zonder project. M4A is er alleen op Windows en macOS.
+
+1. Sleep bestanden of mappen naar het venster, of gebruik `Bestanden toevoegen...`.
+2. Kies het formaat onder `Omzetten naar`, en of de nieuwe bestanden `Naast elk bronbestand` of `In één map` komen.
+3. Klik op `Omzetten`.
+
+De bronbestanden worden nooit gewijzigd, en geen bestaand bestand wordt vervangen: onder `Als naam bestaat` kies je tussen `Nummer toevoegen` en `Bestand overslaan`. `Tags, markers en loops behouden` neemt ze mee als het nieuwe formaat ze kan bevatten. `Niveau`, `Stilte aan de uiteinden` en `Fade-in en fade-out` veranderen niets tot je ze instelt.
+
+Bij een bestand dat niet omgezet kan worden, staat de reden in de lijst. Klik in de Browser met rechts op een bestand of map en kies `Omzetten...`.
 
 ## Andere items van het menu Exporteren
 

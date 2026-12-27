@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/ClipLauncher.h"
 #include "core/ClipOps.h"
 #include "core/ModelParams.h"
 #include "core/ProjectContents.h"
+#include "core/VideoTrack.h" // videotrack::ticksForSeconds
 #include "engine/ClapFormat.h"
+#include "ui/ClipGridComponent.h"
 
 namespace lynx
 {
@@ -64,9 +67,10 @@ void ControllerBridge::endBatch()
 // --- transport --------------------------------------------------------------------------------------------------------
 void ControllerBridge::command (Command c)
 {
+    if (! engine.getControllers().firstPress (c)) // (round 193a: the same button, by Machine Control and by a note or controller)
+        return;
     flush(); // (an action reads the song)
     const auto& transport = engine.getTransport();
-    const auto busy = transport.playing.load() || engine.isWaitingForInput() || engine.isCountingIn();
     auto run = [this] (const char* action) {
         if (window.runAction)
             window.runAction (action);
@@ -82,7 +86,7 @@ void ControllerBridge::command (Command c)
     {
         case Command::play: run (transport.playing.load() ? "transport.pause" : "transport.playStop"); break;
         case Command::stop:
-            if (busy)
+            if (busy())
                 run ("transport.playStop"); // stops and goes back to where playback started
             else
                 engine.seek (0.0);
@@ -100,6 +104,8 @@ void ControllerBridge::command (Command c)
         case Command::undo: run ("edit.undo"); break;
         case Command::previousPattern: run ("pattern.previous"); break;
         case Command::nextPattern: run ("pattern.next"); break;
+        case Command::stopAllClips: engine.launcherCommand ({ launcher::Command::Type::stopAll }); break;
+        case Command::sessionRecord: engine.toggleSessionRecord (juce::jmax (0, window.selectedScene ? window.selectedScene() : 0)); break;
         case Command::count: break;
     }
 }
@@ -114,6 +120,7 @@ bool ControllerBridge::lit (Command c) const
         case Command::record: return transport.recording.load();
         case Command::loop: return engine.getSong().mode == PlayMode::pattern;
         case Command::metronome: return transport.metronome.load();
+        case Command::sessionRecord: return engine.isSessionRecording();
         default: return false;
     }
 }
@@ -121,6 +128,16 @@ bool ControllerBridge::lit (Command c) const
 void ControllerBridge::jog (int steps)
 {
     engine.seek (juce::jmax (0.0, engine.getTransport().positionTicks.load() + (double) steps * ppq));
+}
+
+bool ControllerBridge::busy() const { return engine.getTransport().playing.load() || engine.isWaitingForInput() || engine.isCountingIn(); }
+
+void ControllerBridge::locate (double seconds)
+{
+    flush();
+    const auto ticks = videotrack::ticksForSeconds (engine.getSong(), juce::jmax (0.0, seconds)); // (with the tempo's automation)
+    if (std::isfinite (ticks) && std::abs (ticks - engine.getTransport().positionTicks.load()) >= 1.0) // (already there: nothing, whoever repeats it)
+        engine.seek (ticks);
 }
 
 // --- mixer ------------------------------------------------------------------------------------------------------------
@@ -332,6 +349,84 @@ void ControllerBridge::setStep (int index, bool on)
         if (song.currentPattern >= 0 && song.currentPattern < (int) song.patterns.size())
             song.activePattern().toggleStep (channel, index);
     });
+}
+
+// --- the clip grid (round 193a) -------------------------------------------------------------------------------------------
+int ControllerBridge::clipTracks() const { return launcher::maxTracks; }
+
+int ControllerBridge::clipScenes() const
+{
+    const auto& grid = engine.getSong().clipGrid;
+    return juce::jmax (8, grid ? (int) grid->scenes.size() : 0); // (a recording into a row below the last scene makes it)
+}
+
+controller::ClipState ControllerBridge::clipState (int track, int scene) const
+{
+    using controller::ClipState;
+    if (! juce::isPositiveAndBelow (track, launcher::maxTracks))
+        return ClipState::empty;
+    if (const auto* state = engine.launcherState())
+    {
+        const auto& view = state->tracks[(std::size_t) track];
+        if (view.recording.load (std::memory_order_relaxed) == scene)
+            return ClipState::recording;
+        const auto playing = view.playing.load (std::memory_order_relaxed) == scene;
+        if (view.pending.load (std::memory_order_relaxed) == scene || view.recordPending.load (std::memory_order_relaxed) == scene
+            || (playing && view.stopping.load (std::memory_order_relaxed)))
+            return ClipState::waiting;
+        if (playing)
+            return ClipState::playing;
+    }
+    const auto& grid = engine.getSong().clipGrid;
+    return grid && launcher::clipAt (*grid, track, scene) != nullptr ? ClipState::filled : ClipState::empty;
+}
+
+bool ControllerBridge::clipTrackPlays (int track) const
+{
+    const auto* state = engine.launcherState();
+    return state != nullptr && juce::isPositiveAndBelow (track, launcher::maxTracks)
+           && state->tracks[(std::size_t) track].playing.load (std::memory_order_relaxed) >= 0;
+}
+
+void ControllerBridge::launchClip (int track, int scene, bool pressed)
+{
+    using Type = launcher::Command::Type;
+    if (! pressed)
+    {
+        engine.launcherCommand ({ Type::release, track, scene });
+        return;
+    }
+    flush();
+    // as a click on the slot's button (ClipGridComponent::mouseDown)
+    if (const auto* state = engine.launcherState(); state != nullptr && juce::isPositiveAndBelow (track, launcher::maxTracks))
+    {
+        const auto& view = state->tracks[(std::size_t) track];
+        const auto recording = view.recording.load (std::memory_order_relaxed);
+        if ((recording >= 0 ? recording : view.recordPending.load (std::memory_order_relaxed)) == scene)
+        {
+            engine.endSlotRecording (track, true);
+            return;
+        }
+    }
+    const auto& grid = engine.getSong().clipGrid;
+    if (grid && launcher::clipAt (*grid, track, scene) != nullptr)
+        engine.launcherCommand ({ Type::launch, track, scene });
+    else if (engine.isGridTrackArmed (track))
+        engine.recordSlot (track, scene);
+    else if (const auto members = clipGridGroupSlotMembers (engine.getSong(), track, scene); ! members.empty())
+        for (const auto m : members)
+            engine.launcherCommand ({ Type::launch, m, scene });
+    else
+        engine.launcherCommand ({ Type::stopTrack, track });
+}
+
+void ControllerBridge::stopClipTrack (int track) { engine.launcherCommand ({ launcher::Command::Type::stopTrack, track }); }
+
+void ControllerBridge::launchScene (int scene)
+{
+    flush();
+    if (const auto& grid = engine.getSong().clipGrid; grid && scene < (int) grid->scenes.size())
+        engine.launcherCommand ({ launcher::Command::Type::launchScene, 0, scene });
 }
 
 bool ControllerBridge::linkedByHand (int cc, int channel) const

@@ -241,7 +241,7 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
 {
     auto& host = engine.getPluginHost();
     const auto stamp = juce::String ((int) layoutStyle) + "/" + juce::String (host.getKnownPlugins().getNumTypes()) + "/" + i18n::current()
-                       + "/" + juce::String ((int) discover::lynxCategory);
+                       + "/" + juce::String ((int) discover::lynxCategory) + "/" + juce::String ((int) trackerview::shown); // (#486: the guides' rows)
     if (stamp != discoverPaletteStamp || discoverPaletteCache.empty())
     {
         discoverPaletteStamp = stamp;

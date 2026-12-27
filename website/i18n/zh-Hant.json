@@ -139,6 +139,8 @@
 "wk.recording.s": "錄製輸入的音訊、鍵盤彈奏的音符，以及你移動的控制項。",
 "wk.exporting.t": "匯出",
 "wk.exporting.s": "將歌曲算繪成音訊、分軌或 MIDI，或儲存成其他 DAW 的格式。",
+"wk.connect-a-controller.t": "連接控制器",
+"wk.connect-a-controller.s": "從插上裝置到播放片段，適用於任何鍵盤或打擊墊控制器。",
 "wk.midi-controllers.t": "MIDI 控制器",
 "wk.midi-controllers.s": "用鍵盤彈奏音符，並把硬體旋鈕連結到控制項。",
 "wk.undo-history.t": "復原與歷程",

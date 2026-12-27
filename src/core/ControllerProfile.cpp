@@ -104,6 +104,22 @@ const Named actions[] = {
     { "pattern.previous", (int) Action::command, (int) Command::previousPattern },
     { "pattern.next", (int) Action::command, (int) Command::nextPattern },
     { "transport.jog", (int) Action::jog, 0 },
+    { "clip.launch", (int) Action::clipLaunch, 0 },
+    { "clip.stop", (int) Action::clipStop, 0 },
+    { "clip.stop.all", (int) Action::command, (int) Command::stopAllClips },
+    { "scene.launch", (int) Action::sceneLaunch, 0 },
+    { "session.record", (int) Action::command, (int) Command::sessionRecord },
+    { "clip.left", (int) Action::clipLeft, 0 },
+    { "clip.right", (int) Action::clipRight, 0 },
+    { "clip.up", (int) Action::clipUp, 0 },
+    { "clip.down", (int) Action::clipDown, 0 },
+    { "clip.bank.left", (int) Action::clipBankLeft, 0 },
+    { "clip.bank.right", (int) Action::clipBankRight, 0 },
+    { "clip.bank.up", (int) Action::clipBankUp, 0 },
+    { "clip.bank.down", (int) Action::clipBankDown, 0 },
+    { "pads", (int) Action::pads, 0 },
+    { "pads.next", (int) Action::padsNext, 0 },
+    { "shift", (int) Action::shift, 0 },
     { "mixer.volume", (int) Action::mixerVolume, 0 },
     { "mixer.pan", (int) Action::mixerPan, 0 },
     { "mixer.mute", (int) Action::mixerMute, 0 },
@@ -154,6 +170,11 @@ const Named feedbacks[] = {
     { "plugin.param", (int) Feedback::pluginParam, 0 },
     { "pad.step", (int) Feedback::padStep, 0 },
     { "layer", (int) Feedback::layer, 0 },
+    { "clip.state", (int) Feedback::clipState, 0 },
+    { "clip.stop", (int) Feedback::clipStop, 0 },
+    { "scene.launch", (int) Feedback::sceneLaunch, 0 },
+    { "session.record", (int) Feedback::command, (int) Command::sessionRecord },
+    { "pads", (int) Feedback::pads, 0 },
 };
 
 const Named displayTexts[] = {
@@ -187,13 +208,16 @@ bool takesStrip (Action a) noexcept
         case Action::mixerVolume: case Action::mixerPan: case Action::mixerMute: case Action::mixerSolo: case Action::mixerArm:
         case Action::mixerSelect: case Action::mixerTouch: case Action::channelVolume: case Action::channelPan: case Action::channelMute:
         case Action::channelSelect: case Action::pluginParam: case Action::padNote: case Action::padStep:
+        case Action::clipLaunch: case Action::clipStop: case Action::sceneLaunch:
             return true;
         default:
             return false;
     }
 }
 
-bool takesStrip (Feedback f) noexcept { return f != Feedback::command && f != Feedback::masterVolume && f != Feedback::layer; }
+bool takesStrip (Feedback f) noexcept { return f != Feedback::command && f != Feedback::masterVolume && f != Feedback::layer && f != Feedback::pads; }
+
+const char* const clipStateNames[] = { "empty", "filled", "waiting", "playing", "recording" };
 
 struct Parser
 {
@@ -210,6 +234,29 @@ struct Parser
                 return (int) i;
         error ("unknown layer '" + name + "' (list it in [device] layers = ...)");
         return -1;
+    }
+
+    int padsIndex (const std::string& name)
+    {
+        for (std::size_t i = 0; i < p.pads.size(); ++i)
+            if (lower (p.pads[i]) == lower (name))
+                return (int) i;
+        error ("unknown pads '" + name + "' (list it in [device] pads = ...)");
+        return -1;
+    }
+
+    // scene=1...: the row in the bank
+    bool scene (const std::string& value, int& out)
+    {
+        const auto n = number (value);
+        if (! n || *n < 1 || *n > 64)
+        {
+            error ("scene is a row from 1 to 64");
+            return false;
+        }
+        out = *n - 1;
+        p.sceneRows = std::max (p.sceneRows, *n);
+        return true;
     }
 
     // "note 0-7 ch 1", "cc 16", "bend ch 1-8"; leaves the words it did not use in `rest`
@@ -337,6 +384,14 @@ struct Parser
             if (b.arg < 0)
                 return;
         }
+        else if (b.action == Action::pads)
+        {
+            if (i >= w.size())
+                return error ("'pads' needs a name");
+            b.arg = padsIndex (w[i++]);
+            if (b.arg < 0)
+                return;
+        }
         else if (i < w.size() && ! option (w[i], key, value))
         {
             if (! takesStrip (b.action))
@@ -384,11 +439,32 @@ struct Parser
                     return error ("key is a note number 0-127");
                 b.key = *k;
             }
+            else if (key == "pads")
+            {
+                b.pads = padsIndex (value);
+                if (b.pads < 0)
+                    return;
+            }
+            else if (key == "shift")
+            {
+                if (v != "on")
+                    return error ("shift is on (a line without it acts with and without Shift)");
+                b.shift = true;
+            }
+            else if (key == "scene" && b.action == Action::clipLaunch)
+            {
+                if (! scene (value, b.scene))
+                    return;
+            }
             else
                 return error ("unknown option '" + key + "'");
         }
         if (b.strip == selectedStrip && b.message.count > 1)
             return error ("'selected' cannot be used with a range");
+        if (b.strip == selectedStrip && (b.action == Action::clipLaunch || b.action == Action::clipStop || b.action == Action::sceneLaunch))
+            return error ("the clip grid has no 'selected'");
+        if (b.action == Action::sceneLaunch)
+            p.sceneRows = std::max (p.sceneRows, b.strip + b.message.count);
         p.bindings.push_back (b);
     }
 
@@ -409,6 +485,14 @@ struct Parser
             if (l.size() != 2)
                 return error ("'layer' needs a layer name");
             f.arg = layerIndex (l[1]);
+            if (f.arg < 0)
+                return;
+        }
+        else if (f.what == Feedback::pads)
+        {
+            if (l.size() != 2)
+                return error ("'pads' needs a name");
+            f.arg = padsIndex (l[1]);
             if (f.arg < 0)
                 return;
         }
@@ -452,11 +536,37 @@ struct Parser
                 if (f.layer < 0)
                     return;
             }
+            else if (key == "pads")
+            {
+                f.pads = padsIndex (value);
+                if (f.pads < 0)
+                    return;
+            }
+            else if (key == "scene" && f.what == Feedback::clipState)
+            {
+                if (! scene (value, f.scene))
+                    return;
+            }
+            else if (const auto* state = std::find (std::begin (clipStateNames), std::end (clipStateNames), key);
+                     state != std::end (clipStateNames) && f.what == Feedback::clipState)
+            {
+                // a value, or value@channel
+                const auto at = value.find ('@');
+                const auto n = number (value.substr (0, at));
+                const auto ch = at == std::string::npos ? std::optional<int> (0) : number (value.substr (at + 1));
+                if (! n || *n < 0 || *n > 127 || ! ch || (at != std::string::npos && (*ch < 1 || *ch > 16)))
+                    return error (key + " is a value 0-127, or value@channel");
+                f.colours[state - std::begin (clipStateNames)] = { *n, *ch - 1 };
+            }
             else
                 return error ("unknown option '" + key + "'");
         }
         if (f.strip == selectedStrip && f.message.count > 1)
             return error ("'selected' cannot be used with a range");
+        if (f.strip == selectedStrip && (f.what == Feedback::clipState || f.what == Feedback::clipStop || f.what == Feedback::sceneLaunch))
+            return error ("the clip grid has no 'selected'");
+        if (f.what == Feedback::sceneLaunch)
+            p.sceneRows = std::max (p.sceneRows, f.strip + f.message.count);
         p.feedback.push_back (f);
     }
 
@@ -620,6 +730,8 @@ ParseResult parseProfile (const std::string& text, const std::string& id, const 
                 p.exclude = exclude;
                 sources.insert (sources.end(), parent->sources.begin(), parent->sources.end());
                 p.sources = sources;
+                p.identity.clear(); // (another device's answer)
+                p.answerNeeded = false;
                 p.user = false;
             }
             else if (key == "name") p.name = rhs;
@@ -638,6 +750,25 @@ ParseResult parseProfile (const std::string& text, const std::string& id, const 
                     parser.error ("layers must come before the lines that use them");
                 else
                     p.layers = list (rhs);
+            }
+            else if (key == "pads")
+            {
+                if (! p.bindings.empty() || ! p.feedback.empty())
+                    parser.error ("pads must come before the lines that use them");
+                else
+                    p.pads = list (rhs);
+            }
+            else if (key == "identity")
+            {
+                std::vector<std::uint8_t> bytes;
+                if (parser.bytes (rhs, bytes))
+                    p.identity = std::move (bytes);
+            }
+            else if (key == "answer")
+            {
+                if (lower (rhs) != "needed")
+                    parser.error ("answer = needed (or leave the line out)");
+                p.answerNeeded = true;
             }
             else if (key == "strips")
             {
@@ -675,6 +806,8 @@ ParseResult parseProfile (const std::string& text, const std::string& id, const 
         result.errors.push_back ("the file is empty");
     else if (p.name.empty())
         result.errors.push_back ("[device] name is missing");
+    if (p.answerNeeded && p.identity.empty())
+        result.errors.push_back ("[device] answer needs an identity line");
     if (! p.display.rows.empty() && p.display.write.empty())
         result.errors.push_back ("[display] write is missing");
     return result;

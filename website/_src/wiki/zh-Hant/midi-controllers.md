@@ -1,10 +1,12 @@
 ---
-source: a5e400b4e0
-review: machine-translated, native review due in 0.1.36 (round 190xn)
+source: 79599bb9f6
+review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 ![設定的 MIDI 頁面：輸入裝置、帶有主同步的輸出裝置，以及外部同步](/assets/img/wiki/settings-midi.webp)
 
 LYNX SHARE 可以從任何 MIDI 輸入裝置接收音符和控制器動作。裝置在設定的 MIDI 頁面中設定：`選項 › MIDI設定...`，或按 `F10`。沒有硬體時，電腦鍵盤和觸控鍵盤也能彈奏音符。
+
+第一次使用？[連接控制器](/wiki/connect-a-controller/)會一步一步說明。
 
 ## 連接鍵盤
 
@@ -77,10 +79,13 @@ MIDI 頁面會在 `關聯（此專案，然後全域）` 下列出這些關聯�
 |---|---|
 | `Mackie Control Universal` | 推桿對應插入軌的音量和 Master。V-Pot 對應聲像、所選通道外掛的參數，或通道機架的音量。每個通道條的預備錄音、獨奏、靜音和選取，推桿組、播放、停止、錄音、倒轉、快轉、Pattern 或 Song 模式、節拍器、復原和搓盤。顯示器顯示名稱和數值 |
 | `Mackie Control Extender (XT)` | 同樣的功能，多 8 個通道條。這些裝置共用一組推桿組，順序依 `輸入裝置` 清單而定 |
-| `Novation Launchkey MK3 (DAW mode)` | 旋鈕對應聲像、音量或外掛參數，推桿對應音量，推桿按鈕選取插入軌。有組切換、播放、停止、錄音、循環、節拍器和復原按鈕。Session 打擊墊是所選通道的 16 個步。請在鍵盤的第二個連接埠上使用 |
-| `Akai APC Key 25 mk2` | 旋鈕對應音量、聲像或外掛參數。上面兩排打擊墊是所選通道的 16 個步，下面三排彈奏音符。軌道按鈕選取插入軌。停止、播放和錄音。請在第二個連接埠上使用 |
+| `Novation Launchkey MK3 (DAW mode)` | 旋鈕對應聲像、音量或外掛參數，推桿對應音量，推桿按鈕選取插入軌。有組切換、播放、停止、錄音、循環、節拍器和復原按鈕。Session 打擊墊是所選通道的 16 個步，或 8 x 2 個片段：用 Device Lock 按鈕切換。請在鍵盤的第二個連接埠上使用 |
+| `Akai APC Key 25 mk2` | 旋鈕對應音量、聲像或外掛參數。上面兩排打擊墊是所選通道的 16 個步，下面三排彈奏音符。軌道按鈕選取插入軌。停止、播放和錄音。Shift + Play 將打擊墊切換為 8 x 5 個片段。請在第二個連接埠上使用 |
 | `Arturia KeyLab Essential mk3 (Mackie Control port)` | Mackie Control 對應，在鍵盤的 MCU/HUI 連接埠上 |
+| `Arturia MiniLab 3 (Mackie Control port)` | Mackie Control 對應，在鍵盤的 MCU 連接埠上 |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | Mackie Control 對應。它不會被自動偵測：請以 Mackie Control 模式啟動裝置，並手動選擇這個類型 |
+
+MIDI Machine Control（MMC）適用於每個已勾選的裝置：播放、停止、錄音、倒轉、快轉、暫停和定位。LYNX SHARE 回應傳給裝置 127（全部）和 0 的訊息。MIDI 頁面上的 `用 MMC 按鈕播放、停止和錄音 (LYNX)` 可將其關閉。
 
 送出位置的旋鈕和推桿使用軟接管：要到達控制項的數值後才會移動它。你手動連結的控制項保持原有的連結。`控制器設定檔資料夾` 會開啟放自己設定檔（`*.lynxctl`）的資料夾，`重新整理裝置清單` 會重新讀取它們。
 
@@ -108,6 +113,8 @@ MPE 還在第一階段。MPE 控制器演奏的每個音符都有自己的彎音
 3. 在你的 MIDI 裝置上移動一個控制項或按一個鍵，或在 Key Map Mode 中按電腦的按鍵。該元素會顯示它的指派，例如 `1/19`（通道和控制器）。
 4. 對應會列在瀏覽器的位置：Channel、Note/Control 或 Key、Path、Name、Min 和 Max。拖曳 Min 或 Max，或按兩下輸入數值。在某一列上按右鍵可看到 `反轉範圍` 和 `Delete`。
 5. 再按一次同一個鍵即可結束該模式。
+
+在樣式版面中，MIDI Map Mode 位於 `選項` 選單。在 `選項 › LYNX 附加功能...` 中開啟後，Key Map Mode 也會出現在那裡，因為已對應的按鍵不再執行它在 FL Studio 中的功能。
 
 ## 電腦鍵盤
 
@@ -146,7 +153,7 @@ MIDI 頁面的 `輸出裝置` 會把走帶傳送給硬體和其他軟體。為�
 - 被踏板保持的音符，會錄到踏板放開的那一刻。
 - 當你用控制器移動控制項時，自動化片段不會把它收回去。下次開始播放時，控制項會再次跟隨它的自動化。
 - 在 `遠端控制設定` 中建立的音符關聯不會寫入 .flp 匯出檔。
-- `Ctrl+M` 和 `Ctrl+K` 只在片段啟動版面中啟動對應模式。Map Mode 尚不支援巨集對應或音符範圍。
+- `Ctrl+M` 和 `Ctrl+K` 只在片段啟動版面中啟動對應模式。在樣式版面中，`Ctrl+M` 仍是節拍器。Map Mode 尚不支援巨集對應或音符範圍。
 
 ## 相關頁面
 

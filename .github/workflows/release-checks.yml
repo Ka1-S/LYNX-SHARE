@@ -29,7 +29,7 @@ on:
         description: 'Tag, branch or commit to check (empty: the branch or tag chosen above)'
         default: ''
       reader_minutes:
-        description: 'Fuzzing minutes for each of the 13 file readers'
+        description: 'Fuzzing minutes for each of the 15 file readers'
         default: '10'
       asan_app:
         description: 'The app under ASan + UBSan (the longest part)'

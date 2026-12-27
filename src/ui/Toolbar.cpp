@@ -2700,7 +2700,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         rebuild();
     };
     pinAddButton.setButtonText (tr ("Add..."));
-    pinRenameButton.setButtonText (tr ("Rename..."));
+    pinRenameButton.setButtonText (tr ("Name and info..."));
     pinUpButton.setButtonText (tr ("Move up"));
     pinDownButton.setButtonText (tr ("Move down"));
     pinRemoveButton.setButtonText (tr ("Unpin"));
@@ -2860,7 +2860,7 @@ juce::Rectangle<int> CustomizePanel::pageArea() const { return getLocalBounds().
 juce::Rectangle<int> CustomizePanel::listArea() const
 {
     auto r = pageArea().withTrimmedTop (2 * 30 + 12 + 20);
-    return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (130);
+    return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (150); // (issue #553: "Name and info..." in every language)
 }
 
 // Round 193b: this text had two lines and no more; with Windows' font its end was cut in nl, de, pl and pt-BR ("...")
@@ -2899,7 +2899,7 @@ juce::Rectangle<int> CustomizePanel::pinListArea() const
 {
     // issue #460 (round 190wc): every row the page has room for (it was 12 at most, with more room below), whole rows
     auto r = pageArea().withTrimmedTop (pinNoteHeight() + 4 + 30 + 24);
-    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (130);
+    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (150); // (issue #553: "Name and info..." in every language)
 }
 
 int CustomizePanel::pinRowsShown() const { return juce::jmax (1, pinListArea().getHeight() / rowHeight); }
@@ -4447,9 +4447,11 @@ void PinnedBar::setPins (const std::vector<toolbarlayout::Pin>& pins, std::vecto
 {
     juce::StringArray n, i;
     std::vector<juce::Colour> c;
+    notes.clearQuick(); // (#553: only the tooltip shows them)
     for (const auto& p : pins)
     {
         n.add (lynx::utf8text::toJuce (p.name));
+        notes.add (lynx::utf8text::toJuce (p.info));
         i.add (lynx::utf8text::toJuce (p.id));
         c.push_back (p.colour != 0 ? juce::Colour (p.colour) : juce::Colours::transparentBlack);
     }
@@ -4560,6 +4562,22 @@ static int pageControlWidthFor (int count, int rows)
 
 int PinnedBar::pageControlWidth() const { return pageControlWidthFor (pageCount, rows); }
 
+// round 193b (#561): the shortcuts a chip shows: all of them, or, where the row has no room for that, the first and "..."
+// (the tooltip has the whole list)
+static juce::String firstKeys (const juce::String& keys)
+{
+    const auto first = keys.upToFirstOccurrenceOf ("   ", false, false);
+    return first.length() == keys.length() ? keys : first + juce::String::fromUTF8 (" \xe2\x80\xa6");
+}
+
+juce::String PinnedBar::keysShown (int chip) const
+{
+    if (! juce::isPositiveAndBelow (chip, (int) states.size()))
+        return {};
+    const auto& keys = states[(std::size_t) chip].keys;
+    return everyKey ? keys : firstKeys (keys);
+}
+
 int PinnedBar::idealWidth (int) const
 {
     const auto lead = rows == 1 && caption ? captionLead() : 0; // (the row's "PINNED" caption)
@@ -4581,8 +4599,22 @@ int PinnedBar::idealWidth (int) const
 
 void PinnedBar::resized() { layoutChips(); }
 
+// Every shortcut where the chips have room for them; else the first of each (a pin never leaves the row, or loses its first
+// shortcut, for another one's second)
 void PinnedBar::layoutChips()
 {
+    layoutChips (true);
+    if (std::none_of (states.begin(), states.end(), [] (const State& s) { return s.keys.contains ("   "); }) || ! showKeys)
+        return;
+    const auto left = std::count (keyShown.begin(), keyShown.end(), false);
+    if (firstCut < 0 && left == std::count_if (states.begin(), states.end(), [] (const State& s) { return s.keys.isEmpty(); }))
+        return;
+    layoutChips (false);
+}
+
+void PinnedBar::layoutChips (bool allKeys)
+{
+    everyKey = allKeys;
     chips.clear();
     keyShown.clear();
     moreChip = {};
@@ -4621,7 +4653,7 @@ void PinnedBar::layoutChips()
     int x = lead, x2 = 0;
     for (int i = 0; i < names.size(); ++i)
     {
-        const auto keyW = showKeys && i < (int) states.size() ? chipKeyWidth (states[(std::size_t) i].keys) : 0;
+        const auto keyW = showKeys ? chipKeyWidth (keysShown (i)) : 0;
         const auto full = chipWidth (names[i]) + keyW;
         // (a chip is never wider than the panel: a long name is squeezed or cut, so a panel never shows only a » chip;
         // round 190xm: a squeezed chip leaves its shortcut out first)
@@ -4689,7 +4721,7 @@ bool PinnedBar::keyRoomForCheck (int chip) const
 {
     if (! keyShownForCheck (chip) || ! juce::isPositiveAndBelow (chip, (int) states.size()))
         return false;
-    const auto& keys = states[(std::size_t) chip].keys;
+    const auto keys = keysShown (chip);
     return (float) (chipKeyWidth (keys) - 8) >= textcache::stringWidth (chipKeyFont(), keys) + 1.0f
            && chips[(std::size_t) chip].getWidth() >= chipWidth (names[chip]) + chipKeyWidth (keys);
 }
@@ -4849,11 +4881,12 @@ void PinnedBar::paint (juce::Graphics& g)
         // #425: the shortcut after the name, dimmer (as the command palette's right column)
         if (i < keyShown.size() && keyShown[i])
         {
-            const auto keyArea = text.removeFromRight (chipKeyWidth (st.keys) - 8);
+            const auto keyText = keysShown ((int) i);
+            const auto keyArea = text.removeFromRight (chipKeyWidth (keyText) - 8);
             text.removeFromRight (8);
             g.setFont (chipKeyFont());
             g.setColour (light ? juce::Colours::black.withAlpha (0.6f) : (st.enabled ? colour::textSecondary : colour::textDisabled));
-            g.drawText (st.keys, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
+            g.drawText (keyText, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
             g.setFont (chipFont());
         }
         g.setColour (textColour);
@@ -5028,7 +5061,9 @@ juce::String PinnedBar::quickTipAt (juce::Point<int> p, juce::Rectangle<int>& ta
     target = chips[(std::size_t) at];
     const auto st = juce::isPositiveAndBelow (at, (int) states.size()) ? states[(std::size_t) at] : State {};
     const auto name = names[at] + (st.function.isNotEmpty() && st.function != names[at] ? " (" + st.function + ")" : juce::String());
-    return st.keys.isEmpty() ? name : name + "\t" + st.keys;
+    // (every shortcut, one key cap each, #561; the user's note on lines of its own, #553)
+    return name + (st.keys.isEmpty() ? juce::String() : "\t" + st.keys.replace ("   ", "\t"))
+           + (notes[at].isEmpty() ? juce::String() : juce::String::charToString (ui::quickTipNote) + notes[at]);
 }
 
 // --- Live's Loop Start / Loop Length boxes (round 190yl, audit C-liveArrangement 2c7ece) ------------------------------------
