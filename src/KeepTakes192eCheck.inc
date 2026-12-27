@@ -157,7 +157,7 @@ static bool keptMessage192e (Window& ui, Engine& engine, juce::String& text, con
             juce::GlyphArrangement glyphs;
             glyphs.addJustifiedText (font, what, 0.0f, 0.0f, 320.0f, juce::Justification::topLeft); // (the card's text width)
             auto lines = 0;
-            auto last = -1.0f;
+            auto last = -1000.0f; // (the first line's baseline is 0)
             for (int i = 0; i < glyphs.getNumGlyphs(); ++i)
                 if (const auto y = glyphs.getGlyph (i).getBaselineY(); y > last + 1.0f)
                     ++lines, last = y;

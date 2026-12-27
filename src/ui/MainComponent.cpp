@@ -12996,7 +12996,7 @@ void MainComponent::offerKeptTakes (const std::vector<takes::Journal>& kept)
     };
     const auto all = names.joinIntoString (", ");
     auto detail = why (all);
-    if (detail.isEmpty() || (! one && ui::noticeDetailLines (detail) > 2)) // (several: the names matter more)
+    if (detail.isEmpty() || (! one && ui::noticeDetailLines (detail) > 3)) // (several: the names matter more)
         detail = all;
     const juce::Component::SafePointer<MainComponent> safe (this);
     ui::Notice notice;
