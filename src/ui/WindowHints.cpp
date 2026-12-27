@@ -1,6 +1,7 @@
 // Round 190xm (issues #487, #499): see ui/WindowHints.h.
 #include "ui/WindowHints.h"
 
+#include "core/WindowSizeLimits.h"
 #include "ui/NativeChild.h"
 #include "ui/WindowHintsX11.h"
 #include "ui/WindowOwner.h"
@@ -49,18 +50,16 @@ Limits limitsOf (juce::Component& window, juce::ComponentPeer& peer)
         l.min = l.max = { l.bounds.getWidth(), l.bounds.getHeight() };
         return l;
     }
-    l.min = { 1, 1 };
-    l.max = { 32767, 32767 };
     auto* c = resizable != nullptr && resizable->getConstrainer() != nullptr ? resizable->getConstrainer() : peer.getConstrainer();
-    if (c != nullptr)
-    {
-        const auto frame = peer.getFrameSize();
-        const auto factor = peer.getPlatformScaleFactor();
-        l.min = { std::max (1, (int) (factor * c->getMinimumWidth()) - frame.getLeftAndRight()),
-                  std::max (1, (int) (factor * c->getMinimumHeight()) - frame.getTopAndBottom()) };
-        l.max = { std::max (l.min.x, (int) (factor * c->getMaximumWidth()) - frame.getLeftAndRight()),
-                  std::max (l.min.y, (int) (factor * c->getMaximumHeight()) - frame.getTopAndBottom()) };
-    }
+    const juce::ComponentBoundsConstrainer noLimits;
+    const auto& limits = c != nullptr ? *c : noLimits;
+    const auto frame = peer.getFrameSize();
+    const auto factor = peer.getPlatformScaleFactor();
+    // (issue #581: never above X11's largest window, the frame included)
+    const auto width = windowlimits::forWindow (limits.getMinimumWidth(), limits.getMaximumWidth(), factor, frame.getLeftAndRight());
+    const auto height = windowlimits::forWindow (limits.getMinimumHeight(), limits.getMaximumHeight(), factor, frame.getTopAndBottom());
+    l.min = { width.least, height.least };
+    l.max = { width.most, height.most };
     return l;
 }
 
@@ -204,6 +203,8 @@ Seen seenForTest (juce::Component& window)
     seen.fixedSize = r.fixedSize;
     const auto l = limitsOf (window, *peer);
     seen.sizeHintsMatch = r.minMax && r.minW == l.min.x && r.minH == l.min.y && r.maxW == l.max.x && r.maxH == l.max.y;
+    if (r.minMax)
+        seen.largest = juce::jmax ((juce::int64) r.maxW + (r.hasFrame ? r.frameLeft + r.frameRight : 0), (juce::int64) r.maxH + (r.hasFrame ? r.frameTop + r.frameBottom : 0));
     seen.detail << "hints " << (r.minMax ? "" : "(no min/max) ") << r.minW << "x" << r.minH << " .. " << r.maxW << "x" << r.maxH << ", wanted "
                 << l.min.x << "x" << l.min.y << " .. " << l.max.x << "x" << l.max.y;
     seen.frameKnown = frameKnown (*peer);

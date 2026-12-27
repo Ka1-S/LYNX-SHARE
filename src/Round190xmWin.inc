@@ -80,6 +80,9 @@
             kit.check (what + ": WM_TRANSIENT_FOR the main window (#499)", seen.transientForMain);
             kit.check (what + ": _NET_WM_WINDOW_TYPE_DIALOG (#499)", seen.dialogType);
             kit.check (what + ": WM_NORMAL_HINTS carry its size limits (#499)", seen.sizeHintsMatch, seen.detail);
+            // (with the frame the window manager adds; near the largest int that sum was negative, and Muffin and Mutter held
+            // the window at a height of 1 px at 200 %)
+            kit.check (what + ": no size it tells is above X11's largest, 32767 (#581)", seen.largest > 0 && seen.largest <= 32767, seen.detail + ", with the frame " + juce::String (seen.largest));
             kit.check (what + (fixed ? ": a fixed size (min = max, #499)" : ": not a fixed size (it can be resized)"), seen.fixedSize == fixed, seen.detail);
         };
 
@@ -141,6 +144,23 @@
             }
             NativeEffectWindows::closeAll();
             Xm190Kit::settle (60);
+
+            // #581: a channel's window has no maximum of its own; at 200 % Muffin and Mutter held it at a height of 1 px
+            const auto before = onDesktop();
+            openChannelSettings (engine, 0);
+            const auto* own = newWindow (before);
+            const auto asked = own != nullptr ? own->getBounds() : juce::Rectangle<int>();
+            Xm190Kit::settle (600);
+            auto* channel = newWindow (before);
+            kit.check ("channel window: it opened", channel != nullptr && channel->isShowing());
+            if (channel != nullptr)
+            {
+                hints ("channel window", *channel, false);
+                kit.check ("channel window: the size it asked for (#581)", channel->getWidth() == asked.getWidth() && channel->getHeight() == asked.getHeight() && asked.getHeight() > 100,
+                           rect (channel->getBounds()) + ", asked " + rect (asked));
+                channel->closeButtonPressed();
+                Xm190Kit::settle (150);
+            }
         }
 
         // --- #495 / #499: a plugin window (a stand-in plugin, a fixed-size editor)
@@ -240,6 +260,7 @@
             kit.check ("tool window: opened, its content scrolls", window != nullptr && content != nullptr && content->getParentComponent() != window->getContentComponent());
             if (window != nullptr && content != nullptr)
             {
+                hints ("tool window", *window, false);
                 const auto start = window->getBounds();
                 window->setSize (start.getWidth() + 400, start.getHeight());
                 Xm190Kit::settle (120);
