@@ -454,3 +454,142 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
     }
     clipfollow::enabled().store (true);
 }
+
+// A stem clip moved to another track while it sounds: the play head is still inside the clip, so its sound goes on from
+// there, once. A moved clip is not the same clip as before (its track changed): the old voice must end with its declick
+// and a new voice starts at the play head. Before this check a move left the old voice sounding under the new one (twice
+// as loud for the rest of the file).
+TEST (xm190eng_493_moved_clip_while_playing_never_plays_twice)
+{
+    using namespace xm190eng;
+    auto stems = makeStems();
+    auto original = stems.song;
+    original.playlist.edit().resize (1); // one stem (channel 0, track 0); the other stems' channels stay silent
+    original.playlist.edit()[0].uid = 1001;
+    const int block = 512, blocks = 460, moveAt = 80; // (~5.3 s; the move at ~0.93 s)
+    const auto tps = ticksPerSample (original.bpm, 44100.0);
+    auto moved = original;
+    moved.playlist.edit()[0].track = 1; // the same clip, another audio track, same start and length
+    std::vector<float> refL ((std::size_t) block * blocks), refR (refL.size());
+    {
+        auto st = RackState::build (moved, nullptr, 44100.0, stems.provide);
+        RackRenderer fresh;
+        fresh.prepare (44100.0, 2048);
+        for (int k = 0; k < blocks; ++k)
+            fresh.process (st.get(), true, k * block * tps, block, refL.data() + (std::size_t) k * block, refR.data() + (std::size_t) k * block);
+    }
+    for (const auto follow : { false, true })
+    {
+        clipfollow::enabled().store (follow);
+        auto song = original;
+        std::vector<std::unique_ptr<const RackState>> kept;
+        auto current = RackState::build (song, nullptr, 44100.0, stems.provide);
+        RackRenderer plain;
+        plain.prepare (44100.0, 2048);
+        std::vector<float> l (block), r (block), outL, outR;
+        std::vector<int> voices;
+        for (int k = 0; k < blocks; ++k)
+        {
+            if (k == moveAt)
+            {
+                song = moved;
+                auto st = RackState::build (song, current.get(), 44100.0, stems.provide);
+                kept.push_back (std::move (current));
+                current = std::move (st);
+            }
+            plain.process (current.get(), true, k * block * tps, block, l.data(), r.data());
+            outL.insert (outL.end(), l.begin(), l.end());
+            outR.insert (outR.end(), r.begin(), r.end());
+            voices.push_back (plain.voicesSounding());
+        }
+        int worse = 0;
+        double worst = 0.0;
+        for (std::size_t w = (std::size_t) moveAt * block + 8820; w + 4410 <= outL.size(); w += 4410)
+        {
+            const auto a = rms (outL, w, w + 4410), b = rms (refL, w, w + 4410);
+            if (b > 0.01 && (a > b * 1.03 || a < b * 0.97))
+            {
+                ++worse;
+                worst = std::max (worst, a / b);
+            }
+        }
+        if (worse > 0)
+            std::printf ("  moved clip while playing%s: %d windows of 0.1 s louder/different than one voice, the worst %.2fx; voices just after the move %d\n",
+                         follow ? "" : " (clip follow off)", worse, worst, voices[(std::size_t) moveAt]);
+        if (follow)
+            CHECK (worse == 0);
+    }
+    clipfollow::enabled().store (true);
+}
+
+// A drag publishes the clip's new track on every mouse move while its stem sounds. Each move must not start a fresh voice
+// under the one fading out from the previous move: the stem stays at one voice's level throughout the drag.
+TEST (xm190eng_493_rapid_clip_moves_while_playing_keep_one_voice)
+{
+    using namespace xm190eng;
+    auto stems = makeStems();
+    auto song = stems.song;
+    song.playlist.edit().resize (1); // one stem on track 0
+    song.playlist.edit()[0].uid = 1002;
+    const int block = 512, blocks = 220, moveAt = 60, moves = 31; // (~2.55 s; 31 track changes at ~0.70 s, one per block)
+    const auto tps = ticksPerSample (song.bpm, 44100.0);
+    // the same clip, unchanged, rendered as the level of one voice
+    std::vector<float> refL ((std::size_t) block * blocks);
+    {
+        auto st = RackState::build (song, nullptr, 44100.0, stems.provide);
+        RackRenderer fresh;
+        fresh.prepare (44100.0, 2048);
+        std::vector<float> r (block);
+        for (int k = 0; k < blocks; ++k)
+            fresh.process (st.get(), true, k * block * tps, block, refL.data() + (std::size_t) k * block, r.data());
+    }
+    for (const auto follow : { false, true })
+    {
+        clipfollow::enabled().store (follow);
+        auto s = song;
+        std::vector<std::unique_ptr<const RackState>> kept;
+        auto current = RackState::build (s, nullptr, 44100.0, stems.provide);
+        RackRenderer plain;
+        plain.prepare (44100.0, 2048);
+        std::vector<float> l (block), r (block), outL;
+        std::vector<int> voices;
+        for (int k = 0; k < blocks; ++k)
+        {
+            if (k >= moveAt && k < moveAt + moves)
+            {
+                s.playlist.edit()[0].track = ((k - moveAt) % 2 == 0) ? 1 : 0;
+                RackState::Factories factories; // the engine's drag preview: the clip keeps its sounding voice
+                factories.samples = stems.provide;
+                factories.keepMovedClips = true;
+                auto st = RackState::build (s, current.get(), 44100.0, factories);
+                kept.push_back (std::move (current));
+                current = std::move (st);
+            }
+            else if (k == moveAt + moves) // the release: one normal publish puts the voice at the clip's final place
+            {
+                auto st = RackState::build (s, current.get(), 44100.0, stems.provide);
+                kept.push_back (std::move (current));
+                current = std::move (st);
+            }
+            plain.process (current.get(), true, k * block * tps, block, l.data(), r.data());
+            outL.insert (outL.end(), l.begin(), l.end());
+            voices.push_back (plain.voicesSounding());
+        }
+        double loudest = 0.0, worst = 0.0;
+        for (std::size_t w = (std::size_t) moveAt * block; w + 441 <= outL.size(); w += 441)
+        {
+            const auto a = rms (outL, w, w + 441), b = rms (refL, w, w + 441);
+            if (b > 0.01)
+            {
+                loudest = std::max (loudest, a);
+                worst = std::max (worst, a / b);
+            }
+        }
+        const auto peakVoices = *std::max_element (voices.begin() + moveAt, voices.begin() + moveAt + moves + 1);
+        std::printf ("  rapid clip moves while playing%s: loudest 10 ms %.2fx one voice, voices at most %d\n",
+                     follow ? "" : " (clip follow off)", worst, peakVoices);
+        if (follow)
+            CHECK (worst <= 1.05);
+    }
+    clipfollow::enabled().store (true);
+}

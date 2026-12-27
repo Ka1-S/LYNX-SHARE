@@ -21,6 +21,7 @@
 #include "core/NewClipColours.h"
 #include "core/SessionMixer.h"
 #include "core/Surround.h"
+#include "core/ClipFollow.h" // the drag keeps a sounding clip voice
 
 #include "core/TransistorBass.h"
 #include "core/AraRegions.h"
@@ -5521,9 +5522,17 @@ void AudioEngine::beginUndoGesture() noexcept
 
 void AudioEngine::endUndoGesture() noexcept
 {
+    const auto playing = transport.playing.load (std::memory_order_relaxed);
     gestureOpen = false;
     gestureSaved = false;
     gestureEnding = false;
+    if (clipFollowReleasePending)
+    {
+        if (playing)
+            editPublishPending = true; // the next timer tick publishes the released clips once more, now at their final place
+        else
+            clipFollowReleasePending = false; // (stopped: the voices are reset with the transport)
+    }
 }
 
 void AudioEngine::publishAfterEdit()
@@ -7755,6 +7764,9 @@ void AudioEngine::publishSong()
     }
     factories.currentSource = currentSource; // (round 190my: FL's Current track's latency in the PDC plan)
     factories.movePdcLines = liveDevice; // (round 190qh: a live edit moves the PDC lines without a cut; never in a render)
+    // A clip dragged while the song plays keeps its sounding voice on every mouse move; the release's publish is the one
+    // that moves it to its final reading position (the drag would otherwise start a new voice under the fading old one).
+    factories.keepMovedClips = transport.playing.load (std::memory_order_relaxed) && gestureOpen && gestureRealMouse && ! gestureEnding;
     // (round 190sz: the rack's song shares the song's copy-on-write lists and states, as the undo history's copies do,
     // instead of copying them whole at every publish: the audio thread only reads it (a const RackState), the message
     // thread frees it (SnapshotExchange), and the song's next change copies for itself what it changes, core/CowVector.h)
@@ -7775,6 +7787,13 @@ void AudioEngine::publishSong()
         return Song (played);
     }(), &lastPublishedShape, transport.sampleRate.load(), factories);
     const auto cancelled = plugins.takeCancel();
+    if (factories.keepMovedClips)
+    {
+        if (state->clipStep != nullptr && state->clipStep->match.held)
+            clipFollowReleasePending = true;
+    }
+    else
+        clipFollowReleasePending = false; // (a normal publish: the clips' final places are in this snapshot)
     if (traceEdits)
         platform::settingsFile ("edits.log").appendText (juce::String (juce::Time::getMillisecondCounterHiRes() - buildStart, 1) + " ms rack build\n"
                                                          + (tracePhases ? juce::String (loadtrace::reportLines()) : juce::String()));
