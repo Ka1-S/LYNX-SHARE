@@ -203,6 +203,55 @@
             // the Browser lists Slicex's masters (FL's Browse parameters)
             check ("Browse parameters opens Slicex's entry", mainUi.getBrowserForSnapshot().revealProjectParameters (false, slx, 0));
         }
+        // ---- the plugin menus' "Automation for last tweaked parameter": the last moved control, when it is the plugin's own
+        {
+            const AutomationTarget pitch { AutomationTargetKind::channelParam, slx, 0, slicex::mPitch };
+            const AutomationTarget slicexOwner { AutomationTargetKind::channelParam, slx, 0, 0 }, firstOwner { AutomationTargetKind::channelParam, 0, 0, 0 };
+            const auto plainText = tr ("Automation for last tweaked parameter");
+            const auto clipsOn = [&offline] (const AutomationTarget& t) {
+                const auto& autos = offline.getSong().automations;
+                return (int) std::count_if (autos.begin(), autos.end(), [&] (const Automation& a) { return a.target == t; });
+            };
+            {
+                auto root = makeChannelWindowForShot (offline, 0, 0);
+                const auto wrapper = channelWrapperMenu (*root);
+                const auto* item = wrapper ? find (*wrapper, plainText) : nullptr;
+                check ("last tweaked item: greyed while nothing was moved in the plugin", item != nullptr && ! item->isEnabled);
+            }
+            const auto offered = [&offline] (const AutomationTarget& owner) { return automateLastTweakedItem (offline, owner).action != nullptr; };
+            offline.noteTweaked (pitch);
+            check ("last tweaked item: only in the menu of the channel it was moved in", offered (slicexOwner) && ! offered (firstOwner));
+            offline.noteTweaked ({ AutomationTargetKind::channelVolume, 0 });
+            check ("last tweaked item: another channel's control moved since", offered (firstOwner) && ! offered (slicexOwner));
+            offline.noteTweaked ({ AutomationTargetKind::tempo, 0 });
+            check ("last tweaked item: greyed once a control outside the plugins was moved", ! offered (firstOwner) && ! offered (slicexOwner));
+            offline.noteTweaked (pitch);
+            {
+                auto root = makeChannelWindowForShot (offline, slx, 0);
+                const auto wrapper = channelWrapperMenu (*root);
+                const auto text = automateLastTweakedItem (offline, slicexOwner).text;
+                const auto* item = wrapper ? find (*wrapper, text) : nullptr;
+                check ("last tweaked item: enabled, with the parameter's name", item != nullptr && item->isEnabled && text.contains (describeAutomationTarget (offline, pitch)), text);
+                if (wrapper)
+                    shootMenu ("last-tweaked-wrapper-menu", *wrapper);
+                const auto before = clipsOn (pitch);
+                if (item != nullptr && item->action != nullptr)
+                    item->action();
+                settle (40);
+                closeModals();
+                check ("last tweaked item: makes the automation clip", clipsOn (pitch) == before + 1);
+            }
+            // a mixer effect slot
+            offline.editSong ([] (Song& s) {
+                EffectSlot fx;
+                fx.kind = EffectKind::filter;
+                s.mixer[1].effects.assign (2, fx);
+            });
+            const AutomationTarget knob { AutomationTargetKind::effectParam, 1, 0, 0 };
+            offline.noteTweaked (knob);
+            check ("last tweaked item: an effect slot's own", offered (knob) && ! offered ({ AutomationTargetKind::effectParam, 1, 1, 0 })
+                                                                  && ! offered ({ AutomationTargetKind::channelParam, 1, 0, 0 }));
+        }
         // ---- issue #360: a soloed Playlist track (every other track switched off) draws as FL 2026 does (live check 11-30): the
         // other tracks' clips as muted clips and their header plates grey, their lanes unchanged. PR #268's row veil is a
         // LYNX extra, off by default since this round

@@ -1743,6 +1743,21 @@ void createAutomationClip (AudioEngine& engine, const AutomationTarget& target)
     addAutomationClip (engine, target, describeAutomationTarget (engine, target).toStdString(), value);
 }
 
+LastTweakedItem automateLastTweakedItem (AudioEngine& engine, const AutomationTarget& owner)
+{
+    const auto onSlot = [] (const AutomationTarget& t) { return t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix; };
+    const auto onChannel = [] (const AutomationTarget& t) {
+        return t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan
+               || t.kind == AutomationTargetKind::channelParam || t.kind == AutomationTargetKind::channelAdjust;
+    };
+    const auto last = engine.getLastTweaked();
+    if (! last || last->index != owner.index
+        || ! (onSlot (owner) ? onSlot (*last) && last->slot == owner.slot : onChannel (owner) && onChannel (*last)))
+        return { tr ("Automation for last tweaked parameter"), nullptr };
+    return { tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) }),
+             [&engine, t = *last] { createAutomationClip (engine, t); } };
+}
+
 void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, int track)
 {
     const auto value = valueToAutomate (engine, target);
