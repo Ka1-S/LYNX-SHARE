@@ -577,6 +577,9 @@ struct RackState
         // thread. Asked with the channel and the song's tempo: true = deferred (keep the instrument); false = the render is
         // ready (build it now: it reads the stretch from the cache). Unset (exports, offline renders, tests): built now.
         std::function<bool (const ChannelDef&, double bpm)> deferStretch;
+        // A live mouse drag: a clip that is being moved keeps its sounding voice (matched by uid) instead of ending and
+        // starting again at each step. The release publishes once more without this and puts the voice at the final place.
+        bool keepMovedClips = false;
     };
 
     // Round 190gp: what the renderer's effect loop needs of each slot, worked out once per snapshot ([track][slot], one

@@ -49,6 +49,11 @@ struct Match
 {
     std::vector<std::int32_t> to; // [previous index] the clip's index now, −1 = gone (or not an audio clip)
     bool moved = false;           // some audio clip's index or length changed, or one is gone
+    // A drag moves its clips on every mouse move. While the button is down an existing clip keeps its voice (found by its
+    // uid) instead of ending and starting it again at every step; after the release the normal match runs once more and
+    // puts the voice at the clip's final place. Without this each step started a voice under the one still fading out:
+    // a 30-step drag of a sounding stem reached 1.37 times one voice for 10 ms at a time.
+    bool held = false;
 };
 
 // One snapshot's step from the snapshot it was built from (`from`, its serial). The steps chain back (`before`) so a
@@ -66,7 +71,8 @@ struct Step
 // channelNow (round 190zq, item 2): the number each channel of `before` has in `now` (−1 = gone), when channels were put in,
 // removed or moved between the two (RackState::channelFrom, by identity); null = the same numbers. Before, a channel put in
 // before others renumbered every later audio clip's channel, none matched, and every clip in progress started again.
-inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& now, const std::vector<int>* channelNow = nullptr)
+inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& now, const std::vector<int>* channelNow = nullptr,
+                    bool keepMovedClips = false)
 {
     Match m;
     const auto channelOf = [channelNow] (const Clip& c) {
@@ -83,6 +89,17 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     const auto same = [] (const Clip& a, const Clip& b) {
         return a.kind == ClipKind::audio && b.kind == ClipKind::audio && a.channel == b.channel && a.track == b.track && a.start == b.start
                && a.offset == b.offset && a.offsetFraction == b.offsetFraction;
+    };
+    // The audio the voice reads stays what it was; only where the clip sits (track / start) may differ. Everything that
+    // changes how the file is read (length, offsets, pitch, stretch, reverse) or its level/fades must match, so a move
+    // that also changes one of those still ends the old voice and starts the changed sound at the new place.
+    const auto sameAudio = [&channelOf] (const Clip& a, const Clip& b) {
+        return a.kind == ClipKind::audio && b.kind == ClipKind::audio && b.channel == channelOf (a) && a.length == b.length
+               && a.offset == b.offset && a.offsetFraction == b.offsetFraction && a.pitch == b.pitch && a.reversed == b.reversed
+               && a.stretch == b.stretch && a.gain == b.gain && a.pan == b.pan && a.muted == b.muted && a.fadeIn == b.fadeIn
+               && a.fadeOut == b.fadeOut && a.fadeInTension == b.fadeInTension && a.fadeOutTension == b.fadeOutTension
+               && a.linearFades == b.linearFades && a.flFadeFlags == b.flFadeFlags && a.fadeCurve == b.fadeCurve
+               && a.envelope == b.envelope && a.followKey == b.followKey && a.keyShift == b.keyShift;
     };
     std::unordered_multimap<std::uint64_t, std::int32_t> byKey;
     byKey.reserve (now.size());
@@ -114,11 +131,60 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             used[(std::size_t) best] = 1;
             m.to[o] = best;
         }
+    // Clips keep their uid through a move (Clip::uid). A uid that is unique among the audio clips on both sides names
+    // the same clip; two clips that merely look alike on other tracks stay distinct.
+    std::unordered_map<std::uint64_t, int> beforeUids, afterUids, afterAt;
+    for (const auto& c : before)
+        if (c.kind == ClipKind::audio && c.uid != 0)
+            ++beforeUids[c.uid];
+    for (std::size_t n = 0; n < now.size(); ++n)
+        if (now[n].kind == ClipKind::audio && now[n].uid != 0)
+        {
+            ++afterUids[now[n].uid];
+            afterAt[now[n].uid] = (int) n;
+        }
+    const auto uniqueUid = [&] (const Clip& c) {
+        return c.kind == ClipKind::audio && c.uid != 0 && beforeUids[c.uid] == 1 && afterUids[c.uid] == 1;
+    };
+    if (keepMovedClips) // a drag: let the clip keep its voice while the pointer moves it
+        for (std::size_t o = 0; o < before.size(); ++o)
+        {
+            const auto& c = before[o];
+            if (m.to[o] >= 0 || ! uniqueUid (c))
+                continue;
+            const auto n = afterAt[c.uid];
+            if (n < 0 || used[(std::size_t) n] || ! sameAudio (c, now[(std::size_t) n]))
+                continue;
+            if (now[(std::size_t) n].track == c.track && now[(std::size_t) n].start == c.start)
+                continue; // (already the positional match's, if it could be)
+            used[(std::size_t) n] = 1;
+            m.to[o] = n;
+            m.held = true;
+        }
+    // Moving a clip only to another track keeps the same sample position: its voice simply goes on. A horizontal move
+    // changes the position in the file and is left to end-and-resume once (moved=false here; the follow-up publish on
+    // the release takes care of it).
+    for (std::size_t o = 0; o < before.size(); ++o)
+    {
+        const auto& c = before[o];
+        if (m.to[o] >= 0 || ! uniqueUid (c))
+            continue;
+        const auto n = afterAt[c.uid];
+        if (n < 0 || used[(std::size_t) n] || ! sameAudio (c, now[(std::size_t) n]))
+            continue;
+        const auto& b = now[(std::size_t) n];
+        if (b.start != c.start || b.track == c.track)
+            continue;
+        used[(std::size_t) n] = 1;
+        m.to[o] = n;
+    }
     for (std::size_t o = 0; o < before.size() && ! m.moved; ++o)
         if (before[o].kind == ClipKind::audio)
             m.moved = m.to[o] != (std::int32_t) o || now[(std::size_t) m.to[o]].length != before[o].length;
     for (std::size_t n = 0; n < now.size() && ! m.moved; ++n) // (an audio clip added under the play head)
         m.moved = now[n].kind == ClipKind::audio && ! used[n];
+    if (m.held)
+        m.moved = true; // (the voice follows its clip's new index / the clips under the play head are looked at again)
     return m;
 }
 } // namespace lynx::clipfollow
