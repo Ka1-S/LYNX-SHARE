@@ -23,6 +23,7 @@
 // JUCE sets them but its next move or resize wrote the hints again without them). Also on stacking window managers this
 // keeps them above the main window and minimised with it, as their owner does on Windows.
 
+#include <optional>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -86,6 +87,7 @@ constexpr bool isTitleBar (int top, int bottom) noexcept { return top >= 12 && t
 struct Seen
 {
     bool transientForMain = false, dialogType = false, fixedSize = false, sizeHintsMatch = false, frameKnown = false;
+    int mayResize = -1;         // what the window manager is told: the user may resize it (1), may not (0), nothing (-1)
     juce::Rectangle<int> frame; // left, top, right, bottom in x, y, width, height
     juce::String detail;        // the size limits read and wanted
     juce::int64 largest = 0;    // the larger of the two maximum sizes, each with the frame at its two sides (issue #581)
@@ -100,5 +102,23 @@ struct MapSeen
     juce::Rectangle<int> bounds, last; // (under a reparenting window manager: its frame's)
 };
 bool startMapSpyForTest();
+// (checks, #487) false: the window manager didn't say the frame of LYNX's last window before it was shown (GNOME); and that frame
+bool frameAnnouncedForTest();
+juce::String frameNoteForTest();
+// (checks, #487) physical pixels, from the drawn frame's corner to the window's own; none while no frame was seen. And how LYNX put its
+// last window right after it was shown (the first one, when the frame drawn isn't the one announced): by how much, when
+std::optional<juce::Point<int>> frameCornerForTest();
+struct PutRight
+{
+    juce::Point<int> by; // (physical pixels: the frame announced less the one drawn)
+    int ms = 0;          // (after it was shown)
+};
+std::optional<PutRight> putRightForTest();
+// (check, #487) moves the native window behind LYNX's back, as a window manager does that hands a closed window back
+void moveNativeForTest (juce::Component& window, int dy);
+// (checks, #582) the title bar taken away or given back from outside, as the Cinnamon extension "Cinnamon Maximus" does
+void setTitleBarForTest (juce::Component& window, bool shown);
+// (check, #582) how often the window got a new picture: JUCE drops it after 3 s without a paint. 0 elsewhere.
+int picturesMadeForTest (juce::Component& window);
 std::vector<MapSeen> stopMapSpyForTest();
 } // namespace lynx::windowhints
