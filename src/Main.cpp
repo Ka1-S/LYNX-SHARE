@@ -3178,7 +3178,8 @@ public:
         {
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); // (the pictures as the program draws them)
             const auto i = args.indexOf ("--fulldisk192etest");
-            setApplicationReturnValue (fullDisk192e (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), args.size() > i + 3 ? args[i + 3].unquoted() : juce::String()) ? 0 : 1);
+            setApplicationReturnValue (fullDisk192e (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), args.size() > i + 3 ? args[i + 3].unquoted() : juce::String(),
+                                                     args.size() > i + 4 ? args[i + 4].unquoted() : juce::String()) ? 0 : 1);
             quit();
             return;
         }

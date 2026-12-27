@@ -16,6 +16,15 @@ for v in head base; do
         timeout 1500 "$app" --fulldisk192etest "$OUT/full-$v.txt" "$disk/lynx" "$OUT/full-$v" > "$OUT/full-$v.log" 2>&1
     echo "== $v"; cut -c1-330 "$OUT/full-$v.txt" || tail -5 "$OUT/full-$v.log"
     [[ $v == base ]] || grep -q '^result=OK' "$OUT/full-$v.txt" || bad=1
+    # takes that end on the full disk: every format, looped, two inputs; then opened again by a new process with a new profile
+    for part in takes reopen; do
+        LYNX_PROFILE_DIR="$TMPDIR/p-$part-$v" timeout 900 "$app" --fulldisk192etest "$OUT/$part-$v.txt" "$disk/$part-takes" "$OUT/takes-$v" $part > "$OUT/$part-$v.log" 2>&1
+        echo "== $v, $part"; cut -c1-330 "$OUT/$part-$v.txt" || tail -5 "$OUT/$part-$v.log"
+        [[ $v == base ]] || grep -q '^result=OK' "$OUT/$part-$v.txt" || bad=1
+    done
+    python3 -c 'import soundfile' 2> /dev/null || pip3 install -q --break-system-packages soundfile numpy
+    echo "== $v, other readers"; python3 "$(dirname "$0")/takewav192e.py" "$OUT/takes-$v" | tee "$OUT/readers-$v.txt"
+    [[ ${PIPESTATUS[0]} == 0 || $v == base ]] || bad=1
     sudo -n umount "$disk"
 done
 exit $bad

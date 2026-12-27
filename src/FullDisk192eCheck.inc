@@ -4,6 +4,10 @@
 //    free the next Play records from its first sample without Record being touched
 //  - full while it records: one message, no second one about a disk too slow, what fitted is in the file sample by sample
 //  - the project is saved to a slow, a full, and a slow and full disk: the star stays until the file is there
+//  - `--fulldisk192etest <report> <folder> <keep> takes`: the disk fills up in the middle of takes of every sample format, looped, in
+//    stereo and from two inputs, and stays full while they are closed: the header of each file says what the file holds, and what it holds
+//    is what was played. The projects and copies of the files go to <keep>; `<report> <folder> <keep> reopen`, a new process with a new
+//    profile (no cache), opens them again (`old` instead: files whose header claims too much, as 0.1.35.1 left them). tests/round/takewav192e.py reads the copies with a reader that is not LYNX's
 //  - the timed backup: made while Record is lit and nothing plays, none while a take runs, the first after it has the take
 // Uses only what 0.1.35.1 has, or asks for it. Part of the app's class in Main.cpp, after KeepTakes192eCheck.inc.
 template <class Issue>
@@ -26,7 +30,7 @@ static Issue driveFull192e()
         return Issue::none;
 }
 
-bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce::String& shots)
+bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce::String& shots, const juce::String& part = {})
 {
     using namespace lynx;
     constexpr std::int64_t second = 44100, perSecond = second * 3; // (mono, 24 bit)
@@ -77,6 +81,7 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         std::vector<AudioEngine::RecordingNotice> raw;
         std::int64_t fed = 0; // while the song played
         std::vector<float> in = std::vector<float> (512), silence = in, l = in, r = in;
+        bool both = false; // the second input gets the sound, turned round
     };
     const auto poll = [&] (Rig& rig, int rounds = 3) {
         for (int k = 0; k < rounds; ++k)
@@ -150,7 +155,11 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         {
             const auto plays = rig.engine.getTransport().playing.load();
             for (std::int64_t i = 0; i < 512; ++i)
+            {
                 rig.in[(std::size_t) i] = plays ? soundAt (rig.fed + i) : 0.0f;
+                if (rig.both)
+                    rig.silence[(std::size_t) i] = -rig.in[(std::size_t) i];
+            }
             rig.engine.deviceCallback().audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, context);
             if (plays)
                 rig.fed += 512;
@@ -207,6 +216,168 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         feed (rig, 1024);
         poll (rig, 5);
     };
+
+    if (part == "takes" || part == "reopen" || part == "old")
+    {
+        const juce::File keep (shots);
+        keep.createDirectory();
+        using F = takes::SampleFormat;
+        struct Case { const char* name; F format; bool stereo, two, loop; };
+        const Case cases[] { { "24 bit", F::pcm24, false, false, false }, { "16 bit", F::pcm16, false, false, false }, { "32 bit float", F::float32, false, false, false },
+                             { "24 bit stereo", F::pcm24, true, false, false }, { "24 bit, two inputs", F::pcm24, false, true, false }, { "24 bit, looped", F::pcm24, false, false, true } };
+        // the file as bytes: what the header claims, what is there, and how many frames from the start are what was played
+        struct Bytes { std::int64_t size = 0, claimed = 0, there = 0, right = 0; bool riffFits = false; int channels = 0; };
+        const auto bytesOf = [&] (const juce::File& file) {
+            Bytes b;
+            juce::MemoryBlock m;
+            file.loadFileAsData (m);
+            const auto* p = static_cast<const unsigned char*> (m.getData());
+            b.size = (std::int64_t) m.getSize();
+            if (b.size < 44)
+                return b;
+            const auto four = [p] (int at) { return (std::int64_t) juce::ByteOrder::littleEndianInt (p + at); };
+            b.channels = p[22];
+            const auto isFloat = p[20] == 3;
+            const auto bytes = p[34] / 8, frame = juce::jmax (1, bytes * b.channels);
+            b.claimed = four (40) / frame;
+            b.there = (b.size - 44) / frame;
+            b.riffFits = four (4) == four (40) + 36 && four (40) + 44 <= b.size;
+            const auto at = [&] (std::int64_t i, int c) {
+                const auto* q = p + 44 + i * frame + c * bytes;
+                if (isFloat)
+                {
+                    float x;
+                    std::memcpy (&x, q, 4);
+                    return x;
+                }
+                return bytes == 2 ? (float) (std::int16_t) juce::ByteOrder::littleEndianShort (q) / 32767.0f : (float) juce::ByteOrder::littleEndian24Bit (q) / 8388607.0f;
+            };
+            for (; b.right < b.there; ++b.right)
+            {
+                const auto x = soundAt (b.right), first = at (b.right, 0);
+                if (std::abs (std::abs (first) - std::abs (x)) > 3.0e-5f || (b.channels == 2 && std::abs (first + at (b.right, 1)) > 3.0e-5f))
+                    break;
+            }
+            return b;
+        };
+        if (part == "takes")
+            for (const auto& c : cases)
+            {
+                const auto folder = disk.getChildFile (c.name);
+                folder.createDirectory();
+                Rig rig;
+                auto settings = rig.engine.getRecordingSettings();
+                settings.format = c.format;
+                rig.engine.setRecordingSettings (settings);
+                kit.check (juce::String (c.name) + ": a sound card", open (rig, folder));
+                rig.both = c.stereo || c.two;
+                if (c.stereo)
+                    rig.engine.setInsertInput (1, 0, true);
+                if (c.two)
+                {
+                    rig.engine.editSong ([] (Song& s) {
+                        if (s.mixer.size() < 3)
+                            s.mixer.resize (3);
+                        s.mixer[2].monitor = InputMonitor::off;
+                        s.mixer[2].recordSource = RecordSource::externalInput;
+                        s.playlistTracks[5].mode = PlaylistTrackMode::audio;
+                        s.playlistTracks[5].mixerTrack = 2;
+                    });
+                    rig.engine.setInsertInput (2, 1, false);
+                    rig.engine.setInsertArmed (2, true);
+                }
+                if (c.loop)
+                {
+                    rig.engine.editSong ([] (Song& s) { s.loopStart = 0, s.loopEnd = 4 * s.barTicks(), s.loopOff = false; });
+                    auto o = rig.engine.getRecordOptions();
+                    o.loopRecord = true;
+                    rig.engine.setRecordOptions (o);
+                }
+                poll (rig);
+                fill (35 * second * takes::bytesPerSample (c.format) * (c.stereo || c.two ? 2 : 1));
+                rig.engine.setRecording (true);
+                poll (rig);
+                told (rig);
+                rig.engine.startPlayback();
+                for (int k = 0; k < 60 && rig.notices.isEmpty(); ++k)
+                    feed (rig, second);
+                const auto said = told (rig);
+                feed (rig, 2 * second);
+                const auto more = told (rig);
+                stop (rig); // (the disk is still full)
+                told (rig);
+                const auto files = folder.findChildFiles (juce::File::findFiles, true, "*.wav");
+                kit.check (juce::String (c.name) + ": it is said once, " + (c.two ? "two files" : "one file"), said.startsWith ("failed: the disk is full") && ! said.contains (";") && more == "nothing"
+                               && files.size() == (c.two ? 2 : 1), said + " | " + more + ", " + juce::String (files.size()) + " file(s), " + juce::String (disk.getBytesFreeOnVolume()) + " bytes free");
+                for (const auto& f : files)
+                {
+                    const auto b = bytesOf (f);
+                    std::vector<std::vector<float>> audio;
+                    const auto reads = takes::readWav (f.getFullPathName().toStdString(), audio);
+                    kit.check (juce::String (c.name) + ", " + f.getFileName() + ": the header says what the file holds, all of it as played",
+                               reads && b.riffFits && b.claimed == b.there && b.right == b.there && b.there > 30 * second && b.channels == (c.stereo ? 2 : 1),
+                               juce::String (b.size) + " bytes = " + juce::String (b.there) + " frames (" + juce::String ((double) b.there / (double) second, 3) + " s), the header claims " + juce::String (b.claimed)
+                                   + ", as played " + juce::String (b.right) + ", the strict reader " + (reads ? "reads it" : "refuses it"));
+                    f.copyFileTo (keep.getChildFile (juce::String (c.name) + " - " + f.getFileName()));
+                }
+                juce::String error;
+                kit.check (juce::String (c.name) + ": the project is saved", ProjectFile::save (rig.engine.getSong(), keep.getChildFile (juce::String (c.name) + ".lynx"), error), error);
+                rig.engine.setRecording (false);
+                poll (rig);
+                rig.engine.getDeviceManager().closeAudioDevice();
+                other.deleteFile();
+            }
+        else
+        {
+            const auto opened = [&] (const juce::File& file, std::int64_t frames, juce::String& what) {
+                SampleLibrary library;
+                const auto s = library.load (file.getFullPathName());
+                std::int64_t right = 0;
+                if (s != nullptr)
+                    while (right < (std::int64_t) s->frames() && std::abs (std::abs (s->leftData()[right]) - std::abs (soundAt (right))) <= 3.0e-5f)
+                        ++right;
+                auto end = s == nullptr ? 0 : (std::int64_t) s->frames(); // (silence at the end)
+                while (end > right && s->leftData()[end - 1] == 0.0f)
+                    --end;
+                what = s == nullptr ? juce::String ("not opened") : juce::String ((juce::int64) s->frames()) + " frames, as played " + juce::String (right) + ", then silence from " + juce::String (end) + ", the file has " + juce::String (frames);
+                // `old`: files as 0.1.35.1 left them (its header claims more than there is): all that is there, then nothing but silence
+                return s != nullptr && right >= frames && (part == "old" ? end <= right : (std::int64_t) s->frames() == frames);
+            };
+            for (const auto& c : cases)
+            {
+                juce::String error;
+                const auto song = ProjectFile::load (keep.getChildFile (juce::String (c.name) + ".lynx"), error);
+                juce::StringArray paths;
+                if (song.has_value())
+                    for (const auto& clip : song->playlist)
+                        if (clip.kind == ClipKind::audio && clip.channel >= 0 && clip.channel < (int) song->channels.size())
+                            paths.addIfNotAlreadyThere (juce::String::fromUTF8 (song->channels[(std::size_t) clip.channel].samplePath.c_str()));
+                kit.check (juce::String (c.name) + ", opened again: " + (c.two ? "two takes" : "one take") + " on the Playlist", paths.size() == (c.two ? 2 : 1), paths.joinIntoString (", ") + error);
+                for (const auto& p : paths)
+                {
+                    juce::String what;
+                    const auto good = opened (juce::File (p), bytesOf (juce::File (p)).there, what);
+                    kit.check (juce::String (c.name) + ", opened again: " + juce::File (p).getFileName() + " plays what was recorded, no more", good, what);
+                }
+            }
+            // a file as 0.1.35.1 left it: the header claims half a second more than there is
+            if (part == "reopen")
+            {
+                const auto old = keep.getChildFile ("old.wav");
+                keep.findChildFiles (juce::File::findFiles, false, "24 bit - *.wav").getFirst().copyFileTo (old);
+                const auto b = bytesOf (old);
+                {
+                    juce::FileOutputStream out (old);
+                    out.setPosition (4), out.writeInt ((int) ((b.there + second / 2) * 3 + 36));
+                    out.setPosition (40), out.writeInt ((int) ((b.there + second / 2) * 3));
+                }
+                juce::String what;
+                const auto good = opened (old, b.there, what);
+                text << "     (an old file whose header claims " << juce::String (second / 2) << " frames more than it has: " << (good ? "opens with what is there: " : "") << what << ")\n";
+            }
+        }
+        return finish();
+    }
 
     // 1. full at Record: nothing free, one second under the limit (30 s of sound) and one over it
     struct Room { const char* name; std::int64_t leave; bool refuses; };
@@ -448,6 +619,19 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
             if (asked)
                 dialog ("save-failed");
             const auto written = project.loadFileAsString() != before;
+#if ! JUCE_LINUX
+            if (c.then == Then::freed)
+            {
+                text << "     (skipped, " << c.name << ": only on Linux can this check slow the disk down, and space can't be freed in time here)\n";
+                if (asked)
+                    Xm190Kit::closeModals();
+                other.deleteFile();
+                ui.saveForCheck (false);
+                ui.finishPendingSave();
+                Xm190Kit::settle (200);
+                continue;
+            }
+#endif
             const auto good = c.then == Then::fails ? asked && ! written && star() : ! asked && written && ! star();
             kit.check (juce::String ("save, ") + c.name + ": " + (c.then == Then::fails ? "it says that it failed, the old file is whole, the star stays" : "it is saved, the star goes out"),
                        good && starBefore, juce::String (asked ? "a message" : "no message") + (written ? ", written after " + juce::String (wrote / 1000.0, 1) + " s" : juce::String (", not written"))
