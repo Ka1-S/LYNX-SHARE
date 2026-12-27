@@ -27,6 +27,11 @@ inline const BuiltInFile builtInProfiles[] = {
 #  - the buttons and knobs are on the device's port 1, the keys and the sustain pedal on port 0. The document does
 #    not give the ports' names: the patterns below are the usual names of a second port.
 #
+#  - the answer to the Device Enquiry: F0 7E <channel> 06 02 47 4E ...
+#
+# The pads have two uses, "Steps" and "Clips"; Shift + Play changes over (LYNX SHARE's own choice, nothing is printed there).
+# A pad of a waiting clip blinks (channel 15 = "Blinking 1/4"); the document ties the rate to "an external clock".
+#
 # Use this type on the second port only. On the first port the keys send the same note numbers as the pads.
 # (The original APC Key 25 has another LED scheme and no public protocol document was found: not covered.)
 
@@ -38,6 +43,9 @@ match = MIDIIN2 (APC Key 25 mk2*, *APC Key 25 mk2*Control*
 strips = 8
 # what the knobs turn: Scene Launch 1-3 choose
 layers = Volume, Pan, Device
+# what the pads do
+pads = Steps, Clips
+identity = 47 4E
 
 [init]
 send = F0 47 7F 4E 60 00 04 00 01 00 00 F7
@@ -47,7 +55,33 @@ cc 48-55 ch 1 = mixer.volume mode=twos step=0.01 layer=Volume
 cc 48-55 ch 1 = mixer.pan mode=twos step=0.01 layer=Pan
 cc 48-55 ch 1 = plugin.param mode=twos step=0.01 layer=Device
 
-# pad matrix: the two top rows are the selected channel's 16 steps, the three rows below play notes
+# Shift held (these lines come first: the first line that fits is taken)
+note 98 ch 1 = shift
+note 91 ch 1 = pads.next shift=on             # Play: Steps / Clips
+note 93 ch 1 = session.record shift=on        # Record
+note 81 ch 1 = transport.stop shift=on        # Stop All Clips
+note 64 ch 1 = clip.up shift=on pads=Clips    # Track buttons 1-4: move the clip bank
+note 65 ch 1 = clip.down shift=on pads=Clips
+note 66 ch 1 = clip.left shift=on pads=Clips
+note 67 ch 1 = clip.right shift=on pads=Clips
+note 68-71 ch 1 = ignore shift=on pads=Clips
+note 82 ch 1 = layer Volume shift=on          # Scene Launch 1-5: the knobs and the mixer bank, as without Shift in Steps
+note 83 ch 1 = layer Pan shift=on
+note 84 ch 1 = layer Device shift=on
+note 85 ch 1 = mixer.bank.left shift=on
+note 86 ch 1 = mixer.bank.right shift=on
+
+# pad matrix, Clips: 8 tracks by 5 scenes, the first scene on top
+note 32-39 ch 1 = clip.launch 1 scene=1 pads=Clips
+note 24-31 ch 1 = clip.launch 1 scene=2 pads=Clips
+note 16-23 ch 1 = clip.launch 1 scene=3 pads=Clips
+note 8-15 ch 1 = clip.launch 1 scene=4 pads=Clips
+note 0-7 ch 1 = clip.launch 1 scene=5 pads=Clips
+note 82-86 ch 1 = scene.launch 1 pads=Clips
+note 64-71 ch 1 = clip.stop 1 pads=Clips
+note 81 ch 1 = clip.stop.all pads=Clips
+
+# pad matrix, Steps: the two top rows are the selected channel's 16 steps, the three rows below play notes
 note 32-39 ch 1 = pad.step 1
 note 24-31 ch 1 = pad.step 9
 note 0-23 ch 1 = pad.note key=36
@@ -61,15 +95,24 @@ note 86 ch 1 = mixer.bank.right       # Scene Launch 5
 note 81 ch 1 = transport.stop         # Stop All Clips
 note 91 ch 1 = transport.play
 note 93 ch 1 = transport.record
-note 98 ch 1 = ignore                 # Shift
 
 [feedback]
-pad.step 1 = note 32-39 ch 7 on=5 off=0
-pad.step 9 = note 24-31 ch 7 on=5 off=0
-mixer.select = note 64-71 ch 1 on=1 off=0
-layer Volume = note 82 ch 1 on=1 off=0
-layer Pan = note 83 ch 1 on=1 off=0
-layer Device = note 84 ch 1 on=1 off=0
+pad.step 1 = note 32-39 ch 7 on=5 off=0 pads=Steps
+pad.step 9 = note 24-31 ch 7 on=5 off=0 pads=Steps
+mixer.select = note 64-71 ch 1 on=1 off=0 pads=Steps
+layer Volume = note 82 ch 1 on=1 off=0 pads=Steps
+layer Pan = note 83 ch 1 on=1 off=0 pads=Steps
+layer Device = note 84 ch 1 on=1 off=0 pads=Steps
+transport.play = note 91 ch 1 on=1 off=0
+transport.record = note 93 ch 1 on=1 off=0
+# clips: yellow (13), playing green (21), waiting blinks green, recording red (5)
+clip.state 1 = note 32-39 ch 7 scene=1 pads=Clips filled=13 waiting=21@15 playing=21 recording=5
+clip.state 1 = note 24-31 ch 7 scene=2 pads=Clips filled=13 waiting=21@15 playing=21 recording=5
+clip.state 1 = note 16-23 ch 7 scene=3 pads=Clips filled=13 waiting=21@15 playing=21 recording=5
+clip.state 1 = note 8-15 ch 7 scene=4 pads=Clips filled=13 waiting=21@15 playing=21 recording=5
+clip.state 1 = note 0-7 ch 7 scene=5 pads=Clips filled=13 waiting=21@15 playing=21 recording=5
+clip.stop 1 = note 64-71 ch 1 on=1 off=0 pads=Clips
+scene.launch 1 = note 82-86 ch 1 on=1 off=0 pads=Clips
 )lynxctl" },
     { "mackie-control", R"lynxctl(# Mackie Control Universal (MCU): the motor-fader protocol most control surfaces speak, with 8 strips, V-Pots with
 # LED rings, a 2 x 56 character display and a transport section. docs/CONTROLLERS.md explains the format.
@@ -200,6 +243,29 @@ source = KeyLab Essential mk3 User Manual (Arturia), chapters on the DAW mode an
 match = *KL Essential*MCU*, *KeyLab Essential*MCU*
 group = keylab-essential
 )lynxctl" },
+    { "arturia-minilab-3", R"lynxctl(# Arturia MiniLab 3 through its Mackie Control port. docs/CONTROLLERS.md explains the format.
+#
+# Source (maker document only): "MiniLab 3 User Manual" (Arturia), chapter on the MIDI ports: the port "MiniLab 3 MCU" lets
+# the keyboard act as a universal Mackie Control surface. (Sound On Sound's review names the same mode, since firmware 1.1.)
+# The manual does not list which control sends which Mackie message; this profile is the plain Mackie Control map
+# (resources/controllers/mackie-control.lynxctl).
+#
+# The manual says to leave that port off for a program that supports the keyboard by its own script: LYNX SHARE has none, so
+# here it is the port to turn on. The port "MiniLab 3 MIDI" (keys, pads, wheels) stays a generic controller.
+#
+# identity: Arturia's MIDI manufacturer number (00 20 6B). Whether this port answers the question is not documented:
+# without the answer LYNX SHARE only listens and sends no light and no text.
+
+[device]
+extends = mackie-control
+name = Arturia MiniLab 3 (Mackie Control port)
+maker = Arturia
+source = MiniLab 3 User Manual (Arturia), chapter on the MIDI ports
+match = *MiniLab*3*MCU*
+group = minilab-3
+identity = 00 20 6B
+answer = needed
+)lynxctl" },
     { "korg-nanokontrol2", R"lynxctl(# Korg nanoKONTROL2 in one of its Mackie Control modes. docs/CONTROLLERS.md explains the format.
 #
 # Sources (maker documents only): "nanoKONTROL2 Owner's Manual" and "nanoKONTROL2 MIDI Implementation" (Korg),
@@ -246,8 +312,13 @@ write = F0 00 00 66 15 12 {pos} {text} F7
 #    LEDs: the button's CC on channel 16.
 #  - display: F0 00 20 29 02 0F 04 <row> <text> F7, 16 characters per row.
 #
-# Read from the guide's figures by position, not from printed names (check on a device): which of CC 102 / 103 is
-# Track left, the button numbers 74-77 and 115-118, and the value of <row> for the two display rows (0 and 1 here).
+#  - a waiting clip flashes (channel 2), a playing one pulses (channel 3); 13h green, 2Dh blue, 05h red are the guide's
+#    own examples. The answer to the Device Inquiry: F0 7E 00 06 02 00 20 29 <type> ...
+#
+# The pads have two uses, "Steps" and "Clips"; the Device Lock button (CC 52, lit in Clips) changes over.
+#
+# Read from the guide's figures by position, not from printed names (check on a device): which of CC 51 / 52 is
+# Device Lock, which of CC 102 / 103 is Track left, the button numbers 74-77 and 115-118, and the value of <row> for the two display rows (0 and 1 here).
 #
 # Use this type on the keyboard's second port (the guide's "DAW In/Out", "second interface on Windows"); the first
 # port carries the keys, wheels and the Drum pads and stays a generic controller. The Launchkey 88 has another
@@ -261,6 +332,9 @@ match = *Launchkey MK3*DAW*, MIDIIN2 (*Launchkey MK3*
 strips = 8
 # the keyboard's own pot modes (Shift + pad): it reports the one chosen and starts in Pan
 layers = Pan, Volume, Device
+# what the Session pads do
+pads = Steps, Clips
+identity = 00 20 29
 
 [init]
 send = 9F 0C 7F
@@ -281,6 +355,17 @@ cc 53-60 ch 16 = mixer.volume
 cc 61 ch 16 = master.volume
 cc 37-44 ch 16 = mixer.select
 
+# Clips: 8 tracks by 2 scenes
+cc 52 ch 16 = pads.next                       # Device Lock: Steps / Clips
+note 96-103 ch 1 = clip.launch 1 scene=1 pads=Clips
+note 112-119 ch 1 = clip.launch 1 scene=2 pads=Clips
+cc 104 ch 1 = scene.launch 1 pads=Clips       # > (scene launch): the upper row
+cc 105 ch 1 = clip.stop.all pads=Clips        # Stop / Solo / Mute
+cc 106 ch 16 = clip.up pads=Clips             # Scene up
+cc 107 ch 16 = clip.down pads=Clips           # Scene down
+cc 102 ch 16 = clip.bank.left pads=Clips      # Track left
+cc 103 ch 16 = clip.bank.right pads=Clips     # Track right
+
 # buttons
 cc 102 ch 16 = mixer.bank.left        # Track left
 cc 103 ch 16 = mixer.bank.right       # Track right
@@ -295,7 +380,7 @@ cc 118 ch 16 = transport.loop
 cc 104 ch 1 = pattern.next            # > (scene launch)
 cc 105 ch 1 = pattern.previous        # Stop / Solo / Mute
 
-# Session pads: the selected channel's 16 steps
+# Session pads, Steps: the selected channel's 16 steps
 note 96-103 ch 1 = pad.step 1
 note 112-119 ch 1 = pad.step 9
 
@@ -304,8 +389,11 @@ cc 0-127 ch 16 = ignore
 cc 108 ch 1 = ignore
 
 [feedback]
-pad.step 1 = note 96-103 ch 1 on=5 off=0
-pad.step 9 = note 112-119 ch 1 on=5 off=0
+pad.step 1 = note 96-103 ch 1 on=5 off=0 pads=Steps
+pad.step 9 = note 112-119 ch 1 on=5 off=0 pads=Steps
+clip.state 1 = note 96-103 ch 1 scene=1 pads=Clips filled=45 waiting=19@2 playing=19@3 recording=5@3
+clip.state 1 = note 112-119 ch 1 scene=2 pads=Clips filled=45 waiting=19@2 playing=19@3 recording=5@3
+pads Clips = cc 52 ch 16
 mixer.select = cc 37-44 ch 16
 
 [display]

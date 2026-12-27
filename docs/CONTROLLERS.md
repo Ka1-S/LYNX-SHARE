@@ -20,6 +20,14 @@ device, so you can write a profile for your own controller.
 - **A file with a mistake is left out.** Every mistake is reported with its line number, for example
   `line 12: unknown action 'mixer.volum'`.
 - **What a profile does not name plays as before:** keys, pads, wheels and pedals go to the selected channels.
+- **MIDI Machine Control (MMC)** works from every device, with a profile or without: play, stop, record, rewind, forward,
+  pause and locate. Many keyboards can send it from their transport buttons (often a setting named "MMC"). LYNX follows
+  messages for device 127 (all) and 0; the switch is Settings › MIDI › *Play, stop and record from MMC buttons*. LYNX sends
+  no MMC and no answer to it. When a keyboard sends MMC and a mapped note or controller for one press, the press counts once.
+- **Lights and text go only to the device they are meant for.** LYNX sends to a port only when its name fits a profile or
+  you chose the profile, and asks it who it is. When the answer is another device's, LYNX sends it nothing more; a profile
+  can also ask to wait for the right answer first (`answer = needed`). A device
+  that is pulled out while playing never holds LYNX up, and the notes it held are released.
 
 The built-in profiles are the files in `resources/controllers/`. They are compiled into the program by
 `tools/make_controllers.py` (run it after changing a file; a test compares the two).
@@ -27,15 +35,16 @@ The built-in profiles are the files in `resources/controllers/`. They are compil
 ## Built-in profiles
 
 Every map comes from the maker's own public document, named at the top of each file. None was tried on a
-device yet: each file lists what the document does not say and has to be checked on hardware.
+real device yet: each file lists what the document does not say and has to be checked on hardware.
 
 | Controller type | Detected on a port named | What it covers | Source |
 |---|---|---|---|
 | Mackie Control Universal | `Mackie Control*`, `MCU Pro*`, `*Mackie Control Universal*` (not `*XT*`, `*Extender*`) | 8 motor faders with touch + Master fader; V-Pots with rings in three layers (Pan / Plug-in / Track = Channel Rack volumes); REC, SOLO, MUTE, SELECT with lights; bank and channel left / right; cursor keys (pages, channels); transport, cycle, click, undo, jog; LCD (names and values) | Logic Control / Mackie Control protocol appendix of the Logic user manual (Emagic / Mackie) |
 | Mackie Control Extender (XT) | the same with `XT` or `Extender` | The same strips; takes the next 8 strips after the main unit and moves with its bank | the same |
-| Novation Launchkey MK3 (DAW mode) | `*Launchkey MK3*DAW*`, `MIDIIN2 (*Launchkey MK3*` | 8 pots (Pan / Volume / Device, following the keyboard's own pot mode), 9 faders and fader buttons (49 / 61 / 88), transport, track and scene buttons, 16 pads as steps with lights, the 2 x 16 display | Launchkey MK3 Programmer's Reference Guide (Novation) |
-| Akai APC Key 25 mk2 | the device's second port (`MIDIIN2 (APC Key 25 mk2*`, `APC Key 25 mk2 Control*`) | 8 relative knobs (Volume / Pan / Device by the Scene Launch buttons), top two pad rows as 16 steps with lights, lower rows as notes, track buttons select, bank left / right, play, stop, record | APC Key 25 mk2 Communication Protocol v1.1 (Akai Professional) |
+| Novation Launchkey MK3 (DAW mode) | `*Launchkey MK3*DAW*`, `MIDIIN2 (*Launchkey MK3*` | 8 pots (Pan / Volume / Device, following the keyboard's own pot mode), 9 faders and fader buttons (49 / 61 / 88), transport, track and scene buttons, 16 pads with lights: steps, or 8 x 2 clips with scene launch and stop (*Device Lock* changes over), the 2 x 16 display | Launchkey MK3 Programmer's Reference Guide (Novation) |
+| Akai APC Key 25 mk2 | the device's second port (`MIDIIN2 (APC Key 25 mk2*`, `APC Key 25 mk2 Control*`) | 8 relative knobs (Volume / Pan / Device by the Scene Launch buttons), top two pad rows as 16 steps with lights, lower rows as notes, track buttons select, bank left / right, play, stop, record. *Shift + Play* changes the pads to 8 x 5 clips with lights: Scene Launch plays scenes, the track buttons and *Stop All Clips* stop, *Shift* + track buttons 1-4 move the bank, *Shift + Record* is Session Record | APC Key 25 mk2 Communication Protocol v1.1 (Akai Professional) |
 | Arturia KeyLab Essential mk3 (Mackie Control port) | `*KL Essential*MCU*`, `*KeyLab Essential*MCU*` | The Mackie Control map on the keyboard's MCU/HUI port (set the keyboard's DAW mode to Mackie Control) | KeyLab Essential mk3 user manual (Arturia) |
+| Arturia MiniLab 3 (Mackie Control port) | `*MiniLab*3*MCU*` | The Mackie Control map on the keyboard's own port for it. Lights and text only if the port answers as an Arturia device | MiniLab 3 user manual (Arturia) |
 | Korg nanoKONTROL2 (Mackie Control mode) | never: choose it by hand | The Mackie Control map. Start the device in one of its Mackie Control DAW modes (hold a button while plugging in, see its manual) | nanoKONTROL2 Owner's Manual and Parameter Guide (Korg) |
 
 Not covered, because the maker publishes no MIDI map for them: Akai MPK mini mk3 and the first APC Key 25 (use
@@ -50,7 +59,8 @@ HUI is not built.
 | Mixer | a bank of strips (8 per device): volume, pan, mute, solo, record arm, select; bank left / right; one strip left / right; Master volume |
 | Channel Rack | a bank of channels: volume, pan, mute, select; previous / next channel; the selected channel's volume and pan |
 | Plugin | the parameters of the selected channel's instrument, in pages of one knob per strip; page left / right |
-| Pads | notes into the selected channels; the selected channel's steps in the current pattern |
+| Pads | notes into the selected channels; the selected channel's steps in the current pattern; clips |
+| Clips | a bank of the clip grid (tracks by scenes): play or record a clip, play a scene, stop a track or all, Session Record, move the bank |
 | Feedback | lights for every switch above, motor faders, encoder rings, text displays (SysEx) |
 
 Knobs and sliders without motors use **soft takeover**: a control moves its parameter only after it reaches the
@@ -73,6 +83,8 @@ exclude = *XT*                     # a port that matches one of these is not thi
 strips = 8                         # strips per device (default 8)
 group = mygroup                    # devices of one group share one bank; each takes the next strips
 layers = pan, plugin               # optional: the layers of the device; the first one is active at start
+pads = Steps, Clips                # optional: what the pads can do; the first one is active at start
+identity = 47 4E                   # optional: how the device answers when it is asked who it is
 extends = mackie-control           # optional: start from another profile's maps
 
 [init]                             # messages sent when the device opens
@@ -90,12 +102,14 @@ note 94 ch 1 = transport.play
 cc 70 = channel.volume selected    # no "ch": any MIDI channel
 note 36-51 ch 10 = pad.step        # 16 pads as steps 1-16
 cc 9 ch 16 value 2 = layer plugin  # only when the data value is 2
+note 0-7 ch 1 = clip.launch 1 scene=1 pads=Clips # tracks 1-8 of the bank's first scene
 
 [feedback]                         # <state> [strip] = <message> [options]
 mixer.mute = note 16-23 ch 1       # lights: on = 127, off = 0 unless set
 pad.step = note 36-51 ch 10 on=5 off=0
 mixer.volume = bend ch 1-8         # motor faders
 mixer.pan = cc 48-55 ch 1 ring=pan layer=pan
+clip.state 1 = note 0-7 ch 1 scene=1 pads=Clips filled=13 waiting=21@15 playing=21 recording=5
 
 [display]
 write = F0 00 00 66 14 12 {pos} {text} F7
@@ -117,7 +131,10 @@ row 2 = mixer.pan layer=pan
 | `strips` | Strips per device, 1 to 64. Default 8. |
 | `group` | Devices of the same group share the mixer bank, the page and the layer. Each device takes the next `strips` strips, in the order of the Input devices list. Used for a control surface and its extenders. |
 | `layers` | Layer names, separated by commas. Must come before the lines that use them. |
-| `extends` | The id (file name without `.lynxctl`) of a profile to start from. Lines after it add to that profile. `name`, `maker`, `match` and `exclude` are not inherited. |
+| `pads` | What the pads can do, separated by commas (names of your choice). Must come before the lines that use them. |
+| `identity` | The bytes that follow `F0 7E <id> 06 02` when the device answers a Universal Device Inquiry (the maker's MIDI document has them; the first bytes are enough). LYNX asks when the device opens. After another answer it sends no more lights and no text. |
+| `answer = needed` | With `identity`: nothing but the question is sent before the right answer came. |
+| `extends` | The id (file name without `.lynxctl`) of a profile to start from. Lines after it add to that profile. `name`, `maker`, `match`, `exclude`, `identity` and `answer` are not inherited. |
 
 ### Messages
 
@@ -157,6 +174,12 @@ first element's.
 | `plugin.page.left`, `plugin.page.right` | The previous / next page of parameters. |
 | `pad.note` | Plays a note on the selected channels: `key=` is the first element's note. |
 | `pad.step` | Toggles a step of the selected channel in the current pattern. |
+| `clip.launch N scene=S` | The clip of track N in row S of the bank, as a click on its button: plays it, records into an empty slot of an armed track, stops the track on any other empty slot. |
+| `scene.launch N`, `clip.stop N`, `clip.stop.all` | Plays the bank's row N; stops track N; stops all clips. |
+| `session.record` | The Session Record button. |
+| `clip.left`, `clip.right`, `clip.up`, `clip.down` | Move the clip bank by one track or scene; `clip.bank.left` ... `clip.bank.down` by the whole bank. |
+| `pads <name>`, `pads.next` | Changes what the pads do. |
+| `shift` | While it is held, the lines with `shift=on` act. Put them above the lines without. |
 | `layer <name>` | Switches to a layer. |
 | `ignore` | Takes the message and does nothing. For buttons LYNX has no use for: without a line they would play as notes or controllers. Lines are read top to bottom and the first match wins, so a catch-all such as `cc 0-127 ch 16 = ignore` goes last. |
 
@@ -171,6 +194,9 @@ Options:
 | `step=0.01` | Relative controls: the change per tick, as a part of the full range. |
 | `pickup=on` / `off` | Soft takeover for an absolute control. On by default; off by default for `bend` (motor faders). |
 | `layer=<name>` | The line applies only while this layer is active. |
+| `pads=<name>` | The line applies only while the pads do this. |
+| `shift=on` | The line applies only while Shift is held. |
+| `scene=1` | `clip.launch`: the row in the bank, from 1. |
 | `key=36` | `pad.note`: the first element's note number. |
 
 ### `[feedback]` states
@@ -178,7 +204,8 @@ Options:
 `transport.play`, `transport.stop` (lit while stopped), `transport.record`, `transport.loop` (lit in pattern
 mode), `transport.metronome`, `mixer.volume`, `mixer.pan`, `mixer.mute`, `mixer.solo`, `mixer.arm`,
 `mixer.select`, `master.volume`, `channel.volume`, `channel.pan`, `channel.mute`, `channel.select`,
-`plugin.param`, `pad.step`, `layer <name>`.
+`plugin.param`, `pad.step`, `layer <name>`, `pads <name>`, `clip.state` (a slot of the bank, `scene=` as above), `clip.stop`
+(lit while the track plays a clip), `scene.launch` (lit while a clip of that row plays), `session.record`.
 
 Options:
 
@@ -187,6 +214,8 @@ Options:
 | `on=127`, `off=0` | The values sent for a lit and a dark light (a colour index on devices with colour pads). |
 | `ring=dot`, `pan`, `wrap`, `spread` | A Mackie-style encoder ring: one LED, from the centre, filled from the left, spread. |
 | `layer=<name>` | Sent only while this layer is active. |
+| `pads=<name>` | Sent only while the pads do this. A light no other line uses then goes out. |
+| `empty=`, `filled=`, `waiting=`, `playing=`, `recording=` | `clip.state`: the value for each state, or `value@channel` on devices whose lights blink on another MIDI channel. Without them `on` for a slot with a clip, else `off`. |
 
 A position is sent as 0 to 127, or for `bend` as 14 bits with 10 bits of resolution. LYNX sends only what
 changed. A strip with nothing behind it (past the last insert) is dark and shows no text.
@@ -210,14 +239,15 @@ Text is sent as plain ASCII: accented Latin letters lose their accent, other cha
 
 - `src/core/ControllerProfile.h`: the file's model, the parser, the library and detection by port name.
 - `src/core/ControllerSession.h`: `Surface` (LYNX as a controller sees it), `Session` (one device running one
-  profile), `Hub` (all devices; groups), `Claims` (the quick test on the MIDI thread).
+  profile), `Hub` (all devices; groups), `Claims` (the quick test on the MIDI thread), Machine Control and its `PressGuard`.
 - `src/engine/ControllerIo.h`: the device side. It takes a profile's messages out of the normal MIDI path, queues
-  them to the message thread and owns the output ports.
+  them to the message thread and owns the output ports. `src/core/ControllerOutbox.h` sends on a thread per port.
 - `src/ui/ControllerBridge.h`: the app's `Surface`. Values go through the same path as MIDI links; buttons run the
   main window's actions.
 - Tests: `tests/Controller190awTests.inc` feeds device bytes into the layer and checks the calls on a fake
   `Surface` and the bytes sent back.
   `tests/ControllerProfiles190awTests.inc` does the same with each built-in profile and checks detection by
-  port name.
+  port name. `tests/ControllerClips193aTests.inc`: clips, the device's answer, Machine Control, a device that hangs.
+  `src/Round193aCtrlCheck.inc` (self-test) runs the same in the real window, with outputs that block and disappear.
 
 The next phases of the plan (the local control API of issue #75, FL-style device scripts) use the same `Surface`.

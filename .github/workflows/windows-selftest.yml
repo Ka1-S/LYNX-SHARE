@@ -317,7 +317,8 @@ jobs:
             $env:LYNX_NEEDS_FFMPEG = '1'
           }
           $p = Start-Process bin\LYNX.exe -ArgumentList "--${check}test", "$PWD\focused.txt", "$PWD\shots\$check" -Wait -PassThru
-          Get-Content focused.txt
+          # (some checks make a folder of that name with their report and pictures in it: round 193a)
+          Get-ChildItem focused.txt -Recurse -File -Include *.txt | Get-Content
           if ($p.ExitCode -ne 0) { throw "--${check}test failed (exit $($p.ExitCode))" }
 
       - uses: actions/upload-artifact@v7

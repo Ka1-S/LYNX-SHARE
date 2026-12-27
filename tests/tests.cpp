@@ -18155,6 +18155,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Similar190asTests.inc"
 #include "Controller190awTests.inc"
 #include "ControllerProfiles190awTests.inc"
+#include "ControllerClips193aTests.inc"
 #include "Bugs190axInsert6Tests.inc"
 #include "Snap190axTests.inc"
 #include "PluginState190azTests.inc"

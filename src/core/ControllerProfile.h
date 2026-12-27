@@ -27,6 +27,8 @@ enum class Command : std::uint8_t
     undo,
     previousPattern,
     nextPattern,
+    stopAllClips,    // (round 193a: the clip grid)
+    sessionRecord,
     count
 };
 
@@ -62,7 +64,15 @@ enum class Action : std::uint8_t
     pluginPageLeft, pluginPageRight,
     padNote,                         // plays `key` (+ the range index) on the selected channels
     padStep,                         // toggles a step of the selected channel
-    layer                            // arg = layer index
+    layer,                           // arg = layer index
+    // round 193a (issues #497, #380): the clip grid, a bank of `strips` tracks by the profile's scene rows
+    clipLaunch,                      // strip = track, Binding::scene = row; the release goes to the clip that was pressed
+    clipStop,                        // strip = track
+    sceneLaunch,                     // strip = the row
+    clipLeft, clipRight, clipUp, clipDown,                 // by one
+    clipBankLeft, clipBankRight, clipBankUp, clipBankDown, // by the bank
+    pads, padsNext,                  // what the pads do: arg = index into Profile::pads
+    shift                            // held: the lines with shift=on act
 };
 
 // Which value a feedback line sends.
@@ -73,8 +83,12 @@ enum class Feedback : std::uint8_t
     channelVolume, channelPan, channelMute, channelSelect,
     pluginParam,
     padStep,
-    layer    // arg = layer index
+    layer,   // arg = layer index
+    clipState, clipStop, sceneLaunch, pads // (round 193a)
 };
+
+// What a clip slot shows on a pad (round 193a).
+enum class ClipState : std::uint8_t { empty, filled, waiting, playing, recording, count };
 
 // How a continuous value is sent.
 enum class Encoding : std::uint8_t
@@ -115,6 +129,9 @@ struct Binding
     bool pickup = true;    // absolute controls: soft takeover
     float step = 0.01f;    // relative controls: the change per tick
     int key = 60;          // padNote: the first element's key
+    int pads = -1;         // only while the pads do this (−1 = always)
+    bool shift = false;    // only while Shift is held
+    int scene = 0;         // clipLaunch: the row in the bank
     int line = 0;
 };
 
@@ -127,6 +144,11 @@ struct FeedbackLine
     MessageRange message;
     int on = 127, off = 0;
     Encoding encoding = Encoding::plain;
+    int pads = -1;
+    int scene = 0;
+    // clipState: the value per state, and the MIDI channel it goes to (−1 = the line's: pads blink on another channel)
+    struct Colour { int value = -1, channel = -1; }; // (value −1: on / off)
+    Colour colours[(int) ClipState::count];
     int line = 0;
 };
 
@@ -170,6 +192,12 @@ struct Profile
     std::string group;    // devices of one group share the mixer bank; each takes the next `strips` strips
     int strips = 8;
     std::vector<std::string> layers; // names; the first is active at start
+    std::vector<std::string> pads;   // what the pads can do; the first at start (round 193a)
+    int sceneRows = 1;               // the scene rows its lines show
+    // The device's own answer to the Universal Device Inquiry (F0 7E <id> 06 02 ...) starts with these bytes. Another
+    // answer: LYNX sends it nothing more. `answerNeeded`: nothing but the question is sent before the right answer.
+    std::vector<std::uint8_t> identity;
+    bool answerNeeded = false;
     std::vector<std::vector<std::uint8_t>> init, exit; // messages sent when the device opens / closes
     std::vector<Binding> bindings;
     std::vector<FeedbackLine> feedback;

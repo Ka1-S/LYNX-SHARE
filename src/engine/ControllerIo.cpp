@@ -1,10 +1,30 @@
 #include "engine/ControllerIo.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 
 namespace lynx
 {
-ControllerIo::ControllerIo() : profiles (controller::Library::builtIn()) {}
+namespace
+{
+constexpr std::uint8_t mmcEvent = 0xFF; // Event::device of a Machine Control command (bytes[0]; bytes[1]: the sending device)
+}
+
+ControllerIo::ControllerIo() : profiles (controller::Library::builtIn())
+{
+    listOutputs = [] {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const auto& d : juce::MidiOutput::getAvailableDevices())
+            out.push_back ({ d.name.toStdString(), d.identifier.toStdString() });
+        return out;
+    };
+    openOutput = [] (const std::string& id) -> Opened {
+        const std::shared_ptr<juce::MidiOutput> device = juce::MidiOutput::openDevice (utf8text::toJuce (id));
+        if (device == nullptr)
+            return {};
+        return { device, [out = device.get()] (const std::uint8_t* bytes, std::size_t size) { out->sendMessageNow (juce::MidiMessage (bytes, (int) size)); } };
+    };
+}
 
 ControllerIo::~ControllerIo() { setSurface (nullptr); }
 
@@ -25,7 +45,7 @@ void ControllerIo::loadProfiles (const juce::File& userFolder)
 
 void ControllerIo::closeSessions()
 {
-    hub.closeAll ([this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); });
+    hub.closeAll ([this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); }, surface);
     {
         const juce::SpinLock::ScopedLockType lock (claimLock);
         claimed.clear();
@@ -42,7 +62,17 @@ void ControllerIo::setSurface (controller::Surface* s)
     if (s == nullptr)
     {
         closeSessions();
+        for (auto& [input, port] : ports)
+            leave (std::move (port));
         ports.clear();
+        // LYNX quits: the lights go out first, but a device that does not take them holds nothing up. What is left then stays
+        // with its thread (closing the device under it could hang here)
+        for (auto& port : leaving)
+            port.outbox->done (std::chrono::milliseconds (300));
+        reapLeaving();
+        for (auto& port : leaving)
+            new std::shared_ptr<void> (port.device);
+        leaving.clear();
         surface = nullptr;
         return;
     }
@@ -80,33 +110,30 @@ void ControllerIo::apply (bool devicesChanged)
         return; // (the main window is not there yet: setSurface applies)
 
     // the output ports first, so a new session's opening messages reach its device
-    for (auto it = ports.begin(); it != ports.end();)
-        it = std::any_of (wanted.begin(), wanted.end(), [&] (const controller::Hub::Device& d) { return d.input == it->first; }) ? std::next (it)
-                                                                                                                               : ports.erase (it);
     if (wantOutputs && ! wanted.empty())
     {
-        const auto available = juce::MidiOutput::getAvailableDevices();
+        const auto available = listOutputs();
         std::vector<std::string> names;
-        for (const auto& d : available)
-            names.push_back (d.name.toStdString());
+        for (const auto& [name, id] : available)
+            names.push_back (name);
         for (const auto& d : wanted)
         {
             auto& port = ports[d.input];
             const auto name = controller::pairedOutput (d.input, names);
-            const auto listed = std::any_of (available.begin(), available.end(), [&port] (const juce::MidiDeviceInfo& info) {
-                return info.identifier.toStdString() == port.id;
-            });
+            const auto listed = std::any_of (available.begin(), available.end(), [&port] (const auto& info) { return info.second == port.id; });
             if (port.device != nullptr && port.name == name && listed)
                 continue;
-            port.device.reset();
-            port.id.clear();
+            leave (std::exchange (port, {}));
             port.name = name;
             if (! name.empty())
-                for (const auto& info : available)
-                    if (info.name.toStdString() == name)
+                for (const auto& [listedName, id] : available)
+                    if (listedName == name)
                     {
-                        port.device = juce::MidiOutput::openDevice (info.identifier); // (null when another program holds it)
-                        port.id = info.identifier.toStdString();
+                        auto opened = openOutput (id); // (nothing when another program holds it)
+                        port.device = std::move (opened.device);
+                        port.id = id;
+                        if (port.device != nullptr && opened.send)
+                            port.outbox = std::make_unique<controller::Outbox> (std::move (opened.send));
                         break;
                     }
         }
@@ -114,12 +141,22 @@ void ControllerIo::apply (bool devicesChanged)
 
     hub.configure (wanted, *surface, [this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); });
 
+    // the ports of devices that went or were turned off, after their sessions' last messages
+    for (auto it = ports.begin(); it != ports.end();)
+        if (std::any_of (wanted.begin(), wanted.end(), [&] (const controller::Hub::Device& d) { return d.input == it->first; }))
+            ++it;
+        else
+        {
+            leave (std::move (it->second));
+            it = ports.erase (it);
+        }
+
     if (! devicesChanged)
         return; // (only an output port was missing and was looked for again)
     std::vector<Claimed> next;
     for (const auto& d : wanted)
         if (const auto* session = hub.session (d.input))
-            next.push_back ({ d.input, controller::Claims (session->profile()) });
+            next.push_back ({ d.input, controller::Claims (session->profile()), ! session->profile().identity.empty() });
     {
         const juce::SpinLock::ScopedLockType lock (claimLock);
         claimed.swap (next);
@@ -150,32 +187,80 @@ void ControllerIo::send (const std::string& input, const std::uint8_t* bytes, st
         return;
     }
     const auto it = ports.find (input);
-    if (it != ports.end() && it->second.device != nullptr && size > 0)
-        it->second.device->sendMessageNow (juce::MidiMessage (bytes, (int) size));
+    if (it != ports.end() && it->second.outbox != nullptr && size > 0)
+        it->second.outbox->post (bytes, size);
+}
+
+void ControllerIo::leave (Port&& port)
+{
+    if (port.outbox == nullptr)
+        return;
+    port.outbox->close();
+    leaving.push_back (std::move (port));
+}
+
+void ControllerIo::reapLeaving()
+{
+    std::erase_if (leaving, [] (Port& port) { return port.outbox->done(); });
 }
 
 bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, int size, const std::array<std::atomic<std::uint64_t>, 2>& linkedCcs) noexcept
 {
-    if (! anyClaimed.load (std::memory_order_relaxed) || bytes == nullptr || size < 2 || size > 3)
+    if (bytes == nullptr || size < 2)
+        return false;
+    if (bytes[0] == 0xF0)
+    {
+        controller::MmcCommand commands[controller::maxMmcCommands];
+        if (const auto n = machineControl.load (std::memory_order_relaxed) ? controller::mmcCommands (bytes, (std::size_t) size, commands) : 0; n > 0)
+        {
+            std::uint8_t sender = 0; // (tells two devices apart, no more)
+            for (const auto c : device)
+                sender = (std::uint8_t) (sender * 31 + (std::uint8_t) c);
+            const juce::SpinLock::ScopedLockType lock (claimLock); // (each device has a thread of its own: one writes at a time)
+            for (int i = 0; i < n; ++i)
+            {
+                Event e;
+                e.device = mmcEvent;
+                e.size = 1;
+                e.bytes[0] = commands[i].code;
+                e.bytes[1] = sender;
+                e.seconds = commands[i].seconds;
+                queue.push (e);
+            }
+            return true;
+        }
+        Answer a;
+        if (! anyClaimed.load (std::memory_order_relaxed) || size < 7 || size > (int) sizeof (a.bytes) || bytes[1] != 0x7E || bytes[3] != 0x06 || bytes[4] != 0x02)
+            return false;
+        const juce::SpinLock::ScopedLockType lock (claimLock);
+        const auto it = std::find_if (claimed.begin(), claimed.end(), [&] (const Claimed& c) { return c.input == device && c.asked; });
+        if (it == claimed.end())
+            return false;
+        a.generation = generation;
+        a.device = (std::uint8_t) (it - claimed.begin());
+        a.size = (std::uint8_t) size;
+        std::copy (bytes, bytes + size, a.bytes);
+        answers.push (a);
+        return true;
+    }
+    if (! anyClaimed.load (std::memory_order_relaxed) || size > 3)
         return false;
     Event e;
-    {
-        const juce::SpinLock::ScopedLockType lock (claimLock);
-        auto index = -1;
-        for (std::size_t i = 0; i < claimed.size(); ++i)
-            if (claimed[i].input == device)
-            {
-                // (a controller linked by hand keeps its link and plays as before)
-                if (claimed[i].claims.takes (bytes, (std::size_t) size, linkedCcs[0].load (std::memory_order_relaxed),
-                                             linkedCcs[1].load (std::memory_order_relaxed)))
-                    index = (int) i;
-                break;
-            }
-        if (index < 0)
-            return false;
-        e.generation = generation;
-        e.device = (std::uint8_t) index;
-    }
+    const juce::SpinLock::ScopedLockType lock (claimLock);
+    auto index = -1;
+    for (std::size_t i = 0; i < claimed.size(); ++i)
+        if (claimed[i].input == device)
+        {
+            // (a controller linked by hand keeps its link and plays as before)
+            if (claimed[i].claims.takes (bytes, (std::size_t) size, linkedCcs[0].load (std::memory_order_relaxed),
+                                         linkedCcs[1].load (std::memory_order_relaxed)))
+                index = (int) i;
+            break;
+        }
+    if (index < 0)
+        return false;
+    e.generation = generation;
+    e.device = (std::uint8_t) index;
     e.size = (std::uint8_t) size;
     for (int i = 0; i < size; ++i)
         e.bytes[i] = bytes[i];
@@ -183,17 +268,35 @@ bool ControllerIo::take (const std::string& device, const std::uint8_t* bytes, i
     return true;
 }
 
+bool ControllerIo::firstPress (controller::Command c, bool wanted)
+{
+    if (pressSource != 0)
+        return wanted; // (Machine Control asked already: runMmc)
+    return presses.acts (c, 0, juce::Time::getMillisecondCounterHiRes(), wanted);
+}
+
 void ControllerIo::pump (bool learning)
 {
     Event e;
+    Answer a;
     if (surface == nullptr)
     {
         while (queue.pop (e)) {}
+        while (answers.pop (a)) {}
         return;
     }
+    if (! leaving.empty())
+        reapLeaving();
     auto began = false;
     while (queue.pop (e))
     {
+        if (e.device == mmcEvent)
+        {
+            pressSource = 1 + e.bytes[1];
+            controller::runMmc ({ e.bytes[0], e.seconds }, *surface, presses, pressSource, juce::Time::getMillisecondCounterHiRes());
+            pressSource = 0;
+            continue;
+        }
         if (e.generation != generation || e.device >= wanted.size())
             continue; // (queued for a device list that is gone)
         if (learning && (e.bytes[0] & 0xF0) == 0xB0)
@@ -207,6 +310,10 @@ void ControllerIo::pump (bool learning)
     }
     if (began)
         surface->endBatch();
+    while (answers.pop (a))
+        if (a.generation == generation && a.device < wanted.size())
+            hub.identityReply (wanted[a.device].input, a.bytes, a.size, *surface,
+                               [this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); });
     if (! wanted.empty())
         hub.refresh (*surface, [this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); });
 }

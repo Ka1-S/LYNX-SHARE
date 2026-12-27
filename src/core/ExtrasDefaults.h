@@ -139,6 +139,7 @@ inline constexpr std::string_view onSince0135[] = {
     // (FL has them only in its main Edit menu); two menu items, no gesture: "FL-exact" turns it off
     "pianoRoll.undoItems",
     "menus.shortcutsClose", // issue #533 (round 191j): shortcuts close an open menu and run (FL keeps them in the menu); FL-exact turns it off
+    "midi.mapModesPattern", // round 193a (issue #497): MIDI Map Mode in the Pattern layout's Options menu, no key of FL's; "FL-exact" turns it off
     "record.captureReady", // round 190zb (F-captureMidi): a dot on Record, visual only; "FL-exact" turns it off
     // round 190zk (round 190zh's owner decision 1): a slot an automation clip switches (new in 0.1.35) crossfades as the
     // slot's own switch always did; "FL-exact" turns it off (FL's step)

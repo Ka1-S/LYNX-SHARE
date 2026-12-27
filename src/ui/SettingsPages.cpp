@@ -2614,7 +2614,17 @@ public:
         bottom.removeFromLeft (8);
         type.setBounds (bottom.removeFromLeft (190));
         bottom.removeFromLeft (12);
-        offsetLabel.setBounds (bottom.removeFromLeft (76));
+        {
+            // (round 193a) as wide as its text where the row has room; else the unit goes on a line of its own, not half its bracket
+            const auto text = tr ("Offset (ms)");
+            offsetLabel.setText (text, juce::dontSendNotification);
+            const auto needed = theme::labelColumnWidth ({ &offsetLabel }, 0, 2000);
+            const auto w = juce::jlimit (76, juce::jmax (76, bottom.getWidth() - (110 + 10 + 48 + 44)), needed);
+            const auto unit = text.lastIndexOfChar ('(');
+            if (needed > w && unit > 0)
+                offsetLabel.setText (text.substring (0, unit).trimEnd() + "\n" + text.substring (unit), juce::dontSendNotification);
+            offsetLabel.setBounds (bottom.removeFromLeft (w));
+        }
         offset.setBounds (bottom.removeFromLeft (110));
         bottom.removeFromLeft (10);
         port->setBounds (bottom.removeFromRight (48).reduced (0, 2)); // (where the input rows have theirs)
@@ -2659,7 +2669,7 @@ public:
                                                                  &pickupNote, &linksLabel, &links, &removeLink, &removeAll, &outputsTitle,
                                                                  &outputsNote, &noOutputs, &syncTitle, &clockLabel, &clockBox, &clockOffsetLabel,
                                                                  &clockOffset, &clockStatusLabel, &clockStatus, &clockNote, &jumpLabel, &jumpBox,
-                                                                 &jumpNote, &gamepadToggle, &gamepadNote })
+                                                                 &jumpNote, &mmcToggle, &mmcNote, &gamepadToggle, &gamepadNote })
             add (*c);
         styleNote (outputsNote, tr ("Give a device a port number and the MIDI Out channels on that port play it: their notes, controllers, "
                                     "program and bank changes and pitch bend. Send master sync drives drum machines, synths and other "
@@ -2721,6 +2731,9 @@ public:
             folder.revealToUser();
         };
         add (profilesFolder);
+        controllerGuide.setTooltip (tr ("Opens the web link in your browser")); // (round 193a, issue #447)
+        controllerGuide.onClick = [] { openWebLink (ui::wikiUrl ("connect-a-controller")); };
+        add (controllerGuide);
         buildRawSection();
 
         styleLabel (velocityLabel, tr ("Velocity"));
@@ -2801,6 +2814,14 @@ public:
             set (p);
         };
         styleNote (pickupNote, tr ("A controller moves a parameter only after reaching its current value, so nothing jumps."));
+        // round 193a (issue #497): MIDI Machine Control (core/ControllerSession.h)
+        styleToggle (mmcToggle, tr ("Play, stop and record from MMC buttons (LYNX)"));
+        mmcToggle.onClick = [this] {
+            auto p = engine.getMidiPrefs();
+            p.machineControl = mmcToggle.getToggleState();
+            set (p);
+        };
+        styleNote (mmcNote, tr ("Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more."));
         // round 184a, S16: a game controller as one more controller (core/GamepadMap.h)
         styleToggle (gamepadToggle, tr ("Use a game controller"));
         gamepadToggle.onClick = [this] {
@@ -2842,6 +2863,7 @@ public:
         perfBox.setTooltip (perfNote.getText());
         jumpBox.setTooltip (jumpNote.getText());
         pickup.setTooltip (pickupNote.getText());
+        mmcToggle.setTooltip (mmcNote.getText());
         gamepadToggle.setTooltip (gamepadNote.getText());
         // round 190qx: one-line tooltips where a control had neither a tooltip nor a note, and Settings' search words
         refresh.setTooltip (tr ("Looks for MIDI devices again and reads your controller profiles again"));
@@ -2910,9 +2932,18 @@ private:
             row->setBounds (r.full (66).translated (0, -4));
         {
             auto buttons = r.full();
-            refresh.setBounds (buttons.removeFromLeft (150));
-            buttons.removeFromLeft (8);
-            profilesFolder.setBounds (buttons.removeFromLeft (210));
+            // (round 193a) each as wide as its text; all three narrower by the same share when the row is full
+            juce::TextButton* const three[] { &refresh, &profilesFolder, &controllerGuide };
+            auto wanted = 0;
+            for (auto* b : three)
+                wanted += b->getBestWidthForHeight (buttons.getHeight());
+            const auto room = buttons.getWidth() - 2 * 8;
+            for (auto* b : three)
+            {
+                const auto best = b->getBestWidthForHeight (buttons.getHeight());
+                b->setBounds (buttons.removeFromLeft (wanted <= room ? best : best * room / wanted));
+                buttons.removeFromLeft (8);
+            }
         }
         if (rawShown) // issue #474: raw MIDI ports (Linux)
         {
@@ -2965,6 +2996,8 @@ private:
         pickup.setBounds (r.full (24));
         pickupNote.setBounds (r.note (pickupNote, 16));
         footPedal.setBounds (r.full (24)); // (FL: right under Pickup, round 187a [UI shots/fl d07c])
+        mmcToggle.setBounds (r.full (24));
+        mmcNote.setBounds (r.note (mmcNote, 32));
         gamepadToggle.setBounds (r.full (24));
         gamepadNote.setBounds (r.note (gamepadNote, 32));
         {
@@ -3003,6 +3036,7 @@ private:
         velocityBox.setSelectedId ((int) p.velocity + 1, juce::dontSendNotification);
         pickup.setToggleState (p.pickup, juce::dontSendNotification);
         footPedal.setToggleState (p.footPedalNoteOff, juce::dontSendNotification);
+        mmcToggle.setToggleState (p.machineControl, juce::dontSendNotification);
         gamepadToggle.setToggleState (p.gamepad, juce::dontSendNotification);
         jumpBox.setSelectedId (p.songMarkerJumpChannel + 1, juce::dontSendNotification);
         perfBox.setSelectedId (p.performanceChannel + 1, juce::dontSendNotification);
@@ -3393,6 +3427,7 @@ private:
     juce::Label inputsNote, noDevices, velocityLabel, velocityNote, perfLabel, perfNote, typeLabel, typeValue, pickupNote, linksLabel, jumpLabel, jumpNote;
     juce::TextButton refresh { tr ("Refresh device list") }, removeLink { tr ("Remove link") }, removeAll { tr ("Remove all") };
     juce::TextButton profilesFolder { tr ("Controller profiles folder") };
+    juce::TextButton controllerGuide { tr ("How to connect a controller") };
     juce::ComboBox velocityBox, perfBox, jumpBox;
     // round 190zb: FL's "Edit mapping curve" button (a small picture of the curve; lit while it is not the straight line)
     struct CurveButton final : public juce::Button
@@ -3422,8 +3457,8 @@ private:
             g.strokePath (p, juce::PathStrokeType (1.4f));
         }
     } velocityCurve { engine };
-    juce::ToggleButton pickup, footPedal, gamepadToggle;
-    juce::Label gamepadNote;
+    juce::ToggleButton pickup, footPedal, mmcToggle, gamepadToggle;
+    juce::Label mmcNote, gamepadNote;
     juce::ListBox links;
 
     // ---- issue #474 (round 190xm): raw MIDI ports on Linux (engine/RawMidiInput.h). When ALSA's sequencer is missing

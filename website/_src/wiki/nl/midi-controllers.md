@@ -1,10 +1,12 @@
 ---
-source: a5e400b4e0
-review: machine-translated, native review due in 0.1.36 (round 190xn)
+source: 79599bb9f6
+review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 ![De MIDI-pagina van de instellingen: ingangsapparaten, uitgangsapparaten met master sync, en externe sync](/assets/img/wiki/settings-midi.webp)
 
 LYNX SHARE neemt noten en controllerbewegingen aan van elk MIDI-ingangsapparaat. De apparaten stel je in op de MIDI-pagina van de instellingen: `Opties › MIDI-instellingen...`, of `F10`. Zonder hardware spelen ook het typetoetsenbord en het aanraaktoetsenbord noten.
+
+Nieuw hiermee? [Een controller aansluiten](/wiki/connect-a-controller/) legt het stap voor stap uit.
 
 ## Een keyboard aansluiten
 
@@ -77,10 +79,13 @@ Een controllerprofiel stelt de transportknoppen, faders, draaiknoppen, pads, lam
 |---|---|
 | `Mackie Control Universal` | Faders naar het volume van de inserts en de Master. V-Pots naar pan, naar de parameters van de plugin van het geselecteerde kanaal of naar de volumes van het Channel Rack. Arm, solo, mute en select per strip, faderbanken, afspelen, stop, opnemen, terugspoelen, vooruitspoelen, Pattern- of Song-modus, metronoom, ongedaan maken en het jogwiel. Het display toont namen en waarden |
 | `Mackie Control Extender (XT)` | Hetzelfde voor 8 strips extra. De units delen één bank, in de volgorde van de lijst `Invoerapparaten` |
-| `Novation Launchkey MK3 (DAW mode)` | Draaiknoppen naar pan, volume of pluginparameters, faders naar volume, faderknoppen selecteren een insert. Knoppen voor bank, afspelen, stop, opnemen, loop, metronoom en ongedaan maken. De Session-pads zijn de 16 steps van het geselecteerde kanaal. Gebruik het op de tweede poort van het keyboard |
-| `Akai APC Key 25 mk2` | Draaiknoppen naar volume, pan of pluginparameters. De twee bovenste padrijen zijn de 16 steps van het geselecteerde kanaal en de drie eronder spelen noten. Trackknoppen selecteren een insert. Stop, afspelen en opnemen. Gebruik het op de tweede poort |
+| `Novation Launchkey MK3 (DAW mode)` | Draaiknoppen naar pan, volume of pluginparameters, faders naar volume, faderknoppen selecteren een insert. Knoppen voor bank, afspelen, stop, opnemen, loop, metronoom en ongedaan maken. De Session-pads zijn de 16 steps van het geselecteerde kanaal, of 8 x 2 clips: de knop Device Lock wisselt ertussen. Gebruik het op de tweede poort van het keyboard |
+| `Akai APC Key 25 mk2` | Draaiknoppen naar volume, pan of pluginparameters. De twee bovenste padrijen zijn de 16 steps van het geselecteerde kanaal en de drie eronder spelen noten. Trackknoppen selecteren een insert. Stop, afspelen en opnemen. Shift + Play zet de pads op 8 x 5 clips. Gebruik het op de tweede poort |
 | `Arturia KeyLab Essential mk3 (Mackie Control port)` | De Mackie Control-indeling, op de MCU/HUI-poort van het keyboard |
+| `Arturia MiniLab 3 (Mackie Control port)` | De Mackie Control-indeling, op de MCU-poort van het keyboard |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | De Mackie Control-indeling. Hij wordt niet herkend: start het apparaat in een Mackie Control-modus en kies dit type met de hand |
+
+MIDI Machine Control (MMC) werkt met elk aangevinkt apparaat: afspelen, stoppen, opnemen, terugspoelen, vooruitspoelen, pauze en naar een positie gaan. LYNX SHARE volgt berichten voor apparaat 127 (alle) en 0. `Afspelen, stoppen en opnemen met MMC-knoppen (LYNX)` op de MIDI-pagina zet het uit.
 
 Draaiknoppen en faders die een positie sturen, gebruiken soft takeover: ze verplaatsen een regelaar pas nadat ze zijn waarde hebben bereikt. Regelaars die je met de hand hebt gekoppeld, behouden hun koppelingen. `Map met controllerprofielen` opent de map voor je eigen profielen (`*.lynxctl`), en `Lijst vernieuwen` leest ze opnieuw in.
 
@@ -108,6 +113,8 @@ In de [Clipstart-lay-out](/wiki/layouts/) kunnen clips, scenes en knoppen worden
 3. Beweeg een regelaar of druk op een toets van je MIDI-apparaat, of druk in Key Map Mode op een computertoets. Het element toont zijn toewijzing, bijvoorbeeld `1/19` (kanaal en controller).
 4. De koppelingen staan in een lijst in plaats van de Browser: Channel, Note/Control of Key, Path, Name, Min en Max. Sleep Min of Max, of dubbelklik om een waarde te typen. Klik met rechts op een rij voor `Bereik omkeren` en `Delete`.
 5. Druk nogmaals op dezelfde toets om de modus te beëindigen.
+
+In de Pattern-indeling staat MIDI Map Mode in het menu `Opties`. Key Map Mode staat daar ook nadat je het hebt aangezet in `Opties › LYNX-extra's...`, want een toets die je koppelt, doet niet meer wat hij in FL Studio doet.
 
 ## Het typetoetsenbord
 
@@ -146,7 +153,7 @@ In de [Clipstart-lay-out](/wiki/layouts/) kunnen clips, scenes en knoppen worden
 - Een noot die door een pedaal wordt vastgehouden, wordt opgenomen tot het moment dat het pedaal omhoogkomt.
 - Een automation clip neemt een regelaar niet terug terwijl je hem vanaf een controller beweegt. De regelaar volgt zijn automatisering weer als het afspelen de volgende keer start.
 - Notenkoppelingen die in `Instellingen voor afstandsbediening` zijn gemaakt, worden niet naar een .flp-export geschreven.
-- `Ctrl+M` en `Ctrl+K` starten de map-modi alleen in de Clipstart-lay-out. Map Mode heeft nog geen macrokoppeling of notenbereiken.
+- `Ctrl+M` en `Ctrl+K` starten de map-modi alleen in de Clipstart-lay-out. In de Pattern-indeling blijft `Ctrl+M` de metronoom. Map Mode heeft nog geen macrokoppeling of notenbereiken.
 
 ## Gerelateerd
 

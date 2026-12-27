@@ -893,6 +893,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
         midiPrefs = midiPrefsShared = prefs::MidiPrefs::fromText (safewrite::loadTextLatest (midiSettingsFile()).toStdString());
         performanceMidiChannel.store (midiPrefs.performanceChannel);
         controllerIo.loadProfiles (controllerProfilesFolder());
+        controllerIo.setMachineControl (midiPrefs.machineControl);
         recordingSettings = loadRecordingSettings();
         saveGlobalLinks = true;
         devicePending = midiPending = true;
@@ -4488,6 +4489,7 @@ void AudioEngine::setMidiPrefs (const prefs::MidiPrefs& p, bool save)
     publishRenderAheadTargets(); // (round 190gq: a MIDI input's own target channel is played live)
     performanceMidiChannel.store (p.performanceChannel);
     footPedalNoteOff.store (p.footPedalNoteOff);
+    controllerIo.setMachineControl (p.machineControl);
     if (! p.pickup)
         pickups.clear();
     if (midiOpen) // (only with an audio device: the real app, once its MIDI devices are open; they open with these)

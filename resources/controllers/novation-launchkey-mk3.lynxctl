@@ -9,8 +9,13 @@
 #    LEDs: the button's CC on channel 16.
 #  - display: F0 00 20 29 02 0F 04 <row> <text> F7, 16 characters per row.
 #
-# Read from the guide's figures by position, not from printed names (check on a device): which of CC 102 / 103 is
-# Track left, the button numbers 74-77 and 115-118, and the value of <row> for the two display rows (0 and 1 here).
+#  - a waiting clip flashes (channel 2), a playing one pulses (channel 3); 13h green, 2Dh blue, 05h red are the guide's
+#    own examples. The answer to the Device Inquiry: F0 7E 00 06 02 00 20 29 <type> ...
+#
+# The pads have two uses, "Steps" and "Clips"; the Device Lock button (CC 52, lit in Clips) changes over.
+#
+# Read from the guide's figures by position, not from printed names (check on a device): which of CC 51 / 52 is
+# Device Lock, which of CC 102 / 103 is Track left, the button numbers 74-77 and 115-118, and the value of <row> for the two display rows (0 and 1 here).
 #
 # Use this type on the keyboard's second port (the guide's "DAW In/Out", "second interface on Windows"); the first
 # port carries the keys, wheels and the Drum pads and stays a generic controller. The Launchkey 88 has another
@@ -24,6 +29,9 @@ match = *Launchkey MK3*DAW*, MIDIIN2 (*Launchkey MK3*
 strips = 8
 # the keyboard's own pot modes (Shift + pad): it reports the one chosen and starts in Pan
 layers = Pan, Volume, Device
+# what the Session pads do
+pads = Steps, Clips
+identity = 00 20 29
 
 [init]
 send = 9F 0C 7F
@@ -44,6 +52,17 @@ cc 53-60 ch 16 = mixer.volume
 cc 61 ch 16 = master.volume
 cc 37-44 ch 16 = mixer.select
 
+# Clips: 8 tracks by 2 scenes
+cc 52 ch 16 = pads.next                       # Device Lock: Steps / Clips
+note 96-103 ch 1 = clip.launch 1 scene=1 pads=Clips
+note 112-119 ch 1 = clip.launch 1 scene=2 pads=Clips
+cc 104 ch 1 = scene.launch 1 pads=Clips       # > (scene launch): the upper row
+cc 105 ch 1 = clip.stop.all pads=Clips        # Stop / Solo / Mute
+cc 106 ch 16 = clip.up pads=Clips             # Scene up
+cc 107 ch 16 = clip.down pads=Clips           # Scene down
+cc 102 ch 16 = clip.bank.left pads=Clips      # Track left
+cc 103 ch 16 = clip.bank.right pads=Clips     # Track right
+
 # buttons
 cc 102 ch 16 = mixer.bank.left        # Track left
 cc 103 ch 16 = mixer.bank.right       # Track right
@@ -58,7 +77,7 @@ cc 118 ch 16 = transport.loop
 cc 104 ch 1 = pattern.next            # > (scene launch)
 cc 105 ch 1 = pattern.previous        # Stop / Solo / Mute
 
-# Session pads: the selected channel's 16 steps
+# Session pads, Steps: the selected channel's 16 steps
 note 96-103 ch 1 = pad.step 1
 note 112-119 ch 1 = pad.step 9
 
@@ -67,8 +86,11 @@ cc 0-127 ch 16 = ignore
 cc 108 ch 1 = ignore
 
 [feedback]
-pad.step 1 = note 96-103 ch 1 on=5 off=0
-pad.step 9 = note 112-119 ch 1 on=5 off=0
+pad.step 1 = note 96-103 ch 1 on=5 off=0 pads=Steps
+pad.step 9 = note 112-119 ch 1 on=5 off=0 pads=Steps
+clip.state 1 = note 96-103 ch 1 scene=1 pads=Clips filled=45 waiting=19@2 playing=19@3 recording=5@3
+clip.state 1 = note 112-119 ch 1 scene=2 pads=Clips filled=45 waiting=19@2 playing=19@3 recording=5@3
+pads Clips = cc 52 ch 16
 mixer.select = cc 37-44 ch 16
 
 [display]

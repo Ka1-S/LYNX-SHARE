@@ -1602,7 +1602,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     controllerBridge = std::make_unique<ControllerBridge> (engine, ControllerBridge::Window {
         [this] (const std::string& action) { return runAction (action); },
         [this] { return mixer.getSelectedTrack(); },
-        [this] (int track) { mixer.selectTrack (track); } });
+        [this] (int track) { mixer.selectTrack (track); },
+        [this] { return clipGridView != nullptr ? clipGridSelection (*clipGridView).second : 0; } });
     engine.setControllerSurface (controllerBridge.get());
     // "Omni" links of mixer-slot controls follow the selected mixer track (round 190bt)
     engine.selectedMixerTrackForLinks = [this] { return mixer.getSelectedTrack(); };
@@ -4915,7 +4916,8 @@ bool MainComponent::keyStateChanged (bool)
 void MainComponent::setMapMode (remotemap::Mode mode)
 {
     // (round 190yw, LYNX extra "midi.mapModesPattern": the Pattern layout too)
-    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern,
+                                        mode == remotemap::Mode::key ? inputextras::keyMapInPattern : inputextras::mapModesInPattern))
         mode = remotemap::Mode::off;
     if (mode != remotemap::Mode::off && mapOverlay == nullptr)
     {
@@ -4969,7 +4971,9 @@ void MainComponent::layoutMapMode()
 bool MainComponent::mapKeyPressed (const juce::KeyPress& key)
 {
     const auto clipLaunch = layoutStyle == layoutstyle::Style::clipLaunch;
-    if (! inputextras::mapModesAllowed (clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    const auto patternLayout = layoutStyle == layoutstyle::Style::pattern;
+    const auto keysAct = inputextras::mapModesAllowed (clipLaunch, patternLayout, inputextras::keyMapInPattern); // (round 193a)
+    if (getMapMode() == remotemap::Mode::midi ? ! inputextras::mapModesAllowed (clipLaunch, patternLayout, inputextras::mapModesInPattern) : ! keysAct)
     {
         if (getMapMode() != remotemap::Mode::off) // (the extra was switched off while a map mode was on)
             setMapMode (remotemap::Mode::off);
@@ -5050,15 +5054,15 @@ void MainComponent::fireRemote (const remotemap::Fire& f)
                 engine.launcherCommand ({ launcher::Command::Type::stopAll });
             break;
         case RemoteAction::play:
-            if (press && ! engine.getTransport().playing.load())
+            if (press && engine.getControllers().firstPress (controller::Command::play, ! engine.getTransport().playing.load())) // (round 193a: not once more by Machine Control)
                 playStop();
             break;
         case RemoteAction::stop:
-            if (press && engine.getTransport().playing.load())
+            if (press && engine.getControllers().firstPress (controller::Command::stop, engine.getTransport().playing.load()))
                 playStop();
             break;
         case RemoteAction::record:
-            if (press)
+            if (press && engine.getControllers().firstPress (controller::Command::record))
                 runAction ("transport.record");
             break;
         case RemoteAction::sessionRecord:
@@ -7183,7 +7187,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
     // (round 190ef: the map modes belong to the Clip-launch layout; round 190yw: and to the Pattern layout with the extra)
     if (getMapMode() != remotemap::Mode::off
-        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern, inputextras::mapModesInPattern))
+        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern,
+                                           getMapMode() == remotemap::Mode::key ? inputextras::keyMapInPattern : inputextras::mapModesInPattern))
         setMapMode (remotemap::Mode::off);
     browser.setLiveItemMenus (clipLaunch); // (round 190cy: Live's flat collection labels in the rows' menus)
     browser.setLiveLayout (clipLaunch);    // (round 190iz: Live's sidebar + list; the other layouts keep FL's tabs and tree)
@@ -16485,12 +16490,11 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // round 190yw (LYNX extra "midi.mapModesPattern", audit F-midiLearn): Live's map modes in the Pattern layout, here
         // (their Ctrl+M / Ctrl+K are the Clip-launch layout's)
         if (layoutStyle == layoutstyle::Style::pattern && inputextras::mapModesInPattern)
-        {
             menu.addItem (tr ("MIDI Map Mode"), true, getMapMode() == remotemap::Mode::midi,
                           [this] { setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi); });
+        if (layoutStyle == layoutstyle::Style::pattern && inputextras::keyMapInPattern)
             menu.addItem (tr ("Key Map Mode"), true, getMapMode() == remotemap::Mode::key,
                           [this] { setMapMode (getMapMode() == remotemap::Mode::key ? remotemap::Mode::off : remotemap::Mode::key); });
-        }
         // round 190gl: Ableton Link (LYNX's own in FL's menu: FL has no Link), the switch and its settings page
         menu.addItem (tr ("Ableton Link"), true, engine.getLink().isEnabled(), [this] { engine.setLinkEnabled (! engine.getLink().isEnabled()); });
         menu.addItem (tr ("Ableton Link settings..."), [this] { openSettings ((int) SettingsPage::link); });
