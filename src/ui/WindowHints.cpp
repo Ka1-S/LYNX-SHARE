@@ -356,11 +356,22 @@ private:
         const auto scale = peer->getPlatformScaleFactor();
         const juce::Point<int> size (window.getWidth(), window.getHeight());
         const auto same = juce::approximatelyEqual (scale, scaleAt);
-        if (scaleAt > 0.0 && ! same && std::abs (size.x * scale - sizeAt.x * scaleAt) <= 2.0 * juce::jmax (scale, scaleAt)) // (the same pixels)
+        // Nobody chose the size it has now when it has the same pixels as before, or when the window manager has raised it to the
+        // least size it may have under this scale (Settings opens hardly larger than that). Only raised: a user who makes the
+        // window as small as it goes has chosen that. A window that can't be resized has no least size, only the one it was given.
+        const auto* resizable = dynamic_cast<juce::ResizableWindow*> (&window);
+        const auto least = resizable != nullptr && resizable->isResizable() ? limitsOf (window, *peer).min : juce::Point<int>();
+        const auto near = 2.0 * juce::jmax (scale, scaleAt);
+        const auto nobodys = [&] (int now, int before, int limit) {
+            const auto had = before * scaleAt, has = now * scale;
+            return (same ? now == before : std::abs (has - had) <= near) || (had < limit && std::abs (has - limit) <= near);
+        };
+        const auto notAsked = nobodys (size.x, sizeAt.x, least.x) && nobodys (size.y, sizeAt.y, least.y);
+        if (scaleAt > 0.0 && ! same && notAsked)
             sizeWanted = sizeWanted.value_or (sizeAt);
-        else if (! same || size.x != sizeAt.x) // (somebody gave it a size meanwhile)
+        else if (! same || ! notAsked) // (somebody gave it a size meanwhile)
             sizeWanted.reset();
-        if (sizeWanted && std::abs (size.x - sizeWanted->x) <= 2) // (it came back before LYNX asked)
+        if (sizeWanted && std::abs (size.x - sizeWanted->x) <= 2 && std::abs (size.y - sizeWanted->y) <= 2) // (it came back before LYNX asked)
             sizeWanted.reset();
         scaleAt = scale;
         sizeAt = size;
