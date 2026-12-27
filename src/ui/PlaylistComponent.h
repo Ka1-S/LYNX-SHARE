@@ -606,6 +606,7 @@ public:
     double xOfTickForSnapshot (double tick) const { return tickToX (tick); }
     juce::Rectangle<float> gainReadoutForCheck (int clip) const { return gainReadout (clip); } // (round 192e)
     juce::Rectangle<int> clipBoundsForSnapshot (int clip) const { return clipBounds (clip); } // (round 190gi)
+    int automationPointAtForCheck (int clip, juce::Point<int> p) const { return automationPointAt (clip, p); } // (round 192c)
     // round 190xm (part pl): #485 the edge grip the hovered edge shows, #477 a clip's menu icon
     bool edgeGripForCheck() const
     {
