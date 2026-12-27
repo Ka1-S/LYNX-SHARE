@@ -345,11 +345,40 @@
                 const auto row = juce::String (name) + ": fitted " + text (fitted) + ", drawn smaller " + text (smaller) + ", then larger " + text (larger) + ", opened again " + text (again) + ", drawn past the edge " + text (past)
                                  + ", opened again " + text (pastAgain) + ", on the whole screen " + text (big);
                 seen.add (row);
-                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || ! alike (again, larger) || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || ! alike (big, past))
+                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || again.getWidth() != larger.getWidth() || again.getHeight() != larger.getHeight() || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || big.getWidth() != past.getWidth() || big.getHeight() != past.getHeight())
                     bad.add (row);
             }
             log << "     " << seen.joinIntoString ("\n     ") << "\n";
             check ("made larger by hand on a small screen: the size stays, also closed and opened again", bad.isEmpty() && seen.size() == 4, bad.joinIntoString ("; "));
+        }
+
+        // 4b. sizes nobody told LYNX about (Linux: the window manager's). Higher by a title bar long after the opening, the page as large
+        // as before: not kept, so the window doesn't grow at each opening. Drawn: kept to the pixel, also when it then grows like that again
+        {
+            AudioEngine engine (false);
+            engine.setSong (songOf (channelOf (InstrumentKind::kick), 0, ++fresh));
+            engine.dispatchPendingMessages();
+            juce::StringArray seen;
+            const auto size = [] (juce::DocumentWindow* w) { return w != nullptr ? juce::Point<int> (w->getWidth(), w->getHeight()) : juce::Point<int>(); };
+            const auto opening = [&] (juce::Point<int> given) { // the size it opens at; `given` (no origin) is set 1.7 s later
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (given.isOrigin() ? 120 : 1700);
+                auto* w = shown();
+                const auto opened = size (w);
+                if (w != nullptr && ! given.isOrigin())
+                {
+                    w->setSize (opened.x + given.x, opened.y + given.y);
+                    Xm190Kit::settle (40);
+                }
+                seen.add (opened.toString() + (given.isOrigin() ? juce::String() : ", then " + size (w).toString()));
+                closeChannelSettings();
+                Xm190Kit::settle (20);
+                return opened;
+            };
+            const auto first = opening ({ 0, 31 }), second = opening ({ 0, 31 });
+            const auto third = opening ({ 150, 60 }); // (drawn)
+            const auto drawn = opening ({ 0, 31 }), last = opening ({});
+            check ("a window manager's title bar more, late: not kept; drawn: to the pixel", first.x > 0 && second == first && third == first && drawn == first + juce::Point<int> (150, 60) && last == drawn, seen.joinIntoString ("; "));
         }
 
         // 4c. two screens: a window that was fitted to the small one stays there, also where its full size would lie mostly on the other
@@ -371,9 +400,11 @@
             engine.setSong (songOf (channelOf (InstrumentKind::sytrus), 0, uid));
             engine.dispatchPendingMessages();
             const auto key = windowplaces::channelKey (uid, 0);
+            juce::Point<int> whole (1079, 495); // (Sytrus' page: the size kept is that page's own)
             juce::StringArray seen;
             const auto openedAt = [&] (juce::Point<int> corner) {
-                windowplaces::fromVar (juce::JSON::parse ("[[\"" + key + "\", " + juce::String (corner.x) + ", " + juce::String (corner.y) + ", 600, 270, false]]"));
+                windowplaces::fromVar (juce::JSON::parse ("[[\"" + key + "\", " + juce::String (corner.x) + ", " + juce::String (corner.y) + ", " + juce::String (whole.x) + ", " + juce::String (whole.y) + ", false], [\"" + key + "\", \"page\", "
+                                                            + juce::String (whole.x) + ", " + juce::String (whole.y) + ", \"sytrus\"]]"));
                 openChannelSettings (engine, 0);
                 Xm190Kit::settle (60);
                 auto* w = shown();

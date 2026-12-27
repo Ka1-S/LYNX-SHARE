@@ -11,7 +11,9 @@
 // and closing are followed from then on. View state only: no undo step, the Song is untouched.
 
 #include <map>
+#include <optional>
 #include <set>
+#include <utility>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -23,6 +25,13 @@ juce::Component* editorDockArea(); // (ui/WindowOwner.h)
 juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept); // (ui/WindowOwner.h)
 juce::Point<int> wantedSize (const juce::Component& window);                                                    // (ui/WindowOwner.h)
 void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted);                       // (ui/WindowOwner.h)
+struct ShownPage
+{
+    juce::Point<int> size;   // (at the default scale; none while the window shows its caption alone)
+    juce::Point<int> beside; // what the window has beside it
+    juce::String kind;       // the instrument
+};
+ShownPage shownPage (const juce::Component& window); // (ui/WindowOwner.h)
 }
 
 namespace lynx::windowplaces
@@ -37,6 +46,10 @@ struct Place
     juce::Rectangle<int> bounds; // (round 192c: a window of its own with the size that was asked for, not the one it was fitted to)
     bool open = false;
     bool docked = false;
+    // A channel's window of its own: the page that size belongs to. Drawn by hand it comes back as it was, but only for that
+    // instrument (none: a project of 0.1.35.1 or older)
+    juce::Point<int> page {};
+    juce::String kind {};
 };
 
 namespace detail
@@ -90,7 +103,12 @@ class Follower final : public juce::ComponentListener
 public:
     explicit Follower (juce::String k) : key (std::move (k)) {}
     void componentMovedOrResized (juce::Component& c, bool, bool) override { note (c); }
-    void componentVisibilityChanged (juce::Component& c) override { note (c); }
+    void componentVisibilityChanged (juce::Component& c) override
+    {
+        if (c.isVisible())
+            shownAt = juce::Time::getMillisecondCounter(), given.reset();
+        note (c);
+    }
     void componentBeingDeleted (juce::Component& c) override
     {
         if (auto it = all().find (key); it != all().end())
@@ -104,20 +122,70 @@ public:
         return list;
     }
 
-private:
-    void note (juce::Component& c)
+    // `chosen`: the size it has now was asked for in LYNX (Scaling, the end of a drag where the system tells it)
+    void note (juce::Component& c, bool chosen = false)
     {
         auto& place = all()[key];
         place.open = c.isVisible() && c.isOnDesktop();
         if (auto* dock = dockOf (c))
         {
             if (const auto r = nativechild::boundsIn (c, *dock); ! r.isEmpty())
-                place.bounds = r, place.docked = true;
+                place.bounds = r, place.docked = true, place.page = {}, place.kind = {};
         }
         else if (c.isOnDesktop() && ! c.getScreenBounds().isEmpty())
-            place.bounds = ownBounds (c), place.docked = false;
+            noteOwn (c, place, chosen);
     }
+
+private:
+    // Linux does not tell when a drag of the window's edge ends, nor who gave it a size, so every size is followed, with three
+    // exceptions, for which the one kept before stays. The caption alone is no size of the page. A size the window got while it
+    // was opening and still has is nobody's. And as long as it has only grown in height since LYNX gave it its size, with the page as
+    // large as then, that is a window manager's (one that takes its title bar away leaves the window higher by it, on a busy
+    // computer long after the opening: it would grow by it each time)
+    void noteOwn (juce::Component& c, Place& place, bool chosen)
+    {
+        const auto before = std::exchange (place, Place { ownBounds (c), place.open, false, place.page, place.kind });
+        if (! (bool) c.getProperties().getWithDefault ("lynxPageGivesSize", false))
+            return;
+        const auto keepSize = [&] { place.bounds.setSize (before.bounds.getWidth(), before.bounds.getHeight()); };
+        const auto known = ! before.docked && ! before.bounds.isEmpty();
+        const auto page = shownPage (c);
+        if (page.size.isOrigin())
+        {
+            if (known)
+                keepSize();
+            return;
+        }
+        place.page = page.size;
+        place.kind = page.kind;
+        const juce::Point<int> now (c.getWidth(), c.getHeight());
+        const auto opened = ! given;
+        if (opened || chosen || page.size != before.page || page.kind != before.kind)
+            given = now, touched = false;
+        if (chosen || ! known || page.size != before.page || page.kind != before.kind)
+        {
+            atOpening.reset();
+            return;
+        }
+        if (juce::Time::getMillisecondCounter() - shownAt < 1500)
+            atOpening = now;
+        if (atOpening == now)
+        {
+            keepSize();
+            return;
+        }
+        atOpening.reset();
+        const auto scaleOf = [&page] (juce::Point<int> s) { return juce::jmin ((s.x - page.beside.x) / (double) page.size.x, (s.y - page.beside.y) / (double) page.size.y); };
+        touched = touched || now.x != given->x || now.y < given->y || std::abs (scaleOf (now) - scaleOf (*given)) * juce::jmax (page.size.x, page.size.y) > 0.5;
+        if (! touched)
+            keepSize();
+    }
+
     juce::String key;
+    juce::uint32 shownAt = juce::Time::getMillisecondCounter();
+    std::optional<juce::Point<int>> atOpening;
+    std::optional<juce::Point<int>> given; // the size LYNX gave it last, and whether somebody has changed it since
+    bool touched = false;
 };
 } // namespace detail
 
@@ -130,17 +198,34 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
         return false;
     auto r = it->second.bounds;
     const auto& displays = juce::Desktop::getInstance().getDisplays();
-    // a channel's window: its page and the channel's Scaling decide the size, as in the dock below; the kept one may be
-    // another instrument's (round 192c: Sytrus on a channel that had been a Kick opened as small as the Kick's window)
+    // a channel's window: its page and the channel's Scaling decide the size, as in the dock below, unless the kept one is
+    // this instrument's (round 192c: Sytrus on a channel that had been a Kick opened as small as the Kick's window)
     if ((bool) window.getProperties().getWithDefault ("lynxPageGivesSize", false))
     {
-        const auto size = wantedSize (window);
+        const auto& place = it->second;
+        const auto page = shownPage (window);
+        const juce::Point<int> had (r.getWidth(), r.getHeight());
+        auto size = wantedSize (window);
+        auto exact = false; // (the user's own size of this page: a strip they left beside it is theirs too)
+        if (page.size.x > 0 && page.size.y > 0)
+        {
+            if (place.page.isOrigin()) // (an older project's: as large as there, without the strip that a small screen left)
+                size = sizeWithin (window, had, had, true);
+            else if (place.kind == page.kind && place.page == page.size)
+                size = had, exact = true;
+            else if (place.kind == page.kind && place.page.x > 0 && place.page.y > 0) // (another tab: the same scale)
+            {
+                const auto scale = juce::jmin ((had.x - page.beside.x) / (double) place.page.x, (had.y - page.beside.y) / (double) place.page.y);
+                if (scale > 0.0)
+                    size = { juce::roundToInt (page.size.x * scale) + page.beside.x, juce::roundToInt (page.size.y * scale) + page.beside.y };
+            }
+        }
         r.setSize (size.x, size.y);
         // (its screen: by the size it will have on the one its corner is on. The full size may lie mostly on the screen beside it)
         auto shown = r;
         if (const auto* corner = displays.getDisplayForPoint (r.getPosition()); corner != nullptr)
         {
-            const auto there = sizeWithin (window, size, { corner->userArea.getWidth(), corner->userArea.getHeight() }, true);
+            const auto there = sizeWithin (window, size, { corner->userArea.getWidth(), corner->userArea.getHeight() }, ! exact);
             shown.setSize (there.x, there.y);
         }
         if (const auto* d = displays.getDisplayForRect (shown); d != nullptr)
@@ -151,7 +236,7 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
             if (auto* peer = window.getPeer())
                 if (const auto frame = peer->getFrameSizeIfPresent())
                     room = frame->subtractedFrom (room);
-            const auto fitted = sizeWithin (window, size, { room.getWidth(), room.getHeight() }, true);
+            const auto fitted = sizeWithin (window, size, { room.getWidth(), room.getHeight() }, ! exact);
             noteFitted (window, size, fitted);
             r = r.withSize (fitted.x, fitted.y).constrainedWithin (room);
         }
@@ -190,13 +275,17 @@ inline void tag (juce::Component& window, const juce::String& key)
         window.removeComponentListener (it->second.get());
     auto follower = std::make_unique<detail::Follower> (key);
     window.addComponentListener (follower.get());
-    auto& place = all()[key];
-    place.open = window.isVisible() && window.isOnDesktop();
-    if (auto* dock = detail::dockOf (window))
-        place.bounds = nativechild::boundsIn (window, *dock), place.docked = true;
-    else if (window.isOnDesktop())
-        place.bounds = detail::ownBounds (window), place.docked = false;
+    all()[key].open = window.isVisible() && window.isOnDesktop();
+    follower->note (window);
     list[&window] = std::move (follower);
+}
+
+// The size `window` has now was asked for in LYNX (its Scaling, a drag of its edge that has ended): kept at once
+inline void sizeChosen (juce::Component& window)
+{
+    auto& list = detail::Follower::followers();
+    if (auto it = list.find (&window); it != list.end())
+        it->second->note (window, true);
 }
 
 // the registry as stored in a project: [[key, x, y, w, h, open], ...]; a docked window's place (in the dock's
@@ -211,6 +300,8 @@ inline juce::var toVar()
             if (place.docked)
                 e.add ("docked");
             list.add (e);
+            if (! place.docked && ! place.page.isOrigin()) // (an entry of its own: 0.1.35.1 and older skip one of this length)
+                list.add (juce::Array<juce::var> { key, "page", place.page.x, place.page.y, place.kind });
         }
     for (const auto& key : hiddenHeaders())
         list.add (juce::Array<juce::var> { key, "headerHidden" });
@@ -225,6 +316,11 @@ inline void fromVar (const juce::var& v)
         for (const auto& e : *list)
             if (e.isArray() && (e.size() == 6 || (e.size() == 7 && e[6].toString() == "docked")))
                 all()[e[0].toString()] = { { (int) e[1], (int) e[2], (int) e[3], (int) e[4] }, (bool) e[5], e.size() == 7 };
+            else if (e.isArray() && e.size() == 5 && e[1].toString() == "page")
+            {
+                if (auto it = all().find (e[0].toString()); it != all().end() && ! it->second.docked)
+                    it->second.page = { (int) e[2], (int) e[3] }, it->second.kind = e[4].toString();
+            }
             else if (e.isArray() && e.size() == 2 && e[1].toString() == "headerHidden")
                 hiddenHeaders().insert (e[0].toString());
 }

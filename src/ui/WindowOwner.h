@@ -65,6 +65,7 @@ struct KeepsProportion
         int width = 0, height = 0, fixedHeight = 0; // (fixedHeight: bars of the content that do not scale)
         bool always = false; // the user cannot give the window another proportion either
         double least = 0.0, most = 0.0; // the page's smallest and largest scale (0: none of its own)
+        juce::String kind {}; // what the page belongs to (a channel's instrument): a kept size is for that alone
     };
     virtual Page proportionPage() const = 0;
 };

@@ -9769,8 +9769,15 @@ public:
         stored = chosen = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
         fitToPage();
     }
-    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
-    void keepScale() { chosen = stored; }
+    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for: at the percent nearest to
+    // it. While it is drawn, `stored` follows from two percent on, so an edge drawn slowly was kept up to one and a half beside
+    // where it was let go
+    void keepScale()
+    {
+        if (const auto percent = editorscale::percentForWidth (getWidth(), pageSize().x); percent != editorscale::percentOf (stored))
+            stored = editorscale::storedFor (percent);
+        chosen = stored;
+    }
     std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
     juce::Rectangle<int> windowBefore;   // (the window's bounds before that change)
 
@@ -9799,8 +9806,13 @@ public:
     {
         if (child != inner.get() || fitting)
             return;
+        const auto* window = getTopLevelComponent();
+        // (a window of its own that was drawn by hand: its scale stays on the next tab too. Linux never tells that a drag has ended,
+        // so keepScale is not called there; a size it was only fitted to is not the user's)
+        if (window != nullptr && window->isOnDesktop() && ! nativechild::isAttached (*window) && wantedSize (*window) == juce::Point<int> (window->getWidth(), window->getHeight()))
+            chosen = stored;
         stored = chosen;
-        if (const auto* window = getTopLevelComponent())
+        if (window != nullptr)
             windowBefore = window->getBounds();
         fitToPage();
         if (onPageChanged != nullptr)
@@ -10079,8 +10091,11 @@ public:
         setContentOwned (scaled, true);
         aspect.pageSize = [this] { return scaled->pageSize(); };
         aspect.onResizeEnd = [this] {
+            if (wantedSize (*this) != juce::Point<int> (getWidth(), getHeight())) // (a press on the edge of a fitted window, nothing drawn)
+                return;
             scaled->keepScale();
             remember (scaled->storedScale());
+            windowplaces::sizeChosen (*this);
         };
         scaled->onPageChanged = [this] {
             const juce::Point<int> asked (getWidth(), getHeight());
@@ -10238,7 +10253,8 @@ public:
     Page proportionPage() const override
     {
         const auto size = scaled != nullptr && ! captionized ? scaled->pageSize() : juce::Point<int>();
-        return { size.x, size.y, 0, true };
+        const auto& channels = engineRef.getSong().channels;
+        return { size.x, size.y, 0, true, 0.0, 0.0, channel >= 0 && channel < (int) channels.size() ? juce::String (lynx::genpresets::kindId (channels[(std::size_t) channel].instrument)) : juce::String() };
     }
 
     int getChannel() const { return channel; }
@@ -10294,6 +10310,9 @@ public:
     {
         scaled->setStoredScale (stored);
         setContentComponentSize (scaled->getWidth(), scaled->getHeight());
+        const juce::Point<int> now (getWidth(), getHeight());
+        noteFitted (*this, now, now); // (what it was fitted to before is no longer asked for)
+        windowplaces::sizeChosen (*this);
         remember (stored);
     }
 

@@ -4,6 +4,7 @@
 #include "ui/WindowHints.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
+#include "ui/WindowPlaces.h"
 #include "ui/Workspace.h"
 #include "core/DockStack.h"
 #include "core/LayoutStyle.h"
@@ -1318,6 +1319,20 @@ juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juc
 namespace
 {
 const juce::Identifier wantedWidth ("lynxWantedWidth"), wantedHeight ("lynxWantedHeight"), fittedWidth ("lynxFittedWidth"), fittedHeight ("lynxFittedHeight");
+}
+
+ShownPage shownPage (const juce::Component& window)
+{
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    if (keeps == nullptr)
+        return {};
+    const auto page = keeps->proportionPage();
+    if (page.width <= 0 || page.height <= 0)
+        return {};
+    juce::BorderSize<int> border;
+    if (auto* resizable = dynamic_cast<const juce::ResizableWindow*> (&window))
+        border = resizable->getContentComponentBorder();
+    return { { page.width, page.height }, { border.getLeftAndRight(), border.getTopAndBottom() + page.fixedHeight }, page.kind };
 }
 
 juce::Point<int> wantedSize (const juce::Component& window)
