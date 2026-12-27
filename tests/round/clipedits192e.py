@@ -130,6 +130,7 @@ CASES = [  # name, the edit, what is heard after it: None = nothing, else how mu
     ('100-quick-edits', lambda: drag(900, Y, [(900, Y + (96 if i % 2 else 0)) for i in range(100)] + [(900, Y)]), 0.0),
 ]
 RATIO = {'pitch-clip': 2 ** (1 / 12)}            # how much higher it sounds after the edit
+REDO = ('split-at-silence', 'pitch-clip')         # also Ctrl+Y after the Ctrl+Z
 marks = []
 try:
     deadline = time.time() + 120
@@ -143,7 +144,10 @@ try:
         c = mono()
         focus(); key('Control_L+z')
         e = mono(); time.sleep(2.4); f = mono(); shot(name + '-undone')
-        marks.append((name, want, a, b, c, e, f))
+        g = h = None
+        if name in REDO: # (and Ctrl+Y: the edit again, while the clip sounds)
+            focus(); key('Control_L+y'); g = mono(); time.sleep(2.4); h = mono(); shot(name + '-redone')
+        marks.append((name, want, a, b, c, e, f, g, h))
         press(*STOP); time.sleep(.3)
     alive = app.poll() is None
 finally:
@@ -186,7 +190,8 @@ def listen(fr, until, off, want, one, ratio=1.0):
                 if level > .01: wrong.append('%+.1f s: %.2fx in the silent part' % (t - fr, level))
         t += .1
     return wrong, n
-for name, want, a, b, c, e, f in marks:
+for name, want, a, b, c, e, f, g, h in marks:
+    end = h if h is not None else f
     # before the edit: a tenth of a second inside a tone, for the level and the place
     off = one = None
     for back in range(1, 25):
@@ -195,10 +200,12 @@ for name, want, a, b, c, e, f in marks:
         p = place(i, N)
         if p is not None: off, one = p - i / RATE - .05, rms(i, N); break
     if off is None: lines.append('FAIL %s: nothing was heard before the edit' % name); bad += 1; continue
-    z = range(index(a), index(f), 441); loud = max(rms(i, 441) for i in z) / one
+    z = range(index(a), index(end), 441); loud = max(rms(i, 441) for i in z) / one
     amp, top = one * math.sqrt(2), 2 * math.pi * (FIRST + SLOPE * 52) / RATE
-    s = x[index(a):index(f)]; jump = max(abs(s[k] - 2 * s[k - 1] + s[k - 2]) for k in range(2, len(s))) / (amp * top * top)
-    for what, (w, n) in (('', listen(b + .3, c, off, want, one, RATIO.get(name, 1.0))), (', undone', listen(e + .4, f, off, 0.0, one))):
+    s = x[index(a):index(end)]; jump = max(abs(s[k] - 2 * s[k - 1] + s[k - 2]) for k in range(2, len(s))) / (amp * top * top)
+    heard = [('', listen(b + .3, c, off, want, one, RATIO.get(name, 1.0))), (', undone', listen(e + .4, f, off, 0.0, one))]
+    if g is not None: heard.append((', redone', listen(g + .4, h, off, want, one, RATIO.get(name, 1.0))))
+    for what, (w, n) in heard:
         ok = not w and n >= 5; bad += not ok
         lines.append('%s %s%s: %s' % ('ok  ' if ok else 'FAIL', name, what, ('%d moments right' % n) if ok else '%d of %d moments wrong; %s' % (len(w), n, '; '.join(w[:2]))))
     ok = loud < 1.105; bad += not ok
@@ -211,7 +218,7 @@ if len(marks) < (len(ONLY) or len(CASES)): lines.append('FAIL only %d cases ran'
 text = '\n'.join(['== %s, render ahead %s%s' % (NAME, 'on' if AHEAD == '1' else 'off', ', project: ' + KIND if KIND else '')] + lines + ['result=' + ('OK' if not bad else 'RED %d' % bad)])
 open(os.path.join(OUT, NAME + '.txt'), 'w').write(text + '\n'); print(text)
 # (each case's moments as frames of the recording: before the edit, after it, its end, the undo, its end; for a closer look)
-json.dump([[m[0]] + [index(t) for t in m[2:]] for m in marks], open(os.path.join(OUT, NAME + '-marks.json'), 'w'))
+json.dump([[m[0]] + [None if t is None else index(t) for t in m[2:]] for m in marks], open(os.path.join(OUT, NAME + '-marks.json'), 'w'))
 for f in ('out.raw', 'sweep.wav'):
     if not os.environ.get('CLIPEDITS_KEEP'): os.remove(os.path.join(W, f))   # (CLIPEDITS_KEEP=1: the recording stays, for a closer look)
 sys.exit(1 if bad else 0)
