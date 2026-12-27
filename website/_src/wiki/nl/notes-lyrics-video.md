@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE bewaart tekst en beeld bij het nummer: je notities, de songtekst en een video om op te werken. Alles wordt in het project opgeslagen.
@@ -18,8 +18,10 @@ Open het notitievenster via het menu `Beeld`. Het vak bovenaan kiest waar de not
 ## Video
 
 1. Kies `Bestand › Importeren › Videobestand...`. De video komt op een videotrack in de Playlist.
-2. Klik met rechts op de kop van de videotrack en kies `Videovenster openen`. Het beeld speelt in de maat met het nummer.
+2. Klik met rechts op de kop van de videotrack en kies `Videovenster openen`, of kies `Videovenster` in het menu `Beeld`. Het beeld speelt in de maat met het nummer en volgt de afspeelpositie als je die versleept.
 3. Klik met rechts op de videoclip voor `Geluid naar een audioclip extraheren`, of sleep aan de randen om hem in te korten. `Alt` tijdens het slepen gaat buiten het framegrid.
+
+Onder het beeld staan een frame terug, afspelen / stoppen en een frame vooruit, de timecode en het nummer van het frame. De pijltjestoetsen links en rechts gaan een frame verder zolang het videovenster de focus heeft, en de spatiebalk speelt af zoals in het hoofdvenster. Het nummer telt de frames vanaf het begin van het nummer op de framesnelheid van het project, ook waar drop-frame-timecode nummers overslaat.
 
 Klik met rechts in het videovenster voor `Beeldverhouding behouden`, `Altijd bovenop`, `Volledig scherm` en `Ingebrande timecode`. Het venster komt terug op zijn formaat en plek als je het project weer opent.
 

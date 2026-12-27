@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE speichert Text und Bild mit dem Song: deine Notizen, den Songtext und ein Video, zu dem du arbeitest. Alles wird im Projekt gespeichert.
@@ -18,8 +18,10 @@ LYNX SHARE speichert Text und Bild mit dem Song: deine Notizen, den Songtext und
 ## Video
 
 1. Wähle `Datei › Importieren › Videodatei...`. Das Video kommt auf eine Videospur in der Playlist.
-2. Klicke mit rechts auf den Kopf der Videospur und wähle `Videofenster öffnen`. Das Bild läuft im Takt mit dem Song.
+2. Klicke mit rechts auf den Kopf der Videospur und wähle `Videofenster öffnen`, oder wähle `Videofenster` im Menü `Ansicht`. Das Bild läuft im Takt mit dem Song und folgt der Abspielposition, wenn du sie ziehst.
 3. Klicke mit rechts auf den Video-Clip für `Ton in einen Audioclip extrahieren`, oder ziehe an seinen Rändern, um ihn zu kürzen. `Alt` beim Ziehen löst ihn vom Bildraster.
+
+Unter dem Bild stehen ein Bild zurück, Wiedergabe / Stopp und ein Bild vor, der Timecode und die Nummer des Bildes. Die Pfeiltasten links und rechts gehen ein Bild weiter, solange das Videofenster den Fokus hat, und die Leertaste spielt ab wie im Hauptfenster. Die Nummer zählt die Bilder ab dem Anfang des Songs in der Bildrate des Projekts, auch dort, wo Drop-Frame-Timecode Nummern auslässt.
 
 Ein Rechtsklick ins Videofenster bietet `Seitenverhältnis beibehalten`, `Immer im Vordergrund`, `Vollbild` und `Timecode einblenden`. Das Fenster kommt in seiner Größe und an seinem Platz wieder, wenn du das Projekt erneut öffnest.
 

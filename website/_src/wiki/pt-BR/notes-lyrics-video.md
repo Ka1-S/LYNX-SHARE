@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 O LYNX SHARE guarda texto e imagem junto com a música: suas notas, a letra da música e um vídeo para trabalhar em cima. Tudo isso é salvo no projeto.
@@ -18,8 +18,10 @@ Abra a janela de notas pelo menu `Exibir`. A caixa no topo escolhe a que as nota
 ## Vídeo
 
 1. Escolha `Arquivo › Importar › Arquivo de vídeo...`. O vídeo vai para uma faixa de vídeo na Playlist.
-2. Clique com o botão direito no cabeçalho da faixa de vídeo e escolha `Abrir a janela de vídeo`. A imagem toca em sincronia com a música.
+2. Clique com o botão direito no cabeçalho da faixa de vídeo e escolha `Abrir a janela de vídeo`, ou escolha `Janela de vídeo` no menu `Exibir`. A imagem toca em sincronia com a música e segue a posição de reprodução quando você a arrasta.
 3. Clique com o botão direito no clipe de vídeo para `Extrair o som para um clipe de áudio`, ou arraste as bordas para apará-lo. `Alt` durante o arraste sai da grade de quadros.
+
+Embaixo da imagem ficam um quadro para trás, tocar / parar e um quadro para a frente, o timecode e o número do quadro. As setas para a esquerda e para a direita andam um quadro enquanto a janela de vídeo está com o foco, e a barra de espaço toca como na janela principal. O número conta os quadros desde o começo da música na taxa de quadros do projeto, também onde o timecode drop-frame pula números.
 
 Clique com o botão direito na janela de vídeo para `Manter a proporção`, `Sempre no topo`, `Tela cheia` e `Timecode gravado na imagem`. A janela volta com o mesmo tamanho e no mesmo lugar quando você abre o projeto de novo.
 

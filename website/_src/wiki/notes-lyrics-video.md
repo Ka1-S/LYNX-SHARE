@@ -19,8 +19,10 @@ Open the Notes window from the `View` menu. The box at its top picks what the no
 ## Video
 
 1. Choose `File › Import › Video file...`. The video goes on a video track in the Playlist.
-2. Right-click the video track's header and choose `Open the video window`. The picture plays in time with the song.
+2. Right-click the video track's header and choose `Open the video window`, or choose `Video window` in the `View` menu. The picture plays in time with the song and follows the play position when you drag it.
 3. Right-click the video clip for `Extract the sound to an audio clip`, or drag its edges to trim it. `Alt` while dragging leaves the frame grid.
+
+Below the picture are a frame back, play / stop and a frame on, the timecode and the frame's number. The left and right arrow keys step a frame while the video window has the focus, and the space bar plays as in the main window. The number counts frames from the start of the song at the project's frame rate, also where drop-frame timecode leaves out numbers.
 
 Right-click the video window for `Keep aspect ratio`, `Always on top`, `Full screen` and `Burn-in timecode`. The window comes back at its size and place when you open the project again.
 

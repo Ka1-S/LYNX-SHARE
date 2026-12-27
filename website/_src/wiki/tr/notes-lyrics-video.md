@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE şarkıyla birlikte metin ve görüntü de saklar: notlarınız, şarkının sözleri ve üzerinde çalıştığınız bir video. Hepsi projeye kaydedilir.
@@ -18,8 +18,10 @@ Not penceresini `Görünüm` menüsünden açın. Üstteki kutu notların neye a
 ## Video
 
 1. `Dosya › İçe aktar › Video dosyası...` seçin. Video, Playlist'te bir video izine yerleşir.
-2. Video izinin başlığına sağ tıklayın ve `Video penceresini aç` seçin. Görüntü şarkıyla senkron oynar.
+2. Video izinin başlığına sağ tıklayın ve `Video penceresini aç` seçin ya da `Görünüm` menüsünden `Video penceresi` seçin. Görüntü şarkıyla senkron oynar ve çalma konumunu sürüklediğinizde onu izler.
 3. `Sesi bir ses klibine çıkar` için video klibine sağ tıklayın ya da kırpmak için kenarlarını sürükleyin. Sürüklerken `Alt` kare ızgarasının dışına çıkar.
+
+Görüntünün altında bir kare geri, çal / durdur ve bir kare ileri, timecode ve karenin numarası bulunur. Video penceresi odaktayken sol ve sağ ok tuşları bir kare ilerler ya da geri gider, boşluk çubuğu ana penceredeki gibi çalar. Numara, kareleri şarkının başından itibaren projenin kare hızıyla sayar; drop-frame timecode'un numara atladığı yerlerde de atlamaz.
 
 `En boy oranını koru`, `Her zaman üstte`, `Tam ekran` ve `Görüntüye timecode yaz` için video penceresine sağ tıklayın. Projeyi yeniden açtığınızda pencere aynı boyutta ve aynı yerde geri gelir.
 

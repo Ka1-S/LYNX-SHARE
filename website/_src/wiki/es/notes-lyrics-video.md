@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE guarda texto e imagen con la canción: tus notas, la letra de la canción y un video sobre el que trabajar. Todo se guarda en el proyecto.
@@ -18,8 +18,10 @@ Abre la ventana de notas desde el menú `Ver`. La casilla de arriba elige a qué
 ## Video
 
 1. Elige `Archivo › Importar › Archivo de video...`. El video va a una pista de video de la Playlist.
-2. Haz clic derecho en la cabecera de la pista de video y elige `Abrir la ventana de video`. La imagen se reproduce a tiempo con la canción.
+2. Haz clic derecho en la cabecera de la pista de video y elige `Abrir la ventana de video`, o elige `Ventana de video` en el menú `Ver`. La imagen se reproduce a tiempo con la canción y sigue la posición de reproducción cuando la arrastras.
 3. Haz clic derecho en el clip de video para `Extraer el sonido a un clip de audio`, o arrastra sus bordes para recortarlo. `Alt` al arrastrar sale de la cuadrícula de fotogramas.
+
+Debajo de la imagen están un fotograma atrás, reproducir / detener y un fotograma adelante, el timecode y el número del fotograma. Las flechas izquierda y derecha avanzan un fotograma mientras la ventana de video tiene el foco, y la barra espaciadora reproduce como en la ventana principal. El número cuenta los fotogramas desde el inicio de la canción a la velocidad de fotogramas del proyecto, también donde el timecode drop-frame se salta números.
 
 Haz clic derecho en la ventana de video para `Mantener la proporción`, `Siempre visible`, `Pantalla completa` y `Timecode sobreimpreso`. La ventana vuelve con su tamaño y en su sitio cuando abres el proyecto otra vez.
 

@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE conserva testo e immagini insieme al brano: le tue note, il testo del brano e un video su cui lavorare. Tutto viene salvato nel progetto.
@@ -18,8 +18,10 @@ Apri la finestra delle note dal menu `Vista`. La casella in alto sceglie a cosa 
 ## Video
 
 1. Scegli `File › Importa › File video...`. Il video va su una traccia video della Playlist.
-2. Fai clic destro sull'intestazione della traccia video e scegli `Apri la finestra video`. L'immagine scorre a tempo con il brano.
+2. Fai clic destro sull'intestazione della traccia video e scegli `Apri la finestra video`, oppure scegli `Finestra video` nel menu `Vista`. L'immagine scorre a tempo con il brano e segue la posizione di riproduzione quando la trascini.
 3. Fai clic destro sulla clip video per `Estrai il suono in una clip audio`, o trascina i suoi bordi per accorciarla. `Alt` durante il trascinamento esce dalla griglia dei fotogrammi.
+
+Sotto l'immagine ci sono un fotogramma indietro, riproduci / ferma e un fotogramma avanti, il timecode e il numero del fotogramma. Le frecce sinistra e destra si spostano di un fotogramma mentre la finestra video ha il focus, e la barra spaziatrice riproduce come nella finestra principale. Il numero conta i fotogrammi dall'inizio del brano alla frequenza del progetto, anche dove il timecode drop-frame salta dei numeri.
 
 Fai clic destro nella finestra video per `Mantieni le proporzioni`, `Sempre in primo piano`, `Schermo intero` e `Timecode sovrimpresso`. La finestra torna con le sue dimensioni e al suo posto quando riapri il progetto.
 

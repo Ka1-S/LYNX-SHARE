@@ -1,5 +1,5 @@
 ---
-source: 393f37cab6
+source: 34e958171d
 review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE przechowuje z utworem tekst i obraz: twoje notatki, słowa piosenki i wideo, do którego pracujesz. Wszystko zapisuje się w projekcie.
@@ -18,8 +18,10 @@ Otwórz okno notatek z menu `Widok`. Pole na górze wybiera, do czego należą n
 ## Wideo
 
 1. Wybierz `Plik › Importuj › Plik wideo...`. Wideo trafia na ścieżkę wideo w Playliście.
-2. Kliknij prawym przyciskiem nagłówek ścieżki wideo i wybierz `Otwórz okno wideo`. Obraz gra w czasie z utworem.
+2. Kliknij prawym przyciskiem nagłówek ścieżki wideo i wybierz `Otwórz okno wideo` albo wybierz `Okno wideo` w menu `Widok`. Obraz gra w czasie z utworem i podąża za pozycją odtwarzania, gdy ją przeciągasz.
 3. Kliknij prawym przyciskiem klip wideo, aby wybrać `Wyodrębnij dźwięk do klipu audio`, albo przeciągnij jego krawędzie, aby go przyciąć. `Alt` podczas przeciągania wyłącza siatkę klatek.
+
+Pod obrazem są: klatka wstecz, odtwarzanie / stop i klatka naprzód, timecode oraz numer klatki. Strzałki w lewo i w prawo przechodzą o klatkę, gdy okno wideo jest aktywne, a spacja odtwarza tak jak w oknie głównym. Numer liczy klatki od początku utworu w liczbie klatek na sekundę projektu, także tam, gdzie timecode drop-frame pomija numery.
 
 Prawy przycisk w oknie wideo daje `Zachowaj proporcje`, `Zawsze na wierzchu`, `Pełny ekran` i `Wypalony timecode`. Okno wraca w tym samym rozmiarze i miejscu, gdy ponownie otworzysz projekt.
 
