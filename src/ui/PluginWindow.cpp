@@ -1808,6 +1808,25 @@ juce::String detachedWithoutEntryCheckImpl (juce::AudioPluginInstance& plugin)
 void setDetachedAndReopen (juce::AudioPluginInstance& plugin, bool detached, bool store = true);
 void closeHostOf (const juce::AudioPluginInstance* plugin); // (round 190zy-C: EditorHost::finishLoading)
 
+// Round 192a (issue #567, Linux since 0.1.35): JUCE's LV2 editor puts the plugin's own view in only when it is told of its
+// parents while it is on the screen, and takes it out when it is told while it is not. An editor that is made visible
+// later, inside a window already open (after "Loading <plugin>...", back from the options page, a docked frame shown again),
+// was never told: its window stayed black. This tells it each time it comes on the screen. (The other formats' editors watch
+// their visibility themselves.)
+struct Lv2ViewShown final : juce::ComponentMovementWatcher
+{
+    explicit Lv2ViewShown (juce::Component& editor) : ComponentMovementWatcher (&editor) {}
+    void componentVisibilityChanged() override
+    {
+        if (auto* editor = getComponent(); editor != nullptr && editor->isShowing())
+            editor->parentHierarchyChanged();
+    }
+    void componentMovedOrResized (bool, bool) override {}
+    void componentPeerChanged() override {}
+    using ComponentMovementWatcher::componentMovedOrResized;
+    using ComponentMovementWatcher::componentVisibilityChanged;
+};
+
 // What a plugin editor's host does, whether it is a window of its own (detached) or a frame docked in the desktop: it
 // keeps the plugin alive while it is open, makes the editor (with FL's wrapper header when there is an engine) and
 // follows the editor's gestures and moves (Last tweaked, automation recording, the picker's thumbnail).
@@ -1838,6 +1857,7 @@ public:
             crashguard::note (("editor open: " + plugin.getName()).toStdString());
             editorResizable = editor->isResizable();
             shownEditor = editor;
+            watchLv2View (*editor);
         }
         // (issue #96: as in FL, what it leaves unused plays the typing keyboard. A plugin in another process has its
         // own keyboard: issue #99 is that case, this path stays away from it.)
@@ -1911,6 +1931,7 @@ public:
         crashguard::note (("editor open: " + plugin.getName()).toStdString());
         editorResizable = editor->isResizable();
         shownEditor = editor;
+        watchLv2View (*editor); // (before it goes into the window)
         if (keysFromPluginView)
             listenForKeysPluginLeaves (*editor);
         if (attachDeferred (plugin)) // (round 190xd: its view attaches a message turn after it is in the window)
@@ -2069,6 +2090,7 @@ public:
         if (auto* peer = hostComponent().getPeer())
             platform::releasePluginViewFocus (peer->getNativeHandle());
         shownEditor = nullptr;
+        lv2View = nullptr;
         hideHost();
         removeEditor();
         shownContent = nullptr;
@@ -2334,6 +2356,12 @@ private:
     PluginWindows::WrapperContext context;
     lasttweak::ChangeFilter changes;
     juce::Component::SafePointer<juce::Component> shownEditor;
+    std::unique_ptr<Lv2ViewShown> lv2View; // (round 192a, #567)
+    void watchLv2View (juce::Component& editor)
+    {
+        if (plugin.getPluginDescription().pluginFormatName == "LV2")
+            lv2View = std::make_unique<Lv2ViewShown> (editor);
+    }
     std::string thumbKey;
     int ticks = 0;
 };
@@ -2415,6 +2443,7 @@ public:
     void editorAttached() override
     {
         setResizable (editorResizable, false);
+        windowhints::resizableChanged (*this); // (round 192a: it opened with "Loading <plugin>...", which has one size)
         keepViewWaiting(); // (round 190xd)
     }
 

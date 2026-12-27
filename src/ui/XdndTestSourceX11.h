@@ -134,4 +134,43 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl;
 };
+
+// Round 192a (issue #567): the whole screen as the X server shows it now (0xRRGGBB, row by row), over a connection of its
+// own: what every program has on it, not only this one. Empty when it can't be read.
+struct Screen
+{
+    int width = 0, height = 0;
+    std::vector<unsigned int> pixels;
+};
+Screen readScreen();
+
+// Round 192a (issue #567): the windows that change size on the whole screen, over a connection of its own.
+class SizeWatch
+{
+public:
+    SizeWatch();
+    ~SizeWatch();
+    SizeWatch (const SizeWatch&) = delete;
+    SizeWatch& operator= (const SizeWatch&) = delete;
+    // how many sizes the server has reported since the count began, and the most of one window (-1: it can't be read)
+    struct Changes
+    {
+        int all = -1, most = -1;
+    };
+    Changes changes (bool countAgain);
+
+    // the test plugins' view, by its name (tools/testplugin/lynx_test_view.h), and the program window it is in
+    struct View
+    {
+        unsigned long window = 0, holder = 0;
+        int width = 0, height = 0, holderWidth = 0, holderHeight = 0;
+    };
+    View find (const std::string& name);
+    void rename (unsigned long window, const std::string& name);
+    void resize (unsigned long window, int width, int height);
+
+private:
+    struct Impl;
+    Impl* impl = nullptr;
+};
 } // namespace lynx::xdndtest

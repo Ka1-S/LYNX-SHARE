@@ -4,13 +4,16 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h> // (USPosition, USSize)
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>
 #include <dlfcn.h>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -843,4 +846,192 @@ std::vector<ScreenWatch::Look> ScreenWatch::stop()
 }
 int ScreenWatch::looks() const { return impl->count; }
 long ScreenWatch::now() const { return impl->last; }
+
+Screen readScreen()
+{
+    Screen out;
+    Xlib x;
+    auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+    if (lib == nullptr || ! x.load())
+        return out;
+    auto* attributes = reinterpret_cast<decltype (&::XGetWindowAttributes)> (dlsym (lib, "XGetWindowAttributes"));
+    auto* getImage = reinterpret_cast<decltype (&::XGetImage)> (dlsym (lib, "XGetImage"));
+    if (attributes == nullptr || getImage == nullptr)
+        return out;
+    auto* d = x.openDisplay (nullptr);
+    if (d == nullptr)
+        return out;
+    const auto root = x.defaultRootWindow (d);
+    XWindowAttributes a {};
+    if (attributes (d, root, &a) != 0)
+        if (auto* image = getImage (d, root, 0, 0, (unsigned) a.width, (unsigned) a.height, AllPlanes, ZPixmap))
+        {
+            out.width = a.width;
+            out.height = a.height;
+            out.pixels.reserve ((std::size_t) a.width * (std::size_t) a.height);
+            for (int py = 0; py < a.height; ++py)
+                for (int px = 0; px < a.width; ++px)
+                    out.pixels.push_back ((unsigned int) (image->f.get_pixel (image, px, py) & 0xffffff));
+            image->f.destroy_image (image);
+        }
+    x.closeDisplay (d);
+    return out;
+}
+
+struct SizeWatch::Impl
+{
+    Xlib x;
+    Display* d = nullptr;
+    decltype (&::XQueryTree) queryTree = nullptr;
+    decltype (&::XGetWMName) getName = nullptr;
+    decltype (&::XStoreName) storeName = nullptr;
+    decltype (&::XGetGeometry) getGeometry = nullptr;
+    decltype (&::XResizeWindow) resizeWindow = nullptr;
+    decltype (&::XFree) freeData = nullptr;
+    decltype (&::XSync) sync = nullptr;
+    std::map<Window, std::pair<int, int>> sizes; // (a move is no change of size)
+    std::map<Window, int> counts;
+
+    void open()
+    {
+        auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+        if (lib == nullptr || ! x.load())
+            return;
+        const auto get = [lib] (auto& fn, const char* name) {
+            fn = reinterpret_cast<std::remove_reference_t<decltype (fn)>> (dlsym (lib, name));
+            return fn != nullptr;
+        };
+        if (! get (queryTree, "XQueryTree") || ! get (getName, "XGetWMName") || ! get (storeName, "XStoreName") || ! get (getGeometry, "XGetGeometry")
+            || ! get (resizeWindow, "XResizeWindow") || ! get (freeData, "XFree") || ! get (sync, "XSync"))
+            return;
+        if (d = x.openDisplay (nullptr); d != nullptr)
+            watch (x.defaultRootWindow (d));
+    }
+    // (a window that is gone meanwhile is an X error, which JUCE's handler ignores)
+    std::vector<Window> childrenOf (Window w)
+    {
+        Window root = 0, parent = 0, *list = nullptr;
+        unsigned count = 0;
+        std::vector<Window> out;
+        if (queryTree (d, w, &root, &parent, &list, &count) != 0 && list != nullptr)
+            out.assign (list, list + count);
+        if (list != nullptr)
+            freeData (list);
+        return out;
+    }
+    std::pair<int, int> sizeOf (Window w)
+    {
+        Window root = 0;
+        int px = 0, py = 0;
+        unsigned width = 0, height = 0, border = 0, depth = 0;
+        return getGeometry (d, w, &root, &px, &py, &width, &height, &border, &depth) != 0 ? std::pair { (int) width, (int) height } : std::pair { 0, 0 };
+    }
+    std::string nameOf (Window w)
+    {
+        XTextProperty text {};
+        std::string out;
+        if (getName (d, w, &text) != 0 && text.value != nullptr)
+            out = reinterpret_cast<const char*> (text.value);
+        if (text.value != nullptr)
+            freeData (text.value);
+        return out;
+    }
+    void watch (Window w)
+    {
+        x.selectInput (d, w, SubstructureNotifyMask);
+        for (const auto child : childrenOf (w))
+        {
+            sizes.try_emplace (child, sizeOf (child));
+            watch (child);
+        }
+    }
+    bool find (Window w, Window holder, const std::string& name, View& out)
+    {
+        for (const auto child : childrenOf (w))
+        {
+            const auto named = nameOf (child);
+            if (named == name)
+            {
+                std::tie (out.width, out.height) = sizeOf (child);
+                std::tie (out.holderWidth, out.holderHeight) = sizeOf (holder);
+                out.window = child;
+                out.holder = holder;
+                return true;
+            }
+            if (find (child, holder == 0 && ! named.empty() ? child : holder, name, out))
+                return true;
+        }
+        return false;
+    }
+};
+
+SizeWatch::SizeWatch() : impl (new Impl)
+{
+    impl->open();
+}
+
+SizeWatch::~SizeWatch()
+{
+    if (impl->d != nullptr)
+        impl->x.closeDisplay (impl->d);
+    delete impl;
+}
+
+SizeWatch::Changes SizeWatch::changes (bool countAgain)
+{
+    if (impl->d == nullptr)
+        return {};
+    impl->sync (impl->d, 0);
+    for (auto left = impl->x.pending (impl->d); left > 0; --left) // (what has come by now: a window that never rests sends more meanwhile)
+    {
+        XEvent e {};
+        impl->x.nextEvent (impl->d, &e);
+        if (e.type == CreateNotify)
+        {
+            impl->sizes[e.xcreatewindow.window] = { e.xcreatewindow.width, e.xcreatewindow.height };
+            impl->watch (e.xcreatewindow.window);
+        }
+        if (e.type != ConfigureNotify)
+            continue;
+        const std::pair<int, int> size { e.xconfigure.width, e.xconfigure.height };
+        const auto known = impl->sizes.find (e.xconfigure.window);
+        if (known != impl->sizes.end() && known->second != size)
+            ++impl->counts[e.xconfigure.window];
+        impl->sizes[e.xconfigure.window] = size;
+    }
+    impl->sync (impl->d, 0);
+    Changes out { 0, 0 };
+    for (const auto& [window, count] : impl->counts)
+    {
+        out.all += count;
+        out.most = std::max (out.most, count);
+    }
+    if (countAgain)
+        impl->counts.clear();
+    return out;
+}
+
+SizeWatch::View SizeWatch::find (const std::string& name)
+{
+    View out;
+    if (impl->d != nullptr)
+        impl->find (impl->x.defaultRootWindow (impl->d), 0, name, out);
+    return out;
+}
+
+void SizeWatch::rename (unsigned long window, const std::string& name)
+{
+    if (impl->d == nullptr || window == 0)
+        return;
+    impl->storeName (impl->d, window, name.c_str());
+    impl->sync (impl->d, 0);
+}
+
+void SizeWatch::resize (unsigned long window, int width, int height)
+{
+    if (impl->d == nullptr || window == 0)
+        return;
+    impl->resizeWindow (impl->d, window, (unsigned) width, (unsigned) height);
+    impl->sync (impl->d, 0);
+}
 } // namespace lynx::xdndtest

@@ -610,6 +610,28 @@ jobs:
           cat lv2scan.txt
           grep -q '^result=OK' lv2scan.txt
 
+      # Round 192a (issue #567): an LV2 plugin's view is really on the screen in every way its window opens, counted in pixels
+      # (0.1.35 showed every LV2 plugin black, and the checks only asked whether the window was open)
+      - name: LV2 plugin windows (pixels on the screen)
+        id: lv2-windows
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        shell: bash
+        timeout-minutes: 25
+        run: scripts/lv2-window-gate.sh build/LYNX_artefacts/Release/LYNX lv2-windows
+
+      - name: Upload the LV2 window pictures
+        continue-on-error: true # (an upload is no check: round 192d)
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lv2-windows
+          path: |
+            lv2-windows/*.txt
+            lv2-windows/*.log
+            lv2-windows/*-pictures
+          retention-days: 14
+          if-no-files-found: ignore
+
       # Round 190zz (ledger F-jackAlsa 8d0c9e): the JACK device type opened for real in CI. jackd2's dummy backend needs no
       # sound card, kernel module or real-time rights: LYNX --devicetest opens "system" through JACK, output and input, and
       # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
