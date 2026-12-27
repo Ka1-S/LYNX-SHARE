@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 Her MIDI klavye ve pad kontrolcüsü LYNX SHARE ile çalışır. Bazıları kendini ayarlar. Diğerleri düğme başına birkaç tıklama ister.
@@ -27,12 +27,13 @@ Bunların bir profili var. Çoğu ikinci bir port üzerinden çalışır, bazıl
 | Arturia KeyLab Essential mk3 | Arturia'nın MIDI Control Center programında DAW modunu Mackie Control yapın ve `MCU/HUI` portunu açın |
 | Novation Launchkey MK3 | İkinci portunu işaretleyin (`DAW`) |
 | Akai APC Key 25 mk2 | İkinci portunu işaretleyin |
+| Akai Fire | Hiçbir şey. Adından tanınmazsa `Akai Fire` türünü elle seçin |
 | Korg nanoKONTROL2 | Bir Mackie Control modunda başlatın, sonra türünü elle seçin |
 | Mackie Control modu olan başka bir kontrolcü | O moda geçirin. Adından tanınmazsa `Mackie Control Universal` türünü elle seçin |
 
 Profiller üreticilerin belgelerinden yazıldı. Henüz gerçek bir cihazda denenmediler, bu yüzden sizinkinin nasıl çalıştığını lütfen [bize bildirin](https://github.com/Ka1-S/LYNX-SHARE/issues).
 
-Akai MPK mini ve Akai Fire için henüz profil yok. Onları 3. ve 4. adımlardaki gibi bağlayın.
+Akai MPK mini için henüz profil yok. Onu 3. ve 4. adımlardaki gibi bağlayın.
 
 ## 3. Bir düğmeyi veya fader'ı bağlayın
 
@@ -53,7 +54,7 @@ Klavyenizin taşıma düğmeleri MMC (MIDI Machine Control) gönderebiliyorsa kl
 
 ## 5. Klipleri pad'lerden çalın
 
-Klip ızgarasını görmek için `Görünüm › Düzen › Klip başlatma (Ableton Live)` öğesini seçin. Akai APC Key 25 mk2 veya Novation Launchkey MK3 ile pad'ler ızgaranın bir bölümünü gösterir. Başka bir kontrolcüde istediğiniz pad'leri 4. adımdaki gibi eşleyin.
+Klip ızgarasını görmek için `Görünüm › Düzen › Klip başlatma (Ableton Live)` öğesini seçin. Akai APC Key 25 mk2, Akai Fire veya Novation Launchkey MK3 ile pad'ler ızgaranın bir bölümünü gösterir. Başka bir kontrolcüde istediğiniz pad'leri 4. adımdaki gibi eşleyin.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Klip ızgarasını görmek için `Görünüm › Düzen › Klip başlatma (Able
 | Başka izlere ve sahnelere geçmek | Shift + 1 ile 4 arasındaki iz düğmeleri | İz ve sahne düğmeleri |
 
 Yanan bir pad'de klip vardır. Klip çalarken yeşil olur, klip sırasını beklerken yanıp söner, kayıt yaparken kırmızıdır.
+
+## 6. Akai Fire kullanmak
+
+Dört mod düğmesi, 64 pad'in ne yapacağını seçer.
+
+| Mod | Pad'ler |
+|---|---|
+| STEP | Bir satır bir kanal, bir pad bir adımdır. Koymak için basın, kaldırmak için yeniden basın |
+| NOTE | Seçili kanalı piyano tuşları gibi ya da satır başına bir dörtlü aralıkla çalar. Değiştirmek için SELECT'e basın, sonra çevirin |
+| DRUM | FPC'nin pad'lerini, bir slicer'ın dilimlerini ya da SELECT'e bastıktan sonra kanal başına bir pad çalar |
+| PERFORM | Ekrandaki klipleri çalar: klip başlatma yerleşimindeki klip ızgarasını ya da performans modundaki Playlist'i |
+
+- Satırlar arasında gezinmek için SELECT'i çevirin. GRID düğmeleri adımlar, oktavlar ya da klipler arasında gezinir.
+- Bir adımın pad'ini basılı tutup bir düğmeyi çevirerek o adımı değiştirin: velocity, panorama, Mod X ya da Mod Y. Pad'i tutarken de SELECT satırları kaydırır.
+- Çevirmeli düğmelerin yanındaki tuş neyi kontrol edeceklerini seçer: kanal, mikser kanalı ya da enstrüman. User 1 enstrümanın 1-4 arası kontrolleri, User 2 5-8 arası kontrolleridir. Elle bağladığınız bir düğme dört durumda da sizin bağlantınızı izler.
+- Ekranda klip yoksa PERFORM pad'leri sönük kalır.
+
+Akai, Fire için bir MIDI haritası yayımlamıyor, bu yüzden profili [SEGGER'in açıklamasını](https://blog.segger.com/decoding-the-akai-fire-part-1/) izler. O da henüz gerçek bir cihazda denenmedi. Küçük ekran şimdilik kullanılmıyor.
 
 ## Hiçbir şey olmazsa
 

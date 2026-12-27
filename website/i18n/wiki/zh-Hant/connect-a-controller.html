@@ -6,9 +6,9 @@
 <p>查看每個連接埠旁的 <code>控制器類型</code>。</p>
 <ul><li>括號中有設定檔的名稱：按鈕、推桿、旋鈕、打擊墊和燈光都已設定好。請前往步驟 5。</li><li><code>通用控制器</code>：您的控制器可以彈奏音符。其他控制項請依步驟 3 和 4 連結。</li></ul>
 <p>以下裝置有設定檔。大多數透過第二個連接埠運作，有些需要在裝置上做一項設定。</p>
-<div class="tablewrap"><table><thead><tr><th>控制器</th><th>先做什麼</th></tr></thead><tbody><tr><td>Arturia MiniLab 3</td><td>啟用它的 <code>MiniLab 3 MCU</code> 連接埠</td></tr><tr><td>Arturia KeyLab Essential mk3</td><td>在 Arturia 的 MIDI Control Center 中，將 DAW 模式設為 Mackie Control，並啟用 <code>MCU/HUI</code> 連接埠</td></tr><tr><td>Novation Launchkey MK3</td><td>勾選它的第二個連接埠（<code>DAW</code>）</td></tr><tr><td>Akai APC Key 25 mk2</td><td>勾選它的第二個連接埠</td></tr><tr><td>Korg nanoKONTROL2</td><td>讓它以 Mackie Control 模式啟動，然後手動選擇它的類型</td></tr><tr><td>具有 Mackie Control 模式的其他控制器</td><td>切換到該模式。如果無法依名稱辨識，請手動選擇 <code>Mackie Control Universal</code></td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>控制器</th><th>先做什麼</th></tr></thead><tbody><tr><td>Arturia MiniLab 3</td><td>啟用它的 <code>MiniLab 3 MCU</code> 連接埠</td></tr><tr><td>Arturia KeyLab Essential mk3</td><td>在 Arturia 的 MIDI Control Center 中，將 DAW 模式設為 Mackie Control，並啟用 <code>MCU/HUI</code> 連接埠</td></tr><tr><td>Novation Launchkey MK3</td><td>勾選它的第二個連接埠（<code>DAW</code>）</td></tr><tr><td>Akai APC Key 25 mk2</td><td>勾選它的第二個連接埠</td></tr><tr><td>Akai Fire</td><td>不需要。如果沒有依名稱辨識出來，請手動選擇 <code>Akai Fire</code></td></tr><tr><td>Korg nanoKONTROL2</td><td>讓它以 Mackie Control 模式啟動，然後手動選擇它的類型</td></tr><tr><td>具有 Mackie Control 模式的其他控制器</td><td>切換到該模式。如果無法依名稱辨識，請手動選擇 <code>Mackie Control Universal</code></td></tr></tbody></table></div>
 <p>這些設定檔是依製造商的文件編寫的。它們尚未在實際裝置上試過，所以請<a href="https://github.com/Ka1-S/LYNX-SHARE/issues">告訴我們</a>您的裝置表現如何。</p>
-<p>Akai MPK mini 和 Akai Fire 還沒有設定檔。請依步驟 3 和 4 連結它們。</p>
+<p>Akai MPK mini 還沒有設定檔。請依步驟 3 和 4 連結它。</p>
 <h2 id="3-link-a-knob-or-a-fader">3. 連結旋鈕或推桿</h2>
 <ol><li>在 LYNX SHARE 中以右鍵點擊旋鈕或推桿。</li><li>選擇 <code>快速關聯：轉動控制器上的旋鈕（LYNX）</code>。</li><li>轉動或推動控制器上的旋鈕或推桿。它就連結好了，連結會隨專案一起儲存。</li></ol>
 <p>對於樂器的旋鈕，開啟該樂器，對每個旋鈕做同樣的操作。</p>
@@ -16,9 +16,14 @@
 <ol><li>選擇 <code>選項 › MIDI 映射模式</code>。在<a href="/wiki/layouts/">片段啟動版面</a>中按 <code>Ctrl+M</code>。</li><li>所有可以對應的元素都會著色。點擊播放、停止或錄音。在片段啟動版面中，還可以點擊片段、場景或 <code>會話錄音</code>。</li><li>按下控制器上的按鈕或打擊墊。</li><li>用同樣的方法關閉 <code>MIDI 映射模式</code>。現在對應就生效了。</li></ol>
 <p>如果鍵盤的走帶按鈕可以傳送 MMC（MIDI Machine Control），請在鍵盤上選擇它，裝置編號設為 127（全部）或 0。這樣不需連結，播放、停止和錄音即可使用，倒轉和快轉每次移動一小節。同時以 MMC 和已對應音符到達的一次按下只算一次。它的開關是 MIDI 設定中的 <code>用 MMC 按鈕播放、停止和錄音 (LYNX)</code>，預設開啟。</p>
 <h2 id="5-play-clips-from-the-pads">5. 用打擊墊播放片段</h2>
-<p>選擇 <code>檢視 › 佈局 › 片段啟動（Ableton Live）</code> 查看片段網格。使用 Akai APC Key 25 mk2 或 Novation Launchkey MK3 時，打擊墊顯示網格的一部分。使用其他控制器時，請依步驟 4 對應所需的打擊墊。</p>
+<p>選擇 <code>檢視 › 佈局 › 片段啟動（Ableton Live）</code> 查看片段網格。使用 Akai APC Key 25 mk2、Akai Fire 或 Novation Launchkey MK3 時，打擊墊顯示網格的一部分。使用其他控制器時，請依步驟 4 對應所需的打擊墊。</p>
 <div class="tablewrap"><table><thead><tr><th></th><th>Akai APC Key 25 mk2</th><th>Novation Launchkey MK3</th></tr></thead><tbody><tr><td>將打擊墊從步切換到片段</td><td>Shift + Play</td><td>Device Lock</td></tr><tr><td>播放片段，或錄製到已準備錄音的軌道的空插槽</td><td>該片段的打擊墊</td><td>該片段的打擊墊</td></tr><tr><td>播放場景</td><td>Scene Launch，每列一個按鈕</td><td><code>&gt;</code> 按鈕播放上面一列</td></tr><tr><td>停止</td><td>某個軌道按鈕，或 Stop All Clips</td><td>Stop / Solo / Mute 停止所有片段</td></tr><tr><td>移動到其他軌道和場景</td><td>Shift + 軌道按鈕 1 到 4</td><td>軌道按鈕和場景按鈕</td></tr></tbody></table></div>
 <p>亮起的打擊墊中有片段。片段播放時變為綠色，等待啟動時閃爍，錄製時為紅色。</p>
+<h2 id="6-use-an-akai-fire">6. 使用 Akai Fire</h2>
+<p>四個模式按鈕決定 64 個打擊墊的用途。</p>
+<div class="tablewrap"><table><thead><tr><th>模式</th><th>打擊墊</th></tr></thead><tbody><tr><td>STEP</td><td>一列是一個通道，一個打擊墊是一個步進。按一下放上，再按一下去掉</td></tr><tr><td>NOTE</td><td>演奏所選通道，像鋼琴鍵那樣排列，或每列相隔四度。要切換，請按下 SELECT 再轉動它</td></tr><tr><td>DRUM</td><td>演奏 FPC 的打擊墊、切片器的切片，或在按下 SELECT 後每個通道一個打擊墊</td></tr><tr><td>PERFORM</td><td>演奏畫面上的片段：片段啟動版面的片段格線，或表演模式下的播放清單</td></tr></tbody></table></div>
+<ul><li>轉動 SELECT 在各列之間移動。GRID 按鈕在步進、八度或片段之間移動。</li><li>按住某個步進的打擊墊並轉動旋鈕，可更改該步進的力度、聲像、Mod X 或 Mod Y。按住打擊墊時，SELECT 仍會移動各列。</li><li>旋鈕旁邊的按鈕選擇它們控制什麼：通道、混音器音軌或樂器。User 1 是樂器的第 1 至 4 個控制項，User 2 是第 5 至 8 個。您手動連結的旋鈕在四種情況下都依照您的連結。</li><li>畫面上沒有片段時，PERFORM 的打擊墊保持不亮。</li></ul>
+<p>Akai 沒有公布 Fire 的 MIDI 對應表，因此它的設定檔依據 <a href="https://blog.segger.com/decoding-the-akai-fire-part-1/">SEGGER 的說明</a>。它同樣尚未在實際裝置上試過。小顯示器目前未使用。</p>
 <h2 id="if-nothing-happens">如果沒有反應</h2>
 <ul><li>在 Windows 上，許多控制器同一時間只能由一個程式使用。關閉其他音樂程式和製造商的應用程式，然後點擊 <code>重新整理裝置清單</code>。</li><li>燈光不亮：查看 <code>控制器類型</code> 旁的那一行。它寫明燈光傳送到哪個連接埠。</li><li>設定檔中的旋鈕或推桿起初沒有作用：它到達畫面上的值後才接管，這樣數值不會跳動。手動連結的控制項會立即改變數值。要讓它也等待，請在 MIDI 設定中開啟 <code>拾取（接管模式）</code>。</li></ul>
 <p>您的裝置有問題嗎？請<a href="https://github.com/Ka1-S/LYNX-SHARE/issues">告訴我們</a>。</p>

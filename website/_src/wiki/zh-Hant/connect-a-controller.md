@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 任何 MIDI 鍵盤或打擊墊控制器都能搭配 LYNX SHARE 使用。有些會自動設定好。其他的每個旋鈕或按鈕只需點擊幾下。
@@ -27,12 +27,13 @@ review: machine-translated, native review due in 0.1.36 (round 193a)
 | Arturia KeyLab Essential mk3 | 在 Arturia 的 MIDI Control Center 中，將 DAW 模式設為 Mackie Control，並啟用 `MCU/HUI` 連接埠 |
 | Novation Launchkey MK3 | 勾選它的第二個連接埠（`DAW`） |
 | Akai APC Key 25 mk2 | 勾選它的第二個連接埠 |
+| Akai Fire | 不需要。如果沒有依名稱辨識出來，請手動選擇 `Akai Fire` |
 | Korg nanoKONTROL2 | 讓它以 Mackie Control 模式啟動，然後手動選擇它的類型 |
 | 具有 Mackie Control 模式的其他控制器 | 切換到該模式。如果無法依名稱辨識，請手動選擇 `Mackie Control Universal` |
 
 這些設定檔是依製造商的文件編寫的。它們尚未在實際裝置上試過，所以請[告訴我們](https://github.com/Ka1-S/LYNX-SHARE/issues)您的裝置表現如何。
 
-Akai MPK mini 和 Akai Fire 還沒有設定檔。請依步驟 3 和 4 連結它們。
+Akai MPK mini 還沒有設定檔。請依步驟 3 和 4 連結它。
 
 ## 3. 連結旋鈕或推桿
 
@@ -53,7 +54,7 @@ Akai MPK mini 和 Akai Fire 還沒有設定檔。請依步驟 3 和 4 連結它�
 
 ## 5. 用打擊墊播放片段
 
-選擇 `檢視 › 佈局 › 片段啟動（Ableton Live）` 查看片段網格。使用 Akai APC Key 25 mk2 或 Novation Launchkey MK3 時，打擊墊顯示網格的一部分。使用其他控制器時，請依步驟 4 對應所需的打擊墊。
+選擇 `檢視 › 佈局 › 片段啟動（Ableton Live）` 查看片段網格。使用 Akai APC Key 25 mk2、Akai Fire 或 Novation Launchkey MK3 時，打擊墊顯示網格的一部分。使用其他控制器時，請依步驟 4 對應所需的打擊墊。
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Akai MPK mini 和 Akai Fire 還沒有設定檔。請依步驟 3 和 4 連結它�
 | 移動到其他軌道和場景 | Shift + 軌道按鈕 1 到 4 | 軌道按鈕和場景按鈕 |
 
 亮起的打擊墊中有片段。片段播放時變為綠色，等待啟動時閃爍，錄製時為紅色。
+
+## 6. 使用 Akai Fire
+
+四個模式按鈕決定 64 個打擊墊的用途。
+
+| 模式 | 打擊墊 |
+|---|---|
+| STEP | 一列是一個通道，一個打擊墊是一個步進。按一下放上，再按一下去掉 |
+| NOTE | 演奏所選通道，像鋼琴鍵那樣排列，或每列相隔四度。要切換，請按下 SELECT 再轉動它 |
+| DRUM | 演奏 FPC 的打擊墊、切片器的切片，或在按下 SELECT 後每個通道一個打擊墊 |
+| PERFORM | 演奏畫面上的片段：片段啟動版面的片段格線，或表演模式下的播放清單 |
+
+- 轉動 SELECT 在各列之間移動。GRID 按鈕在步進、八度或片段之間移動。
+- 按住某個步進的打擊墊並轉動旋鈕，可更改該步進的力度、聲像、Mod X 或 Mod Y。按住打擊墊時，SELECT 仍會移動各列。
+- 旋鈕旁邊的按鈕選擇它們控制什麼：通道、混音器音軌或樂器。User 1 是樂器的第 1 至 4 個控制項，User 2 是第 5 至 8 個。您手動連結的旋鈕在四種情況下都依照您的連結。
+- 畫面上沒有片段時，PERFORM 的打擊墊保持不亮。
+
+Akai 沒有公布 Fire 的 MIDI 對應表，因此它的設定檔依據 [SEGGER 的說明](https://blog.segger.com/decoding-the-akai-fire-part-1/)。它同樣尚未在實際裝置上試過。小顯示器目前未使用。
 
 ## 如果沒有反應
 

@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 どのMIDIキーボードやパッドコントローラーも、LYNX SHAREで使えます。自動で設定されるものもあります。それ以外は、ノブやボタンごとに数回クリックするだけです。
@@ -27,12 +27,13 @@ review: machine-translated, native review due in 0.1.36 (round 193a)
 | Arturia KeyLab Essential mk3 | ArturiaのMIDI Control Centerで、DAWモードをMackie Controlにし、`MCU/HUI` ポートをオンにします |
 | Novation Launchkey MK3 | 2番目のポート (`DAW`) にチェックを入れます |
 | Akai APC Key 25 mk2 | 2番目のポートにチェックを入れます |
+| Akai Fire | 特にありません。名前で認識されないときは、`Akai Fire` を手動で選びます |
 | Korg nanoKONTROL2 | Mackie Controlモードで起動してから、種類を手動で選びます |
 | Mackie Controlモードのある、ほかのコントローラー | そのモードに切り替えます。名前で認識されない場合は、`Mackie Control Universal` を手動で選びます |
 
 プロファイルは、メーカーの資料をもとに書かれています。実機ではまだ試していないので、お使いの機器での動作をぜひ[お知らせください](https://github.com/Ka1-S/LYNX-SHARE/issues)。
 
-Akai MPK miniとAkai Fireには、まだプロファイルがありません。手順3と4のようにリンクしてください。
+Akai MPK miniには、まだプロファイルがありません。手順3と4のようにリンクしてください。
 
 ## 3. ノブやフェーダーをリンクする
 
@@ -53,7 +54,7 @@ Akai MPK miniとAkai Fireには、まだプロファイルがありません。�
 
 ## 5. パッドでクリップを再生する
 
-`表示 › レイアウト › クリップ起動 (Ableton Live)` を選ぶと、クリップのグリッドが表示されます。Akai APC Key 25 mk2またはNovation Launchkey MK3では、パッドがその一部を表示します。ほかのコントローラーでは、手順4のように使いたいパッドをマップします。
+`表示 › レイアウト › クリップ起動 (Ableton Live)` を選ぶと、クリップのグリッドが表示されます。Akai APC Key 25 mk2、Akai Fire、またはNovation Launchkey MK3では、パッドがその一部を表示します。ほかのコントローラーでは、手順4のように使いたいパッドをマップします。
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Akai MPK miniとAkai Fireには、まだプロファイルがありません。�
 | ほかのトラックやシーンに移動する | Shift + トラックボタン1〜4 | トラックボタンとシーンボタン |
 
 点灯しているパッドには、クリップがあります。クリップの再生中は緑になり、順番を待つ間は点滅し、録音中は赤になります。
+
+## 6. Akai Fireを使う
+
+4つのモードボタンで、64個のパッドの役割を選びます。
+
+| モード | パッド |
+|---|---|
+| STEP | 1行が1チャンネル、1パッドが1ステップです。押すと入り、もう一度押すと消えます |
+| NOTE | 選択中のチャンネルを、ピアノの鍵盤のように、または1行ごとに4度の並びで演奏します。切り替えるには、SELECTを押してから回します |
+| DRUM | FPCのパッド、スライサーのスライス、またはSELECTを押したあとは1チャンネルに1パッドで演奏します |
+| PERFORM | 画面のクリップを演奏します。クリップ起動レイアウトのクリップグリッドか、パフォーマンスモードのプレイリストです |
+
+- SELECTを回すと、行を移動します。GRIDボタンは、ステップ、オクターブ、クリップを移動します。
+- ステップのパッドを押したままノブを回すと、そのステップのベロシティ、パン、Mod X、Mod Yが変わります。パッドを押している間も、SELECTは行を移動します。
+- ノブの横のボタンで、ノブが動かすものを選びます。チャンネル、ミキサートラック、インストゥルメントです。User 1はインストゥルメントのコントロール1〜4、User 2は5〜8です。手動でリンクしたノブは、どの場合もそのリンクに従います。
+- 画面にクリップがないとき、PERFORMのパッドは消えたままです。
+
+AkaiはFireのMIDIマップを公開していないため、プロファイルは[SEGGERの解説](https://blog.segger.com/decoding-the-akai-fire-part-1/)に従っています。これも実機ではまだ試していません。小さなディスプレイは、今のところ使いません。
 
 ## 何も起こらないとき
 

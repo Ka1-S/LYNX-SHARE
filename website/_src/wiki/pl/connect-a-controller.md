@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 Każda klawiatura MIDI i każdy kontroler z padami działa z LYNX SHARE. Niektóre konfigurują się same. Pozostałe wymagają kilku kliknięć na gałkę lub przycisk.
@@ -27,12 +27,13 @@ Te mają profil. Większość działa przez drugi port, a niektóre wymagają us
 | Arturia KeyLab Essential mk3 | W MIDI Control Center firmy Arturia ustaw tryb DAW na Mackie Control i włącz port `MCU/HUI` |
 | Novation Launchkey MK3 | Zaznacz jego drugi port (`DAW`) |
 | Akai APC Key 25 mk2 | Zaznacz jego drugi port |
+| Akai Fire | Nic. Jeśli nie zostanie rozpoznany po nazwie, wybierz `Akai Fire` ręcznie |
 | Korg nanoKONTROL2 | Uruchom go w trybie Mackie Control, a potem wybierz jego typ ręcznie |
 | Inny kontroler z trybem Mackie Control | Przełącz go na ten tryb. Jeśli nie zostanie rozpoznany po nazwie, wybierz `Mackie Control Universal` ręcznie |
 
 Profile powstały na podstawie dokumentów producentów. Nie były jeszcze sprawdzone na prawdziwym urządzeniu, więc [daj nam znać](https://github.com/Ka1-S/LYNX-SHARE/issues), jak działa twoje.
 
-Akai MPK mini i Akai Fire nie mają jeszcze profilu. Połącz je jak w krokach 3 i 4.
+Akai MPK mini nie ma jeszcze profilu. Połącz go jak w krokach 3 i 4.
 
 ## 3. Połącz gałkę lub suwak
 
@@ -53,7 +54,7 @@ Jeśli przyciski transportu twojej klawiatury mogą wysyłać MMC (MIDI Machine 
 
 ## 5. Graj klipy z padów
 
-Wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`, aby zobaczyć siatkę klipów. Na Akai APC Key 25 mk2 lub Novation Launchkey MK3 pady pokazują jej część. Na każdym innym kontrolerze zmapuj wybrane pady jak w kroku 4.
+Wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`, aby zobaczyć siatkę klipów. Na Akai APC Key 25 mk2, Akai Fire lub Novation Launchkey MK3 pady pokazują jej część. Na każdym innym kontrolerze zmapuj wybrane pady jak w kroku 4.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`, aby zobaczy�
 | Przejdź do innych ścieżek i scen | Shift + przyciski ścieżek od 1 do 4 | Przyciski ścieżek i scen |
 
 Podświetlony pad zawiera klip. Świeci na zielono, gdy klip gra, miga, gdy klip czeka na swoją kolej, i świeci na czerwono, gdy nagrywa.
+
+## 6. Używanie Akai Fire
+
+Cztery przyciski trybu wybierają, co robią 64 pady.
+
+| Tryb | Pady |
+|---|---|
+| STEP | Rząd to kanał, a pad to krok. Naciśnij, aby go wstawić, naciśnij ponownie, aby go usunąć |
+| NOTE | Grają wybrany kanał jak klawisze fortepianu albo z kwartą na rząd. Aby to zmienić, naciśnij SELECT, a potem nim obróć |
+| DRUM | Grają pady FPC, kawałki slicera albo, po naciśnięciu SELECT, jeden pad na kanał |
+| PERFORM | Grają klipy z ekranu: siatkę klipów w układzie z uruchamianiem klipów albo Playlistę w trybie performance |
+
+- Obracaj SELECT, aby przechodzić między rzędami. Przyciski GRID przechodzą między krokami, oktawami lub klipami.
+- Przytrzymaj pad kroku i obróć gałkę, aby zmienić ten krok: jego velocity, panoramę, Mod X lub Mod Y. SELECT nadal przesuwa rzędy, gdy trzymasz pad.
+- Przycisk obok gałek wybiera, czym sterują: kanałem, ścieżką miksera albo instrumentem. User 1 to regulatory instrumentu od 1 do 4, User 2 od 5 do 8. Gałka połączona ręcznie działa według twojego połączenia we wszystkich czterech przypadkach.
+- Gdy na ekranie nie ma klipów, pady PERFORM pozostają zgaszone.
+
+Akai nie publikuje mapy MIDI dla Fire, więc profil opiera się na [opisie SEGGER](https://blog.segger.com/decoding-the-akai-fire-part-1/). On też nie był jeszcze sprawdzony na prawdziwym urządzeniu. Mały wyświetlacz na razie nie jest używany.
 
 ## Jeśli nic się nie dzieje
 

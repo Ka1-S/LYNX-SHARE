@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 Elk MIDI-keyboard en elke padcontroller werkt met LYNX SHARE. Sommige stellen zichzelf in. Bij de andere kost het een paar klikken per knop.
@@ -27,12 +27,13 @@ Deze hebben een profiel. De meeste werken via een tweede poort, en sommige hebbe
 | Arturia KeyLab Essential mk3 | Zet in het MIDI Control Center van Arturia de DAW-modus op Mackie Control en zet de poort `MCU/HUI` aan |
 | Novation Launchkey MK3 | Vink de tweede poort aan (`DAW`) |
 | Akai APC Key 25 mk2 | Vink de tweede poort aan |
+| Akai Fire | Niets. Wordt hij niet aan zijn naam herkend, kies dan zelf `Akai Fire` |
 | Korg nanoKONTROL2 | Start hem in een Mackie Control-modus en kies daarna zelf het type |
 | Een andere controller met een Mackie Control-modus | Zet hem in die modus. Wordt hij niet aan de naam herkend, kies dan zelf `Mackie Control Universal` |
 
 De profielen zijn geschreven op basis van de documenten van de makers. Ze zijn nog niet op een echt apparaat geprobeerd, dus [laat ons weten](https://github.com/Ka1-S/LYNX-SHARE/issues) hoe de jouwe werkt.
 
-De Akai MPK mini en de Akai Fire hebben nog geen profiel. Koppel ze zoals in stap 3 en 4.
+De Akai MPK mini heeft nog geen profiel. Koppel hem zoals in stap 3 en 4.
 
 ## 3. Een draaiknop of fader koppelen
 
@@ -53,7 +54,7 @@ Kunnen de transportknoppen van je keyboard MMC (MIDI Machine Control) sturen, ki
 
 ## 5. Clips spelen met de pads
 
-Kies `Beeld › Indeling › Clipstart (Ableton Live)` om het cliprooster te zien. Bij een Akai APC Key 25 mk2 of een Novation Launchkey MK3 tonen de pads er een deel van. Bij elke andere controller koppel je de pads die je wilt zoals in stap 4.
+Kies `Beeld › Indeling › Clipstart (Ableton Live)` om het cliprooster te zien. Bij een Akai APC Key 25 mk2, een Akai Fire of een Novation Launchkey MK3 tonen de pads er een deel van. Bij elke andere controller koppel je de pads die je wilt zoals in stap 4.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Kies `Beeld › Indeling › Clipstart (Ableton Live)` om het cliprooster te zie
 | Naar andere tracks en scenes gaan | Shift + trackknoppen 1 tot 4 | De track- en sceneknoppen |
 
 Een verlichte pad bevat een clip. Hij wordt groen terwijl de clip speelt, knippert terwijl de clip op zijn beurt wacht en is rood terwijl hij opneemt.
+
+## 6. Een Akai Fire gebruiken
+
+De vier modusknoppen bepalen wat de 64 pads doen.
+
+| Modus | De pads |
+|---|---|
+| STEP | Een rij is een kanaal, een pad is een stap. Druk om hem te zetten, druk nog eens om hem weg te halen |
+| NOTE | Spelen het gekozen kanaal, als pianotoetsen of met een kwart per rij. Druk op SELECT en draai eraan om dat te wisselen |
+| DRUM | Spelen de pads van de FPC, de slices van een slicer of, na SELECT, één pad per kanaal |
+| PERFORM | Spelen de clips op het scherm: het clipraster van de clipstart-lay-out, of de Playlist in de performance-modus |
+
+- Draai aan SELECT om door de rijen te gaan. De GRID-knoppen gaan door stappen, octaven of clips.
+- Houd de pad van een stap vast en draai aan een knop om die stap te veranderen: velocity, panning, Mod X of Mod Y. SELECT blijft de rijen verplaatsen terwijl je een pad vasthoudt.
+- De knop naast de draaiknoppen kiest wat ze regelen: het kanaal, het mixerspoor of het instrument. User 1 zijn de regelaars 1 tot 4 van het instrument, User 2 de regelaars 5 tot 8. Een draaiknop die je zelf hebt gekoppeld, volgt in alle vier jouw koppeling.
+- Zonder clips op het scherm blijven de pads van PERFORM donker.
+
+Akai publiceert geen MIDI-indeling van de Fire, dus zijn profiel volgt de [beschrijving van SEGGER](https://blog.segger.com/decoding-the-akai-fire-part-1/). Ook dit is nog niet op een echt apparaat geprobeerd. Het kleine scherm wordt voorlopig niet gebruikt.
 
 ## Als er niets gebeurt
 

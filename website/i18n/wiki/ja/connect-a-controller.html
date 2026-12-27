@@ -6,9 +6,9 @@
 <p>各ポートの横の <code>コントローラータイプ</code> を見ます。</p>
 <ul><li>かっこ内にプロファイル名がある場合：ボタン、フェーダー、ノブ、パッド、ライトは設定済みです。手順5に進みます。</li><li><code>汎用コントローラー</code> の場合：コントローラーはノートを鳴らします。ほかの操作子は、手順3と4のようにリンクします。</li></ul>
 <p>次の機種にはプロファイルがあります。多くは2番目のポートで動作し、機器側の設定が必要なものもあります。</p>
-<div class="tablewrap"><table><thead><tr><th>コントローラー</th><th>最初にすること</th></tr></thead><tbody><tr><td>Arturia MiniLab 3</td><td><code>MiniLab 3 MCU</code> ポートをオンにします</td></tr><tr><td>Arturia KeyLab Essential mk3</td><td>ArturiaのMIDI Control Centerで、DAWモードをMackie Controlにし、<code>MCU/HUI</code> ポートをオンにします</td></tr><tr><td>Novation Launchkey MK3</td><td>2番目のポート (<code>DAW</code>) にチェックを入れます</td></tr><tr><td>Akai APC Key 25 mk2</td><td>2番目のポートにチェックを入れます</td></tr><tr><td>Korg nanoKONTROL2</td><td>Mackie Controlモードで起動してから、種類を手動で選びます</td></tr><tr><td>Mackie Controlモードのある、ほかのコントローラー</td><td>そのモードに切り替えます。名前で認識されない場合は、<code>Mackie Control Universal</code> を手動で選びます</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>コントローラー</th><th>最初にすること</th></tr></thead><tbody><tr><td>Arturia MiniLab 3</td><td><code>MiniLab 3 MCU</code> ポートをオンにします</td></tr><tr><td>Arturia KeyLab Essential mk3</td><td>ArturiaのMIDI Control Centerで、DAWモードをMackie Controlにし、<code>MCU/HUI</code> ポートをオンにします</td></tr><tr><td>Novation Launchkey MK3</td><td>2番目のポート (<code>DAW</code>) にチェックを入れます</td></tr><tr><td>Akai APC Key 25 mk2</td><td>2番目のポートにチェックを入れます</td></tr><tr><td>Akai Fire</td><td>特にありません。名前で認識されないときは、<code>Akai Fire</code> を手動で選びます</td></tr><tr><td>Korg nanoKONTROL2</td><td>Mackie Controlモードで起動してから、種類を手動で選びます</td></tr><tr><td>Mackie Controlモードのある、ほかのコントローラー</td><td>そのモードに切り替えます。名前で認識されない場合は、<code>Mackie Control Universal</code> を手動で選びます</td></tr></tbody></table></div>
 <p>プロファイルは、メーカーの資料をもとに書かれています。実機ではまだ試していないので、お使いの機器での動作をぜひ<a href="https://github.com/Ka1-S/LYNX-SHARE/issues">お知らせください</a>。</p>
-<p>Akai MPK miniとAkai Fireには、まだプロファイルがありません。手順3と4のようにリンクしてください。</p>
+<p>Akai MPK miniには、まだプロファイルがありません。手順3と4のようにリンクしてください。</p>
 <h2 id="3-link-a-knob-or-a-fader">3. ノブやフェーダーをリンクする</h2>
 <ol><li>LYNX SHAREで、ノブやフェーダーを右クリックします。</li><li><code>クイックリンク: コントローラーのノブを動かす (LYNX)</code> を選びます。</li><li>コントローラーのノブやフェーダーを動かします。これでリンクされ、リンクはプロジェクトと一緒に保存されます。</li></ol>
 <p>インストゥルメントのノブは、インストゥルメントを開いて、ノブごとに同じことをします。</p>
@@ -16,9 +16,14 @@
 <ol><li><code>オプション › MIDI マッピングモード</code> を選びます。<a href="/wiki/layouts/">クリップ起動レイアウト</a>では <code>Ctrl+M</code> を押します。</li><li>マップできるものには、すべて色が付きます。再生、停止、録音のどれかをクリックします。クリップ起動レイアウトでは、クリップ、シーン、<code>セッション録音</code> もクリックできます。</li><li>コントローラーのボタンまたはパッドを押します。</li><li>同じ方法で <code>MIDI マッピングモード</code> をオフにします。これでマッピングが働きます。</li></ol>
 <p>キーボードのトランスポートボタンがMMC (MIDI Machine Control) を送れる場合は、キーボード側でそれを選び、デバイス番号を127（すべて）または0にします。すると、何もリンクしなくても再生、停止、録音が働き、巻き戻しと早送りは1小節ずつ動きます。MMCとマップ済みのノートの両方で届いた1回の操作は、1回と数えます。スイッチはMIDI設定の <code>MMC ボタンで再生・停止・録音 (LYNX)</code> で、初期設定ではオンです。</p>
 <h2 id="5-play-clips-from-the-pads">5. パッドでクリップを再生する</h2>
-<p><code>表示 › レイアウト › クリップ起動 (Ableton Live)</code> を選ぶと、クリップのグリッドが表示されます。Akai APC Key 25 mk2またはNovation Launchkey MK3では、パッドがその一部を表示します。ほかのコントローラーでは、手順4のように使いたいパッドをマップします。</p>
+<p><code>表示 › レイアウト › クリップ起動 (Ableton Live)</code> を選ぶと、クリップのグリッドが表示されます。Akai APC Key 25 mk2、Akai Fire、またはNovation Launchkey MK3では、パッドがその一部を表示します。ほかのコントローラーでは、手順4のように使いたいパッドをマップします。</p>
 <div class="tablewrap"><table><thead><tr><th></th><th>Akai APC Key 25 mk2</th><th>Novation Launchkey MK3</th></tr></thead><tbody><tr><td>パッドをステップからクリップに切り替える</td><td>Shift + Play</td><td>Device Lock</td></tr><tr><td>クリップを再生する、または録音待機中のトラックの空きスロットに録音する</td><td>そのクリップのパッド</td><td>そのクリップのパッド</td></tr><tr><td>シーンを再生する</td><td>Scene Launch（行ごとに1つのボタン）</td><td><code>&gt;</code> ボタンで上の行を再生します</td></tr><tr><td>停止する</td><td>トラックボタン、またはStop All Clips</td><td>Stop / Solo / Muteですべてのクリップを停止します</td></tr><tr><td>ほかのトラックやシーンに移動する</td><td>Shift + トラックボタン1〜4</td><td>トラックボタンとシーンボタン</td></tr></tbody></table></div>
 <p>点灯しているパッドには、クリップがあります。クリップの再生中は緑になり、順番を待つ間は点滅し、録音中は赤になります。</p>
+<h2 id="6-use-an-akai-fire">6. Akai Fireを使う</h2>
+<p>4つのモードボタンで、64個のパッドの役割を選びます。</p>
+<div class="tablewrap"><table><thead><tr><th>モード</th><th>パッド</th></tr></thead><tbody><tr><td>STEP</td><td>1行が1チャンネル、1パッドが1ステップです。押すと入り、もう一度押すと消えます</td></tr><tr><td>NOTE</td><td>選択中のチャンネルを、ピアノの鍵盤のように、または1行ごとに4度の並びで演奏します。切り替えるには、SELECTを押してから回します</td></tr><tr><td>DRUM</td><td>FPCのパッド、スライサーのスライス、またはSELECTを押したあとは1チャンネルに1パッドで演奏します</td></tr><tr><td>PERFORM</td><td>画面のクリップを演奏します。クリップ起動レイアウトのクリップグリッドか、パフォーマンスモードのプレイリストです</td></tr></tbody></table></div>
+<ul><li>SELECTを回すと、行を移動します。GRIDボタンは、ステップ、オクターブ、クリップを移動します。</li><li>ステップのパッドを押したままノブを回すと、そのステップのベロシティ、パン、Mod X、Mod Yが変わります。パッドを押している間も、SELECTは行を移動します。</li><li>ノブの横のボタンで、ノブが動かすものを選びます。チャンネル、ミキサートラック、インストゥルメントです。User 1はインストゥルメントのコントロール1〜4、User 2は5〜8です。手動でリンクしたノブは、どの場合もそのリンクに従います。</li><li>画面にクリップがないとき、PERFORMのパッドは消えたままです。</li></ul>
+<p>AkaiはFireのMIDIマップを公開していないため、プロファイルは<a href="https://blog.segger.com/decoding-the-akai-fire-part-1/">SEGGERの解説</a>に従っています。これも実機ではまだ試していません。小さなディスプレイは、今のところ使いません。</p>
 <h2 id="if-nothing-happens">何も起こらないとき</h2>
 <ul><li>Windowsでは、多くのコントローラーを一度に1つのプログラムしか使えません。ほかの音楽ソフトとメーカーのアプリを閉じてから、<code>デバイスリストを更新</code> をクリックします。</li><li>ライトがつかない：<code>コントローラータイプ</code> の横の行を読みます。ライトの送信先のポートが書かれています。</li><li>プロファイルのノブやフェーダーは、最初は何もしません。値が飛ばないように、画面の値に届いたところで引き継ぎます。手動でリンクしたものは、すぐに値を動かします。こちらも待たせるには、MIDI設定で <code>ピックアップ (テイクオーバーモード)</code> をオンにします。</li></ul>
 <p>お使いの機器でうまくいかないことがありますか？ぜひ<a href="https://github.com/Ka1-S/LYNX-SHARE/issues">お知らせください</a>。</p>
