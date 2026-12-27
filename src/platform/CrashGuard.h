@@ -131,7 +131,8 @@ void quietCrashReports() noexcept;
 // opened, project being opened...). A clean exit removes it; the next start finds the file of a session whose process
 // is gone and reports it (Main.cpp). A step is on file when note() returns (the file survives the process dying right after),
 // unless the disk needs more than 50 ms for it (round 192b: then it follows, and the crash handler waits for it: only a
-// process that ends without any handler within that moment loses the step); never call note() from the audio thread.
+// process that ends without any handler within that moment loses the step, never the ones before it: the new text is
+// written beside the file, "<file>.new", and takes its place in one step); never call note() from the audio thread.
 void beginSession (const std::string& fileUtf8, const std::string& header) noexcept;
 void note (const std::string& step) noexcept; // no-op without a session
 void endSession() noexcept;                   // removes the file

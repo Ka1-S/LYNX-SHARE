@@ -888,6 +888,24 @@ UncleanCause uncleanCause()
     return cause;
 }
 
+// Round 192b: a LYNX that ended in the first write of its session left only the file beside it (CrashGuard.cpp): that one
+// gets the session's name, so that it is counted, told and removed as the others. A running LYNX keeps its own.
+void nameCutOffSessions (const juce::File& folder)
+{
+    for (const auto* ending : { ".end", ".new" })
+        for (const auto& part : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt" + juce::String (ending)))
+        {
+            const auto file = part.getSiblingFile (part.getFileNameWithoutExtension());
+            const auto pid = (std::uint32_t) file.getFileNameWithoutExtension().fromFirstOccurrenceOf ("-", false, false).getLargeIntValue();
+            if (pid == lynx::crashguard::processId() || lynx::crashguard::processRunning (pid, 0))
+                continue;
+            if (file.exists()) // (now, however its session is judged: left alone, the next start would take it for a session)
+                part.deleteFile();
+            else
+                part.moveFileTo (file);
+        }
+}
+
 // Round 190rp (crash reports since 0.1.31.2, G1): the device the newest unclean session was opening when it ended (its
 // last steps, after the hang watch's own lines, are AudioEngine::openingDeviceStep without "audio device opened"): the
 // driver hung or crashed in its open. "" when the session got past it.
@@ -907,6 +925,7 @@ juce::String uncleanDeviceOpen()
 juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder())
 {
     juce::String lastStep;
+    nameCutOffSessions (folder);
     juce::Time newest;
     for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt"))
     {
@@ -920,13 +939,17 @@ juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder()
             else if (line.contains ("="))
                 values.set (line.upToFirstOccurrenceOf ("=", false, false), line.fromFirstOccurrenceOf ("=", false, false));
         }
-        const auto pid = (std::uint32_t) values["pid"].getLargeIntValue();
+        // (round 192b: a step cut off in its name is not told; the process id is in the file's name too, whatever the file holds)
+        if (! text.endsWithChar ('\n') && text.fromLastOccurrenceOf ("\n", false, false).startsWith ("step="))
+            steps.remove (steps.size() - 1);
+        const auto named = (std::uint32_t) file.getFileNameWithoutExtension().fromFirstOccurrenceOf ("-", false, false).getLargeIntValue();
+        const auto pid = named != 0 ? named : (std::uint32_t) values["pid"].getLargeIntValue();
         const auto start = (std::uint64_t) values["start"].getLargeIntValue();
         if (pid == lynx::crashguard::processId() || lynx::crashguard::processRunning (pid, start))
             continue; // this run, or another LYNX window still open
 
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log")
-            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + text + "\n");
+            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + (text.isEmpty() ? juce::String ("(no step of it is on file)\n") : text) + "\n");
         // round 190xv: how it ended, for the opt-in session counter (sent only for sessions it counted, and only when on)
         lynx::sessioncounter::noteUncleanSession (pid, lynx::crashreporter::parseSession (text).kind(), file.getLastModificationTime().toMilliseconds());
         file.deleteFile();
@@ -934,7 +957,7 @@ juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder()
         if (const auto modified = file.getLastModificationTime(); lastStep.isEmpty() || modified > newest)
         {
             newest = modified;
-            lastStep = steps.isEmpty() ? juce::String ("start-up") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);
+            lastStep = steps.isEmpty() ? juce::String (text.endsWithChar ('\n') ? "start-up" : "unknown") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);
             uncleanSessionText = text;
             uncleanSteps.clear();
             for (const auto& step : steps)
