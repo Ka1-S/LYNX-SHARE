@@ -13,7 +13,8 @@
     //     file measured; the section without a tick and the video of the one without a picture are not there.
     //  I. The View menu's line for the video window: always there, greyed with the reason without a video, ticked while it is open.
     //  H. (as D) the video window's strip: a frame back and on by its buttons and by the keys, each time with the right picture.
-    // Without ffmpeg C, D, G and H are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
+    //  J. (as D) a film that is missing when the video window opens and is put back slowly while it is open: its picture shows.
+    // Without ffmpeg C, D, G, H and J are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
     // it: tests.yml, windows-selftest.yml, on every push) that is an error, so a missing ffmpeg can't pass for a check that ran.
     static bool round193cvNeedsFfmpeg() { return juce::SystemStats::getEnvironmentVariable ("LYNX_NEEDS_FFMPEG", {}) == "1"; }
 
@@ -622,13 +623,73 @@
         juce::Timer::callAfterDelay (300, *poll);
     }
 
-    // D, G and H one after another
+    // J. The window says that the film was not found; then the film is put there
+    static void round193cvFilmComesBack (const juce::File& folder, std::function<void (juce::String, bool)> done)
+    {
+        using namespace lynx;
+        const auto film = folder.getChildFile ("put back.mp4");
+        film.deleteFile();
+        auto engine = std::make_shared<AudioEngine> (false);
+        auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
+        VideoClip clip;
+        clip.path = film.getFullPathName().toStdString();
+        clip.length = clip.duration = 16.0;
+        song.videoTracks[0].clips.push_back (clip);
+        engine->setSong (song);
+        engine->getTransport().positionTicks.store (0.5 * 2.0 * ppq);
+        videotracks::toggleWindow (*engine);
+        const auto light = [] {
+            for (int i = 0; i < juce::TopLevelWindow::getNumTopLevelWindows(); ++i)
+                if (auto* w = dynamic_cast<juce::DocumentWindow*> (juce::TopLevelWindow::getTopLevelWindow (i)); w != nullptr && w->getContentComponent() != nullptr)
+                    if (auto* strip = w->getContentComponent()->getChildComponent (1); strip != nullptr && strip->findChildWithID ("video.frameBack") != nullptr)
+                    {
+                        auto* picture = w->getContentComponent()->getChildComponent (0);
+                        const auto image = picture->createComponentSnapshot ({ picture->getWidth() / 2, picture->getHeight() / 4, 4, 4 }); // (the message is in the middle)
+                        return image.isValid() ? image.getPixelAt (1, 1).getBrightness() : 0.0f;
+                    }
+            return -1.0f;
+        };
+        juce::Timer::callAfterDelay (1500, [=] {
+            const auto before = light();
+            // (as a slow copy does it: the first half stays unreadable for more than a look, then the rest comes)
+            juce::MemoryBlock all;
+            folder.getChildFile ("main.mp4").loadFileAsData (all);
+            film.replaceWithData (all.getData(), all.getSize() / 2);
+            juce::Timer::callAfterDelay (2500, [film, all] { film.replaceWithData (all.getData(), all.getSize()); });
+            const auto since = juce::Time::getMillisecondCounterHiRes();
+            auto poll = std::make_shared<std::function<void()>>();
+            *poll = [=] {
+                const auto ms = juce::Time::getMillisecondCounterHiRes() - since;
+                const auto now = light();
+                const auto shows = now > 0.2f && now < 0.6f; // (the film's grey)
+                if (! shows && ms < 15000.0)
+                {
+                    juce::Timer::callAfterDelay (50, *poll);
+                    return;
+                }
+                if (videotracks::isWindowOpen())
+                    videotracks::toggleWindow (*engine);
+                const auto ok = before >= 0.0f && before < 0.2f && shows;
+                const auto log = juce::String (ok ? "ok   " : "FAIL ") + "J a missing film that is put back shows without a restart  [" + juce::String (before, 2) + ", then " + juce::String (now, 2) + " after "
+                                 + juce::String (ms, 0) + " ms]\n";
+                juce::Timer::callAfterDelay (500, [engine, poll, done, log, ok] {
+                    *poll = {}; // (it holds itself)
+                    done (log, ok);
+                });
+            };
+            (*poll)();
+        });
+    }
+
+    // D, G, H and J one after another
     static void round193cvWithWindows (const juce::File& folder, std::function<void (juce::String, bool)> done)
     {
         round193cvWindowExport (folder, [folder, done] (const juce::String& d, bool okD) {
             round193cvSectionsExport (folder, [folder, done, d, okD] (const juce::String& g, bool okG) {
                 round193cvWindowSteps (folder, "main.mp4", [folder, done, d, okD, g, okG] (const juce::String& h, bool okH) {
-                    round193cvWindowSteps (folder, "phone.mp4", [done, d, okD, g, okG, h, okH] (const juce::String& p, bool okP) { done (d + g + h + p, okD && okG && okH && okP); });
+                    round193cvWindowSteps (folder, "phone.mp4", [folder, done, d, okD, g, okG, h, okH] (const juce::String& p, bool okP) {
+                        round193cvFilmComesBack (folder, [done, d, okD, g, okG, h, okH, p, okP] (const juce::String& j, bool okJ) { done (d + g + h + p + j, okD && okG && okH && okP && okJ); });
+                    });
                 });
             });
         });

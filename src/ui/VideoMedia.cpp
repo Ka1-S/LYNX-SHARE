@@ -87,6 +87,16 @@ std::map<juce::String, Probe> probes;
 std::map<juce::String, Probe> backgroundProbes; // (round 190zc-W: every background result, kept until clearCaches)
 std::set<juce::String> probing;
 
+// (round 193c) What `known` says of a file without a video, when that file is another one by now
+bool outdated (const juce::String& path, const Probe& known)
+{
+    if (known.info.hasVideo)
+        return false;
+    const juce::File file (path);
+    const auto there = file.existsAsFile();
+    return known.size != (there ? file.getSize() : -1) || (there && known.changed != file.getLastModificationTime().toMilliseconds());
+}
+
 juce::ThreadPool& probePool()
 {
     static juce::ThreadPool pool (1);
@@ -122,17 +132,33 @@ juce::ThreadPool& trackPool()
 }
 } // namespace
 
+// (round 193c) What is known of a file, unless it is another one by now: then nothing, nor of the sounds that could not be read
+static const Probe* known (std::map<juce::String, Probe>& all, const juce::String& path)
+{
+    const auto it = all.find (path);
+    if (it == all.end())
+        return nullptr;
+    if (! outdated (path, it->second))
+        return &it->second;
+    all.erase (it);
+    std::lock_guard<std::mutex> lock (trackLock);
+    std::erase_if (tracks, [] (const auto& t) { return t.second.done && t.second.track == nullptr; });
+    return nullptr;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 Probe probe (const juce::String& path)
 {
     {
         std::lock_guard<std::mutex> lock (probeLock);
-        if (const auto it = probes.find (path); it != probes.end())
-            return it->second;
+        if (const auto* p = known (probes, path))
+            return *p;
     }
     const juce::File file (path);
     if (! file.existsAsFile())
         return {}; // (not cached: it may appear later)
+    // (taken before the look: a file that grows meanwhile is looked at again)
+    const auto size = file.getSize(), changed = file.getLastModificationTime().toMilliseconds();
     Probe p;
     if (auto reader = openNative (file))
     {
@@ -146,6 +172,8 @@ Probe probe (const juce::String& path)
         if (f.info.hasVideo || ! p.info.hasAudio)
             p = f;
     }
+    p.size = size;
+    p.changed = changed;
     if (p.backend.isNotEmpty() || findFfmpeg().existsAsFile())
     {
         std::lock_guard<std::mutex> lock (probeLock);
@@ -157,16 +185,12 @@ Probe probe (const juce::String& path)
 bool probeCached (const juce::String& path, Probe& out)
 {
     std::lock_guard<std::mutex> lock (probeLock);
-    if (const auto it = probes.find (path); it != probes.end())
-    {
-        out = it->second;
-        return true;
-    }
-    if (const auto it = backgroundProbes.find (path); it != backgroundProbes.end())
-    {
-        out = it->second;
-        return true;
-    }
+    for (auto* all : { &probes, &backgroundProbes })
+        if (const auto* p = known (*all, path))
+        {
+            out = *p;
+            return true;
+        }
     return false;
 }
 
@@ -243,7 +267,7 @@ std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, 
     {
         std::lock_guard<std::mutex> lock (trackLock);
         auto& e = tracks[path];
-        if (e.done)
+        if (e.done && (e.track != nullptr || ! wait)) // (round 193c: an export looks again for a sound that could not be read)
             return e.track;
         if (! wait)
         {
@@ -270,7 +294,7 @@ std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, 
     auto track = decodeTrack (file);
     std::lock_guard<std::mutex> lock (trackLock);
     auto& e = tracks[path];
-    if (! e.done)
+    if (! e.done || e.track == nullptr)
     {
         e.track = track;
         e.done = true;

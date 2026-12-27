@@ -637,6 +637,17 @@ private:
 
     void timerCallback() override
     {
+        // (round 193c) no video so far: a file that is there now, or was still being copied, is looked at again (once a second)
+        if (! info.hasVideo && ! settings.path.empty() && ++sinceLook >= 30)
+        {
+            sinceLook = 0;
+            media::Probe probed;
+            if (const auto path = resolveVideo (settings.path).getFullPathName(); path != loadedPath || ! media::probeCached (path, probed))
+            {
+                loadedPath = {};
+                reload();
+            }
+        }
         const auto& t = engine.getTransport();
         bool moving = false;
         if (settings.slave)
@@ -1065,6 +1076,7 @@ private:
     video::Settings settings;
     video::Info info;
     juce::String loadedPath, statusLine;
+    int sinceLook = 0;
     std::vector<std::uint8_t> lastState;
     mutable std::shared_ptr<Instrument> heldInstrument;
     double nowTime = 0.0;

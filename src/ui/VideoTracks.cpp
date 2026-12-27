@@ -577,8 +577,17 @@ private:
                 msg = vt.muted ? tr ("This video track is muted") : tr ("No video at this position");
             else if (! juce::File (path).existsAsFile())
                 msg = tr ("The video was not found:") + "\n" + path;
-            else
+            else if (path == shownPath)
                 msg = media::cannotReadMessage (path);
+            else
+                msg = surface.message; // (it is being looked at)
+            // (round 193c) a file that is there now, or was still being copied, is looked at again (once a second)
+            if (show && path == shownPath && ++sinceLook >= 60)
+            {
+                sinceLook = 0;
+                if (! media::probeCached (path, probed))
+                    shownPath = {};
+            }
             if (surface.image.isValid() || msg != surface.message)
             {
                 surface.image = {};
@@ -600,6 +609,7 @@ private:
     Content content { *this };
     media::FrameDecoder decoder;
     juce::String shownPath;
+    int sinceLook = 0;
     video::Info info;
     int frames = -1;
 };

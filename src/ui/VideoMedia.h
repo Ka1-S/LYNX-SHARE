@@ -49,8 +49,11 @@ struct Probe
     juce::String report;  // ffmpeg's report (empty when the system's decoder read the file)
     video::Info info;
     juce::String backend; // the decoder that reads it: nativeBackendName(), "ffmpeg", or empty (none)
+    juce::int64 size = -1, changed = 0; // the file's size and time when it was looked at (-1: there was none)
 };
-Probe probe (const juce::String& path); // cached per path
+// Cached per path. Round 193c: "no video in it" counts for the file as it was then: once it is there, or another size or time
+// (a drive plugged in, a film put back or still being copied), it is looked at again.
+Probe probe (const juce::String& path);
 // Round 190zc-W (C-videoTracks 4a5a54, UX-videoTracks-D01): the probe off the message thread. probe() may wait up to 2 s
 // for ffmpeg; the windows that open with a project (the video track window, the Video player) ask probeCached first and,
 // when it has nothing, probeInBackground, which probes on a thread of its own and then calls `ready` on the message
