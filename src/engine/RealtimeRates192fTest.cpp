@@ -175,7 +175,7 @@ juce::String dxdRates192fSelfTest (juce::String& log)
     juce::StringArray bad;
     int files = 0;
     // a written file read back: its rate, its length and the tone in it
-    const auto check = [&] (const juce::File& file, double rate, int bits, const juce::String& what, double length = songSeconds) {
+    const auto check = [&] (const juce::File& file, double rate, int bits, const juce::String& what, double length = songSeconds, double within = 0.001) {
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
         if (reader == nullptr)
         {
@@ -187,7 +187,7 @@ juce::String dxdRates192fSelfTest (juce::String& log)
         const auto hz = pitchOf (*reader);
         log << what << ": " << juce::String (reader->sampleRate, 0) << " Hz, " << (int) reader->bitsPerSample << " bit, " << juce::String (seconds, 4) << " s, tone "
             << juce::String (hz, 2) << " Hz\n";
-        if (reader->sampleRate != rate || (int) reader->bitsPerSample != bits || std::abs (seconds - length) > 0.001 || std::abs (hz - toneHz) > 0.5)
+        if (reader->sampleRate != rate || (int) reader->bitsPerSample != bits || std::abs (seconds - length) > within || std::abs (hz - toneHz) > 0.5)
             bad.add (what + ": " + juce::String (reader->sampleRate, 0) + " Hz, " + juce::String ((int) reader->bitsPerSample) + " bit, " + juce::String (seconds, 4) + " s, tone "
                      + juce::String (hz, 2) + " Hz");
     };
@@ -231,7 +231,8 @@ juce::String dxdRates192fSelfTest (juce::String& log)
             check (joined, rate, 32, joined.getFileName());
         else
             bad.add (joined.getFileName() + ": " + error);
-        // Freeze: the channel's whole song with its tail, and its pattern's loop
+        // Freeze: the channel's whole song with its tail, and its pattern's loop. The song's file ends half a second after
+        // the last sound (TailMode::leave), here the sample's 3 s; its lengthTicks is the longest it may become
         std::vector<StandIn> frozen;
         error.clear();
         if (! sessionpack::renderFreeze (song, 0, rate, folder.getChildFile (at + "-frozen"), frozen, {}, error))
@@ -239,8 +240,13 @@ juce::String dxdRates192fSelfTest (juce::String& log)
         else if (frozen.size() != 2)
             bad.add (at + " freeze: " + juce::String ((int) frozen.size()) + " files, not 2");
         for (const auto& f : frozen)
-            check (juce::File (juce::String::fromUTF8 (f.path.c_str(), (int) f.path.size())), rate, 32, at + " frozen, " + (&f == &frozen.front() ? "song" : "pattern"),
-                   (double) f.lengthTicks / ppq * 60.0 / song.bpm);
+        {
+            const auto whole = f.pattern == 0;
+            const auto stored = (double) f.lengthTicks / ppq * 60.0 / song.bpm;
+            check (juce::File (juce::String::fromUTF8 (f.path.c_str(), (int) f.path.size())), rate, 32, at + " frozen, " + (whole ? "song" : "pattern"), whole ? 3.5 : stored, whole ? 0.02 : 0.001);
+            if (whole && stored < 3.5)
+                bad.add (at + " frozen, song: its length says " + juce::String (stored, 4) + " s");
+        }
     }
     // a 384 kHz file opened as a sample, exported at 48 kHz
     {
