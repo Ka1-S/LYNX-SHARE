@@ -3022,6 +3022,16 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--basepictures192btest")) // round 192b: the instrument pages' base pictures alone (src/BasePictures192bCheck.inc)
+        {
+            const auto at = args.indexOf ("--basepictures192btest");
+            juce::String log;
+            const auto result = basePictures192b (log, juce::jlimit (1, 50, args[at + 2].isEmpty() ? 2 : args[at + 2].getIntValue()), true);
+            juce::File (args[at + 1].unquoted()).replaceWithText (log + "basepictures192b=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--slowwrites192b")) // round 192b: small settings files never hold the message thread (src/SlowDisk192b.inc)
         {
             const auto ok = runSlowWrites192b (juce::File (args[args.indexOf ("--slowwrites192b") + 1].unquoted()));
@@ -17447,6 +17457,7 @@ private:
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round192b=" << round192bResult << (round192bResult == "OK" ? juce::String() : " | " + round192bLog.replace ("\n", "; ")) << "\n"
+               << (basePictures192bLine.isEmpty() ? juce::String() : "basepictures192b: " + basePictures192bLine + "\n")
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
@@ -29166,6 +29177,7 @@ private:
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
+#include "BasePictures192bCheck.inc" // round 192b: the instrument pages' base pictures (--basepictures192btest)
 #include "Round192bCheck.inc" // round 192b: controls follow the mouse (--round192btest)
 #include "DragSweep192b.inc" // round 192b: every control dragged (--dragsweep192b)
 #include "SlowDisk192b.inc" // round 192b: no menu waits for a disk (--slowdisk192b)

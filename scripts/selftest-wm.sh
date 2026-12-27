@@ -54,6 +54,7 @@ else
 fi
 run selftest-200 "$tmo" --selftest "$out/selftest-200.txt" "$out/selftest-200-demo.lynx"
 grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -aE '=(ERROR|FAIL)' "$out/selftest-200.txt" 2> /dev/null | cut -c1-600 | head -20; }
+grep -a '^basepictures192b: ' "$out/selftest-200.txt" 2> /dev/null || true # (round 192b: the instrument pages' base pictures, their counts)
 stop_x
 
 # 2. LYNX's own UI scale (a component's screen points are not the window system's there), one screen, openbox
