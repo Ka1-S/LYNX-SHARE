@@ -100,8 +100,10 @@ inline std::shared_ptr<const Step> recent (const std::shared_ptr<const Step>& la
 // channelNow (round 190zq, item 2): the number each channel of `before` has in `now` (−1 = gone), when channels were put in,
 // removed or moved between the two (RackState::channelFrom, by identity); null = the same numbers. Before, a channel put in
 // before others renumbered every later audio clip's channel, none matched, and every clip in progress started again.
+// pitchedChannels: which channels of `now` have a clip with a pitch of its own (null = none).
 inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& now, const std::vector<int>* channelNow = nullptr,
-                    bool keepMovedClips = false, const std::vector<std::pair<std::uint64_t, std::int64_t>>* behindBefore = nullptr)
+                    bool keepMovedClips = false, const std::vector<std::pair<std::uint64_t, std::int64_t>>* behindBefore = nullptr,
+                    const std::vector<char>* pitchedChannels = nullptr)
 {
     Match m;
     // (the start its voice was started from, when a drag took it up; null = this drag never moved it)
@@ -130,36 +132,40 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     // The audio the voice reads stays what it was; only where the clip sits (track / start) may differ. Everything that
     // changes how the file is read (length, offsets, pitch, stretch, reverse) or its level/fades must match, so a move
     // that also changes one of those still ends the old voice and starts the changed sound at the new place.
-    const auto sameAudio = [&channelOf] (const Clip& a, const Clip& b) {
-        return a.kind == ClipKind::audio && b.kind == ClipKind::audio && b.channel == channelOf (a) && a.length == b.length
-               && a.offset == b.offset && a.offsetFraction == b.offsetFraction && a.pitch == b.pitch && a.reversed == b.reversed
-               && a.stretch == b.stretch && a.gain == b.gain && a.pan == b.pan && a.muted == b.muted && a.fadeIn == b.fadeIn
-               && a.fadeOut == b.fadeOut && a.fadeInTension == b.fadeInTension && a.fadeOutTension == b.fadeOutTension
+    const auto samePlayed = [] (const Clip& a, const Clip& b) { // (what a voice takes from its clip when it starts)
+        return a.pitch == b.pitch && a.reversed == b.reversed && a.stretch == b.stretch && a.gain == b.gain && a.pan == b.pan
+               && a.fadeIn == b.fadeIn && a.fadeOut == b.fadeOut && a.fadeInTension == b.fadeInTension && a.fadeOutTension == b.fadeOutTension
                && a.linearFades == b.linearFades && a.flFadeFlags == b.flFadeFlags && a.fadeCurve == b.fadeCurve
                && a.envelope == b.envelope && a.followKey == b.followKey && a.keyShift == b.keyShift;
+    };
+    const auto sameAudio = [&channelOf, &samePlayed] (const Clip& a, const Clip& b) {
+        return a.kind == ClipKind::audio && b.kind == ClipKind::audio && b.channel == channelOf (a) && a.length == b.length
+               && a.offset == b.offset && a.offsetFraction == b.offsetFraction && a.muted == b.muted && samePlayed (a, b);
     };
     std::vector<char> used (now.size(), 0);
     // Most clips are where they were in the list, or a place or two further: both lists are walked side by side first, and the table
     // below is built only for what that leaves (an edit of one clip in a song of 1,500 paid for all of them).
     auto left = 0;
     {
+        std::vector<std::int32_t> audio; // (the audio clips of `now`: a long run of pattern clips is walked past once)
+        audio.reserve (now.size());
+        for (std::size_t n = 0; n < now.size(); ++n)
+            if (now[n].kind == ClipKind::audio)
+                audio.push_back ((std::int32_t) n);
         std::size_t next = 0;
         for (std::size_t o = 0; o < before.size(); ++o)
         {
             if (before[o].kind != ClipKind::audio)
                 continue;
             const auto channel = channelOf (before[o]);
-            auto tries = 3;
-            for (auto n = next; n < now.size() && tries > 0; ++n)
+            for (auto k = next; k < std::min (next + 3, audio.size()); ++k)
             {
-                if (now[n].kind != ClipKind::audio)
-                    continue;
-                --tries;
+                const auto n = (std::size_t) audio[k];
                 if (now[n].uid != before[o].uid || ! same (before[o], channel, now[n]) || now[n].length != before[o].length)
                     continue;
                 used[n] = 1;
                 m.to[o] = (std::int32_t) n;
-                next = n + 1;
+                next = k + 1;
                 break;
             }
             left += m.to[o] < 0 ? 1 : 0;
@@ -196,6 +202,27 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                 --left;
             }
     }
+    // A clip that stays but is pitched differently: its voice took the pitch when it started, so it ends and the clip goes on
+    // from here with the new one. On a channel with a pitched clip so does any other change of what is played: until 0.1.35
+    // each edit built such a channel again (no Playlist to compare with: it looked newly pitched every time), and the change
+    // was heard at once.
+    const auto sameFades = [] (const Clip& a, const Clip& b) { // (an automatic crossfade too, and where the fade at the end begins)
+        return a.effectiveFadeIn() == b.effectiveFadeIn() && a.effectiveFadeOut() == b.effectiveFadeOut()
+               && (a.length == b.length || b.effectiveFadeOut() == 0);
+    };
+    for (std::size_t o = 0; o < before.size(); ++o)
+        if (const auto n = m.to[o]; n >= 0)
+        {
+            const auto& a = before[o];
+            const auto& b = now[(std::size_t) n];
+            if (a.pitch != b.pitch
+                || (pitchedChannels != nullptr && b.channel >= 0 && (std::size_t) b.channel < pitchedChannels->size()
+                    && (*pitchedChannels)[(std::size_t) b.channel] != 0 && ! (samePlayed (a, b) && sameFades (a, b))))
+            {
+                m.to[o] = elsewhere;
+                m.moved = true;
+            }
+        }
     // Clips keep their uid through a move (Clip::uid). A uid that is unique among the audio clips on both sides names
     // the same clip; two clips that merely look alike on other tracks stay distinct. (Counted only for the clips not found at
     // their place: most edits move none or a few.)
@@ -214,7 +241,7 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     if (someLost)
     {
         for (std::size_t o = 0; o < before.size(); ++o)
-            if (before[o].kind == ClipKind::audio && m.to[o] < 0 && before[o].uid != 0)
+            if (before[o].kind == ClipKind::audio && m.to[o] == gone && before[o].uid != 0)
                 lost.push_back ({ before[o].uid });
         std::sort (lost.begin(), lost.end(), [] (const Lost& a, const Lost& b) { return a.uid < b.uid; });
         lost.erase (std::unique (lost.begin(), lost.end(), [] (const Lost& a, const Lost& b) { return a.uid == b.uid; }), lost.end());
@@ -242,7 +269,7 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
         for (std::size_t o = 0; o < before.size(); ++o)
         {
             const auto& c = before[o];
-            if (m.to[o] >= 0)
+            if (m.to[o] != gone)
                 continue;
             const auto n = uniqueAt (c);
             if (n < 0 || used[(std::size_t) n] || ! sameAudio (c, now[(std::size_t) n]))
@@ -259,7 +286,7 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     for (std::size_t o = 0; o < before.size(); ++o)
     {
         const auto& c = before[o];
-        if (m.to[o] >= 0)
+        if (m.to[o] != gone)
             continue;
         const auto n = uniqueAt (c);
         if (n < 0 || used[(std::size_t) n] || ! sameAudio (c, now[(std::size_t) n]))

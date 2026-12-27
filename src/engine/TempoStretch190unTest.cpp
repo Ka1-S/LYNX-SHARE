@@ -835,18 +835,19 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
     {
         const auto file = folder.getChildFile ("sweep192e.wav"); // (its pitch tells where it is read: 150 Hz + 40 Hz a second)
         const auto other = folder.getChildFile ("sweep192e-other.wav"); // (another recording: 600 Hz + 40 Hz a second)
-        for (const auto first : { 150.0, 600.0 })
+        const auto brief = folder.getChildFile ("sweep192e-short.wav"); // (the first one's first second)
+        for (const auto first : { 150.0, 600.0, 0.0 })
         {
-            const auto frames = (int) (deviceRate190un * 12.0);
+            const auto frames = (int) (deviceRate190un * (first > 0.0 ? 12.0 : 1.0));
             juce::AudioBuffer<float> b (2, frames);
             double phase = 0.0;
             for (int i = 0; i < frames; ++i)
             {
-                phase += 2.0 * juce::MathConstants<double>::pi * (first + 40.0 * i / deviceRate190un) / deviceRate190un;
+                phase += 2.0 * juce::MathConstants<double>::pi * ((first > 0.0 ? first : 150.0) + 40.0 * i / deviceRate190un) / deviceRate190un;
                 b.setSample (0, i, (float) (0.25 * std::sin (phase)));
                 b.setSample (1, i, b.getSample (0, i));
             }
-            const auto& to = first < 200.0 ? file : other;
+            const auto& to = first <= 0.0 ? brief : first < 200.0 ? file : other;
             to.deleteFile();
             juce::WavAudioFormat wav;
             std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (to.createOutputStream().release(), deviceRate190un, 2, 24, {}, 0));
@@ -916,6 +917,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             std::function<void (Song&)> prepare = {};   // the song before it plays
             bool unheard = false;                       // nothing sounds before the edit
             std::function<void (AudioEngine&)> call = {}; // instead of an edit of the song
+            double ratioBefore = 1.0;
         };
         const auto pl = [] (Song& s) -> Clip& { return s.playlist.edit()[1]; };
         const Edit edits[] = {
@@ -927,6 +929,10 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             { "a sounding clip is dragged past the song position", true, 0.0, true, false, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * 16.0 * ppq); } },
             // the channel's instrument is made anew, and the voice went with the old one
             { "a sounding clip is pitched", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 5.0f; }, 150.0, std::pow (2.0, 5.0 / 12.0) },
+            { "a sounding pitched clip is pitched again", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 7.0f; }, 150.0, std::pow (2.0, 7.0 / 12.0),
+              [pl] (Song& s) { pl (s).pitch = 5.0f; }, false, {}, std::pow (2.0, 5.0 / 12.0) },
+            { "a sounding clip's pitch is taken back", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 0.0f; }, 150.0, 1.0,
+              [pl] (Song& s) { pl (s).pitch = 5.0f; }, false, {}, std::pow (2.0, 5.0 / 12.0) },
             { "a sounding clip gets another sample", false, 0.0, false, false, [&other] (Song& s, double) { s.channels[1].samplePath = other.getFullPathName().toStdString(); }, 600.0 },
             { "keep pitch is switched off for a sounding clip", false, 0.0, false, false, [] (Song& s, double) { s.channels[1].sampler.keepPitch = false; }, 150.0, 1.0,
               [] (Song& s) { s.channels[1].sampler.keepPitch = true; s.channels[1].sampler.stretchBeats = 24.0f; } },
@@ -965,7 +971,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             const auto window = (int) (deviceRate190un * 0.2);
             const auto beforeAt = TempoDevice::captured.load() - window;
             // (nothing heard before: the place the transport is at, half a window back)
-            const auto before = edit.unheard ? engine.transport.positionTicks.load() / ppq * 60.0 / base.bpm - window * 0.5 / deviceRate190un : sweepAt (out, beforeAt, window);
+            const auto before = edit.unheard ? engine.transport.positionTicks.load() / ppq * 60.0 / base.bpm - window * 0.5 / deviceRate190un : sweepAt (out, beforeAt, window, 150.0, edit.ratioBefore);
             const auto heard = edit.unheard && sweepAt (out, beforeAt, window) > 0.0;
             if (edit.call)
                 edit.call (engine);
@@ -1011,6 +1017,92 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             TempoDevice::capture = nullptr;
         }
         juce::ModifierKeys::currentModifiers = saved;
+
+        // The other direction: a clip in progress with no voice for a reason stays as it is at an edit that has nothing to do
+        // with it, and the same clip twice on one spot is neither doubled nor lost. Each row: how loud (against one voice) and
+        // where the file is read before the edit and half a second after it.
+        const auto colour = [] (Song& s) { s.channels.edit()[0].colour = 0xff336699u; };
+        struct Row
+        {
+            const char* name;
+            std::function<void (Song&)> prepare, edit;
+            double before, after; // the level that is right; < 0 = only told (0.1.35.1 decides what is right)
+            double scale = 1.0;
+        };
+        const auto twin = [pl] (Song& s) { auto c = pl (s); c.uid = 0; s.playlist.edit().insert (s.playlist.edit().begin() + 2, c); };
+        const Row rows[] = {
+            { "one clip", {}, colour, 1.0, 1.0 },
+            { "a clip its cut group silenced", [] (Song& s) { s.channels[0].cutGroup = 1; s.channels[1].cutBy = 1; s.playlist.edit()[0].start = 2 * ppq; }, colour, 0.0, -1.0 },
+            { "a clip the next one of its channel cut (cut itself)",
+              [twin] (Song& s) { twin (s); s.channels[1].sampler.cut = true; s.playlist.edit()[2].start = 2 * ppq; s.playlist.edit()[2].track = 5; }, colour, 1.0, -1.0 },
+            { "a clip longer than its file, played out", [&brief] (Song& s) { s.channels[1].samplePath = brief.getFullPathName().toStdString(); }, colour, 0.0, 0.0 },
+            { "a clip on a muted track", [pl] (Song& s) { pl (s).track = 3; }, colour, 0.0, 0.0 },
+            { "20 clips of one channel, 16 voices", [pl] (Song& s) {
+                 for (int k = 0; k < 19; ++k) { auto c = pl (s); c.uid = 0; c.track = 6 + k; s.playlist.edit().push_back (c); }
+                 s.channels[1].volume /= 16.0f; }, colour, -1.0, -1.0, 16.0 },
+            { "a clip made half as loud (heard at its next start)", {}, [pl] (Song& s) { pl (s).gain = 0.5f; }, 1.0, -1.0 },
+            { "a pitched clip made half as loud", [pl] (Song& s) { pl (s).pitch = 5.0f; }, [pl] (Song& s) { pl (s).gain = 0.5f; }, 1.0, 0.5 },
+            // (faded out over its last 4 beats, from beat 16 on; made 14 beats shorter it is in the middle of that fade)
+            { "a pitched clip made shorter, its fade at the end comes sooner",
+              [pl] (Song& s) { pl (s).pitch = 5.0f; pl (s).fadeOut = 4 * ppq; }, [pl] (Song& s) { pl (s).length = 6 * ppq; }, 1.0, -1.0 },
+            { "the same clip twice on one spot", twin, colour, 2.0, 2.0 },
+            { "the same clip twice on one spot, a clip before them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin()); }, 2.0, 2.0 },
+            { "the same clip twice on one spot, one of them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); }, 2.0, 1.0 },
+            { "the same clip twice on one spot, one of them to another track", twin, [pl] (Song& s) { pl (s).track = 5; }, 2.0, 2.0 },
+        };
+        auto one = 0.0;
+        for (const auto& row : rows)
+        {
+            auto song = base;
+            if (row.prepare)
+                row.prepare (song);
+            auto live = start (song, true);
+            if (live.engine == nullptr)
+                continue;
+            auto& engine = *live.engine;
+            std::vector<float> out ((std::size_t) (deviceRate190un * 12.0), 0.0f);
+            TempoDevice::capture = &out;
+            TempoDevice::captured = 0;
+            const auto run = [&engine, &now] (double msec) {
+                const auto t0 = now();
+                while (now() - t0 < msec)
+                {
+                    engine.timerCallback();
+                    juce::Thread::sleep (5);
+                }
+            };
+            engine.rewind();
+            TempoDevice::recording = true;
+            engine.startPlayback();
+            run (1800.0);
+            const auto window = (int) (deviceRate190un * 0.2);
+            const auto measure = [&out, &sweepAt, window] (double& level) {
+                const auto from = TempoDevice::captured.load() - window;
+                auto sum = 0.0;
+                for (int i = from; i < from + window; ++i)
+                    sum += (double) out[(std::size_t) i] * out[(std::size_t) i];
+                level = std::sqrt (sum / window);
+                return sweepAt (out, from, window);
+            };
+            double levelBefore = 0.0, levelAfter = 0.0;
+            const auto placeBefore = measure (levelBefore);
+            const auto told = engine.transport.positionTicks.load() / ppq * 60.0 / base.bpm - window * 0.5 / deviceRate190un;
+            engine.editSong ([&row] (Song& s) { row.edit (s); });
+            run (500.0);
+            TempoDevice::recording = false;
+            const auto placeAfter = measure (levelAfter);
+            if (one <= 0.0)
+                one = levelBefore;
+            const auto times = [&one, &row] (double level) { return one > 0.0 ? level * row.scale / one : -1.0; };
+            const auto place = [] (double at) { return at < 0.0 ? juce::String() : " at " + juce::String (at, 2) + " s"; };
+            const auto right = [] (double is, double wanted) { return wanted < 0.0 || std::abs (is - wanted) < 0.06; };
+            check ("R: " + juce::String (row.name) + ": as loud as it should be", right (times (levelBefore), row.before) && right (times (levelAfter), row.after),
+                   juce::String (times (levelBefore), 2) + "x" + place (placeBefore) + " before (the song at " + juce::String (told, 2) + " s), "
+                       + juce::String (times (levelAfter), 2) + "x" + place (placeAfter) + " half a second after");
+            engine.stop();
+            finish (live);
+            TempoDevice::capture = nullptr;
+        }
     }
 
     say ("checks: " + juce::String (checks) + ", failed: " + juce::String (errors.size()));

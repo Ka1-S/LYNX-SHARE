@@ -1121,7 +1121,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         const auto* behind = previous->clipStep != nullptr && ! previous->clipStep->match.behind.empty() ? &previous->clipStep->match.behind : nullptr;
         if (behind != nullptr || ! song.playlist.sharesWith (previous->song.playlist))
             if (auto m = clipfollow::match (previous->song.playlist.vec(), song.playlist.vec(), state->channelsMoved ? &channelNow : nullptr,
-                                            factories.keepMovedClips, behind); m.moved || ! m.behind.empty())
+                                            factories.keepMovedClips, behind, &pitchedNow); m.moved || ! m.behind.empty())
                 step->match = std::move (m);
         if (previous->clipStep != nullptr)
         {
