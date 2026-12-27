@@ -1644,6 +1644,24 @@ void AudioEngine::forEachHostedPlugin (const std::function<void (juce::AudioPlug
             inGraph (patcher::graphOf (getEffect ((int) t, (int) s).get()));
 }
 
+void AudioEngine::forEachHeardPlugin (const std::function<void (juce::AudioPluginInstance&)>& visit) const
+{
+    std::vector<const juce::AudioPluginInstance*> off;
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+        if (song.channels[i].muted)
+            if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument ((int) i).get()))
+                off.push_back (&p->getInstance());
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        for (std::size_t s = 0; s < song.mixer[t].effects.size(); ++s)
+            if (! song.mixer[t].effects[s].enabled)
+                if (auto* p = dynamic_cast<PluginEffect*> (getEffect ((int) t, (int) s).get()))
+                    off.push_back (&p->getInstance());
+    forEachHostedPlugin ([&] (juce::AudioPluginInstance& p, bool) {
+        if (std::find (off.begin(), off.end(), &p) == off.end())
+            visit (p);
+    });
+}
+
 void AudioEngine::getPublishedLatencies (std::vector<int>& channels, std::vector<std::vector<int>>& slots) const
 {
     // RackState::latencies: the instruments, then the slots of every insert in order (buildPdc's layout)
@@ -12356,6 +12374,21 @@ juce::String AudioEngine::startRealtimeBounce (double startTick, BounceWait* wai
             }
         if (wait->loading)
             return {};
+    }
+    // Round 192a: a plugin whose process ended before is named, not missing in the file unsaid; one that is still being set up
+    // (just after another export) is waited for
+    juce::AudioPluginInstance* unready = nullptr;
+    forEachHeardPlugin ([&unready, wait] (juce::AudioPluginInstance& p) {
+        if (unready == nullptr && (isSandboxedPluginDead (p) || (wait != nullptr && pluginSetUp (p, true) != PluginSetUp::ready)))
+            unready = &p;
+    });
+    if (unready != nullptr)
+    {
+        if (isSandboxedPluginDead (*unready))
+            return tr ("{0} did not get ready, so the export was stopped.", { unready->getName() });
+        wait->loading = true;
+        wait->plugin = unready->getName();
+        return {};
     }
 
     // Round 192a: the song may be playing. A block that began before the stop still plays its part, and the recording

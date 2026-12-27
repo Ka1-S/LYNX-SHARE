@@ -1393,7 +1393,7 @@ public:
         setUpsAsked.fetch_add (1);
         process->askAside (juce::ValueTree ("setUp").setProperty ("rate", rate, nullptr).setProperty ("offline", offline, nullptr), slot, hostrequests::Kind::setUp);
     }
-    bool setUpPending() const noexcept { return setUpsDone.load() != setUpsAsked.load(); }
+    bool setUpPending() const noexcept { return ! dead && setUpsDone.load() != setUpsAsked.load(); } // (a plugin that is gone answers no more)
 
     // the connection's thread
     void setUpBegan() { setUpSinceMs = awakeMs(); }
@@ -1999,13 +1999,15 @@ public:
     // An export's thread (one at a time): whether the plugin is ready. One that takes too long is given up on here.
     PluginSetUp setUpState (bool userSees = false)
     {
+        if (session->isDead()) // (however it ended: it never is ready again, and no export goes on without it unsaid)
+            return PluginSetUp::failed;
         if (! session->setUpPending())
         {
             if (const auto l = session->takeSetUpLatency(); l >= 0 && l != getLatencySamples())
                 setLatencySamples (l);
             return PluginSetUp::ready;
         }
-        if (! session->isDead() && (exportWatch.tooLong() || session->owner().isStuck()) && ! (userSees && exportWatch.works()))
+        if ((exportWatch.tooLong() || session->owner().isStuck()) && ! (userSees && exportWatch.works()))
             session->owner().markDead (false);
         return session->isDead() ? PluginSetUp::failed : PluginSetUp::waiting;
     }

@@ -226,6 +226,18 @@ void LiveExportHold::note (const std::shared_ptr<void>& keep, PluginInstrument* 
     units.push_back (std::move (u));
 }
 
+namespace
+{
+// round 192a: a plugin of a Patcher whose separate process ended
+bool anyEnded (const std::vector<std::pair<std::shared_ptr<void>, std::pair<PluginInstrument*, PluginEffect*>>>& inside)
+{
+    return std::any_of (inside.begin(), inside.end(), [] (const auto& unit) {
+        const auto& [instrument, effect] = unit.second;
+        return isSandboxedPluginDead (instrument != nullptr ? instrument->getInstance() : effect->getInstance());
+    });
+}
+} // namespace
+
 bool LiveExportHold::fitRate (double sampleRate, PluginInstrument* instrument, PluginEffect* effect)
 {
     auto& plugin = instrument != nullptr ? instrument->getInstance() : effect->getInstance();
@@ -273,7 +285,9 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
     if (channel.instrument == InstrumentKind::plugin)
     {
         auto* p = dynamic_cast<PluginInstrument*> (unit.get());
-        if (p == nullptr || p->hasCrashed() || mine.plugin.id != channel.plugin.id)
+        // (round 192a: nor one whose process ended or was given up on: the export makes one of its own, with its last state.
+        // Lent, it was silent in the file, or its set-up never ended and every export was refused until it was reloaded)
+        if (p == nullptr || p->hasCrashed() || isSandboxedPluginDead (p->getInstance()) || mine.plugin.id != channel.plugin.id)
         {
             refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": no running plugin";
             return nullptr;
@@ -289,7 +303,7 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
     // a Patcher: lent whole when it hosts plugins, has the same structure and runs at the export's rate
     std::vector<std::pair<std::shared_ptr<void>, std::pair<PluginInstrument*, PluginEffect*>>> inside;
     hostedInGraph (patcher::graphOf (unit.get()), inside);
-    if (inside.empty() || ! patcher::sameStructure (mine.patcher, channel.patcher) || live.getTransport().sampleRate.load() != sampleRate)
+    if (inside.empty() || anyEnded (inside) || ! patcher::sameStructure (mine.patcher, channel.patcher) || live.getTransport().sampleRate.load() != sampleRate)
     {
         refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": Patcher not lent";
         return nullptr;
@@ -321,7 +335,7 @@ std::shared_ptr<Effect> LiveExportHold::lendEffect (const EffectSlot& slot, doub
     if (slot.kind == EffectKind::plugin)
     {
         auto* p = dynamic_cast<PluginEffect*> (unit.get());
-        if (p == nullptr || p->hasCrashed() || mine.plugin.id != slot.plugin.id)
+        if (p == nullptr || p->hasCrashed() || isSandboxedPluginDead (p->getInstance()) || mine.plugin.id != slot.plugin.id) // (round 192a: as above)
         {
             refusal = "effect " + lynx::utf8text::toJuce (slot.plugin.name) + ": no running plugin";
             return nullptr;
@@ -336,7 +350,7 @@ std::shared_ptr<Effect> LiveExportHold::lendEffect (const EffectSlot& slot, doub
     }
     std::vector<std::pair<std::shared_ptr<void>, std::pair<PluginInstrument*, PluginEffect*>>> inside;
     hostedInGraph (patcher::graphOf (unit.get()), inside);
-    if (inside.empty() || ! patcher::sameStructure (mine.patcher, slot.patcher) || live.getTransport().sampleRate.load() != sampleRate)
+    if (inside.empty() || anyEnded (inside) || ! patcher::sameStructure (mine.patcher, slot.patcher) || live.getTransport().sampleRate.load() != sampleRate)
     {
         refusal = "effect slot: Patcher not lent";
         return nullptr;

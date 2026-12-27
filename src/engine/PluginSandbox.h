@@ -262,7 +262,7 @@ int runningChildrenForTest();
 
 // Round 192a: a plugin in a separate process that is prepared again (prepareToPlay at another rate, or after setNonRealtime)
 // is set up there on that process's message thread, and LYNX does not wait for it: live it is silent until it is done. An
-// export asks here, on its own thread, before it starts. failed: it ended, or took longer than LYNX waits for a plugin that
+// export asks here, on its own thread, before it starts. failed: it ended (then or before), or took longer than LYNX waits for a plugin that
 // is opened (30 s without any work, 5 minutes with), and was given up on. A plugin in LYNX's own process is always ready.
 // userSees: a window says what is waited for and has a Cancel: one that works is then waited for as long as the user wants.
 enum class PluginSetUp { ready, waiting, failed };

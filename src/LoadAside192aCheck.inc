@@ -531,6 +531,23 @@
                 check ("realtime: one whose process ends meanwhile stops the export, which says which plugin", killed == 2 && ! x.ok && ! x.played && ! file.existsAsFile()
                        && x.error == tr ("{0} did not get ready, so the export was stopped.", { juce::String (host.type->name) }), juce::String (killed) + " ended, " + x.error);
             });
+            with (300, [&] (AudioEngine& e) {
+                const auto name = tr ("{0} did not get ready, so the export was stopped.", { juce::String (host.type->name) });
+                for (const auto until = juce::Time::getMillisecondCounter() + 20000; ! e.loadingPlugins().empty() && juce::Time::getMillisecondCounter() < until; juce::Thread::sleep (2))
+                    pump();
+                const auto killed = endProcesses();
+                for (const auto until = juce::Time::getMillisecondCounter() + 1000; juce::Time::getMillisecondCounter() < until; juce::Thread::sleep (2))
+                    pump();
+                const auto x = exported (e, {}), y = exported (e, {});
+                check ("realtime: one whose process ended before the export is named, and there is no file without it", killed == 2 && ! x.ok && ! y.ok && ! x.played
+                       && ! file.existsAsFile() && x.error == name && y.error == name, juce::String (killed) + " ended, \"" + x.error + "\", \"" + y.error + "\"");
+                std::ignore = e.editSongOrCancel ([] (Song& song) {
+                    song.channels[1].muted = true;
+                    song.mixer[2].effects[0].enabled = false;
+                });
+                const auto z = exported (e, {});
+                check ("realtime: ... one that is switched off is not in the way", z.ok && file.existsAsFile(), z.error);
+            });
            #endif
             folder.deleteRecursively();
            #else

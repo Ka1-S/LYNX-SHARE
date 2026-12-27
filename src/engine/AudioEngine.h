@@ -335,6 +335,8 @@ public:
     // Every hosted plugin of the song that has not crashed (channels, inserts, inside Patchers); `notifyRender` is the
     // plugin's "Notify about rendering mode" option. Message thread or the render thread, while nothing else edits.
     void forEachHostedPlugin (const std::function<void (juce::AudioPluginInstance&, bool notifyRender)>& visit) const;
+    // (round 192a) the same without those that are switched off: a muted channel's, a slot's that is off
+    void forEachHeardPlugin (const std::function<void (juce::AudioPluginInstance&)>& visit) const;
     // The render's plugin warm-up (renderOffline, round 155): silent discarded blocks until the hosted plugins settle,
     // then a new PDC plan if a latency changed and LYNX's own units reset. Returns blocks == 0 when the song has no
     // hosted plugin. `latency` receives the delay compensation's total afterwards.
