@@ -2278,7 +2278,37 @@ struct Filter
 
 namespace
 {
-class DeEsser final : public Effect
+// The look-ahead line (as Delay2): 4096 samples as made, longer once hold() asks for it (round 192f: 15 ms above 192 kHz)
+struct LookAhead
+{
+    std::vector<float> l = std::vector<float> (4096), r = std::vector<float> (4096);
+    int pos = 0, len = 0;
+    int size() const noexcept { return (int) l.size(); }
+    void hold (int longest)
+    {
+        if (longest >= size())
+            l.assign ((std::size_t) longest + 1, 0.0f), r.assign ((std::size_t) longest + 1, 0.0f), pos = 0;
+    }
+    void setLength (int n) noexcept { len = std::clamp (n, 0, size() - 1); }
+    void reset() noexcept { std::fill (l.begin(), l.end(), 0.0f), std::fill (r.begin(), r.end(), 0.0f), pos = 0; }
+    void process (float& a, float& b) noexcept
+    {
+        if (len == 0)
+            return;
+        auto *x = l.data(), *y = r.data();
+        x[pos] = a;
+        y[pos] = b;
+        auto rd = pos - len;
+        if (rd < 0)
+            rd += size();
+        a = x[rd];
+        b = y[rd];
+        if (++pos == size())
+            pos = 0;
+    }
+};
+
+class DeEsser final : public LineEffect
 {
     fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
 
@@ -2300,7 +2330,13 @@ public:
         }
     }
 
-    void prepare (double rate) noexcept override
+    void holdLines (double rate) override
+    {
+        const auto longest = (int) std::ceil (0.015 * rate) + 1; // (Lookahead time's 15 ms)
+        delay.hold (longest), scDelay.hold (longest);
+    }
+
+    void prepareInPlace (double rate) noexcept override
     {
         restGuard.prepare (rate); // round 190yf
         sr = rate;
@@ -2878,7 +2914,7 @@ private:
     std::array<std::array<float, maxBlock * maxFactor>, 2> upBand {}, upGain {};
     double sr = 44100.0;
     double primedMs = 2.0, delayMs = 2.0;
-    Delay2<4096> delay, scDelay;
+    LookAhead delay, scDelay;
     vmatch::deesser::DeEsser classicEngine;
     vmatch::vocalds::DeEsser vocalEngine;
     bool vocalOn = false;
