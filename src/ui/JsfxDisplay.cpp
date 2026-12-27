@@ -507,7 +507,6 @@ private:
     int canvasW = 0, canvasH = 0;
     juce::Image back;
     std::vector<std::string> dropped;
-    bool drewOnce = false;
 
     juce::Rectangle<int> messageArea() const { return getLocalBounds().reduced (16, 8).withBottom (juce::jmax (30, getHeight() / 2)); }
 

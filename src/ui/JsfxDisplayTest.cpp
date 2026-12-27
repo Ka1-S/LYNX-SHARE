@@ -879,9 +879,11 @@ juce::StringArray memory (const juce::StringArray& files)
         for (int m = 0; m < 1000 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++m) {}
        #endif
         juce::String now (usage().first);
-       #if defined (__GLIBC__) && __GLIBC_PREREQ (2, 33)
+       #if defined (__GLIBC_PREREQ) // (other systems do not know the macro: not in one condition with its use)
+        #if __GLIBC_PREREQ (2, 33)
         const auto info = mallinfo2();
         now << " (" << juce::String ((double) (info.uordblks + info.hblkhd) / 1048576.0, 1) << ")";
+        #endif
        #endif
         return now;
     };
