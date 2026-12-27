@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![La fenêtre Gérer les raccourcis : une liste d'actions avec recherche et les touches de chacune](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Certaines de ces touches font autre chose dans un éditeur qui a le focus. Dans 
 | `Alt+F7` | Clavier tactile |
 | `Ctrl+F5` | Tap tempo |
 | `F1` | Aide-mémoire des raccourcis |
+| `Shift+F1` | Maintenir pour lire l'aide complète du contrôle sous la souris. Relâcher ne change rien |
 
 ## Vue du clip et Vue des appareils
 

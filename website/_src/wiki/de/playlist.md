@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Playlist mit Clips auf Spuren](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Die Buchstaben funktionieren, solange das Tastaturklavier der Schreibtastatur (`
 - Halte beim Ziehen `Alt` gedrückt, um das Raster zu ignorieren.
 - Audioclips haben Fade-Griffe und eine Clip-Lautstärke, die du nach oben oder unten ziehst. Klicke mit der rechten Maustaste auf einen Fade-Griff für sein Menü mit `Crossfade erstellen`. Klicke mit der rechten Maustaste auf den Lautstärke-Griff für `Gain zurücksetzen` und `Normalisieren`.
 - `Shift+M` schaltet Stretch um: Wird ein Audioclip dann in der Größe geändert, wird das Audio gedehnt, statt abgeschnitten.
+- Um beim Dehnen eine Stelle des Audios festzuhalten, klicke mit rechts auf die STRETCH-Taste und schalte `Ab der Songposition dehnen (LYNX)` ein. Setze die Songposition in den Clip: Eine Stecknadel zeigt sie auf dem Streifen unter dem Titel des Clips. Ziehe auf diesem Streifen einen Schlag auf die gewünschte Rasterlinie, links oder rechts der Stecknadel, oder drehe das Mausrad darüber.
+- Zeigt ein Audioclip bei starkem Zoom seine Samples, tritt die Linie durch seine Mitte zurück, damit die Welle für sich lesbar ist. Unter `Playlist › Ansicht › Mittellinie über Audio-Clips` gibt es auch die Linie von FL Studio und gar keine Linie.
 - `Shift+Left` und `Shift+Right` verschieben die gewählten Clips um einen Raster-Schritt, `Shift+Up` und `Shift+Down` um eine Spur. `Alt+Left` und `Alt+Right` verschieben sie um einen Bildschirmpixel bei der aktuellen Zoomstufe, ohne Raster. Ist kein Clip gewählt, bewegen sich alle Clips.
 - `Als Sample eindeutig machen` im Menü eines Audioclips gibt dem Clip eine neue Datei mit dem, was er gespielt hat, wobei Tonhöhe, Stretch und Reverse schon im Audio stecken.
 - Ein Audioclip mit Warp-Markern zeigt sie als kleine Fähnchen an seiner Oberkante. Ziehe ein Fähnchen zur Seite, um den Marker zu verschieben.

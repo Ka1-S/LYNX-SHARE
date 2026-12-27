@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![Okno Zarządzaj skrótami: przeszukiwalna lista akcji z klawiszami każdej z nich](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Niektóre z tych klawiszy robią coś innego w edytorze, który ma fokus. W Pian
 | `Alt+F7` | Klawiatura dotykowa |
 | `Ctrl+F5` | Tap tempo |
 | `F1` | Ściągawka skrótów |
+| `Shift+F1` | Przytrzymaj, aby przeczytać pełną podpowiedź kontrolki pod myszą. Puszczenie niczego nie zmienia |
 
 ## Clip View i Device View
 

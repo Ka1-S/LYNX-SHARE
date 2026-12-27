@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Klik sebuah tuts di keyboard untuk mendengarnya. Makin ke kanan pada tuts, makin
 
 `Tampilan › Gaya keyboard` di menu Piano roll memilih antara `Tuts datar` dan `Tuts piano (garis di antara tuts putih)`, yang menggambar keyboard tradisional.
 
-Klik penggaris untuk mengatur posisi. `Ctrl`+seret, seret dengan klik kanan, atau klik dua kali lalu seret pada penggaris memilih not dalam rentang waktu. `Ctrl`+roda untuk zoom dan `Shift`+roda untuk menggulir.
+Klik penggaris untuk mengatur posisi. `Ctrl`+seret, seret dengan klik kanan, atau klik dua kali lalu seret pada penggaris memilih not dalam rentang waktu. `Shift`+seret memindahkan rentangnya, dan seret dengan klik kanan saat sudah ada rentang di sana memindahkan tepinya yang lebih dekat. `Ctrl`+roda untuk zoom dan `Shift`+roda untuk menggulir.
 
 ## Toolbar
 
@@ -62,7 +62,7 @@ Klik penggaris untuk mengatur posisi. `Ctrl`+seret, seret dengan klik kanan, ata
 | Snap | "Main" mengikuti snap di toolbar utama, atau pilih satu untuk jendela ini. |
 | Chord | Mengklik membuat chord yang dipilih, dengan not yang diklik sebagai root. `Shift+N` kembali ke not tunggal. Daftar yang sama adalah `Stempel akor` di menu Piano roll. |
 | Tangga nada | Menyorot not dari sebuah tangga nada. Tombol terpisah men-snap not baru dan not yang dipindahkan, serta MIDI masuk, ke tangga nada yang dipilih. Not yang dipindahkan lalu bergerak per langkah tangga nada, sehingga chord tetap berada di tangga nada, dan `Shift+Up` serta `Shift+Down` memindahkan satu langkah tangga nada. |
-| Slide (`S`) | Not baru menjadi not slide. Not yang sedang berbunyi meluncur ke sana (glide 808). |
+| Slide (`S`) | Not baru menjadi not slide. Not berwarna sama yang sedang berbunyi meluncur ke sana (glide 808). Plugin yang di-host hanya punya satu pitch wheel, jadi di sana semua not yang berbunyi ikut membengkok. |
 | Ghost note (`Alt+V`) | Menampilkan not channel lain di belakang notemu. |
 | Warna not | Not baru mendapat warna ini. Ada 16. |
 | Follow | Tampilan menggulir mengikuti playhead selama pattern diputar. |
