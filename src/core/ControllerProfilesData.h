@@ -114,6 +114,28 @@ clip.state 1 = note 0-7 ch 7 scene=5 pads=Clips filled=13 waiting=21@15 playing=
 clip.stop 1 = note 64-71 ch 1 on=1 off=0 pads=Clips
 scene.launch 1 = note 82-86 ch 1 on=1 off=0 pads=Clips
 )lynxctl" },
+    { "akai-fire", R"lynxctl(# Akai Fire (issue #380, round 193a). Its pads show steps, keys, drum pads or clips, so what it does is code (src/core/FirePads.h);
+# this file says how LYNX finds it and which of its messages that code takes.
+
+[device]
+name = Akai Fire
+maker = Akai Professional
+source = SEGGER, "Decoding the Akai Fire" parts 1 to 3 (blog.segger.com): the messages. Akai doesn't document them.
+source = Image-Line, "AKAI FL Studio Fire" (forum.image-line.com, viewtopic.php?t=191060): what its buttons do in FL Studio.
+# Both port names are an assumption: FL Studio's manual shows "FL STUDIO FIRE" as the device's name in its MIDI settings, and nobody
+# has told us yet what each system calls the port. Never "Fire" alone: other devices have it in their names.
+match = *Akai Fire*, *FL STUDIO FIRE*
+pads-by = akai-fire
+
+[input]
+note 16-19 ch 1 = device
+note 25-26 ch 1 = device
+note 31-39 ch 1 = device
+note 44-53 ch 1 = device
+note 54-117 ch 1 = device
+cc 16-19 ch 1 = device
+cc 118 ch 1 = device
+)lynxctl" },
     { "mackie-control", R"lynxctl(# Mackie Control Universal (MCU): the motor-fader protocol most control surfaces speak, with 8 strips, V-Pots with
 # LED rings, a 2 x 56 character display and a transport section. docs/CONTROLLERS.md explains the format.
 #

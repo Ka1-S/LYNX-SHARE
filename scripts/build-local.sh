@@ -45,7 +45,7 @@ CORE="$CORE src/core/SimpleTracks.cpp src/core/SimplePads.cpp src/core/SimpleSte
 # Simple workflow: one-knob effects, chain presets, the sound picker (round 190bu)
 CORE="$CORE src/core/GoalKnobs.cpp src/core/ChainPresets.cpp src/core/SoundLibrary.cpp"
 # MIDI controller profiles and the controller layer (round 190aw)
-CORE="$CORE src/core/ControllerProfile.cpp src/core/ControllerSession.cpp"
+CORE="$CORE src/core/ControllerProfile.cpp src/core/ControllerSession.cpp src/core/FirePads.cpp"
 # start-up sound (procedural)
 CORE="$CORE src/core/StartupSound.cpp"
 # speech synthesizer: .speech files, LYNX voice (round 168b)

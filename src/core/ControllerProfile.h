@@ -72,7 +72,8 @@ enum class Action : std::uint8_t
     clipLeft, clipRight, clipUp, clipDown,                 // by one
     clipBankLeft, clipBankRight, clipBankUp, clipBankDown, // by the bank
     pads, padsNext,                  // what the pads do: arg = index into Profile::pads
-    shift                            // held: the lines with shift=on act
+    shift,                           // held: the lines with shift=on act
+    device                           // the device's own logic takes it (Profile::padsBy)
 };
 
 // Which value a feedback line sends.
@@ -198,6 +199,7 @@ struct Profile
     // answer: LYNX sends it nothing more. `answerNeeded`: nothing but the question is sent before the right answer.
     std::vector<std::uint8_t> identity;
     bool answerNeeded = false;
+    std::string padsBy; // "akai-fire": its pads, buttons and lights have a logic of their own (core/FirePads.h, round 193a)
     std::vector<std::vector<std::uint8_t>> init, exit; // messages sent when the device opens / closes
     std::vector<Binding> bindings;
     std::vector<FeedbackLine> feedback;

@@ -16260,3 +16260,4 @@ countries: ru by kz
 "The crash was in the graphics driver ({0})." = "Сбой произошел в графическом драйвере ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Окно {0} уже давало сбой раньше в этом сеансе. Причина не обязательно в нём."
 "The last call was into the graphics driver ({0})." = "Последний вызов был обращён к графическому драйверу ({0})."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: на экране нет клипов. Пэды играют сетку клипов в раскладке Clip-launch или Playlist в режиме выступления"

@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 Keyboard MIDI atau kontroler pad apa pun bisa dipakai dengan LYNX SHARE. Sebagian mengatur dirinya sendiri. Yang lain perlu beberapa klik per knob atau tombol.
@@ -27,12 +27,13 @@ Yang berikut punya profil. Kebanyakan bekerja lewat port kedua, dan sebagian per
 | Arturia KeyLab Essential mk3 | Di MIDI Control Center milik Arturia, atur mode DAW ke Mackie Control dan aktifkan port `MCU/HUI` |
 | Novation Launchkey MK3 | Centang port keduanya (`DAW`) |
 | Akai APC Key 25 mk2 | Centang port keduanya |
+| Akai Fire | Tidak ada. Kalau tidak dikenali dari namanya, pilih `Akai Fire` sendiri |
 | Korg nanoKONTROL2 | Nyalakan dalam mode Mackie Control, lalu pilih jenisnya sendiri |
 | Kontroler lain dengan mode Mackie Control | Pindahkan ke mode itu. Kalau tidak dikenali dari namanya, pilih `Mackie Control Universal` sendiri |
 
 Profil-profil ini ditulis dari dokumen pembuatnya. Profil ini belum dicoba di perangkat sungguhan, jadi [beri tahu kami](https://github.com/Ka1-S/LYNX-SHARE/issues) bagaimana punya Anda bekerja.
 
-Akai MPK mini dan Akai Fire belum punya profil. Tautkan seperti di langkah 3 dan 4.
+Akai MPK mini belum punya profil. Tautkan seperti di langkah 3 dan 4.
 
 ## 3. Menautkan knob atau fader
 
@@ -53,7 +54,7 @@ Kalau tombol transport keyboard Anda bisa mengirim MMC (MIDI Machine Control), p
 
 ## 5. Memainkan clip dari pad
 
-Pilih `Tampilan › Tata letak › Peluncuran clip (Ableton Live)` untuk melihat grid clip. Dengan Akai APC Key 25 mk2 atau Novation Launchkey MK3, pad menampilkan sebagian dari grid itu. Dengan kontroler lain, petakan pad yang Anda mau seperti di langkah 4.
+Pilih `Tampilan › Tata letak › Peluncuran clip (Ableton Live)` untuk melihat grid clip. Dengan Akai APC Key 25 mk2, Akai Fire, atau Novation Launchkey MK3, pad menampilkan sebagian dari grid itu. Dengan kontroler lain, petakan pad yang Anda mau seperti di langkah 4.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Pilih `Tampilan › Tata letak › Peluncuran clip (Ableton Live)` untuk melihat
 | Pindah ke track dan scene lain | Shift + tombol track 1 sampai 4 | Tombol track dan scene |
 
 Pad yang menyala berisi clip. Pad menjadi hijau saat clip bermain, berkedip saat clip menunggu giliran, dan merah saat merekam.
+
+## 6. Memakai Akai Fire
+
+Empat tombol mode menentukan apa yang dilakukan ke-64 pad.
+
+| Mode | Pad |
+|---|---|
+| STEP | Satu baris adalah satu channel, satu pad adalah satu step. Tekan untuk memasang, tekan lagi untuk menghapus |
+| NOTE | Memainkan channel yang dipilih, seperti tuts piano atau dengan jarak kuart per baris. Untuk menggantinya, tekan SELECT lalu putar |
+| DRUM | Memainkan pad FPC, potongan slicer atau, setelah SELECT, satu pad per channel |
+| PERFORM | Memainkan clip di layar: kisi clip di tata letak peluncuran clip, atau Playlist dalam mode performance |
+
+- Putar SELECT untuk berpindah baris. Tombol GRID berpindah step, oktaf, atau clip.
+- Tahan pad sebuah step dan putar knob untuk mengubah step itu: velocity, panning, Mod X, atau Mod Y. SELECT tetap memindahkan baris selama Anda menahan pad.
+- Tombol di samping knob menentukan apa yang dikendalikan: channel, track mixer, atau instrumen. User 1 adalah kontrol 1 sampai 4 milik instrumen, User 2 kontrol 5 sampai 8. Knob yang Anda tautkan sendiri mengikuti tautan Anda di keempatnya.
+- Kalau tidak ada clip di layar, pad PERFORM tetap gelap.
+
+Akai tidak menerbitkan peta MIDI untuk Fire, jadi profilnya mengikuti [penjelasan SEGGER](https://blog.segger.com/decoding-the-akai-fire-part-1/). Profil ini juga belum dicoba di perangkat sungguhan. Layar kecilnya belum dipakai untuk saat ini.
 
 ## Kalau tidak terjadi apa-apa
 

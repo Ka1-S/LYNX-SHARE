@@ -28,12 +28,13 @@ These have a profile. Most work through a second port, and some need a setting o
 | Arturia KeyLab Essential mk3 | In Arturia's MIDI Control Center, set the DAW mode to Mackie Control and turn on the `MCU/HUI` port |
 | Novation Launchkey MK3 | Tick its second port (`DAW`) |
 | Akai APC Key 25 mk2 | Tick its second port |
+| Akai Fire | Nothing. If it is not found by name, choose `Akai Fire` by hand |
 | Korg nanoKONTROL2 | Start it in a Mackie Control mode, then choose its type by hand |
 | Another controller with a Mackie Control mode | Switch it to that mode. If it is not found by name, choose `Mackie Control Universal` by hand |
 
 The profiles were written from the makers' documents. They have not been tried on a real device yet, so please [tell us](https://github.com/Ka1-S/LYNX-SHARE/issues) how yours works.
 
-The Akai MPK mini and the Akai Fire have no profile yet. Link them as in steps 3 and 4.
+The Akai MPK mini has no profile yet. Link it as in steps 3 and 4.
 
 ## 3. Link a knob or a fader
 
@@ -54,7 +55,7 @@ If your keyboard's transport buttons can send MMC (MIDI Machine Control), choose
 
 ## 5. Play clips from the pads
 
-Choose `View › Layout › Clip-launch (Ableton Live)` to see the clip grid. With an Akai APC Key 25 mk2 or a Novation Launchkey MK3 the pads show a part of it. With any other controller, map the pads you want as in step 4.
+Choose `View › Layout › Clip-launch (Ableton Live)` to see the clip grid. With an Akai APC Key 25 mk2, an Akai Fire or a Novation Launchkey MK3 the pads show a part of it. With any other controller, map the pads you want as in step 4.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -65,6 +66,24 @@ Choose `View › Layout › Clip-launch (Ableton Live)` to see the clip grid. Wi
 | Move to other tracks and scenes | Shift + track buttons 1 to 4 | The track and scene buttons |
 
 A lit pad holds a clip. It turns green while the clip plays, blinks while the clip waits for its turn and is red while it records.
+
+## 6. Use an Akai Fire
+
+The four mode buttons choose what the 64 pads do.
+
+| Mode | The pads |
+|---|---|
+| STEP | A row is a channel, a pad is a step. Press to set it, press again to take it away |
+| NOTE | Play the selected channel, as piano keys or with a fourth per row. Press SELECT, then turn it, to change that |
+| DRUM | Play the FPC's pads, a slicer's slices or, after SELECT, one pad per channel |
+| PERFORM | Play the clips on the screen: the clip grid of the Clip-launch layout, or the Playlist in Performance mode |
+
+- Turn SELECT to move through the rows. The GRID buttons move through steps, octaves or clips.
+- Hold a step's pad and turn a knob to change that step: its velocity, panning, Mod X or Mod Y. SELECT goes on moving the rows while you hold a pad.
+- The button beside the knobs chooses what they control: the channel, the mixer track, or the instrument. User 1 is the instrument's controls 1 to 4, User 2 its controls 5 to 8. A knob you linked by hand follows your link in all four.
+- With no clips on the screen, the pads of PERFORM stay dark.
+
+Akai publishes no MIDI map for the Fire, so its profile follows [SEGGER's description](https://blog.segger.com/decoding-the-akai-fire-part-1/). It has not been tried on a real device yet either. The small display is not used for now.
 
 ## If nothing happens
 

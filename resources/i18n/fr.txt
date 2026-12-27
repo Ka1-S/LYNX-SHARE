@@ -16259,3 +16259,4 @@ countries: fr be ch ca lu
 "The crash was in the graphics driver ({0})." = "Le plantage a eu lieu dans le pilote graphique ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "La fenêtre de {0} avait déjà planté plus tôt dans cette session. Ce n'est pas forcément la cause."
 "The last call was into the graphics driver ({0})." = "Le dernier appel allait au pilote graphique ({0})."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM : aucun clip à l'écran. Les pads jouent la grille de clips de la disposition par lancement de clips, ou la Playlist en mode performance"

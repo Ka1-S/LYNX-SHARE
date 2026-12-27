@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 모든 MIDI 키보드와 패드 컨트롤러를 LYNX SHARE에서 쓸 수 있습니다. 일부는 저절로 설정됩니다. 나머지는 노브나 버튼마다 몇 번만 클릭하면 됩니다.
@@ -27,12 +27,13 @@ review: machine-translated, native review due in 0.1.36 (round 193a)
 | Arturia KeyLab Essential mk3 | Arturia의 MIDI Control Center에서 DAW 모드를 Mackie Control로 바꾸고 `MCU/HUI` 포트를 켜세요 |
 | Novation Launchkey MK3 | 두 번째 포트를 체크하세요(`DAW`) |
 | Akai APC Key 25 mk2 | 두 번째 포트를 체크하세요 |
+| Akai Fire | 없습니다. 이름으로 인식되지 않으면 `Akai Fire`를 직접 고르세요 |
 | Korg nanoKONTROL2 | Mackie Control 모드로 켠 다음 종류를 직접 고르세요 |
 | Mackie Control 모드가 있는 다른 컨트롤러 | 그 모드로 바꾸세요. 이름으로 찾지 못하면 `Mackie Control Universal`을 직접 고르세요 |
 
 프로필은 제조사의 문서를 보고 작성했습니다. 아직 실제 기기에서 시험해 보지 못했으니, 여러분의 기기에서 어떻게 동작하는지 [알려 주세요](https://github.com/Ka1-S/LYNX-SHARE/issues).
 
-Akai MPK mini와 Akai Fire에는 아직 프로필이 없습니다. 3단계와 4단계처럼 연결하세요.
+Akai MPK mini에는 아직 프로필이 없습니다. 3단계와 4단계처럼 연결하세요.
 
 ## 3. 노브나 페이더 연결하기
 
@@ -53,7 +54,7 @@ Akai MPK mini와 Akai Fire에는 아직 프로필이 없습니다. 3단계와 4�
 
 ## 5. 패드로 클립 연주하기
 
-클립 그리드를 보려면 `보기 › 레이아웃 › 클립 실행 (Ableton Live)`를 고릅니다. Akai APC Key 25 mk2나 Novation Launchkey MK3에서는 패드가 그리드의 일부를 보여 줍니다. 다른 컨트롤러에서는 4단계처럼 원하는 패드를 매핑하세요.
+클립 그리드를 보려면 `보기 › 레이아웃 › 클립 실행 (Ableton Live)`를 고릅니다. Akai APC Key 25 mk2, Akai Fire나 Novation Launchkey MK3에서는 패드가 그리드의 일부를 보여 줍니다. 다른 컨트롤러에서는 4단계처럼 원하는 패드를 매핑하세요.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Akai MPK mini와 Akai Fire에는 아직 프로필이 없습니다. 3단계와 4�
 | 다른 트랙과 씬으로 옮기기 | Shift + 트랙 버튼 1~4 | 트랙 버튼과 씬 버튼 |
 
 불이 켜진 패드에는 클립이 있습니다. 클립이 재생되는 동안 초록색이고, 차례를 기다리는 동안 깜박이며, 녹음하는 동안 빨간색입니다.
+
+## 6. Akai Fire 사용하기
+
+네 개의 모드 버튼으로 패드 64개가 할 일을 고릅니다.
+
+| 모드 | 패드 |
+|---|---|
+| STEP | 한 줄이 채널 하나, 패드 하나가 스텝 하나입니다. 누르면 넣고, 다시 누르면 지웁니다 |
+| NOTE | 선택한 채널을 피아노 건반처럼, 또는 줄마다 4도 간격으로 연주합니다. 바꾸려면 SELECT를 누른 다음 돌리세요 |
+| DRUM | FPC의 패드, 슬라이서의 조각, 또는 SELECT를 누른 뒤에는 채널마다 패드 하나로 연주합니다 |
+| PERFORM | 화면의 클립을 연주합니다. 클립 실행 레이아웃의 클립 그리드 또는 퍼포먼스 모드의 플레이리스트입니다 |
+
+- SELECT를 돌리면 줄을 옮깁니다. GRID 버튼은 스텝, 옥타브 또는 클립을 옮깁니다.
+- 스텝의 패드를 누른 채 노브를 돌리면 그 스텝의 벨로시티, 패닝, Mod X 또는 Mod Y가 바뀝니다. 패드를 누르고 있는 동안에도 SELECT는 줄을 옮깁니다.
+- 노브 옆의 버튼으로 노브가 조절할 대상을 고릅니다. 채널, 믹서 트랙 또는 악기입니다. User 1은 악기의 컨트롤 1~4, User 2는 5~8입니다. 직접 연결한 노브는 네 경우 모두 그 연결을 따릅니다.
+- 화면에 클립이 없으면 PERFORM의 패드는 꺼져 있습니다.
+
+Akai는 Fire의 MIDI 맵을 공개하지 않으므로 프로필은 [SEGGER의 설명](https://blog.segger.com/decoding-the-akai-fire-part-1/)을 따릅니다. 이것도 아직 실제 기기에서 시험해 보지 못했습니다. 작은 디스플레이는 지금은 쓰지 않습니다.
 
 ## 아무 일도 일어나지 않으면
 

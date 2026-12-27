@@ -60,6 +60,13 @@ public:
         state->wake.notify_one();
     }
 
+    // Messages wait that the device has not taken yet.
+    bool busy() const
+    {
+        const std::lock_guard lock (state->mutex);
+        return ! state->waiting.empty();
+    }
+
     // Nothing more is taken; what waits still goes out.
     void close()
     {

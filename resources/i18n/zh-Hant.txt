@@ -16259,3 +16259,4 @@ countries: tw hk mo
 "The crash was in the graphics driver ({0})." = "崩潰發生在顯示卡驅動程式中（{0}）。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}的視窗在那次工作階段中曾經當機過。這不一定是原因。"
 "The last call was into the graphics driver ({0})." = "最後一次呼叫進入了顯示卡驅動程式（{0}）。"
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM：畫面上沒有片段。打擊墊演奏片段啟動版面的片段格線，或表演模式下的播放清單"

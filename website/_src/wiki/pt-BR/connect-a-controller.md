@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 Qualquer teclado MIDI ou controlador de pads funciona com o LYNX SHARE. Alguns se configuram sozinhos. Os outros pedem alguns cliques por knob ou botão.
@@ -27,12 +27,13 @@ Estes têm um perfil. A maioria funciona por uma segunda porta, e alguns pedem u
 | Arturia KeyLab Essential mk3 | No MIDI Control Center da Arturia, coloque o modo DAW em Mackie Control e ative a porta `MCU/HUI` |
 | Novation Launchkey MK3 | Marque a segunda porta dele (`DAW`) |
 | Akai APC Key 25 mk2 | Marque a segunda porta dele |
+| Akai Fire | Nada. Se ele não for reconhecido pelo nome, escolha `Akai Fire` à mão |
 | Korg nanoKONTROL2 | Ligue-o em um modo Mackie Control e depois escolha o tipo dele à mão |
 | Outro controlador com modo Mackie Control | Coloque-o nesse modo. Se ele não for reconhecido pelo nome, escolha `Mackie Control Universal` à mão |
 
 Os perfis foram escritos a partir dos documentos dos fabricantes. Eles ainda não foram testados em um aparelho real, então [conte para nós](https://github.com/Ka1-S/LYNX-SHARE/issues) como o seu funciona.
 
-O Akai MPK mini e o Akai Fire ainda não têm perfil. Vincule-os como nos passos 3 e 4.
+O Akai MPK mini ainda não tem perfil. Vincule-o como nos passos 3 e 4.
 
 ## 3. Vincular um knob ou um fader
 
@@ -53,7 +54,7 @@ Se os botões de transporte do seu teclado podem enviar MMC (MIDI Machine Contro
 
 ## 5. Tocar clipes com os pads
 
-Escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)` para ver a grade de clipes. Com um Akai APC Key 25 mk2 ou um Novation Launchkey MK3, os pads mostram uma parte dela. Com qualquer outro controlador, mapeie os pads que quiser como no passo 4.
+Escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)` para ver a grade de clipes. Com um Akai APC Key 25 mk2, um Akai Fire ou um Novation Launchkey MK3, os pads mostram uma parte dela. Com qualquer outro controlador, mapeie os pads que quiser como no passo 4.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)` para ver a 
 | Ir para outras faixas e cenas | Shift + os botões de faixa 1 a 4 | Os botões de faixa e de cena |
 
 Um pad aceso contém um clipe. Ele fica verde enquanto o clipe toca, pisca enquanto o clipe espera a vez e fica vermelho enquanto grava.
+
+## 6. Usar um Akai Fire
+
+Os quatro botões de modo escolhem o que os 64 pads fazem.
+
+| Modo | Os pads |
+|---|---|
+| STEP | Uma linha é um canal, um pad é um passo. Aperte para colocar, aperte de novo para tirar |
+| NOTE | Tocam o canal selecionado, como as teclas de um piano ou com uma quarta por linha. Para trocar, aperte SELECT e depois gire |
+| DRUM | Tocam os pads do FPC, as fatias de um slicer ou, depois de SELECT, um pad por canal |
+| PERFORM | Tocam os clipes da tela: a grade de clipes do layout de lançamento de clipes ou a Playlist no modo performance |
+
+- Gire SELECT para andar pelas linhas. Os botões GRID andam por passos, oitavas ou clipes.
+- Segure o pad de um passo e gire um knob para mudar esse passo: velocity, panorama, Mod X ou Mod Y. SELECT continua movendo as linhas enquanto você segura um pad.
+- O botão ao lado dos knobs escolhe o que eles controlam: o canal, a trilha do mixer ou o instrumento. User 1 são os controles 1 a 4 do instrumento, User 2 os controles 5 a 8. Um knob que você vinculou à mão segue o seu vínculo nos quatro casos.
+- Sem clipes na tela, os pads de PERFORM ficam apagados.
+
+A Akai não publica um mapa MIDI do Fire, então o perfil dele segue a [descrição da SEGGER](https://blog.segger.com/decoding-the-akai-fire-part-1/). Ele também ainda não foi testado em um aparelho real. A telinha não é usada por enquanto.
 
 ## Se nada acontecer
 

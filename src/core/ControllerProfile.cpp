@@ -120,6 +120,7 @@ const Named actions[] = {
     { "pads", (int) Action::pads, 0 },
     { "pads.next", (int) Action::padsNext, 0 },
     { "shift", (int) Action::shift, 0 },
+    { "device", (int) Action::device, 0 },
     { "mixer.volume", (int) Action::mixerVolume, 0 },
     { "mixer.pan", (int) Action::mixerPan, 0 },
     { "mixer.mute", (int) Action::mixerMute, 0 },
@@ -769,6 +770,12 @@ ParseResult parseProfile (const std::string& text, const std::string& id, const 
                 if (lower (rhs) != "needed")
                     parser.error ("answer = needed (or leave the line out)");
                 p.answerNeeded = true;
+            }
+            else if (key == "pads-by")
+            {
+                if (rhs != "akai-fire")
+                    parser.error ("pads-by is akai-fire (or leave the line out)");
+                p.padsBy = rhs;
             }
             else if (key == "strips")
             {

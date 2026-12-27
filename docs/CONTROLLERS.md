@@ -1,8 +1,8 @@
 # MIDI controller profiles
 
 A controller profile tells LYNX SHARE what a MIDI controller's buttons, knobs, faders and pads do, and what LYNX
-sends back to it (lights, motor faders, display text). A profile is one small text file. There is no code per
-device, so you can write a profile for your own controller.
+sends back to it (lights, motor faders, display text). A profile is one small text file, so you can write one for your own
+controller. One device has code of its own, because its pads change their job with every mode: the Akai Fire.
 
 - **Choose a profile:** Settings › MIDI › Input devices › *Controller type* of the device.
   - *Detect automatically* picks the profile whose port-name patterns match the device.
@@ -13,7 +13,7 @@ device, so you can write a profile for your own controller.
     the port, channel and controller number (or detects them), a mapping formula (presets: inverted, log scale,
     switch, dead zone...), smoothing, Omni and whether other controls on the same controller are unlinked. Give a
     device a *Port* number in Settings › MIDI › Input devices when links should follow only that device.
-- **Links made by hand come first.** A controller (CC) you linked by hand is never taken by a profile.
+- **Links made by hand come first.** A knob, button or pad you linked by hand is never taken by a profile.
 - **Add your own profile:** click *Controller profiles folder* in Settings › MIDI, put a `<name>.lynxctl` file
   there, then click *Refresh device list*. Your profiles are listed with "(user)". A file of yours with the same
   name as a built-in profile replaces it.
@@ -34,8 +34,9 @@ The built-in profiles are the files in `resources/controllers/`. They are compil
 
 ## Built-in profiles
 
-Every map comes from the maker's own public document, named at the top of each file. None was tried on a
-real device yet: each file lists what the document does not say and has to be checked on hardware.
+Every map comes from the maker's own public document, named at the top of each file, except the Akai Fire's: Akai does not
+document it, and its map follows SEGGER's published description. None was tried on a real device yet: each file lists what
+the document does not say and has to be checked on hardware.
 
 | Controller type | Detected on a port named | What it covers | Source |
 |---|---|---|---|
@@ -46,10 +47,39 @@ real device yet: each file lists what the document does not say and has to be ch
 | Arturia KeyLab Essential mk3 (Mackie Control port) | `*KL Essential*MCU*`, `*KeyLab Essential*MCU*` | The Mackie Control map on the keyboard's MCU/HUI port (set the keyboard's DAW mode to Mackie Control) | KeyLab Essential mk3 user manual (Arturia) |
 | Arturia MiniLab 3 (Mackie Control port) | `*MiniLab*3*MCU*` | The Mackie Control map on the keyboard's own port for it. Lights and text only if the port answers as an Arturia device | MiniLab 3 user manual (Arturia) |
 | Korg nanoKONTROL2 (Mackie Control mode) | never: choose it by hand | The Mackie Control map. Start the device in one of its Mackie Control DAW modes (hold a button while plugging in, see its manual) | nanoKONTROL2 Owner's Manual and Parameter Guide (Korg) |
+| Akai Fire | `*Akai Fire*`, `*FL STUDIO FIRE*` (both assumed: choose it by hand if yours has another name) | see [Akai Fire](#akai-fire) | "Decoding the Akai Fire", parts 1 to 3 (SEGGER); what the buttons do follows Image-Line's list for FL Studio |
 
 Not covered, because the maker publishes no MIDI map for them: Akai MPK mini mk3 and the first APC Key 25 (use
 *Generic controller* and link by hand), and the nanoKONTROL2's own CC mode (its numbers are set in Korg's editor).
 HUI is not built.
+
+### Akai Fire
+
+The pads and lights show what LYNX has; the small display is not used yet. LYNX sends the Fire nothing but lights and pad colours,
+and does not ask it who it is, because unknown messages can make it hang (SEGGER).
+
+| Mode | The pads | The round buttons | GRID | SELECT |
+|---|---|---|---|---|
+| STEP | A row is a channel, a pad a step of the current pattern, in the channel's colour; the playing step is white | Mute; *Shift*: solo; *Alt*: select the channel | 4 steps; *Shift*: 1 | The rows; pressed: the channel's mixer track |
+| NOTE | A piano's keys, or a fourth per row (press SELECT, then turn it) | as in STEP | An octave; *Shift*: a semitone | The rows |
+| DRUM | The FPC's banks A and B side by side; a slicer's slices; 16 notes for other channels. Press SELECT and turn it: a pad per channel | as in STEP | as in NOTE | The rows |
+| PERFORM | Clips of the clip grid (columns are tracks), or of the Playlist in Performance mode (rows are tracks). *Alt*: the whole scene or column. *Shift + PERFORM*: the overview, a pad per 4 x 16 clips | Plays the scene; in the Playlist: stops the track | 16 places; *Shift*: 1 | One row |
+
+- **Steps:** a set pattern length stays as it is, and the pads after its end are dark. With an automatic length they glow faintly and
+  a step there makes the pattern longer. A press on a step takes it away when you let go; turn a knob meanwhile and it changes
+  that step's velocity, panning, Mod X or Mod Y instead.
+- **A row's loop** (STEP): hold its round button and turn SELECT for the number of steps after which it repeats, press SELECT to write
+  the repeats out, or press a pad to repeat after that step (the last pad: no loop). The button's Mute is taken back.
+- **A channel with a melody** (notes made in the Piano roll) is shown in white and grey. Its pads only select the channel: they
+  never change a note.
+- **No clips on the screen** (the Pattern and Simple layouts without Performance mode): the pads of PERFORM stay dark and the hint
+  line says why. LYNX never changes the layout by itself.
+- **The knobs** follow the button beside them: channel (volume, panning, Mod X, Mod Y), mixer track (volume, panning, low and
+  high EQ), the instrument's controls 1-4 and 5-8. With *Alt* knob 1 sets the pads' brightness and knob 2 their saturation.
+- **With *Shift*:** ACCENT (the pads' own velocity instead of a fixed one), SNAP, TAP, METRONOME, WAIT (for the first note),
+  COUNTDOWN (count-in), LOOP REC, and BROWSER is undo. *Shift + SELECT* chooses the mixer track, *Alt + SELECT* the channel,
+  *Alt + GRID* goes through LYNX's windows.
+- **Back to plain MIDI:** choose *Generic controller* for it.
 
 ## What a profile can drive
 
@@ -133,6 +163,7 @@ row 2 = mixer.pan layer=pan
 | `layers` | Layer names, separated by commas. Must come before the lines that use them. |
 | `pads` | What the pads can do, separated by commas (names of your choice). Must come before the lines that use them. |
 | `identity` | The bytes that follow `F0 7E <id> 06 02` when the device answers a Universal Device Inquiry (the maker's MIDI document has them; the first bytes are enough). LYNX asks when the device opens. After another answer it sends no more lights and no text. |
+| `pads-by = akai-fire` | The device's messages go to LYNX's own code for the Akai Fire; `[input]` lists them with the action `device`. For a Fire whose port has another name: `extends = akai-fire` and your own `match` line. |
 | `answer = needed` | With `identity`: nothing but the question is sent before the right answer came. |
 | `extends` | The id (file name without `.lynxctl`) of a profile to start from. Lines after it add to that profile. `name`, `maker`, `match`, `exclude`, `identity` and `answer` are not inherited. |
 

@@ -3,13 +3,22 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/ChannelLoops.h"
 #include "core/ClipLauncher.h"
 #include "core/ClipOps.h"
+#include "core/Fpc.h"
 #include "core/ModelParams.h"
+#include "core/Performance.h"
 #include "core/ProjectContents.h"
+#include "core/RackOps.h"
+#include "core/RowGrid.h"
+#include "core/TransportEdit.h"
+#include "core/UndoNames.h"
 #include "core/VideoTrack.h" // videotrack::ticksForSeconds
 #include "engine/ClapFormat.h"
+#include "ui/ChannelRackComponent.h"
 #include "ui/ClipGridComponent.h"
+#include "ui/EditorTools.h"
 
 namespace lynx
 {
@@ -435,5 +444,285 @@ bool ControllerBridge::linkedByHand (int cc, int channel) const
         if (link.cc == cc && (link.channel < 0 || link.channel == channel))
             return true;
     return false;
+}
+
+// --- a device with a pad grid of its own logic: the Akai Fire (round 193a, issue #380, core/FirePads.h) ------------------
+bool ControllerBridge::noteLinkedByHand (int note, int) const { return engine.isNoteLinked (note); }
+
+std::uint64_t ControllerBridge::place() const
+{
+    return ((std::uint64_t) engine.getProjectCount() << 32) | (std::uint32_t) engine.getSong().currentPattern;
+}
+
+ControllerBridge::PadRow ControllerBridge::padRow (int channel, int firstStep) const
+{
+    PadRow row;
+    const auto& song = engine.getSong();
+    if (channel < 0 || channel >= (int) song.channels.size() || song.currentPattern < 0 || song.currentPattern >= (int) song.patterns.size())
+        return row;
+    const auto& c = song.channels[(std::size_t) channel];
+    const auto& p = song.activePattern();
+    const auto unit = rowgrid::stepTicks (c);
+    const auto length = p.effectiveLength (song.meter());
+    row.kind = showsNotePreview (p, channel, unit) ? PadRow::Kind::notes : PadRow::Kind::steps;
+    row.steps = (int) std::max<std::int64_t> (1, (length + unit - 1) / unit);
+    row.grows = p.setLength() == 0;
+    if (c.colour != 0)
+        row.colour = c.colour;
+    if (p.loopOn)
+        if (const auto loop = channelloops::loopLength (p, channel, channelloops::effectiveSetting (p, channel, unit), length, song.meter(), unit);
+            loop > 0 && loop < length)
+            row.loop = (int) (loop / unit);
+    // (the steps the window shows, a repeat showing the step it repeats)
+    for (const auto& n : p.notes)
+        if (n.channel == channel && ! n.muted)
+        {
+            const auto step = (int) (n.start / unit);
+            for (int i = 0; i < (int) row.on.size(); ++i)
+            {
+                auto shown = firstStep + i;
+                if (row.loop > 0 && shown >= row.loop && shown < row.steps)
+                    shown %= row.loop;
+                if (shown == step)
+                    row.on[(std::size_t) i] = true;
+            }
+        }
+    const auto& transport = engine.getTransport();
+    if (transport.playing.load())
+        if (const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks(), -1.0,
+                                                              engine.patternPassTicks());
+            tick >= 0.0)
+            row.playing = (int) (tick / unit);
+    return row;
+}
+
+void ControllerBridge::setPadStep (int channel, int step, bool on)
+{
+    // (never a row that holds a melody, whoever asks)
+    if (step < 0 || channel < 0 || padRow (channel, step).kind != PadRow::Kind::steps || padRow (channel, step).on[0] == on)
+        return;
+    flush();
+    // as a click in the Channel Rack ("Mute removed steps" counts here too)
+    engine.editSong (undonames::Action::stepEdit, [channel, step, mute = ChannelRackComponent::muteRemovedSteps] (Song& song) {
+        song.activePattern().toggleStep (channel, step, mute, rowgrid::stepTicks (song.channels[(std::size_t) channel]));
+    });
+}
+
+void ControllerBridge::turnStep (int channel, int step, StepValue what, float change)
+{
+    if (padRow (channel, step).kind != PadRow::Kind::steps)
+        return;
+    flush();
+    // one undo step per turn of the knob, not one per tick
+    const auto time = juce::Time::getMillisecondCounterHiRes();
+    const auto where = std::tuple (place(), channel, step, what);
+    const auto another = where != std::exchange (turned, where) || time - std::exchange (turnedAt, time) > 1000.0;
+    engine.editSong (undonames::Action::stepEdit, [=] (Song& song) {
+        const auto tick = (std::int64_t) step * rowgrid::stepTicks (song.channels[(std::size_t) channel]);
+        for (auto& n : song.activePattern().notes)
+            if (n.channel == channel && n.start == tick)
+                switch (what)
+                {
+                    case StepValue::velocity: n.velocity = juce::jlimit (0.0f, 1.0f, n.velocity + change); break;
+                    case StepValue::pan: n.pan = juce::jlimit (-1.0f, 1.0f, n.pan + 2.0f * change); break;
+                    case StepValue::modX: n.modX = juce::jlimit (0.0f, 1.0f, n.modX + change); break;
+                    case StepValue::modY: n.modY = juce::jlimit (0.0f, 1.0f, n.modY + change); break;
+                }
+    }, another);
+}
+
+void ControllerBridge::loopRow (int channel, int steps)
+{
+    flush();
+    if (window.loopChannel)
+        window.loopChannel (channel, steps > 0 ? steps : ChannelLoop::dontLoop);
+}
+
+void ControllerBridge::burnLoop (int channel)
+{
+    if (padRow (channel, 0).kind != PadRow::Kind::steps || padRow (channel, 0).loop == 0)
+        return;
+    flush();
+    engine.editSong ([channel] (Song& s) { channelloops::burnChannel (s.activePattern(), channel, s.meter(), rowgrid::stepTicks (s, channel)); });
+}
+
+void ControllerBridge::soloChannel (int channel)
+{
+    flush();
+    if (window.soloChannel)
+        window.soloChannel (channel);
+}
+
+void ControllerBridge::routeChannel (int channel, int change)
+{
+    if (channel < 0 || channel >= channels() || mixerTracks() == 0)
+        return;
+    const auto was = engine.getSong().channels[(std::size_t) channel].mixerTrack;
+    const auto track = juce::jlimit (0, mixerTracks() - 1, was + change);
+    if (track == was)
+        return;
+    flush();
+    engine.editSong ([channel, track] (Song& song) { song.channels[(std::size_t) channel].mixerTrack = track; });
+}
+
+namespace
+{
+AutomationTarget toneTarget (controller::Surface::Tone what, int index)
+{
+    using Tone = controller::Surface::Tone;
+    switch (what)
+    {
+        case Tone::modX: return { AutomationTargetKind::channelAdjust, index, 0, 3 };
+        case Tone::modY: return { AutomationTargetKind::channelAdjust, index, 0, 4 };
+        case Tone::low: return { AutomationTargetKind::mixerEq, index, 0, fltarget::eqParam (0, 0) };
+        case Tone::high: return { AutomationTargetKind::mixerEq, index, 0, fltarget::eqParam (0, 2) };
+    }
+    return {};
+}
+} // namespace
+
+float ControllerBridge::tone (Tone what, int index) const { return value (toneTarget (what, index)); }
+void ControllerBridge::setTone (Tone what, int index, float v) { set (toneTarget (what, index), v); }
+
+int ControllerBridge::drumNote (int pad) const
+{
+    if (! drumKeysKnown)
+    {
+        drumKeysKnown = true;
+        drumKeys.clear();
+        const auto& song = engine.getSong();
+        const auto channel = engine.getSelectedChannel();
+        if (channel >= 0 && channel < (int) song.channels.size())
+        {
+            const auto& c = song.channels[(std::size_t) channel];
+            if (c.instrument == InstrumentKind::fpc)
+            {
+                if (const auto kit = fpc::read (c.pluginState))
+                    for (const auto& k : kit->pads)
+                        drumKeys.push_back (k.note);
+            }
+            else
+            {
+                // the slicers play their slices from C5 (key 60) up; others get an octave and a third from C3
+                const auto slices = c.instrument == InstrumentKind::slicex || c.instrument == InstrumentKind::fruityslicer;
+                for (int i = 0; i < (slices ? 64 : 16); ++i)
+                    drumKeys.push_back ((slices ? 60 : 36) + i);
+            }
+        }
+    }
+    return juce::isPositiveAndBelow (pad, (int) drumKeys.size()) ? drumKeys[(std::size_t) pad] : -1;
+}
+
+void ControllerBridge::playChannel (int channel, float velocity, bool on)
+{
+    if (channel >= 0 && channel < channels())
+        engine.sendLiveNote (channel, Note {}.key, velocity, on, true);
+}
+
+void ControllerBridge::extra (Extra e)
+{
+    flush();
+    auto run = [this] (const char* action) {
+        if (window.runAction)
+            window.runAction (action);
+    };
+    switch (e)
+    {
+        case Extra::waitForInput: run ("record.waitForInput"); break;
+        case Extra::countIn: run ("record.countIn"); break;
+        case Extra::loopRecord: run ("record.loop"); break;
+        case Extra::snap: run ("snap.toggle"); break;
+        case Extra::previousWindow: case Extra::nextWindow:
+            if (window.stepWindow)
+                window.stepWindow (e == Extra::nextWindow ? 1 : -1);
+            break;
+        case Extra::browser:
+            if (window.toggleBrowser)
+                window.toggleBrowser();
+            break;
+    }
+}
+
+bool ControllerBridge::extraOn (Extra e) const
+{
+    switch (e)
+    {
+        case Extra::waitForInput: return engine.getRecordOptions().waitForInput;
+        case Extra::countIn: return engine.getRecordOptions().countInBars > 0;
+        case Extra::loopRecord: return engine.getRecordOptions().loopRecord;
+        case Extra::snap: return EditorGlobals::get().getGridOption() != grid::noneOption;
+        case Extra::previousWindow: case Extra::nextWindow: return false;
+        case Extra::browser: return window.browserShown && window.browserShown();
+    }
+    return false;
+}
+
+ControllerBridge::Clips ControllerBridge::clips() const
+{
+    if (window.clipGridShown && window.clipGridShown())
+        return Clips::grid;
+    const auto& song = engine.getSong();
+    return song.performanceMode && song.mode == PlayMode::song && song.performanceZoneEnd() > 0 ? Clips::playlist : Clips::none;
+}
+
+void ControllerBridge::sayNoClips()
+{
+    if (window.sayHint)
+        window.sayHint (tr ("PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode"));
+}
+
+int ControllerBridge::listTracks() const { return perf::maxTracks; }
+
+int ControllerBridge::listClipStarts (int track, std::int64_t* starts, int most) const
+{
+    if (! zoneKnown)
+    {
+        zoneKnown = true;
+        zone = perf::zoneClips (engine.getSong());
+    }
+    return perf::trackZoneClips (engine.getSong(), zone, track, starts, most);
+}
+
+namespace { constexpr int mostListClips = 256; }
+
+int ControllerBridge::listClips (int track) const
+{
+    std::int64_t starts[mostListClips];
+    return listClipStarts (track, starts, mostListClips);
+}
+
+controller::ClipState ControllerBridge::listClip (int track, int column) const
+{
+    using controller::ClipState;
+    std::int64_t starts[mostListClips];
+    if (column < 0 || column >= listClipStarts (track, starts, mostListClips) || ! juce::isPositiveAndBelow (track, perf::maxTracks))
+        return ClipState::empty;
+    const auto& view = engine.performanceState().tracks[(std::size_t) track];
+    if (view.pending.load (std::memory_order_relaxed) == starts[column])
+        return ClipState::waiting;
+    return view.playing.load (std::memory_order_relaxed) == starts[column] ? ClipState::playing : ClipState::filled;
+}
+
+void ControllerBridge::playListClip (int track, int column, bool pressed, bool wholeColumn)
+{
+    std::int64_t starts[mostListClips];
+    if (column < 0 || column >= listClipStarts (track, starts, mostListClips))
+        return;
+    flush();
+    perf::Command c;
+    c.type = pressed ? perf::Command::Type::press : perf::Command::Type::release;
+    c.track = track;
+    c.clipStart = starts[column];
+    c.column = column;
+    c.scope = wholeColumn ? perf::Command::Scope::column : perf::Command::Scope::track;
+    engine.performanceCommand (c);
+}
+
+void ControllerBridge::stopListTrack (int track)
+{
+    perf::Command c;
+    c.type = perf::Command::Type::stopTrack;
+    c.track = track;
+    engine.performanceCommand (c);
 }
 } // namespace lynx

@@ -16263,3 +16263,4 @@ countries: it ch sm
 "The crash was in the graphics driver ({0})." = "Il crash è avvenuto nel driver grafico ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "La finestra di {0} era già andata in crash prima in quella sessione. Non è detto che sia la causa."
 "The last call was into the graphics driver ({0})." = "L'ultima chiamata era al driver grafico ({0})."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: nessun clip sullo schermo. I pad suonano la griglia di clip del layout Clip-launch oppure la Playlist in modalità performance"

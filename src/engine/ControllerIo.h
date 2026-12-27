@@ -66,7 +66,9 @@ public:
     // or without, and so is a profile device's answer to the Device Inquiry.
     // True when the device's profile takes the message (it is queued for the message thread and must not play).
     // `linkedCcs`: the controllers linked by hand (bit per CC number), which the profile never takes.
-    bool take (const std::string& device, const std::uint8_t* bytes, int size, const std::array<std::atomic<std::uint64_t>, 2>& linkedCcs) noexcept;
+    // `pad`: what a pad of the device plays right now, for the caller to play (controller::PadKeys).
+    bool take (const std::string& device, const std::uint8_t* bytes, int size, const std::array<std::atomic<std::uint64_t>, 2>& linkedCcs,
+               controller::PadKeys::Now* pad = nullptr) noexcept;
 
 private:
     struct Event
@@ -74,6 +76,7 @@ private:
         std::uint32_t generation = 0;
         std::uint8_t device = 0, size = 0;
         std::uint8_t bytes[3] {};
+        bool played = false; // (its note sounds already)
         double seconds = 0.0; // (Machine Control's Locate)
     };
     struct Answer // a device's answer to the Device Inquiry
@@ -87,6 +90,7 @@ private:
         std::string input;
         controller::Claims claims;
         bool asked = false;
+        std::shared_ptr<controller::PadKeys> keys;
     };
     struct Port
     {

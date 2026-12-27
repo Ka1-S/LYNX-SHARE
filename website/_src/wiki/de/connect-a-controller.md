@@ -1,5 +1,5 @@
 ---
-source: 75dc973e74
+source: b10a71b4f9
 review: machine-translated, native review due in 0.1.36 (round 193a)
 ---
 Jedes MIDI-Keyboard und jeder Pad-Controller funktioniert mit LYNX SHARE. Manche richten sich selbst ein. Bei den anderen brauchst du ein paar Klicks pro Regler oder Taste.
@@ -27,12 +27,13 @@ Diese haben ein Profil. Die meisten arbeiten über einen zweiten Port, und manch
 | Arturia KeyLab Essential mk3 | Stelle im MIDI Control Center von Arturia den DAW-Modus auf Mackie Control und schalte den Port `MCU/HUI` ein |
 | Novation Launchkey MK3 | Hake seinen zweiten Port an (`DAW`) |
 | Akai APC Key 25 mk2 | Hake seinen zweiten Port an |
+| Akai Fire | Nichts. Wird er nicht am Namen erkannt, wähle `Akai Fire` von Hand |
 | Korg nanoKONTROL2 | Starte ihn in einem Mackie-Control-Modus und wähle dann seinen Typ von Hand |
 | Ein anderer Controller mit Mackie-Control-Modus | Stelle ihn auf diesen Modus. Wird er nicht am Namen erkannt, wähle `Mackie Control Universal` von Hand |
 
 Die Profile wurden nach den Unterlagen der Hersteller geschrieben. Sie wurden noch an keinem echten Gerät ausprobiert, also [sag uns](https://github.com/Ka1-S/LYNX-SHARE/issues) bitte, wie deines funktioniert.
 
-Der Akai MPK mini und der Akai Fire haben noch kein Profil. Verknüpfe sie wie in Schritt 3 und 4.
+Der Akai MPK mini hat noch kein Profil. Verknüpfe ihn wie in Schritt 3 und 4.
 
 ## 3. Einen Regler oder Fader verknüpfen
 
@@ -53,7 +54,7 @@ Können die Transporttasten deines Keyboards MMC (MIDI Machine Control) senden, 
 
 ## 5. Clips mit den Pads spielen
 
-Wähle `Ansicht › Layout › Clip-Start (Ableton Live)`, um das Clip-Raster zu sehen. Bei einem Akai APC Key 25 mk2 oder einem Novation Launchkey MK3 zeigen die Pads einen Teil davon. Bei jedem anderen Controller weist du die gewünschten Pads wie in Schritt 4 zu.
+Wähle `Ansicht › Layout › Clip-Start (Ableton Live)`, um das Clip-Raster zu sehen. Bei einem Akai APC Key 25 mk2, einem Akai Fire oder einem Novation Launchkey MK3 zeigen die Pads einen Teil davon. Bei jedem anderen Controller weist du die gewünschten Pads wie in Schritt 4 zu.
 
 | | Akai APC Key 25 mk2 | Novation Launchkey MK3 |
 |---|---|---|
@@ -64,6 +65,24 @@ Wähle `Ansicht › Layout › Clip-Start (Ableton Live)`, um das Clip-Raster zu
 | Zu anderen Spuren und Szenen wechseln | Shift + Track-Tasten 1 bis 4 | Die Track- und Szenen-Tasten |
 
 Ein leuchtendes Pad enthält einen Clip. Es wird grün, während der Clip spielt, blinkt, während der Clip auf seinen Einsatz wartet, und ist rot, während er aufnimmt.
+
+## 6. Einen Akai Fire benutzen
+
+Die vier Modustasten legen fest, was die 64 Pads tun.
+
+| Modus | Die Pads |
+|---|---|
+| STEP | Eine Reihe ist ein Kanal, ein Pad ein Step. Drücken setzt ihn, noch einmal drücken nimmt ihn weg |
+| NOTE | Spielen den gewählten Kanal, wie Klaviertasten oder mit einer Quarte pro Reihe. Zum Wechseln SELECT drücken und dann drehen |
+| DRUM | Spielen die Pads des FPC, die Slices eines Slicers oder, nach SELECT, ein Pad pro Kanal |
+| PERFORM | Spielen die Clips auf dem Bildschirm: das Clip-Raster des Clip-Start-Layouts oder die Playlist im Performance-Modus |
+
+- Drehe SELECT, um durch die Reihen zu gehen. Die GRID-Tasten gehen durch Steps, Oktaven oder Clips.
+- Halte das Pad eines Steps und drehe einen Regler, um diesen Step zu ändern: Anschlagstärke, Panorama, Mod X oder Mod Y. SELECT bewegt die Reihen auch, während du ein Pad hältst.
+- Die Taste neben den Reglern legt fest, was sie steuern: den Kanal, die Mixerspur oder das Instrument. User 1 sind die Regler 1 bis 4 des Instruments, User 2 die Regler 5 bis 8. Ein von Hand verknüpfter Regler folgt in allen vier deiner Verknüpfung.
+- Sind keine Clips auf dem Bildschirm, bleiben die Pads von PERFORM dunkel.
+
+Akai veröffentlicht keine MIDI-Belegung für den Fire, daher folgt sein Profil der [Beschreibung von SEGGER](https://blog.segger.com/decoding-the-akai-fire-part-1/). Auch es wurde noch an keinem echten Gerät ausprobiert. Das kleine Display wird vorerst nicht benutzt.
 
 ## Wenn nichts passiert
 

@@ -16263,3 +16263,4 @@ countries: nl be
 "The crash was in the graphics driver ({0})." = "De crash zat in het grafische stuurprogramma ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Het venster van {0} was eerder in die sessie al gecrasht. Dat hoeft niet de oorzaak te zijn."
 "The last call was into the graphics driver ({0})." = "De laatste aanroep ging naar het grafische stuurprogramma ({0})."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: geen clips op het scherm. De pads spelen het clipraster van de clipstart-lay-out, of de Playlist in de performance-modus"

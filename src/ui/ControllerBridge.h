@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "core/ControllerSession.h"
@@ -24,6 +25,14 @@ public:
         std::function<int()> selectedMixerTrack;
         std::function<void (int)> selectMixerTrack;
         std::function<int()> selectedScene; // the clip grid's, for Session Record (round 193a)
+        // for a device with a pad grid of its own logic (round 193a, issue #380)
+        std::function<bool()> clipGridShown;
+        std::function<bool()> browserShown;
+        std::function<void()> toggleBrowser;
+        std::function<void (const juce::String& text)> sayHint; // the hint line
+        std::function<void (int channel)> soloChannel;
+        std::function<void (int channel, int setting)> loopChannel; // (ChannelRackComponent::setLoopPoint)
+        std::function<void (int direction)> stepWindow;             // the next / previous of the main windows
     };
 
     ControllerBridge (AudioEngine& engine, Window window);
@@ -72,6 +81,30 @@ public:
     void launchScene (int scene) override;
 
     bool linkedByHand (int cc, int channel) const override;
+    bool noteLinkedByHand (int note, int channel) const override;
+
+    void lookAgain() const override { zoneKnown = drumKeysKnown = false; }
+    std::uint64_t place() const override;
+    PadRow padRow (int channel, int firstStep) const override;
+    void setPadStep (int channel, int step, bool on) override;
+    void turnStep (int channel, int step, StepValue what, float change) override;
+    void loopRow (int channel, int steps) override;
+    void burnLoop (int channel) override;
+    void soloChannel (int channel) override;
+    void routeChannel (int channel, int change) override;
+    float tone (Tone what, int index) const override;
+    void setTone (Tone what, int index, float value) override;
+    int drumNote (int pad) const override;
+    void playChannel (int channel, float velocity, bool on) override;
+    void extra (Extra e) override;
+    bool extraOn (Extra e) const override;
+    Clips clips() const override;
+    void sayNoClips() override;
+    int listTracks() const override;
+    int listClips (int track) const override;
+    controller::ClipState listClip (int track, int column) const override;
+    void playListClip (int track, int column, bool pressed, bool wholeColumn) override;
+    void stopListTrack (int track) override;
     void beginBatch() override;
     void endBatch() override;
 
@@ -86,6 +119,13 @@ private:
     Window window;
     std::vector<std::pair<AutomationTarget, float>> pending; // values set since beginBatch
     int batch = 0;
+    int listClipStarts (int track, std::int64_t* starts, int most) const;
+    // looked up once per timer tick at most (lookAgain)
+    mutable std::vector<int> zone; // Performance mode's clips
+    mutable std::vector<int> drumKeys;
+    std::tuple<std::uint64_t, int, int, StepValue> turned { ~0ull, -1, -1, StepValue::velocity }; // turnStep's last
+    double turnedAt = 0.0;
+    mutable bool zoneKnown = false, drumKeysKnown = false;
     controls::TapTempo taps;
 };
 } // namespace lynx
