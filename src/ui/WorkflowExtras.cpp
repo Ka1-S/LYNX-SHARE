@@ -31,6 +31,7 @@
 #include "core/LoopAnalysis.h" // round 190kx
 #include "core/PlaylistViewOptions.h"
 #include "core/PlaylistTrackOps.h"
+#include "core/PickerSelection.h"
 #include "core/TakeCleanup.h"
 #include "core/TransportEdit.h"
 #include "core/MuteKeys.h"
@@ -1397,14 +1398,44 @@ bool dropMidiOnSlot (AudioEngine& engine, const juce::StringArray& files, int tr
 
 // --- #191.6 takes and recorded envelopes -----------------------------------------------------------------------------
 void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::function<void()> edited,
-                         std::function<void (int channel, bool zoom)> selectInPlaylist)
+                         std::function<void (int channel, bool zoom)> selectInPlaylist, const std::vector<int>* picked)
 {
     const auto& song = engine.getSong();
     juce::PopupMenu menu;
+    std::vector<int> targets; // the picked entries, valid for this list
+    if (picked != nullptr)
+        for (const auto p : *picked)
+        {
+            const auto valid = kind == ClipKind::audio
+                                   ? p >= 0 && p < (int) song.channels.size() && song.channels[(std::size_t) p].instrument == InstrumentKind::audioClip
+                                   : kind == ClipKind::automation && p >= 0 && p < (int) song.automations.size();
+            if (valid && std::find (targets.begin(), targets.end(), p) == targets.end())
+                targets.push_back (p);
+        }
+    const auto addDeleteSelected = [&] {
+        if (targets.size() <= 1)
+            return;
+        // (round 193d: by their ids: the song may have changed while the menu was open, e.g. a guest's edit)
+        const auto ids = pickersel::idsOf ({ targets }, takecleanup::sourceIds (engine.getSong(), kind == ClipKind::automation));
+        menu.addItem (tr ("Delete") + " (" + juce::String ((int) targets.size()) + ")", [&engine, kind, ids, project = engine.getOpenCount(), edited] {
+            const auto now = pickersel::withIds (ids, takecleanup::sourceIds (engine.getSong(), kind == ClipKind::automation));
+            if (engine.getOpenCount() == project && ! now.empty())
+                engine.editSong ([kind, now] (Song& s) {
+                    if (kind == ClipKind::audio)
+                        takecleanup::deleteAudioClips (s, now);
+                    else
+                        takecleanup::deleteAutomations (s, now);
+                });
+            if (edited)
+                edited();
+        });
+        menu.addSeparator();
+    };
     if (kind == ClipKind::audio && index >= 0 && index < (int) song.channels.size())
     {
         const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) index].name);
         menu.addSectionHeader (name);
+        addDeleteSelected();
         // round 190zg (ledger rack-0004): FL's channel menu from the Playlist picker has "Select in playlist" (FLEngine_x64
         // channel-menu handler 0x123bdd0, hint "Hold shift to also zoom on selection"): the channel's clips selected, with
         // Shift held zoomed on too, as the Patterns version (round 190vt)
@@ -1422,6 +1453,7 @@ void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::fun
     {
         const auto name = lynx::utf8text::toJuce (song.automations[(std::size_t) index].name);
         menu.addSectionHeader (name);
+        addDeleteSelected();
         const auto uses = takecleanup::automationUses (song, index);
         menu.addItem (uses > 0 ? tr ("Delete (with its {0} clips)", { juce::String (uses) }) : tr ("Delete"), [&engine, index, edited] {
             engine.editSong ([index] (Song& s) { takecleanup::deleteAutomation (s, index); });

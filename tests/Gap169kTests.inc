@@ -45,6 +45,28 @@ TEST (gap169k_picker_selection_like_fl)
     CHECK (c.items == std::vector<int> ({ 0, 2 }));
 }
 
+TEST (gap169k_audio_picker_selection_in_list_order)
+{
+    using namespace lynx::pickersel;
+    // audio channels need not be consecutive: the Shift range follows the list, not the channel ids
+    const std::vector<int> order { 2, 5, 7, 9 };
+    Selection s;
+    leftUpOrdered (s, order, 5, false, false, false);
+    CHECK (s.items == std::vector<int> ({ 5 }));
+    leftUpOrdered (s, order, 9, false, true, false);
+    CHECK (s.items == std::vector<int> ({ 5, 7, 9 }));
+    leftUpOrdered (s, order, 2, true, false, false);
+    CHECK (s.items == std::vector<int> ({ 5, 7, 9, 2 }));
+    leftUpOrdered (s, order, 7, true, false, leftDownDeselects (s, 7, true));
+    CHECK (s.items == std::vector<int> ({ 5, 9, 2 }));
+    // a plain click selects only that one
+    leftUpOrdered (s, order, 5, false, false, false);
+    CHECK (s.items == std::vector<int> ({ 5 }));
+    // deleted entries and entries of another kind drop out
+    clampTo (s, std::vector<int> ({ 7, 9 }));
+    CHECK (s.items.empty());
+}
+
 TEST (gap169k_render_plan_and_warnings)
 {
     using namespace lynx;

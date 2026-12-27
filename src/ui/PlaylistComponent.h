@@ -2157,6 +2157,7 @@ private:
     mutable int rowCacheKey = -1;
     bool trackClipsOpen = false; // round 190ne: the group is unfolded
     juce::Rectangle<int> groupSwitchBounds (int listRow) const; // round 190ne: the group row's "shown" switch
+    std::vector<int> pickerOrder (ClipKind kind) const; // listed ids of a kind, in list order
     int rowAt (int y) const;
     juce::Rectangle<int> tabBounds (int tab) const;
     juce::Rectangle<int> addBounds() const; // the "+" (pattern view only)
@@ -2169,11 +2170,17 @@ private:
     int scroll = 0; // in rows
     pickersel::Selection picked; // pattern indices (pattern view)
     // round 190zp-c (C-patterns 6d1565): FL's Select unused › Audio / Automations: the audio clip channels or automation
-    // clips selected in their own view (outlined as picked patterns are); cleared by a click or another view
-    std::vector<int> pickedOther;
+    // clips selected in their own view (outlined as picked patterns are; Ctrl / Shift pick several); another view clears them
+    pickersel::Selection pickedOther;
     ClipKind pickedOtherKind = ClipKind::audio;
+    // (round 193d) the picks' stable ids and the project they are of: they follow their takes when the numbers move
+    std::vector<std::uint64_t> pickedOtherIds;
+    std::uint64_t pickedOtherProject = 0;
+    bool pickedOtherUnused = false; // by Select unused: outlined even when it is only one
+    void followPickedOther();
+    void rememberPickedOther();
 public:
-    const std::vector<int>& pickedOtherForCheck() const noexcept { return pickedOther; }
+    const std::vector<int>& pickedOtherForCheck() const noexcept { return pickedOther.items; }
 private:
     bool deselectOnUp = false;   // a Ctrl+click on a picked pattern takes it out on release (FL)
     // FL's Alt+right-hold preview (round 190mp, DE-134; capture 190mp A6): while held the pattern plays in pattern mode;
