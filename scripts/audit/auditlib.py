@@ -4,7 +4,7 @@
 Every audit tool imports this module (``sys.path`` holds the script's own folder). It keeps the conventions of
 ``audit035/protocols/COMMON.md`` in one place:
 
-* paths: the audit folder (``$AUDIT035_ROOT``, default /mnt/e/lynx-work/audit035), its ``tools-data/`` and
+* paths: the audit folder (``$AUDIT035_ROOT``, default $LYNX_WORK/audit035; LYNX_WORK = the machine's work folder), its ``tools-data/`` and
   ``evidence/<domain>/<ID>/`` folders; nothing of the audit's data lives in the repository;
 * the inventory (``INVENTORY.tsv``, ``INVENTORY-SUBROWS.tsv``, ``INVENTORY-LEDGER.tsv``) as dicts;
 * evidence records: one JSON object per measured number (value, unit, method = tool + args, build, date, machine,
@@ -35,10 +35,11 @@ import traceback
 import wave
 from pathlib import Path
 
-AUDIT_ROOT = Path(os.environ.get("AUDIT035_ROOT", "/mnt/e/lynx-work/audit035"))
+WORK = Path(os.environ.get("LYNX_WORK", "$LYNX_WORK"))
+AUDIT_ROOT = Path(os.environ.get("AUDIT035_ROOT", str(WORK / "audit035")))
 TOOLS_DATA = Path(os.environ.get("AUDIT035_TOOLS_DATA", str(AUDIT_ROOT / "tools-data")))
 REPO = Path(__file__).resolve().parents[2]
-QUIETWAIT = Path(os.environ.get("AUDIT_QUIETWAIT", "/mnt/e/lynx-work/coord-scripts/quietwait.sh"))
+QUIETWAIT = Path(os.environ.get("AUDIT_QUIETWAIT", str(WORK / "coord-scripts/quietwait.sh")))
 DOMAINS = {
     "A": "Instruments", "B": "Effects", "C": "Windows and editors", "D": "Tools and smart features",
     "E": "Engine and sound", "F": "Recording and I/O", "G": "Formats and interop", "H": "Third-party hosting",
@@ -54,12 +55,19 @@ EM_DASH = "—"
 
 
 # ---------------------------------------------------------------------------------------------------------- paths
+def make_dir(d: Path) -> None:
+    """The folder and its parents; stops when it hangs on LYNX_WORK and that isn't set."""
+    if "$LYNX_WORK" in d.parts:
+        sys.exit(f"no folder for {d}: set LYNX_WORK to the work folder (or give this file's own option)")
+    d.mkdir(parents=True, exist_ok=True)
+
+
 def evidence_dir(item_id: str, root: Path | None = None, create: bool = True) -> Path:
     """``<root>/evidence/<domain>/<ID>/`` (the domain is the ID's prefix before the first '-')."""
     root = Path(root) if root else AUDIT_ROOT
     d = root / "evidence" / domain_of(item_id) / item_id
     if create:
-        d.mkdir(parents=True, exist_ok=True)
+        make_dir(d)
     return d
 
 
@@ -70,7 +78,7 @@ def domain_of(item_id: str) -> str:
 def tools_data(*parts: str, create: bool = True) -> Path:
     d = TOOLS_DATA.joinpath(*parts)
     if create:
-        d.mkdir(parents=True, exist_ok=True)
+        make_dir(d)
     return d
 
 
@@ -198,7 +206,7 @@ class JsonlLog:
     def __init__(self, path: Path | str, key: str = "key"):
         self.path = Path(path)
         self.key = key
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        make_dir(self.path.parent)
         self.rows = []
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
@@ -221,7 +229,7 @@ class JsonlLog:
 
 
 def write_json(path: Path | str, data, indent: int = 1) -> None:
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    make_dir(Path(path).parent)
     tmp = Path(str(path) + ".tmp")
     tmp.write_text(json.dumps(data, indent=indent, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     os.replace(tmp, path)
@@ -431,7 +439,7 @@ def sine(freq: float, seconds: float, rate: int, amp: float = 0.5, phase: float 
 # ---------------------------------------------------------------------------------------------------------- CLI
 def add_common_args(ap) -> None:
     ap.add_argument("--selftest", action="store_true", help="build a tiny fixture in a temporary folder, run the tool on it and check the result; exit 0 on success")
-    ap.add_argument("--root", default=str(AUDIT_ROOT), help="audit folder (default $AUDIT035_ROOT or /mnt/e/lynx-work/audit035)")
+    ap.add_argument("--root", default=str(AUDIT_ROOT), help="audit folder (default $AUDIT035_ROOT or $LYNX_WORK/audit035)")
 
 
 class SelfTest:

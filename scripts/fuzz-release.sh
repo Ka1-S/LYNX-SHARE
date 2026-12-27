@@ -18,8 +18,8 @@
 #     --no-build    use the harnesses already in $BUILD (CI builds them in an earlier step)
 #   readers: flp flpstate als containers flm dawproject otherprojects sf2 sfz audio midi lynx juceaudio (default: every
 #   harness that was built)
-# env: as scripts/fuzz-readers.sh (CC, CXX, BUILD, JOBS, JUCE); QUIETWAIT=<script> waits before each reader (this PC:
-#      /mnt/e/lynx-work/coord-scripts/quietwait.sh); MIN_FREE_GB (default 6) waits for that much free memory.
+# env: as scripts/fuzz-readers.sh (CC, CXX, BUILD, JOBS, JUCE); QUIETWAIT=<script> waits before each reader (e.g.
+#      $LYNX_WORK/coord-scripts/quietwait.sh); MIN_FREE_GB (default 6) waits for that much free memory.
 # The replay of a 190yb corpus takes 1-5 minutes per reader; a release runs it with --minutes 10 (about 3 hours in all).
 set -uo pipefail
 cd "$(dirname "$0")/.."

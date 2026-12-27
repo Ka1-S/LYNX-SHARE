@@ -8,7 +8,7 @@
 # usage: corpus-pass.sh <list.txt> <results.tsv>
 #   env APP=<LYNX binary> (default: the rollup034 Linux build), SCRATCH=<dir> (default /home/kauan/lynx-scratch190wi/corpus),
 #       REPORTS=<dir> (keep each convert report as NNN-fmt.txt), TMO=<s per file, 240>, CLASSES=1,
-#       FL_INSTALL=<FL folder for FL's data>, QUIETWAIT=<script> (default coord-scripts/quietwait.sh; "" = none)
+#       FL_INSTALL=<FL folder for FL's data>, QUIETWAIT=<script> (default $LYNX_WORK/coord-scripts/quietwait.sh; "" = none)
 #   --help    this text
 # Resumable: rows already in <results.tsv> (same path) are skipped; "<results.tsv>.done" is written at the end.
 set -u
@@ -16,7 +16,7 @@ case "${1:-}" in -h|--help|"") sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 
 LIST=$1; R=$2
 APP=${APP:-/home/kauan/projetos/lynx-wt/rollup034/build-linux/LYNX_artefacts/Release/LYNX}
 SCR=${SCRATCH:-/home/kauan/lynx-scratch190wi/corpus}
-QW=${QUIETWAIT-/mnt/e/lynx-work/coord-scripts/quietwait.sh}
+QW=${QUIETWAIT-${LYNX_WORK:+$LYNX_WORK/coord-scripts/quietwait.sh}}
 mkdir -p "$SCR/out" "$SCR/home" "$SCR/cfg" "$SCR/prof"
 [[ -n "${REPORTS:-}" ]] && mkdir -p "$REPORTS"
 [[ -x "$APP" ]] || { echo "corpus-pass.sh: APP not executable: $APP" >&2; exit 2; }

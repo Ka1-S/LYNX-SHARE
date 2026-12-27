@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """audit-consistency.py: the design-system consistency counts of protocol K §4.4 (round 190wi).
 
-Turns round 190wd's static findings C1–C17 (/mnt/e/lynx-work/audit035_190wd/draft-static.md) into counted metrics that
+Turns round 190wd's static findings C1–C17 into counted metrics that
 are re-run every release over ``src/`` (.cpp / .h / .inc). Each metric has a target; K-consistency's dimension 1 score:
 every count at its target → 10, ≥ 80 % of the counts at target → 8, ≥ 50 % → 6, else 4 (K §4.4). The counts are greps:
 leads, not verdicts (COMMON §3). FL-exact exceptions (plugin looks copied from FL) go in ``--exceptions`` (a TSV of
