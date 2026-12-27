@@ -49,7 +49,7 @@ one() { # <who> <app>: 1 red (in either editor), else 2 could not tell, else 0 g
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
     sleep 10; import -window root "$OUT/$who/start.png"
     wheel "$who" playlist '{"target":"playlist","cell":{"row":0,"column":0}}'; r=$?; [[ $r -eq 1 ]] && red=1; [[ $r -eq 2 ]] && unknown=1
-    op ui.editor '{"channel":0}' > "$OUT/$who/editor.json"; sleep 3
+    op ui.show '{"panel":"pianoRoll","channel":0}' > "$OUT/$who/editor.json"; sleep 3
     wheel "$who" pianoRoll '{"target":"pianoRoll","cell":{"row":60,"column":1}}'; r=$?; [[ $r -eq 1 ]] && red=1; [[ $r -eq 2 ]] && unknown=1
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
     [[ $red -eq 1 ]] && return 1
