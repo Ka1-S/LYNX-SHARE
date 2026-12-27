@@ -679,10 +679,8 @@ VoicePlan voicePlan (const Song& song)
     {
         if (song.mode != PlayMode::song)
             return plan;
-        const auto length = (double) std::max<std::int64_t> (ppq, song.songLength());
-        const auto clips = tempomap::tempoClips (song); // (round perfgate190id: Exoplanet's 2,578 clips read 7,000 times)
-        for (double t = 0.0; t <= length; t += ppq / 16.0)
-            bpm = std::max (bpm, tempomap::tempoAtIn (song, clips, t));
+        static_assert (ppq % 16 == 0);
+        bpm = tempomap::fastestTempo (song, bpm, std::max<std::int64_t> (ppq, song.songLength()), ppq / 16); // (round 192f: at the same 16ths of a beat)
         bpm *= 1.01;
     }
     plan.ticksPerSecond = bpm * ppq / 60.0;
