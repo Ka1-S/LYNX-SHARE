@@ -1,6 +1,7 @@
 #include "ui/Updater.h"
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
+#include "core/MacUpdateSwap.h"  // (issue #441)
 #include "ui/MacUpdateInstall.h" // (issue #441)
 #include "engine/SafeWrite.h"
 
@@ -1619,6 +1620,29 @@ void shutdown()
     }
 }
 
+// Issue #441 (round 193d): what the Mac's swap script could not do. Not swapped: this is the version from before. Swapped but
+// not opened again: somebody just opened it by hand
+static void afterMacSwap()
+{
+    if (flavour() != update::Flavour::macos)
+        return;
+    const auto logFile = platform::settingsFile ("update-swap.log");
+    const auto file = macupdate::swapResultFile (logFile);
+    if (! file.existsAsFile())
+        return;
+    const auto r = macupdate::parseSwapResult (utf8 (file.loadFileAsString()));
+    file.deleteFile();
+    log ("after start: the app swap left " + fromUtf8 (r.detail));
+    if (r.kind == macupdate::SwapResult::Kind::notSwapped)
+        message (juce::MessageBoxIconType::WarningIcon, tr ("Update"),
+                 tr ("The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}.",
+                     { fromUtf8 (r.detail), logFile.getFullPathName() }));
+    else if (r.kind == macupdate::SwapResult::Kind::notStarted)
+        message (juce::MessageBoxIconType::InfoIcon, tr ("Update"),
+                 tr ("LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}.",
+                     { fromUtf8 (runningVersion().text()), logFile.getFullPathName() }));
+}
+
 void afterStart()
 {
     const auto folder = updateFolder();
@@ -1674,6 +1698,7 @@ void afterStart()
     folder.getChildFile ("installing.txt").deleteFile();
     folder.getChildFile ("installing-notes.md").deleteFile();
     afterAppImageUpdate(); // (round 190sr)
+    afterMacSwap();
     // the installer and the helper copy of LYNX.exe go (nothing has been downloaded yet in this session)
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.exe;*.part;*.tmp"))
         f.deleteFile();

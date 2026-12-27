@@ -4605,6 +4605,7 @@ countries: cn sg
 "appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com" = "appimageupdatetool 无法更新 AppImage：请从 lynx-share.com 下载新的 AppImage"
 "Update" = "更新"
 "The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}." = "无法安装更新（{0}）。当前版本的 LYNX SHARE 仍保持安装；详情见 {1}。"
+"LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}." = "LYNX SHARE {0} 已安装，但更新后没有自动重新打开。详情见 {1}。"
 "Hide" = "隐藏"
 "LYNX SHARE {0} is available" = "LYNX SHARE {0} 已发布"
 "What's new" = "新功能"

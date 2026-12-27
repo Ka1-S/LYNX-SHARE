@@ -97,6 +97,8 @@ Staged stage (const juce::File& dmg, const juce::File& installed, const std::fun
     return out;
 }
 
+juce::File swapResultFile (const juce::File& logFile) { return logFile.getSiblingFile ("update-swap-result.txt"); }
+
 bool startSwap (const juce::File& staged, const juce::File& installed, const juce::File& project, const juce::File& logFile, juce::String& error)
 {
     SwapPlan plan;
@@ -107,6 +109,8 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
     plan.target = installed.getFullPathName().toStdString();
     plan.project = project.existsAsFile() ? project.getFullPathName().toStdString() : std::string();
     plan.log = logFile.getFullPathName().toStdString();
+    plan.result = swapResultFile (logFile).getFullPathName().toStdString();
+    swapResultFile (logFile).deleteFile();
     const auto script = logFile.getSiblingFile ("lynx-swap-update.sh");
     if (! script.replaceWithText (lynx::utf8text::toJuce (swapScript (plan))))
     {

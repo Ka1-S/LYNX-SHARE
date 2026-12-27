@@ -5,6 +5,9 @@
 // read-only, its LYNX.app copied beside the installed one, its ad-hoc signature verified, the quarantine flag cleared);
 // after "Restart now" and the save prompt, this script (run by /bin/sh, detached) waits for LYNX to end, swaps the two
 // bundles (the old one put back when the swap fails), removes the old one and opens the new one with the project.
+// Round 193d: 0.1.35 swapped and LYNX did not come back (#441). The script now looks whether LYNX really runs, asks again a
+// few times, starts the bundle's program itself when `open` does not do it, writes every step to the log, and leaves a
+// result for the next start (SwapResult) when something failed.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
 #include <cstdint>
@@ -19,9 +22,36 @@ struct SwapPlan
     std::string target;         // the installed LYNX.app
     std::string project;        // reopened ("" = none)
     std::string log;            // the script's output
+    std::string result;         // the result file for the next start ("" = none)
     std::string openCommand = "/usr/bin/open -n"; // (tests: another command)
+    std::string listCommand = "/bin/ps -axwwo pid=,command="; // the running programs, "<pid> <program> ..." a line (tests: another)
     int waitSeconds = 120;      // gives up when LYNX is still running after this
+    int openTries = 3;          // times `open` is asked, then the program itself is started
+    int startSeconds = 20;      // for LYNX to show up among the running programs after a try `open` calls good
+    int staySeconds = 3;        // and it has to be there still after this (also the wait after a try `open` calls bad)
+    int pauseSeconds = 2;       // between the tries: this, then twice this
 };
+
+// What the script tells the next start (nothing when all went well: LYNX then runs already)
+struct SwapResult
+{
+    enum class Kind { none, notSwapped, notStarted };
+    Kind kind = Kind::none;
+    std::string detail; // English, for the log and the message
+};
+
+inline SwapResult parseSwapResult (const std::string& text)
+{
+    SwapResult r;
+    const auto end = text.find_first_of ("\r\n");
+    const auto line = text.substr (0, end);
+    const auto space = line.find (' ');
+    const auto word = line.substr (0, space);
+    r.kind = word == "not-swapped" ? SwapResult::Kind::notSwapped : word == "not-started" ? SwapResult::Kind::notStarted : SwapResult::Kind::none;
+    if (r.kind != SwapResult::Kind::none && space != std::string::npos)
+        r.detail = line.substr (space + 1);
+    return r;
+}
 
 // A word for /bin/sh: in single quotes, a quote inside as '\''
 inline std::string shellQuote (const std::string& s)
@@ -37,34 +67,89 @@ inline std::string stagedPathFor (const std::string& target) { return target + "
 
 inline std::string swapScript (const SwapPlan& p)
 {
-    const auto q = [] (const std::string& s) { return shellQuote (s); };
-    const auto old = p.target + ".old";
+    const auto n = [] (int v) { return std::to_string (v); };
     std::string s;
     s += "#!/bin/sh\n";
     s += "# LYNX SHARE update (issue #441): swap the app bundle once LYNX has ended, then open the new one\n";
-    s += "exec >>" + q (p.log) + " 2>&1\n";
+    s += "exec >>" + shellQuote (p.log) + " 2>&1 </dev/null\n";
     s += "trap '' HUP\n";
-    s += "echo \"$(date): waiting for " + std::to_string (p.pid) + "\"\n";
-    s += "i=0\n";
-    s += "while kill -0 " + std::to_string (p.pid) + " 2>/dev/null; do\n";
-    s += "  i=$((i+1)); if [ $i -gt " + std::to_string (p.waitSeconds * 5) + " ]; then echo 'LYNX did not end: no swap'; exit 1; fi\n";
-    s += "  sleep 0.2\n";
-    s += "done\n";
-    s += "if [ ! -d " + q (p.staged) + " ]; then echo 'no staged app'; exit 1; fi\n";
-    s += "rm -rf " + q (old) + "\n";
-    s += "if mv " + q (p.target) + " " + q (old) + "; then\n";
-    s += "  if mv " + q (p.staged) + " " + q (p.target) + "; then\n";
-    s += "    rm -rf " + q (old) + "; echo 'swapped'\n";
-    s += "  else\n";
-    s += "    echo 'swap failed: the old app goes back'; mv " + q (old) + " " + q (p.target) + "\n";
-    s += "  fi\n";
-    s += "else\n";
-    s += "  echo 'cannot move the installed app: no swap'\n";
-    s += "fi\n";
-    s += p.openCommand + " " + q (p.target);
-    if (! p.project.empty())
-        s += " --args " + q (p.project);
-    s += "\n";
+    s += "pid=" + std::to_string (p.pid) + "\n";
+    s += "staged=" + shellQuote (p.staged) + "\n";
+    s += "target=" + shellQuote (p.target) + "\n";
+    s += "project=" + shellQuote (p.project) + "\n";
+    s += "result=" + shellQuote (p.result) + "\n";
+    s += "program=\"$target/Contents/MacOS/LYNX\"\nreal=\"$program\"\n";
+    s += R"sh(say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+tell() { say "$*"; if [ -n "$result" ]; then echo "$*" > "$result"; fi; }
+# the LYNX processes of this bundle, "<pid> " each: the program's path compared as text, whatever is in it
+running() {
+  )sh" + p.listCommand + R"sh( | while read -r p c; do
+    case "$c" in "$program"|"$program "*|"$real"|"$real "*) printf '%s ' "$p";; esac
+  done
+}
+# another window of LYNX may be running from the same bundle: only a process that wasn't there before counts
+fresh() {
+  for p in $(running); do
+    case " $before " in *" $p "*) ;; *) echo "$p"; return 0;; esac
+  done
+  return 1
+}
+# started <seconds>: a new LYNX process shows up within them, and stays
+started() {
+  i=0
+  until new=$(fresh); do
+    i=$((i+1)); if [ $i -gt "$1" ]; then say "no new LYNX process after $1 s"; return 1; fi
+    sleep 1
+  done
+  sleep )sh" + n (p.staySeconds) + R"sh(
+  if again=$(fresh); then say "LYNX runs (process $again)"; return 0; fi
+  say "LYNX started (process $new) and ended again"; return 1
+}
+say "waiting for $pid to end"
+i=0
+while kill -0 "$pid" 2>/dev/null; do
+  i=$((i+1)); if [ $i -gt )sh" + n (p.waitSeconds * 5) + R"sh( ]; then tell "not-swapped LYNX did not end"; exit 1; fi
+  sleep 0.2
+done
+# whatever happens to the swap, LYNX has ended: it is opened again, the version from before if need be
+swapped=0
+if [ ! -d "$staged" ]; then
+  tell "not-swapped the new app is missing"
+elif rm -rf "$target.old"; mv "$target" "$target.old"; then
+  if mv "$staged" "$target"; then
+    rm -rf "$target.old"; swapped=1; say "swapped"
+  else
+    mv "$target.old" "$target"; tell "not-swapped the new app could not be moved in, the old one is back"
+  fi
+else
+  tell "not-swapped the installed app could not be moved"
+fi
+real="$(cd "$target/Contents/MacOS" 2>/dev/null && pwd -P)/LYNX"
+before=$(running)
+try=0
+while [ $try -lt )sh" + n (p.openTries) + R"sh( ]; do
+  try=$((try+1))
+  if [ -n "$project" ]; then
+    )sh" + p.openCommand + R"sh( "$target" --args "$project"
+  else
+    )sh" + p.openCommand + R"sh( "$target"
+  fi
+  code=$?
+  say "open, try $try: exit code $code"
+  if [ $code = 0 ]; then wait=)sh" + n (p.startSeconds) + R"sh(; else wait=)sh" + n (p.staySeconds) + R"sh(; fi
+  if started $wait; then exit $((1-swapped)); fi
+  sleep $((try*)sh" + n (p.pauseSeconds) + R"sh())
+done
+say "starting the program itself"
+if [ -n "$project" ]; then
+  "$program" "$project" >/dev/null 2>&1 &
+else
+  "$program" >/dev/null 2>&1 &
+fi
+if started )sh" + n (p.startSeconds) + R"sh(; then exit $((1-swapped)); fi
+if [ $swapped = 1 ]; then tell "not-started LYNX did not start"; fi
+exit 1
+)sh";
     return s;
 }
 } // namespace lynx::macupdate
