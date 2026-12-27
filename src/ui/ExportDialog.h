@@ -17,6 +17,20 @@ constexpr int exportFormatMidi = 7;
 // Round 190zz-b: the window's MID box: a check of the button, the "Also save" tick, what is greyed, the file it writes
 // (a .mid in `folder` read back: the notes File › Export › MIDI file writes). "OK" or "ERROR ..."; with `shotPrefix`,
 // pictures of the window with MID chosen at 100 % and 150 % (<prefix>-export-mid.png / @150).
+// round 193c (issue #579): the video's line in the Export window and every reason beside it
+juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& shotPrefix = {});
+// The question before an export replaces files the save dialog did not ask about ("Also save", MIDI, video, a stem that is
+// one of the project's samples): what it names, and that Enter is Cancel. `folder`: for the made files.
+juce::String exportReplaceCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
+// ...and one export with it, as the Export button makes it once `file` is chosen: the mix, then the video beside it in the
+// background. Returns the panel, kept until both are done. Tests.
+std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, const juce::File& file);
+// Discussion #404 (round 193c): the ticks of the sections (kept with the project, undone in one step), "$section" in the names,
+// the videos, the question before files are replaced, and that nothing in the window is cut. `folder`: for the made files.
+juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
+// ...and one export as its button makes it: one file per ticked marker section into `file`'s folder, each with its video
+std::shared_ptr<juce::Component> exportSectionsForCheck (AudioEngine& engine, const juce::File& file);
+juce::String videoMessageForCheck(); // (what the finished message said about the sections without a video)
 juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // Round 190pl (--demo file.export): the song (or the pattern, as the window picks) rendered into `file` in `format` (0 WAV,
 // 1 MP3...) with the Export window's remembered choices, on the calling (message) thread, without a window. `seconds` and

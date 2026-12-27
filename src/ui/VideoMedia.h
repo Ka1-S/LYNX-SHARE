@@ -160,7 +160,7 @@ public:
 private:
     void runNative (Reader& reader, const juce::String& p);
     void runFfmpeg (const juce::String& entry);
-    void startProcess (const juce::String& p, double t, int w, int h, double fps, bool moving);
+    void startProcess (const juce::String& p, double t, double runIn, int w, int h, double fps, bool moving);
     void stopProcess();
     bool readFrame (std::vector<std::uint8_t>& bytes);
     void publish (const std::uint8_t* bgra, int srcW, int srcH, int w, int h, double t);

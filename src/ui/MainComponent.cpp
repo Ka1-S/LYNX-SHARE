@@ -1886,6 +1886,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->saveUiSettings();
     };
+    videotracks::setTransport ({ [safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->runAction ("transport.playStop"); },
+                                 [safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->runAction ("transport.pause"); } });
     setSecondaryWindowKeyHandler ([safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::KeyPress& key) {
         return safe != nullptr && safe->keyFromSecondaryWindow (key);
     });
@@ -1998,6 +2000,7 @@ MainComponent::~MainComponent()
     live.reset(); // (a session still on ends: the others are told)
     setPluginViewPlainKeyHandler (nullptr, nullptr, nullptr);
     setSecondaryWindowKeyHandler (nullptr);
+    videotracks::setTransport ({});
     setLinkedWindowFocusHandler (nullptr);
     cancelProjectLoad(); // an open in progress uses the engine from its thread
     if (sessionMarker != juce::File()) // a clean exit: no "LYNX did not close properly" next time
@@ -16160,6 +16163,12 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("Lyrics") + shortcutText ("view.lyrics"), true, isLyricsShowing(), [this] { toggleLyrics(); });
         // round 190tj (issue #358, LYNX's own; REAPER SWS's Notes): project, track, insert, marker and clip notes
         menu.addItem (trc ("@notes window: Notes") + shortcutText ("view.notes"), true, isNotesShowing(), [this] { toggleNotes(); });
+        // discussion #404 (round 193c): the video window was only behind a double-click on its Playlist track
+        {
+            const auto video = videotracks::hasVideo (engine.getSong());
+            menu.addItem (tr ("Video window") + (video ? juce::String() : " (" + tr ("The project has no video clip") + ")"), video || videotracks::isWindowOpen(), videotracks::isWindowOpen(),
+                          [this] { videotracks::toggleWindow (engine); });
+        }
         rare.addItem (tr ("Reference match..."), [this] { showReferenceMatch(); });
         menu.addSeparator();
         if (compact)

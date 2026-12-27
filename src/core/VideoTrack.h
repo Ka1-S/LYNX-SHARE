@@ -93,6 +93,12 @@ void trimEnd (VideoClip& clip, double newEnd, double minLength) noexcept;
 bool splitClip (VideoTrack& track, int index, double at, std::uint64_t uid);
 // Snaps a song time to the project's frame grid (on the timecode clock)
 double snapToFrame (const VideoSettings& v, double songSeconds) noexcept;
+// Round 193c (discussion #404), the video window's strip: the project frames from the start timecode (song time 0 is frame 0)
+// to `songSeconds`. Every frame counts one, also where drop-frame timecode skips numbers
+std::int64_t frameNumber (const VideoSettings& v, double songSeconds) noexcept;
+// The song tick where the frame `by` frames from the one at song tick `from` begins: the first tick that shows it (0 at the
+// song's start)
+std::int64_t stepFrames (const Song& song, std::int64_t from, int by);
 // The end of the last video clip (seconds), 0 without any
 double videoEnd (const std::vector<VideoTrack>& tracks) noexcept;
 // Whether a path names a video file, by its extension (the list ui/VideoTracks offers; round als190ka: a Live set's

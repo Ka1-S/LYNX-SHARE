@@ -1681,7 +1681,7 @@ public:
         fillHintStamp = stamp;
         const auto& song = engine.getSong();
         auto step = FillHint::Step::none;
-        if (fillHintOn && ! onboarding::gridHasClip (song) && ! onboarding::playlistEmpty (song))
+        if (fillHintOn && ! onboarding::gridHasClip (song) && onboarding::arrangementHasClip (song))
             step = ! song.sections().empty() ? FillHint::Step::scenesFromSections
                  : std::any_of (song.markers().begin(), song.markers().end(), [] (const Marker& m) { return sections::isPlainMarker (m); })
                      ? FillHint::Step::scenesFromMarkers

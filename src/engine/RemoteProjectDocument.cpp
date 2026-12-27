@@ -81,7 +81,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::root, "playlistTrackVersions tracker araDocuments", S::readOnly);
         add (S::mixer, "cue current");
         add (S::pattern, "trackClip heldNotes markerKeys");
-        add (S::arrangement, "sections chords");
+        add (S::arrangement, "sections chords markersNotExported sectionsNotExported");
         // round 190tj (issue #358): the Notes window's texts, plain text by index (core/ItemNotes.h)
         add (S::root, "playlistTrackNotes playlistClipNotes");
         add (S::mixer, "notes");

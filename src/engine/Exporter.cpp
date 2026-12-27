@@ -60,7 +60,8 @@ namespace
 // The file of format `f` in an export whose first file is `main`: the same name with f's extension, and, issue #483
 // (round 191m), the wildcards that depend on the format ($bitdepth, $format...) filled for f (Options::formatRenames,
 // from the Export window)
-juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f)
+// (`make`: the folder a wildcard names is made; the list of an export's files only asks)
+juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f, bool make = true)
 {
     if (f == o.format)
         return main;
@@ -74,7 +75,7 @@ juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::F
     if (renamed == path)
         return file;
     const auto result = juce::File (lynx::utf8text::toJuce (renamed).replace ("/", sep));
-    return result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
+    return ! make || result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
 }
 
 // M4A without a system AAC encoder (Linux; a Windows N edition without the Media Feature Pack): said before the render
@@ -1586,16 +1587,21 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
     const auto ext = extension (o.format);
     const auto baseName = base.getFileNameWithoutExtension().toStdString();
     // (round 190ri: a "$track" name of two inserts called the same gets "_2"; one file would overwrite the other)
+    const auto used = [&plan] (const juce::File& x) { return std::any_of (plan.items.begin(), plan.items.end(), [&x] (const StemPlan::Item& i) { return i.file == x; }); };
     auto file = [&] (int number, const std::string& name) {
         auto f = base.getSiblingFile (lynx::utf8text::toJuce (stemFileName (baseName, number, name, ext)));
-        const auto used = [&plan] (const juce::File& x) { return std::any_of (plan.items.begin(), plan.items.end(), [&x] (const StemPlan::Item& i) { return i.file == x; }); };
         for (int n = 2; used (f); ++n)
             f = base.getSiblingFile (lynx::utf8text::toJuce (stemFileName (baseName, number, name, "")) + "_" + juce::String (n) + ext);
         return f;
     };
 
     if (o.stemsIncludeMaster) // (round 190ri: with "$track" in the name the full mix was called "...$track.wav")
-        plan.items.push_back ({ prefix + juce::String ("Master"), exportnaming::hasStemWildcard (baseName) ? file (0, "Master") : base, set, 0, from, o });
+    {
+        auto mix = exportnaming::hasStemWildcard (baseName) ? file (0, "Master") : base;
+        for (int n = 2; used (mix); ++n) // (round 193c, #404: a section called as an earlier section's stem, "Rain - 1 Bass")
+            mix = base.getSiblingFile (base.getFileNameWithoutExtension() + "_" + juce::String (n) + ext);
+        plan.items.push_back ({ prefix + juce::String ("Master"), mix, set, 0, from, o });
+    }
 
     // round 190vt (QW-F10): FL's "Current" box, the Current track's stem (its own render: core/ExportOptions.h currentStemSong)
     if (includesCurrentStem (from, o))
@@ -1617,6 +1623,14 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
 }
 } // namespace
 
+std::vector<juce::File> filesOfExport (const Options& options, const juce::File& main)
+{
+    std::vector<juce::File> files;
+    for (const auto f : formatsOf (options))
+        files.push_back (fileOfFormat (options, main, f, false));
+    return files;
+}
+
 StemPlan planStemExport (const Song& song, const Options& options, const juce::File& base, const std::vector<int>& onlyTracks)
 {
     StemPlan plan;
@@ -1626,13 +1640,15 @@ StemPlan planStemExport (const Song& song, const Options& options, const juce::F
     {
         plan.sectioned = true;
         const auto ext = extension (options.format);
-        const auto sections = exportSections (song, options); // (round 190ol: the Sections lane's or the markers')
+        const auto sections = allSections (song, options); // (round 190ol: the Sections lane's or the markers')
         const auto each = sectionOptions (options);
         const auto baseName = base.getFileNameWithoutExtension().toStdString();
+        const auto names = sectionFileNames (baseName, sections);
         for (std::size_t i = 0; i < sections.size(); ++i)
         {
-            const auto name = sectionBaseName (baseName, (int) i + 1, (int) sections.size(), sections[i].name);
-            const auto file = base.getSiblingFile (lynx::utf8text::toJuce (name) + ext);
+            if (! sections[i].exported) // (round 193c, #404: its tick is off; the others keep their names and numbers)
+                continue;
+            const auto file = base.getSiblingFile (lynx::utf8text::toJuce (names[i]) + ext);
             const auto part = makeSectionSong (song, sections[i]);
             plan.sets.push_back ({ part, each, each.stems != Stems::none && each.tail == TailMode::leave });
             const auto set = (int) plan.sets.size() - 1;
@@ -1825,6 +1841,7 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
             lengths[set] = job->getWrittenFrames();
         if (stats != nullptr)
         {
+            stats->mixes[i] = { job->getWrittenFrames(), item.options.trimPdc ? 0 : job->getEngine().getLatencySamples() };
             ++stats->alone;
             stats->renderMs += juce::Time::getMillisecondCounterHiRes() - rendering;
         }

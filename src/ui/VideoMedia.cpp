@@ -786,7 +786,7 @@ void FrameDecoder::runNative (Reader& reader, const juce::String& p)
 // ffmpeg (the program): one process per stretch of playback; a still (stopped transport) is one frame.
 void FrameDecoder::runFfmpeg (const juce::String& entry)
 {
-    double streamStart = -1.0, nextTime = 0.0, eofTime = -1.0, fps = 30.0;
+    double streamStart = -1.0, nextTime = 0.0, eofTime = -1.0, fps = 30.0, runIn = 0.0;
     int w = 0, h = 0;
     bool streaming = false;
     juce::String current;
@@ -809,6 +809,7 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
                 w = std::min (width, 1920);
                 h = std::min (height, 1080);
                 fps = info.fps > 1.0 && info.fps < 240.0 ? info.fps : 30.0;
+                runIn = info.start > -1.0 ? std::max (0.0, -info.start) : 0.0;
             }
         }
         if (p != entry)
@@ -836,7 +837,7 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
         bytes.resize ((std::size_t) w * (std::size_t) h * 4);
         if (! moving)
         {
-            if (std::abs (t - lastShown) < frameTime * 0.5)
+            if (std::abs (t - lastShown) < 0.0005) // (any other place can be another frame: they are not all the same length)
             {
                 if (streaming)
                 {
@@ -846,7 +847,7 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
                 wait (50);
                 continue;
             }
-            startProcess (p, t, w, h, fps, false);
+            startProcess (p, t, runIn, w, h, fps, false);
             current = p;
             streaming = false;
             if (readFrame (bytes))
@@ -862,9 +863,10 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
         }
         if (! streaming || p != current || t < streamStart - 1e-3 || t > nextTime + 1.0)
         {
-            startProcess (p, t, w, h, fps, true);
+            startProcess (p, t, runIn, w, h, fps, true);
             current = p;
-            streamStart = nextTime = t;
+            streamStart = t;
+            nextTime = std::floor (t * fps + 0.001) / fps; // (its first picture is the one showing at t: that one's own start)
             eofTime = -1.0;
             streaming = process != nullptr;
             if (! streaming)
@@ -886,6 +888,17 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
             continue;
         }
         const auto ft = nextTime;
+        // (read ahead, shown when it is due: it used to come up to 40 ms before its sound)
+        for (auto due = false; ! due && ! threadShouldExit();)
+        {
+            {
+                std::lock_guard<std::mutex> lock (want);
+                due = ! wantMoving || restart || path != entry || wantTime >= ft - 0.004 || wantTime < ft - 0.2;
+                t = std::max (0.0, wantTime);
+            }
+            if (! due)
+                wait (juce::jlimit (1, 20, (int) std::ceil ((ft - t) * 1000.0)));
+        }
         nextTime += frameTime;
         if (nextTime <= t)
         {
@@ -897,16 +910,23 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
     }
 }
 
-void FrameDecoder::startProcess (const juce::String& p, double t, int w, int h, double fps, bool moving)
+void FrameDecoder::startProcess (const juce::String& p, double t, double runIn, int w, int h, double fps, bool moving)
 {
     stopProcess();
     const auto ffmpeg = findFfmpeg();
     if (! ffmpeg.existsAsFile())
         return;
-    juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-ss", juce::String (t, 3), "-i", p, "-an", "-sn" };
+    // Round 193c (#404): the picture showing at `t` is the last one that started by then, however long its frame is (a phone's
+    // frames are not all the same length, a still can last seconds). -ss alone gives the next one: so the reading starts before
+    // `t`, -noaccurate_seek keeps the pictures before that, and fps with round=up holds each until the next has started.
+    // + 1 ms: Matroska's times are rounded to that. `runIn`: the sound starts before the picture's 0, and -ss counts from there.
+    // Playing: from the start of the frame at `t` in the file's even rate (nextTime), so an even film's frames come exactly.
+    const auto at = (moving ? std::floor (t * fps + 0.001) / fps : t) + 0.001;
+    const auto before = std::min (0.5, at);
+    juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-noaccurate_seek", "-ss", juce::String (at - before + runIn, 6), "-i", p, "-an", "-sn" };
     if (! moving)
         args.addArray ({ "-frames:v", "1" });
-    args.addArray ({ "-vf", "fps=" + juce::String (fps, 6) + ",scale=" + juce::String (w) + ":" + juce::String (h) + ":flags=bilinear",
+    args.addArray ({ "-vf", "setpts=PTS-" + juce::String (before, 6) + "/TB,fps=" + (moving ? juce::String (fps, 6) : juce::String ("1000")) + ":start_time=0:round=up,scale=" + juce::String (w) + ":" + juce::String (h) + ":flags=bilinear",
                      "-pix_fmt", "bgra", "-f", "rawvideo", "-" });
     auto proc = std::make_unique<juce::ChildProcess>();
     if (! proc->start (args, juce::ChildProcess::wantStdOut))

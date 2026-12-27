@@ -222,6 +222,26 @@ double snapToFrame (const VideoSettings& v, double songSeconds) noexcept
     return songOf (v, vtime::frameStart ((std::int64_t) f, v.rate));
 }
 
+std::int64_t frameNumber (const VideoSettings& v, double songSeconds) noexcept
+{
+    return vtime::frameAt (timecodeOf (v, songSeconds), v.rate) - vtime::frameAt (v.startTimecode, v.rate);
+}
+
+std::int64_t stepFrames (const Song& song, std::int64_t from, int by)
+{
+    const auto& v = song.video;
+    const auto frameOf = [&] (std::int64_t tick) { return vtime::frameAt (timecodeOf (v, song.secondsForTicks (tick)), v.rate); };
+    const auto now = frameOf (std::max<std::int64_t> (0, from));
+    const auto target = now + by;
+    const auto start = songOf (v, vtime::frameStart (target, v.rate));
+    if (start <= 0.0)
+        return 0;
+    auto tick = std::max<std::int64_t> (0, (std::int64_t) std::floor (ticksForSeconds (song, start)) - 1);
+    for (int i = 0; i < 8 && frameOf (tick) < target; ++i) // (a tick is far shorter than a frame: one or two steps)
+        ++tick;
+    return tick;
+}
+
 double videoEnd (const std::vector<VideoTrack>& tracks) noexcept
 {
     double e = 0.0;

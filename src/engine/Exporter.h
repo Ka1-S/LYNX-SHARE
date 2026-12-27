@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -252,6 +253,9 @@ private:
     std::int64_t mixLength = -1;
 };
 
+// Round 193c (#579): the files one render whose first file is `main` writes, one per format (nothing is made)
+std::vector<juce::File> filesOfExport (const exportopts::Options& options, const juce::File& main);
+
 // The files of an export with stems or sections (the Export window, the Mixer's "Render armed tracks", --stemexport),
 // in the order they are written. A set is one song with its options (the song, or one of its marker sections).
 struct StemPlan
@@ -289,6 +293,14 @@ struct StemRunStats
     double makeMs = 0.0, renderMs = 0.0;     // making the engines (plugins), and rendering + writing
     juce::StringArray why;                  // why files were rendered alone
     juce::String stopped;                   // round 192a: what ended the export before its time (a plugin that did not get ready)
+    // round 193c (#404, a section's video): a file rendered alone: its frames (the silence at the start is not in them) and
+    // the latency left at its start
+    struct Mix
+    {
+        std::int64_t frames = 0;
+        int latency = 0;
+    };
+    std::map<std::size_t, Mix> mixes; // by the plan's item
 };
 int runStemExport (const StemPlan& plan, std::function<void (std::function<void()>)> post, std::function<bool()> stop,
                    const std::function<void (double)>& progress, const std::function<void (const juce::String&)>& status,

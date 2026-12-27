@@ -68,7 +68,7 @@ enum class Action : std::uint16_t
     // own panels' steps (FL and Live have no such panel: their names are in each app's form, FL's lowercase "verb object",
     // Live's "Change X" / its own Group Tracks, Ungroup Tracks, Split)
     lyricsEdit, lyricsPosition, notesEdit, chordPads, trackerView, trackerGroup, trackerUngroup,
-    videoTrackAdd, videoTrackDelete, videoTrackEdit, videoClipAdd, videoClipEdit, videoClipSplit, videoClipDelete, videoSettings,
+    videoTrackAdd, videoTrackDelete, videoTrackEdit, videoClipAdd, videoClipEdit, videoClipSplit, videoClipDelete, videoSettings, exportedSections,
     // round 190yv (C-controlMenu f0e1ec): a control's value menu › Reset / Return to Default, Paste value (ui/ValueControl.cpp)
     valueReset, valuePaste,
     edit,  // anything else
@@ -257,6 +257,7 @@ constexpr Names names (Action a) noexcept
         case Action::videoClipEdit: return { "edit video clip", "Change Video Clip", TR_NOOP ("Edit video clip") };
         case Action::videoClipSplit: return { "split video clip", "Split", TR_NOOP ("Split video clip") };
         case Action::videoClipDelete: return { "delete video clip", "Delete Video Clip", TR_NOOP ("Delete video clip") };
+        case Action::exportedSections: return { "sections to export", "Choose Sections to Export", TR_NOOP ("Sections to export") };
         case Action::videoSettings: return { "video settings", "Change Video Settings", TR_NOOP ("Video settings") };
         // round 190yv (C-controlMenu f0e1ec): a control's value menu (an edit its caller names keeps that name). FL names every
         // control change "knob tweak" (as channelEdit; its menu's Reset and Paste value are such changes); Live's Return to

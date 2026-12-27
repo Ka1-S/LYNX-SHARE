@@ -86,8 +86,14 @@ struct Info
     double fps = 0.0;
     int width = 0, height = 0;
     bool hasVideo = false, hasAudio = false;
+    // (issue #579, round 193c; ffmpeg's report only) one pixel's width / height, and the name of the colours' matrix
+    // ("bt709", "smpte170m"...; empty = not told)
+    double pixelAspect = 1.0;
+    double start = 0.0; // the file's first time stamp (seconds; below 0: the sound's run-in, the picture starts at 0)
+    std::string matrix;
 };
-// Parses ffmpeg's "-i" report (stderr): Duration, the first video stream's size and rate, an audio stream
+// Parses ffmpeg's "-i" report (stderr): Duration, the first video stream's size (as it is seen: a phone's video that is
+// stored lying and turned when shown has its sides swapped, round 193c) and rate, an audio stream
 Info parseFfmpegReport (const std::string& report);
 
 // The video's time at a song position, FL's clock (round 174d A3 [DECOMP Fruity Video Player_x64.dll FUN_0072fff0 /
