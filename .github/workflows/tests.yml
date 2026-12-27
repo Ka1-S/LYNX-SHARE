@@ -815,6 +815,19 @@ jobs:
           done
           exit $status
 
+      # Round 192a2 (issue #556): a plugin loads in its own process while LYNX goes on, with LYNX's own slow test plugin
+      # (Windows: scripts/ci-hosting-gate.ps1, load-aside)
+      - name: Plugins that load beside the window
+        id: load-aside
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: |
+          bin=build/LYNX_artefacts/Release/LYNX; run=(xvfb-run -a); [ -d "$bin.app" ] && { bin="$bin.app/Contents/MacOS/LYNX"; run=(); }
+          clap="$RUNNER_TEMP/load-aside/LYNX Test Slow.clap"; out="$PWD/load-aside.txt"; mkdir -p "${clap%/*}"
+          cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_slow.c -o "$clap"
+          LYNX_PROFILE_DIR="$PWD/load-aside-profile" LYNX_SANDBOX_LOG="$PWD/load-aside.log" perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --loadaside192atest "$out" "$clap" || scripts/ended.sh $? "the check" "$out"
+          cat "$out"; grep -q '^result=OK' "$out"
+
       # Round 190zz (ledger H-au 48a76e): Audio Unit hosting on macOS. Apple's own Audio Units (part of macOS: no download,
       # no licence) through LYNX's host, one process each with a time limit (--hostlifecycle, engine/HostingTests.cpp): scan,
       # load, process (finite output), state (saved and loaded back), params (set and read back), latency, MIDI, reload. An

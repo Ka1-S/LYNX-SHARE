@@ -251,6 +251,17 @@ public:
         bool operator== (const HostedSlot& o) const noexcept { return channel == o.channel && track == o.track && slot == o.slot; }
     };
     bool hostedPluginDown (HostedSlot where) const;
+    // Round 192a2 (engine/PluginLoads.h): a plugin that loads in its own process while LYNX goes on. This is a state of its own:
+    // such a slot is neither down nor without its plugin, hostedPluginDown says no and there is no instance to ask yet.
+    // The load of a slot (nullptr: it does not load), all slots that do, and the ones that are there now taken in (the engine's
+    // timer; true: there were some). Message thread
+    std::shared_ptr<const PluginLoad> loadingPlugin (HostedSlot where) const;
+    std::vector<HostedSlot> loadingPlugins() const;
+    bool takeLoadedPlugins();
+    // Round 192a2: a plugin that gets its own process loads there while LYNX goes on. On for an engine with an audio device, as
+    // deferStretches: an export and the tests' engines wait for their plugins (this one's test sets it)
+    bool loadPluginsAside = false;
+    void setHostedParameter (HostedSlot where, int param, float value); // (one that still loads gets it when it is there)
     // The plugins that are down (channels first); `named`: only the ones with that PluginRef name.
     std::vector<HostedSlot> downHostedPlugins (const std::string& named = {}) const;
     // Round 192a: the ones to start again by themselves: nothing is wrong with them, only the connection to their process broke,
@@ -2465,6 +2476,11 @@ private:
     juce::Time tweakPress, lastPushPress;
     double tweakMs = -1.0e9, lastPushMs = -1.0e9;
     std::size_t lastPushSize = 0;
+    bool reloadsPlugins = false; // (round 192a2: reloadHostedPlugins publishes)
+    // round 192a2: what loads now; a load whose slot is gone from what was published is given up there and then (its unit may
+    // live on: the audio thread's rack holds it until the next one plays). Message thread
+    std::vector<std::shared_ptr<PluginLoad>> loads;
+    void giveUpLoadsWithoutSlot();
     std::function<void()> takeBackEdit; // (round 192a: editSongOrCancel, an undo: set while its publish may be cancelled)
     std::uint64_t undoPushes = 0; // (round 191c: steps saveUndoStep pushed)
     // round 191c: the plugin editor gestures in progress (or ended, within the quiet gap), by the plugin they belong to

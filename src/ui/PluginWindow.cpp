@@ -3751,11 +3751,12 @@ void promptReload (AudioEngine& engine, AudioEngine::HostedSlot where, std::func
             if (auto* p = instanceAt (engine, where))
                 close (*p);
             engine.capturePluginStates();
-            engine.editSong ([where] (Song& song) {
+            // (round 192a2: it loads in its process while LYNX goes on, as one that is added)
+            std::ignore = engine.editSongOrCancel ([where] (Song& song) {
                 if (auto* r = const_cast<PluginRef*> (refAt (song, where)))
                     r->separateProcess = true;
             });
-            if (reopen && instanceAt (engine, where) != nullptr && ! engine.hostedPluginDown (where))
+            if (reopen && (engine.loadingPlugin (where) != nullptr || instanceAt (engine, where) != nullptr) && ! engine.hostedPluginDown (where))
                 reopen();
         }
         else if (result == 1 && reload (engine, { where }) == 1 && reopen)

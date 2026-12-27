@@ -29,6 +29,10 @@ struct Limits
     int marginMs = 60000;                // LYNX, on top of the longest of them
 };
 
+// Round 192a2: a process in which no plugin was ever finished, and the one that loads there is not wanted any more (undone,
+// removed, LYNX closed): a moment to end by itself, then by force
+inline constexpr int unwantedMs = 3000;
+
 // LYNX_TEST_END_MS=<idle>,<busy>,<state>,<margin> (--slowhost191ptest): shorter ones. Anything else: the app's own.
 inline Limits limitsFrom (const char* text)
 {

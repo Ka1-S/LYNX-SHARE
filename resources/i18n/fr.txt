@@ -10772,6 +10772,7 @@ countries: fr be ch ca lu
 "The other plugins in the same process stopped with it: {0}." = "Les autres plugins du même processus se sont arrêtés avec lui : {0}."
 "All {0} instances of {1} run in one process and stopped together." = "Les {0} instances de {1} tournent dans un seul processus et se sont arrêtées ensemble."
 "Loading {0}..." = "Chargement de {0}..."
+"Loading..." = "Chargement..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "Automation précise à l'échantillon pour les plugins CLAP et VST3"
 "Each plugin instance in its own process" = "Chaque instance de plugin dans son propre processus"
 "One process per plugin (all its instances)" = "Un processus par plugin (toutes ses instances)"

@@ -10771,6 +10771,7 @@ countries: tr
 "The other plugins in the same process stopped with it: {0}." = "Aynı süreçteki diğer plugin'ler de onunla birlikte durdu: {0}."
 "All {0} instances of {1} run in one process and stopped together." = "{1} eklentisinin {0} örneğinin tümü tek bir süreçte çalışıyor ve birlikte durdu."
 "Loading {0}..." = "{0} yükleniyor..."
+"Loading..." = "Yükleniyor..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "CLAP ve VST3 plugin'leri için sample hassasiyetinde otomasyon"
 "Each plugin instance in its own process" = "Her plugin örneği kendi sürecinde"
 "One process per plugin (all its instances)" = "Plugin başına bir süreç (tüm örnekleri)"

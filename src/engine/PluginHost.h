@@ -30,6 +30,7 @@
 
 namespace lynx
 {
+struct PluginLoad;
 // FL's "Notify about rendering mode" (wrapper option, on by default): tells the plugin an export is running
 // (VST3 kOffline process mode, VST2 offline process level) so it can use its render quality. Re-prepares the plugin
 // when the mode changes; call only while it is not processing (offline renders, before/after the render loop).
@@ -698,6 +699,12 @@ public:
 
     std::shared_ptr<Instrument> makeInstrument (const PluginRef& ref, double sampleRate, juce::String* error = nullptr);
     std::shared_ptr<Effect> makeEffect (const PluginRef& ref, double sampleRate, juce::String* error = nullptr);
+    // Round 192a2 (engine/PluginLoads.h): a plugin that gets a process of its own starts to load there, and the slot gets a unit that
+    // stands for it. nullptr: this one is made here and now (makeInstrument / makeEffect). Message thread.
+    std::shared_ptr<Instrument> loadInstrumentAside (const PluginRef& ref, double sampleRate);
+    std::shared_ptr<Effect> loadEffectAside (const PluginRef& ref, double sampleRate);
+    // What such a load brought: the next makeInstrument / makeEffect for this plugin takes it (or fails with its reason)
+    void takeLoaded (const PluginRef& ref, double sampleRate, PluginLoad& load);
 
     // Round 192a: while plugins are made for an edit that can be taken back as a whole, the user may cancel one that waits for
     // its turn in its group's process (PluginCreationWatch::line). It is then not made, nor is any after it, and that is no
@@ -750,6 +757,18 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> instantiateOnce (const PluginRef& ref, double sampleRate, juce::String* error); // (preloaded or new)
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const PluginRef& ref, double sampleRate, juce::String* error);
     static std::string preloadKey (const PluginRef& ref, double sampleRate);
+    // Where a plugin runs (each question reads a settings file: once per creation)
+    struct WhereItRuns
+    {
+        bool separate = false, bits32 = false;
+        bool crashProne = false; // in a process of its own only for that: LYNX may open it itself when the process can't
+        juce::String group;      // (of a separate one; empty: a process of its own)
+    };
+    static WhereItRuns whereItRuns (const PluginRef& ref, const juce::PluginDescription& description);
+    static int preparedBlockOf (const PluginRef& ref);
+    static void notePluginRuns (const juce::PluginDescription& description, const WhereItRuns& where);
+    std::shared_ptr<PluginLoad> loadAside (const PluginRef& ref, double sampleRate);
+    std::set<std::string> hereInstead; // (preloadKey; message thread: takeLoaded, the process could not run it)
     bool cancelOffered = false, cancelled = false; // (offerCancel; message thread: a clip render on another thread is not part of it)
     static bool isUiThread()
     {

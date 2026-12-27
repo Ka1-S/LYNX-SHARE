@@ -137,7 +137,15 @@ enum class SandboxFailure { none, notStarted, failed, died, cancelled };
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
                                                                   const juce::String& group = {}, SandboxFailure* failure = nullptr,
-                                                                  bool canCancel = false); // (PluginCreationWatch::Line)
+                                                                  bool canCancel = false, // (PluginCreationWatch::Line)
+                                                                  const std::atomic<bool>* giveUp = nullptr); // (turns true: cancelled)
+// Round 192a2 (engine/PluginLoads.h): the same on a thread of its own, a few at a time. `load` gets the plugin, or why there is none;
+// `ready` is called with it there first. A load nobody wants any more ends within a moment, with the process made for it
+// (finishSandboxTeardowns waits for these threads too). `mayLoadHere`: LYNX may open the plugin itself when its process can't.
+struct PluginLoad;
+void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::PluginDescription& description, double sampleRate, int blockSize,
+                               std::string stateBase64, const juce::String& group, bool mayLoadHere,
+                               std::function<void (juce::AudioPluginInstance&)> ready);
 // FL's wrapper Settings › GUI for a proxy (round 190oh, P3): the child makes the editor's window DPI-unaware (Windows) and
 // takes the editor's reported size in logical pixels, as ui/PluginWindow.cpp does in LYNX's own process
 void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware, bool scaleEditorDimensions);
@@ -248,6 +256,9 @@ int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin);
 bool processRunsForTest (int pid);
 void endProcessForTest (int pid);
 int ownProcessIdForTest();
+// Tests (round 192a2): the processes this one started that still run, from the system's own list (sandboxProcessCount only
+// knows those a group shares).
+int runningChildrenForTest();
 
 // Round 192a: a plugin in a separate process that is prepared again (prepareToPlay at another rate, or after setNonRealtime)
 // is set up there on that process's message thread, and LYNX does not wait for it: live it is silent until it is done. An

@@ -211,13 +211,18 @@ public:
         catch (...) {} // (no thread to be had: as before; LYNX itself ends a process that stays)
     }
 
-    // the process is to end (the first call counts; any thread)
-    void ask() noexcept
+    // the process is to end (the first call counts; any thread). `unwanted` (round 192a2): no plugin ever ran here, LYNX gave up
+    // the one that still loads: there is nothing to save, and it does not get the time a state gets
+    void ask (bool unwanted = false) noexcept
     {
+        nothingToSave = nothingToSave || unwanted || ! everOpened.load();
         std::uint32_t none = 0;
         askedAt.compare_exchange_strong (none, stamp());
     }
     bool lynxIsGone() const noexcept { return gone.load(); }
+    // a plugin is there: from now on the end waits for what it may still save. (Known here, not only said by LYNX's last message: on
+    // Windows what this process has not read is lost when LYNX closes the pipe, and it hears of the lost connection only)
+    void pluginOpened() noexcept { everOpened = true; }
 
     // Windows, LYNX's first message: there a process does not see that its parent ended
     void lynxIs (int pid)
@@ -281,7 +286,7 @@ private:
             if (asked == 0)
                 continue;
             const auto now = stamp(), state = stateSince.load();
-            if (watch.expired ((int) (now - asked), ownActivity(), state != 0 ? (int) (now - state) : -1))
+            if ((nothingToSave.load() && (int) (now - asked) >= hostend::unwantedMs) || watch.expired ((int) (now - asked), ownActivity(), state != 0 ? (int) (now - state) : -1))
             {
                #if JUCE_WINDOWS
                 TerminateProcess (GetCurrentProcess(), 1);
@@ -294,7 +299,7 @@ private:
 
     const hostend::Limits limits;
     std::atomic<std::uint32_t> askedAt { 0 }, stateSince { 0 };
-    std::atomic<bool> gone { false };
+    std::atomic<bool> gone { false }, nothingToSave { false }, everOpened { false };
    #if JUCE_WINDOWS
     std::atomic<HANDLE> lynxProcess { nullptr };
    #else
@@ -573,7 +578,7 @@ public:
         }
         if (message.hasType ("end")) // LYNX is done with this process
         {
-            EndGuard::get().ask();
+            EndGuard::get().ask ((bool) message["unwanted"]);
             ending = true;
             const std::scoped_lock l (waitingLock);
             waiting.end ((bool) message["reads"], message);
@@ -907,6 +912,7 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)
     startThread (juce::Thread::Priority::highest);
     trace ("child: parameters listed, audio thread started");
     reply.setProperty ("ok", true, nullptr);
+    EndGuard::get().pluginOpened();
     return reply;
 }
 

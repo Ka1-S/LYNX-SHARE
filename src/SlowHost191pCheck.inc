@@ -69,6 +69,23 @@
             return p != nullptr ? &p->getInstance() : nullptr;
         }
 
+        // until nothing loads any more (round 192a2: Reload returns at once, the plugin comes when its process has it; a note played
+        // meanwhile is not kept). False: something still loads after 30 s
+        static bool loaded (lynx::AudioEngine& e)
+        {
+            const auto pump = [] {
+                for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            };
+            for (const auto start = juce::Time::getMillisecondCounter(); ! e.loadingPlugins().empty(); juce::Thread::sleep (5))
+            {
+                if (msSince (start) > 30000.0)
+                    return false;
+                pump();
+                e.takeLoadedPlugins();
+            }
+            return true;
+        }
+
         // `states`: one LYNX Test Slow channel each; none = LYNX's own synth
         lynx::Song song (const std::vector<std::string>& states)
         {
@@ -2234,7 +2251,7 @@
                     env ("LYNX_TEST_SYNTH_ACTIVATE_MS", {});
                     env ("LYNX_TEST_OPEN_MS", {});
                     const auto again = e.reloadHostedPlugins (e.downHostedPlugins());
-                    check (name + "Reload brings it back, and it plays", again == 1 && soundsAfter (15000.0) >= 0.0, juce::String (again) + " back");
+                    check (name + "Reload brings it back, and it plays", again == 1 && loaded (e) && soundsAfter (15000.0) >= 0.0, juce::String (again) + " back");
                 }
                 if (isSynth) // (its pitch says at which rate it runs: the note is 261.63 Hz)
                 {
@@ -2287,7 +2304,7 @@
                     check (name + "a save keeps the plugin's last settings", down.size() == 1 && std::abs (saved - 0.9) < 1.0e-3,
                            juce::String (saved, 3) + ", " + juce::String ((int) down.size()) + " down");
                     const auto again = e.reloadHostedPlugins (down); // (the Reload of the message)
-                    const auto sounds = soundsAfter (15000.0);
+                    const auto sounds = loaded (e) ? soundsAfter (15000.0) : -1.0;
                     juce::MemoryBlock b;
                     if (auto* p = pluginOf (e, 0))
                         p->getStateInformation (b);
@@ -2580,6 +2597,7 @@
             check ("Q a cut-off plugin is no crashed one", ! all.empty() && all.back().cutOff && which.size() == 1 && ! waits, juce::String ((int) which.size()) + " to bring back");
             const auto again = e.reloadHostedPlugins (which);
             e.noteBroughtBack (which);
+            (void) loaded (e);
             juce::MemoryBlock b;
             if (auto* p = pluginOf (e, 0))
                 p->getStateInformation (b);
@@ -2594,7 +2612,7 @@
                 pump();
                 which = e.cutOffHostedPlugins (waits);
                 check ("Q the second time the user decides (Reload)", which.empty() && ! waits && e.downHostedPlugins().size() == 1);
-                check ("Q Reload brings it back, and it plays", e.reloadHostedPlugins (e.downHostedPlugins()) == 1 && sounds());
+                check ("Q Reload brings it back, and it plays", e.reloadHostedPlugins (e.downHostedPlugins()) == 1 && loaded (e) && sounds());
             }
             // a plugin an earlier version took for a crashed one: the Plugin manager forgets it, by its menu
             {
