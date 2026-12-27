@@ -3,6 +3,7 @@
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/Exporter.h" // (round 193d: ExportJob::anyRunning)
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
 #include "core/Discover.h" // round 191u: the discoverability package
@@ -493,6 +494,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                            },
                             [safe = juce::Component::SafePointer<MainComponent> (this)] {
                                 return safe != nullptr ? safe->currentFile : juce::File();
+                            },
+                            [safe = juce::Component::SafePointer<MainComponent> (this)] { // (round 193d)
+                                return safe != nullptr && (safe->engine.isRecording() || safe->engine.isRecordingAudioTakes() || safe->engine.isLiveRecording() || ExportJob::anyRunning());
                             } });
     mixeroptions::changed = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)

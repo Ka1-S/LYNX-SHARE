@@ -130,6 +130,7 @@ public:
     // The frozen channels this render plays live because their audio is out of date (sessionpack::freshForExport)
     const std::vector<int>& channelsRenderedLive() const noexcept { return thawedForExport; }
     bool run (const std::function<bool (double)>& progress, juce::String& error);
+    static bool anyRunning() noexcept; // a job of any window is inside run() (round 193d: an update waits for it)
 
     double getMusicSeconds() const noexcept { return musicSeconds; }
     float getPeak() const noexcept { return peak; }

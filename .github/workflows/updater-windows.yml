@@ -15,6 +15,9 @@
 #                          against a fixture server on 127.0.0.1 (a release list naming v0.1.34-beta, its real installer,
 #                          a SHA256SUMS.txt signed with a minisign key made in this job for this run only, the tag in its
 #                          trusted comment); the folder must hold 0.1.34's LYNX.exe again
+#   portable (windows)  issue #441 (round 193d): the portable zip of v0.1.35.1-beta updates in place, and every way that can go
+#                       wrong (folder not writable, disk full, a file held open, power cut, a hostile zip, a wrong key):
+#                       scripts/ci-portable-update.ps1
 # Runs by hand (workflow_dispatch, once this file is on the default branch) and on a push to audit-ci/updater**.
 # Read-only: contents: read, no secrets (the minisign key is made and dropped inside the install job).
 name: Updater (Windows install path)
@@ -37,6 +40,7 @@ env:
   JUCE_VERSION: 8.0.4
   JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
   BASE_TAG: v0.1.34-beta
+  PORTABLE_BASE_TAG: v0.1.35.1-beta
   # minisign 2.0.1 for Windows (jedisct1/minisign's release; its .minisig checked with the author's key when pinned)
   MINISIGN_URL: https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip
   MINISIGN_SHA256: c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9
@@ -101,6 +105,9 @@ jobs:
           }
           EOF
           "$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" cc -target x86_64-windows-gnu -O2 fake/fail.c -o fake/fail-setup.exe
+          # (a LYNX.exe that ends at once with 3, for "portable")
+          echo 'int main (void) { return 3; }' > fake/crash.c
+          "$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" cc -target x86_64-windows-gnu -O2 -Wl,--subsystem,windows fake/crash.c -o fake/crash.exe
       - uses: actions/upload-artifact@v4
         with:
           name: updater-bin
@@ -110,6 +117,7 @@ jobs:
             build-win/LYNX.exe
             build-win/onnxruntime.dll
             fake/fail-setup.exe
+            fake/crash.exe
 
   install:
     name: 0.1.34 -> this commit -> failed installer -> Go back (windows-latest)
@@ -259,3 +267,48 @@ jobs:
             ${{ runner.temp }}/profile-*/Temp/LYNX-update/*.txt
             ${{ runner.temp }}/upd/result.txt
             ${{ runner.temp }}/fail/result.txt
+
+  portable:
+    name: Portable zip in place (windows-latest)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater-bin
+          path: bin
+      - name: Update the portable folder, and force every fault
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $t = $env:RUNNER_TEMP; $base = "$t\base"; New-Item -ItemType Directory -Force $base, "$t\bin" | Out-Null
+          function Hash ($f) { (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower() }
+          gh release download $env:PORTABLE_BASE_TAG -R $env:GITHUB_REPOSITORY -p 'LYNX-*-windows-x64.zip' -p 'SHA256SUMS.txt' -D $base
+          $zip = Get-ChildItem "$base\LYNX-*-windows-x64.zip" | Select-Object -First 1
+          $want = (Select-String -Path "$base\SHA256SUMS.txt" -Pattern ([regex]::Escape($zip.Name) + '$')).Line.Split(' ')[0].ToLower()
+          if ((Hash $zip.FullName) -ne $want) { throw "$($zip.Name): SHA-256 differs from the release's SHA256SUMS.txt" }
+          Invoke-WebRequest $env:MINISIGN_URL -OutFile "$t\ms.zip"
+          if ((Hash "$t\ms.zip") -ne $env:MINISIGN_SHA256) { throw "minisign zip: SHA-256 differs" }
+          Expand-Archive "$t\ms.zip" "$t\ms"
+          Copy-Item bin\build-win\LYNX.exe, bin\fake\crash.exe "$t\bin"
+          # the release's own LYNX.exe has no test key in it, the test build has
+          Expand-Archive $zip.FullName "$t\look"
+          $exe = (Get-ChildItem "$t\look" -Recurse -Filter LYNX.exe | Select-Object -First 1).FullName
+          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/release/no-test-key.sh ($exe -replace '\\', '/')
+          if ($LASTEXITCODE -ne 0) { throw "the release's LYNX.exe holds the test key's marker" }
+          ./scripts/ci-portable-update.ps1 -Bin "$t\bin" -BaseZip $zip.FullName -MiniSign "$t\ms\minisign-win64\x86_64\minisign.exe"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: updater-portable
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/portable/steps.txt
+            ${{ runner.temp }}/portable/profile-*/Temp/LYNX-update/*.log
+            ${{ runner.temp }}/portable/profile-*/**/test-mode.log

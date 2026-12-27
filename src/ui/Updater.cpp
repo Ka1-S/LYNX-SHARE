@@ -2,6 +2,7 @@
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "ui/MacUpdateInstall.h" // (issue #441)
+#include "ui/PortableUpdateInstall.h" // (issue #441, round 193d)
 #include "engine/SafeWrite.h"
 
 #include <atomic>
@@ -168,6 +169,9 @@ public:
     bool rollingBack = false;
     // round 190sr (QUEUE 0.1.33 item 42): after an AppImage update, the old copy still on disk (the bar offers to delete it)
     juce::File oldCopy;
+    // issue #441 (round 193d): the portable build's folder while an update is prepared in it; and why a file was saved instead
+    std::unique_ptr<portable::Lock> portableLock;
+    bool folderReadOnly = false;
 
     void stop()
     {
@@ -186,6 +190,12 @@ public:
 
     void setPhase (Phase p)
     {
+        // (round 193d: failed or cancelled: nothing of the portable update stays beside the program)
+        if (portableLock != nullptr && p != Phase::downloading && p != Phase::working && p != Phase::ready)
+        {
+            portableLock.reset();
+            portable::clear (portableupdate::pathOf (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory()));
+        }
         phase = p;
         hidden = false;
         sendChangeMessage();
@@ -424,6 +434,8 @@ void message (juce::MessageBoxIconType icon, const juce::String& title, const ju
 }
 
 // --- the check ----------------------------------------------------------------------------------------------------
+void startUpdate();
+
 void check (bool manual)
 {
     auto& c = controller();
@@ -471,7 +483,7 @@ void check (bool manual)
         update::Release found;
         if (best >= 0)
             found = releases[(std::size_t) best];
-        c.post ([&c, manual, failure, best, found, settings, running] {
+        c.post ([&c, manual, fixture, failure, best, found, settings, running] {
             if (c.phase == Phase::checking)
                 c.phase = Phase::idle;
             if (failure.isNotEmpty())
@@ -498,6 +510,8 @@ void check (bool manual)
             c.rollingBack = false;
             c.error.clear();
             c.setPhase (Phase::available);
+            if (platform::testMode() && fixture && env ("LYNX_UPDATE_NOW") == "1") // (tests: Update and Restart now pressed)
+                startUpdate();
         });
     });
 }
@@ -691,14 +705,29 @@ std::uint32_t currentPid() { return (std::uint32_t) GetCurrentProcessId(); }
 std::uint32_t currentPid() { return (std::uint32_t) getpid(); }
 #endif
 
+// Issue #441 (round 193d): an update never ends a recording or an export; the bar keeps its button for later
+bool workRunning()
+{
+    auto& c = controller();
+    if (! c.host.busy || ! c.host.busy())
+        return false;
+    log ("the restart waits: recording or exporting");
+    message (juce::MessageBoxIconType::InfoIcon, tr ("Update"), tr ("LYNX SHARE is recording or exporting. Restart it when that is done; the update waits on the bar."));
+    return true;
+}
+
 // Windows installer build: a copy of LYNX.exe waits for this process to end, installs and restarts LYNX SHARE
+// (`setup`: the installer; round 193d: or the portable build's prepared .lynx-update folder, whose files the copy swaps in)
 void installAndRestart (const juce::File& setup)
 {
     auto& c = controller();
-    if (! c.host.confirmDiscard)
+    if (! c.host.confirmDiscard || workRunning())
         return;
     c.host.confirmDiscard ([setup] {
+        if (workRunning()) // (the question stayed open meanwhile)
+            return;
         auto& c = controller();
+        updateFolder().createDirectory();
         const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
         const auto helper = updateFolder().getChildFile ("LYNX-updater.exe");
         helper.deleteFile();
@@ -745,7 +774,7 @@ void installAndRestart (const juce::File& setup)
 void restartInto (const juce::File& program)
 {
     auto& c = controller();
-    if (! c.host.confirmDiscard)
+    if (! c.host.confirmDiscard || workRunning())
         return;
     c.host.confirmDiscard ([program] {
         auto& c = controller();
@@ -1017,7 +1046,7 @@ bool stageMacUpdate (const juce::File& dmg)
 void swapMacUpdate()
 {
     auto& c = controller();
-    if (! c.host.confirmDiscard)
+    if (! c.host.confirmDiscard || workRunning())
         return;
     c.host.confirmDiscard ([] {
         auto& c = controller();
@@ -1032,6 +1061,104 @@ void swapMacUpdate()
         log ("swap script started (" + logFile.getFullPathName() + ")");
         juce::JUCEApplication::quit();
     });
+}
+
+// --- the portable zip in place (issue #441, round 193d) -------------------------------------------------------------------
+juce::File programFolder() { return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory(); }
+
+// The zip (checked against the signed SHA256SUMS.txt by downloadThen) is unpacked into .lynx-update beside the program; "Restart
+// now" asks to save, then the helper swaps the files once LYNX SHARE has ended (core/PortableUpdate.h).
+void preparePortable (const juce::File& zip)
+{
+    auto& c = controller();
+    c.progress = -1.0f;
+    c.setPhase (Phase::working);
+    log ("unpacking " + zip.getFullPathName() + " into " + programFolder().getChildFile (portable::workFolderName).getFullPathName());
+    const auto started = c.run ([&c, zip, version = c.release.version.text(), from = runningVersion().text()] {
+        const auto r = portableupdate::unpack (zip, programFolder(), version, from, [&c] { return c.isCancelled(); });
+        zip.deleteFile();
+        c.post ([r] {
+            auto& ctl = controller();
+            if (r.ok)
+            {
+                ctl.result = programFolder().getChildFile (portable::workFolderName);
+                ctl.setPhase (Phase::ready);
+                log ("prepared " + versionText (ctl.release));
+                if (platform::testMode() && env ("LYNX_UPDATE_NOW") == "1")
+                {
+                   #if JUCE_WINDOWS
+                    SetEnvironmentVariableW (L"LYNX_UPDATE_NOW", nullptr); // (once: the version that starts next must not begin again)
+                   #endif
+                    installAndRestart (ctl.result);
+                }
+                return;
+            }
+            if (r.cancelled)
+            {
+                ctl.setPhase (ctl.rollingBack ? Phase::idle : Phase::available);
+                return;
+            }
+            log ("not prepared: " + r.log);
+            fail (r.error);
+        });
+    });
+    if (! started)
+        c.setPhase (Phase::available);
+}
+
+// False: this folder can't be written, so the zip goes to Downloads as before
+bool startPortableUpdate()
+{
+    auto& c = controller();
+    c.folderReadOnly = false;
+    if (flavour() != update::Flavour::windowsPortable)
+        return false;
+    const auto folder = portableupdate::pathOf (programFolder());
+    if (c.portableLock == nullptr)
+    {
+        auto lock = std::make_unique<portable::Lock> (folder);
+        if (! lock->held())
+        {
+            if (portable::lockedByAnother (folder))
+            {
+                fail (tr ("another LYNX SHARE window is installing an update"));
+                return true;
+            }
+            log ("can't write to " + programFolder().getFullPathName() + ": the zip goes to Downloads");
+            c.folderReadOnly = true;
+            return false;
+        }
+        c.portableLock = std::move (lock);
+    }
+    updateFolder().createDirectory();
+    downloadThen (updateFolder(), [] (const juce::File& zip) { preparePortable (zip); });
+    return true;
+}
+
+// At a start: what a swap that was cut off (a power failure) left. The old version's files go back, and result.txt says so
+void recoverPortable()
+{
+    if (flavour() != update::Flavour::windowsPortable)
+        return;
+    const auto folder = portableupdate::pathOf (programFolder());
+    const auto state = portable::stateOf (folder);
+    if (state == portable::State::none || portable::lockedByAnother (folder))
+        return;
+    const auto resultFile = updateFolder().getChildFile ("result.txt");
+    if (state == portable::State::interrupted)
+    {
+        const auto r = portable::putBack (folder);
+        log ("a swap was cut off: " + (r.ok ? juce::String ("the previous version was put back") : "not put back: " + fromUtf8 (r.error)));
+        updateFolder().createDirectory();
+        safewrite::replaceWithText (resultFile, "result=failed\ndetail=" + (r.ok ? tr ("it was interrupted, and the version before was put back")
+                                                                                  : tr ("it was interrupted, and {0} can't be put back yet: close other programs and start LYNX SHARE again", { fromUtf8 (r.file) }))
+                                                    + "\n");
+        if (! r.ok)
+            return; // (its copies stay for the next start)
+    }
+    else if (state == portable::State::finished && ! resultFile.existsAsFile() && updateFolder().getChildFile ("installing.txt").existsAsFile())
+        safewrite::replaceWithText (resultFile, "result=ok\ndetail=\n"); // (cut off between the last file and the note)
+    portable::clear (folder);
 }
 
 // the tar.gz build: the release page opens (the user installs by hand) only once the release's signed SHA256SUMS.txt has
@@ -1098,6 +1225,8 @@ void startUpdate()
             });
             break;
         case update::Method::downloadAndReveal:
+            if (startPortableUpdate()) // issue #441 (round 193d): the Windows portable build updates in place
+                break;
             downloadsFolder().createDirectory();
             downloadThen (downloadsFolder(), [] (const juce::File& file) {
                 if (stageMacUpdate (file)) // issue #441 (round 190xm): the macOS app updates in place
@@ -1125,7 +1254,7 @@ void readyAction()
         swapMacUpdate();
         return;
     }
-    if (update::methodFor (flavour()) == update::Method::runInstaller)
+    if (update::methodFor (flavour()) == update::Method::runInstaller || c.portableLock != nullptr)
         installAndRestart (c.result);
     else
         restartInto (c.result);
@@ -1470,6 +1599,12 @@ void startAutomaticCheck()
         goBack();
         return;
     }
+    // round 193d, tests: ... and LYNX_UPDATE_NOW=1 takes the update the list offers (Update, then Restart now), without asking
+    if (offered() && platform::testMode() && overrideUrl().isNotEmpty() && env ("LYNX_UPDATE_NOW") == "1" && ! justUpdatedFlag())
+    {
+        check (false);
+        return;
+    }
     if (! offered() || ! automatic() || justUpdatedFlag())
         return;
     // issue #233 (round 190ns): never before the first start's welcome wizard was answered (it shows this choice; its
@@ -1621,6 +1756,7 @@ void shutdown()
 
 void afterStart()
 {
+    recoverPortable(); // issue #441 (round 193d)
     const auto folder = updateFolder();
     const auto resultFile = folder.getChildFile ("result.txt");
     if (resultFile.existsAsFile())
@@ -1675,7 +1811,7 @@ void afterStart()
     folder.getChildFile ("installing-notes.md").deleteFile();
     afterAppImageUpdate(); // (round 190sr)
     // the installer and the helper copy of LYNX.exe go (nothing has been downloaded yet in this session)
-    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.exe;*.part;*.tmp"))
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.exe;*.part;*.tmp;*-windows-x64.zip"))
         f.deleteFile();
     // the helper may still be ending: its copy once more a little later, unless an update of this session needs the folder
     // (a new download is already there by then, and "Install and restart" copies the helper again)
@@ -1706,6 +1842,99 @@ juce::StringArray removeNewerLeftovers (const juce::File& folder, const juce::Fi
     return removed;
 }
 
+#if JUCE_WINDOWS
+namespace
+{
+// The helper's part for the portable build (issue #441, round 193d): the prepared files in, LYNX SHARE started, and the old version
+// back when a file can't be replaced or the new version doesn't start. Until it has started, the old files are kept
+void swapPortable (const juce::File& folder, const juce::String& project, const juce::File& resultFile)
+{
+    const auto base = portableupdate::pathOf (folder);
+    const auto say = [&resultFile] (bool ok, const juce::String& detail) {
+        log (juce::String ("helper: ") + (ok ? "swapped" : "FAILED") + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()));
+        safewrite::replaceWithText (resultFile, "result=" + juce::String (ok ? "ok" : "failed") + "\ndetail=" + detail + "\n");
+    };
+    const auto start = [&folder, &project] {
+        const auto exe = folder.getChildFile ("LYNX.exe");
+        auto command = exe.getFullPathName().quoted() + (juce::File::isAbsolutePath (project) ? " " + project.quoted() + " --new-window" : juce::String());
+        STARTUPINFOW si {};
+        si.cb = sizeof (si);
+        PROCESS_INFORMATION pi {};
+        std::wstring line (command.toWideCharPointer());
+        if (! CreateProcessW (nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.getFullPathName().toWideCharPointer(), &si, &pi))
+            return HANDLE {};
+        CloseHandle (pi.hThread);
+        return pi.hProcess;
+    };
+    const auto startAgain = [&start] {
+        if (const auto process = start(); process != nullptr)
+            CloseHandle (process);
+    };
+    std::unique_ptr<portable::Lock> lock;
+    for (int i = 0; i < 50; ++i)
+    {
+        lock = std::make_unique<portable::Lock> (base);
+        if (lock->held())
+            break;
+        lock.reset();
+        Sleep (200);
+    }
+    if (lock == nullptr)
+    {
+        say (false, "another LYNX SHARE window holds " + folder.getChildFile (portable::workFolderName).getFullPathName());
+        startAgain();
+        return;
+    }
+    portable::Step step;
+   #if LYNX_UPDATER_TEST_KEY
+    // (the CI test build only: ends this process after the named step, as a power failure would)
+    step = [] (const std::string& what) {
+        log ("helper: LYNX-UPDATER-TEST-KEY step: " + fromUtf8 (what));
+        if (utf8 (env ("LYNX_UPDATE_TEST_STOP")) == what)
+            TerminateProcess (GetCurrentProcess(), 9);
+        return true;
+    };
+   #endif
+    const auto r = portable::swapIn (base, step);
+    lock.reset();
+    if (! r.ok)
+    {
+        if (r.unchanged)
+            portable::clear (base);
+        say (false, fromUtf8 (r.error) + (r.unchanged ? "" : "; the next start tries again"));
+        startAgain();
+        return;
+    }
+    say (true, {});
+    // it has started once it took the result (afterStart; every version since 0.1.21 does)
+    const auto process = start();
+    DWORD code = process == nullptr ? GetLastError() : STILL_ACTIVE;
+    bool ended = process == nullptr;
+    for (int i = 0; i < 480 && ! ended && resultFile.existsAsFile(); ++i)
+        ended = WaitForSingleObject (process, 250) == WAIT_OBJECT_0;
+    if (process != nullptr)
+    {
+        if (ended)
+            GetExitCodeProcess (process, &code);
+        CloseHandle (process);
+    }
+    if (ended && code != 0 && resultFile.existsAsFile())
+    {
+        lock = std::make_unique<portable::Lock> (base);
+        const auto back = lock->held() ? portable::putBack (base) : portable::Outcome {};
+        lock.reset();
+        if (back.ok)
+            portable::clear (base);
+        say (false, "the new version did not start (" + juce::String::toHexString ((int) code) + ")" + (back.ok ? "; the previous version was put back" : "; not put back: " + fromUtf8 (back.error)));
+        startAgain();
+        return;
+    }
+    if (! resultFile.existsAsFile())
+        portable::clear (base); // (a version from before this round leaves it to the helper)
+}
+} // namespace
+#endif
+
 bool runApplyHelper (const juce::StringArray& args)
 {
     const auto at = args.indexOf ("--apply-update");
@@ -1715,7 +1944,7 @@ bool runApplyHelper (const juce::StringArray& args)
     const juce::File setup (args[at + 1].unquoted()), folder (args[at + 2].unquoted());
     const auto pid = (DWORD) args[at + 3].getLargeIntValue();
     const auto project = args[at + 4].unquoted();
-    const auto resultFile = setup.getSiblingFile ("result.txt");
+    const auto resultFile = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("result.txt"); // (where setup is too)
     auto finish = [&] (bool ok, const juce::String& detail) {
         log (juce::String ("helper: ") + (ok ? "installed" : "FAILED") + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()));
         safewrite::replaceWithText (resultFile, "result=" + juce::String (ok ? "ok" : "failed") + "\ndetail=" + detail + "\n");
@@ -1724,10 +1953,11 @@ bool runApplyHelper (const juce::StringArray& args)
         if (exe.existsAsFile())
             exe.startAsProcess (juce::File::isAbsolutePath (project) ? project.quoted() + " --new-window" : juce::String()); // (round 190xd: never handed over)
     };
+    const bool swap = setup.getFileName() == portable::workFolderName; // issue #441 (round 193d): the portable build
     log ("helper: waiting for process " + juce::String ((int) pid) + ", then " + setup.getFullPathName() + " into " + folder.getFullPathName());
-    if (! setup.existsAsFile() || ! folder.isDirectory())
+    if (! (swap ? setup.isDirectory() : setup.existsAsFile()) || ! folder.isDirectory())
     {
-        finish (false, "missing " + (! setup.existsAsFile() ? setup.getFullPathName() : folder.getFullPathName()));
+        finish (false, "missing " + (! setup.exists() ? setup.getFullPathName() : folder.getFullPathName()));
         return true;
     }
     if (pid != 0)
@@ -1752,6 +1982,11 @@ bool runApplyHelper (const juce::StringArray& args)
             break;
         }
         Sleep (200);
+    }
+    if (swap)
+    {
+        swapPortable (folder, project, resultFile);
+        return true;
     }
     // Round 191h-C (audit J-updater bbb0dc): the installed version's own entries (installed-files.txt) are copied aside
     // first, so a failed installer (an exit code other than 0, or no end in 10 minutes) leaves the version that was
@@ -1994,7 +2229,7 @@ void UpdateBar::refresh()
             closeButton.setVisible (false);
             break;
         case Phase::working:
-            text = flavour() == update::Flavour::macos ? tr ("Preparing LYNX SHARE {0} to install...", { v }) // (issue #441)
+            text = flavour() == update::Flavour::macos || flavour() == update::Flavour::windowsPortable ? tr ("Preparing LYNX SHARE {0} to install...", { v }) // (issue #441)
                                                        : tr ("Updating the AppImage to LYNX SHARE {0}...", { v });
             otherButton.setButtonText (tr ("Cancel"));
             otherButton.setVisible (true);
@@ -2011,7 +2246,8 @@ void UpdateBar::refresh()
             updateButton.setVisible (true);
             break;
         case Phase::saved:
-            text = tr ("LYNX SHARE {0} was saved to {1}", { v, c.result.getParentDirectory().getFullPathName() });
+            text = c.folderReadOnly ? tr ("LYNX SHARE can't change its own folder, so {0} was saved to {1}", { v, c.result.getParentDirectory().getFullPathName() })
+                                    : tr ("LYNX SHARE {0} was saved to {1}", { v, c.result.getParentDirectory().getFullPathName() });
             otherButton.setButtonText (tr ("Show in folder"));
             otherButton.setVisible (true);
             break;
@@ -2096,7 +2332,9 @@ void UpdateBar::showForSnapshot (int state)
         c.release.version = update::parseVersion ("0.1.27");
     // (round 190sr: 6 = updated AppImage with its old copy on disk)
     c.oldCopy = state == 6 ? downloadsFolder().getChildFile ("LYNX-0.1.21-alpha-x86_64.AppImage") : juce::File();
-    c.phase = state == 1 || state == 4 ? Phase::downloading : state == 2 ? Phase::failed : state == 3 ? Phase::ready : state == 5 || state == 6 ? Phase::updated : Phase::available;
+    c.phase = state == 1 || state == 4 ? Phase::downloading : state == 2 ? Phase::failed : state == 3 ? Phase::ready : state == 5 || state == 6 ? Phase::updated
+              : state == 7 ? Phase::saved : state == 8 ? Phase::working : state == -1 ? Phase::idle : Phase::available;
+    c.folderReadOnly = state == 7; // (round 193d)
     c.hidden = false;
     refresh();
 }
