@@ -21223,11 +21223,14 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
     else if (flmods::popup (e.mods)) // round 190iu (issue #191.6): a take / a recorded envelope can be deleted from here
         workflowextras::showPickerItemMenu (engine, row.kind, row.index, [safe = juce::Component::SafePointer<PatternPicker> (this)] {
             if (safe != nullptr)
+            {
+                safe->pickedOther.clear();
                 safe->repaint();
+            }
         }, [safe = juce::Component::SafePointer<PlaylistComponent> (&playlist)] (int channel, bool zoom) {
             if (safe != nullptr)
                 safe->selectChannelClips (channel, zoom);
-        });
+        }, &pickedOther.items);
 
     repaint();
 }
