@@ -115,6 +115,7 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
     plan.project = project.existsAsFile() ? project.getFullPathName().toStdString() : std::string();
     plan.log = logFile.getFullPathName().toStdString();
     plan.result = swapResultFile (logFile).getFullPathName().toStdString();
+    plan.version = JUCE_APPLICATION_VERSION_STRING;
     const auto script = logFile.getSiblingFile ("lynx-swap-update.sh");
     if (! writeSwapScript (script.getFullPathName().toStdString(), plan))
     {

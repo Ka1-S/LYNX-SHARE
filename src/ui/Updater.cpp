@@ -1120,7 +1120,8 @@ void startUpdate()
 void readyAction()
 {
     auto& c = controller();
-    if (macupdate::isStaged (c.result)) // issue #441 (round 190xm)
+    // issue #441 (round 190xm). By the name alone: another window may have swapped it in already, and the script then opens LYNX again
+    if (c.result.getFileName().endsWith (".app.update"))
     {
         swapMacUpdate();
         return;

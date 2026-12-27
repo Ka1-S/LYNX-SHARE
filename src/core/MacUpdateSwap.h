@@ -12,6 +12,9 @@
 // redirection, and what it had to say went nowhere. Now LYNX opens the log for it and hands on nothing else (platform/DetachedProcess.h),
 // the shell's own errors land there too, LYNX quits only once the script says that it waits, and LYNX writes the result "not begun"
 // itself before that; only the script takes it away.
+// Whatever goes wrong, an app that starts has to be left: the staged copy is checked again right before it goes in (another LYNX
+// window may be writing it at that moment), and the old app is kept until the new one runs. If the new one doesn't, the old one is
+// put back and opened with the project.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
 #include "Utf8Path.h"
@@ -33,7 +36,11 @@ struct SwapPlan
     std::string log;            // the script's output: LYNX opens it and starts the script with it
     std::string result;         // the result file for the next start ("" = none)
     std::string openCommand = "/usr/bin/open -n"; // (tests: another command)
-    std::string listCommand = "/bin/ps -axwwo pid=,command="; // the running programs, "<pid> <program> ..." a line (tests: another)
+    std::string checkCommand = "/usr/bin/codesign --verify --deep --strict"; // the staged app is whole, as when it was staged (tests: another)
+    // the running programs, "<pid> <program> ..." a line (tests: another). Without a UTF-8 locale ps writes an umlaut in the path as
+    // other characters, and LYNX is not found; an app gets no LANG from macOS
+    std::string listCommand = "LC_ALL=en_US.UTF-8 /bin/ps -axwwo pid=,command=";
+    std::string version;        // of the LYNX that ends ("" = not known): tells whether another window has swapped already
     int waitSeconds = 120;      // gives up when LYNX is still running after this
     int openTries = 3;          // times `open` is asked, then the program itself is started
     int startSeconds = 20;      // for LYNX to show up among the running programs after a try `open` calls good
@@ -123,6 +130,7 @@ inline std::string swapScript (const SwapPlan& p)
     s += "target=" + shellQuote (p.target) + "\n";
     s += "project=" + shellQuote (p.project) + "\n";
     s += "result=" + shellQuote (p.result) + "\n";
+    s += "version=" + shellQuote (p.version) + "\n";
     s += "program=\"$target/Contents/MacOS/LYNX\"\nreal=\"$program\"\n";
     s += R"sh(say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 tell() { say "$*"; if [ -n "$result" ]; then echo "$*" > "$result"; fi; }
@@ -150,6 +158,37 @@ started() {
   if again=$(fresh); then say "LYNX runs (process $again)"; return 0; fi
   say "LYNX started (process $new) and ended again"; return 1
 }
+# opens the app at $target (with the project) until a new LYNX process stays: `open` a few times, then the program itself
+launch() {
+  real="$(cd "$target/Contents/MacOS" 2>/dev/null && pwd -P)/LYNX"
+  before=$(running)
+  try=0
+  while [ $try -lt )sh" + n (p.openTries) + R"sh( ]; do
+    try=$((try+1))
+    if [ -n "$project" ]; then
+      )sh" + p.openCommand + R"sh( "$target" --args "$project"
+    else
+      )sh" + p.openCommand + R"sh( "$target"
+    fi
+    code=$?
+    say "open, try $try: exit code $code"
+    if [ $code = 0 ]; then wait=)sh" + n (p.startSeconds) + R"sh(; else wait=)sh" + n (p.staySeconds) + R"sh(; fi
+    if started $wait; then return 0; fi
+    sleep $((try*)sh" + n (p.pauseSeconds) + R"sh())
+  done
+  say "starting the program itself"
+  if [ -n "$project" ]; then
+    "$program" "$project" >/dev/null 2>&1 &
+  else
+    "$program" >/dev/null 2>&1 &
+  fi
+  started )sh" + n (p.startSeconds) + R"sh(
+}
+# another LYNX window was open with the same update ready and has swapped already: LYNX there, of another version than the one that ended
+already() {
+  plist="$target/Contents/Info.plist"
+  [ -n "$version" ] && grep -qF '<string>com.ka1-s.lynx</string>' "$plist" 2>/dev/null && ! grep -qF "<string>$version</string>" "$plist"
+}
 i=0
 while kill -0 "$pid" 2>/dev/null; do
   i=$((i+1)); if [ $i -gt )sh" + n (p.waitSeconds * 5) + R"sh( ]; then tell "not-swapped LYNX did not end"; exit 1; fi
@@ -158,10 +197,13 @@ done
 # whatever happens to the swap, LYNX has ended: it is opened again, the version from before if need be
 swapped=0
 if [ ! -d "$staged" ]; then
-  tell "not-swapped the new app is missing"
-elif rm -rf "$target.old"; mv "$target" "$target.old"; then
+  if already; then say "another LYNX has installed the update"; if [ -n "$result" ]; then rm -f "$result"; fi
+  else tell "not-swapped the new app is missing"; fi
+elif ! )sh" + p.checkCommand + R"sh( "$staged"; then
+  tell "not-swapped the new app is not complete"
+elif rm -rf "$target.old"; [ ! -e "$target.old" ] && mv "$target" "$target.old"; then
   if mv "$staged" "$target"; then
-    rm -rf "$target.old"; swapped=1; say "swapped"
+    swapped=1; say "swapped"
     if [ -n "$result" ]; then rm -f "$result"; fi
   else
     mv "$target.old" "$target"; tell "not-swapped the new app could not be moved in, the old one is back"
@@ -169,30 +211,24 @@ elif rm -rf "$target.old"; mv "$target" "$target.old"; then
 else
   tell "not-swapped the installed app could not be moved"
 fi
-real="$(cd "$target/Contents/MacOS" 2>/dev/null && pwd -P)/LYNX"
-before=$(running)
-try=0
-while [ $try -lt )sh" + n (p.openTries) + R"sh( ]; do
-  try=$((try+1))
-  if [ -n "$project" ]; then
-    )sh" + p.openCommand + R"sh( "$target" --args "$project"
-  else
-    )sh" + p.openCommand + R"sh( "$target"
-  fi
-  code=$?
-  say "open, try $try: exit code $code"
-  if [ $code = 0 ]; then wait=)sh" + n (p.startSeconds) + R"sh(; else wait=)sh" + n (p.staySeconds) + R"sh(; fi
-  if started $wait; then exit $((1-swapped)); fi
-  sleep $((try*)sh" + n (p.pauseSeconds) + R"sh())
-done
-say "starting the program itself"
-if [ -n "$project" ]; then
-  "$program" "$project" >/dev/null 2>&1 &
-else
-  "$program" >/dev/null 2>&1 &
+if launch; then
+  if [ $swapped = 1 ]; then rm -rf "$target.old"; exit 0; fi
+  exit 1
 fi
-if started )sh" + n (p.startSeconds) + R"sh(; then exit $((1-swapped)); fi
-if [ $swapped = 1 ]; then tell "not-started LYNX did not start"; fi
+[ $swapped = 1 ] || exit 1
+# the new version doesn't run: the old one goes back in. Not under a new LYNX that came up after all
+if fresh >/dev/null; then say "LYNX runs after all"; rm -rf "$target.old"; exit 0; fi
+rm -rf "$target.failed"
+if [ ! -e "$target.failed" ] && mv "$target" "$target.failed"; then
+  if mv "$target.old" "$target"; then
+    tell "not-swapped the new version did not start"
+    rm -rf "$target.failed"
+    launch
+    exit 1
+  fi
+  mv "$target.failed" "$target"
+fi
+tell "not-started LYNX did not start"
 exit 1
 )sh";
     return s;

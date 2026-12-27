@@ -152,15 +152,17 @@ TEST (issues190xm_441_mac_swap_script_quotes_and_order)
     // waits, then moves the old app away before the new one comes in, then opens it with the project
     CHECK (s.find ("target='/Applications/LYNX.app'\n") != std::string::npos && s.find ("staged='/Applications/LYNX.app.update'\n") != std::string::npos);
     CHECK (s.find ("project='/Users/me/My '\\''song'\\''.lynx'\n") != std::string::npos);
-    const auto wait = s.find ("kill -0"), away = s.find ("mv \"$target\" \"$target.old\""),
-               in = s.find ("mv \"$staged\" \"$target\""), open = s.find ("/usr/bin/open -n \"$target\" --args \"$project\"");
-    CHECK (wait != std::string::npos && away != std::string::npos && in != std::string::npos && open != std::string::npos);
-    CHECK (wait < away && away < in && in < open);
+    const auto wait = s.find ("kill -0"), check = s.find ("/usr/bin/codesign --verify --deep --strict \"$staged\""),
+               away = s.find ("mv \"$target\" \"$target.old\""), in = s.find ("mv \"$staged\" \"$target\""), open = s.find ("if launch; then");
+    CHECK (wait != std::string::npos && check != std::string::npos && away != std::string::npos && in != std::string::npos && open != std::string::npos);
+    CHECK (wait < check && check < away && away < in && in < open);
+    CHECK (s.find ("/usr/bin/open -n \"$target\" --args \"$project\"") != std::string::npos);
 }
 
 #if ! defined(_WIN32)
 #include "platform/DetachedProcess.h"
 #include <csignal>
+#include <cstdlib>
 #include <sys/wait.h>
 
 // The script started as LYNX starts it (LYNX opens the log for it), to its end: the exit code
@@ -189,6 +191,7 @@ TEST (issues190xm_441_mac_swap_script_runs)
     // (round 193d: the script looks whether LYNX runs, so the stand-in for `open` leaves a file and the list then shows it)
     p.openCommand = "touch " + shellQuote ((dir / "up").string()) + "; echo opened";
     p.listCommand = "( [ ! -f " + shellQuote ((dir / "up").string()) + " ] || echo " + shellQuote ("77 " + p.target + "/Contents/MacOS/LYNX") + " )";
+    p.checkCommand = "true";
     p.startSeconds = 1;
     p.staySeconds = 0;
     CHECK (writeSwapScript ((dir / "swap.sh").string(), p));
@@ -221,6 +224,7 @@ struct Run
     int code = -1;
     std::string log, result, version, args;
     int opens = 0;
+    bool kept = false, staged = false, failed = false; // LYNX.app.old, .update, .failed are there at the end
     bool has (const char* text) const { return log.find (text) != std::string::npos; }
 };
 inline std::string read (const fs::path& f)
@@ -231,7 +235,8 @@ inline std::string read (const fs::path& f)
 // `open`: the stand-in's script (its last argument words: the bundle, "--args", the project; $dir/ps is the process list,
 // $n the number of the call). `program`: what the new bundle's own program does. `list`: "" = the file $dir/ps
 inline Run run (const char* name, const std::string& open, const std::string& program = "exit 0", const std::string& list = {},
-                const std::string& project = {}, bool installed = true, const std::string& processes = {}, bool staged = true)
+                const std::string& project = {}, bool installed = true, const std::string& processes = {}, bool staged = true,
+                const std::string& check = "exit 0", const std::string& ending = {})
 {
     using namespace lynx::macupdate;
     const auto dir = fs::temp_directory_path() / ("lynx 193d-swap it's " + std::string (name));
@@ -244,8 +249,10 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     fs::create_directories (dir / "LYNX.app.update" / "Contents" / "MacOS");
     if (installed)
     {
-        fs::create_directories (dir / "LYNX.app");
+        fs::create_directories (dir / "LYNX.app" / "Contents");
         std::ofstream (dir / "LYNX.app" / "v") << "old";
+        std::ofstream (dir / "LYNX.app" / "Contents" / "Info.plist")
+            << "<key>CFBundleIdentifier</key>\n<string>com.ka1-s.lynx</string>\n<key>CFBundleShortVersionString</key>\n<string>0.1.36</string>\n";
     }
     std::ofstream (dir / "LYNX.app.update" / "v") << "new";
     const auto exe = dir / "LYNX.app.update" / "Contents" / "MacOS" / "LYNX";
@@ -262,6 +269,9 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     p.result = (dir / "result.txt").string();
     p.openCommand = "/bin/sh " + shellQuote ((dir / "open.sh").string()) + " -n";
     p.listCommand = "/bin/sh " + shellQuote ((dir / "list.sh").string());
+    std::ofstream (dir / "check.sh") << "dir=" << q << "\n" << check << "\n";
+    p.checkCommand = "/bin/sh " + shellQuote ((dir / "check.sh").string());
+    p.version = ending;
     p.startSeconds = 1;
     p.staySeconds = 0;
     p.pauseSeconds = 0;
@@ -275,6 +285,9 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     r.args = read (dir / "args");
     const auto opens = read (dir / "opens");
     r.opens = (int) std::count (opens.begin(), opens.end(), '\n');
+    r.kept = fs::exists (dir / "LYNX.app.old");
+    r.staged = fs::exists (dir / "LYNX.app.update");
+    r.failed = fs::exists (dir / "LYNX.app.failed");
     fs::remove_all (dir);
     return r;
 }
@@ -286,7 +299,7 @@ TEST (issues193d_441_mac_swap_opens_and_looks)
     using namespace macswap193d;
     {
         const auto r = run ("ok", comesUp);
-        CHECK (r.code == 0 && r.opens == 1 && r.version == "new" && r.result.empty());
+        CHECK (r.code == 0 && r.opens == 1 && r.version == "new" && r.result.empty() && ! r.kept && ! r.staged && ! r.failed);
         CHECK (r.has ("swapped") && r.has ("open, try 1: exit code 0") && r.has ("LYNX runs (process 77)"));
         CHECK (r.args.find ("--args") == std::string::npos); // (no project: no arguments at all)
     }
@@ -312,17 +325,17 @@ TEST (issues193d_441_mac_swap_falls_back)
         CHECK (r.has ("no new LYNX process after 1 s") && r.has ("starting the program itself") && r.has ("LYNX runs"));
     }
     {
-        // nothing helps: the next start is told, and the new version stays
+        // nothing helps, not even with the version from before: that one stays, and the next start is told
         const auto r = run ("never", "exit 0");
-        CHECK (r.code != 0 && r.version == "new");
-        CHECK (lynx::macupdate::parseSwapResult (r.result).kind == lynx::macupdate::SwapResult::Kind::notStarted);
+        CHECK (r.code != 0 && r.version == "old" && ! r.kept && ! r.failed);
+        CHECK (lynx::macupdate::parseSwapResult (r.result).kind == lynx::macupdate::SwapResult::Kind::notSwapped);
     }
     {
-        // it starts and ends at once: that is no start (the list shows it every second time it is asked after `open`)
-        const auto r = run ("ends", "touch \"$dir/opened\"", "exit 0",
-                            "if [ -f \"$dir/opened\" ]; then echo x >> \"$dir/asked\"; if [ $(($(wc -l < \"$dir/asked\") % 2)) = 1 ]; then echo "
-                            "\"77 $dir/LYNX.app/Contents/MacOS/LYNX\"; fi; fi");
-        CHECK (r.code != 0 && r.opens == 3 && r.has ("LYNX started (process 77) and ended again"));
+        // it starts and ends at once: that is no start (the list shows it once after each `open`)
+        const auto r = run ("ends", "exit 0", "exit 0",
+                            "o=$(cat \"$dir/opens\" 2>/dev/null | wc -l); s=$(cat \"$dir/seen\" 2>/dev/null || echo 0)\n"
+                            "if [ $((o)) -gt $((s)) ]; then echo $((o)) > \"$dir/seen\"; echo \"77 $dir/LYNX.app/Contents/MacOS/LYNX\"; fi");
+        CHECK (r.code != 0 && r.opens == 6 && r.version == "old" && r.has ("LYNX started (process 77) and ended again"));
     }
     {
         // a second LYNX window of the same bundle was running all along: it is not the new one. Nor is another program
@@ -331,7 +344,7 @@ TEST (issues193d_441_mac_swap_falls_back)
         const auto program = (dir / "LYNX.app" / "Contents" / "MacOS" / "LYNX").string();
         const auto r = run ("second", "echo \"88 /usr/bin/tail $dir/LYNX.app/Contents/MacOS/LYNX\" >> \"$dir/ps\"", "exit 0", {}, {}, true,
                             "55 " + program + "\n");
-        CHECK (r.code != 0 && r.opens == 3 && ! r.has ("LYNX runs"));
+        CHECK (r.code != 0 && r.opens == 6 && r.version == "old" && ! r.has ("LYNX runs"));
     }
 }
 
@@ -357,6 +370,88 @@ TEST (issues193d_441_mac_swap_failure_is_told)
     CHECK (two.kind == K::notStarted && two.detail == "LYNX did not start");
     const auto none = lynx::macupdate::parseSwapResult (std::string (lynx::macupdate::swapNotBegun) + "\n");
     CHECK (none.kind == K::notSwapped && ! none.detail.empty());
+}
+
+// An app that starts has to be left, whatever happens (192d's reading of the script): the old one is there until the new one runs
+TEST (issues193d_441_mac_swap_keeps_a_lynx_that_starts)
+{
+    using namespace macswap193d;
+    using K = lynx::macupdate::SwapResult::Kind;
+    const std::string onlyOld = "if [ \"$(cat \"$dir/LYNX.app/v\")\" = old ]; then " + comesUp + "; fi";
+    {
+        // another window is still writing the staged app: it does not go in, the old one is opened with the project, the copy stays that window's
+        const auto r = run ("half", comesUp, "exit 0", {}, "/x/a b.lynx", true, {}, true, "echo \"asked about $1\"; exit 1");
+        const auto told = lynx::macupdate::parseSwapResult (r.result);
+        CHECK (r.version == "old" && r.staged && r.opens == 1 && r.has ("LYNX runs (process 77)") && r.has ("LYNX.app.update"));
+        CHECK (told.kind == K::notSwapped && told.detail == "the new app is not complete");
+        CHECK (r.args.find ("--args\n/x/a b.lynx\n") != std::string::npos);
+    }
+    {
+        // the new version does not start, asked by `open` or by itself: the old one is back, open, with the project
+        const auto r = run ("back", onlyOld, "exit 0", {}, "/x/a b.lynx");
+        const auto told = lynx::macupdate::parseSwapResult (r.result);
+        CHECK (r.code != 0 && r.version == "old" && r.opens == 4 && ! r.kept && ! r.staged && ! r.failed);
+        CHECK (r.has ("swapped") && r.has ("starting the program itself") && r.has ("LYNX runs (process 77)"));
+        CHECK (told.kind == K::notSwapped && told.detail == "the new version did not start");
+        CHECK (r.args.find ("--args\n/x/a b.lynx\n") != std::string::npos);
+    }
+    {
+        // the old app can't be put back (here: gone): the new one stays where it is, and the next start is told
+        const auto r = run ("no way back", "rm -rf \"$dir/LYNX.app.old\"");
+        CHECK (r.code != 0 && r.version == "new" && ! r.failed && lynx::macupdate::parseSwapResult (r.result).kind == K::notStarted);
+    }
+    {
+        // two windows had the update ready and the other one has swapped it in: LYNX opens again, and nothing went wrong
+        const auto r = run ("second click", comesUp, "exit 0", {}, "/x/a b.lynx", true, {}, false, "exit 0", "0.1.35");
+        CHECK (r.opens == 1 && r.result.empty() && r.has ("another LYNX has installed the update") && r.has ("LYNX runs (process 77)"));
+        const auto same = run ("gone by hand", comesUp, "exit 0", {}, {}, true, {}, false, "exit 0", "0.1.36");
+        CHECK (same.opens == 1 && lynx::macupdate::parseSwapResult (same.result).detail == "the new app is missing");
+    }
+}
+
+// LYNX in a folder with an umlaut, a real process and the real ps: a Mac app gets no LANG, and ps then writes the path otherwise
+TEST (issues193d_441_mac_swap_finds_lynx_in_an_umlaut_folder)
+{
+    namespace fs = std::filesystem;
+    using namespace lynx::macupdate;
+    const auto dir = fs::temp_directory_path() / "lynx 193d-swap T\xc3\xb6ne \xe9\x9f\xb3";
+    fs::remove_all (dir);
+    SwapPlan p;
+    p.pid = 4194000;
+    p.target = (dir / "LYNX.app").string();
+    p.staged = stagedPathFor (p.target);
+    fs::create_directories (dir / "LYNX.app" / "Contents" / "MacOS");
+    fs::create_directories (dir / "LYNX.app.update" / "Contents" / "MacOS");
+   #if defined(__APPLE__)
+    const std::string stay = "/bin/sleep", with = "20";
+   #else // (Linux: a sleep of many tools in one program doesn't run under another name)
+    const std::string stay = "/bin/sh", with = "-c 'for i in 1 2 3 4 5 6 7 8 9; do sleep 1; done'";
+   #endif
+    fs::copy_file (stay, dir / "LYNX.app.update" / "Contents" / "MacOS" / "LYNX");
+    std::ofstream (dir / "open.sh") << "\"$2/Contents/MacOS/LYNX\" " << with << " >/dev/null 2>&1 &\necho $! >> " << shellQuote ((dir / "pids").string()) << "\n";
+    p.log = (dir / "swap.log").string();
+    p.openCommand = "/bin/sh " + shellQuote ((dir / "open.sh").string()) + " -n";
+    p.checkCommand = "true";
+    p.startSeconds = 1;
+    p.staySeconds = 1;
+    p.pauseSeconds = 0;
+   #if ! defined(__APPLE__) // (Linux: this locale is there on every machine, macOS's is not)
+    if (const auto at = p.listCommand.find ("en_US.UTF-8"); at != std::string::npos)
+        p.listCommand.replace (at, 11, "C.UTF-8");
+   #endif
+    const auto* was = std::getenv ("LC_ALL");
+    const std::string before = was != nullptr ? was : "";
+    ::setenv ("LC_ALL", "C", 1);
+    CHECK (writeSwapScript ((dir / "swap.sh").string(), p));
+    const auto code = runSwapScript (dir / "swap.sh", p.log);
+    was != nullptr ? ::setenv ("LC_ALL", before.c_str(), 1) : ::unsetenv ("LC_ALL");
+    const auto log = macswap193d::read (dir / "swap.log"), pids = macswap193d::read (dir / "pids");
+    CHECK (code == 0 && log.find ("open, try 1: exit code 0") != std::string::npos && log.find ("LYNX runs") != std::string::npos);
+    CHECK (std::count (pids.begin(), pids.end(), '\n') == 1); // (not opened again and again)
+    std::istringstream list (pids);
+    for (pid_t pid = 0; list >> pid;)
+        ::kill (pid, SIGKILL);
+    fs::remove_all (dir);
 }
 
 TEST (issues193d_441_a_translocated_app_is_not_swapped)
