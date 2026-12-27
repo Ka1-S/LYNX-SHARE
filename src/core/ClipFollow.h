@@ -124,11 +124,13 @@ inline bool sameBetweenEdges (const Clip& a, const Clip& b) noexcept
 // that clip's: the same samples at the same time, not a second voice of the same place started while the first one's end
 // still sounds (1.16 times one voice after Split at silence in a project without clip ids). Fades that Split at silence
 // would add at the cut (none by default) leave it to end and start again, as before.
-inline int alignedContinuation (const std::vector<Clip>& playlist, std::size_t index, double at) noexcept
+// `from`: the first clip looked at (of two clips the same stacked and both split, the second one's voice takes the next
+// piece when the first piece already has the first one's).
+inline int alignedContinuation (const std::vector<Clip>& playlist, std::size_t index, double at, std::size_t from = 0) noexcept
 {
     if (index >= playlist.size())
         return -1;
-    for (std::size_t j = 0; j < playlist.size(); ++j)
+    for (std::size_t j = from; j < playlist.size(); ++j)
     {
         const auto& b = playlist[j];
         if (j != index && (double) b.start <= at && at < (double) b.end() && b.fadeIn <= 0 && b.crossfadeIn <= 0
@@ -374,11 +376,13 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             for (std::size_t k = 0; k < before.size(); ++k)
                 if (const auto n = m.to[k]; n >= 0 && before[k].start == now[(std::size_t) n].start && before[k].length == now[(std::size_t) n].length)
                     kept[(std::size_t) n] = 1;
+            std::vector<std::pair<std::int64_t, std::int64_t>> given; // (the stretches of time b took over, for the clip b)
             for (std::size_t n = 0; n < now.size(); ++n)
             {
                 const auto& b = now[n];
                 if (b.kind != ClipKind::audio || kept[n])
                     continue;
+                given.clear();
                 const Key key { b.channel, b.start - b.offset };
                 for (auto it = std::lower_bound (goneAt.begin(), goneAt.end(), std::pair<Key, std::size_t> { key, 0 });
                      it != goneAt.end() && it->first == key; ++it)
@@ -388,11 +392,21 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                     if (m.to[o] == gone && b.start <= a.start && a.end() <= b.end() && (a.start > b.start || b.fadeIn <= 0)
                         && (b.end() == a.end() || (b.fadeOut <= 0 && b.crossfadeOut <= 0)) && sameBetweenEdges (a, b))
                     {
+                        // (one piece for each stretch of time: of two clips the same stacked and both split, each clip
+                        // back takes the pieces of one; an overlapping piece stays for the next clip like it, 192d's case)
+                        const auto overlaps = std::any_of (given.begin(), given.end(), [&a] (const std::pair<std::int64_t, std::int64_t>& g) {
+                            return a.start < g.second && g.first < a.end();
+                        });
+                        if (overlaps)
+                            continue;
+                        given.push_back ({ a.start, a.end() });
                         m.to[o] = (std::int32_t) n;
                         m.moved = true;
                         if (a.start == b.start && a.length == b.length)
                         {
-                            kept[n] = 1; // (one voice of the same clip goes on as b's, not one of each of two the same)
+                            // (a guard: one voice of the same clip goes on as b's, not one of each of two the same; no
+                            // user edit that comes here is known, the stretches above already keep it to one)
+                            kept[n] = 1;
                             break;
                         }
                     }
