@@ -1,4 +1,4 @@
-# Throw-away (round 193r): the same recorded actions replayed to their end on four apps on ONE machine per layout, in turn, two rounds (the
+# Throw-away (round 193r, 192c): the same recorded actions replayed to their end on four apps on ONE machine per layout, in turn, two rounds (the
 # second backwards). The five-minute runs compared apps over different numbers of actions.
 name: Monkey replay
 on:
@@ -14,32 +14,38 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 3
       matrix:
         layout: [clipLaunch, pattern, simple]
     steps:
       - uses: actions/checkout@v5
-      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/before, run-id: 51986419574, github-token: '${{ github.token }}' } }
-      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/files, run-id: 51956119444, github-token: '${{ github.token }}' } }
-      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/a192, run-id: 51974468773, github-token: '${{ github.token }}' } }
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/rack, run-id: 52095082584, github-token: '${{ github.token }}' } }
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/win, run-id: 52095507788, github-token: '${{ github.token }}' } }
       - name: Replay in turn
         shell: bash
         env:
           LAYOUT: ${{ matrix.layout }}
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: '1'
         run: |
-          mkdir -p monkey
-          one () { # <name> <app> <grow> <round>
-            local out="$RUNNER_TEMP/m/$1-$4"
-            python replay/ownpaths.py "replay/$LAYOUT-actions.jsonl" "$out" > "$RUNNER_TEMP/list-$1-$4.jsonl"
-            LYNX_D2D_GROW="$3" timeout 1200 python tools/ui_monkey.py --windows --api-only --app "$PWD/app/$2/LYNX.exe" --out "$out" --layout "$LAYOUT" --replay "$RUNNER_TEMP/list-$1-$4.jsonl" > "monkey/$LAYOUT-$1-$4.log" 2>&1 || true
-            echo "saves $(ls "$out"/save*.lynx 2> /dev/null | wc -l) of $(grep -c save_reload "$RUNNER_TEMP/list-$1-$4.jsonl")"
-            cp "$out/result.json" "monkey/$LAYOUT-$1-$4-result.json" || true
-            cp "$out/actions.jsonl" "monkey/$LAYOUT-$1-$4-actions.jsonl" || true
-            for f in "$out"/profile/LYNX/autosave/hang*.txt; do [[ -f "$f" ]] && cp "$f" "monkey/$LAYOUT-$1-$4-$(basename "$f" | tr ' ' '_')"; done
-            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("STALLS", sys.argv[2], len(r["ui_stalls"]), "actions", r["actions"], r["status"], r["detail"], r["seconds"], "s, crash files", len(r["sanitizer_reports"]))' "monkey/$LAYOUT-$1-$4-result.json" "$LAYOUT $1 $4" || true
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
+          7z x -y -oprev prev-zip/*.zip > /dev/null
+          mkdir -p monkey app; mv "$(dirname "$(find prev -name LYNX.exe | head -n 1)")" app/rel
+          ls -l app/*/LYNX.exe
+          one () { # <app> <round>
+            local out="$RUNNER_TEMP/m/$1-$2" n="$LAYOUT-$1-$2"
+            python replay/ownpaths.py "replay/$LAYOUT-actions.jsonl" "$out" > "$RUNNER_TEMP/list-$1-$2.jsonl"
+            timeout 1200 python replay/run.py "$out" --windows --api-only --app "$PWD/app/$1/LYNX.exe" --out "$out" --layout "$LAYOUT" --replay "$RUNNER_TEMP/list-$1-$2.jsonl" > "monkey/$n.log" 2>&1 || true
+            cp "$out/result.json" "monkey/$n-result.json" || true
+            cp "$out/actions.jsonl" "monkey/$n-actions.jsonl" || true
+            cp "$out-windows.tsv" "monkey/$n-windows.tsv" || true
+            cp "$out/profile/LYNX/startup.log" "monkey/$n-startup.log" || true
+            for f in "$out"/profile/LYNX/autosave/hang*.txt; do [[ -f "$f" ]] && cp -p "$f" "monkey/$n-$(basename "$f" | tr ' ' '_')"; done
+            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("STALLS", sys.argv[2], len(r["ui_stalls"]), "actions", r["actions"], r["status"], r["detail"], r["seconds"], "s, crash files", len(r["sanitizer_reports"]))' "monkey/$n-result.json" "$LAYOUT $1 $2" || true
+            tail -n 3 "$out-windows.tsv" || true
           }
-          one before before '' 1; one files files '' 1; one grow files 1 1; one a192 a192 '' 1
-          one a192 a192 '' 2; one grow files 1 2; one files files '' 2; one before before '' 2
+          one rel 1; one rack 1; one win 1; one win 2; one rack 2; one rel 2
+          [ "$(ls monkey/*-result.json | wc -l)" = 6 ]
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
