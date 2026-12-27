@@ -977,7 +977,8 @@ void runMultilinkAction (AudioEngine& engine, mlmenu::Action action, const std::
         }
         case A::createClips:
             for (const auto& t : targets)
-                createAutomationClip (engine, t);
+                if (automationMoves (engine.getSong(), t)) // (round 193d)
+                    createAutomationClip (engine, t);
             break;
         case A::linkToControllers:
         case A::overrideGlobal:

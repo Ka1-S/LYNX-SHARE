@@ -6276,7 +6276,7 @@ void PlaylistComponent::showAddLaneMenu (int track)
     }
     const auto before = targets.size();
     for (int which = 0; which < 2; ++which)
-        if (const auto last = engine.getLastTweaked (which); last.has_value() && std::find (targets.begin(), targets.end(), *last) == targets.end())
+        if (const auto last = engine.getLastTweaked (which); last && automationMoves (song, *last) && std::find (targets.begin(), targets.end(), *last) == targets.end())
         {
             if (targets.size() == before)
                 menu.addSectionHeader (tr ("Last tweaked"));

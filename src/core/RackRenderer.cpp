@@ -5990,10 +5990,7 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
                      && slot.kind != EffectKind::visualizer && slot.kind != EffectKind::tuner
                      && ! (slot.kind == EffectKind::facetEq && facet::listensToTarget (slot.params));
     p.idleBlocks = slot.kind == EffectKind::newtone || slot.kind == EffectKind::newtime;
-    p.used = (int) std::min (slot.params.size(), effectInfo (slot.kind).params.size());
-    // round 190pt: a Vocodex with liveControls has FL's 20 controls as hidden parameters that automation moves
-    if (slot.kind == EffectKind::vocodex && slot.params[(std::size_t) vocodex::liveControls] >= 0.5f)
-        p.used = vocodex::paramCount;
+    p.used = automatedEffectParamCount (slot); // (round 193d: the menus go by the same count)
     p.firstAutomated = p.used;
     if ((std::size_t) track < state.effectParamAuto.size() && i < state.effectParamAuto[(std::size_t) track].size())
     {

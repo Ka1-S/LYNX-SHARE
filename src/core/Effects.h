@@ -135,6 +135,12 @@ void setEffectMidiInPort (EffectSlot& slot, int port) noexcept; // −1…255
 // How many of a slot's parameters a project / preset saves (issue #67): the named ones plus any hidden ones after them
 // that hold a value (the Parametric EQ's FL law, processing, band mask and FL's own values: ParametricEqFl.h [36…47]).
 std::size_t savedEffectParamCount (const EffectSlot& slot) noexcept;
+// Round 193d: how many of a slot's parameters automation moves (clips, events, lanes, internal controllers, modulators): the
+// named ones, not the hidden ones after them (a Vocodex with liveControls: FL's 20 too). The engine's slot plan asks this
+// (RackRenderer.cpp, planSlot), and so do the menus and the recorder, through automationMoves: a control behind a hidden
+// parameter offers no clip. A MIDI link sets the song's value itself, so it moves the hidden ones as well.
+int automatedEffectParamCount (const EffectSlot& slot) noexcept;
+bool automationMoves (const Song& song, const AutomationTarget& target) noexcept; // (true for every target but those)
 // Round 190le: the hidden parameters (after the named ones, saved only while they hold a value) that have a control on
 // the effect's own panel, by the name the layout gives them (Ridge Strip's "32C voicing"); −1 / nullptr = none
 int hiddenEffectParamIndex (EffectKind kind, const char* name) noexcept;
