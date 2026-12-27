@@ -181,6 +181,19 @@
                 kit.check ("#560 no other icon button loses its sign when lit (" + juce::String (seen) + " looked at)", seen >= 20 && faint.isEmpty(),
                            faint.joinIntoString ("; "));
             }
+#if JUCE_WINDOWS
+            // Settings opens in front of LYNX's own main window. (round191m's wheel check puts its Settings page on top, so that
+            // another program's window doesn't get the wheel; a fault of LYNX's own order has to be seen here)
+            showSettings (offline, SettingsPage::general);
+            settle (200);
+            auto* settings = findToolWindow ("settings");
+            auto* main = ui.getWindowHandle();
+            auto* own = settings != nullptr ? settings->getWindowHandle() : nullptr;
+            kit.check ("Settings opens in front of LYNX's main window", settings != nullptr && settings->isVisible() && main != nullptr && own != nullptr
+                                                                             && nativeWindowAbove (own, main) && ! nativeWindowAbove (main, own));
+            closeToolWindow ("settings");
+            settle (40);
+#endif
             ui.setVisible (false);
             ui.removeFromDesktop();
         }
@@ -467,7 +480,7 @@
             window.clearContentComponent();
         }
 
-        // ===== Customize › Pinned actions: the explanation whole in its two lines, in every language (ru and de ended in "...") =
+        // ===== Customize › Pinned actions: the explanation whole in every language and font (ru, de; on Windows nl, pl, pt-BR) =
         {
             const auto langWas = i18n::current();
             juce::StringArray cut;
@@ -480,17 +493,14 @@
                 host.layout = [&layout] { return layout; };
                 host.setLayout = [&layout] (const toolbarlayout::Layout& changed) { layout = changed; };
                 toolbar::CustomizePanel panel (host, 1);
-                const auto text = tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them.");
-                // laid out as paint does it: a text that doesn't fit ends in "..." instead of its own last letters
-                juce::GlyphArrangement ga;
-                ga.addFittedText (theme::font (theme::type::small, true), text, 0.0f, 0.0f, (float) panel.getWidth() - 32.0f, 36.0f, juce::Justification::topLeft, 2, 1.0f);
-                juce::String drawn;
-                for (int i = 0; i < ga.getNumGlyphs(); ++i)
-                    if (! ga.getGlyph (i).isWhitespace())
-                        drawn << juce::String::charToString (ga.getGlyph (i).getCharacter());
-                if (! drawn.endsWith (text.removeCharacters (" ").getLastCharacters (6)))
-                    cut.add (juce::String (l.id) + ": ..." + drawn.getLastCharacters (12));
-                if (const juce::String id (l.id); id == "ru" || id == "de" || id == "fr" || id == "tr")
+                // with letters up to 40 % wider than here: Windows' font is wider than Linux', and this has to hold for any
+                panel.setTopLeftPosition (0, 0);
+                for (const auto stretch : { 1.0f, 1.15f, 1.4f })
+                    if (const auto note = panel.pinNoteForCheck (stretch); ! note.whole || note.bottom > note.next || note.lines < 1 || note.lines > 4)
+                        cut.add (juce::String (l.id) + " x" + juce::String (stretch, 2) + ": " + juce::String (note.lines) + " lines, end " + juce::String (note.bottom) + ", next row "
+                                 + juce::String (note.next) + (note.whole ? "" : ", letters missing"));
+                panel.pinNoteForCheck (1.0f);
+                if (const juce::String id (l.id); id == "ru" || id == "de" || id == "fr" || id == "tr" || id == "nl" || id == "pl" || id == "pt-BR")
                     kit.snap (panel, {}, "customize-pins-" + id);
             }
             i18n::apply (langWas);

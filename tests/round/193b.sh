@@ -10,7 +10,7 @@ timeout 1200 "$APP" --round190zpatest "$OUT/head-190zpa.txt"; echo "190zpa exit 
 # the older checks of the code this round touched: the cables, the header icons on light tracks, the scrolling dialogs, the
 # dialogs' keyboard ring; then the text-fit gate as the Tests job runs it (on the baseline's screen)
 older=0
-for c in batch292test190sw round190vmtest round190vltest round190wmtest; do
+for c in round191mtest batch292test190sw round190vmtest round190vltest round190wmtest; do
     timeout 1200 "$APP" "--$c" "$OUT/head-$c.txt" || older=1
     echo "$c exit $older"
 done
