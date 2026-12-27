@@ -34,7 +34,7 @@ jobs:
           cmake --build build-san --target LYNX -j 3
       - name: Run
         run: |
-          sudo sysctl vm.mmap_rnd_bits=28 || true
+          set +e; sudo sysctl vm.mmap_rnd_bits=28
           mkdir -p out; APP=$(find "$PWD/build-san" -type f -name LYNX -perm -u+x | head -1); echo "$APP"
           export TSAN_OPTIONS="halt_on_error=0:history_size=4:suppressions=$PWD/tests/sanitizers/tsan.supp:log_path=$PWD/out/tsan"
           LYNX_PROFILE_DIR=$PWD/p1 LYNX_OFFLINE=1 LYNX_NO_FL=1 timeout 5400 xvfb-run -a "$APP" --round190untest "$PWD/out/engine.txt" 20 > out/engine.log 2>&1; echo "engine exit $?"
