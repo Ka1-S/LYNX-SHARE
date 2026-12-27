@@ -783,6 +783,12 @@
 #    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
 #    call", June 2026): with a JUCE that has it, see whether this fix can go.
 
+# 667. (round 192a) juce_events/interprocess/juce_ChildProcessManager.h / .cpp: Linux keeps the processes it started in a list that a
+#    timer of the message thread goes through every second. LYNX starts plugin processes on several threads at once
+#    (engine/PluginLoads.h), so the list changed under the timer. It has a lock now, and the manager is made once.
+# 668. (round 192a) juce_NamedPipe, juce_Files_windows.cpp, juce_ConnectedChildProcess: starting a plugin's process waits up to 10 s
+#    until that opens its pipe. A start that is not wanted any more (LYNX closes, the slot is gone) ends at once, its process too.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -887,6 +893,40 @@ function(lynx_patch_juce_file file)
             "    void sendDragAndDropFinish()|NL|    {|NL|        XClientMessageEvent msg;|NL|        zerostruct (msg);|NL||NL|        msg.message_type = getAtoms().XdndFinished;|NL|        sendDragAndDropMessage (msg);|NL|    }"
             "    void sendDragAndDropFinish (bool accepted = false)|NL|    {|NL|        XClientMessageEvent msg;|NL|        zerostruct (msg);|NL||NL|        msg.message_type = getAtoms().XdndFinished;|NL|        // LYNX patch (fix 62, queue item 58): XDND 5's l[1] bit 0 = the drop was taken, l[2] = the action done|NL|        msg.data.l[1] = accepted ? 1 : 0;|NL|        msg.data.l[2] = accepted ? (long) getAtoms().XdndActionCopy : (long) None;|NL|        sendDragAndDropMessage (msg);|NL|    }")
         # --- fix 62 end
+    elseif(file MATCHES "juce_ChildProcessManager.h$")
+        # --- fix 667 (round 192a): see 667. above
+        lynx_juce_fix("the list of child processes has a lock (fix 667): made once" "JUCE_DECLARE_SINGLETON_INLINE (ChildProcessManager, false)"
+            "JUCE_DECLARE_SINGLETON_SINGLETHREADED_MINIMAL_INLINE (ChildProcessManager)"
+            "JUCE_DECLARE_SINGLETON_INLINE (ChildProcessManager, false) // LYNX patch (round 192a, fix 667): any thread")
+        lynx_juce_fix("the list of child processes has a lock (fix 667): one more" "LYNX patch (round 192a, fix 667): several threads"
+            "            processes.insert (p);|NL|            timer.startTimer (1000);|NL|"
+            "            // LYNX patch (round 192a, fix 667): several threads start plugin processes while the timer goes through the list|NL|            const std::scoped_lock lynxLock (lynxProcessesLock);|NL|            processes.insert (p);|NL|            timer.startTimer (1000);|NL|")
+        lynx_juce_fix("the list of child processes has a lock (fix 667): the lock" "std::mutex lynxProcessesLock;"
+            "        std::set<std::shared_ptr<ChildProcess>> processes;|NL|"
+            "        std::set<std::shared_ptr<ChildProcess>> processes;|NL|        std::mutex lynxProcessesLock; // LYNX patch (round 192a, fix 667)|NL|")
+        lynx_juce_fix("a start that is given up ends its process (fix 668): under that lock" "LYNX patch (round 192a, fix 668): ends"
+            "        /** Registers a callback function that is called for every ChildProcess that terminated.|NL|"
+            "        // LYNX patch (round 192a, fix 668): ends a process of the list by force. Only checkProcesses collects one that ended, under|NL|        // the same lock, so the number still is this process here|NL|        void lynxEnd (ChildProcess& p)|NL|        {|NL|            const std::scoped_lock lynxLock (lynxProcessesLock);|NL||NL|            if (p.isRunning())|NL|                p.kill();|NL|        }|NL||NL|        /** Registers a callback function that is called for every ChildProcess that terminated.|NL|")
+    elseif(file MATCHES "juce_ChildProcessManager.cpp$")
+        # --- fix 667 (round 192a): see 667. above
+        lynx_juce_fix("the list of child processes has a lock (fix 667): the timer" "LYNX patch (round 192a, fix 667)"
+            "    for (auto it = processes.begin(); it != processes.end();)|NL|    {|NL|        auto processPtr = *it;|NL||NL|        if (! processPtr->isRunning())|NL|        {|NL|            listeners.call (processPtr.get());|NL|            it = processes.erase (it);|NL|        }|NL|        else|NL|        {|NL|            ++it;|NL|        }|NL|    }|NL||NL|    if (processes.empty())|NL|        timer.stopTimer();|NL|"
+            "    // LYNX patch (round 192a, fix 667): under the list's lock; the listeners are called after it (one may start a process)|NL|    std::vector<std::shared_ptr<ChildProcess>> lynxEnded;|NL||NL|    {|NL|        const std::scoped_lock lynxLock (lynxProcessesLock);|NL||NL|        for (auto it = processes.begin(); it != processes.end();)|NL|        {|NL|            if (! (*it)->isRunning())|NL|            {|NL|                lynxEnded.push_back (*it);|NL|                it = processes.erase (it);|NL|            }|NL|            else|NL|            {|NL|                ++it;|NL|            }|NL|        }|NL||NL|        if (processes.empty())|NL|            timer.stopTimer();|NL|    }|NL||NL|    for (auto& ended : lynxEnded)|NL|        listeners.call (ended.get());|NL|")
+    elseif(file MATCHES "juce_NamedPipe.h$")
+        # --- fix 668 (round 192a): see 668. above
+        lynx_juce_fix("a start that is given up ends at once (fix 668): the flag" "lynxGiveUp()"
+            "    /** Closes the pipe, if it's open. */|NL|    void close();|NL|"
+            "    /** Closes the pipe, if it's open. */|NL|    void close();|NL||NL|    // LYNX patch (round 192a, fix 668): this thread's waits for the other side end once the flag it points to is true (none: nullptr)|NL|    static const std::atomic<bool>*& lynxGiveUp() noexcept;|NL|    static bool lynxGivenUp() noexcept { const auto* flag = lynxGiveUp(); return flag != nullptr && flag->load(); }|NL|")
+    elseif(file MATCHES "juce_NamedPipe.cpp$")
+        # --- fix 668 (round 192a): see 668. above
+        lynx_juce_fix("a start that is given up ends at once (fix 668): one per thread" "NamedPipe::lynxGiveUp()"
+            "NamedPipe::NamedPipe() {}|NL|"
+            "// LYNX patch (round 192a, fix 668)|NL|const std::atomic<bool>*& NamedPipe::lynxGiveUp() noexcept|NL|{|NL|    static thread_local const std::atomic<bool>* flag = nullptr;|NL|    return flag;|NL|}|NL||NL|NamedPipe::NamedPipe() {}|NL|")
+    elseif(file MATCHES "juce_ConnectedChildProcess.h$")
+        # --- fix 668 (round 192a): see 668. above
+        lynx_juce_fix("a start that is given up ends its process (fix 668): declared" "lynxAbandonWorkerProcess"
+            "    void killWorkerProcess();|NL|"
+            "    void killWorkerProcess();|NL||NL|    // LYNX patch (round 192a, fix 668): the same for one whose start is given up: by force, nothing is said to it|NL|    void lynxAbandonWorkerProcess();|NL|")
     elseif(file MATCHES "juce_DragAndDropContainer.cpp$")
         lynx_juce_fix("external drop hook: declaration" "LYNX patch (issue #174): what LYNX sees at a place on screen"
             "bool juce_performDragDropText (const String&, bool& shouldStop);|NL|"
@@ -1783,6 +1823,16 @@ function(lynx_patch_juce_file file)
             "            const double scale = (peer != nullptr ? peer->getPlatformScaleFactor()|NL|                                                  : displays.getPrimaryDisplay()->scale);|NL|"
             "            // LYNX patch (fix 662, round 192a, issue #567): the UI scale too, as getX11BoundsFromJuce has it (see cmake/LynxPatchJuce.cmake)|NL|            static const bool lynxFix662 = SystemStats::getEnvironmentVariable (\"LYNX_FIX662\", {}) != \"0\"; // (0: off, A/B)|NL|            if (const auto shown = getX11BoundsFromJuce(); lynxFix662 && peer != nullptr && shown.getWidth() == attr.width && shown.getHeight() == attr.height)|NL|                return;|NL||NL|            const double scale = (peer != nullptr ? peer->getPlatformScaleFactor() * (lynxFix662 ? peer->getComponent().getDesktopScaleFactor() : 1.0f)|NL|                                                  : displays.getPrimaryDisplay()->scale);|NL|")
     elseif(file MATCHES "juce_NamedPipe_posix.cpp$")
+        # --- fix 668 (round 192a): see 668. above
+        lynx_juce_fix("a start that is given up ends at once (fix 668): opened once" "LYNX patch (round 192a, fix 668): another thread"
+            "            const ScopedWriteLock l (mutex);|NL|            return descriptor = fn();|NL|"
+            "            const ScopedWriteLock l (mutex);|NL||NL|            if (descriptor == invalidPipe) // LYNX patch (round 192a, fix 668): another thread may have opened it meanwhile|NL|                descriptor = fn();|NL||NL|            return descriptor;|NL|")
+        lynx_juce_fix("a start that is given up ends at once (fix 668): the wait" "LYNX patch (round 192a, fix 668): one try"
+            "        return pipe.get ([this, &pipeName, &flags, &timeoutEnd]|NL|        {|NL|            return openPipe (pipeName, flags, timeoutEnd);|NL|        });|NL|"
+            "        // LYNX patch (round 192a, fix 668): one try at a time under the lock: every thread that waits sees when it is to stop|NL|        for (;;)|NL|        {|NL|            const auto p = pipe.get ([&] { return ::open (pipeName.toUTF8(), flags); });|NL||NL|            if (p != invalidPipe || hasExpired (timeoutEnd) || stopReadOperation.load() || NamedPipe::lynxGivenUp())|NL|                return p;|NL||NL|            Thread::sleep (2);|NL|        }|NL|")
+        lynx_juce_fix("a start that is given up ends at once (fix 668): the old wait goes" "LYNX patch (round 192a, fix 668): the wait is"
+            "    int openPipe (const String& name, int flags, uint32 timeoutEnd)|NL|    {|NL|        for (;;)|NL|        {|NL|            auto p = ::open (name.toUTF8(), flags);|NL||NL|            if (p != invalidPipe || hasExpired (timeoutEnd) || stopReadOperation.load())|NL|                return p;|NL||NL|            Thread::sleep (2);|NL|        }|NL|    }|NL|"
+            "    // LYNX patch (round 192a, fix 668): the wait is in the next function now|NL|")
         # --- fix 63 (rollup 0.1.33 step 23, issue #359 follow-up)
         lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
             "        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK;"
@@ -1957,6 +2007,10 @@ function(lynx_patch_juce_file file)
             "bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));"
             "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));")
     elseif(file MATCHES "juce_ConnectedChildProcess.cpp$")
+        # --- fix 668 (round 192a): see 668. above
+        lynx_juce_fix("a start that is given up ends its process (fix 668)" "LYNX patch (round 192a, fix 668)"
+            "//==============================================================================|NL|struct ChildProcessWorker::Connection final"
+            "// LYNX patch (round 192a, fix 668): the start is not wanted any more: no message (it would wait for the process to open its pipe),|NL|// and the process, which was asked for nothing yet, ends by force|NL|void ChildProcessCoordinator::lynxAbandonWorkerProcess()|NL|{|NL|    if (connection != nullptr)|NL|    {|NL|        connection->disconnect();|NL|        connection.reset();|NL|    }|NL||NL|    if (childProcess != nullptr)|NL|    {|NL|        if ((SystemStats::getOperatingSystemType() & SystemStats::Linux) != 0)|NL|        {|NL|            ChildProcessManager::getInstance()->lynxEnd (*childProcess);|NL|        }|NL|        else if (childProcess->isRunning())|NL|        {|NL|            childProcess->kill();|NL|            childProcess->waitForProcessToFinish (500);|NL|        }|NL|    }|NL||NL|    childProcess.reset();|NL|}|NL||NL|//==============================================================================|NL|struct ChildProcessWorker::Connection final")
         # --- fix 660 (round 192a): the connection between LYNX and a plugin's own process. JUCE calls it lost after a time without
         #    a ping, whose thread has a low priority, or without any data: a healthy plugin was cut off when every core was busy
         #    for 10 s. engine/PluginSandbox.cpp and SandboxWorker.cpp ask for a patient one (a negative timeout) and watch the
@@ -1981,6 +2035,10 @@ function(lynx_patch_juce_file file)
             "        connectionLostInt();|NL|    }|NL||NL|    return false;|NL|}"
             "        connectionLostInt();|NL|    }|NL|    else if (pipe != nullptr && pipeReceiveMessageTimeout < -1)|NL|    {|NL|        // LYNX patch (fix 660, round 192a): what came in is no message (the other side gave up in the middle of one): this|NL|        // thread ends, and nobody was told|NL|        connectionLostInt();|NL|    }|NL||NL|    return false;|NL|}")
     elseif(file MATCHES "juce_Files_windows.cpp$")
+        # --- fix 668 (round 192a): see 668. above
+        lynx_juce_fix("a start that is given up ends at once (fix 668): the wait, Windows" "LYNX patch (round 192a, fix 668)"
+            "        HANDLE handles[] = { over.over.hEvent, cancelEvent };|NL|        DWORD waitResult = WaitForMultipleObjects (numElementsInArray (handles), handles, FALSE,|NL|                                                   timeOutMilliseconds >= 0 ? (DWORD) timeOutMilliseconds|NL|                                                                            : INFINITE);|NL|"
+            "        HANDLE handles[] = { over.over.hEvent, cancelEvent };|NL|        const auto lynxStart = GetTickCount64();|NL|        DWORD waitResult = WAIT_TIMEOUT;|NL||NL|        // LYNX patch (round 192a, fix 668): in short turns while this thread can be told to give up|NL|        for (;;)|NL|        {|NL|            const auto gone = (int64) (GetTickCount64() - lynxStart);|NL|            const auto left = timeOutMilliseconds >= 0 ? jmax ((int64) 0, (int64) timeOutMilliseconds - gone) : (int64) INFINITE;|NL|            const auto turn = NamedPipe::lynxGiveUp() != nullptr ? jmin ((int64) 20, left) : left;|NL|            waitResult = WaitForMultipleObjects (numElementsInArray (handles), handles, FALSE, (DWORD) turn);|NL||NL|            if (waitResult != WAIT_TIMEOUT || turn == left || NamedPipe::lynxGivenUp())|NL|                break;|NL|        }|NL|")
         lynx_juce_fix("a separate plugin's connection is patient, part 6 (fix 660)" "LYNX patch (fix 660, round 192a)"
             "        while (connect (timeOutMilliseconds))|NL|        {|NL|            if (maxBytesToRead <= 0)"
             "        // LYNX patch (fix 660, round 192a): below -1: that long for the other side to connect, then for ever for its data. A pipe|NL|        // that is closed there still ends the wait at once|NL|        while (connect (timeOutMilliseconds < -1 ? -timeOutMilliseconds : timeOutMilliseconds))|NL|        {|NL|            if (maxBytesToRead <= 0)")
@@ -2048,6 +2106,11 @@ function(lynx_patch_juce juce_dir)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)
     endif()
     lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_ConnectedChildProcess.cpp") # (fix 660)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_ConnectedChildProcess.h") # (fix 668)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_ChildProcessManager.h") # (fix 667)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_ChildProcessManager.cpp") # (fix 667)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_core/network/juce_NamedPipe.h") # (fix 668)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_core/network/juce_NamedPipe.cpp") # (fix 668)
     lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_InterprocessConnection.cpp") # (fix 660)
     # (Windows only, so a Linux or macOS configure never rewrites it in a JUCE checkout that others share)
     if(WIN32 OR CMAKE_SCRIPT_MODE_FILE)

@@ -675,6 +675,11 @@ public:
             stopWatching();
             held = child;
         }
+        if (startGivenUp) // (round 192a2: it was asked for nothing yet, and may not even listen: ended by force)
+        {
+            lynxAbandonWorkerProcess();
+            return;
+        }
         // round 192a: JUCE's kill message is only looked at by the child's message thread; this one starts the child's own
         // watch over its end (engine/SandboxWorker.cpp EndGuard). Not to a process that ended: Windows would wait for it.
         if (launched && ! (dead && crashedDeath && ! cutOff))
@@ -683,18 +688,25 @@ public:
         reapLater (std::move (held));
     }
 
-    bool start (const juce::File& executable)
+    // `giveUp` (round 192a2): turns true when nobody wants the plugin any more, and this ends at once (false; wasGivenUp())
+    bool start (const juce::File& executable, const std::atomic<bool>* giveUp = nullptr)
     {
+        const juce::ScopedValueSetter<const std::atomic<bool>*> waits (juce::NamedPipe::lynxGiveUp(), giveUp);
         // no stream flags: JUCE's default sends the child's stdout and stderr into a pipe nobody reads here, and a plugin that
         // printed more than the pipe holds (64 KB on Linux) stopped for good in write(), its process with it (round 191o)
         // (round 192a: a patient connection. Lost means closed; that the process ended is the watch's to see, and that a plugin
         // hangs shows in its own work: a block, a set-up or an answer that does not come)
         launched = launchWorkerProcess (executable, pluginSandboxId, patientConnectionMs, 0);
         trace ("parent: child launched " + juce::String ((int) launched) + " group " + group);
+        startGivenUp = giveUp != nullptr && giveUp->load();
+        if (startGivenUp)
+            return false;
         if (launched) // (round 192a: Windows, where a process does not see that its parent ended)
             sendMessageToWorker (encode (juce::ValueTree ("lynx").setProperty ("pid", OwnChild::ownPid(), nullptr)));
         return launched;
     }
+
+    bool wasGivenUp() const noexcept { return startGivenUp; }
 
     const juce::String group;
     const bool bits32;
@@ -1176,7 +1188,7 @@ private:
     std::mutex watchLock;             // (round 192a: the watch starts on the connection's thread)
     std::shared_ptr<OwnChild> child;  // (watchLock) the process itself, to end it by force; none when it cannot be shown to be ours
     bool lookedAtChild = false;       // (watchLock) once: a refusal is not asked for again
-    bool launched = false;
+    bool launched = false, startGivenUp = false; // (both: the thread that starts it, then the one that ends it)
     std::atomic<bool> reaping { false };
     const int reapAfter = hostend::reapAfterMs (hostend::limitsFrom (std::getenv ("LYNX_TEST_END_MS")));
     std::atomic<bool> dead { false }, closing { false }, crashedDeath { false }, cutOff { false };
@@ -1657,6 +1669,13 @@ void SandboxProcess::markDead (bool crashed)
 
 // The running group processes by group key (round 190jg): a plugin of a group joins its process while it lives.
 std::mutex groupsLock;
+// Round 192a2: a start waits until its process is there (seconds on a busy machine), and held groupsLock all the while: every other
+// plugin waited, and so did LYNX's end. A group's start has a lock of its own now, so the group still gets one process.
+std::map<juce::String, std::shared_ptr<std::timed_mutex>>& groupStarts() // (under groupsLock)
+{
+    static auto* m = new std::map<juce::String, std::shared_ptr<std::timed_mutex>>(); // (never destroyed: see retirements)
+    return *m;
+}
 std::map<juce::String, std::weak_ptr<SandboxProcess>>& groups()
 {
     static auto* g = new std::map<juce::String, std::weak_ptr<SandboxProcess>>(); // (never destroyed: see retirements)
@@ -2383,30 +2402,59 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     // has to open in the same layout every time)
     std::shared_ptr<SandboxProcess> process;
     auto joined = false;
+    const auto givenUp = [giveUp] { return giveUp != nullptr && giveUp->load(); };
+    const auto key = group.isEmpty() ? juce::String() : (bridged32 ? "32|" : "") + group;
+    const auto running = [&key] () -> std::shared_ptr<SandboxProcess> { // (under groupsLock)
+        const auto it = groups().find (key);
+        auto alive = it != groups().end() ? it->second.lock() : nullptr;
+        return alive != nullptr && ! alive->isDead() ? alive : nullptr;
+    };
+    std::shared_ptr<std::timed_mutex> starting;
+    if (key.isNotEmpty())
     {
-        const auto key = group.isEmpty() ? juce::String() : (bridged32 ? "32|" : "") + group;
         const std::scoped_lock l (groupsLock);
-        if (key.isNotEmpty())
-            if (auto alive = groups()[key].lock(); alive != nullptr && ! alive->isDead())
-            {
-                process = std::move (alive);
-                joined = true;
-            }
+        process = running();
+        if (process == nullptr)
+        {
+            auto& s = groupStarts()[key];
+            if (s == nullptr)
+                s = std::make_shared<std::timed_mutex>();
+            starting = s;
+        }
+    }
+    if (process == nullptr)
+    {
+        std::unique_lock<std::timed_mutex> mine;
+        if (starting != nullptr) // (another plugin of the group may be starting its process: this one joins that)
+        {
+            mine = std::unique_lock (*starting, std::defer_lock);
+            while (! givenUp() && ! mine.try_lock_for (std::chrono::milliseconds (20))) {}
+            const std::scoped_lock l (groupsLock);
+            process = running();
+        }
+        joined = process != nullptr;
+        if (givenUp())
+            return failWith (SandboxFailure::cancelled);
         if (process == nullptr)
         {
             process = std::make_shared<SandboxProcess> (key, bridged32);
             trace ("parent: starting child " + executable.getFileName());
-            if (! process->start (executable))
+            if (! process->start (executable, giveUp))
             {
+                if (process->wasGivenUp())
+                    return failWith (SandboxFailure::cancelled);
                 error = lynx::utf8text::toJuce (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
                 return failWith (SandboxFailure::notStarted);
             }
+            const std::scoped_lock l (groupsLock);
             if (key.isNotEmpty())
                 groups()[key] = process;
             for (auto it = groups().begin(); it != groups().end();) // (the ended ones)
                 it = it->second.expired() ? groups().erase (it) : std::next (it);
         }
     }
+    else
+        joined = true;
 
     auto session = std::make_unique<SandboxSession> (process);
     session->setPluginName (description.name);
@@ -2573,6 +2621,21 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
     };
     if (! runAside (run))
         run(); // (no thread to be had: here, as before)
+}
+
+bool finishPluginLoads (int timeoutMs)
+{
+    auto& q = loadsAside();
+    for (const auto until = juce::Time::getMillisecondCounterHiRes() + timeoutMs;; juce::Thread::sleep (2))
+    {
+        {
+            const std::scoped_lock l (q.lock);
+            if (q.running == 0)
+                return true;
+        }
+        if (juce::Time::getMillisecondCounterHiRes() >= until)
+            return false;
+    }
 }
 
 int sandboxProcessCount()
@@ -2872,6 +2935,7 @@ std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance
 juce::StringArray pluginStatesNotRead (bool) { return {}; }
 bool takeBackupAfterSetUp() { return false; }
 int pluginStateNotices() noexcept { return 0; }
+bool finishPluginLoads (int) { return true; }
 bool finishSandboxTeardowns (int) { return true; }
 int sandboxTeardownsRunning() { return 0; }
 bool isBridged32 (const juce::AudioPluginInstance&) { return false; }

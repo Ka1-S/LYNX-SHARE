@@ -240,6 +240,9 @@ bool takeBackupAfterSetUp();
 // which froze the window whenever the rack freed such a plugin). At exit: waits up to `timeoutMs` for the ones still
 // ending; false if some are left (the process may end anyway: their children end when the pipe closes).
 bool finishSandboxTeardowns (int timeoutMs);
+// Round 192a2, at exit, once the engine is gone (its loads are cancelled then): waits for the threads that still start a plugin's
+// process; they must not run while LYNX's own objects go. A cancelled one ends within a moment; false: one does not
+bool finishPluginLoads (int timeoutMs);
 int sandboxTeardownsRunning(); // (tests)
 
 // Child mode: if the command line belongs to a sandbox process, connects to the parent and returns true (the app

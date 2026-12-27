@@ -11216,6 +11216,8 @@ public:
         crashEngine = nullptr;
         engine = nullptr;
         quitMark ("quit: engine deleted");
+        if (! lynx::finishPluginLoads (12000)) // (round 192a2: longer than JUCE ever waits for a process that starts)
+            quitMark ("quit: a plugin's process is still being started");
         // separate-process plugins end on threads of their own (issue #159): a moment for them, never the 10 s a dead
         // child's pipe can take
         lynx::finishSandboxTeardowns (2000);
