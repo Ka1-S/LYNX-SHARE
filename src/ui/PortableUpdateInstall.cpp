@@ -1,4 +1,5 @@
 #include "ui/PortableUpdateInstall.h"
+#include "core/Utf8Path.h"
 #include "engine/SafeText.h"
 #include "ui/I18n.h"
 
@@ -9,11 +10,7 @@ namespace lynx::portableupdate
 {
 std::filesystem::path pathOf (const juce::File& file)
 {
-   #if JUCE_WINDOWS
-    return std::filesystem::path (file.getFullPathName().toWideCharPointer());
-   #else
-    return std::filesystem::path (file.getFullPathName().toStdString());
-   #endif
+    return upath::fromUtf8 (file.getFullPathName().toStdString());
 }
 
 Unpacked unpack (const juce::File& zipFile, const juce::File& folder, const std::string& version, const std::string& from,

@@ -728,14 +728,14 @@ juce::String programOf (DWORD pid)
         std::vector<wchar_t> name (32768);
         auto length = (DWORD) name.size();
         if (QueryFullProcessImageNameW (process, 0, name.data(), &length) != 0)
-            path = juce::String (name.data());
+            path = juce::String (juce::CharPointer_UTF16 (name.data()));
         CloseHandle (process);
     }
     // (a folder with accents runs LYNX SHARE from its short path: platform::relaunchFromAsciiPath)
     std::vector<wchar_t> longName (32768);
     if (path.isNotEmpty())
         if (const auto n = GetLongPathNameW (path.toWideCharPointer(), longName.data(), (DWORD) longName.size()); n > 0 && n < longName.size())
-            path = juce::String (longName.data());
+            path = juce::String (juce::CharPointer_UTF16 (longName.data()));
     return path;
 }
 
@@ -746,7 +746,7 @@ juce::StringArray runningFrom (const juce::File& folder)
     std::vector<wchar_t> longName (32768);
     auto base = folder.getFullPathName();
     if (const auto n = GetLongPathNameW (base.toWideCharPointer(), longName.data(), (DWORD) longName.size()); n > 0 && n < longName.size())
-        base = juce::String (longName.data());
+        base = juce::String (juce::CharPointer_UTF16 (longName.data()));
     base = base.trimCharactersAtEnd ("\\") + "\\";
     const auto all = CreateToolhelp32Snapshot (TH32CS_SNAPPROCESS, 0);
     if (all == INVALID_HANDLE_VALUE)

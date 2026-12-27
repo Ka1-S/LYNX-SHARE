@@ -1,5 +1,6 @@
 #include "core/PortableUpdate.h"
 #include "core/UpdateCheck.h" // Sha256Stream
+#include "core/Utf8Path.h"
 
 #include <algorithm>
 #include <array>
@@ -39,7 +40,7 @@ std::string lower (std::string s)
     return s;
 }
 
-fs::path utf8Path (const std::string& s) { return fs::path (std::u8string (s.begin(), s.end())); }
+fs::path utf8Path (const std::string& s) { return upath::fromUtf8 (s); }
 fs::path at (const fs::path& base, const std::string& relative) { return base / utf8Path (relative); }
 
 // one part of a path that Windows takes for what it says
