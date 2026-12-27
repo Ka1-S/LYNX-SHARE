@@ -639,6 +639,13 @@
                 read();
                 check ("Fire: ... and the pad's light changes with it", ! dark (0) && lit.pad[0] != waiting);
                 e.stop();
+                ui.setClipGridView (PlaylistArea::GridView::song);
+                read();
+                anyLit = false;
+                for (int i = 0; i < 64; ++i)
+                    anyLit = anyLit || ! dark (i);
+                check ("Fire: PERFORM in the Clip-launch layout with only the song shown: dark pads", ! ui.clipGridShown() && ! anyLit);
+                ui.setClipGridView (PlaylistArea::GridView::grid);
                 ui.setClipLaunchWorkflow (false);
                 press (stepKey);
 
