@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/193a-fire-tsan.sh"
+ ],
+ "suite": "all",
+ "base": "",
+ "targets": "",
+ "minutes": 150
+}
