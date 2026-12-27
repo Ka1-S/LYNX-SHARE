@@ -47,6 +47,17 @@
             }
             leaveNothing();
         }
+        // the windows of its own that a click opened (channel settings, modulation, tools): as ~MainComponent, before their engine goes
+        static void closeWindows()
+        {
+            lynx::NativeEffectWindows::closeAll();
+            lynx::ParametricEqWindows::closeAll();
+            lynx::PluginWindows::closeAll();
+            lynx::closeAutomationEditors();
+            lynx::closeChannelSettings();
+            lynx::closeAllToolWindows();
+            Xm190Kit::settle (2); // (what they put off with callAsync)
+        }
         static void leaveNothing()
         {
             juce::PopupMenu::dismissAllActiveMenus();
@@ -128,7 +139,8 @@
                 juce::Image look; // (the page as it is now; the moves change it a little)
                 const auto way = pages[n].way;
                 const auto open = [&] {
-                    made.page = nullptr; // (the window before its engine)
+                    made.page = nullptr; // (the windows before their engine)
+                    closeWindows();
                     made.engine = nullptr;
                     made = make();
                     if (made.page == nullptr)
@@ -245,6 +257,7 @@
                     }
                 ui::onTweak = nullptr;
                 made.page = nullptr;
+                closeWindows();
             }
             rows << what << "\t" << (int) pages.size() << "\t" << spots << "\t" << reported << "\t" << unreported << "\t" << switches << "\t" << silentSwitches << "\n";
             for (const auto& line : named)
@@ -334,7 +347,7 @@
         }
         if (listOnly)
         {
-            report.replaceWithText (names.joinIntoString ("\n") + "\n");
+            report.replaceWithText (names.joinIntoString ("\n") + "\n", false, false, "\n");
             ui::onTweak = tweakWas;
             return "OK";
         }
