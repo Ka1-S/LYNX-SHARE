@@ -1313,7 +1313,7 @@ public:
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
             // round 190sy (coordinator review): LYNX's own drums are drawn in LYNX's own look: the default Glow kit's knobs
             // on a neutral dark panel (panelAccent / panelStyle), red only on the value arcs and the lit hit pad
-            if (lynxDrum)
+            if (lynxDrum || braid) // (round 192c: Braid too)
                 pageStyle = skin::Style::glow;
             pageArt = skin::artForInstrument (def.instrument);
             if (pageArt != skin::Art::none)
@@ -1438,14 +1438,21 @@ public:
             const auto v = shown.valueOf ({ AutomationTargetKind::channelParam, ref.index, 0, index });
             if (v && p != nullptr)
             {
+                const auto before = k->getValue();
                 k->setValue (p->raw (*v), juce::dontSendNotification);
                 now.push_back (k);
-                moved = true;
+                if (! braid || layout == nullptr)
+                    moved = true;
+                else if (k->getValue() != before) // (round 192c)
+                    valueMoved (*k);
             }
             else if (isAutomatedShown (k) && songRaw)
             {
                 k->setValue (*songRaw, juce::dontSendNotification);
-                moved = true;
+                if (! braid || layout == nullptr)
+                    moved = true;
+                else
+                    valueMoved (*k);
             }
         };
         for (const auto& [k, index] : modelKnobs)
@@ -1534,10 +1541,7 @@ public:
             else if (instrumentKind == InstrumentKind::transistorbass && index >= tbseq::length) // (a step's note moves its octave)
                 syncKnobs();
             if (layout != nullptr)
-            {
-                updateConditional();
-                repaint();
-            }
+                valueMoved (*s);
         };
         if (ref.index >= 0) // (a Patcher node: no automation target)
         {
@@ -1692,6 +1696,17 @@ public:
                && holds (item.when2Param, item.when2Min, item.when2Max) && holds (item.when3Param, item.when3Min, item.when3Max);
     }
 
+    // round 192c: a control that does nothing now (its engine or filter is off, another rate plays): drawn quiet, still usable
+    bool idleNow (const plugui::LayoutItem& item) const
+    {
+        const auto within = [this] (const char* param, float lo, float hi) {
+            const auto* k = param != nullptr ? knobFor (param) : nullptr;
+            const auto v = k != nullptr ? normalised (*k) : -1.0f;
+            return k != nullptr && v >= lo && (v < hi || hi >= 1.0f);
+        };
+        return within (item.idleParam, item.idleMin, item.idleMax) || within (item.idle2Param, item.idle2Min, item.idle2Max);
+    }
+
     int pageCount() const { return layout != nullptr ? (int) layout->pages.size() : 0; }
 
     void showPage (int p)
@@ -1701,13 +1716,43 @@ public:
         repaint();
     }
 
+    // A knob of a designed page has a new value. Braid's page (round 192c) paints again only what shows it: the control
+    // itself, and the controls that it dims or wakes; the other pages, whose pictures and lists follow several values, whole
+    void valueMoved (const juce::Slider& k)
+    {
+        if (! braid)
+        {
+            updateConditional();
+            repaint();
+            return;
+        }
+        const auto name = k.getName().toStdString();
+        const auto f = layoutFactor();
+        for (const auto& item : layout->items)
+        {
+            const bool dims = (item.idleParam != nullptr && name == item.idleParam) || (item.idle2Param != nullptr && name == item.idle2Param);
+            if (dims && item.type == plugui::Item::knob)
+                if (auto* other = knobFor (item.param))
+                    if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
+                        other->setAlpha (alpha);
+            if (dims) // (with its caption, which may be wider than the control)
+                repaint (layoutRect (item).expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
+            else if (item.type != plugui::Item::knob && item.param != nullptr && name == item.param)
+                repaint (layoutRect (item).expanded (4.0f * f).getSmallestIntegerContainer());
+        }
+    }
+
     void updateConditional()
     {
         if (layout == nullptr)
             return;
         for (auto& k : knobs)
             if (const auto* item = itemFor (k->getName()); item != nullptr && (item->type == plugui::Item::knob || item->type == plugui::Item::vslider || item->type == plugui::Item::hslider))
+            {
                 k->setVisible (conditionHolds (*item));
+                if (item->idleParam != nullptr || item->idle2Param != nullptr)
+                    k->setAlpha (idleNow (*item) ? theme::colour::disabledAlpha : 1.0f);
+            }
     }
 
     // --- FL's arrangement ------------------------------------------------------------------------------
@@ -1734,11 +1779,21 @@ public:
         return any;
     }
 
+    // (round 192c: a page asks for every item at every paint; the place found last is looked at first)
     juce::Slider* knobFor (const char* name) const
     {
-        for (const auto& k : knobs)
-            if (name != nullptr && k->getName() == name)
-                return k.get();
+        if (name == nullptr)
+            return nullptr;
+        const std::string_view wanted (name);
+        const auto known = knobPlaces.find (wanted);
+        if (known != knobPlaces.end() && known->second < knobs.size() && knobs[known->second]->getName() == name)
+            return knobs[known->second].get();
+        for (std::size_t i = 0; i < knobs.size(); ++i)
+            if (knobs[i]->getName() == name)
+            {
+                knobPlaces.insert_or_assign (std::string (wanted), i);
+                return knobs[i].get();
+            }
         return nullptr;
     }
 
@@ -1756,7 +1811,8 @@ public:
             return {};
         const AutomationTarget want { (AutomationTargetKind) kind, index, slot, param };
         for (const auto& item : layout->items)
-            if (item.param != nullptr && (item.type == plugui::Item::knob || item.type == plugui::Item::vslider || item.type == plugui::Item::hslider)
+            if (item.param != nullptr && (item.type == plugui::Item::knob || item.type == plugui::Item::vslider || item.type == plugui::Item::hslider
+                                          || (braid && (item.type == plugui::Item::toggle || item.type == plugui::Item::menu)))
                 && conditionHolds (item))
                 if (const auto* k = knobFor (item.param))
                     if (const auto t = modring::taggedTarget (*k); t && *t == want)
@@ -1867,14 +1923,47 @@ private:
                 g.drawImageAt (baseImage, 0, 0);
             return usesBasePicture();
         }
+        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
+        const auto off = baseOffset();
+        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
+            return false;
+        auto key = baseKeyNow (off);
+        if (key != baseKey)
+        {
+            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
+            // resize drag, is drawn straight, without the picture's extra work)
+            if (key != baseCandidate)
+            {
+                baseCandidate = std::move (key);
+                baseImage = {};
+                baseUsable = false;
+                return false;
+            }
+            // Round 192b: the picture and its check ran in this paint: the page's second frame cost four times the first (3x
+            // Osc 141 M instructions, SimSynth 505 M). They run from the message loop now, as the effect editors' do since
+            // 191x; this frame is drawn straight, and the frames after the check use the picture
+            baseKey = std::move (key);
+            baseImage = {};
+            baseUsable = false;
+            fontsAfterSections.clear();
+            baseRound = 0;
+            deferBaseCheck();
+        }
+        if (! usesBasePicture())
+            return false;
+        g.drawImageAt (baseImage, 0, 0);
+        return true;
+    }
+    juce::Point<int> baseOffset() const
+    {
+        const auto* top = getTopLevelComponent();
+        return top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
+    }
+    std::vector<std::int64_t> baseKeyNow (juce::Point<int> off) const
+    {
         const auto& items = layout->items;
         const auto canvasStyle = themedNow() ? skin::Style::themed : skin::style();
         const auto itemStyle = skin::resolve (panelStyle(), pageArt);
-        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
-        const auto* top = getTopLevelComponent();
-        const auto off = top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
-        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
-            return false;
         std::vector<std::int64_t> key { getWidth(), getHeight(), off.x, off.y, (std::int64_t) panelAccent().getARGB(), (std::int64_t) theme::colour::bg2.getARGB(),
                                         (std::int64_t) canvasStyle, (std::int64_t) itemStyle, (std::int64_t) pageArt, page, layoutTop(),
                                         (std::int64_t) (std::intptr_t) layout, (std::int64_t) theme::paletteStampNow(), skin::reducedEffects() ? 1 : 0,
@@ -1896,80 +1985,110 @@ private:
             }
         }
         key.push_back (shownBits);
-        if (key != baseKey)
+        return key;
+    }
+    // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
+    void makeBasePicture (juce::Point<int> off)
+    {
+        juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
         {
-            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
-            // resize drag, is drawn straight, without the picture's extra work)
-            if (key != baseCandidate)
+            juce::Graphics ig (image);
+            ig.setOrigin (off);
+            ig.reduceClipRegion (getLocalBounds());
+            ig.fillAll (theme::colour::bg2);
             {
-                baseCandidate = std::move (key);
-                baseImage = {};
-                baseUsable = false;
-                return false;
+                const skin::StyleScope styleScope (themedNow() ? skin::Style::themed : skin::style(), pageArt);
+                skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
             }
-            baseKey = std::move (key);
-            baseImage = {};
-            fontsAfterSections.clear();
-            if (baseDroppedLayout != layout) // (round 191t: the elements drawn in their turn, per layout)
-            {
-                baseDropped.assign (items.size(), 0);
-                baseDroppedLayout = layout;
-            }
-            dropBaseOverlaps();
-            baseUsable = true; // (and then the whole-paint check below)
-            {
-                // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
-                const auto makeBase = [&] {
-                    juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
-                    {
-                        juce::Graphics ig (image);
-                        ig.setOrigin (off);
-                        ig.reduceClipRegion (getLocalBounds());
-                        ig.fillAll (theme::colour::bg2);
-                        {
-                            const skin::StyleScope styleScope (canvasStyle, pageArt);
-                            skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
-                        }
-                        const skin::StyleScope styleScope (itemStyle, pageArt);
-                        for (const auto& item : items)
-                            if (inBase (item))
-                                paintBaseElement (ig, item);
-                    }
-                    baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
-                };
-                makeBase();
-                // The whole paint with the picture must be the paint without it (what a section's title leaves to the
-                // items after it, e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the
-                // panel draws as before. Round 191t: where they differ, the latest base element there leaves the picture
-                // and is drawn in its turn, and the check runs again (up to 3 times); nothing to leave: refused
-                juce::Rectangle<int> differs;
-                auto paysOff = true;
-                auto same = samePaints (off, &differs, &paysOff);
-                for (int round = 0; round < 3 && ! same && dropBaseElementAt (differs, off); ++round)
-                {
-                    makeBase();
-                    same = samePaints (off, &differs, &paysOff);
-                }
-                // (with elements drawn in their turn, the picture must still make the paint cheaper)
-                if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
-                {
-                    static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
-                    if (diag)
-                        std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
-                    same = false;
-                }
-                if (! same)
-                {
-                    baseImage = {};
-                    baseUsable = false;
-                }
-            }
+            const skin::StyleScope styleScope (skin::resolve (panelStyle(), pageArt), pageArt);
+            for (const auto& item : layout->items)
+                if (inBase (item))
+                    paintBaseElement (ig, item);
         }
-        if (! usesBasePicture())
+        baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+    }
+
+    // Round 192b: the check of a new layout, a round of it at each turn of the message loop
+    bool baseCheckPosted = false;
+    int baseRound = -1; // (-1: nothing to check)
+    void deferBaseCheck()
+    {
+        if (std::exchange (baseCheckPosted, true))
+            return;
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ModelPanel> (this)] {
+            if (safe == nullptr)
+                return;
+            safe->baseCheckPosted = false;
+            if (safe->runBaseCheckRound())
+                safe->deferBaseCheck();
+        });
+    }
+
+public:
+    bool runPendingBaseCheck() // (the harnesses: the whole check at once, without the loop's other messages)
+    {
+        if (baseRound < 0)
             return false;
-        g.drawImageAt (baseImage, 0, 0);
+        while (runBaseCheckRound()) {}
         return true;
     }
+
+private:
+    // true: another round is needed
+    bool runBaseCheckRound()
+    {
+        if (baseRound < 0)
+            return false;
+        const auto round = std::exchange (baseRound, -1);
+        const auto off = baseOffset();
+        // (what changed since the paint that asked for it, e.g. a resize or another page: its next paints ask again)
+        if (! baseCache || ! ui::paintCache() || layout == nullptr || engineFilesMissing || getWidth() <= 0 || getHeight() <= 0 || baseKey != baseKeyNow (off))
+        {
+            baseKey.clear();
+            baseCandidate.clear();
+            return false;
+        }
+        // (round 191t: the elements drawn in their turn, per layout; round 192b: remembered for the layout's next editor, so
+        // its check needs no rounds to find them again)
+        static std::map<const void*, std::vector<char>> droppedBefore;
+        if (baseDroppedLayout != layout)
+        {
+            const auto known = droppedBefore.find (layout);
+            baseDropped = known != droppedBefore.end() && known->second.size() == layout->items.size() ? known->second : std::vector<char> (layout->items.size(), 0);
+            baseDroppedLayout = layout;
+        }
+        if (round == 0)
+            dropBaseOverlaps();
+        baseUsable = true; // (and then the whole-paint check)
+        makeBasePicture (off);
+        // The whole paint with the picture must be the paint without it (what a section's title leaves to the items after it,
+        // e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the panel draws as before. Round
+        // 191t: where they differ, the latest base element there leaves the picture and is drawn in its turn, and the check
+        // runs again (up to 3 times); nothing to leave: refused
+        juce::Rectangle<int> differs;
+        auto paysOff = true;
+        auto same = samePaints (off, &differs, &paysOff);
+        const auto again = ! same && round < 3 && dropBaseElementAt (differs, off);
+        // (with elements drawn in their turn, the picture must still make the paint cheaper)
+        if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
+        {
+            static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+            if (diag)
+                std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
+            same = false;
+        }
+        if (! same)
+        {
+            baseImage = {};
+            baseUsable = false;
+        }
+        if (again)
+            baseRound = round + 1;
+        else if (layout != &hostedLayout) // (this panel's own: its address says nothing about another panel's)
+            droppedBefore[layout] = baseDropped;
+        return again;
+    }
+
     // an item listed ahead of a section or well whose own rectangle meets it: what it draws there may move with a value,
     // which the whole-paint check sees in one state only. Round 191t: that element leaves the picture and is drawn in its
     // turn (it refused the whole picture before)
@@ -2115,7 +2234,7 @@ public:
             return {};
         // (round 190zx: at the floor the captions really shrink to, 7 px times the layout's scale: a scaled editor such as
         // Drumaxx drew "RETR..." at 10 px while this measured at 7 px)
-        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) <= box.getWidth())
+        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) + 1.0f <= (float) box.toNearestInt().getWidth()) // (as it is drawn: whole pixels)
             return {};
         return ui::captionroom::shortForm (item.label);
     }
@@ -2131,6 +2250,17 @@ public:
         k.setValue (k.getMinimum() + (double) v * (k.getMaximum() - k.getMinimum()), juce::sendNotificationSync);
     }
 
+    // a switch or list drawn by the page. Braid's were knobs until round 192c: as those they are the last control touched
+    // (links, automation) and one undo step
+    void setDrawn (juce::Slider& k, float v)
+    {
+        if (braid && k.onDragStart != nullptr)
+            k.onDragStart();
+        setNormalised (k, v);
+        if (braid && k.onDragEnd != nullptr)
+            k.onDragEnd();
+    }
+
     // the radio's option cell (grids fill row by row)
     juce::Rectangle<float> optionCell (const plugui::LayoutItem& item, int o, int count) const
     {
@@ -2139,6 +2269,22 @@ public:
         const auto rows = (count + columns - 1) / columns;
         const auto w = r.getWidth() / (float) columns, h = r.getHeight() / (float) juce::jmax (1, rows);
         return { r.getX() + w * (float) (o % columns), r.getY() + h * (float) (o / columns), w, h };
+    }
+
+    // the button drawn in a cell: 3 units smaller all round; in a tight row (PoiZone's six LFO targets) the gap above and
+    // below gives way to the text, down to 1 unit (round 192b: 6 units high, the button cut its text at the top and bottom).
+    // The letters stay off the button's rim when the text has at most `textShare` of its height
+    static constexpr float textShare = 0.85f;
+    juce::Rectangle<float> buttonIn (juce::Rectangle<float> cell, float textHeight) const
+    {
+        const auto f = layoutFactor();
+        return cell.reduced (3.0f * f, juce::jlimit (f, 3.0f * f, (cell.getHeight() - textHeight / textShare) * 0.5f));
+    }
+
+    juce::Rectangle<float> optionButton (const plugui::LayoutItem& item, int o, int count, float textHeight) const
+    {
+        const auto cell = optionCell (item, o, count);
+        return item.columns > 0 ? cell.reduced (3.0f * layoutFactor()) : buttonIn (cell, textHeight);
     }
 
     // a tabs item's segment o of `count` (left to right)
@@ -2181,12 +2327,12 @@ public:
     juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent.get(); }
     // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
     // accent of the values only (round 190sy)
-    juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
+    juce::Colour panelAccent() const { return lynxDrum || braid ? juce::Colour (0xff5b606b) : pageAccent(); }
     // the style the panel (sections, captions) is drawn in: the page's, but LYNX's drums keep Neon's flat sections in
     // the neutral grey (Glow's gradient sections cost +50 % a page paint; their knobs stay Glow's), round 190sy
     skin::Style panelStyle() const
     {
-        return lynxDrum ? skin::Style::neon : pageStyle;
+        return lynxDrum || braid ? skin::Style::neon : pageStyle;
     }
 
     // where the art's moving part lives: next to the plugin's big name (Toxic's trefoil, Sytrus's figure, 3x Osc's
@@ -2213,7 +2359,15 @@ public:
                 const auto left = (item.style & plugui::alignLeft) != 0;
                 const auto x0 = left ? r.getX() : r.getRight() - juce::jmin (w, r.getWidth());
                 if (pageArt == skin::Art::toxic)
-                    return { x0 - r.getHeight() * 1.5f, r.getY() - r.getHeight() * 0.15f, r.getHeight() * 1.3f, r.getHeight() * 1.3f };
+                {
+                    // (round 192b: in the room between the section on its left and the name. It lay over the Glide TIME knob)
+                    auto from = 0.0f;
+                    for (const auto& other : layout->items)
+                        if (const auto o = layoutRect (other); other.type == plugui::Item::section && o.getRight() <= r.getX() && o.getY() < r.getBottom() && o.getBottom() > r.getY())
+                            from = juce::jmax (from, o.getRight());
+                    const auto side = juce::jmin (r.getHeight() * 1.3f, x0 - from - 4.0f * f);
+                    return juce::Rectangle<float> (side, side).withCentre ({ (from + x0) * 0.5f, r.getCentreY() });
+                }
                 return { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
             }
         return {};
@@ -2242,6 +2396,35 @@ public:
     }
     std::unordered_map<std::uint64_t, float> fitCache;
 
+    std::vector<juce::Font> fontsBefore; // (round 192b, see paintLayout: one for each item, from the last whole paint)
+    const void* fontsBeforeLayout = nullptr;
+    float fontsBeforeFactor = 0.0f;
+
+    // round 192b: whether the light around the item's lit button (skin::button: a circle of 3/4 of its longer side) reaches
+    // what is painted now. Without it a repaint beside a lit button cut its light off in a straight edge.
+    bool litGlowShows (juce::Graphics& g, const plugui::LayoutItem& item, juce::Rectangle<float> r, float f)
+    {
+        const auto glowOf = [] (juce::Rectangle<float> cell) {
+            const auto side = juce::jmax (cell.getWidth(), cell.getHeight()) * 1.5f;
+            return juce::Rectangle<float> (side, side).withCentre (cell.getCentre()).getSmallestIntegerContainer();
+        };
+        const auto tabs = item.type == plugui::Item::tabs, radio = item.type == plugui::Item::radio;
+        if (! tabs && ! radio && ! (item.type == plugui::Item::toggle && (item.style & plugui::boxed) != 0))
+            return false;
+        if (! g.clipRegionIntersects (r.expanded (juce::jmax (r.getWidth(), r.getHeight())).getSmallestIntegerContainer()))
+            return false; // (far away: no need to know which one is lit)
+        auto* k = knobFor (item.param);
+        if (! tabs && ! radio)
+            return k != nullptr && normalised (*k) >= 0.5f && g.clipRegionIntersects (glowOf (buttonIn (r, r.getHeight())));
+        const auto pages = tabs && (item.style & plugui::pageTabs) != 0;
+        if (! pages && k == nullptr)
+            return false;
+        const auto count = (int) plugui::optionLabels (item).size();
+        const auto lit = pages ? page : plugui::optionAt (item, normalised (*k));
+        return lit >= 0 && lit < count
+            && g.clipRegionIntersects (glowOf (tabs ? tabCell (item, lit, count).reduced (1.5f * f, 2.0f * f) : optionButton (item, lit, count, optionCell (item, lit, count).getHeight())));
+    }
+
     void paintLayout (juce::Graphics& g)
     {
         ++paintSerial; // (round 190zy-A: roomyCaption reads which items show once per paint)
@@ -2260,23 +2443,39 @@ public:
             // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
             const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
             const auto shown = caps (tr (text));
-            const auto h = fittedHeight (shown, captionFont, r.getWidth(), juce::jmax (7.0f, 7.0f * f));
+            const auto h = fittedHeight (shown, captionFont, (float) r.toNearestInt().getWidth(), juce::jmax (7.0f, 7.0f * f)); // (as it is drawn: whole pixels)
             g.setFont (h == captionFont.getHeight() ? captionFont : captionFont.withHeight (h));
             lynx::textcache::drawFittedText (g, shown, r.toNearestInt(), j, 1, 1.0f);
             if (h != captionFont.getHeight())
                 g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
 
+        // round 192b: some items draw with the font the item before them left (the radios' options). A partial repaint skips
+        // items, so their text changed its size beside a dragged knob: it uses the fonts the last whole paint had
+        const auto wholePaint = g.getClipBounds().contains (getLocalBounds());
+        if (wholePaint)
+        {
+            fontsBefore.assign (layout->items.size(), g.getCurrentFont());
+            fontsBeforeLayout = layout;
+            fontsBeforeFactor = f;
+        }
+        const auto fontsKnown = ! wholePaint && fontsBeforeLayout == layout && fontsBeforeFactor == f && fontsBefore.size() == layout->items.size();
         for (const auto& item : layout->items)
         {
             if (! conditionHolds (item))
                 continue;
             const auto r = layoutRect (item);
+            const auto place = (std::size_t) (&item - layout->items.data());
+            if (wholePaint)
+                fontsBefore[place] = g.getCurrentFont();
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
-            // up to ~26 units past an item's sides)
-            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()))
+            // up to ~26 units past an item's sides; round 192b: a lit button's light reaches further)
+            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()) && ! litGlowShows (g, item, r, f))
                 continue;
-            const auto dimmed = (item.style & plugui::dim) != 0;
+            if (fontsKnown)
+                g.setFont (fontsBefore[place]);
+            const auto quiet = idleNow (item); // round 192c
+            const auto dimmed = quiet || (item.style & plugui::dim) != 0;
             auto* k = knobFor (item.param);
             switch (item.type)
             {
@@ -2288,7 +2487,7 @@ public:
                         {
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == page, false, accent, radius::sm * f);
-                            g.setColour (o == page ? colour::onAccent : colour::textSecondary);
+                            g.setColour (o == page ? skin::litText (accent) : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
                             ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
@@ -2302,7 +2501,7 @@ public:
                         {
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == chosen, false, accent, radius::sm * f);
-                            g.setColour (o == chosen ? colour::onAccent : colour::textSecondary);
+                            g.setColour (o == chosen ? skin::litText (accent) : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
                             ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
@@ -2318,7 +2517,7 @@ public:
                         if (item.label != nullptr && (item.style & plugui::noCaption) == 0)
                             caption (item.label, box.removeFromTop (12.0f * f), dimmed, juce::Justification::centredLeft);
                         skin::valuePlate (g, box, radius::sm * f);
-                        g.setColour (colour::textPrimary);
+                        g.setColour (quiet ? colour::textDisabled : colour::textPrimary);
                         const auto text = choiceShown190zz (item, labels, chosen);
                         ui::drawFittingText (g, text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f), juce::Justification::centredLeft,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true), 7.0f); // (round 190zp-a)
@@ -2330,7 +2529,7 @@ public:
                     if (k != nullptr)
                     {
                         skin::valuePlate (g, r, radius::sm * f);
-                        g.setColour (colour::textPrimary);
+                        g.setColour (quiet ? colour::textDisabled : colour::textPrimary);
                         ui::drawFittingText (g, k->getTextFromValue (k->getValue()), r.reduced (3.0f * f, 0.0f),
                                              (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, r.getHeight() * 0.7f)), true), 7.0f); // (round 190zp-a)
@@ -2394,15 +2593,16 @@ public:
                         const auto optionFont = g.getCurrentFont(); // (round 190zj: a fitted option does not shrink the next ones)
                         for (int o = 0; o < (int) labels.size(); ++o)
                         {
-                            const auto cell = optionCell (item, o, (int) labels.size()).reduced (3.0f * f);
+                            const auto cell = optionButton (item, o, (int) labels.size(), optionFont.getHeight());
                             skin::button (g, cell, o == chosen, false, accent, radius::md * f);
-                            g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
+                            g.setColour (o == chosen ? skin::litText (accent) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
                             else // (round 190zj: shrinks to 7 px before any "…")
                             {
                                 const auto label = choiceShown190zz (item, labels, o);
-                                const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
+                                const auto room = juce::jmin (optionFont.getHeight(), juce::jmax (7.0f, cell.getHeight() * textShare)); // (round 192b: nor higher than the button)
+                                const auto h = fittedHeight (label, optionFont.withHeight (room), cell.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f)));
                                 if (h != optionFont.getHeight())
                                     g.setFont (optionFont.withHeight (h));
                                 lynx::textcache::drawFittedText (g, label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
@@ -2418,12 +2618,13 @@ public:
                         const auto on = normalised (*k) >= 0.5f;
                         if ((item.style & plugui::boxed) != 0)
                         {
-                            const auto box = r.reduced (3.0f * f);
-                            skin::button (g, box, on, false, accent, radius::md * f);
-                            g.setColour (on ? colour::onAccent : colour::textSecondary);
                             const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
+                            const auto box = buttonIn (r, keyFont.getHeight());
+                            skin::button (g, box, on, false, accent, radius::md * f);
+                            g.setColour (on ? skin::litText (accent) : colour::textSecondary);
                             const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
-                            const auto h = fittedHeight (keyText, keyFont, box.getWidth(), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                            const auto room = juce::jmin (keyFont.getHeight(), juce::jmax (7.0f, box.getHeight() * textShare)); // (round 192b: nor higher than the button)
+                            const auto h = fittedHeight (keyText, keyFont.withHeight (room), box.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f))); // (round 190zj: whole, 7 px floor)
                             if (h == keyFont.getHeight())
                             {
                                 g.setFont (keyFont);
@@ -2439,16 +2640,18 @@ public:
                         else
                         {
                             const auto dot = juce::Rectangle<float> (10.0f * f, 10.0f * f).withCentre ({ r.getX() + 6.0f * f, r.getCentreY() });
-                            if (on)
+                            if (on && ! quiet)
                             {
                                 g.setColour (accent.withAlpha (theme::alpha::fill));
                                 g.fillEllipse (dot.expanded (3.0f * f));
                             }
-                            g.setColour (on ? accent : juce::Colour (0xff0b0c0f));
+                            g.setColour (on ? accent.withMultipliedAlpha (quiet ? theme::colour::disabledAlpha : 1.0f) : juce::Colour (0xff0b0c0f));
                             g.fillEllipse (dot);
                             g.setColour (juce::Colours::white.withAlpha (on ? 0.4f : 0.08f));
                             g.drawEllipse (dot.reduced (0.5f), 1.0f);
-                            caption (item.label, roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft), false, juce::Justification::centredLeft);
+                            const auto box = roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft);
+                            const auto brief = briefCaption (item, box); // (round 192c: the language's short form here too)
+                            caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, box, quiet, juce::Justification::centredLeft);
                         }
                     }
                     break;
@@ -2556,6 +2759,9 @@ public:
                                 else
                                     wave.lineTo (pt);
                             }
+                            // (round 192b: inside the display; a sharp corner's point drew a faint line across the page)
+                            const juce::Graphics::ScopedSaveState clip (g);
+                            g.reduceClipRegion (r.toNearestInt());
                             g.setColour (accent.withAlpha (theme::alpha::tint));
                             g.strokePath (wave, juce::PathStrokeType (3.0f * f));
                             g.setColour (accent.brighter (0.3f));
@@ -2668,7 +2874,7 @@ public:
             const auto keyValue = drumaxxParam (def.pluginState, 44 * pad + 4);
             const auto key = std::isfinite (keyValue) ? (int) keyValue : -1;
             skin::button (g, r.reduced (2.0f * f), pad == drumPart, false, accent, radius::md * f);
-            g.setColour (pad == drumPart ? colour::onAccent : colour::textSecondary);
+            g.setColour (pad == drumPart ? skin::litText (accent) : colour::textSecondary);
             g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
             g.drawFittedText (juce::String (pad + 1) + "\n" + (key >= 0 && key < 128 ? keyName (key) : juce::String()), r.toNearestInt(),
                               juce::Justification::centred, 2, 1.0f);
@@ -2797,6 +3003,15 @@ public:
                     {
                         stepBy (*k, wheel.deltaY > 0.0f ? 1 : -1);
                         repaint();
+                        return;
+                    }
+        if (braid && layout != nullptr && wheel.deltaY != 0.0f) // round 192c: its switches and lists were knobs, which follow the wheel
+            for (const auto& item : layout->items)
+                if ((item.type == plugui::Item::toggle || item.type == plugui::Item::menu) && layoutRect (item).contains (e.position))
+                    if (auto* k = knobFor (item.param))
+                    {
+                        const auto range = k->getMaximum() - k->getMinimum();
+                        setDrawn (*k, juce::jlimit (0.0f, 1.0f, normalised (*k) + (float) ((wheel.deltaY > 0.0f ? 1.0 : -1.0) / range)));
                         return;
                     }
         juce::Component::mouseWheelMove (e, wheel);
@@ -2949,7 +3164,7 @@ public:
                                       if (safe == nullptr)
                                           return;
                                       if (auto* knob = safe->knobFor (name.toRawUTF8()))
-                                          setNormalised (*knob, value);
+                                          safe->setDrawn (*knob, value);
                                       safe->repaint();
                                   });
                 menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (layoutRect (item).toNearestInt())));
@@ -2980,7 +3195,7 @@ public:
                 stepperDragged = 0;
             }
             else if (item.type == plugui::Item::toggle)
-                setNormalised (*k, normalised (*k) >= 0.5f ? 0.0f : 1.0f);
+                setDrawn (*k, normalised (*k) >= 0.5f ? 0.0f : 1.0f);
             else if (item.type == plugui::Item::radio)
             {
                 const auto count = (int) plugui::optionLabels (item).size();
@@ -3118,6 +3333,10 @@ public:
                     return juce::String (item.display) == "tbseqmidicopy"
                                ? trKeys ("Copies the sequence as notes, with its gate lengths, slides and accents: {0} pastes them in the Piano roll", { ui::keytext::action ("pianoRoll.paste") })
                                : tr ("Saves the sequence as a MIDI file, with its gate lengths, slides and accents");
+        if (braid && layout != nullptr) // round 192c: the whole name of a switch or list (its caption is the short one)
+            for (const auto& item : layout->items)
+                if (item.param != nullptr && layoutRect (item).contains (getMouseXYRelative().toFloat()))
+                    return lynx::utf8text::toJuce (item.param);
         const auto full = description();
         if ((layout != nullptr || sawPage != nullptr) && ! engineFilesMissing) // round 190in (FW-6): the line left the page; the page says it
             return full;
@@ -3490,7 +3709,7 @@ private:
             {
                 const auto cell = transistorBassRowButton (r, i);
                 skin::button (g, cell, i == 1 && bank->edited, false, accent, radius::sm * f);
-                g.setColour (colour::textPrimary);
+                g.setColour (i == 1 && bank->edited ? skin::litText (accent) : colour::textPrimary);
                 g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
                 lynx::textcache::drawFittedText (g, (i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (FL: READ / WRITE)
             }
@@ -3835,6 +4054,12 @@ private:
     std::vector<float> seenParams;
     int programTicks = 0;
     std::vector<std::unique_ptr<juce::Slider>> knobs;
+    struct NameHash // (round 192c: a name looked up without a copy of it)
+    {
+        using is_transparent = void;
+        std::size_t operator() (std::string_view s) const noexcept { return std::hash<std::string_view> {} (s); }
+    };
+    mutable std::unordered_map<std::string, std::size_t, NameHash, std::equal_to<>> knobPlaces; // knobFor's: a name's place in knobs
     const plugui::Layout* layout = nullptr;
     plugui::Layout hostedLayout;
     std::string hostedName;
@@ -7930,7 +8155,9 @@ public:
     // after a preset is loaded (the channel's old name, the preset's): the window refreshes its page and title
     std::function<void (const juce::String&, const juce::String&)> onLoaded;
 
-    ChannelPresetBar (AudioEngine& e, int c) : engine (e), channel (c)
+    // `inPage` (round 192c, Helix's page): a second box inside the instrument's page. It shows and works the window's own
+    // bar, so both have one list, one place in it and one name; in a page without such a window it works by itself
+    ChannelPresetBar (AudioEngine& e, int c, bool inPage = false) : engine (e), channel (c), follower (inPage)
     {
         for (auto* b : { &prev, &next })
         {
@@ -7941,8 +8168,14 @@ public:
         prev.onClick = [this] { step (-1); };
         next.onClick = [this] { step (1); };
         ui::setHint (*this, tr ("Presets: [LMB] the list, the arrows load the previous / next one"));
-        list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
+        // (--demo and the pictures find them)
+        prev.setComponentID (follower ? "helixpreset.previous" : "channelpreset.previous");
+        next.setComponentID (follower ? "helixpreset.next" : "channelpreset.next");
+        if (! follower)
+            list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
     }
+    // the bar that has the list: this one, or for a box in a page the window's
+    ChannelPresetBar& lead();
 
     // Whether this channel's instrument has an FL preset folder (the bar is shown only then)
     static bool wanted (const AudioEngine& engine, int channel)
@@ -7954,6 +8187,7 @@ public:
         return ! natives::presetFolderOf (kind).empty() || banks::hasBank (kind);
     }
 
+    bool isTitleLook() const noexcept { return titleLook; }
     // Round 190in (design190ia FW-5): in a window's title bar the bar is FL's — the preset's name, dim, then ◀ ▶ at the
     // right, no box
     void setTitleLook (bool shouldBe)
@@ -8010,8 +8244,21 @@ public:
         g.setColour (current >= 0 ? theme::colour::textPrimary : theme::colour::textSecondary);
         // (round 190zx, text-fit gate: "Pr..." in the narrow box of a small channel window: as the title look, the 7 px
         // floor first and the "Presets" placeholder left out where even that does not fit)
+        auto inner = nameArea.reduced (6, 0).toFloat();
+        if (follower) // (the page's box: the arrow says that it opens a list)
+        {
+            auto& bar = lead();
+            (void) bar.list();
+            const auto arrow = inner.removeFromRight (12.0f);
+            juce::Path p;
+            p.addTriangle (arrow.getRight() - 8.0f, arrow.getCentreY() - 2.0f, arrow.getRight(), arrow.getCentreY() - 2.0f, arrow.getRight() - 4.0f, arrow.getCentreY() + 2.5f);
+            g.setColour (theme::colour::textSecondary);
+            g.fillPath (p);
+            g.setColour (theme::colour::textPrimary);
+            ui::drawFittingText (g, bar.current >= 0 ? bar.currentName : tr ("Presets"), inner, juce::Justification::centred, theme::font (12.5f), theme::px (7.0f));
+            return;
+        }
         const auto shown = current >= 0 ? currentName : tr ("Presets");
-        const auto inner = nameArea.reduced (6, 0).toFloat();
         if (current >= 0 || textcache::stringWidth (theme::font (theme::px (7.0f)), shown) <= inner.getWidth()) // (round 191i, 224258: px)
             ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), theme::px (7.0f));
     }
@@ -8090,6 +8337,12 @@ private:
 
     void step (int delta)
     {
+        if (auto& bar = lead(); &bar != this)
+        {
+            bar.step (delta);
+            repaint();
+            return;
+        }
         const auto& all = list();
         const auto count = (int) all.size();
         // FL's next index; a preset LYNX can't read (an unknown or damaged state) is passed over in the same
@@ -8149,6 +8402,8 @@ private:
 public:
     juce::PopupMenu buildMenu()
     {
+        if (auto& bar = lead(); &bar != this)
+            return bar.buildMenu();
         refreshUserPresets(); // (another channel's window may have saved or deleted one)
         const auto& all = list();
         juce::PopupMenu menu;
@@ -8280,6 +8535,8 @@ public:
 
     bool saveNamed (const juce::String& name)
     {
+        if (auto& bar = lead(); &bar != this)
+            return bar.saveNamed (name);
         const auto* d = def();
         if (d == nullptr)
             return false;
@@ -8294,10 +8551,19 @@ public:
         return true;
     }
 
-    juce::String shownName() const { return current >= 0 ? currentName : juce::String(); }
-    int presetCount() { return (int) list().size(); }
-    int userPresetCount() { return (int) list().size() - userFrom; }
-    bool loadAt (int index) { return load (index, false); }
+    juce::String shownName()
+    {
+        auto& bar = lead();
+        (void) bar.list();
+        return bar.current >= 0 ? bar.currentName : juce::String();
+    }
+    int presetCount() { return (int) lead().list().size(); }
+    int userPresetCount()
+    {
+        auto& bar = lead();
+        return (int) bar.list().size() - bar.userFrom;
+    }
+    bool loadAt (int index) { return lead().load (index, false); }
 
 private:
     // the user's presets as they are on disk now, the rest of the list kept; the current preset stays selected
@@ -8339,6 +8605,7 @@ private:
 
     AudioEngine& engine;
     int channel;
+    const bool follower;
     juce::TextButton prev { juce::String::fromUTF8 ("\xe2\x97\x80") }, next { juce::String::fromUTF8 ("\xe2\x96\xb6") };
     juce::Rectangle<int> nameArea, prevArea, nextArea;
     bool titleLook = false;
@@ -8732,6 +8999,8 @@ public:
                 });
             };
             addAndMakeVisible (*presetBar);
+            if (! pages.empty())
+                (void) helixcards::frameChanged (*pages.front()); // (round 192c: one preset box, this one)
         }
         showTab (0); // sizes itself to tab 0's own recorded size
     }
@@ -8773,7 +9042,8 @@ public:
 
     void presetLoaded (bool hasPage, const juce::String& oldName, const juce::String& newName)
     {
-        if (hasPage && ! pages.empty())
+        // (round 192c: Helix's page follows its channel by itself, and stays on the page the presets are compared on)
+        if (hasPage && ! pages.empty() && ! helixcards::presetLoaded (*pages.front()))
             if (auto fresh = makeChannelSettingsPanel (engine, channel))
             {
                 removeChildComponent (pages.front().get());
@@ -8823,10 +9093,13 @@ public:
         {
             presetBar->setTitleLook (true);
             titleBarOwner.addAndMakeVisible (*presetBar);
+            if (! pages.empty())
+                (void) helixcards::frameChanged (*pages.front()); // (round 192c: Helix's page has the box now)
         }
         resized();
     }
     juce::Component* presetComponent() const noexcept { return presetBar.get(); }
+    ChannelPresetBar* presets() const noexcept { return presetBar.get(); }
     int channelIndex() const noexcept { return channel; }
 
     // FL's ▸ wrapper menu of this channel (round 190in, details190if R8). `scaling` / `detached`: the window's items.
@@ -8935,6 +9208,15 @@ private:
 void ChannelFrame::showWrapperMenu (juce::Component& anchor)
 {
     buildWrapperMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchor));
+}
+
+ChannelPresetBar& ChannelPresetBar::lead()
+{
+    if (follower)
+        if (auto* frame = findParentComponentOfClass<ChannelFrame>())
+            if (auto* bar = frame->presets(); bar != nullptr && bar != this)
+                return *bar;
+    return *this;
 }
 
 juce::PopupMenu ChannelFrame::buildWrapperMenu()
@@ -9259,7 +9541,8 @@ class ScaledContent final : public juce::Component
 public:
     ScaledContent (std::unique_ptr<juce::Component> page, int storedScale)
         : inner (std::move (page)),
-          stored (storedScale)
+          stored (storedScale),
+          chosen (storedScale)
     {
         getProperties().set ("lynxScaledContent", true);
         addAndMakeVisible (*inner);
@@ -9272,9 +9555,12 @@ public:
 
     void setStoredScale (int newStored)
     {
-        stored = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
+        stored = chosen = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
         fitToPage();
     }
+    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
+    void keepScale() { chosen = stored; }
+    std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
 
     // round 190xw (FL's Captionize): while the window shows its caption alone, the page keeps its scale (the window's
     // tiny content area is no new size)
@@ -9286,7 +9572,12 @@ public:
             return;
         const auto size = pageSize();
         const auto factor = juce::jmax (0.05, juce::jmin ((double) getWidth() / size.x, (double) getHeight() / size.y));
-        inner->setTransform (juce::AffineTransform::scale ((float) factor));
+        {
+            // (round 192c: JUCE tells a new transform as new bounds of the page; that put the page, and the window with it, back
+            // to the old scale: a docked window made smaller to fit the workspace was cut at its right and bottom)
+            const juce::ScopedValueSetter<bool> busy (fitting, true);
+            inner->setTransform (juce::AffineTransform::scale ((float) factor));
+        }
         // (a pixel of rounding is not a new size: the window fitted to the page lands here too)
         if (const auto percent = editorscale::percentForWidth (getWidth(), size.x); std::abs (percent - editorscale::percentOf (stored)) > 1)
             stored = editorscale::storedFor (percent);
@@ -9294,23 +9585,32 @@ public:
 
     void childBoundsChanged (juce::Component* child) override
     {
-        if (child == inner.get() && ! fitting)
-            fitToPage();
+        if (child != inner.get() || fitting)
+            return;
+        stored = chosen;
+        fitToPage();
+        if (onPageChanged != nullptr)
+            onPageChanged();
     }
 
 private:
     void fitToPage()
     {
-        const juce::ScopedValueSetter<bool> busy (fitting, true);
         const auto factor = editorscale::factorOf (stored);
-        inner->setTopLeftPosition (0, 0);
-        inner->setTransform (juce::AffineTransform::scale ((float) factor));
         const auto size = pageSize();
-        setSize (juce::roundToInt (size.x * factor), juce::roundToInt (size.y * factor));
+        const juce::Point<int> wanted (juce::roundToInt (size.x * factor), juce::roundToInt (size.y * factor));
+        {
+            const juce::ScopedValueSetter<bool> busy (fitting, true);
+            inner->setTopLeftPosition (0, 0);
+            inner->setTransform (juce::AffineTransform::scale ((float) factor));
+            setSize (wanted.x, wanted.y);
+        }
+        if (getWidth() != wanted.x || getHeight() != wanted.y) // (the window did not get that size: the page takes the one it has)
+            resized();
     }
 
     std::unique_ptr<juce::Component> inner;
-    int stored = 0;
+    int stored = 0, chosen = 0; // (the scale in force; the user's, as the project has it)
     bool fitting = false;
 };
 
@@ -9558,9 +9858,17 @@ public:
         scaled = new ScaledContent (std::move (page), song.channels[(std::size_t) channel].editorScale);
         setContentOwned (scaled, true);
         aspect.pageSize = [this] { return scaled->pageSize(); };
-        aspect.onResizeEnd = [this] { remember (scaled->storedScale()); };
+        aspect.onResizeEnd = [this] {
+            scaled->keepScale();
+            remember (scaled->storedScale());
+        };
+        scaled->onPageChanged = [this] {
+            if (! captionized)
+                (void) fitDockedWindow (*this);
+        };
         setConstrainer (&aspect);
         setResizable (true, false);
+        getProperties().set ("lynxPageGivesSize", true); // (round 192c: its kept place gives the position alone, WindowPlaces.h)
 
         auto docked = shot;
         if (shot) // (as dockOrKeepAbove makes a docked window: LYNX's title bar, the close button alone)
@@ -9785,9 +10093,10 @@ public:
         }
         else
         {
+            // (the border first: a sizeable window's is 3 px wider on each side, and JUCE adds that to the size it finds)
+            setResizable (true, false);
             setBounds (now.getRight() - fullSize.x, now.getY(), fullSize.x, fullSize.y);
             setConstrainer (&aspect);
-            setResizable (true, false);
             scaled->setVisible (true);
             scaled->frozen = false;
             scaled->resized(); // (the page's scale for the size it has again)
@@ -10002,6 +10311,15 @@ void setChannelPanelBasePicture (bool on)
     ModelPanel::baseCache = on;
 }
 
+int runChannelPanelBaseChecks (juce::Component& c)
+{
+    auto* panel = dynamic_cast<ModelPanel*> (&c);
+    auto n = panel != nullptr && panel->runPendingBaseCheck() ? 1 : 0;
+    for (auto* child : c.getChildren())
+        n += runChannelPanelBaseChecks (*child);
+    return n;
+}
+
 int channelPanelsUsingBasePicture (juce::Component& c)
 {
     auto n = dynamic_cast<ModelPanel*> (&c) != nullptr && dynamic_cast<ModelPanel*> (&c)->usesBasePicture() ? 1 : 0;
@@ -10132,6 +10450,16 @@ std::optional<bool> pressChannelCaptionize (juce::Component& root)
         return window->isCaptionized();
     }
     return std::nullopt;
+}
+
+int channelWindowTabs (juce::Component& root)
+{
+    if (auto* frame = dynamic_cast<ChannelFrame*> (&root))
+        return frame->tabCount();
+    for (auto* child : root.getChildren())
+        if (const auto tabs = channelWindowTabs (*child); tabs > 0)
+            return tabs;
+    return 0;
 }
 
 bool showChannelWindowTab (juce::Component& root, int tab)
@@ -10415,6 +10743,21 @@ T* findChild (juce::Component& c)
     return nullptr;
 }
 } // namespace
+
+bool channelPresetBoxAbove (const juce::Component& inPage)
+{
+    const auto* frame = inPage.findParentComponentOfClass<ChannelFrame>();
+    const auto* bar = frame != nullptr ? frame->presets() : nullptr;
+    return bar != nullptr && ! bar->isTitleLook();
+}
+
+std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded)
+{
+    auto box = std::make_unique<ChannelPresetBar> (engine, channel, true);
+    if (onLoaded)
+        box->onLoaded = [done = std::move (onLoaded)] (const juce::String&, const juce::String&) { done(); };
+    return box;
+}
 
 std::optional<juce::PopupMenu> channelPresetMenu (juce::Component& root)
 {

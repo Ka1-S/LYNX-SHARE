@@ -13,6 +13,7 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <tuple>
 
 #include "core/AlsImport.h"
 #include "core/Braid.h"
@@ -892,7 +893,8 @@ public:
                 const auto channel = cards[(std::size_t) hit.card].index;
                 if (c->instrument != InstrumentKind::audioClip && c->instrument != InstrumentKind::controller)
                 {
-                    engine.editSong ([channel, gen = std::move (*c)] (Song& song) mutable { replaceGenerator (song, channel, std::move (gen)); });
+                    // (round 192a: cancelled while the plugin waited for its turn: the channel keeps its instrument)
+                    std::ignore = engine.editSongOrCancel ([channel, gen = std::move (*c)] (Song& song) mutable { replaceGenerator (song, channel, std::move (gen)); });
                     refresh();
                 }
                 return;
@@ -3736,8 +3738,7 @@ private:
         {
             t.indices = roll->midiToolNotes (t.selected);
             t.grid = roll->midiToolGrid();
-            t.from = roll->timeSelectionFrom(); // round 190fm: Generate writes into the time selection…
-            t.to = roll->timeSelectionTo();
+            std::tie (t.from, t.to) = roll->drawnTimeSelection(); // round 190fm: Generate writes into the time selection…
         }
         if (t.to <= t.from && c->length > 0) // …else the part of the pattern the clip plays (Live: the clip's loop)
         {

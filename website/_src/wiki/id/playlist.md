@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Playlist dengan clip di track](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Tombol hurufnya bekerja selama piano keyboard ketik (`Ctrl+T`) mati.
 - Tahan `Alt` saat menyeret untuk mengabaikan snap.
 - Clip audio memiliki pegangan fade dan gain clip yang bisa Anda seret ke atas atau bawah. Klik kanan pegangan fade untuk menunya, dengan `Buat crossfade`. Klik kanan pegangan gain untuk `Reset gain` dan `Normalisasi`.
 - `Shift+M` mengganti Stretch: mengubah ukuran clip audio lalu meregangkan audionya, bukan memotongnya.
+- Untuk menahan satu titik audio tetap di tempatnya saat meregangkan, klik kanan tombol STRETCH dan nyalakan `Regangkan dari posisi song (LYNX)`. Letakkan posisi song di dalam clip: sebuah pin menunjukkannya pada strip di bawah judul clip. Seret sebuah ketukan pada strip itu ke garis grid yang kamu mau, di sisi mana pun dari pin, atau putar roda mouse di atasnya.
+- Saat zoom cukup dekat hingga clip audio menampilkan sampelnya, garis di tengahnya meredup sehingga gelombangnya terbaca sendiri. `Playlist › Tampilan › Garis tengah di clip audio` juga punya garis FL Studio dan pilihan tanpa garis.
 - `Shift+Left` dan `Shift+Right` memindahkan clip terpilih satu langkah snap, `Shift+Up` dan `Shift+Down` satu track. `Alt+Left` dan `Alt+Right` memindahkannya satu piksel layar pada zoom saat ini, tanpa snap. Jika tidak ada clip yang dipilih, semua clip bergeser.
 - `Jadikan unik sebagai sample` di menu clip audio memberi clip itu file baru yang berisi apa yang ia putar, dengan pitch, stretch, dan reverse-nya sudah ada di dalam audio.
 - Clip audio yang memiliki warp marker menampilkannya sebagai bendera kecil di tepi atasnya. Seret bendera ke samping untuk memindahkan marker.

@@ -1,4 +1,5 @@
 #include "core/FruityFilters.h"
+#include "core/StateWords.h"
 
 // FL's small filters, exact engines (docs/analise/REA_rodada63.md). Clean-room: written from the behaviour, formulas
 // and data layouts described there; nothing of Image-Line's code or data is copied. Arithmetic follows the plugins
@@ -45,10 +46,10 @@ int rawFrom (float v, int lo, int hi) noexcept
 {
     return lo + (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * (hi - lo));
 }
-float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) (raw - lo) / (hi - lo), 0.0, 1.0); }
+float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) aboveLow (raw, lo) / (hi - lo), 0.0, 1.0); }
 
 // a control's value as the plugins' ProcessParam computes it: (raw − min) · (1/range) in double, clamped to 0…1
-float unit (int raw, int lo, double scale) noexcept { return (float) std::clamp ((double) (raw - lo) * scale, 0.0, 1.0); }
+float unit (int raw, int lo, double scale) noexcept { return (float) std::clamp ((double) aboveLow (raw, lo) * scale, 0.0, 1.0); }
 
 // flush-to-zero / denormals-are-zero while an engine runs (the plugins' MXCSR)
 class Ftz
@@ -210,8 +211,8 @@ const char* const freeTypes[7] = { "Low pass", "Band pass", "High pass", "Notch"
 // Delphi Power (10, e): exactly 1 for e = 0, otherwise exp(e·ln 10)
 double power10 (double e) noexcept { return e == 0.0 ? 1.0 : std::exp (e * std::log (10.0)); }
 
-// x87 round to nearest (even) of a double
-int roundEven (double v) noexcept { return (int) std::nearbyint (v); }
+// x87 round to nearest (even) of a double; a damaged state's type can be past int's ends (round 192d)
+int roundEven (double v) noexcept { return (int) std::clamp (std::nearbyint (v), -2147483648.0, 2147483647.0); }
 
 float freeFreqHz (float x) noexcept
 {

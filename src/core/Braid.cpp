@@ -1550,7 +1550,7 @@ void Engine::slideTo (float semitones, float samples) noexcept
         return;
     for (auto& v : impl->voices)
         if (v.active && v.held)
-            v.host.start ((semitones - (float) v.key) * 100.0f, std::max (samples, 1.0f));
+            v.host.start ((semitones - (float) v.key - v.notePitch) * 100.0f, std::max (samples, 1.0f), v.key); // (from the note's pitch, its cents too: issue #547)
 }
 void Engine::setPitchOffset (float semitones) noexcept { impl->pitchOffset = semitones; }
 void Engine::setPitchBend (float semitones, float range) noexcept

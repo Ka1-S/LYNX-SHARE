@@ -1,3 +1,4 @@
+#include "engine/SafeWrite.h"
 #include "ui/TouchKeyboard.h"
 #include "engine/SafeText.h"
 #include "core/NoteNames.h"
@@ -867,8 +868,8 @@ touchpads::Settings& touchState()
     if (! loaded)
     {
         loaded = true;
-        if (const auto file = touchFile(); file.existsAsFile())
-            touchFromVar (s, lynx::safejson::parse (file.loadFileAsString()), true);
+        if (const auto file = touchFile(); safewrite::existsLatest (file))
+            touchFromVar (s, lynx::safejson::parse (safewrite::loadTextLatest (file)), true);
     }
     return s;
 }
@@ -876,7 +877,7 @@ touchpads::Settings& touchState()
 void saveTouchState()
 {
     touchFile().getParentDirectory().createDirectory();
-    touchFile().replaceWithText (juce::JSON::toString (touchToVar (touchState(), true), true));
+    safewrite::saveSetting (touchFile(), juce::JSON::toString (touchToVar (touchState(), true), true));
 }
 
 // FL's TVectorDigiWheel (the rows / columns boxes): a number dragged up and down, one step per wheel notch

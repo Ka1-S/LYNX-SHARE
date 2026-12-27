@@ -65,14 +65,14 @@ struct HostSlide
     // Sampler, 3x Osc, DirectWave, SimSynth, Harmless, Harmor, MiniSynth and Sytrus, REA_rodada190pi §2): the host moves the
     // held notes of the slide note's colour only, each by the same interval — from the highest of them to the slide note's
     // key —, not every voice to the slide note's key. The rack sets this around Instrument::slideTo when that is not the
-    // plain case (one held key, of the slide's colour); start() then takes `cents` (the move from the voice's own note
-    // pitch) for a voice whose key is in `keys` and leaves the others as they are. The voice's key is read back from the
-    // engine's own `toCents` (the slide note's key minus it, in semitones). Audio thread only, set and cleared by the rack.
+    // plain case (one held key, of the slide's colour); start() then takes `cents` (the interval between the two notes, the
+    // channel's pitch not in it: a voice follows that by itself) for a voice whose key is in `keys` and leaves the others. The engine gives start() the voice's key
+    // (issue #547: it was read back from `toCents`, which a note's own fine pitch of 50 cents and more put on another key).
+    // Audio thread only, set and cleared by the rack.
     struct Shift
     {
         bool on = false;
         float cents = 0.0f;
-        int slideKey = 60;
         std::array<std::uint64_t, 2> keys {};
         bool moves (int key) const noexcept { return key >= 0 && key < 128 && ((keys[(std::size_t) (key >> 6)] >> (key & 63)) & 1u) != 0; }
     };
@@ -110,11 +110,12 @@ struct HostSlide
 
     // glide from where the voice is now to `toCents` (from its note's pitch) over `samples`
     // (`toCents` already holds the channel's pitch now: a pending live jump moves where the glide starts, not its end)
-    void start (float toCents, float samples) noexcept
+    // `key`: the key the voice's note plays (−1: no slide note, a porta)
+    void start (float toCents, float samples, int key = -1) noexcept
     {
-        if (const auto& shift = pendingShift(); shift.on) // (a chord, or other colours: round 190pi)
+        if (const auto& shift = pendingShift(); shift.on && key >= 0) // (a chord, or other colours: round 190pi)
         {
-            if (! shift.moves (shift.slideKey - (int) std::lround (toCents / 100.0f)))
+            if (! shift.moves (key))
                 return; // (a note of another colour: it keeps its pitch, and a glide in progress goes on)
             toCents = shift.cents + (std::isnan (liveRef) ? 0.0f : liveApplied);
         }
@@ -205,5 +206,8 @@ struct LiveChannelPitch
     float now() const noexcept { return knob + rest; }
     // a voice started with `knobUsed` (the engine's configured knob) + this block's fine tune and main pitch
     float ref (float knobUsed) const noexcept { return knobUsed + rest; }
+    // The knob a slide note goes to: an automated or linked knob stands somewhere else than the configured one, and the
+    // sounding voice has followed it (issue #547: the slide ended at the pitch the knob is saved with)
+    float knobNow (float configured) const noexcept { return std::isfinite (knob) ? knob : configured; }
 };
 } // namespace lynx

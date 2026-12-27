@@ -23,6 +23,10 @@
 // Round 190zn (issue #517): with the log on, every setupProcessing and setActive also writes "S<instance> setup|active
 // <0|1|off|rt> <thread>", the calling thread's id (Windows: GetCurrentThreadId, else pthread_self), so a host's test can
 // see on which thread the plugin was set up (VST3: the message thread's job).
+// Round 192a: "S<instance> made 0 <thread>" when it is made (a separate process has a message thread of its own to compare
+// with). LYNX_TEST_SYNTH_STATE_MS = n: getState takes n ms and then, when the synth is not active (any more), waits up to 5 s until it
+// is: a save that waits for a set-up in progress. With the log on it writes "W<instance> <ok|timeout> <ms waited>".
+// LYNX_TEST_SYNTH_ACTIVATE_MS = n: setActive (true) takes n ms once the synth has played (as LYNX_TEST_SLOW_ACTIVATE).
 #define INIT_CLASS_IID
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/base/ipluginbase.h"
@@ -41,6 +45,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 #ifdef _WIN32
 extern "C" __declspec (dllimport) unsigned long __stdcall GetCurrentThreadId();
 #else
@@ -135,6 +140,11 @@ public:
                 char name[1024];
                 std::snprintf (name, sizeof (name), "%s.%d", path, id); // one file per instance (threads)
                 log = std::fopen (name, "a");
+                if (log != nullptr)
+                {
+                    std::fprintf (log, "S%d made 0 %llu\n", id, callingThread());
+                    std::fflush (log);
+                }
             }
         return kResultOk;
     }
@@ -185,11 +195,28 @@ public:
         }
         if (! state)
             voiceCount = 0;
+        if (const char* wait = std::getenv ("LYNX_TEST_SYNTH_ACTIVATE_MS"); state && wait != nullptr && played)
+            std::this_thread::sleep_for (std::chrono::milliseconds (std::atoi (wait)));
+        activeNow = state != 0;
+        everActive = everActive || state != 0;
         return kResultOk;
     }
     tresult PLUGIN_API setState (IBStream*) override { return kResultOk; }
     tresult PLUGIN_API getState (IBStream* s) override
     {
+        // (not before the first setActive: a host reads the state of a new plugin once, for its controller)
+        if (const char* wait = std::getenv ("LYNX_TEST_SYNTH_STATE_MS"); wait != nullptr && std::atoi (wait) > 0 && everActive)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (std::atoi (wait)));
+            int waited = 0;
+            for (; ! activeNow && waited < 5000; waited += 10)
+                std::this_thread::sleep_for (std::chrono::milliseconds (10));
+            if (log != nullptr)
+            {
+                std::fprintf (log, "W%d %s %d\n", id, activeNow ? "ok" : "timeout", waited);
+                std::fflush (log);
+            }
+        }
         if (s != nullptr)
         {
             int32 written = 0;
@@ -231,6 +258,7 @@ public:
 
     tresult PLUGIN_API process (ProcessData& data) override
     {
+        played = true;
         const auto n = data.numSamples;
         if (log != nullptr)
         {
@@ -311,6 +339,7 @@ public:
     IPlugView* PLUGIN_API createView (FIDString) override { return nullptr; }
 
 private:
+    std::atomic<bool> activeNow { false }, everActive { false }, played { false }; // (round 192a)
     struct Voice
     {
         int key = 0;

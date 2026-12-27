@@ -314,6 +314,22 @@ bool PlaylistComponent::runStretchAction (const std::string& id)
         repaint();
         return true;
     }
+    if (id == "playlist.stretchFromPosition") // round 192e (#291)
+    {
+        const auto on = ! stretchgrip::fromSongPosition;
+        if (on) // (the pin sits on the stretch grip, which shows with STRETCH on: asked for, both come with it)
+        {
+            const auto patternLayout = layoutstyle::current() == layoutstyle::Style::pattern;
+            if (! stretchgrip::enabled (patternLayout))
+                workflowextras::setExtra (patternLayout ? "playlist.stretchGrip" : "playlist.stretchGripOther", true);
+            if (! EditorGlobals::get().stretchOnResize)
+                setStretchOnResize (true);
+        }
+        workflowextras::setExtra ("playlist.stretchFromPosition", on);
+        ui::postHint ({ tr ("Stretch from the song position (LYNX)"), on ? tr ("On") : tr ("Off"), false, false });
+        repaint();
+        return true;
+    }
     const auto longer = id == "playlist.stretchLonger" || id == "playlist.stretchLongerFine";
     const auto shorter = id == "playlist.stretchShorter" || id == "playlist.stretchShorterFine";
     if (! longer && ! shorter)
@@ -333,7 +349,10 @@ bool PlaylistComponent::runStretchAction (const std::string& id)
         {
             const auto before = s.playlist;
             const auto& c = before[(std::size_t) i];
-            if (const auto length = stretchgrip::lengthForSteps (c.length, (double) c.length, step, longer ? 1.0 : -1.0, c.stretch); length > 0)
+            if (const auto anchor = stretchAnchor (c); anchor >= 0.0) // (round 192e: the end moves a step, the pin stays)
+                pltracks::stretchAudioClipAround (s, before, i, anchor, stretchgrip::ratioForSteps (anchor, (double) (c.start + c.length), step, longer ? 1.0 : -1.0, c.stretch),
+                                                  EditorGlobals::get().createVariants);
+            else if (const auto length = stretchgrip::lengthForSteps (c.length, (double) c.length, step, longer ? 1.0 : -1.0, c.stretch); length > 0)
                 pltracks::stretchAudioClip (s, before, i, c.start, length, EditorGlobals::get().createVariants);
         }
     });
@@ -358,6 +377,46 @@ juce::Rectangle<float> PlaylistComponent::gripBand (int index) const
 {
     const auto r = clipBounds (index).toFloat();
     return { r.getX(), r.getY() + clipTitleHeight, r.getWidth(), juce::jmin ((float) stretchgrip::bandHeight, juce::jmax (0.0f, r.getHeight() - clipTitleHeight)) };
+}
+
+// Round 192e (#291, "playlist.stretchFromPosition"): the song tick a stretch of `c` holds, -1: its start. The position the
+// Playlist's playhead shows (none in Pattern mode, or at the song's very start)
+double PlaylistComponent::stretchAnchor (const Clip& c) const
+{
+    return stretchgrip::fromSongPosition && playheadTick >= 0.0 && stretchgrip::inside (c.start, c.length, playheadTick) ? playheadTick : -1.0;
+}
+
+// the grips the playhead crosses, where the pins are
+std::vector<juce::Rectangle<float>> PlaylistComponent::stretchPins() const
+{
+    std::vector<juce::Rectangle<float>> pins;
+    if (! stretchgrip::fromSongPosition || playheadTick < 0.0 || ! EditorGlobals::get().stretchOnResize)
+        return pins;
+    const auto& clips = engine.getSong().playlist;
+    for (int i = 0; i < (int) clips.size(); ++i)
+        if (stretchAnchor (clips[(std::size_t) i]) >= 0.0 && gripActive (i))
+            if (const auto band = gripBand (i); band.getHeight() >= 4.0f && band.getBottom() > (float) gridArea().getY() && band.getY() < (float) gridArea().getBottom())
+                pins.push_back (band);
+    return pins;
+}
+
+// drawn with the playhead (over the cached picture), inside its column
+void PlaylistComponent::paintStretchPins (juce::Graphics& g, float x) const
+{
+    const auto pins = stretchPins();
+    if (pins.empty())
+        return;
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (gridArea()))
+        return;
+    for (const auto& band : pins)
+    {
+        const auto head = juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ x + 0.25f, band.getCentreY() });
+        g.setColour (theme::colour::bg0);
+        g.fillEllipse (head.expanded (1.5f));
+        g.setColour (theme::colour::accent);
+        g.fillEllipse (head);
+    }
 }
 
 // faint stripes over the band (only while STRETCH is on: the paint gate's views have it off)
@@ -385,6 +444,7 @@ bool PlaylistComponent::gripMouseDown (const juce::MouseEvent& e, int hit)
     gripClip = hit;
     gripLength0 = c.length;
     gripStretch0 = c.stretch;
+    gripAnchor = stretchAnchor (c); // (held from here on, also while the song plays)
     gripOriginals = engine.getSong().playlist;
     postDragHint();
     return true;
@@ -398,6 +458,21 @@ void PlaylistComponent::gripMouseDrag (const juce::MouseEvent& e)
     auto target = stretchgrip::dragTarget (gripDownTick, gripDownTick, xToTick (e.x), e.mods.isShiftDown());
     if (! e.mods.isShiftDown() && ! e.mods.isAltDown())
         target = (double) snap (target + gridTicks() / 2.0, true);
+    if (gripAnchor >= 0.0) // round 192e
+    {
+        const auto ratio = stretchgrip::ratioAround (gripAnchor, gripDownTick, target, gripStretch0);
+        const auto span = stretchgrip::spanAround (c.start, c.length, gripAnchor, ratio);
+        const auto& now = engine.getSong().playlist[(std::size_t) gripClip];
+        if (ratio <= 0.0 || (span.start == now.start && span.length == now.length))
+            return;
+        engine.editSong ([this, ratio] (Song& s) {
+            s.playlist = gripOriginals;
+            pltracks::stretchAudioClipAround (s, gripOriginals, gripClip, gripAnchor, ratio, EditorGlobals::get().createVariants);
+        });
+        postDragHint();
+        repaint();
+        return;
+    }
     const auto length = stretchgrip::lengthFor (gripLength0, gripGrab, target - (double) c.start, gripStretch0);
     if (length <= 0 || length == engine.getSong().playlist[(std::size_t) gripClip].length)
         return;
@@ -427,6 +502,21 @@ bool PlaylistComponent::gripWheel (const juce::MouseEvent& e, const juce::MouseW
     const auto& c = engine.getSong().playlist[(std::size_t) hit];
     const auto grab = xToTick (e.x) - (double) c.start;
     const auto step = (double) gridTicks() * (e.mods.isAltDown() ? stretchgrip::fineFactor : 1.0);
+    if (const auto anchor = stretchAnchor (c); anchor >= 0.0) // round 192e
+    {
+        const auto ratio = stretchgrip::ratioForSteps (anchor, xToTick (e.x), step, wheel.deltaY > 0.0f ? 1.0 : -1.0, c.stretch);
+        if (ratio <= 0.0)
+            return true;
+        gripLength0 = c.length;
+        engine.editSong ([hit, anchor, ratio] (Song& s) {
+            const auto before = s.playlist;
+            pltracks::stretchAudioClipAround (s, before, hit, anchor, ratio, EditorGlobals::get().createVariants);
+        });
+        ui::postHint ({ gripText (engine.getSong().playlist[(std::size_t) hit]), {}, false, false }, 1500);
+        gripLength0 = 0;
+        repaint();
+        return true;
+    }
     const auto length = stretchgrip::lengthForSteps (c.length, grab, step, wheel.deltaY > 0.0f ? 1.0 : -1.0, c.stretch);
     if (length <= 0 || length == c.length)
         return true;

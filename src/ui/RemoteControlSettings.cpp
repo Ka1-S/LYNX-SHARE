@@ -102,7 +102,7 @@ void shutdown()
 osc::Settings oscSettings()
 {
     if (! oscSaved)
-        oscSaved = osc::settingsFromText (oscFile().loadFileAsString().toStdString());
+        oscSaved = osc::settingsFromText (safewrite::loadTextLatest (oscFile()).toStdString());
     return *oscSaved;
 }
 
@@ -133,7 +133,7 @@ void setOscSettings (const osc::Settings& s)
                             || (oscRunning == nullptr && s.enabled);
     const bool restartWeb = s.web != old.web || s.lan != old.lan || s.webPort != old.webPort || (webRunning == nullptr && s.web);
     oscSaved = s;
-    safewrite::replaceWithText (oscFile(), juce::String (osc::toText (s)));
+    safewrite::saveSetting (oscFile(), juce::String (osc::toText (s)));
     startOsc (s, restartOsc, restartWeb);
 }
 

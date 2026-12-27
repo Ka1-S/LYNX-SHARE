@@ -172,8 +172,8 @@ bool hasSpareState (juce::AudioPluginInstance& plugin)
 void storeSpareState (juce::AudioPluginInstance& plugin)
 {
     juce::MemoryBlock state;
-    if (! callPluginFromUi (plugin, "storing its spare state", [&] { plugin.getStateInformation (state); }) || pluginStateNotRead (plugin))
-        return; // (round 191p: not read in time: the spare state stays as it was, and the notice names the plugin)
+    if (readPluginStateFromUi (plugin, "storing its spare state", state) != PluginStateRead::ok)
+        return; // (rounds 191p, 192a: not read: the spare state stays as it was, and the notice names the plugin)
     sparestate::shared().store (&plugin, { (const std::uint8_t*) state.getData(), (const std::uint8_t*) state.getData() + state.getSize() });
     spareKeptFor()[&plugin] = plugin.getPluginDescription().createIdentifierString();
 }
@@ -181,7 +181,7 @@ void storeSpareState (juce::AudioPluginInstance& plugin)
 void flipSpareState (AudioEngine& engine, juce::AudioPluginInstance& plugin)
 {
     juce::MemoryBlock state;
-    if (! callPluginFromUi (plugin, "storing its spare state", [&] { plugin.getStateInformation (state); }) || pluginStateNotRead (plugin))
+    if (readPluginStateFromUi (plugin, "storing its spare state", state) != PluginStateRead::ok)
         return;
     if (const auto load = sparestate::shared().flip (&plugin, { (const std::uint8_t*) state.getData(),
                                                                 (const std::uint8_t*) state.getData() + state.getSize() }))
@@ -2730,6 +2730,10 @@ public:
         }
         const auto size = juce::Rectangle<int> (content->getWidth(), content->getHeight() + titleHeight);
         setBounds (workspace.placeForDockedFrame (size.getWidth(), size.getHeight()));
+        // (round 192e: laid out here in any case. An editor narrower than the strip was with the presets in it had the frame at
+        // its size already while they moved, so nothing placed them in the title: they stayed a line too low, as in
+        // 0.1.35.1's captures at 125 and 150 %)
+        resized();
 
         workspace.addDockedFrame (*this);
         if (! nativechild::attach (*this, workspace))
@@ -2966,6 +2970,17 @@ public:
                 fitDockedWindow (*this);
             }
         }
+    }
+
+    juce::Rectangle<int> presetsAtForCheck() const { return titlePresets != nullptr ? titlePresets->getBounds() : juce::Rectangle<int>(); }
+    // (round 192e, for the check) where the presets are when they are in the title strip, left of its buttons; else empty
+    juce::Rectangle<int> presetsInStripForCheck() const
+    {
+        if (titlePresets == nullptr || titlePresets->getParentComponent() != this)
+            return {};
+        const auto at = titlePresets->getBounds();
+        const auto end = popOutButton.isVisible() ? popOutButton.getX() : minimiseButton.getX();
+        return at.getY() >= 0 && at.getBottom() <= titleHeight && at.getRight() <= end && at.getX() >= headerToggle.getRight() ? at : juce::Rectangle<int>();
     }
 
     // round 191t (ui/WindowOwner.h): a resizable editor's frame shrinks to the desktop down to the frame's own limits
@@ -3968,10 +3983,10 @@ namespace
 class SlowEditorProbe final : public juce::AudioPluginInstance
 {
 public:
-    explicit SlowEditorProbe (int ms)
-        : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), makeMs (ms) {}
+    explicit SlowEditorProbe (int ms, int width = 560)
+        : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), makeMs (ms), editorWidth (width) {}
     int made = 0;
-    const int makeMs;
+    const int makeMs, editorWidth;
     const juce::String getName() const override { return "LYNX loading probe"; }
     void fillInPluginDescription (juce::PluginDescription& d) const override
     {
@@ -4003,7 +4018,7 @@ public:
 private:
     struct Editor final : juce::AudioProcessorEditor
     {
-        explicit Editor (SlowEditorProbe& p) : juce::AudioProcessorEditor (p) { setSize (560, 300); }
+        explicit Editor (SlowEditorProbe& p) : juce::AudioProcessorEditor (p) { setSize (p.editorWidth, 300); }
         void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
     };
 };
@@ -4181,6 +4196,24 @@ juce::String popOutCheck (juce::String& log, const juce::File& shots)
         check ("with the extra off the docked title has no pop-out button", plain != nullptr && (none == nullptr || ! none->isVisible()));
         if (plain != nullptr)
             save (*plain, plain->getLocalBounds().removeFromTop (24), "r1-plugin-title-docked-extra-off.png");
+        // round 192e: the presets are in the title strip of an editor of any width. One narrower than the strip under it needs
+        // while it still holds them (at 125 and 150 % most are) left them at their old place there, a line too low
+        for (const auto width : { 320, 380, 560, 700 })
+        {
+            discover::popOutButton = true;
+            auto other = std::make_shared<SlowEditorProbe> (0, width);
+            open (other, *other, title, context);
+            settle (80);
+            const auto it = windows().find (other.get());
+            auto* frame192e = it != windows().end() ? dynamic_cast<DockedPluginFrame*> (it->second.get()) : nullptr;
+            check ("an editor " + juce::String (width) + " px wide: the presets are in the title strip, left of its buttons",
+                   frame192e != nullptr && ! frame192e->presetsInStripForCheck().isEmpty(),
+                   frame192e != nullptr ? "frame " + juce::String (frame192e->getWidth()) + " wide, presets at " + frame192e->presetsAtForCheck().toString() : juce::String ("no docked frame"));
+            if (frame192e != nullptr)
+                save (*frame192e, frame192e->getLocalBounds().removeFromTop (80), "192e-plugin-title-" + juce::String (width) + ".png");
+            close (*other);
+            settle (40);
+        }
     }
     else
     {
@@ -4462,6 +4495,9 @@ juce::PopupMenu pluginProcessingMenu (AudioEngine& engine, const PluginRef& curr
             // this instance follows at once (a changed option re-creates it); others when their project opens
             engine.editSong ([find, on = ! always] (Song& song) { if (auto* ref = find (song)) ref->separateProcess = on; });
         });
+        // round 192a: it runs separately because it crashed or stopped responding here before (the LYNX extra): forgotten here
+        if (! always && pluginsRememberedAsCrashed().contains (name.trim(), true))
+            menu.addItem (tr ("Forget that {0} crashed (from its next load it runs inside LYNX SHARE)", { name }), [name] { forgetPluginCrash (name); });
     }
     // FL's "Allow threaded processing" (on by default): off keeps this plugin on the audio thread itself, for plugins
     // that misbehave when called from several threads. Nothing is re-created.

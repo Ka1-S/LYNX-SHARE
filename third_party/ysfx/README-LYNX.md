@@ -23,3 +23,5 @@ LYNX's changes (marked "LYNX" in the files):
   EEL2's preprocessor fills a static function table the first time one is made, with no lock; LYNX's JSFX scan thread and a JSFX
   load on another thread could do it at once and corrupt the table (an access violation in `functable_lowerbound` / `stricmp`,
   seen once in a Windows export, 2026-12-01). WDL itself is unmodified.
+- `sources/ysfx_api_reaper.cpp` (issue #568): `slider_show` takes a mask of sliders too (`slider_show(5, 1)`), as REAPER's does;
+  upstream passed over it.

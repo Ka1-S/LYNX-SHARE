@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clips en pistas](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Las letras funcionan mientras el piano del teclado de escritura (`Ctrl+T`) está
 - Mantén `Alt` al arrastrar para ignorar el ajuste.
 - Los clips de audio tienen tiradores de fundido y una ganancia de clip que se arrastra hacia arriba o abajo. Haz clic derecho en un tirador de fundido para ver su menú, con `Crear fundido cruzado`. Haz clic derecho en el tirador de ganancia para `Restablecer ganancia` y `Normalizar`.
 - `Shift+M` activa Stretch: cambiar el tamaño de un clip de audio entonces estira el audio en lugar de cortarlo.
+- Para mantener en su sitio un punto del audio mientras estiras, haz clic derecho en el botón STRETCH y activa `Estirar desde la posición de la canción (LYNX)`. Pon la posición de la canción dentro del clip: un alfiler la muestra en la franja bajo el título del clip. Arrastra un pulso de esa franja hasta la línea de la cuadrícula que quieras, a cualquier lado del alfiler, o gira la rueda sobre ella.
+- Con tanto zoom que un clip de audio muestra sus muestras, la línea que cruza su centro se atenúa para que la onda se lea sola. `Playlist › Ver › Línea central sobre los clips de audio` ofrece también la línea de FL Studio y ninguna línea.
 - `Shift+Left` y `Shift+Right` mueven los clips seleccionados un paso de ajuste, `Shift+Up` y `Shift+Down` una pista. `Alt+Left` y `Alt+Right` los mueven un píxel de pantalla con el zoom actual, sin ajuste. Sin ningún clip seleccionado, se mueven todos los clips.
 - `Hacer único como muestra` en el menú de un clip de audio da al clip un archivo nuevo con lo que sonaba, con su tono, estiramiento e inversión ya aplicados al audio.
 - Un clip de audio con marcadores de warp los muestra como pequeñas banderas en su borde superior. Arrastra una bandera hacia un lado para mover el marcador.

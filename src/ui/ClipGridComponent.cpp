@@ -4268,15 +4268,18 @@ private:
         const auto& tracks = engine.getSong().playlistTracks;
         const auto current = track < (int) tracks.size() ? utf8 (tracks[(std::size_t) track].name) : juce::String();
         auto* window = new juce::AlertWindow (tr ("Rename track"), {}, juce::MessageBoxIconType::NoIcon, this);
-        window->addTextEditor ("name", current.isNotEmpty() ? current : tr ("Track {0}", { juce::String (track + 1) }));
+        const auto suggested = current.isNotEmpty() ? current : tr ("Track {0}", { juce::String (track + 1) });
+        window->addTextEditor ("name", suggested);
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<ClipGridComponent> self (this);
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([self, window, track] (int result) {
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([self, window, track, suggested] (int result) {
             const std::unique_ptr<juce::AlertWindow> owned (window);
             if (result == 1 && self != nullptr)
             {
                 const auto name = owned->getTextEditorContents ("name").trim().toStdString();
+                if (name == suggested.trim().toStdString()) // (issue #557, round 192e: left as it is: an unnamed track stays unnamed)
+                    return;
                 self->engine.editSong (undonames::Action::trackName, [=] (Song& s) {
                     if ((int) s.playlistTracks.size() <= track)
                         s.playlistTracks.resize ((std::size_t) track + 1);

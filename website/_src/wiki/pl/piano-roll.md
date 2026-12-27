@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Kliknij klawisz na klawiaturze, żeby go usłyszeć. Im dalej w prawo na klawisz
 
 `Widok › Styl klawiatury` w menu Piano Roll wybiera między `Płaskie klawisze` a `Klawisze fortepianu (linie między białymi klawiszami)`, który rysuje tradycyjną klawiaturę.
 
-Kliknij linijkę, żeby ustawić pozycję. `Ctrl`+przeciągnięcie, przeciągnięcie prawym przyciskiem albo dwuklik z przeciągnięciem na linijce zaznacza nuty w zakresie czasu. `Ctrl`+kółko zmienia powiększenie, a `Shift`+kółko przewija.
+Kliknij linijkę, żeby ustawić pozycję. `Ctrl`+przeciągnięcie, przeciągnięcie prawym przyciskiem albo dwuklik z przeciągnięciem na linijce zaznacza nuty w zakresie czasu. `Shift`+przeciągnięcie przesuwa zakres, a przeciągnięcie prawym przyciskiem, gdy zakres już tam jest, przesuwa jego bliższą krawędź. `Ctrl`+kółko zmienia powiększenie, a `Shift`+kółko przewija.
 
 ## Pasek narzędzi
 
@@ -62,7 +62,7 @@ Kliknij linijkę, żeby ustawić pozycję. `Ctrl`+przeciągnięcie, przeciągni�
 | Przyciąganie | „Main” podąża za przyciąganiem na głównym pasku narzędzi albo wybierasz własne dla tego okna. |
 | Akord | Kliknięcie tworzy wybrany akord, z klikniętą nutą jako prymą. `Shift+N` wraca do pojedynczych nut. Ta sama lista to `Stempel akordu` w menu Piano Roll. |
 | Skala | Podświetla nuty skali. Osobny przycisk przyciąga nowe i przesunięte nuty oraz przychodzące MIDI do wybranej skali. Przesunięte nuty przesuwają się wtedy o stopnie skali, więc akord zostaje w skali, a `Shift+Up` i `Shift+Down` przesuwają o jeden stopień skali. |
-| Slide (`S`) | Nowe nuty są nutami slide. Brzmiąca nuta ślizga się do nich (glide 808). |
+| Slide (`S`) | Nowe nuty są nutami slide. Brzmiące nuty tego samego koloru ślizgają się do nich (glide 808). Hostowana wtyczka ma tylko jedno koło pitch, więc tam wysokość zmieniają wszystkie brzmiące nuty. |
 | Nuty-duchy (`Alt+V`) | Pokazuje nuty innych kanałów za twoimi. |
 | Kolor nut | Nowe nuty dostają ten kolor. Jest ich 16. |
 | Podążanie | Widok przewija się z kursorem odtwarzania, gdy pattern gra. |

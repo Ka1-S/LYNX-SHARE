@@ -1,4 +1,5 @@
 #include "core/FlVoiceSettings.h"
+#include "core/StateWords.h"
 #include "core/Dx10.h"
 #include "core/HostSlide.h"
 #include "core/Vfx.h"
@@ -48,7 +49,7 @@ struct Params
     float p (int i) const noexcept
     {
         const int lo = i == 21 ? -3 : 0, hi = i == 21 ? 3 : 65536;
-        return (float) (raw[(std::size_t) i] - lo) / (float) (hi - lo);
+        return (float) aboveLow (raw[(std::size_t) i], lo) / (float) (hi - lo);
     }
 };
 
@@ -594,12 +595,12 @@ public:
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents);
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents);
         for (int i = 0; i < engine.count; ++i)
         {
             auto& v = engine.voices[(std::size_t) engine.order[(std::size_t) i]];
             if (! v.released)
-                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples);
+                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples, v.key);
         }
     }
 

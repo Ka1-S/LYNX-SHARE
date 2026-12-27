@@ -1,4 +1,5 @@
 #include "core/EmphasisFx.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,7 +43,7 @@ std::optional<State> parse (const std::vector<std::uint8_t>& d)
     for (std::size_t k = 0; k < 13; ++k)
         s.raw[k] = i32At (d, 4 + 4 * k);
     if (s.version < 8) // the envelope order was stored 0-based
-        s.raw[2] += 1;
+        s.raw[2] = std::min (s.raw[2], rawMax[2]) + 1; // (round 192d: a damaged state's highest int plus 1)
     // the three option bytes after the UI fields; a state without them leaves the options off
     std::size_t o = 4 + 13 * 4 + 4 + (s.version >= 7 ? 4 : 0);
     s.raw[13] = s.raw[14] = s.raw[15] = 0;
@@ -63,7 +64,7 @@ void toParams (const State& s, float* params) noexcept
     for (int k = 0; k < numParams; ++k)
     {
         const auto lo = rawMin[(std::size_t) k], hi = rawMax[(std::size_t) k];
-        params[k] = (float) std::clamp ((double) (s.raw[(std::size_t) k] - lo) / (hi - lo), 0.0, 1.0);
+        params[k] = (float) std::clamp ((double) aboveLow (s.raw[(std::size_t) k], lo) / (hi - lo), 0.0, 1.0);
     }
 }
 

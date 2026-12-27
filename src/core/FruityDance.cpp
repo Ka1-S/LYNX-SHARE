@@ -298,7 +298,7 @@ std::optional<Settings> fromFl (const std::vector<std::uint8_t>& state, const st
     s.blend = std::clamp ((float) i32 (16) / 256.0f, 0.0f, 1.0f);
     // FL's speed: 0.5 × (1 + |v| × 3 / 96) (or divided by it): LYNX keeps the ratio to the default 0.5
     const auto v = i32 (20);
-    const auto d = 1.0f + (float) std::abs (v) * 3.0f / 96.0f;
+    const auto d = 1.0f + (float) std::abs ((std::int64_t) v) * 3.0f / 96.0f;
     s.speed = std::clamp (v < 0 ? 1.0f / d : d, 0.125f, 4.0f);
     s.x = std::clamp ((int) i32 (24), -10000, 10000);
     s.y = std::clamp ((int) i32 (28), -10000, 10000);

@@ -153,19 +153,21 @@ inline std::vector<const Clip*> tempoClips (const Song& song)
     return clips;
 }
 
+// (passTicks: Pattern mode's ticks of one pass; 0 = the pattern's own length. Round 192e, core/PatternRange.h: longer while the
+// Piano roll's time selection plays on past the pattern's end, where the last event's tempo holds)
 template <typename Clips>
-double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept;
+double tempoAtIn (const Song& song, const Clips& playlist, double tick, double passTicks = 0.0) noexcept;
 
 // The tempo (BPM) at `tick`: a song position in song mode (inside the song's length), the pattern position (counting
 // its loops from 0) in pattern mode.
-inline double tempoAt (const Song& song, double tick) noexcept
+inline double tempoAt (const Song& song, double tick, double passTicks = 0.0) noexcept
 {
-    return tempoAtIn (song, song.playlist.vec(), tick); // (round 190sp: the std::vector itself: its loop reads no CowVector)
+    return tempoAtIn (song, song.playlist.vec(), tick, passTicks); // (round 190sp: the std::vector itself: its loop reads no CowVector)
 }
 
 // tempoAt over `playlist` (the song's playlist, or a part of it in its order that holds every clip tempoClips gives)
 template <typename Clips>
-double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
+double tempoAtIn (const Song& song, const Clips& playlist, double tick, double passTicks) noexcept
 {
     const auto base = song.bpm;
     if (song.mode != PlayMode::song)
@@ -176,7 +178,7 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
         const auto* lane = tempoLane (pattern);
         if (lane == nullptr)
             return base;
-        const auto length = (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
+        const auto length = passTicks > 0.0 ? passTicks : (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
         const auto pass = std::floor (std::max (0.0, tick) / length);
         const auto* e = lastEvent (*lane, std::max (0.0, tick) - pass * length);
         if (e == nullptr && pass > 0.0)

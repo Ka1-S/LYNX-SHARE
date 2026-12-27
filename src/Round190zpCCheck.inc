@@ -226,7 +226,7 @@
             run (touchMenuForCheck (p, "preset"), "Check preset");
             check ("1c6fde loading the preset brings its layout back", touchActionForCheck (p, "rowDiv", 0) == 2 && touchActionForCheck (p, "padNote", 0, 0) == 60);
             platform::settingsFile ("Touch presets").getChildFile ("Check preset.json").deleteFile();
-            check ("1c6fde kept per user, not in the project", platform::settingsFile ("touch-controller.json").existsAsFile());
+            check ("1c6fde kept per user, not in the project", safewrite::flushPendingWrites (10000) && platform::settingsFile ("touch-controller.json").existsAsFile());
             touchActionForCheck (p, "edit", 0);
             touchActionForCheck (p, "reset");
             touchActionForCheck (p, "pads", 0);
@@ -278,7 +278,7 @@
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                    #elif JUCE_MAC
-                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                    lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                    #endif
                     juce::Thread::sleep (2);
                 }
@@ -431,7 +431,7 @@
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                    #elif JUCE_MAC
-                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                    lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                    #endif
                     juce::Thread::sleep (2);
                 }
@@ -946,7 +946,7 @@
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                    #elif JUCE_MAC
-                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                    lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                    #endif
                     juce::Thread::sleep (2);
                 }

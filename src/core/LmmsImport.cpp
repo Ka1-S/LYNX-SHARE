@@ -52,7 +52,11 @@ double numberOf (const std::string& s, double fallback) noexcept
     return end != s.c_str() && std::isfinite (v) ? v : fallback;
 }
 
-int iround (double v) noexcept { return (int) std::lround (v); }
+// A number of the file as a whole one (round 192d). A damaged file can hold any number, which int cannot; far past every value LMMS
+// writes it stays at 2^24, so that the sums made of it fit too. The same whole number as before for everything smaller.
+double bounded (double v) noexcept { return std::clamp (v, -16777216.0, 16777216.0); }
+int wholeOf (const std::string& s, double fallback) noexcept { return (int) bounded (numberOf (s, fallback)); }
+int iround (double v) noexcept { return std::isfinite (v) ? (int) std::lround (bounded (v)) : 0; }
 
 std::string joinFolder (const std::string& folder, const std::string& relative)
 {
@@ -203,7 +207,7 @@ struct Imp
             ++(report->*list)[what];
     }
 
-    std::int64_t ticks (double lmmsTicks) const noexcept { return (std::int64_t) std::llround (lmmsTicks * lmms::tickScale); }
+    std::int64_t ticks (double lmmsTicks) const noexcept { return (std::int64_t) std::llround (std::clamp (lmmsTicks, -1.0e12, 1.0e12) * lmms::tickScale); }
     std::int64_t barTicksLmms() const noexcept { return std::max<std::int64_t> (1, (std::int64_t) lmms::ticksPerQuarter * 4 * timeNum / std::max (1, timeDen)); }
 
     // A model's value: the attribute, or (an automated / controlled model) the child element of that name with its
@@ -227,6 +231,11 @@ struct Imp
             return numberOf (child.attr ("value"), fallback);
         }
         return fallback;
+    }
+
+    int wholeModel (const Element& parent, const char* name, double fallback, const Target* target = nullptr, const std::string& what = {})
+    {
+        return (int) bounded (model (parent, name, fallback, target, what));
     }
 
     // ids of the models nobody maps, everywhere under `e` (so their automation is named in the report)
@@ -341,25 +350,25 @@ struct Imp
                 if (c.name() == "instrumenttrack" || c.name() == "sampletrack")
                     for (const auto* a : { "fxch", "mixch" })
                         if (c.hasAttr (a) || c.child (a))
-                            used.insert (std::max (0, (int) model (c, a, 0.0)));
+                            used.insert (std::max (0, wholeModel (c, a, 0.0)));
                 scan (c);
             }
         };
         scan (songElement);
         std::map<int, Element> byNum;
         for (const auto& c : chans)
-            byNum[(int) numberOf (c.attr ("num"), 0.0)] = c;
+            byNum[wholeOf (c.attr ("num"), 0.0)] = c;
         for (bool grew = true; grew;)
         {
             grew = false;
             for (const auto from : std::vector<int> (used.begin(), used.end()))
                 if (const auto it = byNum.find (from); it != byNum.end())
                     for (const auto& s : it->second.children ("send"))
-                        grew = used.insert ((int) numberOf (s.attr ("channel"), 0.0)).second || grew;
+                        grew = used.insert (wholeOf (s.attr ("channel"), 0.0)).second || grew;
         }
         int highest = 0;
         for (const auto& c : chans)
-            if (const auto num = (int) numberOf (c.attr ("num"), 0.0); used.count (num))
+            if (const auto num = wholeOf (c.attr ("num"), 0.0); used.count (num))
                 highest = std::max (highest, num);
         if (highest + 1 > maxMixerTracks)
         {
@@ -373,7 +382,7 @@ struct Imp
         bool masterSeen = false;
         for (const auto& c : chans)
         {
-            const auto num = (int) numberOf (c.attr ("num"), 0.0);
+            const auto num = wholeOf (c.attr ("num"), 0.0);
             if (num < 0 || num > highest)
                 continue;
             auto& m = song.mixer[(std::size_t) num];
@@ -398,8 +407,8 @@ struct Imp
                 std::vector<std::pair<int, float>> sends;
                 for (const auto& s : c.children ("send"))
                 {
-                    Target st { { AutomationTargetKind::mixerSend, num, (int) numberOf (s.attr ("channel"), 0.0), 0 }, Law::fader, "Send" };
-                    sends.push_back ({ (int) numberOf (s.attr ("channel"), 0.0), (float) model (s, "amount", 1.0, &st) });
+                    Target st { { AutomationTargetKind::mixerSend, num, wholeOf (s.attr ("channel"), 0.0), 0 }, Law::fader, "Send" };
+                    sends.push_back ({ wholeOf (s.attr ("channel"), 0.0), (float) model (s, "amount", 1.0, &st) });
                 }
                 pendingSends.push_back ({ num, std::move (sends) });
             }
@@ -892,7 +901,7 @@ struct Imp
             s.lfo = s.lfo || std::abs (model (r, "lamt", 0.0)) > 1.0e-6;
         }
         s.filter = model (el, "fwet", 0.0) > 0.5;
-        s.ftype = (int) model (el, "ftype", 0.0);
+        s.ftype = wholeModel (el, "ftype", 0.0);
         s.fcut = model (el, "fcut", 14000.0);
         s.fres = model (el, "fres", 0.5);
         return s;
@@ -981,7 +990,7 @@ struct Imp
         {
             const auto s = std::to_string (k);
             vol[k] = std::max (0.0, model (o, ("vol" + s).c_str(), 33.0)) / 100.0;
-            const auto wave = std::clamp ((int) model (o, ("wavetype" + s).c_str(), 0.0), 0, 7);
+            const auto wave = std::clamp (wholeModel (o, ("wavetype" + s).c_str(), 0.0), 0, 7);
             approx = approx || wave == 4 || wave == 5;
             int shape = shapes[wave];
             if (wave == 7)
@@ -992,7 +1001,7 @@ struct Imp
                 else
                     shape = 3, approx = true;
             }
-            const auto coarse = (int) model (o, ("coarse" + s).c_str(), 0.0);
+            const auto coarse = wholeModel (o, ("coarse" + s).c_str(), 0.0);
             const auto fineL = model (o, ("finel" + s).c_str(), 0.0), fineR = model (o, ("finer" + s).c_str(), 0.0);
             const auto stereoPhase = model (o, ("stphdetun" + s).c_str(), 0.0);
             // FL's left oscillator plays coarse + fine, the right one adds the stereo detune; LMMS's right channel starts
@@ -1015,7 +1024,7 @@ struct Imp
         // LMMS's modulation: osc 1 with osc 2 (modalgo1), osc 2 with osc 3 (modalgo2): 0 PM, 1 AM, 2 mix, 3 sync, 4 FM.
         // Under PM, sync and FM the modulating oscillator is not heard (only its effect on the other), so its level is
         // left out; osc 1 · (osc 2 + osc 3) (AM at the top) keeps osc 1 alone
-        const auto algo1 = (int) model (o, "modalgo1", 2.0), algo2 = (int) model (o, "modalgo2", 2.0);
+        const auto algo1 = wholeModel (o, "modalgo1", 2.0), algo2 = wholeModel (o, "modalgo2", 2.0);
         if (algo1 != 2)
             vol[1] = vol[2] = 0.0;
         else if (algo2 != 2 && algo2 != 1)
@@ -1127,7 +1136,7 @@ struct Imp
             if (db > 24.0)
                 levelGain *= std::pow (10.0, (db - 24.0) / 20.0);
         }
-        const auto loop = (int) model (a, "looped", 0.0);
+        const auto loop = wholeModel (a, "looped", 0.0);
         if (loop > 0)
         {
             const auto lframe = std::clamp (model (a, "lframe", 0.0), 0.0, 1.0);
@@ -1241,7 +1250,7 @@ struct Imp
     {
         const auto path = resolveSample (p.attr ("src"), c.name + " (Sf2 Player)");
         const auto name = c.name;
-        const auto bank = (int) model (p, "bank", 0.0), patch = (int) model (p, "patch", 0.0);
+        const auto bank = wholeModel (p, "bank", 0.0), patch = wholeModel (p, "patch", 0.0);
         auto made = sf::makeChannel (path, std::max (0, bank), std::clamp (patch, 0, 127));
         made.name = name;
         made.volume = c.volume;
@@ -1308,7 +1317,7 @@ struct Imp
             }
             else
                 x.length = std::max<std::int64_t> (1, ticks (len));
-            const auto key = lmms::midiKey ((int) numberOf (n.attr ("key"), 57.0), ch.baseNote) + ch.keyShift;
+            const auto key = lmms::midiKey (wholeOf (n.attr ("key"), 57.0), ch.baseNote) + ch.keyShift;
             x.key = std::clamp (key, 0, 127);
             const auto vol = std::max (0.0, numberOf (n.attr ("vol"), 100.0));
             x.velocity = ch.flLaw ? lmms::flLawVelocity (vol) : (float) std::clamp (vol / 100.0, 0.0, 1.0);
@@ -1367,7 +1376,7 @@ struct Imp
             c.name = "Instrument " + std::to_string (song.channels.size() + 1);
         const auto index = (int) song.channels.size();
         const auto mixAttr = it.hasAttr ("mixch") || it.child ("mixch") ? "mixch" : "fxch";
-        auto mix = (int) model (it, mixAttr, 0.0);
+        auto mix = wholeModel (it, mixAttr, 0.0);
         if (mix < 0 || mix > insertCount)
         {
             note (&FlpImportReport::approximated, "Instrument track on a missing mixer channel (plays to the Master)");
@@ -1380,7 +1389,7 @@ struct Imp
         const auto trackGain = levelGain;
         c.pan = (float) std::clamp (model (it, "pan", 0.0, &panT) / 100.0, -1.0, 1.0);
         const auto pitch = model (it, "pitch", 0.0, &pitchT);
-        ch.baseNote = (int) model (it, "basenote", v13 && fileVersion >= 20 ? 69.0 : 57.0, nullptr, c.name + " base note");
+        ch.baseNote = wholeModel (it, "basenote", v13 && fileVersion >= 20 ? 69.0 : 57.0, nullptr, c.name + " base note");
         ch.keyShift = iround (pitch / 100.0);
         ch.cents = (float) (pitch - 100.0 * ch.keyShift);
         if (model (it, "usemasterpitch", 1.0) < 0.5 && std::abs (song.masterPitch) > 1.0e-3)
@@ -1400,7 +1409,7 @@ struct Imp
         for (const auto* clipTag : { "pattern", "midiclip" })
             for (const auto& clip : track.children (clipTag))
                 for (const auto& n : clip.children ("note"))
-                    keys.push_back ((int) numberOf (n.attr ("key"), 57.0) + ch.keyShift);
+                    keys.push_back (wholeOf (n.attr ("key"), 57.0) + ch.keyShift);
         c.instrument = InstrumentKind::sampler; // the placeholder: an empty Sampler
         if (insName == "tripleoscillator" && body)
         {
@@ -1448,21 +1457,21 @@ struct Imp
         if (const auto arp = it.child ("arpeggiator"); model (arp, "arp-enabled", 0.0) > 0.5)
         {
             static constexpr int directions[] = { 1, 2, 3, 3, 4 };
-            const auto dir = std::clamp ((int) model (arp, "arpdir", 0.0), 0, 4);
+            const auto dir = std::clamp (wholeModel (arp, "arpdir", 0.0), 0, 4);
             c.arp.direction = directions[dir];
-            const auto range = (int) model (arp, "arprange", 1.0);
+            const auto range = wholeModel (arp, "arprange", 1.0);
             c.arp.range = std::clamp (range, 1, 4);
             c.arp.stepBeats = (float) std::clamp (model (arp, "arptime", 200.0) / 1000.0 * song.bpm / 60.0, 1.0 / 192.0, 4.0);
             c.arp.gate = (float) std::clamp (model (arp, "arpgate", 100.0) / 100.0, 0.05, 128.0 / 48.0);
             note (&FlpImportReport::converted, "LMMS arpeggiator (the channel's arpeggiator)");
-            if (dir == 3 || range > 4 || (int) model (arp, "arp", 0.0) != 0 || (int) model (arp, "arpmode", 0.0) != 0
+            if (dir == 3 || range > 4 || wholeModel (arp, "arp", 0.0) != 0 || wholeModel (arp, "arpmode", 0.0) != 0
                 || model (arp, "syncmode", 0.0) > 0.5)
                 note (&FlpImportReport::approximated, "LMMS arpeggiator: down-and-up, a range past 4 octaves, a chord, free / sync mode or tempo-synced time");
         }
         if (const auto chord = it.child ("chordcreator"); model (chord, "chord-enabled", 0.0) > 0.5)
         {
-            if ((int) model (chord, "chord", 0.0) == 0)
-                ch.stackOctaves = std::clamp ((int) model (chord, "chordrange", 1.0), 1, 9);
+            if (wholeModel (chord, "chord", 0.0) == 0)
+                ch.stackOctaves = std::clamp (wholeModel (chord, "chordrange", 1.0), 1, 9);
             else
                 note (&FlpImportReport::notReproduced, "LMMS chord stacking with a chord (only its octave stacking is converted)");
         }
@@ -1573,7 +1582,7 @@ struct Imp
         bool detune = false;
         for (const auto& t : container.children ("track"))
         {
-            const auto type = (int) numberOf (t.attr ("type"), 0.0);
+            const auto type = wholeOf (t.attr ("type"), 0.0);
             if (type != 0)
             {
                 if (type == 5 || type == 6)
@@ -1594,7 +1603,7 @@ struct Imp
             for (std::size_t k = 0; k < clips.size() && k < count; ++k)
             {
                 const auto& clip = clips[k];
-                auto len = (std::int64_t) numberOf (clip.attr ("len"), 0.0);
+                auto len = (std::int64_t) std::clamp (numberOf (clip.attr ("len"), 0.0), -1.0e12, 1.0e12);
                 lengthLmms[k] = std::max (lengthLmms[k], len);
                 if (model (clip, "muted", 0.0) > 0.5)
                     continue;
@@ -1668,7 +1677,7 @@ struct Imp
         ++info.sampleTracks;
         const auto st = track.child ("sampletrack");
         const auto mixAttr = st && (st.hasAttr ("mixch") || st.child ("mixch")) ? "mixch" : "fxch";
-        auto mix = st ? (int) model (st, mixAttr, 0.0) : 0;
+        auto mix = st ? wholeModel (st, mixAttr, 0.0) : 0;
         if (mix < 0 || mix > insertCount)
             mix = 0;
         const auto name = track.attr ("name");
@@ -1803,7 +1812,7 @@ struct Imp
     void readAutomationClip (const Element& clip, int row)
     {
         const auto pos = std::max (0.0, numberOf (clip.attr ("pos"), 0.0));
-        const auto prog = (int) numberOf (clip.attr ("prog"), 0.0); // 0 discrete, 1 linear, 2 cubic Hermite
+        const auto prog = wholeOf (clip.attr ("prog"), 0.0); // 0 discrete, 1 linear, 2 cubic Hermite
         const auto muted = numberOf (clip.attr ("mute"), 0.0) > 0.5 || numberOf (clip.attr ("muted"), 0.0) > 0.5;
         struct Raw
         {
@@ -2356,7 +2365,7 @@ std::optional<Song> importLmms (const std::vector<std::uint8_t>& fileBytes, cons
     auto& song = imp.song;
     const auto version = root.attr ("version");
     imp.v13 = ! version.empty() && version.find ('.') == std::string::npos;
-    imp.fileVersion = imp.v13 ? (int) numberOf (version, 0.0) : 0;
+    imp.fileVersion = imp.v13 ? wholeOf (version, 0.0) : 0;
     imp.info.creatorVersion = root.attr ("creatorversion");
     imp.info.fileVersion = imp.fileVersion;
     song.channels.clear();
@@ -2375,7 +2384,7 @@ std::optional<Song> importLmms (const std::vector<std::uint8_t>& fileBytes, cons
     song.bpm = std::clamp (bpm, minTempo, maxTempo);
     if (bpm < minTempo || bpm > maxTempo)
         imp.note (&FlpImportReport::approximated, "Tempo outside LYNX's 10 … 522 BPM (clamped)");
-    imp.timeNum = std::clamp ((int) imp.model (head, "timesig_numerator", 4.0, nullptr, "Time signature"), 1, 32);
+    imp.timeNum = std::clamp (imp.wholeModel (head, "timesig_numerator", 4.0, nullptr, "Time signature"), 1, 32);
     imp.timeDen = (int) std::clamp (imp.model (head, "timesig_denominator", 4.0, nullptr, "Time signature"), 1.0, 64.0); // (190wx: no UB cast)
     if (meterUnit (imp.timeDen) != imp.timeDen)
         imp.note (&FlpImportReport::approximated, "Time signature denominator LYNX does not have (the nearest one)");
@@ -2414,7 +2423,7 @@ std::optional<Song> importLmms (const std::vector<std::uint8_t>& fileBytes, cons
         r.name = t.attr ("name");
         song.playlistTracks.push_back (r);
         rowOf[i] = (int) song.playlistTracks.size() - 1;
-        if ((int) numberOf (t.attr ("type"), 0.0) == 1)
+        if (wholeOf (t.attr ("type"), 0.0) == 1)
         {
             bbNames.push_back (t.attr ("name").empty() ? "Beat/Bassline " + std::to_string (bbNames.size()) : t.attr ("name"));
             if (! beatContainer)
@@ -2429,7 +2438,7 @@ std::optional<Song> importLmms (const std::vector<std::uint8_t>& fileBytes, cons
     for (std::size_t i = 0; i < tracks.size(); ++i)
     {
         const auto& t = tracks[i];
-        switch ((int) numberOf (t.attr ("type"), 0.0))
+        switch (wholeOf (t.attr ("type"), 0.0))
         {
             case 0: imp.readInstrumentTrack (t, rowOf[i]); break;
             case 1: imp.readBeatTrack (t, rowOf[i], bbIndex++); break;
@@ -2442,7 +2451,7 @@ std::optional<Song> importLmms (const std::vector<std::uint8_t>& fileBytes, cons
     imp.routeMixer();
     for (std::size_t i = 0; i < tracks.size(); ++i)
     {
-        const auto type = (int) numberOf (tracks[i].attr ("type"), 0.0);
+        const auto type = wholeOf (tracks[i].attr ("type"), 0.0);
         if (type == 5 || type == 6)
             imp.readAutomationTrack (tracks[i], rowOf[i]);
     }

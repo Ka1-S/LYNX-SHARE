@@ -1277,7 +1277,7 @@ public:
     {
         for (const auto ni : order)
             if (auto& nt = notes[(std::size_t) ni]; ! nt.released && ! nt.ghost && nt.count > 0)
-                nt.slide.start ((float) (to - (nt.finalPitch - (double) nt.slide.cents)), samples);
+                nt.slide.start ((float) (to - (nt.finalPitch - (double) nt.slide.cents)), samples, nt.key);
     }
 
     void render (float* left, float* right, int n, double channelVol, double channelPan) noexcept
@@ -2452,7 +2452,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
-        engine.slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) settings.pitchCents + (double) cents, samples);
+        engine.slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (settings.pitchCents) + (double) cents, samples);
     }
 
     // FL's slide notes (issue #236, round 190od; FL 2026's renders): the host moves Final.Vol (VEL → volume on) and

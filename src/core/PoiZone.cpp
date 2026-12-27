@@ -1828,7 +1828,7 @@ public:
         for (int i = 0; i < 128; ++i)
             if (slots[i].on && ! slots[i].released)
             {
-                slots[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples);
+                slots[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples, i);
                 sliding = true;
             }
     }
@@ -2052,7 +2052,7 @@ public:
         voicesKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
-            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void allNotesOff() noexcept override

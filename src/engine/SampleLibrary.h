@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <map>
 #include <functional>
 #include <memory>
@@ -7,6 +8,7 @@
 #include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 
 #include "core/CacheCheck.h"
 #include "core/Instruments.h"
@@ -133,6 +135,8 @@ public:
     // user is told why). Set once at start-up.
     using SoundFileDecoder = juce::File (*) (const juce::File& file);
     static void setSoundFileDecoder (SoundFileDecoder decoder) noexcept;
+    // tests (round 192b): how many files the message thread itself has opened and read
+    static inline std::atomic<int> messageThreadDecodesForTest { 0 };
     // round 190wx (L-1, L-9): the most frames `file` can hold for what `reader` reads (PCM: its bytes; compressed: far
     // more); createReader cuts a header's claimed length to it. Public for the checks.
     static juce::int64 framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader);

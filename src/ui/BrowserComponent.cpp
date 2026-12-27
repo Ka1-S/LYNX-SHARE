@@ -3422,7 +3422,8 @@ private:
             // FL's own arrangement: the folders of FL Studio's Plugin database (Effects / Generators), when FL is here
             const auto fl = findFlStudio();
             const auto base = fl.userData.getChildFile ("Presets").getChildFile ("Plugin database").getChildFile (instruments ? "Generators" : "Effects");
-            menu.addItem (tr ("Folders from FL Studio's Plugin database"), base.isDirectory(), false, [safe, update, instruments, base] {
+            // (round 192b: the folder itself is asked for on the click, not while the menu opens)
+            menu.addItem (tr ("Folders from FL Studio's Plugin database"), fl.userData != juce::File(), false, [safe, update, instruments, base] {
                 if (safe == nullptr) return;
                 std::vector<std::string> files;
                 for (const auto& entry : juce::RangedDirectoryIterator (base, true, "*.fst", juce::File::findFiles))
@@ -3636,15 +3637,24 @@ private:
             // folder (the Installed one for a plugin in no folder). FL's "Windows shell menu" is left out: LYNX has no
             // shell context menu of its own.
             {
-                const auto entry = n.pluginKey.empty() ? juce::File() : quickpick::pluginDatabaseEntry (n.pluginKey, (bool) n.generator);
-                const auto ok = entry.existsAsFile();
+                // (round 192b: the file is looked for when an item is chosen, off the message thread; every plugin listed
+                // here has one, under Installed at least)
+                const auto ok = ! n.pluginKey.empty();
+                const auto withEntry = [key = n.pluginKey, instruments = (bool) n.generator] (std::function<void (juce::File)> act) {
+                    return [key, instruments, act] {
+                        quickpick::findPluginDatabaseEntry (key, instruments, [act] (juce::File entry) {
+                            if (entry != juce::File())
+                                act (entry);
+                        });
+                    };
+                };
                 menu.addSectionHeader (tr ("System"));
-                menu.addItem (tr ("Open parent folder"), ok, false, [entry] { lynx::openWithSystem (entry.getParentDirectory()); });
-                menu.addItem (tr ("Locate file"), ok, false, [entry] { entry.revealToUser(); });
-                menu.addItem (tr ("Delete file..."), ok, false, [safe, entry] {
+                menu.addItem (tr ("Open parent folder"), ok, false, withEntry ([] (juce::File entry) { lynx::openWithSystem (entry.getParentDirectory()); }));
+                menu.addItem (tr ("Locate file"), ok, false, withEntry ([] (juce::File entry) { entry.revealToUser(); }));
+                menu.addItem (tr ("Delete file..."), ok, false, withEntry ([safe] (juce::File entry) {
                     if (safe != nullptr)
                         safe->deleteDatabaseEntry (entry);
-                });
+                }));
             }
             present (menu);
             return;
@@ -3697,7 +3707,7 @@ private:
         {
             menu.addSectionHeader (n.label);
             expandItems();
-            juce::File databaseDir; // (a Plugin database folder: its place on disk)
+            std::function<juce::File (const std::string&)> databaseDir; // (a Plugin database folder: its place on disk)
             if (n.kind == Kind::plugins && n.folderKind >= 0) // round 166f (issue #16): the user's folders
                 addFolderItems (menu, n);
             if (n.kind == Kind::plugins)
@@ -3705,12 +3715,14 @@ private:
                 // round 190ba (issue #104): the Plugin database is a folder the user can arrange in the file manager, as
                 // FL's (its Browser opens the folder from this menu too). The database itself, Effects / Generators, one
                 // of the user's folders; LYNX's own groups (LYNX SHARE, FL engines, Installed) open the Installed entries
-                juce::File dir = quickpick::pluginDatabaseFolder();
-                if (n.folderKind >= 0)
-                    dir = quickpick::pluginDatabaseFolder (n.folderKind == 1, n.userFolder);
-                else if (n.isGroup && n.parent != nullptr && n.parent->kind == Kind::plugins && n.parent->folderKind >= 0)
-                    dir = juce::File (lynx::utf8text::toJuce (plugindb::groupFolder (dir.getFullPathName().toStdString(), n.parent->folderKind == 1, n.group)));
-                databaseDir = dir;
+                const auto isGroup = n.isGroup && n.parent != nullptr && n.parent->kind == Kind::plugins && n.parent->folderKind >= 0;
+                databaseDir = [kind = n.folderKind, userFolder = n.userFolder, isGroup, group = n.group,
+                               groupKind = isGroup ? n.parent->folderKind : 0] (const std::string& root) {
+                    const auto dir = kind >= 0 ? plugindb::folderOnDisk (root, kind == 1, userFolder)
+                                     : isGroup ? plugindb::groupFolder (root, groupKind == 1, group)
+                                               : root;
+                    return juce::File (lynx::utf8text::toJuce (dir));
+                };
             }
             if ((n.kind == Kind::project || n.kind == Kind::plugins) && n.parent == nullptr && browser.shownTab() == allTab) // round 163
             {
@@ -3722,7 +3734,9 @@ private:
                 // FL's "System" group at the end of a folder's menu (round 190bf, fl190be q1-folder-menu.png): "Open"
                 // (FL's "Windows shell menu" is left out: LYNX has no shell context menu of its own)
                 menu.addSectionHeader (tr ("System"));
-                menu.addItem (tr ("Open"), databaseDir.isDirectory(), false, [dir = databaseDir] { lynx::openWithSystem (dir); });
+                menu.addItem (tr ("Open"), [find = databaseDir] { // (round 192b: looked for off the message thread)
+                    quickpick::findInPluginDatabase (find, [] (juce::File dir) { lynx::openWithSystem (dir); });
+                });
             }
             present (menu);
             return;
@@ -4865,14 +4879,14 @@ std::vector<BrowserComponent*>& BrowserComponent::liveBrowsers()
 
 void BrowserComponent::loadCollections()
 {
-    if (const auto file = collectionsFile(); file.existsAsFile())
+    if (const auto file = collectionsFile(); safewrite::existsLatest (file))
     {
-        collectionStore() = collections::Store::fromText (file.loadFileAsString().toStdString());
+        collectionStore() = collections::Store::fromText (safewrite::loadTextLatest (file).toStdString());
         return;
     }
     // before round 190ce: one starred path per line
     std::vector<std::string> paths;
-    for (const auto& line : juce::StringArray::fromLines (starredFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (starredFile())))
         if (line.trim().isNotEmpty() && juce::File::isAbsolutePath (line.trim()))
             paths.push_back (line.trim().toStdString());
     collectionStore() = collections::Store::fromStarred (paths);
@@ -4882,11 +4896,11 @@ void BrowserComponent::saveCollections()
 {
     const auto& store = collectionStore();
     collectionsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (collectionsFile(), lynx::utf8text::toJuce (store.toText()));
+    safewrite::saveSetting (collectionsFile(), lynx::utf8text::toJuce (store.toText()));
     juce::String starredText; // (an older LYNX SHARE reads this one)
     for (const auto& path : store.starredPaths())
         starredText << lynx::utf8text::toJuce (path) << "\n";
-    safewrite::replaceWithText (starredFile(), starredText);
+    safewrite::saveSetting (starredFile(), starredText);
 }
 
 juce::String BrowserComponent::collectionName (int collection)
@@ -6118,7 +6132,7 @@ void BrowserComponent::rebuildRoots()
     add (tr ("Desktop"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory), RootKind::desktop);
     add (tr ("Downloads"), juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"), RootKind::downloads);
 
-    for (const auto& line : juce::StringArray::fromLines (userFoldersFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile())))
         if (line.trim().isNotEmpty())
             add (juce::File (line.trim()).getFileName(), juce::File (line.trim()), RootKind::user);
 
@@ -6622,10 +6636,10 @@ void BrowserComponent::addUserFolder()
         if (! folder.isDirectory())
             return;
 
-        auto lines = juce::StringArray::fromLines (userFoldersFile().loadFileAsString());
+        auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile()));
         lines.removeEmptyStrings();
         lines.addIfNotAlreadyThere (folder.getFullPathName());
-        safewrite::replaceWithText (userFoldersFile(), lines.joinIntoString ("\n"));
+        safewrite::saveSetting (userFoldersFile(), lines.joinIntoString ("\n"));
         setTab (allTab);
         rebuildRoots();
     });
@@ -6641,7 +6655,7 @@ int BrowserComponent::addUserFolders (const juce::StringArray& paths)
     if (dropped.empty())
         return 0;
     std::vector<std::string> list;
-    for (const auto& line : juce::StringArray::fromLines (userFoldersFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile())))
         list.push_back (line.toStdString());
     const auto added = userfolders::add (list, dropped, ! juce::File::areFileNamesCaseSensitive());
     if (added.empty())
@@ -6654,7 +6668,7 @@ int BrowserComponent::addUserFolders (const juce::StringArray& paths)
     for (const auto& l : list)
         lines.add (lynx::utf8text::toJuce (l));
     userFoldersFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (userFoldersFile(), lines.joinIntoString ("\n"));
+    safewrite::saveSetting (userFoldersFile(), lines.joinIntoString ("\n"));
     setTab (allTab);
     rebuildRoots();
     for (auto* other : liveBrowsers()) // (the other Browsers list the same folders)
@@ -6708,12 +6722,12 @@ void BrowserComponent::paintOverChildren (juce::Graphics& g)
 
 void BrowserComponent::removeUserFolder (const juce::File& folder)
 {
-    auto lines = juce::StringArray::fromLines (userFoldersFile().loadFileAsString());
+    auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile()));
     lines.removeEmptyStrings();
     for (int i = lines.size(); --i >= 0;)
         if (juce::File (lines[i].trim()) == folder)
             lines.remove (i);
-    safewrite::replaceWithText (userFoldersFile(), lines.joinIntoString ("\n"));
+    safewrite::saveSetting (userFoldersFile(), lines.joinIntoString ("\n"));
     if (view.hidden.erase (folder.getFullPathName().toStdString()) > 0) // (a hidden mark of a folder no longer listed)
         saveView();
     rebuildRoots();
@@ -7615,6 +7629,20 @@ void BrowserComponent::runSearch (bool quiet)
         return;
     }
 
+    // round 192b (Discord 12-23): Live's Instruments / Audio Effects / MIDI Effects / Plug-Ins / Modulators list plugins, not
+    // files: the search looks through that list. No folder belongs to them, so every search there said "No Results"
+    if (liveLayout && liveSelection.category != browserplaces::Category::all && browserplaces::wantsPlugins (liveSelection.category) >= 0)
+    {
+        const auto parsed = search::parse (query.toStdString());
+        auto found = FileTree::livePluginNodes (*this, liveSelection.category);
+        std::erase_if (found, [&parsed] (const auto& n) { return ! search::matches (parsed, (n->label + " " + n->original + " " + n->detail).toStdString()); });
+        const auto none = found.empty();
+        results->setNodes (std::move (found), none ? nothingFoundText (query) : juce::String());
+        searchPartial = false;
+        indexStatusChanged();
+        return;
+    }
+
     const auto scope = searchRoots();
     if (scope.isEmpty())
     {
@@ -8179,7 +8207,9 @@ void BrowserComponent::newSampleChannel (const juce::File& file)
 {
     const auto path = file.getFullPathName().toStdString();
     const auto name = file.getFileNameWithoutExtension().toStdString();
-    engine.editSong ([&] (Song& s) {
+    // (round 192b: a long file on a slow disk held the window for as long as its read took: the channel is there at once and
+    // sounds when its file is read)
+    const auto later = engine.editSongReadingSampleLater (file.getFullPathName(), [&] (Song& s) {
         ChannelDef c;
         c.name = name;
         c.instrument = InstrumentKind::sampler;
@@ -8188,6 +8218,8 @@ void BrowserComponent::newSampleChannel (const juce::File& file)
         s.channels.push_back (c);
     });
     engine.setSelectedChannel ((int) engine.getSong().channels.size() - 1);
+    if (later)
+        ui::postHint ({ tr ("Loading {0}...", { file.getFileName() }), {} }, 2000);
 }
 
 void BrowserComponent::openFile (const juce::File& file)
@@ -8350,14 +8382,14 @@ void BrowserComponent::loadTags()
     static bool loaded = false; // (once per process: every Browser shares the store)
     if (std::exchange (loaded, true))
         return;
-    if (const auto file = tagsFile(); file.existsAsFile())
-        tagStore() = browsertags::Store::fromText (file.loadFileAsString().toStdString());
+    if (const auto file = tagsFile(); safewrite::existsLatest (file))
+        tagStore() = browsertags::Store::fromText (safewrite::loadTextLatest (file).toStdString());
 }
 
 void BrowserComponent::saveTags()
 {
     tagsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (tagsFile(), lynx::utf8text::toJuce (tagStore().toText()));
+    safewrite::saveSetting (tagsFile(), lynx::utf8text::toJuce (tagStore().toText()));
 }
 
 void BrowserComponent::tagsChanged()
@@ -8816,7 +8848,7 @@ void BrowserComponent::loadPrefs()
 {
     if (! readPrefs)
         return;
-    for (const auto& line : juce::StringArray::fromLines (prefsFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (prefsFile())))
     {
         const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim();
         const auto value = line.fromFirstOccurrenceOf ("=", false, false).trim();
@@ -8873,7 +8905,7 @@ void BrowserComponent::savePrefs() const
     for (const auto& t : picked)
         text << "tag=" << lynx::utf8text::toJuce (t) << "\n";
     prefsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (prefsFile(), text);
+    safewrite::saveSetting (prefsFile(), text);
 }
 void BrowserComponent::refreshKeyTexts()
 {

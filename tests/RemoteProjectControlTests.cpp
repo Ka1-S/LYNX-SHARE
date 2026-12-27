@@ -925,6 +925,19 @@ void discoveryCleanup()
     remote_files::removeDiscoveryIfOwned (file, "owned");
     check (! file.exists(), "Cleanup rejected a discovery record at the byte limit");
 }
+
+// JUCE fix 690 (round 192d): a number that int or int64 cannot hold reads the same on every machine, and never undefined
+void numbersPastInt192d()
+{
+    constexpr auto low = std::numeric_limits<int>::min();
+    constexpr auto low64 = std::numeric_limits<juce::int64>::min();
+    for (const double v : { 6e240, -6e240, 1e10, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), 2147483648.0 })
+        check ((int) juce::var (v) == low, "a double past int reads as its smallest number");
+    for (const double v : { 6e240, -6e240, 9223372036854775808.0 })
+        check ((juce::int64) juce::var (v) == low64, "a double past int64 reads as its smallest number");
+    check ((int) juce::var (2147483647.9) == 2147483647 && (int) juce::var (-2147483648.0) == low && (int) juce::var (-3.9) == -3
+           && (int) juce::var (0.9999) == 0 && (juce::int64) juce::var (1e15) == 1000000000000000ll, "a double that fits is cut as before");
+}
 }
 int main()
 {
@@ -948,6 +961,7 @@ int main()
         run ("currentFieldsAllowlist", currentFieldsAllowlist);
         run ("knownNativeStatePolicy", knownNativeStatePolicy);
         run ("discoveryCleanup", discoveryCleanup);
+        run ("numbersPastInt192d", numbersPastInt192d);
         run ("audioClipNoteLaw190lq", audioClipNoteLaw190lq);
         std::puts ("Remote JSON Patch, exact project documents, atomic staging and discovery cleanup tests passed");
         return 0;

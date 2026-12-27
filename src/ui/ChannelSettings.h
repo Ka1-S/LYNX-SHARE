@@ -44,6 +44,12 @@ juce::String samplerPageQuery (juce::Component& root, const juce::String& what);
 std::optional<juce::PopupMenu> channelPresetMenu (juce::Component& root);
 bool channelPresetSave (juce::Component& root, const juce::String& name);
 juce::String channelPresetName (juce::Component& root);
+// Round 192c: the same box for an instrument's own page (Helix): the list, the preset and the clicks are the window's bar's
+// (in a page without such a window it works by itself; then it calls `onLoaded` after a preset was loaded)
+std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded = {});
+// the window around the page `inPage` has that box itself, with the name in it, in the strip above the page (a window of its
+// own; a docked one has the name and small arrows in its title bar)
+bool channelPresetBoxAbove (const juce::Component& inPage);
 void closeChannelSettings();
 // FL's View › Align all channel editors (Shift+F12): every open channel editor moves to the focused one's place (else the
 // selected channel's), and channel editors opened later come up there too (round 169k).
@@ -100,6 +106,7 @@ std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& 
 // Round 190in (shots): the channel window as it shows docked (LYNX's title bar with FL's ▸, the two-tone title and the
 // presets), off the desktop, on tab `tab` (< 0 = Misc); and FL's ▸ wrapper menu of the channel window inside `root`.
 std::unique_ptr<juce::Component> makeChannelWindowForShot (AudioEngine& engine, int channel, int tab);
+int channelWindowTabs (juce::Component& root); // (tests: how many tabs the channel window `root` has; 0: no channel window)
 // Round 190zv-C1 (selftest pocketui190yz "supersaw"): FL Studio Mobile's SuperSaw page on its own 59 values (LYNX's order),
 // whether `root` holds one (a Pocket SuperSaw channel window does), the parameters it holds, the controls tab `tab` shows in
 // `state` (bit 0 = SuperSync on, bit 1 = the LFO in Tmp Sync), the text it shows for a parameter, a value set (made pages)
@@ -143,5 +150,6 @@ std::unique_ptr<juce::Component> makeNodeChannelFrame (AudioEngine& engine, std:
 // round 190zy-A: the designed plugin pages' static base picture (background, canvas, sections) on / off (off: drawn as
 // before; the editor shots' base check), and how many pages inside `c` drew from it in their last paint
 void setChannelPanelBasePicture (bool on);
+int runChannelPanelBaseChecks (juce::Component& c); // (round 192b, checks: the deferred check of each page's base picture, now)
 int channelPanelsUsingBasePicture (juce::Component& c);
 } // namespace lynx

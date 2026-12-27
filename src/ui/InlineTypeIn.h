@@ -200,13 +200,23 @@ inline InlineTypeIn* openInlineTypeIn (const juce::String& text, const juce::Str
         host = juce::TopLevelWindow::getTopLevelWindow (0);
     if (host == nullptr)
         return nullptr;
+    // (round 192b) who had the keyboard: it goes back there after Return and Esc. In a docked panel (Windows: a native window
+    // of its own) it went to the panel's first button instead, in the Mixer "add a track": one more Return pressed that
+    juce::Component::SafePointer<juce::Component> before (juce::Component::getCurrentlyFocusedComponent());
+    if (dynamic_cast<juce::TextInputTarget*> (before.getComponent()) != nullptr)
+        before = nullptr;
     holder.box = std::make_unique<InlineTypeIn> (text, caption);
     auto* box = holder.box.get();
-    box->onDone = [box, accept = std::move (accept)] (bool ok, const juce::String& typed) {
-        juce::MessageManager::callAsync ([box, ok, typed, accept] {
+    box->onDone = [box, before, accept = std::move (accept)] (bool ok, const juce::String& typed) {
+        juce::MessageManager::callAsync ([box, before, ok, typed, accept] {
             auto& h = InlineTypeInHolder::get();
             if (h.box.get() == box)
+            {
+                const auto hadKeys = box->hasKeyboardFocus (true); // (not after a click elsewhere: what was clicked has it)
                 h.box.reset();
+                if (hadKeys && before != nullptr && before->isShowing())
+                    before->grabKeyboardFocus();
+            }
             if (ok && accept)
                 accept (typed);
         });

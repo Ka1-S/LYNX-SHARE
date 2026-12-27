@@ -1,4 +1,5 @@
 #include "core/VintagePhaser.h"
+#include "core/StateWords.h"
 
 #include "core/FxSleep.h"
 
@@ -810,7 +811,7 @@ std::optional<EffectSlot> vintagePhaserFromFl (const std::vector<std::uint8_t>& 
     for (int i = 0; i < 36; ++i)
     {
         const auto [lo, hi] = frontRanges[(std::size_t) i];
-        const auto x = std::clamp ((double) (raw[(std::size_t) i] - lo) / (double) (hi - lo), 0.0, 1.0);
+        const auto x = std::clamp ((double) aboveLow (raw[(std::size_t) i], lo) / (double) (hi - lo), 0.0, 1.0);
         const auto core = vintagePhaserCoreIndex (i); // the engine swaps VST indices 22 and 23
         slot.params[(std::size_t) core] = (float) x;
     }

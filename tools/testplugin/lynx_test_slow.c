@@ -2,7 +2,7 @@
  * it (round 191p, a user's report on 0.1.34: notes cut at tempo changes, separate processes given up on while Kontakt loads).
  *   cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_slow.c -o "LYNX Test Slow.clap"
  * A held note plays a 0.1 level (constant) tone; a note off ends its key, a choke / CC 120 / 123 every key.
- * LYNX_TEST_SLOW_LOG=<file>: one line per event ("on key", "off key", "cc n", "reset", "tempo bpm", "silent" / "sound"), each
+ * LYNX_TEST_SLOW_LOG=<file>: one line per event ("on key", "off key", "cc n", "program n", "pressure n", "reset", "tempo bpm", "silent" / "sound"), each
  * with the instance's own sample count and the song position in beats.
  * LYNX_TEST_SLOW_NOTEVALUE=<v>: a note on sets Value to v without telling the host (a change made inside the plugin).
  * LYNX_TEST_SLOW_CREATE=<ms>: the time init() takes. The saved state is text, "load=<ms> save=<ms> block=<ms> value=<v>
@@ -12,6 +12,10 @@
  * " fail=<n>" after it (round 192a): from the moment Value is above 0.5 every save fails: 1 = it says so and writes nothing,
  * 2 = it says so after half of the state, 3 = it says it worked and wrote nothing. LYNX_TEST_SLOW_FAIL=<n>: the same for a
  * plugin that has no saved state yet, whatever Value is.
+ * LYNX_TEST_SLOW_DESTROY=<ms> (round 192a): the time destroy() takes, doing nothing (a plugin that hangs while it closes).
+ * LYNX_TEST_SLOW_ACTIVATE=<ms> (round 192a): the time activate() takes, doing nothing, once the plugin has played (a set-up
+ * for an export, or at another rate, that takes long). LYNX_TEST_SLOW_ACTIVATE_BUSY=1: it works meanwhile, as busy=1.
+ * LYNX_TEST_SLOW_MEMORY=<MB> (round 192a): the memory each instance holds, as a sampler with a loaded library.
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -57,6 +61,7 @@ typedef struct
     double value, tempo;
     long long samples;
     unsigned char held[128];
+    char* memory;
     FILE* log;
 } Slow;
 
@@ -156,18 +161,32 @@ static bool p_init (const clap_plugin_t* p)
     const char* wait = getenv ("LYNX_TEST_SLOW_CREATE");
     s->id = atomic_fetch_add (&instances, 1);
     if (path != NULL && *path != 0) s->log = fopen (path, "a");
+    const char* memory = getenv ("LYNX_TEST_SLOW_MEMORY");
     if (wait != NULL) waitMs (atoi (wait));
+    if (memory != NULL && atoi (memory) > 0 && (s->memory = malloc ((size_t) atoi (memory) << 20)) != NULL)
+        memset (s->memory, 1 + s->id % 100, (size_t) atoi (memory) << 20); /* (touched: it counts) */
     line (s, 0, -1.0, "made", 0.0);
     return true;
 }
 static void p_destroy (const clap_plugin_t* p)
 {
     Slow* s = self (p);
+    const char* wait = getenv ("LYNX_TEST_SLOW_DESTROY");
     line (s, s->samples, -1.0, "destroyed", 0.0);
+    if (wait != NULL) waitMs (atoi (wait));
     if (s->log != NULL) fclose (s->log);
+    free (s->memory);
     free (s);
 }
-static bool p_activate (const clap_plugin_t* p, double rate, uint32_t a, uint32_t b) { (void) a; (void) b; line (self (p), self (p)->samples, -1.0, "activate", rate); return true; }
+static bool p_activate (const clap_plugin_t* p, double rate, uint32_t a, uint32_t b)
+{
+    const char* wait = getenv ("LYNX_TEST_SLOW_ACTIVATE");
+    const char* busy = getenv ("LYNX_TEST_SLOW_ACTIVATE_BUSY");
+    (void) a; (void) b;
+    line (self (p), self (p)->samples, -1.0, "activate", rate);
+    if (wait != NULL && self (p)->samples > 0) slowly (atoi (wait), busy != NULL && atoi (busy) != 0);
+    return true;
+}
 static void p_deactivate (const clap_plugin_t* p) { line (self (p), self (p)->samples, -1.0, "deactivate", 0.0); }
 static bool p_start (const clap_plugin_t* p) { (void) p; return true; }
 static void p_stop (const clap_plugin_t* p) { (void) p; }
@@ -208,6 +227,8 @@ static void events (Slow* s, const clap_input_events_t* in, double beat)
                 if (d[1] == 120 || d[1] == 123) memset (s->held, 0, 128);
                 line (s, at, beat, "cc", d[1]);
             }
+            else if (kind == 0xC0) line (s, at, beat, "program", d[1]);
+            else if (kind == 0xD0) line (s, at, beat, "pressure", d[1]);
         }
     }
 }

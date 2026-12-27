@@ -122,6 +122,7 @@ jobs:
             local rc=0
             LYNX_PROFILE_DIR="$PWD/hosting/profile-$n" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" "$@" > "hosting/$name.log" 2>&1 || rc=$?
             echo "--- $name (exit $rc)"
+            scripts/ended.sh "$rc" "$name" || status=1
           }
           run plugintest-au --plugintest "$id" "$PWD/hosting/plugintest-au.txt"
           run lifecycle-au --hostlifecycle "$id" "$PWD/hosting/lifecycle-au.json" --cases scan,load,process,state,params,latency,midi,reload

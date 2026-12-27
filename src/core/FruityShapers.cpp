@@ -1,4 +1,5 @@
 #include "core/FruityShapers.h"
+#include "core/StateWords.h"
 
 // Fruity WaveShaper and Fruity Soft Clipper, exact engines (docs/analise/REA_rodada51.md). Clean-room: written from
 // the behaviour, formulas and data layouts described there; nothing of Image-Line's code or data is copied.
@@ -121,7 +122,7 @@ int rawFrom (float v, int lo, int hi) noexcept
 {
     return lo + (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * (hi - lo));
 }
-float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) (raw - lo) / (hi - lo), 0.0, 1.0); }
+float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) aboveLow (raw, lo) / (hi - lo), 0.0, 1.0); }
 
 // FL's level law L11: (11^x − 1)/10 with 1 kept exact (both plugins' post gains, §1.1 / §2.1)
 float postGain (int raw) noexcept

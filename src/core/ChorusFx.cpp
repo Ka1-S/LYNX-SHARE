@@ -1,4 +1,5 @@
 #include "core/ChorusFx.h"
+#include "core/StateWords.h"
 
 #include "core/FxSleep.h"
 
@@ -57,7 +58,7 @@ inline std::int32_t i32At (const std::vector<std::uint8_t>& d, std::size_t o) no
 }
 inline float norm (int raw, int lo, int hi) noexcept
 {
-    return std::clamp ((float) (raw - lo) / (float) (hi - lo), 0.0f, 1.0f);
+    return std::clamp ((float) aboveLow (raw, lo) / (float) (hi - lo), 0.0f, 1.0f);
 }
 inline int rawFrom (float v01, int lo, int hi) noexcept
 {
@@ -66,7 +67,7 @@ inline int rawFrom (float v01, int lo, int hi) noexcept
 // FL's control value: (raw − min) · (1 / (max − min)) in double, clamped to 0…1, as float
 inline float flValue (int raw, int lo, int hi) noexcept
 {
-    const double v = (double) (raw - lo) * (1.0 / (double) (hi - lo));
+    const double v = (double) aboveLow (raw, lo) * (1.0 / (double) (hi - lo));
     return (float) std::clamp (v, 0.0, 1.0);
 }
 inline int truncI (double v) noexcept { return (int) (long long) v; }

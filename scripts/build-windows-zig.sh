@@ -87,17 +87,18 @@ GRAPHICS_SRC="$JUCE_DIR/modules/juce_graphics"
 EVENTS_SRC="$JUCE_DIR/modules/juce_events"
 AUDIO_DEVICES_SRC="$JUCE_DIR/modules/juce_audio_devices"
 CORE_SRC="$JUCE_DIR/modules/juce_core" # (round 190la: fix 44, the timed waits)
+AUDIO_FORMATS_SRC="$JUCE_DIR/modules/juce_audio_formats" # (round 192d: fix 691)
 CMAKE="${CMAKE:-$(command -v cmake || ls "$HOME"/opt/cmake-*/bin/cmake 2>/dev/null | head -n 1)}"
 if [[ -n "$CMAKE" ]]; then
     rm -rf "$OUT/juce-patched.new"
     mkdir -p "$OUT/juce-patched.new/modules"
-    cp -r "$JUCE_DIR/modules/juce_gui_basics" "$JUCE_DIR/modules/juce_audio_processors" "$JUCE_DIR/modules/juce_graphics" "$JUCE_DIR/modules/juce_events" "$JUCE_DIR/modules/juce_audio_devices" "$JUCE_DIR/modules/juce_core" "$OUT/juce-patched.new/modules/"
+    cp -r "$JUCE_DIR/modules/juce_gui_basics" "$JUCE_DIR/modules/juce_audio_processors" "$JUCE_DIR/modules/juce_graphics" "$JUCE_DIR/modules/juce_events" "$JUCE_DIR/modules/juce_audio_devices" "$JUCE_DIR/modules/juce_core" "$JUCE_DIR/modules/juce_audio_formats" "$OUT/juce-patched.new/modules/"
     "$CMAKE" -DJUCE_DIR="$OUT/juce-patched.new" -P cmake/LynxPatchJuce.cmake
     if diff -rq "$OUT/juce-patched.new" "$OUT/juce-patched" >/dev/null 2>&1; then
         rm -rf "$OUT/juce-patched.new"
     else
         rm -rf "$OUT/juce-patched" && mv "$OUT/juce-patched.new" "$OUT/juce-patched"
-        rm -f "$OUT/juce/juce_gui_basics.o" "$OUT/juce/juce_audio_processors.o" "$OUT/juce/juce_graphics.o" "$OUT/juce/juce_events.o" "$OUT/juce/juce_audio_devices.o" "$OUT/juce/juce_core.o"
+        rm -f "$OUT/juce/juce_gui_basics.o" "$OUT/juce/juce_audio_processors.o" "$OUT/juce/juce_graphics.o" "$OUT/juce/juce_events.o" "$OUT/juce/juce_audio_devices.o" "$OUT/juce/juce_core.o" "$OUT/juce/juce_audio_formats.o"
     fi
     GUI_BASICS_SRC="$OUT/juce-patched/modules/juce_gui_basics"
     AUDIO_PROCESSORS_SRC="$OUT/juce-patched/modules/juce_audio_processors"
@@ -105,6 +106,7 @@ if [[ -n "$CMAKE" ]]; then
     EVENTS_SRC="$OUT/juce-patched/modules/juce_events"
     AUDIO_DEVICES_SRC="$OUT/juce-patched/modules/juce_audio_devices"
     CORE_SRC="$OUT/juce-patched/modules/juce_core"
+    AUDIO_FORMATS_SRC="$OUT/juce-patched/modules/juce_audio_formats"
 else
     echo "warning: cmake not found; JUCE's drag & drop fixes (cmake/LynxPatchJuce.cmake) are not applied" >&2
 fi
@@ -167,7 +169,8 @@ GRAPHICS_KEY="$(tree_hash "$GRAPHICS_SRC")"
 EVENTS_KEY="$(tree_hash "$EVENTS_SRC")"
 AUDIO_DEVICES_KEY="$(tree_hash "$AUDIO_DEVICES_SRC")"
 CORE_KEY="$(tree_hash "$CORE_SRC")"
-export ZIG OUT JUCE_DIR TARGET GUI_BASICS_SRC AUDIO_PROCESSORS_SRC GRAPHICS_SRC EVENTS_SRC AUDIO_DEVICES_SRC CORE_SRC OBJ_CACHE ZIG_VERSION JUCE_KEY GUI_BASICS_KEY AUDIO_PROCESSORS_KEY GRAPHICS_KEY EVENTS_KEY AUDIO_DEVICES_KEY CORE_KEY
+AUDIO_FORMATS_KEY="$(tree_hash "$AUDIO_FORMATS_SRC")"
+export ZIG OUT JUCE_DIR TARGET GUI_BASICS_SRC AUDIO_PROCESSORS_SRC GRAPHICS_SRC EVENTS_SRC AUDIO_DEVICES_SRC CORE_SRC AUDIO_FORMATS_SRC OBJ_CACHE ZIG_VERSION JUCE_KEY GUI_BASICS_KEY AUDIO_PROCESSORS_KEY GRAPHICS_KEY EVENTS_KEY AUDIO_DEVICES_KEY CORE_KEY AUDIO_FORMATS_KEY
 export -f cached cached_pp
 mkdir -p "$OBJ_CACHE" && find "$OBJ_CACHE" -maxdepth 1 -type f -mtime +10 -delete 2>/dev/null || true
 export COMMON_STR="${COMMON[*]}"
@@ -200,6 +203,7 @@ for m in "${MODULES[@]}" juce_core_CompilationTime juce_graphics_Harfbuzz juce_g
         [[ "$m" == juce_events ]] && src="$EVENTS_SRC/$m.cpp" && key="$JUCE_KEY $EVENTS_KEY"
         [[ "$m" == juce_audio_devices ]] && src="$AUDIO_DEVICES_SRC/$m.cpp" && key="$JUCE_KEY $AUDIO_DEVICES_KEY"
         [[ "$m" == juce_core ]] && src="$CORE_SRC/$m.cpp" && key="$JUCE_KEY $CORE_KEY"
+        [[ "$m" == juce_audio_formats ]] && src="$AUDIO_FORMATS_SRC/$m.cpp" && key="$JUCE_KEY $AUDIO_FORMATS_KEY"
         case "$m" in
             juce_core_CompilationTime) src="$JUCE_DIR/modules/juce_core/$m.cpp" ;;
             juce_graphics_Harfbuzz) src="$JUCE_DIR/modules/juce_graphics/$m.cpp" ;;
@@ -406,7 +410,9 @@ fi
 export LYNX_UPDATER_TEST_KEY
 echo "the downloader: $([[ "$LYNX_DOWNLOADER" != 0 ]] && echo "in (GitHub / site build)" || echo "out (Microsoft Store build)")"
 APP_SOURCES+=(src/core/ClipTools.cpp src/ui/ClipToolsDialog.cpp) # round 190xy (#367: Tame sibilance, Level the clip)
+APP_SOURCES+=(src/ui/VocalAlignDialog.cpp) # round 192f (#550: Align to a lead vocal)
 APP_SOURCES+=(src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/engine/RawMidiInput.cpp src/ui/WindowHints.cpp src/ui/WindowHintsX11.cpp src/ui/MacUpdateInstall.cpp) # round 190xm (#472 FPC envelope, #474 raw MIDI, #487 #499 window hints, #441 mac update)
+APP_SOURCES+=(src/ui/WaitClick.cpp) # round 192a (a click or Esc while a new plugin waits in line)
 
 for lib in wavpack vorbis opus lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done
 TP_KEY_libxmp_lite="$(tree_hash third_party/libxmp-lite)"

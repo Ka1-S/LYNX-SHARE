@@ -227,6 +227,13 @@ std::string paramText (int index, double v)
             case eng::lfo2Rate: return fmt ("%.2f Hz", v);
             case eng::lfo1Phase:
             case eng::lfo2Phase: return fmt ("%.0f deg", v);
+            case eng::lfo1Synced:
+            case eng::lfo2Synced: // (was the step's number as a percentage: "1500%")
+            {
+                static const char* const bars[22] { "8 bars", "6 bars", "4 bars", "3 bars", "2 bars", "1.5 bars", "1 bar", "3/4", "1/2", "3/8", "1/3",
+                                                    "5/16", "1/4", "3/16", "1/6", "1/8", "1/12", "1/16", "1/24", "1/32", "1/48", "1/64" };
+                return bars[std::clamp ((int) std::lround (v), 0, 21)];
+            }
             case eng::transpose: return fmt ("%+.0f st", v);
             case eng::octaves: return fmt ("%+.0f oct", v);
             case eng::degrees: return fmt ("%+.0f", v);

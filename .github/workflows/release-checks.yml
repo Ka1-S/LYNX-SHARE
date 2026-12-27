@@ -105,6 +105,8 @@ jobs:
       - name: The checks' own tests
         run: |
           python3 scripts/release/gate_step.py --selftest
+          scripts/ended.sh --selftest
+          scripts/release/ended-gates-test.sh
           python3 scripts/release/release_summary.py --selftest
           for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q python3-yaml && break; [ $i = 6 ] && exit 1; sleep 30; done
           /usr/bin/python3 scripts/release/release_summary.py --check-table

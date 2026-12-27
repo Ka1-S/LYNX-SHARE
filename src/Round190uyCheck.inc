@@ -93,6 +93,7 @@
                 s.channels[0] = c;
             }, false);
             offline.dispatchPendingMessages();
+            const auto newPage = helixcards::useNewPage (false); // (round 192c: this strip is the page before the new one)
             auto page = makeHelixEditor (offline, [] (Song& s) -> ChannelDef* { return s.channels.empty() ? nullptr : &s.channels[0]; }, 0);
             page->setSize (std::max (page->getWidth(), 1000), std::max (page->getHeight(), 600));
             offline.dispatchPendingMessages();
@@ -107,6 +108,49 @@
             };
             find (*page);
             check ("#396: Helix+'s strip in the channel window", strip != nullptr && strip->getWidth() > 0);
+            // Round 192d (JUCE fix 691): a damaged WAV, its header claiming 16642 channels, froze LYNX where a file is opened
+            // directly. It is dropped on the oscillator's wave display here, and read as a metronome sound; both have to
+            // come back (before the fix this check never ends), without a table and with LYNX's own click.
+            {
+                juce::MemoryOutputStream wav;
+                wav.write ("RIFF", 4);
+                wav.writeInt (548);
+                wav.write ("WAVEfmt ", 8);
+                wav.writeInt (16);
+                wav.writeShort (3); // float
+                wav.writeShort (16642); // channels
+                wav.writeInt (44100);
+                wav.writeInt (352800);
+                wav.writeShort (8);
+                wav.writeShort (32);
+                wav.write ("data", 4);
+                wav.writeInt ((int) 0xc6000200u); // (more than the file holds, some 49900 frames)
+                wav.writeRepeatedByte (0x3e, 512);
+                const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-damaged-wav", {}, false);
+                const auto file = folder.getChildFile ("System").getChildFile (metronome::soundFileName (0));
+                const auto written = file.create().wasOk() && file.replaceWithData (wav.getData(), wav.getDataSize());
+                juce::FileDragAndDropTarget* wave = nullptr;
+                std::function<void (juce::Component&)> findWave = [&] (juce::Component& c) {
+                    for (auto* child : c.getChildren())
+                    {
+                        if (wave == nullptr && juce::String (typeid (*child).name()).contains ("WaveDisplay"))
+                            wave = dynamic_cast<juce::FileDragAndDropTarget*> (child);
+                        findWave (*child);
+                    }
+                };
+                findWave (*page);
+                const auto copy = file.getSiblingFile ("damaged.wav");
+                const auto interested = written && file.copyFileTo (copy) && wave != nullptr && wave->isInterestedInFileDrag ({ copy.getFullPathName() });
+                if (interested)
+                    wave->filesDropped ({ copy.getFullPathName() }, 5, 5);
+                offline.dispatchPendingMessages();
+                const auto state = offline.getSong().channels[0].modelParams; // (empty while every setting is Helix's own)
+                const auto at = (std::size_t) (wt::ext2Base + wt::ext2::userTable);
+                check ("a damaged WAV dropped on Helix's wave display is refused",
+                       interested && (state.size() <= at || state[at] == 0.0f));
+                check ("a damaged WAV as a metronome sound: LYNX's own click", written && ! Metronome::loadSounds (folder)[0].fromFl);
+                folder.deleteRecursively();
+            }
             int handles = 0, inside = 0;
             std::set<juce::String> places;
             if (strip != nullptr)
@@ -121,6 +165,7 @@
             check ("#396: 8 macro handles and 2 chaos handles, each laid out once inside the strip",
                    handles == wt::macroCount + wt::chaosCount && inside == handles && (int) places.size() == handles,
                    juce::String (handles) + " handles, " + juce::String (inside) + " inside, " + juce::String ((int) places.size()) + " places");
+            helixcards::useNewPage (newPage);
         }
         return result;
     }

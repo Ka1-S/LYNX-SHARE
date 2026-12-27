@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![Het venster Sneltoetsen beheren: een doorzoekbare lijst van acties met de toetsen van elke actie](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Een aantal van deze toetsen doet iets anders binnen een editor die de focus heef
 | `Alt+F7` | Aanraaktoetsenbord |
 | `Ctrl+F5` | Tempo tapper |
 | `F1` | Overzicht sneltoetsen |
+| `Shift+F1` | Ingedrukt houden om de volledige hint van het element onder de muis te lezen. Loslaten verandert niets |
 
 ## Clip View en Device View
 

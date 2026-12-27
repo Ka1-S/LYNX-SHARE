@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Le Piano Roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Cliquez sur une touche du clavier pour l'entendre. Plus à droite sur la touche,
 
 `Vue › Style du clavier` dans le menu du Piano Roll permet de choisir entre `Touches plates` et `Touches de piano (lignes entre les touches blanches)`, qui dessine un clavier traditionnel.
 
-Cliquez sur la règle pour fixer la position. `Ctrl`+glisser, glisser avec le clic droit ou double-clic puis glisser sur la règle sélectionne les notes d'une plage de temps. `Ctrl`+molette zoome et `Shift`+molette fait défiler.
+Cliquez sur la règle pour fixer la position. `Ctrl`+glisser, glisser avec le clic droit ou double-clic puis glisser sur la règle sélectionne les notes d'une plage de temps. `Shift`+glisser déplace la plage, et glisser avec le clic droit quand il y a déjà une plage déplace son bord le plus proche. `Ctrl`+molette zoome et `Shift`+molette fait défiler.
 
 ## Barre d'outils
 
@@ -62,7 +62,7 @@ Cliquez sur la règle pour fixer la position. `Ctrl`+glisser, glisser avec le cl
 | Magnétisme | « Principal » suit le magnétisme de la barre d'outils principale, ou choisissez-en un pour cette fenêtre. |
 | Accord | Un clic crée l'accord choisi, avec la note cliquée comme fondamentale. `Shift+N` revient aux notes seules. La même liste est `Tampon d'accord` dans le menu du Piano Roll. |
 | Gamme | Met en évidence les notes d'une gamme. Un bouton séparé cale les notes nouvelles et déplacées, ainsi que le MIDI entrant, sur la gamme choisie. Les notes déplacées avancent alors par degrés de la gamme, si bien qu'un accord reste dans la gamme, et `Shift+Up` et `Shift+Down` déplacent d'un degré. |
-| Slide (`S`) | Les nouvelles notes sont des notes slide. La note qui sonne glisse vers elles (glide 808). |
+| Slide (`S`) | Les nouvelles notes sont des notes slide. Les notes de la même couleur qui sonnent glissent vers elles (glide 808). Un plugin hébergé n'a qu'une molette de pitch : toutes les notes qui y sonnent suivent donc le mouvement. |
 | Notes fantômes (`Alt+V`) | Affiche les notes des autres canaux derrière les vôtres. |
 | Couleur de note | Les nouvelles notes prennent cette couleur. Il y en a 16. |
 | Suivre | La vue défile avec la tête de lecture pendant la lecture du pattern. |

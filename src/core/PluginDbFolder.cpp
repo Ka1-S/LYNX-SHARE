@@ -723,6 +723,13 @@ void forgetSession (const std::string& root)
     installedSignature().erase (root);
 }
 
+void makeStatics()
+{
+    cache();
+    lastDirs();
+    installedWriter();
+}
+
 void finishInstalledWrites()
 {
     installedWriter().wait();

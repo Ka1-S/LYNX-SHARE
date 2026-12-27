@@ -27,6 +27,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/SampleLibrary.h"
 #include "ui/I18n.h"
+#include "ui/TextCache.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
 
@@ -1953,6 +1954,28 @@ public:
         g.setFont (theme::font (theme::type::caption));
         g.drawText ("BANK A", fl (36, 334, 60, 19), juce::Justification::centredLeft, false);
         g.drawText ("BANK B", fl (193, 334, 60, 19), juce::Justification::centredRight, false);
+        // round 192b: without FL Studio's kits a new FPC is empty and silent, and nothing here said why
+        if (const auto area = emptyTextArea(); ! area.isEmpty())
+        {
+            g.setFont (theme::font (theme::type::body));
+            lynx::textcache::drawFittedText (g, tr ("This kit has no samples yet. Drop a sample on a pad to load it."), area, juce::Justification::centred, 3, 1.0f);
+        }
+    }
+
+    // where that line stands: under the pad's rows of layers (FL's empty kit has one empty layer on every pad); nowhere once
+    // a pad has a sample, or when the rows leave no room
+    juce::Rectangle<int> emptyTextArea() const
+    {
+        if (! withoutSamples())
+            return {};
+        const auto area = layerView.getBounds().withTrimmedTop (rows.empty() ? 0 : rows.back()->getBottom()).reduced (12, 4);
+        return area.getHeight() >= 40 ? area : juce::Rectangle<int>();
+    }
+
+    // no pad has a sample
+    bool withoutSamples() const
+    {
+        return std::none_of (kit.pads.begin(), kit.pads.end(), [] (const fpc::Pad& p) { return std::any_of (p.layers.begin(), p.layers.end(), hasPath); });
     }
 
     void resized() override
@@ -2328,6 +2351,8 @@ private:
             r.repaint();
         }
         layoutLayers();
+        if (const auto told = emptyTextArea(); std::exchange (emptyTextShown, told) != told)
+            repaint (layerView.getBounds()); // (round 192b)
         // the selected layer stays in view (a new layer is added below the visible rows)
         if (selectedLayer < (int) rows.size() && layerView.getHeight() > 0)
         {
@@ -2354,6 +2379,7 @@ private:
     std::vector<std::uint8_t> lastState;
     std::vector<SampleZone> lastZones;
     int selectedPad = 0, selectedLayer = 0, envelopeTab = 0;
+    juce::Rectangle<int> emptyTextShown; // (round 192b: "This kit has no samples yet...")
     int heldKey = -1; // (round 190ks) the key a held pad plays
     bool loading = false;
 

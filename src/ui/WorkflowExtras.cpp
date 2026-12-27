@@ -44,6 +44,7 @@
 #include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
 #include "core/ExportDone.h" // round 190qr (#280)
 #include "core/ClipHandle.h" // round 190qr (#274)
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "core/PluginPicks.h" // round 190qi (rollup 0.1.32 step 3: the extras' switches)
 #include "core/MidiPreview.h"
 #include "core/BrowserTags.h"
@@ -202,6 +203,8 @@ bool readUiOption (const juce::String& key, bool on)
         exportdone::sound() = on;
     else if (key == "exportDoneWindow")
         exportdone::window() = on;
+    else if (key == "clipGainInTitle") // issue #274 (round 192e, LYNX extra)
+        cliphandle::gainInTitle() = on;
     else if (key == "gainHandleFollowsView") // issue #274 (round 190qr, LYNX extra)
         cliphandle::gainFollowsView() = on;
     else if (key == "sectionsLane") // round 190ol (P1): the Pattern layout's Sections lane
@@ -321,6 +324,12 @@ bool readUiOption (const juce::String& key, bool on)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (key == "stretchFromPosition") // round 192e (#291)
+        stretchgrip::fromSongPosition = on;
+    else if (key == "softMiddleLine") // round 192e (#277)
+        middleline::softOn = on;
+    else if (key == "hideMiddleLine")
+        middleline::hidden = on;
     else if (key == "autoWarpDrop") // round 190ug
         clipwarp::dropAutoWarpPattern = on;
     else if (key == "autoWarpDropClipLaunch")
@@ -468,6 +477,7 @@ juce::String uiOptionsText()
            + "\nzoomKeysLynx=" + juce::String (zoomanchor::lynxKeys() ? 1 : 0) // (round 190ro, D-2)
            + "\nexportDoneSound=" + juce::String (exportdone::sound() ? 1 : 0) + "\nexportDoneWindow=" + juce::String (exportdone::window() ? 1 : 0) // (#280)
            + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
+           + "\nclipGainInTitle=" + juce::String (cliphandle::gainInTitle() ? 1 : 0) // (round 192e, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
            + "\nchordLane=" + juce::String (chordlane::laneOn() ? 1 : 0) // (round 190pf, P13)
            + "\nprChordHighlight=" + juce::String (chordlane::pianoRollHighlight() ? 1 : 0) // (round 190pf, P13)
@@ -532,6 +542,8 @@ juce::String uiOptionsText()
            + "\ntempoBeatPreview=" + juce::String (ui::tempopreview::shown ? 1 : 0) // (round 190zk-C)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
+           + "\nstretchFromPosition=" + juce::String (stretchgrip::fromSongPosition ? 1 : 0) // (round 192e, #291)
+           + "\nsoftMiddleLine=" + juce::String (middleline::softOn ? 1 : 0) + "\nhideMiddleLine=" + juce::String (middleline::hidden ? 1 : 0) // (round 192e, #277)
            + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
            + "\nautoWarpDropClipLaunch=" + juce::String (clipwarp::dropAutoWarpClipLaunch ? 1 : 0)
            + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
@@ -643,6 +655,8 @@ std::optional<bool> extraOn (std::string_view id)
         return exportdone::window();
     if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         return cliphandle::gainFollowsView();
+    if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        return cliphandle::gainInTitle();
     if (id == "playlist.sectionsLane") // round 190ol (P1)
         return sections::patternLaneOn();
     if (id == "playlist.chordLane") // round 190pf (P13)
@@ -796,6 +810,10 @@ std::optional<bool> extraOn (std::string_view id)
         return ospaste::enabled;
     if (id == "playlist.stretchGrip") // round 190st (#291)
         return stretchgrip::patternOn;
+    if (id == "playlist.stretchFromPosition") // round 192e (#291)
+        return stretchgrip::fromSongPosition;
+    if (id == "playlist.softMiddleLine") // round 192e (#277)
+        return middleline::law() == middleline::Law::soft;
     if (id == "playlist.stretchGripOther")
         return stretchgrip::otherOn;
     if (id == "audio.autoWarpDrop") // round 190ug
@@ -847,6 +865,12 @@ std::optional<bool> extraOn (std::string_view id)
     return std::nullopt;
 }
 
+juce::ChangeBroadcaster& changes()
+{
+    static juce::ChangeBroadcaster broadcaster;
+    return broadcaster;
+}
+
 bool setExtra (std::string_view id, bool on)
 {
     if (id == "playlist.wheelZones")
@@ -887,6 +911,8 @@ bool setExtra (std::string_view id, bool on)
         exportdone::window() = on;
     else if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         cliphandle::gainFollowsView() = on;
+    else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        cliphandle::gainInTitle() = on;
     else if (id == "playlist.sectionsLane") // round 190ol (P1)
         sections::patternLaneOn() = on;
     else if (id == "playlist.chordLane") // round 190pf (P13)
@@ -1056,6 +1082,10 @@ bool setExtra (std::string_view id, bool on)
         ospaste::enabled = on;
     else if (id == "playlist.stretchGrip") // round 190st (#291)
         stretchgrip::patternOn = on;
+    else if (id == "playlist.stretchFromPosition") // round 192e (#291)
+        stretchgrip::fromSongPosition = on;
+    else if (id == "playlist.softMiddleLine") // round 192e (#277: off is FL's line, the menu has "no line" too)
+        middleline::set (on ? middleline::Law::soft : middleline::Law::asInFl);
     else if (id == "playlist.stretchGripOther")
         stretchgrip::otherOn = on;
     else if (id == "audio.autoWarpDrop") // round 190ug
@@ -1110,6 +1140,7 @@ bool setExtra (std::string_view id, bool on)
         return false;
     if (onChanged)
         onChanged();
+    changes().sendChangeMessage();
     if (id == "layout.trackOnly" && on)
         offerTracksForEveryInstrument();
     return true;

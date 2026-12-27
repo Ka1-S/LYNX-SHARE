@@ -37,6 +37,7 @@
 #   LYNX_APP=path         the app (default: build-linux/LYNX_artefacts/Release/LYNX, then build/...); APP=0: skip it
 #   OPENTIME=1            also --opentime (opens a window: needs DISPLAY, xvfb-run, or XVFB=<Xvfb binary>)
 #   FL=1                  also FL's Thief / Exoplanet and Live's Patience (FL_ROOT, LIVE_DEMO)
+#   PARTS=save            only the .lynx save and load cells (a minute; docs/RELEASE.md step 2b wants all)
 #   BLOCKS="64 128 256"   SCENARIOS="synth100 inserts50 stream big200 automation"   SECONDS_AUDIO=4   REPS=3
 #   CORES=7-11            pin the measurements (taskset); LOAD_MAX=6 / LOAD_WAIT=1800: wait for a quiet machine (local)
 set -u
@@ -86,8 +87,9 @@ quiet () { # wait for a quiet machine (local runs: other jobs skew the numbers);
 # the app's commands: a private Xvfb when there is no display and XVFB names one; else xvfb-run
 XPID=
 APP_PROFILE=$OUT/profile
+PRE=() # (more environment for app_run)
 app_run () { # report-producing app command (timeout 15 min), in the profile $APP_PROFILE
-  local app_env=(env LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$APP_PROFILE" XDG_CONFIG_HOME="$OUT/xdg")
+  local app_env=("${PRE[@]}" env LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$APP_PROFILE" XDG_CONFIG_HOME="$OUT/xdg")
   if [ -n "${DISPLAY:-}" ]; then timeout 900 "${app_env[@]}" "${PIN[@]}" "$LYNX_APP" "$@"
   elif command -v xvfb-run > /dev/null; then timeout 900 "${app_env[@]}" xvfb-run -a "${PIN[@]}" "$LYNX_APP" "$@"
   else timeout 900 "${app_env[@]}" "${PIN[@]}" "$LYNX_APP" "$@"; fi
@@ -97,6 +99,7 @@ if [ -n "$LYNX_APP" ] && [ -z "${DISPLAY:-}" ] && [ -n "${XVFB:-}" ]; then
   export DISPLAY=":$d"; sleep 2
 fi
 cleanup () {
+  [ -s "$OUT/warning.txt" ] && [ "${GITHUB_ACTIONS:-}" = true ] && echo "::warning title=Performance gate::$(cat "$OUT/warning.txt")"
   [ -n "$XPID" ] && kill "$XPID" 2> /dev/null
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then for f in "${TOP:-$OUT}/summary.md" "${TOP:-$OUT}/summary-ab.md"; do [ -f "$f" ] && cat "$f" >> "$GITHUB_STEP_SUMMARY"; done; fi
   return 0
@@ -148,15 +151,34 @@ opentime () { # project run (a window)
   APP_PROFILE=$OUT/profile-open-$1-$2 app_run --opentime "$(project_file "$1")" "$OUT/open-$1-$2.txt" 3 > "$OUT/open-$1-$2.log" 2>&1
   grep -q '^result=OK' "$OUT/open-$1-$2.txt" 2> /dev/null || echo "perf-gate: opentime $1 failed" | tee -a "$OUT/errors.txt" >&2
 }
+# (round 192d) .lynx save and load. A save waits for the disk's sync, and that wait is the disk's, not LYNX's: the gate went red on
+# branches that never touched saving. Both times are taken in a folder in memory; what a save asks of the disk, the write and sync calls,
+# is counted by a small library loaded into the program (tests/perf/save_io.c). The time on the disk and the wait in it stay in the
+# report.
+save_load () { # run
+  quiet
+  local with=(env LYNX_SAVE_IO="$OUT/projects") mem=
+  if [ "$(uname -s)" = Linux ]; then
+    [ -f "$OUT/save_io.so" ] || "${CC:-cc}" -std=c11 -O1 -shared -fPIC -o "$OUT/save_io.so" tests/perf/save_io.c -ldl 2> "$OUT/save_io.log" \
+      || echo "perf-gate: tests/perf/save_io.c did not build (save_io.log)" | tee -a "$OUT/errors.txt" >&2
+    [ -f "$OUT/save_io.so" ] && with+=(LD_PRELOAD="$OUT/save_io.so")
+    [ -d /dev/shm ] && mem=$(mktemp -d /dev/shm/lynx-perf-gate.XXXXXX) && with+=(LYNX_PERFGEN_MEMORY="$mem")
+  fi
+  PRE=("${with[@]}")
+  app_run --perfgen "$OUT/projects" "$OUT/perfgen-$1.txt" "$(echo $SCENARIOS | tr ' ' ,)" > "$OUT/perfgen-$1.log" 2>&1
+  PRE=()
+  [ -n "$mem" ] && rm -rf -- "$mem"
+  grep -q '^result=OK' "$OUT/perfgen-$1.txt" 2> /dev/null || echo "perf-gate: perfgen failed" | tee -a "$OUT/errors.txt" >&2
+}
 projects () { local p; for p in $SCENARIOS; do echo "$p"; done; for p in "${EXTRA[@]}"; do echo "$p"; done; }
 
 measure_all () { # run number
   local n=$1 s b p
   calibrate "$n-a"
-  for s in $(projects); do for b in $BLOCKS; do echo "== bench $s@$b #$n"; bench "$s@$b" "$n"; done; done
+  [ "${PARTS:-all}" = save ] || for s in $(projects); do for b in $BLOCKS; do echo "== bench $s@$b #$n"; bench "$s@$b" "$n"; done; done
   if [ -n "$LYNX_APP" ]; then
-    [ -f "$OUT/perfgen.txt" ] || { echo "== perfgen"; app_run --perfgen "$OUT/projects" "$OUT/perfgen.txt" "$(echo $SCENARIOS | tr ' ' ,)" > "$OUT/perfgen.log" 2>&1; grep -q '^result=OK' "$OUT/perfgen.txt" 2> /dev/null || echo "perf-gate: perfgen failed" | tee -a "$OUT/errors.txt" >&2; }
-    for p in $(projects); do echo "== paint $p #$n"; paint "$p" "$n"; done
+    echo "== perfgen #$n"; save_load "$n"
+    [ "${PARTS:-all}" = save ] || for p in $(projects); do echo "== paint $p #$n"; paint "$p" "$n"; done
     if [ "${OPENTIME:-0}" = 1 ]; then for p in $(projects); do echo "== opentime $p #$n"; opentime "$p" "$n"; done; fi
   fi
   calibrate "$n-b"
@@ -169,6 +191,7 @@ retry_cells () { # run number; the cells perf_gate.py listed
     case $c in
       bench:*) echo "== retry bench ${c#bench:}"; bench "${c#bench:}" "$n" ;;
       paint:*) echo "== retry paint ${c#paint:}"; paint "${c#paint:}" "$n" ;;
+      perfgen) echo "== retry perfgen"; save_load "$n" ;;
       open:*) echo "== retry opentime ${c#open:}"; opentime "${c#open:}" "$n" ;;
     esac
   done < "$OUT/retry.txt"
