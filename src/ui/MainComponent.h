@@ -249,6 +249,7 @@ public:
     void setClipLaunchWorkflow (bool on, bool swapLayout = true) { setLayoutStyle (on ? layoutstyle::Style::clipLaunch : layoutstyle::Style::pattern, swapLayout); }
     void setClipGridView (PlaylistArea::GridView view);
     bool isClipLaunchWorkflow() const noexcept { return layoutStyle == layoutstyle::Style::clipLaunch; }
+    bool clipGridShown() const; // (round 193a: what a controller's clip pads play)
     // Round 190iv (--toolbarshot190iv): the toolbar's look, its "⋯" menu, the Simple status in a state, a control-bar
     // button by name (hover / pressed / lit shots), the Session button row
     toolbarlayout::Look getToolbarLook() const noexcept { return toolbarLook; }

@@ -133,7 +133,10 @@ void ControllerIo::apply (bool devicesChanged)
                         port.device = std::move (opened.device);
                         port.id = id;
                         if (port.device != nullptr && opened.send)
+                        {
                             port.outbox = std::make_unique<controller::Outbox> (std::move (opened.send));
+                            hub.deviceBack (d.input, *surface); // (pulled out and put back: its lights are out; a new session has none yet)
+                        }
                         break;
                     }
         }
@@ -321,6 +324,10 @@ void ControllerIo::pump (bool learning)
             hub.identityReply (wanted[a.device].input, a.bytes, a.size, *surface,
                                [this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); });
     if (! wanted.empty())
-        hub.refresh (*surface, [this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); });
+        hub.refresh (*surface, [this] (const std::string& input, const std::uint8_t* bytes, std::size_t size) { send (input, bytes, size); },
+                     [this] (const std::string& input) {
+                         const auto it = ports.find (input);
+                         return ! onSend && it != ports.end() && it->second.outbox != nullptr && it->second.outbox->busy();
+                     });
 }
 } // namespace lynx

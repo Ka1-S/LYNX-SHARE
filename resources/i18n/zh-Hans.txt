@@ -16253,3 +16253,4 @@ countries: cn sg
 "{0} of {1} files converted" = "已转换 {0} / {1} 个文件"
 "Show the list" = "显示列表"
 "Convert audio files..." = "转换音频文件..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM：屏幕上没有片段。打击垫演奏片段启动布局的片段网格，或表演模式下的播放列表"

@@ -6,7 +6,7 @@ namespace c190aw
 using namespace lynx::controller;
 
 // LYNX as the layer sees it, with a log of what was asked of it.
-struct FakeSurface final : Surface
+struct FakeSurface : Surface
 {
     struct Track
     {

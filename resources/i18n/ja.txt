@@ -16256,3 +16256,4 @@ countries: jp
 "{0} of {1} files converted" = "{1} ファイル中 {0} 件を変換しました"
 "Show the list" = "リストを表示"
 "Convert audio files..." = "オーディオファイルを変換..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM：画面にクリップがありません。パッドは、クリップ起動レイアウトのクリップグリッドか、パフォーマンスモードのプレイリストを演奏します"

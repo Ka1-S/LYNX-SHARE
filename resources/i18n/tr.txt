@@ -16252,3 +16252,4 @@ countries: tr
 "{0} of {1} files converted" = "{0} / {1} dosya dönüştürüldü"
 "Show the list" = "Listeyi göster"
 "Convert audio files..." = "Ses dosyalarını dönüştür..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: ekranda klip yok. Padler, klip başlatma yerleşimindeki klip ızgarasını ya da performans modundaki Playlist'i çalar"

@@ -1,0 +1,21 @@
+# Akai Fire (issue #380, round 193a). Its pads show steps, keys, drum pads or clips, so what it does is code (src/core/FirePads.h);
+# this file says how LYNX finds it and which of its messages that code takes.
+
+[device]
+name = Akai Fire
+maker = Akai Professional
+source = SEGGER, "Decoding the Akai Fire" parts 1 to 3 (blog.segger.com): the messages. Akai doesn't document them.
+source = Image-Line, "AKAI FL Studio Fire" (forum.image-line.com, viewtopic.php?t=191060): what its buttons do in FL Studio.
+# Both port names are an assumption: FL Studio's manual shows "FL STUDIO FIRE" as the device's name in its MIDI settings, and nobody
+# has told us yet what each system calls the port. Never "Fire" alone: other devices have it in their names.
+match = *Akai Fire*, *FL STUDIO FIRE*
+pads-by = akai-fire
+
+[input]
+note 16-19 ch 1 = device
+note 25-26 ch 1 = device
+note 31-39 ch 1 = device
+note 44-53 ch 1 = device
+note 54-117 ch 1 = device
+cc 16-19 ch 1 = device
+cc 118 ch 1 = device

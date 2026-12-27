@@ -16260,3 +16260,4 @@ countries: id
 "{0} of {1} files converted" = "{0} dari {1} file selesai diubah"
 "Show the list" = "Tampilkan daftar"
 "Convert audio files..." = "Ubah file audio..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: tidak ada clip di layar. Pad memainkan kisi clip di tata letak peluncuran clip, atau Playlist dalam mode performance"

@@ -1603,7 +1603,18 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         [this] (const std::string& action) { return runAction (action); },
         [this] { return mixer.getSelectedTrack(); },
         [this] (int track) { mixer.selectTrack (track); },
-        [this] { return clipGridView != nullptr ? clipGridSelection (*clipGridView).second : 0; } });
+        [this] { return clipGridView != nullptr ? clipGridSelection (*clipGridView).second : 0; },
+        [this] { return clipGridShown(); },
+        [this] { return workspace.isPanelVisible (Panel::browser); },
+        [this] { runAction ("panel.browser"); },
+        [this] (const juce::String& text) { hintBar.setHint ({ text, {}, false, false }); },
+        [this] (int channel) { rack.solo (channel); },
+        [this] (int channel, int setting) { rack.setLoopPoint (channel, setting); },
+        [this, at = 0] (int direction) mutable {
+            constexpr int windows = 4; // (the Playlist, Channel Rack, Piano roll and Mixer; the Browser has a button of its own)
+            at = (at + direction + windows) % windows;
+            showPanel (panelOrder[at]);
+        } });
     engine.setControllerSurface (controllerBridge.get());
     // "Omni" links of mixer-slot controls follow the selected mixer track (round 190bt)
     engine.selectedMixerTrackForLinks = [this] { return mixer.getSelectedTrack(); };
@@ -5361,6 +5372,8 @@ void MainComponent::showRecentDownloadsForCheck()
     showPanel (Panel::browser);
     browser.openRecentDownloadsForCheck();
 }
+
+bool MainComponent::clipGridShown() const { return isClipLaunchWorkflow() && clipGridView != nullptr && clipGridView->isShowing(); }
 
 void MainComponent::toggleSampleBrowser()
 {

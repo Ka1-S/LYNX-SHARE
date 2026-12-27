@@ -16426,3 +16426,4 @@ countries: br
 "{0} of {1} files converted" = "{0} de {1} arquivos convertidos"
 "Show the list" = "Mostrar a lista"
 "Convert audio files..." = "Converter arquivos de áudio..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: nenhum clipe na tela. Os pads tocam a grade de clipes do layout de lançamento de clipes ou a Playlist no modo performance"

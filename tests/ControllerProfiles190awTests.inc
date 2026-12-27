@@ -30,7 +30,7 @@ TEST (controller190aw_builtin_profiles_parse_and_match_their_files)
         CHECK (files.count (f->id) == 1);
         CHECK (files[f->id] == f->text);
     }
-    CHECK (embedded == (int) files.size() && (int) lib.profiles.size() == embedded && embedded == 7);
+    CHECK (embedded == (int) files.size() && (int) lib.profiles.size() == embedded && embedded == 8);
 
     // every profile names its maker and where its map comes from, and no profile is a user profile
     for (const auto& p : lib.profiles)

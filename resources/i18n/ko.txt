@@ -16256,3 +16256,4 @@ countries: kr
 "{0} of {1} files converted" = "{1}개 중 {0}개 파일을 변환했습니다"
 "Show the list" = "목록 보기"
 "Convert audio files..." = "오디오 파일 변환..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: 화면에 클립이 없습니다. 패드는 클립 실행 레이아웃의 클립 그리드 또는 퍼포먼스 모드의 플레이리스트를 연주합니다"

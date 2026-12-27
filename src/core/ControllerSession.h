@@ -90,6 +90,55 @@ public:
 
     // a controller the user linked by hand (project or global link): the profile leaves it alone
     virtual bool linkedByHand (int cc, int channel) const = 0;
+    // the same for a button's or pad's note
+    virtual bool noteLinkedByHand (int /*note*/, int /*channel*/) const { return false; }
+
+    // For devices whose pads have a logic of their own (round 193a, core/FirePads.h; issue #380). The defaults: LYNX has none of it.
+    // Said before the calls below, once per message and per refresh: what was looked up earlier may be old.
+    virtual void lookAgain() const {}
+    // Another project or another pattern on the screen: what a held pad began does not end there.
+    virtual std::uint64_t place() const { return 0; }
+    // A channel's row in the current pattern, as the Channel Rack shows it, seen through a window of 16 steps.
+    struct PadRow
+    {
+        // `notes`: the row holds notes that are no steps (the rack shows a small Piano roll picture). A click there never changes
+        // a note, and neither does a pad.
+        enum class Kind : std::uint8_t { none, steps, notes } kind = Kind::none;
+        int steps = 0;       // the row's steps in the pattern
+        bool grows = false;  // the pattern's length is automatic: a step after its end makes it longer (a set length stays)
+        int loop = 0;        // the row repeats from this step on (0: it does not)
+        int playing = -1;    // the step that sounds now
+        std::uint32_t colour = 0xFF808080u; // 0xFFRRGGBB
+        std::array<bool, 16> on {}; // a step, or a note that starts there
+    };
+    virtual PadRow padRow (int /*channel*/, int /*firstStep*/) const { return {}; }
+    virtual void setPadStep (int /*channel*/, int /*step*/, bool /*on*/) {}
+    enum class StepValue : std::uint8_t { velocity, pan, modX, modY };
+    virtual void turnStep (int /*channel*/, int /*step*/, StepValue, float /*change*/) {} // (change: of the value's whole range)
+    // The row repeats from this step on (0: it does not), and its repeats written out as notes.
+    virtual void loopRow (int /*channel*/, int /*steps*/) {}
+    virtual void burnLoop (int /*channel*/) {}
+    virtual void soloChannel (int /*channel*/) {}
+    virtual void routeChannel (int /*channel*/, int /*change*/) {} // to the mixer track `change` further on
+    // Mod X / Mod Y of a channel (its filter), the low and the high band of a mixer track: 0…1
+    enum class Tone : std::uint8_t { modX, modY, low, high };
+    virtual float tone (Tone, int /*channel or track*/) const { return 0.5f; }
+    virtual void setTone (Tone, int /*channel or track*/, float) {}
+    virtual int drumNote (int /*pad*/) const { return -1; } // of the selected channel; −1: that pad has nothing
+    virtual void playChannel (int /*channel*/, float /*velocity*/, bool /*on*/) {}
+    enum class Extra : std::uint8_t { waitForInput, countIn, loopRecord, snap, browser, previousWindow, nextWindow };
+    virtual void extra (Extra) {}
+    virtual bool extraOn (Extra) const { return false; }
+    // What plays clips on the screen now: the clip grid (the Clip-launch layout), the Playlist in Performance mode, or nothing
+    // (then `sayNoClips` puts the reason into the hint line; the layout is the user's and stays).
+    enum class Clips : std::uint8_t { none, grid, playlist };
+    virtual Clips clips() const { return Clips::none; }
+    virtual void sayNoClips() {}
+    virtual int listTracks() const { return 0; }
+    virtual int listClips (int /*track*/) const { return 0; } // the track's clips before the Start marker, in their order
+    virtual ClipState listClip (int /*track*/, int /*column*/) const { return ClipState::empty; }
+    virtual void playListClip (int /*track*/, int /*column*/, bool /*pressed*/, bool /*wholeColumn*/) {}
+    virtual void stopListTrack (int /*track*/) {}
 
     // around the messages of one timer tick (the app applies the values set in between as one edit)
     virtual void beginBatch() {}
@@ -200,9 +249,25 @@ private:
     bool closed = false;              // (under busy)
 };
 
+// A device whose pads and buttons have a logic of their own (the profile's "pads-by" line, core/FirePads.h): its messages come here
+// instead of to the profile's lines. Message thread only.
+class Pads
+{
+public:
+    virtual ~Pads() = default;
+    virtual void begin() = 0; // the device shows nothing LYNX knows of: everything is sent again
+    // `played`: the MIDI thread has played this pad already (PadKeys)
+    virtual void input (const std::uint8_t* bytes, std::size_t size, Surface& surface, bool played) = 0;
+    virtual std::shared_ptr<PadKeys> keys() const { return nullptr; }
+    virtual void refresh (const Surface& surface, const Send& send, bool busy, double nowMs) = 0;
+    virtual void letGo (Surface& surface) = 0; // what is held down ends
+    virtual void close (const Send& send) = 0; // lights out
+};
+
 class Session
 {
 public:
+    ~Session();
     Session (std::shared_ptr<const Profile> profile, int unitOffset);
 
     const Profile& profile() const noexcept { return *prof; }
@@ -216,14 +281,17 @@ public:
     // A message from the device. Returns false when the profile has nothing for it (it then plays as before).
     // `played`: the MIDI thread has played this pad already (padKeys).
     bool input (const std::uint8_t* bytes, std::size_t size, Surface& surface, Shared& shared, bool played = false);
-    // What its pads play, for the MIDI thread (null: none of its lines is a pad.note).
+    // What its pads play, for the MIDI thread (null: none of them plays a note).
     std::shared_ptr<PadKeys> padKeys() const { return keys; }
     // Sends what changed since the last call.
-    void refresh (const Surface& surface, const Shared& shared, const Send& send);
+    // `busy`: the device has not taken the last messages yet (a grid of colours waits then and sends its newest state).
+    void refresh (const Surface& surface, const Shared& shared, const Send& send, bool busy = false);
     // The device's answer to the Universal Device Inquiry (the whole message F0 7E ... F7). Returns false for another message.
     bool identityReply (const std::uint8_t* bytes, std::size_t size, const Surface& surface, const Shared& shared, const Send& send);
     // The device goes: what it holds down (notes, a clip, Shift) is let go.
     void releaseHeld (Surface& surface, Shared& shared);
+    // The device was pulled out and put back: what it held is let go, and all it shows is sent once more.
+    void deviceBack (Surface& surface, Shared& shared);
     // The bank, page or layer moved: absolute controls have to reach their new targets' values again.
     void targetsMoved() noexcept;
 
@@ -240,10 +308,12 @@ private:
     int feedbackValue (const FeedbackLine& f, int element, const Surface& surface, const Shared& shared) const;
     std::string displayText (const DisplayRow& row, int cell, const Surface& surface, const Shared& shared) const;
     void sendValue (const FeedbackLine& f, int element, int value, const Send& send) const;
+    void sendAgain() noexcept;
     bool shownByAnother (const FeedbackLine& f, int element, const Shared& shared) const noexcept;
     void invalidateMotor (Feedback what, int strip) noexcept;
 
     std::shared_ptr<const Profile> prof;
+    std::unique_ptr<Pads> pads; // (null: the profile's lines are all there is)
     std::shared_ptr<PadKeys> keys;
     std::array<int, 3> keysFor { -1, -1, -1 }; // the layer, the pads' use and Shift that `keys` were last told for
     int offset = 0;
@@ -282,7 +352,9 @@ public:
     bool has (const std::string& input) const noexcept;
     const Session* session (const std::string& input) const noexcept;
     bool input (const std::string& device, const std::uint8_t* bytes, std::size_t size, Surface& surface, bool played = false);
-    void refresh (const Surface& surface, const DeviceSend& send);
+    using DeviceBusy = std::function<bool (const std::string& input)>;
+    void refresh (const Surface& surface, const DeviceSend& send, const DeviceBusy& busy = {});
+    void deviceBack (const std::string& input, Surface& surface);
     const Shared* shared (const std::string& group) const noexcept;
 
 private:

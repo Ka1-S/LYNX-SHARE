@@ -198,6 +198,7 @@ public:
         repaint();
     }
     void solo (int channel);
+    void setLoopPoint (int row, int setting);
     void setSwingMixOfSelected (int channel); // "Swing mix..." (type a value for the selected channels)
 
     // Workflow P2: step graph lanes, fills, rotation and organisation
@@ -350,7 +351,6 @@ private:
     juce::Rectangle<int> loopBoxBounds (int row) const;
     void paintLoopColumn (juce::Graphics& g);
     void showLoopPointMenu (int row);
-    void setLoopPoint (int row, int setting);
     int loopDragRow = -1, loopDragStart = 0;
     float loopDragY = 0.0f;
     // Issue #451 (round 190y6, core/RowGrid.h): a row's own step length. Its steps are cells at their real duration

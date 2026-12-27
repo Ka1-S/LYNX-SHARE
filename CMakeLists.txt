@@ -181,6 +181,7 @@ add_library(lynx_core STATIC
     src/core/GamepadMap.cpp
     src/core/ControllerProfile.cpp
     src/core/ControllerSession.cpp
+    src/core/FirePads.cpp
     src/core/ExportBundle.cpp
     src/core/PluginLayout.cpp
     src/core/StateParams.cpp

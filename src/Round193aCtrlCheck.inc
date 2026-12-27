@@ -6,6 +6,9 @@
     //     project does not act there until "Key Map Mode in the Pattern layout" is on.
     //  3. a device whose output blocks, disappears or never comes back holds nothing up, at quit neither
     //     (LYNX_CTL_BLOCKED_QUIT=1: the process ends with such an output; tests/round/193a-ctrl.sh measures it).
+    //  4. an Akai Fire (issue #380, core/FirePads.h) by its port name, from the message at its port to the song and back to its
+    //     lights: steps, a melody and a set length left alone, controls linked by hand, clips, another project, pulled out and
+    //     put back, switched off.
     // Included in the app class of Main.cpp; --round193actrltest <report> [<picture prefix>] and --selftest "round193actrl".
     juce::String round193aCtrlCheck (juce::String& log, const juce::String& shots = {})
     {
@@ -455,6 +458,217 @@
             if (shots.isNotEmpty())
                 savePng (lynx::shot::snapshot (ui), shots + "-midi-map-cliplaunch.png");
             ui.setMapMode (remotemap::Mode::off);
+
+            // ---- 4. an Akai Fire (issue #380)
+            {
+                ui.setMapMode (remotemap::Mode::off);
+                ui.setClipLaunchWorkflow (false);
+                const std::string fire = "FL STUDIO FIRE";
+                auto opened = 0;
+                std::vector<std::vector<std::uint8_t>> got; // what the device received
+                std::mutex gotLock;                         // (from the thread that sends)
+                io.onSend = nullptr;
+                const auto oldList = io.listOutputs;
+                const auto oldOpen = io.openOutput;
+                std::string portId = "a";
+                io.listOutputs = [&] { return std::vector<std::pair<std::string, std::string>> { { other, "x" }, { fire, portId } }; };
+                io.openOutput = [&] (const std::string&) {
+                    ++opened;
+                    return ControllerIo::Opened { std::make_shared<int> (0), [&] (const std::uint8_t* b, std::size_t n) {
+                                                     const std::lock_guard hold (gotLock);
+                                                     got.emplace_back (b, b + n);
+                                                 } };
+                };
+                const auto look = [&] { // LYNX's timer comes round, and what it sent has arrived
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        juce::Thread::sleep (32);
+                        e.dispatchPendingMessages();
+                        io.pump (false);
+                        run (1);
+                    }
+                    juce::Thread::sleep (30);
+                };
+                struct Lights
+                {
+                    std::map<int, int> button;
+                    std::array<std::array<int, 3>, 64> pad {};
+                    int padMessages = 0, padsTold = 0, others = 0;
+                };
+                Lights lit;
+                const auto read = [&] {
+                    look();
+                    const std::lock_guard hold (gotLock);
+                    lit.padMessages = lit.padsTold = 0;
+                    for (const auto& m : got)
+                        if (m.size() == 3 && m[0] == 0xB0)
+                            lit.button[m[1]] = m[2];
+                        else if (m.size() > 8 && m[0] == 0xF0 && m[1] == 0x47 && m[3] == 0x43 && m[4] == 0x65)
+                        {
+                            ++lit.padMessages;
+                            for (std::size_t i = 7; i + 4 < m.size(); i += 4, ++lit.padsTold)
+                                lit.pad[m[i] & 63] = { m[i + 1], m[i + 2], m[i + 3] };
+                        }
+                        else
+                            ++lit.others;
+                    got.clear();
+                };
+                const auto dark = [&] (int pad) { return lit.pad[(std::size_t) pad] == std::array<int, 3> {}; };
+                const auto down = [&] (int note) { e.injectMidiInput (juce::MidiMessage (0x90, note, 90), fire); };
+                const auto up = [&] (int note) { e.injectMidiInput (juce::MidiMessage (0x80, note, 0), fire); };
+                const auto press = [&] (int note) { down (note), look(), up (note), look(); };
+                constexpr int pads = 0x36, stepKey = 0x2C, noteKey = 0x2D, performKey = 0x2F;
+
+                Song s = Song::makeDefault();
+                s.channels.resize (juce::jmin<std::size_t> (s.channels.size(), 4));
+                const auto rows = (int) s.channels.size();
+                s.patterns.assign (1, Pattern {});
+                s.currentPattern = 0;
+                s.patterns[0].lengthTicks = 12 * ticksPerStep; // a set length of twelve steps
+                Note melody;
+                melody.channel = 1;
+                melody.key = 67;
+                melody.length = 3 * ticksPerStep;
+                s.patterns[0].notes = { melody };
+                const auto steps = [&e] (int channel) {
+                    auto n = 0;
+                    for (const auto& note : e.getSong().activePattern().notes)
+                        n += note.channel == channel ? 1 : 0;
+                    return n;
+                };
+
+                io.configure (midiSettings, { other }, true);
+                look();
+                check ("Fire: none connected, no port opened", opened == 0 && got.empty());
+                e.setSong (s);
+                io.configure (midiSettings, { other, fire }, true);
+                read();
+                check ("Fire: found by its port's name, its own port opened", rows >= 2 && opened == 1 && io.outputOf (fire) == fire && lit.padsTold >= 64);
+                check ("Fire: nothing but lights and pad colours was sent", lit.others == 0, juce::String (lit.others));
+                check ("Fire: a set length of 12 steps: the four pads after it are dark", ! dark (11) && dark (12) && dark (15));
+                press (pads);
+                read();
+                check ("Fire: a pad sets a step in the pattern, brighter than the others", steps (0) == 1 && e.getSong().activePattern().hasStep (0, 0)
+                                                                                                  && lit.pad[0] != lit.pad[1]);
+                press (pads + 12);
+                check ("Fire: a pad after the end does nothing", steps (0) == 1 && e.getSong().activePattern().lengthTicks == 12 * ticksPerStep);
+                press (pads);
+                check ("Fire: the pad again takes the step away", steps (0) == 0);
+                const auto before = e.getSong().activePattern().notes;
+                press (pads + 16);
+                press (pads + 17);
+                check ("Fire: a melody's row keeps its notes", e.getSong().activePattern().notes == before && steps (1) == 1 && e.getSelectedChannel() == 1);
+                press (noteKey);
+                run (1);
+                {
+                    e.setSelectedChannel (0);
+                    std::vector<float> l (256), r (256);
+                    float* outs[] = { l.data(), r.data() };
+                    juce::AudioIODeviceCallbackContext context;
+                    auto peak = 0.0f;
+                    look();
+                    down (pads + 48); // (it sounds without the window's timer: nothing is pumped here)
+                    for (int k = 0; k < 40; ++k)
+                    {
+                        e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 256, context);
+                        for (const auto v : l)
+                            peak = juce::jmax (peak, std::abs (v));
+                    }
+                    up (pads + 48);
+                    look();
+                    check ("Fire: NOTE plays the selected channel at once", peak > 0.001f, juce::String (peak, 4));
+                }
+                press (stepKey);
+
+                // links made by hand while the Fire was a plain controller: a pad, and knob 1 (CC 16)
+                e.editSong ([] (Song& song) {
+                    MidiLink pad (linkNoteBase + pads + 1, -1, { AutomationTargetKind::mixerPan, 1, 0, 0 });
+                    MidiLink knob (0x10, -1, { AutomationTargetKind::mixerVolume, 2, 0, 0 });
+                    song.midiLinks = { pad, knob };
+                });
+                read();
+                const auto pan = e.getSong().mixer[1].pan, volume = e.getSong().mixer[2].volume;
+                const auto channelVolume = e.getSong().channels[(std::size_t) e.getSelectedChannel()].volume;
+                check ("Fire: a pad linked by hand has no light of the mode's", dark (1) && ! dark (2));
+                down (pads + 1);
+                look();
+                e.injectMidiInput (juce::MidiMessage::controllerEvent (1, 0x10, 5), fire);
+                look();
+                check ("Fire: a pad and a knob linked by hand keep their links", std::abs (e.getSong().mixer[1].pan - pan) > 0.01f && std::abs (e.getSong().mixer[2].volume - volume) > 0.01f
+                                                                                  && steps (0) == 0
+                                                                                  && std::abs (e.getSong().channels[(std::size_t) e.getSelectedChannel()].volume - channelVolume) < 1.0e-6f);
+                up (pads + 1);
+                look();
+
+                // PERFORM: nothing to play in the Pattern layout, the grid in Clip-launch
+                press (performKey);
+                press (pads);
+                read();
+                auto anyLit = false;
+                for (int i = 0; i < 64; ++i)
+                    anyLit = anyLit || ! dark (i);
+                check ("Fire: PERFORM without clips on the screen: dark pads, the layout stays", ! anyLit && ! ui.isClipLaunchWorkflow());
+                ui.setClipLaunchWorkflow (true);
+                ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+                ui.setClipGridView (PlaylistArea::GridView::grid);
+                ui.resized();
+                e.editSong ([] (Song& song) {
+                    Clip c;
+                    c.kind = ClipKind::pattern;
+                    c.pattern = 0;
+                    c.length = 12 * ticksPerStep;
+                    launcher::setClip (song, 0, 0, c);
+                    song.clipGrid->globalQuant = LaunchQuant::none;
+                });
+                read();
+                const auto gridShown = ui.clipGridShown();
+                check ("Fire: PERFORM shows the clip grid", ! gridShown || ! dark (0));
+                if (gridShown)
+                {
+                    press (pads);
+                    run (8);
+                    check ("Fire: a pad plays its clip", playing (0) == 0, juce::String (playing (0)));
+                }
+                else
+                    log << "     (the clip grid is not on the screen here: its pads are tested in the core tests)\n";
+                e.stop();
+                ui.setClipLaunchWorkflow (false);
+                press (stepKey);
+
+                // another project: its own steps, none of the old one's
+                press (pads + 3);
+                read();
+                const auto stepColour = lit.pad[3];
+                e.setSong (s);
+                read();
+                check ("Fire: another project is drawn afresh", steps (0) == 0 && lit.pad[3] != stepColour);
+                // pulled out and put back (the system gives its port another name inside)
+                portId = "b";
+                io.devicesChanged();
+                read();
+                check ("Fire: put back, everything is sent once more", opened == 2 && lit.padsTold == 64 && lit.button.count (0x2C) != 0, juce::String (lit.padsTold));
+                read();
+                check ("Fire: nothing changes, nothing is sent", lit.padMessages == 0);
+                // the mode switched off (Controller type: Generic): lights out, and the pads are plain notes again
+                auto generic = midiSettings;
+                auto in = midiSettings.input (fire);
+                in.name = fire;
+                in.controller = controller::genericChoice;
+                generic.inputs.push_back (in);
+                io.configure (generic, { other, fire }, true);
+                read();
+                anyLit = false;
+                for (int i = 0; i < 64; ++i)
+                    anyLit = anyLit || ! dark (i);
+                for (const auto& [number, value] : lit.button)
+                    anyLit = anyLit || value != 0;
+                check ("Fire: switched off, every light is out", ! anyLit && io.profileOf (fire) == nullptr);
+                press (pads + 5);
+                check ("Fire: ... and its pads are plain MIDI", steps (0) == 0 && got.empty());
+                io.configure (midiSettings, {}, false);
+                io.listOutputs = oldList;
+                io.openOutput = oldOpen;
+            }
             e.deviceCallback().audioDeviceStopped();
         }
 

@@ -347,6 +347,11 @@ public:
     {
         return performanceMidiChannel.load (std::memory_order_relaxed) == 1 && performanceMidiOn.load (std::memory_order_relaxed);
     }
+    // A key moves a control the user linked by hand (project or global link), so nothing else takes it (round 193a)
+    bool isNoteLinked (int key) const noexcept
+    {
+        return key >= 0 && key < 128 && (linkedNotes[(std::size_t) (key >> 6)].load (std::memory_order_relaxed) >> (key & 63) & 1u) != 0;
+    }
     const perf::Live& performanceState() const noexcept { return *performanceLive; }
     // The clip grid (round 181a, core/ClipLauncher.h; message thread). A launch while stopped starts the transport, as the
     // first thing a launcher does; a stop while stopped does nothing. Without a grid in the project: nothing at all.

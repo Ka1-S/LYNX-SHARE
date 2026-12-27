@@ -16252,3 +16252,4 @@ countries: tw hk mo
 "{0} of {1} files converted" = "已轉換 {0} / {1} 個檔案"
 "Show the list" = "顯示清單"
 "Convert audio files..." = "轉換音訊檔案..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM：畫面上沒有片段。打擊墊演奏片段啟動版面的片段格線，或表演模式下的播放清單"

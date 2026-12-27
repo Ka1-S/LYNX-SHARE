@@ -16259,3 +16259,4 @@ countries: de at ch li lu
 "{0} of {1} files converted" = "{0} von {1} Dateien umgewandelt"
 "Show the list" = "Liste zeigen"
 "Convert audio files..." = "Audiodateien umwandeln..."
+"PERFORM: no clips on the screen. Its pads play the clip grid of the Clip-launch layout, or the Playlist in Performance mode" = "PERFORM: keine Clips auf dem Bildschirm. Die Pads spielen das Clip-Raster des Clip-Start-Layouts oder die Playlist im Performance-Modus"
