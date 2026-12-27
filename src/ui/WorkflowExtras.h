@@ -107,7 +107,8 @@ bool dropMidiOnSlot (AudioEngine& engine, const juce::StringArray& files, int tr
 // after a delete (the picker clears its selection).
 // (round 190zg: `selectInPlaylist` (channel, Shift held): FL's "Select in playlist" for an audio clip's channel)
 void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::function<void()> edited,
-                         std::function<void (int channel, bool zoom)> selectInPlaylist = {});
+                         std::function<void (int channel, bool zoom)> selectInPlaylist = {},
+                         const std::vector<int>* picked = nullptr);
 // The picker's Tools menu (Playlist menu › Picker panel, under FL's Enable): "Purge unused audio clips" (FL's, also in the
 // Playlist's Tools) and "Delete unused automation clips", with their counts.
 void addPickerCleanupItems (juce::PopupMenu& menu, AudioEngine& engine, std::function<void()> edited);

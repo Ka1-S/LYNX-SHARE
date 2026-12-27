@@ -21370,6 +21370,15 @@ juce::Rectangle<int> PatternPicker::groupSwitchBounds (int listRow) const
     return { getWidth() - 4 - 46, y + 6, 42, rowHeight - 12 };
 }
 
+std::vector<int> PatternPicker::pickerOrder (ClipKind kind) const
+{
+    std::vector<int> out;
+    for (const auto& row : rows())
+        if (row.kind == kind)
+            out.push_back (row.index);
+    return out;
+}
+
 int PatternPicker::rowAt (int y) const
 {
     if (y < headerHeight || y >= listBottom())
@@ -21491,7 +21500,7 @@ void PatternPicker::paint (juce::Graphics& g)
 
             if ((row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
                 || (row.kind != ClipKind::pattern && row.kind == pickedOtherKind // (round 190zp-c: Select unused › Audio / Automations)
-                    && std::find (pickedOther.begin(), pickedOther.end(), row.index) != pickedOther.end()))
+                    && pickedOther.contains (row.index)))
             {
                 g.setColour (colour::accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.2f);
@@ -21537,11 +21546,6 @@ void PatternPicker::paint (juce::Graphics& g)
 
 void PatternPicker::mouseDown (const juce::MouseEvent& e)
 {
-    if (! pickedOther.empty()) // (round 190zp-c: a click ends Select unused's audio / automation selection)
-    {
-        pickedOther.clear();
-        repaint();
-    }
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::begin); // (round 190jv: one undo step per gesture)
     for (int t = 0; t < 3; ++t)
         if (tabBounds (t).contains (e.getPosition()))
@@ -21635,17 +21639,37 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
             pressedRow = i;
         }
     }
+    else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
+    {
+        if (pickedOtherKind != row.kind)
+        {
+            pickedOther.clear();
+            pickedOtherKind = row.kind;
+        }
+        const auto order = pickerOrder (row.kind);
+        pickersel::clampTo (pickedOther, order);
+        if (flmods::popup (e.mods))
+            pickersel::rightDown (pickedOther, row.index, flmods::ctrl (e.mods));
+        else
+        {
+            deselectOnUp = pickersel::leftDownDeselects (pickedOther, row.index, flmods::ctrl (e.mods));
+            pressedRow = i;
+        }
+    }
 
     if (flmods::popup (e.mods) && row.kind == ClipKind::pattern && onPatternMenu)
         onPatternMenu();
     else if (flmods::popup (e.mods)) // round 190iu (issue #191.6): a take / a recorded envelope can be deleted from here
         workflowextras::showPickerItemMenu (engine, row.kind, row.index, [safe = juce::Component::SafePointer<PatternPicker> (this)] {
             if (safe != nullptr)
+            {
+                safe->pickedOther.clear();
                 safe->repaint();
+            }
         }, [safe = juce::Component::SafePointer<PlaylistComponent> (&playlist)] (int channel, bool zoom) {
             if (safe != nullptr)
                 safe->selectChannelClips (channel, zoom);
-        });
+        }, &pickedOther.items);
 
     repaint();
 }
@@ -21697,7 +21721,7 @@ juce::PopupMenu PatternPicker::pickerMenu()
             return;
         safe->setView (1);
         safe->pickedOtherKind = ClipKind::audio;
-        safe->pickedOther = unusedAudio;
+        safe->pickedOther.items = unusedAudio;
         safe->repaint();
     });
     select.addItem (tr ("Automations ({0})", { juce::String ((int) unusedAuto.size()) }), ! unusedAuto.empty(), false, [safe, unusedAuto] {
@@ -21705,7 +21729,7 @@ juce::PopupMenu PatternPicker::pickerMenu()
             return;
         safe->setView (2);
         safe->pickedOtherKind = ClipKind::automation;
-        safe->pickedOther = unusedAuto;
+        safe->pickedOther.items = unusedAuto;
         safe->repaint();
     });
     menu.addSubMenu (tr ("Select unused"), select);
@@ -21785,6 +21809,22 @@ void PatternPicker::mouseDrag (const juce::MouseEvent& e)
         }
         entries = pickerdrop::draggedEntries (picked.items, row.index);
     }
+    else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
+    {
+        if (pickedOtherKind != row.kind)
+        {
+            pickedOther.clear();
+            pickedOtherKind = row.kind;
+        }
+        const auto order = pickerOrder (row.kind);
+        pickersel::clampTo (pickedOther, order);
+        if (! pickedOther.contains (row.index))
+        {
+            pickedOther.clear();
+            pickedOther.add (row.index);
+        }
+        entries = pickerdrop::draggedEntries (pickedOther.items, row.index);
+    }
     dragging = true;
     pressedRow = -1; // (no selection change on the release)
     deselectOnUp = false;
@@ -21853,9 +21893,24 @@ void PatternPicker::mouseUp (const juce::MouseEvent& e)
     }
     pressedRow = -1;
     const auto list = rows();
-    if (i >= (int) list.size() || list[(std::size_t) i].kind != ClipKind::pattern || list[(std::size_t) i].group)
+    if (i >= (int) list.size() || list[(std::size_t) i].group)
         return;
-    pickersel::leftUp (picked, list[(std::size_t) i].index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+    const auto& row = list[(std::size_t) i];
+    if (row.kind == ClipKind::pattern)
+    {
+        pickersel::leftUp (picked, row.index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+    }
+    else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
+    {
+        if (pickedOtherKind != row.kind)
+        {
+            pickedOther.clear();
+            pickedOtherKind = row.kind;
+        }
+        const auto order = pickerOrder (row.kind);
+        pickersel::clampTo (pickedOther, order);
+        pickersel::leftUpOrdered (pickedOther, order, row.index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+    }
     deselectOnUp = false;
     repaint();
 }
