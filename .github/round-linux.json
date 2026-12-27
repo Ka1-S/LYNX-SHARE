@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "selftest"
+ ],
+ "suite": "all",
+ "base": "",
+ "targets": "",
+ "minutes": 90
+}
