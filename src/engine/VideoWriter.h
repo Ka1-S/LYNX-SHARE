@@ -30,8 +30,9 @@ struct Mix
 // when it fails. Empty = done, else the reason for the user; nothing is said when stopAll() ended it (`stopped`).
 juce::String write (const Song& song, const exportopts::Options& o, const Mix& mix, const juce::File& out, bool* stopped = nullptr);
 
-// LYNX is going: the videos being written stop and their unfinished files go (waits for that, a few seconds at most)
-void stopAll();
+// LYNX is going: the videos being written stop and their unfinished files go (waits for that, a few seconds at most, and not
+// for a drive that is gone). False: one still hangs; the process must end without the static objects' destructors
+bool stopAll();
 
 // What ffmpeg says about a file
 video::Info infoOf (const juce::File& file);

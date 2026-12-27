@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <map>
+#include <mutex>
 #include <tuple>
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -19,6 +20,9 @@ namespace
 {
 std::atomic<bool> stopping { false };
 std::atomic<int> writing { 0 };
+std::atomic<int> askingDisk { 0 }; // (a network drive that is gone may never answer)
+std::mutex runningLock;
+std::vector<juce::ChildProcess*> running; // (stopAll ends them: reading from an ffmpeg that waits for such a drive never returns)
 
 // ffmpeg with these arguments; its log. `code` = its exit code (-1: it did not start, or LYNX is going)
 juce::String run (const juce::StringArray& args, int& code)
@@ -30,6 +34,14 @@ juce::String run (const juce::StringArray& args, int& code)
     if (! p.start (args, juce::ChildProcess::wantStdErr | juce::ChildProcess::wantStdOut))
         // (round 190zc-W, 763da0: translated, with the next step)
         return tr ("ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again.");
+    {
+        const std::scoped_lock lock (runningLock);
+        running.push_back (&p);
+    }
+    const juce::ScopeGuard notRunning { [&p] {
+        const std::scoped_lock lock (runningLock);
+        std::erase (running, &p);
+    } };
     // (read as it runs: a full pipe would stall ffmpeg)
     juce::MemoryOutputStream log;
     char buffer[4096];
@@ -241,7 +253,12 @@ juce::String writeTo (const Song& song, const exportopts::Options& o, const Mix&
         if (const auto file = utf8text::toJuce (p.path); file.isNotEmpty())
         {
             any = true;
-            if (! juce::File (file).existsAsFile())
+            ++askingDisk;
+            const auto there = juce::File (file).existsAsFile();
+            --askingDisk;
+            if (stopping)
+                return {};
+            if (! there)
                 return tr ("Could not read {0}", { file });
         }
     if (! any)
@@ -286,10 +303,16 @@ juce::String write (const Song& song, const exportopts::Options& o, const Mix& m
     return error;
 }
 
-void stopAll()
+bool stopAll()
 {
     stopping = true;
-    for (int i = 0; i < 500 && writing > 0; ++i)
+    {
+        const std::scoped_lock lock (runningLock);
+        for (auto* p : running)
+            p->kill();
+    }
+    for (int i = 0; i < 500 && writing > (i < 30 ? 0 : askingDisk.load()); ++i)
         juce::Thread::sleep (10);
+    return writing == 0;
 }
 } // namespace lynx::videowriter

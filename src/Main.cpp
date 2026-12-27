@@ -10469,7 +10469,7 @@ public:
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
-        lynx::videowriter::stopAll();   // (and a video being written with a mix, its unfinished files deleted: round 193c)
+        const auto videosWritten = lynx::videowriter::stopAll(); // (and a video being written with a mix, its unfinished files deleted: round 193c)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
         if (mainWindow != nullptr && mainWindow->isVisible())
             mainWindow->saveState();
@@ -10513,7 +10513,7 @@ public:
 
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || ! videosDone)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || ! videosDone || ! videosWritten)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
