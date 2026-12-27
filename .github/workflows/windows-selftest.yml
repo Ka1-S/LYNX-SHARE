@@ -15,7 +15,7 @@
 #                        and memcpy), inactive sidechain bus (VST3), short export of a booting synth and export with the
 #                        live instances (VST3), CLAP extensions, sample-accurate automation (VST3), VST2 64-bit and 32-bit
 #                        (LYNX-bridge32.exe). Each case one process with a timeout; the summary lists every case.
-#   gui       (windows)  round 192d: only when release-checks.yml calls this workflow: every window against the previous
+#   gui       (windows)  round 192d: when release-checks.yml calls this workflow, or by hand with `previous`: every window against the previous
 #                        published release at 100 and 150 %, and a real start with its picture (scripts/ci-windows-gui.ps1)
 #   gold      (windows)  round 190zt (audit L-goldRenders ad32db): scripts/gold-gate.sh on the CI gold list, report only
 #   monkey    (windows)  round 190zt (audit L-uiMonkey ba7bad): tools/ui_monkey.py --windows --api-only, one seed per layout
@@ -36,6 +36,9 @@ on:
     inputs:
       check:
         description: 'Optional: one check to run alone after the self-test, with its shots (e.g. round190us runs --round190ustest)'
+        default: ''
+      previous:
+        description: 'Optional: tag of the previous release: also every window against it at 100 and 150 % (the "gui" job)'
         default: ''
   # (round 192d) release-checks.yml calls it with the commit it checks
   workflow_call:
@@ -523,6 +526,7 @@ jobs:
           path: bin
 
       - name: The previous release
+        id: previous-release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -534,12 +538,14 @@ jobs:
           echo "PREV_EXE=$exe" >> "$GITHUB_ENV"
 
       - name: Every window against the previous release
+        id: windows-gate
         shell: bash
         run: |
           python scripts/release/gate_step.py "windows-windows-$SCALE" --limit 7800 --pass '^windows gui windows: passed' --note '^windows: baseline' -- \
             pwsh -NoProfile -File scripts/ci-windows-gui.ps1 -Part windows -Exe bin/LYNX.exe -Base "$PREV_EXE" -Scale "$SCALE" -Out gui
 
       - name: A real start
+        id: real-start
         if: ${{ !cancelled() && matrix.scale == '100' }}
         shell: bash
         run: |
@@ -565,3 +571,11 @@ jobs:
             gui/*.tsv
             gui/*.png
             gui/shots-*/
+
+      # (round 192d's rule, round 192c) a check GitHub skipped because of something else must not go unseen
+      - name: Every check ran
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python scripts/ci-all-ran.py .github/workflows/windows-selftest.yml gui

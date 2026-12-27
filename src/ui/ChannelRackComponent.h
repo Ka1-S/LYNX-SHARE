@@ -380,6 +380,10 @@ private:
     int gridLeft() const noexcept { return selectLeft() + selectWidth + 8; }
     juce::Rectangle<int> rowBounds (int row) const;
     juce::Rectangle<int> previewMuteBounds (int row) const; // (round 190mk: the preview's round mute button)
+    int pinnedAddRowTop() const;    // round 192c: the add row at the view's lower edge, or -1
+    void paintRows (juce::Graphics& g);
+    void keepSelectedClearOfAddRow();
+    int clearedFor = -1; // (the selected channel keepSelectedClearOfAddRow last looked at)
     int rowY (int row) const;       // top of a row (rows below the graph lane and the automation clip rows shift down)
     int baseRowY (int row) const;   // the same without the automation clip rows (round 190oo)
     // FL's automation clip channels (round 190oo, design review 2 PAT-7; core/RackAutomation.h): the automation clips' rows
