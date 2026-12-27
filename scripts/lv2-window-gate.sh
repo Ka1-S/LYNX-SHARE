@@ -13,17 +13,21 @@
 # in LYNX and in a separate process, sized by the plugin and by the window: all of it on the screen, and the windows at rest.
 # Once more with views of one size (KINDS=0 leaves these out),
 # and LYNX's own resizable windows (detached Mixer and Piano roll, a tool window), which keep their least sizes.
-# env: ONLY=windows | sizes (one half of it), VST3_SDK=<JUCE's folder of that name> (default: under build/),
-#      LV2_INCLUDE=<folder with lv2/core/lv2.h> (default: JUCE's under build/, else the system's), XVFB, OPENBOX, TMO (s, 400)
+# env: ONLY=windows | sizes (one half of it), VST3_SDK=<JUCE's folder of that name>, LV2_INCLUDE=<folder with lv2/core/lv2.h>
+#      (default for both: the JUCE that build/ was configured with, else one under build/; for LV2 then the system's),
+#      XVFB, OPENBOX, TMO (s, 400)
 set -u
 app="$(realpath "$1")"; out="$(mkdir -p "$2" && realpath "$2")"; dn="${3:-115}"
 root="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 xvfb="${XVFB:-$(command -v Xvfb)}"; openbox="${OPENBOX:-$(command -v openbox)}"
 [ -x "$app" ] && [ -n "$xvfb" ] && [ -n "$openbox" ] || { echo "lv2-window-gate: needs the LYNX binary, Xvfb and openbox" >&2; exit 2; }
 grep -qaF -- '--lv2windowtest' "$app" || { echo "lv2-window-gate: this LYNX has no --lv2windowtest" >&2; exit 2; } # (it would start as usual)
+# (GitHub's jobs keep JUCE outside build/: -DFETCHCONTENT_SOURCE_DIR_JUCE)
+juce="$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_JUCE:[A-Z]*=//p' "$root/build/CMakeCache.txt" 2> /dev/null | head -n 1)"
+formats="${juce:-$root/build}"; [ -d "$formats" ] || formats="$root/build"
 include="${LV2_INCLUDE:-}"
 if [ -z "$include" ]; then
-    header="$(find "$root/build" -path '*LV2_SDK/lv2/lv2/core/lv2.h' 2> /dev/null | head -n 1)"
+    header="$(find "$formats" -path '*LV2_SDK/lv2/lv2/core/lv2.h' 2> /dev/null | head -n 1)"
     include="${header%/lv2/core/lv2.h}"
 fi
 plugin="$out/lv2/lynx_test_lv2ui.lv2"; mkdir -p "$plugin"
@@ -31,7 +35,7 @@ export LV2_PATH="$out/lv2" # (a separate process looks an LV2 plugin up in the k
 cp "$root/tools/testplugin/lynx_test_lv2ui.lv2/manifest.ttl" "$plugin/" || exit 2
 "${CC:-cc}" -shared -fPIC -O2 ${include:+-I"$include"} "$root/tools/testplugin/lynx_test_lv2ui.c" -o "$plugin/lynx_test_lv2ui.so" -ldl || { echo "lv2-window-gate: the test plugin does not build" >&2; exit 2; }
 views="$out/views"; mkdir -p "$views/lv2/lynx_test_view.lv2" "$views/LYNX Test Crash.vst3/Contents/x86_64-linux"
-sdk="${VST3_SDK:-$(find "$root/build" -type d -name VST3_SDK 2> /dev/null | head -n 1)}"
+sdk="${VST3_SDK:-$(find "$formats" -type d -name VST3_SDK 2> /dev/null | head -n 1)}"
 if [ "${ONLY:-sizes}" = sizes ]; then
     v=(-shared -fPIC -O2 -DLYNX_TEST_VIEW); t="$root/tools/testplugin"
     cp "$t/lynx_test_lv2ui.lv2/manifest.ttl" "$views/lv2/lynx_test_view.lv2/" \
