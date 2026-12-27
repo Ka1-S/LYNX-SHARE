@@ -1,4 +1,5 @@
 #include "engine/ControllerIo.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 
@@ -18,7 +19,7 @@ ControllerIo::ControllerIo() : profiles (controller::Library::builtIn())
         return out;
     };
     openOutput = [] (const std::string& id) -> Opened {
-        const std::shared_ptr<juce::MidiOutput> device = juce::MidiOutput::openDevice (juce::String::fromUTF8 (id.c_str()));
+        const std::shared_ptr<juce::MidiOutput> device = juce::MidiOutput::openDevice (utf8text::toJuce (id));
         if (device == nullptr)
             return {};
         return { device, [out = device.get()] (const std::uint8_t* bytes, std::size_t size) { out->sendMessageNow (juce::MidiMessage (bytes, (int) size)); } };
