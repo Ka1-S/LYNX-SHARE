@@ -642,6 +642,12 @@ struct ExportJob::Sink
     std::shared_ptr<safewrite::StreamState> state = std::make_shared<safewrite::StreamState>();
 };
 
+std::function<std::unique_ptr<juce::AudioFormatWriter> (std::unique_ptr<juce::AudioFormatWriter>)>& ExportJob::writerForTest()
+{
+    static std::function<std::unique_ptr<juce::AudioFormatWriter> (std::unique_ptr<juce::AudioFormatWriter>)> f;
+    return f;
+}
+
 static std::atomic<int> jobsRunning { 0 };
 bool ExportJob::anyRunning() noexcept { return jobsRunning.load() > 0; }
 
@@ -669,7 +675,7 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
         return false;
     sink.render.progress = progress;
     const auto rendered = engine->renderOffline (sink.render);
-    const auto ok = closeSink (sink, rendered, error);
+    const auto ok = closeSink (sink, rendered, engine->getLastRenderStats().writeFailed, error);
     if (rendered < 0.0f)
         error = noRenderReason (*engine);
     return ok;
@@ -985,6 +991,8 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     }
 
     stream.release(); // now owned by the writer
+    if (writerForTest() != nullptr)
+        sink.writer = writerForTest() (std::move (sink.writer));
     // issue #508 (round 190yr): the silence at the start, written before the render streams in (exact zeros, no dither)
     if (const auto lead = leadFrames (options, options.sampleRate); lead > 0)
     {
@@ -1010,7 +1018,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     return true;
 }
 
-bool ExportJob::closeSink (Sink& sink, float renderedPeak, juce::String& error)
+bool ExportJob::closeSink (Sink& sink, float renderedPeak, bool writeFailed, juce::String& error)
 {
     if (! sink.streaming)
     {
@@ -1035,7 +1043,7 @@ bool ExportJob::closeSink (Sink& sink, float renderedPeak, juce::String& error)
         error = tr ("Not written: {0}. {1} was not changed.", { tr (state->reason), output.getFileName() });
         return false;
     }
-    if (extraData && options.format == exportopts::Format::wav && ! appendWavExtras (sink.temp->getFile().getFullPathName().toStdString(), fileExtras(), options.sampleRate))
+    if (writeFailed || (extraData && options.format == exportopts::Format::wav && ! appendWavExtras (sink.temp->getFile().getFullPathName().toStdString(), fileExtras(), options.sampleRate)))
     {
         error = tr ("could not write {0}", { output.getFullPathName() });
         return false;
@@ -1571,7 +1579,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
         if (! o->inPass)
             continue;
         juce::String e;
-        if (o->job->closeSink (*o->sink, o->stream->getPeak(), e))
+        if (o->job->closeSink (*o->sink, o->stream->getPeak(), o->stream->outputFailed(), e))
         {
             o->result = Result::written;
             o->peak = o->job->getPeak();

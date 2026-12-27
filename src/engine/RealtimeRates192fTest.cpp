@@ -265,4 +265,113 @@ juce::String dxdRates192fSelfTest (juce::String& log)
     }
     return bad.isEmpty() ? "OK (" + juce::String (files) + " files)" : "ERROR " + bad.joinIntoString ("; ");
 }
+
+namespace
+{
+// takes the first `most` frames, then refuses, as JUCE's AIFF writer does at 4 GB
+class StoppingWriter final : public juce::AudioFormatWriter
+{
+public:
+    StoppingWriter (std::unique_ptr<juce::AudioFormatWriter> w, std::int64_t frames)
+        : juce::AudioFormatWriter (nullptr, w->getFormatName(), w->getSampleRate(), (unsigned int) w->getNumChannels(), (unsigned int) w->getBitsPerSample()),
+          to (std::move (w)), most (frames)
+    {
+        usesFloatingPointData = to->isFloatingPoint();
+    }
+    bool write (const int** data, int frames) override
+    {
+        if (taken + frames > most)
+            return false;
+        taken += frames;
+        return to->write (data, frames);
+    }
+
+private:
+    std::unique_ptr<juce::AudioFormatWriter> to;
+    std::int64_t most, taken = 0;
+};
+} // namespace
+
+juce::String cutOff192fSelfTest (juce::String& log)
+{
+    using exportopts::Format;
+    const juce::TemporaryFile scratch;
+    const auto folder = scratch.getFile().getSiblingFile (scratch.getFile().getFileNameWithoutExtension() + "-cutoff192f");
+    if (! folder.createDirectory())
+        return "ERROR no folder";
+    struct CleanUp
+    {
+        juce::File f;
+        ~CleanUp()
+        {
+            ExportJob::writerForTest() = nullptr;
+            f.deleteRecursively();
+        }
+    } cleanUp { folder };
+    const auto tone = writeTone (folder);
+    if (tone == juce::File())
+        return "ERROR no tone";
+    const auto song = toneSong (tone);
+    const juce::String older ("the older file");
+    juce::StringArray bad;
+    int exports = 0;
+    for (const auto format : { Format::wav, Format::flac, Format::aiff, Format::ogg })
+        for (const bool stops : { false, true })
+        {
+            exportopts::Options o;
+            o.format = format;
+            o.sampleRate = 44100.0;
+            o.dither = exportopts::DitherMode::none;
+            o.tail = exportopts::TailMode::leave; // (written while it renders)
+            const auto what = juce::String (exportopts::extension (format)) + (stops ? ", stopped" : ", whole");
+            const auto into = folder.getChildFile (juce::String (exports));
+            into.createDirectory();
+            const auto alone = into.getChildFile ("song" + juce::String (exportopts::extension (format)));
+            const auto mix = into.getChildFile ("mix" + juce::String (exportopts::extension (format)));
+            const auto stem = into.getChildFile ("stem" + juce::String (exportopts::extension (format)));
+            for (const auto& f : { alone, mix, stem })
+                f.replaceWithText (older);
+            int asked = 0;
+            ExportJob::writerForTest() = [&asked, stops] (std::unique_ptr<juce::AudioFormatWriter> w) -> std::unique_ptr<juce::AudioFormatWriter> {
+                ++asked;
+                if (! stops)
+                    return w;
+                return std::make_unique<StoppingWriter> (std::move (w), 44100);
+            };
+            const auto expect = [&] (const juce::File& file, bool ok, const juce::String& error) {
+                const auto kept = file.getSize() == older.length() && file.loadFileAsString() == older;
+                log << what << ", " << file.getFileNameWithoutExtension() << ": " << (ok ? "written" : "refused, " + error) << (kept ? ", the older file is still there" : "") << "\n";
+                if (ok == stops || kept != stops || (stops && ! error.contains (file.getFileName())))
+                    bad.add (what + ", " + file.getFileNameWithoutExtension() + ": " + (ok ? "reported as written" : "refused: " + error));
+            };
+            juce::String error;
+            {
+                ExportJob job (song, o, alone);
+                const auto ok = job.run ({}, error);
+                expect (alone, ok, error);
+            }
+            // the song and a stem from one render
+            {
+                StemPass pass (song, o, { { 0, mix }, { 1, stem } });
+                error.clear();
+                if (! pass.run ({}, error))
+                    bad.add (what + ", stems: " + error);
+                else
+                    for (std::size_t i = 0; i < pass.size(); ++i)
+                    {
+                        if (pass.result (i) == StemPass::Result::separate)
+                            bad.add (what + ": not made in one render: " + pass.whySeparate (i));
+                        else
+                            expect (i == 0 ? mix : stem, pass.result (i) == StemPass::Result::written, pass.getError (i));
+                    }
+            }
+            ExportJob::writerForTest() = nullptr;
+            if (asked != 3)
+                bad.add (what + ": " + juce::String (asked) + " files written while rendering, not 3");
+            if (const auto left = into.findChildFiles (juce::File::findFiles, false).size(); left != 3)
+                bad.add (what + ": " + juce::String (left) + " files in the folder, not 3");
+            ++exports;
+        }
+    return bad.isEmpty() ? "OK (" + juce::String (exports * 3) + " files)" : "ERROR " + bad.joinIntoString ("; ");
+}
 } // namespace lynx

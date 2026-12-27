@@ -1396,6 +1396,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     }
     cancelled = lost() || cancelled;
     lastRenderStats.writeMs = stream.getWriteMs();
+    lastRenderStats.writeFailed = stream.outputFailed();
     const auto peak = stream.getPeak();
 
     stop();
