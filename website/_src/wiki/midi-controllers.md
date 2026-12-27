@@ -7,6 +7,8 @@ status: full
 
 LYNX SHARE takes notes and controller moves from any MIDI input device. The devices are set up on the MIDI page of the settings: `Options › MIDI settings...`, or `F10`. Without hardware, the typing keyboard and the touch keyboard play notes too.
 
+New to this? [Connect a controller](/wiki/connect-a-controller/) goes through it step by step.
+
 ## Connect a keyboard
 
 1. Plug the keyboard in and open `Options › MIDI settings...` (`F10`).
@@ -78,10 +80,13 @@ A controller profile sets up a device's transport buttons, faders, knobs, pads, 
 |---|---|
 | `Mackie Control Universal` | Faders to the inserts' volumes and the Master. V-Pots to pan, to the parameters of the selected channel's plugin or to the Channel rack's volumes. Arm, solo, mute and select per strip, fader banks, play, stop, record, rewind, forward, Pattern or Song mode, metronome, undo and the jog wheel. The display shows names and values |
 | `Mackie Control Extender (XT)` | The same for 8 more strips. The units share one bank, in the order of the `Input devices` list |
-| `Novation Launchkey MK3 (DAW mode)` | Pots to pan, volume or plugin parameters, faders to volume, fader buttons select an insert. Bank, play, stop, record, loop, metronome and undo buttons. The Session pads are the selected channel's 16 steps. Use it on the keyboard's second port |
-| `Akai APC Key 25 mk2` | Knobs to volume, pan or plugin parameters. The two top pad rows are the selected channel's 16 steps and the three below play notes. Track buttons select an insert. Stop, play and record. Use it on the second port |
+| `Novation Launchkey MK3 (DAW mode)` | Pots to pan, volume or plugin parameters, faders to volume, fader buttons select an insert. Bank, play, stop, record, loop, metronome and undo buttons. The Session pads are the selected channel's 16 steps, or 8 x 2 clips: the Device Lock button changes over. Use it on the keyboard's second port |
+| `Akai APC Key 25 mk2` | Knobs to volume, pan or plugin parameters. The two top pad rows are the selected channel's 16 steps and the three below play notes. Track buttons select an insert. Stop, play and record. Shift + Play changes the pads to 8 x 5 clips. Use it on the second port |
 | `Arturia KeyLab Essential mk3 (Mackie Control port)` | The Mackie Control map, on the keyboard's MCU/HUI port |
+| `Arturia MiniLab 3 (Mackie Control port)` | The Mackie Control map, on the keyboard's MCU port |
 | `Korg nanoKONTROL2 (Mackie Control mode)` | The Mackie Control map. It is not detected: start the unit in a Mackie Control mode and choose this type by hand |
+
+MIDI Machine Control (MMC) works from every device: play, stop, record, rewind, forward and pause.
 
 Knobs and faders that send a position use soft takeover: they move a control only after reaching its value. Controls you linked by hand keep their links. `Controller profiles folder` opens the folder for your own profiles (`*.lynxctl`), and `Refresh device list` reads them again.
 
@@ -109,6 +114,8 @@ In the [Clip-launch layout](/wiki/layouts/), clips, scenes and buttons can be ma
 3. Move a control or press a key on your MIDI device, or press a computer key in Key Map Mode. The element shows its assignment, for example `1/19` (channel and controller).
 4. The mappings are listed in place of the Browser: Channel, Note/Control or Key, Path, Name, Min and Max. Drag Min or Max, or double-click to type a value. Right-click a row for `Invert Range` and `Delete`.
 5. Press the same key again to end the mode.
+
+In the Pattern layout MIDI Map Mode is in the `Options` menu. Key Map Mode is there too after you turn it on in `Options › LYNX extras...`, because a key you map no longer does what it does in FL Studio.
 
 ## The typing keyboard
 
@@ -147,7 +154,7 @@ In the [Clip-launch layout](/wiki/layouts/), clips, scenes and buttons can be ma
 - A note held by a pedal is recorded up to the moment the pedal comes up.
 - An automation clip does not take a control back while you move it from a controller. The control follows its automation again when playback next starts.
 - Note links made in `Remote control settings` are not written to a .flp export.
-- `Ctrl+M` and `Ctrl+K` start the map modes in the Clip-launch layout only. Map Mode has no macro mapping or note ranges yet.
+- `Ctrl+M` and `Ctrl+K` start the map modes in the Clip-launch layout only. In the Pattern layout `Ctrl+M` stays the metronome. Map Mode has no macro mapping or note ranges yet.
 
 ## Related
 

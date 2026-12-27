@@ -1,12 +1,14 @@
 #pragma once
 
-// Round 190yw (0.1.35 audit leftovers, B10): two LYNX extras from Ableton Live for the FL layouts, off by default
+// Round 190yw (0.1.35 audit leftovers, B10): LYNX extras from Ableton Live for the FL layouts
 // (Settings › LYNX extras; core/LynxExtras.h). No JUCE: tests/Misc190ywTests.inc.
 //
 //  - "midi.mapModesPattern" (audit F-midiLearn:6.0:814d4a): Live's MIDI Map Mode / Key Map Mode (round 190ef, ui/MapMode.h)
 //    in the Pattern layout too, switched from Options › MIDI Map Mode / Key Map Mode. Their keys stay the Clip-launch
 //    layout's: FL's Ctrl+M is File › Import › MIDI file (FLEngine EEImportMIDIMenu, ShortCut Ctrl+M) and keeps that
-//    meaning. Off by default: mapped computer keys then take plain keys from FL's shortcuts.
+//    meaning. Round 193a (issue #497): MIDI Map Mode is on by default (it takes no key of FL's: one more item in the
+//    Options menu). "midi.keyMapPattern", Key Map Mode and a project's key mappings there, stays off by default: a mapped
+//    computer key takes a plain key from FL's shortcuts. FL-exact turns both off.
 //  - "typing.velocityKeys" (audit F-typingKeyboard:3.0:b5a415): Live's computer MIDI keyboard sets the velocity of the
 //    notes it plays with C (down) and V (up), in steps of 20 (Live's manual, "Computer MIDI Keyboard"). In FL's typing
 //    keyboard C and V are notes (E and F of the Z row, FL's default layout), so on, they step the velocity instead and
@@ -14,7 +16,8 @@
 
 namespace lynx::inputextras
 {
-inline bool mapModesInPattern = false; // ui-options.txt "mapModesPattern"
+inline bool mapModesInPattern = true;  // MIDI Map Mode; ui-options.txt "mapModesPattern" (written only when off)
+inline bool keyMapInPattern = false;   // Key Map Mode; ui-options.txt "keyMapPattern" (written only when on)
 inline bool velocityKeys = false;      // ui-options.txt "typingVelocityKeys"
 // "pianoRoll.undoItems" (audit J-undo:3.0:648480): the Piano roll's Edit menu starts with the main Edit menu's Undo items.
 // FL Studio's Piano roll Edit menu has none (FLEngine DFM EEEditMenu: Cut, Copy, Paste, ...; its Undo is the main Edit
@@ -36,7 +39,7 @@ constexpr bool menuKeyLeaves (bool ctrl, bool command, bool alt, bool functionKe
     return extraOn && isShortcut && (ctrl || command || alt || functionKey);
 }
 
-// Whether the map modes may be on in a layout: always in Clip-launch; in Pattern with the extra; never in Simple
+// Whether a map mode may be on in a layout: always in Clip-launch; in Pattern with its extra; never in Simple
 constexpr bool mapModesAllowed (bool clipLaunch, bool patternLayout, bool extraOn) noexcept
 {
     return clipLaunch || (patternLayout && extraOn);

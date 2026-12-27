@@ -288,7 +288,13 @@ bool readUiOption (const juce::String& key, bool on)
     else if (key == "workTimeActive") // issue #498 (round 190xm)
         workclock::activeOnly = on;
     else if (key == "mapModesPattern") // round 190yw (F-midiLearn)
+    {
+        // (until 0.1.35 one switch for both, written only when on; since round 193a written only when off)
         inputextras::mapModesInPattern = on;
+        inputextras::keyMapInPattern = on;
+    }
+    else if (key == "keyMapPattern") // round 193a
+        inputextras::keyMapInPattern = on;
     else if (key == "typingVelocityKeys") // round 190yw (F-typingKeyboard)
         inputextras::velocityKeys = on;
     else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
@@ -544,7 +550,8 @@ juce::String uiOptionsText()
            + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0)
            + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0) // (round 190xw, B8)
            // (round 190yw: written only when on)
-           + (inputextras::mapModesInPattern ? juce::String ("\nmapModesPattern=1") : juce::String())
+           + (inputextras::mapModesInPattern ? juce::String() : juce::String ("\nmapModesPattern=0")) // (round 193a: only when off; the key one after it)
+           + (inputextras::keyMapInPattern ? juce::String ("\nkeyMapPattern=1") : juce::String())
            + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
            + (gaplessmp3::newSamples ? juce::String ("\nmp3GaplessNew=1") : juce::String()) // (round 190zb_c: written only when on)
            + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0) // (round 190yw, J-undo: on by default)
@@ -742,6 +749,8 @@ std::optional<bool> extraOn (std::string_view id)
         return workclock::activeOnly;
     if (id == "midi.mapModesPattern") // round 190yw
         return inputextras::mapModesInPattern;
+    if (id == "midi.keyMapPattern") // round 193a
+        return inputextras::keyMapInPattern;
     if (id == "metronome.accents") // round 190zb
         return metronome::extrasOn.load();
     if (id == "record.captureReady") // round 190zb
@@ -994,6 +1003,8 @@ bool setExtra (std::string_view id, bool on)
         workclock::activeOnly = on;
     else if (id == "midi.mapModesPattern") // round 190yw (MainComponent turns a map mode off at its next layout check)
         inputextras::mapModesInPattern = on;
+    else if (id == "midi.keyMapPattern") // round 193a
+        inputextras::keyMapInPattern = on;
     else if (id == "metronome.accents") // round 190zb
         metronome::extrasOn.store (on);
     else if (id == "record.captureReady") // round 190zb (the main window's timer redraws the dot)

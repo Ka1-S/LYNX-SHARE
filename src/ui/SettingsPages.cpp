@@ -2710,6 +2710,9 @@ public:
             folder.revealToUser();
         };
         add (profilesFolder);
+        controllerGuide.setTooltip (tr ("Opens the web link in your browser")); // (round 193a, issue #447)
+        controllerGuide.onClick = [] { openWebLink (ui::wikiUrl ("connect-a-controller")); };
+        add (controllerGuide);
         buildRawSection();
 
         styleLabel (velocityLabel, tr ("Velocity"));
@@ -2902,6 +2905,9 @@ private:
             refresh.setBounds (buttons.removeFromLeft (150));
             buttons.removeFromLeft (8);
             profilesFolder.setBounds (buttons.removeFromLeft (210));
+            buttons.removeFromLeft (8);
+            const auto wide = controllerGuide.getBestWidthForHeight (buttons.getHeight());
+            controllerGuide.setBounds (wide <= buttons.getWidth() ? buttons.removeFromLeft (wide) : r.full().withWidth (wide)); // (a line of its own when narrow)
         }
         if (rawShown) // issue #474: raw MIDI ports (Linux)
         {
@@ -3382,6 +3388,7 @@ private:
     juce::Label inputsNote, noDevices, velocityLabel, velocityNote, perfLabel, perfNote, typeLabel, typeValue, pickupNote, linksLabel, jumpLabel, jumpNote;
     juce::TextButton refresh { tr ("Refresh device list") }, removeLink { tr ("Remove link") }, removeAll { tr ("Remove all") };
     juce::TextButton profilesFolder { tr ("Controller profiles folder") };
+    juce::TextButton controllerGuide { tr ("How to connect a controller") };
     juce::ComboBox velocityBox, perfBox, jumpBox;
     // round 190zb: FL's "Edit mapping curve" button (a small picture of the curve; lit while it is not the straight line)
     struct CurveButton final : public juce::Button
