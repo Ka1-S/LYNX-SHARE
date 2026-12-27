@@ -50,6 +50,15 @@ namespace videotracks
 void chooseAndImport (AudioEngine& engine, juce::Component* parent);
 // The window of video track `track` (opened / brought to front)
 void showWindow (AudioEngine& engine, int track);
+// The View menu's line (discussion #404, round 193c): whether one is open; opens the first track's with a clip, or closes them
+bool isWindowOpen();
+void toggleWindow (AudioEngine& engine);
+// The main window's Play / stop (Space) and Play / pause for the strip under the picture (nullptr: the engine's own)
+struct Transport
+{
+    std::function<void()> playStop, playPause;
+};
+void setTransport (Transport transport);
 // Closes the windows of tracks that no longer exist (the song changed)
 void syncWindows (AudioEngine& engine);
 // Something drawn over every video window's picture (the ADR cue signals: streamer, punch), at song time `seconds`;

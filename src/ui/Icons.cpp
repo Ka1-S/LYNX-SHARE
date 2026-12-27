@@ -902,6 +902,18 @@ Shape make (Icon icon)
             break;
         }
 
+        case Icon::frameBack: // a film frame with its two rows of holes, an arrow head beside it
+        case Icon::frameForward:
+        {
+            const auto back = icon == Icon::frameBack;
+            const auto x = [back] (float at) { return back ? 24.0f - at : at; };
+            roundRect (st, back ? 10.0f : 3.5f, 5.0f, 10.5f, 14.0f, 1.5f);
+            for (const auto y : { 8.0f, 16.0f })
+                line (st, back ? 10.0f : 3.5f, y, back ? 20.5f : 14.0f, y);
+            polyline (st, { { x (17.0f), 8.0f }, { x (21.0f), 12.0f }, { x (17.0f), 16.0f } });
+            break;
+        }
+
         // --- round 190jo (design190ia FW-22): the audio editor's tools, LYNX shapes on Edison's metaphors ---
         case Icon::copy: // two sheets, one over the other
             polyline (st, { { 9.0f, 6.5f }, { 9.0f, 3.5f }, { 20.0f, 3.5f }, { 20.0f, 15.5f }, { 17.0f, 15.5f } });

@@ -22,6 +22,8 @@ struct Mix
     juce::File file;
     double seconds = 0.0; // its length, for the formats LYNX has no reader for here (0 = ask ffmpeg)
     double delay = 0.0;   // what it has before the music: silence at the start, a latency that is not trimmed (seconds)
+    bool section = false; // one of several files (discussion #404): the picture ends to the frame, so it is always encoded: a
+                          // copied one goes on for a few frames, which are the next section's
 };
 
 // Writes `out` (blocking, off the message thread). Until it is finished it has another name, and a file already there stays

@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -289,6 +290,14 @@ struct StemRunStats
     int passes = 0, inPass = 0, alone = 0; // renders shared, files made by them, files rendered alone
     double makeMs = 0.0, renderMs = 0.0;     // making the engines (plugins), and rendering + writing
     juce::StringArray why;                  // why files were rendered alone
+    // round 193c (#404, a section's video): a file rendered alone: its frames (the silence at the start is not in them) and
+    // the latency left at its start
+    struct Mix
+    {
+        std::int64_t frames = 0;
+        int latency = 0;
+    };
+    std::map<std::size_t, Mix> mixes; // by the plan's item
 };
 int runStemExport (const StemPlan& plan, std::function<void (std::function<void()>)> post, std::function<bool()> stop,
                    const std::function<void (double)>& progress, const std::function<void (const juce::String&)>& status,

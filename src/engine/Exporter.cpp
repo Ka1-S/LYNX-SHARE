@@ -1588,13 +1588,15 @@ StemPlan planStemExport (const Song& song, const Options& options, const juce::F
     {
         plan.sectioned = true;
         const auto ext = extension (options.format);
-        const auto sections = exportSections (song, options); // (round 190ol: the Sections lane's or the markers')
+        const auto sections = allSections (song, options); // (round 190ol: the Sections lane's or the markers')
         const auto each = sectionOptions (options);
         const auto baseName = base.getFileNameWithoutExtension().toStdString();
+        const auto names = sectionFileNames (baseName, sections);
         for (std::size_t i = 0; i < sections.size(); ++i)
         {
-            const auto name = sectionBaseName (baseName, (int) i + 1, (int) sections.size(), sections[i].name);
-            const auto file = base.getSiblingFile (lynx::utf8text::toJuce (name) + ext);
+            if (! sections[i].exported) // (round 193c, #404: its tick is off; the others keep their names and numbers)
+                continue;
+            const auto file = base.getSiblingFile (lynx::utf8text::toJuce (names[i]) + ext);
             const auto part = makeSectionSong (song, sections[i]);
             plan.sets.push_back ({ part, each, each.stems != Stems::none && each.tail == TailMode::leave });
             const auto set = (int) plan.sets.size() - 1;
@@ -1785,6 +1787,7 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
             lengths[set] = job->getWrittenFrames();
         if (stats != nullptr)
         {
+            stats->mixes[i] = { job->getWrittenFrames(), item.options.trimPdc ? 0 : job->getEngine().getLatencySamples() };
             ++stats->alone;
             stats->renderMs += juce::Time::getMillisecondCounterHiRes() - rendering;
         }

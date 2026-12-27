@@ -20,7 +20,10 @@
 #include "ui/Dialogs.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
+#include "ui/Icons.h"
 #include "ui/ImageReadback.h"
+#include "ui/KeyText.h"
+#include "ui/NativeChild.h"
 #include "ui/Notices.h"
 #include "ui/PlaylistComponent.h"
 #include "ui/TextCache.h"
@@ -210,6 +213,12 @@ videotracks::Overlay& overlay()
     return o;
 }
 
+videotracks::Transport& transportOf()
+{
+    static videotracks::Transport t;
+    return t;
+}
+
 double playheadSeconds (AudioEngine& engine)
 {
     return engine.getSong().secondsForTicks ((std::int64_t) std::llround (std::max (0.0, engine.songPlayheadTicks())));
@@ -224,9 +233,10 @@ public:
     {
         setUsingNativeTitleBar (true);
         setResizable (true, true);
-        setContentNonOwned (&surface, false);
+        setContentNonOwned (&content, false);
         surface.owner = this;
-        centreWithSize (640, 360);
+        centreWithSize (640, 360 + Strip::height);
+        nativechild::forwardUnusedKeys (*this); // (Space and the other keys do what they do in the main window)
         decoder.startThread (juce::Thread::Priority::low);
         setVisible (true);
         // round 190xt (audit C-videoTracks "always 640x360 centred"): back where it was, at its size, kept with the
@@ -317,6 +327,154 @@ private:
         }
     };
 
+    // Round 193c (discussion #404): under the picture: a frame back, play / stop, a frame on, the timecode and the frame's
+    // number. Not in full screen
+    struct Strip final : public juce::Component, public juce::SettableTooltipClient
+    {
+        static constexpr int height = 36;
+        IconButton back { "frameBack", Icon::frameBack }, play { "playStop", Icon::play }, forward { "frameForward", Icon::frameForward };
+        juce::String timecode, frame;
+        bool playing = false;
+
+        explicit Strip (VideoWindow& w)
+        {
+            back.setComponentID ("video.frameBack");
+            play.setComponentID ("video.playStop");
+            forward.setComponentID ("video.frameForward");
+            for (auto* b : { &back, &play, &forward })
+            {
+                b->setWantsKeyboardFocus (false); // (Space stays Play / stop after a click on one)
+                b->setMouseClickGrabsKeyboardFocus (false);
+                addAndMakeVisible (b);
+            }
+            for (auto* b : { &back, &forward }) // (held: frame after frame)
+                b->setRepeatSpeed (350, 60);
+            back.onClick = [&w] { w.stepFrame (-1); };
+            forward.onClick = [&w] { w.stepFrame (1); };
+            play.onClick = [&w] { w.playStop(); };
+            const auto name = [] (juce::Button& b, const juce::String& text, const juce::String& key) {
+                b.setTitle (text);
+                b.setTooltip (key.isEmpty() ? text : text + " (" + key + ")");
+            };
+            name (back, tr ("Previous frame"), ui::keytext::chordText ("Left"));
+            name (forward, tr ("Next frame"), ui::keytext::chordText ("Right"));
+            name (play, tr ("Play / stop"), ui::keytext::action ("transport.playStop"));
+        }
+
+        void resized() override
+        {
+            auto r = getLocalBounds().reduced (8, 4);
+            for (auto* b : { &back, &play, &forward })
+            {
+                b->setBounds (r.removeFromLeft (32));
+                r.removeFromLeft (4);
+            }
+            r.removeFromLeft (8);
+            text = r;
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (theme::colour::bg2);
+            auto r = text;
+            g.setFont (theme::monoFont (theme::type::body));
+            g.setColour (theme::colour::textPrimary);
+            const auto wide = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), timecode)) + 2;
+            g.drawText (timecode, r.removeFromLeft (wide), juce::Justification::centredLeft, false);
+            r.removeFromLeft (16);
+            g.setFont (theme::font (theme::type::body));
+            g.setColour (theme::colour::textSecondary);
+            g.drawText (frame, r, juce::Justification::centredLeft, true);
+        }
+
+        void show (const Song& song, double seconds, bool isPlaying)
+        {
+            if (isPlaying != playing)
+            {
+                playing = isPlaying;
+                play.setIcon (playing ? Icon::stop : Icon::play);
+            }
+            const auto& v = song.video;
+            const auto number = videotrack::frameNumber (v, seconds);
+            if (number == shownNumber && v == shownSettings)
+                return;
+            timecode = vtime::format (videotrack::timecodeOf (v, seconds), v.rate);
+            frame = tr ("Frame {0}", { juce::String (number) }) + "  \xc2\xb7  " + lynx::utf8text::toJuce (vtime::rateName (v.rate));
+            if (! (v == shownSettings) || shownNumber < 0)
+                setTooltip (tr ("Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)",
+                                { juce::String (vtime::format (v.startTimecode, v.rate)), lynx::utf8text::toJuce (vtime::rateName (v.rate)) })
+                            + (v.rate.drop ? "\n" + tr ("Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here") : juce::String()));
+            shownNumber = number;
+            shownSettings = v;
+            repaint (text);
+        }
+
+    private:
+        juce::Rectangle<int> text;
+        std::int64_t shownNumber = -1;
+        VideoSettings shownSettings;
+    };
+
+    // The picture over the strip. It has the keyboard: Left and Right step a frame here, what it leaves goes to the main window
+    struct Content final : public juce::Component
+    {
+        explicit Content (VideoWindow& w) : owner (w)
+        {
+            setWantsKeyboardFocus (true);
+            addAndMakeVisible (w.surface);
+            addAndMakeVisible (w.strip);
+        }
+
+        void resized() override
+        {
+            auto r = getLocalBounds();
+            owner.strip.setVisible (! owner.isFullScreen());
+            if (owner.strip.isVisible())
+                owner.strip.setBounds (r.removeFromBottom (Strip::height));
+            owner.surface.setBounds (r);
+        }
+
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            if (key.getModifiers().isAnyModifierKeyDown())
+                return false;
+            const auto by = key.isKeyCode (juce::KeyPress::leftKey) ? -1 : key.isKeyCode (juce::KeyPress::rightKey) ? 1 : 0;
+            if (by != 0)
+                owner.stepFrame (by);
+            return by != 0;
+        }
+
+        VideoWindow& owner;
+    };
+
+    void playStop()
+    {
+        if (const auto& t = transportOf(); t.playStop)
+            t.playStop();
+        else if (engine.getTransport().playing.load())
+            engine.stop();
+        else
+            engine.play();
+    }
+
+    void stepFrame (int by)
+    {
+        auto& transport = engine.getTransport();
+        if (engine.isRecording() && transport.playing.load())
+            return; // (a step would end the take)
+        if (transport.playing.load()) // (it stays on the frame then)
+        {
+            if (const auto& t = transportOf(); t.playPause)
+                t.playPause();
+            else
+                engine.stop();
+        }
+        // (a step a moment ago: the audio thread hasn't moved there yet)
+        const auto pending = transport.seekRequest.load();
+        const auto from = pending >= 0.0 ? pending : std::max (0.0, engine.songPlayheadTicks());
+        engine.seek ((double) videotrack::stepFrames (engine.getSong(), (std::int64_t) std::llround (from), by));
+    }
+
     void sizeDecoder()
     {
         const auto scale = (double) juce::jmax (1.0f, juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr
@@ -353,7 +511,7 @@ private:
                 const auto scale = d != nullptr ? d->scale : 1.0;
                 const auto border = getBorderThickness();
                 setSize (juce::roundToInt (info.width * pct / 100.0 / scale) + border.getLeftAndRight(),
-                         juce::roundToInt (info.height * pct / 100.0 / scale) + border.getTopAndBottom() + getTitleBarHeight());
+                         juce::roundToInt (info.height * pct / 100.0 / scale) + border.getTopAndBottom() + getTitleBarHeight() + Strip::height);
             });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&surface).withMousePosition());
     }
@@ -368,6 +526,10 @@ private:
             return;
         }
         const auto seconds = playheadSeconds (engine);
+        if (strip.isVisible() == isFullScreen()) // (some systems size the window before they say it is full screen)
+            content.resized();
+        if (strip.isVisible())
+            strip.show (song, seconds, engine.getTransport().playing.load());
         if (overlay() && std::abs (seconds - surface.seconds) > 1e-6)
             surface.repaint(); // (the cue signals move with the play position)
         surface.seconds = seconds;
@@ -434,6 +596,8 @@ private:
 
     AudioEngine& engine;
     Surface surface;
+    Strip strip { *this };
+    Content content { *this };
     media::FrameDecoder decoder;
     juce::String shownPath;
     video::Info info;
@@ -668,6 +832,26 @@ void showWindow (AudioEngine& engine, int track)
         return;
     windows[track] = std::make_unique<VideoWindow> (engine, track);
 }
+
+bool isWindowOpen() { return ! VideoWindow::all().empty(); }
+
+void toggleWindow (AudioEngine& engine)
+{
+    if (isWindowOpen())
+    {
+        VideoWindow::all().clear();
+        return;
+    }
+    const auto& tracks = engine.getSong().videoTracks;
+    for (int t = 0; t < (int) tracks.size(); ++t)
+        if (! tracks[(std::size_t) t].clips.empty())
+        {
+            showWindow (engine, t);
+            return;
+        }
+}
+
+void setTransport (Transport t) { transportOf() = std::move (t); }
 
 void setOverlay (Overlay o)
 {

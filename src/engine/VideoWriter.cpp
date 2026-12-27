@@ -247,7 +247,7 @@ juce::String writeTo (const Song& song, const exportopts::Options& o, const Mix&
     if (! any)
         return tr ("The project has no video clip");
 
-    if (videoexport::copies (parts, song.video.rate.fps()))
+    if (! mix.section && videoexport::copies (parts, song.video.rate.fps()))
     {
         // the picture as it is (no re-encode, no quality loss)
         auto a = program();

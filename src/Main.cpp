@@ -3170,9 +3170,9 @@ public:
             }
             if (result == "OK" && shots.isNotEmpty() && lynx::findFfmpeg().existsAsFile())
             {
-                // D: one export through the window itself, with the event loop running (its folder has C's files)
-                round193cvWindowExport (juce::File (shots), [this, report, log] (const juce::String& more, bool ok) {
-                    report.replaceWithText (log + more + "round193cv=" + (ok ? "OK" : "ERROR D") + "\n");
+                // D, G and H: exports through the window itself and the video window, with the event loop running (C's files)
+                round193cvWithWindows (juce::File (shots), [this, report, log] (const juce::String& more, bool ok) {
+                    report.replaceWithText (log + more + "round193cv=" + (ok ? "OK" : "ERROR D, G or H") + "\n");
                     setApplicationReturnValue (ok ? 0 : 1);
                     quit();
                 });
