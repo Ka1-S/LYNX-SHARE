@@ -11,10 +11,11 @@ grep -q 'exit called' "$OUT/before/session.txt" && ok=1
 # The session's file is written on a thread of its own (round 192b), which ends with the process: the note has to be there 20 times
 # of 20, at rest and with every processor taken four times over. The base (LYNX_CI_BASE) without the wait: none on a slow disk
 notes() { # <app> <mode> <code> <what for>: how many of 20 sessions name the caller, and the median time of the whole process
-  local n=0 c=0 d t _; : > "$OUT/times"
-  for _ in $(seq 20); do
+  local n=0 c=0 d t i rc; : > "$OUT/times"
+  for i in $(seq 20); do
     d="$(mktemp -d "$TMPDIR/notes.XXXXXX")"; t=$(date +%s%3N)
-    timeout 60 "$1" --qa190rfchild "$2" "$d" > /dev/null 2>&1; [ $? = "$3" ] && c=$((c + 1)); echo $(($(date +%s%3N) - t)) >> "$OUT/times"
+    timeout 60 "$1" --qa190rfchild "$2" "$d" > "$d/out.log" 2>&1; rc=$?; echo $(($(date +%s%3N) - t)) >> "$OUT/times"
+    if [ $rc = "$3" ]; then c=$((c + 1)); elif [ $((i - c)) = 1 ]; then echo "$2: exit $rc, left: $(ls "$d" | tr '\n' ' ')"; head -n 25 "$d"/*rash* "$d/out.log" 2> /dev/null | cut -c1-200; fi # (the first of them tells why)
     grep -q "^step=.*exit called (code $3) by [^?]" "$d/session.txt" 2> /dev/null && n=$((n + 1))
   done
   echo "$4 $2: named in $n of 20, exit code $3 in $c of 20, median $(sort -n "$OUT/times" | sed -n 10p) ms, longest $(sort -n "$OUT/times" | tail -1) ms"

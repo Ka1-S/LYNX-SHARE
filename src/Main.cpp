@@ -5934,10 +5934,17 @@ public:
                 // and exit() on an audio thread. How long that thread waited goes into waited.txt
                 if (mode == "slowdisk" || mode == "hungdisk" || mode == "audio")
                 {
-                    static const auto waited = folder.getChildFile ("waited.txt");
-                    waited.deleteFile();
+                    // (never destroyed, and plain C to write it: a static made after watchExit() is gone before LYNX's exit handler runs)
+                    static auto* const waited = new std::string (folder.getChildFile ("waited.txt").getFullPathName().toStdString());
+                    std::remove (waited->c_str());
                     lynx::crashguard::delaySessionFileForTest (mode == "slowdisk" ? 10 : 60000);
-                    lynx::crashguard::watchDisplayConnection ([] { waited.replaceWithText (juce::String (lynx::crashguard::exitWaitForTest())); });
+                    lynx::crashguard::watchDisplayConnection ([] {
+                        if (auto* out = std::fopen (waited->c_str(), "w"))
+                        {
+                            std::fprintf (out, "%d", lynx::crashguard::exitWaitForTest());
+                            std::fclose (out);
+                        }
+                    });
                 }
                 if (mode == "audio")
                 {
