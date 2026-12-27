@@ -1,0 +1,23 @@
+# Issue #441, round 193d, throw-away branch: the real update of the released 0.1.35 on a Mac
+name: Mac update, the real one (throw-away)
+on:
+  push:
+    branches: ['screen/193d-macswap']
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: The released 0.1.35 updates itself
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash run.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: macswap
+          path: out
+          retention-days: 7
