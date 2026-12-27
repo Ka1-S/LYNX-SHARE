@@ -6,6 +6,9 @@
     //   sound     the other channels sound the same, sample for sample, with a plugin that arrives and without one
     //   history   undo while it loads ends the load and its process, redo starts it again; replace, duplicate, Reload
     //   lost      its process ends while it loads
+    //   realtime  a real-time export that starts while it loads waits for it: its sound is in the whole file; Cancel meanwhile; and a
+    //             plugin whose process ends meanwhile stops the export
+    //   shared    in one process with another plugin: a timed backup meanwhile holds nothing up and is made again afterwards
     //   pictures  only by name: a channel and slots that load, their window (PNG files beside the report)
     //   screen    only by name: the same in LYNX's own window on the screen, the pointer on a slot of a narrow strip
     //             (LYNX_SCREEN_SHOT: a command that writes the screen to {file})
@@ -361,14 +364,10 @@
             check ("other: ... and nothing comes of it later", whole() && e.loadingPlugins().empty());
         }
 
-        void lost()
+       #if JUCE_LINUX
+        // ends the plugins' processes from outside, as a crash does; how many there were
+        static int endProcesses()
         {
-           #if JUCE_LINUX
-            using namespace lynx;
-            Rig rig (plugin, host.song ({}));
-            auto& e = *rig.engine;
-            std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (loadMs, 0.3)); });
-            juce::Thread::sleep (2000);
             auto killed = 0;
             for (const auto& entry : juce::File ("/proc").findChildFiles (juce::File::findDirectories, false))
                 if (entry.getFileName().containsOnly ("0123456789"))
@@ -378,6 +377,19 @@
                     if (status.contains ("PPid:\t" + juce::String ((int) getpid()) + "\n") && ! status.contains ("State:\tZ") && ::kill (entry.getFileName().getIntValue(), SIGKILL) == 0)
                         ++killed;
                 }
+            return killed;
+        }
+       #endif
+
+        void lost()
+        {
+           #if JUCE_LINUX
+            using namespace lynx;
+            Rig rig (plugin, host.song ({}));
+            auto& e = *rig.engine;
+            std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (loadMs, 0.3)); });
+            juce::Thread::sleep (2000);
+            const auto killed = endProcesses();
             const auto start = juce::Time::getMillisecondCounter();
             const auto arrived = rig.arrive();
             check ("lost: its process is ended while it loads", killed == 1, juce::String (killed));
@@ -387,6 +399,184 @@
            #else
             log << "     lost: Linux only\n";
            #endif
+        }
+
+        // round 192a2: "Render through the hardware in real time" plays the live engine: a plugin that still loads would be missing in
+        // the whole file (the engine takes none in while it records)
+        void realtime()
+        {
+           #if JUCE_LINUX || JUCE_WINDOWS // (as the exports of SlowHost191p)
+            using namespace lynx;
+            const auto pump = [] {
+                for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            };
+            const auto folder = juce::File::createTempFile ("lynx192arealtime");
+            folder.createDirectory();
+            const auto file = folder.getChildFile ("song.wav");
+            struct Exported
+            {
+                bool ok = false, played = false, named = false, loadedInTheFile = false;
+                juce::String error;
+                double tookMs = 0.0, longestTurn = 0.0;
+                std::vector<float> sound;
+            };
+            // the song (4 s) exported in real time; `during` gets the ms since the start, true: cancel
+            const auto exported = [&] (AudioEngine& e, const std::function<bool (double)>& during) {
+                Exported x;
+                file.deleteFile();
+                exportopts::Options o;
+                o.wavBits = 32;
+                o.dither = exportopts::DitherMode::none;
+                o.tail = exportopts::TailMode::cut;
+                {
+                    ExportJob job (e, o, file);
+                    std::atomic<bool> done { false }, cancel { false }, played { false };
+                    std::thread run ([&] {
+                        x.ok = job.run ([&] (double p) { if (p > 0.0) played = true; return ! cancel.load(); }, x.error);
+                        done = true;
+                    });
+                    const auto start = juce::Time::getMillisecondCounterHiRes();
+                    while (! done.load())
+                    {
+                        const auto turn = juce::Time::getMillisecondCounterHiRes();
+                        pump();
+                        const auto now = juce::Time::getMillisecondCounterHiRes();
+                        x.longestTurn = juce::jmax (x.longestTurn, now - turn);
+                        x.named = x.named || AudioEngine::renderWaitsFor() == juce::String (host.type->name);
+                        x.loadedInTheFile = x.loadedInTheFile || (e.isBouncing() && ! e.loadingPlugins().empty());
+                        if (during && ! cancel.load() && during (now - start))
+                            cancel = true;
+                        juce::Thread::sleep (2);
+                    }
+                    run.join();
+                    x.tookMs = juce::Time::getMillisecondCounterHiRes() - start;
+                    x.played = played.load();
+                }
+                juce::AudioFormatManager formats;
+                formats.registerBasicFormats();
+                if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file)); reader != nullptr)
+                {
+                    juce::AudioBuffer<float> data (2, (int) reader->lengthInSamples);
+                    reader->read (&data, 0, data.getNumSamples(), 0, true, true);
+                    x.sound.assign (data.getReadPointer (0), data.getReadPointer (0) + data.getNumSamples());
+                }
+                return x;
+            };
+            const auto sounding = [] (const std::vector<float>& v) { return (int) std::count_if (v.begin(), v.end(), [] (float f) { return std::abs (f) > 0.01f; }); };
+            // LYNX's engine on a device with a thread of its own; the slow plugin's channel is the only one that plays, and an insert
+            // has the same plugin in a slot
+            const auto with = [&] (int load, const std::function<void (AudioEngine&)>& f) {
+                AudioEngine e (true, -1, false, true);
+                e.loadPluginsAside = true;
+                e.getPluginHost().addPluginFile (plugin);
+                const auto opened = e.openStandInDevice (48000.0, 512);
+                const juce::ScopeGuard closed { [&e] { e.stop(); e.closeStandInDevice(); } };
+                check ("realtime: the stand-in device opens", opened.isEmpty(), opened);
+                if (opened.isNotEmpty())
+                    return;
+                auto s = host.song ({});
+                s.patterns[0].lengthTicks = s.playlist[0].length = 8 * ppq;
+                auto note = std::as_const (s).patterns[0].notes[0];
+                s.patterns[0].notes.clear();
+                note.channel = 1;
+                note.length = 8 * ppq;
+                e.setSong (s);
+                e.getTransport().metronome.store (false);
+                for (const auto until = juce::Time::getMillisecondCounter() + 300; juce::Time::getMillisecondCounter() < until; juce::Thread::sleep (2)) // (the device runs)
+                    pump();
+                std::ignore = e.editSongOrCancel ([&] (Song& song) {
+                    song.channels.push_back (slowChannel (load, 0.3));
+                    song.patterns[0].notes.push_back (note);
+                    auto fx = EffectSlot {};
+                    fx.kind = EffectKind::plugin;
+                    fx.plugin = slowChannel (load, 0.3).plugin;
+                    while (song.mixer.size() < 3)
+                        song.mixer.emplace_back();
+                    song.mixer[2].effects.push_back (fx);
+                });
+                check ("realtime: the channel and the slot load", e.loadingPlugins().size() == 2, juce::String ((int) e.loadingPlugins().size()));
+                f (e);
+            };
+            with (3000, [&] (AudioEngine& e) {
+                const auto waited = exported (e, {});
+                const auto after = waited.ok && e.loadingPlugins().empty() ? exported (e, {}) : Exported {};
+                const auto a = sounding (waited.sound), b = sounding (after.sound);
+                check ("realtime: an export that starts while they load has the plugin's sound from its first note to its last, as one made afterwards",
+                       waited.ok && after.ok && b > 180000 && std::abs (a - b) < 512 && waited.sound.size() == after.sound.size() && ! waited.loadedInTheFile,
+                       juce::String (a) + " and " + juce::String (b) + " sounding samples of " + juce::String ((int) waited.sound.size()) + " and " + juce::String ((int) after.sound.size())
+                           + ", " + waited.error + after.error);
+                check ("realtime: its window says which plugin it waits for", waited.named && ! after.named && AudioEngine::renderWaitsFor().isEmpty());
+                check ("realtime: nothing holds LYNX's window up meanwhile", waited.longestTurn < 600.0, ms (waited.longestTurn)); // (the start itself waits for silence)
+            });
+            with (20000, [&] (AudioEngine& e) {
+                auto asked = 0.0;
+                const auto x = exported (e, [&asked] (double now) { asked = now; return now > 1000.0; });
+                check ("realtime: Cancel meanwhile ends it at once, before anything was played, and leaves no file",
+                       ! x.ok && x.error == "cancelled" && ! x.played && x.tookMs - asked < 500.0 && ! file.existsAsFile() && ! e.isBouncing() && ! e.getTransport().playing.load(),
+                       x.error + ", " + ms (x.tookMs - asked));
+                check ("realtime: ... the plugins load on", e.loadingPlugins().size() == 2 && AudioEngine::renderWaitsFor().isEmpty());
+            });
+            finishSandboxTeardowns (30000);
+           #if JUCE_LINUX
+            with (20000, [&] (AudioEngine& e) {
+                auto killed = 0;
+                const auto x = exported (e, [&killed] (double now) {
+                    if (now > 2000.0 && killed == 0)
+                        killed = endProcesses();
+                    return false;
+                });
+                check ("realtime: one whose process ends meanwhile stops the export, which says which plugin", killed == 2 && ! x.ok && ! x.played && ! file.existsAsFile()
+                       && x.error == tr ("{0} did not get ready, so the export was stopped.", { juce::String (host.type->name) }), juce::String (killed) + " ended, " + x.error);
+            });
+           #endif
+            folder.deleteRecursively();
+           #else
+            log << "     realtime: Linux and Windows only\n";
+           #endif
+        }
+
+        void shared()
+        {
+            using namespace lynx;
+            const auto before = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::allTogether);
+            const juce::ScopeGuard back { [before] { setPluginSandboxMode (before); } };
+            Rig rig (plugin, host.song ({ Slow::stateOf (0, 0, 0, 0.1) }));
+            auto& e = *rig.engine;
+            const auto play = [&rig] (int blocks) {
+                for (int i = 0; i < blocks; ++i)
+                {
+                    rig.render();
+                    juce::Thread::sleep (5);
+                }
+            };
+            e.setHostedParameter ({ 0, -1, -1 }, 0, 0.9f); // (a knob turned since the project was saved: 0.1 there)
+            play (50);
+            (void) takeBackupAfterSetUp(); // (another case's)
+            const auto notices = pluginStateNotices();
+            std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (loadMs, 0.3)); });
+            const auto turned = Slow::valueIn (std::as_const (e.getSong()).channels[0].plugin.state); // (what LYNX knew then)
+            play (150);
+            const auto processes = runningChildrenForTest();
+            check ("shared: the plugin loads in the other one's process", loads (e, 1) && processes == 1, juce::String (processes));
+            const auto backup = [&e] { // (the timed one, as MainComponent::autosave reads the settings)
+                const ScopedStatePatience patience (StatePatience::background);
+                e.capturePluginStates();
+            };
+            const auto held = timed (backup);
+            check ("shared: a timed backup meanwhile holds nothing up, and says nothing", held < windowMs && pluginStateNotices() == notices && loads (e, 1),
+                   ms (held) + ", " + juce::String (pluginStateNotices() - notices) + " notice(s)");
+            check ("shared: ... it has the settings LYNX knew, and is not due again yet",
+                   std::abs (Slow::valueIn (std::as_const (e.getSong()).channels[0].plugin.state) - turned) < 1.0e-3 && ! takeBackupAfterSetUp(), juce::String (turned, 3));
+            const auto arrived = rig.arrive();
+            auto again = false;
+            for (const auto start = juce::Time::getMillisecondCounter(); ! again && Slow::msSince (start) < 5000.0; juce::Thread::sleep (5))
+                again = takeBackupAfterSetUp();
+            const auto once = again && ! takeBackupAfterSetUp();
+            backup();
+            const auto now = Slow::valueIn (std::as_const (e.getSong()).channels[0].plugin.state);
+            check ("shared: ... it is made again once the plugin is there, with all settings", arrived && once && std::abs (now - 0.9) < 1.0e-3 && pluginStateNotices() == notices,
+                   juce::String (again ? "due again, " : "not due again, ") + juce::String (now, 3));
         }
 
         // three channels and two inserts with three slots whose plugins load, under names of real ones
@@ -557,7 +747,8 @@
             setPluginSandboxMode (SandboxMode::perPlugin);
             const auto wanted = [&cases] (const char* c) { return cases.isEmpty() || cases.contains (c); };
             const std::pair<const char*, void (LoadAside192a::*)()> all[] = { { "add", &LoadAside192a::add }, { "notes", &LoadAside192a::notes }, { "sound", &LoadAside192a::sound },
-                                                                             { "history", &LoadAside192a::history }, { "other", &LoadAside192a::other }, { "lost", &LoadAside192a::lost }, { "quit", &LoadAside192a::quit } };
+                                                                             { "history", &LoadAside192a::history }, { "other", &LoadAside192a::other }, { "lost", &LoadAside192a::lost },
+                                                                             { "realtime", &LoadAside192a::realtime }, { "shared", &LoadAside192a::shared }, { "quit", &LoadAside192a::quit } };
             for (const auto& [name, f] : all)
                 if (wanted (name))
                 {
