@@ -607,7 +607,7 @@
             if (! r.set)
             {
                 if (step.at >= 0.0)
-                    transport.positionTicks.store (std::round (step.at * 2.0 * ppq));
+                    transport.positionTicks.store (std::ceil (step.at * 2.0 * ppq - 1.0e-6)); // (the first tick that is not before it: 1.96 s lies between two, and the one before belongs to frame 48)
                 else if (std::abs (step.by) == 1)
                     dynamic_cast<juce::Button*> (content->getChildComponent (1)->findChildWithID (step.by < 0 ? "video.frameBack" : "video.frameForward"))->onClick();
                 else
