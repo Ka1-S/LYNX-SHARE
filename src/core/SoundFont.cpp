@@ -1591,7 +1591,7 @@ private:
         const auto drums = mode == 2 || (mode == 0 && preset.bank == 128);
         noteVelocity[(std::size_t) std::clamp (key, 0, 127)] = (std::uint8_t) vel;
         for (std::size_t i = 0; i < std::min (lastSwitch.size(), font.switchRanges.size()); ++i)
-            if (font.switchRanges[i].keys[(std::size_t) transposed]) // an SFZ key switch: a sw_last of this range (issue #586)
+            if (font.switchRanges[i].keys[(std::size_t) transposed]) // an SFZ key switch of this range (issue #586)
                 lastSwitch[i] = transposed;
         const auto random = nextRandom(); // one per note: SFZ's lorand / hirand
 

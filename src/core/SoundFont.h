@@ -128,11 +128,13 @@ struct Font
 {
     std::string path, name; // name: the file's INAM (or the file name)
     // An SFZ's key switches (issue #586). Every sw_lokey / sw_hikey range of the file keeps its own last switch, which starts
-    // as its sw_default (−1: none until one is pressed). Only a key that is the sw_last of one of the range's own regions
-    // (`keys`) switches it: a range that spans the playable keys, or another range's switches, leaves them alone.
+    // as its sw_default (−1: none until one is pressed). What switches it (`keys`): the sw_last of its own regions and, for a
+    // range the file names, every sw_last inside it of any other named range. All other keys, also the playable keys inside a
+    // wide range, leave it alone.
     struct SwitchRange
     {
         int lo = 0, hi = 127, initial = -1;
+        bool named = false; // (else: the regions that name no range)
         std::array<bool, 128> keys {};
     };
     static constexpr int maxSwitchRanges = 32; // (a file with more: the rest share the first)
