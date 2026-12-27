@@ -597,11 +597,14 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         };
         int changes = 0;
         const auto change = [&] { rig.engine.editSong ([n = ++changes] (Song& s) { s.channels[0].name = "change " + std::to_string (n); }); };
-        // the timer's tick, the last backup `minutes` ago (11: longer than a backup may wait for a quiet moment). What it wrote
+        // the timer's tick, the last backup `minutes` ago (11: longer than a backup may wait for a quiet moment); 0: an export starts. What it wrote
         const auto backup = [&] (int minutes) -> std::optional<Song> {
             const auto before = names();
             change();
-            ui.backupTickForCheck (minutes);
+            if (minutes > 0)
+                ui.backupTickForCheck (minutes);
+            else if (exportdone::beforeExport)
+                exportdone::beforeExport();
             for (int k = 0; k < 500 && ui.backupWritingForCheck(); ++k)
                 Xm190Kit::settle (10);
             for (const auto& n : names())
@@ -618,6 +621,7 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         rig.engine.setRecording (true);
         poll (rig);
         kit.check ("backup, Record lit and nothing playing: written when it is due", rig.engine.isRecording() && newest (backup (3)));
+        kit.check ("backup, Record lit and nothing playing, an export starts: written", rig.engine.isRecording() && newest (backup (0)));
         options (true, 0);
         rig.engine.startPlayback();
         kit.check ("backup, the recording waits for the first note: none", rig.engine.isWaitingForInput() && ! backup (11).has_value());
@@ -629,7 +633,7 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         for (int k = 0; k < 60 && ! rig.engine.getTransport().playing.load(); ++k)
             feed (rig, second / 8);
         feed (rig, 2 * second);
-        kit.check ("backup, while it records: none", rig.engine.getTransport().playing.load() && ! backup (11).has_value());
+        kit.check ("backup, while it records: none, nor for an export", rig.engine.getTransport().playing.load() && ! backup (11).has_value() && ! backup (0).has_value());
         const auto clips = sounds (rig.engine.getSong());
         change();
         const auto before = names();

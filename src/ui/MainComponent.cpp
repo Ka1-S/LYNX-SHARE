@@ -12232,7 +12232,7 @@ void MainComponent::autosave()
 // thread, so it reaches the disk even if the export never comes back. A LYNX extra: FL only backs up on its timer.
 void MainComponent::backupBeforeExport()
 {
-    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isRecording())
+    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isTakeRunning()) // (round 192e: Record lit alone is no recording)
         return;
     autosaveTicks = 0;
     autosave();
