@@ -1,5 +1,5 @@
-// Round 193a, issue #586 (METAL-GTX): an SFZ whose sw_lokey / sw_hikey span the playable keys, several key switch ranges in
-// one file, and fil_veltrack. Every sound here is a sine of its own pitch, so a note says which region played it.
+// Round 193a, issue #586 (METAL-GTX): an SFZ whose sw_lokey / sw_hikey span the playable keys, key switches as sfizz plays
+// them (one last switch for the whole file), and fil_veltrack. Every sound here is a sine of its own pitch, so a note says which region played it.
 
 namespace sfz193a
 {
@@ -100,10 +100,12 @@ TEST (issue586_key_switches_without_a_range_and_with_half_of_one)
     CHECK (heard (first, 60) == 'a');
 }
 
-TEST (issue586_every_key_switch_range_of_a_file_has_its_own_last_switch)
+TEST (issue586_one_last_key_switch_for_the_whole_file)
 {
     using namespace sfz193a;
     const Kit kit ("ranges");
+    // as sfizz plays it: ONE last switch for the whole file, whatever ranges the groups name; it starts as the file's last
+    // sw_default
     sft::Rig rig (kit.file ("two", R"(<group> sw_lokey=24 sw_hikey=25 sw_default=24
 <region> sample=a.wav key=60 sw_last=24
 <region> sample=b.wav key=60 sw_last=25
@@ -111,22 +113,48 @@ TEST (issue586_every_key_switch_range_of_a_file_has_its_own_last_switch)
 <region> sample=b.wav key=62 sw_last=36
 <region> sample=c.wav key=62 sw_last=37
 )"));
-    CHECK (heard (rig, 60) == 'a' && heard (rig, 62) == 'c');
+    CHECK (heard (rig, 60) == '-' && heard (rig, 62) == 'c');
     press (rig, 25);
-    CHECK (heard (rig, 60) == 'b' && heard (rig, 62) == 'c');
+    CHECK (heard (rig, 60) == 'b' && heard (rig, 62) == '-');
     press (rig, 36);
-    CHECK (heard (rig, 60) == 'b' && heard (rig, 62) == 'b');
+    CHECK (heard (rig, 60) == '-' && heard (rig, 62) == 'b');
     press (rig, 24);
-    CHECK (heard (rig, 60) == 'a' && heard (rig, 62) == 'b');
-    press (rig, 37);
-    CHECK (heard (rig, 60) == 'a' && heard (rig, 62) == 'c');
+    CHECK (heard (rig, 60) == 'a' && heard (rig, 62) == '-');
+
+    // two ranges that overlap: 25 lies in both; b alone, never both
+    sft::Rig one (kit.file ("one", R"(<group> sw_lokey=24 sw_hikey=26 sw_default=24
+<region> sample=a.wav key=60 sw_last=24
+<group> sw_lokey=24 sw_hikey=25
+<region> sample=b.wav key=60 sw_last=25
+)"));
+    CHECK (heard (one, 60) == 'a');
+    press (one, 25);
+    CHECK (heard (one, 60) == 'b');
+    press (one, 24);
+    CHECK (heard (one, 60) == 'a');
+
+    sft::Rig two (kit.file ("overlap", R"(<group> sw_lokey=24 sw_hikey=35 sw_default=24
+<region> sample=a.wav key=62 sw_last=24
+<region> sample=b.wav key=62 sw_last=25
+<group> sw_lokey=20 sw_hikey=40 sw_default=38
+<region> sample=c.wav key=64 sw_last=30
+<region> sample=a.wav key=64 sw_last=38
+)"));
+    CHECK (heard (two, 62) == '-' && heard (two, 64) == 'a'); // (the last sw_default: 38)
+    press (two, 30);
+    CHECK (heard (two, 62) == '-' && heard (two, 64) == 'c');
+    press (two, 25);
+    CHECK (heard (two, 62) == 'b' && heard (two, 64) == '-');
+    press (two, 33); // inside both ranges, no region's sw_last: nothing changes
+    CHECK (heard (two, 62) == 'b' && heard (two, 64) == '-');
 }
 
-TEST (issue586_a_region_without_a_range_listens_to_its_own_keys_only)
+TEST (issue586_a_region_without_a_range_switches_with_the_others)
 {
     using namespace sfz193a;
-    const Kit kit ("overlap");
-    // a normal range beside a region that names none and so listens to the whole keyboard
+    const Kit kit ("whole");
+    // a group that names no range and no sw_default beside one that does: one state for both; that group plays once its
+    // own switch is the last one pressed, as in sfizz
     sft::Rig rig (kit.file ("whole", R"(<group> sw_lokey=24 sw_hikey=35 sw_default=24
 <region> sample=a.wav key=62 sw_last=24
 <region> sample=b.wav key=62 sw_last=25
@@ -135,73 +163,68 @@ TEST (issue586_a_region_without_a_range_listens_to_its_own_keys_only)
 )"));
     CHECK (heard (rig, 62) == 'a' && heard (rig, 64) == '-');
     press (rig, 60);
-    CHECK (heard (rig, 62) == 'a' && heard (rig, 64) == 'c');
-    press (rig, 24); // the other range's key
-    CHECK (heard (rig, 62) == 'a' && heard (rig, 64) == 'c');
+    CHECK (heard (rig, 62) == '-' && heard (rig, 64) == 'c');
     press (rig, 25);
-    CHECK (heard (rig, 62) == 'b' && heard (rig, 64) == 'c');
+    CHECK (heard (rig, 62) == 'b' && heard (rig, 64) == '-');
+    // with the file's sw_default on one of its keys, it plays from the start
+    sft::Rig starts (kit.file ("starts", "<global> sw_default=60\n<group> sw_lokey=24 sw_hikey=35\n<region> sample=a.wav key=62 sw_last=24\n"
+                                         "<group>\n<region> sample=c.wav key=64 sw_last=60\n"));
+    CHECK (heard (starts, 62) == '-' && heard (starts, 64) == 'c');
+    press (starts, 24);
+    CHECK (heard (starts, 62) == 'a' && heard (starts, 64) == '-');
 }
 
-TEST (issue586_named_key_switch_ranges_that_overlap_switch_each_other)
+TEST (issue586_key_switch_ranges_as_sfizz_reads_them)
 {
     using namespace sfz193a;
-    const Kit kit ("overlap2");
-    // the format: a region plays while its sw_last is the last switch pressed within the region's own range. 25 lies in both.
-    sft::Rig rig (kit.file ("one", R"(<group> sw_lokey=24 sw_hikey=26 sw_default=24
-<region> sample=a.wav key=60 sw_last=24
-<group> sw_lokey=24 sw_hikey=25
-<region> sample=b.wav key=60 sw_last=25
-)"));
-    CHECK (heard (rig, 60) == 'a');
-    press (rig, 25);
-    CHECK (heard (rig, 60) == 'b'); // b alone, not both
-    press (rig, 24);
-    CHECK (heard (rig, 60) == 'a');
+    const Kit kit ("sfizz");
+    // a sw_last outside the range still switches; a key inside it that is nobody's sw_last does nothing
+    sft::Rig out (kit.file ("out", "<global> sw_lokey=40 sw_hikey=42 sw_default=40\n<region> sample=a.wav key=60 sw_last=40\n<region> sample=b.wav key=60 sw_last=43\n"));
+    CHECK (heard (out, 60) == 'a');
+    press (out, 43);
+    CHECK (heard (out, 60) == 'b');
+    press (out, 41);
+    CHECK (heard (out, 60) == 'b');
 
-    // 24, 25 and 30 lie in both ranges, 38 only in the second
-    sft::Rig two (kit.file ("two", R"(<group> sw_lokey=24 sw_hikey=35 sw_default=24
-<region> sample=a.wav key=62 sw_last=24
-<region> sample=b.wav key=62 sw_last=25
-<group> sw_lokey=20 sw_hikey=40 sw_default=38
-<region> sample=c.wav key=64 sw_last=30
-<region> sample=a.wav key=64 sw_last=38
-)"));
-    CHECK (heard (two, 62) == 'a' && heard (two, 64) == 'a');
-    press (two, 30);
-    CHECK (heard (two, 62) == '-' && heard (two, 64) == 'c');
-    press (two, 25);
-    CHECK (heard (two, 62) == 'b' && heard (two, 64) == '-');
-    press (two, 38); // outside the first range
-    CHECK (heard (two, 62) == 'b' && heard (two, 64) == 'a');
-    press (two, 33); // inside both, no region's sw_last
-    CHECK (heard (two, 62) == 'b' && heard (two, 64) == 'a');
+    // the start is the last sw_default of the file, in either order of the groups
+    const std::string ga = "<group> sw_default=24\n<region> sample=a.wav key=60 sw_last=24\n", gb = "<group> sw_default=25\n<region> sample=b.wav key=60 sw_last=25\n";
+    sft::Rig ab (kit.file ("ab", ga + gb)), ba (kit.file ("ba", gb + ga));
+    CHECK (heard (ab, 60) == 'b' && heard (ba, 60) == 'a');
 
-    // a region that names no range and takes the file's first one counts as naming it
-    sft::Rig taken (kit.file ("taken", R"(<group> sw_lokey=24 sw_hikey=26 sw_default=24
-<region> sample=a.wav key=60 sw_last=24
-<group>
-<region> sample=b.wav key=60 sw_last=25
-<group> sw_lokey=20 sw_hikey=40 sw_default=38
-<region> sample=c.wav key=64 sw_last=38
-)"));
-    CHECK (heard (taken, 60) == 'a' && heard (taken, 64) == 'c');
-    press (taken, 25);
-    CHECK (heard (taken, 60) == 'b' && heard (taken, 64) == '-');
+    // a region whose sample is missing switches nothing (a generated one, a "mute", does: see above)
+    sft::Rig gone (kit.file ("gone", "<global> sw_default=24\n<region> sample=a.wav key=60 sw_last=24\n<region> sample=gone.wav key=60 sw_last=25\n"));
+    CHECK (heard (gone, 60) == 'a');
+    press (gone, 25);
+    CHECK (heard (gone, 60) == 'a');
 
-    // the whole keyboard named by one region, and a region that names nothing: only the first hears the others' switches
-    sft::Rig whole (kit.file ("whole", R"(<group> sw_lokey=24 sw_hikey=35 sw_default=24
-<region> sample=a.wav key=62 sw_last=24
-<region> sample=b.wav key=62 sw_last=25
-<group> sw_lokey=0 sw_hikey=127
-<region> sample=a.wav key=64 sw_last=70
-<group>
-<region> sample=c.wav key=65 sw_last=60
-)"));
-    press (whole, 70);
-    press (whole, 60);
-    CHECK (heard (whole, 64) == 'a' && heard (whole, 65) == 'c');
-    press (whole, 25);
-    CHECK (heard (whole, 62) == 'b' && heard (whole, 64) == '-' && heard (whole, 65) == 'c');
+    // sw_lokey=0 sw_hikey=127 and no range at all are the same; so are the two orders of a range and a group without one
+    const std::string body = "<region> sample=a.wav key=62 sw_last=24\n<region> sample=b.wav key=62 sw_last=25\n";
+    const std::string other = "<group>\n<region> sample=c.wav key=62 sw_last=26\n";
+    for (const auto& text : { "<global> sw_default=24\n<group>\n" + body + other, "<global> sw_default=24\n<group> sw_lokey=0 sw_hikey=127\n" + body + other,
+                              "<global> sw_default=24\n" + other + "<group> sw_lokey=24 sw_hikey=25\n" + body })
+    {
+        static int n = 0;
+        sft::Rig rig (kit.file ("same" + std::to_string (++n), text));
+        std::string got;
+        got += heard (rig, 62);
+        for (const int key : { 26, 25, 24, 26 })
+            press (rig, key), got += heard (rig, 62);
+        CHECK (got == "acbac");
+    }
+
+    // 40 ranges: the switches of the last ones work as those of the first
+    std::string many = "<global> sw_default=0\n";
+    for (int k = 0; k < 40; ++k)
+        many += "<group> sw_lokey=" + std::to_string (2 * k) + " sw_hikey=" + std::to_string (2 * k + 1) + "\n<region> sample="
+                + (k == 39 ? "c" : k == 38 ? "b" : "a") + ".wav key=110 pitch_keycenter=110 sw_last=" + std::to_string (2 * k) + "\n";
+    sft::Rig lots (kit.file ("many", many));
+    CHECK (heard (lots, 110) == 'a');
+    press (lots, 78);
+    CHECK (heard (lots, 110) == 'c');
+    press (lots, 76);
+    CHECK (heard (lots, 110) == 'b');
+    press (lots, 2);
+    CHECK (heard (lots, 110) == 'a');
 }
 
 TEST (issue586_fil_veltrack_moves_the_cutoff_by_cents_at_full_velocity)
