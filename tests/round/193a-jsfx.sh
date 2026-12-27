@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Round 193a (#568): the JSFX format's own test, on this build and (when LYNX_CI_BASE asked for it) on the base one.
 set -u
+bash "$(dirname "$0")/193a-nogfx.sh" 2>&1 | tee -a "$OUT/summary.txt"; nogfx=${PIPESTATUS[0]} # (the core tests' build of the script engine)
 run() { # <name> <app>
     mkdir -p "$OUT/$1"
     timeout 600 "$2" --jsfxtest "$OUT/$1" > "$OUT/$1/log.txt" 2>&1
@@ -52,4 +53,4 @@ xdotool mousemove $((x + w / 2)) $((y + h * 3 / 4)); sleep 0.2; xdotool mousedow
 green=$(colour after 'rgb(0,255,0)')
 wait "$app"
 echo "separate process: red before the click $red, green after it $green, at $where; $(tr '\n' ' ' < "$OUT/separate.txt")" | tee -a "$OUT/summary.txt"
-[[ $rc == 0 && $quit == 0 && "${red:-0}" -gt 30000 && "${green:-0}" -gt 30000 ]]
+[[ $nogfx == 0 && $rc == 0 && $quit == 0 && "${red:-0}" -gt 30000 && "${green:-0}" -gt 30000 ]]
