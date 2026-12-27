@@ -18,6 +18,7 @@
 #include "platform/NativeEmbed.h"
 #include "platform/PowerThrottling.h"
 #include "engine/BlocksHeldOff.h"
+#include "engine/LeftKeys.h"
 #include "engine/OwnActivity.h"
 #include "engine/PluginSandbox.h"
 #include "engine/SandboxShared.h"
@@ -128,30 +129,23 @@ public:
 
     // A key the plugin's editor left unused (issue #99): LYNX never sees this process's keys, so it goes to LYNX's
     // shortcuts (Space plays, as with an in-process plugin window); Esc closes the window, as in LYNX's other windows.
-    // Always used here: macOS would otherwise beep for every key.
-    // shortcut: keys typed into a plugin's native child view on Windows never reach JUCE, so they still stay in the
-    // plugin; upgrade with a keyboard hook in this process (as pluginKeyProc in WindowOwner.cpp) if that is wanted.
+    // Always used here: macOS would otherwise beep for every key. With the wrapper's box off (leftKeysToHost) only Esc counts.
     bool keyPressed (const juce::KeyPress& key) override
     {
-        if (key == heldKey) // an autorepeat: holding Space would toggle playback on and off (pluginKeyProc skips them too)
+        if (! oncePerPress.first (key))
             return true;
-        heldKey = key;
         if (key == juce::KeyPress::escapeKey)
             closeButtonPressed();
-        else if (onUnusedKey != nullptr)
+        else if (leftKeysToHost && onUnusedKey != nullptr)
             onUnusedKey (key);
         return true;
     }
 
-    bool keyStateChanged (bool) override
-    {
-        if (! juce::KeyPress::isKeyCurrentlyDown (heldKey.getKeyCode()))
-            heldKey = {}; // released: the next press of it is a new one
-        return false;
-    }
-
     std::function<void (const juce::KeyPress&)> onUnusedKey;
-    juce::KeyPress heldKey;
+    bool leftKeysToHost = true;
+    leftkeys::OncePerPress oncePerPress;
+    // (discussion #345: JUCE's component around a VST3 view swallows every key it gets, so none came up to this window)
+    leftkeys::Listener leftKeys { [this] (const juce::KeyPress& key, juce::Component&) { return keyPressed (key); } };
 
    #if JUCE_MAC
 private:
@@ -794,9 +788,11 @@ void SandboxSlot::handle (const juce::ValueTree& message)
                 window->setContentOwned (ed, true);
                 if (plugin->getPluginDescription().pluginFormatName == "JSFX") // (its display takes the size the user gives it; round 193a)
                     window->setResizable (ed->isResizable(), false);
+                window->leftKeys.listenTo (*ed);
             }
             window->centreWithSize (window->getWidth(), window->getHeight());
         }
+        window->leftKeysToHost = (bool) message.getProperty ("leftKeys", true);
         if (! window->isOnDesktop())
             window->addToDesktop(); // (the native window exists before it is shown: its owner is set first)
         window->setAlwaysOnTop (! window->setOwner ((juce::int64) message["owner"]));
@@ -811,6 +807,8 @@ void SandboxSlot::handle (const juce::ValueTree& message)
     }
     else if (message.hasType ("title") && window != nullptr && message["title"].toString().isNotEmpty())
         window->setName (message["title"].toString());
+    else if (message.hasType ("leftKeys") && window != nullptr)
+        window->leftKeysToHost = (bool) message["toHost"];
     else if (message.hasType ("hideEditor") && window != nullptr)
         window->setVisible (false);
 

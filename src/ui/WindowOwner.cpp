@@ -1,4 +1,5 @@
 #include "core/EscClose.h"
+#include "engine/LeftKeys.h"
 #include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
 #include "ui/WindowHints.h"
@@ -796,24 +797,16 @@ void applyRenderingChoice (juce::Component& window)
             applyToPeer (*peer, false);
 }
 
+bool systemFocusInPluginView();
+
 namespace
 {
 bool closeOnEscape (juce::Component* window);
 
-std::function<bool (juce::Component&)> plainKeysAllowed;
+std::function<bool (juce::Component&)> plainKeysAllowed, leftKeysAllowed;
 std::function<bool (const juce::KeyPress&)> plainKeyHandler, plainKeyLeftHandler;
 
-// The keys a hosted plugin's view leaves unused come back through JUCE's hosting components, which swallow them all
-// after their key listeners ran
-struct PluginLeftKeys final : juce::KeyListener
-{
-    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
-    {
-        const auto mods = key.getModifiers();
-        return plainKeyLeftHandler != nullptr && key.getKeyCode() != juce::KeyPress::escapeKey && ! mods.isCtrlDown() && ! mods.isAltDown()
-               && plainKeyLeftHandler (key);
-    }
-};
+bool leavesKeysToHost (juce::Component& inside) { return leftKeysAllowed == nullptr || leftKeysAllowed (inside); }
 
 struct SecondaryKeyForwarder final : juce::KeyListener
 {
@@ -825,6 +818,8 @@ struct SecondaryKeyForwarder final : juce::KeyListener
             return false;
         if (key == juce::KeyPress::escapeKey)
             return closeOnEscape (window);
+        if (window != nullptr && systemFocusInPluginView() && ! leavesKeysToHost (*window))
+            return false;
         // a plain key a plugin's window got back: its view left it unused (issue #96). Plugins pass them up to their parent
         // window, which is this one, so nothing inside the window saw them.
         const auto mods = key.getModifiers();
@@ -1030,7 +1025,7 @@ bool hostTakesKey (WPARAM vk)
     takenAsPlainKey[vk] = hostTakesPlainKey (vk, *window);
     // (round 190ra: in a view JUCE hosts, only the plain keys the window's option gives to the host; shortcuts keep going
     // to the plugin first, as in 0.1.31.1, and come back to LYNX when it leaves them unused)
-    return takenAsPlainKey[vk] || (! hosted && hostTakesShortcut (vk));
+    return takenAsPlainKey[vk] || (! hosted && leavesKeysToHost (*window) && hostTakesShortcut (vk));
 }
 
 void hostKeyRepeats (WPARAM vk)
@@ -1181,12 +1176,21 @@ juce::String focusedPluginViewForTest()
    #endif
 }
 
+void setPluginLeftKeysAllowed (std::function<bool (juce::Component&)> allowed) { leftKeysAllowed = std::move (allowed); }
+
 void listenForKeysPluginLeaves (juce::Component& pluginEditor)
 {
-    static PluginLeftKeys listener;
-    pluginEditor.addKeyListener (&listener); // (JUCE adds it once)
-    for (auto* child : pluginEditor.getChildren())
-        listenForKeysPluginLeaves (*child);
+    static leftkeys::OncePerPress oncePerPress;
+    static leftkeys::Listener listener { [] (const juce::KeyPress& key, juce::Component& from) {
+        const auto mods = key.getModifiers();
+        if (key.getKeyCode() == juce::KeyPress::escapeKey || ! leavesKeysToHost (from))
+            return false;
+        if (plainKeyLeftHandler != nullptr && ! mods.isCtrlDown() && ! mods.isAltDown() && plainKeyLeftHandler (key))
+            return true;
+        // (discussion #345: Space and the other shortcuts stopped here, in the component around a VST3 view)
+        return oncePerPress.first (key) && runSecondaryWindowKey (key);
+    } };
+    listener.listenTo (pluginEditor);
 }
 
 namespace

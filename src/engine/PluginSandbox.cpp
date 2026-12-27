@@ -1963,6 +1963,14 @@ public:
     const int pid;
     const juce::String group;
     bool dpiAware = true, scaleEditorDimensions = false; // FL's wrapper Settings › GUI (round 190oh)
+    bool leftKeysToHost = true; // (setSandboxedLeftKeys)
+    void setLeftKeys (bool toHost)
+    {
+        if (toHost == leftKeysToHost)
+            return;
+        leftKeysToHost = toHost;
+        session->tell (juce::ValueTree ("leftKeys").setProperty ("toHost", toHost, nullptr));
+    }
     juce::String editorTitle; // round 190zs (#521): the child's window title (empty: the plugin's name)
     void setEditorTitle (const juce::String& t)
     {
@@ -2023,6 +2031,7 @@ public:
             *this, [this] (juce::int64 owner) { session->askAside (juce::ValueTree ("showEditor").setProperty ("owner", owner, nullptr)
                                                                      .setProperty ("dpiAware", dpiAware, nullptr)
                                                                      .setProperty ("scaleDims", scaleEditorDimensions, nullptr)
+                                                                     .setProperty ("leftKeys", leftKeysToHost, nullptr)
                                                                      .setProperty ("title", editorTitle, nullptr), hostrequests::Kind::showWindow); },
             [this] { session->tell (juce::ValueTree ("hideEditor")); }, [this] { return session->windowWaitsFor(); });
     }
@@ -2656,6 +2665,12 @@ void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware
         remote->dpiAware = dpiAware, remote->scaleEditorDimensions = scaleEditorDimensions;
 }
 
+void setSandboxedLeftKeys (juce::AudioPluginInstance& plugin, bool toHost)
+{
+    if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin))
+        remote->setLeftKeys (toHost);
+}
+
 void setSandboxedEditorTitle (juce::AudioPluginInstance& plugin, const juce::String& title)
 {
     if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin))
@@ -2756,6 +2771,7 @@ std::atomic<int>& sandboxLiveWaitMs() noexcept
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
 void setSandboxedEditorTitle (juce::AudioPluginInstance&, const juce::String&) {}
+void setSandboxedLeftKeys (juce::AudioPluginInstance&, bool) {}
 int sandboxProcessCount() { return 0; }
 juce::String sandboxGroupOf (const juce::AudioPluginInstance&) { return {}; }
 void hangSandboxedPluginForTest (juce::AudioPluginInstance&) {}

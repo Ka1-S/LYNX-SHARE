@@ -401,6 +401,11 @@ public:
         }, false);
         engine.markModified();
     }
+    bool givesLeftKeys() const
+    {
+        const auto* ref = cowRead ([&] { return find (const_cast<Song&> (engine.getSong())); });
+        return ref == nullptr || ref->leftKeysToHost;
+    }
     bool keysReachHost() const { return sandboxedPluginProcessId (plugin) == 0 && ! isSandboxedPluginDead (plugin); }
 
     bool hostProcessesKeys() const
@@ -1212,7 +1217,6 @@ public:
         // FL's Typing keyboard priority, left of the presets (issue #96 slice 2). A plugin in another process has its
         // own keyboard (FL: bridged plugins always take it), so there it stays greyed.
         addAndMakeVisible (keyboardPriority);
-        keyboardPriority.setTooltip (tr ("Allow the plugin to handle keystrokes before the host does"));
         keyboardPriority.onClick = [this] {
             page.setPluginKeysFirst (! page.pluginKeysFirst());
             refreshKeyboardPriority();
@@ -1367,6 +1371,7 @@ public:
         repaint();
     }
     bool hostProcessesKeys() const { return page.hostProcessesKeys(); }
+    bool givesLeftKeys() const { return page.givesLeftKeys(); }
     // the tab shown: 0 Plugin editor, 1 Plugin options, 2 Miscellaneous functions (a channel's plugin only; else the editor)
     void showPage (int tab) { show (tab == miscPage && ! hasMisc ? editorPage : juce::jlimit (0, 2, tab)); }
     int shownPage() const noexcept { return shownTab; }
@@ -1425,6 +1430,8 @@ public:
     void refreshKeyboardPriority()
     {
         keyboardPriority.setEnabled (page.keysReachHost());
+        keyboardPriority.setTooltip (page.keysReachHost() ? tr ("Allow the plugin to handle keystrokes before the host does")
+                                                          : tr ("In a separate process the plugin always gets the keys first"));
         keyboardPriority.setToggleState (page.pluginKeysFirst(), juce::dontSendNotification);
     }
 
@@ -3488,6 +3495,14 @@ bool letsHostProcessKeys (juce::Component& window)
     return wrapped != nullptr && wrapped->hostProcessesKeys();
 }
 
+bool givesHostLeftKeys (juce::Component& inside)
+{
+    for (auto* c = &inside; c != nullptr; c = c->getParentComponent())
+        if (auto* wrapped = wrappedEditorOf (*c))
+            return wrapped->givesLeftKeys();
+    return true;
+}
+
 bool saveSettingsPageShot (juce::Component& window, const juce::File& png)
 {
     auto* wrapped = wrappedEditorOf (window);
@@ -3555,7 +3570,7 @@ void open (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const
     const auto* ref = editorRef (context);
     const auto scaleDims = ref != nullptr && ref->scaleEditorDimensions && ! isSandboxedPlugin (plugin);
     if (ref != nullptr && isSandboxedPlugin (plugin)) // (its process makes the window: it gets the settings of now)
-        setSandboxedEditorScaling (plugin, ref->dpiAware, ref->scaleEditorDimensions);
+        setSandboxedEditorScaling (plugin, ref->dpiAware, ref->scaleEditorDimensions), setSandboxedLeftKeys (plugin, ref->leftKeysToHost);
     std::optional<juce::ScopedDPIAwarenessDisabler> dpi;
     if (unaware)
         dpi.emplace();
@@ -4446,8 +4461,14 @@ void toggleWrapperOption (AudioEngine& engine, const std::function<PluginRef* (S
     }
     engine.editSong ([find, option] (Song& song) {
         if (auto* ref = find (song))
+        {
             ref->*option = ! (ref->*option);
+            if (option == &PluginRef::leftKeysToHost) // (clicked: FL gets this state too, not its own old one)
+                ref->allowHostKeys = ref->leftKeysToHost;
+        }
     });
+    if (const auto* ref = instance != nullptr && option == &PluginRef::leftKeysToHost ? find (const_cast<Song&> (engine.getSong())) : nullptr)
+        setSandboxedLeftKeys (*instance, ref->leftKeysToHost);
 }
 } // namespace
 

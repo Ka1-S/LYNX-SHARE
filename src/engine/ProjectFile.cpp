@@ -436,6 +436,8 @@ juce::var pluginToVar (const PluginRef& p)
         o->setProperty ("sendLoopPosition", false);
     if (p.allowHostKeys)
         o->setProperty ("allowHostKeys", true);
+    if (! p.leftKeysToHost)
+        o->setProperty ("leftKeysToHost", false);
     if (p.hostKeysFirst)
         o->setProperty ("hostKeysFirst", true);
     if (! p.dpiAware) // FL's wrapper Settings › GUI (round 190oh)
@@ -517,6 +519,7 @@ PluginRef pluginFromVar (const juce::var& v)
     p.resetOnFlush = (bool) v.getProperty ("resetOnFlush", true);
     p.sendLoopPosition = (bool) v.getProperty ("sendLoopPosition", true);
     p.allowHostKeys = (bool) v.getProperty ("allowHostKeys", false);
+    p.leftKeysToHost = (bool) v.getProperty ("leftKeysToHost", true);
     p.hostKeysFirst = (bool) v.getProperty ("hostKeysFirst", false);
     p.dpiAware = (bool) v.getProperty ("dpiAware", true);
     p.scaleEditorDimensions = (bool) v.getProperty ("scaleEditorDimensions", false);

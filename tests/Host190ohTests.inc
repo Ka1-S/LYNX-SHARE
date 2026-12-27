@@ -58,8 +58,8 @@ TEST (host190oh_wrapper_gui_flags_round_trip_through_flp_export)
 TEST (host190oh_wrapper_settings_gui_section)
 {
     const auto& o = lynx::wrapperOptions();
-    CHECK (o.size() == 18);
-    if (o.size() == 18)
+    CHECK (o.size() == 19); // (the 19th: discussion #345, Keys96Tests.inc)
+    if (o.size() == 19)
     {
         CHECK (std::string (o[16].section) == "GUI" && std::string (o[16].label) == "DPI aware (requires reloading the plugin)"
                && o[16].member == &lynx::PluginRef::dpiAware && o[16].recreates && ! o[16].needsFixed);

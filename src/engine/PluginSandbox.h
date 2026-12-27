@@ -141,6 +141,8 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
 // FL's wrapper Settings › GUI for a proxy (round 190oh, P3): the child makes the editor's window DPI-unaware (Windows) and
 // takes the editor's reported size in logical pixels, as ui/PluginWindow.cpp does in LYNX's own process
 void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware, bool scaleEditorDimensions);
+// Whether the keys its window leaves unused come to LYNX (PluginRef::leftKeysToHost, discussion #345); at once in an open window
+void setSandboxedLeftKeys (juce::AudioPluginInstance& plugin, bool toHost);
 // Round 190zs (issue #521): the title of the proxy's editor window in the child (LYNX's "<plugin> - <insert> (slot N)"); the
 // child's window takes it at once when it is open, else when it opens (empty: the plugin's name, as before)
 void setSandboxedEditorTitle (juce::AudioPluginInstance& plugin, const juce::String& title);

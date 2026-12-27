@@ -12025,6 +12025,7 @@ private:
             const auto off = lynx::ProjectFile::toJson (song);
             song.channels[channel].plugin.allowHostKeys = true;
             song.channels[channel].plugin.hostKeysFirst = true;
+            song.channels[channel].plugin.leftKeysToHost = false; // (discussion #345: on when not saved)
             song.channels[channel].plugin.pinned = true; // (round 190ao: Pin on top)
             song.channels[channel].plugin.velocityMode = lynx::prefs::pluginVelocityFixed; // (round 190ao: the plugin's own velocity)
             song.channels[channel].plugin.fixedVelocity = 64;
@@ -12033,6 +12034,7 @@ private:
             const auto onBack = lynx::ProjectFile::fromJson (on, error);
             hostKeysOk = ! off.contains ("allowHostKeys") && on.contains ("allowHostKeys") && offBack && onBack
                          && ! offBack->channels[channel].plugin.allowHostKeys && onBack->channels[channel].plugin.allowHostKeys
+                         && ! off.contains ("leftKeysToHost") && offBack->channels[channel].plugin.leftKeysToHost && ! onBack->channels[channel].plugin.leftKeysToHost
                          && ! off.contains ("hostKeysFirst") && ! offBack->channels[channel].plugin.hostKeysFirst && onBack->channels[channel].plugin.hostKeysFirst
                          && ! off.contains ("pinnedOnTop") && ! offBack->channels[channel].plugin.pinned && onBack->channels[channel].plugin.pinned
                          && ! off.contains ("velocityMode") && ! off.contains ("fixedVelocity") && offBack->channels[channel].plugin.velocityMode == 0

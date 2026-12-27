@@ -179,3 +179,36 @@ TEST (keys187a_new_plugins_follow_disable_typing_keyboard_priority)
     CHECK (fresh.hostKeysFirst);
     CHECK (! lynx::PluginRef {}.hostKeysFirst);
 }
+
+// Discussion #345 (round 192a): LYNX's own state of FL's box is on from the start and says what LYNX does; FL's own value stays
+// beside it until the box is clicked (ui/PluginWindow.cpp toggleWrapperOption writes both)
+TEST (keys345_left_keys_go_to_lynx_and_fls_value_stays)
+{
+    using namespace lynx;
+    PluginRef ref;
+    CHECK (ref.leftKeysToHost && ! ref.allowHostKeys);
+    auto other = ref;
+    other.leftKeysToHost = false;
+    CHECK (! (ref == other)); // (undo, modified)
+    const auto& last = wrapperOptions().back();
+    CHECK (last.member == &PluginRef::leftKeysToHost && ! last.recreates && ! last.needsFixed && std::string (last.section) == "Compatibility");
+    for (const bool fl : { false, true })
+        for (const bool lynx : { false, true })
+        {
+            ForeignPlugin p, back;
+            p.format = ForeignPlugin::Format::vst3;
+            p.name = "Synth";
+            p.path = "C:/x/Synth.vst3";
+            p.hasClassId = true;
+            p.classId[0] = 0xAB;
+            p.state = flpexport::flVst3State ({ 1, 2, 3 }, { 4 });
+            PluginRef r;
+            r.allowHostKeys = fl;
+            r.leftKeysToHost = lynx;
+            CHECK (parseFlWrapper (flpexport::writeWrapper (p, true, &r), back) && back.hasWrapperFlags2);
+            CHECK (((back.wrapperFlags2 & 0x800u) != 0) == fl); // FL's value goes back as it came
+            PluginRef read;
+            applyFlWrapperOptions (back, read);
+            CHECK (read.allowHostKeys == fl && read.leftKeysToHost); // and an FL project opens with LYNX's box on
+        }
+}

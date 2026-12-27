@@ -422,6 +422,8 @@ const std::vector<WrapperOption>& wrapperOptions()
         // a change reloads the plugin / closes its editor, as FL's "(requires reloading the plugin)" says
         { "GUI", "DPI aware (requires reloading the plugin)", "For plugins that appear too big or small", &PluginRef::dpiAware, true, false },
         { "GUI", "Scale editor dimensions", "Scale dimensions of plugins that appear cut-off on a high resolution screen", &PluginRef::scaleEditorDimensions, true, false },
+        // discussion #345 (round 192a): FL's box, on from the start in LYNX
+        { "Compatibility", "Allow LYNX to process keyboard presses when the keyboard focus option is on", "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)", &PluginRef::leftKeysToHost, false, false },
     };
     return options;
 }

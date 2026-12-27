@@ -130,6 +130,8 @@ extern std::function<void (const juce::AudioPluginInstance&, int, bool)> onGestu
 extern std::function<void (const juce::AudioPluginInstance&, bool starting, bool real)> onEditorEdit;
 // `window` is a plugin's window and that plugin has "Allow LYNX to process keyboard presses" on (issue #96)
 bool letsHostProcessKeys (juce::Component& window);
+// whether the plugin whose window `inside` is, or is in, gives LYNX the keys it leaves unused (PluginRef::leftKeysToHost)
+bool givesHostLeftKeys (juce::Component& inside);
 // (round 187a's check) a PNG of a plugin window's Wrapper settings page
 bool saveSettingsPageShot (juce::Component& window, const juce::File& png);
 // Tests / shots (round 190ao): runs the open window's periodic check now (the crash notice follows the plugin) and

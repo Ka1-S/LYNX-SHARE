@@ -16259,3 +16259,6 @@ countries: fr be ch ca lu
 "The crash was in the graphics driver ({0})." = "Le plantage a eu lieu dans le pilote graphique ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "La fenêtre de {0} avait déjà planté plus tôt dans cette session. Ce n'est pas forcément la cause."
 "The last call was into the graphics driver ({0})." = "Le dernier appel allait au pilote graphique ({0})."
+"Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Laisser LYNX traiter les frappes quand l'option de focus clavier est activée"
+"Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Les touches que le plugin n'utilise pas vont à LYNX : Espace lance la lecture, le clavier de saisie joue des notes, les raccourcis marchent (désactivé : seul le plugin reçoit les touches)"
+"In a separate process the plugin always gets the keys first" = "Dans un processus séparé, le plugin reçoit toujours les touches en premier"

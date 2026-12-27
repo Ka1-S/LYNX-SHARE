@@ -1,0 +1,103 @@
+// One JUCE plug-in for three behaviours (see CMakeLists.txt; discussion #345, round 192a). It writes what reaches it to the file
+// LYNX_KEYS_LOG names: "<ms> <process> <what>", so a script can tell a key it got from one LYNX took, and the notes it was sent.
+#include <juce_audio_utils/juce_audio_utils.h>
+
+namespace
+{
+const juce::String kind (LYNX_KEYS_KIND);
+
+void note (const juce::String& what)
+{
+    static juce::CriticalSection lock;
+    const juce::ScopedLock l (lock);
+    if (const auto path = juce::SystemStats::getEnvironmentVariable ("LYNX_KEYS_LOG", {}); path.isNotEmpty())
+        juce::File (path).appendText (juce::String (juce::Time::getMillisecondCounter()) + " " + juce::SystemStats::getEnvironmentVariable ("LYNX_KEYS_RUN", "-") + " " + what + "\n", false, false, "\n");
+}
+
+struct Editor final : juce::AudioProcessorEditor
+{
+    explicit Editor (juce::AudioProcessor& p) : juce::AudioProcessorEditor (p)
+    {
+        setWantsKeyboardFocus (true);
+        if (kind == "Field")
+        {
+            addAndMakeVisible (field);
+            field.onTextChange = [this] { note ("text " + field.getText().quoted()); };
+        }
+        for (auto* b : { &menu, &box })
+        {
+            b->setWantsKeyboardFocus (false);
+            addAndMakeVisible (*b);
+        }
+        menu.onClick = [] {
+            juce::PopupMenu m;
+            m.addItem (1, "One");
+            m.addItem (2, "Two");
+            note ("menu opens");
+            m.showMenuAsync ({}, [] (int r) { note ("menu closes " + juce::String (r)); });
+        };
+        box.onClick = [] {
+            note ("box opens");
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withTitle ("LYNX Keys").withMessage ("A box of the plug-in's own").withButton ("Close"),
+                                          [] (int) { note ("box closes"); });
+        };
+        setSize (360, 200);
+    }
+
+    void resized() override
+    {
+        menu.setBounds (10, 10, 80, 24);
+        box.setBounds (100, 10, 80, 24);
+        field.setBounds (10, 60, 340, 28);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (juce::Colours::darkslateblue);
+        g.setColour (juce::Colours::white);
+        g.drawText ("LYNX Keys " + kind + (hasKeyboardFocus (true) ? ": has the focus" : ""), getLocalBounds().removeFromBottom (60), juce::Justification::centred);
+    }
+
+    void mouseDown (const juce::MouseEvent&) override { grabKeyboardFocus(); }
+    void focusGained (FocusChangeType) override { note ("focus"); repaint(); }
+    void focusLost (FocusChangeType) override { note ("focus lost"); repaint(); }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        note ("key " + key.getTextDescription().replaceCharacter (' ', '_'));
+        return kind == "Uses";
+    }
+
+    juce::TextButton menu { "Menu" }, box { "Box" };
+    juce::TextEditor field;
+};
+
+struct Processor final : juce::AudioProcessor
+{
+    Processor() : juce::AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
+    const juce::String getName() const override { return "LYNX Keys " + kind; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+    {
+        buffer.clear();
+        for (const auto m : midi)
+            if (const auto x = m.getMessage(); x.isNoteOnOrOff()) // (a file write here is fine: nobody listens to this plug-in)
+                note ((x.isNoteOn() ? "note on " : "note off ") + juce::String (x.getNoteNumber()));
+    }
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return new Editor (*this); }
+    bool hasEditor() const override { return true; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+} // namespace
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Processor(); }

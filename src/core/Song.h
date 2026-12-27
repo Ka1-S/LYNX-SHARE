@@ -290,8 +290,11 @@ struct PluginRef
     bool resetOnFlush = true;       // Troubleshooting › "Reset plugin when FL Studio resets": before an export, on panic
     // FL's Troubleshooting box "Allow FL Studio to process keyboard presses when the keyboard focus option is on"
     // (wrapper flags2 bit 0x800, off for a new plugin): kept from and written back to FL projects (round 181c/187a);
-    // what it changes in LYNX comes with the Typing keyboard priority button (issue #96 slice 2)
+    // unchanged until the user clicks LYNX's box (leftKeysToHost), then as clicked
     bool allowHostKeys = false;
+    // LYNX's own state of that box (discussion #345, round 192a): the keys the plugin leaves unused go to LYNX: Space plays, the
+    // typing keyboard, shortcuts. On from the start, in old projects too (FL's is off); off, only the plugin gets them
+    bool leftKeysToHost = true;
     // FL's plugin-window "Typing keyboard priority" button turned off: LYNX takes the keys it uses (typing piano,
     // shortcuts) before this plugin, which gets the rest (FL manual, Wrapper > Typing keyboard priority; issue #96).
     // .flp: wrapper flags bit 0x01000000 set [DATA round 187a: one project saved with the button on and off]
@@ -352,7 +355,7 @@ struct PluginRef
                && bendRange == o.bendRange && modXAftertouch == o.modXAftertouch && allNotesOffOnStop == o.allNotesOffOnStop && mpe == o.mpe
                && resetOnFlush == o.resetOnFlush && sendLoopPosition == o.sendLoopPosition && bitSize == o.bitSize && outputs == o.outputs
                && processInactive == o.processInactive && inputs == o.inputs
-               && allowHostKeys == o.allowHostKeys && hostKeysFirst == o.hostKeysFirst
+               && allowHostKeys == o.allowHostKeys && leftKeysToHost == o.leftKeysToHost && hostKeysFirst == o.hostKeysFirst
                && detached == o.detached && playedBy == o.playedBy && values == o.values
                && pinned == o.pinned && velocityMode == o.velocityMode && fixedVelocity == o.fixedVelocity
                && recordOwnNotes == o.recordOwnNotes && dpiAware == o.dpiAware && scaleEditorDimensions == o.scaleEditorDimensions;

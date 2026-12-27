@@ -16263,3 +16263,6 @@ countries: jp
 "The crash was in the graphics driver ({0})." = "クラッシュはグラフィックドライバー ({0}) で発生しました。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}のウィンドウは、そのセッション中にすでに一度クラッシュしていました。原因とは限りません。"
 "The last call was into the graphics driver ({0})." = "最後の呼び出しはグラフィックドライバー ({0}) に対するものでした。"
+"Allow LYNX to process keyboard presses when the keyboard focus option is on" = "キーボードフォーカスのオプションがオンのとき LYNX のキー入力処理を許可"
+"Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "プラグインが使わないキーは LYNX に渡ります: スペースで再生、タイピングキーボードで演奏、ショートカットも有効 (オフ: キーはプラグインだけに渡ります)"
+"In a separate process the plugin always gets the keys first" = "別プロセスでは、常にプラグインが先にキーを受け取ります"

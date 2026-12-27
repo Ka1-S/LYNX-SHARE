@@ -16267,3 +16267,6 @@ countries: id
 "The crash was in the graphics driver ({0})." = "Crash terjadi di driver grafis ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Jendela {0} sudah pernah crash sebelumnya dalam sesi itu. Itu belum tentu penyebabnya."
 "The last call was into the graphics driver ({0})." = "Panggilan terakhir masuk ke driver grafis ({0})."
+"Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Izinkan LYNX memproses penekanan tombol saat opsi fokus keyboard aktif"
+"Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Tombol yang tidak dipakai plugin diteruskan ke LYNX: Spasi memutar, keyboard ketik memainkan not, pintasan berfungsi (nonaktif: hanya plugin yang menerima tombol)"
+"In a separate process the plugin always gets the keys first" = "Di proses terpisah, plugin selalu menerima tombol lebih dulu"

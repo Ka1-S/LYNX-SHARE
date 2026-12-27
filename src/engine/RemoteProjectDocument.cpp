@@ -141,7 +141,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::channel, "standIns", S::standIn, true);
         add (S::plugin, "id name state foreign fixedBuffers separateProcess threaded maxSizeBuffers allowSmartDisable hostMaxBuffer "
              "midiInPort midiOutPort notifyRender latencyMs releaseVelocity sendBendRange bendRange modXAftertouch "
-             "allNotesOffOnStop resetOnFlush sendLoopPosition allowHostKeys hostKeysFirst bitSize detached outputs "
+             "allNotesOffOnStop resetOnFlush sendLoopPosition allowHostKeys leftKeysToHost hostKeysFirst bitSize detached outputs "
              "mpe processInactive inputs pinnedOnTop velocityMode fixedVelocity recordOwnNotes dpiAware scaleEditorDimensions");
         // Online Sessions: the participant whose LYNX plays the plugin, and the values it shares
         add (S::plugin, "playedBy values", S::readOnly);

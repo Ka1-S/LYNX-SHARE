@@ -1911,6 +1911,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                                   [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::KeyPress& key) {
                                       return safe != nullptr && safe->keyFromPluginView (key, false);
                                   });
+    setPluginLeftKeysAllowed ([] (juce::Component& inside) { return PluginWindows::givesHostLeftKeys (inside); });
     if (startupMark != nullptr) startupMark ("main window: live sessions, the rest of the constructor");
     // issue #322 (round 190sw): the window is built, its menus may go to macOS's menu bar (after the window shows)
     menusReady = true;
@@ -2011,6 +2012,7 @@ MainComponent::~MainComponent()
     liveui::setRemoteSession (nullptr, nullptr);
     live.reset(); // (a session still on ends: the others are told)
     setPluginViewPlainKeyHandler (nullptr, nullptr, nullptr);
+    setPluginLeftKeysAllowed (nullptr);
     setSecondaryWindowKeyHandler (nullptr);
     setLinkedWindowFocusHandler (nullptr);
     cancelProjectLoad(); // an open in progress uses the engine from its thread
