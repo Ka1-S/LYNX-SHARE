@@ -32,7 +32,7 @@ int main (int, char** v)
     p.target = v[1]; p.staged = lynx::macupdate::stagedPathFor (p.target); p.project = v[2]; p.log = v[3]; p.result = v[4];
     if (auto* f = std::fopen (v[5], "w")) { std::fputs (lynx::macupdate::swapScript (p).c_str(), f); std::fclose (f); }
     if (auto* f = std::fopen (v[4], "w")) { std::fprintf (f, "%s\n", lynx::macupdate::swapNotBegun); std::fclose (f); }
-    if (lynx::platform::startDetached ({ "/bin/sh", v[5] }) < 0) return 1;
+    if (lynx::platform::startDetached ({ "/bin/sh", v[5] }, p.log) < 0) return 1;
     for (int i = 0; i < 100; ++i)
     {
         if (lynx::macupdate::scriptWaits (p.log, 0, p.pid)) return 0;
