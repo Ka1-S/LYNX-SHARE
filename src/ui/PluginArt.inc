@@ -604,6 +604,22 @@ inline bool sectionTitle (juce::Graphics& g, Rectangle<float> strip, const juce:
     }
     g.setFont (juce::Font (theme::font (fontSize, true)).withExtraKerningFactor (t.kerning));
     const auto w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text);
+    if (w + 26.0f > strip.getWidth()) // round 192c: a section too narrow for the emblem ("TUNING" of FL Keys stood out of its box)
+    {
+        const auto room = juce::jmax (0.0f, strip.getWidth() - 8.0f);
+        if (w > room) // (smaller, to 0.7 of the size and never under 7 px; then narrower: longer languages' words stay whole)
+        {
+            const auto full = g.getCurrentFont().getHeight();
+            const auto least = juce::jlimit (0.7f, 1.0f, 7.0f / juce::jmax (1.0f, full));
+            g.setFont (g.getCurrentFont().withHeight (juce::jmax (least, room / w) * full));
+            if (room < least * w)
+                if (const auto now = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 1.0f; now > room)
+                    g.setFont (g.getCurrentFont().withHorizontalScale (juce::jmax (0.65f, room / now)));
+        }
+        g.setColour (p.title);
+        g.drawText (text, strip.withSizeKeepingCentre (room, strip.getHeight()), juce::Justification::centred, w > room);
+        return true;
+    }
     const auto box = Rectangle<float> (w + 26.0f, strip.getHeight()).withCentre (strip.getCentre());
     const auto y = strip.getCentreY();
     // hairlines to the edges

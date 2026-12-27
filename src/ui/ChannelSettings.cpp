@@ -695,7 +695,8 @@ public:
             { 31, "Pluck", 0, 1000 }, { 23, "Mask mix", 0, 1000 }, { 65, "Unison", 1, 9 }, { 67, "Uni detune", 0, 256 },
             { 25, "Tremolo", 0, 1000 }, { 71, "Phaser mix", 0, 1000 }, { 79, "Harmonizer", 0, 1000 } };
         // Harmor: raw FL integers inside the saved state, both parts and the global strip (core/HarmorControls.h, round 172a)
-        auto addHarmor = [&] (const harmorui::Control& k) {
+        auto addHarmor = [&] (int n) {
+            const auto& k = harmorui::controls()[(std::size_t) n];
             const auto at = harmorParamOffset (def.pluginState, k.part, k.index);
             if (at < 0)
                 return;
@@ -708,12 +709,13 @@ public:
             knob->setName (lynx::utf8text::toJuce (k.name));
             knob->onValueChange = [this, part = k.part, index = k.index, flip = k.invert ? k.low + k.high : 0, s = knob.get()] {
                 const auto shown = (std::int32_t) s->getValue();
-                ref.edit (engine, [part, index, v = flip != 0 ? flip - shown : shown] (ChannelDef& channelDef) {
+                editOwn ([part, index, v = flip != 0 ? flip - shown : shown] (ChannelDef& channelDef) {
                     auto& st = channelDef.pluginState;
                     if (const auto o = harmorParamOffset (st, part, index); o >= 0)
                         std::memcpy (st.data() + o, &v, 4);
                 });
             };
+            stateKnobs.push_back ({ knob.get(), n });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -831,10 +833,11 @@ public:
             knob->setValue (std::clamp (*value, d.low, d.high), juce::dontSendNotification);
             knob->setName (d.name);
             knob->onValueChange = [this, setting, s = knob.get()] {
-                ref.edit (engine, [setting, v = (int) s->getValue()] (ChannelDef& channelDef) {
+                editOwn ([setting, v = (int) s->getValue()] (ChannelDef& channelDef) {
                     sytrus::setSetting (channelDef.pluginState.edit(), setting, v);
                 });
             };
+            stateKnobs.push_back ({ knob.get(), setting });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -922,10 +925,11 @@ public:
             knob->setValue (*value, juce::dontSendNotification);
             knob->setName (threeOscNames[index]);
             knob->onValueChange = [this, index, s = knob.get()] {
-                ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
+                editOwn ([index, v = (int) s->getValue()] (ChannelDef& channelDef) {
                     threeOscSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
+            stateKnobs.push_back ({ knob.get(), index });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -1087,7 +1091,7 @@ public:
             knob->setValue (std::clamp ((double) state->knobs[(std::size_t) index], (double) r.min, (double) r.max), juce::dontSendNotification);
             knob->setName (r.name);
             knob->onValueChange = [this, index, s = knob.get()] {
-                ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
+                editOwn ([index, v = (int) s->getValue()] (ChannelDef& channelDef) {
                     auto& st = channelDef.pluginState;
                     if (auto parsed = flkeys::parseState (st))
                     {
@@ -1096,6 +1100,7 @@ public:
                     }
                 });
             };
+            stateKnobs.push_back ({ knob.get(), index });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -1207,8 +1212,8 @@ public:
                     addOgun (k);
         }
         else if (harmor)
-            for (const auto& k : harmorui::controls())
-                addHarmor (k);
+            for (int i = 0; i < (int) harmorui::controls().size(); ++i)
+                addHarmor (i);
         else if (harmless)
             for (const auto& k : harmlessKnobs)
                 add (k.index, k.name, k.low, k.high);
@@ -1325,6 +1330,11 @@ public:
             }
             for (auto& k : knobs)
             {
+                if (k->onValueChange != nullptr) // (round 192c: what this page's own knob makes of the state is no change from outside)
+                    k->onValueChange = [this, change = k->onValueChange] {
+                        change();
+                        rememberOwn();
+                    };
                 k->getProperties().set (skin::sliderProperty, (juce::int64) accent.getARGB());
                 k->getProperties().set (skin::styleProperty, skin::packStyle (pageStyle, pageArt));
                 const auto* item = itemFor (k->getName());
@@ -1378,26 +1388,116 @@ public:
         const auto* c = channelNow();
         if (c == nullptr || (c->pluginState == seenState && c->modelParams == seenParams))
             return;
+        const auto was = seenState;
+        const auto wasParams = seenParams;
         rememberState();
         auto moved = false;
+        const bool own = c->pluginState == ownState && c->modelParams == ownParams; // (round 192c: this page's own knob made it)
+        // (round 192c: a value comes back from the state a little rounded, more so in a wide range, and a stepped control stands
+        // on a whole step whatever the state holds: those are no changes)
+        const auto takes = [] (float v, juce::Slider& k) {
+            const auto before = k.getValue();
+            if (std::abs (v - (float) before) <= 1.0e-6 * juce::jmax (1.0, k.getMaximum() - k.getMinimum()))
+                return false;
+            k.setValue (v, juce::dontSendNotification);
+            return k.getValue() != before;
+        };
+        juce::Slider* one = nullptr; // (the only control that moved, and the state with nothing but its value changed)
+        int count = 0;
+        std::function<void (ChannelDef&)> setOne;
         for (const auto& [k, index] : modelKnobs)
             if (! k->isMouseButtonDown() && ! isAutomatedShown (k))
-                if (const auto v = modelparams::rawValue (*c, index); v && std::abs (*v - (float) k->getValue()) > 1.0e-6f)
+                if (const auto v = modelparams::rawValue (*c, index); v && takes (*v, *k))
                 {
-                    k->setValue (*v, juce::dontSendNotification);
                     moved = true;
+                    if (++count == 1)
+                        one = k, setOne = [i = index, value = *v] (ChannelDef& d) { modelparams::setRawValue (d, i, value); };
                 }
         for (const auto& [k, control] : partKnobs)
             if (! k->isMouseButtonDown() && ! isAutomatedShown (k))
-                if (const auto v = drumcontrols::value (*c, *control, drumPart); v && std::abs (*v - (float) k->getValue()) > 1.0e-6f)
+                if (const auto v = drumcontrols::value (*c, *control, drumPart); v && takes (*v, *k))
                 {
-                    k->setValue (*v, juce::dontSendNotification);
                     moved = true;
+                    if (++count == 1)
+                        one = k, setOne = [which = control, part = drumPart, value = *v] (ChannelDef& d) { drumcontrols::setValue (d, *which, value, part); };
                 }
+        if (count == 1 && layout != nullptr) // round 192c: a linked controller moves one control: only what shows it is painted
+        {
+            auto same = *c;
+            same.pluginState = was, same.modelParams = wasParams;
+            setOne (same);
+            if (same.pluginState == c->pluginState && same.modelParams == c->modelParams)
+            {
+                valueMoved (*one);
+                return;
+            }
+        }
+        if (! stateKnobs.empty())
+            if (const auto values = stateValues (*c); ! values.empty())
+                for (const auto& [k, n] : stateKnobs)
+                    if (! k->isMouseButtonDown() && n < (int) values.size() && values[(std::size_t) n])
+                    {
+                        const auto before = k->getValue();
+                        k->setValue (*values[(std::size_t) n], juce::dontSendNotification); // (kept within the knob's range)
+                        moved = moved || k->getValue() != before;
+                    }
         if (moved && layout != nullptr)
             updateConditional();
-        if (moved)
+        if (moved || (layout != nullptr && ! own)) // (round 192c: a picture may show what no control holds: BeepMap's, after a preset)
             repaint();
+    }
+
+    // Round 192c: 3x Osc, FL Keys, Harmor and Sytrus have no parameter table (core/ModelParams.h), so their knobs did not
+    // take part in the above: after an undo the page went on showing the value that was undone (0.1.35.1 did). What the
+    // knobs of stateKnobs show, by their number there; the state is read once for all of them (Sytrus's is compressed).
+    // Empty: a state the engine cannot read.
+    std::vector<std::optional<double>> stateValues (const ChannelDef& c) const
+    {
+        std::vector<std::optional<double>> values;
+        if (threeOsc)
+            for (int i = 0; i < threeOscParamCount(); ++i)
+            {
+                const auto v = threeOscParam (c.pluginState, i);
+                values.push_back (v ? std::optional<double> (*v) : std::nullopt);
+            }
+        else if (flKeys)
+        {
+            if (const auto state = flkeys::parseState (c.pluginState))
+                for (const auto v : state->knobs)
+                    values.push_back ((double) v);
+        }
+        else if (harmor)
+        {
+            // (each look for an offset reads the whole state, and the numbers of a part lie one after the other)
+            const int first[] = { harmorParamOffset (c.pluginState, -1, 0), harmorParamOffset (c.pluginState, 0, 0), harmorParamOffset (c.pluginState, 1, 0) };
+            for (const auto& k : harmorui::controls())
+            {
+                const auto start = first[k.part + 1];
+                if (start < 0)
+                {
+                    values.push_back (std::nullopt);
+                    continue;
+                }
+                std::int32_t v = 0;
+                std::memcpy (&v, c.pluginState.data() + start + 4 * k.index, 4);
+                values.push_back (k.invert ? (double) (k.low + k.high - v) : (double) v);
+            }
+        }
+        else if (sytrus)
+            for (const auto v : sytrus::settingValues (c.pluginState))
+                values.push_back ((double) v);
+        return values;
+    }
+
+    // a knob of stateKnobs moved on this page: the others need not be read again, unless something else has changed meanwhile
+    template <typename Change>
+    void editOwn (Change&& change)
+    {
+        const auto* c = channelNow();
+        const bool seen = c != nullptr && c->pluginState == seenState && c->modelParams == seenParams;
+        ref.edit (engine, std::forward<Change> (change));
+        if (seen)
+            rememberState();
     }
 
     void rememberState()
@@ -1406,6 +1506,16 @@ public:
         {
             seenState = c->pluginState;
             seenParams = c->modelParams;
+        }
+    }
+
+    // (round 192c: the state as this page's own knob left it)
+    void rememberOwn()
+    {
+        if (const auto* c = channelNow())
+        {
+            ownState = c->pluginState;
+            ownParams = c->modelParams;
         }
     }
 
@@ -1441,7 +1551,7 @@ public:
                 const auto before = k->getValue();
                 k->setValue (p->raw (*v), juce::dontSendNotification);
                 now.push_back (k);
-                if (! braid || layout == nullptr)
+                if (transistorBass || layout == nullptr)
                     moved = true;
                 else if (k->getValue() != before) // (round 192c)
                     valueMoved (*k);
@@ -1449,7 +1559,7 @@ public:
             else if (isAutomatedShown (k) && songRaw)
             {
                 k->setValue (*songRaw, juce::dontSendNotification);
-                if (! braid || layout == nullptr)
+                if (transistorBass || layout == nullptr)
                     moved = true;
                 else
                     valueMoved (*k);
@@ -1619,7 +1729,7 @@ public:
         knob->onValueChange = [this, control, s = knob.get()] {
             ref.edit (engine, [control, part = drumPart, v = (float) s->getValue()] (ChannelDef& d) { drumcontrols::setValue (d, *control, v, part); });
             if (layout != nullptr)
-                repaint();
+                valueMoved (*s);
         };
         if (ref.index >= 0)
         {
@@ -1716,30 +1826,78 @@ public:
         repaint();
     }
 
-    // A knob of a designed page has a new value. Braid's page (round 192c) paints again only what shows it: the control
-    // itself, and the controls that it dims or wakes; the other pages, whose pictures and lists follow several values, whole
+    // The places of a designed page that show the value of `param` besides its own knob or fader (round 192c): its read-out,
+    // switch or list, the controls that it dims or wakes, and the pictures, which may follow any value. None: the whole page
+    // has to be painted again (items that come and go with the value; Transistor Bass, whose programs follow it)
+    std::optional<juce::RectangleList<int>> placesOf (const juce::String& param) const
+    {
+        if (layout == nullptr || transistorBass)
+            return std::nullopt;
+        const auto name = param.toStdString();
+        const auto is = [&name] (const char* other) { return other != nullptr && name == other; };
+        const auto f = layoutFactor();
+        juce::RectangleList<int> places;
+        for (const auto& item : layout->items)
+        {
+            if (is (item.whenParam) || is (item.when2Param) || is (item.when3Param))
+                return std::nullopt;
+            const auto r = layoutRect (item);
+            if (is (item.idleParam) || is (item.idle2Param)) // (with its caption, which may be wider than the control)
+                places.add (r.expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
+            else if (item.type == plugui::Item::display ? ! drumaxx : item.type != plugui::Item::knob && (is (item.param) || is (item.param2)))
+                places.add (litRect (item).getSmallestIntegerContainer()); // (Drumaxx's displays name its kit and pads)
+        }
+        return places;
+    }
+
+    // (checks, round 192c: ChannelSettings.h)
+    std::vector<ChannelPageItem> itemsShown() const
+    {
+        static const char* const types[] = { "section", "label", "knob", "hslider", "vslider", "radio", "tabs", "toggle", "stepper", "display", "value", "menu" };
+        std::vector<ChannelPageItem> shown;
+        if (layout != nullptr)
+            for (const auto& item : layout->items)
+                if (conditionHolds (item))
+                    shown.push_back ({ (int) (&item - layout->items.data()),
+                                       juce::String (types[(int) item.type]) + " " + juce::String (item.label != nullptr && *item.label != 0 ? item.label : item.param != nullptr ? item.param : item.display != nullptr ? item.display : ""),
+                                       layoutRect (item).getSmallestIntegerContainer() });
+        return shown;
+    }
+    std::vector<std::pair<juce::String, float>> itemStates() const
+    {
+        std::vector<std::pair<juce::String, float>> states;
+        const auto add = [&states] (const char* param, float lo, float hi) {
+            if (param == nullptr)
+                return;
+            const std::pair<juce::String, float> state (param, 0.5f * (juce::jmax (0.0f, lo) + juce::jmin (1.0f, hi)));
+            if (std::find (states.begin(), states.end(), state) == states.end())
+                states.push_back (state);
+        };
+        if (layout != nullptr)
+            for (const auto& item : layout->items)
+                add (item.whenParam, item.whenMin, item.whenMax), add (item.when2Param, item.when2Min, item.when2Max), add (item.when3Param, item.when3Min, item.when3Max);
+        return states;
+    }
+    int itemCount() const { return layout != nullptr ? (int) layout->items.size() : 0; }
+
+    // a knob of a designed page has a new value: only what shows it is painted again
     void valueMoved (const juce::Slider& k)
     {
-        if (! braid)
+        const auto places = placesOf (k.getName());
+        if (! places)
         {
             updateConditional();
             repaint();
             return;
         }
-        const auto name = k.getName().toStdString();
-        const auto f = layoutFactor();
-        for (const auto& item : layout->items)
-        {
-            const bool dims = (item.idleParam != nullptr && name == item.idleParam) || (item.idle2Param != nullptr && name == item.idle2Param);
-            if (dims && item.type == plugui::Item::knob)
-                if (auto* other = knobFor (item.param))
-                    if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
-                        other->setAlpha (alpha);
-            if (dims) // (with its caption, which may be wider than the control)
-                repaint (layoutRect (item).expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
-            else if (item.type != plugui::Item::knob && item.param != nullptr && name == item.param)
-                repaint (layoutRect (item).expanded (4.0f * f).getSmallestIntegerContainer());
-        }
+        if (braid) // (the only page with controls that are dimmed: round 192c)
+            for (const auto& item : layout->items)
+                if (item.type == plugui::Item::knob && ((item.idleParam != nullptr && k.getName() == item.idleParam) || (item.idle2Param != nullptr && k.getName() == item.idle2Param)))
+                    if (auto* other = knobFor (item.param))
+                        if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
+                            other->setAlpha (alpha);
+        for (const auto& r : *places)
+            repaint (r);
     }
 
     void updateConditional()
@@ -2295,6 +2453,53 @@ public:
         return { r.getX() + w * (float) o, r.getY(), w, r.getHeight() };
     }
 
+    // An item's rectangle and the light around it (round 192c): in a page's own art a lit button shines 0.75 of its longer side
+    // around its centre (artkit::button), over its neighbours
+    juce::Rectangle<float> litRect (const plugui::LayoutItem& item) const
+    {
+        auto reach = layoutRect (item).expanded (4.0f * layoutFactor());
+        const auto add = [&reach] (juce::Rectangle<float> cell) {
+            const auto d = 1.5f * juce::jmax (cell.getWidth(), cell.getHeight()) + 2.0f;
+            reach = reach.getUnion (juce::Rectangle<float> (d, d).withCentre (cell.getCentre()));
+        };
+        if (item.type == plugui::Item::toggle && (item.style & plugui::boxed) != 0)
+            add (layoutRect (item));
+        else if (item.type == plugui::Item::tabs || item.type == plugui::Item::radio)
+        {
+            const auto count = (int) plugui::optionLabels (item).size();
+            for (int o = 0; o < count; ++o)
+                add (item.type == plugui::Item::tabs ? tabCell (item, o, count) : optionCell (item, o, count));
+        }
+        return reach;
+    }
+
+    // The items that a radio list may take its font from: it draws with the one that the item before it leaves (round 192c). A
+    // partial repaint must not skip them, or the list's words change size; the walk ends at an item that always sets a font
+    const std::vector<char>& fontGivers()
+    {
+        if (fontGiversOf != layout || fontGiverMarks.size() != layout->items.size())
+        {
+            fontGiversOf = layout;
+            fontGiverMarks.assign (layout->items.size(), 0);
+            for (std::size_t i = 0; i < layout->items.size(); ++i)
+                if (layout->items[i].type == plugui::Item::radio)
+                    for (auto j = i; j-- > 0;)
+                    {
+                        const auto& before = layout->items[j];
+                        fontGiverMarks[j] = 1;
+                        const auto named = before.label != nullptr && *before.label != 0;
+                        const auto captioned = named && (before.style & plugui::noCaption) == 0
+                                               && (before.type == plugui::Item::knob || before.type == plugui::Item::vslider || before.type == plugui::Item::hslider);
+                        if (before.whenParam == nullptr && before.when2Param == nullptr && before.when3Param == nullptr
+                            && (captioned || (named && before.type == plugui::Item::section && (before.style & plugui::boxed) == 0)))
+                            break;
+                    }
+        }
+        return fontGiverMarks;
+    }
+    const plugui::Layout* fontGiversOf = nullptr;
+    std::vector<char> fontGiverMarks;
+
     // a small drawing of an oscillator shape (3x Osc's shape buttons)
     static void drawShape (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
     {
@@ -2368,7 +2573,17 @@ public:
                     const auto side = juce::jmin (r.getHeight() * 1.3f, x0 - from - 4.0f * f);
                     return juce::Rectangle<float> (side, side).withCentre ({ (from + x0) * 0.5f, r.getCentreY() });
                 }
-                return { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
+                juce::Rectangle<float> stage { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
+                // round 192c: it keeps clear of the knobs beside it and their captions (Harmor's bars ran over "Wet")
+                if (! left)
+                    for (const auto& k : layout->items)
+                        if (k.type == plugui::Item::knob && k.page < 0)
+                        {
+                            const auto cell = layoutRect (k).expanded (4.0f * f, 0.0f);
+                            if (cell.withBottom (cell.getBottom() + 18.0f * f).intersects (stage) && cell.getRight() < stage.getCentreX())
+                                stage.setLeft (juce::jmax (stage.getX(), cell.getRight()));
+                        }
+                return stage;
             }
         return {};
     }
@@ -2396,35 +2611,6 @@ public:
     }
     std::unordered_map<std::uint64_t, float> fitCache;
 
-    std::vector<juce::Font> fontsBefore; // (round 192b, see paintLayout: one for each item, from the last whole paint)
-    const void* fontsBeforeLayout = nullptr;
-    float fontsBeforeFactor = 0.0f;
-
-    // round 192b: whether the light around the item's lit button (skin::button: a circle of 3/4 of its longer side) reaches
-    // what is painted now. Without it a repaint beside a lit button cut its light off in a straight edge.
-    bool litGlowShows (juce::Graphics& g, const plugui::LayoutItem& item, juce::Rectangle<float> r, float f)
-    {
-        const auto glowOf = [] (juce::Rectangle<float> cell) {
-            const auto side = juce::jmax (cell.getWidth(), cell.getHeight()) * 1.5f;
-            return juce::Rectangle<float> (side, side).withCentre (cell.getCentre()).getSmallestIntegerContainer();
-        };
-        const auto tabs = item.type == plugui::Item::tabs, radio = item.type == plugui::Item::radio;
-        if (! tabs && ! radio && ! (item.type == plugui::Item::toggle && (item.style & plugui::boxed) != 0))
-            return false;
-        if (! g.clipRegionIntersects (r.expanded (juce::jmax (r.getWidth(), r.getHeight())).getSmallestIntegerContainer()))
-            return false; // (far away: no need to know which one is lit)
-        auto* k = knobFor (item.param);
-        if (! tabs && ! radio)
-            return k != nullptr && normalised (*k) >= 0.5f && g.clipRegionIntersects (glowOf (buttonIn (r, r.getHeight())));
-        const auto pages = tabs && (item.style & plugui::pageTabs) != 0;
-        if (! pages && k == nullptr)
-            return false;
-        const auto count = (int) plugui::optionLabels (item).size();
-        const auto lit = pages ? page : plugui::optionAt (item, normalised (*k));
-        return lit >= 0 && lit < count
-            && g.clipRegionIntersects (glowOf (tabs ? tabCell (item, lit, count).reduced (1.5f * f, 2.0f * f) : optionButton (item, lit, count, optionCell (item, lit, count).getHeight())));
-    }
-
     void paintLayout (juce::Graphics& g)
     {
         ++paintSerial; // (round 190zy-A: roomyCaption reads which items show once per paint)
@@ -2450,30 +2636,18 @@ public:
                 g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
 
-        // round 192b: some items draw with the font the item before them left (the radios' options). A partial repaint skips
-        // items, so their text changed its size beside a dragged knob: it uses the fonts the last whole paint had
-        const auto wholePaint = g.getClipBounds().contains (getLocalBounds());
-        if (wholePaint)
-        {
-            fontsBefore.assign (layout->items.size(), g.getCurrentFont());
-            fontsBeforeLayout = layout;
-            fontsBeforeFactor = f;
-        }
-        const auto fontsKnown = ! wholePaint && fontsBeforeLayout == layout && fontsBeforeFactor == f && fontsBefore.size() == layout->items.size();
+        const auto& givesFont = fontGivers();
         for (const auto& item : layout->items)
         {
             if (! conditionHolds (item))
                 continue;
             const auto r = layoutRect (item);
-            const auto place = (std::size_t) (&item - layout->items.data());
-            if (wholePaint)
-                fontsBefore[place] = g.getCurrentFont();
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
-            // up to ~26 units past an item's sides; round 192b: a lit button's light reaches further)
-            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()) && ! litGlowShows (g, item, r, f))
+            // up to ~26 units past an item's sides)
+            if ((givesFont[(std::size_t) (&item - layout->items.data())] == 0 || channelPageSkipsFonts())
+                && ! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer())
+                && ! g.clipRegionIntersects (litRect (item).getSmallestIntegerContainer())) // (round 192c: nor a neighbour's light)
                 continue;
-            if (fontsKnown)
-                g.setFont (fontsBefore[place]);
             const auto quiet = idleNow (item); // round 192c
             const auto dimmed = quiet || (item.style & plugui::dim) != 0;
             auto* k = knobFor (item.param);
@@ -4047,10 +4221,13 @@ private:
     int drumPart = 0; // round 168p: the Drumaxx pad / DrumSynth Live key the per-part knobs edit
     std::vector<std::pair<juce::Slider*, const drumcontrols::Control*>> partKnobs;
     std::vector<std::pair<juce::Slider*, int>> modelKnobs; // a listed parameter's knob -> its index (issue #152)
+    std::vector<std::pair<juce::Slider*, int>> stateKnobs; // round 192c: a knob of a page without a table -> its number in stateValues
     std::unique_ptr<sawpage::Page> sawPage;                 // round 190zv-C1: Pocket SuperSaw's FLM page
     std::vector<const juce::Slider*> automatedShown;      // the knobs showing their automation now
     std::uint32_t shownGeneration = 0;
-    std::vector<std::uint8_t> seenState;                   // the channel's state the knobs show (issue #152)
+    decltype (ChannelDef::pluginState) ownState;           // (round 192c: after this page's own knob)
+    std::vector<float> ownParams;
+    decltype (ChannelDef::pluginState) seenState;                  // the channel's state the knobs show (issue #152)
     std::vector<float> seenParams;
     int programTicks = 0;
     std::vector<std::unique_ptr<juce::Slider>> knobs;
@@ -10579,6 +10756,43 @@ std::unique_ptr<juce::Component> makeEffectHeaderControls (AudioEngine& engine, 
 int effectHeaderControlsWidth() noexcept
 {
     return EffectHeaderControls::preferredWidth;
+}
+
+std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->placesOf (param) : std::nullopt;
+}
+
+bool& channelPageSkipsFonts() noexcept
+{
+    static bool on = false;
+    return on;
+}
+std::vector<ChannelPageItem> channelPageItems (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->itemsShown() : std::vector<ChannelPageItem>();
+}
+int channelPageItemCount (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->itemCount() : 0;
+}
+int channelPageTabs (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->pageCount() : 0;
+}
+void showChannelPageTab (juce::Component& page, int tab)
+{
+    if (auto* panel = dynamic_cast<ModelPanel*> (&page))
+        panel->showPage (tab);
+}
+std::vector<std::pair<juce::String, float>> channelPageStates (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->itemStates() : std::vector<std::pair<juce::String, float>>();
 }
 
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab)

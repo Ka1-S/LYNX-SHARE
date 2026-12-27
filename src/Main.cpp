@@ -39,6 +39,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
 #include "core/CacheView.h" // round 190zo-C (src/ResFix190zoCCheck.inc)
 #include "core/FlmDwSampler.h" // round 190zo-D (src/ResFix190zoDCheck.inc; with FlmSlicer, FruitySlicer, ProjectLoading)
+#include "core/DrumControls.h"
 #include "core/FlmSlicer.h"
 #include "core/FruitySlicer.h"
 #include "ui/ProjectLoading.h"
@@ -3176,6 +3177,31 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192cseams")) // round 192c: the same on the screen, <folder> <instrument>...
+        {
+            const auto at = args.indexOf ("--round192cseams");
+            juce::StringArray names;
+            for (int i = at + 2; i < args.size() && ! args[i].startsWith ("--"); ++i)
+                names.add (args[i].unquoted());
+            setApplicationReturnValue (pageSeams192c (juce::File (args[at + 1].unquoted()), names));
+            quit();
+            return;
+        }
+        if (args.contains ("--round192cplaces")) // round 192c: what a page paints again when a value changes
+        {
+            juce::String log;
+            auto result = pagePlaces192cCheck (log, true);
+            if (const auto repeats = pageRepeats192cCheck (log, 500, { 1.0, 1.25, 1.5, 1.75 }); repeats != "OK")
+                result = result == "OK" ? repeats : result + "; " + repeats;
+            if (const auto outside = pageOutside192cCheck (log, true); outside != "OK")
+                result = result == "OK" ? outside : result + "; " + outside;
+            if (const auto alone = pageItems192cCheck (log, true); alone != "OK")
+                result = result == "OK" ? alone : result + "; " + alone;
+            juce::File (args[args.indexOf ("--round192cplaces") + 1].unquoted()).replaceWithText (log + "round192cplaces=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192ctest")) // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         {
             juce::String log, result;
@@ -3426,6 +3452,23 @@ public:
                 result = "FAILED";
             }
             juce::File (args[args.indexOf ("--round191ztest") + 1].unquoted()).replaceWithText (log + "round191z=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round192cundotest")) // round 192c: an open instrument page follows undo, redo and presets (src/Round192cUndoCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round192cUndoCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round192cundotest") + 1].unquoted()).replaceWithText (log + "round192cundo=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -15746,6 +15789,8 @@ private:
         const auto round192cPlaceResult = LYNX_SELFTEST_CHECK (round192cPlaceCheck (round192cPlaceLog));
         juce::String round192cLog; // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         const auto round192cResult = LYNX_SELFTEST_CHECK (round192cCheck (round192cLog));
+        juce::String round192cUndoLog; // round 192c: an open instrument page follows undo, redo and presets (src/Round192cUndoCheck.inc)
+        const auto round192cUndoResult = LYNX_SELFTEST_CHECK (round192cUndoCheck (round192cUndoLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
@@ -17645,6 +17690,7 @@ private:
                         && round191zResult == "OK" // (round 191z)
                         && round192cPlaceResult == "OK" // (round 192c)
                         && round192cResult == "OK" // (round 192c)
+                        && round192cUndoResult == "OK" // (round 192c)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
                         && round193cvResult == "OK" // (round 193c, #579)
@@ -17812,6 +17858,7 @@ private:
                << "round192cplace=" << round192cPlaceResult << (round192cPlaceResult == "OK" ? juce::String() : " | " + round192cPlaceLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
+               << "round192cundo=" << round192cUndoResult << (round192cUndoResult == "OK" ? juce::String() : " | " + round192cUndoLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "rates192f=" << rates192fResult << (rates192fResult == "OK" ? juce::String() : " | " + rates192fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
@@ -29470,6 +29517,7 @@ private:
 #include "UxBench191u.inc" // round 191u: the package's perf bench (start page, toolbar, menus, palette)
 #include "Round191kCCheck.inc" // round 191k-C: the project-file parts of 191k-6 / 191k-7 and the 0.1.26 target
 #include "Round192cCheck.inc" // round 192c: the faults of Helix's page (what it showed, dragged or named wrongly)
+#include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
