@@ -3084,16 +3084,23 @@ juce::PopupMenu MainComponent::makeToolbarMenu()
     menu.addSubMenu (tr ("Presets"), presets);
 
     menu.addSectionHeader (tr ("Panels"));
-    for (const auto& entry : toolbarLayout.entries)
-    {
-        const auto group = entry.group;
-        menu.addItem (tr (toolbarlayout::groupName (group)), true, entry.shown, [this, group] {
-            auto layout = toolbarLayout;
-            layout.setShown (group, ! layout.isShown (group));
-            layout.visible = true;
-            setToolbarLayout (layout);
-        });
-    }
+    for (const auto& entry : toolbarLayout.entries){
+            const auto group = entry.group;
+            if (group == Group::pinned)
+            {
+                //issue #587 hide pinned actions
+                menu.addItem (tr (toolbarlayout::groupName (group)), true, toolbarextras::pinnedActions, [this] {
+                    runAction ("toolbar.pinnedActions");
+                });
+                continue;
+            }
+            menu.addItem (tr (toolbarlayout::groupName (group)), true, entry.shown, [this, group] {
+                auto layout = toolbarLayout;
+                layout.setShown (group, ! layout.isShown (group));
+                layout.visible = true;
+                setToolbarLayout (layout);
+            });
+        }
     // FL 2026's View › Toolbars › "Hint bar" (round 190mr, DF-49, capture 190mr A2): the floating Extended Hint Panel
     menu.addItem (tr ("Hint bar (extended hint panel)"), true, extendedHint != nullptr, [this] { showExtendedHint (extendedHint == nullptr); });
 
