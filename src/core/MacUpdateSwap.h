@@ -24,6 +24,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <system_error>
 
 namespace lynx::macupdate
 {
@@ -235,12 +236,21 @@ exit 1
 }
 
 // The script as the file /bin/sh gets, byte for byte: juce::File::replaceWithText made Windows' line ends of it, and the shell read
-// "2>&1<CR>" (issue #441). LYNX, scripts/ci-mac-swap.sh and the tests all write it here. false: it can't be written
+// "2>&1<CR>" (issue #441). LYNX, scripts/ci-mac-swap.sh and the tests all write it here. false: it can't be written.
+// Under a second name first, then renamed: another window's script of the same name may be running, and its shell reads on in its file
 inline bool writeSwapScript (const std::string& file, const SwapPlan& p)
 {
-    std::ofstream out (upath::fromUtf8 (file), std::ios::binary | std::ios::trunc);
+    const auto beside = file + "." + std::to_string (p.pid);
+    std::ofstream out (upath::fromUtf8 (beside), std::ios::binary | std::ios::trunc);
     out << swapScript (p);
     out.close();
-    return ! out.fail();
+    std::error_code failed;
+    if (! out.fail())
+        std::filesystem::rename (upath::fromUtf8 (beside), upath::fromUtf8 (file), failed);
+    if (! out.fail() && ! failed)
+        return true;
+    std::error_code ignored;
+    std::filesystem::remove (upath::fromUtf8 (beside), ignored);
+    return false;
 }
 } // namespace lynx::macupdate

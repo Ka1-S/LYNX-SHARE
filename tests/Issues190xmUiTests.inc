@@ -565,6 +565,13 @@ TEST (issues193d_441_the_swap_script_has_unix_line_ends)
     const auto bytes = macswap193d::read (file);
     CHECK (bytes == lynx::macupdate::swapScript (p) && bytes.find ('\r') == std::string::npos && bytes.find ("#!/bin/sh\n") == 0);
     CHECK (! lynx::macupdate::writeSwapScript ((dir / "none" / "swap.sh").string(), p));
+    // another window writes its own while the first one's shell still reads this one (it reads on after every command): that stays whole
+    std::ifstream reading (file, std::ios::binary);
+    p.project = "/another/project of another length.lynx";
+    CHECK (lynx::macupdate::writeSwapScript (file, p));
+    const std::string still { std::istreambuf_iterator<char> (reading), {} };
+    CHECK (still == bytes && macswap193d::read (file) == lynx::macupdate::swapScript (p));
+    CHECK (std::distance (fs::directory_iterator (dir), fs::directory_iterator()) == 1); // (nothing else is left)
     // what 0.1.35 wrote: the shell ends with an error, no word of the script's own is in the log
     std::string windows = "exec >>" + lynx::macupdate::shellQuote ((dir / "old.log").string()) + " 2>&1\r\ntrap '' HUP\r\necho never\r\n";
     std::ofstream (dir / "old.sh", std::ios::binary) << windows;
