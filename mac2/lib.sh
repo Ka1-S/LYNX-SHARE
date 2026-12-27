@@ -21,11 +21,12 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   local name=$1 pid k rc watcher now want
   echo; echo "== $name"; stop; rm -rf "$S" /Applications/LYNX.app*; mkdir -p "$out/$name"
   ditto "$2" "$A"; launchctl setenv LYNX_UPDATE_VERSION 0.1.35 # (this build's own number is 0.1.35.1 already)
-  local env=(--env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json"); [ -n "${WAY:-}" ] && env+=(--env "DYLD_INSERT_LIBRARIES=$W/way.dylib" --env "WAY=$WAY" --env "WAY_LOG=$out/$name/way.txt")
+  local env=(--env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json"); [ -n "${WAY:-}" ] && env+=(--env "DYLD_INSERT_LIBRARIES=$W/way.dylib" --env "DIAG=$W/diag" --env "DIAG_OUT=$out/$name")
   [ -n "${TRACE:-}" ] && trace "$out/$name/trace.txt"
   if [ -n "$3" ]; then /usr/bin/open -n ${env[@]+"${env[@]}"} "$A" --args "$3" --demo; else /usr/bin/open -n ${env[@]+"${env[@]}"} "$A" --args --demo; fi; echo "open: $?"
   for k in $(seq 60); do pid=$(pgrep -f '^/Applications/LYNX.app/Contents/MacOS/LYNX' | head -1); [ -n "$pid" ] && break; sleep 1; done
   sleep 3; launchctl unsetenv LYNX_UPDATE_VERSION
+  [ -n "${SYS:-}" ] && calls "$pid" "$out/$name/calls.txt"
   # (the watcher starts when the new app is staged: until then nothing is of interest)
   ( while [ ! -d "$A.update" ] && kill -0 "$pid" 2>/dev/null; do sleep 0.3; done; watch "$pid" "$out/$name/group.ps" ) & watcher=$!
   python3 "$here/drive.py" "$out/$name" $4; rc=$?; echo "drive.py: $rc"
@@ -33,7 +34,7 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   local t; t=$(date -v-4S '+%Y-%m-%d %H:%M:%S'); sleep 14; [ -n "${TRACE:-}" ] && untrace
   [ -n "${TRACE:-}" ] && sudo log show --start "$t" --end "$(date -v-9S '+%Y-%m-%d %H:%M:%S')" --info --debug --style compact 2>/dev/null | cut -c1-400 | gzip > "$out/$name/system.log.gz"
   gzip -f "$out/$name/trace.txt.es" 2>/dev/null
-  cat "$out/$name/way.txt" 2>/dev/null
+  for f in diag.txt real.err calls.txt; do [ -e "$out/$name/$f" ] && { echo "-- $f:"; head -${LINES_MAX:-400} "$out/$name/$f"; }; done
   [ -n "${TRACE:-}" ] && echo "-- every start, signal and end from 0.5 s before the script to 3 s after LYNX ($pid):"
   [ -n "${TRACE:-}" ] && python3 "$here/last.py" "$out/$name/trace.txt" "$pid"
   procs || echo "   (no LYNX)"
@@ -59,6 +60,16 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   awk '/^-- /{t=$2; next} {if (!($0 in a)) {a[$0]=t; o[++n]=$0} z[$0]=t} END {for (i=1;i<=n;i++) print a[o[i]], z[o[i]], o[i]}' "$out/$name/group.ps" 2>/dev/null | cut -c1-200
 }
 
+calls() { # <LYNX> <file>: every system call of the shells LYNX starts, with its result
+  sudo dtrace -q -b 8m -o "$2" -n '
+    syscall:::entry  /pid != '$1' && progenyof ('$1') && (execname == "sh" || execname == "bash")/ { self->a = arg0; self->b = arg1; self->c = arg2; self->busy = 1; }
+    syscall:::return /self->busy/ { printf ("%Y.%06d %d %-5s %-18s %x %x %x = %d errno %d\n", walltimestamp, (walltimestamp / 1000) % 1000000, pid, execname, probefunc, self->a, self->b, self->c, (int) arg1, errno); self->busy = 0; }
+    syscall::open*:entry, syscall::stat*:entry, syscall::access:entry /pid != '$1' && progenyof ('$1') && (execname == "sh" || execname == "bash")/ { self->path = arg0; }
+    syscall::open*:return, syscall::stat*:return, syscall::access:return /self->path/ { printf ("      %s\n", copyinstr (self->path)); self->path = 0; }
+    syscall::write*:entry /pid != '$1' && progenyof ('$1') && (execname == "sh" || execname == "bash")/ { printf ("      writes to %d: %s\n", (int) arg0, stringof (copyin (arg1, arg2 < 200 ? arg2 : 200))); }
+    syscall::exit:entry /pid != '$1' && progenyof ('$1') && (execname == "sh" || execname == "bash")/ { printf ("%d %s exit (%d)\n", pid, execname, (int) arg0); ustack (12); }' > "$2.err" 2>&1 &
+  sleep 4; head -3 "$2.err"
+}
 trace() { # <file>: every program started, every signal and every end, with the sender (System Integrity Protection is off on GitHub's Macs)
   sudo dtrace -q -o "$1" -n '
     proc:::exec-success { printf ("%Y.%03d exec   %d %s parent %d: %s\n", walltimestamp, (walltimestamp / 1000000) % 1000, pid, execname, ppid, curpsinfo->pr_psargs); }

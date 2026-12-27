@@ -9,7 +9,7 @@ jobs:
   mac:
     name: Who ends the script
     runs-on: macos-15
-    timeout-minutes: 22
+    timeout-minutes: 15
     env:
       JUCE_VERSION: 8.0.4
       JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
