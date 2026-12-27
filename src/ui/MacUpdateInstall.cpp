@@ -127,7 +127,7 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
     return false;
    #else
     const auto from = logFile.getSize(); // (0 when there is none)
-    const auto pid = platform::startDetached ({ "/bin/sh", script.getFullPathName().toStdString() }); // (it outlives LYNX)
+    const auto pid = platform::startDetached ({ "/bin/sh", script.getFullPathName().toStdString() }, plan.log); // (it outlives LYNX)
     if (pid > 0)
         for (int i = 0; i < 100; ++i) // LYNX quits next: only when the script really waits for it (2 s, the message thread)
         {
@@ -141,7 +141,7 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
         ::waitpid (pid, nullptr, 0);
     }
     swapResultFile (logFile).deleteFile();
-    error = pid > 0 ? "the update's script did not begin" : "can't start /bin/sh";
+    error = pid > 0 ? "the update's script did not begin" : "can't start /bin/sh, or can't open " + logFile.getFullPathName();
     return false;
    #endif
 }

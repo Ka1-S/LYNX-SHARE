@@ -159,6 +159,18 @@ TEST (issues190xm_441_mac_swap_script_quotes_and_order)
 }
 
 #if ! defined(_WIN32)
+#include "platform/DetachedProcess.h"
+#include <csignal>
+#include <sys/wait.h>
+
+// The script started as LYNX starts it (LYNX opens the log for it), to its end: the exit code
+static int runSwapScript (const std::filesystem::path& script, const std::string& log)
+{
+    int status = -1;
+    const auto pid = lynx::platform::startDetached ({ "/bin/sh", script.string() }, log);
+    return pid > 0 && ::waitpid (pid, &status, 0) == pid && WIFEXITED (status) ? WEXITSTATUS (status) : -1;
+}
+
 TEST (issues190xm_441_mac_swap_script_runs)
 {
     namespace fs = std::filesystem;
@@ -180,7 +192,7 @@ TEST (issues190xm_441_mac_swap_script_runs)
     p.startSeconds = 1;
     p.staySeconds = 0;
     std::ofstream (dir / "swap.sh") << swapScript (p);
-    CHECK (std::system (("/bin/sh " + shellQuote ((dir / "swap.sh").string())).c_str()) == 0);
+    CHECK (runSwapScript (dir / "swap.sh", p.log) == 0);
     std::string v, log;
     std::getline (std::ifstream (dir / "LYNX.app" / "v"), v);
     {
@@ -191,7 +203,7 @@ TEST (issues190xm_441_mac_swap_script_runs)
     CHECK (! fs::exists (dir / "LYNX.app.update") && ! fs::exists (dir / "LYNX.app.old"));
     CHECK (log.find ("swapped") != std::string::npos && log.find ("opened") != std::string::npos);
     // no staged app: nothing moves
-    CHECK (std::system (("/bin/sh " + shellQuote ((dir / "swap.sh").string())).c_str()) != 0);
+    CHECK (runSwapScript (dir / "swap.sh", p.log) > 0);
     std::getline (std::ifstream (dir / "LYNX.app" / "v"), v);
     CHECK (v == "new");
     fs::remove_all (dir);
@@ -256,7 +268,7 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     std::ofstream (dir / "swap.sh") << swapScript (p);
     std::ofstream (dir / "result.txt") << swapNotBegun << "\n"; // (as LYNX leaves it before it quits)
     Run r;
-    r.code = std::system (("/bin/sh " + shellQuote ((dir / "swap.sh").string())).c_str());
+    r.code = runSwapScript (dir / "swap.sh", p.log);
     r.log = read (dir / "swap.log");
     r.result = read (dir / "result.txt");
     r.version = read (dir / "LYNX.app" / "v");
@@ -366,10 +378,6 @@ TEST (issues193d_441_leftover_is_a_lynx_bundle)
     CHECK (lynxBundleVersion ("<key>CFBundleIdentifier</key>").empty());
 }
 
-#include "platform/DetachedProcess.h"
-#include <csignal>
-#include <sys/wait.h>
-
 // The swap script has to outlive LYNX, whatever takes LYNX's process group with it (#441). Here by hand: a program leads a group, starts a child that writes a file a little later, ends, and its group is killed.
 TEST (issues193d_441_the_swap_script_outlives_lynx)
 {
@@ -429,7 +437,7 @@ TEST (issues193d_441_the_swap_script_says_that_it_waits)
     std::ofstream (dir / "swap.sh") << lynx::macupdate::swapScript (p);
     CHECK (lynx::macupdate::scriptWaits (p.log, 0, p.pid) && ! lynx::macupdate::scriptWaits (p.log, (std::int64_t) before.size(), p.pid));
     CHECK (! lynx::macupdate::scriptWaits ((dir / "none.log").string(), 0, p.pid));
-    const auto child = lynx::platform::startDetached ({ "/bin/sh", (dir / "swap.sh").string() });
+    const auto child = lynx::platform::startDetached ({ "/bin/sh", (dir / "swap.sh").string() }, p.log);
     bool waits = false;
     for (int i = 0; i < 100 && child > 0 && ! waits; ++i)
     {
@@ -443,6 +451,30 @@ TEST (issues193d_441_the_swap_script_says_that_it_waits)
         ::waitpid (child, nullptr, 0);
     }
     CHECK (lynx::platform::startDetached ({ "/no/such program" }) < 0);
+    fs::remove_all (dir);
+}
+
+// 0.1.35's script redirected itself to the log; its shell ended with 1 and its reason was lost (#441). Now the log is open before the
+// shell starts: the script has no such line, whatever the shell complains about is in the log, and without a log nothing starts
+TEST (issues193d_441_lynx_opens_the_log_of_the_swap_script)
+{
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() / ("lynx 193d-log it's " + std::to_string (::getpid()));
+    fs::create_directories (dir);
+    lynx::macupdate::SwapPlan p;
+    p.pid = 42;
+    p.target = "/Applications/LYNX.app";
+    p.log = (dir / "swap.log").string();
+    const auto script = lynx::macupdate::swapScript (p);
+    CHECK (script.find ("exec") == std::string::npos && script.find (p.log) == std::string::npos && script.find ("swap.log") == std::string::npos);
+    std::ofstream (dir / "swap.log") << "older\n";
+    std::ofstream (dir / "bad.sh") << "echo said\nexec 2>'/no/such folder/x'\necho never\n"; // (a redirection that fails ends the shell)
+    CHECK (runSwapScript (dir / "bad.sh", p.log) > 0);
+    const auto log = macswap193d::read (dir / "swap.log");
+    CHECK (log.find ("older\nsaid\n") == 0 && log.find ("/no/such folder/x") != std::string::npos && log.find ("never") == std::string::npos);
+    CHECK (lynx::platform::startDetached ({ "/bin/sh", "-c", "echo x > " + lynx::macupdate::shellQuote ((dir / "ran").string()) }, (dir / "none" / "swap.log").string()) < 0);
+    ::usleep (200000);
+    CHECK (! fs::exists (dir / "ran"));
     fs::remove_all (dir);
 }
 #endif

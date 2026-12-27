@@ -2,7 +2,7 @@
 
 // A program that has to live on after LYNX has ended: macOS's swap script (ui/MacUpdateInstall.cpp, issue #441, round 193d).
 // Nothing of LYNX's goes with it: posix_spawn (no fork handlers), a session of its own, no blocked and no ignored signals, and
-// on macOS no open files. No JUCE: tests/Issues190xmUiTests.inc and scripts/ci-mac-swap.sh (a small app of its own on a real Mac) use it too.
+// on macOS no open files. Its output may go to a log, which is opened for it: no log, no start. No JUCE: tests/Issues190xmUiTests.inc and scripts/ci-mac-swap.sh (a small app of its own on a real Mac) use it too.
 
 #if ! defined(_WIN32)
  #include <csignal>
@@ -17,9 +17,10 @@ extern char** environ;
 
 namespace lynx::platform
 {
-// Starts args[0] (a full path) with the others; input and outputs are /dev/null. The new process id (it leads a session and a
-// group of that number), -1 when it can't be started.
-inline pid_t startDetached (const std::vector<std::string>& args)
+// Starts args[0] (a full path) with the others. Input is /dev/null; both outputs are added to the end of `log` (made when it isn't
+// there; "" = /dev/null). The new process id (it leads a session and a group of that number), -1 when it can't be started or the
+// log can't be opened.
+inline pid_t startDetached (const std::vector<std::string>& args, const std::string& log = {})
 {
     if (args.empty())
         return -1;
@@ -38,8 +39,8 @@ inline pid_t startDetached (const std::vector<std::string>& args)
         return -1;
     }
     posix_spawn_file_actions_addopen (&files, 0, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_addopen (&files, 1, "/dev/null", O_WRONLY, 0);
-    posix_spawn_file_actions_addopen (&files, 2, "/dev/null", O_WRONLY, 0);
+    posix_spawn_file_actions_addopen (&files, 1, log.empty() ? "/dev/null" : log.c_str(), log.empty() ? O_WRONLY : O_WRONLY | O_CREAT | O_APPEND, 0644);
+    posix_spawn_file_actions_adddup2 (&files, 1, 2);
     sigset_t none, all;
     sigemptyset (&none);
     sigfillset (&all);

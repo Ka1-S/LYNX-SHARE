@@ -8,7 +8,8 @@
 // Round 193d: after an update from 0.1.35 LYNX did not come back (#441). The script now looks whether LYNX really runs, asks again a
 // few times, starts the bundle's program itself when `open` does not do it, writes every step to the log, and leaves a
 // result for the next start (SwapResult) when something failed. Seen on a Mac with 0.1.35: the script was gone before its first
-// line and nothing was swapped. So it takes nothing of LYNX's along (platform/DetachedProcess.h), LYNX quits only once the
+// line and nothing was swapped: its shell gave up by itself (exit code 1), and what it had to say went nowhere. So LYNX opens the
+// log for it and hands on nothing else (platform/DetachedProcess.h), the shell's own errors land there too, LYNX quits only once the
 // script says that it waits, and LYNX writes the result "not begun" itself before that; only the script takes it away.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
@@ -26,7 +27,7 @@ struct SwapPlan
     std::string staged;         // the new LYNX.app (beside the installed one, same volume: the swap is two renames)
     std::string target;         // the installed LYNX.app
     std::string project;        // reopened ("" = none)
-    std::string log;            // the script's output
+    std::string log;            // the script's output: LYNX opens it and starts the script with it
     std::string result;         // the result file for the next start ("" = none)
     std::string openCommand = "/usr/bin/open -n"; // (tests: another command)
     std::string listCommand = "/bin/ps -axwwo pid=,command="; // the running programs, "<pid> <program> ..." a line (tests: another)
@@ -112,7 +113,6 @@ inline std::string swapScript (const SwapPlan& p)
     std::string s;
     s += "#!/bin/sh\n";
     s += "# LYNX SHARE update (issue #441): swap the app bundle once LYNX has ended, then open the new one\n";
-    s += "exec >>" + shellQuote (p.log) + " 2>&1 </dev/null\n";
     s += "trap '' HUP\n";
     s += "echo '" + waitingLine (p.pid) + "'\n"; // (nothing before it starts another program: LYNX waits for this line)
     s += "pid=" + std::to_string (p.pid) + "\n";
