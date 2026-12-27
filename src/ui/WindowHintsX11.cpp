@@ -11,6 +11,8 @@
  #include <map>
  #include <vector>
 
+ #include <unistd.h>
+
 namespace lynx::windowhints::x11
 {
 namespace
@@ -152,6 +154,60 @@ void setTransientDialog (void* window, void* parent, bool ownTitleBar)
             types.push_back (kde);
     types.push_back (atom (d, "_NET_WM_WINDOW_TYPE_DIALOG"));
     x->xChangeProperty (d, w, atom (d, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, (const unsigned char*) types.data(), (int) types.size());
+}
+
+namespace
+{
+// a dialog program that this process started, itself or through a script (up to three processes between)
+bool isOwnDialogProgram (unsigned long pid)
+{
+    const auto stat = [] (unsigned long p) { return juce::File ("/proc/" + juce::String ((juce::int64) p) + "/stat").loadFileAsString(); };
+    auto text = stat (pid); // "<pid> (<name>) <state> <parent> ..."
+    const auto name = text.fromFirstOccurrenceOf ("(", false, false).upToLastOccurrenceOf (")", false, false);
+    if (! name.startsWith ("zenity") && ! name.startsWith ("kdialog"))
+        return false;
+    const auto own = (unsigned long) ::getpid();
+    for (int k = 0; k < 4 && text.isNotEmpty(); ++k)
+    {
+        const auto parent = (unsigned long) text.fromLastOccurrenceOf (") ", false, false).fromFirstOccurrenceOf (" ", false, false).getLargeIntValue();
+        if (parent == own)
+            return true;
+        if (parent <= 1)
+            return false;
+        text = stat (parent);
+    }
+    return false;
+}
+} // namespace
+
+bool tieDialogProgram (void* parent)
+{
+    auto* d = display();
+    if (d == nullptr || parent == nullptr)
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    const auto numbers = [d] (::Window w, const char* name, Atom type, long most) {
+        std::vector<unsigned long> out;
+        juce::XWindowSystemUtilities::GetXProperty prop (d, w, atom (d, name), 0, most, false, type);
+        if (prop.success && prop.data != nullptr && prop.actualFormat == 32)
+            for (unsigned long i = 0; i < prop.numItems; ++i)
+            {
+                out.push_back (0);
+                std::memcpy (&out.back(), prop.data + i * sizeof (unsigned long), sizeof (unsigned long));
+            }
+        return out;
+    };
+    auto tied = false;
+    for (const auto w : numbers (rootOf (d), "_NET_CLIENT_LIST", XA_WINDOW, 4096))
+        if (const auto pid = numbers ((::Window) w, "_NET_WM_PID", XA_CARDINAL, 1); ! pid.empty() && isOwnDialogProgram (pid.front()))
+        {
+            const auto p = idOf (parent);
+            juce::X11Symbols::getInstance()->xChangeProperty (d, (::Window) w, XA_WM_TRANSIENT_FOR, XA_WINDOW, 32, PropModeReplace, (const unsigned char*) &p, 1);
+            tied = true;
+        }
+    if (tied)
+        juce::X11Symbols::getInstance()->xFlush (d);
+    return tied;
 }
 
 void setName (void* window, const juce::String& title)

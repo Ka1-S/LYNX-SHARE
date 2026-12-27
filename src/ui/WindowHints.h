@@ -53,6 +53,12 @@ juce::DialogWindow* launchAsync (juce::DialogWindow::LaunchOptions& options);
 // them at the time of mapping need prepare). Once per native window; the size hints follow the window from then on.
 void markSecondaryWindow (juce::Component& window);
 
+// Round 192b, Linux: `dialog` (a window of LYNX's own, on the desktop) stays above `owner`: transient for it, not for the main
+// window. And the same for the window of the dialog program (zenity, kdialog) LYNX has just started: looked for ten times a
+// second, for at most 15 s, among the window manager's windows whose process LYNX started. Elsewhere: nothing.
+void setDialogOwner (juce::Component& dialog, juce::Component& owner);
+void followDialogProgram (juce::Component& owner);
+
 // Round 190zs (issue #521: a plugin window's title bar sometimes stayed empty on Linux until the window was used again):
 // names the window (JUCE writes the X11 WM_NAME) and, on Linux, writes EWMH's _NET_WM_NAME too, which window managers
 // read first. `again`: written even when the name is the same, so the window manager gets a property change for it (a

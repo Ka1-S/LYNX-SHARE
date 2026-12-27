@@ -2236,11 +2236,113 @@ void escapeCancels (juce::Component& part, juce::FileChooserDialogBox& box)
         else
             escapeCancels (*child, box);
 }
+
+#if JUCE_LINUX || JUCE_BSD
+// The window a dialog opened now belongs to: the dialog that blocks the others, else the one with the keyboard focus, the
+// active one, the main window (no menus, tooltips or minimised windows; a docked window's is the main window). May be null.
+juce::Component* fileDialogOwner()
+{
+    const auto windowOf = [] (juce::Component* c) -> juce::Component* {
+        auto* top = c != nullptr ? c->getTopLevelComponent() : nullptr;
+        if (top != nullptr && nativechild::isAttached (*top))
+            top = mainWindow().getComponent();
+        auto* peer = top != nullptr ? top->getPeer() : nullptr;
+        if (peer == nullptr || ! top->isShowing() || top->getBounds().isEmpty() || peer->isMinimised()
+            || (peer->getStyleFlags() & juce::ComponentPeer::windowIsTemporary) != 0)
+            return nullptr;
+        return top;
+    };
+    if (auto* modal = juce::ModalComponentManager::getInstanceWithoutCreating())
+        for (int i = 0; i < modal->getNumModalComponents(); ++i)
+            if (auto* window = windowOf (modal->getModalComponent (i)))
+                return window;
+    if (auto* window = windowOf (juce::Component::getCurrentlyFocusedComponent()))
+        return window;
+    if (auto* window = windowOf (juce::TopLevelWindow::getActiveTopLevelWindow()))
+        return window;
+    return windowOf (mainWindow().getComponent());
+}
+
+// An open file dialog and the window it belongs to. A window that closes while its dialog is open hands it to the main window.
+class FileDialogTie final : public juce::ComponentListener
+{
+public:
+    explicit FileDialogTie (juce::Component* w) { follow (w); }
+    ~FileDialogTie() override { follow (nullptr); }
+
+    // the dialog has been launched
+    void launched()
+    {
+        if (owner == nullptr)
+            return;
+        box = openBuiltInDialog();
+        if (box != nullptr)
+        {
+            const auto& displays = juce::Desktop::getInstance().getDisplays();
+            if (displays.getDisplayForRect (box->getScreenBounds()) != displays.getDisplayForRect (owner->getScreenBounds()))
+                box->centreAroundComponent (owner, box->getWidth(), box->getHeight());
+        }
+        tie();
+    }
+
+private:
+    void componentBeingDeleted (juce::Component&) override { handOver(); }
+    void componentVisibilityChanged (juce::Component& c) override
+    {
+        if (! c.isVisible())
+            handOver();
+    }
+
+    void follow (juce::Component* w)
+    {
+        if (owner != nullptr)
+            owner->removeComponentListener (this);
+        owner = w;
+        if (owner != nullptr)
+            owner->addComponentListener (this);
+    }
+
+    void handOver()
+    {
+        auto* main = mainWindow().getComponent();
+        follow (main != owner && main != nullptr && main->isShowing() ? main : nullptr);
+        tie();
+    }
+
+    // LYNX's own dialog, or the dialog program's window, to the owner
+    void tie()
+    {
+        if (owner == nullptr)
+            return;
+        if (box != nullptr)
+            windowhints::setDialogOwner (*box, *owner);
+        else
+            windowhints::followDialogProgram (*owner);
+    }
+
+    juce::Component* owner = nullptr;
+    juce::Component::SafePointer<juce::FileChooserDialogBox> box;
+};
+#endif
 } // namespace
 
 void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback)
 {
-    chooser.launchAsync (flags, std::move (callback));
+   #if JUCE_LINUX || JUCE_BSD
+    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_DIALOG_OWNER", {}) == "0";
+    if (auto* owner = off ? nullptr : fileDialogOwner())
+    {
+        auto tie = std::make_shared<FileDialogTie> (owner); // (lives as long as the chooser keeps the callback)
+        chooser.launchAsync (flags, [tie, callback = std::move (callback)] (const juce::FileChooser& done) mutable {
+            tie.reset();
+            if (callback)
+                callback (done);
+        });
+        tie->launched();
+    }
+    else
+   #endif
+        chooser.launchAsync (flags, std::move (callback));
     if (auto* box = openBuiltInDialog())
         escapeCancels (*box, *box);
 }

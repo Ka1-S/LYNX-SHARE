@@ -16,8 +16,8 @@
 // Windows and macOS keep their native dialogs, always: the "never showed" fallback below is Linux / BSD only (round
 // 190rx, Discord sidthenugget 11-26: on Windows a native dialog closed within a second (Esc right after Ctrl+O, a
 // double click) was taken for one that never showed, and every later chooser of the session was JUCE's built-in one,
-// opened in LYNX's install folder). Every chooser of the UI goes through makeFileChooser / launchChooser, and is launched by
-// ui/WindowOwner.h launchFileDialog (round 192b).
+// opened in LYNX's install folder). Every chooser of the UI goes through makeFileChooser / launchChooser, which also ties
+// the dialog to the window it was opened from (round 192b: ui/WindowOwner.h launchFileDialog).
 // Message thread only.
 
 #include "ui/WindowOwner.h"
