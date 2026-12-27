@@ -517,6 +517,9 @@
                 check ("realtime: ... the plugins load on", e.loadingPlugins().size() == 2 && AudioEngine::renderWaitsFor().isEmpty());
             });
             finishSandboxTeardowns (30000);
+            auto left = 0;
+            untilProcesses (0, left); // (the two that were cancelled are still ending)
+            check ("realtime: ... until the export's project goes: then their processes end", left == 0, juce::String (left) + " left");
            #if JUCE_LINUX
             with (20000, [&] (AudioEngine& e) {
                 auto killed = 0;
@@ -541,6 +544,8 @@
             const auto before = pluginSandboxMode();
             setPluginSandboxMode (SandboxMode::allTogether);
             const juce::ScopeGuard back { [before] { setPluginSandboxMode (before); } };
+            auto left = 0;
+            untilProcesses (0, left); // (the case before this one leaves some that are still ending)
             Rig rig (plugin, host.song ({ Slow::stateOf (0, 0, 0, 0.1) }));
             auto& e = *rig.engine;
             const auto play = [&rig] (int blocks) {
