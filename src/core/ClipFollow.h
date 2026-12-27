@@ -24,6 +24,7 @@
 //
 // LYNX_CLIP_FOLLOW=0 switches it off (A/B; the tests compare both).
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -115,15 +116,15 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
         return channelNow != nullptr && c.channel >= 0 && (std::size_t) c.channel < channelNow->size() ? (*channelNow)[(std::size_t) c.channel] : c.channel;
     };
     m.to.assign (before.size(), -1);
-    const auto keyOf = [] (const Clip& c) {
-        auto h = (std::uint64_t) (std::uint32_t) c.channel * 0x9E3779B97F4A7C15ull;
+    const auto keyOf = [] (const Clip& c, int channel) {
+        auto h = (std::uint64_t) (std::uint32_t) channel * 0x9E3779B97F4A7C15ull;
         h ^= (std::uint64_t) (std::uint32_t) c.track + 0x632BE59BD9B4E019ull + (h << 6) + (h >> 2);
         h ^= (std::uint64_t) c.start + 0x8CB92BA72F3D8DD7ull + (h << 6) + (h >> 2);
         h ^= (std::uint64_t) c.offset + 0x2545F4914F6CDD1Dull + (h << 6) + (h >> 2);
         return h;
     };
-    const auto same = [] (const Clip& a, const Clip& b) {
-        return a.kind == ClipKind::audio && b.kind == ClipKind::audio && a.channel == b.channel && a.track == b.track && a.start == b.start
+    const auto same = [] (const Clip& a, int channel, const Clip& b) { // (both audio clips; `channel`: a's, as numbered in `now`)
+        return a.start == b.start && channel == b.channel && a.track == b.track
                && a.offset == b.offset && a.offsetFraction == b.offsetFraction;
     };
     // The audio the voice reads stays what it was; only where the clip sits (track / start) may differ. Everything that
@@ -137,65 +138,113 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                && a.linearFades == b.linearFades && a.flFadeFlags == b.flFadeFlags && a.fadeCurve == b.fadeCurve
                && a.envelope == b.envelope && a.followKey == b.followKey && a.keyShift == b.keyShift;
     };
-    std::unordered_multimap<std::uint64_t, std::int32_t> byKey;
-    byKey.reserve (now.size());
-    for (std::size_t n = 0; n < now.size(); ++n)
-        if (now[n].kind == ClipKind::audio)
-            byKey.emplace (keyOf (now[n]), (std::int32_t) n);
     std::vector<char> used (now.size(), 0);
-    // two passes: the clips whose length stayed first, then the ones made shorter or longer
-    for (const auto exact : { true, false })
+    // Most clips are where they were in the list, or a place or two further: both lists are walked side by side first, and the table
+    // below is built only for what that leaves (an edit of one clip in a song of 1,500 paid for all of them).
+    auto left = 0;
+    {
+        std::size_t next = 0;
         for (std::size_t o = 0; o < before.size(); ++o)
         {
-            const auto& c = before[o];
-            if (c.kind != ClipKind::audio || m.to[o] >= 0)
+            if (before[o].kind != ClipKind::audio)
                 continue;
-            auto mapped = c; // (its channel as numbered in `now`)
-            mapped.channel = channelOf (c);
-            const auto range = byKey.equal_range (keyOf (mapped));
-            std::int32_t best = -1;
-            for (auto it = range.first; it != range.second; ++it)
+            const auto channel = channelOf (before[o]);
+            auto tries = 3;
+            for (auto n = next; n < now.size() && tries > 0; ++n)
             {
-                const auto n = it->second;
-                if (used[(std::size_t) n] || ! same (mapped, now[(std::size_t) n]) || (exact && now[(std::size_t) n].length != c.length))
+                if (now[n].kind != ClipKind::audio)
                     continue;
-                if (best < 0 || std::abs ((std::int64_t) n - (std::int64_t) o) < std::abs ((std::int64_t) best - (std::int64_t) o))
-                    best = n;
+                --tries;
+                if (now[n].uid != before[o].uid || ! same (before[o], channel, now[n]) || now[n].length != before[o].length)
+                    continue;
+                used[n] = 1;
+                m.to[o] = (std::int32_t) n;
+                next = n + 1;
+                break;
             }
-            if (best < 0)
-                continue;
-            used[(std::size_t) best] = 1;
-            m.to[o] = best;
+            left += m.to[o] < 0 ? 1 : 0;
         }
-    // Clips keep their uid through a move (Clip::uid). A uid that is unique among the audio clips on both sides names
-    // the same clip; two clips that merely look alike on other tracks stay distinct. (Only when some clip was not found at
-    // its place: most edits move none, and a big song's tables would be built for nothing.)
-    auto someLost = false;
-    for (std::size_t o = 0; o < before.size() && ! someLost; ++o)
-        someLost = before[o].kind == ClipKind::audio && m.to[o] < 0;
-    std::unordered_map<std::uint64_t, int> beforeUids, afterUids, afterAt;
-    if (someLost)
+    }
+    // two passes over the rest: the clips whose length stayed first, then the ones made shorter or longer
+    if (left > 0)
     {
-        for (const auto& c : before)
-            if (c.kind == ClipKind::audio && c.uid != 0)
-                ++beforeUids[c.uid];
+        std::unordered_multimap<std::uint64_t, std::int32_t> byKey;
         for (std::size_t n = 0; n < now.size(); ++n)
-            if (now[n].kind == ClipKind::audio && now[n].uid != 0)
+            if (now[n].kind == ClipKind::audio && ! used[n])
+                byKey.emplace (keyOf (now[n], now[n].channel), (std::int32_t) n);
+        for (const auto exact : { true, false })
+            for (std::size_t o = 0; o < before.size(); ++o)
             {
-                ++afterUids[now[n].uid];
-                afterAt[now[n].uid] = (int) n;
+                const auto& c = before[o];
+                if (c.kind != ClipKind::audio || m.to[o] >= 0)
+                    continue;
+                const auto channel = channelOf (c); // (as numbered in `now`)
+                const auto range = byKey.equal_range (keyOf (c, channel));
+                std::int32_t best = -1;
+                for (auto it = range.first; it != range.second; ++it)
+                {
+                    const auto n = it->second;
+                    if (used[(std::size_t) n] || ! same (c, channel, now[(std::size_t) n]) || (exact && now[(std::size_t) n].length != c.length))
+                        continue;
+                    if (best < 0 || std::abs ((std::int64_t) n - (std::int64_t) o) < std::abs ((std::int64_t) best - (std::int64_t) o))
+                        best = n;
+                }
+                if (best < 0)
+                    continue;
+                used[(std::size_t) best] = 1;
+                m.to[o] = best;
+                --left;
             }
     }
-    const auto uniqueUid = [&] (const Clip& c) {
-        return c.kind == ClipKind::audio && c.uid != 0 && beforeUids[c.uid] == 1 && afterUids[c.uid] == 1;
+    // Clips keep their uid through a move (Clip::uid). A uid that is unique among the audio clips on both sides names
+    // the same clip; two clips that merely look alike on other tracks stay distinct. (Counted only for the clips not found at
+    // their place: most edits move none or a few.)
+    const auto someLost = left > 0;
+    struct Lost
+    {
+        std::uint64_t uid = 0;
+        int before = 0, after = 0;
+        std::int32_t at = -1; // its index in `now`
+    };
+    std::vector<Lost> lost; // (by uid)
+    const auto lostOf = [&lost] (std::uint64_t uid) -> Lost* {
+        const auto it = std::lower_bound (lost.begin(), lost.end(), uid, [] (const Lost& l, std::uint64_t u) { return l.uid < u; });
+        return it != lost.end() && it->uid == uid ? &*it : nullptr;
+    };
+    if (someLost)
+    {
+        for (std::size_t o = 0; o < before.size(); ++o)
+            if (before[o].kind == ClipKind::audio && m.to[o] < 0 && before[o].uid != 0)
+                lost.push_back ({ before[o].uid });
+        std::sort (lost.begin(), lost.end(), [] (const Lost& a, const Lost& b) { return a.uid < b.uid; });
+        lost.erase (std::unique (lost.begin(), lost.end(), [] (const Lost& a, const Lost& b) { return a.uid == b.uid; }), lost.end());
+        if (! lost.empty())
+        {
+            for (const auto& c : before)
+                if (c.kind == ClipKind::audio)
+                    if (auto* l = lostOf (c.uid))
+                        ++l->before;
+            for (std::size_t n = 0; n < now.size(); ++n)
+                if (now[n].kind == ClipKind::audio)
+                    if (auto* l = lostOf (now[n].uid))
+                    {
+                        ++l->after;
+                        l->at = (std::int32_t) n;
+                    }
+        }
+    }
+    // (the same clip's index in `now`; −1 = not there, or not one clip on both sides)
+    const auto uniqueAt = [&lostOf] (const Clip& c) -> std::int32_t {
+        const auto* l = c.kind == ClipKind::audio && c.uid != 0 ? lostOf (c.uid) : nullptr;
+        return l != nullptr && l->before == 1 && l->after == 1 ? l->at : -1;
     };
     if (keepMovedClips) // a drag: let the clip keep its voice while the pointer moves it
         for (std::size_t o = 0; o < before.size(); ++o)
         {
             const auto& c = before[o];
-            if (m.to[o] >= 0 || ! uniqueUid (c))
+            if (m.to[o] >= 0)
                 continue;
-            const auto n = afterAt[c.uid];
+            const auto n = uniqueAt (c);
             if (n < 0 || used[(std::size_t) n] || ! sameAudio (c, now[(std::size_t) n]))
                 continue;
             if (now[(std::size_t) n].track == c.track && now[(std::size_t) n].start == c.start)
@@ -210,9 +259,9 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     for (std::size_t o = 0; o < before.size(); ++o)
     {
         const auto& c = before[o];
-        if (m.to[o] >= 0 || ! uniqueUid (c))
+        if (m.to[o] >= 0)
             continue;
-        const auto n = afterAt[c.uid];
+        const auto n = uniqueAt (c);
         if (n < 0 || used[(std::size_t) n] || ! sameAudio (c, now[(std::size_t) n]))
             continue;
         const auto& b = now[(std::size_t) n];
@@ -240,7 +289,7 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             }
     if (someLost)
         for (std::size_t o = 0; o < before.size(); ++o)
-            if (m.to[o] == gone && uniqueUid (before[o]))
+            if (m.to[o] == gone && uniqueAt (before[o]) >= 0)
                 m.to[o] = elsewhere;
     for (std::size_t o = 0; o < before.size() && ! m.moved; ++o)
         if (before[o].kind == ClipKind::audio)
