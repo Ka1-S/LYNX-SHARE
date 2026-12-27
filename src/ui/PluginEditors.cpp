@@ -8352,9 +8352,10 @@ private:
 
 // --- the window ------------------------------------------------------------------------------------
 
-class NativeEffectWindow final : public juce::DocumentWindow
+class NativeEffectWindow final : public juce::DocumentWindow, public KeepsProportion
 {
 public:
+    Page proportionPage() const override { return { designWidth, designHeight, fixedHeight, false }; } // (round 192c)
     NativeEffectWindow (AudioEngine& engine, int track, int slot, const juce::String& title)
         : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
@@ -8417,6 +8418,7 @@ public:
     {
         const auto f = (double) percent / 100.0;
         setContentComponentSize (juce::roundToInt (designWidth * f), juce::roundToInt (designHeight * f) + fixedHeight);
+        noteFitted (*this, { getWidth(), getHeight() }, { getWidth(), getHeight() }); // (round 192c: asked for, not fitted)
     }
 
     void activeWindowStatusChanged() override
