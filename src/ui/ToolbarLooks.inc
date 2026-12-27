@@ -1077,6 +1077,24 @@ void MainComponent::refreshSaveStatus()
     saveStatus.set (state, text);
 }
 
+juce::String MainComponent::savedShownForCheck()
+{
+    if (toolbarLook == Look::simple)
+    {
+        refreshSaveStatus(); // (its own turn comes every 2 s)
+        return juce::String ((int) saveStatus.getState()) + " " + saveStatus.getText();
+    }
+    if (titleArea.isEmpty())
+        return {};
+    const auto picture = createComponentSnapshot (titleArea);
+    const juce::Image::BitmapData data (picture, juce::Image::BitmapData::readOnly);
+    juce::uint64 sum = 0;
+    for (int y = 0; y < data.height; ++y)
+        for (int x = 0; x < data.width; ++x)
+            sum = sum * 31 + data.getPixelColour (x, y).getARGB();
+    return juce::String::toHexString ((juce::int64) sum);
+}
+
 void MainComponent::setSaveStatusForSnapshot (toolbarlayout::SaveState state)
 {
     using S = toolbarlayout::SaveState;

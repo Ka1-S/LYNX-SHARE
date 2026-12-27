@@ -602,6 +602,7 @@ public:
         autosaveTicks = 0; // (else its own timer goes on from there)
     }
     bool backupWritingForCheck() const { return autosaveRunning->load(); }
+    juce::String savedShownForCheck(); // (what the toolbar shows of it: the project name's star as a picture, Simple's status)
     juce::Button& openButtonForCheck() { return openButton; }
     juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
     // round 191s: a recording the system refused (the notice the engine sends), the folder recordings go to now
