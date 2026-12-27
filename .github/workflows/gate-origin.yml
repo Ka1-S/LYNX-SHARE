@@ -1,0 +1,45 @@
+# Throw-away (round 192c): "every window at 150 % against 0.1.35.1" on builds that exist already, to find where a change of size came in
+name: Window sizes, where from
+on:
+  push:
+    branches: ['bisect/gate-**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gate:
+    name: Gate ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before-e5a3564d76, run: 52015600078 }
+          - { name: head-7024f9f741, run: 52076183202 }
+          - { name: main-03aabe0b1f, run: 52057291546 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-selftest-bin, path: bin, run-id: '${{ matrix.run }}', github-token: '${{ github.token }}' }
+      - name: Every window at 150 %
+        id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: '1'
+        run: |
+          powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; 'SCREEN ' + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds + ' free ' + [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea"
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
+          7z x -y -oprev prev-zip/*.zip > /dev/null
+          pwsh -NoProfile -File scripts/ci-windows-gui.ps1 -Part windows -Exe bin/LYNX.exe -Base "$(find prev -name LYNX.exe | head -n 1)" -Scale 150 -Out gui || true
+          grep -c '^- FAIL instrument' gui/window-gate-150.md; [ -s gui/head-150-1.tsv ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: gate-${{ matrix.name }}
+          retention-days: 14
+          path: |
+            gui/*.md
+            gui/*.tsv
+            gui/shots-*/instrument*
