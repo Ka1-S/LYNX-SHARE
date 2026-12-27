@@ -1449,6 +1449,7 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& d)
         s.knobs[(std::size_t) k] = i32 (d, o + 4 * (std::size_t) k);
     if (nk == 4)
         s.knobs[4] = 1000;
+    s.knobs[1] = keptWithin (s.knobs[1], -2000, 2000); // (round 192d: the predelay knob is 0 to 1000, half a second; 7^x of a damaged one was hours of silence)
     s.knobs[3] = keptWithin (s.knobs[3], -4000, 4000); // (round 192d: the speed knob is -1000 to 1000, octaves; a damaged state's stretched the impulse endlessly)
     return s;
 }

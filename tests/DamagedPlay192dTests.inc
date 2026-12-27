@@ -100,6 +100,30 @@ TEST (damaged192d_states_play)
         CHECK (played.count (file) == 1); // (files that are not found must not pass quietly)
 }
 
+// Fruity Convolver's predelay knob (half a second at its end) as a damaged word: 7^x of it, in samples, was past every whole
+// number, or gigabytes of silence in front of the impulse
+TEST (damaged192d_convolver_predelay)
+{
+    using namespace lynx;
+    const auto bytes = c192d::seed ("flpstate", "damaged-convolver");
+    const auto zero = std::find (bytes.begin() + (bytes.empty() ? 0 : 1), bytes.end(), 0);
+    CHECK (zero != bytes.end());
+    if (zero == bytes.end())
+        return;
+    std::vector<std::uint8_t> state (zero + 1, bytes.end());
+    const auto whole = convolver::parseState (state);
+    CHECK (whole && whole->knobsAt > 0 && whole->knobCount >= 4);
+    if (! whole || whole->knobsAt == 0)
+        return;
+    for (const auto& [raw, read] : { std::pair { 0, 0 }, { 1000, 1000 }, { 2000, 2000 }, { -2000, -2000 }, { 5000, 2000 }, { 0x41200000, 2000 },
+                                     { std::numeric_limits<int>::max(), 2000 }, { std::numeric_limits<int>::min(), -2000 } })
+    {
+        c192d::putWord (state, whole->knobsAt + 4, (std::uint32_t) raw);
+        const auto s = convolver::parseState (state);
+        CHECK (s && s->knobs[1] == read);
+    }
+}
+
 TEST (damaged192d_simsynth_plays)
 {
     using namespace lynx;
