@@ -181,6 +181,19 @@
                 kit.check ("#560 no other icon button loses its sign when lit (" + juce::String (seen) + " looked at)", seen >= 20 && faint.isEmpty(),
                            faint.joinIntoString ("; "));
             }
+#if JUCE_WINDOWS
+            // Settings opens in front of LYNX's own main window. (round191m's wheel check puts its Settings page on top, so that
+            // another program's window doesn't get the wheel; a fault of LYNX's own order has to be seen here)
+            showSettings (offline, SettingsPage::general);
+            settle (200);
+            auto* settings = findToolWindow ("settings");
+            auto* main = ui.getWindowHandle();
+            auto* own = settings != nullptr ? settings->getWindowHandle() : nullptr;
+            kit.check ("Settings opens in front of LYNX's main window", settings != nullptr && settings->isVisible() && main != nullptr && own != nullptr
+                                                                             && nativeWindowAbove (own, main) && ! nativeWindowAbove (main, own));
+            closeToolWindow ("settings");
+            settle (40);
+#endif
             ui.setVisible (false);
             ui.removeFromDesktop();
         }

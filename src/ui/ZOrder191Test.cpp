@@ -492,4 +492,5 @@ void runZOrder191Test (const juce::String& reportPath, const juce::String& plugi
     test->done = std::move (done);
     test->start();
 }
+bool nativeWindowAbove (void* a, void* b) { return aboveOnScreen (a, b); }
 } // namespace lynx

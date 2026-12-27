@@ -12,4 +12,7 @@ namespace lynx
 // (it switches layouts, which saves the UI settings). `done` gets true when every check passed.
 void runZOrder191Test (const juce::String& reportPath, const juce::String& pluginPath, juce::LookAndFeel* lookAndFeel,
                        std::function<void (bool)> done);
+
+// (checks, round 193b) Windows: the native window `a` lies above `b` on the screen; elsewhere always false
+bool nativeWindowAbove (void* a, void* b);
 } // namespace lynx
