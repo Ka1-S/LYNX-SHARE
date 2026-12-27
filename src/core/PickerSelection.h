@@ -66,6 +66,42 @@ inline void leftUp (Selection& s, int item, bool ctrl, bool shift, bool deselect
     s.add (item);
 }
 
+// A selection of entries listed in `order` (the picker's audio / automation row order): the range is the list order,
+// not the item ids (audio channels are not consecutive).
+inline void leftUpOrdered (Selection& s, const std::vector<int>& order, int item, bool ctrl, bool shift, bool deselect)
+{
+    if (! ctrl && ! shift)
+        s.clear();
+    if (ctrl && deselect)
+    {
+        s.remove (item);
+        return;
+    }
+    if (shift && ! s.items.empty())
+    {
+        const auto anchor = std::find (order.begin(), order.end(), s.items.front());
+        const auto clicked = std::find (order.begin(), order.end(), item);
+        if (anchor != order.end() && clicked != order.end())
+        {
+            auto first = (int) (anchor - order.begin());
+            auto last = (int) (clicked - order.begin());
+            if (first > last)
+                std::swap (first, last);
+            for (auto i = first; i <= last; ++i)
+                s.add (order[(std::size_t) i]);
+        }
+    }
+    s.add (item);
+}
+
+// Drops entries that are no longer in the current list (an audio clip or automation deleted since).
+inline void clampTo (Selection& s, const std::vector<int>& order)
+{
+    s.items.erase (std::remove_if (s.items.begin(), s.items.end(),
+                                   [&order] (int i) { return std::find (order.begin(), order.end(), i) == order.end(); }),
+                   s.items.end());
+}
+
 // Drops entries that no longer exist (patterns deleted since).
 inline void clamp (Selection& s, int count)
 {

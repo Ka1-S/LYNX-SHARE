@@ -316,3 +316,32 @@ TEST (workflow190iu_automation_clips_move_into_their_tracks_lanes)
     CHECK (std::abs (s.automations[(std::size_t) lane].valueAt (10.0 * ppq) - valueMid) < 0.02f);
     CHECK (laneview::movableClips (s).empty());
 }
+
+// Several picked audio clip sources / automations deleted in one song edit (the picker's bulk Delete).
+TEST (workflow190iu_delete_picked_audio_and_automations_in_bulk)
+{
+    using namespace lynx;
+    Song s;
+    s.channels.clear();
+    for (const char* name : { "A0", "A1", "A2", "A3" })
+    {
+        ChannelDef c;
+        c.name = name;
+        c.instrument = InstrumentKind::audioClip;
+        s.channels.push_back (c);
+    }
+    s.automations.clear();
+    for (const char* name : { "E0", "E1", "E2", "E3" })
+    {
+        Automation a;
+        a.name = name;
+        s.automations.push_back (a);
+    }
+    CHECK (takecleanup::deleteAudioClips (s, { 0, 2 }) == 2);
+    CHECK (s.channels.size() == 2 && s.channels[0].name == "A1" && s.channels[1].name == "A3");
+    CHECK (takecleanup::deleteAutomations (s, { 0, 2 }) == 2);
+    CHECK (s.automations.size() == 2 && s.automations[0].name == "E1" && s.automations[1].name == "E3");
+    // duplicates and invalid selections are ignored
+    CHECK (takecleanup::deleteAudioClips (s, { 1, 1, 99 }) == 1);
+    CHECK (takecleanup::deleteAutomations (s, { 1, 1, -1 }) == 1);
+}
