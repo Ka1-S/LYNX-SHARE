@@ -417,6 +417,8 @@ bool readUiOption (const juce::String& key, bool on)
         discover::menusFlExact = on;
     else if (key == "toolbarSearchField") // round 191u (item a1)
         discover::searchField = on;
+    else if (key == "toolbarLitPinCue") // issue #588 (round 193c)
+        discover::litPinCue = on;
     else if (key == "menusLynxCategory") // round 191u (item b1)
         discover::lynxCategory = on;
     else if (key == "startPageSuggestions") // round 191u (item b1)
@@ -585,6 +587,7 @@ juce::String uiOptionsText()
            + (discover::popOutButton ? juce::String() : juce::String ("\npluginPopOutButton=0"))
            + (discover::menusFlExact ? juce::String ("\nmenusFlExact=1") : juce::String())
            + (discover::searchField ? juce::String() : juce::String ("\ntoolbarSearchField=0"))
+           + (discover::litPinCue ? juce::String() : juce::String ("\ntoolbarLitPinCue=0")) // (issue #588: written only when off)
            + (discover::lynxCategory ? juce::String() : juce::String ("\nmenusLynxCategory=0"))
            + (discover::startSuggestions ? juce::String() : juce::String ("\nstartPageSuggestions=0"))
            + (discover::layoutSwitch ? juce::String() : juce::String ("\ntoolbarLayoutSwitch=0"))
@@ -790,6 +793,8 @@ std::optional<bool> extraOn (std::string_view id)
         return discover::menusFlExact;
     if (id == "toolbar.searchField") // round 191u (a1)
         return discover::searchField;
+    if (id == "toolbar.litPinCue") // issue #588 (round 193c)
+        return discover::litPinCue;
     if (id == "menus.lynxCategory") // round 191u (b1)
         return discover::lynxCategory;
     if (id == "startPage.suggestions") // round 191u (b1)
@@ -1060,6 +1065,8 @@ bool setExtra (std::string_view id, bool on)
         discover::menusFlExact = on;
     else if (id == "toolbar.searchField") // round 191u (a1; onChanged lays the toolbar out again)
         discover::searchField = on;
+    else if (id == "toolbar.litPinCue") // issue #588 (round 193c; onChanged lays the toolbar out again: the pins' widths)
+        discover::litPinCue = on;
     else if (id == "menus.lynxCategory") // round 191u (b1; menus are built when opened, the picker when shown)
         discover::lynxCategory = on;
     else if (id == "startPage.suggestions") // round 191u (b1; the page reads it when shown)

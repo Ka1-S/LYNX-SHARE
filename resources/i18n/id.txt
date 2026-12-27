@@ -11946,6 +11946,8 @@ countries: id
 "Change the selected tracks' icon" = "Ubah ikon track terpilih"
 "Rename, color and icon of the selected Playlist track" = "Nama, warna, dan ikon track Playlist terpilih"
 "Select a track first (click its header) to rename it" = "Pilih track dulu (klik header-nya) untuk mengganti namanya"
+"A pin that is on shows a bar and bold text (LYNX)" = "Aksi tersemat yang aktif menampilkan bilah dan teks tebal (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "Aksi tersemat yang aktif mendapat bilah pendek berwarna aksen di tepi kirinya dan namanya ditulis tebal, sehingga mudah dibedakan dari aksi tersemat yang punya warna sendiri. Mati: hanya warna aksen yang menunjukkan bahwa aksi itu aktif. Satu-satunya sakelarnya ada di sini."
 "The version in the window's title (LYNX)" = "Versi di judul jendela (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "Judul jendela utama menampilkan versi setelah nama dan sebelum proyek: LYNX SHARE 0.1.36 - Laguku. Nonaktif secara default. Satu-satunya sakelarnya ada di sini."
 "Rename, color and icon of the selected mixer track" = "Nama, warna, dan ikon track mixer terpilih"

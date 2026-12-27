@@ -161,6 +161,7 @@ inline constexpr std::string_view onSince0135[] = {
 // On by default since 0.1.36 (round 192e): visual only, drawn only where an audio clip shows its samples
 inline constexpr std::string_view onSince0136[] = {
     "playlist.softMiddleLine", // issue #277; FL-exact turns it off
+    "toolbar.litPinCue",       // issue #588 (round 193c): a bar and bold text on a lit pin, visual only; FL-exact turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

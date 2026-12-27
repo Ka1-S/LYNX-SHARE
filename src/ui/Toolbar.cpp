@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
+#include "core/Discover.h" // (issue #588: the lit pin's cue)
 #include "core/KnobWheel.h" // (issue #457)
 #include "core/MixerRows.h"  // round 190so (widemeter::peakText)
 #include "core/ViewExtras.h" // round 190so
@@ -4529,11 +4530,13 @@ void PinnedBar::setShowKeys (bool on)
 }
 
 static juce::Font chipFont() { return theme::font (theme::type::small); }
+static juce::Font chipLitFont() { return chipFont().boldened(); } // (issue #588: a lit pin's name)
 static juce::Font chipKeyFont() { return theme::font (theme::type::caption); } // (round 190xm, #425)
 
 static int chipWidth (const juce::String& name)
 {
-    return juce::jlimit (36, 220, juce::roundToInt (textcache::stringWidth (chipFont(), name)) + 18);
+    // (issue #588: with the lit pin's cue every pin has its bold name's room, so a pin turning on never moves the others)
+    return juce::jlimit (36, 220, juce::roundToInt (textcache::stringWidth (discover::litPinCue ? chipLitFont() : chipFont(), name)) + 18);
 }
 
 // round 190xm (#425): the room the shortcut takes after the name (its text, a pixel or two to spare, and the gap before it;
@@ -4862,14 +4865,25 @@ void PinnedBar::paint (juce::Graphics& g)
             g.setColour (colour::accent.withAlpha (0.85f * level * level));
             g.fillRoundedRectangle (box, radius::sm);
         }
-        if (coloured)
+        // issue #588: a lit pin's own cue besides the colour, a 3 px accent bar at its left edge (the pin's colour stripe
+        // right of it) and its name in bold
+        const auto cue = st.lit && discover::litPinCue;
+        if (coloured || cue)
         {
             g.saveState();
             juce::Path clip;
             clip.addRoundedRectangle (box, radius::sm);
             g.reduceClipRegion (clip);
-            g.setColour (own.withAlpha (st.enabled ? 1.0f : colour::disabledAlpha)); // (round 191d, NOTES-SWEEP C8; was 0.5)
-            g.fillRect (box.withWidth (4.0f));
+            if (coloured)
+            {
+                g.setColour (own.withAlpha (st.enabled ? 1.0f : colour::disabledAlpha)); // (round 191d, NOTES-SWEEP C8; was 0.5)
+                g.fillRect (box.withWidth (4.0f).translated (cue ? 3.0f : 0.0f, 0.0f));
+            }
+            if (cue)
+            {
+                g.setColour (colour::accent);
+                g.fillRect (box.withWidth (3.0f));
+            }
             g.restoreState();
         }
         g.setColour (st.lit || level > 0.0f ? colour::accent : (coloured ? own.withAlpha (0.75f) : colour::borderStrong));
@@ -4890,7 +4904,11 @@ void PinnedBar::paint (juce::Graphics& g)
             g.setFont (chipFont());
         }
         g.setColour (textColour);
+        if (cue)
+            g.setFont (chipLitFont());
         g.drawFittedText (names[(int) i], text, juce::Justification::centred, 1, 1.0f);
+        if (cue)
+            g.setFont (chipFont());
     }
     if (dragging && dragTo >= 0 && dragTo <= (int) chips.size() && ! chips.empty() && dragPage == -1)
     {

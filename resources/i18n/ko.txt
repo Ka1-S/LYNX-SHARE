@@ -11946,6 +11946,8 @@ countries: kr
 "Change the selected tracks' icon" = "선택한 트랙의 아이콘 변경"
 "Rename, color and icon of the selected Playlist track" = "선택한 플레이리스트 트랙의 이름, 색상 및 아이콘"
 "Select a track first (click its header) to rename it" = "이름을 바꾸려면 먼저 트랙을 선택하세요 (헤더 클릭)"
+"A pin that is on shows a bar and bold text (LYNX)" = "켜진 고정 동작에 막대와 굵은 글씨 표시 (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "켜져 있는 고정된 동작의 왼쪽 가장자리에 짧은 강조색 막대가 생기고 이름이 굵게 표시되어, 고유한 색이 있는 고정 동작과 구별됩니다. 끄면: 켜져 있다는 것은 강조색으로만 표시됩니다. 전환은 여기에서만 할 수 있습니다."
 "The version in the window's title (LYNX)" = "창 제목에 버전 표시 (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "메인 창의 제목에서 이름 뒤, 프로젝트 앞에 버전을 표시합니다: LYNX SHARE 0.1.36 - 내 노래. 기본값은 꺼짐. 전환은 여기에서만 할 수 있습니다."
 "Rename, color and icon of the selected mixer track" = "선택한 믹서 트랙의 이름, 색상, 아이콘"
