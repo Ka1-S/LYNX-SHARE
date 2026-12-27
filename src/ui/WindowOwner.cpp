@@ -1307,8 +1307,15 @@ juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juc
         return cut;
     const auto factorIn = [&] (juce::Point<int> s) { return juce::jmin ((s.x - besideX) / (double) page.width, (s.y - besideY) / (double) page.height); };
     auto factor = factorIn (cut);
-    if (kept && page.most > 0.0)
-        factor = juce::jmin (juce::jlimit (page.least, page.most, factor), factorIn (room));
+    // (a kept size, which may be another effect's: its width decides and the height follows the page, as LYNX on Windows always did; only
+    // a window that does not fit gets smaller. Fitted into the kept size on both sides, a page was drawn far smaller after a flat window)
+    if (kept && page.always)
+    {
+        factor = (size.x - besideX) / (double) page.width;
+        if (page.most > 0.0)
+            factor = juce::jlimit (page.least, page.most, factor);
+        factor = juce::jmin (factor, factorIn (room));
+    }
     if (factor <= 0.0)
         return cut;
     const juce::Point<int> fitted (juce::jmin (room.x, juce::roundToInt (page.width * factor) + besideX), juce::jmin (room.y, juce::roundToInt (page.height * factor) + besideY));
@@ -1317,6 +1324,7 @@ juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juc
 
 namespace
 {
+bool settingFitted = false; // (setFittedBounds is at work)
 const juce::Identifier wantedWidth ("lynxWantedWidth"), wantedHeight ("lynxWantedHeight"), fittedWidth ("lynxFittedWidth"), fittedHeight ("lynxFittedHeight");
 }
 
@@ -1325,6 +1333,8 @@ juce::Point<int> wantedSize (const juce::Component& window)
     const auto& p = window.getProperties();
     const juce::Point<int> now (window.getWidth(), window.getHeight());
     // (a window manager may round by a pixel or two)
+    if (settingFitted && p.contains (wantedWidth))
+        return { (int) p[wantedWidth], (int) p[wantedHeight] };
     if (! p.contains (wantedWidth) || std::abs ((int) p[fittedWidth] - now.x) > 2 || std::abs ((int) p[fittedHeight] - now.y) > 2)
         return now;
     return { (int) p[wantedWidth], (int) p[wantedHeight] };
@@ -1343,6 +1353,20 @@ void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<i
     p.set (wantedHeight, wanted.y);
     p.set (fittedWidth, fitted.x);
     p.set (fittedHeight, fitted.y);
+}
+
+void setFittedBounds (juce::Component& window, juce::Point<int> wanted, juce::Rectangle<int> bounds)
+{
+    noteFitted (window, wanted, { bounds.getWidth(), bounds.getHeight() });
+    {
+        const juce::ScopedValueSetter<bool> now (settingFitted, true);
+        window.setBounds (bounds);
+    }
+    // Windows holds a window to its own limits here too: one that got larger than the fit because of them is still a fitted one
+    // (taken for a size that somebody asked for, the size before a small screen was lost)
+    const juce::Point<int> size (window.getWidth(), window.getHeight());
+    if (window.getProperties().contains (wantedWidth) && (size.x != bounds.getWidth() || size.y != bounds.getHeight()))
+        noteFitted (window, wanted, size);
 }
 
 void fitWindowOnScreen (juce::Component& window)
@@ -1368,6 +1392,7 @@ void fitWindowOnScreen (juce::Component& window)
     const auto area = display->userArea;
 
     auto content = bounds;
+    std::optional<juce::Point<int>> asked;
     if (resizable != nullptr && resizable->isResizable())
     {
         const auto keeps = proportionOn && dynamic_cast<KeepsProportion*> (&window) != nullptr;
@@ -1380,13 +1405,15 @@ void fitWindowOnScreen (juce::Component& window)
         }
         content.setSize (juce::jmax (1, w), juce::jmax (1, h));
         if (keeps)
-            noteFitted (window, wanted, { content.getWidth(), content.getHeight() });
+            asked = wanted;
     }
     const auto outer = frame.addedTo (content);
     const auto placed = windowfit::place ({ outer.getX(), outer.getY(), outer.getWidth(), outer.getHeight() },
                                           { area.getX(), area.getY(), area.getWidth(), area.getHeight() });
     content.setPosition (placed.x + frame.getLeft(), placed.y + frame.getTop());
-    if (content != bounds)
+    if (asked)
+        setFittedBounds (window, *asked, content);
+    else if (content != bounds)
         window.setBounds (content);
 }
 

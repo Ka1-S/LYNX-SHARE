@@ -289,7 +289,11 @@
                 ProEditorWindows::close (1, 0);
                 Xm190Kit::settle (20);
             }
+           #if JUCE_WINDOWS
+            check ("an effect's kept size cut on one side: on Windows the height always followed the page", said[0].isEmpty(), said[0]);
+           #else
             check ("an effect's kept size cut on one side: red without the repair", said[0].contains ("empty"), said[0]);
+           #endif
             check ("an effect's kept size cut on one side: the page's proportion again", said[1].isEmpty(), said[1]);
             windowplaces::fromVar (juce::JSON::parse ("[[\"fx:1:1\", 40, 60, 700, 520, false]]"));
             NativeEffectWindows::open (engine, 1, 1);
@@ -298,6 +302,56 @@
             check ("a freely sizable effect opens at the size it was left", w != nullptr && w->getWidth() == 700 && w->getHeight() == 520, w != nullptr ? text (w->getBounds()) : juce::String ("no window"));
             NativeEffectWindows::closeAll();
             Xm190Kit::settle (20);
+        }
+
+        // 4a. a page of fixed proportion in a slot where a flat window was open before: drawn at the kept width, never smaller than without
+        // the repair (fitted into the flat window's height, Aether went from 844 x 631 to 537 x 401)
+        {
+            juce::StringArray bad, sizes;
+            int seen = 0;
+            for (const auto* kinds : { &plugui::flLayoutKinds(), &plugui::ownLayoutKinds() })
+                for (const auto kind : *kinds)
+                {
+                    if (! ProEditorWindows::handles (kind))
+                        continue;
+                    AudioEngine engine (false);
+                    Song song;
+                    song.mixer = Song::defaultMixer (2);
+                    song.channels.emplace_back();
+                    song.patterns.emplace_back();
+                    song.mixer[1].effects.assign (1, makeEffectSlot (kind));
+                    engine.setSong (std::move (song));
+                    engine.dispatchPendingMessages();
+                    double drawn[2] {};
+                    juce::Point<int> size[2], room;
+                    for (const auto on : { false, true })
+                    {
+                        setKeepsProportionForTest (on);
+                        windowplaces::fromVar (juce::JSON::parse ("[[\"fx:1:0\", 40, 60, 844, 401, false]]"));
+                        ProEditorWindows::open (engine, 1, 0);
+                        Xm190Kit::settle (20);
+                        if (auto* w = shown())
+                        {
+                            const auto page = dynamic_cast<KeepsProportion&> (*w).proportionPage();
+                            const auto border = w->getContentComponentBorder();
+                            size[on ? 1 : 0] = { w->getWidth(), w->getHeight() };
+                            drawn[on ? 1 : 0] = juce::jmin ((w->getWidth() - border.getLeftAndRight()) / (double) page.width, (w->getHeight() - border.getTopAndBottom()) / (double) page.height);
+                            room = roomOf (*w);
+                        }
+                        ProEditorWindows::closeAll();
+                        Xm190Kit::settle (5);
+                    }
+                    ++seen;
+                    const juce::String name (effectInfo (kind).name);
+                    const auto fitted = size[0].x <= room.x && size[0].y <= room.y;
+                    sizes.add (name + " " + size[0].toString() + " -> " + size[1].toString() + (fitted ? "" : " (was larger than " + room.toString() + ")"));
+                    if (drawn[1] <= 0.0 || (fitted && drawn[1] < drawn[0] - 0.005) || size[1].x > room.x || size[1].y > room.y)
+                        bad.add (sizes[sizes.size() - 1] + ", its page at " + juce::String (100.0 * drawn[0], 1) + " % -> " + juce::String (100.0 * drawn[1], 1) + " %");
+                }
+            setKeepsProportionForTest (true);
+            windowplaces::fromVar (juce::var());
+            log << "     after a window of 844 x 401: " << sizes.joinIntoString ("; ") << "\n";
+            check (juce::String (seen) + " pages of fixed proportion after a flat window: none drawn smaller than before", bad.isEmpty() && seen > 30, bad.joinIntoString ("; "));
         }
 
         // 4b. the effect of one slot changed again and again, windows of fixed and of free proportion in turn: the size that was

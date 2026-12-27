@@ -3,7 +3,8 @@
 # saved, opened with the profile it left, in 0.1.35.1 again and in this build; then saved by this build and opened once more; then the
 # project alone. The sizes are set from the window manager's side (xdotool windowsize; for LYNX the same event as a drag): under openbox
 # no LYNX window can be resized with the mouse (its hints say so, JUCE on Linux). The rule: a freely sizable window comes back exactly; one
-# with a page of fixed proportion comes back exactly when the size has the page's proportion, else without the empty strip, never larger
+# with a page of fixed proportion comes back exactly when the size has the page's proportion, else with the width it had
+# and the height its page has at that width: no empty strip, and the page never smaller than it was
 set -uo pipefail
 rc=0
 cd "$TMPDIR" || exit 2
@@ -96,7 +97,7 @@ a, b = read(sys.argv[1]), read(sys.argv[2]); bad = 0
 for name in sorted(a):
     was, now = a[name], b.get(name)
     strip = name.startswith(('Ember', 'Pocket Tremolo'))
-    good = now is not None and (now == was if not strip else now[0] <= was[0] and now[1] <= was[1] and (now[0] == was[0] or now[1] == was[1]))
+    good = now is not None and (now == was if not strip else now[0] == was[0])
     bad += not good
     print('     %s: %s -> %s%s%s' % (name, '%d x %d' % was, '%d x %d' % now if now else 'missing', ' (its strip gone)' if strip and now != was else '', '' if good else '  WRONG'))
 sys.exit(bad > 0 or len(a) < 7)
