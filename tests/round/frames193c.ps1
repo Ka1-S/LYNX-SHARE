@@ -115,9 +115,15 @@ foreach ($film in $films) {
     if (-not $main) { $cannot++; Say "FAIL $($film.name): no LYNX window"; continue }
     # the film's thumbnails in the Playlist (they come a moment after the window), then a double-click on them
     $at = New-Object Drawing.Point -1, -1
+    # (the Channel rack may cover the video lane: F6 "shows, focuses or hides" it, so up to three presses hide it; the
+    # first click on the main window's title bar gives LYNX the keys)
     for ($k = 0; $k -lt 20 -and $at.X -lt 0; $k++) {
+      if ($k -eq 3 -or $k -eq 6 -or $k -eq 9) {
+        $mr = [U]::Rect($main); [U]::Click($mr.X + [int]($mr.Width * 0.62), $mr.Y + 8, 1); Start-Sleep -Milliseconds 400
+        [U]::Press(0x75, $false); Say "note $($film.name): F6 pressed (the Channel rack may cover the film)"
+      }
       Start-Sleep -Seconds 1; $c = [U]::Client($main); $b = [U]::Grab($c)
-      try { $f = [U]::Film($b); if ($f.X -ge 0) { $at = New-Object Drawing.Point ($f.X + $c.X), ($f.Y + $c.Y) } ; if ($k -eq 0 -or $f.X -ge 0) { $b.Save("$Out\$($film.name)-main.png", [Drawing.Imaging.ImageFormat]::Png) } } finally { $b.Dispose() }
+      try { $f = [U]::Film($b); if ($f.X -ge 0) { $at = New-Object Drawing.Point ($f.X + $c.X), ($f.Y + $c.Y) } ; if ($k -eq 0 -or $k -ge 3 -or $f.X -ge 0) { $b.Save("$Out\$($film.name)-main.png", [Drawing.Imaging.ImageFormat]::Png) } } finally { $b.Dispose() }
     }
     if ($at.X -lt 0) { $cannot++; Say "FAIL $($film.name): the film's pictures are not in the Playlist (see $($film.name)-main.png)"; continue }
     [U]::Click($at.X, $at.Y, 2)
