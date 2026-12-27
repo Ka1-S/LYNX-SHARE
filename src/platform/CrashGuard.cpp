@@ -5,6 +5,7 @@
 #include "core/CrashReport.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -36,7 +37,14 @@
  #include <setjmp.h>
  #include <unistd.h>
  #include <pthread.h>
+ #include <sched.h>
  #include <dlfcn.h>
+ #if defined(__linux__)
+  #include <sys/syscall.h>
+ #elif defined(__APPLE__)
+  #include <mach/mach.h>
+  #include <mach/thread_policy.h>
+ #endif
  #include <unwind.h>
  #if defined(__APPLE__)
   #include <sys/ucontext.h>
@@ -2454,6 +2462,34 @@ Noted noteWithoutWaiting (const std::string& step, bool insteadOfTheLast)
 
 std::atomic<int> exitWaited { -1 }; // (test)
 
+#if defined(__linux__)
+std::array<std::atomic<long>, 64> audioThreads {}; // (thread ids, the newest 64)
+std::atomic<unsigned> audioThreadCount { 0 };
+#endif
+
+bool onAudioThread() noexcept
+{
+   #if defined(__APPLE__)
+    thread_time_constraint_policy_data_t policy {};
+    mach_msg_type_number_t count = THREAD_TIME_CONSTRAINT_POLICY_COUNT;
+    boolean_t byDefault = FALSE;
+    return thread_policy_get (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, reinterpret_cast<thread_policy_t> (&policy), &count, &byDefault) == KERN_SUCCESS
+           && ! byDefault;
+   #else
+    int policy = SCHED_OTHER;
+    sched_param param {};
+    if (pthread_getschedparam (pthread_self(), &policy, &param) == 0 && (policy == SCHED_FIFO || policy == SCHED_RR))
+        return true;
+    #if defined(__linux__)
+    const auto id = ::syscall (SYS_gettid);
+    for (const auto& t : audioThreads)
+        if (t.load() == id)
+            return true;
+    #endif
+    return false;
+   #endif
+}
+
 // Any thread. Once endSession ran there is nothing to tell: LYNX's own ways to end all go through it, its command-line modes and
 // a plugin's own process never begin a session
 void onProcessExit (int code, const char* codeText)
@@ -2499,6 +2535,14 @@ void onProcessExit (int code, const char* codeText)
             }
            #endif
             noteWithoutWaiting ("exit called (" + std::string (codeText) + ") by " + (by.empty() ? "?" : by) + displayErrorState(), true);
+            // The session's file is written on a thread of its own (round 192b), which ends with the process: it gets a tenth of a
+            // second for this step, whatever the disk does. An audio thread waits for no disk
+            if (! onAudioThread())
+            {
+                const auto began = nowMs();
+                finishSessionFile (100);
+                exitWaited = (int) (nowMs() - began);
+            }
             if (displayLostHook != nullptr)
                 displayLostHook();
         }
@@ -2526,9 +2570,16 @@ void watchExit() noexcept
     registerExitWatch();
 }
 int exitWaitForTest() noexcept { return exitWaited.load(); }
+void noteAudioThread() noexcept
+{
+   #if defined(__linux__)
+    audioThreads[audioThreadCount.fetch_add (1) % audioThreads.size()] = ::syscall (SYS_gettid);
+   #endif
+}
 #else
 void watchExit() noexcept {}
 int exitWaitForTest() noexcept { return -1; }
+void noteAudioThread() noexcept {}
 #endif
 
 #if defined(__linux__) || defined(__FreeBSD__)

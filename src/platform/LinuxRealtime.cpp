@@ -378,6 +378,8 @@ void noteAudioThread (bool deviceThread) noexcept
     const auto now = epoch.load (std::memory_order_relaxed);
     if (notedEpoch == now)
         return;
+    if (notedEpoch == 0)
+        crashguard::noteAudioThread(); // (round 192a)
     notedEpoch = now;
     const auto tid = (pid_t) syscall (SYS_gettid);
     const auto isDevice = deviceThread && ! deviceNoted.exchange (true);

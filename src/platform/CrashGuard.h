@@ -288,6 +288,9 @@ bool endSignalCame() noexcept; // (and the window responded)
 // ran or in a forked child. Call after beginSession, and again after a plugin's library was loaded: the newest exit
 // handler runs first, before the library's own destructors.
 void watchExit() noexcept;
+// Linux: the calling thread plays audio, whatever its priority (rt::noteAudioThread, once per thread): exit() there waits for no
+// disk. macOS tells its audio threads by their real-time policy.
+void noteAudioThread() noexcept;
 // Test: how long the thread that called exit() waited for the session's file, ms; -1: it did not wait
 int exitWaitForTest() noexcept;
 // --symbolize: the "LYNX.exe+0x…" frames of a crash / hang file named with this very build's symbols (LYNX.pdb of
