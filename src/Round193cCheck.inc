@@ -487,9 +487,17 @@
                     Settings s;
                     s.out.format = (F) f;
                     s.rate = chosen ? rate : 0;
-                    if (s.out.format == F::aac && ! aac::available())
-                        continue;
                     const auto what = juce::String (rate) + " Hz " + (chosen ? "chosen for " : "as the source to ") + exportopts::formatName (s.out.format);
+                    if (s.out.format == F::aac && ! aac::available()) // (Linux has no encoder for it; a test that left it out elsewhere must not look green)
+                    {
+#if JUCE_LINUX
+                        const auto expected = true;
+#else
+                        const auto expected = false;
+#endif
+                        check (what + ": left out, no encoder", expected, juce::String (aac::unavailableReason()));
+                        continue;
+                    }
                     const auto wanted = s.out.format == F::mp3 || s.out.format == F::aac ? (s.out.format == F::aac && rate == 352800 ? 44100 : (int) exportopts::mp3SampleRate (rate))
                                         : s.out.format == F::ogg                         ? rate / 2
                                                                                          : rate;
