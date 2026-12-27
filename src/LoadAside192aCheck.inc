@@ -288,7 +288,7 @@
             // (nothing is rendered: with the audio device stopped the old rack, and the unit that loads, stay)
             auto left = 0;
             const auto ended = untilProcesses (before, left);
-            check ("history: ... and its process ends, long before it would have loaded", before == 0 && during == 1 && left == 0,
+            check ("history: ... and its process ends, long before it would have loaded; the project's own stays", before == 1 && during == 2 && left == 1 && ended < 8000.0,
                    ms (ended) + ", processes: " + juce::String (before) + " before, " + juce::String (during) + " while it loads, " + juce::String (left) + " after");
 
             std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (2000, 0.3)); });
@@ -332,7 +332,8 @@
             using namespace lynx;
             Rig rig (plugin, host.song ({}));
             auto& e = *rig.engine;
-            const auto before = runningChildrenForTest();
+            auto before = 0;
+            untilProcesses (0, before); // (the case before this one leaves some that are still ending)
             std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (20000, 0.3)); });
             const auto loading = loads (e, 1);
             juce::Thread::sleep (1500);
@@ -511,6 +512,8 @@
         {
             using namespace lynx;
             auto rig = std::make_unique<Rig> (plugin, host.song ({}));
+            auto before = 0;
+            untilProcesses (0, before);
             std::ignore = rig->engine->editSongOrCancel ([&] (Song& s) {
                 for (int i = 0; i < 5; ++i) // (three load at a time, two wait for their turn)
                     s.channels.push_back (slowChannel (20000, 0.3));
@@ -522,9 +525,10 @@
             check ("quit: LYNX closes at once", closed < 1000.0, ms (closed));
             auto all = false;
             const auto ended = timed ([&] { all = finishSandboxTeardowns (2000); }); // (as Main.cpp's shutdown)
-            const auto left = runningChildrenForTest();
-            check ("quit: ... with nothing left to wait for", all && during == 3 && left == 0,
-                   ms (ended) + ", processes: " + juce::String (during) + " while they load, " + juce::String (left) + " after");
+            // (a process whose plugin still loads ends by itself about 3 s later; LYNX does not wait for it. That none stays once
+            // LYNX is gone is asked by tests/round/loadaside192a.sh)
+            check ("quit: ... with nothing left to wait for", all && before == 0 && during == 3,
+                   ms (ended) + ", processes: " + juce::String (before) + " before, " + juce::String (during) + " while they load, " + juce::String (runningChildrenForTest()) + " still ending");
         }
 
         juce::File folder; // (pictures)

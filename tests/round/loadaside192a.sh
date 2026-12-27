@@ -18,4 +18,4 @@ shown=$?; echo "pictures: exit $shown"; cat "$OUT/pictures/pictures.txt"
 command -v import > /dev/null || sudo apt-get install -y -q imagemagick > /dev/null 2>&1 || exit 2
 LYNX_SCREEN_SHOT="import -window root {file}" LYNX_PROFILE_DIR="$TMPDIR/profile-screen" timeout 300 "$APP" --loadaside192atest "$OUT/pictures/screen.txt" "$TMPDIR/plugins/LYNX Test Slow.clap" screen > "$OUT/screen.log" 2>&1
 screen=$?; echo "screen: exit $screen"; cat "$OUT/pictures/screen.txt"
-[ $rc = 0 ] && [ $shown = 0 ] && [ $screen = 0 ] && grep -q '^ok .*screen wide: the hint' "$OUT/pictures/screen.txt" && grep -q '^result=OK' "$OUT/loadaside.txt" && [ "$left" = 0 ]
+[ $rc = 0 ] && [ $shown = 0 ] && [ $screen = 0 ] && grep -q '^ok .*screen wide: the hint' "$OUT/pictures/screen.txt" && grep -q '^result=OK' "$OUT/loadaside.txt" && [ "$left" = 0 ] && [ "$i" -le 8 ]
