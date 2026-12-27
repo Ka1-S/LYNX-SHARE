@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Piano Roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Klik op een toets van het klavier om hem te horen. Verder naar rechts op de toet
 
 `Beeld › Klavierstijl` in het menu van de Piano Roll kiest tussen `Vlakke toetsen` en `Pianotoetsen (lijnen tussen de witte toetsen)`, dat een traditioneel klavier tekent.
 
-Klik op de liniaal om de positie in te stellen. `Ctrl`+slepen, met rechts slepen of dubbelklikken-slepen op de liniaal selecteert de noten in een tijdbereik. `Ctrl`+wiel zoomt en `Shift`+wiel scrolt.
+Klik op de liniaal om de positie in te stellen. `Ctrl`+slepen, met rechts slepen of dubbelklikken-slepen op de liniaal selecteert de noten in een tijdbereik. `Shift`+slepen verplaatst het bereik, en met rechts slepen terwijl er al een bereik is verplaatst de dichtstbijzijnde rand ervan. `Ctrl`+wiel zoomt en `Shift`+wiel scrolt.
 
 ## Werkbalk
 
@@ -62,7 +62,7 @@ Klik op de liniaal om de positie in te stellen. `Ctrl`+slepen, met rechts slepen
 | Snap | "Main" volgt de snap in de hoofdwerkbalk, of kies er een voor dit venster. |
 | Akkoord | Klikken maakt het gekozen akkoord, met de aangeklikte noot als grondtoon. `Shift+N` gaat terug naar losse noten. Dezelfde lijst is `Akkoordstempel` in het menu van de Piano Roll. |
 | Toonladder | Licht de noten van een toonladder op. Een aparte knop snapt nieuwe en verplaatste noten, en binnenkomende MIDI, naar de gekozen toonladder. Verplaatste noten gaan dan in toonladderstappen, zodat een akkoord in de toonladder blijft, en `Shift+Up` en `Shift+Down` verplaatsen één toonladderstap. |
-| Slide (`S`) | Nieuwe noten zijn slide-noten. De noot die klinkt glijdt naar ze toe (808 glide). |
+| Slide (`S`) | Nieuwe noten zijn slide-noten. De noten van dezelfde kleur die klinken glijden naar ze toe (808 glide). Een gehoste plugin heeft maar één pitchwiel, dus daar buigt elke klinkende noot mee. |
 | Ghost notes (`Alt+V`) | Toont de noten van de andere kanalen achter de jouwe. |
 | Nootkleur | Nieuwe noten krijgen deze kleur. Er zijn er 16. |
 | Volgen | De weergave scrolt mee met de afspeelkop terwijl het pattern speelt. |

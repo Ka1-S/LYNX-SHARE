@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Playlist met clips op tracks](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ De letters werken zolang de pianofunctie van het typetoetsenbord (`Ctrl+T`) uit 
 - Houd `Alt` ingedrukt tijdens het slepen om de snap te negeren.
 - Audioclips hebben fade-handvatten en een clipgain die je omhoog of omlaag sleept. Klik met rechts op een fade-handvat voor het menu, met `Crossfade maken`. Klik met rechts op het gain-handvat voor `Gain resetten` en `Normaliseren`.
 - `Shift+M` schakelt Stretch: de grootte van een audioclip wijzigen rekt dan de audio in plaats van hem af te knippen.
+- Om een punt van de audio op zijn plaats te houden terwijl je rekt, klik je met rechts op de STRETCH-knop en zet je `Rekken vanaf de songpositie (LYNX)` aan. Zet de songpositie in de clip: een speld toont hem op de strook onder de titel van de clip. Sleep een tel op die strook naar de rasterlijn die je wilt, aan een van beide kanten van de speld, of draai het wiel erboven.
+- Ingezoomd tot een audioclip zijn samples toont, wordt de lijn door het midden zachter, zodat de golf op zichzelf leesbaar is. `Playlist › Beeld › Middellijn over audioclips` heeft ook de lijn van FL Studio en helemaal geen lijn.
 - `Shift+Left` en `Shift+Right` verplaatsen de geselecteerde clips één snapstap, `Shift+Up` en `Shift+Down` één track. `Alt+Left` en `Alt+Right` verplaatsen ze één schermpixel bij de huidige zoom, zonder snap. Zonder geselecteerde clip verschuiven alle clips.
 - `Uniek maken als sample` in het menu van een audioclip geeft de clip een nieuw bestand met wat hij speelde, met pitch, stretch en reverse al in de audio verwerkt.
 - Een audioclip met warpmarkers toont die als kleine vlaggetjes op zijn bovenrand. Sleep een vlaggetje zijwaarts om de marker te verplaatsen.

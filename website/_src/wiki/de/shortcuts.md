@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![Das Fenster Tastenkürzel verwalten: eine durchsuchbare Liste von Aktionen mit ihren Tasten](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Einige dieser Tasten tun in einem Editor mit Fokus etwas anderes. Im Piano Roll 
 | `Alt+F7` | Bildschirmtastatur |
 | `Ctrl+F5` | Tempo-Tapper |
 | `F1` | Tastenkürzel-Übersicht |
+| `Shift+F1` | Halten, um den ganzen Hinweis zum Bedienelement unter der Maus zu lesen. Loslassen ändert nichts |
 
 ## Clip View und Device View
 
