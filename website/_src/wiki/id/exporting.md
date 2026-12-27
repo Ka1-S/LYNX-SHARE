@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Jendela ekspor dengan WAV terpilih: rentang, tail, dan file di kiri, format di kanan, opsi mix di bawah](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ Pengaturan ini untuk pemutaran. Dengan `HQ untuk semua plugin` aktif, ekspor mem
 
 Centang `Juga mix penuh` untuk mendapatkan mix di samping stem. Baris di bagian bawah menunjukkan berapa file yang akan ditulis.
 
-Ketika lagu memiliki bagian di jalur Sections, `Satu file per bagian` memotongnya pada bagian-bagian itu dan menamai setiap file sesuai bagiannya. Dengan stem, setiap bagian mendapat set sendiri. Tombol di sampingnya (awalnya `Semua`) membuka daftar bagian: hapus centang pada bagian yang tidak Anda inginkan sebagai file. Centangnya disimpan bersama proyek. Untuk menentukan namanya sendiri, tulis `$section` di nama file: `$section` saja menghasilkan `Rain.wav` dan `Door.wav`, dan bagian kedua yang bernama Rain menjadi `Rain 2.wav`. Dengan `Video (MP4)` dicentang, setiap bagian juga mendapat videonya sendiri. Bagian tanpa klip video tidak mendapatkannya, dan pesan di akhir menyebutkan namanya.
+Ketika lagu memiliki bagian di jalur Sections, `Satu file per bagian` memotongnya pada bagian-bagian itu dan menamai setiap file sesuai bagiannya. Dengan stem, setiap bagian mendapat set sendiri. Tombol di sampingnya (awalnya `Semua`) membuka daftar bagian: hapus centang pada bagian yang tidak Anda inginkan sebagai file. Centangnya disimpan bersama proyek. Untuk menentukan namanya sendiri, tulis `$section` di nama file: `$section` saja menghasilkan `Rain.wav` dan `Door.wav`, dan bagian kedua yang bernama Rain menjadi `Rain 2.wav`. Dengan `Video (MP4)` dicentang, setiap bagian juga mendapat videonya sendiri. Bagian tanpa klip video tidak mendapatkannya, dan pesan di akhir menyebutkan namanya. Dengan `Tail` pada `Biarkan sisa`, suara sebuah bagian berbunyi terus melewati akhirnya, dan videonya berjalan selama itu juga, masuk ke gambar bagian berikutnya. Pilih `Potong sisa` untuk video yang berakhir tepat bersama bagiannya.
 
 `File › Ekspor › Semua track Playlist` dan `Semua grup track Playlist` menulis satu file per track atau per grup Playlist. Di menu Mixer, `Perekaman ke disk › Render track yang disiagakan ke file wave...` (`Alt+R`) membuka jendela ekspor hanya untuk insert yang disiagakan.
 

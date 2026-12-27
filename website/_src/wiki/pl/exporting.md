@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Okno eksportu z wybranym WAV: zakres, ogon i pliki po lewej, format po prawej, opcje miksu poniżej](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ To ustawienie dotyczy odtwarzania. Przy włączonym `HQ dla wszystkich pluginów
 
 Zaznacz `Także pełny miks`, żeby dostać miks obok stemów. Linia na dole pokazuje, ile plików zostanie zapisanych.
 
-Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sekcjach i nazywa każdy plik od jego sekcji. Przy stemach każda sekcja dostaje własny zestaw. Przycisk obok (na początku `Wszystkie`) otwiera listę sekcji: odznacz te, których nie chcesz jako plików. Zaznaczenia zapisują się z projektem. Aby samodzielnie wybrać nazwy, wpisz `$section` w nazwie pliku: samo `$section` daje `Rain.wav` i `Door.wav`, a druga sekcja o nazwie Rain staje się `Rain 2.wav`. Gdy `Wideo (MP4)` jest zaznaczone, każda sekcja dostaje też własne wideo. Sekcja bez klipu wideo go nie dostaje, a komunikat na końcu podaje jej nazwę.
+Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sekcjach i nazywa każdy plik od jego sekcji. Przy stemach każda sekcja dostaje własny zestaw. Przycisk obok (na początku `Wszystkie`) otwiera listę sekcji: odznacz te, których nie chcesz jako plików. Zaznaczenia zapisują się z projektem. Aby samodzielnie wybrać nazwy, wpisz `$section` w nazwie pliku: samo `$section` daje `Rain.wav` i `Door.wav`, a druga sekcja o nazwie Rain staje się `Rain 2.wav`. Gdy `Wideo (MP4)` jest zaznaczone, każda sekcja dostaje też własne wideo. Sekcja bez klipu wideo go nie dostaje, a komunikat na końcu podaje jej nazwę. Gdy `Ogon` jest ustawiony na `Zostaw resztę`, dźwięk sekcji wybrzmiewa po jej końcu, a jej wideo trwa równie długo i pokazuje już obraz następnej sekcji. Wybierz `Utnij resztę`, aby wideo kończyło się dokładnie razem ze swoją sekcją.
 
 `Plik › Eksportuj › Wszystkie ścieżki Playlisty` i `Wszystkie grupy ścieżek Playlisty` zapisują po jednym pliku na ścieżkę Playlisty albo na grupę. W menu Mixera `Nagrywanie na dysk › Renderuj uzbrojone ścieżki do pliku(-ów) WAV...` (`Alt+R`) otwiera okno eksportu tylko dla uzbrojonych insertów.
 

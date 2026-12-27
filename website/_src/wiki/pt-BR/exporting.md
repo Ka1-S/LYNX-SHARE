@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![A janela de exportação com WAV selecionado: intervalo, cauda e arquivos à esquerda, formato à direita, opções de mixagem embaixo](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ A opção vale para a reprodução. Com `HQ para todos os plugins` ligado, uma e
 
 Marque `Também a mixagem completa` para ter a mixagem ao lado dos stems. A linha de baixo mostra quantos arquivos serão gravados.
 
-Quando a música tem seções na faixa Sections, `Um arquivo por seção` a corta nas seções e dá a cada arquivo o nome da sua seção. Com stems, cada seção recebe o seu próprio conjunto. O botão ao lado (no começo, `Todos`) abre a lista de seções: desmarque as que você não quer como arquivo. As marcações são salvas com o projeto. Para escolher os nomes, ponha `$section` no nome do arquivo: só `$section` dá `Rain.wav` e `Door.wav`, e uma segunda seção chamada Rain vira `Rain 2.wav`. Com `Vídeo (MP4)` marcado, cada seção também recebe o seu próprio vídeo. Uma seção sem clipe de vídeo não recebe nenhum, e a mensagem no final diz qual é.
+Quando a música tem seções na faixa Sections, `Um arquivo por seção` a corta nas seções e dá a cada arquivo o nome da sua seção. Com stems, cada seção recebe o seu próprio conjunto. O botão ao lado (no começo, `Todos`) abre a lista de seções: desmarque as que você não quer como arquivo. As marcações são salvas com o projeto. Para escolher os nomes, ponha `$section` no nome do arquivo: só `$section` dá `Rain.wav` e `Door.wav`, e uma segunda seção chamada Rain vira `Rain 2.wav`. Com `Vídeo (MP4)` marcado, cada seção também recebe o seu próprio vídeo. Uma seção sem clipe de vídeo não recebe nenhum, e a mensagem no final diz qual é. Com `Cauda` em `Deixar o restante`, o som de uma seção continua soando depois do fim dela, e o vídeo continua pelo mesmo tempo, já com a imagem da próxima seção. Escolha `Cortar o restante` para um vídeo que termina exatamente junto com a sua seção.
 
 `Arquivo › Exportar › Todas as faixas da Playlist` e `Todos os grupos de faixas da Playlist` gravam um arquivo por faixa da Playlist ou por grupo. No menu do Mixer, `Gravação em disco › Renderizar as faixas armadas em arquivo(s) WAV...` (`Alt+R`) abre a janela de exportação só para os inserts armados.
 

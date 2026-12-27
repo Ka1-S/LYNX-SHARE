@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Het exportvenster met WAV gekozen: bereik, staart en bestanden links, formaat rechts, mixopties eronder](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ De instelling geldt voor het afspelen. Met `HQ voor alle plugins` aan gebruikt e
 
 Vink `Ook de volledige mix` aan om de mix naast de stems te krijgen. De regel onderaan toont hoeveel bestanden er geschreven worden.
 
-Als het nummer secties in de sectiebaan heeft, knipt `Eén bestand per sectie` het bij de secties en noemt elk bestand naar zijn sectie. Bij stems krijgt elke sectie een eigen set. De knop ernaast (eerst `Alle`) opent de lijst met secties: haal het vinkje weg bij de secties die je niet als bestand wilt. De vinkjes worden met het project opgeslagen. Wil je de namen zelf kiezen, zet dan `$section` in de bestandsnaam: `$section` alleen geeft `Rain.wav` en `Door.wav`, en een tweede sectie met de naam Rain wordt `Rain 2.wav`. Met `Video (MP4)` aangevinkt krijgt elke sectie ook een eigen video. Een sectie zonder videoclip krijgt er geen, en de melding aan het eind noemt haar.
+Als het nummer secties in de sectiebaan heeft, knipt `Eén bestand per sectie` het bij de secties en noemt elk bestand naar zijn sectie. Bij stems krijgt elke sectie een eigen set. De knop ernaast (eerst `Alle`) opent de lijst met secties: haal het vinkje weg bij de secties die je niet als bestand wilt. De vinkjes worden met het project opgeslagen. Wil je de namen zelf kiezen, zet dan `$section` in de bestandsnaam: `$section` alleen geeft `Rain.wav` en `Door.wav`, en een tweede sectie met de naam Rain wordt `Rain 2.wav`. Met `Video (MP4)` aangevinkt krijgt elke sectie ook een eigen video. Een sectie zonder videoclip krijgt er geen, en de melding aan het eind noemt haar. Met `Staart` op `Rest laten staan` klinkt het geluid van een sectie na haar einde uit, en haar video loopt even lang door, tot in het beeld van de volgende sectie. Kies `Rest afknippen` voor een video die precies met haar sectie eindigt.
 
 `Bestand › Exporteren › Alle Playlist-tracks` en `Alle Playlist-trackgroepen` schrijven één bestand per Playlist-track of per groep. In het menu van de Mixer opent `Opnemen naar schijf › Gearmde tracks renderen naar wave-bestand(en)...` (`Alt+R`) het exportvenster alleen voor de gearmde inserts.
 

@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![WAV seçili dışa aktarma penceresi: solda aralık, kuyruk ve dosyalar, sağda format, altta miks seçenekleri](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ Ayar çalma içindir. `Tüm plugin'ler için HQ` açıkken bir dışa aktarma, F
 
 Stem'lerin yanında miksi de almak için `Tam mix de` kutusunu işaretleyin. Alttaki satır kaç dosya yazılacağını gösterir.
 
-Şarkının Sections şeridinde bölümleri varsa `Bölüm başına bir dosya` onu bölümlerden keser ve her dosyayı kendi bölümünün adıyla adlandırır. Stem'lerde her bölüm kendi setini alır. Yanındaki düğme (başta `Tümü`) bölümlerin listesini açar: dosya olarak istemediklerinizin işaretini kaldırın. İşaretler projeyle birlikte kaydedilir. Adları kendiniz seçmek için dosya adına `$section` yazın: yalnız `$section`, `Rain.wav` ve `Door.wav` verir; Rain adlı ikinci bölüm `Rain 2.wav` olur. `Video (MP4)` işaretliyse her bölüm kendi videosunu da alır. Video klibi olmayan bölüm video almaz ve sondaki mesaj onun adını söyler.
+Şarkının Sections şeridinde bölümleri varsa `Bölüm başına bir dosya` onu bölümlerden keser ve her dosyayı kendi bölümünün adıyla adlandırır. Stem'lerde her bölüm kendi setini alır. Yanındaki düğme (başta `Tümü`) bölümlerin listesini açar: dosya olarak istemediklerinizin işaretini kaldırın. İşaretler projeyle birlikte kaydedilir. Adları kendiniz seçmek için dosya adına `$section` yazın: yalnız `$section`, `Rain.wav` ve `Door.wav` verir; Rain adlı ikinci bölüm `Rain 2.wav` olur. `Video (MP4)` işaretliyse her bölüm kendi videosunu da alır. Video klibi olmayan bölüm video almaz ve sondaki mesaj onun adını söyler. `Kuyruk` ayarı `Kalanı bırak` iken bir bölümün sesi bitişinden sonra da sürer, videosu da aynı süre devam eder ve sonraki bölümün görüntüsüne geçer. Tam bölümüyle birlikte biten bir video için `Kalanı kes` seçin.
 
 `Dosya › Dışa aktar › Tüm Playlist izleri` ve `Tüm Playlist iz grupları`, her Playlist izi ya da her grup için bir dosya yazar. Mixer'ın menüsündeki `Diske kayıt › Kayda hazır kanalları WAV dosya(lar)ına render al...` (`Alt+R`), dışa aktarma penceresini yalnızca kayda hazır insert'ler için açar.
 

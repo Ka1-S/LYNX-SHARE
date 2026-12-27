@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![La fenêtre d'export avec WAV sélectionné : étendue, queue et fichiers à gauche, format à droite, options de mixage en dessous](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ Le réglage concerne la lecture. Avec `HQ pour tous les plugins` activé, un exp
 
 Cochez `Et le mixage complet` pour obtenir le mixage à côté des stems. La ligne en bas indique combien de fichiers seront écrits.
 
-Quand le morceau a des sections dans la piste des sections, `Un fichier par section` le découpe aux sections et nomme chaque fichier d'après sa section. Avec les stems, chaque section a son propre jeu. Le bouton à côté (`Tous` au départ) ouvre la liste des sections : décochez celles dont vous ne voulez pas de fichier. Les coches sont enregistrées avec le projet. Pour choisir les noms vous-même, mettez `$section` dans le nom du fichier : `$section` seul donne `Rain.wav` et `Door.wav`, et une deuxième section nommée Rain devient `Rain 2.wav`. Si `Vidéo (MP4)` est coché, chaque section reçoit aussi sa propre vidéo. Une section sans clip vidéo n'en reçoit pas, et le message de fin la nomme.
+Quand le morceau a des sections dans la piste des sections, `Un fichier par section` le découpe aux sections et nomme chaque fichier d'après sa section. Avec les stems, chaque section a son propre jeu. Le bouton à côté (`Tous` au départ) ouvre la liste des sections : décochez celles dont vous ne voulez pas de fichier. Les coches sont enregistrées avec le projet. Pour choisir les noms vous-même, mettez `$section` dans le nom du fichier : `$section` seul donne `Rain.wav` et `Door.wav`, et une deuxième section nommée Rain devient `Rain 2.wav`. Si `Vidéo (MP4)` est coché, chaque section reçoit aussi sa propre vidéo. Une section sans clip vidéo n'en reçoit pas, et le message de fin la nomme. Avec `Queue` sur `Laisser le reste`, le son d'une section résonne au-delà de sa fin, et sa vidéo continue aussi longtemps, jusque dans l'image de la section suivante. Choisissez `Couper le reste` pour une vidéo qui s'arrête exactement avec sa section.
 
 `Fichier › Exporter › Toutes les pistes de la Playlist` et `Tous les groupes de pistes de la Playlist` écrivent un fichier par piste ou par groupe de la Playlist. Dans le menu du Mixer, `Enregistrement sur disque › Rendre les pistes armées en fichier(s) WAV...` (`Alt+R`) ouvre la fenêtre d'export pour les seuls inserts armés.
 

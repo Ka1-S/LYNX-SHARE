@@ -1,5 +1,5 @@
 ---
-source: 1c4efde359
+source: ad700686d1
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Das Export-Fenster mit gewähltem WAV: Bereich, Ausklang und Dateien links, Format rechts, Mix-Optionen darunter](/assets/img/wiki/export.webp)
@@ -109,7 +109,7 @@ Die Einstellung gilt für die Wiedergabe. Mit eingeschaltetem `HQ für alle Plug
 
 Hake `Auch den Gesamtmix` an, um den Mix neben den Stems zu bekommen. Die Zeile unten zeigt, wie viele Dateien geschrieben werden.
 
-Wenn der Song Abschnitte in der Abschnittsspur hat, schneidet `Eine Datei pro Abschnitt` ihn an den Abschnitten und benennt jede Datei nach ihrem Abschnitt. Bei Stems bekommt jeder Abschnitt einen eigenen Satz. Die Taste daneben (anfangs `Alle`) öffnet die Liste der Abschnitte: Entferne das Häkchen bei denen, die du nicht als Datei willst. Die Häkchen werden mit dem Projekt gespeichert. Willst du die Namen selbst bestimmen, setze `$section` in den Dateinamen: `$section` allein ergibt `Rain.wav` und `Door.wav`, und ein zweiter Abschnitt namens Rain wird zu `Rain 2.wav`. Ist `Video (MP4)` angekreuzt, bekommt jeder Abschnitt auch sein eigenes Video. Ein Abschnitt ohne Video-Clip bekommt keins, und die Meldung am Ende nennt ihn.
+Wenn der Song Abschnitte in der Abschnittsspur hat, schneidet `Eine Datei pro Abschnitt` ihn an den Abschnitten und benennt jede Datei nach ihrem Abschnitt. Bei Stems bekommt jeder Abschnitt einen eigenen Satz. Die Taste daneben (anfangs `Alle`) öffnet die Liste der Abschnitte: Entferne das Häkchen bei denen, die du nicht als Datei willst. Die Häkchen werden mit dem Projekt gespeichert. Willst du die Namen selbst bestimmen, setze `$section` in den Dateinamen: `$section` allein ergibt `Rain.wav` und `Door.wav`, und ein zweiter Abschnitt namens Rain wird zu `Rain 2.wav`. Ist `Video (MP4)` angekreuzt, bekommt jeder Abschnitt auch sein eigenes Video. Ein Abschnitt ohne Video-Clip bekommt keins, und die Meldung am Ende nennt ihn. Steht `Ausklang` auf `Rest ausklingen lassen`, klingt der Ton eines Abschnitts über sein Ende hinaus aus, und sein Video läuft genauso lange weiter, bis ins Bild des nächsten Abschnitts. Wähle `Rest abschneiden` für ein Video, das genau mit seinem Abschnitt endet.
 
 `Datei › Exportieren › Alle Playlist-Spuren` und `Alle Playlist-Spurgruppen` schreiben eine Datei pro Playlist-Spur oder pro Gruppe. Im Menü des Mixers öffnet `Aufnahme auf Festplatte › Aufnahmebereite Inserts in WAV-Datei(en) rendern...` (`Alt+R`) das Export-Fenster nur für die scharfgeschalteten Inserts.
 
