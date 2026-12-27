@@ -1492,6 +1492,45 @@ void addAutomationModeItems (juce::PopupMenu& menu, int current, bool enabled, s
     }
 }
 
+// FL's point menu [RES FLEngine TFruityLoopsMainForm.EEACPointMenu], then LYNX's own commands: the Playlist's clip and the
+// Piano roll's lane (round 192c)
+juce::PopupMenu automationPointMenu (AudioEngine& engine, int a, int point)
+{
+    const auto& song = engine.getSong();
+    if (a < 0 || a >= (int) song.automations.size() || point < 0 || point >= (int) song.automations[(std::size_t) a].points.size())
+        return {};
+    const auto& automation = song.automations[(std::size_t) a];
+    const auto value = automation.points[(std::size_t) point].value;
+    juce::PopupMenu menu;
+    menu.addSectionHeader (automationPointMenuHeader (point, (int) automation.points.size())); // FL: "Point 2/14"
+    menu.addItem (tr ("Delete"), automation.points.size() > 1, false, [&engine, a, point] {
+        engine.editSong ([a, point] (Song& s) {
+            auto& points = s.automations[(std::size_t) a].points;
+            if (points.size() > 1)
+                eraseAutomationPoint (points.edit(), point);
+        });
+    });
+    addAutomationModeItems (menu, automationPointMode (automation.points, point), point > 0, [&engine, a, point] (int mode) {
+        engine.editSong ([a, point, mode] (Song& s) { setAutomationPointMode (s.automations[(std::size_t) a].points.edit(), point, mode); });
+    });
+    menu.addSeparator();
+    menu.addItem (tr ("Copy value"), [value] { copiedAutomationValue() = value; });
+    menu.addItem (tr ("Paste value"), copiedAutomationValue() >= 0.0f, false, [&engine, a, point] {
+        engine.editSong ([a, point, v = copiedAutomationValue()] (Song& s) {
+            auto& points = s.automations[(std::size_t) a].points;
+            if (point < (int) points.size())
+                points[(std::size_t) point].value = v;
+        });
+    });
+    menu.addItem (tr ("Type in value..."), [&engine, a, point] { typeAutomationPointValue (engine, a, point); });
+    menu.addSeparator();
+    menu.addItem (tr ("Straight segment (reset the curve)"), point + 1 < (int) automation.points.size(), false, [&engine, a, point] {
+        engine.editSong ([a, point] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points.edit(), point, 0.0f); });
+    });
+    menu.addItem (tr ("Edit points..."), [&engine, a] { openAutomationEditor (engine, a); });
+    return menu;
+}
+
 void typeAutomationPointValue (AudioEngine& engine, int automation, int point, bool lfoAmplitude)
 {
     const auto& song = engine.getSong();

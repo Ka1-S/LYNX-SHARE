@@ -77,6 +77,8 @@
 #include "core/PianoKeys.h"
 #include "core/PianoRollTools.h"
 #include "core/EventEdit.h"
+#include "core/LaneTargets.h"
+#include "core/RollClips.h"
 #include "core/Preferences.h"
 #include "core/MidiSync.h"
 #include "core/ControllerSession.h"
@@ -18694,3 +18696,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
 #include "UtilityGain192fTests.inc" // round 192f: a Utility whose Gain a macro or an envelope moves plays Live's level
 #include "RackTranspose192fTests.inc" // round 192f: Electric and Collision keep their transposition inside a rack
+#include "Lanes192cTests.inc" // round 192c (Discussion 534): the controls the Piano roll's lane chooser lists, an automation clip under the notes

@@ -2,6 +2,8 @@
 
 #include "ui/AccessibilityLynx.h" // (round 190zp-c, K-a11yScreenReader d5a8e4)
 
+#include "core/LaneTargets.h" // round 192c
+#include "core/RollClips.h"   // round 192c
 #include "core/NoLength.h"
 #include "core/ChordLane.h"
 #include "core/EditorFeel.h" // round 190qe (R1)
@@ -517,6 +519,7 @@ private:
                       zoomRange, listen, pan, keyZoom, timeZoom, keySelect, rulerSelect, rulerMove, seek, drumPaint, stretch, eventDraw, eventErase,
                       eventPaneBar, eventPaneAlternate, // (round 190fz: dragging the divider; a right-click on it, swapped on release)
                       mpePoint, mpeDraw, mpeErase, // (round 190hy: a curve point moved, drawn, erased in an MPE lane)
+                      clipPoint, clipBend, // (round 192c: an automation clip's point, the ring between two)
                       mpeBend, mpeValue }; // (round 190jd: a pitch point on a note dragged; a Velocity / Release Velocity lane set)
 
     // Channel selector: the wheel steps through the channels with notes (Ctrl+wheel: all channels).
@@ -667,7 +670,18 @@ private:
     IconButton playButton { "play", Icon::play }; // FL's "Play / pause pattern" (EEPlayBtn); right-click: back to the last start
     IconButton followButton { "follow", Icon::follow }; // Follow (auto scrolling) on/off, EditorGlobals (round 162)
     void quantizeOperation (int kind); // 0 = starts, 1 = starts and lengths (quick quantize), 2 = starts 50% toward the grid
-    juce::ComboBox laneBox; // what the bottom lane edits: velocity, pan or fine pitch
+    // what the bottom lane edits: velocity, pan or fine pitch, a control's events (round 192c: its list is brought up to date as it opens)
+    struct LaneBox final : juce::ComboBox
+    {
+        std::function<void()> beforePopup;
+        void showPopup() override
+        {
+            if (beforePopup)
+                beforePopup();
+            juce::ComboBox::showPopup();
+        }
+    };
+    LaneBox laneBox;
     // round gap190og (detail-047): Live's Velocity Controls footer (docked, Live look, the Velocity lane shown)
     class LiveAmountBox;
     liveclip::PillButton liveRandomize { "liveRandomize" };
@@ -677,7 +691,7 @@ private:
     struct StackedLane
     {
         stackedlanes::Lane spec;
-        juce::ComboBox box;
+        LaneBox box;
         juce::TextButton close { juce::String::fromUTF8 ("\xc3\x97") };
     };
     std::vector<std::unique_ptr<StackedLane>> stacked;
@@ -930,6 +944,17 @@ public:
     std::size_t viewStackDepth() const noexcept { return viewStack.depth(); }
     bool feelFrameForTests (double nowMs) { return feelFrame (nowMs); }
     juce::Rectangle<int> laneAreaForSnapshot() const { return velocityArea(); }
+    // round 192c (src/Lanes192cCheck.inc): the lane's list as it opens, the clip it shows, and where that clip's point is
+    juce::ComboBox& laneBoxForCheck() { refreshLaneList(); return laneBox; }
+    int laneIdForCheck() const { return laneBox.getSelectedId(); }
+    juce::String clipLaneTitleForCheck() const { return clipLaneIndex() >= 0 ? clipLaneTitle (clipLaneView()) : juce::String(); }
+    rollclips::Place clipLanePlaceForCheck() const { return clipLanePlace(); }
+    int clipLanePiecesForCheck() const { return (int) clipLaneView().lane.pieces.size(); }
+    juce::Point<float> clipLanePointForCheck (int point, int piece = 0) const
+    {
+        const auto v = clipLaneView();
+        return clipPointAt (v, v.lane.pieces[(std::size_t) piece], point);
+    }
     viewstack::View viewNowForTests() const { return currentView(); }
 
 private:
@@ -1050,7 +1075,52 @@ private:
     float laneSetValue = 0.0f;
     // pattern event lanes in the lane box (ids eventLaneIdBase + k; REA round 146)
     static constexpr int eventLaneIdBase = 100;
-    std::vector<AutomationTarget> eventTargets;
+    lanetargets::List eventTargets;
+    std::vector<AutomationTarget> recentTargets; // (the controls moved last, as the list last opened had them)
+    int laneListChannel = -1;                    // the channel whose controls the list has
+    void addEventItems (juce::ComboBox& box);    // the list's sections under the note properties
+    void refreshLaneList();
+    // round 192c (Discussion 534, LYNX extra; PianoRollClipLanes.cpp): the automation clips that play over the pattern's place in the
+    // Playlist, in the bottom lane's list (ids clipLaneIdBase + k)
+    static constexpr int clipLaneIdBase = 10000;
+    std::vector<rollclips::Lane> clipLanes;
+    int lastNoteLane = 1; // (laneVelocity: the note property shown last, back when the clip shown is gone)
+    struct ClipLaneView
+    {
+        rollclips::Place place;
+        rollclips::Lane lane; // automation -1: the lane shows no clip
+        juce::Rectangle<int> area;
+        float yOf (float value) const noexcept;
+        float valueOf (float y) const noexcept;
+    };
+    struct ClipLaneHit
+    {
+        int piece = -1, point = -1, handle = -1;
+    };
+    struct ClipDrag
+    {
+        rollclips::Place place;
+        rollclips::Piece piece;
+        int automation = -1, point = -1, y = 0;
+        float tension = 0.0f, sign = 1.0f;
+        juce::ModifierKeys mods;
+    } clipDrag;
+    rollclips::Place shownPlace; // (the place painted last: the lane follows the song position)
+    bool clipDragging() const noexcept { return drag == Drag::clipPoint || drag == Drag::clipBend; }
+    int clipLaneIndex() const noexcept;  // the clip the lane shows (-1: another lane)
+    int clipLaneChosen() const noexcept; // the chooser's, also while the MPE tab hides it
+    rollclips::Place clipLanePlace() const;
+    ClipLaneView clipLaneView() const;
+    juce::Point<float> clipPointAt (const ClipLaneView& v, const rollclips::Piece& piece, int point) const;
+    juce::Point<float> clipHandleAt (const ClipLaneView& v, const rollclips::Piece& piece, int point) const;
+    ClipLaneHit clipLaneHit (const ClipLaneView& v, juce::Point<int> pos) const;
+    juce::String clipLaneName (int index) const;
+    juce::String clipLaneTitle (const ClipLaneView& v) const;
+    void paintClipLane (juce::Graphics& g);
+    void clipLaneDown (const juce::MouseEvent& e);
+    void clipLaneDrag (const juce::MouseEvent& e);
+    std::int64_t clipLaneTick (int x, bool snapped) const;
+    ui::Hint clipLaneHint (juce::Point<int> p) const;
     void rebuildLaneBox (std::optional<AutomationTarget> shown = std::nullopt, bool force = false);
     void drawEvents (int fromX, int toX, int y, bool erase);
     int keyZoomKey = 60, keyZoomStartRow = 14, keyZoomCentreY = 0; // the key whose centre stays at keyZoomCentreY
