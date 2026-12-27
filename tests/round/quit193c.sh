@@ -34,8 +34,9 @@ static void say (const char* text)
 }
 static void ended (const char* how)
 {
-    char line[128]; if (getpid() != lynx) return;
-    snprintf (line, sizeof line, "%d sound devices: %d opened, %d closed\n%d ended %s\n", (int) lynx, opened, closed, (int) lynx, how); say (line);
+    char line[160]; struct timespec now; if (getpid() != lynx) return;
+    clock_gettime (CLOCK_BOOTTIME, &now);
+    snprintf (line, sizeof line, "%d sound devices: %d opened, %d closed\n%d ended %s at %.0f\n", (int) lynx, opened, closed, (int) lynx, how, now.tv_sec * 1e3 + now.tv_nsec / 1e6); say (line);
 }
 __attribute__ ((constructor)) static void begin (void) { if (strcmp (program_invocation_short_name, "LYNX") == 0) lynx = getpid(); }
 __attribute__ ((destructor)) static void end (void) { ended ("the usual way"); }
@@ -63,6 +64,7 @@ static void look (const char* path)
     char name[32] = "", line[96]; const char* only = getenv ("LYNX_DRIVE_DEAD_FOR"); // (one kind of thread alone: drive193c.sh)
     pthread_getname_np (pthread_self(), name, sizeof name); snprintf (line, sizeof line, "%d a thread aside: %s\n", (int) lynx, name); say (line);
     if (dead() || (only != NULL && strcmp (only, name) == 0)) for (;;) pause();
+    if (getenv ("LYNX_DRIVE_SLOW")) { long ms = atol (getenv ("LYNX_DRIVE_SLOW")); struct timespec t = { ms / 1000, ms % 1000 * 1000000 }; nanosleep (&t, NULL); }
 }
 #define REAL(name) static __typeof__ (name)* real; if (! real) real = (__typeof__ (name)*) dlsym (RTLD_NEXT, #name)
 int stat (const char* p, struct stat* s) { REAL (stat); look (p); return real (p, s); }
@@ -106,7 +108,7 @@ session() { # <name> <app> <close|kill> <env...> -- <arguments>: one start to it
     if [[ "$how" == kill ]]; then kill -9 "$p"; wait "$p" 2> /dev/null; echo "$name: started in $i s, killed"
     else
         [[ -z "${WELCOME:-}" ]] || { for w in $(wmctrl -lp | awk -v p="$p" '$3 == p {print $1}'); do wmctrl -i -a "$w"; done; sleep 1; xdotool key Escape; } # (the window of the first start)
-        sleep 1; touch "$W/closing"; t=$(clock)
+        sleep 1; touch "$W/closing"; t=$(clock); echo "$t" > "$OUT/$name-closed.txt"
         for ((i = 0; i < 300; ++i)); do ((i % 50 == 0)) && for w in $(wmctrl -lp | awk -v p="$p" '$3 == p {print $1}'); do wmctrl -i -c "$w"; done; kill -0 "$p" 2> /dev/null || break; sleep 0.1; done
         if kill -0 "$p" 2> /dev/null; then kill -9 "$p"; wait "$p" 2> /dev/null; code=hangs; else wait "$p"; code=$?; fi
         sed -i -n "s/^$p //p" "$OUT/$name-drive.txt" # (LYNX's helper processes are LYNX too)

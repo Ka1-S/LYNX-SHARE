@@ -12,7 +12,7 @@ rc=0; bad() { echo "FAIL $*"; rc=1; }; ok() { echo "ok   $*"; }
 quit="$(dirname "${BASH_SOURCE[0]}")/quit193c.sh"
 W="$TMPDIR/drive193c"; P="$W/profile"; D="$W/dead drive"; rm -rf "${W:?}"; mkdir -p "$D/sounds" "$W/tmp"; export LC_ALL=C.UTF-8
 sed -n "/^cat > .*drive.c/,/^C\$/p" "$quit" | sed '1d;$d' > "$W/drive.c"
-eval "$(sed -n '/^clock() {/p;/^wins() {/p;/^session() {/,/^}/p;/^back() {/p;/^crashed() {/p;/^opened() {/p' "$quit")"
+eval "$(sed -n '/^clock() {/p;/^wins() {/p;/^session() {/,/^}/p;/^back() {/p;/^crashed() {/p;/^times() {/,/ done; } # (a backup/p;/^opened() {/p' "$quit")"
 gcc -shared -fPIC -O1 -w -o "$W/drive.so" "$W/drive.c" -ldl -lpthread || exit 2
 printf 'pcm.!default { type null }\nctl.!default { type null }\n' > "$W/sound.conf"
 for ((i = 0; i < 20; ++i)); do mkdir -p "$D/kit $i"; ffmpeg -v error -nostdin -y -f lavfi -i "sine=frequency=$((220 + 20 * i)):duration=4" "$D/kit $i/tone $i.wav" || exit 2; done # (20 sounds in 20 folders)
@@ -49,6 +49,8 @@ one() { # <case> <app> <env...>: the project opened, what BEFORE and SAVE say, a
     rm -rf "${W:?}/cache-$n"
 }
 cases() { # <prefix> <app>
+    SAVE=1 one "$1usual-again" "$2"                                                        # (what differs between two usual ends)
+    one "$1slow" "$2" LYNX_DRIVE_SLOW=300                               # closed while loading from a slow drive: without the repair a usual end
     SAVE=1 one "$1usual" "$2"                                                              # (control) a drive that answers
     one "$1loading" "$2" LYNX_DRIVE_DEAD=1                                                  # closed while its sounds are being read
     BEFORE=cancel one "$1cancelled" "$2" LYNX_DRIVE_DEAD=1                                  # the same after Cancel
@@ -68,6 +70,44 @@ P
 [[ -n "${ONLY:-}" ]] && { "$ONLY"; exit; } # (one case alone, for a try)
 cases "" "$APP"
 [[ -z "${BASE_APP:-}" ]] || cases base- "$BASE_APP"
+# the quick end leaves the settings, the session files and the autosave folder as a usual end does (times taken out)
+same() { # <case> <the usual end to compare it with>
+    local a="$W/after-$2" b="$W/after-$1" p
+    [[ -d "$a" && -d "$b" ]] || { bad "$1 and $2: nothing to compare"; return; }
+    for p in "$1" "$2"; do times "$W/after-$p" "$W/plain-$p"; find "$W/plain-$p" \( -name startup.log -o -name "hang *.txt" \) -delete; done # (startup.log: this check's own trace of the steps; hang reports are judged per case, and the slowed old build writes one)
+    grep -q "^ended the usual way" "$OUT/$2-drive.txt" || bad "$2 did not end the usual way: nothing to compare with"
+    diff -r "$W/plain-$2" "$W/plain-$1" > "$OUT/$1-same.txt" && ok "$1 ($(grep -o 'ended .* at' "$OUT/$1-drive.txt" | tail -n 1)) leaves the same $(find "$W/plain-$1" -type f | wc -l) files as $2" || { bad "$1 leaves something else than $2:"; head -c 2000 "$OUT/$1-same.txt"; }
+    diff "$OUT/$2-tmp.txt" "$OUT/$1-tmp.txt" > /dev/null && ok "$1: the temporary folder as after $2" || bad "$1: the temporary folder differs from $2"
+}
+same usual-again usual; same waveforms usual; same later usual
+[[ -z "${BASE_APP:-}" ]] || { same usual base-usual; same loading base-slow; same cancelled base-slow; }
+# a drive that answers: nothing slower, nothing ends differently. Old and new in turn; "early": closed as soon as LYNX is there
+if [[ -n "${BASE_APP:-}" ]]; then
+    for ((i = 1; i <= ${ENDS:-10}; ++i)); do
+        for side in $( ((i % 2)) && echo "base- new-" || echo "new- base-" ); do a="$APP"; [[ "$side" == new- ]] || a="$BASE_APP"
+            SAVE=1 SETTLE=3 one "${side}fit-$i" "$a" > "$OUT/${side}fit-$i-table.txt"; SETTLE=0 one "${side}early-$i" "$a" > "$OUT/${side}early-$i-table.txt"; done; done
+    python3 - "$OUT" "$W" "${ENDS:-10}" <<'P' || rc=1
+import glob, re, statistics as st, sys
+out, w, n = sys.argv[1], sys.argv[2], int (sys.argv[3]); red = False
+read = lambda p: open (p, encoding="utf-8", errors="replace").read()
+def one (name):
+    ended = re.findall (r"^ended (.*) at (\d+)$", read (f"{out}/{name}-drive.txt"), re.M)
+    log = read (glob.glob (f"{w}/after-{name}/**/startup.log", recursive=True)[0]); load = re.findall (r"^total: (\d+) ms", read (glob.glob (f"{w}/after-{name}/**/load.log", recursive=True)[0]), re.M)
+    at = lambda mark: float (re.findall (r"^ *([\d.]+) ms .*  quit: " + mark, log, re.M)[-1])
+    return {"way": ended[-1][0], "exit": read (f"{out}/{name}-exit.txt").strip(), "close to end": int (ended[-1][1]) - int (read (f"{out}/{name}-closed.txt")), "steps of the end": at ("done") - at ("starts"), "loading": float (load[-1]) if load else float ("nan")}
+for kind in ("fit", "early"):
+    runs = {side: [one (f"{side}-{kind}-{i}") for i in range (1, n + 1)] for side in ("base", "new")}
+    for side, r in runs.items(): print (f"TABLE healthy {kind} {side}: " + ", ".join (f"{sum (x['way'] == way and x['exit'] == '0' for x in r)} x {way}" for way in sorted ({x["way"] for x in r})))
+    for key in ("close to end", "steps of the end", "loading"):
+        a, b = ([x[key] for x in runs[s]] for s in ("base", "new")); slower = st.median (b) - st.median (a)
+        fine = slower <= max (25.0, 0.1 * st.median (a)) # (one look at the clock is 10 ms)
+        print (f"TABLE healthy {kind} {key}, ms: old {st.median (a):.0f} ({min (a):.0f} to {max (a):.0f}) | new {st.median (b):.0f} ({min (b):.0f} to {max (b):.0f})"); print (("ok   " if fine else "FAIL ") + f"healthy {kind}: {key} is {slower:+.0f} ms"); red |= not fine
+    fine = {(x["way"], x["exit"]) for r in runs.values() for x in r} == {("the usual way", "0")}
+    print (("ok   " if fine else "FAIL ") + f"healthy {kind}: every end is the usual one, old and new"); red |= not fine
+sys.exit (red)
+P
+    for i in 1 5 10; do ((i > ${ENDS:-10})) || same "new-fit-$i" "base-fit-$i"; done
+fi
 for n in usual loading cancelled waveforms later browse browse-dead picture; do
     grep -q '^\(main\|a thread\)' "$OUT/$n-drive.txt" || bad "$n: nobody looked at the drive, so this says nothing"
     ms="$(grep -oE -- '-?[0-9]+ ms after' "$OUT/$n-line.txt" | cut -d' ' -f1)"; left="$(crashed "$W/after-$n")$(find "$W/after-$n" -name 'crash 20*')"
