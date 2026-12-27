@@ -54,7 +54,7 @@ asan-app-2	here	ASan app self-test, group 3 of 3	**ASan app self-test once per R
 fuzz-effects	here	fxfuzz: every effect from LYNX's defaults	**Fuzz:**	
 fuzz-instruments	here	genfuzz: every instrument from LYNX's defaults	**Fuzz:**	
 fuzz-fl	local	fxfuzz and genfuzz with FL Studio's presets and songs	**Fuzz:**	FL Studio's files (licence)
-fuzz-readers	fuzz.yml|Readers (ASan + UBSan + libFuzzer)|Replay the seeds and fuzz every reader|File readers	Fuzzing of the 13 file readers	**Fuzz:**	from the seeds in the repository
+fuzz-readers	fuzz.yml|Readers (ASan + UBSan + libFuzzer)|Replay the seeds and fuzz every reader|File readers	Fuzzing of the 15 file readers	**Fuzz:**	from the seeds in the repository
 fuzz-readers-corpora	local	The readers over the big grown corpora	**Fuzz:**	the big corpora are not in the repository
 fuzz-smoke	tests.yml|App (ubuntu-24.04)|Damaged files (fuzz smoke)	Damaged files	**Fuzz:**	
 soak-openbox	call:linux-soak.yml|UI monkey (Xvfb + openbox)|Result|Soak (openbox)	UI monkey, Clip-launch gate, openbox	**UI monkey:**	empty projects

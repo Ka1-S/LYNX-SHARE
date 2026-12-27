@@ -12689,7 +12689,11 @@ countries: it ch sm
 "PDC {0} smp" = "PDC {0} campioni"
 "This script has no sliders." = "Questo script non ha slider."
 "The script changed since this project was saved: its settings may not fit." = "Lo script è cambiato da quando questo progetto è stato salvato: le sue impostazioni potrebbero non andare bene."
-"This script draws its own display; LYNX SHARE shows its sliders." = "Questo script disegna il proprio display; LYNX SHARE mostra i suoi slider."
+"This display took too long and was stopped. The sound goes on." = "Questa schermata ha impiegato troppo tempo ed è stata fermata. Il suono continua."
+"This script can't open {0}. Drop the file on the display to allow it." = "Questo script non può aprire {0}. Rilascia il file sulla schermata per consentirlo."
+"This script can't read {0}: only WAV and FLAC audio files." = "Questo script non può leggere {0}: solo file audio WAV e FLAC."
+"This script's own display does not work here: {0}" = "La schermata di questo script non funziona qui: {0}"
+"Sliders" = "Slider"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "Gli script JSFX non esistono in questa versione: i loro slot restano vuoti (un Utility spento su un insert, un Sampler vuoto su un canale): {0}"
 "Show / hide the header" = "Mostra / nascondi l'intestazione"
 

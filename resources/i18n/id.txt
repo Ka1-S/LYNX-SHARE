@@ -12691,7 +12691,11 @@ countries: id
 "PDC {0} smp" = "PDC {0} sample"
 "This script has no sliders." = "Skrip ini tidak memiliki slider."
 "The script changed since this project was saved: its settings may not fit." = "Skrip berubah sejak proyek ini disimpan: pengaturannya mungkin tidak cocok."
-"This script draws its own display; LYNX SHARE shows its sliders." = "Skrip ini menggambar tampilannya sendiri; LYNX SHARE menampilkan slider-nya."
+"This display took too long and was stopped. The sound goes on." = "Tampilan ini terlalu lama dan dihentikan. Suara tetap berjalan."
+"This script can't open {0}. Drop the file on the display to allow it." = "Skrip ini tidak dapat membuka {0}. Jatuhkan file ke tampilan untuk mengizinkannya."
+"This script can't read {0}: only WAV and FLAC audio files." = "Skrip ini tidak dapat membaca {0}: hanya file audio WAV dan FLAC."
+"This script's own display does not work here: {0}" = "Tampilan skrip ini tidak berfungsi di sini: {0}"
+"Sliders" = "Slider"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "Skrip JSFX tidak ada di versi ini: slotnya menjadi kosong (Utility yang dimatikan di insert, Sampler kosong di channel): {0}"
 "Show / hide the header" = "Tampilkan / sembunyikan header"
 

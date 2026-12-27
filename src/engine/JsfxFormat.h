@@ -12,16 +12,19 @@
 // - An instance compiles its script when it is made (on the thread that makes it: a big script takes seconds) and runs
 //   @init when it is prepared, never on the audio thread unless the script asks for it (transport restart, as REAPER).
 // - Sliders are the plugin's parameters (one per slider the script has, in slider order); the slider panel
-//   (ui/JsfxPanel.h) is the plugin window's editor. @gfx is not drawn yet (stage 3): those scripts show the panel.
+//   (ui/JsfxPanel.h) is the plugin window's editor, with the script's own display (@gfx, ui/JsfxDisplay.h) when it has one.
 // - Delay compensation: the script's pdc_delay (whole-plugin latency; pdc_bot_ch / pdc_top_ch are not split per channel).
 // - MIDI: notes and controls in (with their sample offsets), the script's MIDI out back to LYNX (a generator's MIDI Out
 //   port; FL's wrapper Output port).
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 
 #include <juce_audio_processors/juce_audio_processors.h>
+
+struct ysfx_s;
 
 namespace lynx
 {
@@ -69,6 +72,7 @@ int installPack();
 // The file policy (owner decision 1): the folder of the open project, besides the JSFX roots and their Data folders,
 // that scripts may read from (message thread; an empty File = none)
 void setProjectFolder (const juce::File& folder);
+juce::File projectFolder();
 // What the policy allows now (tests): `path` is an existing file
 bool mayRead (const juce::File& path);
 
@@ -98,9 +102,23 @@ juce::String scriptName (Instance& instance);
 juce::String scriptAuthor (Instance& instance);
 juce::String scriptFile (Instance& instance);
 juce::String relativeId (Instance& instance);
-bool hasGfx (Instance& instance);       // the script draws its own UI (@gfx; not shown before stage 3)
+bool hasGfx (Instance& instance);       // the script draws its own display (@gfx) and it compiled
+juce::String displayProblem (Instance& instance); // the compiler's message about a @gfx that did not
+juce::Point<int> displaySize (Instance& instance); // what the script asks for ("@gfx 640 400"); 0: anything
 bool scriptChanged (Instance& instance); // the state loaded was saved with another version of the script
 int latency (Instance& instance);       // the script's pdc_delay now (samples)
+// What its display needs (ui/JsfxDisplay.cpp)
+ysfx_s* effect (Instance& instance);
+void displayFrameDone (Instance& instance, bool buttonDown); // after each @gfx, on the thread that ran it
+void displayClosed (Instance& instance);                     // message thread
+// A file dropped on the display: this instance may read this one file until it closes. Not saved: after the project is
+// opened again the script is refused, as for any other file outside the JSFX folders
+// The script's code and memory, for a drawing thread that a file keeps waiting longer than the plugin exists
+std::shared_ptr<void> keepAlive (Instance& instance);
+std::function<void()>& fileHookForTest(); // called before each file a script opens ({}: nothing)
+void allowDroppedFile (Instance& instance, const juce::File& file);
+juce::String unreadableFile (Instance& instance); // an audio file it opened that is neither WAV nor FLAC ("": none)
+juce::String refusedFile (Instance& instance); // the last file the script asked for and may not open ("": none)
 
 // --selftest: the format end to end with a bundled script (reference render against ysfx's own output, state round
 // trip, PDC, MIDI in / out, file policy, parameters, the slot in PluginEffect / PluginInstrument). "OK ..." or "ERROR ...".

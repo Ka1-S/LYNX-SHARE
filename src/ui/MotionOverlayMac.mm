@@ -58,6 +58,12 @@ double backingScale (void* nsView)
     return (double) view.window.backingScaleFactor;
 }
 
+bool windowCovered (void* nsView)
+{
+    NSWindow* window = nsView != nullptr ? [(NSView*) nsView window] : nil;
+    return window != nil && ([window occlusionState] & NSWindowOcclusionStateVisible) == 0;
+}
+
 bool subviewOver (void* nsView, Rect r)
 {
     auto* view = (NSView*) nsView;

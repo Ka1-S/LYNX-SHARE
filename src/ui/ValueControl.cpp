@@ -28,6 +28,7 @@ constexpr const char* ownContractProperty = "lynxOwnContract";
 constexpr const char* ownMenuProperty = "lynxOwnMenu";
 constexpr const char* ownReadoutProperty = "lynxOwnReadout"; // (issue #445)
 constexpr const char* configuredProperty = "lynxContract";
+constexpr const char* wheelWithoutCtrlProperty = "lynxWheelWithoutCtrl"; // (issue #457)
 constexpr const char* sensitivityProperty = "lynxDragPixels";
 
 juce::String number (double v, int decimals)
@@ -394,7 +395,16 @@ std::optional<double> wheelValueImpl (double value, const juce::MouseEvent& e, c
 }
 } // namespace
 
-bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept { return knobwheel::turns (knobwheel::mode(), flmods::ctrl (e.mods)); }
+bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept
+{
+    if (knobwheel::turns (knobwheel::mode(), flmods::ctrl (e.mods)))
+        return true;
+    // (issue #457: a script's sliders are the plugin's own: with nothing to scroll under them they need no Ctrl)
+    const auto* c = e.eventComponent;
+    const auto* slider = c == nullptr ? nullptr : dynamic_cast<const juce::Slider*> (c) != nullptr ? c : c->findParentComponentOfClass<juce::Slider>();
+    return knobwheel::mode() == knobwheel::withCtrl && slider != nullptr && (bool) slider->getProperties()[wheelWithoutCtrlProperty];
+}
+void setWheelWithoutCtrl (juce::Slider& slider, bool on) { slider.getProperties().set (wheelWithoutCtrlProperty, on); }
 
 // --- menu --------------------------------------------------------------------------------------
 
@@ -1378,11 +1388,11 @@ void sendWheelAsJuceDoes (juce::Component& target, juce::Point<float> position, 
         contract()->mouseWheelMove (e, wheel); // (then the Desktop's listeners)
 }
 
-void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel)
+void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel, juce::ModifierKeys mods)
 {
     const auto time = juce::Time (ms);
     const auto source = juce::Desktop::getInstance().getMainMouseSource();
-    const juce::MouseEvent e (source, position, juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, time, position, time, 0, false);
+    const juce::MouseEvent e (source, position, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, time, position, time, 0, false);
 
     if (contract() != nullptr)
     {

@@ -105,8 +105,24 @@ YSFX_API const char *ysfx_log_level_string(ysfx_log_level level);
 // LYNX: a host filter for the files a script may read (file_open, file sliders, gfx_loadimg): called with the resolved
 // path of an existing file; false = the script cannot open it. nullptr (the default) = every file, as upstream.
 // Process-wide; set it before any effect runs.
-typedef bool (ysfx_lynx_path_filter_t)(const char *path);
+typedef bool (ysfx_lynx_path_filter_t)(intptr_t userdata, const char *path);
 YSFX_API void ysfx_lynx_set_path_filter(ysfx_lynx_path_filter_t *filter);
+
+// LYNX: the fonts of gfx_setfont come from the host (no GDI, no SWELL): the same text on every system, and two displays may
+// draw on two threads. Called on the threads that run @gfx; every function must be safe on several threads at once.
+typedef struct ysfx_lynx_font_host_s {
+    // face: UTF-8; height: as GDI's lfHeight (the line's height, or the letters' when negative); actual: receives the name of
+    // the font really used; line_height: receives the line's height in pixels. NULL: no such font can be made
+    void *(*create)(const char *face, int height, bool bold, bool italic, bool underline, char *actual, int actual_size, int *line_height);
+    void (*destroy)(void *font);
+    // draws one character (coverage 0-255) into mask (width * height bytes, all 0): its origin `left` pixels from the left
+    // edge, the line's top at row 0. Returns the advance in pixels (0: nothing there)
+    int (*glyph)(void *font, unsigned int code, int left, unsigned char *mask, int width, int height);
+} ysfx_lynx_font_host_t;
+// once, before the first @gfx runs; without it text is drawn with LICE's built-in 8x8 font
+YSFX_API void ysfx_lynx_set_font_host(const ysfx_lynx_font_host_t *host);
+// what gfx_getsyscol() returns (0xRRGGBB)
+YSFX_API void ysfx_lynx_set_panel_colour(uint32_t rgb);
 
 //------------------------------------------------------------------------------
 // YSFX effect
@@ -486,6 +502,11 @@ YSFX_API void ysfx_gfx_update_mouse(ysfx_t *fx, uint32_t mods, int32_t xpos, int
 YSFX_API void ysfx_gfx_set_window_state(ysfx_t *fx, bool hasFocus, bool windowVisible, bool mouseOver);
 // invoke @gfx to paint the graphics; returns whether the framer buffer is modified
 YSFX_API bool ysfx_gfx_run(ysfx_t *fx);
+// LYNX: ends the loops of a running @gfx (stop = true) from any thread: every loop and while of the section passes over its
+// body from then on, so nested loops that would run for hours return in milliseconds. Set back to false before the next run.
+YSFX_API void ysfx_lynx_stop_gfx(ysfx_t *fx, bool stop);
+// LYNX: whether @gfx asked for typed keys so far (gfx_getchar); any thread
+YSFX_API bool ysfx_lynx_gfx_reads_keys(ysfx_t *fx);
 // request desired frame rate for UI refresh
 YSFX_API uint32_t ysfx_get_requested_framerate(ysfx_t *fx);
 

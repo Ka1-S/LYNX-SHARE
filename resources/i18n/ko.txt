@@ -12689,7 +12689,11 @@ countries: kr
 "PDC {0} smp" = "PDC {0} 샘플"
 "This script has no sliders." = "이 스크립트에는 슬라이더가 없습니다."
 "The script changed since this project was saved: its settings may not fit." = "이 프로젝트를 저장한 뒤 스크립트가 바뀌었습니다: 설정이 맞지 않을 수 있습니다."
-"This script draws its own display; LYNX SHARE shows its sliders." = "이 스크립트는 자체 화면을 그립니다. LYNX SHARE는 슬라이더를 보여 줍니다."
+"This display took too long and was stopped. The sound goes on." = "이 화면은 너무 오래 걸려 중지되었습니다. 소리는 계속됩니다."
+"This script can't open {0}. Drop the file on the display to allow it." = "이 스크립트는 {0} 파일을 열 수 없습니다. 허용하려면 파일을 화면에 놓으세요."
+"This script can't read {0}: only WAV and FLAC audio files." = "이 스크립트는 {0} 파일을 읽을 수 없습니다. WAV와 FLAC 오디오 파일만 지원합니다."
+"This script's own display does not work here: {0}" = "이 스크립트의 자체 화면이 여기서 작동하지 않습니다: {0}"
+"Sliders" = "슬라이더"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "이 버전에는 JSFX 스크립트가 없습니다: 슬롯이 비게 됩니다 (인서트에서는 꺼진 Utility, 채널에서는 빈 Sampler): {0}"
 "Show / hide the header" = "헤더 표시 / 숨기기"
 

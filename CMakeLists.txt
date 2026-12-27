@@ -491,12 +491,15 @@ set_target_properties(pocketpy PROPERTIES C_STANDARD 11)
 target_compile_options(pocketpy PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-w>)
 target_link_libraries(lynx_core PUBLIC pocketpy)
 
-# ysfx 0.0.47 (Apache-2.0; third_party/ysfx at JoepVanlier/ysfx 5c3452fe, trimmed: no @gfx, no plugin; LYNX's changes
-# marked "LYNX"), with WDL's EEL2 (zlib-style; y.tab.c GPL-2+ with the Bison exception) and dr_libs (Unlicense / MIT-0):
-# the JSFX runtime behind engine/JsfxFormat.h (issue #241, round 190pj). Flags as ysfx's cmake.wdl.txt / cmake.ysfx.txt.
+# ysfx 0.0.47 (Apache-2.0; third_party/ysfx at JoepVanlier/ysfx 5c3452fe, trimmed: no plugin; LYNX's changes marked
+# "LYNX"), with WDL's EEL2 (zlib-style; y.tab.c GPL-2+ with the Bison exception), dr_libs (Unlicense / MIT-0), and for the
+# scripts' own displays (@gfx, issue #568, round 193a) WDL's LICE (zlib-style) and stb_image (MIT / Unlicense): the JSFX
+# runtime behind engine/JsfxFormat.h (issue #241, round 190pj). Flags as ysfx's cmake.wdl.txt / cmake.ysfx.txt.
+# LICE draws into memory only; its text comes from LYNX (LYNX_LICE_HOST_FONT), so SWELL is there as a header for its types
+# and nothing of GDI, Cocoa, GTK, fontconfig or FreeType is needed: the same code on every system.
 set(YSFX_DIR third_party/ysfx)
 set(YSFX_WDL ${YSFX_DIR}/thirdparty/WDL/source/WDL)
-file(GLOB YSFX_SOURCES ${YSFX_DIR}/sources/ysfx*.cpp)
+file(GLOB YSFX_SOURCES ${YSFX_DIR}/sources/ysfx*.cpp ${YSFX_DIR}/sources/lice_stb/*.cpp ${YSFX_WDL}/lice/*.cpp)
 add_library(lynx_ysfx STATIC ${YSFX_SOURCES} ${YSFX_WDL}/fft.c
     ${YSFX_WDL}/eel2/nseel-caltab.c ${YSFX_WDL}/eel2/nseel-cfunc.c ${YSFX_WDL}/eel2/nseel-compiler.c ${YSFX_WDL}/eel2/nseel-eval.c
     ${YSFX_WDL}/eel2/nseel-lextab.c ${YSFX_WDL}/eel2/nseel-ram.c ${YSFX_WDL}/eel2/nseel-yylex.c)
@@ -508,12 +511,24 @@ if(NOT MSVC)
     target_sources(lynx_ysfx PRIVATE ${YSFX_DIR}/sources/eel2-gas/sources/asm-nseel-x64-sse.S)
     enable_language(ASM)
 endif()
-target_include_directories(lynx_ysfx PUBLIC ${YSFX_DIR}/include PRIVATE ${YSFX_DIR}/sources ${YSFX_DIR}/thirdparty/WDL/source ${YSFX_DIR}/thirdparty/dr_libs)
-target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE YSFX_NO_GFX WDL_FFT_REALSIZE=8 WDL_LINEPARSE_ATOF=ysfx_wdl_atof NSEEL_ATOF=ysfx_wdl_atof
+target_include_directories(lynx_ysfx PUBLIC ${YSFX_DIR}/include PRIVATE ${YSFX_DIR}/sources ${YSFX_DIR}/thirdparty/WDL/source ${YSFX_DIR}/thirdparty/dr_libs
+    ${YSFX_DIR}/thirdparty/stb)
+target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE LYNX_LICE_HOST_FONT LICE_TEXT_NONATIVE _LICE_NO_SYSBITMAPS_ SWELL_FORCE_GENERIC WDL_FFT_REALSIZE=8 WDL_LINEPARSE_ATOF=ysfx_wdl_atof NSEEL_ATOF=ysfx_wdl_atof
     $<$<BOOL:${WIN32}>:NOMINMAX YSFX_NO_FTS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS> $<$<NOT:$<BOOL:${WIN32}>>:_FILE_OFFSET_BITS=64>)
 set_target_properties(lynx_ysfx PROPERTIES CXX_STANDARD 17 C_STANDARD 11 POSITION_INDEPENDENT_CODE ON
     C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
 target_compile_options(lynx_ysfx PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-fsigned-char -w>)
+if(NOT MSVC)
+    # A script's display may pass any number: LICE's fixed point counts wrap around instead of being undefined (it checks each
+    # pixel after that). Only the drawing files: the sound's code keeps its flags.
+    set(YSFX_DRAWING ${YSFX_SOURCES})
+    list(FILTER YSFX_DRAWING INCLUDE REGEX "/lice/|/ysfx_api_gfx\\.cpp$")
+    set_source_files_properties(${YSFX_DRAWING} PROPERTIES COMPILE_OPTIONS -fwrapv)
+endif()
+if(LYNX_SANITIZE MATCHES "undefined" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # EEL2 writes machine code at odd addresses and copies nothing from a null pointer by design; LICE turns floats into ints
+    target_compile_options(lynx_ysfx PRIVATE -fno-sanitize=alignment,nonnull-attribute,pointer-overflow,shift,float-cast-overflow)
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(lynx_ysfx PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 target_link_libraries(lynx_core PUBLIC lynx_ysfx)
@@ -652,7 +667,8 @@ endif()
 option(LYNX_BUILD_FUZZERS "Build the libFuzzer harnesses of the file readers (Clang; scripts/fuzz-readers.sh)" OFF)
 if(LYNX_BUILD_FUZZERS)
     target_compile_definitions(lynx_core PUBLIC LYNX_XML_LOOKUPS=1) # (fuzz_seeds learns the names in a Live set from the reader)
-    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio)
+    target_compile_definitions(lynx_ysfx PRIVATE LYNX_FUZZING) # (small pictures: 64 million pixels take 15 s under ASan)
+    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage jsfxdraw)
         add_executable(fuzz_${reader} tests/fuzz/fuzz_${reader}.cpp)
         target_include_directories(fuzz_${reader} PRIVATE src)
         target_link_libraries(fuzz_${reader} PRIVATE lynx_core)
@@ -797,6 +813,9 @@ if(LYNX_BUILD_APP)
         src/engine/Vst2Format.cpp
         src/engine/JsfxFormat.cpp
         src/ui/JsfxPanel.cpp
+        src/ui/JsfxDisplay.cpp
+        src/ui/JsfxDisplayTest.cpp
+        src/ui/JsfxFonts.cpp
         src/engine/MidiFileIo.cpp
         src/engine/AudioLogger.cpp
         src/engine/MidiSyncIo.cpp
@@ -1045,6 +1064,15 @@ if(LYNX_BUILD_APP)
         endif()
         message(WARNING "LYNX_UPDATER_TEST_KEY=ON: a CI test build that trusts a second update key in test mode; never ship it")
         set_source_files_properties(src/ui/Updater.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_UPDATER_TEST_KEY=1)
+    endif()
+    # Round 193a (#568): test builds only. ON lets the JSFX display test hold the watch-dog between its decision to stop a frame and
+    # the stop (tests/round/193a-moment.sh, 193a-tsan.sh). Never in a release: refused for a tag; marker "LYNX-JSFX-TEST-HOOKS".
+    option(LYNX_JSFX_TEST_HOOKS "Test builds only: a hook in the JSFX displays' watch-dog" OFF)
+    if(LYNX_JSFX_TEST_HOOKS)
+        if("$ENV{GITHUB_REF}" MATCHES "^refs/tags/")
+            message(FATAL_ERROR "LYNX_JSFX_TEST_HOOKS is for test builds, never for a release (GITHUB_REF $ENV{GITHUB_REF})")
+        endif()
+        set_source_files_properties(src/ui/JsfxDisplay.cpp src/ui/JsfxDisplayTest.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_JSFX_TEST_HOOKS=1)
     endif()
     # Ableton Link 4.1.1 (GPL-2.0-or-later, used under the GPLv3; third_party/link, round 190gl) with its bundled Asio
     # (Boost licence): header-only, used by src/engine/AbletonLink.cpp alone (it sets Link's and Asio's macros itself)

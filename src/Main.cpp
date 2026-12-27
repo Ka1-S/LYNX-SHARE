@@ -392,6 +392,8 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "ui/ExportDialog.h"
 #include "ui/QuickAddPalette.h"
 #include "ui/I18n.h"
+#include "ui/JsfxDisplay.h"
+#include "ui/JsfxDisplayTest.h"
 #include "ui/KeyFocus.h"
 #include "core/TrackIconScale.h"
 #include "core/EscClose.h"
@@ -6389,7 +6391,8 @@ public:
             if (test)
             {
                 out.createDirectory();
-                result = lynx::jsfx::selfTest (out);
+                const auto quitting = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_QUIT_MS", {});
+                result = quitting.isNotEmpty() ? lynx::jsfxDisplayLeftWaiting (out, quitting.getIntValue()) : lynx::jsfx::selfTest (out);
                 out.getChildFile ("report.txt").replaceWithText ("jsfx190pj=" + result + "\n");
             }
             else
@@ -10966,7 +10969,9 @@ public:
 
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded())
+        // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
+        // process whose static data is gone)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
@@ -23546,7 +23551,10 @@ private:
             if (p->acceptsMidi() && p->getTotalNumInputChannels() == 0)
                 instrument = std::make_unique<lynx::PluginInstrument> (std::move (p), 512);
             else
+            {
                 effect = std::move (p);
+                effect->setRateAndBufferSizeDetails (48000.0, 512); // (as PluginHost does: how long a block waits follows it)
+            }
         }
         void noteOn()
         {
@@ -23662,6 +23670,8 @@ private:
                 {
                     // the plugin's own window, opened by the child process (4 s on screen); the child must stay responsive
                     std::unique_ptr<juce::AudioProcessorEditor> editor (proxy.createEditorIfNeeded());
+                    editor->addToDesktop (0); // (the child's window follows its stand-in here: not shown, there is none; round 193a)
+                    editor->setVisible (true);
                     juce::Thread::sleep (4000);
                     juce::MemoryBlock state;
                     const auto t0 = juce::Time::getMillisecondCounterHiRes();
@@ -47886,6 +47896,14 @@ private:
                 saveSnapshot (*editor, folder.getChildFile (name).getFullPathName());
                 made.add (name);
                 editor = nullptr;
+            }
+            // LYNX_JSFX_SHOT_LIST: scripts of the tester's with their displays (ui/JsfxDisplayTest.h), and nothing else
+            if (const auto list = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_SHOT_LIST", {}); list.isNotEmpty())
+            {
+                folder.getChildFile ("jsfxshots.txt").replaceWithText (lynx::jsfxDisplayShots (juce::File (list), folder).joinIntoString ("\n") + "\n");
+                setApplicationReturnValue (0);
+                quit();
+                return;
             }
             // the Browser's Plugin database with its JSFX categories open, in the default desktop
             lynx::MainComponent ui (offline, false);

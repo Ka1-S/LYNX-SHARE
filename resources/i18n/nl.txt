@@ -12688,7 +12688,11 @@ countries: nl be
 "PDC {0} smp" = "PDC {0} samples"
 "This script has no sliders." = "Dit script heeft geen schuifregelaars."
 "The script changed since this project was saved: its settings may not fit." = "Het script is veranderd sinds dit project is opgeslagen: de instellingen passen misschien niet."
-"This script draws its own display; LYNX SHARE shows its sliders." = "Dit script tekent zijn eigen display; LYNX SHARE toont de schuifregelaars."
+"This display took too long and was stopped. The sound goes on." = "Dit scherm duurde te lang en is gestopt. Het geluid gaat door."
+"This script can't open {0}. Drop the file on the display to allow it." = "Dit script kan {0} niet openen. Sleep het bestand naar het scherm om het toe te staan."
+"This script can't read {0}: only WAV and FLAC audio files." = "Dit script kan {0} niet lezen: alleen WAV- en FLAC-audiobestanden."
+"This script's own display does not work here: {0}" = "Het eigen scherm van dit script werkt hier niet: {0}"
+"Sliders" = "Sliders"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "JSFX-scripts bestaan niet in deze versie: hun slots worden leeg (een uitgeschakelde Utility op een insert, een lege Sampler op een kanaal): {0}"
 "Show / hide the header" = "Koptekst tonen / verbergen"
 
