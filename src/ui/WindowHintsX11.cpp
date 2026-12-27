@@ -92,6 +92,17 @@ std::optional<juce::BorderSize<int>> frameOf (void* window, bool shown)
     return juce::BorderSize<int> ((int) extents[2], (int) extents[0], (int) extents[3], (int) extents[1]);
 }
 
+void setTitleBar (void* window, bool shown)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    const auto property = atom (d, "_MOTIF_WM_HINTS");
+    const long hints[5] { 2, 0, shown ? 1 : 2, 0, 0 }; // flags: decorations; decorations: all, or the border
+    juce::X11Symbols::getInstance()->xChangeProperty (d, idOf (window), property, property, 32, PropModeReplace, (const unsigned char*) hints, 5);
+}
+
 void withdraw (void* window)
 {
     auto* d = display();
