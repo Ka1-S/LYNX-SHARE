@@ -1,5 +1,5 @@
 ---
-source: 7c7bc6f2e3
+source: d77ecaafa2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Setiap rilis punya build untuk Windows, macOS, dan Linux di [halaman rilis](https://github.com/Ka1-S/LYNX-SHARE/releases). File-file itu dibangun dari source bertag oleh GitHub Actions dan dicantumkan beserta SHA-256-nya di `SHA256SUMS.txt`. Halaman [Unduh](/download/) menaut ke yang terbaru.
@@ -72,7 +72,8 @@ Saat dijalankan, LYNX SHARE menanyakan nomor versi terbaru ke GitHub. Tidak ada 
 | Build | Cara memperbarui |
 |---|---|
 | Installer Windows | `Perbarui` mengunduh installer baru, menanyakan perubahan yang belum disimpan, menginstal, dan memulai ulang |
-| Zip portabel Windows, macOS | `Perbarui` mengunduh file baru dan menampilkannya di foldernya |
+| Zip portabel Windows | `Perbarui` mengunduh zip baru dan menampilkannya di foldernya |
+| macOS | `Perbarui` mengunduh versi baru, bertanya soal perubahan yang belum disimpan, mengganti aplikasinya, dan memulai ulang |
 | AppImage Linux | `Perbarui` memperbarui file AppImage di tempat. Gear Lever dan AppImageUpdate bisa melakukan hal yang sama dari luar |
 | `.tar.gz` Linux | `Unduh...` membuka halaman unduhan |
 | Microsoft Store | Store yang memperbaruinya. Build ini tidak punya pemeriksaan pembaruan sendiri |

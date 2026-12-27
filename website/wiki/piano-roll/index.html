@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="4216713e";
+window.LYNX_LANG=lang;window.LYNX_V="2428ecf1";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=4216713e">
+<link rel="stylesheet" href="/assets/site.css?v=2428ecf1">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -103,9 +103,9 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <h2 id="keyboard-and-ruler">Keyboard and ruler</h2>
 <p>Click a key on the keyboard to hear it. Further right on the key is louder. <code>Ctrl</code>+click a key selects its notes. Middle-drag on the keyboard makes the keys taller or shorter. So does the vertical zoom wheel, the small square at the end of the time scroll bar: drag it up or down, or use the mouse wheel over it.</p>
 <p><code>View › Keyboard style</code> in the Piano roll's menu chooses between <code>Flat keys</code> and <code>Piano keys (lines between the white keys)</code>, which draws a traditional keyboard.</p>
-<p>Click the ruler to set the position. <code>Ctrl</code>+drag, right-drag or double-click-drag on the ruler selects the notes in a time range. <code>Ctrl</code>+wheel zooms and <code>Shift</code>+wheel scrolls.</p>
+<p>Click the ruler to set the position. <code>Ctrl</code>+drag, right-drag or double-click-drag on the ruler selects the notes in a time range. <code>Shift</code>+drag moves the range, and a right-drag with a range there moves its nearer edge. <code>Ctrl</code>+wheel zooms and <code>Shift</code>+wheel scrolls.</p>
 <h2 id="toolbar">Toolbar</h2>
-<div class="tablewrap"><table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody><tr><td>Snap</td><td>&quot;Main&quot; follows the snap in the main toolbar, or pick one for this window.</td></tr><tr><td>Chord</td><td>Clicking creates the chosen chord, with the clicked note as the root. <code>Shift+N</code> goes back to single notes. The same list is <code>Chord stamp</code> in the Piano roll's menu.</td></tr><tr><td>Scale</td><td>Highlights the notes of a scale. A separate button snaps new and moved notes, and incoming MIDI, to the chosen scale. Moved notes then move by scale steps, so a chord stays in the scale, and <code>Shift+Up</code> and <code>Shift+Down</code> move one scale step.</td></tr><tr><td>Slide (<code>S</code>)</td><td>New notes are slide notes. The note that is sounding glides to them (808 glide).</td></tr><tr><td>Ghost notes (<code>Alt+V</code>)</td><td>Shows the other channels' notes behind yours.</td></tr><tr><td>Note color</td><td>New notes get this color. There are 16.</td></tr><tr><td>Follow</td><td>The view scrolls with the playhead while the pattern plays.</td></tr><tr><td>Lane box</td><td>Chooses what the bottom lane edits: Velocity, Pan, Fine pitch, Release, Mod X, Mod Y, Chance or Velocity range.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody><tr><td>Snap</td><td>&quot;Main&quot; follows the snap in the main toolbar, or pick one for this window.</td></tr><tr><td>Chord</td><td>Clicking creates the chosen chord, with the clicked note as the root. <code>Shift+N</code> goes back to single notes. The same list is <code>Chord stamp</code> in the Piano roll's menu.</td></tr><tr><td>Scale</td><td>Highlights the notes of a scale. A separate button snaps new and moved notes, and incoming MIDI, to the chosen scale. Moved notes then move by scale steps, so a chord stays in the scale, and <code>Shift+Up</code> and <code>Shift+Down</code> move one scale step.</td></tr><tr><td>Slide (<code>S</code>)</td><td>New notes are slide notes. The notes of the same color that are sounding glide to them (808 glide). A hosted plugin has one pitch wheel, so there every sounding note bends along.</td></tr><tr><td>Ghost notes (<code>Alt+V</code>)</td><td>Shows the other channels' notes behind yours.</td></tr><tr><td>Note color</td><td>New notes get this color. There are 16.</td></tr><tr><td>Follow</td><td>The view scrolls with the playhead while the pattern plays.</td></tr><tr><td>Lane box</td><td>Chooses what the bottom lane edits: Velocity, Pan, Fine pitch, Release, Mod X, Mod Y, Chance or Velocity range.</td></tr></tbody></table></div>
 <h2 id="step-edit-enter-notes-one-by-one">Step edit: enter notes one by one</h2>
 <p>Step edit lets you write a line note by note from a MIDI keyboard, with no pressure on your timing. It is good for bass lines and chords.</p>
 <ol><li>Select a channel and the pattern you want to write in.</li><li>Turn on <code>Step edit</code>, with <code>Ctrl+E</code>, the toolbar button or the record button's right-click menu. The transport must be stopped.</li><li>Play a key. The note is written at the position, one step long.</li><li>Release the key. The position moves on by one step, and the playhead in the Piano roll shows where the next note will go.</li></ol>
@@ -143,8 +143,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=4216713e" defer></script>
-<script src="/assets/wiki.js?v=4216713e" defer></script>
-<script src="/assets/motion.js?v=4216713e" defer></script>
+<script src="/assets/site.js?v=2428ecf1" defer></script>
+<script src="/assets/wiki.js?v=2428ecf1" defer></script>
+<script src="/assets/motion.js?v=2428ecf1" defer></script>
 </body>
 </html>

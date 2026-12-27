@@ -73,7 +73,8 @@ At start-up LYNX SHARE asks GitHub for the newest version number. Nothing about 
 | Build | How it updates |
 |---|---|
 | Windows installer | `Update` downloads the new installer, asks about unsaved changes, installs and restarts |
-| Windows portable zip, macOS | `Update` downloads the new file and shows it in its folder |
+| Windows portable zip | `Update` downloads the new zip and shows it in its folder |
+| macOS | `Update` downloads the new version, asks about unsaved changes, replaces the app and restarts |
 | Linux AppImage | `Update` updates the AppImage file in place. Gear Lever and AppImageUpdate can do the same from outside |
 | Linux `.tar.gz` | `Download...` opens the download page |
 | Microsoft Store | The Store updates it. This build has no update check of its own |
