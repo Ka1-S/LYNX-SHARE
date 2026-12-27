@@ -182,9 +182,12 @@ public:
         ticks += n * perSample; // (a second call for the same block goes on from here)
     }
 
-    // the slot's Mix, for the blocks from here on: inside, dry and wet are equally late
+    // the slot's Mix, for the blocks from here on: inside, dry and wet are equally late (with two converters inside the inner one:
+    // the outer one's own dry sound would be earlier by the inner filter)
     bool takeSlotMix (float wet) noexcept override
     {
+        if (nested != nullptr)
+            return nested->takeSlotMix (wet);
         mix = wet;
         return true;
     }
