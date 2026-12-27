@@ -163,6 +163,18 @@ bool isOwnedByMainWindow (juce::Component& window);
 // True when `window` is above the main window in the z-order (Windows; elsewhere: isOwnedByMainWindow).
 bool isAboveMainWindow (juce::Component& window);
 
+// Round 192b: a file dialog belongs to the window it was opened from. It had no owner, so a click on that window (the Export
+// window, Settings, a plugin's...) put the dialog behind it, and LYNX, which takes no input while the dialog is open, looked
+// dead. ui/FileChoosers.h launches every chooser of the UI through this: chooser.launchAsync, with the dialog kept above
+// `fileDialogOwner()` and on its monitor. Windows: the system's dialog gets it as its owner (JUCE fix 681); JUCE's built-in
+// dialog is owned by it (Windows) or transient for it (X11), and so is the window of zenity / kdialog once it is up (X11 and
+// XWayland; a dialog that is a Wayland window can't be tied to an X11 one). macOS' own panel is above every window already.
+// LYNX_FIX681=0: as before.
+void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback);
+// The window a dialog opened now belongs to: the dialog that blocks the others, else the one with the keyboard focus, the
+// active one, the main window (no menus, tooltips or minimised windows; a docked window's is the main window). May be null.
+juce::Component* fileDialogOwner();
+
 // Keeps a top-level window reachable (round 163, UI zoom 150%+): a resizable window larger than its screen shrinks
 // to it, and the window moves so its title bar and close button are on the screen. keepAboveMainWindow does it the
 // first time; the UI scale change does it for every LYNX window.

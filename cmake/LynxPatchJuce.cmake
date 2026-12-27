@@ -628,6 +628,13 @@
 #    open menu, then WM_CLOSE) four times a second while it waits, for at most 3 s; a thread still running then is left
 #    to end on its own (its chooser is never freed) instead of the endless wait. Self-test "round191f" (Windows).
 
+# 681. (round 192b: a file dialog went behind the LYNX window it was opened from, and LYNX, which takes no input meanwhile,
+#    looked dead) Windows only, juce_gui_basics/native/juce_FileChooser_windows.cpp: the dialog runs on a thread of its own
+#    and was shown with that thread's active window as its owner: none. Its owner is now the window LYNX names in
+#    `lynxFileDialogOwner` (set only while LYNX launches a chooser, ui/WindowOwner.cpp launchFileDialog; none = as before),
+#    so Windows keeps it above that window and opens it there; and a click on a window that waits for the dialog brings the
+#    dialog (or the box open over it) to the front, where JUCE did nothing. LYNX_FIX681=0 (read by LYNX) names no owner.
+
 # 510. (round 191p, the 0.1.35 idle regression vs 0.1.34; numbers from 510 given by the coordinator) Windows, Linux and
 #    macOS, juce_core/native/juce_Threads_windows.cpp + juce_SharedCode_posix.h: ChildProcess::start counts every program
 #    it starts in `lynxChildProcessStarts` (atomic, relaxed; read by LYNX, ui/Toolbar.cpp). The toolbar's RAM readout
@@ -1523,6 +1530,18 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("file dialog keys only into LYNX" "LYNX patch (round 180a): only into LYNX"
             "                    SendInput ((UINT) std::size (inputs), inputs, sizeof (INPUT));"
             "                    // LYNX patch (round 180a): only into LYNX, never into a program the user moved on to|NL|                    DWORD foregroundProcess = 0;|NL|                    GetWindowThreadProcessId (GetForegroundWindow(), &foregroundProcess);|NL||NL|                    if (foregroundProcess == GetCurrentProcessId())|NL|                        SendInput ((UINT) std::size (inputs), inputs, sizeof (INPUT));|NL|")
+        lynx_juce_fix("file dialogs: the owner's name (fix 681)" "LYNX patch (round 192b, fix 681): the window"
+            "class Win32NativeFileChooser final : private Thread|NL|{"
+            "// LYNX patch (round 192b, fix 681): the window (HWND) the next dialog belongs to; set by LYNX while it launches one|NL|void* lynxFileDialogOwner = nullptr;|NL||NL|class Win32NativeFileChooser final : private Thread|NL|{")
+        lynx_juce_fix("file dialogs: the owner kept, and to the front (fix 681)" "LYNX patch (round 192b, fix 681): read on the message thread"
+            "    Array<URL> results;|NL||NL|private:"
+            "    // LYNX patch (round 192b, fix 681): the dialog, or the box open over it, to the front (nothing before it is up)|NL|    void lynxToFront()|NL|    {|NL|        if (auto hwnd = nativeDialogRef.get())|NL|            SetForegroundWindow (GetLastActivePopup (hwnd));|NL|    }|NL||NL|    Array<URL> results;|NL||NL|private:|NL|    // LYNX patch (round 192b, fix 681): read on the message thread, when the chooser is made|NL|    const HWND lynxOwner = (HWND) lynxFileDialogOwner;|NL|")
+        lynx_juce_fix("file dialogs: shown with their owner (fix 681)" "LYNX patch (round 192b, fix 681): (this thread has"
+            "            return dialog.Show (GetActiveWindow()) == S_OK;"
+            "            // LYNX patch (round 192b, fix 681): (this thread has no active window)|NL|            return dialog.Show (lynxOwner != nullptr && IsWindow (lynxOwner) ? lynxOwner : GetActiveWindow()) == S_OK;")
+        lynx_juce_fix("file dialogs: a click on a waiting window (fix 681)" "LYNX patch (round 192b, fix 681): a click on a window"
+            "    void inputAttemptWhenModal() override {}|NL||NL|private:|NL|    FileChooser& owner;"
+            "    // LYNX patch (round 192b, fix 681): a click on a window that waits for the dialog, and this stand-in coming to the|NL|    // front in the dialog's place: the dialog comes forward|NL|    void inputAttemptWhenModal() override { nativeFileChooser->lynxToFront(); }|NL|    void broughtToFront() override        { nativeFileChooser->lynxToFront(); }|NL||NL|private:|NL|    FileChooser& owner;")
         lynx_juce_fix("quit with a file dialog open: close and wait (fix 491)" "LYNX patch (round 191f, fix 491): close the dialog and every box"
             "    Component* getCustomComponent()    { return customComponent.get(); }"
             "    // LYNX patch (round 191f, fix 491): close the dialog and every box it opened (the visible windows of its thread:|NL|    // WM_CANCELMODE for an open menu, then WM_CLOSE) four times a second while waiting for its thread, at most timeoutMs.|NL|    // false: the thread still runs (the caller then leaves it to end on its own).|NL|    static BOOL CALLBACK lynxCloseThreadWindow (HWND w, LPARAM)|NL|    {|NL|        if (IsWindowVisible (w))|NL|        {|NL|            PostMessage (w, WM_CANCELMODE, 0, 0);|NL|            PostMessage (w, WM_CLOSE, 0, 0);|NL|        }|NL||NL|        return TRUE;|NL|    }|NL||NL|    bool lynxCloseAndWait (int timeoutMs)|NL|    {|NL|        signalThreadShouldExit();|NL|        const auto dialogThread = (DWORD) (pointer_sized_int) getThreadId();|NL|        const auto start = Time::getMillisecondCounter();|NL|        auto lastClose = start - 1000;|NL||NL|        while (isThreadRunning())|NL|        {|NL|            const auto now = Time::getMillisecondCounter();|NL||NL|            if (now - start >= (uint32) timeoutMs)|NL|                return false;|NL||NL|            if (now - lastClose >= 250)|NL|            {|NL|                lastClose = now;|NL||NL|                if (auto hwnd = nativeDialogRef.get())|NL|                    PostMessage (hwnd, WM_CLOSE, 0, 0);|NL||NL|                if (dialogThread != 0)|NL|                    EnumThreadWindows (dialogThread, lynxCloseThreadWindow, 0);|NL|            }|NL||NL|            if (! detail::dispatchNextMessageOnSystemQueue (true))|NL|                Thread::sleep (1);|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|    Component* getCustomComponent()    { return customComponent.get(); }")

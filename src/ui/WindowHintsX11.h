@@ -19,6 +19,9 @@ void withdraw (void* window);
 // WM_TRANSIENT_FOR `parent` (none: 0) and the dialog window type (after KWin's "no decorations" type when the window
 // draws its own title bar)
 void setTransientDialog (void* window, void* parent, bool ownTitleBar);
+// Round 192b: the window of the dialog program (zenity, kdialog) LYNX started gets WM_TRANSIENT_FOR `parent`; false: no such
+// window yet (or a system without /proc, or a dialog that is no X11 window)
+bool tieDialogProgram (void* parent);
 // WM_NORMAL_HINTS as JUCE writes them (position, size) plus the minimum and maximum sizes
 void setSizeHints (void* window, juce::Rectangle<int> bounds, juce::Point<int> minSize, juce::Point<int> maxSize);
 // whether WM_NORMAL_HINTS carry the size limits now (JUCE writes them again without, see ui/WindowHints.cpp)
