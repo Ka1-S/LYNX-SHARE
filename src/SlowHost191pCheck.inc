@@ -501,6 +501,89 @@
             setPluginSandboxMode (before);
         }
 
+        // (round 192a) an export waits for each late block of a plugin in its own process: the file is the one of a plugin that is never
+        // late. That the plugin was late is its own word (its log), not the time the exports took: on a busy machine the first one
+        // alone took as long as the late one. In case D; alone, for a loaded machine: Dexport.
+        void lateExport()
+        {
+           #if JUCE_LINUX || JUCE_WINDOWS // (as in case J)
+            using namespace lynx;
+            const auto before = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perPlugin);
+            struct Export
+            {
+                juce::MemoryBlock bytes;
+                double ms = 0.0, readyMs = 0.0; // (all of it, and until the render began)
+                int lateBlocks = 0;
+            };
+            juce::String error;
+            const auto exported = [&] (int blockMs) {
+                Export x;
+                const auto logFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192alate", ".log");
+                env ("LYNX_TEST_SLOW_EVERY", blockMs > 0 ? "300,6" : "");
+                env ("LYNX_TEST_SLOW_LOG", logFile.getFullPathName());
+                const juce::ScopeGuard cleaned { [&logFile] {
+                    env ("LYNX_TEST_SLOW_EVERY", {});
+                    env ("LYNX_TEST_SLOW_LOG", {});
+                    logFile.deleteFile();
+                } };
+                Device device (512);
+                AudioEngine e (true, -1, false, true);
+                e.getPluginHost().addPluginFile (plugin);
+                e.deviceCallback().audioDeviceAboutToStart (&device);
+                e.setSong (song ({ stateOf (0, 0, blockMs, 0.5) }));
+                const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+                const auto file = juce::File::createTempFile ("lynx192agap.wav");
+                exportopts::Options o;
+                o.sampleRate = 48000.0;
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                auto ok = false;
+                {
+                    auto hold = LiveExportHold::open (e);
+                    ExportJob job (e.getSong(), o, file);
+                    x.readyMs = juce::Time::getMillisecondCounterHiRes() - start;
+                    std::atomic<bool> done { false };
+                    std::thread render ([&] { ok = job.run ([] (double) { return true; }, error); done = true; });
+                    while (! done.load())
+                    {
+                        for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                        juce::Thread::sleep (2);
+                    }
+                    render.join();
+                }
+                x.ms = juce::Time::getMillisecondCounterHiRes() - start;
+                if (ok)
+                    file.loadFileAsData (x.bytes);
+                file.deleteFile();
+                juce::StringArray lines;
+                logFile.readLines (lines);
+                for (const auto& l : lines)
+                    x.lateBlocks += juce::StringArray::fromTokens (l, " ", {})[3] == "blockwait" ? 1 : 0;
+                return x;
+            };
+            const auto quick = exported (0), late = exported (400);
+            const auto *a = static_cast<const char*> (quick.bytes.getData()), *b = static_cast<const char*> (late.bytes.getData());
+            const auto common = juce::jmin (quick.bytes.getSize(), late.bytes.getSize());
+            std::size_t first = 0, different = 0;
+            for (std::size_t i = common; i-- > 0;)
+                if (a[i] != b[i])
+                {
+                    first = i;
+                    ++different;
+                }
+            const auto say = [] (const Export& x) {
+                return juce::String ((juce::int64) x.bytes.getSize()) + " bytes in " + juce::String (x.ms, 0) + " ms (" + juce::String (x.readyMs, 0) + " until it began)";
+            };
+            check ("D an export with a plugin that is late again and again has no gap: the same file", quick.bytes.getSize() > 1000000 && quick.bytes == late.bytes,
+                   say (quick) + " and " + say (late)
+                       + (different > 0 ? ", " + juce::String ((juce::int64) different) + " bytes differ, the first at " + juce::String ((juce::int64) first) : juce::String())
+                       + (error.isNotEmpty() ? ", " + error : juce::String()));
+            check ("D ... and the plugin was late in it, six blocks of 400 ms", late.lateBlocks == 6 && quick.lateBlocks == 0,
+                   juce::String (quick.lateBlocks) + " and " + juce::String (late.lateBlocks) + " late blocks");
+            setPluginSandboxMode (before);
+           #endif
+        }
+
         // ---- D: one block that takes seconds ---------------------------------------------------------------------------
         void slowBlock()
         {
@@ -668,53 +751,7 @@
                 }
                 check ("D six late plugins in one block hold it up once, not once each", worst > 12.0 && worst < 50.0, juce::String (worst, 1) + " ms (16 for all; 96 would be each)");
             }
-           #if JUCE_LINUX || JUCE_WINDOWS // (as in case J)
-            // an export waits for each of them: the file is the one of a plugin that is never late
-            {
-                const auto before = pluginSandboxMode();
-                setPluginSandboxMode (SandboxMode::perPlugin);
-                const auto exported = [&] (int blockMs, juce::String& error, double& ms) {
-                    env ("LYNX_TEST_SLOW_EVERY", blockMs > 0 ? "300,6" : "");
-                    Device device (512);
-                    AudioEngine e (true, -1, false, true);
-                    e.getPluginHost().addPluginFile (plugin);
-                    e.deviceCallback().audioDeviceAboutToStart (&device);
-                    e.setSong (song ({ stateOf (0, 0, blockMs, 0.5) }));
-                    const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
-                    const auto file = juce::File::createTempFile ("lynx192agap.wav");
-                    exportopts::Options o;
-                    o.sampleRate = 48000.0;
-                    const auto start = juce::Time::getMillisecondCounterHiRes();
-                    auto ok = false;
-                    {
-                        auto hold = LiveExportHold::open (e);
-                        ExportJob job (e.getSong(), o, file);
-                        std::atomic<bool> done { false };
-                        std::thread render ([&] { ok = job.run ([] (double) { return true; }, error); done = true; });
-                        while (! done.load())
-                        {
-                            for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
-                            juce::Thread::sleep (2);
-                        }
-                        render.join();
-                    }
-                    ms = juce::Time::getMillisecondCounterHiRes() - start;
-                    juce::MemoryBlock bytes;
-                    file.loadFileAsData (bytes);
-                    file.deleteFile();
-                    if (! ok)
-                        bytes.reset();
-                    return bytes;
-                };
-                juce::String error;
-                auto quickMs = 0.0, lateMs = 0.0;
-                const auto quick = exported (0, error, quickMs), late = exported (400, error, lateMs);
-                check ("D an export with a plugin that is late again and again has no gap: the same file", quick.getSize() > 1000000 && quick == late && lateMs > quickMs + 1500.0,
-                       error + " " + juce::String ((juce::int64) quick.getSize()) + " and " + juce::String ((juce::int64) late.getSize()) + " bytes, " + juce::String (quickMs, 0) + " and "
-                           + juce::String (lateMs, 0) + " ms");
-                setPluginSandboxMode (before);
-            }
-           #endif
+            lateExport();
             env ("LYNX_TEST_SLOW_EVERY", "3"); // (slow again and again)
             if (auto p = open (700))
             {
@@ -3031,6 +3068,8 @@
                 slowState();
             if (wanted ("D"))
                 slowBlock();
+            if (cases.contains ("Dexport")) // (part of D)
+                lateExport();
             if (wanted ("C"))
                 slowLoad();
             if (wanted ("G"))
