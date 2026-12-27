@@ -485,12 +485,54 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
     static const char* const known[] = { "sample", "lokey", "hikey", "key", "lovel", "hivel", "pitch_keycenter", "pitch_keytrack", "transpose", "tune",
                                          "pitch", "volume", "gain", "amplitude", "pan", "offset", "end", "loop_mode", "loopmode", "loop_start", "loop_end",
                                          "loopstart", "loopend", "ampeg_delay", "ampeg_attack", "ampeg_hold", "ampeg_decay", "ampeg_sustain", "ampeg_release",
-                                         "amp_veltrack", "fil_type", "filtype", "cutoff", "resonance", "fileg_delay", "fileg_attack", "fileg_hold", "fileg_decay",
+                                         "amp_veltrack", "fil_veltrack", "fil_type", "filtype", "cutoff", "resonance", "fileg_delay", "fileg_attack", "fileg_hold", "fileg_decay",
                                          "fileg_sustain", "fileg_release", "fileg_depth", "pitcheg_delay", "pitcheg_attack", "pitcheg_hold", "pitcheg_decay",
                                          "pitcheg_sustain", "pitcheg_release", "pitcheg_depth", "amplfo_delay", "amplfo_freq", "amplfo_depth", "fillfo_delay",
                                          "fillfo_freq", "fillfo_depth", "pitchlfo_delay", "pitchlfo_freq", "pitchlfo_depth", "group", "off_by", "off_mode",
                                          "seq_length", "seq_position", "lorand", "hirand", "trigger", "sw_lokey", "sw_hikey", "sw_last", "sw_default", "delay" };
     std::map<std::string, bool> counted;
+
+    // Key switches (issue #586), read from every region, also one whose sample is missing or generated (a "mute" switches
+    // too). A region with sw_last belongs to the range its own sw_lokey / sw_hikey name (one of the two missing: the
+    // keyboard's end). One that names none takes the file's first range when its sw_last lies in it, else the whole keyboard.
+    const auto noteOf = [] (const ParsedRegion& pr, const char* opcode, int fallback) {
+        const auto n = noteNumber (pr.get (opcode));
+        return n < 0 ? fallback : n + toInt (pr.get ("__note_offset", "0"), 0) + 12 * toInt (pr.get ("__octave_offset", "0"), 0);
+    };
+    const auto ownRange = [&noteOf] (const ParsedRegion& pr) -> std::optional<std::pair<int, int>> {
+        const auto lo = noteOf (pr, "sw_lokey", -1), hi = noteOf (pr, "sw_hikey", -1);
+        if (lo < 0 && hi < 0)
+            return std::nullopt;
+        const auto from = std::max (lo, 0);
+        return std::make_pair (from, hi < 0 ? 127 : std::max (from, hi));
+    };
+    std::optional<std::pair<int, int>> firstRange;
+    int firstDefault = -1;
+    for (const auto& pr : parsed.regions)
+    {
+        if (! firstRange)
+            firstRange = ownRange (pr);
+        if (firstDefault < 0)
+            firstDefault = noteOf (pr, "sw_default", -1);
+        if (const auto k = noteOf (pr, "sw_last", -1); k >= 0 && k <= 127)
+            font->switchKeys[(std::size_t) k] = true;
+    }
+    const auto switchRangeOf = [&] (const ParsedRegion& pr, int last) {
+        auto range = ownRange (pr);
+        if (! range)
+            range = firstRange && last >= firstRange->first && last <= firstRange->second ? *firstRange : std::make_pair (0, 127);
+        auto& all = font->switchRanges;
+        auto at = std::find_if (all.begin(), all.end(), [&range] (const auto& r) { return r.lo == range->first && r.hi == range->second; });
+        if (at == all.end())
+        {
+            if ((int) all.size() >= sf::Font::maxSwitchRanges)
+                return 0;
+            at = all.insert (all.end(), { range->first, range->second, -1 });
+        }
+        if (at->initial < 0)
+            at->initial = noteOf (pr, "sw_default", -1);
+        return (int) (at - all.begin());
+    };
 
     for (const auto& pr : parsed.regions)
     {
@@ -499,21 +541,11 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
                 && ! counted[k])
                 counted[k] = true, ++rep.unknownOpcodes;
 
-        const auto noteOffset = toInt (pr.get ("__note_offset", "0"), 0) + 12 * toInt (pr.get ("__octave_offset", "0"), 0);
-        auto note = [&] (const char* opcode, int fallback) {
-            const auto v = pr.get (opcode);
-            if (v.empty())
-                return fallback;
-            const auto n = noteNumber (v);
-            return n < 0 ? fallback : n + noteOffset;
-        };
+        auto note = [&] (const char* opcode, int fallback) { return noteOf (pr, opcode, fallback); };
         auto num = [&] (const char* opcode, float fallback) { return toFloat (pr.get (opcode), fallback); };
 
-        // key switches: the range and default are the instrument's
-        if (const auto lo = note ("sw_lokey", -1); lo >= 0 && font->switchLo < 0)
-            font->switchLo = lo, font->switchHi = std::max (lo, note ("sw_hikey", lo));
-        if (const auto d = note ("sw_default", -1); d >= 0 && font->switchDefault < 0)
-            font->switchDefault = d;
+        const auto switchLast = note ("sw_last", -1);
+        const auto switchRange = switchLast >= 0 ? switchRangeOf (pr, switchLast) : 0;
 
         auto samplePath = pr.get ("sample");
         if (samplePath.empty() || samplePath[0] == '*') // (generated waves: not played)
@@ -586,7 +618,9 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
         {
             r.filterFc = std::clamp (absCents (num ("cutoff", 20000)), 1500, 13500);
             r.filterQ = (int) std::lround (std::clamp (num ("resonance", 0), 0.0f, 40.0f) * 10.0f);
+            r.filVelTrack = std::clamp (num ("fil_veltrack", 0), -9600.0f, 9600.0f);
         }
+        r.hasFilVelTrack = ! pr.get ("fil_veltrack").empty();
         // one modulation envelope: the filter's, else the pitch's
         const auto envOf = [&] (const std::string& p) {
             sf::Envelope e;
@@ -619,7 +653,7 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
         r.seqPosition = std::clamp (wholeOf (num ("seq_position", 1)), 1, r.seqLength);
         r.loRand = num ("lorand", 0), r.hiRand = num ("hirand", 1);
         r.releaseTrigger = lower (pr.get ("trigger", "attack")) == "release";
-        r.switchLast = note ("sw_last", -1);
+        r.switchLast = switchLast, r.switchRange = switchRange;
 
         // one region per channel of the sample (a stereo file: left and right, panned like an SF2 stereo pair, 3 dB
         // down so the pair plays at the file's level)
@@ -651,6 +685,9 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             *error = rep.samplesMissing > 0 ? "its samples were not found" : "no playable region";
         return nullptr;
     }
+    for (auto& range : font->switchRanges) // (a range whose regions name no sw_default takes the file's)
+        if (range.initial < 0)
+            range.initial = firstDefault;
     font->presets.push_back (std::move (preset));
     return font;
 }

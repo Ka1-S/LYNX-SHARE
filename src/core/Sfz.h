@@ -10,7 +10,7 @@
 //   pitch_keycenter, pitch_keytrack, transpose, tune / pitch, volume / gain, amplitude, pan, offset, end,
 //   loop_mode / loopmode (no_loop, one_shot, loop_continuous, loop_sustain), loop_start / loop_end (and the v1
 //   loopstart / loopend; the sample's own smpl loop otherwise), ampeg_delay / attack / hold / decay / sustain /
-//   release, amp_veltrack, fil_type (low-pass) / cutoff / resonance, fileg_* and pitcheg_* (one modulation envelope),
+//   release, amp_veltrack, fil_type (low-pass) / cutoff / resonance / fil_veltrack, fileg_* and pitcheg_* (one modulation envelope),
 //   amplfo_*, fillfo_*, pitchlfo_* (delay, freq, depth), group / off_by / off_mode, seq_length / seq_position,
 //   lorand / hirand, trigger (attack, release), sw_lokey / sw_hikey / sw_last / sw_default, delay.
 // Unknown opcodes and headers are skipped (counted in the report).

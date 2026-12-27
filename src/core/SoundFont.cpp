@@ -1362,7 +1362,10 @@ public:
             for (auto& v : voices)
                 v.active = false;
             lastFont = font;
-            lastSwitch = font != nullptr ? font->switchDefault : -1; // (an SFZ's sw_default)
+            lastSwitch.fill (-1);
+            if (font != nullptr) // (an SFZ's sw_default, per key switch range)
+                for (std::size_t i = 0; i < std::min (lastSwitch.size(), font->switchRanges.size()); ++i)
+                    lastSwitch[i] = font->switchRanges[i].initial;
             seqCounters.fill (0);
         }
         if (settings.update())
@@ -1581,8 +1584,10 @@ private:
         const auto mode = (int) param (pProgramMode);
         const auto drums = mode == 2 || (mode == 0 && preset.bank == 128);
         noteVelocity[(std::size_t) std::clamp (key, 0, 127)] = (std::uint8_t) vel;
-        if (font.switchLo >= 0 && transposed >= font.switchLo && transposed <= font.switchHi)
-            lastSwitch = transposed; // an SFZ key switch (sw_last)
+        if (font.switchKeys[(std::size_t) transposed]) // an SFZ key switch: some region's sw_last (issue #586)
+            for (std::size_t i = 0; i < std::min (lastSwitch.size(), font.switchRanges.size()); ++i)
+                if (transposed >= font.switchRanges[i].lo && transposed <= font.switchRanges[i].hi)
+                    lastSwitch[i] = transposed;
         const auto random = nextRandom(); // one per note: SFZ's lorand / hirand
 
         // exclusive classes of this note's regions stop the voices of the same preset with that class
@@ -1645,7 +1650,7 @@ private:
     {
         if (r.releaseTrigger != atRelease)
             return false;
-        if (r.switchLast >= 0 && r.switchLast != lastSwitch)
+        if (r.switchLast >= 0 && r.switchLast != lastSwitch[(std::size_t) r.switchRange])
             return false;
         const auto x = (float) (random >> 8) * (1.0f / 16777216.0f);
         if (x < r.loRand || (x >= r.hiRand && r.hiRand < 1.0f))
@@ -1717,6 +1722,15 @@ private:
         if ((v.region->overriddenDefaults & (1u << k)) == 0)
             return true;
         return k == 0 && (v.region->sfz || (int) param (pVelocityCurve) != 0);
+    }
+
+    // How far the velocity moves a voice's cut-off, in cents: an SFZ region's own fil_veltrack (all of it at full velocity),
+    // else SF2's default modulator (−2400 cents at velocity 0) while the player's switch is on
+    float velocityCutoffCents (const Voice& v, float v01) const noexcept
+    {
+        if (v.region->hasFilVelTrack)
+            return v.region->filVelTrack * v01;
+        return param (pVelocityToCutoff) >= 0.5f && builtinDefault (v, 1) ? -2400.0f * (1.0f - v01) : 0.0f;
     }
 
     void modSums (const Voice& v, GenSums& g) const noexcept
@@ -1830,12 +1844,11 @@ private:
         if (param (pCutoff) > 0.0f)
             v.filterBaseCents = (float) knobCutoffCents (param (pCutoff));
         v.cutoffBase = v.filterBaseCents;
-        if (param (pVelocityToCutoff) >= 0.5f && builtinDefault (v, 1))
-            v.filterBaseCents -= 2400.0f * (1.0f - (float) vel / 127.0f);
+        v.filterBaseCents += velocityCutoffCents (v, (float) vel / 127.0f);
         const auto qDb = param (pResonance) > 0.0f ? param (pResonance) * 24.0f : (float) r.filterQ / 10.0f;
         v.filterQ = std::pow (10.0f, qDb / 20.0f) * 0.7071f;
         v.qDb = qDb;
-        v.filter.on = v.filterBaseCents < 13450.0f || qDb > 0.0f || r.modEnvToFilterFc != 0 || r.modLfoToFilterFc != 0 || param (pCutoffMod) > 0.0f;
+        v.filter.on = v.filterBaseCents < 13450.0f || r.filVelTrack != 0.0f || qDb > 0.0f || r.modEnvToFilterFc != 0 || r.modLfoToFilterFc != 0 || param (pCutoffMod) > 0.0f;
         v.qGain = qGain.load (std::memory_order_relaxed); // (round 190zv: the resonance's level compensation, revision 24)
         if (v.qGain && v.filter.on)
         {
@@ -1863,7 +1876,7 @@ private:
                     const auto velGain = sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
                                                      : flVelocityLaw() ? flVelocityGainOf (value) : velocityGain01 (v01);
                     v.gainBase = v.levelBase * velGain;
-                    v.filterBaseCents = v.cutoffBase - (param (pVelocityToCutoff) >= 0.5f && builtinDefault (v, 1) ? 2400.0f * (1.0f - v01) : 0.0f);
+                    v.filterBaseCents = v.cutoffBase + velocityCutoffCents (v, v01);
                     if (v.modulated) // (round 190yb: the modulators' velocity source moves with it)
                     {
                         v.velocity = std::clamp ((int) std::lround (v01 * 127.0f), 1, 127);
@@ -2151,7 +2164,7 @@ private:
     std::array<Voice, maxVoices> voices {};
     std::uint64_t clock = 0;
     // SFZ state: the last key switch, round-robin counters (per region), the velocity each key was played with
-    int lastSwitch = -1;
+    std::array<int, Font::maxSwitchRanges> lastSwitch {}; // (set with the font)
     std::array<std::uint32_t, 4096> seqCounters {};
     std::array<std::uint8_t, 128> noteVelocity {};
     std::uint32_t rng = 0x9E3779B9u;
