@@ -32,7 +32,7 @@ jobs:
         run: gh api 'repos/${{ github.repository }}/releases?per_page=30' > "$RUNNER_TEMP/releases.json"
       - name: The whole way
         timeout-minutes: 50
-        run: bash mac2/nextstart.sh "$RUNNER_TEMP/built/LYNX.app"
+        run: bash mac2/box.sh "$RUNNER_TEMP/built/LYNX.app"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
