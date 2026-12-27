@@ -120,10 +120,12 @@ for (who, wm, sc, step), (w, h, _) in got.items():
 import pathlib
 def reds(folder): # LYNX's own window check there: its red lines, without the numbers
     f = pathlib.Path(sys.argv[1]).parent / folder / "round190xm.txt"
-    return [l.split(" (")[0].strip() if "#581" not in l else l.strip() for l in f.read_text(errors="replace").splitlines() if l.startswith("FAIL")] if f.exists() else None
+    lines = f.read_text(errors="replace").splitlines() if f.exists() else []
+    if not any(l.startswith("round190xm=") for l in lines): return None # (it died on the way)
+    return [l.split(" (")[0].strip() if "#581" not in l else l.strip() for l in lines if l.startswith("FAIL")]
 for wm, sc in sorted({k[1:3] for k in got if k[0] == "head" and k[2] == "2" and k[1] != "none"}):
     new, old = reds(f"head-{wm}-{sc}"), reds(f"base-{wm}-{sc}")
-    if new is None: bad = 1; print("FAIL no report of LYNX's own window check,", wm); continue
+    if new is None: bad = 1; print("FAIL no whole report of LYNX's own window check,", wm); continue
     for l in new:
         if "#581" in l or l not in (old or []): bad = 1; print("FAIL", wm, "200 %, new:", l)
     print(f"LYNX's own window check, {wm} 200 %: {len(new)} red (the base {len(old) if old is not None else '-'})")
