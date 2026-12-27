@@ -967,6 +967,8 @@ bool WavTakeWriter::open (const std::string& path, double sampleRate, int channe
     durableFrames = std::max (syncFrames, (std::int64_t) (durableSeconds * rate));
     sinceDurable = (std::int64_t) (std::clamp (durablePhase, 0.0, 1.0) * (double) (durableFrames - 1));
     systemError = {};
+    name = path;
+    broken = false;
     writeblock::clearLastError(); // (round 191s: the code read below is this open's)
     file = openFile (path, "wb");
     if (file == nullptr)
@@ -1065,6 +1067,7 @@ bool WavTakeWriter::write (const float* const* data, int n)
         if (! systemError.failed())
             systemError = { errno, false }; // (round 191s; fwrite sets errno)
         problem = "the disk is full or the file could not be written";
+        broken = true;
         return false;
     }
     written += n;
@@ -1074,15 +1077,21 @@ bool WavTakeWriter::write (const float* const* data, int n)
     {
         sinceDurable = sinceSync = 0;
         if (! writeHeader())
+        {
+            broken = true;
             return false;
+        }
         syncToDisk (file);
     }
     else if (sinceSync >= syncFrames) // (a crash of LYNX: the system has it)
     {
         sinceSync = 0;
         if (! writeHeader())
+        {
+            broken = true;
             return false;
-        std::fflush (file);
+        }
+        broken = std::fflush (file) != 0 || broken;
     }
     return true;
 }
@@ -1092,9 +1101,12 @@ bool WavTakeWriter::close()
     if (file == nullptr)
         return true;
     auto ok = writeHeader();
+    ok = std::fflush (file) == 0 && ok;
     syncToDisk (file);
     ok = std::fclose (file) == 0 && ok;
     file = nullptr;
+    if (broken || ! ok) // (round 192e: the header counted samples that never reached the full disk; its bytes are there already, no room needed)
+        repairWav (name, &written);
     return ok;
 }
 
