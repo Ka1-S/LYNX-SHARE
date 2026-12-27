@@ -1,0 +1,11 @@
+{
+ "checks": [
+  "tests/round/deadclips193d.sh",
+  "tests/round/tweaksrecord193d.sh",
+  "selftest"
+ ],
+ "suite": "all",
+ "base": "a12d22916152725c48f8fbb65da50ae27d745d56",
+ "targets": "",
+ "minutes": 90
+}
