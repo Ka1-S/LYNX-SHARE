@@ -2173,6 +2173,12 @@ private:
     // clips selected in their own view (outlined as picked patterns are; Ctrl / Shift pick several); another view clears them
     pickersel::Selection pickedOther;
     ClipKind pickedOtherKind = ClipKind::audio;
+    // (round 193d) the picks' stable ids and the project they are of: they follow their takes when the numbers move
+    std::vector<std::uint64_t> pickedOtherIds;
+    std::uint64_t pickedOtherProject = 0;
+    bool pickedOtherUnused = false; // by Select unused: outlined even when it is only one
+    void followPickedOther();
+    void rememberPickedOther();
 public:
     const std::vector<int>& pickedOtherForCheck() const noexcept { return pickedOther.items; }
 private:

@@ -21267,10 +21267,33 @@ void PatternPicker::changeListenerCallback (juce::ChangeBroadcaster*)
     if (playlist.brush.kind != seenBrush)
     {
         seenBrush = playlist.brush.kind;
-        view = seenBrush == ClipKind::audio ? 1 : seenBrush == ClipKind::automation ? 2 : 0;
+        const auto kindView = seenBrush == ClipKind::audio ? 1 : seenBrush == ClipKind::automation ? 2 : 0;
+        if (kindView != view)
+            pickedOther.clear(); // (round 193d: as setView)
+        view = kindView;
         scroll = 0;
     }
+    followPickedOther();
     repaint();
+}
+
+// The picked takes / automations keep being the ones that were picked when the song changed (an undo, a delete, a move in the
+// rack); another project has none of them
+void PatternPicker::followPickedOther()
+{
+    if (pickedOther.items.empty())
+        return;
+    if (engine.getOpenCount() != pickedOtherProject)
+        pickedOther.clear();
+    else
+        pickedOther.items = pickersel::withIds (pickedOtherIds, takecleanup::sourceIds (engine.getSong(), pickedOtherKind == ClipKind::automation));
+    rememberPickedOther();
+}
+
+void PatternPicker::rememberPickedOther()
+{
+    pickedOtherIds = pickersel::idsOf (pickedOther, takecleanup::sourceIds (engine.getSong(), pickedOtherKind == ClipKind::automation));
+    pickedOtherProject = engine.getOpenCount();
 }
 
 void PatternPicker::setView (int newView)
@@ -21500,7 +21523,7 @@ void PatternPicker::paint (juce::Graphics& g)
 
             if ((row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
                 || (row.kind != ClipKind::pattern && row.kind == pickedOtherKind // (round 190zp-c: Select unused › Audio / Automations)
-                    && pickedOther.contains (row.index)))
+                    && (pickedOther.items.size() > 1 || pickedOtherUnused) && pickedOther.contains (row.index)))
             {
                 g.setColour (colour::accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.2f);
@@ -21641,6 +21664,7 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
     }
     else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
     {
+        followPickedOther();
         if (pickedOtherKind != row.kind)
         {
             pickedOther.clear();
@@ -21649,7 +21673,11 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
         const auto order = pickerOrder (row.kind);
         pickersel::clampTo (pickedOther, order);
         if (flmods::popup (e.mods))
+        {
+            pickedOtherUnused = pickedOtherUnused && pickedOther.contains (row.index);
             pickersel::rightDown (pickedOther, row.index, flmods::ctrl (e.mods));
+            rememberPickedOther();
+        }
         else
         {
             deselectOnUp = pickersel::leftDownDeselects (pickedOther, row.index, flmods::ctrl (e.mods));
@@ -21722,6 +21750,8 @@ juce::PopupMenu PatternPicker::pickerMenu()
         safe->setView (1);
         safe->pickedOtherKind = ClipKind::audio;
         safe->pickedOther.items = unusedAudio;
+        safe->pickedOtherUnused = true;
+        safe->rememberPickedOther();
         safe->repaint();
     });
     select.addItem (tr ("Automations ({0})", { juce::String ((int) unusedAuto.size()) }), ! unusedAuto.empty(), false, [safe, unusedAuto] {
@@ -21730,6 +21760,8 @@ juce::PopupMenu PatternPicker::pickerMenu()
         safe->setView (2);
         safe->pickedOtherKind = ClipKind::automation;
         safe->pickedOther.items = unusedAuto;
+        safe->pickedOtherUnused = true;
+        safe->rememberPickedOther();
         safe->repaint();
     });
     menu.addSubMenu (tr ("Select unused"), select);
@@ -21811,6 +21843,7 @@ void PatternPicker::mouseDrag (const juce::MouseEvent& e)
     }
     else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
     {
+        followPickedOther();
         if (pickedOtherKind != row.kind)
         {
             pickedOther.clear();
@@ -21822,7 +21855,9 @@ void PatternPicker::mouseDrag (const juce::MouseEvent& e)
         {
             pickedOther.clear();
             pickedOther.add (row.index);
+            pickedOtherUnused = false;
         }
+        rememberPickedOther();
         entries = pickerdrop::draggedEntries (pickedOther.items, row.index);
     }
     dragging = true;
@@ -21902,6 +21937,7 @@ void PatternPicker::mouseUp (const juce::MouseEvent& e)
     }
     else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
     {
+        followPickedOther();
         if (pickedOtherKind != row.kind)
         {
             pickedOther.clear();
@@ -21910,6 +21946,8 @@ void PatternPicker::mouseUp (const juce::MouseEvent& e)
         const auto order = pickerOrder (row.kind);
         pickersel::clampTo (pickedOther, order);
         pickersel::leftUpOrdered (pickedOther, order, row.index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+        pickedOtherUnused = false;
+        rememberPickedOther();
     }
     deselectOnUp = false;
     repaint();

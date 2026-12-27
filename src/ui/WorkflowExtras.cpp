@@ -31,6 +31,7 @@
 #include "core/LoopAnalysis.h" // round 190kx
 #include "core/PlaylistViewOptions.h"
 #include "core/PlaylistTrackOps.h"
+#include "core/PickerSelection.h"
 #include "core/TakeCleanup.h"
 #include "core/TransportEdit.h"
 #include "core/MuteKeys.h"
@@ -1395,13 +1396,17 @@ void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::fun
     const auto addDeleteSelected = [&] {
         if (targets.size() <= 1)
             return;
-        menu.addItem (tr ("Delete") + " (" + juce::String ((int) targets.size()) + ")", [&engine, kind, targets, edited] {
-            engine.editSong ([kind, targets] (Song& s) {
-                if (kind == ClipKind::audio)
-                    takecleanup::deleteAudioClips (s, targets);
-                else
-                    takecleanup::deleteAutomations (s, targets);
-            });
+        // (round 193d: by their ids: the song may have changed while the menu was open, e.g. a guest's edit)
+        const auto ids = pickersel::idsOf ({ targets }, takecleanup::sourceIds (engine.getSong(), kind == ClipKind::automation));
+        menu.addItem (tr ("Delete") + " (" + juce::String ((int) targets.size()) + ")", [&engine, kind, ids, project = engine.getOpenCount(), edited] {
+            const auto now = pickersel::withIds (ids, takecleanup::sourceIds (engine.getSong(), kind == ClipKind::automation));
+            if (engine.getOpenCount() == project && ! now.empty())
+                engine.editSong ([kind, now] (Song& s) {
+                    if (kind == ClipKind::audio)
+                        takecleanup::deleteAudioClips (s, now);
+                    else
+                        takecleanup::deleteAutomations (s, now);
+                });
             if (edited)
                 edited();
         });

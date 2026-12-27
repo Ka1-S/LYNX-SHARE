@@ -37,6 +37,20 @@ inline int deleteAudioClips (Song& song, std::vector<int> channels)
     return removed;
 }
 
+// The stable ids (uids::normalize) of the audio clip channels / of the automations by their number; 0 for another channel
+// (round 193d: what is picked is followed and deleted by these, core/PickerSelection.h idsOf / withIds)
+inline std::vector<std::uint64_t> sourceIds (const Song& song, bool automations)
+{
+    std::vector<std::uint64_t> ids;
+    if (automations)
+        for (const auto& a : song.automations)
+            ids.push_back (a.uid);
+    else
+        for (const auto& c : song.channels)
+            ids.push_back (c.instrument == InstrumentKind::audioClip ? c.uid : 0);
+    return ids;
+}
+
 // An automation (a recorded envelope) with its clips and its lane.
 inline bool deleteAutomation (Song& song, int index)
 {

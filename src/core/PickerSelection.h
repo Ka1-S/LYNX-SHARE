@@ -13,6 +13,7 @@
 //   picked, else "Empty patterns were ignored.".
 
 #include <algorithm>
+#include <cstdint>
 #include <vector>
 
 namespace lynx::pickersel
@@ -100,6 +101,26 @@ inline void clampTo (Selection& s, const std::vector<int>& order)
     s.items.erase (std::remove_if (s.items.begin(), s.items.end(),
                                    [&order] (int i) { return std::find (order.begin(), order.end(), i) == order.end(); }),
                    s.items.end());
+}
+
+// Picks that stay with what was picked (round 193d, on PR #583): a channel or automation added, deleted, moved or brought back
+// by an undo shifts the numbers, and "Delete (3)" must not take the neighbours. `now`: the stable id of every channel /
+// automation by its number (0: not one of this list).
+inline std::vector<std::uint64_t> idsOf (const Selection& s, const std::vector<std::uint64_t>& now)
+{
+    std::vector<std::uint64_t> ids;
+    for (const auto i : s.items)
+        ids.push_back (i >= 0 && i < (int) now.size() ? now[(std::size_t) i] : 0);
+    return ids;
+}
+// The numbers these ids have now, in the same order; an id that is gone drops out.
+inline std::vector<int> withIds (const std::vector<std::uint64_t>& ids, const std::vector<std::uint64_t>& now)
+{
+    std::vector<int> out;
+    for (const auto id : ids)
+        if (const auto at = std::find (now.begin(), now.end(), id); id != 0 && at != now.end())
+            out.push_back ((int) (at - now.begin()));
+    return out;
 }
 
 // Drops entries that no longer exist (patterns deleted since).
