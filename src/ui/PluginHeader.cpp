@@ -283,6 +283,8 @@ void clickLed (AudioEngine& engine, int track, int slot, const juce::ModifierKey
                 fx.enabled = ! fx.enabled;
             }
         });
+    if (! mods.isShiftDown() && ! mods.isCtrlDown() && ! mods.isCommandDown() && ! mods.isAltDown()) // (round 193d: "Last tweaked" knows the switch; a lock or solo is none)
+        ui::reportTweak (AutomationTarget { AutomationTargetKind::effectEnabled, track, slot, 0 });
 }
 
 juce::String ledHint()

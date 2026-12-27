@@ -462,6 +462,8 @@ public:
             for (const auto& [p, v] : changes)
                 if (p >= 0 && p < maxEffectParams) params[(std::size_t) p] = juce::jlimit (0.0f, 1.0f, sideHighParam (p) ? 1.0f - v : v);
         }, undoable);
+        if (undoable && changes.size() == 1 && changes.front().first >= 0 && changes.front().first < maxEffectParams) // (round 193d)
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::effectParam, track, slot, changes.front().first });
     }
 
     void addBand (juce::Point<float> at)

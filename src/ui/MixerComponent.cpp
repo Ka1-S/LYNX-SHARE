@@ -8974,6 +8974,7 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
                 others.erase (std::remove (others.begin(), others.end(), t), others.end());
                 mixerops::setSlotEnabledOn (song, others, row, clicked.enabled); // (the same mixer slot, FL's place)
             });
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::effectEnabled, track, i, 0 }); // (round 193d)
         }
         else
             dragSlot = i; // dragging the name moves the effect to another slot (a click shows its window)

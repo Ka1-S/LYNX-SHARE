@@ -264,6 +264,7 @@ protected:
             auto& fx = song.mixer[(std::size_t) tk].effects[(std::size_t) sl];
             fx.enabled = ! fx.enabled;
         });
+        ui::reportTweak (AutomationTarget { AutomationTargetKind::effectEnabled, track, slot, 0 }); // (round 193d)
     }
 
     // --- parameters ----------------------------------------------------------------------------------
@@ -300,12 +301,15 @@ protected:
     {
         if (current() == nullptr) return;
         if (undoable) bar.willEdit();
+        const auto moved = undoable && changes.size() == 1 ? changes.front().first : -1; // (round 193d: one control, as a switch; no preset)
         linkChanges (changes);
         engine.editSong ([tk = track, sl = slot, changes] (Song& song) {
             auto& params = song.mixer[(std::size_t) tk].effects[(std::size_t) sl].params;
             for (const auto& [p, x] : changes)
                 if (p >= 0 && p < maxEffectParams) params[(std::size_t) p] = juce::jlimit (0.0f, 1.0f, x);
         }, undoable);
+        if (moved >= 0 && moved < maxEffectParams)
+            ui::reportTweak (AutomationTarget { AutomationTargetKind::effectParam, track, slot, moved });
     }
     juce::String text (int p) const { return text (p, v (p)); }
     juce::String text (int p, float x) const
