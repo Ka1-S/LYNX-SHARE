@@ -97,6 +97,46 @@ inline std::shared_ptr<const Step> recent (const std::shared_ptr<const Step>& la
     return chain;
 }
 
+// Round 192e (#493): `b` reads the same file at the same time as `a` (the same start − offset), and nothing but where each
+// starts and ends differs: its length, its fades and crossfades there, its uid. A piece of `a` that Split at silence left
+// (core/StripSilence.h), or `a` again after an Undo of that. A voice of one plays exactly what the other would there.
+inline bool sameBetweenEdges (const Clip& a, const Clip& b) noexcept
+{
+    if (a.kind != ClipKind::audio || b.kind != ClipKind::audio || a.reversed || b.start - b.offset != a.start - a.offset)
+        return false;
+    auto same = b;
+    same.start = a.start;
+    same.offset = a.offset;
+    same.length = a.length;
+    same.fadeIn = a.fadeIn;
+    same.fadeOut = a.fadeOut;
+    same.fadeInTension = a.fadeInTension;
+    same.fadeOutTension = a.fadeOutTension;
+    same.crossfadeIn = a.crossfadeIn;
+    same.crossfadeOut = a.crossfadeOut;
+    same.uid = a.uid;
+    return same == a;
+}
+
+// The clip of `playlist` that holds tick `at` and plays on what Playlist clip `index` plays there (sameBetweenEdges), with no
+// fade or crossfade where it starts; else −1. A voice that sounds `index`, cut short behind the song position, goes on as
+// that clip's: the same samples at the same time, not a second voice of the same place started while the first one's end
+// still sounds (1.16 times one voice after Split at silence in a project without clip ids). Fades that Split at silence
+// would add at the cut (none by default) leave it to end and start again, as before.
+inline int alignedContinuation (const std::vector<Clip>& playlist, std::size_t index, double at) noexcept
+{
+    if (index >= playlist.size())
+        return -1;
+    for (std::size_t j = 0; j < playlist.size(); ++j)
+    {
+        const auto& b = playlist[j];
+        if (j != index && (double) b.start <= at && at < (double) b.end() && b.fadeIn <= 0 && b.crossfadeIn <= 0
+            && sameBetweenEdges (playlist[index], b))
+            return (int) j;
+    }
+    return -1;
+}
+
 // channelNow (round 190zq, item 2): the number each channel of `before` has in `now` (−1 = gone), when channels were put in,
 // removed or moved between the two (RackState::channelFrom, by identity); null = the same numbers. Before, a channel put in
 // before others renumbered every later audio clip's channel, none matched, and every clip in progress started again.
@@ -314,6 +354,33 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                     m.moved = true;
                 }
             }
+    // Round 192e (192d's reading): a clip gone into a clip of `now` that plays all of it on, the same file at the same time
+    // (an Undo of Split at silence brings the whole clip back while the voice plays its later piece): the voice goes on as
+    // that clip's instead of ending under a new one started at the same place. (A few gone clips only: a cost per clip of now.)
+    {
+        int asked = 0;
+        for (std::size_t o = 0; o < before.size() && asked <= 16; ++o)
+        {
+            const auto& a = before[o];
+            if (m.to[o] != gone || a.kind != ClipKind::audio || ++asked > 16)
+                continue;
+            for (std::size_t n = 0; n < now.size(); ++n)
+                if (const auto& b = now[n]; b.start <= a.start && a.end() <= b.end() && (a.start > b.start || b.fadeIn <= 0) && sameBetweenEdges (a, b))
+                {
+                    // (not when the clip there kept its own voice, the same clip as before: one of the same clip twice on
+                    // one spot was deleted, the other one sounds on alone)
+                    auto kept = false;
+                    for (std::size_t k = 0; k < before.size() && ! kept; ++k)
+                        kept = m.to[k] == (std::int32_t) n && before[k].start == b.start && before[k].length == b.length;
+                    if (! kept)
+                    {
+                        m.to[o] = (std::int32_t) n;
+                        m.moved = true;
+                    }
+                    break;
+                }
+        }
+    }
     if (someLost)
         for (std::size_t o = 0; o < before.size(); ++o)
             if (m.to[o] == gone && uniqueAt (before[o]) >= 0)
