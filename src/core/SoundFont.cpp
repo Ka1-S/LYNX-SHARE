@@ -1368,10 +1368,7 @@ public:
             for (auto& v : voices)
                 v.active = false;
             lastFont = font;
-            lastSwitch.fill (-1);
-            if (font != nullptr) // (an SFZ's sw_default, per key switch range)
-                for (std::size_t i = 0; i < std::min (lastSwitch.size(), font->switchRanges.size()); ++i)
-                    lastSwitch[i] = font->switchRanges[i].initial;
+            lastSwitch = font != nullptr ? font->switchDefault : -1; // (an SFZ's sw_default)
             seqCounters.fill (0);
         }
         if (settings.update())
@@ -1590,9 +1587,8 @@ private:
         const auto mode = (int) param (pProgramMode);
         const auto drums = mode == 2 || (mode == 0 && preset.bank == 128);
         noteVelocity[(std::size_t) std::clamp (key, 0, 127)] = (std::uint8_t) vel;
-        for (std::size_t i = 0; i < std::min (lastSwitch.size(), font.switchRanges.size()); ++i)
-            if (font.switchRanges[i].keys[(std::size_t) transposed]) // an SFZ key switch of this range (issue #586)
-                lastSwitch[i] = transposed;
+        if (font.switchKeys[(std::size_t) transposed]) // an SFZ key switch: some region's sw_last (issue #586)
+            lastSwitch = transposed;
         const auto random = nextRandom(); // one per note: SFZ's lorand / hirand
 
         // exclusive classes of this note's regions stop the voices of the same preset with that class
@@ -1655,7 +1651,7 @@ private:
     {
         if (r.releaseTrigger != atRelease)
             return false;
-        if (r.switchLast >= 0 && r.switchLast != lastSwitch[(std::size_t) r.switchRange])
+        if (r.switchLast >= 0 && r.switchLast != lastSwitch)
             return false;
         const auto x = (float) (random >> 8) * (1.0f / 16777216.0f);
         if (x < r.loRand || (x >= r.hiRand && r.hiRand < 1.0f))
@@ -2169,7 +2165,7 @@ private:
     std::array<Voice, maxVoices> voices {};
     std::uint64_t clock = 0;
     // SFZ state: the last key switch, round-robin counters (per region), the velocity each key was played with
-    std::array<int, Font::maxSwitchRanges> lastSwitch {}; // (set with the font)
+    int lastSwitch = -1; // (set with the font)
     std::array<std::uint32_t, 4096> seqCounters {};
     std::array<std::uint8_t, 128> noteVelocity {};
     std::uint32_t rng = 0x9E3779B9u;

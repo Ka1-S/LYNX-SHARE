@@ -111,7 +111,6 @@ struct Region
     int seqLength = 1, seqPosition = 1; // round robin: plays on the seqPosition-th of every seqLength matching notes
     float loRand = 0, hiRand = 1;  // random: plays when the note's random number is in [loRand, hiRand)
     int switchLast = -1;           // sw_last: plays only while that key switch is the last one pressed
-    int switchRange = 0;           // ... in which of the font's key switch ranges (Font::switchRanges)
     float ampVelTrack = 1.0f;      // amp_veltrack (0…1): gain = 1 − t + t · (velocity / 127)²
     bool hasFilVelTrack = false;   // fil_veltrack is given: it says how the velocity moves the cut-off, not SF2's default
     float filVelTrack = 0;         // fil_veltrack: cents at full velocity (issue #586)
@@ -127,18 +126,11 @@ struct Preset
 struct Font
 {
     std::string path, name; // name: the file's INAM (or the file name)
-    // An SFZ's key switches (issue #586). Every sw_lokey / sw_hikey range of the file keeps its own last switch, which starts
-    // as its sw_default (−1: none until one is pressed). What switches it (`keys`): the sw_last of its own regions and, for a
-    // range the file names, every sw_last inside it of any other named range. All other keys, also the playable keys inside a
-    // wide range, leave it alone.
-    struct SwitchRange
-    {
-        int lo = 0, hi = 127, initial = -1;
-        bool named = false; // (else: the regions that name no range)
-        std::array<bool, 128> keys {};
-    };
-    static constexpr int maxSwitchRanges = 32; // (a file with more: the rest share the first)
-    std::vector<SwitchRange> switchRanges;
+    // An SFZ's key switches (issue #586), as sfizz plays them: one last switch for the whole file, which starts as the file's
+    // last sw_default (−1: none until one is pressed). Only a key that is some region's sw_last switches it; every other key,
+    // also one inside the file's sw_lokey / sw_hikey, is a note.
+    std::array<bool, 128> switchKeys {};
+    int switchDefault = -1;
     std::vector<Preset> presets; // sorted by bank, then program
     std::vector<std::int16_t> samples; // all samples, mono, plus 8 frames of silence at the end (interpolation)
 
