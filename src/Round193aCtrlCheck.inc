@@ -374,6 +374,18 @@
                 const auto& spots = places->spots();
                 const auto clips = std::count_if (spots.begin(), spots.end(), [] (const auto& p) { return p.target.action == RemoteAction::clipSlot; });
                 check ("MIDI Map Mode in the Clip-launch layout marks the clip slots too", clips > 0, juce::String ((int) clips) + " of " + juce::String ((int) spots.size()) + " places");
+                // (a track scrolled behind the return tracks: its fader and pan were marked on top of the returns' own)
+                std::vector<mapmode::Spot> strips;
+                std::copy_if (spots.begin(), spots.end(), std::back_inserter (strips), [] (const auto& p) {
+                    return p.target.action == RemoteAction::parameter
+                        && (p.target.param.kind == AutomationTargetKind::mixerVolume || p.target.param.kind == AutomationTargetKind::mixerPan);
+                });
+                juce::StringArray over;
+                for (std::size_t i = 0; i < strips.size(); ++i)
+                    for (auto j = i + 1; j < strips.size(); ++j)
+                        if (strips[i].target.param.index != strips[j].target.param.index && strips[i].area.intersects (strips[j].area))
+                            over.add (juce::String (strips[i].target.param.index) + " over " + juce::String (strips[j].target.param.index));
+                check ("... and no insert's fader or pan is marked over another insert's", strips.size() > 20 && over.isEmpty(), juce::String ((int) strips.size()) + " marks" + (over.isEmpty() ? "" : ": ") + over.joinIntoString (", "));
             }
             if (shots.isNotEmpty())
                 savePng (lynx::shot::snapshot (ui), shots + "-midi-map-cliplaunch.png");

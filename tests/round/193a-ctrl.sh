@@ -9,6 +9,13 @@ grep -q '^result=OK' "$OUT/report.txt"; rc=$?
 echo "exit $code"
 [[ $code == 0 ]] || rc=1
 
+# with LYNX_CI_BASE = the commit before the marks' fix (SessionMixer.cpp): there exactly this one line has to be red
+if [[ -n "${BASE_APP:-}" ]]; then
+    timeout 600 "$BASE_APP" --round193actrltest "$OUT/base.txt" "$OUT/base" > "$OUT/base.log" 2>&1
+    red="$(grep '^FAIL' "$OUT/base.txt")"; echo "without the fix: ${red:-nothing red}" | tee -a "$OUT/summary.txt"
+    [[ "$(grep -c '^FAIL' "$OUT/base.txt")" == 1 && "$red" == *"marked over another insert's"* ]] || rc=1
+fi
+
 # an output that never comes back, at quit: the process has to end by itself, soon after the report is written
 LYNX_CTL_BLOCKED_QUIT=1 timeout 300 "$APP" --round193actrltest "$OUT/blocked.txt" > "$OUT/blocked.log" 2>&1; code=$?
 late=$(( $(date +%s%3N) - $(date -r "$OUT/blocked.txt" +%s%3N) ))
