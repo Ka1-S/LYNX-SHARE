@@ -16,7 +16,7 @@ xdotool, xprop, xwininfo and ImageMagick's import; LYNX_FILE_DIALOG=builtin / na
 For each case: LYNX opens the dialog, the dialog is put over a part of the window it came from, that window is clicked, and the
 windows' order is read again (a picture of the whole screen before and after). Then the dialog is cancelled, opened again and, in the
 export case, a file is named and saved."""
-import json, os, subprocess, sys, time
+import hashlib, json, os, subprocess, sys, time
 from pathlib import Path
 
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
@@ -799,6 +799,18 @@ def case_monitor():
 EXTRA = {"monitor": case_monitor, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "run": case_run, "quit": case_quit}
 
 
+def version():
+    """this script's checksum and the commit it is from (both sides of a comparison must have used the same one)"""
+    me = Path(__file__).resolve()
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
+    path = "tests/round/dialogs192b.py"
+    blob = git("hash-object", f"--path={path}", str(me))
+    commit = next((git("rev-parse", c) for c in ("FETCH_HEAD", "HEAD") if blob and git("rev-parse", "-q", "--verify", f"{c}:{path}") == blob), "no commit")
+    return {"sha256": hashlib.sha256(me.read_bytes().replace(b"\r\n", b"\n")).hexdigest(), "commit": commit}
+
+
+test = version()
+print(f"{label}: test script sha256 {test['sha256']} commit {test['commit']}", flush=True)
 m = Lynx(ui_monkey.parse())
 if "run" in cases:
     device = m.profile / "LYNX/audio-device.xml"
@@ -812,7 +824,7 @@ time.sleep(2)
 results, bad = [], 0
 for case in cases:
     r = {"case": case, **EXTRA[case]()} if case in EXTRA else run(case)
-    results.append(r)
+    results.append({**r, "test": test})
     ok = "problem" not in r and r["ok"] if case in EXTRA else "problem" not in r and r["shown after a click"] == 100 and r["Escape closed it"] and r.get("opened again", True) and r.get("OK wrote the file", True)
     bad += not ok
     print(f"{label} {case}: {'ok' if ok else 'BAD'} {json.dumps(r)}", flush=True)
