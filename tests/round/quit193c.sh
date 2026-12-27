@@ -63,7 +63,8 @@ static void look (const char* path)
     }
     char name[32] = "", line[96]; const char* only = getenv ("LYNX_DRIVE_DEAD_FOR"); // (one kind of thread alone: drive193c.sh)
     pthread_getname_np (pthread_self(), name, sizeof name); snprintf (line, sizeof line, "%d a thread aside: %s\n", (int) lynx, name); say (line);
-    if (dead() || (only != NULL && strcmp (only, name) == 0)) for (;;) pause();
+    if (only != NULL && strcmp (only, name) == 0) for (;;) pause();
+    while (dead()) { struct timespec t = { 0, 50000000 }; nanosleep (&t, NULL); } // (for good, or until drive193c.sh takes the file away: the drive is back)
     if (getenv ("LYNX_DRIVE_SLOW")) { long ms = atol (getenv ("LYNX_DRIVE_SLOW")); struct timespec t = { ms / 1000, ms % 1000 * 1000000 }; nanosleep (&t, NULL); }
 }
 #define REAL(name) static __typeof__ (name)* real; if (! real) real = (__typeof__ (name)*) dlsym (RTLD_NEXT, #name)

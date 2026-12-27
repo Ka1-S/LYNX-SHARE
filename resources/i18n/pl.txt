@@ -16275,3 +16275,11 @@ countries: pl
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Brak tam wideo: {0}"
 "No video was made for this section. Export it again." = "Dla tej sekcji nie zapisano wideo. Wyeksportuj ją ponownie."
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "czeka na dysk"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "Ten dysk nie odpowiada. Możesz dalej pracować i zapisywać; jego pliki zadziałają znowu, gdy tylko odpowie."
+"{0} files were not copied: their drive isn't answering" = "Nie skopiowano plików: {0}. Ich dysk nie odpowiada"
+"The project still names them where they are. Save again once the drive is back to copy them." = "Projekt nadal wskazuje ich obecne miejsce. Zapisz ponownie, gdy dysk wróci, aby je skopiować."
+"The project isn't saved: its drive isn't answering" = "Projekt nie jest zapisany: jego dysk nie odpowiada"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "Użyj Zapisz jako... i wybierz inny dysk. Dopóki LYNX jest otwarty, nic nie przepadnie."

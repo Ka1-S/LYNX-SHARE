@@ -1015,6 +1015,8 @@ private:
         juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
     };
     std::shared_ptr<SaveJob> pendingSave;
+    std::vector<std::shared_ptr<SaveJob>> stuckSaves; // round 193c: let go, their drive does not answer
+    static void tellSaveStuck();
     std::int64_t pendingSaveBytes = -1; // round 190zu-C: the size of the file finishSave's onSaved reports (-1: unknown)
     // the copy of the song and the layout go to the worker; `onSaved` runs on the message thread after a good write
     void writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved);

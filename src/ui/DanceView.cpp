@@ -1,4 +1,5 @@
 #include "ui/DanceView.h"
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "engine/SafeText.h"
 
 #include <algorithm>
@@ -373,6 +374,13 @@ std::shared_ptr<const Sheet> sheetFor (const std::string& path, SheetError* erro
                  ? cache.erase (it)
                  : std::next (it);
     auto& c = cache[path];
+    // round 193c: its drive does not answer: the figure stays as it is (none yet: LYNX's own dancer), and is looked at again later
+    if (const auto text = lynx::utf8text::toJuce (path); juce::File::isAbsolutePath (text) && ! drives::answers (juce::File (text).getParentDirectory()))
+    {
+        if (error != nullptr)
+            *error = c.sheet != nullptr ? SheetError::none : SheetError::missing;
+        return c.sheet;
+    }
     if (c.checkedMs <= 0.0)
         readSheet (path, c);
     else if (now - c.checkedMs > 1000.0 || error != nullptr) // its files changed (a sheet being drawn, a names file added)

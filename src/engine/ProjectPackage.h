@@ -17,6 +17,7 @@ namespace lynx::ProjectPackage
 struct Result
 {
     int files = 0;            // samples written into the package / folder
+    juce::StringArray silent;  // round 193c: collectIntoProject: left where they are, their drive does not answer
     juce::StringArray missing; // samples the project references that are not on this PC (left out)
     // Round 190zb (G-packages): the channels whose engine plays data of this computer's FL Studio installation (GMS'
     // Synth Waves, MiniSynth's oscdata.dat, BooBass' engine DLL...): "<channel>: <path under FL's folder>". Never packed

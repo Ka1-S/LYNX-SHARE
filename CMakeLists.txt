@@ -744,6 +744,7 @@ if(LYNX_BUILD_APP)
         src/engine/ChannelRackProcessor.cpp
         src/engine/Metronome.cpp
         src/engine/SampleLibrary.cpp
+        src/engine/DriveAnswers.cpp
     src/engine/WavPackFormat.cpp
     src/engine/NcwFormat.cpp
     src/engine/Mp3Format.cpp

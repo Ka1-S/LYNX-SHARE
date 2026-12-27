@@ -1,3 +1,4 @@
+#include "engine/DriveAnswers.h" // (round 193c)
 #include "engine/ProjectFile.h"
 #include "core/FlpExport.h"
 #include "core/NoteFinePitch.h"
@@ -5799,9 +5800,7 @@ std::optional<Song> load (const juce::File& file, juce::String& error, juce::Str
 
     // samples saved relative to the project (a package) or moved along with it are found next to it (REA round 118)
     if (song)
-        safety::resolveProjectSamples (*song, file.getParentDirectory().getFullPathName().toStdString(), songFileExists (*song, [] (const std::string& path) {
-            return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile();
-        }, true)); // (a film without an answer stays where the project says)
+        safety::resolveProjectSamples (*song, file.getParentDirectory().getFullPathName().toStdString(), songFileExists (*song, drives::fileLooks (safety::referencedSamples (*song), true), true)); // (a film or a sound without an answer stays where the project says)
 
     return song;
 }

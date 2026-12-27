@@ -16276,3 +16276,11 @@ countries: cn sg
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此处没有视频：{0}"
 "No video was made for this section. Export it again." = "没有为此段落写出视频。请重新导出。"
+
+# --- Round 193c: a drive that does not answer
+"waiting for the drive" = "正在等待驱动器"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "此驱动器没有响应。你可以继续工作并保存；它一旦响应，其中的文件就能再次使用。"
+"{0} files were not copied: their drive isn't answering" = "{0} 个文件未复制：所在驱动器没有响应"
+"The project still names them where they are. Save again once the drive is back to copy them." = "工程仍指向它们原来的位置。驱动器恢复后再次保存即可复制。"
+"The project isn't saved: its drive isn't answering" = "工程未保存：所在驱动器没有响应"
+"Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "请使用“另存为...”并选择其他驱动器。只要 LYNX 开着，你所做的一切都不会丢失。"
