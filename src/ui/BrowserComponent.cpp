@@ -7074,6 +7074,20 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
             if (onAnalyseSample)
                 onAnalyseSample (file);
         });
+        // round 193c (issue #548, LYNX's own): this file, or all the marked ones, into the list of Convert audio files
+        juce::Array<juce::File> chosen { file };
+        for (auto* list : { tree.get(), results.get() })
+            if (marked > 1 && list != nullptr && std::find (list->marked.begin(), list->marked.end(), file.getFullPathName().toStdString()) != list->marked.end())
+            {
+                chosen.clear();
+                for (const auto& item : list->marked)
+                    if (const auto path = lynx::utf8text::toJuce (item); juce::File::isAbsolutePath (path) && isAudio (juce::File (path)))
+                        chosen.addIfNotAlreadyThere (juce::File (path));
+            }
+        menu.addItem (tr ("Convert..."), onConvert != nullptr && file.existsAsFile(), false, [this, chosen] {
+            if (onConvert)
+                onConvert (chosen);
+        });
     }
     else if (file.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
         menu.addItem (tr ("Open project"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
@@ -7134,6 +7148,8 @@ void BrowserComponent::showFolderMenu (const juce::File& folder, std::function<v
         addCollectionItems (menu, folder.getFullPathName().toStdString());
     menu.addItem (tr ("Open in the file manager"), [folder] { lynx::openWithSystem (folder); });
     menu.addItem (tr ("Copy the file path"), [folder] { juce::SystemClipboard::copyTextToClipboard (folder.getFullPathName()); });
+    if (folder.isDirectory() && onConvert != nullptr) // round 193c (issue #548): the folder's audio files
+        menu.addItem (tr ("Convert..."), [this, folder] { onConvert ({ folder }); });
     menu.addSeparator();
     if (const auto id = rootId (folder); id.isNotEmpty() && shownTab() == allTab)
     {

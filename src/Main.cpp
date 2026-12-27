@@ -575,6 +575,9 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/Morphine.h"
 #include "core/ToolsGuideCatalog.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj: --round190vjtest
+#include "core/AudioTags.h" // round 193c: --round193ctest
+#include "core/ConvertPresets.h"
+#include "ui/ConvertWindow.h" // round 193c: --round193cshot
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: --round190xatest (GitHub and site builds only)
 #endif
@@ -3446,6 +3449,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round193ctest")) // round 193c: issue #548, Convert audio files (src/Round193cCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round193cCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round193ctest") + 1].unquoted()).replaceWithText (log + "round193c=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191ztest")) // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
         {
             juce::String log, result;
@@ -3803,6 +3823,16 @@ public:
             const auto i = args.indexOf ("--env191vshot");
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
             runEnv191vShot (args[i + 1].unquoted(), args[i + 2].unquoted());
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--round193cshot"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --round193cshot <prefix> [--shot-scale 1.5 --shot-suffix @150] (round 193c, issue #548): src/Round193cCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            runRound193cShot (args[args.indexOf ("--round193cshot") + 1].unquoted());
             return;
             wentOn = true; }))
                 return;
@@ -10822,6 +10852,7 @@ public:
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
         lynx::videowriter::stopAll();   // (and a video being written with a mix, its unfinished files deleted: round 193c)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
+        lynx::convertui::shutdown();    // (and Convert audio files, its unfinished files deleted: round 193c)
         if (mainWindow != nullptr && mainWindow->isVisible())
             mainWindow->saveState();
         lynx::remoteui::shutdown();
@@ -15798,6 +15829,8 @@ private:
         const auto round192cResult = LYNX_SELFTEST_CHECK (round192cCheck (round192cLog));
         juce::String round192cUndoLog; // round 192c: an open instrument page follows undo, redo and presets (src/Round192cUndoCheck.inc)
         const auto round192cUndoResult = LYNX_SELFTEST_CHECK (round192cUndoCheck (round192cUndoLog));
+        juce::String round193cLog; // round 193c: issue #548, Convert audio files (src/Round193cCheck.inc)
+        const auto round193cResult = LYNX_SELFTEST_CHECK (round193cCheck (round193cLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
@@ -17699,6 +17732,7 @@ private:
                         && round192cResult == "OK" // (round 192c)
                         && round192cUndoResult == "OK" // (round 192c)
                         && round191fResult == "OK" // (round 191f, fix 491)
+                        && round193cResult == "OK" // (round 193c, issue #548)
                         && round191sResult == "OK" // (round 191s)
                         && round193cvResult == "OK" // (round 193c, #579)
                         && rates192fResult == "OK" // (round 192f)
@@ -17866,6 +17900,7 @@ private:
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
                << "round192cundo=" << round192cUndoResult << (round192cUndoResult == "OK" ? juce::String() : " | " + round192cUndoLog.replace ("\n", "; ")) << "\n"
+               << "round193c=" << round193cResult << " | " << (round193cResult == "OK" ? round193cLog.fromLastOccurrenceOf ("note ", false, false).trim() + "; " + round193cLog.fromFirstOccurrenceOf ("files sent while", true, false).upToFirstOccurrenceOf ("\n", false, false) : round193cLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "rates192f=" << rates192fResult << (rates192fResult == "OK" ? juce::String() : " | " + rates192fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
@@ -29605,6 +29640,7 @@ private:
 #include "Round191yCheck.inc" // round 191y: a hosted plugin's channel window with FL's three tabs (--round191ytest)
 #include "Round191aaCheck.inc" // round 191aa: the Misc page with FL 2026's control types (--round191aatest)
 #include "Round191abCheck.inc" // round 191ab: issue #541, menus and popups close when LYNX leaves the front (--round191abtest)
+#include "Round193cCheck.inc" // round 193c: issue #548, Tools > Convert audio files... (--round193cshot)
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)

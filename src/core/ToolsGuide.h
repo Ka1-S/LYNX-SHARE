@@ -131,6 +131,11 @@ inline const std::vector<Item>& items()
           TR_NOOP ("Finds a sample's tempo (with half and double), key with its Camelot code, length in bars and loudness, and gets audio from a link."),
           TR_NOOP ("To use a downloaded beat or loop: set the project's tempo and key from it, fit it to the project, drag it to the Playlist."),
           "tools.analyseSample", "action:tools.analyseSample", "window:analyseSample", every, -1, "half tempo, double tempo, wrong tempo, half time, double time" },
+        // round 193c (issue #548): LYNX's own; Tools › Convert audio files..., the Browser's file and folder menus
+        { "win.convertAudio", G::windows, TR_NOOP ("Convert audio files"),
+          TR_NOOP ("Turns many audio files or whole folders into one format at once, without a project. The source files stay as they are."),
+          TR_NOOP ("To make MP3s of your WAVs, or to bring a sample folder to one sample rate and bit depth."),
+          "tools.convertAudio", "action:tools.convertAudio", "window:convertaudio", every, -1, "batch, converter, resample, mp3, flac, wav, ogg, aiff, bit depth, normalize" },
         { "win.pluginPicker", G::windows, TR_NOOP ("Plugin picker"), TR_NOOP ("Every instrument and effect you can add, sorted by category."),
           TR_NOOP ("To see what you can add and pick one."), "panel.quickAdd", "", "tip:Plugin picker|panel:toolbarOverflow", pattern },
         { "win.settings", G::windows, TR_NOOP ("Settings"), TR_NOOP ("Audio and MIDI devices, plugin folders, the look, the language and the LYNX extras."),

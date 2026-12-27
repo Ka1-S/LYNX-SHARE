@@ -1,4 +1,5 @@
 #include "core/Mp3Decoder.h"
+#include "core/SoundStreams.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -351,3 +352,198 @@ bool decodeReference (const std::uint8_t* data, std::size_t size, Decoded& out)
     return frames > 0;
 }
 } // namespace lynx::mp3
+
+// Round 193c (issue #548): the same decoding a piece at a time (core/SoundStreams.h), for files too long to hold. The loop
+// and the gapless trim are decode()'s; the file passes through a window of 256 KB (minimp3 looks ten frames ahead at
+// most), and as many frames as the end's trim may take are held back until the stream's end says whether it applies.
+namespace lynx::soundstream
+{
+namespace
+{
+class Mp3 final : public Stream
+{
+public:
+    explicit Mp3 (Input i) : in (std::move (i)) {}
+
+    bool open()
+    {
+        std::vector<std::uint8_t> head ((std::size_t) std::min<std::uint64_t> (in.size, 1 << 20));
+        head.resize (in.read (0, head.data(), head.size()));
+        if (! mp3::looksLikeMp3 (head.data(), head.size()))
+            return false;
+        // the ID3v2 tags (a cover picture can be larger than any buffer: by their stated sizes)
+        for (std::uint64_t p = 0;;)
+        {
+            std::uint8_t h[10] {};
+            if (in.read (p, h, 10) != 10)
+                break;
+            const auto tag = mp3dec_skip_id3v2 (h, 10);
+            if (tag == 0)
+                break;
+            const auto bytes = (std::uint64_t) 10 + (((std::uint64_t) (h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f))
+                               + ((h[5] & 16) != 0 ? 10u : 0u);
+            p = std::min (in.size, p + bytes);
+            begin = p;
+        }
+        // the tags at the end
+        std::vector<std::uint8_t> tail ((std::size_t) std::min<std::uint64_t> (in.size - begin, 4 << 20));
+        const auto tailAt = in.size - tail.size();
+        if (in.read (tailAt, tail.data(), tail.size()) != tail.size())
+            return false;
+        end = tailAt + mp3::audioEnd (tail.data(), 0, tail.size());
+        if (end <= begin)
+            return false;
+
+        at = begin;
+        fill();
+        int freeFormat = 0, frameBytes = 0;
+        const auto first = mp3d_find_frame (window.data(), (int) window.size(), &freeFormat, &frameBytes);
+        if (frameBytes <= 0)
+            return false;
+        if (const auto* h = window.data() + first; HDR_GET_LAYER (h) == 1 /* layer III */)
+        {
+            const auto tag = mp3dec_check_vbrtag (h, frameBytes, &taggedFrames, &delay, &padding);
+            if (tag != 0)
+                drop ((std::size_t) first + (std::size_t) frameBytes);
+            lame = tag > 0 && (delay > 0 || padding != 0);
+            if (tag <= 0)
+                taggedFrames = 0, delay = padding = 0;
+        }
+        skip = std::max (0, delay);
+        holdBack = lame && padding > 0 ? (std::size_t) padding : 0;
+        mp3dec_init (&dec);
+        pcm.resize ((std::size_t) MINIMP3_MAX_SAMPLES_PER_FRAME);
+        // the first frame's sound says the rate and the channels
+        while (sampleRate == 0 && step()) {}
+        if (sampleRate == 0)
+            return false;
+        frames = taggedFrames > 0 ? std::max<std::int64_t> (1, (std::int64_t) taggedFrames * frameSamples - delay - std::max (0, padding)) : -1;
+        return true;
+    }
+
+    bool read (Channels& out) override
+    {
+        const auto before = out[0].size();
+        while (out[0].size() == before && ! over)
+        {
+            if (! step())
+            {
+                over = true;
+                if (taggedFrames > 0 && audioFrames < taggedFrames)
+                    damaged = true;
+                // (a cut file keeps everything it has)
+                const auto cut = lame && padding > 0 && audioFrames == taggedFrames ? std::min ((std::size_t) padding, held[0].size()) : 0;
+                release (out, held[0].size() - cut);
+            }
+            else if (held[0].size() > holdBack + 4096)
+                release (out, held[0].size() - holdBack);
+        }
+        return out[0].size() > before;
+    }
+
+private:
+    // the window: at least 64 KB past the reading position while the file has them
+    void fill()
+    {
+        const auto have = window.size();
+        if (have >= 65536 || at + have >= end)
+            return;
+        const auto want = (std::size_t) std::min<std::uint64_t> (262144 - have, end - at - have);
+        window.resize (have + want);
+        window.resize (have + in.read (at + have, window.data() + have, want));
+    }
+    void drop (std::size_t n)
+    {
+        n = std::min (n, window.size() - offset);
+        offset += n;
+        at += n;
+        if (offset >= 131072 || window.size() - offset < 65536)
+        {
+            window.erase (window.begin(), window.begin() + (std::ptrdiff_t) offset);
+            offset = 0;
+            fill();
+        }
+    }
+    void hold (int count, const float* left, const float* right, int stride)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            held[0].push_back (left == nullptr ? 0.0f : left[i * stride]);
+            if (channels > 1)
+                held[1].push_back (right == nullptr ? 0.0f : right[i * stride]);
+        }
+    }
+    // one frame of the stream; false at its end
+    bool step()
+    {
+        const auto left = window.size() - offset;
+        if (left == 0)
+            return false;
+        mp3dec_frame_info_t info {};
+        const auto samples = mp3dec_decode_frame (&dec, window.data() + offset, (int) left, pcm.data(), &info);
+        if (info.frame_bytes <= 0)
+            return false;
+        drop ((std::size_t) info.frame_bytes);
+        if (samples <= 0)
+        {
+            if (info.hz <= 0 || ! started || info.hz != sampleRate)
+                return true;
+            damaged = true;
+            hold (info.layer == 1 ? 384 : (info.layer == 3 && info.hz < 32000 ? 576 : 1152), nullptr, nullptr, 1);
+            ++audioFrames;
+            return true;
+        }
+        if (sampleRate == 0)
+        {
+            sampleRate = info.hz;
+            channels = std::clamp (info.channels, 1, 2);
+            frameSamples = samples;
+            held.resize ((std::size_t) channels);
+        }
+        if (info.hz != sampleRate)
+            return true;
+        ++audioFrames;
+        started = true;
+        if (info.channels > 1 && channels == 1)
+        {
+            for (int i = 0; i < samples; ++i)
+                held[0].push_back (0.5f * (pcm[(std::size_t) (2 * i)] + pcm[(std::size_t) (2 * i + 1)]));
+        }
+        else
+            hold (samples, pcm.data(), info.channels > 1 ? pcm.data() + 1 : pcm.data(), info.channels > 1 ? 2 : 1);
+        return true;
+    }
+    void release (Channels& out, std::size_t n)
+    {
+        const auto leave = (std::size_t) std::min<std::int64_t> (skip, (std::int64_t) n);
+        skip -= (std::int64_t) leave;
+        for (std::size_t c = 0; c < held.size(); ++c)
+        {
+            out[c].insert (out[c].end(), held[c].begin() + (std::ptrdiff_t) leave, held[c].begin() + (std::ptrdiff_t) n);
+            held[c].erase (held[c].begin(), held[c].begin() + (std::ptrdiff_t) n);
+        }
+    }
+
+    Input in;
+    std::uint64_t begin = 0, end = 0;
+    std::vector<std::uint8_t> window;
+    std::size_t offset = 0;
+    mp3dec_t dec {};
+    std::vector<float> pcm;
+    Channels held;
+    std::uint32_t taggedFrames = 0, audioFrames = 0;
+    int delay = 0, padding = 0, frameSamples = 1152;
+    std::int64_t skip = 0;
+    std::size_t holdBack = 0;
+    bool lame = false, started = false, over = false;
+};
+} // namespace
+
+std::unique_ptr<Stream> openMp3 (Input in)
+{
+    auto s = std::make_unique<Mp3> (std::move (in));
+    if (! s->open())
+        return nullptr;
+    return s;
+}
+} // namespace lynx::soundstream
