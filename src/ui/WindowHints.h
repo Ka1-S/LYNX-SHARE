@@ -23,6 +23,7 @@
 // JUCE sets them but its next move or resize wrote the hints again without them). Also on stacking window managers this
 // keeps them above the main window and minimised with it, as their owner does on Windows.
 
+#include <optional>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -100,5 +101,19 @@ struct MapSeen
     juce::Rectangle<int> bounds, last; // (under a reparenting window manager: its frame's)
 };
 bool startMapSpyForTest();
+// (checks, #487) false: the window manager didn't say the frame of LYNX's last window before it was shown (GNOME); and that frame
+bool frameAnnouncedForTest();
+juce::String frameNoteForTest();
+// (checks, #487) physical pixels, from the drawn frame's corner to the window's own; none while no frame was seen. And how LYNX put its
+// last window right after it was shown (the first one, when the frame drawn isn't the one announced): by how much, when
+std::optional<juce::Point<int>> frameCornerForTest();
+struct PutRight
+{
+    juce::Point<int> by; // (physical pixels: the frame announced less the one drawn)
+    int ms = 0;          // (after it was shown)
+};
+std::optional<PutRight> putRightForTest();
+// (check, #487) moves the native window behind LYNX's back, as a window manager does that hands a closed window back
+void moveNativeForTest (juce::Component& window, int dy);
 std::vector<MapSeen> stopMapSpyForTest();
 } // namespace lynx::windowhints

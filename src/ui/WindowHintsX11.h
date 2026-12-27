@@ -5,6 +5,7 @@
 // Window ids (a peer's native handle). Physical pixels.
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <optional>
 #include <vector>
 
 #if JUCE_LINUX || JUCE_BSD
@@ -16,6 +17,7 @@ bool available();
 juce::String windowManagerName();
 // takes back a map JUCE made while the window's component was hidden (LinuxComponentPeer::toFront (true))
 void withdraw (void* window);
+void moveBy (void* window, int dy); // (a check's: asked of X directly)
 // WM_TRANSIENT_FOR `parent` (none: 0) and the dialog window type (after KWin's "no decorations" type when the window
 // draws its own title bar)
 void setTransientDialog (void* window, void* parent, bool ownTitleBar);
@@ -26,6 +28,9 @@ bool hasSizeLimits (void* window);
 // asks the window manager for the frame it will give the window (EWMH _NET_REQUEST_FRAME_EXTENTS) and waits up to
 // `timeoutMs` for its answer; false when the window manager doesn't do that or didn't answer
 bool requestFrame (void* window, int timeoutMs);
+// Issue #487: the frame around the window as the window manager says it now (physical pixels); nullopt: it says none. With
+// `shown`, only while the window is on the screen: before that it is what the window manager announced
+std::optional<juce::BorderSize<int>> frameOf (void* window, bool shown);
 // Round 190zs (issue #521): the title as EWMH's _NET_WM_NAME (UTF-8; JUCE writes only WM_NAME), written again even when
 // unchanged so the window manager gets a PropertyNotify for it; and both names as the X server has them (checks)
 void setName (void* window, const juce::String& title);
