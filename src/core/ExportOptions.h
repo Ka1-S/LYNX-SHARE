@@ -190,9 +190,11 @@ struct Options
 const std::vector<int>& mp3Bitrates();  // kbps
 const std::vector<int>& oggBitrates();  // kbps (JUCE's Vorbis encoder's settings)
 const std::vector<int>& aacBitrates();  // kbps (Media Foundation's AAC encoder: 96, 128, 160, 192)
-// Round 190yw (G-audioExport:3.0): 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz (22.05 / 32 / 176.4 added);
-// round 192f (discussion #577): + 352800 and 384000, for the lossless formats (carriesRate)
+// Round 190yw (G-audioExport:3.0): 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz (22.05 / 32 / 176.4 added)
 const std::vector<double>& sampleRates();
+// Round 192f (#577, #548): + 352800 and 384000, for the lossless formats (carriesRate): what Convert audio files offers, and what
+// Consolidate, Bounce and Freeze write on a device at that rate. The Export window and its saved settings end at sampleRates()
+const std::vector<double>& fileRates();
 // Round 192f: whether a file of `format` can have this rate: above 192 kHz WAV, FLAC and AIFF, never MP3, Ogg or M4A
 bool carriesRate (Format format, double rate) noexcept;
 // ... every format `o` writes; and the rate its files get: `rate`, or half of it (384 → 192, 352.8 → 176.4 kHz) when one
