@@ -73,14 +73,15 @@ bool loopTakes192e (const juce::File& report)
         bool countIn = false, pattern = false; // a bar of count-in; Pattern mode (the loop region does nothing there)
         bool roll = false;                 // Pattern mode, the Piano roll's time selection (not in 0.1.35.1)
     };
-    // how often a 7-bar recording jumps back with Loop record on (Song mode)
-    const auto jumpsOf = [] (const Plan& plan) {
+    // how often a recording of so many bars jumps back with Loop record on (Song mode). (It runs on to the end of its last block: a
+    // jump due exactly after 7 bars is made.)
+    const auto jumpsOf = [] (const Plan& plan, double bars) {
         auto x = (double) plan.from, time = 0.0;
         auto a = plan.first, b = plan.last, count = 0;
         const auto change = plan.moved > 0.0 ? plan.moved : 100.0;
         if (plan.changes && plan.moved <= 0.0)
             a = plan.to, b = plan.toEnd;
-        while (time < 7.0)
+        while (time < bars)
         {
             const auto loops = b > a, changed = time >= change;
             if (loops && x >= (double) b)
@@ -89,7 +90,7 @@ bool loopTakes192e (const juce::File& report)
                 ++count;
                 continue;
             }
-            auto step = 7.0 - time;
+            auto step = bars - time;
             if (! changed)
                 step = std::min (step, change - time);
             if (loops)
@@ -256,12 +257,12 @@ bool loopTakes192e (const juce::File& report)
             else
                 return false;
         };
-        // where a note played now is heard in the pattern: inside the selection's pass while there is one; with Loop record off
-        // the pattern plays once, on past its end; else pass after pass
+        // where a note played now is heard in the pattern: with Loop record off the pattern plays once, on past its end, and a
+        // selection made under way changes nothing (LiveInput::playedRange); else inside the selection's pass, or pass after pass
         const auto inPattern = [&] (auto& e) {
             const auto now = e.getTransport().positionTicks.load();
             if constexpr (requires { e.patternRange(); })
-                return ! e.patternRange().active() && e.patternLinearOrigin() >= 0.0 ? now - e.patternLinearOrigin() : std::fmod (now, (double) e.patternPassTicks());
+                return e.patternLinearOrigin() >= 0.0 ? now - e.patternLinearOrigin() : std::fmod (now, (double) e.patternPassTicks());
             else
                 return now;
         };
@@ -366,6 +367,8 @@ bool loopTakes192e (const juce::File& report)
         else if (when != Set::playing)
             engine.play();
         const auto began = fed;
+        // (after a count-in it began within the last block)
+        const auto sinceStart = plan.countIn ? (at() - (double) (from * bar)) * (double) barSamples / (double) bar : 0.0;
         // (an edit in the middle that has nothing to do with the selection: the song is published again)
         if (plan.moved > 0.0)
         {
@@ -377,6 +380,7 @@ bool loopTakes192e (const juce::File& report)
         run (began + 4 * barSamples + 7000);
         engine.editSong ([] (Song& s) { s.mixer[1].name = "Take"; });
         run (began + 7 * barSamples);
+        const auto barsPlayed = ((double) (fed - began) + sinceStart) / (double) barSamples;
         takes = false;
         const auto wraps = jumps.size(); // (Stop goes back too)
         engine.stop();
@@ -441,7 +445,7 @@ bool loopTakes192e (const juce::File& report)
         const auto songMode = ! plan.pattern;
         if (plan.moved > 0.0 && songMode)
             text << "placed: " << placed << " of " << (int) heard.size() << " clicks once, where they were heard, in " << files << " files\n";
-        const auto expected = loopRecord ? jumpsOf (plan) : 0;
+        const auto expected = loopRecord ? jumpsOf (plan, barsPlayed) : 0;
         auto good = audioClips >= 1 && files == 1 && (! songMode || wraps == expected);
         auto notesPlaced = 0;
         if (plan.roll && s.mode == PlayMode::pattern)
