@@ -39,6 +39,10 @@ inline bool startSuggestions = true; // "startPageSuggestions"
 // "toolbar.layoutSwitch" (round 3, item c3; owner decision O1): a compact "<icon> Pattern" button right of the menus that
 // opens the three layouts and Work like (Logic's mode badge). On in every layout; the FL-exact preset turns it off.
 inline bool layoutSwitch = true; // "toolbarLayoutSwitch"
+// "toolbar.litPinCue" (issue #588, round 193c): a pinned action that is on also shows a 3 px accent bar at its left edge and
+// its name in bold, so "on" is not told by colour alone (a pin with an orange or yellow colour of its own looked lit).
+// Visual only, on by default; the FL-exact preset turns it off (the accent fill and border alone, as before).
+inline bool litPinCue = true; // "toolbarLitPinCue"
 // "tips.layoutSuggest" (round 3, item c4): "Coming from Ableton Live?" once an .als opens in the Pattern / Simple layout or
 // Live keys are pressed there (core/Onboarding.h canSuggestLayout has the limits)
 inline bool layoutSuggest = true; // "tipsLayoutSuggest"

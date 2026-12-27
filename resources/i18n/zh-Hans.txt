@@ -11945,6 +11945,8 @@ countries: cn sg
 "Change the selected tracks' icon" = "更改所选轨道的图标"
 "Rename, color and icon of the selected Playlist track" = "所选播放列表轨道的名称、颜色和图标"
 "Select a track first (click its header) to rename it" = "请先选择一个轨道（单击其标题）再重命名"
+"A pin that is on shows a bar and bold text (LYNX)" = "开启的固定操作显示竖条和粗体文字 (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "开启的固定操作会在左边缘显示一条短的强调色竖条，名称变为粗体，便于和带有自己颜色的固定操作区分。关闭：只用强调色表示它已开启。唯一的开关在这里。"
 "The version in the window's title (LYNX)" = "在窗口标题中显示版本（LYNX）"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "主窗口的标题在名称之后、工程之前显示版本：LYNX SHARE 0.1.36 - 我的歌曲。默认关闭。唯一的开关在这里。"
 "Rename, color and icon of the selected mixer track" = "所选混音器轨道的名称、颜色和图标"

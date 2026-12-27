@@ -11943,6 +11943,8 @@ countries: jp
 "Change the selected tracks' icon" = "選択したトラックのアイコンを変更"
 "Rename, color and icon of the selected Playlist track" = "選択したプレイリストトラックの名前、カラー、アイコン"
 "Select a track first (click its header) to rename it" = "先にトラックを選択してください (ヘッダーをクリック)。その後で名前を変更できます"
+"A pin that is on shows a bar and bold text (LYNX)" = "オンのピン留めにバーと太字を表示 (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "オンになっているピン留めアクションの左端に短いアクセントカラーのバーを付け、名前を太字にします。独自の色を持つピン留めと区別しやすくなります。オフ: オンであることはアクセントカラーだけで示されます。切り替えはここだけです。"
 "The version in the window's title (LYNX)" = "ウィンドウのタイトルにバージョンを表示 (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "メインウィンドウのタイトルで、名前の後、プロジェクトの前にバージョンを表示します: LYNX SHARE 0.1.36 - マイソング。初期設定はオフ。切り替えはここだけです。"
 "Rename, color and icon of the selected mixer track" = "選択したミキサートラックの名前、色、アイコン"

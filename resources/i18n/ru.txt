@@ -11943,6 +11943,8 @@ countries: ru by kz
 "Change the selected tracks' icon" = "Сменить значок выбранных дорожек"
 "Rename, color and icon of the selected Playlist track" = "Имя, цвет и значок выбранной дорожки Playlist"
 "Select a track first (click its header) to rename it" = "Сначала выберите дорожку (щёлкните её заголовок), чтобы переименовать её"
+"A pin that is on shows a bar and bold text (LYNX)" = "Включённое закреплённое действие показывает полоску и жирный текст (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "Включённое закреплённое действие получает короткую полоску акцентного цвета у левого края и название жирным шрифтом, чтобы его было видно среди закреплённых действий со своим цветом. Выключено: включённое состояние показывает только акцентный цвет. Единственный переключатель здесь."
 "The version in the window's title (LYNX)" = "Версия в заголовке окна (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "Заголовок главного окна показывает версию после названия программы и перед проектом: LYNX SHARE 0.1.36 - Моя песня. По умолчанию выключено. Единственный переключатель здесь."
 "Rename, color and icon of the selected mixer track" = "Имя, цвет и значок выбранного канала микшера"

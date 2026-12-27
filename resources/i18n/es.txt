@@ -11945,6 +11945,8 @@ countries: es mx ar co cl pe ve
 "Change the selected tracks' icon" = "Cambiar el icono de las pistas seleccionadas"
 "Rename, color and icon of the selected Playlist track" = "Nombre, color e icono de la pista seleccionada de la Playlist"
 "Select a track first (click its header) to rename it" = "Primero selecciona una pista (haz clic en su cabecera) para renombrarla"
+"A pin that is on shows a bar and bold text (LYNX)" = "Una acción fijada activa muestra una barra y texto en negrita (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "Una acción fijada que está activa recibe una barra corta del color de acento en su borde izquierdo y su nombre en negrita, para distinguirla de las acciones fijadas con un color propio. Desactivado: solo el color de acento indica que está activa. Su único interruptor está aquí."
 "The version in the window's title (LYNX)" = "La versión en el título de la ventana (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "El título de la ventana principal muestra la versión después del nombre y antes del proyecto: LYNX SHARE 0.1.36 - Mi canción. Desactivado por defecto. Su único interruptor está aquí."
 "Rename, color and icon of the selected mixer track" = "Nombre, color e icono de la pista del Mixer seleccionada"

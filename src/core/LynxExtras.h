@@ -589,6 +589,10 @@ inline constexpr Item items[] = {
     { "toolbar.layoutSwitch", TR_NOOP ("Toolbar"), TR_NOOP ("Layout switch beside the menus (LYNX)"),
       TR_NOOP ("A small button right of the menus names the layout in use (Pattern, Clip-launch or Simple); a click offers the three layouts and Work like. It hides when the window is too narrow for it. Also in View, the first row."),
       "ui-options.txt:toolbarLayoutSwitch" },
+    // issue #588 (round 193c, core/Discover.h): visual only, on by default, off in FL-exact
+    { "toolbar.litPinCue", TR_NOOP ("Toolbar"), TR_NOOP ("A pin that is on shows a bar and bold text (LYNX)"),
+      TR_NOOP ("A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here."),
+      "ui-options.txt:toolbarLitPinCue" },
     // issue #566 (round 193b, core/WindowTitle.h): off by default
     { "general.titleVersion", TR_NOOP ("Windows"), TR_NOOP ("The version in the window's title (LYNX)"),
       TR_NOOP ("The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here."),

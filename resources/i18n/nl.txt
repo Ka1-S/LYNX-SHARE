@@ -11944,6 +11944,8 @@ countries: nl be
 "Change the selected tracks' icon" = "Pictogram van de geselecteerde tracks wijzigen"
 "Rename, color and icon of the selected Playlist track" = "Naam, kleur en pictogram van de geselecteerde Playlist-track"
 "Select a track first (click its header) to rename it" = "Selecteer eerst een track (klik op de kop) om hem te hernoemen"
+"A pin that is on shows a bar and bold text (LYNX)" = "Een vastgezette actie die aan staat toont een balk en vette tekst (LYNX)"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "Een vastgezette actie die aan staat krijgt een korte balk in de accentkleur aan de linkerrand en haar naam in vet, zodat ze opvalt tussen vastgezette acties met een eigen kleur. Uit: alleen de accentkleur laat zien dat ze aan staat. De enige schakelaar ervoor is hier."
 "The version in the window's title (LYNX)" = "De versie in de venstertitel (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "De titel van het hoofdvenster toont de versie na de naam en voor het project: LYNX SHARE 0.1.36 - Mijn nummer. Standaard uit. De enige schakelaar ervoor is hier."
 "Rename, color and icon of the selected mixer track" = "Naam, kleur en pictogram van de geselecteerde mixertrack"
