@@ -7,6 +7,7 @@
 # script itself: LYNX had written it with Windows' line ends. Both use writeSwapScript now.)
 # Then what must not leave a user without a LYNX that starts: an app folder with an umlaut (LYNX has to be found among the running
 # programs), a new version that ends at once and a staged copy that is not whole: the old one is there and open, with the project.
+# And another window of the same app that still runs: nothing is swapped under it (192d's reading), the window that quit comes back.
 # tests/Issues190xmUiTests.inc runs the same script on Linux with stand-ins.
 #
 #   scripts/ci-mac-swap.sh <the dmg, or a LYNX.app> <folder for the logs>        green: "macswap=OK"
@@ -17,7 +18,7 @@ set -u
 src=$1; mkdir -p "$2"; out=$(cd "$2" && pwd); repo=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d "${RUNNER_TEMP:-/tmp}/macswap.XXXXXX") || exit 2
 W=$(cd "$W" && pwd -P)
-if [ -d "$src" ]; then ditto "$src" "$W/new.app"; else
+if [ -d "$src" ]; then ditto "$src" "$W/new.app"; codesign --force --deep --sign - "$W/new.app"; else # (a build's app as a release has it: signed whole)
   mkdir "$W/dmg" && hdiutil attach -nobrowse -readonly -mountpoint "$W/dmg" "$src" >/dev/null || { echo "macswap=FAIL the dmg does not open"; exit 1; }
   ditto "$W/dmg/LYNX.app" "$W/new.app"; hdiutil detach "$W/dmg" >/dev/null
 fi
@@ -62,17 +63,22 @@ ends="$W/ends.app"; ditto "$W/new.app" "$ends"; echo 'int main() { return 1; }' 
 codesign --force --deep --sign - "$ends" 2>/dev/null; codesign --verify --deep --strict "$ends" || { echo "macswap=FAIL the app that ends at once has no signature"; exit 1; }
 half="$W/half.app"; ditto "$W/new.app" "$half"; : > "$half/Contents/MacOS/LYNX"
 
-pids() { LC_ALL=en_US.UTF-8 ps -axwwo pid=,command= | while read -r p c; do case "$c" in "$T/Contents/MacOS/LYNX"*) echo "$p";; esac; done; }
+# (an app opened by `open` is listed with its path decomposed: "o" and the two dots; the check compares the composed form)
+nfc() { perl -MUnicode::Normalize -CS -ne 'print NFC($_)'; }
+pids() { LC_ALL=en_US.UTF-8 ps -axwwo pid=,command= | nfc | while read -r p c; do case "$c" in "$(printf '%s' "$T" | nfc)/Contents/MacOS/LYNX"*) echo "$p";; esac; done; }
 end() { local p; for p in $(pids); do kill -9 "$p" 2>/dev/null; done; sleep 1; }
 bad=0
-one() { # <name> <project or ""> [the staged app, when it must not stay] [what the next start is told then]
-  local name=$1 project=$2 staged=${3:-$W/new.app} told=${4:-} want=$W/new.app pid new k watcher log="$out/$1.log" result="$out/$1.result" sh="$out/$1.sh"
+one() { # <name> <project or ""> [the staged app, when it must not stay] [what the next start is told then] [other: another window runs]
+  local name=$1 project=$2 staged=${3:-$W/new.app} told=${4:-} other=${5:-} want=$W/new.app pid new k watcher log="$out/$1.log" result="$out/$1.result" sh="$out/$1.sh" o=""
   T="$W/$name app/LYNX.app"; mkdir -p "$W/$name app"
   ditto "$old" "$T"; ditto "$staged" "$T.update"; [ -z "$told" ] || want=$old
   rm -f "$log" "$result"
   echo "== $name"
+  if [ -n "$other" ]; then
+    /usr/bin/open -n "$T"; for k in $(seq 50); do o=$(pids | head -1); [ -n "$o" ] && break; sleep 0.1; done; echo "  another window of the old one: process $o"
+  fi
   /usr/bin/open -n "$T" --args "$T" "$project" "$log" "$result" "$sh"; echo "  open for the old one: $?"
-  for k in $(seq 50); do pid=$(pids | head -1); [ -n "$pid" ] && break; sleep 0.1; done
+  for k in $(seq 50); do pid=$(pids | grep -vx "${o:-none}" | head -1); [ -n "$pid" ] && break; sleep 0.1; done
   if [ -z "$pid" ]; then echo "  FAIL the stand-in does not start"; bad=1; return; fi
   ( for k in $(seq 100); do echo "-- $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"
       ps -axwwo pid=,ppid=,pgid=,stat=,command= | awk -v g="$pid" -v s="$sh" '($3 == g || index($0, s)) && !/awk/'; sleep 0.1; done > "$out/$name.ps" ) & watcher=$!
@@ -102,6 +108,7 @@ one project "$W/My 'song' ü.lynx"
 one "Töne ü" "$W/My 'song' ü.lynx"
 one ends "$W/My 'song' ü.lynx" "$ends" "not-swapped the new version did not start"
 one half "$W/My 'song' ü.lynx" "$half" "not-swapped the new app is not complete"
+one busy "$W/My 'song' ü.lynx" "$W/new.app" "not-swapped another LYNX window was still open" other
 rm -rf "${W:?}"
 if [ $bad = 0 ]; then echo "macswap=OK"; else echo "macswap=FAIL"; fi
 exit $bad

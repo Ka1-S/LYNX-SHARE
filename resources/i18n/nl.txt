@@ -16121,3 +16121,5 @@ countries: nl be
 "Align to a lead vocal..." = "Uitlijnen met een hoofdstem..."
 "After (the aligned version)" = "Erna"
 "Not in time with the lead" = "Niet gelijk met de hoofdstem"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Er is nog een ander venster van LYNX SHARE open. Sluit het en klik dan opnieuw op 'Nu herstarten'."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Er is nog een ander venster van LYNX SHARE open ({0}). Sluit het en klik dan opnieuw op 'Nu herstarten'."

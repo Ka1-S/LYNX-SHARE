@@ -16121,3 +16121,5 @@ countries: kr
 "Align to a lead vocal..." = "리드 보컬에 맞추기..."
 "After (the aligned version)" = "이후"
 "Not in time with the lead" = "리드와 어긋난 부분"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "다른 LYNX SHARE 창이 아직 열려 있습니다. 그 창을 닫은 다음 '지금 다시 시작'을 다시 클릭하세요."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "다른 LYNX SHARE 창이 아직 열려 있습니다({0}). 그 창을 닫은 다음 '지금 다시 시작'을 다시 클릭하세요."

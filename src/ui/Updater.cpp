@@ -1019,6 +1019,19 @@ void swapMacUpdate()
     auto& c = controller();
     if (! c.host.confirmDiscard)
         return;
+    // round 193d: another LYNX window from the same app would go on from files that are gone; it has to be closed first
+    if (const auto others = macupdate::otherWindows (macupdate::installedApp()); ! others.isEmpty())
+    {
+        juce::StringArray named;
+        for (const auto& n : others)
+            if (n.isNotEmpty())
+                named.addIfNotAlreadyThere (n);
+        log ("Restart now: " + juce::String (others.size()) + " other LYNX window(s) from this app: " + named.joinIntoString (", "));
+        message (juce::MessageBoxIconType::WarningIcon, tr ("Update"),
+                 named.isEmpty() ? tr ("Another LYNX SHARE window is still open. Close it, then click Restart now again.")
+                                 : tr ("Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again.", { named.joinIntoString (", ") }));
+        return;
+    }
     c.host.confirmDiscard ([] {
         auto& c = controller();
         const auto project = c.host.currentProject ? c.host.currentProject() : juce::File();

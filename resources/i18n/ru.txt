@@ -16118,3 +16118,5 @@ countries: ru by kz
 "Align to a lead vocal..." = "Выровнять по основному вокалу..."
 "After (the aligned version)" = "После"
 "Not in time with the lead" = "Не совпадает с основным вокалом"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Другое окно LYNX SHARE ещё открыто. Закройте его, затем снова нажмите «Перезапустить»."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Другое окно LYNX SHARE ещё открыто ({0}). Закройте его, затем снова нажмите «Перезапустить»."

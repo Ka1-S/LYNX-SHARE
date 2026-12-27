@@ -16117,3 +16117,5 @@ countries: pl
 "Align to a lead vocal..." = "Wyrównaj do głównego wokalu..."
 "After (the aligned version)" = "Po"
 "Not in time with the lead" = "Nierówno z głównym wokalem"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Inne okno LYNX SHARE jest nadal otwarte. Zamknij je, a potem ponownie kliknij „Uruchom ponownie”."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Inne okno LYNX SHARE jest nadal otwarte ({0}). Zamknij je, a potem ponownie kliknij „Uruchom ponownie”."

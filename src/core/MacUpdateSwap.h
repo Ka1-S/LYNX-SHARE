@@ -14,13 +14,18 @@
 // itself before that; only the script takes it away.
 // Whatever goes wrong, an app that starts has to be left: the staged copy is checked again right before it goes in (another LYNX
 // window may be writing it at that moment), and the old app is kept until the new one runs. If the new one doesn't, the old one is
-// put back and opened with the project.
+// put back and opened with the project. No swap while another LYNX window of the same bundle runs (192d's reading): that one would
+// go on from files that are gone, its plug-in processes started from the new version. LYNX asks before it quits (otherWindows), the
+// script looks again. A program is found by the file it runs, not only by its path as text: macOS opens an app with the path
+// decomposed (an "ü" as "u" and two dots), LYNX has it composed, and ps writes what it got.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
 #include "Utf8Path.h"
 
 #include <cstdint>
 #include <filesystem>
+#include <sstream>
+#include <vector>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -42,6 +47,9 @@ struct SwapPlan
     // other characters, and LYNX is not found; an app gets no LANG from macOS
     std::string listCommand = "LC_ALL=en_US.UTF-8 /bin/ps -axwwo pid=,command=";
     std::string version;        // of the LYNX that ends ("" = not known): tells whether another window has swapped already
+    std::uint32_t group = 0;    // the process group of the LYNX that ends (0 = its pid): its own helpers are in it, other windows are not
+    std::string groupCommand = "/bin/ps -o pgid= -p"; // a process's group, for its pid as the last word (tests: another)
+    int othersSeconds = 5;      // how long another window of the bundle may take to end before nothing is swapped
     int waitSeconds = 120;      // gives up when LYNX is still running after this
     int openTries = 3;          // times `open` is asked, then the program itself is started
     int startSeconds = 20;      // for LYNX to show up among the running programs after a try `open` calls good
@@ -76,6 +84,57 @@ inline bool isTranslocated (const std::string& path) { return path.find ("/AppTr
 
 // What LYNX leaves before it quits: still there at the next start = the script never got to work
 inline const char* swapNotBegun = "not-swapped the update did not begin after LYNX closed";
+inline const char* swapOtherWindow = "not-swapped another LYNX window was still open";
+
+// Another LYNX window that runs from the bundle whose program is `program` (round 193d): what LYNX asks before "Restart now" quits it
+struct OtherWindow
+{
+    std::uint32_t pid = 0;
+    std::string project; // the file it was opened with, as in its command line ("" = none, or not known)
+};
+// `list`: `ps -axwwo pid=,pgid=,command=`, a line each. A process counts when the program it runs is `program` (the same file, however
+// its path is written) and it is in another process group than `ownGroup` (LYNX's own helpers, such as the browser indexer, share it).
+// One entry per group: the leader's when it is listed
+inline std::vector<OtherWindow> otherWindows (const std::string& list, const std::string& program, std::uint32_t ownGroup)
+{
+    std::vector<OtherWindow> found;
+    std::vector<std::uint32_t> groups;
+    const std::string tail = "/Contents/MacOS/LYNX";
+    std::istringstream lines (list);
+    for (std::string line; std::getline (lines, line);)
+    {
+        std::istringstream words (line);
+        long long pid = 0, group = 0;
+        if (! (words >> pid >> group) || pid <= 0 || group <= 0 || (std::uint32_t) group == ownGroup)
+            continue;
+        std::string command;
+        std::getline (words >> std::ws, command);
+        const auto at = command.find (tail);
+        if (at == std::string::npos || (command.size() > at + tail.size() && command[at + tail.size()] != ' '))
+            continue;
+        std::error_code e;
+        if (command.substr (0, at + tail.size()) != program && ! std::filesystem::equivalent (upath::fromUtf8 (command.substr (0, at + tail.size())), upath::fromUtf8 (program), e))
+            continue;
+        auto rest = command.size() > at + tail.size() + 1 ? command.substr (at + tail.size() + 1) : std::string();
+        if (rest.rfind ("-", 0) == 0) // (an option first: the browser indexer, -psn_..., --demo: no project to name)
+            rest.clear();
+        OtherWindow w { (std::uint32_t) pid, rest };
+        bool seen = false;
+        for (std::size_t i = 0; i < groups.size(); ++i)
+            if (groups[i] == (std::uint32_t) group)
+            {
+                seen = true;
+                if (pid == group) // (the group's leader: the window itself)
+                    found[i] = w;
+            }
+        if (! seen)
+        {
+            groups.push_back ((std::uint32_t) group);
+            found.push_back (w);
+        }
+    }
+    return found;
+}
 
 // The version of a LYNX bundle from its Contents/Info.plist (XML, as CMake writes it); "" = not a LYNX bundle, or not readable
 inline std::string lynxBundleVersion (const std::string& plist)
@@ -132,13 +191,26 @@ inline std::string swapScript (const SwapPlan& p)
     s += "project=" + shellQuote (p.project) + "\n";
     s += "result=" + shellQuote (p.result) + "\n";
     s += "version=" + shellQuote (p.version) + "\n";
+    s += "group=" + std::to_string (p.group != 0 ? p.group : p.pid) + "\n";
     s += "program=\"$target/Contents/MacOS/LYNX\"\nreal=\"$program\"\n";
     s += R"sh(say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 tell() { say "$*"; if [ -n "$result" ]; then echo "$*" > "$result"; fi; }
 # the LYNX processes of this bundle, "<pid> " each: the program's path compared as text, whatever is in it
 running() {
   )sh" + p.listCommand + R"sh( | while read -r p c; do
-    case "$c" in "$program"|"$program "*|"$real"|"$real "*) printf '%s ' "$p";; esac
+    case "$c" in
+      "$program"|"$program "*|"$real"|"$real "*) printf '%s ' "$p";;
+      */Contents/MacOS/LYNX|*/Contents/MacOS/LYNX\ *) # (the same file written otherwise: decomposed, or through a link)
+        exe="${c%%/Contents/MacOS/LYNX*}/Contents/MacOS/LYNX"
+        if [ -e "$program" ] && [ "$exe" -ef "$program" ]; then printf '%s ' "$p"; fi;;
+    esac
+  done
+}
+# the LYNX windows of this bundle but the one that ended (its own helpers are in its process group)
+others() {
+  for p in $(running); do
+    g=$()sh" + p.groupCommand + R"sh( "$p" 2>/dev/null | tr -d ' ')
+    if [ -n "$g" ] && [ "$g" != "$group" ]; then printf '%s ' "$p"; fi
   done
 }
 # another window of LYNX may be running from the same bundle: only a process that wasn't there before counts
@@ -195,9 +267,18 @@ while kill -0 "$pid" 2>/dev/null; do
   i=$((i+1)); if [ $i -gt )sh" + n (p.waitSeconds * 5) + R"sh( ]; then tell "not-swapped LYNX did not end"; exit 1; fi
   sleep 0.2
 done
+# another window of LYNX from this bundle: nothing is swapped under it (it may be ending as well: a little while)
+i=0
+while busy=$(others); [ -n "$busy" ]; do
+  i=$((i+1)); if [ $i -gt )sh" + n (p.othersSeconds * 5) + R"sh( ]; then break; fi
+  sleep 0.2
+done
 # whatever happens to the swap, LYNX has ended: it is opened again, the version from before if need be
 swapped=0
-if [ ! -d "$staged" ]; then
+if [ -n "$busy" ]; then
+  say "LYNX runs from this app in process $busy"
+  tell ")sh" + std::string (swapOtherWindow) + R"sh("
+elif [ ! -d "$staged" ]; then
   if already; then say "another LYNX has installed the update"; if [ -n "$result" ]; then rm -f "$result"; fi
   else tell "not-swapped the new app is missing"; fi
 elif ! )sh" + p.checkCommand + R"sh( "$staged"; then

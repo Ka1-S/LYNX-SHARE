@@ -16121,3 +16121,5 @@ countries: jp
 "Align to a lead vocal..." = "リードボーカルにそろえる..."
 "After (the aligned version)" = "変更後"
 "Not in time with the lead" = "リードとずれている部分"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "LYNX SHARE の別のウィンドウがまだ開いています。そのウィンドウを閉じてから、もう一度「今すぐ再起動」をクリックしてください。"
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "LYNX SHARE の別のウィンドウがまだ開いています（{0}）。そのウィンドウを閉じてから、もう一度「今すぐ再起動」をクリックしてください。"

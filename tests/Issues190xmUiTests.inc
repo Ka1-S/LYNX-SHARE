@@ -236,7 +236,7 @@ inline std::string read (const fs::path& f)
 // $n the number of the call). `program`: what the new bundle's own program does. `list`: "" = the file $dir/ps
 inline Run run (const char* name, const std::string& open, const std::string& program = "exit 0", const std::string& list = {},
                 const std::string& project = {}, bool installed = true, const std::string& processes = {}, bool staged = true,
-                const std::string& check = "exit 0", const std::string& ending = {})
+                const std::string& check = "exit 0", const std::string& ending = {}, const std::string& groups = {})
 {
     using namespace lynx::macupdate;
     const auto dir = fs::temp_directory_path() / ("lynx 193d-swap it's " + std::string (name));
@@ -261,6 +261,7 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     if (! staged)
         fs::remove_all (p.staged);
     std::ofstream (dir / "ps") << processes;
+    std::ofstream (dir / "groups") << groups;
     std::ofstream (dir / "open.sh") << "dir=" << q << "\necho x >> \"$dir/opens\"\nn=$(($(wc -l < \"$dir/opens\")))\n"
                                     << "for a in \"$@\"; do echo \"$a\"; done > \"$dir/args\"\n" << open << "\n";
     std::ofstream (dir / "list.sh") << "dir=" << q << "\n" << (list.empty() ? "cat \"$dir/ps\"" : list) << "\n";
@@ -271,6 +272,10 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     p.listCommand = "/bin/sh " + shellQuote ((dir / "list.sh").string());
     std::ofstream (dir / "check.sh") << "dir=" << q << "\n" << check << "\n";
     p.checkCommand = "/bin/sh " + shellQuote ((dir / "check.sh").string());
+    // (a process's group: $dir/groups, "<pid> <group>" a line; one not named there leads a group of its own: another window)
+    std::ofstream (dir / "group.sh") << "dir=" << q << "\ng=$(awk -v p=\"$1\" '$1 == p {print $2}' \"$dir/groups\" 2>/dev/null)\necho \"${g:-$1}\"\n";
+    p.groupCommand = "/bin/sh " + shellQuote ((dir / "group.sh").string());
+    p.othersSeconds = 0;
     p.version = ending;
     p.startSeconds = 1;
     p.staySeconds = 0;
@@ -344,8 +349,75 @@ TEST (issues193d_441_mac_swap_falls_back)
         const auto program = (dir / "LYNX.app" / "Contents" / "MacOS" / "LYNX").string();
         const auto r = run ("second", "echo \"88 /usr/bin/tail $dir/LYNX.app/Contents/MacOS/LYNX\" >> \"$dir/ps\"", "exit 0", {}, {}, true,
                             "55 " + program + "\n");
-        CHECK (r.code != 0 && r.opens == 6 && r.version == "old" && ! r.has ("LYNX runs"));
+        // (round 193d, 192d's reading: and nothing is swapped under it)
+        CHECK (r.code != 0 && r.opens == 3 && r.version == "old" && ! r.has ("LYNX runs") && r.has ("LYNX runs from this app in process 55"));
     }
+}
+
+// 192d's reading of the script: another LYNX window from the same bundle went on from files that were gone (its plug-in processes
+// from the new version's program). Nothing is swapped under it; LYNX's own helpers (its process group) don't count
+TEST (issues193d_441_mac_swap_not_under_another_window)
+{
+    using namespace macswap193d;
+    using K = lynx::macupdate::SwapResult::Kind;
+    const auto program = [] (const char* name) {
+        return (std::filesystem::temp_directory_path() / ("lynx 193d-swap it's " + std::string (name)) / "LYNX.app" / "Contents" / "MacOS" / "LYNX").string();
+    };
+    {
+        const auto r = run ("busy", comesUp, "exit 0", {}, "/x/a b.lynx", true, "55 " + program ("busy") + " /x/other.lynx\n");
+        const auto told = lynx::macupdate::parseSwapResult (r.result);
+        CHECK (r.version == "old" && r.staged && ! r.kept && r.opens == 1 && r.has ("LYNX runs from this app in process 55"));
+        CHECK (told.kind == K::notSwapped && told.detail == "another LYNX window was still open");
+        CHECK (r.args.find ("--args\n/x/a b.lynx\n") != std::string::npos); // (the window that quit comes back, with its project)
+    }
+    {
+        // the browser indexer of the LYNX that ended is in its process group: the swap goes on
+        const auto r = run ("own helper", comesUp, "exit 0", {}, {}, true, "66 " + program ("own helper") + " --browser-indexer 4194000 x\n",
+                            true, "exit 0", {}, "66 4194000\n");
+        CHECK (r.code == 0 && r.version == "new" && r.result.empty() && ! r.has ("LYNX runs from this app"));
+    }
+}
+
+// macOS opens an app with the path decomposed (an "ü" as "u" and two dots), LYNX has it composed: the same program written otherwise
+// (here through a link) is LYNX all the same, not "no new LYNX process" and `open` again and again
+TEST (issues193d_441_mac_swap_finds_lynx_written_otherwise)
+{
+    using namespace macswap193d;
+    const auto dir = std::filesystem::temp_directory_path() / "lynx 193d-swap it's spelt";
+    const auto alias = dir.string() + " alias";
+    std::filesystem::remove (alias);
+    const auto r = run ("spelt", "ln -sfn \"$dir\" \"$dir alias\"; echo \"77 $dir alias/LYNX.app/Contents/MacOS/LYNX --x\" >> \"$dir/ps\"");
+    std::filesystem::remove (alias);
+    CHECK (r.code == 0 && r.opens == 1 && r.version == "new" && r.has ("LYNX runs (process 77)") && ! r.has ("no new LYNX process"));
+}
+
+// What LYNX asks before "Restart now" quits it: the other windows of its own bundle, one per process group, with their project
+TEST (issues193d_441_other_windows_before_restart)
+{
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() / "lynx 193d-others";
+    fs::remove_all (dir);
+    fs::create_directories (dir / "LYNX.app" / "Contents" / "MacOS");
+    fs::create_directories (dir / "Other.app" / "Contents" / "MacOS");
+    std::ofstream (dir / "LYNX.app" / "Contents" / "MacOS" / "LYNX") << "x";
+    std::ofstream (dir / "Other.app" / "Contents" / "MacOS" / "LYNX") << "x";
+    fs::create_directory_symlink (dir, dir.string() + " alias");
+    const auto program = (dir / "LYNX.app" / "Contents" / "MacOS" / "LYNX").string();
+    const auto alias = dir.string() + " alias/LYNX.app/Contents/MacOS/LYNX";
+    const std::string list = "  100   100 " + program + " --browser-indexer 100 x\n" // (own group)
+                             "  200   200 " + alias + " /Users/x/My 'song' \xc3\xbc.lynx\n"
+                             "  201   200 " + alias + " --browser-indexer 200 y\n"
+                             "  300   300 " + (dir / "Other.app" / "Contents" / "MacOS" / "LYNX").string() + "\n" // (another copy of LYNX)
+                             "  400   400 /usr/bin/tail " + program + "\n"
+                             "  501   500 " + program + " --browser-indexer 500 z\n"
+                             "  502   500 " + program + "X\n";
+    const auto found = lynx::macupdate::otherWindows (list, program, 100);
+    CHECK (found.size() == 2);
+    CHECK (found.size() == 2 && found[0].pid == 200 && found[0].project == "/Users/x/My 'song' \xc3\xbc.lynx");
+    CHECK (found.size() == 2 && found[1].pid == 501 && found[1].project.empty());
+    CHECK (lynx::macupdate::otherWindows (list, program, 200).size() == 2); // (asked from the other one: 100 and 500)
+    fs::remove (dir.string() + " alias");
+    fs::remove_all (dir);
 }
 
 TEST (issues193d_441_mac_swap_failure_is_told)

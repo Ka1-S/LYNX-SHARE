@@ -104,11 +104,29 @@ Staged stage (const juce::File& dmg, const juce::File& installed, const std::fun
 
 juce::File swapResultFile (const juce::File& logFile) { return logFile.getSiblingFile ("update-swap-result.txt"); }
 
+juce::StringArray otherWindows (const juce::File& installed)
+{
+    juce::StringArray names;
+   #if ! JUCE_WINDOWS
+    juce::String list;
+    // (a UTF-8 locale: else ps writes an umlaut in a path as other characters; an app gets no LANG from macOS)
+    if (installed == juce::File() || ! run ({ "/usr/bin/env", "LC_ALL=en_US.UTF-8", "/bin/ps", "-axwwo", "pid=,pgid=,command=" }, list, 10000))
+        return names;
+    const auto program = installed.getChildFile ("Contents/MacOS/LYNX").getFullPathName().toStdString();
+    for (const auto& w : macupdate::otherWindows (list.toStdString(), program, (std::uint32_t) getpgrp()))
+        names.add (w.project.empty() ? juce::String() : juce::File (juce::String::fromUTF8 (w.project.c_str())).getFileNameWithoutExtension());
+   #else
+    juce::ignoreUnused (installed);
+   #endif
+    return names;
+}
+
 bool startSwap (const juce::File& staged, const juce::File& installed, const juce::File& project, const juce::File& logFile, juce::String& error)
 {
     SwapPlan plan;
    #if ! JUCE_WINDOWS
     plan.pid = (std::uint32_t) getpid();
+    plan.group = (std::uint32_t) getpgrp();
    #endif
     plan.staged = staged.getFullPathName().toStdString();
     plan.target = installed.getFullPathName().toStdString();

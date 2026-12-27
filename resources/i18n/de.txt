@@ -16124,3 +16124,5 @@ countries: de at ch li lu
 "Align to a lead vocal..." = "An einer Hauptstimme ausrichten..."
 "After (the aligned version)" = "Nachher"
 "Not in time with the lead" = "Nicht im Takt mit der Hauptstimme"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Ein anderes Fenster von LYNX SHARE ist noch offen. Schließe es und klicke dann erneut auf „Jetzt neu starten“."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Ein anderes Fenster von LYNX SHARE ist noch offen ({0}). Schließe es und klicke dann erneut auf „Jetzt neu starten“."

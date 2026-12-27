@@ -26,6 +26,9 @@ Staged stage (const juce::File& dmg, const juce::File& installed, const std::fun
 bool startSwap (const juce::File& staged, const juce::File& installed, const juce::File& project, const juce::File& logFile, juce::String& error);
 // Where that script says what it could not do (core/MacUpdateSwap.h, SwapResult), beside `logFile` (round 193d)
 juce::File swapResultFile (const juce::File& logFile);
+// The other LYNX windows that run from `installed` (round 193d): "Restart now" swaps nothing under them. A name each: the project
+// it was opened with, "" when it is not known
+juce::StringArray otherWindows (const juce::File& installed);
 // True for a staged app (what "Restart now" swaps in)
 bool isStaged (const juce::File& f);
 } // namespace lynx::macupdate

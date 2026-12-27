@@ -16125,3 +16125,5 @@ countries: id
 "Align to a lead vocal..." = "Sejajarkan dengan vokal utama..."
 "After (the aligned version)" = "Setelah"
 "Not in time with the lead" = "Tidak tepat dengan vokal utama"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Jendela LYNX SHARE lain masih terbuka. Tutup jendela itu, lalu klik Mulai ulang sekarang lagi."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Jendela LYNX SHARE lain masih terbuka ({0}). Tutup jendela itu, lalu klik Mulai ulang sekarang lagi."

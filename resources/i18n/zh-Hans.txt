@@ -16118,3 +16118,5 @@ countries: cn sg
 "Align to a lead vocal..." = "对齐到主唱..."
 "After (the aligned version)" = "之后"
 "Not in time with the lead" = "与主唱不齐的部分"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "另一个 LYNX SHARE 窗口仍处于打开状态。请先关闭它，然后再次点击“立即重启”。"
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "另一个 LYNX SHARE 窗口仍处于打开状态（{0}）。请先关闭它，然后再次点击“立即重启”。"
