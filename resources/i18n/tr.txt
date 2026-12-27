@@ -2813,6 +2813,7 @@ countries: tr
 "Could not copy: see the reason below, then try again" = "Kopyalanamadı: nedeni aşağıda, sonra yeniden deneyin"
 "{0} samples copied to {1}. The project now uses the copies." = "{0} sample kopyalandı, hedef: {1}. Proje artık kopyaları kullanıyor."
 "LYNX SHARE did not close properly" = "LYNX SHARE düzgün kapanmadı"
+"LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})" = "LYNX SHARE son oturumda {0} penceresi kapanırken yanıt vermeyi bıraktı. Proje, o pencere kapatılmadan hemen önceki hâliyle açılsın mı? Son yedekten bu yana plugin içinde değiştirilen ayarlar eksik olabilir.\n{1}  ({2})"
 "The last session ended unexpectedly. Open the newest backup it saved?\n{0}  ({1})" = "Son oturum beklenmedik şekilde sona erdi. Kaydettiği en yeni yedek açılsın mı?\n{0}  ({1})"
 "Open backup" = "Yedeği aç"
 "Ignore" = "Yoksay"
