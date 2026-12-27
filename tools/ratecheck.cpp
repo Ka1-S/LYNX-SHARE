@@ -12,7 +12,8 @@
 //
 //   ratecheck list
 //   ratecheck fx|gen|mix [--only <name>] [--rates 96000,192000,352800,384000] [--configs <n>] [--shard i/n] [--fl <FL Data>]
-//             [--seconds <s>] [--default-only] [--stress | --hash] > table.tsv
+//             [--seconds <s>] [--default-only] [--stress | --hash | --levels] > table.tsv
+// --levels: per unit, setting and rate: fine, peak, RMS, then peak and mean of the last half second (instruments' notes end at 2.2 s).
 // --hash: no comparison, a line per unit, setting and rate with a hash of the raw output: the null test of two builds.
 // --where: also where the largest band and level difference is, and how far under the loudest.
 // --stress: no comparison, only the renders at the rates above 192 kHz (for a sanitizer build).
@@ -58,6 +59,7 @@ struct Sound
     bool finite = true, made = false;
     int latency = 0;
     std::uint64_t hash = 0; // of every output sample's bits
+    double peak = 0.0, rms = 0.0, endPeak = 0.0, endMean = 0.0; // --levels: the whole render, and its last half second
 };
 
 // ---- the test signal, a function of time (nothing above 16 kHz)
@@ -304,7 +306,7 @@ double cents (const Measured& a, const Measured& b)
 }
 
 // ---- the renders
-bool stress = false, hashes = false, places = false;
+bool stress = false, hashes = false, places = false, levels = false;
 int blockFor (double rate) { return std::clamp ((int) std::lround (512.0 * rate / 96000.0), 64, 2048); }
 double msNow() { return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -315,6 +317,23 @@ Sound finish (std::vector<float>& l, std::vector<float>& r, double rate, int lat
     s.cpuMs = msNow() - began;
     s.latencyMs = latency * 1000.0 / rate;
     s.latency = latency;
+    if (levels)
+    {
+        const auto end = l.size() - std::min (l.size(), (std::size_t) (0.5 * rate));
+        double sum = 0.0, mean = 0.0;
+        for (std::size_t i = 0; i < l.size(); ++i)
+        {
+            const double x = l[i], y = r[i], top = std::max (std::abs (x), std::abs (y));
+            s.finite = s.finite && std::isfinite (x) && std::isfinite (y);
+            s.peak = std::max (s.peak, top);
+            sum += x * x + y * y;
+            if (i >= end)
+                s.endPeak = std::max (s.endPeak, top), mean += 0.5 * (x + y);
+        }
+        s.rms = std::sqrt (sum / (2.0 * (double) std::max<std::size_t> (1, l.size())));
+        s.endMean = mean / (double) std::max<std::size_t> (1, l.size() - end);
+        return s;
+    }
     if (hashes)
     {
         s.hash = 14695981039346656037ull;
@@ -585,6 +604,16 @@ void compareAll (const std::string& unit, const std::string& setting, const Def&
         std::fflush (stdout);
         return;
     }
+    if (levels)
+    {
+        for (const double rate : rates)
+        {
+            const auto s = render (def, rate, false);
+            std::printf ("%s\t%s\t%.0f\t%d\t%.6f\t%.6f\t%.6f\t%.6f\n", unit.c_str(), setting.c_str(), rate, (int) (s.made && s.finite), s.peak, s.rms, s.endPeak, s.endMean);
+        }
+        std::fflush (stdout);
+        return;
+    }
     if (hashes)
     {
         for (const double rate : rates)
@@ -686,6 +715,7 @@ int main (int argc, char** argv)
         else if (a == "--default-only") defaultOnly = true;
         else if (a == "--stress") stress = true;
         else if (a == "--hash") hashes = true;
+        else if (a == "--levels") levels = true;
         else if (a == "--where") places = true;
         else if (a == "--shard") std::sscanf (next().c_str(), "%d/%d", &shard, &shards);
         else if (a == "--rates")
@@ -708,7 +738,7 @@ int main (int argc, char** argv)
     }
     if ((what != "fx" && what != "gen" && what != "mix") || rates.size() < 2 || shard < 1 || shard > shards)
     {
-        std::printf ("ratecheck fx|gen|mix [--only <name>] [--rates a,b,..] [--configs n] [--shard i/n] [--fl <FL Data>] [--seconds s] [--default-only] [--stress | --hash]\n");
+        std::printf ("ratecheck fx|gen|mix [--only <name>] [--rates a,b,..] [--configs n] [--shard i/n] [--fl <FL Data>] [--seconds s] [--default-only] [--stress | --hash | --levels]\n");
         return 2;
     }
     const auto fl = flAccess (flData);
@@ -754,7 +784,7 @@ int main (int argc, char** argv)
                 if (m.name.rfind ("stretch", 0) == 0)
                 {
                     const auto asked = rates;
-                    if (! hashes && ! stress)
+                    if (! hashes && ! stress && ! levels)
                         rates.insert (rates.end(), { 88200.0, 176400.0 });
                     compareAll ("mixer, by the file's rate", m.name, m, [] (MixCase c, double rate, bool compare) { c.fileRate = rate; return renderMix (c, 96000.0, compare); }, false);
                     rates = asked;

@@ -4,7 +4,9 @@
 # Two bases: the last release (BASE; nothing may differ) and this branch's own starting point (OWN), which says whether a
 # difference is this branch's or came with 0.1.36. Against OWN also the processor time at 44.1 and 48 kHz, as counted
 # instructions (callgrind: the same twice, unlike a clock on a shared machine).
-# (Sawer at 176.4 kHz is meant to differ: its guard filter ran away there, wip/192f-sawer.) The base runs twice: what isn't the same twice in one
+# (Sawer at 176.4 kHz alone is meant to differ: the old one leaves a constant offset there after its notes, bda029fb09. The
+# report shows both builds' levels side by side, and it is red if the old one leaves nothing or the new one does.)
+# ONLY=<unit>: that unit alone, without the instruction count. The base runs twice: what isn't the same twice in one
 # build (a random start) is listed on its own and counts for nothing.
 set -uo pipefail
 BASE=dc81d413c2 # v0.1.35.1-beta
@@ -36,7 +38,7 @@ one() { # build, output, unit
     timeout 900 "./ratecheck-$1" "$what" --only "$name" --configs 24 --seconds 1.5 --hash --rates 44100,48000,88200,96000,176400,192000 > "$f" 2> /dev/null || echo "$1 $2 $3: exit $?" >> "$OUT/failed.txt"
 }
 export -f one
-./ratecheck-head list > "$OUT/list.txt"; touch "$OUT/failed.txt"
+./ratecheck-head list > "$OUT/list.txt"; [[ -z ${ONLY:-} ]] || { grep -P "\t$ONLY\$" "$OUT/list.txt" > "$OUT/one.txt" || exit 2; mv "$OUT/one.txt" "$OUT/list.txt"; }; touch "$OUT/failed.txt"
 play() { # build, output, units
     exe=$1 to=$2; mkdir -p "$OUT/$to"
     "./ratecheck-$exe" mix --hash --rates 44100,48000,88200,96000,176400,192000 > "$OUT/$to/mix.tsv" 2> /dev/null || echo "$exe $to mix: exit $?" >> "$OUT/failed.txt"
@@ -79,6 +81,25 @@ print('NULL' if not moved and not set(base) ^ set(head) else f'{len(moved)} rend
 sys.exit(bool(moved) or bool(set(base) ^ set(head)))
 PY
 rc=$?; [[ -s "$OUT/failed.txt" ]] && rc=1
+for b in base head; do "./ratecheck-$b" gen --only Sawer --configs 24 --seconds 4 --levels --rates 176400,192000 2> /dev/null | grep -v '^#' > "$OUT/sawer-$b.tsv"; done
+python3 -I - "$OUT" <<'PY' || rc=1
+import sys
+def read(n):
+    return {tuple(c[1:3]): [float(x) for x in c[3:]] for c in (l.rstrip('\n').split('\t') for l in open(f'{sys.argv[1]}/sawer-{n}.tsv', encoding='utf-8', errors='replace'))}
+old, new = read('base'), read('head')
+print('Sawer at 176.4 kHz: peak / RMS / peak and mean of the last half second, 1.3 s after its last note')
+left = bad = 0
+for k in old:
+    if k[1] != '176400': continue
+    a, b, usual = old[k], new.get(k, [0] * 5), new.get((k[0], '192000'), [0] * 5)
+    show = lambda v: f'{v[1]:.4f} / {v[2]:.4f} / {v[3]:.4f} {v[4]:+.4f}' if v[0] else 'not finite'
+    left += not a[0] or a[3] > 0.001 and a[3] > 10 * usual[3]
+    wrong = not b[0] or b[3] > 0.001 and b[3] > 2 * usual[3]; bad += wrong
+    print(f'  {k[0]}\told {show(a)}\tnew {show(b)}\tnew at 192 kHz {show(usual)}' + ('\tWRONG' if wrong else ''))
+print(f'the old one leaves something in {left} settings, the new one in {bad}')
+sys.exit(left == 0 or bad > 0)
+PY
+[[ -z ${ONLY:-} ]] || exit $rc
 # the processor time at the usual rates
 command -v valgrind > /dev/null || sudo apt-get install -y -qq valgrind > "$OUT/apt.log" 2>&1; mkdir -p "$OUT/count"
 count() { # unit
