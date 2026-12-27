@@ -829,6 +829,158 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         finish (live);
     }
 
+    // E. (round 192e: issue #493, PR #585) a Playlist edited while it plays, through the engine's own publishes: a sounding clip
+    // follows its edit. The core tests hand each build the whole snapshot before it; the engine handed on no Playlist, so in the
+    // program a clip deleted or moved under the song position played on to its end.
+    {
+        const auto file = folder.getChildFile ("sweep192e.wav"); // (its pitch tells where it is read: 150 Hz + 40 Hz a second)
+        {
+            const auto frames = (int) (deviceRate190un * 12.0);
+            juce::AudioBuffer<float> b (2, frames);
+            double phase = 0.0;
+            for (int i = 0; i < frames; ++i)
+            {
+                phase += 2.0 * juce::MathConstants<double>::pi * (150.0 + 40.0 * i / deviceRate190un) / deviceRate190un;
+                b.setSample (0, i, (float) (0.25 * std::sin (phase)));
+                b.setSample (1, i, b.getSample (0, i));
+            }
+            file.deleteFile();
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (file.createOutputStream().release(), deviceRate190un, 2, 24, {}, 0));
+            check ("E: the test file was written", w != nullptr && w->writeFromAudioSampleBuffer (b, 0, frames));
+        }
+        Song base;
+        base.bpm = 120.0;
+        base.mixer = Song::defaultMixer (2);
+        base.mixer[0].effects.clear();
+        for (int c = 0; c < 2; ++c)
+        {
+            ChannelDef ch;
+            ch.name = c == 0 ? "Other" : "Sweep";
+            ch.instrument = InstrumentKind::audioClip;
+            ch.samplePath = file.getFullPathName().toStdString();
+            ch.volume = c == 0 ? 0.0f : 0.78f;
+            base.channels.push_back (ch);
+            Clip k;
+            k.kind = ClipKind::audio;
+            k.channel = c;
+            k.track = c * 2; // (the clip under test: index 1, track 2)
+            k.length = 20 * ppq;
+            base.playlist.push_back (k);
+        }
+        base.playlistTracks.resize (4);
+        base.playlistTracks[3].muted = true;
+        {
+            auto& p = base.patterns.emplace_back();
+            p.lengthTicks = base.barTicks();
+            Clip pc; // (the song stays long when the clips go)
+            pc.kind = ClipKind::pattern;
+            pc.pattern = 0;
+            pc.track = 1;
+            pc.length = 400 * base.barTicks();
+            base.playlist.push_back (pc);
+        }
+        base.mode = PlayMode::song;
+
+        const auto saved = juce::ModifierKeys::currentModifiers;
+        const auto sweepAt = [] (const std::vector<float>& x, int from, int n) { // (seconds into the file; < 0 = silent)
+            double first = -1.0, last = -1.0, sum = 0.0;
+            int crossings = 0;
+            for (int i = from + 1; i < from + n; ++i)
+            {
+                sum += (double) x[(std::size_t) i] * x[(std::size_t) i];
+                const auto a = (double) x[(std::size_t) i - 1], b = (double) x[(std::size_t) i];
+                if (a < 0.0 && b >= 0.0)
+                {
+                    last = i - 1 + a / (a - b);
+                    if (crossings++ == 0)
+                        first = last;
+                }
+            }
+            if (std::sqrt (sum / n) < 1.0e-3 || crossings < 3)
+                return -1.0;
+            return ((crossings - 1) * deviceRate190un / (last - first) - 150.0) / 40.0;
+        };
+        struct Edit
+        {
+            const char* name;
+            bool silent;          // silent after it; else the sweep is read `shift` seconds later than before
+            double shift;
+            bool drag, noRelease; // in 15 moves with the button held; its mouseUp never comes
+            std::function<void (Song&, double)> move;
+        };
+        const auto pl = [] (Song& s) -> Clip& { return s.playlist.edit()[1]; };
+        const Edit edits[] = {
+            { "a sounding clip is deleted", true, 0.0, false, false, [] (Song& s, double) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); } },
+            { "the clip before it is deleted: it plays on", false, 0.0, false, false, [] (Song& s, double) { s.playlist.edit().erase (s.playlist.edit().begin()); } },
+            { "a sounding clip goes onto a muted track", true, 0.0, false, false, [pl] (Song& s, double) { pl (s).track = 3; } },
+            { "a sounding clip is dragged half a second to the right", false, -0.5, true, false, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * ppq); } },
+            { "the same, and the button's release never comes", false, -0.5, true, true, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * ppq); } },
+            { "a sounding clip is dragged past the song position", true, 0.0, true, false, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * 16.0 * ppq); } },
+        };
+        for (const auto& edit : edits)
+        {
+            auto live = start (base, true);
+            if (live.engine == nullptr)
+                continue;
+            auto& engine = *live.engine;
+            std::vector<float> out ((std::size_t) (deviceRate190un * 12.0), 0.0f);
+            TempoDevice::capture = &out;
+            TempoDevice::captured = 0;
+            const auto run = [&engine, &now] (double msec) {
+                const auto t0 = now();
+                while (now() - t0 < msec)
+                {
+                    engine.timerCallback();
+                    juce::Thread::sleep (5);
+                }
+            };
+            engine.rewind();
+            TempoDevice::recording = true;
+            engine.startPlayback();
+            run (1800.0);
+            const auto window = (int) (deviceRate190un * 0.2);
+            const auto beforeAt = TempoDevice::captured.load() - window;
+            const auto before = sweepAt (out, beforeAt, window);
+            if (edit.drag)
+            {
+                juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                engine.beginUndoGesture();
+                for (int k = 1; k <= 15; ++k)
+                {
+                    engine.editSong ([&edit, k] (Song& s) { edit.move (s, k / 15.0); });
+                    run (12.0);
+                }
+                juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+                if (! edit.noRelease)
+                    engine.endUndoGesture();
+            }
+            else
+                engine.editSong ([&edit] (Song& s) { edit.move (s, 1.0); });
+            const auto done = TempoDevice::captured.load();
+            run (900.0);
+            TempoDevice::recording = false;
+            const auto afterAt = TempoDevice::captured.load() - window;
+            const auto after = sweepAt (out, afterAt, window);
+            float loudest = 0.0f, level = 0.0f;
+            for (int i = beforeAt; i < beforeAt + window; ++i)
+                level = juce::jmax (level, std::abs (out[(std::size_t) i]));
+            for (int i = beforeAt + window; i < done; ++i)
+                loudest = juce::jmax (loudest, std::abs (out[(std::size_t) i]));
+            const auto moved = after - before - (afterAt - beforeAt) / deviceRate190un;
+            const auto what = "E: " + juce::String (edit.name);
+            check (what + (edit.silent ? ": it is silent after that" : ": it is heard at its place after that"),
+                   before > 0.0 && (edit.silent ? after < 0.0 : after > 0.0 && std::abs (moved - edit.shift) < 0.06),
+                   "read at " + juce::String (before, 2) + " s before, " + (after < 0.0 ? juce::String ("silent") : juce::String (after, 2) + " s, shifted by " + juce::String (moved, 2) + " s") + " after");
+            if (edit.drag)
+                check (what + ": never louder than one voice meanwhile", loudest < level * 1.05f, juce::String (loudest / juce::jmax (1.0e-6f, level), 2) + "x");
+            engine.stop();
+            finish (live);
+            TempoDevice::capture = nullptr;
+        }
+        juce::ModifierKeys::currentModifiers = saved;
+    }
+
     say ("checks: " + juce::String (checks) + ", failed: " + juce::String (errors.size()));
     return errors.isEmpty() ? "OK " + juce::String (checks) + " checks" : "FAIL: " + errors.joinIntoString ("; ");
 }

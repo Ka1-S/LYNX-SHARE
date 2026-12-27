@@ -593,3 +593,61 @@ TEST (xm190eng_493_rapid_clip_moves_while_playing_keep_one_voice)
     }
     clipfollow::enabled().store (true);
 }
+
+// PR #585's drag, sideways and onto a muted track (round 192e): the clip keeps its voice while the button is down, and the
+// first snapshot after it (no Song change in between: the button is just up) plays the clip as a fresh start would.
+TEST (xm190eng_585_a_clip_dragged_while_it_sounds_ends_at_its_place)
+{
+    using namespace xm190eng;
+    struct Case { const char* name; std::int64_t ticks; int track; bool muted; };
+    for (const auto& c : { Case { "to the right", 2 * ppq, 0, false }, Case { "to the left", -2 * ppq, 0, false }, Case { "right and two tracks down", ppq, 2, false },
+                           Case { "past the play head", 8 * ppq, 0, false }, Case { "onto a muted track", 0, 1, true } })
+    {
+        auto stems = makeStems();
+        auto song = stems.song;
+        song.playlist.edit().resize (1);
+        song.playlist.edit()[0].uid = 1003;
+        song.playlist.edit()[0].start = 4 * ppq;
+        song.playlistTracks[1].muted = c.muted;
+        const int block = 512, moveAt = 260, moves = 20, blocks = 900; // (the drag at ~3 s, the clip starts at 2 s)
+        const auto tps = ticksPerSample (song.bpm, 44100.0);
+        RackState::Factories factories;
+        factories.samples = stems.provide;
+        std::vector<std::unique_ptr<const RackState>> kept;
+        auto current = RackState::build (song, nullptr, 44100.0, factories);
+        RackRenderer plain, fresh;
+        plain.prepare (44100.0, 2048);
+        fresh.prepare (44100.0, 2048);
+        std::vector<float> l (block), r (block), out, want;
+        for (int k = 0; k < blocks; ++k)
+        {
+            if (k >= moveAt && k <= moveAt + moves)
+            {
+                factories.keepMovedClips = k < moveAt + moves;
+                if (factories.keepMovedClips)
+                {
+                    song.playlist.edit()[0].start = 4 * ppq + c.ticks * (k - moveAt + 1) / moves;
+                    song.playlist.edit()[0].track = c.track * (k - moveAt + 1) / moves;
+                }
+                auto st = RackState::build (song, current.get(), 44100.0, factories);
+                kept.push_back (std::move (current));
+                current = std::move (st);
+            }
+            plain.process (current.get(), true, k * block * tps, block, l.data(), r.data());
+            out.insert (out.end(), l.begin(), l.end());
+        }
+        factories.keepMovedClips = false;
+        const auto alone = RackState::build (song, nullptr, 44100.0, factories);
+        for (int k = 0; k < blocks; ++k)
+        {
+            fresh.process (alone.get(), true, k * block * tps, block, l.data(), r.data());
+            want.insert (want.end(), l.begin(), l.end());
+        }
+        auto worst = 0.0f;
+        for (std::size_t i = (std::size_t) (moveAt + moves) * block + 11025; i < out.size(); ++i) // (0.25 s after the release)
+            worst = std::max (worst, std::abs (out[i] - want[i]));
+        if (worst > 0.01f)
+            std::printf ("  dragged %s: up to %.3f away from the clip played from its place\n", c.name, worst);
+        CHECK (worst <= 0.01f);
+    }
+}
