@@ -1160,6 +1160,9 @@ ChannelRackComponent::Area ChannelRackComponent::areaAt (int x, int y, int& row)
     const auto channels = (int) engine.getSong().channels.size();
     const auto rackX = x;
 
+    if (const auto top = pinnedAddRowTop(); top >= 0 && y >= top) // round 192c: the add row at the view's lower edge
+        y += rowY (channels) - top;
+
     if (x < stickyX + gridLeft()) // the controls column (painted at the visible left edge)
         x -= stickyX;
 
@@ -1343,9 +1346,47 @@ void ChannelRackComponent::paintKeycap (juce::Graphics& g, juce::Rectangle<int> 
     theme::drawKeycap (g, r, fill, lit);
 }
 
+// Round 192c: FL keeps its rack's "+" and "Playing step" lights in view (its fixed bottom panel); here they are the row under
+// the last channel. While that row is below what the viewport shows, it stands at the view's lower edge instead, over the
+// channel there; scrolled to the end it is in its own place. The top of that row, or -1 while the row is in view as it is.
+int ChannelRackComponent::pinnedAddRowTop() const
+{
+    const auto* holder = getParentComponent();
+    if (holder == nullptr || holder->getHeight() < 3 * rowHeight) // (a rack that low keeps its channels' room)
+        return -1;
+    const auto top = holder->getHeight() - getY() - rowHeight;
+    return top >= 0 && top < rowY ((int) engine.getSong().channels.size()) ? top : -1;
+}
+
 void ChannelRackComponent::paint (juce::Graphics& g)
 {
     const uitrace::Scope trace ("ChannelRackComponent paint", true, g.getClipBounds());
+    if (const auto top = pinnedAddRowTop(); top >= 0)
+    {
+        const juce::Rectangle<int> pinned (0, top, getWidth(), rowHeight);
+        if (g.clipRegionIntersects (pinned))
+        {
+            const auto own = rowY ((int) engine.getSong().channels.size());
+            {
+                juce::Graphics::ScopedSaveState state (g);
+                g.reduceClipRegion (pinned);
+                g.setOrigin (0, top - own);
+                paintRows (g); // (clipped to the row: the same picture as in its own place)
+            }
+            // its upper edge; while a file for a new channel is dragged over the rack, the line that marks where it goes
+            const auto dropped = fileDropRow == newChannelDrop;
+            g.setColour (dropped ? theme::colour::accent : theme::colour::border);
+            g.fillRect (dropped ? juce::Rectangle<int> (stickyX + nameLeft(), top, nameWidth, 2) : pinned.withHeight (1));
+            g.excludeClipRegion (pinned); // (the rows behind it are not painted)
+        }
+        if (g.isClipEmpty())
+            return;
+    }
+    paintRows (g);
+}
+
+void ChannelRackComponent::paintRows (juce::Graphics& g)
+{
     const juce::ScopedValueSetter<int> graphOnce (paintGraphRow, graphRow()); // (round 190sz: read once per paint)
     using namespace theme::colour;
     g.fillAll (bg2);
@@ -2515,7 +2556,11 @@ void ChannelRackComponent::setHover (Area area, int row, int step)
         if (a == Area::lane || a == Area::laneLevels)
             repaint (laneBounds());
         else if (a == Area::addRow)
-            repaint (rowBounds ((int) engine.getSong().channels.size()));
+        {
+            const auto top = pinnedAddRowTop();
+            const auto own = rowBounds ((int) engine.getSong().channels.size());
+            repaint (top >= 0 ? own.withY (top) : own);
+        }
         else if (isAutomationArea (a)) // (round 190oo: `r` is an automation)
             repaint (automationRowBounds (r));
         else if (r >= 0)
@@ -2726,6 +2771,7 @@ void ChannelRackComponent::selectRelative (int delta, bool extend)
         selectionAnchor = row;
         selectRows ({ row }, row);
     }
+    revealRow (row); // (round 192c: the keys walked out of the view)
 }
 
 void ChannelRackComponent::selectAll()
@@ -2771,6 +2817,7 @@ bool ChannelRackComponent::moveSelected (int delta)
     openEditorRow = -1;
     selectionAnchor = juce::jlimit (0, (int) engine.getSong().channels.size() - 1, selectionAnchor + delta);
     selectRows (after, newPrimary);
+    revealRow (newPrimary); // (round 192c: the keys, and a drag at the view's edge)
     return true;
 }
 
@@ -2790,7 +2837,10 @@ void ChannelRackComponent::cloneSelected()
         clones.push_back (rows[i] + (int) i + 1);
 
     if (! clones.empty())
+    {
         selectRows (clones, clones.front());
+        revealRow (clones.front());
+    }
 }
 
 void ChannelRackComponent::deleteSelected()
@@ -3338,7 +3388,10 @@ void ChannelRackComponent::pasteChannels()
     std::vector<int> added;
     engine.editSong ([&] (Song& s) { added = crosspaste::importChannels (s, fragment, at); });
     if (! added.empty())
+    {
         selectRows (added, added.front());
+        revealRow (added.front());
+    }
     if (incoming)
         ui::postHint ({ windowclip::pastedFrom (*incoming) }, 2500);
 }
@@ -3421,6 +3474,7 @@ int ChannelRackComponent::createLayerWithSelected()
     });
     selectionAnchor = index;
     selectRows ({ index }, index);
+    revealRow (index);
     return index;
 }
 
@@ -3437,6 +3491,7 @@ int ChannelRackComponent::addChannel (ChannelDef c, bool openEditor, int insert)
         return -1; // (round 192a: the user did not want to wait for the plugin)
     selectionAnchor = index;
     selectRows ({ index }, index);
+    revealRow (index); // (round 192c: the "+" is in view now while the end of the list is not)
 
     if (openEditor && c.instrument == InstrumentKind::plugin)
     {
@@ -4166,7 +4221,10 @@ void ChannelRackComponent::mouseDrag (const juce::MouseEvent& e)
             selectionAnchor = selectDownRow;
 
         if (rows != engine.getSelectedChannels())
+        {
             selectRows (rows, row);
+            revealRow (row); // (round 192c: a drag at the view's edge goes on)
+        }
         return;
     }
 
@@ -4455,6 +4513,8 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
 void ChannelRackComponent::applyPaint (const juce::MouseEvent& e)
 {
     const auto& song = engine.getSong();
+    if (const auto top = pinnedAddRowTop(); top >= 0 && e.y >= top) // (round 192c: not onto the channels behind the add row)
+        return;
     const auto row = rowAtY (e.y);
     // (the side columns cover the steps under them: FL's loop column, LYNX's step-length column left of it)
     const auto sideLeft = rateColumnShown() ? rateBoxBounds (0).getX() : advancedLoopShown() ? loopBoxBounds (0).getX() : std::numeric_limits<int>::max();
@@ -5095,6 +5155,7 @@ void ChannelRackComponent::addGeneratorChannel (ChannelDef c, int insertAt)
         return; // (round 192a: the user did not want to wait for the plugin)
     selectionAnchor = index;
     selectRows ({ index }, index);
+    revealRow (index);
     openNewGenerator (index, kind);
     if (onGeneratorAdded) // (round 191u f1)
         onGeneratorAdded();
@@ -5200,6 +5261,7 @@ void ChannelRackComponent::chooseSample (int channel, int insertAt)
                                   });
                                   selectionAnchor = index;
                                   selectRows ({ index }, index);
+                                  revealRow (index);
                               });
 }
 
@@ -5607,9 +5669,11 @@ void ChannelRackComponent::filesDropped (const juce::StringArray& files, int x, 
         ~OpenAfter()
         {
             const auto now = rack.engine.getSong().channels.size();
+            const auto last = (int) now - 1;
+            if (now > before)
+                rack.revealRow (last); // (round 192c: dropped on the add row while the end of the list is out of view)
             if (alt || now <= before || ! rack.isShowing())
                 return;
-            const auto last = (int) now - 1;
             if (const auto kind = rack.engine.getSong().channels.back().instrument; kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip)
                 openChannelSettings (rack.engine, last);
         }
@@ -5691,6 +5755,7 @@ void ChannelRackComponent::changeListenerCallback (juce::ChangeBroadcaster* sour
     for (const auto& a : engine.getSong().automations)
         shownRanges.push_back ({ a.rangeMin, a.rangeMax });
     updateSize();
+    keepSelectedClearOfAddRow();
     repaint();
 }
 
@@ -5787,13 +5852,30 @@ void ChannelRackComponent::followSelectedOnPlayback()
     revealRow (first);
 }
 
+// Round 192c: a channel selected elsewhere (the Piano roll, the Mixer, a script) that is in the view, but behind the add row at
+// its lower edge, moves up from under it. Not during a press in the rack: the rows stay under the mouse
+void ChannelRackComponent::keepSelectedClearOfAddRow()
+{
+    const auto row = engine.getSelectedChannel();
+    if (row == clearedFor)
+        return;
+    clearedFor = row;
+    const auto pinned = pinnedAddRowTop();
+    if (pinned >= 0 && validChannel (row) && isShown (row) && ! isMouseButtonDown() && rowY (row) + rowHeight > pinned && rowY (row) < pinned + rowHeight)
+        revealRow (row);
+}
+
 bool ChannelRackComponent::revealRow (int row)
 {
     auto* viewport = findParentComponentOfClass<juce::Viewport>();
     if (viewport == nullptr || ! validChannel (row) || ! isShown (row))
         return false;
     constexpr int margin = 8; // (FL: about 8 px around the row)
-    const auto top = rowY (row) - margin, bottom = rowY (row) + rowHeight + margin;
+    if (getHeight() < rowY (row) + rowHeight) // (a channel added just now)
+        updateSize();
+    const auto top = rowY (row) - margin;
+    // round 192c: the add row at the view's lower edge covers what is behind it
+    const auto bottom = rowY (row) + rowHeight + margin + (pinnedAddRowTop() >= 0 ? rowHeight : 0);
     const auto view = viewport->getViewArea();
     auto y = view.getY();
     if (top < view.getY())
@@ -5955,7 +6037,10 @@ void ChannelRackComponent::itemDropped (const SourceDetails& details)
             && row < (int) song.channels.size() && song.channels[(std::size_t) row].instrument == InstrumentKind::soundfont)
             loadSoundFontInto (engine, row, path, bank, program);
         else
+        {
             addSoundFontChannel (engine, path, bank, program);
+            revealRow ((int) engine.getSong().channels.size() - 1); // (round 192c)
+        }
         return;
     }
     if (const auto file = BrowserComponent::draggedFile (details); file.existsAsFile())
