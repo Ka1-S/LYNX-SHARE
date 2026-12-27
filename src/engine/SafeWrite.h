@@ -392,6 +392,19 @@ inline bool flushPendingWrites (int timeoutMs = 10000)
     return LaterWriter::get().flush (timeoutMs);
 }
 
+// Round 192a: LYNX's end waits for these files once, after its windows are gone (LynxApplication::shutdown), however slow the disk
+// is. The main window's and the workspace's destructors waited for them up to 10 s each, with the window frozen on the screen.
+inline std::atomic<bool>& waitsAtTheEnd() noexcept
+{
+    static std::atomic<bool> later { false };
+    return later;
+}
+inline void flushBeforeGoing()
+{
+    if (! waitsAtTheEnd().load())
+        flushPendingWrites();
+}
+
 // Round 190zs-B (follow-up 5c): a file written through replaceWithTextLater, read as it will be: the text still waiting
 // for the writer thread, else the file on the disk (juce::File::loadFileAsString)
 inline juce::String loadTextLatest (const juce::File& file)

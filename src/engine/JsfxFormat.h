@@ -66,8 +66,9 @@ juce::File reaperEffectsFolder();
 juce::File userFolder();  // Documents/LYNX/JSFX
 juce::File packFolder();  // <settings>/JSFX pack
 // Writes the bundled pack to packFolder() when it is missing or older than this build's (a hash file inside says which
-// pack it is). Cheap when it is current. Any thread; returns the number of files written.
-int installPack();
+// pack it is). Cheap when it is current. Any thread; returns the number of files written. `stop` (round 192a): LYNX ends; the
+// next start writes the files that are missing.
+int installPack (const std::atomic<bool>* stop = nullptr);
 
 // The file policy (owner decision 1): the folder of the open project, besides the JSFX roots and their Data folders,
 // that scripts may read from (message thread; an empty File = none)

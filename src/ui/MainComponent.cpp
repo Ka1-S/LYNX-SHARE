@@ -1957,7 +1957,11 @@ MainComponent::~MainComponent()
     downloader::stopAutomaticUpdate(); // round 190xa (its thread reads this window's engine)
    #endif
     if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
-        job->written.wait (-1);
+        if (! job->written.wait (10000))
+        {
+            crashguard::note ("the project is still being written at the end, after 10 s"); // (round 192a: never given up on)
+            job->written.wait (-1);
+        }
     if (ui::keytext::liveMap() == &keyMap)
         ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
@@ -2016,8 +2020,8 @@ MainComponent::~MainComponent()
     cancelProjectLoad(); // an open in progress uses the engine from its thread
     if (sessionMarker != juce::File()) // a clean exit: no "LYNX did not close properly" next time
     {
-        safewrite::flushPendingWrites(); // (round 190wv: the marker is written off the message thread; it lands before it goes)
-        sessionMarker.deleteFile();
+        safewrite::removeSetting (sessionMarker); // (round 190wv: the marker is written off the message thread; it lands before it goes)
+        safewrite::flushBeforeGoing();
     }
     mixerinput::openAudioSettings = nullptr;
     openMixerInsertHandler() = nullptr;

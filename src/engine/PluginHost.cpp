@@ -3096,7 +3096,9 @@ int PluginHost::scan (const juce::FileSearchPath& paths, const std::function<boo
 {
     const auto before = known.getNumTypes();
     if (persistent)
-        jsfx::installPack(); // (the bundled JSFX scripts, written once per pack version)
+        jsfx::installPack (&warmupQuit); // (the bundled JSFX scripts, written once per pack version)
+    if (warmupQuit) // (round 192a: LYNX ends)
+        return 0;
     auto lv2Done = false;
     {
         const std::scoped_lock lock (scanLock);
@@ -3181,7 +3183,9 @@ bool PluginHost::sameModule (const juce::PluginDescription& d, const juce::Strin
 int PluginHost::scanJsfx()
 {
     if (persistent)
-        jsfx::installPack();
+        jsfx::installPack (&warmupQuit);
+    if (warmupQuit)
+        return 0;
     for (auto* format : formats.getFormats())
         if (format->getName() == JsfxPluginFormat::formatName)
         {
@@ -3267,7 +3271,9 @@ bool hasVst3ModuleInfo (const juce::String& file)
 int PluginHost::fastScan (const juce::FileSearchPath& paths, const std::function<bool (float, const juce::String&)>& progress)
 {
     if (persistent)
-        jsfx::installPack();
+        jsfx::installPack (&warmupQuit);
+    if (warmupQuit)
+        return 0;
     juce::StringArray describe;
     std::vector<std::string> unverified;
     {

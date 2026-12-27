@@ -2,6 +2,8 @@
 #include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
 #include "ui/WindowHints.h"
+#include "ui/WindowHintsX11.h"
+#include "engine/PluginSandbox.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
 #include "ui/Workspace.h"
@@ -1071,6 +1073,17 @@ LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 }
 } // namespace
 #endif
+
+void takeWindowsOffScreen()
+{
+    hideSandboxedEditors(); // (these belong to the plugins' own processes)
+    for (int i = juce::ComponentPeer::getNumPeers(); --i >= 0;)
+        if (auto* peer = juce::ComponentPeer::getPeer (i))
+            peer->setVisible (false);
+   #if JUCE_LINUX || JUCE_BSD
+    windowhints::x11::flush(); // (the X server hears of it now, not after what comes next)
+   #endif
+}
 
 void closeModalWindows()
 {

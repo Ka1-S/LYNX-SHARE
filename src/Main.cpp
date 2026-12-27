@@ -11172,6 +11172,14 @@ public:
             lynx::crashguard::setSessionInfo ("closing", juce::String (step).fromFirstOccurrenceOf ("quit: ", false, false).toStdString()); // (round 192a)
         };
         quitMark ("quit: starts");
+        // round 192a: the windows go first, then LYNX ends in peace: its settings files, a plugin that writes its own, a project still
+        // being saved. On a slow disk the main window stood frozen for 10 s and more
+        if (mainWindow != nullptr && mainWindow->isVisible())
+            mainWindow->saveState(); // (its place and maximised state, while the window manager still knows them)
+        lynx::takeWindowsOffScreen();
+        lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own, not in this one, which nobody sees)
+        lynx::safewrite::waitsAtTheEnd() = true; // (below: "settings written")
+        quitMark ("quit: windows gone");
         while (blockedCloseForTest)
             juce::Thread::sleep (1000);
         lynx::shutdownPluginSandboxWorker();
@@ -11181,8 +11189,6 @@ public:
         lynx::videowriter::stopAll();   // (and a video being written with a mix, its unfinished files deleted: round 193c)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
         lynx::convertui::shutdown();    // (and Convert audio files, its unfinished files deleted: round 193c)
-        if (mainWindow != nullptr && mainWindow->isVisible())
-            mainWindow->saveState();
         lynx::remoteui::shutdown();
         lynx::closeModalWindows(); // (round 190rf: a call-out box or dialog still open goes before the UI and the engine)
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
@@ -11215,7 +11221,7 @@ public:
         // round 192b: the small settings files are written by a thread of their own (safewrite::saveSetting): all of them are on
         // the disk before LYNX ends, also when it ends without the static objects' destructors (below)
         if (! lynx::safewrite::flushPendingWrites (60000))
-            lynx::crashguard::note ("settings still being written at the end");
+            lynx::crashguard::note ("settings still being written at the end, after 60 s");
         quitMark ("quit: settings written");
 
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
@@ -50742,7 +50748,7 @@ private:
         }
 
         // The window's place and maximized state for the next start (main-window.txt in the settings folder).
-        void saveState() { stateFile().replaceWithText (getWindowStateAsString()); }
+        void saveState() { lynx::safewrite::saveSetting (stateFile(), getWindowStateAsString()); } // (round 192a: off the message thread)
         static juce::File stateFile() { return lynx::PluginHost::settingsFolder().getChildFile ("main-window.txt"); }
 
         void openFile (const juce::File& file) { content->openFile (file); }

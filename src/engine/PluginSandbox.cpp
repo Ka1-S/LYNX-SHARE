@@ -1824,10 +1824,24 @@ public:
         addAndMakeVisible (button);
         setSize (353, 186);
         startTimerHz (4); // (a window shown, minimised or restored tells its children nothing: polled)
+        all().push_back (this);
+    }
+
+    static std::vector<RemoteEditor*>& all() // (message thread)
+    {
+        static std::vector<RemoteEditor*> editors;
+        return editors;
+    }
+    void hideForGood()
+    {
+        hiddenByUser = true;
+        if (std::exchange (shown, false))
+            hideWindow();
     }
 
     ~RemoteEditor() override
     {
+        std::erase (all(), this);
         stopTimer();
         if (shown)
             hideWindow();
@@ -2487,6 +2501,12 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     return remote;
 }
 
+void hideSandboxedEditors()
+{
+    for (auto* editor : RemoteEditor::all())
+        editor->hideForGood();
+}
+
 int sandboxProcessCount()
 {
     const std::scoped_lock l (groupsLock);
@@ -2756,6 +2776,7 @@ std::atomic<int>& sandboxLiveWaitMs() noexcept
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
 void setSandboxedEditorTitle (juce::AudioPluginInstance&, const juce::String&) {}
+void hideSandboxedEditors() {}
 int sandboxProcessCount() { return 0; }
 juce::String sandboxGroupOf (const juce::AudioPluginInstance&) { return {}; }
 void hangSandboxedPluginForTest (juce::AudioPluginInstance&) {}
