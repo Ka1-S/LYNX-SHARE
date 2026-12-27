@@ -41,7 +41,6 @@ effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Stereo offset
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Sync
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Tap
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Time
-effect Fruity Love Philter	parameter	Insert 1 - Mod X
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Center
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - HQ envelopes
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Oversampling: arrows step, click for the list, drag or mo
@@ -317,6 +316,7 @@ generator VFX Script	value	+
 generator VFX Script	value	-
 generator VFX Sequencer	value	+
 generator VFX Sequencer	value	-
+generator VFX Sequencer	value	<
 generator VFX Sequencer	value	<<
 generator VFX Sequencer	value	>
 generator VFX Sequencer	value	>>

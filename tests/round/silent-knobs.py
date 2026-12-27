@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The sweep's silent controls (tweaksweep193d.sh) against the known ones in silent-knobs.txt: a new one is red.
+"""The sweep's silent controls (tweaksweep193d.sh) against the known ones in silent-knobs.txt: a new one is red, and so is one that
+isn't silent any more (its line goes from the list).
 
 silent-knobs.py <silent.tsv> <known.txt> [--write]   Lines: plugin, class, what stays silent. Class "parameter": LYNX has a
 parameter for it, the control doesn't report it. Class "value": no parameter behind it (the control's name stands for it).
@@ -44,8 +45,10 @@ def main():
     for item in sorted(now - known):
         print("NEW silent:", " | ".join(item))
     gone = known - now
+    for item in sorted(gone):
+        print("no longer silent, take it from the list:", " | ".join(item))
     print(f"{len(now)} silent, {len(known)} known, {len(now - known)} new, {len(gone)} no longer silent")
-    return 1 if now - known else 0
+    return 1 if now != known else 0
 
 
 sys.exit(main())

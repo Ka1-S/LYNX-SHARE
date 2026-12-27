@@ -156,6 +156,7 @@
                     if (made.page == nullptr)
                         return false;
                     ui::onTweak = [engine = made.engine.get()] (const AutomationTarget& t) { engine->noteTweaked (t); };
+                    juce::Random::getSystemRandom().setSeed (193);
                     for (const auto& at : way)
                         click (*made.page, at), made.engine->dispatchPendingMessages();
                     look = picture (*made.page);
@@ -180,6 +181,7 @@
                         auto* c = under (*made.page, at, local); // (looked up each time: an edit may rebuild the page)
                         if (c == nullptr)
                             break;
+                        juce::Random::getSystemRandom().setSeed (193); // (dice buttons, VFX Sequencer's "?": the same pick in every sweep)
                         made.engine->noteTweaked (nothing);
                         const auto spot = nameAt (*c, local);
                         if (isSwitch)
