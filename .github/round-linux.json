@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "tests/round/deadclips193d.sh"
+ ],
+ "suite": "",
+ "base": "4513dc2f818eb514818723257b610522b73d911f",
+ "targets": "",
+ "minutes": 120
+}
