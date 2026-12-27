@@ -385,6 +385,8 @@ bool readUiOption (const juce::String& key, bool on)
         mixerops::showSleepingSlots().store (on);
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
+    else if (key == "selectToolMoves") // issue #592 (round 193c, LYNX extra)
+        gesture::selectToolMoves() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
         toolbarextras::pinnedActions = on;
     else if (key == "keyboardMiddleClick") // round 190ss (#307)
@@ -544,6 +546,7 @@ juce::String uiOptionsText()
            + "\nautomatedSlotFade=" + juce::String (automatedSlotFade().load() ? 1 : 0) // (round 190zk)
            + "\nsleepingSlots=" + juce::String (mixerops::showSleepingSlots().load() ? 1 : 0) // (round 190zk)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
+           + (gesture::selectToolMoves() ? juce::String ("\nselectToolMoves=1") : juce::String()) // (issue #592: written only when on)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
            + "\nheaderRoom=" + juce::String (toolbarextras::headerRoom ? 1 : 0)
@@ -885,6 +888,8 @@ std::optional<bool> extraOn (std::string_view id)
         return mixerops::showSleepingSlots().load();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
+    if (id == "pianoRoll.selectToolMoves") // issue #592 (round 193c)
+        return gesture::selectToolMoves();
     if (id == "markers.commands") // round 190sv (issue #304)
         return markers::commandMarkersOn();
     if (id == "markers.range") // round 190sv (issue #304)
@@ -1165,6 +1170,8 @@ bool setExtra (std::string_view id, bool on)
         mixerops::showSleepingSlots().store (on);
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
+    else if (id == "pianoRoll.selectToolMoves") // issue #592 (round 193c)
+        gesture::selectToolMoves() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)
     {
         (id == "markers.commands" ? markers::commandMarkersOn() : markers::rangeMarkersOn()) = on;

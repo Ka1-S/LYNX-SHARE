@@ -155,6 +155,22 @@ constexpr bool selectResizesAt (EditTool tool, bool extraOn, bool onEdge, bool s
     return tool == EditTool::lasso && extraOn && onEdge && ! shift && ! ctrl;
 }
 
+// Issue #592 (round 193c): the LYNX extra "pianoRoll.selectToolMoves" (Settings › LYNX extras, ui-options.txt
+// "selectToolMoves", off by default): in the Piano roll the Select tool's plain press on a note (not on its edges) selects it
+// and drags the selection, as the Draw tool moves notes; a press on empty space still draws the selection box, and a click
+// that does not drag leaves the note selected. FL Studio's Select tool only selects there, so FL-exact keeps it off.
+inline bool& selectToolMoves() noexcept
+{
+    static bool on = false;
+    return on;
+}
+
+// the Select tool's press on a note's body moves it (the Piano roll, the extra on, no Shift / Ctrl / Alt)
+constexpr bool selectMovesAt (EditTool tool, bool extraOn, bool onBody, bool shift, bool ctrl, bool alt) noexcept
+{
+    return tool == EditTool::lasso && extraOn && onBody && ! shift && ! ctrl && ! alt;
+}
+
 inline Action leftAction (EditTool tool, Target target, Mods mods, bool playlist)
 {
     const auto onItem = target != Target::empty;
@@ -171,6 +187,8 @@ inline Action leftAction (EditTool tool, Target target, Mods mods, bool playlist
 
     if (selectResizesAt (tool, selectToolResizes(), target == Target::rightEdge || target == Target::leftEdge, mods.shift, mods.ctrl))
         return target == Target::rightEdge ? Action::resizeRight : Action::resizeLeft; // (issue #273, LYNX extra)
+    if (! playlist && selectMovesAt (tool, selectToolMoves(), target == Target::item, mods.shift, mods.ctrl, mods.alt))
+        return Action::move; // (issue #592, LYNX extra)
     // FL 2026's Playlist (round 190ut, raw/f02, g03, g14): Shift on empty space with the Draw tool paints ("(Shift) add in
     // Paint mode") and with the Slice tool slices along a slanted line; neither draws a selection box there
     if (playlist && ! onItem && mods.shift && tool == EditTool::pencil)
