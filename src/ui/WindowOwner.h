@@ -67,7 +67,18 @@ struct KeepsProportion
         double least = 0.0, most = 0.0; // the page's smallest and largest scale (0: none of its own)
     };
     virtual Page proportionPage() const = 0;
+    // The scale its page was given by drawing the window's edge, where the system doesn't tell LYNX that an edge was drawn (Linux):
+    // 0 = none. It is kept with the window's place (ui/WindowPlaces.h) for `scaleOwner`, the instrument it was drawn for.
+    virtual double drawnScale() const { return 0.0; }
+    virtual juce::String scaleOwner() const { return {}; }
+    virtual double scaleOfSize (juce::Point<int>) const { return 0.0; } // (the page's scale in a window that large; 0: not its proportion, or the Scaling itself)
+    virtual juce::Point<int> takeDrawnScale (double) { return {}; } // (the window's size at that scale; it isn't given it yet)
 };
+double drawnScale (const juce::Component& window); // (0: no such window, or its size is not a drawn one)
+juce::String scaleOwner (const juce::Component& window);
+double scaleOfSize (const juce::Component& window, juce::Point<int> size);
+// {} when the scale is not this window's: another instrument's, or none
+juce::Point<int> takeDrawnScale (juce::Component& window, const juce::String& owner, double scale);
 // The size of `window` (now `size`, its own title bar and border in it) within `room`; a window without a page of a
 // fixed proportion: each side on its own. No change where it fits; with `kept` (a size remembered from an earlier time, which
 // may be another effect's in the slot) one that fits takes the proportion too when the window has no other (Page::always),

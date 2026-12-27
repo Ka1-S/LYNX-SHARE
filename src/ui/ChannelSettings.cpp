@@ -118,6 +118,7 @@
 #include "core/Braid.h"
 #include "core/PocketSuperSaw.h"
 #include "ui/ValueControl.h" // (round 190zv-C1: ui::isResetClick on the SuperSaw page)
+#include <limits>
 #include <set>
 #include "ui/FruitySlicerEditor.h"
 #include "ui/FlVoicePanel.h"
@@ -9771,6 +9772,7 @@ public:
     }
     // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
     void keepScale() { chosen = stored; }
+    void setChosen (int newChosen) { chosen = newChosen; } // (the scale the next tab opens at; the size now stays)
     std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
     juce::Rectangle<int> windowBefore;   // (the window's bounds before that change)
 
@@ -10050,7 +10052,11 @@ public:
         // round 190mc (discussion #202): the window belongs to its channel, not to a row of the rack — a clone, an insert
         // or a move above it shifts the rows, and the window must not go on editing whatever lands on its old row
         if (const auto& song = engine.getSong(); channel >= 0 && channel < (int) song.channels.size())
+        {
             instanceId = song.channels[(std::size_t) channel].instance.id;
+            projectScale = song.channels[(std::size_t) channel].editorScale;
+            scaleFor = lynx::utf8text::toJuce (genpresets::engineName (song.channels[(std::size_t) channel].instrument));
+        }
         if (! shot)
             engine.addChangeListener (this);
         // FL names the window after the channel and its mixer track (REA round 149 [EXEC]: "FL Studio VSTi (Master)",
@@ -10081,6 +10087,8 @@ public:
         aspect.onResizeEnd = [this] {
             scaled->keepScale();
             remember (scaled->storedScale());
+            ownScale = fittedScale = 0.0; // (the Scaling has it now: a scale drawn on Linux no longer counts, in the kept place neither)
+            windowplaces::noteAgain (*this);
         };
         scaled->onPageChanged = [this] {
             const juce::Point<int> asked (getWidth(), getHeight());
@@ -10173,11 +10181,23 @@ public:
                 }
             }
         }
+        givenSize = { getWidth(), getHeight() };
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<SettingsWindow> (this)] {
+            if (safe != nullptr) // (from here: opening a project's windows can itself take longer than a second)
+                safe->quietUntil = juce::Time::getMillisecondCounterHiRes() + 1000.0;
+        });
+    }
+
+    void moved() override
+    {
+        juce::DocumentWindow::moved();
+        noteDrawnScale();
     }
 
     void resized() override
     {
         juce::DocumentWindow::resized();
+        noteDrawnScale();
         const auto bar = getTitleBarArea();
         if (titleMenu.isVisible())
             titleMenu.setBounds (bar.getX() + 2, bar.getY(), 18, bar.getHeight());
@@ -10241,6 +10261,30 @@ public:
         return { size.x, size.y, 0, true };
     }
 
+    double drawnScale() const override { return ownScale; }
+    double scaleOfSize (juce::Point<int> size) const override
+    {
+        const auto border = getContentComponentBorder();
+        const auto page = scaled != nullptr ? scaled->pageSize() : juce::Point<int>();
+        if (page.x <= 0 || page.y <= 0)
+            return 0.0;
+        const auto scale = (size.x - border.getLeftAndRight()) / (double) page.x;
+        const auto its = scale >= editorscale::factorOf (editorscale::minPercent) && scale <= editorscale::factorOf (editorscale::maxPercent)
+                         && std::abs (page.y * scale - (size.y - border.getTopAndBottom())) <= 2.0;
+        return its && std::abs (scale - editorscale::factorOf (projectScale)) * juce::jmax (page.x, page.y) > 2.0 ? scale : 0.0;
+    }
+    juce::String scaleOwner() const override { return scaleFor; }
+    juce::Point<int> takeDrawnScale (double scale) override
+    {
+        const auto border = getContentComponentBorder();
+        const auto size = scaled != nullptr ? scaled->pageSize() : juce::Point<int>();
+        if (size.x <= 0 || size.y <= 0 || ! std::isfinite (scale))
+            return {};
+        ownScale = juce::jlimit (editorscale::factorOf (editorscale::minPercent), editorscale::factorOf (editorscale::maxPercent), scale);
+        scaled->setChosen (editorscale::storedFor (juce::roundToInt (ownScale * editorscale::defaultPercent)));
+        return { juce::roundToInt (size.x * ownScale) + border.getLeftAndRight(), juce::roundToInt (size.y * ownScale) + border.getTopAndBottom() };
+    }
+
     int getChannel() const { return channel; }
     bool isModulation() const { return modulation; }
     juce::Component* page() const { return scaled != nullptr ? &scaled->page() : nullptr; }
@@ -10292,9 +10336,15 @@ public:
 
     void setStoredScale (int stored)
     {
+        projectScale = stored;
+        ownScale = fittedScale = 0.0;
+       #if JUCE_LINUX || JUCE_BSD
+        noteFitted (*this, {}, {}); // (chosen now: the size it was fitted from before would count as drawn, noteDrawnScale)
+       #endif
         scaled->setStoredScale (stored);
         setContentComponentSize (scaled->getWidth(), scaled->getHeight());
         remember (stored);
+        windowplaces::noteAgain (*this); // (also where the size stayed the same)
     }
 
     bool isCaptionized() const noexcept { return captionized; }
@@ -10345,8 +10395,60 @@ public:
     }
 
 private:
+    // Linux: JUCE calls the constrainer's resizeEnd for a system title bar on Windows and macOS only, so an edge drawn there never
+    // reached the project's Scaling. The window manager's sizes say it: the page's scale (by its smaller side, as it is drawn) is
+    // the user's when it is neither the Scaling nor what a fit to the screen left of it. It stays with the window's place, as
+    // the size did in 0.1.35.1, and not in the Scaling: a tiling window manager's size looks the same.
+    // Not the user's: sizes in the first second after the window came up, and those after a change of the screen's scale until
+    // the window has come to rest (WindowHints.cpp brings its size back then); they stay so for as long as the window has them.
+    void noteDrawnScale()
+    {
+       #if JUCE_LINUX || JUCE_BSD
+        if (scaled == nullptr || captionized)
+            return;
+        const auto pageNow = scaled->pageSize();
+        const auto border = getContentComponentBorder();
+        const juce::Point<int> size (getWidth(), getHeight());
+        const auto scaleOf = [&] (juce::Point<int> s) { return juce::jmin ((s.x - border.getLeftAndRight()) / (double) pageNow.x, (s.y - border.getTopAndBottom()) / (double) pageNow.y); };
+        const auto alike = [&] (double a, double b) { return std::abs (a - b) * juce::jmax (pageNow.x, pageNow.y) <= 2.0; }; // (a pixel or two is a rounding)
+        const auto wanted = wantedSize (*this);
+        if (wanted != size)
+            fittedScale = scaleOf (size); // (remembered: the window manager may give a fitted window a title bar's height more)
+        auto* peer = getPeer();
+        if (peer == nullptr || ! isOnDesktop() || ! isVisible() || nativechild::isAttached (*this) || isFullScreen() || isMinimised())
+            return;
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        // (LYNX's own zoom too: the same pixels are another size then)
+        if (const auto scale = peer->getPlatformScaleFactor() * (double) juce::Desktop::getInstance().getGlobalScaleFactor(); ! juce::approximatelyEqual (scale, screenScale))
+        {
+            screenRescaled = screenScale > 0.0;
+            screenScale = scale;
+            if (screenRescaled)
+                quietUntil = juce::jmax (quietUntil, now + 2000.0);
+        }
+        const auto given = std::abs (size.x - givenSize.x) <= 2 && std::abs (size.y - givenSize.y) <= 2;
+        if (given && screenRescaled) // (still moved about on the new screen: it has not come to rest)
+            quietUntil = juce::jmax (quietUntil, now + 1000.0);
+        if (now < quietUntil)
+            givenSize = size;
+        if (now < quietUntil || given)
+            return;
+        givenSize = {};
+        screenRescaled = false;
+        const auto scale = scaleOf (wanted);
+        if (wanted == size && fittedScale > 0.0 && alike (scale, fittedScale))
+            return; // (the page still as the fit left it: what was asked for before stays)
+        if (wanted == size)
+            fittedScale = 0.0;
+        const auto drawn = ! alike (scale, editorscale::factorOf (projectScale));
+        ownScale = drawn ? juce::jlimit (editorscale::factorOf (editorscale::minPercent), editorscale::factorOf (editorscale::maxPercent), scale) : 0.0;
+        scaled->setChosen (drawn ? editorscale::storedFor (juce::roundToInt (ownScale * editorscale::defaultPercent)) : projectScale);
+       #endif
+    }
+
     void remember (int stored)
     {
+        projectScale = stored;
         const auto& song = engineRef.getSong();
         if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].editorScale == stored)
             return;
@@ -10363,6 +10465,13 @@ private:
     std::uint64_t instanceId = 0; // the channel's runtime identity (round 190mc)
     PageAspectConstrainer aspect;
     ScaledContent* scaled = nullptr; // (owned by the window: its content)
+    // round 192c (Linux, noteDrawnScale): the page's scale from a drawn edge (0: none), the project's Scaling when the window
+    // came up or got it last, the instrument both belong to, and the size nobody chose
+    [[maybe_unused]] double ownScale = 0.0, fittedScale = 0.0, screenScale = 0.0, quietUntil = std::numeric_limits<double>::max();
+    int projectScale = 0;
+    juce::String scaleFor;
+    juce::Point<int> givenSize;
+    [[maybe_unused]] bool screenRescaled = false;
     wrappermenu::MenuArrow titleMenu;               // FL's ▸ in LYNX's title bar (docked)
     juce::Component* titlePresets = nullptr;        // the frame's preset bar, moved into the title bar (owned by the frame)
     HeaderToggle headerToggle; // shows/hides the frame's own header strip (docked only; lit while it is hidden)
@@ -10707,6 +10816,14 @@ std::optional<bool> pressChannelCaptionize (juce::Component& root)
         return window->isCaptionized();
     }
     return std::nullopt;
+}
+
+bool setChannelWindowScaling (juce::Component& window, int percent)
+{
+    auto* settings = dynamic_cast<SettingsWindow*> (&window);
+    if (settings != nullptr)
+        settings->setStoredScale (percent <= 0 ? 0 : editorscale::storedFor (percent));
+    return settings != nullptr;
 }
 
 int channelWindowTabs (juce::Component& root)

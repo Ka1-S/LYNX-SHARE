@@ -23,6 +23,10 @@ juce::Component* editorDockArea(); // (ui/WindowOwner.h)
 juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept); // (ui/WindowOwner.h)
 juce::Point<int> wantedSize (const juce::Component& window);                                                    // (ui/WindowOwner.h)
 void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted);                       // (ui/WindowOwner.h)
+double drawnScale (const juce::Component& window);                                                              // (ui/WindowOwner.h)
+juce::String scaleOwner (const juce::Component& window);                                                        // (ui/WindowOwner.h)
+double scaleOfSize (const juce::Component& window, juce::Point<int> size);                                          // (ui/WindowOwner.h)
+juce::Point<int> takeDrawnScale (juce::Component& window, const juce::String& owner, double scale);              // (ui/WindowOwner.h)
 }
 
 namespace lynx::windowplaces
@@ -37,6 +41,10 @@ struct Place
     juce::Rectangle<int> bounds; // (round 192c: a window of its own with the size that was asked for, not the one it was fitted to)
     bool open = false;
     bool docked = false;
+    // round 192c (Linux): the scale a channel's window was given by drawing its edge, and the instrument it was drawn for. Not the
+    // window's size: another instrument on the channel opens at its own, and a title bar's height more doesn't count
+    double scale = 0.0; // (0: none; below 0: from a project of 0.1.35.1 or older, whose size may have been drawn)
+    juce::String scaleOwner;
 };
 
 namespace detail
@@ -115,11 +123,21 @@ private:
                 place.bounds = r, place.docked = true;
         }
         else if (c.isOnDesktop() && ! c.getScreenBounds().isEmpty())
+        {
             place.bounds = ownBounds (c), place.docked = false;
+            place.scale = drawnScale (c), place.scaleOwner = scaleOwner (c);
+        }
     }
     juce::String key;
 };
 } // namespace detail
+
+// What is kept for `window`, taken from it again (its scale changed and its size may not have)
+inline void noteAgain (juce::Component& window)
+{
+    if (const auto it = detail::Follower::followers().find (&window); it != detail::Follower::followers().end())
+        it->second->componentMovedOrResized (window, false, false);
+}
 
 // A window of its own (not docked) back at the place kept for `key`, kept on a display. False: no such place. (Round
 // 190xm, issue #487: Linux puts a window there before it is first shown, ui/WindowHints.h; tag then finds it there.)
@@ -134,7 +152,10 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
     // another instrument's (round 192c: Sytrus on a channel that had been a Kick opened as small as the Kick's window)
     if ((bool) window.getProperties().getWithDefault ("lynxPageGivesSize", false))
     {
-        const auto size = wantedSize (window);
+        auto size = wantedSize (window);
+        const auto old = it->second.scale < 0.0; // (0.1.35.1 kept the size alone: drawn for this page when it has its proportion)
+        if (const auto drawn = takeDrawnScale (window, old ? scaleOwner (window) : it->second.scaleOwner, old ? scaleOfSize (window, { r.getWidth(), r.getHeight() }) : it->second.scale); ! drawn.isOrigin())
+            size = drawn; // (an edge drawn on Linux; elsewhere that is the channel's Scaling)
         r.setSize (size.x, size.y);
         // (its screen: by the size it will have on the one its corner is on. The full size may lie mostly on the screen beside it)
         auto shown = r;
@@ -195,12 +216,17 @@ inline void tag (juce::Component& window, const juce::String& key)
     if (auto* dock = detail::dockOf (window))
         place.bounds = nativechild::boundsIn (window, *dock), place.docked = true;
     else if (window.isOnDesktop())
+    {
         place.bounds = detail::ownBounds (window), place.docked = false;
+        place.scale = drawnScale (window), place.scaleOwner = scaleOwner (window);
+    }
     list[&window] = std::move (follower);
 }
 
 // the registry as stored in a project: [[key, x, y, w, h, open], ...]; a docked window's place (in the dock's
-// coordinates) has a 7th entry, "docked" (hotfix 0.1.31.1: 0.1.31 reads only six-entry places, so it skips them)
+// coordinates) has a 7th entry, "docked" (hotfix 0.1.31.1: 0.1.31 reads only six-entry places, so it skips them).
+// [key, "drawn", instrument, scale] after it: the scale drawn on Linux, 0: none (round 192c; an older LYNX skips four entries).
+// A place without that line is from 0.1.35.1 or older
 inline juce::var toVar()
 {
     juce::Array<juce::var> list;
@@ -211,6 +237,8 @@ inline juce::var toVar()
             if (place.docked)
                 e.add ("docked");
             list.add (e);
+            if (! place.docked && place.scale >= 0.0 && place.scaleOwner.isNotEmpty())
+                list.add (juce::Array<juce::var> { key, "drawn", place.scaleOwner, place.scale });
         }
     for (const auto& key : hiddenHeaders())
         list.add (juce::Array<juce::var> { key, "headerHidden" });
@@ -224,7 +252,12 @@ inline void fromVar (const juce::var& v)
     if (const auto* list = v.getArray())
         for (const auto& e : *list)
             if (e.isArray() && (e.size() == 6 || (e.size() == 7 && e[6].toString() == "docked")))
-                all()[e[0].toString()] = { { (int) e[1], (int) e[2], (int) e[3], (int) e[4] }, (bool) e[5], e.size() == 7 };
+                all()[e[0].toString()] = { { (int) e[1], (int) e[2], (int) e[3], (int) e[4] }, (bool) e[5], e.size() == 7, e.size() == 7 ? 0.0 : -1.0, {} };
+            else if (e.isArray() && e.size() == 4 && e[1].toString() == "drawn")
+            {
+                if (const auto place = all().find (e[0].toString()); place != all().end() && ! place->second.docked)
+                    place->second.scaleOwner = e[2].toString(), place->second.scale = (double) e[3];
+            }
             else if (e.isArray() && e.size() == 2 && e[1].toString() == "headerHidden")
                 hiddenHeaders().insert (e[0].toString());
 }

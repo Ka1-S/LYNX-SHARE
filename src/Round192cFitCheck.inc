@@ -352,6 +352,242 @@
             check ("made larger by hand on a small screen: the size stays, also closed and opened again", bad.isEmpty() && seen.size() == 4, bad.joinIntoString ("; "));
         }
 
+        // 4a2. a project in which the edge was drawn on Linux: the drawn size there, the Scaling's elsewhere; drawn again where the
+        // system says so (resizeEnd), that one counts from then on, on Linux too. And a project of 0.1.35.1, which kept the window's
+        // size alone: on Linux its size where it has the page's proportion, the page's own where it has not (another instrument's,
+        // or a tiling window manager's)
+        {
+            juce::StringArray bad;
+            AudioEngine engine (false);
+            const auto uid = ++fresh;
+            engine.setSong (songOf (channelOf (InstrumentKind::kick), 0, uid));
+            engine.dispatchPendingMessages();
+            const auto key = windowplaces::channelKey (uid, 0);
+            const auto widthNow = [&] (const std::function<void (juce::DocumentWindow&)>& then) {
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (120);
+                auto* w = shown();
+                const auto width = w != nullptr ? w->getWidth() : 0;
+                if (w != nullptr && then != nullptr)
+                    then (*w);
+                closeChannelSettings();
+                Xm190Kit::settle (20);
+                return width;
+            };
+           #if JUCE_LINUX
+            constexpr auto onLinux = true;
+           #else
+            constexpr auto onLinux = false;
+           #endif
+            const juce::String owner (genpresets::engineName (InstrumentKind::kick));
+            juce::Point<int> page;
+            const auto own = widthNow ([&] (juce::DocumentWindow& w) {
+                page = { w.getWidth(), w.getHeight() };
+            });
+            const auto place = [&] (int width, int height) { return "[\"" + key + "\", 60, 60, " + juce::String (width) + ", " + juce::String (height) + ", false]"; };
+            const auto load = [] (const juce::String& entries) { windowplaces::fromVar (juce::JSON::parse ("[" + entries + "]")); };
+            const auto expect = [&] (const juce::String& what, int got, int wanted) {
+                log << "     " << what << ": " << got << " wide for " << wanted << "\n";
+                if (got <= 0 || std::abs (got - wanted) > juce::jmax (3, wanted / 100))
+                    bad.add (what + ": " + juce::String (got) + " wide for " + juce::String (wanted));
+            };
+            const auto larger = own * 13 / 10, tall = page.y * 13 / 10;
+            load (place (larger, tall) + ", [\"" + key + "\", \"drawn\", " + juce::JSON::toString (juce::var (owner)) + ", " + juce::String (larger / (double) juce::jmax (1, own), 6) + "]");
+            const auto first = widthNow ([&] (juce::DocumentWindow& w) {
+                w.getConstrainer()->resizeStart();
+                w.getConstrainer()->setBoundsForComponent (&w, w.getBounds().withWidth (own * 23 / 20), false, false, false, true);
+                w.getConstrainer()->resizeEnd();
+                Xm190Kit::settle (30);
+            });
+            expect ("a scale drawn on Linux", first, onLinux ? larger : own);
+            expect ("then drawn with resizeEnd, opened again", widthNow (nullptr), own * 23 / 20);
+            const auto saved = juce::JSON::toString (windowplaces::toVar());
+            load ({});
+            windowplaces::fromVar (juce::JSON::parse (saved));
+            expect ("the same, saved and loaded", widthNow (nullptr), own * 23 / 20);
+            engine.setSong (songOf (channelOf (InstrumentKind::kick), 0, uid));
+            engine.dispatchPendingMessages();
+            load (place (larger, tall));
+            expect ("a place of 0.1.35.1 in the page's proportion", widthNow (nullptr), onLinux ? larger : own);
+            // (0.1.35.1 wrote every window's size, also those nobody drew: at the size its Scaling gives it is no drawn one, and
+            // another Scaling still reaches the window)
+            load (place (own, page.y));
+            auto chosen = false;
+            expect ("a place of 0.1.35.1 at the Scaling's own size", widthNow ([&] (juce::DocumentWindow& w) {
+                chosen = windowplaces::all()[key].scale == 0.0 && setChannelWindowScaling (w, 130);
+                Xm190Kit::settle (30);
+            }), own);
+            expect ("then Scaling 130 %, opened again", widthNow (nullptr), own * 13 / 10);
+            if (! chosen)
+                bad.add ("a place of 0.1.35.1 at the Scaling's own size counts as drawn, or the Scaling was not set");
+            engine.setSong (songOf (channelOf (InstrumentKind::kick), 0, uid));
+            engine.dispatchPendingMessages();
+            load (place (larger, tall + 60));
+            expect ("a place of 0.1.35.1 in another proportion", widthNow (nullptr), own);
+            load (place (larger, tall) + ", [\"" + key + "\", \"drawn\", " + juce::JSON::toString (juce::var (owner)) + ", 0]");
+            expect ("a place of this version that nobody drew", widthNow (nullptr), own);
+            check ("a size drawn on Linux stays there, one drawn later with resizeEnd replaces it, and of 0.1.35.1's sizes only a drawn one stays", bad.isEmpty() && owner.isNotEmpty(), bad.joinIntoString ("; "));
+        }
+
+       #if JUCE_LINUX
+        // 4b. Linux: an edge drawn there comes as a size from the window manager alone, nobody calls resizeEnd (JUCE does it on Windows
+        // and macOS only; the rows above call it by hand and could not show that a drawn size was lost when the window was closed)
+        {
+            juce::StringArray bad;
+            const auto row = [&] (const juce::String& what, bool ok, const juce::String& detail) {
+                log << "     " << (ok ? "" : "WRONG ") << what << ": " << detail << "\n";
+                if (! ok)
+                    bad.add (what + ": " + detail);
+            };
+            const auto scaleOf = [] (juce::DocumentWindow* w) { // (what the page is drawn at)
+                auto* content = w != nullptr ? w->getContentComponent() : nullptr;
+                auto* page = content != nullptr ? content->getChildComponent (0) : nullptr;
+                return page == nullptr || page->getWidth() <= 0 ? 0.0 : page->getTransform().getScaleFactor() + 0.0;
+            };
+            const auto same = [] (double a, double b) { return a > 0.0 && std::abs (a - b) <= 0.006; };
+            const auto num = [] (double v) { return juce::String (v, 3); };
+            for (const auto& [kind, name] : kinds)
+            {
+                const auto uid = ++fresh;
+                AudioEngine engine (false);
+                engine.setSong (songOf (channelOf (kind), 80, uid));
+                engine.dispatchPendingMessages();
+                const auto open = [&] (int ms) {
+                    openChannelSettings (engine, 0);
+                    Xm190Kit::settle (ms);
+                    return shown();
+                };
+                const auto shut = [] {
+                    closeChannelSettings();
+                    Xm190Kit::settle (20);
+                };
+                auto* w = open (1400);
+                if (w == nullptr)
+                {
+                    bad.add (juce::String (name) + ": no window");
+                    continue;
+                }
+                const auto first = scaleOf (w);
+                // a title bar's height more (devilspie2 in Cinnamon, issue #582) is no drawn edge, however often it is opened
+                const auto height = w->getHeight();
+                juce::String heights;
+                auto grows = false;
+                for (int k = 0; k < 3 && w != nullptr; ++k)
+                {
+                    w->setSize (w->getWidth(), w->getHeight() + 37);
+                    Xm190Kit::settle (40);
+                    shut();
+                    w = open (k < 2 ? 1400 : 300);
+                    heights << (w != nullptr ? w->getHeight() : 0) << " ";
+                    grows = grows || w == nullptr || std::abs (w->getHeight() - height) > 2;
+                }
+                row (juce::String (name) + ", a title bar taller three times", ! grows, "height " + juce::String (height) + ", then " + heights);
+                // a size that comes with the opening is the window manager's
+                if (w != nullptr)
+                    w->setSize (w->getWidth() * 7 / 10, w->getHeight() * 7 / 10);
+                Xm190Kit::settle (1500);
+                if (w != nullptr)
+                    w->setTopLeftPosition (w->getX() + 5, w->getY() + 5);
+                Xm190Kit::settle (30);
+                shut();
+                w = open (1400);
+                row (juce::String (name) + ", smaller while it opened", same (scaleOf (w), first), num (scaleOf (w)) + " for " + num (first));
+                if (w == nullptr)
+                    continue;
+                // drawn: closed and opened, on every tab, saved and loaded; the project's Scaling stays
+                const auto space = roomOf (*w);
+                const auto larger = w->getWidth() * 13 / 10 <= space.x && w->getHeight() * 13 / 10 <= space.y; // (else smaller: it has to fit when it opens again)
+                w->setSize (w->getWidth() * (larger ? 13 : 7) / 10, w->getHeight() * (larger ? 13 : 7) / 10);
+                Xm190Kit::settle (40);
+                const auto drawn = scaleOf (w);
+                juce::String tabs;
+                auto tabsStay = larger ? drawn > first * 1.2 : drawn < first * 0.8;
+                for (int tab = 0, n = channelWindowTabs (*w); tab <= n && n > 0; ++tab)
+                {
+                    (void) showChannelWindowTab (*w, tab % n);
+                    Xm190Kit::settle (20);
+                    tabs << num (scaleOf (w)) << " ";
+                    const auto room = roomOf (*w); // (a tab too large for the screen at that scale is fitted)
+                    tabsStay = tabsStay && (same (scaleOf (w), drawn) || w->getWidth() >= room.x - 3 || w->getHeight() >= room.y - 3);
+                }
+                row (juce::String (name) + ", drawn, each tab", tabsStay, num (drawn) + "; " + tabs);
+                shut();
+                w = open (300);
+                row (juce::String (name) + ", drawn, opened again", same (scaleOf (w), drawn) && ! same (drawn, first), num (scaleOf (w)) + " for " + num (drawn) + ", before it " + num (first));
+                shut();
+                const auto saved = juce::JSON::toString (windowplaces::toVar());
+                windowplaces::fromVar (juce::var());
+                w = open (300);
+                const auto without = scaleOf (w);
+                shut();
+                windowplaces::fromVar (juce::JSON::parse (saved));
+                w = open (300);
+                row (juce::String (name) + ", drawn, saved and loaded", same (scaleOf (w), drawn) && same (without, first), num (scaleOf (w)) + " for " + num (drawn) + "; without its place " + num (without));
+                shut();
+                row (juce::String (name) + ", the project's Scaling", engine.getSong().channels[0].editorScale == 80, juce::String (engine.getSong().channels[0].editorScale));
+                // another instrument on that channel: its own size
+                {
+                    const auto other = kind == InstrumentKind::boobass ? InstrumentKind::kick : InstrumentKind::boobass;
+                    AudioEngine second (false);
+                    second.setSong (songOf (channelOf (other), 80, uid));
+                    second.dispatchPendingMessages();
+                    openChannelSettings (second, 0);
+                    Xm190Kit::settle (200);
+                    const auto its = scaleOf (shown());
+                    shut();
+                    row (juce::String (name) + ", then another instrument on the channel", same (its, first), num (its) + " for " + num (first));
+                }
+            }
+            // fitted to a small screen, moved about, never drawn: the fit isn't kept as drawn
+            {
+                AudioEngine engine (false);
+                const auto uid = ++fresh;
+                engine.setSong (songOf (channelOf (InstrumentKind::sytrus), 0, uid));
+                engine.dispatchPendingMessages();
+                withArea ({ 0, 0, 640, 400 }, [&] {
+                    openChannelSettings (engine, 0);
+                    Xm190Kit::settle (1400);
+                    if (auto* w = shown())
+                        w->setBounds (w->getX() + 3, w->getY() + 3, w->getWidth(), w->getHeight() + 37); // (and a title bar taller)
+                    Xm190Kit::settle (40);
+                    closeChannelSettings();
+                });
+                const auto& place = windowplaces::all()[windowplaces::channelKey (uid, 0)];
+                row ("Sytrus fitted to 640 x 400, moved, a title bar taller", place.scale <= 0.0 && ! place.bounds.isEmpty(), "kept scale " + num (place.scale));
+            }
+            // LYNX's own zoom changed while a window is open: the same pixels are another size, which nobody drew
+            {
+                AudioEngine engine (false);
+                const auto uid = ++fresh;
+                engine.setSong (songOf (channelOf (InstrumentKind::kick), 0, uid));
+                engine.dispatchPendingMessages();
+                auto& desktop = juce::Desktop::getInstance();
+                const auto zoomBefore = desktop.getGlobalScaleFactor();
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (1400);
+                juce::String sizes;
+                const auto note = [&] {
+                    if (auto* w = shown())
+                        sizes << w->getWidth() << " x " << w->getHeight() << " ";
+                };
+                note();
+                desktop.setGlobalScaleFactor (zoomBefore * 1.5f);
+                Xm190Kit::settle (100);
+                note();
+                Xm190Kit::settle (2500);
+                if (auto* w = shown())
+                    w->setTopLeftPosition (w->getX() + 5, w->getY() + 5);
+                Xm190Kit::settle (40);
+                note();
+                closeChannelSettings();
+                desktop.setGlobalScaleFactor (zoomBefore);
+                Xm190Kit::settle (100);
+                row ("Kick, LYNX's zoom half as large again", windowplaces::all()[windowplaces::channelKey (uid, 0)].scale == 0.0, "kept scale " + num (windowplaces::all()[windowplaces::channelKey (uid, 0)].scale) + "; " + sizes);
+            }
+            check ("Linux: an edge drawn without resizeEnd stays, closed and opened, on each tab, saved and loaded; what nobody drew isn't kept", bad.isEmpty(), bad.joinIntoString ("; "));
+        }
+       #endif
+
         // 4c. two screens: a window that was fitted to the small one stays there, also where its full size would lie mostly on the other
         if (screensBefore.isEmpty() || screensBefore[0].totalArea.getWidth() < 1920 || screensBefore[0].totalArea.getHeight() < 720)
             log << "     NOT RUN: two screens (the real one is too small to be split into two)\n";

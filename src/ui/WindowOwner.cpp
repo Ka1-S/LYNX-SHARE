@@ -1283,6 +1283,36 @@ namespace
 {
 bool proportionOn = true;
 }
+double drawnScale (const juce::Component& window)
+{
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    return keeps != nullptr ? keeps->drawnScale() : 0.0;
+}
+
+juce::String scaleOwner (const juce::Component& window)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    return keeps != nullptr ? keeps->scaleOwner() : juce::String();
+   #else
+    juce::ignoreUnused (window); // (Windows and macOS say when an edge was drawn: the channel's Scaling has it)
+    return {};
+   #endif
+}
+
+double scaleOfSize (const juce::Component& window, juce::Point<int> size)
+{
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    return keeps != nullptr ? keeps->scaleOfSize (size) : 0.0;
+}
+
+juce::Point<int> takeDrawnScale (juce::Component& window, const juce::String& owner, double scale)
+{
+    // (elsewhere scaleOwner is empty: a scale drawn on Linux stays in the project unused, until the window is opened there)
+    auto* keeps = dynamic_cast<KeepsProportion*> (&window);
+    return keeps != nullptr && scale > 0.0 && owner.isNotEmpty() && owner == scaleOwner (window) ? keeps->takeDrawnScale (scale) : juce::Point<int>();
+}
+
 void setKeepsProportionForTest (bool on) { proportionOn = on; }
 bool keepsProportionNow() noexcept { return proportionOn; }
 
