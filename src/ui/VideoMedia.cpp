@@ -320,6 +320,48 @@ bool watch (const juce::String& path, Watched& out)
 
 void setWatchListener (std::function<void (const juce::String&, bool)> listener) { watchListener() = std::move (listener); }
 
+std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, int ms)
+{
+    struct Answers
+    {
+        std::mutex lock;
+        std::condition_variable news;
+        std::map<std::string, bool> known;
+    };
+    const auto answers = std::make_shared<Answers>(); // (shared: a look may outlive the question)
+    std::map<juce::String, std::vector<std::string>> folders;
+    std::size_t asked = 0;
+    for (const auto& film : films)
+        if (const auto path = utf8text::toJuce (film); juce::File::isAbsolutePath (path))
+        {
+            folders[juce::File (path).getParentDirectory().getFullPathName()].push_back (film);
+            ++asked;
+        }
+        else
+        {
+            const std::scoped_lock lock (answers->lock);
+            if (answers->known.emplace (film, false).second)
+                ++asked;
+        }
+    for (const auto& folder : folders)
+        runAside ([answers, list = folder.second] {
+            for (const auto& film : list)
+            {
+                if (asideEnding())
+                    return;
+                const auto there = juce::File (utf8text::toJuce (film)).existsAsFile();
+                {
+                    const std::scoped_lock lock (answers->lock);
+                    answers->known[film] = there;
+                }
+                answers->news.notify_one();
+            }
+        });
+    std::unique_lock<std::mutex> lock (answers->lock);
+    answers->news.wait_for (lock, std::chrono::milliseconds (ms), [&] { return answers->known.size() >= asked; });
+    return answers->known;
+}
+
 void clearCaches()
 {
     {

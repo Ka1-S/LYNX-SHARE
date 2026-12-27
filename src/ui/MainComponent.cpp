@@ -14321,7 +14321,7 @@ void MainComponent::showMissingFiles (bool afterOpening)
     else
     {
         const auto& song = engine.getSong();
-        info.files = findMissingSamples (song, exists);
+        info.files = findMissingSamples (song, songFileExists (song, exists, afterOpening)); // (at opening, a film without an answer is no news yet: its window tells)
         auto& host = engine.getPluginHost();
         auto addPlugin = [&info] (const PluginRef& ref, const std::string& user, const char* replacement) {
             const auto name = ref.name.empty() ? ref.id : ref.name;
@@ -14717,7 +14717,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
             return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile();
         };
         MissingFilesInfo info;
-        info.files = findMissingSamples (added, exists);
+        info.files = findMissingSamples (added, songFileExists (added, exists, true));
         info.projectName = file.getFileNameWithoutExtension();
         info.searchFolders.add (file.getParentDirectory().getFullPathName());
         if (! info.files.empty() && ! platform::testMode())
