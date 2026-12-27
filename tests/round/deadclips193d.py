@@ -7,7 +7,7 @@ import sys
 
 LISTED = re.compile(r"Facet EQ - \d (Attack|Release|SC Low)\b")
 GONE = {"Edit events in the pattern", "Edit events in new window", "Edit events in piano roll", "Create automation clip",
-        "Automate in lane", "Edit automation clip...", "Link to internal controller", "Modulate"}
+        "Automate in lane", "Edit automation clip...", "Link to internal controller", "Modulate with"}
 
 
 def menus(folder):

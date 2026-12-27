@@ -4498,7 +4498,9 @@ bool MainComponent::runAction (const std::string& id)
     {
         // FL's Add › Automation for last tweaked parameter (round 143) from a key (round 190an): LYNX's own controls
         // and a hosted plugin's parameters alike (AudioEngine::noteTweaked keeps the last moved one)
-        if (const auto t = engine.getLastTweaked (0))
+        if (const auto t = engine.getLastTweaked (0); t && ! automationMoves (engine.getSong(), *t)) // (round 193d: no clip that does nothing)
+            ui::postHint ({ tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *t) }), tr ("not available now") }, 3000);
+        else if (t)
             createAutomationClip (engine, *t);
         else
             ui::postHint ({ tr ("Automation for last tweaked parameter"), tr ("Last tweaked: none") }, 3000);
@@ -15460,7 +15462,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem ((last ? tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) })
                             : tr ("Automation for last tweaked parameter"))
                           + shortcutText ("automation.lastTweaked"),
-                      last.has_value(), false, [this] { runAction ("automation.lastTweaked"); });
+                      last && automationMoves (engine.getSong(), *last), false, [this] { runAction ("automation.lastTweaked"); });
         menu.addItem (tr ("Pattern"), [this] { appendNewPattern(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
         // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
