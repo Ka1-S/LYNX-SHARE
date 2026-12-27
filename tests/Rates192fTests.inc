@@ -18,8 +18,9 @@ TEST (issue577_rates_above_192_khz_are_for_the_converters_lossless_files)
             o.format = f;
             o.sampleRate = rate;
             CHECK (fromText (toText (o)).sampleRate == 192000.0);
-            // (what Consolidate and Freeze write on a device at that rate: the job keeps it)
+            // (clamped() keeps it, for the realtime export at the device's rate; an offline render gets 192 kHz, as in 0.1.35.1)
             CHECK (clamped (o).sampleRate == (f == Format::mp3 ? rate * 0.5 : rate));
+            CHECK (clampedOffline (o).sampleRate == 192000.0);
         }
     }
     // up to 192 kHz nothing changes for any format

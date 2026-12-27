@@ -321,6 +321,13 @@ Options clamped (Options o)
     return o;
 }
 
+Options clampedOffline (Options o)
+{
+    if (o.sampleRate > sampleRates().back())
+        o.sampleRate = sampleRates().back(); // (then clamped() picks what 0.1.35.1 picked: the nearest of sampleRates())
+    return clamped (o);
+}
+
 std::int64_t leadFrames (const Options& o, double sampleRate) noexcept
 {
     return o.leadSeconds > 0.0 && sampleRate > 0.0 ? (std::int64_t) std::llround (std::min (o.leadSeconds, 60.0) * sampleRate) : 0;
