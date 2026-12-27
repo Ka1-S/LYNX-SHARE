@@ -1025,6 +1025,8 @@ void dieForTest() noexcept
     TerminateProcess (GetCurrentProcess(), 9);
 #else
     kill (getpid(), SIGKILL);
+    for (;;) // (never back to the caller: on macOS the thread ran on for a moment and wrote what the "killed" process must not have)
+        pause();
 #endif
 }
 

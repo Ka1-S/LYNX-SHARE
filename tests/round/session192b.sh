@@ -124,6 +124,25 @@ one() { # <head or base> <app> <kind> <number> [library]
     echo "$1|$3 $4|$r|whole texts in place before the kill: $whole|left: $(cd "$d" && stat -c '%n(%s)' session.txt* 2> /dev/null | tr '\n' ' ')|next start: $told, ${secs} s|$log"
     [[ "$r" == ok ]]
 }
+# files made by hand, which no write of LYNX leaves (each opens its file empty): a cut-off text with a whole one behind it, as
+# the self-test's own child left on macOS (6 + 13 bytes), and the zeros of a power cut. The next start reads them safely too
+given() { # <app>
+    local bad=0 k d wanted secs told
+    for k in 1 2 3 4; do
+        d="$OUT/head/given$k"; mkdir -p "$d"; wanted=start-up
+        case $k in
+            1) printf 'LYNX sLYNX session\n' > "$d/session.txt.new" ;;
+            2) printf 'LYNX sLYNX session\n' > "$d/session.txt" ;;
+            3) printf 'LYNX session\nversion=0.1LYNX session\nversion=0.1.36\nstep=10:00:00 an earlier step\n' > "$d/session.txt.new"; wanted='an earlier step' ;;
+            4) head -c 64 /dev/zero > "$d/session.txt"; wanted=unknown ;;
+        esac
+        IFS='|' read -r secs told <<< "$(next "$d" "$1")"
+        [[ "$told" == "$wanted" ]] || bad=$((bad + 1))
+        echo "given $k: $(cd "$d" && stat -c '%n(%s)' session.txt*); the next start told \"$told\", wanted \"$wanted\", $secs s"
+    done
+    echo "given: $bad of 4 wrong"
+    [[ $bad == 0 ]]
+}
 all() { # <head or base> <app>
     local bad=0 k many="${3:-20}"
     for k in step-cut1 step-cut2 step-cut3 step-read; do one "$1" "$2" "$k" 1 || bad=$((bad + 1)); done
@@ -140,5 +159,6 @@ all() { # <head or base> <app>
 }
 rc=0
 all head "$APP" || rc=1
+given "$APP" || rc=1
 [[ -z "${BASE_APP:-}" ]] || all base "$BASE_APP" || true
 exit $rc
