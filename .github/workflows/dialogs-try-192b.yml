@@ -1,0 +1,61 @@
+# Throw-away (round 192b), never merge: do file dialogs go behind their LYNX window? The released 0.1.35.1, real mouse and keys
+name: File dialogs of 0.1.35.1 (192b)
+on:
+  push:
+    branches: ['wip/192b-dialogs-try']
+permissions:
+  contents: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        run: |
+          mkdir -p app out
+          gh release download "$TAG" -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+          for d in native builtin; do
+            echo "== $d"
+            LYNX_FILE_DIALOG=$d timeout 700 python tests/round/dialogs192b.py . app/LYNX.exe "$RUNNER_TEMP/d/$d" "windows-$d" --report-only || echo "ended with $?"
+            mkdir -p "out/$d"; cp -r "$RUNNER_TEMP/d/$d/pictures" "$RUNNER_TEMP/d/$d"/*.json "$RUNNER_TEMP/d/$d"/lynx.out "out/$d/" || true
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: dialogs-windows, retention-days: 14, path: out/ }
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Window managers and zenity
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox kwin-x11 zenity xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          zenity --version; openbox --version | head -1; kwin_x11 --version || true
+      - name: Dialogs
+        run: |
+          mkdir -p app out
+          gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D app
+          (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          bin=$(find app -type f -name LYNX -perm -u+x | head -1); echo "bin $bin"
+          n=90
+          for wm in openbox kwin_x11; do for d in builtin native; do
+            n=$((n + 1)); echo "== $wm $d"
+            Xvfb ":$n" -screen 0 1920x1080x24 > "out/xvfb-$n.log" 2>&1 & x=$!
+            sleep 2
+            DISPLAY=":$n" KWIN_COMPOSE=N dbus-launch --exit-with-session "$wm" > "out/wm-$wm-$d.log" 2>&1 & w=$!
+            sleep 4
+            DISPLAY=":$n" LYNX_FILE_DIALOG=$d timeout 600 python3 tests/round/dialogs192b.py . "$bin" "$RUNNER_TEMP/$wm-$d" "$wm-$d" --report-only || echo "ended with $?"
+            mkdir -p "out/$wm-$d"; cp -r "$RUNNER_TEMP/$wm-$d/pictures" "$RUNNER_TEMP/$wm-$d"/*.json "$RUNNER_TEMP/$wm-$d"/lynx.out "out/$wm-$d/" || true
+            kill "$w" "$x" 2> /dev/null; wait "$w" "$x" 2> /dev/null || true
+          done; done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: dialogs-linux, retention-days: 14, path: out/ }
