@@ -5,6 +5,7 @@
     //  C. With ffmpeg: flashes and clicks at known seconds, exported and measured in the finished file: silence at the start, a
     //     Start marker, a Marker skip and "Play" twice at once; clips of other sizes and rates; a video longer than the
     //     music; at most one frame apart. The picture that is copied: the same bytes as ffmpeg gives by itself.
+    //  E. The question before an export replaces files the save dialog did not ask about (exportReplaceCheck).
     //  D. (--round193cvtest alone: it needs the event loop) the window's own Export with the line ticked, the mix named like the
     //     project's video, up to the finished file (round193cvWindowExport).
     // Without ffmpeg C and D are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
@@ -120,6 +121,11 @@
                 check ("A the Export window's line for the video at " + juce::String (percent) + " %", r == "OK", r == "OK" ? juce::String() : r);
             }
             theme::setTextSize (was);
+        }
+        {
+            AudioEngine engine (false);
+            const auto r = exportReplaceCheck (engine, folder, keepIn.isNotEmpty() ? folder.getChildFile ("question").getFullPathName() : juce::String());
+            check ("E one question before files are replaced, Enter is Cancel", r == "OK", r == "OK" ? juce::String() : r);
         }
 
         const auto addClip = [&folder] (VideoTrack& t, const char* name, double start, double length) {
@@ -296,7 +302,7 @@
         using namespace lynx;
         const auto source = folder.getChildFile ("holiday.mp4"), mix = folder.getChildFile ("holiday.wav"), made = folder.getChildFile ("holiday (video).mp4");
         mix.deleteFile();
-        made.deleteFile();
+        made.replaceWithText ("older"); // (so the question comes: Enter first, which cancels, then Replace)
         const auto copied = folder.getChildFile ("main.mp4").copyFileTo (source);
         auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
         VideoClip clip;
@@ -315,9 +321,32 @@
         const auto started = juce::Time::getMillisecondCounter();
         running->window = exportWithVideoForCheck (running->engine, mix);
         auto poll = std::make_shared<std::function<void()>>();
+        auto stage = std::make_shared<int> (0); // 0 the first question, 1 cancelled, 2 the second question, 3 exporting, -1 wrong
         *poll = [=] {
             const auto ms = juce::Time::getMillisecondCounter() - started;
-            if (copied && ! made.existsAsFile() && ms < 180000)
+            if (*stage >= 0 && *stage < 3 && ms < 30000)
+            {
+                auto* alert = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+                if (*stage == 1 && alert == nullptr)
+                {
+                    *stage = made.loadFileAsString() == "older" && ! mix.exists() ? 2 : -1;
+                    running->window = exportWithVideoForCheck (running->engine, mix);
+                }
+                else if (*stage != 1 && alert != nullptr)
+                {
+                    if (*stage == 0)
+                    {
+                        if (auto* first = alert->createKeyboardFocusTraverser()->getDefaultComponent (alert))
+                            first->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+                    }
+                    else
+                        alert->getButton (0)->triggerClick();
+                    ++*stage;
+                }
+                juce::Timer::callAfterDelay (300, *poll);
+                return;
+            }
+            if (copied && *stage == 3 && made.getSize() < 100 && ms < 180000)
             {
                 juce::Timer::callAfterDelay (100, *poll);
                 return;
@@ -337,10 +366,11 @@
                 log << (ok ? "ok   " : "FAIL ") << "D the Export window's own export wrote the video  [" << seen.error << " " << made.getFileName() << ", " << made.getSize() << " bytes, "
                     << juce::String (ms / 1000.0, 1) << " s; flashes " << round193cvText (seen.flashes) << " | clicks " << round193cvText (seen.clicks) << " | "
                     << juce::String (seen.picture, 2) << " s]\n"
+                    << (*stage == 3 ? "ok   " : "FAIL ") << "D the older file was asked about: Enter kept it, Replace replaced it  [" << *stage << "]\n"
                     << (mixed ? "ok   " : "FAIL ") << "D the mix is there too  [" << mix.getSize() << " bytes]\n"
                     << (same ? "ok   " : "FAIL ") << "D the project's video with the mix's name is as it was\n"
                     << "note D ffmpeg: " << findFfmpeg().getFullPathName() << "\n";
-                done (log, ok && same && mixed);
+                done (log, ok && same && mixed && *stage == 3);
             });
         };
         juce::Timer::callAfterDelay (100, *poll);

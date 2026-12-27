@@ -8841,6 +8841,8 @@ countries: id
 "A name for these export choices (an existing name is replaced)" = "Nama untuk pilihan ekspor ini (nama yang sudah ada akan diganti)"
 "Same as last time" = "Sama seperti terakhir"
 "{0} already exists. Replace it?" = "{0} sudah ada. Ganti?"
+"These files in {0} already exist. Replace them?" = "File berikut sudah ada di {0}. Ganti?"
+"used by this project" = "dipakai oleh proyek ini"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "Lagu dipotong pada marker Playlist-nya dan setiap bagian menjadi satu file dengan nama marker-nya. Lagu ini belum memiliki marker"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "Lagu dipotong pada marker Playlist-nya dan setiap bagian menjadi satu file dengan nama marker-nya; dengan stem, setiap bagian mendapat stem-nya. Bagian: {0}"
 "{0} section(s)" = "{0} bagian"

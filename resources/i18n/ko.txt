@@ -8841,6 +8841,8 @@ countries: kr
 "A name for these export choices (an existing name is replaced)" = "이 내보내기 선택 사항의 이름(같은 이름은 덮어씁니다)"
 "Same as last time" = "지난번과 동일"
 "{0} already exists. Replace it?" = "{0}이(가) 이미 있습니다. 바꾸시겠습니까?"
+"These files in {0} already exist. Replace them?" = "다음 파일이 {0}에 이미 있습니다. 바꿀까요?"
+"used by this project" = "이 프로젝트에서 사용 중"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "곡을 플레이리스트 마커에서 잘라 각 섹션을 마커 이름의 파일로 만듭니다. 이 곡에는 아직 마커가 없습니다"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "곡을 플레이리스트 마커에서 잘라 각 섹션을 마커 이름의 파일로 만듭니다. 스템은 섹션마다 만들어집니다. 섹션: {0}"
 "{0} section(s)" = "섹션 {0}개"

@@ -277,7 +277,7 @@ juce::String write (const Song& song, const exportopts::Options& o, const Mix& m
     ++writing;
     const auto to = out.getSiblingFile (out.getFileNameWithoutExtension() + "-unfinished" + out.getFileExtension()).getNonexistentSibling();
     auto error = writeTo (song, o, mix, to);
-    if (error.isEmpty() && ! stopping && ! to.moveFileTo (out))
+    if (error.isEmpty() && ! stopping && ! to.replaceFileIn (out)) // (the older file goes only when the new one takes its place)
         error = tr ("Could not write {0}", { out.getFullPathName() });
     to.deleteFile();
     if (stopped != nullptr)

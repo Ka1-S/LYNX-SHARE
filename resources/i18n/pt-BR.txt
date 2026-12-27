@@ -8975,6 +8975,8 @@ countries: br
 "A name for these export choices (an existing name is replaced)" = "Um nome para estas opções de exportação (um nome existente é substituído)"
 "Same as last time" = "Igual à última vez"
 "{0} already exists. Replace it?" = "{0} já existe. Substituir?"
+"These files in {0} already exist. Replace them?" = "Estes arquivos já existem em {0}. Substituir?"
+"used by this project" = "usado por este projeto"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "A música é cortada nos marcadores da Playlist e cada seção vira um arquivo com o nome do marcador. Esta música ainda não tem marcadores"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "A música é cortada nos marcadores da Playlist e cada seção vira um arquivo com o nome do marcador; com stems, cada seção recebe seus stems. Seções: {0}"
 "{0} section(s)" = "{0} seção(ões)"

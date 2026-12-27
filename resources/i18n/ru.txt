@@ -8839,6 +8839,8 @@ countries: ru by kz
 "A name for these export choices (an existing name is replaced)" = "Имя для этих параметров экспорта (существующее имя будет заменено)"
 "Same as last time" = "Как в прошлый раз"
 "{0} already exists. Replace it?" = "{0} уже существует. Заменить?"
+"These files in {0} already exist. Replace them?" = "Эти файлы уже есть в {0}. Заменить их?"
+"used by this project" = "используется в этом проекте"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "Песня делится по маркерам Playlist, и каждая секция становится файлом с именем маркера. В этой песне пока нет маркеров"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "Песня делится по маркерам Playlist, и каждая секция становится файлом с именем маркера; при экспорте стемов каждая секция получает свои стемы. Секций: {0}"
 "{0} section(s)" = "Секций: {0}"

@@ -8841,6 +8841,8 @@ countries: pl
 "A name for these export choices (an existing name is replaced)" = "Nazwa dla tych ustawień eksportu (istniejąca nazwa zostanie zastąpiona)"
 "Same as last time" = "Jak ostatnio"
 "{0} already exists. Replace it?" = "{0} już istnieje. Zastąpić?"
+"These files in {0} already exist. Replace them?" = "Te pliki już istnieją w {0}. Zastąpić je?"
+"used by this project" = "używany przez ten projekt"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "Utwór jest dzielony na znacznikach Playlisty, a każda sekcja trafia do pliku nazwanego jak jej znacznik. Ten utwór nie ma jeszcze znaczników"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "Utwór jest dzielony na znacznikach Playlisty, a każda sekcja trafia do pliku nazwanego jak jej znacznik; przy stemach każda sekcja dostaje własne stemy. Sekcje: {0}"
 "{0} section(s)" = "Sekcje: {0}"

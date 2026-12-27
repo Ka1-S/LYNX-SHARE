@@ -19,6 +19,9 @@ constexpr int exportFormatMidi = 7;
 // pictures of the window with MID chosen at 100 % and 150 % (<prefix>-export-mid.png / @150).
 // round 193c (issue #579): the video's line in the Export window and every reason beside it
 juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& shotPrefix = {});
+// The question before an export replaces files the save dialog did not ask about ("Also save", MIDI, video, a stem that is
+// one of the project's samples): what it names, and that Enter is Cancel. `folder`: for the made files.
+juce::String exportReplaceCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // ...and one export with it, as the Export button makes it once `file` is chosen: the mix, then the video beside it in the
 // background. Returns the panel, kept until both are done. Tests.
 std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, const juce::File& file);

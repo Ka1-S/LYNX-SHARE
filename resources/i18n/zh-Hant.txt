@@ -8841,6 +8841,8 @@ countries: tw hk mo
 "A name for these export choices (an existing name is replaced)" = "這些匯出選項的名稱（同名預設集將被取代）"
 "Same as last time" = "與上次相同"
 "{0} already exists. Replace it?" = "{0}已存在。要取代嗎？"
+"These files in {0} already exist. Replace them?" = "這些檔案已存在於 {0}。要取代嗎？"
+"used by this project" = "此專案正在使用"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "歌曲在播放清單標記處切分，每個段落成為以標記命名的檔案。這首歌還沒有標記"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "歌曲在播放清單標記處切分，每個段落成為以標記命名的檔案；匯出分軌時，每個段落都有各自的分軌。段落數：{0}"
 "{0} section(s)" = "{0}個段落"

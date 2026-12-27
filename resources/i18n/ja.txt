@@ -8839,6 +8839,8 @@ countries: jp
 "A name for these export choices (an existing name is replaced)" = "このエクスポート設定の名前 (既存の名前は置き換えられます)"
 "Same as last time" = "前回と同じ"
 "{0} already exists. Replace it?" = "{0}はすでに存在します。置き換えますか?"
+"These files in {0} already exist. Replace them?" = "次のファイルは {0} にすでに存在します。置き換えますか？"
+"used by this project" = "このプロジェクトで使用中"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "曲をプレイリストのマーカーで区切り、各セクションをマーカー名のファイルにします。この曲にはまだマーカーがありません"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "曲をプレイリストのマーカーで区切り、各セクションをマーカー名のファイルにします。ステムの場合は各セクションにステムが作られます。セクション数: {0}"
 "{0} section(s)" = "{0}セクション"

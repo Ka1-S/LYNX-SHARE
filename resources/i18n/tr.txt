@@ -8840,6 +8840,8 @@ countries: tr
 "A name for these export choices (an existing name is replaced)" = "Bu dışa aktarma seçimleri için bir ad (mevcut ad değiştirilir)"
 "Same as last time" = "Geçen seferki gibi"
 "{0} already exists. Replace it?" = "{0} zaten var. Değiştirilsin mi?"
+"These files in {0} already exist. Replace them?" = "Bu dosyalar {0} içinde zaten var. Değiştirilsin mi?"
+"used by this project" = "bu proje kullanıyor"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "Şarkı Playlist işaretçilerinden bölünür ve her bölüm işaretçisinin adını taşıyan bir dosya olur. Bu şarkıda henüz işaretçi yok"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "Şarkı Playlist işaretçilerinden bölünür ve her bölüm işaretçisinin adını taşıyan bir dosya olur; stem'lerle her bölüm kendi stem'lerini alır. Bölüm sayısı: {0}"
 "{0} section(s)" = "Bölüm: {0}"

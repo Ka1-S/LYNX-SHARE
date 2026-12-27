@@ -8840,6 +8840,8 @@ countries: nl be
 "A name for these export choices (an existing name is replaced)" = "Een naam voor deze exportkeuzes (een bestaande naam wordt vervangen)"
 "Same as last time" = "Zoals de vorige keer"
 "{0} already exists. Replace it?" = "{0} bestaat al. Vervangen?"
+"These files in {0} already exist. Replace them?" = "Deze bestanden bestaan al in {0}. Vervangen?"
+"used by this project" = "gebruikt door dit project"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet" = "Het nummer wordt bij de markers van de Playlist doorgesneden en elke sectie wordt een bestand met de naam van de marker. Dit nummer heeft nog geen markers"
 "The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}" = "Het nummer wordt bij de markers van de Playlist doorgesneden en elke sectie wordt een bestand met de naam van de marker; met stems krijgt elke sectie haar stems. Secties: {0}"
 "{0} section(s)" = "{0} sectie(s)"

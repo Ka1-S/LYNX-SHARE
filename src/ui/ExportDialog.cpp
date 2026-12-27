@@ -9,6 +9,7 @@
 #include "core/PatternBlocks.h"
 #include "core/ExportNaming.h"
 #include "core/ProjectKey.h"
+#include "core/ProjectSafety.h"
 #include "core/MessageThreadOwned.h"
 #include "core/PlaylistOps.h"
 #include "core/PickerSelection.h"
@@ -86,6 +87,46 @@ void writeVideoWithMix (const Song& song, const exportopts::Options& o, const vi
         });
     }).detach();
 }
+
+// Round 193c (issue #579): one question about every file an export would replace. "Also save"'s files, the MIDI file and the
+// video were written over without a word (the save dialog only asks about the file chosen in it).
+namespace replacequestion
+{
+juce::String last; // (the checks: AlertWindow does not give its text back)
+
+juce::String text (const std::vector<juce::File>& files, const std::vector<juce::File>& used)
+{
+    const auto marked = [&used] (const juce::File& f, const juce::String& name) {
+        return std::find (used.begin(), used.end(), f) == used.end() ? name : name + " (" + tr ("used by this project") + ")";
+    };
+    if (files.size() == 1)
+        return tr ("{0} already exists. Replace it?", { marked (files.front(), files.front().getFullPathName()) });
+    const auto folder = files.front().getParentDirectory();
+    auto s = tr ("These files in {0} already exist. Replace them?", { folder.getFullPathName() }) + "\n";
+    constexpr std::size_t most = 12;
+    for (std::size_t i = 0; i < files.size() && i < most; ++i)
+        s << "\n" << marked (files[i], files[i].getParentDirectory() == folder ? files[i].getFileName() : files[i].getFullPathName());
+    if (files.size() > most)
+        s << "\n" << tr ("...and {0} more", { juce::String ((int) (files.size() - most)) });
+    return s;
+}
+
+void open (const juce::String& title, const std::vector<juce::File>& files, const std::vector<juce::File>& used, std::function<void()> replace)
+{
+    last = text (files, used);
+    auto* w = new juce::AlertWindow (title, last, juce::MessageBoxIconType::QuestionIcon);
+    w->addButton (tr ("Replace"), 1);
+    w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    auto* cancel = w->getButton (1);
+    w->getButton (0)->setExplicitFocusOrder (2); // (Enter presses the button that has the focus: Cancel, never Replace by itself)
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([replace = std::move (replace)] (int result) {
+                            if (result == 1)
+                                replace();
+                        }),
+                        true);
+    cancel->grabKeyboardFocus();
+}
+} // namespace replacequestion
 
 // Issue #280 (round 190qr, LYNX extras, off by default; core/ExportDone.h): the window that says an export finished,
 // and the chime. The chime plays once the render has given the plugins back (the caller posts it after its own delete).
@@ -1588,24 +1629,10 @@ private:
         realtime = false;
         writeControls();
         presetBox.setSelectedId (0, juce::dontSendNotification);
-        // one file that is already there: ask once (the sets of stems and sections write beside it, as they did last time)
-        if (file.existsAsFile())
-        {
-            auto* w = new juce::AlertWindow (tr ("Same as last time"), tr ("{0} already exists. Replace it?", { file.getFullPathName() }), juce::MessageBoxIconType::QuestionIcon);
-            w->addButton (tr ("Replace"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-            w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-            w->enterModalState (true, juce::ModalCallbackFunction::create ([file, safe = juce::Component::SafePointer<ExportPanel> (this)] (int result) {
-                                    if (result == 1 && safe != nullptr)
-                                    {
-                                        safe->rememberChoices();
-                                        safe->startExport (file);
-                                    }
-                                }),
-                                true);
-            return;
-        }
-        rememberChoices();
-        startExport (file);
+        askThen (tr ("Same as last time"), replacedBy (file), [file] (ExportPanel& panel) {
+            panel.rememberChoices();
+            panel.startExport (file);
+        });
     }
 
     void close()
@@ -1849,8 +1876,17 @@ public:
         options = o;
         writeControls();
         clickVideoForCheck (true);
-        startExport (file);
+        exportTo (file, {}, file);
     }
+    void exportForCheck (const exportopts::Options& o, const juce::File& file, const juce::File& asked, bool withVideo = false)
+    {
+        options = o;
+        writeControls();
+        clickVideoForCheck (withVideo);
+        options.moreFormats = o.moreFormats; // (whatever this system offers)
+        exportTo (file, {}, asked);
+    }
+    static std::vector<juce::File> usedByProjectForCheck (const Song& song) { return usedByProject (song); }
     bool audioSettingsEnabledForCheck() const { return depthBox.isEnabled() || ditherBox.isEnabled() || rateBox.isEnabled(); }
     bool alsoMidiEnabledForCheck() const { return alsoMidi.isEnabled(); }
     juce::String summaryForCheck() const { return infoLabel.getText(); }
@@ -2213,13 +2249,15 @@ private:
                 engine.capturePluginStates();
                 const auto base = juce::File (lynx::utf8text::toJuce (song.mixer[(std::size_t) list.front()].recordTo)).withFileExtension (extension);
                 base.getParentDirectory().createDirectory();
-                auto& engineRef = engine;
-                const auto tracks = onlyTracks;
-                const auto after = afterRender;
-                close(); // deletes this panel: no `this` after this point
-                auto* stems = new StemsThread (engineRef, o, base, tracks, after);
-                stems->liveHold = LiveExportHold::open (engineRef); // (round 190jb: FL renders with the plugins that play)
-                stems->launchThread();
+                askThen (tr ("Export audio"), replacedBy (base, {}, true), [o, base] (ExportPanel& panel) {
+                    auto& engineRef = panel.engine;
+                    const auto tracks = panel.onlyTracks;
+                    const auto after = panel.afterRender;
+                    panel.close(); // deletes the panel: not used after this point
+                    auto* stems = new StemsThread (engineRef, o, base, tracks, after);
+                    stems->liveHold = LiveExportHold::open (engineRef); // (round 190jb: FL renders with the plugins that play)
+                    stems->launchThread();
+                });
                 return;
             }
         }
@@ -2238,26 +2276,12 @@ private:
         if (writesWithoutDialog())
         {
             const auto target = directTarget();
-            const auto write = [folder, target] (ExportPanel& panel) {
+            askThen (tr ("Export audio"), replacedBy (target), [folder, target] (ExportPanel& panel) {
                 if (! panel.onlyTracks.empty())
                     folder.createDirectory(); // (the recordings folder is made with the first recording)
                 makeFoldersFor (target, folder);
                 panel.startExport (target, folder);
-            };
-            if (target.existsAsFile())
-            {
-                auto* w = new juce::AlertWindow (tr ("Export audio"), tr ("{0} already exists. Replace it?", { target.getFullPathName() }),
-                                                 juce::MessageBoxIconType::QuestionIcon);
-                w->addButton (tr ("Replace"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-                w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-                w->enterModalState (true, juce::ModalCallbackFunction::create ([write, safe = juce::Component::SafePointer<ExportPanel> (this)] (int result) {
-                                        if (result == 1 && safe != nullptr)
-                                            write (*safe);
-                                    }),
-                                    true);
-                return;
-            }
-            write (*this);
+            });
             return;
         }
         // issue #215 (round 190ng): the name the template gives ("$project" = the project's name, as before)
@@ -2279,12 +2303,90 @@ private:
                                       return;
                                   }
 
+                                  const auto asked = file; // (the system's dialog asked about this one, not about what LYNX makes of it)
                                   if (! file.hasFileExtension (extension))
                                       file = file.withFileExtension (extension);
                                   // round 190qp: the file kept in the folder the template made: the export folder stays
                                   // the one above it (it became ".../BOUNCE", so the next export went to BOUNCE/BOUNCE)
-                                  startExport (file, file.getParentDirectory() == offered ? folder : juce::File());
+                                  const auto base = file.getParentDirectory() == offered ? folder : juce::File();
+                                  exportTo (file, base, asked);
                               });
+    }
+
+    // Round 193c (issue #579): the existing files an export to `file` would replace and nobody asked about yet (`asked`: the
+    // one the system's save dialog did). One mix: its own file, "Also save"'s, the MIDI file and the video. Stems, tracks and
+    // sections write over the last export's files as before, so there it names the full mix's (as before) and the files the
+    // project itself plays. `toRecordFiles`: tracks to their "Record to" files, which FL renders over each time.
+    std::vector<juce::File> replacedBy (const juce::File& file, const juce::File& asked = {}, bool toRecordFiles = false) const
+    {
+        std::vector<juce::File> list;
+        const auto& song = engine.getSong();
+        auto o = options;
+        addFormatRenames (o);
+        const auto add = [&] (const juce::File& f) {
+            if (f != asked && f.existsAsFile() && std::find (list.begin(), list.end(), f) == list.end())
+                list.push_back (f);
+        };
+        if (o.midiFile == 1)
+        {
+            add (file);
+            return list;
+        }
+        if (! realtime && (o.stems != exportopts::Stems::none || exportopts::exportsSections (song, o)))
+        {
+            const auto used = usedByProject (song);
+            const auto near = [&] (const juce::File& f) { return f.getParentDirectory() == file.getParentDirectory(); };
+            if (! onlyTracks.empty() || file.existsAsFile() || std::any_of (used.begin(), used.end(), near)) // (a plan copies the song for each file)
+                for (const auto& item : planStemExport (song, withCurrentSource (o, engine), file, onlyTracks).items)
+                    for (const auto& f : filesOfExport (o, item.file))
+                        if ((f == file && ! toRecordFiles) || std::find (used.begin(), used.end(), f) != used.end())
+                            add (f);
+        }
+        else
+        {
+            for (const auto& f : filesOfExport (o, file))
+                add (f);
+            if (videoShown && alsoVideo.isEnabled() && o.withVideo)
+                add (videotracks::videoFileFor (song, file));
+        }
+        if (o.midiFile != 0)
+            add (file.withFileExtension (".mid"));
+        return list;
+    }
+
+    // the file is chosen: the question when there is one, then the export (`base`: startExport's)
+    void exportTo (const juce::File& file, const juce::File& base, const juce::File& asked)
+    {
+        askThen (tr ("Export audio"), replacedBy (file, asked), [file, base] (ExportPanel& panel) { panel.startExport (file, base); });
+    }
+
+    static std::vector<juce::File> usedByProject (const Song& song)
+    {
+        std::vector<juce::File> used;
+        const auto add = [&used] (const std::string& path) {
+            if (const auto text = lynx::utf8text::toJuce (path); juce::File::isAbsolutePath (text))
+                used.push_back (juce::File (text));
+        };
+        for (const auto& path : safety::referencedSamples (song))
+            add (path);
+        for (const auto& t : song.videoTracks)
+            for (const auto& c : t.clips)
+                add (c.path);
+        return used;
+    }
+
+    // `then` at once when nothing is replaced, else after one question that names every file (Enter and Escape: Cancel)
+    void askThen (const juce::String& title, const std::vector<juce::File>& files, std::function<void (ExportPanel&)> then)
+    {
+        if (files.empty() || demo::active()) // (a take has nobody to answer)
+        {
+            then (*this);
+            return;
+        }
+        replacequestion::open (title, files, usedByProject (engine.getSong()), [then = std::move (then), safe = juce::Component::SafePointer<ExportPanel> (this)] {
+            if (safe != nullptr)
+                then (*safe);
+        });
     }
 
     // issue #215 follow-up (round 190qb): makes the folders between `base` and `file` that don't exist yet; the ones it
@@ -3617,6 +3719,117 @@ std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, c
     return panel;
 }
 
+// Issue #579 (round 193c): the one question before an export replaces files the save dialog did not ask about
+juce::String exportReplaceCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix)
+{
+    using namespace exportopts;
+    juce::StringArray failed;
+    const auto expect = [&failed] (const char* what, bool ok, const juce::String& detail = {}) {
+        if (! ok)
+            failed.add (juce::String (what) + (detail.isEmpty() ? juce::String() : " (" + detail + ")"));
+    };
+    const auto kept = engine.getSong();
+    const auto before = ExportPanel::baseFolderAfterForCheck();
+    const auto dir = folder.getChildFile ("replace");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    const auto file = [&dir] (const char* name) { return dir.getChildFile (name); };
+    auto song = kept;
+    song.bpm = 120.0;
+    song.mode = PlayMode::song;
+    song.playlist.clear();
+    song.videoTracks.clear();
+    song.videoTracks.resize (1);
+    videotrack::addClip (song.videoTracks[0], "/nowhere/holiday.mp4", 0.0, 4.0, 1);
+    if (song.patterns.empty())
+        song.patterns.emplace_back();
+    song.playlist.push_back ({});
+    song.playlist.back().length = song.barTicks();
+    song.mixer = Song::defaultMixer (3);
+    song.mixer[1].name = "Vox";
+    song.mixer[2].name = "Bass";
+    ChannelDef c;
+    c.instrument = InstrumentKind::sampler;
+    c.samplePath = file ("Song - 2 Bass.wav").getFullPathName().toStdString();
+    c.mixerTrack = 2;
+    song.channels.push_back (c);
+    engine.setSong (song);
+    // the question's text (nothing is started until it is answered), or "" when the export started at once
+    const auto question = [&] (const Options& o, const juce::File& main, const juce::File& asked, bool video, const char* shot = nullptr) {
+        ExportPanel panel (engine, juce::File(), "Song", false, 0);
+        auto started = 0;
+        panel.startExportForCheck = [&started] (const juce::File&) { ++started; };
+        panel.exportForCheck (o, main, asked, video);
+        auto* alert = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+        if (alert == nullptr)
+            return juce::String (started == 1 ? "" : "neither a question nor an export");
+        juce::String text;
+        const auto first = alert->createKeyboardFocusTraverser()->getDefaultComponent (alert);
+        if (started != 0)
+            text = "started before the answer";
+        else if (alert->getNumButtons() != 2 || first != alert->getButton (1) || alert->getButton (1)->getButtonText() != tr ("Cancel")
+                 || alert->getButton (0)->isRegisteredForShortcut (juce::KeyPress (juce::KeyPress::returnKey)))
+            text = "Cancel is not what Enter presses";
+        else
+            text = replacequestion::last;
+        if (shotPrefix.isNotEmpty() && shot != nullptr)
+        {
+            const juce::File png (shotPrefix + shot);
+            png.deleteFile();
+            juce::FileOutputStream out (png);
+            juce::PNGImageFormat().writeImageToStream (alert->createComponentSnapshot (alert->getLocalBounds()), out);
+        }
+        delete alert;
+        return text;
+    };
+    const auto many = [&] (std::vector<juce::File> files) { return replacequestion::text (files, ExportPanel::usedByProjectForCheck (song)); };
+    Options o;
+    o.moreFormats = (1u << (int) Format::flac) | (1u << (int) Format::mp3);
+    o.midiFile = 2;
+    const auto withVideo = findFfmpeg().existsAsFile();
+    const auto main = file ("mix.wav");
+    expect ("nothing there: no question", question (o, main, main, true).isEmpty());
+    main.replaceWithText ("x");
+    expect ("only the file the save dialog asked about: no question", question (o, main, main, true).isEmpty());
+    expect ("the same file when no dialog asked", question (o, main, {}, true) == many ({ main }));
+    file ("mix.flac").replaceWithText ("x");
+    file ("mix.ogg").replaceWithText ("x"); // (not ticked)
+    auto got = question (o, main, main, true);
+    expect ("an \"Also save\" file", got == many ({ file ("mix.flac") }), got);
+    file ("mix.mp3").replaceWithText ("x");
+    file ("mix.mid").replaceWithText ("x");
+    file ("mix.mp4").replaceWithText ("x");
+    std::vector<juce::File> all { file ("mix.mp3"), file ("mix.flac") };
+    if (withVideo)
+        all.push_back (file ("mix.mp4"));
+    all.push_back (file ("mix.mid"));
+    got = question (o, main, main, true, "-replace.png");
+    expect ("every file in one question, the chosen one left out", got == many (all), got);
+    got = question (o, main, main, false);
+    expect ("no video when it is not ticked", ! got.contains ("mix.mp4"), got);
+    // stems: written over as before, but not a file the project plays
+    Options stems;
+    stems.stems = Stems::mixerTracks;
+    const auto base = file ("Song.wav");
+    file ("Song - 1 Vox.wav").replaceWithText ("x");
+    const auto plan = planStemExport (song, stems, base, {});
+    auto own = false;
+    for (const auto& i : plan.items)
+        own = own || i.file == file ("Song - 2 Bass.wav");
+    expect ("the stem has the sample's name", own, plan.items.empty() ? juce::String ("no stems") : plan.items.back().file.getFileName());
+    expect ("last time's stems: no question", question (stems, base, base, false).isEmpty());
+    file ("Song - 2 Bass.wav").replaceWithText ("x");
+    got = question (stems, base, base, false, "-replace-stem.png");
+    expect ("a stem that is the project's own sample", got == many ({ file ("Song - 2 Bass.wav") }) && got.contains (tr ("used by this project")), got);
+    engine.setSong (kept);
+    {
+        ExportPanel panel (engine, juce::File(), "Song", false, 0);
+        panel.setExportFolder (before);
+    }
+    dir.deleteRecursively();
+    return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
+}
+
 // Issue #579 (round 193c): the Export window's line for the video, for every reason it can give
 juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& shotPrefix)
 {
@@ -3887,20 +4100,27 @@ void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, c
                                  auto file = fc.getResult();
                                  if (file == juce::File())
                                      return;
+                                 const auto asked = file;
                                  if (! file.hasFileExtension (extension))
                                      file = file.withFileExtension (extension);
                                  lastQuickFolder = file.getParentDirectory();
-                                 auto& e = *enginePtr;
-                                 const auto o = quickOptions (e, format);
-                                 if (exportdone::beforeExport) // (round 190zn, issue #517)
-                                     exportdone::beforeExport();
-                                 e.capturePluginStates(); // the copy carries the current plugin state
-                                 auto liveHold = LiveExportHold::open (e); // (round 190jb: FL renders with the plugins that play)
-                                 auto job = std::make_unique<ExportJob> (e.getSong(), o, file);
-                                 job->setExtraData (true);
-                                 auto* thread = new ExportThread (std::move (job), file);
-                                 thread->liveHold = std::move (liveHold);
-                                 thread->launchThread();
+                                 const auto write = [enginePtr, format, file] {
+                                     auto& e = *enginePtr;
+                                     const auto o = quickOptions (e, format);
+                                     if (exportdone::beforeExport) // (round 190zn, issue #517)
+                                         exportdone::beforeExport();
+                                     e.capturePluginStates(); // the copy carries the current plugin state
+                                     auto liveHold = LiveExportHold::open (e); // (round 190jb: FL renders with the plugins that play)
+                                     auto job = std::make_unique<ExportJob> (e.getSong(), o, file);
+                                     job->setExtraData (true);
+                                     auto* thread = new ExportThread (std::move (job), file);
+                                     thread->liveHold = std::move (liveHold);
+                                     thread->launchThread();
+                                 };
+                                 if (file != asked && file.existsAsFile()) // (typed without the extension: the dialog asked about another name)
+                                     replacequestion::open (tr ("Export audio"), { file }, {}, write);
+                                 else
+                                     write();
                              });
 }
 
