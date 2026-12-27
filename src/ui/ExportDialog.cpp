@@ -1,5 +1,6 @@
 #include "ui/WindowHints.h"
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
+#include "engine/SafeJson.h"
 #include "engine/SafeText.h"
 #include "ui/ExportDialog.h"
 #include "engine/SafeWrite.h"
@@ -4128,7 +4129,7 @@ juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder,
         const auto back = ProjectFile::fromJson (json, error);
         const auto was = [] (const Song& x) { return x.markers()[1].notExported && ! x.markers()[0].notExported && x.startNotExported() && x.sections()[0].notExported && ! x.sections()[1].notExported; };
         expect ("the ticks are saved with the project", back.has_value() && was (s) && was (*back), error);
-        const auto arrangement = juce::JSON::parse (json)["arrangements"][0];
+        const auto arrangement = lynx::safejson::parse (json)["arrangements"][0];
         expect ("the markers and sections are written as before", arrangement["markers"][1].size() == 4 && arrangement["sections"][0].size() == 5);
         for (auto& m : s.markers())
             m.notExported = false;
