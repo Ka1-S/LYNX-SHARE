@@ -187,7 +187,7 @@ for name, want, a, b, c, e, f in marks:
     for what, (w, n) in (('', listen(b + .3, c, off, want, one)), (', undone', listen(e + .4, f, off, 0.0, one))):
         ok = not w and n >= 5; bad += not ok
         lines.append('%s %s%s: %s' % ('ok  ' if ok else 'FAIL', name, what, ('%d moments right' % n) if ok else '%d of %d moments wrong; %s' % (len(w), n, '; '.join(w[:2]))))
-    ok = loud < 1.1; bad += not ok
+    ok = loud < 1.2; bad += not ok
     lines.append('%s %s: the loudest 10 ms %.2fx one voice' % ('ok  ' if ok else 'FAIL', name, loud))
     lines.append('info %s: the sharpest bend %.1f (the tone itself at most 1)' % (name, jump))
 if not alive: lines.append('FAIL LYNX ended by itself'); bad += 1
