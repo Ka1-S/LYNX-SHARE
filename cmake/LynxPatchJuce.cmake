@@ -783,6 +783,13 @@
 #    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
 #    call", June 2026): with a JUCE that has it, see whether this fix can go.
 
+# 711. (round 192c; the interface monkey on Windows, 0.1.35.1 too) Windows only, juce_gui_basics/native/juce_Windowing_windows.cpp:
+#    the title bar's close, maximise and minimise buttons act when the mouse button comes up over them, and JUCE never looked
+#    where it had gone down. Pressed on a tool window's title bar and moved up fast, the release came to the main window, whose
+#    X lies there (JUCE holds the mouse only from the first move on): LYNX was asked to close. The same after a press on
+#    another button or another window's X that was moved away. A release counts now when the press before it was on the same
+#    button of the same window. LYNX_FIX711=0 turns it off (A/B). Guarded by the self-test (round192cbuttons).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1490,6 +1497,18 @@ function(lynx_patch_juce_file file)
             "        const auto combinedScale = nativeScaleFactor * getDesktopScaleFactor();"
             "        // LYNX patch (round 190oh, fix 47): FL's wrapper \"Scale editor dimensions\" (or a DPI-unaware window): the|NL|        // plugin's reported size is taken in logical pixels (src/platform/NativeEmbed.h, setEditorScaling)|NL|        const auto combinedScale = ((bool) getProperties()[\"lynxScaleEditorDimensions\"] ? 1.0f : nativeScaleFactor) * getDesktopScaleFactor();")
     elseif(file MATCHES "juce_Windowing_windows.cpp$")
+        lynx_juce_fix("title bar buttons need their own press: a pen or a finger (fix 711)" "LYNX patch (round 192c, fix 711): where the press was, pen"
+            "                handleLeftClickInNCArea (HIWORD (wParam));|NL|                break;"
+            "                lynxTitleBarPress() = { h, HIWORD (wParam) }; // LYNX patch (round 192c, fix 711): where the press was, pen|NL|                handleLeftClickInNCArea (HIWORD (wParam));|NL|                break;")
+        lynx_juce_fix("title bar buttons need their own press: the press (fix 711)" "LYNX patch (round 192c, fix 711): where the press was, mouse"
+            "            case WM_NCLBUTTONDOWN:|NL|            {|NL|                if (auto result = onNcLButtonDown (wParam, lParam))"
+            "            case WM_NCLBUTTONDBLCLK:|NL|                lynxTitleBarPress() = { h, wParam };|NL|                break;|NL||NL|            case WM_NCLBUTTONDOWN:|NL|            {|NL|                lynxTitleBarPress() = { h, wParam }; // LYNX patch (round 192c, fix 711): where the press was, mouse|NL||NL|                if (auto result = onNcLButtonDown (wParam, lParam))")
+        lynx_juce_fix("title bar buttons need their own press: the release (fix 711)" "LYNX patch (round 192c, fix 711): a release over a button"
+            "            case WM_NCLBUTTONUP:|NL|                switch (wParam)|NL|"
+            "            case WM_NCLBUTTONUP:|NL|                // LYNX patch (round 192c, fix 711): a release over a button counts when the press was on it too, not on another|NL|                // button or another window's title bar|NL|                if (static const auto on = SystemStats::getEnvironmentVariable (\"LYNX_FIX711\", {}) != \"0\";|NL|                    std::exchange (lynxTitleBarPress(), {}) != std::pair<HWND, WPARAM> { h, wParam }|NL|                    && on && (wParam == HTCLOSE || wParam == HTMAXBUTTON || wParam == HTMINBUTTON))|NL|                    return 0;|NL||NL|                switch (wParam)|NL|")
+        lynx_juce_fix("title bar buttons need their own press: kept (fix 711)" "LYNX patch (round 192c, fix 711): the last press"
+            "    std::optional<LRESULT> onNcLButtonDown (WPARAM wParam, LPARAM lParam)|NL|"
+            "    // LYNX patch (round 192c, fix 711): the last press outside a window's content, its window and the part it was on|NL|    static std::pair<HWND, WPARAM>& lynxTitleBarPress()|NL|    {|NL|        static std::pair<HWND, WPARAM> press {};|NL|        return press;|NL|    }|NL||NL|    std::optional<LRESULT> onNcLButtonDown (WPARAM wParam, LPARAM lParam)|NL|")
         lynx_juce_fix("virtual desktop manager made once (fix 69)" "LYNX patch (round 190wv, fix 69): the virtual desktop manager"
             "    ComSmartPtr<JuceIVirtualDesktopManager> manager;|NL||NL|    JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE (\"-Wlanguage-extension-token\")|NL|    manager.CoCreateInstance (__uuidof (JuceVirtualDesktopManager), CLSCTX_ALL);|NL|    JUCE_END_IGNORE_WARNINGS_GCC_LIKE|NL|"
             "    // LYNX patch (round 190wv, fix 69): the virtual desktop manager is made once on the message thread (kept for the|NL|    // process), not at every check: each window with JUCE's drop shadow (every menu) asks at once and then 5 times a|NL|    // second, and CoCreateInstance was 13 % of a menu opening on Windows (W4 item 1). Other threads: made each time.|NL|    ComSmartPtr<JuceIVirtualDesktopManager> manager;|NL||NL|    if (MessageManager::existsAndIsCurrentThread())|NL|    {|NL|        static auto* const kept = []|NL|        {|NL|            auto* made = new ComSmartPtr<JuceIVirtualDesktopManager>();|NL|            JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE (\"-Wlanguage-extension-token\")|NL|            made->CoCreateInstance (__uuidof (JuceVirtualDesktopManager), CLSCTX_ALL);|NL|            JUCE_END_IGNORE_WARNINGS_GCC_LIKE|NL|            return made;|NL|        }();|NL|        manager = *kept;|NL|    }|NL|    else|NL|    {|NL|    JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE (\"-Wlanguage-extension-token\")|NL|    manager.CoCreateInstance (__uuidof (JuceVirtualDesktopManager), CLSCTX_ALL);|NL|    JUCE_END_IGNORE_WARNINGS_GCC_LIKE|NL|    }|NL|")

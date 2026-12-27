@@ -3754,6 +3754,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192cbuttonstest")) // round 192c: a title bar button needs its own press (src/Round192cButtonsCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round192cButtonsCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round192cbuttonstest") + 1].unquoted()).replaceWithText (log + "round192cbuttons=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191ftest")) // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         {
             const auto report = juce::File (args[args.indexOf ("--round191ftest") + 1].unquoted());
@@ -16254,6 +16271,8 @@ private:
         const auto round192cUndoResult = LYNX_SELFTEST_CHECK (round192cUndoCheck (round192cUndoLog));
         juce::String round193cLog; // round 193c: issue #548, Convert audio files (src/Round193cCheck.inc)
         const auto round193cResult = LYNX_SELFTEST_CHECK (round193cCheck (round193cLog));
+        juce::String round192cButtonsLog; // round 192c: a title bar button needs its own press (src/Round192cButtonsCheck.inc)
+        const auto round192cButtonsResult = LYNX_SELFTEST_CHECK (round192cButtonsCheck (round192cButtonsLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
@@ -18162,6 +18181,7 @@ private:
                         && round192cPlaceResult == "OK" // (round 192c)
                         && round192cResult == "OK" // (round 192c)
                         && round192cUndoResult == "OK" // (round 192c)
+                        && round192cButtonsResult == "OK" // (round 192c, fix 711)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round193cResult == "OK" // (round 193c, issue #548)
                         && round191sResult == "OK" // (round 191s)
@@ -18335,6 +18355,7 @@ private:
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
                << "round192cundo=" << round192cUndoResult << (round192cUndoResult == "OK" ? juce::String() : " | " + round192cUndoLog.replace ("\n", "; ")) << "\n"
                << "round193c=" << round193cResult << " | " << (round193cResult == "OK" ? round193cLog.fromLastOccurrenceOf ("note ", false, false).trim() + "; " + round193cLog.fromFirstOccurrenceOf ("files sent while", true, false).upToFirstOccurrenceOf ("\n", false, false) : round193cLog.replace ("\n", "; ")) << "\n"
+               << "round192cbuttons=" << round192cButtonsResult << (round192cButtonsResult == "OK" ? juce::String() : " | " + round192cButtonsLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "rates192f=" << rates192fResult << (rates192fResult == "OK" ? juce::String() : " | " + rates192fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
@@ -30008,6 +30029,7 @@ private:
 #include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
+#include "Round192cButtonsCheck.inc" // round 192c: JUCE fix 711, a title bar button needs its own press
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
 #include "Round193cvCheck.inc" // round 193c: #579 the video with the mix

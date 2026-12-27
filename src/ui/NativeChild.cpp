@@ -1504,6 +1504,23 @@ void* innermostChild (void* window)
    #endif
 }
 
+void titleBarButtonForTest (void* window, bool down, TitlePart part)
+{
+   #if JUCE_WINDOWS
+    auto h = static_cast<HWND> (window);
+    DWORD pid = 0;
+    GetWindowThreadProcessId (h, &pid);
+    if (h == nullptr || pid != GetCurrentProcessId())
+        return;
+    RECT r {};
+    GetWindowRect (h, &r);
+    const auto hit = part == TitlePart::close ? HTCLOSE : part == TitlePart::maximise ? HTMAXBUTTON : part == TitlePart::minimise ? HTMINBUTTON : HTCAPTION;
+    SendMessageW (h, down ? WM_NCLBUTTONDOWN : WM_NCLBUTTONUP, (WPARAM) hit, MAKELPARAM (r.left + 40, r.top + 10));
+   #else
+    juce::ignoreUnused (window, down, part);
+   #endif
+}
+
 void postClickForTest (void* window, juce::Point<int> clientPoint)
 {
    #if JUCE_WINDOWS
