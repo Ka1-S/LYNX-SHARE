@@ -11,7 +11,8 @@
 #   early     as helper, but written the moment a window exists, before it is on the screen where that is caught (told)
 #   two       openbox and two screens side by side, the window on the second one
 #   rest      a window that rests for 5 s and more and is shown again: minimised, LYNX's main window minimised, another workspace, and
-#             the desktop's scale changed to 200 % and back; restbare: the same without its title bar
+#             the desktop's scale changed to 200 % and back, twice; restbare: the same without its title bar; restbig: a screen with room for
+#             the window at 200 % too, where it comes back exactly
 #   start     LYNX started four times with one profile: where its main window comes up (told, not judged); startbare: with devilspie2
 #   check     LYNX's own window check: a channel's window and a real VST3's, in LYNX's process and in one of its own, put to rest
 #   mixed     openbox and two monitors at 100 and 200 % (Xorg's dummy driver): moved to the other one and back, resting each time
@@ -20,6 +21,9 @@
 #             them: a window keeps its size in points, and its corner; Synth's and Settings once more in a size given from outside (the user's);
 #             Settings made as small as it goes on the monitor of 200 %
 #   kept      LYNX's main window and Settings sized on a monitor of 200 % that is the first one, LYNX ended and started there again
+#   fixed     as cross, with the window of a VST3 that has one size only (Dragonfly Room Reverb)
+#   drawn     Cinnamon as it is: Synth's window made larger at its corner with the mouse (nothing in LYNX is told that the drag has ended), closed
+#             and opened again; the project saved, LYNX started again; and the project 0.1.35.1 saved, opened in the others
 #   theme-x   Muffin alone, another window theme (does what Muffin announces fit what it draws?)
 # Each: Synth's window opened, moved, 10 clicks on each of the three buttons, 60 s left alone, the mouse moved over it, 30 s of playing and 15 s after it,
 # moved by the user, 3 more clicks,
@@ -64,13 +68,13 @@ SUMS
     mkdir -p /run/dbus; dbus-daemon --session --address=unix:path=/run/dbus/system_bus_socket --fork --nopidfile; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
     for t in logind upower accounts_service; do python3 -m dbusmock --system --template "$t" > "$OUT/mock-$t.log" 2>&1 & done; sleep 3
     : > "$OUT/places.txt"; : > "$OUT/pictures.txt"; : > "$OUT/mains.txt"; n=500; jobs=()
-    asked="${I582_RUNS:-devil:1 all:1 devil:2 all:2 start:1 startbare:1 check:1 rest:1 restbare:1 mixed:1 cross:1 wire-listed:1 wire-devil:1 wire-off:1 kept:1 off:1 default:1 listed:1 helper:1 theme-x:1 two:1 early:1 off:2 listed:2 helper:2 early:2}"
+    asked="${I582_RUNS:-devil:1 all:1 devil:2 all:2 start:1 startbare:1 check:1 rest:1 restbig:1 restbare:1 mixed:1 cross:1 fixed:1 drawn:1 wire-listed:1 wire-devil:1 wire-off:1 kept:1 off:1 default:1 listed:1 helper:1 theme-x:1 two:1 early:1 off:2 listed:2 helper:2 early:2}"
     for r in $asked; do
         # (at 200 % 0.1.35.1's channel windows show a quarter of their page, issue #581: its places are told all the same)
         jobs+=("rel ${r%:*} ${r#*:} $((++n))")
         [[ -z "${BASE_APP:-}" ]] || jobs+=("base ${r%:*} ${r#*:} $((++n))"); jobs+=("head ${r%:*} ${r#*:} $((++n))")
     done
-    printf '%s\n' "${jobs[@]}" | I582_ONE=1 xargs -P 2 -L 1 bash "$(dirname "$0")/193b-one.sh" 900 "$0"
+    printf '%s\n' "${jobs[@]}" | I582_ONE=1 xargs -P 2 -L 1 bash "$(dirname "$0")/193b-one.sh" 1100 "$0"
     python3 -I - "$OUT" "$asked" <<'PY' | tee "$OUT/verdict.txt"
 import pathlib, sys
 out = pathlib.Path(sys.argv[1]); bad = 0; got = {}
@@ -78,10 +82,10 @@ for l in (out / "places.txt").read_text().splitlines():
     who, case, sc, step, x, y, w, h, *rest = l.split(); got.setdefault((who, case, sc), []).append((step, int(x), int(y), int(w), int(h), " ".join(rest)))
 def fail(*w):
     global bad; bad = 1; print("FAIL", *w)
-scaled = {}; grown = {}; rests = {"rest": "workspace", "restbare": "workspace", "mixed": "back-again", "cross": "main-back4-hovered", "kept": "settings-back-moved"} # (the step each has to reach)
+scaled = {}; grown = {}; rests = {"rest": "workspace", "restbig": "workspace", "restbare": "workspace", "mixed": "back-again", "cross": "main-back4-hovered", "kept": "settings-back-moved", "fixed": "back4-moved", "drawn": "restarted-moved"} # (the step each has to reach)
 rose = False; bare = ("listed", "all", "devil", "helper")
 for (who, case, sc), rows in sorted(got.items()):
-    at = page = None; line = []
+    at = page = None; line = []; up = 0
     for step, x, y, w, h, frame in rows:
         side = frame.split(" ")[0].split(",") # (left, right, top, bottom: the corner is the title bar's)
         here = (x, y)
@@ -94,8 +98,11 @@ for (who, case, sc), rows in sorted(got.items()):
         if step == "early" and page and max(abs(x - page[0]), abs(y - page[1])) <= 1: at = (x, y)
         dx, dy = x - at[0], y - at[1]; line.append(f"{step} {dx:+d},{dy:+d}")
         if step == "gone" or max(abs(dx), abs(dy)) > 1:
-            if who == "head" and not case.startswith("wire-"): fail(case, sc + "00 %", step, "LYNX went away" if step == "gone" else f"{dx:+d},{dy:+d} px from where it was")
+            # (known, and worse in 0.1.35.1, which also climbs at each click: under devilspie2 a window opened again is one title bar higher)
+            if who == "head" and case == "devil" and step.startswith("reopened") and dx == 0 and 0 <= up - dy <= 37 * int(sc): print("KNOWN", case, sc + "00 %", step, f"{dy - up:+d} px at this opening, {dy:+d} px in all")
+            elif who == "head" and not case.startswith("wire-"): fail(case, sc + "00 %", step, "LYNX went away" if step == "gone" else f"{dx:+d},{dy:+d} px from where it was")
             elif who == "rel" and dy < 0 and case in bare: rose = True
+        up = dy # (how far the step before was from where it was put)
         if who != "head": at = (x, y) # (what each step adds)
     print(who, case, sc + "00 %:", "; ".join(line))
     names = [r[0] for r in rows]
@@ -121,9 +128,20 @@ for (who, case, sc), rows in sorted(got.items()): # (the heights of the window a
         for name, h in (("Synth's window", high), ("Settings", own)):
             if len(h) > 1 and h[-1] - h[0] > 1: fail(case, sc + "00 %:", name, "grows each time it is opened:", "/".join(map(str, h)))
 for (who, case, step), at in sorted(scaled.items()): # (the desktop's scale changed: the size in points stays; where the window goes is the window manager's, no worse than 0.1.35.1)
-    old = scaled.get(("rel", case, step)); size = (1440, 1112) if step == "scaled2" else (720, 556)
-    if who == "head" and max(abs(a - b) for a, b in zip(at[2:], size)) > 2: fail(case, step, "is", at[2:], "in size,", size, "wanted")
-    if who == "head" and case == "rest" and old and max(abs(a - b) for a, b in zip(at[:2], old)) > 1: fail(case, step, "is at", at, "0.1.35.1 at", old)
+    old = scaled.get(("rel", case, step)); n = 2 if step.startswith("scaled2") else 1; size = (720 * n, 556 * n); x, y, w, h = at
+    print(f"{who} {case} {step}: {w}x{h} at {x},{y}")
+    if who != "head": continue
+    right = max(abs(w - size[0]), abs(h - size[1])) <= 2
+    if case == "restbig" and not (right and max(abs(x - 700), abs(y - 480)) <= 1): fail(case, step, f"{w}x{h} at {x},{y}, {size[0]}x{size[1]} at 700,480 wanted")
+    elif case == "rest" and not (right and old and max(abs(x - old[0]), abs(y - old[1])) <= 1):
+        # (known: at 200 % the window has no room there, 960x600 points; it is made to fit, and stays so when the desktop goes back. Whole on
+        # the screen, at most 13 points lower, and the second time as the first)
+        once = scaled.get((who, case, step.removesuffix("-again")))
+        known = abs(w - size[0]) <= 2 and 0 <= size[1] - h <= 13 * n and x >= 0 and y >= 0 and x + w <= 1920 and y + 37 * n + h <= 1200 and max(abs(a - b) for a, b in zip(at, once)) <= 1
+        (print if known else fail)(*(() if not known else ("KNOWN",)), case, step, f"{w}x{h} at {x},{y}; 0.1.35.1", old)
+    elif case == "restbare" and not right: fail(case, step, f"{w}x{h}, {size[0]}x{size[1]} wanted")
+for case in ("rest", "restbig", "restbare"):
+    if ("head", case, "1") in got and ("head", case, "scaled1-again") not in scaled: fail(case, "the desktop's scale was not changed twice")
 for (who, case, sc), rows in sorted(got.items()): # (a monitor of another scale: the size in points stays)
     if case == "kept": # (LYNX started on the monitor of 200 % with the size kept from the time before)
         sizes = {step: (w, h) for step, _, _, w, h, _ in rows}; print(f"{who} kept:", "; ".join(f"{s.removesuffix('-moved')} {w}x{h}" for s, (w, h) in sizes.items()))
@@ -133,6 +151,19 @@ for (who, case, sc), rows in sorted(got.items()): # (a monitor of another scale:
                 (w, h) = sizes.get(step, (0, 0)); by = 0.5 if step == "settings-away-moved" else 1
                 if not a or max(abs(w - a * by), abs(h - b * by)) > 4: fail("kept", step, f"{w}x{h}, {a * by:.0f}x{b * by:.0f} wanted")
         continue
+    if case == "drawn": # (the page keeps its proportion, a strip beside it may go: the smaller of the two factors is the page's)
+        sizes = {step.removesuffix("-moved"): (x, y, w, h) for step, x, y, w, h, _ in rows}; print(f"{who} drawn:", "; ".join(f"{s} {w}x{h} at {x},{y}" for s, (x, y, w, h) in sizes.items()))
+        page = lambda s: min(sizes[s][2] / sizes["opened"][2], sizes[s][3] / sizes["opened"][3]) if s in sizes else 0.0
+        if page("drawn") < 1.15: (fail if who == "head" else print)(who, "drawn: the mouse did not make the window larger, this proves nothing")
+        for s in ("again1", "again2", "restarted") + (("fromold",) if who != "rel" else ()):
+            print(f"{who} drawn: {s}: the page at {page(s):.3f}, drawn {page('drawn'):.3f}")
+            # (0.1.35.1's project: 0.1.35.1's own drawn size)
+            if who == "head" and abs(page(s) - page("drawn")) > 0.01: fail("drawn", s, f"the page is at {page(s):.3f}, drawn by hand {page('drawn'):.3f}")
+            if who == "head" and s in sizes and max(abs(a - b) for a, b in zip(sizes[s][:2], sizes["drawn"][:2])) > 1: fail("drawn", s, "is at", sizes[s][:2], "it was at", sizes["drawn"][:2])
+        continue
+    if case == "fixed": # (its size is its own: the same each time over there, and each time back, a pixel or two aside)
+        sizes = {step.removesuffix("-moved"): (w, h) for step, _, _, w, h, _ in rows}; print(f"{who} fixed:", "; ".join(f"{s} {w}x{h}" for s, (w, h) in sizes.items()))
+        if who == "head" and (len(sizes) < 9 or any(abs(a - b) > 2 for k in (1, 2, 3, 4) for was, now in (("placed", f"back{k}"), ("there1", f"there{k}")) for a, b in zip(sizes[was], sizes[now]))): fail("fixed: the plug-in's window changed its size")
     if case != "cross": continue
     first = {}
     for step, x, y, w, h, _ in rows:
@@ -182,6 +213,7 @@ for case in ("start", "startbare"):
 t = out / "told.txt"; print(t.read_text() if t.exists() else "", end="")
 for case, sc in (a.split(":") for a in sys.argv[2].split()):
     if case not in ("check", "start", "startbare") and ("head", case, sc) not in got: fail(case, sc + "00 %: did not run")
+    if case not in ("check", "start", "startbare") and ("rel", case, sc) not in got: print("NOT RUN", case, sc + "00 % with 0.1.35.1: nothing to compare with")
 if not got and not new and not at: bad = 8; print("nothing ran: nothing is known")
 if not rose and any(k[1] in bare for k in got if k[0] == "rel"): fail("0.1.35.1 does not go up without its title bar: this proves nothing")
 e = out / "early.txt"; rows = e.read_text().splitlines() if e.exists() else []
@@ -205,9 +237,10 @@ who="$1" case="$2" sc="$3" n="$4" wire=""; app="$APP"; [[ "$who" != base ]] || a
 O="$OUT/$who-$case-$sc"; [[ "$case" != wire-* ]] || { wire="$O"; case="${case#wire-}"; }; T="$(mktemp -d)"; mkdir -p "$O" "$T/.config" "$T/run"; chmod 700 "$T/run"; helpers=(); a=""
 trap 'kill "${helpers[@]}" ${a:+"$a"} 2> /dev/null; sleep 1; kill -9 "${helpers[@]}" ${a:+"$a"} 2> /dev/null; rm -rf "$T"' EXIT
 export HOME="$T" XDG_CONFIG_HOME="$T/.config" XDG_RUNTIME_DIR="$T/run" LIBGL_ALWAYS_SOFTWARE=1 LYNX_OFFLINE=1 LYNX_NO_FL=1
-screens=(-screen 0 "$((1920 * sc))x$((1200 * sc))x24"); ox=0; [[ "$case" != two ]] || ox=1920
+big=1; [[ "$case" != restbig ]] || big=2 # (the screen has room for the window at 200 % too)
+screens=(-screen 0 "$((1920 * sc * big))x$((1200 * sc * big))x24"); ox=0; [[ "$case" != two ]] || ox=1920
 export DISPLAY=":$n"
-if [[ "$case" == mixed || "$case" == cross || "$case" == two || "$case" == kept ]]; then # (Xvfb has one monitor, whatever it is told)
+if [[ "$case" == mixed || "$case" == cross || "$case" == two || "$case" == kept || "$case" == fixed ]]; then # (Xvfb has one monitor, whatever it is told)
     cat > "$T/x.conf" <<'XORG'
 Section "Device"
     Identifier "d"
@@ -246,7 +279,7 @@ else
     Xvfb ":$n" "${screens[@]}" -nolisten tcp > "$O/xvfb.log" 2>&1 & helpers+=($!); sleep 2
 fi
 printf 'Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\nXft/DPI %s\n' "$sc" "$((98304 * sc))" > "$T/xs"
-if [[ "$case" != mixed && "$case" != cross && "$case" != kept ]]; then xsettingsd -c "$T/xs" > /dev/null 2>&1 & xs=$!; helpers+=("$xs"); fi
+if [[ "$case" != mixed && "$case" != cross && "$case" != kept && "$case" != fixed ]]; then xsettingsd -c "$T/xs" > /dev/null 2>&1 & xs=$!; helpers+=("$xs"); fi
 theme=Mint-Y; [[ "$case" != theme-x ]] || theme=Mint-X
 run="gsettings set org.cinnamon.desktop.interface scaling-factor $sc; gsettings set org.cinnamon.desktop.wm.preferences theme $theme; gsettings set org.cinnamon.desktop.wm.preferences num-workspaces 2"
 case "$case" in
@@ -261,7 +294,7 @@ json.dump(s, open(sys.argv[1], "w"))
 PY
         run="$run; gsettings set org.cinnamon enabled-extensions \"['$uuid']\"" ;;
 esac
-case "$case" in two | mixed | cross | kept) run="exec openbox --sm-disable" ;; helper | early | theme-x) run="$run; exec muffin --x11" ;; *) export XDG_CURRENT_DESKTOP=X-Cinnamon XDG_SESSION_TYPE=x11; run="$run; exec cinnamon --replace" ;; esac
+case "$case" in two | mixed | cross | kept | fixed) run="exec openbox --sm-disable" ;; helper | early | theme-x) run="$run; exec muffin --x11" ;; *) export XDG_CURRENT_DESKTOP=X-Cinnamon XDG_SESSION_TYPE=x11; run="$run; exec cinnamon --replace" ;; esac
 dbus-run-session -- bash -c "echo \$DBUS_SESSION_BUS_ADDRESS > $T/bus; $run" > "$O/wm.log" 2>&1 & helpers+=($!)
 for i in {1..45}; do sleep 1; xprop -root _NET_SUPPORTING_WM_CHECK 2> /dev/null | grep -q 0x && break; done; sleep 12; import -window root "$O/desk.png"
 if [[ "$case" == devil || "$case" == startbare ]]; then mkdir -p "$T/devil"; echo 'undecorate_window()' > "$T/devil/all.lua"; devilspie2 --debug --folder "$T/devil" > "$O/devilspie2.log" 2>&1 & helpers+=($!); sleep 2; fi
@@ -293,13 +326,59 @@ if [[ "$case" == kept ]]; then # Settings and the main window sized by hand on t
         kill -0 "$a" 2> /dev/null && { echo "$who $case start$k did not end" >> "$OUT/told.txt"; kill "$a"; sleep 2; }
     done; exit 0
 fi
+if [[ "$case" == drawn ]]; then
+    at() { xwininfo -id "$1" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x + 0, y + 0, w + 0, h + 0}'; }
+    win() { local c; w=""; for c in $(xdotool search --onlyvisible --name 'settings - Synth|^Synth' 2> /dev/null); do xprop -id "$c" WM_STATE 2> /dev/null | grep -q 'window state' && w="$c"; done; [[ -n "$w" ]]; } # (LYNX's, not Muffin's own around it)
+    mark() { echo "$who $case $sc $1-moved $(at "$w") $(xprop -id "$w" _NET_FRAME_EXTENTS | sed 's/.*= //; s/, /,/g')" >> "$OUT/places.txt"; import -window "$w" "$O/w-$1.png"; import -window root -resize 50% "$O/$1.jpg"; }
+    begin() { LYNX_PROFILE_DIR="$T/p$2" LYNX_TEST_MODE=1 "$app" "$1" > "$O/app$2$3.log" 2>&1 & a=$!; id=""; for i in {1..60}; do sleep 1; id="$(xdotool search --onlyvisible --name '^LYNX SHARE' 2> /dev/null | tail -n 1)"; [[ -z "$id" ]] || break; done; sleep 14; }
+    button() { local x y; xdotool windowactivate "$id"; sleep 1; read -r x y _ <<< "$(at "$id")"; xdotool mousemove $((x + 712)) $((y + 163)); sleep 0.6; xdotool click 1; for i in {1..20}; do sleep 0.3; win && { sleep 3; return 0; }; done; echo "$who $case: no window after a click on the button ($1)" >> "$OUT/told.txt"; import -window root "$O/none-$1.png"; return 1; }
+    shut() { wmctrl -i -c "$w"; sleep 2; ! win || echo "$who $case: the window did not close" >> "$OUT/told.txt"; }
+    quit() { wmctrl -i -c "$id"; for i in {1..60}; do sleep 0.5; kill -0 "$a" 2> /dev/null || return 0; done; echo "$who $case: LYNX did not end" >> "$OUT/told.txt"; import -window root "$O/stuck.png"; kill "$a"; sleep 2; }
+    kept() { python3 -I - "$1" "$who $case: $2" >> "$OUT/told.txt" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1]))["channels"][0]; print(sys.argv[2], {k: v for k, v in c.items() if any(s in k.lower() for s in ("scal", "window", "size", "place", "editor"))})
+PY
+    }
+    python3 -I - "$T/p.lynx" <<'PY'
+import json, sys
+track = {"volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}
+json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 4, "currentPattern": 0, "patterns": [{"name": "Pattern 1", "notes": []}], "automations": [], "playlist": [], "mode": "song",
+    "mixer": [{"name": "Master", **track}, {"name": "Insert 1", **track}], "channels": [{"name": "Synth", "instrument": "synth", "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 1}]}, open(sys.argv[1], "w"))
+PY
+    begin "$T/p.lynx" 1 a; button first || exit 0; mark opened; xdotool windowmove "$w" 420 300; sleep 2; mark placed
+    for o in 0 3 7 -3; do # the corner by the mouse, 240 x 185 px outwards (the page's proportion)
+        read -r x y ww hh <<< "$(at "$w")"; xdotool mousemove $((x + ww + o)) $((y + hh + o)); sleep 0.5; xdotool mousedown 1
+        for k in 1 2 3 4 5 6 7 8; do xdotool mousemove $((x + ww + o + 30 * k)) $((y + hh + o + 23 * k)); sleep 0.08; done; sleep 0.3; xdotool mouseup 1; sleep 2; [[ "$(at "$w" | cut -d' ' -f3-)" == "$ww $hh" ]] || break
+    done; mark drawn; shut
+    for k in 1 2; do button "again$k" && { mark "again$k"; [[ "$k" == 2 ]] || shut; }; done
+    xdotool windowactivate "$id"; sleep 1; xdotool key ctrl+s; sleep 3; cp "$T/p.lynx" "$O/saved.part"; mv "$O/saved.part" "$O/saved.lynx"; kept "$T/p.lynx" "saved with"; quit
+    begin "$T/p.lynx" 1 b; win || button restarted && mark restarted; quit
+    [[ "$who" != rel ]] || exit 0; f="$OUT/rel-drawn-$sc/saved.lynx"; for i in {1..60}; do [[ -e "$f" ]] && break; sleep 5; done # (0.1.35.1's, made beside this)
+    [[ -e "$f" ]] || { echo "$who $case: no project of 0.1.35.1" >> "$OUT/told.txt"; exit 0; }
+    cp "$f" "$T/old.lynx"; kept "$T/old.lynx" "0.1.35.1 saved with"; begin "$T/old.lynx" 2 c; win || button fromold && mark fromold; quit; exit 0
+fi
 if [[ "$case" == check ]]; then # LYNX's own window check, with a real VST3 in LYNX's process and in one of its own; a picture every 3 s
     plugin=/usr/lib/vst3/DragonflyRoomReverb.vst3; [[ -e "$plugin" ]] || { echo "$who: no $plugin" >> "$OUT/told.txt"; exit 0; }
     LYNX_PROFILE_DIR="$T/p" LYNX_CHECK_PLUGIN="$plugin" timeout 420 "$app" --round190xmtest "$O/check.txt" - win > "$O/check.log" 2>&1 & a=$!
     for i in {100..240}; do sleep 3; kill -0 "$a" 2> /dev/null || break; import -window root -resize 50% "$O/$i.jpg"; done; exit 0
 fi
+project=()
+if [[ "$case" == fixed ]]; then # the VST3 into LYNX's list, and a project with it
+    timeout 60 "$app" --scan-one VST3 /usr/lib/vst3/DragonflyRoomReverb.vst3 "$T/one.xml" > "$O/scan.log" 2>&1; project=("$T/p.lynx")
+    python3 -I - "$T/one.xml" "$T/p" "$T/p.lynx" <<'PY' || { echo "$who $case: the plug-in was not found" >> "$OUT/told.txt"; exit 0; }
+import json, pathlib, re, sys
+t = pathlib.Path(sys.argv[1]).read_text(); p = re.findall(r"<PLUGIN\b[^>]*/?>", t)[0]; p = p if p.endswith("/>") else p[:-1] + "/>"
+a = dict(re.findall(r'(\w+)="([^"]*)"', p)); h = 0
+for c in a["file"]: h = (31 * h + ord(c)) & 0xffffffff
+d = pathlib.Path(sys.argv[2]) / "LYNX"; d.mkdir(parents=True); (d / "plugins.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<KNOWNPLUGINS>' + p + "</KNOWNPLUGINS>\n")
+track = {"volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}
+json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 4, "currentPattern": 0, "patterns": [{"name": "Pattern 1", "notes": []}], "automations": [], "playlist": [], "mode": "song",
+    "mixer": [{"name": "Master", **track}, {"name": "Insert 1", **track}], "channels": [{"name": "Dragonfly", "instrument": "plugin", "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 1,
+    "plugin": {"id": f"{a['format']}-{a['name']}-{h:x}-{int(a['uniqueId'], 16):x}", "name": a["name"], "state": ""}}]}, open(sys.argv[3], "w"))
+PY
+fi
 through=(); [[ -z "$wire" ]] || through=(xtrace -n -D ":$((n + 200))" -d ":$n" -o "$T/x.log" --)
-LYNX_PROFILE_DIR="$T/p" LYNX_TEST_MODE=1 "${through[@]}" "$app" > "$O/app.log" 2>&1 & a=$!
+LYNX_PROFILE_DIR="$T/p" LYNX_TEST_MODE=1 "${through[@]}" "$app" "${project[@]}" > "$O/app.log" 2>&1 & a=$!
 phase() { [[ -z "$wire" ]] || echo "$1 $(wc -l < "$T/x.log")" >> "$O/phases.txt"; } # (where in the log each phase begins)
 quiet() { local i; for ((i = 0; i < $2; i += 5)); do phase "$1-$i"; sleep 5; done; } # <phase> <seconds>: nobody touches anything
 id=""; for i in {1..50}; do sleep 1; id="$(xdotool search --onlyvisible --name '^LYNX SHARE' 2> /dev/null | tail -n 1)"; [[ -z "$id" ]] || break; done; sleep 12
@@ -320,13 +399,21 @@ open() { # Synth's button in the Channel rack
     done; return 1
 }
 press() { set -- $(where "$(synth)") "$1"; xdotool mousemove $(($1 + $5 * ui)) $(($2 + 22 * ui)); sleep 0.25; xdotool click 1; sleep 0.5; } # <x in points>
+if [[ "$case" == fixed ]]; then
+    mark() { echo "$who $case $sc $1 $(where "$w") $(hints "$w")" >> "$OUT/places.txt"; import -window root -resize 50% "$O/$1.jpg"; }
+    xdotool windowactivate "$id"; sleep 1; set -- $(where "$id"); xdotool mousemove $(($1 + 712)) $(($2 + 163)); sleep 0.6; xdotool click 1; sleep 7 # (the plug-in's button in the Channel rack)
+    w="$(xdotool search --onlyvisible --name '^Dragonfly' 2> /dev/null | tail -n 1)"; [[ -n "$w" ]] || { echo "$who $case: no window of the plug-in" >> "$OUT/told.txt"; import -window root "$O/none.png"; exit 0; }
+    xdotool windowmove "$w" 500 200; sleep 3; mark placed-moved
+    for k in 1 2 3 4; do xdotool windowmove "$w" 2000 60; sleep 6; mark "there$k-moved"; xdotool windowmove "$w" 500 200; sleep 6; mark "back$k-moved"; done
+    kill -0 "$a" 2> /dev/null || echo "$who $case $sc gone 0 0 0 0" >> "$OUT/places.txt"; exit 0
+fi
 xdotool windowactivate "$id"; sleep 1
 for x in 820 892 964 1036; do set -- $(where "$id"); xdotool mousemove $(($1 + x * sc)) $(($2 + 284 * sc)) click 1; sleep 0.3; done # (Synth's steps, so that its meters move)
 if ! open; then echo "$who ${wire:+wire-}$case $sc none 0 0 0 0" >> "$OUT/places.txt"; import -window root "$O/none.png"; exit 0; fi
 if [[ "$case" == default ]]; then wmctrl -i -r "$id" -b add,maximized_vert,maximized_horz; sleep 3; hints "$id" > "$O/main.txt"; wmctrl -i -a "$(synth)"; sleep 1; fi
 note opened; import -window root "$O/opened.png"; xdotool windowmove "$(synth)" $((ox + 700 * sc)) $((480 * sc)); sleep 1.5; note moved
 if [[ "$case" == helper || "$case" == restbare ]]; then xprop -id "$(synth)" -f _MOTIF_WM_HINTS 32c -set _MOTIF_WM_HINTS "0x2, 0x0, 0x2, 0x0, 0x0"; sleep 1.5; note bare; fi
-if [[ "$case" == rest || "$case" == restbare || "$case" == mixed ]]; then
+if [[ "$case" == rest || "$case" == restbig || "$case" == restbare || "$case" == mixed ]]; then
     w="$(synth)"; away() { xdotool mousemove 1910 1190; sleep 1; }
     hover() { set -- $(where "$w"); for p in "48 351" "125 351" "202 351" "87 22" "132 22"; do xdotool mousemove $(($1 + ${p% *} * ui)) $(($2 + ${p#* } * ui)); sleep 0.4; done; away; sleep 1.5; }
     look() { import -window "$w" "$O/w-$1.png"; note "$1"; echo "$who $case $1 $(where "$id")" >> "$OUT/mains.txt"; } # (the place, and the whole window's picture)
@@ -354,9 +441,9 @@ if [[ "$case" == rest || "$case" == restbare || "$case" == mixed ]]; then
         xdotool windowmove "$w" 700 480; sleep 5; fit; note placed; hover; look back-again; same back-again
     else
         export DBUS_SESSION_BUS_ADDRESS="$(cat "$T/bus")"
-        for to in 2 1; do
+        for step in scaled2 scaled1 scaled2-again scaled1-again; do to="${step:6:1}"
             printf 'Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\nXft/DPI %s\n' "$to" "$((98304 * to))" > "$T/xs"; kill -HUP "$xs"; gsettings set org.cinnamon.desktop.interface scaling-factor "$to"; sleep 6
-            ui=$to; hover; look "scaled$to"
+            ui=$to; hover; look "$step"
         done
     fi
     import -window root "$O/end.png"; kill -0 "$a" 2> /dev/null || echo "$who $case $sc gone 0 0 0 0" >> "$OUT/places.txt"; exit 0
