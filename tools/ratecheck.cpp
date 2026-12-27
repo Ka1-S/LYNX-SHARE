@@ -14,6 +14,7 @@
 //   ratecheck fx|gen|mix [--only <name>] [--rates 96000,192000,352800,384000] [--configs <n>] [--shard i/n] [--fl <FL Data>]
 //             [--seconds <s>] [--default-only] [--stress | --hash] > table.tsv
 // --hash: no comparison, a line per unit, setting and rate with a hash of the raw output: the null test of two builds.
+// --where: also where the largest band and level difference is, and how far under the loudest.
 // --stress: no comparison, only the renders at the rates above 192 kHz (for a sanitizer build).
 // One line per unit, setting and pair of rates: unit, setting, rate a, rate b, level, band, env, lag, cents, lat a, lat b, note.
 
@@ -34,6 +35,9 @@
 #include "FxAudit.h"
 #include "WavReader.h"
 #include "core/FlpImport.h"
+#if __has_include("core/InnerRate.h") // (the null test builds this file in the base tree too)
+ #include "core/InnerRate.h"
+#endif
 #include "core/MetronomeVoice.h"
 #include "core/NativeEngines.h"
 #include "core/RackRenderer.h"
@@ -241,7 +245,8 @@ Measured measure (const Sound& s, bool pitch)
 
 double db (double power) { return 10.0 * std::log10 (std::max (power, 1e-30)); }
 
-double largest (const std::vector<double>& a, const std::vector<double>& b)
+// the largest difference; `where`: which one it is, and how far under the loudest both are there (dB)
+double largest (const std::vector<double>& a, const std::vector<double>& b, std::string* where = nullptr, bool band = false)
 {
     double top = 0.0, d = 0.0;
     for (std::size_t i = 0; i < std::min (a.size(), b.size()); ++i)
@@ -249,7 +254,18 @@ double largest (const std::vector<double>& a, const std::vector<double>& b)
     for (std::size_t i = 0; i < std::min (a.size(), b.size()); ++i)
         if (std::max (a[i], b[i]) > top * std::pow (10.0, -4.5))
             if (const double v = db (std::max (b[i], top * 1e-7)) - db (std::max (a[i], top * 1e-7)); std::abs (v) > std::abs (d))
+            {
                 d = v;
+                if (where != nullptr)
+                {
+                    char text[80];
+                    if (band)
+                        std::snprintf (text, sizeof text, "%.0f Hz (%.0f / %.0f)", 40.0 * std::pow (2.0, (double) i / 3.0), db (a[i]) - db (top), db (b[i]) - db (top));
+                    else
+                        std::snprintf (text, sizeof text, "%.2f s (%.0f / %.0f)", (double) i * 0.01, db (a[i]) - db (top), db (b[i]) - db (top));
+                    *where = text;
+                }
+            }
     return d;
 }
 
@@ -288,7 +304,7 @@ double cents (const Measured& a, const Measured& b)
 }
 
 // ---- the renders
-bool stress = false, hashes = false;
+bool stress = false, hashes = false, places = false;
 int blockFor (double rate) { return std::clamp ((int) std::lround (512.0 * rate / 96000.0), 64, 2048); }
 double msNow() { return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -325,7 +341,11 @@ Sound finish (std::vector<float>& l, std::vector<float>& r, double rate, int lat
 Sound renderEffect (const EffectSlot& asked, double rate, bool compare)
 {
     auto slot = asked;
+#if __has_include("core/InnerRate.h")
+    auto fx = innerrate::around (makeEffect (slot), innerrate::halvings (slot, rate));
+#else
     auto fx = makeEffect (slot);
+#endif
     if (fx == nullptr)
         return {};
     const auto began = msNow();
@@ -598,8 +618,11 @@ void compareAll (const std::string& unit, const std::string& setting, const Def&
             std::printf ("0\t0\t0\t0\t0\t%.3f\t%.3f\t%.0f\t%.0f\tsilent\n", x.latencyMs, y.latencyMs, x.cpuMs, y.cpuMs);
             return;
         }
-        std::printf ("%.2f\t%.2f\t%.2f\t%.3f\t%.1f\t%.3f\t%.3f\t%.0f\t%.0f\t%s\n", 20.0 * std::log10 (std::max (o.rms, 1e-9) / std::max (m.rms, 1e-9)), largest (m.bands, o.bands), largest (m.env, o.env),
-                     pitch ? 0.0 : lagMs (m, o), pitch ? cents (m, o) : 0.0, x.latencyMs, y.latencyMs, x.cpuMs, y.cpuMs, quietA ? "silent at the lower rate" : quietB ? "SILENT" : "");
+        std::string at, when;
+        if (places)
+            largest (m.bands, o.bands, &at, true), largest (m.env, o.env, &when);
+        std::printf ("%.2f\t%.2f\t%.2f\t%.3f\t%.1f\t%.3f\t%.3f\t%.0f\t%.0f\t%s%s\n", 20.0 * std::log10 (std::max (o.rms, 1e-9) / std::max (m.rms, 1e-9)), largest (m.bands, o.bands), largest (m.env, o.env),
+                     pitch ? 0.0 : lagMs (m, o), pitch ? cents (m, o) : 0.0, x.latencyMs, y.latencyMs, x.cpuMs, y.cpuMs, quietA ? "silent at the lower rate" : quietB ? "SILENT" : "", places ? ("band " + at + ", env " + when).c_str() : "");
     };
     const double base = rates.size() > 1 ? rates[1] : rates[0];
     pair (rates[0], base);
@@ -663,6 +686,7 @@ int main (int argc, char** argv)
         else if (a == "--default-only") defaultOnly = true;
         else if (a == "--stress") stress = true;
         else if (a == "--hash") hashes = true;
+        else if (a == "--where") places = true;
         else if (a == "--shard") std::sscanf (next().c_str(), "%d/%d", &shard, &shards);
         else if (a == "--rates")
         {
