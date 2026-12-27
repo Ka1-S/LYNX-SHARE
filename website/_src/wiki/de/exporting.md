@@ -121,7 +121,7 @@ Wenn der Song Abschnitte in der Abschnittsspur hat, schneidet `Eine Datei pro Ab
 2. Wähle das Format unter `Umwandeln in` und ob die neuen Dateien `Neben jede Quelldatei` oder `In einen Ordner` kommen.
 3. Klicke auf `Umwandeln`.
 
-Die Quelldateien werden nie verändert, und keine vorhandene Datei wird ersetzt: Unter `Name vergeben` wählst du zwischen `Nummer anhängen` und `Datei überspringen`. `Tags, Marker und Loops behalten` nimmt sie mit, wenn das neue Format sie aufnehmen kann. `Pegel`, `Stille an den Enden` und `Ein- und ausblenden` ändern nichts, bis du sie einstellst.
+Die Quelldateien werden nie verändert, und keine vorhandene Datei wird ersetzt: Unter `Falls vorhanden` wählst du zwischen `Nummer anhängen` und `Datei überspringen`. `Tags, Marker und Loops behalten` nimmt sie mit, wenn das neue Format sie aufnehmen kann. `Pegel`, `Stille an den Enden` und `Ein- und ausblenden` ändern nichts, bis du sie einstellst.
 
 Bei einer Datei, die sich nicht umwandeln lässt, steht der Grund in der Liste. Im Browser klickst du mit rechts auf eine Datei oder einen Ordner und wählst `Umwandeln...`.
 

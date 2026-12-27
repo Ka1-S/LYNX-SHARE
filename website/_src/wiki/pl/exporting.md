@@ -121,7 +121,7 @@ Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sek
 2. Wybierz format w `Konwertuj na` oraz to, czy nowe pliki trafią `Obok każdego pliku źródłowego`, czy `Do jednego folderu`.
 3. Kliknij `Konwertuj`.
 
-Pliki źródłowe nigdy nie są zmieniane i żaden istniejący plik nie jest zastępowany: w `Nazwa zajęta` wybierasz między `Dodaj numer` a `Pomiń plik`. `Zachowaj tagi, znaczniki i pętle` zabiera je ze sobą, jeśli nowy format może je przechować. `Poziom`, `Cisza na końcach` i `Fade in i fade out` niczego nie zmieniają, dopóki ich nie ustawisz.
+Pliki źródłowe nigdy nie są zmieniane i żaden istniejący plik nie jest zastępowany: w `Gdy nazwa zajęta` wybierasz między `Dodaj numer` a `Pomiń plik`. `Zachowaj tagi, znaczniki i pętle` zabiera je ze sobą, jeśli nowy format może je przechować. `Poziom`, `Cisza na końcach` i `Fade in i fade out` niczego nie zmieniają, dopóki ich nie ustawisz.
 
 Przy pliku, którego nie da się przekonwertować, lista podaje powód. W Browserze kliknij prawym przyciskiem plik lub folder i wybierz `Konwertuj...`.
 

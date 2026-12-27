@@ -121,7 +121,7 @@ Als het nummer secties in de sectiebaan heeft, knipt `Eén bestand per sectie` h
 2. Kies het formaat onder `Omzetten naar`, en of de nieuwe bestanden `Naast elk bronbestand` of `In één map` komen.
 3. Klik op `Omzetten`.
 
-De bronbestanden worden nooit gewijzigd, en geen bestaand bestand wordt vervangen: onder `Naam bestaat al` kies je tussen `Nummer toevoegen` en `Bestand overslaan`. `Tags, markers en loops behouden` neemt ze mee als het nieuwe formaat ze kan bevatten. `Niveau`, `Stilte aan de uiteinden` en `Fade-in en fade-out` veranderen niets tot je ze instelt.
+De bronbestanden worden nooit gewijzigd, en geen bestaand bestand wordt vervangen: onder `Als naam bestaat` kies je tussen `Nummer toevoegen` en `Bestand overslaan`. `Tags, markers en loops behouden` neemt ze mee als het nieuwe formaat ze kan bevatten. `Niveau`, `Stilte aan de uiteinden` en `Fade-in en fade-out` veranderen niets tot je ze instelt.
 
 Bij een bestand dat niet omgezet kan worden, staat de reden in de lijst. Klik in de Browser met rechts op een bestand of map en kies `Omzetten...`.
 
