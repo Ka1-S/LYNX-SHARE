@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "tests/round/193b-i581.sh"
+ ],
+ "suite": "",
+ "base": "f12afc93c550af49671bd9e9051ecd5cb29def71",
+ "targets": "",
+ "minutes": 120
+}
