@@ -329,7 +329,8 @@ public:
     // reaches it). False once samples were written (the format then stays) or when no file is open.
     bool changeFormat (SampleFormat newFormat);
     SampleFormat sampleFormat() const noexcept { return format; }
-    bool close();                                 // final header; the file is complete
+    bool close();                                 // final header; the file is complete. Round 192e: when a write failed (the disk is
+                                                  // full), the header is set to what the file holds
     void abandon();                               // tests: closes the file as a crash would leave it (no final header)
     bool isOpen() const noexcept { return file != nullptr; }
     std::int64_t frames() const noexcept { return written; }
@@ -340,6 +341,8 @@ public:
 private:
     bool writeHeader();
     std::FILE* file = nullptr;
+    std::string name;    // the open file's path
+    bool broken = false; // a write failed: `written` may count samples the C library had taken and then dropped
     int numChannels = 0;
     SampleFormat format = SampleFormat::pcm24;
     double rate = 48000.0;
