@@ -18672,3 +18672,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
 #include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
 #include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
+#include "WindowSizeLimits193bTests.inc" // round 193b (issue #581): the size limits LYNX tells an X11 window manager fit X11's own at every scale

@@ -67,6 +67,7 @@ struct Seen
     bool transientForMain = false, dialogType = false, fixedSize = false, sizeHintsMatch = false, frameKnown = false;
     juce::Rectangle<int> frame; // left, top, right, bottom in x, y, width, height
     juce::String detail;        // the size limits read and wanted
+    int largest = 0;            // the larger of the two maximum sizes (issue #581)
 };
 Seen seenForTest (juce::Component& window);
 // (checks, Linux) the maps of top-level windows the X server saw between start and stop, in order: the native window
