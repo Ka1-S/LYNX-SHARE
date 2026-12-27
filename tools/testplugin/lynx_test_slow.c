@@ -16,6 +16,7 @@
  * LYNX_TEST_SLOW_ACTIVATE=<ms> (round 192a): the time activate() takes, doing nothing, once the plugin has played (a set-up
  * for an export, or at another rate, that takes long). LYNX_TEST_SLOW_ACTIVATE_BUSY=1: it works meanwhile, as busy=1.
  * LYNX_TEST_SLOW_MEMORY=<MB> (round 192a): the memory each instance holds, as a sampler with a loaded library.
+ * Built with -DLYNX_TEST_SLOW_EFFECT (round 192a2): "LYNX Test Slow FX", the same as an effect that lets the sound through.
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -49,8 +50,19 @@ static void slowly (int ms, int busy)
     }
 }
 
-static const char* const features[] = { CLAP_PLUGIN_FEATURE_INSTRUMENT, NULL };
-static const clap_plugin_descriptor_t descriptor = { CLAP_VERSION_INIT, "org.lynx.test-slow", "LYNX Test Slow", "LYNX", "https://github.com/Ka1-S/LYNX-SHARE", "", "",
+#ifdef LYNX_TEST_SLOW_EFFECT
+ #define SLOW_KIND CLAP_PLUGIN_FEATURE_AUDIO_EFFECT
+ #define SLOW_ID "org.lynx.test-slow-fx"
+ #define SLOW_NAME "LYNX Test Slow FX"
+ #define SLOW_IN 1
+#else
+ #define SLOW_KIND CLAP_PLUGIN_FEATURE_INSTRUMENT
+ #define SLOW_ID "org.lynx.test-slow"
+ #define SLOW_NAME "LYNX Test Slow"
+ #define SLOW_IN 0
+#endif
+static const char* const features[] = { SLOW_KIND, NULL };
+static const clap_plugin_descriptor_t descriptor = { CLAP_VERSION_INIT, SLOW_ID, SLOW_NAME, "LYNX", "https://github.com/Ka1-S/LYNX-SHARE", "", "",
                                                      "1.0.0", "A slow instrument that logs its events (host test)", features };
 
 typedef struct
@@ -74,13 +86,13 @@ static void line (Slow* s, long long at, double beat, const char* what, double v
     fflush (s->log);
 }
 
-static uint32_t ports_count (const clap_plugin_t* p, bool in) { (void) p; return in ? 0 : 1; }
+static uint32_t ports_count (const clap_plugin_t* p, bool in) { (void) p; return in ? SLOW_IN : 1; }
 static bool ports_get (const clap_plugin_t* p, uint32_t index, bool in, clap_audio_port_info_t* info)
 {
     (void) p;
-    if (index != 0 || in) return false;
+    if (index != 0 || (in && ! SLOW_IN)) return false;
     memset (info, 0, sizeof (*info));
-    strcpy (info->name, "Out");
+    strcpy (info->name, in ? "In" : "Out");
     info->flags = CLAP_AUDIO_PORT_IS_MAIN;
     info->channel_count = 2;
     info->port_type = CLAP_PORT_STEREO;
@@ -88,11 +100,11 @@ static bool ports_get (const clap_plugin_t* p, uint32_t index, bool in, clap_aud
     return true;
 }
 static const clap_plugin_audio_ports_t audio_ports = { ports_count, ports_get };
-static uint32_t notes_count (const clap_plugin_t* p, bool in) { (void) p; return in ? 1 : 0; }
+static uint32_t notes_count (const clap_plugin_t* p, bool in) { (void) p; return in && ! SLOW_IN ? 1 : 0; }
 static bool notes_get (const clap_plugin_t* p, uint32_t index, bool in, clap_note_port_info_t* info)
 {
     (void) p;
-    if (index != 0 || ! in) return false;
+    if (index != 0 || ! in || SLOW_IN) return false;
     memset (info, 0, sizeof (*info));
     info->supported_dialects = info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
     strcpy (info->name, "Notes");
@@ -256,7 +268,11 @@ static clap_process_status p_process (const clap_plugin_t* p, const clap_process
     if (proc->audio_outputs_count > 0)
         for (uint32_t c = 0; c < proc->audio_outputs[0].channel_count; ++c)
             for (uint32_t i = 0; i < proc->frames_count; ++i)
+               #ifdef LYNX_TEST_SLOW_EFFECT
+                proc->audio_outputs[0].data32[c][i] = proc->audio_inputs_count > 0 && c < proc->audio_inputs[0].channel_count ? proc->audio_inputs[0].data32[c][i] : 0.0f;
+               #else
                 proc->audio_outputs[0].data32[c][i] = sounding ? (i & 32 ? 0.1f : -0.1f) : 0.0f;
+               #endif
     s->samples += proc->frames_count;
     return CLAP_PROCESS_CONTINUE;
 }
