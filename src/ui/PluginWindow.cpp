@@ -3,6 +3,7 @@
 #include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
 #include "ui/PluginWindow.h"
+#include "ui/CloseRescue.h"
 #include "ui/PluginPicker.h"
 #include "ui/PluginPresetMenu.h"
 #include "ui/PluginThumbs.h"
@@ -3073,6 +3074,7 @@ void finishClosing (EditorHost* host)
         return;
     auto closing = std::move (*it);
     list.erase (it);
+    const closerescue::Closing watched (closing.name); // (round 192a: the rest of the window, and the plugin when it was its last owner)
     if (const auto code = crashguard::run ([raw = closing.host] {
             JUCE_AUTORELEASEPOOL
             {
@@ -3104,6 +3106,7 @@ void destroyHost (const juce::AudioPluginInstance* key, bool windowLater = false
     const auto name = it->first->getPluginDescription().name;
     auto* raw = it->second.release();
     open.erase (it);
+    const closerescue::Closing watched (name); // (round 192a, #556: a close that never ends does not take the project along)
     closingHosts().push_back ({ raw, raw->keepAlive(), name });
     if (const auto code = crashguard::run ([raw] {
             JUCE_AUTORELEASEPOOL

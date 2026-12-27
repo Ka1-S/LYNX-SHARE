@@ -2815,6 +2815,7 @@ countries: es mx ar co cl pe ve
 "Could not copy: see the reason below, then try again" = "No se pudo copiar: mira el motivo abajo y vuelve a intentarlo"
 "{0} samples copied to {1}. The project now uses the copies." = "{0} samples copiados a {1}. El proyecto ahora usa las copias."
 "LYNX SHARE did not close properly" = "LYNX SHARE no se cerró correctamente"
+"LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})" = "LYNX SHARE dejó de responder en la última sesión mientras se cerraba la ventana de {0}. ¿Abrir el proyecto tal como estaba justo antes de cerrar esa ventana? Pueden faltar ajustes cambiados dentro de los plugins desde la última copia de seguridad.\n{1}  ({2})"
 "The last session ended unexpectedly. Open the newest backup it saved?\n{0}  ({1})" = "La última sesión terminó inesperadamente. ¿Abrir la copia de seguridad más reciente que guardó?\n{0}  ({1})"
 "Open backup" = "Abrir copia de seguridad"
 "Ignore" = "Ignorar"

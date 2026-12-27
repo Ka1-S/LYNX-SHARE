@@ -10152,7 +10152,10 @@ public:
         // starts) names the plugin whose window was open when the last session ended and opens the backup without
         // third-party plugins by default
         if (uncleanLastStep.isNotEmpty())
+        {
             mainWindow->getContent().setRecoveryPlugin (uncleanCause().editorPlugin);
+            mainWindow->getContent().setRecoveryClosing (lynx::closerescue::keptIn (uncleanSteps)); // (round 192a, #556)
+        }
         lynx::setMainWindowForOwnership (mainWindow.get());
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)

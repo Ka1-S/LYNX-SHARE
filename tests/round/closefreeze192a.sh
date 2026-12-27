@@ -29,5 +29,6 @@ onsize close-onsize
 served close-served
 saved close-served
 slow close-slow
+cost close
 CASES
 exit $bad

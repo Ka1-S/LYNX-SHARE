@@ -13,6 +13,7 @@
     //   served    the unsaved project is there after it ("close-served")
     //   saved     nothing unsaved: no copy is written ("close-served")
     //   slow      the close comes back after 6 s: LYNX goes on and the copy is gone ("close-slow")
+    //   cost      what the watching costs a close, and the copy a hanging one, with a large project ("close")
     // A frozen message thread can't report: a second thread does, 12 s after its last sign of life, and ends the process.
     static bool closeFreeze192a ([[maybe_unused]] const juce::File& report, [[maybe_unused]] const juce::File& pluginFile, [[maybe_unused]] const juce::String& name)
     {
@@ -160,8 +161,46 @@
             check ("the plugin's window is open", false, plugin() == nullptr ? "no plugin" : "no window");
             return finish();
         }
+        if (name == "cost")
+        {
+            // 400 channels, 200 of them with 256 KB of plugin settings, and 200 000 notes
+            auto s = engine->getSong();
+            for (int i = 0; i < 400; ++i)
+            {
+                ChannelDef c;
+                c.name = "Channel " + std::to_string (i);
+                if (i % 2 == 0)
+                    c.plugin.state = std::string (256 * 1024, (char) ('a' + i % 26));
+                s.channels.push_back (c);
+            }
+            s.patterns.resize (100);
+            for (auto& p : s.patterns)
+                for (int i = 0; i < 2000; ++i)
+                {
+                    Note n;
+                    n.channel = i % 400;
+                    n.start = i * 24;
+                    p.notes.push_back (n);
+                }
+            engine->editSong ([&s] (Song& song) { song = s; });
+            std::vector<double> costs;
+            for (int i = 0; i < 2000; ++i)
+            {
+                const auto from = now();
+                {
+                    const closerescue::Closing watched ("LYNX Test ARA");
+                }
+                costs.push_back (now() - from);
+            }
+            std::sort (costs.begin(), costs.end());
+            const auto from = now();
+            const auto copy = std::make_shared<const Song> (engine->getSong());
+            log << "watching a close, with its snapshot: middle " << juce::String (costs[1000], 3) << " ms, longest " << juce::String (costs.back(), 3)
+                << " ms; the copy a hanging one makes (or a return waits for): " << juce::String (now() - from, 2) << " ms (" << (int) copy->channels.size() << " channels)\n";
+            check ("a close waits less than 5 ms for it", costs[1980] < 5.0, juce::String (costs[1980], 3) + " ms in 99 of 100");
+        }
         engine->editSong ([] (Song& s) { s.bpm = 137.0; });
-        if (name != "served" && name != "slow")
+        if (name != "served" && name != "slow" && name != "cost")
             engine->markSaved();
         pump (200.0);
         const auto sizesBefore = [&lines] {

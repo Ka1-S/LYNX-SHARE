@@ -809,6 +809,7 @@ if(LYNX_BUILD_APP)
         src/ui/SlotCopyDrag.cpp
         src/ui/QuickPick.cpp
         src/ui/PluginWindow.cpp
+        src/ui/CloseRescue.cpp
         src/ui/PluginPresetMenu.cpp
         src/ui/GeneratorPresetMenu.cpp
         src/ui/ProjectLoading.cpp

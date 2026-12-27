@@ -2814,6 +2814,7 @@ countries: cn sg
 "Could not copy: see the reason below, then try again" = "无法复制：请查看下方原因后重试"
 "{0} samples copied to {1}. The project now uses the copies." = "已将{0}个采样复制到{1}。工程现在使用这些副本。"
 "LYNX SHARE did not close properly" = "LYNX SHARE未正常关闭"
+"LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})" = "上次会话中，{0} 的窗口正在关闭时，LYNX SHARE 停止了响应。是否打开该窗口关闭前一刻的工程？自上次备份以来在插件内更改的设置可能会缺失。\n{1}  （{2}）"
 "The last session ended unexpectedly. Open the newest backup it saved?\n{0}  ({1})" = "上次会话意外结束。是否打开它保存的最新备份？\n{0}  （{1}）"
 "Open backup" = "打开备份"
 "Ignore" = "忽略"

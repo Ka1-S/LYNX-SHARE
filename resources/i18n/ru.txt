@@ -2813,6 +2813,7 @@ countries: ru by kz
 "Could not copy: see the reason below, then try again" = "Не удалось скопировать: причина указана ниже, попробуйте еще раз"
 "{0} samples copied to {1}. The project now uses the copies." = "Сэмплов скопировано в {1}: {0}. Теперь проект использует копии."
 "LYNX SHARE did not close properly" = "LYNX SHARE закрылся некорректно"
+"LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})" = "В последнем сеансе программа LYNX SHARE перестала отвечать, пока закрывалось окно {0}. Открыть проект в том виде, в каком он был прямо перед закрытием этого окна? Настройки, изменённые внутри плагинов после последней резервной копии, могут отсутствовать.\n{1}  ({2})"
 "The last session ended unexpectedly. Open the newest backup it saved?\n{0}  ({1})" = "Последний сеанс завершился неожиданно. Открыть самую свежую резервную копию?\n{0}  ({1})"
 "Open backup" = "Открыть копию"
 "Ignore" = "Игнорировать"

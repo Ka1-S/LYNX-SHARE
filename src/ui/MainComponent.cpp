@@ -1345,6 +1345,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             browser.leaveSearchBox();
     };
     workspace.onKeyInDetachedWindow = [this] (const juce::KeyPress& key) { return keyPressed (key); };
+    closerescue::setSource (closerescue::Source { [this] { return engine.isModified() ? &engine.getSong() : nullptr; }, autosaveFolder() }); // (round 192a, #556)
     PluginWindows::setDockWorkspace (&workspace); // FL's docked plugin windows float there (issue #116, developer switch)
     // round 190xt (audit UX-pluginWrapper-C02): the wrapper menu's key captions from this key map, not literals
     wrappermenu::keyCaptionLookup() = [this] (const char* actionId) {
@@ -2053,6 +2054,7 @@ MainComponent::~MainComponent()
    #endif
     removeDialogTextFocus();
     engine.nameAutomation = nullptr;
+    closerescue::setSource (std::nullopt); // (round 192a: LYNX quits, and the user was asked about unsaved changes)
     PluginWindows::closeAll(); // plugin UIs before the engine
     PluginWindows::setDockWorkspace (nullptr); // (issue #116: the docked ones were in the workspace)
     wrappermenu::keyCaptionLookup() = nullptr; // (round 190xt)
@@ -12954,6 +12956,15 @@ void MainComponent::checkInterruptedTakes()
                         true);
 }
 
+// round 192a (#556): the copy kept while a window did not close is the last state there was, whatever its file's time: a timed
+// backup that began before it may have been written after it
+std::string MainComponent::recoveryCandidate (const juce::File& folder, juce::Time sessionStart) const
+{
+    if (recoveryClosing.file.isNotEmpty() && folder.getChildFile (recoveryClosing.file).existsAsFile())
+        return recoveryClosing.file.upToLastOccurrenceOf (ProjectFile::extension, false, false).toStdString();
+    return safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
+}
+
 void MainComponent::checkPreviousSession (juce::Time sessionStart)
 {
     if (juce::Component::getCurrentlyModalComponent() != nullptr) // the setup wizard or another dialog: ask later
@@ -12965,7 +12976,7 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
         return;
     }
     const auto folder = autosaveFolder();
-    const auto name = safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
+    const auto name = recoveryCandidate (folder, sessionStart);
     if (name.empty())
     {
         offerPluginFreeStart(); // (round 190zb_b: no backup to offer without plugins; the project opened may have them)
@@ -12980,7 +12991,7 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
     // settings kept (the title and the "Third-party plugins" window say so); its "Switch all on" turns them back on.
     juce::StringArray buttons;
     const auto message = recoveryBoxForTest (backup, buttons);
-    const auto pluginNamed = recoveryPlugin.isNotEmpty();
+    const auto pluginNamed = recoveryPlugin.isNotEmpty() && ! keptWhileClosing (backup);
     platform::testModeLog ("recovery box: " + backup.getFileName() + (pluginNamed ? " (plugin " + recoveryPlugin + ")" : juce::String()));
     auto* w = new juce::AlertWindow (tr ("LYNX SHARE did not close properly"), message, juce::MessageBoxIconType::WarningIcon);
     if (pluginNamed)
@@ -13041,6 +13052,13 @@ juce::String MainComponent::recoveryBoxForTest (const juce::File& backup, juce::
 {
     const auto when = backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M");
     buttons.clear();
+    if (keptWhileClosing (backup)) // (round 192a, #556: ui/CloseRescue.h)
+    {
+        buttons.addArray ({ tr ("Open backup"), tr ("Open backup without third-party plugins"), tr ("Open backup folder"), tr ("Ignore") });
+        return tr ("LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right "
+                   "before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})",
+                   { recoveryClosing.plugin, backup.getFileName(), when });
+    }
     if (recoveryPlugin.isNotEmpty())
     {
         buttons.addArray ({ tr ("Open backup without third-party plugins"), tr ("Open backup"), tr ("Open backup folder"), tr ("Ignore") });
