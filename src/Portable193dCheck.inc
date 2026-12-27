@@ -54,6 +54,20 @@
             portable::clear (portableupdate::pathOf (folder));
             kit.check ("nothing of the update stays behind", ! work.exists() && names (folder) != before);
         }
+        // what an earlier update left never stops the next one
+        {
+            fill();
+            work.getChildFile ("new").createDirectory();
+            work.getChildFile ("old").createDirectory();
+            work.getChildFile ("new/LYNX.exe").replaceWithText ("junk");
+            work.getChildFile ("old/LYNX.exe").replaceWithText ("junk");
+            work.getChildFile ("plan.txt").replaceWithText ("junk");
+            work.getChildFile ("swapping").replaceWithText ("1");
+            const auto r = unpack (zipOf (good));
+            const auto ready = portable::stateOf (portableupdate::pathOf (folder)) == portable::State::prepared;
+            kit.check ("a folder left behind by an earlier update doesn't stop this one", r.ok && ready && portable::swapIn (portableupdate::pathOf (folder)).ok
+                                                                                             && folder.getChildFile ("LYNX.exe").loadFileAsString() == "new program", r.log);
+        }
         // names that would leave the folder, or that nobody wants: nothing at all is unpacked
         const auto refused = [&] (const juce::String& what, const Entries& more) {
             fill();

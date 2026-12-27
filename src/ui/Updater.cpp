@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "core/FlatpakPlugins.h"
 #include "core/Offline.h"
@@ -23,6 +24,7 @@
 #include "platform/Paths.h"
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
+#include "ui/LynxWindows.h"
 #include "ui/SetupWizard.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
@@ -32,6 +34,7 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
+ #include <tlhelp32.h>
 #else
  #include <unistd.h>
 #endif
@@ -716,15 +719,74 @@ bool workRunning()
     return true;
 }
 
+#if JUCE_WINDOWS
+juce::String programOf (DWORD pid)
+{
+    juce::String path;
+    if (const auto process = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid))
+    {
+        std::vector<wchar_t> name (32768);
+        auto length = (DWORD) name.size();
+        if (QueryFullProcessImageNameW (process, 0, name.data(), &length) != 0)
+            path = juce::String (name.data());
+        CloseHandle (process);
+    }
+    // (a folder with accents runs LYNX SHARE from its short path: platform::relaunchFromAsciiPath)
+    std::vector<wchar_t> longName (32768);
+    if (path.isNotEmpty())
+        if (const auto n = GetLongPathNameW (path.toWideCharPointer(), longName.data(), (DWORD) longName.size()); n > 0 && n < longName.size())
+            path = juce::String (longName.data());
+    return path;
+}
+
+// The programs that run from `folder` ("LYNX.exe (process 1234)"): another window, a plug-in's own process, the 32-bit bridge
+juce::StringArray runningFrom (const juce::File& folder)
+{
+    juce::StringArray found;
+    std::vector<wchar_t> longName (32768);
+    auto base = folder.getFullPathName();
+    if (const auto n = GetLongPathNameW (base.toWideCharPointer(), longName.data(), (DWORD) longName.size()); n > 0 && n < longName.size())
+        base = juce::String (longName.data());
+    base = base.trimCharactersAtEnd ("\\") + "\\";
+    const auto all = CreateToolhelp32Snapshot (TH32CS_SNAPPROCESS, 0);
+    if (all == INVALID_HANDLE_VALUE)
+        return found;
+    PROCESSENTRY32W entry {};
+    entry.dwSize = sizeof (entry);
+    for (auto more = Process32FirstW (all, &entry); more; more = Process32NextW (all, &entry))
+        if (entry.th32ProcessID != GetCurrentProcessId() && juce::String (entry.szExeFile).startsWithIgnoreCase ("LYNX"))
+            if (programOf (entry.th32ProcessID).startsWithIgnoreCase (base))
+                found.add (juce::String (entry.szExeFile) + " (process " + juce::String ((juce::int64) entry.th32ProcessID) + ")");
+    CloseHandle (all);
+    return found;
+}
+#endif
+
+// Another LYNX SHARE window of the same program would keep its files: nothing ends it, the user is asked to
+bool otherWindowOpen()
+{
+   #if JUCE_WINDOWS
+    const auto mine = programOf (GetCurrentProcessId());
+    for (const auto& w : windows::others())
+        if (mine.isNotEmpty() && programOf ((DWORD) w.pid).equalsIgnoreCase (mine))
+        {
+            log ("the restart waits: another window is open (process " + juce::String (w.pid) + ")");
+            message (juce::MessageBoxIconType::InfoIcon, tr ("Update"), tr ("Another LYNX SHARE window is open. Close it, then choose \"Restart now\"; the update waits on the bar."));
+            return true;
+        }
+   #endif
+    return false;
+}
+
 // Windows installer build: a copy of LYNX.exe waits for this process to end, installs and restarts LYNX SHARE
 // (`setup`: the installer; round 193d: or the portable build's prepared .lynx-update folder, whose files the copy swaps in)
 void installAndRestart (const juce::File& setup)
 {
     auto& c = controller();
-    if (! c.host.confirmDiscard || workRunning())
+    if (! c.host.confirmDiscard || workRunning() || otherWindowOpen())
         return;
     c.host.confirmDiscard ([setup] {
-        if (workRunning()) // (the question stayed open meanwhile)
+        if (workRunning() || otherWindowOpen()) // (the question stayed open meanwhile)
             return;
         auto& c = controller();
         updateFolder().createDirectory();
@@ -1129,6 +1191,11 @@ bool startPortableUpdate()
             return false;
         }
         c.portableLock = std::move (lock);
+        // left by an update before this one (its copies are kept for the first seconds of the new version): it is over now
+        if (portable::stateOf (folder) == portable::State::interrupted)
+            portable::putBack (folder);
+        if (portable::stateOf (folder) != portable::State::interrupted)
+            portable::clear (folder);
     }
     updateFolder().createDirectory();
     downloadThen (updateFolder(), [] (const juce::File& zip) { preparePortable (zip); });
@@ -1158,7 +1225,16 @@ void recoverPortable()
     }
     else if (state == portable::State::finished && ! resultFile.existsAsFile() && updateFolder().getChildFile ("installing.txt").existsAsFile())
         safewrite::replaceWithText (resultFile, "result=ok\ndetail=\n"); // (cut off between the last file and the note)
-    portable::clear (folder);
+    if (state != portable::State::finished)
+    {
+        portable::clear (folder);
+        return;
+    }
+    // the version before is kept until this one has run for a while (the helper looks on and puts it back after a crash)
+    juce::Timer::callAfterDelay (45000, [folder] {
+        if (instancePtr() != nullptr && controller().portableLock == nullptr && ! portable::lockedByAnother (folder) && portable::stateOf (folder) == portable::State::finished)
+            portable::clear (folder);
+    });
 }
 
 // the tar.gz build: the release page opens (the user installs by hand) only once the release's signed SHA256SUMS.txt has
@@ -1762,11 +1838,13 @@ void afterStart()
     if (resultFile.existsAsFile())
     {
         const auto values = juce::StringArray::fromLines (resultFile.loadFileAsString());
-        juce::String result, detail, version;
+        juce::String result, detail, version, reason, what;
         for (const auto& line : values)
         {
             if (line.startsWith ("result=")) result = line.fromFirstOccurrenceOf ("=", false, false).trim();
             if (line.startsWith ("detail=")) detail = line.fromFirstOccurrenceOf ("=", false, false).trim();
+            if (line.startsWith ("reason=")) reason = line.fromFirstOccurrenceOf ("=", false, false).trim();
+            if (line.startsWith ("what=")) what = line.fromFirstOccurrenceOf ("=", false, false).trim();
             if (line.startsWith ("version=")) version = line.fromFirstOccurrenceOf ("=", false, false).trim();
         }
         resultFile.deleteFile();
@@ -1778,6 +1856,10 @@ void afterStart()
         const auto from = fromUtf8 (note.from);
         const bool wentBack = note.rollback;
         log ("after start: update result " + result + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()));
+        // (round 193d: what the portable helper met)
+        if (reason == "running") detail = tr ("{0} is still running: close it and update again", { what });
+        if (reason == "held") detail = tr ("another program has {0} open: close it and update again", { what });
+        if (reason == "crashed") detail = tr ("the new version did not start, and the version before was put back");
         if (result == "ok")
         {
             justUpdatedFlag() = true;
@@ -1850,9 +1932,10 @@ namespace
 void swapPortable (const juce::File& folder, const juce::String& project, const juce::File& resultFile)
 {
     const auto base = portableupdate::pathOf (folder);
-    const auto say = [&resultFile] (bool ok, const juce::String& detail) {
+    // (`reason` and `what`: afterStart says the usual ones in the user's language)
+    const auto say = [&resultFile] (bool ok, const juce::String& detail, const juce::String& reason = {}, const juce::String& what = {}) {
         log (juce::String ("helper: ") + (ok ? "swapped" : "FAILED") + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()));
-        safewrite::replaceWithText (resultFile, "result=" + juce::String (ok ? "ok" : "failed") + "\ndetail=" + detail + "\n");
+        safewrite::replaceWithText (resultFile, "result=" + juce::String (ok ? "ok" : "failed") + "\ndetail=" + detail + "\nreason=" + reason + "\nwhat=" + what + "\n");
     };
     const auto start = [&folder, &project] {
         const auto exe = folder.getChildFile ("LYNX.exe");
@@ -1885,6 +1968,21 @@ void swapPortable (const juce::File& folder, const juce::String& project, const 
         startAgain();
         return;
     }
+    // another window or a plug-in's own process still runs from this folder: 30 s to end by itself, never ended from here
+    auto running = runningFrom (folder);
+    for (int i = 0; i < 60 && ! running.isEmpty(); ++i)
+    {
+        Sleep (500);
+        running = runningFrom (folder);
+    }
+    if (! running.isEmpty())
+    {
+        lock.reset();
+        portable::clear (base);
+        say (false, "still running: " + running.joinIntoString (", "), "running", running.joinIntoString (", "));
+        startAgain();
+        return;
+    }
     portable::Step step;
    #if LYNX_UPDATER_TEST_KEY
     // (the CI test build only: ends this process after the named step, as a power failure would)
@@ -1901,36 +1999,45 @@ void swapPortable (const juce::File& folder, const juce::String& project, const 
     {
         if (r.unchanged)
             portable::clear (base);
-        say (false, fromUtf8 (r.error) + (r.unchanged ? "" : "; the next start tries again"));
+        say (false, fromUtf8 (r.error) + (r.unchanged ? "" : "; the next start tries again"),
+             r.unchanged && r.error.find ("in use or protected") != std::string::npos ? "held" : "", fromUtf8 (r.file));
         startAgain();
         return;
     }
     say (true, {});
-    // it has started once it took the result (afterStart; every version since 0.1.21 does)
+    // it has started once it took the result (afterStart; every version since 0.1.21 does) and has stayed up for 20 s after that
     const auto process = start();
     DWORD code = process == nullptr ? GetLastError() : STILL_ACTIVE;
     bool ended = process == nullptr;
-    for (int i = 0; i < 480 && ! ended && resultFile.existsAsFile(); ++i)
+    for (int i = 0, stayed = 0; i < 560 && stayed < 80 && ! ended; ++i)
+    {
         ended = WaitForSingleObject (process, 250) == WAIT_OBJECT_0;
+        if (! resultFile.existsAsFile())
+            ++stayed;
+    }
     if (process != nullptr)
     {
         if (ended)
             GetExitCodeProcess (process, &code);
         CloseHandle (process);
     }
-    if (ended && code != 0 && resultFile.existsAsFile())
+    lock = std::make_unique<portable::Lock> (base);
+    if (! lock->held() || portable::stateOf (base) != portable::State::finished)
+        return; // (it cleared the copies itself, or it already prepares another update)
+    if (ended && code != 0)
     {
-        lock = std::make_unique<portable::Lock> (base);
-        const auto back = lock->held() ? portable::putBack (base) : portable::Outcome {};
+        const auto back = portable::putBack (base);
         lock.reset();
         if (back.ok)
             portable::clear (base);
-        say (false, "the new version did not start (" + juce::String::toHexString ((int) code) + ")" + (back.ok ? "; the previous version was put back" : "; not put back: " + fromUtf8 (back.error)));
+        say (false, "the new version did not start (" + juce::String::toHexString ((int) code) + ")" + (back.ok ? "; the previous version was put back" : "; not put back: " + fromUtf8 (back.error)),
+             back.ok ? "crashed" : "");
         startAgain();
         return;
     }
-    if (! resultFile.existsAsFile())
-        portable::clear (base); // (a version from before this round leaves it to the helper)
+    lock.reset();
+    if (! ended)
+        portable::clear (base); // (closed before the 20 s: the next start clears them)
 }
 } // namespace
 #endif

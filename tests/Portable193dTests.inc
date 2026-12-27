@@ -215,6 +215,10 @@ TEST (portable193d_a_file_that_cant_be_replaced)
     fs::create_directory_symlink (elsewhere.path, g.path / "licenses");
     const auto s = lynx::portable::prepare (g.path, g.unpack (Folder::newFiles()), "2", "1");
     CHECK (! s.ok && s.inTheWay && fs::is_empty (elsewhere.path));
+    // clearing: a file of someone else's in there keeps its folder and nothing more
+    write (lynx::portable::workFolder (f.path) / "theirs.txt", "x");
+    lynx::portable::clear (f.path);
+    CHECK (read (lynx::portable::workFolder (f.path)).size() == 1 && read (f.path) == Folder::oldFiles());
     // one update at a time
     lynx::portable::Lock lock (f.path);
     CHECK (lock.held() && lynx::portable::lockedByAnother (f.path) && ! lynx::portable::lockedByAnother (g.path));

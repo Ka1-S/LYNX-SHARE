@@ -95,7 +95,17 @@ bool replaceWith (const fs::path& from, const fs::path& to)
 #if defined(_WIN32)
     if (const auto attributes = GetFileAttributesW (to.c_str()); attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY) != 0)
         SetFileAttributesW (to.c_str(), attributes & ~(DWORD) FILE_ATTRIBUTE_READONLY);
-    return MoveFileExW (from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    // (a virus scanner or OneDrive holds a file for a moment: up to 3 s, then it counts as held)
+    for (int i = 0;; ++i)
+    {
+        if (MoveFileExW (from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
+            return true;
+        const auto code = GetLastError();
+        if (i >= 15 || (code != ERROR_SHARING_VIOLATION && code != ERROR_LOCK_VIOLATION && code != ERROR_ACCESS_DENIED))
+            return false;
+        Sleep (200);
+        SetLastError (code);
+    }
 #else
     return ::rename (from.c_str(), to.c_str()) == 0;
 #endif
@@ -156,9 +166,13 @@ bool staysInside (const fs::path& folder, const std::string& relative)
         if (fs::is_symlink (status))
             return false;
 #if defined(_WIN32)
-        if (const auto attributes = GetFileAttributesW (p.c_str()); attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
-                                                                     && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
-            return false; // (a junction)
+        WIN32_FIND_DATAW found {};
+        if (const auto h = FindFirstFileW (p.c_str(), &found); h != INVALID_HANDLE_VALUE)
+        {
+            FindClose (h);
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && found.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT)
+                return false; // (a junction; OneDrive's folders have a mark of another kind and are fine)
+        }
 #endif
         if (end < relative.size() && fs::exists (status) && ! fs::is_directory (status))
             return false;
@@ -469,7 +483,11 @@ void clear (const fs::path& folder)
     std::error_code e;
     const auto work = workFolder (folder);
     fs::remove (work / "swapping", e); // (first: a cut here leaves only copies nobody needs)
-    fs::remove_all (work, e);
+    // (one by one: what can't go, such as the lock another process holds, keeps none of the others)
+    for (const auto* name : { "plan.txt", "plan.txt.part", "new", "old", "back" })
+        fs::remove_all (work / name, e);
+    fs::remove (work / "lock", e);
+    fs::remove (work, e);
 }
 
 Lock::Lock (const fs::path& folder)

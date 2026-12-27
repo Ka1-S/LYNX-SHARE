@@ -65,8 +65,8 @@ function Folder ($at, [bool] $testBuild) {
 $expected = Tree $newFolder   # (what the program's files must be afterwards)
 $script:n = 0
 # starts <folder>\LYNX.exe in test mode with a new profile (or the one given) and waits for a line of the update log
-function Run-Lynx ($folder, $fixture, $until, $stop = '', $go = 'now', $profile = '') {
-  Lynx-Stop
+function Run-Lynx ($folder, $fixture, $until, $stop = '', $go = 'now', $profile = '', $keep = $false) {
+  if (-not $keep) { Lynx-Stop }
   $script:n++
   if (-not $profile) { $profile = "$t\profile-$($script:n)" }
   $env:LYNX_TEST_MODE = '1'; $env:LYNX_OFFLINE = ''; $env:LYNX_PROFILE_DIR = $profile
@@ -75,7 +75,7 @@ function Run-Lynx ($folder, $fixture, $until, $stop = '', $go = 'now', $profile 
   $env:LYNX_UPDATER_TEST_PUBKEY = $pub; $env:LYNX_UPDATE_TEST_STOP = $stop; $env:LYNX_UPDATE_VERSION = ''
   $log = "$profile\Temp\LYNX-update\update.log"
   $from = $(if (Test-Path $log) { @(Get-Content $log).Count } else { 0 })
-  $p = Start-Process "$folder\LYNX.exe" -PassThru
+  $p = Start-Process "$folder\LYNX.exe" -PassThru -NoNewWindow   # (no shell in between: it may ask before a network path)
   $lines = @()
   for ($i = 0; $i -lt 240; $i++) {
     Start-Sleep 1
@@ -91,6 +91,8 @@ function Run-Lynx ($folder, $fixture, $until, $stop = '', $go = 'now', $profile 
   $told | ForEach-Object { Note "       told: $($_ -replace '^\S+\s+\|\s+skipped: ', '')" }
   return [pscustomobject]@{ log = $lines; alive = $alive; told = $told; profile = $profile; process = $p }
 }
+# the copies of the version before go once the new one has stayed up for a while
+function Gone ($folder) { for ($i = 0; $i -lt 90 -and (Test-Path "$folder\.lynx-update"); $i++) { Start-Sleep 1 }; return -not (Test-Path "$folder\.lynx-update") }
 function Said ($r, $pattern) { return [bool] @($r.log -match $pattern).Count }
 $old = "$t\LYNX portable"   # (a space in the path)
 $result = 'after start: update result \w+'
@@ -112,8 +114,9 @@ try {
   Check "every file of the program is the new version's ($($expected.Count - 1))" ($wrong.Count -eq 0) $wrong
   $lost = @($before.Keys | Where-Object { ($own -contains $_) -and $after[$_] -ne $before[$_] })
   Check "the user's files are the same, byte for byte ($($own.Count))" ($lost.Count -eq 0 -and @($own | Where-Object { -not $after.ContainsKey($_) }).Count -eq 0) $lost
+  Check 'the version before is still kept in the first seconds' (Test-Path "$old\.lynx-update\old\LYNX.exe")
   Check 'no other file came or went' (@(Differs $before $after | Where-Object { -not $expected.ContainsKey($_) }).Count -eq 0) (Differs $before $after)
-  Check 'nothing of the update is left in the folder' (-not (Test-Path "$old\.lynx-update"))
+  Check 'nothing of the update is left in the folder' (Gone $old)
 
   Note "3. Help > Go back, in place"
   Folder $old $true
@@ -183,6 +186,7 @@ try {
     Note "8. the power goes after: $stop"
     Folder $old $true; $before = Tree $old
     $r = Run-Lynx $old 'good' "step: $stop" $stop
+    Check 'the helper is a copy of our own LYNX.exe' ((Hash "$($r.profile)\Temp\LYNX-update\LYNX-updater.exe") -eq $before['LYNX.exe'])
     Check 'the helper was ended there' ((Said $r "step: $stop") -and -not (Said $r 'helper: swapped') -and $r.alive -eq 0)
     if ($stop -like 'replaced*') { Check 'the folder was half old, half new' ((Differs $before (Tree $old)).Count -gt 0) }
     $r = Run-Lynx $old '' $(if ($stop -like 'kept*') { '' } else { $result }) '' 'now' $r.profile
@@ -194,7 +198,7 @@ try {
   $r = Run-Lynx $old 'good' 'step: replaced LYNX.exe' 'replaced LYNX.exe'
   $r = Run-Lynx $old '' $result '' 'now' $r.profile
   Check 'the next start is the new version and says so' ((Said $r 'after start: update result ok') -and (Hash "$old\LYNX.exe") -eq $expected['LYNX.exe'] -and $r.alive -eq 1)
-  Check 'nothing of the update is left in the folder' (-not (Test-Path "$old\.lynx-update"))
+  Check 'nothing of the update is left in the folder' (Gone $old)
 
   Note "10. a new version that doesn't start"
   Folder $old $true; $before = Tree $old
@@ -214,6 +218,67 @@ try {
   $r = Run-Lynx $old 'wrongkey' 'failed:'
   Check 'it is refused before anything is unpacked' ((Said $r 'failed:') -and -not (Said $r 'unpacking'))
   Still-Old $old $before $r
+
+  function Another ($profile, $windows) {   # another LYNX SHARE from the same folder, left alone
+    $env:LYNX_TEST_MODE = '1'; $env:LYNX_PROFILE_DIR = $profile; $env:LYNX_WINDOWS = $windows
+    $env:LYNX_UPDATE_URL = ''; $env:LYNX_UPDATE_NOW = ''; $env:LYNX_UPDATE_GO_BACK = ''
+    $p = Start-Process "$old\LYNX.exe" -PassThru -NoNewWindow; Start-Sleep 10; return $p }
+  Note "13. a second window of the same LYNX SHARE is open"
+  Folder $old $true; $before = Tree $old; Lynx-Stop
+  $other = Another "$t\profile-two" '1'
+  $r = Run-Lynx $old 'good' 'the restart waits|update result' '' 'now' "$t\profile-two" $true
+  $env:LYNX_WINDOWS = ''
+  Check 'it asks to close the other window and does not quit' ((Said $r 'the restart waits: another window') -and [bool] @($r.told -match 'Another LYNX SHARE window').Count -and $r.alive -eq 2)
+  Check 'the other window was left alone' (-not $other.HasExited)
+  Check 'the update still waits, prepared' (Test-Path "$old\.lynx-update\plan.txt")
+  Still-Old $old $before $r $true
+
+  Note "14. a process of this folder that the window list doesn't know (as a plug-in's own process) doesn't end"
+  Folder $old $true; $before = Tree $old; Lynx-Stop
+  $other = Another "$t\profile-other" ''
+  $r = Run-Lynx $old 'good' $result '' 'now' '' $true
+  Check 'after 30 s it gives up and names it' ((Said $r 'after start: update result failed \(still running: LYNX.exe') -and [bool] @($r.told -match 'still running').Count)
+  Check 'the process was left alone' (-not $other.HasExited)
+  Still-Old $old $before $r
+
+  Note "15. the new version ends with an error a few seconds after its start"
+  Folder $old $true; $before = Tree $old
+  $r = Run-Lynx $old 'good' $result
+  Check 'the new version was up' ((Hash "$old\LYNX.exe") -eq $expected['LYNX.exe'] -and $r.alive -eq 1)
+  Get-Process LYNX | Stop-Process -Force   # (it ends with an error code)
+  $ulog = "$($r.profile)\Temp\LYNX-update\update.log"
+  for ($i = 0; $i -lt 60 -and -not (Select-String -Path $ulog -Pattern 'after start: update result failed' -Quiet); $i++) { Start-Sleep 1 }
+  Start-Sleep 5
+  $r.log = @(Get-Content $ulog); $r.alive = @(Get-Process LYNX -ErrorAction SilentlyContinue).Count
+  Check 'the version before was put back and the user is told' ((Said $r 'the previous version was put back') -and (Said $r 'after start: update result failed'))
+  Still-Old $old $before $r
+
+  Note "16. a folder left behind by an earlier update, with a file in it that can't go"
+  Folder $old $true
+  New-Item -ItemType Directory -Force "$old\.lynx-update\new", "$old\.lynx-update\old" | Out-Null
+  Set-Content "$old\.lynx-update\new\LYNX.exe" 'junk'; Set-Content "$old\.lynx-update\plan.txt" 'junk'; Set-Content "$old\.lynx-update\swapping" '1'; Set-Content "$old\.lynx-update\old\held.txt" 'x'
+  $held = [IO.File]::Open("$old\.lynx-update\old\held.txt", 'Open', 'Read', 'None')
+  try { $r = Run-Lynx $old 'good' $result } finally { $held.Dispose() }
+  Check 'the next update goes in' ((Said $r 'after start: update result ok') -and (Hash "$old\LYNX.exe") -eq $expected['LYNX.exe'] -and $r.alive -eq 1)
+
+  Note "17. a network path"
+  $unc = "\\localhost\$($old.Substring(0, 1))`$$($old.Substring(2))"
+  Folder $old $true
+  if (Test-Path "$unc\LYNX.exe") {
+    $r = Run-Lynx $unc 'good' $result
+    Check 'the update goes in, or the old version runs and says why' (((Said $r 'update result ok') -and (Hash "$old\LYNX.exe") -eq $expected['LYNX.exe']) -or ((Said $r 'update result failed|failed:') -and $r.alive -ge 1))
+    Note "       it went in: $(Said $r 'update result ok')"
+  } else { Note '       (no share here: not tested)' }
+
+  Note "18. a USB stick's file system (exFAT)"
+  "create vdisk file=`"$t\stick.vhdx`" maximum=700 type=expandable`nselect vdisk file=`"$t\stick.vhdx`"`nattach vdisk`ncreate partition primary`nformat fs=exfat quick label=stick`nassign letter=R" | Set-Content "$t\stick.txt"
+  & diskpart /s "$t\stick.txt" | Out-Null
+  if (-not (Test-Path 'R:\')) { throw 'the exFAT disk is missing' }
+  $stick = 'R:\LYNX portable'
+  Folder $stick $true
+  $r = Run-Lynx $stick 'good' $result
+  Check 'the update goes in' ((Said $r 'after start: update result ok') -and (Hash "$stick\LYNX.exe") -eq $expected['LYNX.exe'] -and $r.alive -eq 1)
+  Check 'the copies go' (Gone $stick)
 } finally {
   Lynx-Stop
   Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue

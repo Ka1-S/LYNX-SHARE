@@ -65,9 +65,13 @@ Unpacked unpack (const juce::File& zipFile, const juce::File& folder, const std:
                        juce::String (folder.getBytesFreeOnVolume() >> 20) + " MB free, " + juce::String (need >> 20) + " needed");
 
     const auto work = folder.getChildFile (portable::workFolderName), into = work.getChildFile ("new");
-    into.deleteRecursively();
-    work.getChildFile ("old").deleteRecursively();
-    work.getChildFile ("plan.txt").deleteFile();
+    // (left by an update before this one: a mark that stayed would call this one cut off)
+    if (portable::stateOf (base) == portable::State::interrupted)
+        return failed (tr ("it was interrupted, and {0} can't be put back yet: close other programs and start LYNX SHARE again", { lynx::utf8text::toJuce (portable::programName) }), "an earlier swap is not undone");
+    for (const auto* name : { "swapping", "plan.txt", "plan.txt.part", "new", "old", "back" })
+        work.getChildFile (name).deleteRecursively();
+    if (work.getChildFile ("swapping").exists())
+        return failed (tr ("can't write {0}", { work.getFullPathName() }), "the mark of an earlier update stays");
     juce::int64 done = 0;
     juce::HeapBlock<char> buffer (1 << 16);
     for (const auto& n : names)
