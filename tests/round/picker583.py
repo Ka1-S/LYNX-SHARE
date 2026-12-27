@@ -3,7 +3,7 @@
     picker583.py make <folder>                    writes a.lynx, b.lynx and their sounds
     picker583.py run <a.lynx> <folder of shots>   LYNX runs already with a.lynx; "ok" / "FAIL" lines, exit 1 with a FAIL
 A build without the PR is red from the first Shift click on; one that keeps picks by number alone is red in the "stale" lines."""
-import json, math, os, struct, subprocess, sys, time, wave
+import json, math, os, shutil, struct, subprocess, sys, time, wave
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples"))
 
@@ -60,8 +60,12 @@ def run(first, shots):
 
     def shot(name):
         time.sleep(0.3)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", os.environ.get("SHOT_SIZE", "2560x1440"), "-i",
-                        os.environ["DISPLAY"], "-frames:v", "1", str(shots / (name + ".png"))], stdin=subprocess.DEVNULL, check=False)
+        out = str(shots / (name + ".png"))
+        for tool in (["import", "-window", "root", out], ["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size",
+                     os.environ.get("SHOT_SIZE", "2560x1440"), "-i", os.environ["DISPLAY"], "-frames:v", "1", out]):
+            if shutil.which(tool[0]):
+                subprocess.run(tool, stdin=subprocess.DEVNULL, check=False)
+                break
 
     def song():
         for k in range(20):
