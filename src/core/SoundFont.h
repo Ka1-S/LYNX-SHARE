@@ -127,13 +127,16 @@ struct Preset
 struct Font
 {
     std::string path, name; // name: the file's INAM (or the file name)
-    // An SFZ's key switches (issue #586). A key switches only when it is some region's sw_last (`switchKeys`), so a range
-    // that spans the playable keys leaves them alone. Every sw_lokey / sw_hikey range of the file keeps its own last switch,
-    // which starts as its sw_default (−1: none until one is pressed).
-    struct SwitchRange { int lo = 0, hi = 127, initial = -1; };
+    // An SFZ's key switches (issue #586). Every sw_lokey / sw_hikey range of the file keeps its own last switch, which starts
+    // as its sw_default (−1: none until one is pressed). Only a key that is the sw_last of one of the range's own regions
+    // (`keys`) switches it: a range that spans the playable keys, or another range's switches, leaves them alone.
+    struct SwitchRange
+    {
+        int lo = 0, hi = 127, initial = -1;
+        std::array<bool, 128> keys {};
+    };
     static constexpr int maxSwitchRanges = 32; // (a file with more: the rest share the first)
     std::vector<SwitchRange> switchRanges;
-    std::array<bool, 128> switchKeys {};
     std::vector<Preset> presets; // sorted by bank, then program
     std::vector<std::int16_t> samples; // all samples, mono, plus 8 frames of silence at the end (interpolation)
 

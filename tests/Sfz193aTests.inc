@@ -122,6 +122,40 @@ TEST (issue586_every_key_switch_range_of_a_file_has_its_own_last_switch)
     CHECK (heard (rig, 60) == 'a' && heard (rig, 62) == 'c');
 }
 
+TEST (issue586_a_range_is_switched_by_its_own_regions_only)
+{
+    using namespace sfz193a;
+    const Kit kit ("overlap");
+    // a normal range beside a region that names none and so listens to the whole keyboard
+    sft::Rig rig (kit.file ("whole", R"(<group> sw_lokey=24 sw_hikey=35 sw_default=24
+<region> sample=a.wav key=62 sw_last=24
+<region> sample=b.wav key=62 sw_last=25
+<group>
+<region> sample=c.wav key=64 sw_last=60
+)"));
+    CHECK (heard (rig, 62) == 'a' && heard (rig, 64) == '-');
+    press (rig, 60);
+    CHECK (heard (rig, 62) == 'a' && heard (rig, 64) == 'c');
+    press (rig, 24); // the other range's key
+    CHECK (heard (rig, 62) == 'a' && heard (rig, 64) == 'c');
+    press (rig, 25);
+    CHECK (heard (rig, 62) == 'b' && heard (rig, 64) == 'c');
+
+    // two named ranges that overlap: 30 lies in both and is only the second one's switch
+    sft::Rig two (kit.file ("two", R"(<group> sw_lokey=24 sw_hikey=35 sw_default=24
+<region> sample=a.wav key=62 sw_last=24
+<region> sample=b.wav key=62 sw_last=25
+<group> sw_lokey=20 sw_hikey=40 sw_default=31
+<region> sample=c.wav key=64 sw_last=30
+<region> sample=a.wav key=64 sw_last=31
+)"));
+    CHECK (heard (two, 62) == 'a' && heard (two, 64) == 'a');
+    press (two, 30);
+    CHECK (heard (two, 62) == 'a' && heard (two, 64) == 'c');
+    press (two, 25);
+    CHECK (heard (two, 62) == 'b' && heard (two, 64) == 'c');
+}
+
 TEST (issue586_fil_veltrack_moves_the_cutoff_by_cents_at_full_velocity)
 {
     using namespace sfz193a;

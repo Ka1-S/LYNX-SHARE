@@ -514,8 +514,6 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             firstRange = ownRange (pr);
         if (firstDefault < 0)
             firstDefault = noteOf (pr, "sw_default", -1);
-        if (const auto k = noteOf (pr, "sw_last", -1); k >= 0 && k <= 127)
-            font->switchKeys[(std::size_t) k] = true;
     }
     const auto switchRangeOf = [&] (const ParsedRegion& pr, int last) {
         auto range = ownRange (pr);
@@ -523,12 +521,17 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             range = firstRange && last >= firstRange->first && last <= firstRange->second ? *firstRange : std::make_pair (0, 127);
         auto& all = font->switchRanges;
         auto at = std::find_if (all.begin(), all.end(), [&range] (const auto& r) { return r.lo == range->first && r.hi == range->second; });
-        if (at == all.end())
+        const auto shared = at == all.end() && (int) all.size() >= sf::Font::maxSwitchRanges;
+        if (shared)
+            at = all.begin();
+        else if (at == all.end())
         {
-            if ((int) all.size() >= sf::Font::maxSwitchRanges)
-                return 0;
-            at = all.insert (all.end(), { range->first, range->second, -1 });
+            sf::Font::SwitchRange fresh;
+            fresh.lo = range->first, fresh.hi = range->second;
+            at = all.insert (all.end(), fresh);
         }
+        if (last <= 127 && last >= range->first && last <= range->second) // (outside its own range it can't be pressed)
+            at->keys[(std::size_t) last] = true;
         if (at->initial < 0)
             at->initial = noteOf (pr, "sw_default", -1);
         return (int) (at - all.begin());
