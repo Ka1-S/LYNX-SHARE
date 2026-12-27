@@ -144,8 +144,11 @@
         check ("File › Export › Wave file... found by its English text: " + rectOf (r).toString(), (bool) r["found"] && ! rectOf (r).isEmpty());
         r = op ("ui.find", json (R"({"target":"menu:Ableton Live set (.als)..."})"));
         check ("and Ableton Live set (.als)...", (bool) r["found"]);
-        juce::PopupMenu::dismissAllActiveMenus();
+        const auto open = (int) op ("ui.menus", {})["menus"]; // (round 192d)
+        op ("ui.menus", json (R"({"close":true})"));
         settle();
+        r = op ("ui.menus", {});
+        check ("ui.menus counts the open menus (" + juce::String (open) + ") and closes them", open > 0 && (int) r["menus"] == 0 && (int) r["modal"] == 0);
 
         // --- the clip grid ---------------------------------------------------------------------------------------------------------
         op ("ui.layout", json (R"({"style":"clipLaunch"})"));

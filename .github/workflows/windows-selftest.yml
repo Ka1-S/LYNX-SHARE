@@ -429,7 +429,7 @@ jobs:
           done
           { echo "### UI monkey (Windows, API operations)"; echo '```'; cat "$RUNNER_TEMP/monkey-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p monkey && cp -r "$RUNNER_TEMP"/monkey-*.* monkey/ 2> /dev/null || true
-          for d in "$RUNNER_TEMP"/monkey/*; do [[ -f "$d/result.json" ]] && cp "$d/result.json" "monkey/$(basename "$d")-result.json"; done
+          for d in "$RUNNER_TEMP"/monkey/*; do [[ -f "$d/result.json" ]] && cp "$d/result.json" "monkey/$(basename "$d")-result.json"; [[ -f "$d/actions.jsonl" ]] && cp "$d/actions.jsonl" "monkey/$(basename "$d")-actions.jsonl"; done
           exit $status
 
       # Round 191h-C (audit L-uiMonkey ba7bad): the same sandbox with real OS input too (--os-input: clicks, drags, the wheel

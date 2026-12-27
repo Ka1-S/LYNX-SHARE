@@ -94,6 +94,7 @@ class Monkey:
         self.window = None
         self.actions = self.load_actions()
         self.saves = 0
+        self.slow = []
         self.count = 0
         self.input = None  # (round 191h-C: tools/wininput.py's SendInput driver with --windows --os-input)
         self.input_stats = None
@@ -334,6 +335,13 @@ class Monkey:
         elif k == "start_layout":
             self.call("ui.layout", {"style": act["style"]})
 
+    def close_menus(self, act):
+        """Before an action of an API-only run: a real click outside an open menu closes it, ui.click does not (round 192d: menus
+        piled up, and each new one made Windows bring all of them to the front). Logs how many were open."""
+        r = self.call("ui.menus", {"close": not self.a.keep_menus})
+        if isinstance(r, dict) and "menus" in r:
+            act["menus"], act["modal"] = r["menus"], r["modal"]
+
     # --- the run ---------------------------------------------------------------------------------------------------
     def responsive(self):
         t0 = time.time()
@@ -408,7 +416,7 @@ class Monkey:
             reports += own_crashes
         result = {"status": status, "detail": detail, "actions": self.count, "rc": rc, "seed": self.a.seed,
                   "layout": self.a.layout, "project": self.a.project, "sanitizer_reports": reports,
-                  "ui_stalls": stalls, "seconds": round(time.time() - self.t0, 1)}
+                  "ui_stalls": stalls, "slow_actions": self.slow, "seconds": round(time.time() - self.t0, 1)}
         if self.input_stats is not None:
             result["os_input"] = self.input_stats
         (self.out / "result.json").write_text(json.dumps(result, indent=1))
@@ -551,6 +559,10 @@ class Monkey:
             act = queue.pop(0) if queue else self.plan(rng)
             act.setdefault("n", self.count)
             act["t"] = round(time.time() - self.t0, 2)
+            began = time.time()
+            if self.a.api_only:
+                self.close_menus(act)
+            waited = round(time.time() - began, 2)  # (what the action before left LYNX busy with)
             self.log.write(json.dumps(act) + "\n")
             self.count += 1
             try:
@@ -563,6 +575,11 @@ class Monkey:
                         self.xdo("keyup", "ctrl", "shift", "alt")
                     except (subprocess.TimeoutExpired, OSError):
                         pass
+            if time.time() - began > self.a.slow_seconds:  # (what was open when LYNX took long: a pause with many menus or with one?)
+                after = self.call("ui.menus")
+                self.slow.append({"n": act["n"], "t": act["t"], "k": act["k"], "target": act.get("target", act.get("id", "")), "seconds": round(time.time() - began, 2), "waited_first": waited,
+                                  "menus_before": act.get("menus"), "modal_before": act.get("modal"),
+                                  "menus_after": after.get("menus") if isinstance(after, dict) else None})
             time.sleep(self.a.delay)
             if not self.alive():
                 # (round 190wq: a process that exited with code 0 quit through the UI, e.g. a random menu click on Exit or a key
@@ -597,6 +614,8 @@ def parse():
     p.add_argument("--skip", nargs="*", default=[], choices=sorted(WEIGHTS),
                    help="action kinds never drawn (e.g. layout while a known layout-switch crash is open)")
     p.add_argument("--delay", type=float, default=0.08, help="seconds after each action")
+    p.add_argument("--keep-menus", action="store_true", help="API-only: leave open menus open (as before round 192d)")
+    p.add_argument("--slow-seconds", type=float, default=1.0, help="actions slower than this go to result.json with the number of open menus")
     p.add_argument("--hang-seconds", type=float, default=45)
     p.add_argument("--start-seconds", type=float, default=240)
     p.add_argument("--quit-seconds", type=float, default=120)
