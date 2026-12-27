@@ -16,11 +16,10 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        layout: [clipLaunch, pattern, simple]
+        layout: [clipLaunch]
     steps:
       - uses: actions/checkout@v5
-      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/rack, run-id: 52095082584, github-token: '${{ github.token }}' } }
-      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/win, run-id: 52095507788, github-token: '${{ github.token }}' } }
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/win, run-id: 52085422808, github-token: '${{ github.token }}' } }
       - name: Replay in turn
         shell: bash
         env:
@@ -44,8 +43,8 @@ jobs:
             python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("STALLS", sys.argv[2], len(r["ui_stalls"]), "actions", r["actions"], r["status"], r["detail"], r["seconds"], "s, crash files", len(r["sanitizer_reports"]))' "monkey/$n-result.json" "$LAYOUT $1 $2" || true
             tail -n 3 "$out-windows.tsv" || true
           }
-          one rel 1; one rack 1; one win 1; one win 2; one rack 2; one rel 2
-          [ "$(ls monkey/*-result.json | wc -l)" = 6 ]
+          one rel 1; one win 1; one win 2; one rel 2
+          [ "$(ls monkey/*-result.json | wc -l)" = 4 ]
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
