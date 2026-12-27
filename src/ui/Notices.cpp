@@ -373,6 +373,18 @@ juce::Rectangle<int> noticeActionArea (const juce::String& id)
     return {};
 }
 
+int noticeDetailLines (const juce::String& text)
+{
+    juce::GlyphArrangement glyphs;
+    glyphs.addJustifiedText (theme::font (theme::type::small), text, 0.0f, 0.0f, (float) (NoticeCard::width - 60), juce::Justification::topLeft);
+    auto lines = 0;
+    auto last = -1.0f;
+    for (int i = 0; i < glyphs.getNumGlyphs(); ++i)
+        if (const auto y = glyphs.getGlyph (i).getBaselineY(); y > last + 1.0f)
+            ++lines, last = y;
+    return lines;
+}
+
 void addNoticeHost (juce::Component* window)
 {
     if (window != nullptr)

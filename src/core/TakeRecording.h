@@ -361,6 +361,12 @@ bool readWav (const std::string& path, std::vector<std::vector<float>>& channels
 
 // What a take in progress needs to be placed again after a crash: written next to the WAV as "<file>.lynxrec" when
 // its first sample arrives, removed when the take is finished normally.
+// Why a kept take has nothing on the Playlist (round 192e): the recording ended before the part set for recording (punch, pre-roll,
+// recording markers), began after it, never went through it, or is shorter than the delay it is placed earlier by
+enum class Unplaced { unknown, before, after, outside, tooShort };
+// `played`: where the whole recording was played
+Unplaced whyUnplaced (const std::vector<Part>& played, const std::vector<PunchRange>& ranges);
+
 struct Journal
 {
     std::string wav;
@@ -370,6 +376,7 @@ struct Journal
                            // older key "insert" (0 = a new one) is still written and read
     int playlistTrack = -1;
     std::string project;   // project file (empty: unsaved)
+    Unplaced unplaced = Unplaced::unknown; // (not in the file: what the message about a kept take says)
 };
 std::string journalText (const Journal& j);
 bool parseJournal (const std::string& text, Journal& j);

@@ -74,6 +74,22 @@ Placement place (double firstTick, double takeTicks, double ticksPerSample, int 
     return p;
 }
 
+Unplaced whyUnplaced (const std::vector<Part>& played, const std::vector<PunchRange>& ranges)
+{
+    if (played.empty())
+        return Unplaced::tooShort;
+    if (ranges.empty())
+        return Unplaced::unknown;
+    auto from = ranges.front().in, to = ranges.front().out;
+    for (const auto& r : ranges)
+        from = std::min (from, r.in), to = std::max (to, r.out);
+    if (std::all_of (played.begin(), played.end(), [&] (const Part& p) { return p.start + p.length <= from; }))
+        return Unplaced::before;
+    if (std::all_of (played.begin(), played.end(), [&] (const Part& p) { return p.start >= to; }))
+        return Unplaced::after;
+    return Unplaced::outside;
+}
+
 std::vector<Part> punch (const Placement& p, const std::vector<PunchRange>& ranges)
 {
     if (! p.valid())

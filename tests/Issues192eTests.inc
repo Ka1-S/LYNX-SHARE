@@ -710,3 +710,24 @@ TEST (issue565_a_dragged_range_moves_by_the_nearest_distance)
     anchor = 100;
     CHECK (dragBy (500, anchor, 117, 1) == 17 && dragBy (517, anchor, 90, 1) == -27); // Alt
 }
+
+// Why a kept recording has nothing on the Playlist: the message says it, so it has to be true
+TEST (round192e_why_a_take_is_not_on_the_playlist)
+{
+    using namespace lynx;
+    using takes::Unplaced;
+    const std::vector<PunchRange> range { { 4000, 6000 } }, two { { 4000, 6000 }, { 9000, 9500 } };
+    const auto at = [] (std::int64_t start, std::int64_t length) {
+        takes::Part p;
+        p.start = start;
+        p.length = length;
+        return p;
+    };
+    CHECK (takes::whyUnplaced ({ at (0, 3000) }, range) == Unplaced::before);
+    CHECK (takes::whyUnplaced ({ at (0, 4000) }, two) == Unplaced::before);
+    CHECK (takes::whyUnplaced ({ at (6000, 100) }, range) == Unplaced::after);
+    CHECK (takes::whyUnplaced ({ at (6500, 1000) }, two) == Unplaced::outside); // (between two parts)
+    CHECK (takes::whyUnplaced ({ at (0, 3000), at (7000, 500) }, range) == Unplaced::outside); // (jumped over it)
+    CHECK (takes::whyUnplaced ({}, range) == Unplaced::tooShort);
+    CHECK (takes::whyUnplaced ({ at (0, 3000) }, {}) == Unplaced::unknown);
+}

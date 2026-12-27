@@ -12979,13 +12979,32 @@ void MainComponent::offerKeptTakes (const std::vector<takes::Journal>& kept)
     if (keptTakes.size() > 3)
         names.add (tr ("...and {0} more", { juce::String ((int) keptTakes.size() - 3) }));
     const auto one = keptTakes.size() == 1;
+    // why, when all of them have the same reason ("" else)
+    const auto why = [this] (const juce::String& which) -> juce::String {
+        const auto reason = keptTakes.front().unplaced;
+        if (std::any_of (keptTakes.begin(), keptTakes.end(), [reason] (const takes::Journal& j) { return j.unplaced != reason; }))
+            return {};
+        switch (reason)
+        {
+            case takes::Unplaced::before: return tr ("Recording stopped before playback reached the part set for it: {0}", { which });
+            case takes::Unplaced::after: return tr ("Recording started after the part set for it: {0}", { which });
+            case takes::Unplaced::outside: return tr ("Playback didn't pass through the part set for recording: {0}", { which });
+            case takes::Unplaced::tooShort: return tr ("Too short to line up with the song: {0}", { which });
+            case takes::Unplaced::unknown: break;
+        }
+        return {};
+    };
+    const auto all = names.joinIntoString (", ");
+    auto detail = why (all);
+    if (detail.isEmpty() || (! one && ui::noticeDetailLines (detail) > 2)) // (several: the names matter more)
+        detail = all;
     const juce::Component::SafePointer<MainComponent> safe (this);
     ui::Notice notice;
     notice.kind = ui::Notice::Kind::problem;
     notice.id = "recording.kept";
     notice.holdMs = -1;
     notice.text = one ? tr ("The recording is kept, but it isn't on the Playlist") : tr ("Recordings kept, but not on the Playlist: {0}", { juce::String ((int) keptTakes.size()) });
-    notice.detail = one ? tr ("It lies outside the part that recording was set to keep: {0}", { names[0] }) : names.joinIntoString (", ");
+    notice.detail = detail;
     notice.actionText = one ? tr ("Put it on the Playlist") : tr ("Put them on the Playlist");
     notice.action = [safe] {
         if (safe != nullptr)

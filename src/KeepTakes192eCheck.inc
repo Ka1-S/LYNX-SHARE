@@ -17,6 +17,22 @@ static bool offeredTakes192e (Engine& e, std::vector<lynx::takes::Journal>& out)
         return false;
 }
 
+// Why it is not on the Playlist (takes::Unplaced), -1: not in this version
+template <class Journal>
+static int whyKept192e (const Journal& j)
+{
+    if constexpr (requires { j.unplaced; })
+        return (int) j.unplaced;
+    else
+        return -1;
+}
+template <class Journal>
+static void setWhy192e (Journal& j, int why)
+{
+    if constexpr (requires { j.unplaced; })
+        j.unplaced = static_cast<decltype (j.unplaced)> (why);
+}
+
 // The message, as the window shows it. `window`: a template, as 0.1.35.1 has none
 template <class Window, class Engine>
 static bool keptMessage192e (Window& ui, Engine& engine, juce::String& text, const juce::File& folder, const juce::String& shots)
@@ -52,6 +68,7 @@ static bool keptMessage192e (Window& ui, Engine& engine, juce::String& text, con
             j.firstTick = tick;
             j.ticksPerSample = 2.0 * (double) ppq / 44100.0;
             j.sampleRate = 44100.0;
+            setWhy192e (j, 1); // (stopped before the part set for recording)
             return j;
         };
         const auto card = [] (int i = 0) { return ui::shownNotice (i); };
@@ -135,7 +152,17 @@ static bool keptMessage192e (Window& ui, Engine& engine, juce::String& text, con
         Xm190Kit::settle (80);
         kit.check ("message: another project is opened, it goes", ui::shownNoticeCount() == 0, juce::String (ui::shownNoticeCount()));
 
-        juce::StringArray cut;
+        juce::StringArray cut, wrapped, high;
+        const auto linesOf = [] (const juce::String& what, const juce::Font& font) {
+            juce::GlyphArrangement glyphs;
+            glyphs.addJustifiedText (font, what, 0.0f, 0.0f, 320.0f, juce::Justification::topLeft); // (the card's text width)
+            auto lines = 0;
+            auto last = -1.0f;
+            for (int i = 0; i < glyphs.getNumGlyphs(); ++i)
+                if (const auto y = glyphs.getGlyph (i).getBaselineY(); y > last + 1.0f)
+                    ++lines, last = y;
+            return lines;
+        };
         for (const auto* id : { "de", "en", "es", "fr", "id", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "tr", "zh-Hans", "zh-Hant" })
         {
             i18n::apply (id);
@@ -145,6 +172,16 @@ static bool keptMessage192e (Window& ui, Engine& engine, juce::String& text, con
                 Xm190Kit::settle (40);
                 if (! fits())
                     cut.add (juce::String (id) + (many ? " several" : " one"));
+                if (! many)
+                {
+                    for (const auto n : { 2, 4, 12 }) // (the count never on a line of its own)
+                        if (linesOf (tr ("Recordings kept, but not on the Playlist: {0}", { juce::String (n) }), theme::font (theme::type::body, true)) != 1)
+                            wrapped.add (juce::String (id) + " " + juce::String (n));
+                    for (const auto* why : { "Recording stopped before playback reached the part set for it: {0}", "Recording started after the part set for it: {0}",
+                                             "Playback didn't pass through the part set for recording: {0}", "Too short to line up with the song: {0}" })
+                        if (linesOf (tr (why, { "Vocals_Take1.wav" }), theme::font (theme::type::small)) > 3)
+                            high.add (juce::String (id) + ": " + why);
+                }
                 if (juce::String (id) == "fr" || juce::String (id) == "ru")
                     kit.snap (ui, {}, juce::String ("kept-") + id + (many ? "-four" : "-one"));
                 press ("notice.close");
@@ -152,6 +189,8 @@ static bool keptMessage192e (Window& ui, Engine& engine, juce::String& text, con
         }
         i18n::apply (language);
         kit.check ("message: whole in every language", cut.isEmpty(), cut.joinIntoString (", "));
+        kit.check ("message: the count stands on the title's one line, 2, 4 and 12, in every language", wrapped.isEmpty(), wrapped.joinIntoString (", "));
+        kit.check ("message: the reason has room in every language", high.isEmpty(), high.joinIntoString (", "));
         ui::clearNotices();
         ui::postNotice ({}, 0);
         ui::removeNoticeHost (&ui);
@@ -178,6 +217,7 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
         bool markersLate = false;          // put there in the middle of the recording
         bool pattern = false;              // recorded in Pattern mode, Song mode before Stop
         bool cancel = false, deviceStops = false, silent = false, lateInput = false;
+        int why = 0;                       // (takes::Unplaced)
     };
     std::vector<Plan> plans;
     const auto add = [&] (const char* name, Want want, double from, double bars) -> Plan& { plans.push_back ({ name, want, from, bars }); return plans.back(); };
@@ -199,11 +239,15 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
     }
     {
         auto& p = add ("punch in and out with a pre-roll, stopped in the pre-roll", Want::offer, 0, 1.5);
-        p.loopStart = 4, p.loopEnd = 6, p.punch = true, p.preRoll = 2;
+        p.loopStart = 4, p.loopEnd = 6, p.punch = true, p.preRoll = 2, p.why = 1;
     }
     {
         auto& p = add ("a pre-roll without punch, stopped in the pre-roll", Want::offer, 4, 1);
-        p.preRoll = 2;
+        p.preRoll = 2, p.why = 1;
+    }
+    {
+        auto& p = add ("a pre-roll without punch, the device stops in the pre-roll", Want::offer, 4, 1);
+        p.preRoll = 2, p.why = 1, p.deviceStops = true;
     }
     {
         auto& p = add ("punch in and out, a jump from the pre-roll to the punch-in", Want::clip, 0, 2.5);
@@ -219,19 +263,23 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
     }
     {
         auto& p = add ("punch out alone, started behind it", Want::offer, 7, 1);
-        p.loopStart = 4, p.loopEnd = 6, p.punch = true, p.punchIn = false;
+        p.loopStart = 4, p.loopEnd = 6, p.punch = true, p.punchIn = false, p.why = 2;
     }
     {
         auto& p = add ("recording markers put behind it while it records", Want::offer, 0, 3);
-        p.markersFrom = 8, p.markersTo = 12, p.markersLate = true;
+        p.markersFrom = 8, p.markersTo = 12, p.markersLate = true, p.why = 1;
     }
     {
         auto& p = add ("recording markers that lie elsewhere", Want::offer, 0, 2);
-        p.markersFrom = 8, p.markersTo = 12;
+        p.markersFrom = 8, p.markersTo = 12, p.why = 1;
+    }
+    {
+        auto& p = add ("recording markers left behind", Want::offer, 5, 2);
+        p.markersFrom = 1, p.markersTo = 3, p.why = 2;
     }
     {
         auto& p = add ("at the song's start, shorter than the latency", Want::offer, 0, 0.02);
-        p.lateInput = true;
+        p.lateInput = true, p.why = 4;
     }
     add ("Cancel recording", Want::gone, 0, 2).cancel = true;
 
@@ -454,6 +502,9 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
                     good = good && unusedAsked; // (closing the project offers to delete it, as every file it doesn't use)
                     if (good && plan.want == Want::offer)
                     {
+                        const auto why = whyKept192e (offered[0]);
+                        told << "; reason " << why << " (" << plan.why << ")";
+                        const auto whyRight = why == plan.why;
                         const auto placed = engine.placeRecoveredTakes (offered);
                         settle();
                         const auto count = clips(), clicks = clicksPlaced (files[0]);
@@ -463,7 +514,7 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
                         engine.undo();
                         settle();
                         told << "; after one Undo " << clips() << " clips, the file " << (framesOf (files[0]) == sound ? "is there" : "is GONE");
-                        good = good && clips() == 0 && framesOf (files[0]) == sound;
+                        good = good && clips() == 0 && framesOf (files[0]) == sound && whyRight;
                     }
                     else if (good)
                     {

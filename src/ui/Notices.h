@@ -73,6 +73,8 @@ inline std::function<void()> openPluginManager;
 
 // (tests / shots) the cards shown, and closing them all
 int shownNoticeCount();
+// (round 192e) the lines a card's small text takes
+int noticeDetailLines (const juce::String& text);
 juce::Component* shownNotice (int index);
 void clearNotices();
 // (shots) a card alone, as notify() would show it

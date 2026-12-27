@@ -3552,7 +3552,7 @@ void AudioEngine::finishAudioTake()
 
     // Round 192e: a take with nothing on the Playlist used to be deleted, sound and all (a loop region ahead that playback had not
     // reached, Stop in the pre-roll). Its file stays, and the UI offers to put it there: only Cancel recording deletes one.
-    const auto keepFile = [&] (const Take& take) {
+    const auto keepFile = [&] (const Take& take, takes::Unplaced why = takes::Unplaced::unknown) {
         takes::Journal j;
         j.wav = take.file.getFullPathName().toStdString();
         j.firstTick = startTick;
@@ -3560,6 +3560,7 @@ void AudioEngine::finishAudioTake()
         j.sampleRate = takeSampleRate;
         j.latency = take.latency;
         j.insert = take.playThrough;
+        j.unplaced = why;
         keptTakes.push_back (j);
         sendChangeMessage();
     };
@@ -3632,7 +3633,10 @@ void AudioEngine::finishAudioTake()
         auto parts = partsFor (take->latency);
         if (parts.empty()) // the whole take was outside the ranges
         {
-            keepFile (*take);
+            const auto placement = takes::place (startTick, ticks, takeTicksPerSample, take->latency);
+            const auto ranges = keepPunch.has_value() ? std::vector<PunchRange> { *keepPunch }
+                                : recordOptions.recordingMarkers && song.mode == PlayMode::song ? punchRanges (song.markers()) : std::vector<PunchRange> {};
+            keepFile (*take, takes::whyUnplaced (jumped ? takes::movedLoopPasses (placement, wraps, landed) : takes::punch (placement, {}), ranges));
             continue;
         }
         made.push_back ({ { take->file.getFullPathName().toStdString(), take->file.getFileNameWithoutExtension().toStdString(), take->playThrough,
