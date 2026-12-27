@@ -27,6 +27,7 @@
 #include "core/ClipLauncher.h"
 #include "core/ClipFollow.h"
 #include "core/ClipOps.h"
+#include "core/RackOps.h"
 #include "core/StretchDefer.h"
 #include "core/TimeStretch.h"
 #include "core/WarpEdit.h"
@@ -1024,6 +1025,10 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
               150.0, 1.0, {}, false, undoRedo (split40, true, 0.0), 1.0, true, true },
             { "two clips the same stacked, both Split at silence, then Undo and Redo while they sound: never louder", false, 0.0, false, false, {},
               150.0, 1.0, stack, false, undoRedo (splitBoth, true, 0.0), 1.0, true, true },
+            // (the coordinator: channels numbered anew while clips play; the other channel's clip on the same track, at the same
+            // place, the same file: only its channel tells them apart)
+            { "a channel above is deleted while two clips play, then Undo and Redo", false, 0.0, false, false, {}, 150.0, 1.0,
+              [] (Song& s) { s.playlist.edit()[0].track = 2; }, false, undoRedo ([] (Song& s) { removeChannels (s, { 0 }); }, true, 0.0), 1.0, true, true },
             { "a clip with a fade-out Split at silence, Undo while a middle piece sounds: the fade-out at its end", true, 0.0, false, false, {},
               150.0, 1.0, fadeClip, false, undoRedo (split3, false, 1300.0), 1.0, false, true, 3.0 },
             // (round 192e, 192d's reading: the voice goes on as the later piece's; the engine's own Undo brings the whole clip
