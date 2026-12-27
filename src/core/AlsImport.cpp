@@ -50,7 +50,7 @@ constexpr double beforeSongTime = -63072000.0; // the automation's "before the s
 constexpr double noteStartSlack = 0.5 / 960.0; // (round 190ug) half a LYNX tick, in beats
 
 // (round 190wx: a time outside ±1e9 beats, about 50 years at 120 BPM, is a damaged value; llround of it was undefined)
-std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (std::clamp (std::isfinite (beats) ? beats : 0.0, -1e9, 1e9) * ppq); }
+std::int64_t ticksOf (double beats) noexcept { return alsTicks (beats); }
 
 int intOf (const std::string& s, int fallback = 0)
 {
@@ -3050,13 +3050,14 @@ void addClipEnvelopeLanes (Ctx& ctx)
                         ticks.push_back (t0 + ticksOf (beat - pass.from));
                 std::sort (ticks.begin(), ticks.end());
                 ticks.erase (std::unique (ticks.begin(), ticks.end()), ticks.end());
+                const auto pointTicks = alsPointTicks (points, pass.from, t0); // (sorted; round 192f)
                 float last = -1.0f;
                 for (const auto t : ticks)
                 {
                     if (t >= t1)
                         break;
                     const auto v = valueAt (contentAt (t));
-                    const auto onPoint = std::any_of (points.begin(), points.end(), [&] (const auto& p) { return ticksOf (p.first - pass.from) + t0 == t; });
+                    const auto onPoint = std::binary_search (pointTicks.begin(), pointTicks.end(), t);
                     if (t == t0 || onPoint || std::abs (v - last) >= resolution)
                     {
                         eventedit::setEvent (lane, t, std::clamp (v, 0.0f, 1.0f));

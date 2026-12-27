@@ -18673,3 +18673,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
 #include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
+#include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
