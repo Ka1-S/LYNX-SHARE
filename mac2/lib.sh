@@ -22,6 +22,7 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   echo; echo "== $name"; stop; rm -rf "$S" /Applications/LYNX.app*; mkdir -p "$out/$name"
   ditto "$2" "$A"
   local env=(--env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json"); [ -n "${WAY:-}" ] && env+=(--env "DYLD_INSERT_LIBRARIES=$W/way.dylib" --env "WAY=$WAY" --env "WAY_LOG=$out/$name/way.txt")
+  [ -n "${LYNX_PROFILE_DIR:-}" ] && { mkdir -p "$LYNX_PROFILE_DIR"; env+=(--env "LYNX_PROFILE_DIR=$LYNX_PROFILE_DIR"); }
   [ -n "${TRACE:-}" ] && trace "$out/$name/trace.txt"
   if [ -n "$3" ]; then /usr/bin/open -n ${env[@]+"${env[@]}"} "$A" --args "$3" --demo; else /usr/bin/open -n ${env[@]+"${env[@]}"} "$A" --args --demo; fi; echo "open: $?"
   for k in $(seq 60); do pid=$(pgrep -f '^/Applications/LYNX.app/Contents/MacOS/LYNX' | head -1); [ -n "$pid" ] && break; sleep 1; done
@@ -47,6 +48,8 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
     [ "$now" = "$want" ] || { echo "  not replaced"; good=0; }
     procs > /dev/null || { echo "  not running"; good=0; }
     [ -e "$A.update" ] && { echo "  LYNX.app.update is still there"; good=0; }
+    grep -q ' swapped$' "$S/update-swap.log" 2>/dev/null || { echo "  the log in $S does not say swapped"; good=0; }
+    [ -e "$S/update-swap-result.txt" ] && { echo "  a note for the next start is left"; good=0; }
     [ -z "$3" ] || procs | grep -qF "LYNX $3" || { echo "  the project was not opened"; good=0; }
     [ -z "$4" ] || grep -q '"bpm": *97' "$3" || { echo "  the change was not saved"; good=0; }
     [ $good = 1 ] && echo "RESULT $name: replaced, LYNX is back" || echo "RESULT $name: FAIL"

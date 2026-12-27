@@ -14,6 +14,9 @@ keep() { screencapture -x "$out/$1/after.png"; cp "$S"/*.log "$S"/*.txt "$out/$1
 cp mac2/song.lynx "$P"; route released "$W/0.1.35.app" "$P" "" gone || { echo "the job ends here"; exit 3; }
 for i in 1 2 3; do cp mac2/song.lynx "$P"; route "repaired$i" "$N" "$P" "" back; done
 cp mac2/song.lynx "$P"; route unsaved "$N" "$P" dirty back
+# the settings folder, and so the script and its log, below a path with spaces, a quote and accents, as a user name can bring them
+own="$HOME/José Müller's ü/profile"; keepS=$S; S="$own/LYNX"; export LYNX_PROFILE_DIR="$own"
+cp mac2/song.lynx "$P"; route accents "$N" "$P" "" back; ls -la "$S" | grep swap; S=$keepS; unset LYNX_PROFILE_DIR
 
 stays() { # <name>: the script never gets to its first line: LYNX stays open, nothing is swapped, the bar leads to the release page
   local good=1 pid=$(lynx); echo "LYNX: $pid"
@@ -34,6 +37,9 @@ fresh next-start; good=1; /usr/bin/open -n "${U[@]}" "$A" --args "$P" --demo; sl
 python3 mac2/drive.py "$out/next-start" || good=0; sleep 8; [ -z "$(lynx)" ] || { echo "  LYNX did not quit"; good=0; }
 echo "  note: $(cat "$S/update-swap-result.txt")"; /usr/bin/open -n "${U[@]}" "$A" --args --demo; sleep 6
 python3 mac2/find.py "Open the release page" 60 || good=0; keep next-start; [ -e "$S/update-swap-result.txt" ] && { echo "  the note is still there"; good=0; }
+# told once: the start after that says nothing
+stop; /usr/bin/open -n "${U[@]}" "$A" --args --demo; sleep 8; python3 mac2/find.py "Open the release page" 15 && { echo "  told a second time"; good=0; }
+[ -n "$(lynx)" ] || { echo "  LYNX does not run"; good=0; }; screencapture -x "$out/next-start/second.png"
 result next-start $good
 
 restart() { # <name>: after the click, a new LYNX of its own, not under a Terminal
