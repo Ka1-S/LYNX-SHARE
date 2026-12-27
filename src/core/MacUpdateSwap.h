@@ -193,8 +193,8 @@ inline bool scriptWaits (const std::string& log, std::int64_t from, std::uint32_
 inline std::string helperPatterns (const std::string& sandboxId)
 {
     std::string s;
-    for (const auto& o : helperdock::helperOptions())
-        s += (s.empty() ? "" : "|") + std::string ("*\" ") + o + "\"|*\" " + o + " \"*";
+    for (const auto& h : helperdock::helperOptions())
+        s += (s.empty() ? "" : "|") + std::string ("*\" ") + h.option + "\"|*\" " + h.option + " \"*";
     if (! sandboxId.empty())
         s += "|*\" --" + sandboxId + ":\"*";
     return s;

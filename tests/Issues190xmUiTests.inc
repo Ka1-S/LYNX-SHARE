@@ -432,10 +432,10 @@ TEST (issues193d_441_other_windows_before_restart)
     CHECK (lynx::macupdate::otherWindows (list, program, 200).empty()); // (asked from the other one: 100 is its indexer only)
     CHECK (lynx::macupdate::otherWindows ("  700   700 " + program + " --demo\n  800   800 " + program + "\n", program, 100).size() == 2);
     // every helper option HelperDock knows is one; the script's patterns name each, and the sandbox id is the sandbox's own
-    for (const auto& o : lynx::helperdock::helperOptions())
+    for (const auto& h : lynx::helperdock::helperOptions())
     {
-        CHECK (lynx::helperdock::forArgs ({ "LYNX", o, "x" }, "lynx-plugin-host") != lynx::helperdock::Policy::regular);
-        CHECK (lynx::macupdate::helperPatterns ("lynx-plugin-host").find ("\" " + o + "\"") != std::string::npos);
+        CHECK (lynx::helperdock::forArgs ({ "LYNX", h.option, "x" }, "lynx-plugin-host") == h.policy && h.policy != lynx::helperdock::Policy::regular);
+        CHECK (lynx::macupdate::helperPatterns ("lynx-plugin-host").find ("\" " + h.option + "\"") != std::string::npos);
     }
     CHECK (lynx::macupdate::SwapPlan {}.sandboxId == "lynx-plugin-host"); // (= engine/PluginSandbox.h, helperdock190ur checks that one)
     fs::remove (dir.string() + " alias");
