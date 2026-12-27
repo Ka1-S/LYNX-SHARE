@@ -89,7 +89,7 @@ def key(names):
     for k in reversed(c): T.XTestFakeKeyEvent(d, k, 0, 0)
     X.XSync(d, 0)
 def hold(name, down): T.XTestFakeKeyEvent(d, X.XKeysymToKeycode(d, X.XStringToKeysym(name.encode())), down, 0); X.XSync(d, 0)
-def shot(what): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', '1920x1080', '-i', display, '-frames:v', '1', os.path.join(OUT, '%s-%s.png' % (NAME, what))], check=False)
+def shot(what): shutil.which('ffmpeg') and subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', '1920x1080', '-i', display, '-frames:v', '1', os.path.join(OUT, '%s-%s.png' % (NAME, what))], check=False)
 def drag(x, y, way, held=.15):
     to(x, y); time.sleep(.12); button(1, 1); time.sleep(.12)
     for p in way: to(*p); time.sleep(.012)
