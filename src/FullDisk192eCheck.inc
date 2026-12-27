@@ -584,20 +584,31 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
             kit.check (juce::String ("Save as cancelled, the toolbar of ") + name + ": still unsaved", opened && findToolWindow ("save-project") == nullptr && changed.isNotEmpty() && cancelled == changed && star() && ! ui.isSaveWriting() && ! same(),
                        (opened ? "" : "no window; ") + seenAll);
             seenAll.clear();
-            // a save that fails: unsaved while it is written, and after its message is closed
-            fill (0);
-            slow (1200);
-            ui.saveForCheck (false);
-            Xm190Kit::settle (300);
-            const auto failing = shown ("failing");
-            const auto wasWriting = ui.isSaveWriting();
-            ui.finishPendingSave();
-            slow (0);
-            Xm190Kit::settle (200);
-            const auto asked = writeblocked::openDialogForCheck() != nullptr;
-            Xm190Kit::closeModals();
-            Xm190Kit::settle (200);
-            const auto failedShown = shown ("failed");
+            // a save that fails: unsaved while it is written, and after its message is closed (space can turn up after the disk was filled, the
+            // old file's blocks for one: then the file is written, there is nothing to see, and it is tried again)
+            juce::String failing, failedShown;
+            auto wasWriting = false, asked = false;
+            for (int k = 0; k < 4; ++k)
+            {
+                fill (0);
+                slow (1200);
+                ui.saveForCheck (false);
+                Xm190Kit::settle (300);
+                failing = shown ("failing");
+                wasWriting = ui.isSaveWriting();
+                ui.finishPendingSave();
+                slow (0);
+                Xm190Kit::settle (200);
+                asked = writeblocked::openDialogForCheck() != nullptr;
+                Xm190Kit::closeModals();
+                Xm190Kit::settle (200);
+                failedShown = shown ("failed");
+                if (asked || ! same())
+                    break;
+                seenAll << " (written after all, again)";
+                faster();
+                Xm190Kit::settle (300);
+            }
             other.deleteFile();
             kit.check (juce::String ("a save that fails, the toolbar of ") + name + ": unsaved all the time, and after the message is closed",
                        wasWriting && asked && changed.isNotEmpty() && failing == changed && failedShown == changed && star() && ! same(),
