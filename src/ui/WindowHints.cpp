@@ -247,6 +247,11 @@ public:
     {
         applySizeHints (c);
         watchScale();
+        if (const juce::Point<int> size (c.getWidth(), c.getHeight()); size != sizeNow)
+        {
+            sizeBefore = std::exchange (sizeNow, size);
+            resizedAt = juce::Time::getMillisecondCounter();
+        }
     }
     void componentVisibilityChanged (juce::Component& c) override
     {
@@ -283,8 +288,9 @@ private:
     void beginOpening()
     {
         wanted = window.getPosition();
-        shownAt = changedAt = juce::Time::getMillisecondCounter();
-        drawn = corrected = false;
+        sizeBefore = sizeNow = { window.getWidth(), window.getHeight() };
+        shownAt = changedAt = resizedAt = juce::Time::getMillisecondCounter();
+        drawn = corrected = trimmed = false;
         corrections = 0;
         framesBefore.clear();
     }
@@ -326,6 +332,12 @@ private:
                 applySizeHints (window);
                 expected->putRightAfter = (int) age;
             }
+            if (const auto pixels = peer->getPlatformScaleFactor() * juce::Desktop::getInstance().getGlobalScaleFactor(); settled && ! trimmed && isLargerByAFrame (*real, pixels))
+            {
+                trimmed = true;
+                window.setSize (sizeBefore.x, sizeBefore.y);
+                applySizeHints (window);
+            }
             if (const auto& last = lastSeen(); last && ! expected->announced && last->scale == expected->scale)
                 expected->announced = last->announced; // (no answer this time: the last one stays)
             lastSeen() = expected;
@@ -340,6 +352,25 @@ private:
             const juce::Point<int> off (real.getLeft() - before.getLeft(), real.getTop() - before.getTop());
             return ! off.isOrigin() && std::abs (now.x - off.x / pixels) <= 1.5 && std::abs (now.y - off.y / pixels) <= 1.5;
         });
+    }
+    // Issue #582: Muffin gives a window whose title bar is taken away the title bar's height: a grey bar below the page, and a window
+    // that is opened again at the size kept grew by it each time. Only when it has no title bar any more, and its last change of
+    // size, sooner after it came up than anybody could have made it, is just that frame (LYNX may have fitted it to the screen
+    // before that). One that was as tall as the screen already stays.
+    bool isLargerByAFrame (const juce::BorderSize<int>& real, double pixels) const
+    {
+        if (real.getTop() != 0 || sizeBefore == sizeNow || resizedAt - shownAt > 800)
+            return false;
+        if (auto* w = dynamic_cast<juce::ResizableWindow*> (&window); w != nullptr && w->isFullScreen())
+            return false;
+        if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (window.getBounds()); display == nullptr || sizeBefore.y >= display->userArea.getHeight() - 1)
+            return false;
+        const auto larger = [&] (const juce::BorderSize<int>& before) {
+            const juce::Point<int> by (before.getLeftAndRight() - real.getLeftAndRight(), before.getTopAndBottom() - real.getTopAndBottom());
+            return by.y > 0 && by.x >= 0 && std::abs (sizeNow.x - sizeBefore.x - by.x / pixels) <= 1.0 && std::abs (sizeNow.y - sizeBefore.y - by.y / pixels) <= 1.0;
+        };
+        // (opened again it is expected without a title bar, and has the one announced for a moment)
+        return std::any_of (framesBefore.begin(), framesBefore.end(), larger) || (expected->announced && larger (*expected->announced));
     }
     // Issue #582: a window moved to a monitor of another scale, or whose desktop gets another one, keeps its size in points. X
     // reports the same pixels as before, half or twice as many points; JUCE's picture made anew after a rest used to send the size
@@ -409,15 +440,15 @@ private:
     juce::Component& window;
     int ticks = 0;
     std::optional<FrameSeen> expected;
-    bool guessed = false, drawn = false, corrected = false;
-    juce::Point<int> wanted;
+    bool guessed = false, drawn = false, corrected = false, trimmed = false;
+    juce::Point<int> wanted, sizeBefore, sizeNow; // (this opening's)
     double scaleAt = 0.0;                         // (issue #582, watchScale)
     juce::Point<int> sizeAt;                      // (in points, under scaleAt)
     std::optional<juce::Point<int>> sizeWanted;
     juce::uint32 restedSince = 0;
     int corrections = 0;
     std::vector<juce::BorderSize<int>> framesBefore; // (this opening's, before the one it has now; physical pixels)
-    juce::uint32 shownAt = 0, changedAt = 0; // (changedAt: the frame)
+    juce::uint32 shownAt = 0, changedAt = 0, resizedAt = 0; // (changedAt: the frame)
 };
 
 void followSize (juce::Component& window)
