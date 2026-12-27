@@ -277,6 +277,17 @@ TEST (lanes192c_two_automations_of_one_control)
     other.automations[1].target.kind = AutomationTargetKind::channelPan;
     CHECK (rollclips::laneOf (other, place, 0).covered.empty() && againstTheEngine (other, place, rollclips::laneOf (other, place, 0)) == 12);
 
+    // an automation lane on a muted track, or one without points, draws nothing: its automation's clips play, and cover the others
+    other = s;
+    other.playlistTracks.resize (6);
+    other.playlistTracks[5].lanes.emplace_back();
+    other.playlistTracks[5].lanes.back().automation = 1;
+    CHECK (rollclips::ownsALane (other, 1) && rollclips::laneOf (other, place, 0).covered.empty()
+           && againstTheEngine (other, place, rollclips::laneOf (other, place, 0)) == 12);
+    other.playlistTracks[5].muted = true;
+    CHECK (! rollclips::ownsALane (other, 1) && rollclips::laneOf (other, place, 0).covered == Pieces ({ { 1, ppq, 2 * ppq } })
+           && againstTheEngine (other, place, rollclips::laneOf (other, place, 0), 1) == 9);
+
     // Performance mode: a clip before the song's start plays only when it is launched
     auto stage = s;
     stage.performanceMode = true;

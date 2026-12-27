@@ -90,12 +90,17 @@ inline bool plays (const Song& song, const Clip& c, std::int64_t zoneEnd) noexce
            && ! song.isTrackMuted (c.track) && c.start >= zoneEnd;
 }
 
-// an automation lane of a Playlist track draws it: its clips are silent
+// an automation lane of a Playlist track draws it: its clips are silent. As in the engine, a lane without points or on a muted
+// track draws nothing, and the clips play
 inline bool ownsALane (const Song& song, int automation) noexcept
 {
-    return std::any_of (song.playlistTracks.begin(), song.playlistTracks.end(), [automation] (const auto& t) {
-        return std::any_of (t.lanes.begin(), t.lanes.end(), [automation] (const auto& l) { return l.automation == automation; });
-    });
+    if (automation < 0 || automation >= (int) song.automations.size() || song.automations[(std::size_t) automation].points.empty())
+        return false;
+    for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+        if (const auto& lanes = song.playlistTracks[(std::size_t) t].lanes;
+            std::any_of (lanes.begin(), lanes.end(), [automation] (const auto& l) { return l.automation == automation; }) && ! song.isTrackMuted (t))
+            return true;
+    return false;
 }
 
 // The automations whose clips decide `automation`'s control together (issue #97: the clip that started last), `automation` among
@@ -113,9 +118,10 @@ inline std::vector<int> sharing (const Song& song, int automation, std::int64_t 
     {
         const auto& b = song.automations[(std::size_t) i];
         if (i != automation
-            && (alone || b.muted || b.isLive() || ownsALane (song, i)
+            && (alone || b.muted || b.isLive()
                 || ! (b.links.empty() ? b.target == a.target && ! inZone (i)
-                                      : std::any_of (b.links.begin(), b.links.end(), [&a] (const auto& l) { return l.target == a.target; }))))
+                                      : std::any_of (b.links.begin(), b.links.end(), [&a] (const auto& l) { return l.target == a.target; }))
+                || ownsALane (song, i))) // (last: it looks through every track, and a lane is worked out at each paint)
             continue;
         out.push_back (i);
     }
