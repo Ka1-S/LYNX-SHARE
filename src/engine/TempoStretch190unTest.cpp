@@ -1026,15 +1026,16 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         {
             const char* name;
             std::function<void (Song&)> prepare, edit;
-            double before, after; // the level that is right; < 0 = only told (0.1.35.1 decides what is right)
+            double before, after; // the level that is right; < 0 = only told (0.1.35.1 decides what is right); after −2 = as before
             double scale = 1.0;
         };
         const auto twin = [pl] (Song& s) { auto c = pl (s); c.uid = 0; s.playlist.edit().insert (s.playlist.edit().begin() + 2, c); };
         const Row rows[] = {
             { "one clip", {}, colour, 1.0, 1.0 },
             { "a clip its cut group silenced", [] (Song& s) { s.channels[0].cutGroup = 1; s.channels[1].cutBy = 1; s.playlist.edit()[0].start = 2 * ppq; }, colour, 0.0, -1.0 },
-            { "a clip the next one of its channel cut (cut itself)",
-              [twin] (Song& s) { twin (s); s.channels[1].sampler.cut = true; s.playlist.edit()[2].start = 2 * ppq; s.playlist.edit()[2].track = 5; }, colour, 1.0, -1.0 },
+            // (a channel's "cut itself" cuts its notes, not its Playlist clips: both clips sound, in 0.1.35.1 as well (1.41x))
+            { "a clip overlapped by the next one of its channel, set to cut itself",
+              [twin] (Song& s) { twin (s); s.channels[1].sampler.cut = true; s.playlist.edit()[2].start = 2 * ppq; s.playlist.edit()[2].track = 5; }, colour, -1.0, -2.0 },
             { "a clip longer than its file, played out", [&brief] (Song& s) { s.channels[1].samplePath = brief.getFullPathName().toStdString(); }, colour, 0.0, 0.0 },
             { "a clip on a muted track", [pl] (Song& s) { pl (s).track = 3; }, colour, 0.0, 0.0 },
             { "20 clips of one channel, 16 voices", [pl] (Song& s) {
@@ -1096,7 +1097,8 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             const auto times = [&one, &row] (double level) { return one > 0.0 ? level * row.scale / one : -1.0; };
             const auto place = [] (double at) { return at < 0.0 ? juce::String() : " at " + juce::String (at, 2) + " s"; };
             const auto right = [] (double is, double wanted) { return wanted < 0.0 || std::abs (is - wanted) < 0.06; };
-            check ("R: " + juce::String (row.name) + ": as loud as it should be", right (times (levelBefore), row.before) && right (times (levelAfter), row.after),
+            const auto after = row.after == -2.0 ? times (levelBefore) : row.after;
+            check ("R: " + juce::String (row.name) + ": as loud as it should be", right (times (levelBefore), row.before) && right (times (levelAfter), after),
                    juce::String (times (levelBefore), 2) + "x" + place (placeBefore) + " before (the song at " + juce::String (told, 2) + " s), "
                        + juce::String (times (levelAfter), 2) + "x" + place (placeAfter) + " half a second after");
             engine.stop();
