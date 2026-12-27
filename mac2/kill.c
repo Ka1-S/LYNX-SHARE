@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+// (taken back at once: a program LYNX starts, hdiutil above all, must not get this library)
+__attribute__ ((constructor)) static void start (void) { unsetenv ("DYLD_INSERT_LIBRARIES"); }
 static int my_spawn (pid_t* pid, const char* file, const posix_spawn_file_actions_t* f, const posix_spawnattr_t* a, char* const argv[], char* const env[])
 {
     short flags = 0; int r, fd;
