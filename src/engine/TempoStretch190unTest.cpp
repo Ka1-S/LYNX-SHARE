@@ -917,6 +917,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             std::function<void (Song&)> prepare = {};   // the song before it plays
             bool unheard = false;                       // nothing sounds before the edit
             std::function<void (AudioEngine&)> call = {}; // instead of an edit of the song
+            double ratioBefore = 1.0;
         };
         const auto pl = [] (Song& s) -> Clip& { return s.playlist.edit()[1]; };
         const Edit edits[] = {
@@ -928,6 +929,10 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             { "a sounding clip is dragged past the song position", true, 0.0, true, false, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * 16.0 * ppq); } },
             // the channel's instrument is made anew, and the voice went with the old one
             { "a sounding clip is pitched", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 5.0f; }, 150.0, std::pow (2.0, 5.0 / 12.0) },
+            { "a sounding pitched clip is pitched again", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 7.0f; }, 150.0, std::pow (2.0, 7.0 / 12.0),
+              [pl] (Song& s) { pl (s).pitch = 5.0f; }, false, {}, std::pow (2.0, 5.0 / 12.0) },
+            { "a sounding clip's pitch is taken back", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 0.0f; }, 150.0, 1.0,
+              [pl] (Song& s) { pl (s).pitch = 5.0f; }, false, {}, std::pow (2.0, 5.0 / 12.0) },
             { "a sounding clip gets another sample", false, 0.0, false, false, [&other] (Song& s, double) { s.channels[1].samplePath = other.getFullPathName().toStdString(); }, 600.0 },
             { "keep pitch is switched off for a sounding clip", false, 0.0, false, false, [] (Song& s, double) { s.channels[1].sampler.keepPitch = false; }, 150.0, 1.0,
               [] (Song& s) { s.channels[1].sampler.keepPitch = true; s.channels[1].sampler.stretchBeats = 24.0f; } },
@@ -966,7 +971,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             const auto window = (int) (deviceRate190un * 0.2);
             const auto beforeAt = TempoDevice::captured.load() - window;
             // (nothing heard before: the place the transport is at, half a window back)
-            const auto before = edit.unheard ? engine.transport.positionTicks.load() / ppq * 60.0 / base.bpm - window * 0.5 / deviceRate190un : sweepAt (out, beforeAt, window);
+            const auto before = edit.unheard ? engine.transport.positionTicks.load() / ppq * 60.0 / base.bpm - window * 0.5 / deviceRate190un : sweepAt (out, beforeAt, window, 150.0, edit.ratioBefore);
             const auto heard = edit.unheard && sweepAt (out, beforeAt, window) > 0.0;
             if (edit.call)
                 edit.call (engine);
@@ -1035,6 +1040,8 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             { "20 clips of one channel, 16 voices", [pl] (Song& s) {
                  for (int k = 0; k < 19; ++k) { auto c = pl (s); c.uid = 0; c.track = 6 + k; s.playlist.edit().push_back (c); }
                  s.channels[1].volume /= 16.0f; }, colour, -1.0, -1.0, 16.0 },
+            { "a clip made half as loud (heard at its next start)", {}, [pl] (Song& s) { pl (s).gain = 0.5f; }, 1.0, -1.0 },
+            { "a pitched clip made half as loud", [pl] (Song& s) { pl (s).pitch = 5.0f; }, [pl] (Song& s) { pl (s).gain = 0.5f; }, 1.0, 0.5 },
             { "the same clip twice on one spot", twin, colour, 2.0, 2.0 },
             { "the same clip twice on one spot, a clip before them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin()); }, 2.0, 2.0 },
             { "the same clip twice on one spot, one of them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); }, 2.0, 1.0 },
