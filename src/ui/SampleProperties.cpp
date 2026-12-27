@@ -184,7 +184,7 @@ public:
         rateSet.setTooltip (tr ("Sample rates"));
         rateSet.onClick = [this] {
             juce::PopupMenu m;
-            for (const auto rate : { 8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 192000 })
+            for (const auto rate : { 8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 192000, 352800, 384000 })
                 m.addItem (juce::String (rate), [this, rate] { rateEdit.setText (juce::String (rate), juce::sendNotificationSync); });
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&rateSet));
         };

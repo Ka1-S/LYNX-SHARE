@@ -4389,10 +4389,10 @@ private:
     {
         if (doc.audio.empty())
             return;
-        static const int rates[] = { 8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 192000 };
+        static const int rates[] = { 8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 192000, 352800, 384000 };
         juce::StringArray names;
         int current = 5;
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < (int) std::size (rates); ++i)
         {
             names.add (juce::String (rates[i]) + " Hz");
             if (std::abs (rates[i] - doc.audio.sampleRate) < 1.0)
