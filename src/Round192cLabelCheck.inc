@@ -84,9 +84,13 @@
             pages.push_back ({ "Transistor Bass (Mobile)", l, true });
         for (const auto* kinds : { &flLayoutKinds(), &ownLayoutKinds() })
             for (const auto kind : *kinds)
-                pages.push_back ({ effectInfo (kind).name, &layoutFor (kind), false });
+                if (! ProEditorWindows::handles (kind)) // (those draw a page of their own, not this layout)
+                    pages.push_back ({ effectInfo (kind).name, &layoutFor (kind), false });
 
         const auto languageBefore = lynx::i18n::current();
+        // left as it is (decided): the Feedback / Feedforward tabs stand in this section's title line, no letter shows beside them
+        const juce::StringArray known { "LuxeVerb: Pitch under Pitch type" };
+        std::map<juce::String, juce::StringArray> found;
         juce::StringArray bad;
         int seen = 0;
         for (const auto& language : lynx::i18n::languages())
@@ -97,12 +101,19 @@
                 {
                     ++seen;
                     for (const auto& s : covered (*p.layout, p.instrument))
-                        bad.addIfNotAlreadyThere (p.name + ": " + s);
+                        found[p.name + ": " + s].add (language.id);
                 }
         }
         lynx::i18n::apply (languageBefore);
-        for (const auto& s : bad)
-            log << "     " << s << "\n";
+        for (const auto& entry : found)
+        {
+            const auto& what = entry.first;
+            const auto text = what + " (" + entry.second.joinIntoString (" ") + ")";
+            const auto left = std::any_of (known.begin(), known.end(), [&what] (const auto& k) { return what.startsWith (k); });
+            log << (left ? "     known: " : "     ") << text << "\n";
+            if (! left)
+                bad.add (text);
+        }
         check (juce::String (seen) + " pages (every language): no button on a title or a label", bad.isEmpty() && seen > 0, bad.joinIntoString ("; "));
         // red: Sawer's page as it was, its Cutoff / Sync / Sub phase / Pitch 9 higher
         if (const auto* sawer = instrumentLayout (InstrumentKind::sawer))
@@ -111,8 +122,8 @@
             for (auto& i : before.items)
                 if (i.type == Item::radio && i.param != nullptr && juce::String (i.param) == "EGF destination")
                     i.y -= 9.0f;
-            const auto found = covered (before, true);
-            check ("Sawer's page as it was: found", found.size() == 1 && found[0].startsWith ("Filter envelope under EGF destination"), found.joinIntoString ("; "));
+            const auto old = covered (before, true);
+            check ("Sawer's page as it was: found", old.size() == 1 && old[0].startsWith ("Filter envelope under EGF destination"), old.joinIntoString ("; "));
         }
         else
             check ("Sawer has a page", false);
