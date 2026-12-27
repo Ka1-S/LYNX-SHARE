@@ -44,7 +44,7 @@ inline double levelDb (const std::vector<float>& v, std::size_t from)
 }
 
 const std::vector<EffectKind> kinds { EffectKind::flLowLifter, EffectKind::transmitter, EffectKind::flTransporter, EffectKind::spreader, EffectKind::pocketSpreader,
-                                      EffectKind::fruityChorus, EffectKind::luxeVerb, EffectKind::flPitchShifter, EffectKind::lynxTune, EffectKind::voiceShift };
+                                      EffectKind::fruityChorus, EffectKind::fruityDelay3, EffectKind::luxeVerb, EffectKind::flPitchShifter, EffectKind::lynxTune, EffectKind::voiceShift };
 } // namespace inner192f
 
 TEST (inner192f_nothing_is_made_up_to_192_khz)

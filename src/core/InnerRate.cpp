@@ -25,6 +25,8 @@ bool needs (const EffectSlot& slot) noexcept
         case EffectKind::fruityChorus:
         // filter values for 22.05, 44.1, 48, 88.2, 96 and 192 kHz only
         case EffectKind::luxeVerb: case EffectKind::flPitchShifter:
+        // feedback filters made for 44.1 kHz at every rate: their 10 Hz is 44 Hz at 192 kHz (FL's sound) and would be 87 Hz at 384
+        case EffectKind::fruityDelay3:
         // LYNX's own pitch detectors, made for up to 192 kHz
         case EffectKind::lynxTune: case EffectKind::voiceShift:
             return true;
