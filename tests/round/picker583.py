@@ -100,10 +100,22 @@ def run(first, shots):
         press(X + 31 + 47 * n, TABS); time.sleep(0.2)
 
     def row(n, *mods, right=False):
-        more = {"mods": list(mods)} if mods else {}
-        if right:
-            more["right"] = True
-        return press(X + 60, int(FIRST + STEP * n), **more)
+        if mods:
+            return real_click(X + 60, int(FIRST + STEP * n), mods)
+        return press(X + 60, int(FIRST + STEP * n), **({"right": True} if right else {}))
+
+    # a click with Shift / Ctrl held is a real one of the X server (JUCE takes only the buttons from ui.click's own events, so
+    # its "mods" reach no control: such a check would be red with every build)
+    def real_click(x, y, mods=()):
+        r = call("ui.find", target="playlist")["control"]["screen"]
+        xdo = lambda *a: subprocess.run(["xdotool", *map(str, a)], check=True, timeout=20)
+        xdo("mousemove", r["x"] + x, r["y"] + y); time.sleep(0.2)
+        for m in mods:
+            xdo("keydown", m)
+        time.sleep(0.1); xdo("click", 1); time.sleep(0.1)
+        for m in mods:
+            xdo("keyup", m)
+        time.sleep(0.6)
 
     def item(text):
         found = call("ui.find", 2, target="menu:" + text)
@@ -113,12 +125,12 @@ def run(first, shots):
         return True
 
     def close_menu():
-        press(300, 14); time.sleep(0.3)  # (a press beside the menu, on the Playlist's title row)
+        real_click(300, 14); time.sleep(0.3)  # (beside the menu, on the Playlist's title row; ui.click's press leaves it open)
 
     def undo():
         call("ui.action", id="edit.undo"); time.sleep(0.8)
 
-    def drag(n, x, y, *mods):
+    def drag(n, x, y):
         call("ui.drag", **{"from": {"target": "playlist", "at": {"x": 0, "y": 0}, "dx": X + 60, "dy": int(FIRST + STEP * n)},
                            "to": {"target": "playlist", "at": {"x": 0, "y": 0}, "dx": x, "dy": y}, "seconds": 0.8})
         time.sleep(2.0)
