@@ -7,6 +7,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <functional>
 #include <map>
 #include <string>
 
@@ -45,8 +46,10 @@ bool copyDataFiles (const Song& song, const juce::File& folder, Result& result, 
 // Round 190oq (issue #251): Live's Collect All and Save — the files outside `projectFolder` are copied into
 // `projectFolder`/Samples/Imported (unique names); `relink` gets original path -> copy (applyRelocations). Files already
 // inside the folder (recordings, earlier collected files) are left alone.
+// Round 193c: a drive that sleeps gets a few seconds to wake up; `beforeWaiting` is called first, so the project can be written
+// meanwhile. What a drive does not hand over stays where it is, in `result.silent`: the caller has to say so.
 bool collectIntoProject (const Song& song, const juce::File& projectFolder, std::map<std::string, std::string>& relink, Result& result,
-                         juce::String& error);
+                         juce::String& error, const std::function<void()>& beforeWaiting = {});
 
 // Extracts a package into a new folder under `destinationRoot` (named after the zip, made unique) and returns the
 // project file inside (the first .lynx, else the first .flp; round 190ic: else the first GarageBand .band folder, as

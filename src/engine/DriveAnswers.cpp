@@ -138,7 +138,8 @@ std::map<std::string, bool> there (const std::vector<std::string>& files, int ms
     {
         std::mutex lock;
         std::condition_variable news;
-        std::vector<std::vector<std::string>> drives; // (the files of each)
+        std::vector<std::pair<juce::String, std::vector<std::string>>> drives; // (the files of each)
+        std::set<juce::String> asking; // (those whose answer is awaited)
         std::size_t next = 0;
         std::map<std::string, bool> known;
         bool gaveUp = false;
@@ -156,29 +157,41 @@ std::map<std::string, bool> there (const std::vector<std::string>& files, int ms
         }
     asked += work->known.size();
     for (auto& d : byDrive)
-        work->drives.push_back (std::move (d.second));
+        work->drives.emplace_back (d.first, std::move (d.second));
     for (std::size_t i = 0; i < std::min<std::size_t> (work->drives.size(), 32); ++i)
     {
         filereads::Reader reader;
         reader.start ([work] {
             for (;;)
             {
-                std::vector<std::string> mine;
+                std::pair<juce::String, std::vector<std::string>> mine;
                 {
                     const std::scoped_lock lock (work->lock);
                     if (work->gaveUp || work->next >= work->drives.size())
                         return;
                     mine = work->drives[work->next++];
+                    work->asking.insert (mine.first);
                 }
-                for (const auto& f : mine)
+                for (const auto& f : mine.second)
                 {
                     const auto is = juce::File (utf8text::toJuce (f)).existsAsFile();
-                    const std::scoped_lock lock (work->lock);
+                    std::unique_lock lock (work->lock);
                     work->known[f] = is;
                     work->news.notify_one();
-                    if (work->gaveUp)
+                    if (work->gaveUp) // (the drive was called silent below: it answers again)
+                    {
+                        lock.unlock();
+                        {
+                            const std::scoped_lock l (state().lock);
+                            state().quiet.erase (mine.first);
+                        }
+                        if (! filereads::ending())
+                            changes().sendChangeMessage();
                         return;
+                    }
                 }
+                const std::scoped_lock lock (work->lock);
+                work->asking.erase (mine.first);
             }
         });
         (void) reader.leave (0);
@@ -188,7 +201,30 @@ std::map<std::string, bool> there (const std::vector<std::string>& files, int ms
         if (! work->news.wait_for (lock, std::chrono::milliseconds (patience (ms)), [&] { return work->known.size() > had; }))
             break;
     work->gaveUp = true;
+    if (! work->asking.empty())
+    {
+        const std::scoped_lock l (state().lock);
+        state().quiet.insert (work->asking.begin(), work->asking.end());
+    }
     return work->known;
+}
+
+bool wake (const std::vector<std::string>& files, int ms)
+{
+    std::set<juce::String> folders;
+    for (const auto& f : files)
+        if (const auto path = utf8text::toJuce (f); juce::File::isAbsolutePath (path))
+            folders.insert (juce::File (path).getParentDirectory().getFullPathName());
+    const auto until = juce::Time::getMillisecondCounterHiRes() + ms;
+    for (;;)
+    {
+        std::erase_if (folders, [] (const juce::String& f) { return ! silent (juce::File (f)); });
+        if (folders.empty())
+            return true;
+        if (juce::Time::getMillisecondCounterHiRes() >= until)
+            return false;
+        juce::Thread::sleep (20);
+    }
 }
 
 std::function<bool (const std::string&)> fileLooks (const std::vector<std::string>& files, bool unanswered)

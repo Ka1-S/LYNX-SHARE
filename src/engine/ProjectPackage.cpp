@@ -145,8 +145,83 @@ bool copyDataFiles (const Song& song, const juce::File& folder, Result& result, 
     return true;
 }
 
+namespace
+{
+// Round 193c: a copy whose source may stop answering in the middle: read aside. One read that takes longer than `ms` is given up
+// (the copy's own disk may take as long as it needs), and a copy that ends later is taken away again
+enum class Copied { yes, no, silent };
+Copied copyAside (const juce::File& source, const juce::File& copy, juce::String& error, int ms)
+{
+    struct State
+    {
+        std::mutex lock;
+        std::condition_variable over;
+        double readingSince = 0.0;
+        bool done = false, ok = false, gaveUp = false;
+        juce::String error;
+    };
+    const auto s = std::make_shared<State>();
+    filereads::Reader reader;
+    reader.start ([s, source, copy] {
+        const auto reading = [&s] (bool on) {
+            const std::scoped_lock l (s->lock);
+            s->readingSince = on ? juce::Time::getMillisecondCounterHiRes() : 0.0;
+            return ! s->gaveUp;
+        };
+        juce::String why;
+        reading (true);
+        juce::FileInputStream in (source);
+        const auto opened = ! in.failedToOpen();
+        const auto total = opened ? in.getTotalLength() : 0;
+        auto ok = reading (false) && opened;
+        if (! opened)
+            why = safewrite::reasonOf (in.getStatus());
+        ok = ok && safewrite::writeWith (copy, [&] (juce::OutputStream& out) {
+            constexpr int block = 4 << 20;
+            juce::HeapBlock<char> buffer ((size_t) block);
+            juce::int64 copied = 0;
+            for (;;)
+            {
+                reading (true);
+                const auto n = in.read (buffer.get(), block);
+                if (! reading (false))
+                    return false;
+                if (n <= 0)
+                    return copied == total;
+                if (! out.write (buffer.get(), (size_t) n))
+                    return false;
+                copied += n;
+            }
+        }, why);
+        if (ok)
+            copy.setLastModificationTime (source.getLastModificationTime());
+        const std::scoped_lock l (s->lock);
+        s->done = true;
+        s->ok = ok;
+        s->error = why;
+        if (s->gaveUp && ok)
+            copy.deleteFile();
+        s->over.notify_all();
+    });
+    std::unique_lock l (s->lock);
+    while (! s->over.wait_for (l, std::chrono::milliseconds (100), [&] { return s->done; }))
+        if (s->readingSince > 0.0 && juce::Time::getMillisecondCounterHiRes() - s->readingSince > ms)
+        {
+            s->gaveUp = true;
+            l.unlock();
+            (void) reader.leave (0);
+            return Copied::silent;
+        }
+    error = s->error;
+    const auto ok = s->ok;
+    l.unlock();
+    (void) reader.leave (filereads::Reader::patienceMs);
+    return ok ? Copied::yes : Copied::no;
+}
+} // namespace
+
 bool collectIntoProject (const Song& song, const juce::File& projectFolder, std::map<std::string, std::string>& relink, Result& result,
-                         juce::String& error)
+                         juce::String& error, const std::function<void()>& beforeWaiting)
 {
     // Live's File › Collect All and Save (round 190oq, issue #251): the files outside the project's folder are copied into
     // <project>/Samples/Imported and the project uses the copies; files already inside the folder stay where they are
@@ -159,17 +234,28 @@ bool collectIntoProject (const Song& song, const juce::File& projectFolder, std:
     std::vector<std::string> paths;
     for (const auto& f : used)
         paths.push_back (pathOf (f));
-    const auto known = drives::there (paths);
+    constexpr int wakeMs = 5000; // (a hard disk that sleeps, a network drive)
+    const auto silentBefore = std::any_of (paths.begin(), paths.end(), [] (const std::string& p) { return drives::silent (juce::File (str (p))); });
+    auto known = drives::there (paths);
+    if (known.size() < std::set<std::string> (paths.begin(), paths.end()).size() && ! silentBefore) // (known to be silent: not waited for at every save)
+    {
+        if (beforeWaiting)
+            beforeWaiting();
+        if (drives::wake (paths, wakeMs))
+            known = drives::there (paths);
+    }
+    std::set<juce::String> stopped; // (drives that stopped answering in the middle of a copy)
     for (const auto& original : used)
     {
         const auto source = fileFor (original);
         const auto answer = known.find (pathOf (original));
-        if (answer == known.end()) // round 193c: its drive does not answer: it stays where it is, and the project is saved
+        const auto outside = ! source.isAChildOf (projectFolder);
+        if (outside && (answer == known.end() || stopped.count (drives::driveOf (source.getParentDirectory())) > 0)) // round 193c: it stays where it is, and the project is saved
         {
             result.silent.add (str (original));
             continue;
         }
-        if (! answer->second)
+        if (answer != known.end() && ! answer->second)
         {
             result.missing.add (str (original));
             continue;
@@ -185,9 +271,17 @@ bool collectIntoProject (const Song& song, const juce::File& projectFolder, std:
             return target.getChildFile (str (n) + source.getFileExtension()).exists();
         });
         const auto copy = target.getChildFile (str (stem) + source.getFileExtension());
-        if (! source.copyFileTo (copy))
+        juce::String why;
+        const auto copied = copyAside (source, copy, why, wakeMs);
+        if (copied == Copied::silent)
         {
-            error = "could not copy " + source.getFullPathName();
+            stopped.insert (drives::driveOf (source.getParentDirectory()));
+            result.silent.add (str (original));
+            continue;
+        }
+        if (copied == Copied::no)
+        {
+            error = "could not copy " + source.getFullPathName() + (why.isNotEmpty() ? ": " + why : juce::String());
             return false;
         }
         relink[original] = copy.getFullPathName().toStdString();

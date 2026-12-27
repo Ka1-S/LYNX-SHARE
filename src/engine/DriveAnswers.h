@@ -39,6 +39,8 @@ juce::String driveOf (const juce::File& folder);
 // Which of these files are there (UTF-8 paths, as projects keep them). Every drive is asked at the same time, and the answers
 // are waited for as long as they keep coming: `ms` counts from the last one. A file without an answer is not in the map
 std::map<std::string, bool> there (const std::vector<std::string>& files, int ms = 400);
+// Gives drives found silent a moment longer (a disk that has to spin up): true once none of these files' drives is silent
+bool wake (const std::vector<std::string>& files, int ms);
 // The same as a question per file, for the looks a project makes as it opens; `unanswered` is said for a file whose drive is
 // silent. On other threads the disk is asked directly: they may wait
 std::function<bool (const std::string&)> fileLooks (const std::vector<std::string>& files, bool unanswered);
