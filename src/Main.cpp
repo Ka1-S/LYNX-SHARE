@@ -1,3 +1,9 @@
+#if defined(__linux__)
+ #include <linux/perf_event.h>
+ #include <sys/ioctl.h>
+ #include <sys/syscall.h>
+ #include <unistd.h>
+#endif
 #include <cfenv>
 #include "engine/SafeText.h"
 #include <random> // round 190sp (src/Undo190spCheck.inc)
@@ -1580,6 +1586,16 @@ public:
             const auto option = [&args] (const char* name) { return args.contains (name) ? args[args.indexOf (name) + 1].unquoted() : juce::String(); };
             runRealtimeStress (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), seconds > 0.0 ? seconds : 30.0, buffer,
                                option ("--type"), option ("--device"), option ("--record"));
+            return;
+            wentOn = true; }))
+                return;
+        }
+
+        if (args.contains ("--editcost192e"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            const auto i = args.indexOf ("--editcost192e");
+            runEditCost192e (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()));
             return;
             wentOn = true; }))
                 return;
@@ -29004,6 +29020,7 @@ private:
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts
 #include "CacheCheck190tgCheck.inc" // round 190tg: the disk caches' integrity check
+#include "EditCost192e.inc"
 #include "StoppedBench190sp.inc" // round 190sp: the device callback while stopped, for instruction-count compares
 #include "HostMem190ts.inc" // round 190ts: the memory of N instances of one hosted plugin (LYNX's wrapper vs JUCE alone)
 #include "Undo190spCheck.inc" // round 190sp: the undo history shares the song's big containers (core/CowVector.h)
