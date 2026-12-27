@@ -12,6 +12,9 @@
                 result = "ERROR " + what;
         };
 
+        if (const auto dead = deadSessions192b (log); dead != "OK") // round 192b: src/Dead192bCheck.inc
+            result = dead;
+
         // the message loop's part (the box's button, its callback, the open that follows: async messages)
         const auto pump = [] (int ms, const std::function<bool()>& done) {
             const auto start = juce::Time::getMillisecondCounter();

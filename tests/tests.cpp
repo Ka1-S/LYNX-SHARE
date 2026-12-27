@@ -18163,6 +18163,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Mpe190hyTests.inc"
 #include "Mpe190hyAlsTests.inc"
 #include "PluginDb190baTests.inc"
+#include "PluginDb192bTests.inc" // round 192b
 #include "PerfWin190gdTests.inc"
 #include "Ram190gnTests.inc"
 #include "Startup190goTests.inc"

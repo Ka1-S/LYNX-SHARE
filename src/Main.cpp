@@ -904,11 +904,11 @@ juce::String uncleanDeviceOpen()
     return {};
 }
 
-juce::String collectUncleanSessions()
+juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder())
 {
     juce::String lastStep;
     juce::Time newest;
-    for (const auto& file : sessionsFolder().findChildFiles (juce::File::findFiles, false, "session-*.txt"))
+    for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt"))
     {
         const auto text = file.loadFileAsString();
         juce::StringPairArray values;
@@ -29153,6 +29153,7 @@ private:
 #include "Notes190tjCheck.inc" // round 190tj: issue #358, the Notes window
 #include "Uhe190sjTest.inc" // round 190sj: issues #329 / #255, u-he editors opened, closed and removed (--uhe190sjtest)
 #include "Issue325Check190sg.inc" // round 190sg: issue #325, a sample dropped on an audio clip replaces its channel's sample (FL)
+#include "Dead192bCheck.inc" // round 192b: three sessions that ended without closing (part of stab190rp)
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)

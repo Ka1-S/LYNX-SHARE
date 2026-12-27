@@ -17,6 +17,12 @@
 
 namespace lynx::plugindb
 {
+std::function<void()>& inWriteForTest()
+{
+    static std::function<void()> f;
+    return f;
+}
+
 namespace
 {
 namespace fs = std::filesystem;
@@ -48,6 +54,8 @@ bool writeFile (const fs::path& file, const std::string& text)
     std::error_code ec;
     fs::create_directories (file.parent_path(), ec);
     std::ofstream out (file, std::ios::binary | std::ios::trunc);
+    if (const auto& test = inWriteForTest())
+        test();
     out.write (text.data(), (std::streamsize) text.size());
     return (bool) out;
 }
