@@ -40,6 +40,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/NoteChance.h" // round 190pm: Fill
 #include "core/EscClose.h"
 #include "core/DetailChain.h"
+#include "core/MeterGrid.h" // round 193d (#504)
 #include "core/MeterScale.h"
 #include "core/FactoryContent.h"
 #include "core/SoundLibrary.h"
@@ -7925,6 +7926,8 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 workspace.toggleMaximised (Panel::playlist);
                 refreshPanelButtons();
             });
+            if (playlist.toolbarLeftOut()) // (round 193d: no room for the toolbar's own "More tools")
+                menu.addSubMenu (tr ("More tools"), playlist.moreToolsMenu());
             menu.addSeparator();
             // FL's Playlist menu › Edit and › Select (round 189e: FL's items and order; the clip items below moved there)
             menu.addSubMenu (tr ("Edit"), playlist.editMenu());
@@ -8829,19 +8832,26 @@ void MainComponent::showHistory()
 
 // --- recording options ---------------------------------------------------------------------------
 
+// The toolbar's snap in ticks, 0 for "none" and the zoom-dependent ones. Under the time signature at the playhead, in Pattern
+// mode the pattern's own: the grid the editors draw there (issue #504, round 193d)
+std::int64_t MainComponent::mainSnapTicks() const
+{
+    const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
+    if (option.kind != grid::Kind::ticks && option.kind != grid::Kind::bar)
+        return 0;
+    const auto& song = engine.getSong();
+    const auto position = (std::int64_t) juce::jmax (0.0, engine.getTransport().positionTicks.load());
+    const auto here = song.mode == PlayMode::pattern && ! song.patterns.empty()
+                          ? metergrid::sectionAt (song, song.activePattern(), position % juce::jmax<std::int64_t> (1, engine.patternPassTicks()))
+                          : metergrid::sectionAt (song, position);
+    return option.kind == grid::Kind::bar ? here.bar() : grid::fixedStep (option, here.beat());
+}
+
 void MainComponent::updateRecordQuantise()
 {
     // the global grid sets the record quantise; "none" and the zoom-dependent grids record as played
-    std::int64_t ticks = 0;
-
     // (the grid is kept even with "Note start time" off: "Note end time" uses it too)
-    {
-        const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-        if (option.kind == grid::Kind::ticks)
-            ticks = option.ticks;
-        else if (option.kind == grid::Kind::bar)
-            ticks = engine.getSong().barTicks();
-    }
+    const auto ticks = mainSnapTicks();
 
     if (engine.getRecordOptions().quantise != ticks || engine.getRecordOptions().quantiseStarts != recordQuantiseOn)
     {
@@ -10804,11 +10814,7 @@ void MainComponent::syncStepWriter()
 std::int64_t MainComponent::stepEditStep() const
 {
     // the toolbar (main) snap is FL's step-edit step (round 170e5)
-    const auto& mainSnap = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-    const auto mainTicks = mainSnap.kind == grid::Kind::ticks ? (std::int64_t) mainSnap.ticks
-                           : mainSnap.kind == grid::Kind::bar ? engine.getSong().barTicks()
-                                                              : 0;
-    return stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+    return stepedit::stepLength (mainSnapTicks(), pianoRoll.gridForSnapshot());
 }
 
 void MainComponent::seekToStepWriter()
@@ -12162,13 +12168,77 @@ std::vector<safety::BackupFile> backupFiles (const juce::File& folder)
     return files;
 }
 
-// "Song (autosaved on 2026-10-20 at 14h19)" in `folder`, "_2"... when that minute is taken (FL's naming, REA round 118)
-juce::File newBackupFile (const juce::File& folder, const juce::String& stem, safety::BackupKind kind)
+// A backup's name while its file is not there yet (rollup 0.1.36). Two guards: a lock for other LYNX windows, and a list for this
+// one, whose threads JUCE's lock does not tell apart on Linux and macOS (fcntl: the locks belong to the process, a second one
+// always succeeds and gives the first one up when it goes). Nothing here waits.
+class HeldBackupName
 {
+public:
+    HeldBackupName() = default;
+    ~HeldBackupName() { release(); }
+    HeldBackupName (const HeldBackupName&) = delete;
+    HeldBackupName& operator= (const HeldBackupName&) = delete;
+
+    enum class Take { taken, inUseHere, noLock };
+    Take take (const juce::File& file, const juce::String& lockName)
+    {
+        release();
+        {
+            const std::scoped_lock guard (names().mutex);
+            for (const auto& [path, lockOfIt] : names().held)
+                if (path == file.getFullPathName() || lockOfIt == lockName) // (the same lock: a second one would give up the first)
+                    return Take::inUseHere;
+            names().held.emplace_back (file.getFullPathName(), lockName);
+        }
+        name = lockName;
+        lock = std::make_unique<juce::InterProcessLock> (lockName);
+        return lock->enter (0) ? Take::taken : Take::noLock;
+    }
+    void release()
+    {
+        lock.reset(); // (the lock first: while the name is listed no other thread here opens the same one)
+        if (name.isEmpty())
+            return;
+        const std::scoped_lock guard (names().mutex);
+        std::erase_if (names().held, [this] (const auto& entry) { return entry.second == name; });
+        name.clear();
+    }
+    static bool inUse (const juce::File& file)
+    {
+        const std::scoped_lock guard (names().mutex);
+        return std::any_of (names().held.begin(), names().held.end(), [&file] (const auto& entry) { return entry.first == file.getFullPathName(); });
+    }
+
+private:
+    struct Names
+    {
+        std::mutex mutex;
+        std::vector<std::pair<juce::String, juce::String>> held; // (the file, its lock's name)
+    };
+    static Names& names()
+    {
+        static auto* const all = new Names(); // (never freed: a backup's thread may outlive the window at the exit)
+        return *all;
+    }
+    std::unique_ptr<juce::InterProcessLock> lock;
+    juce::String name;
+};
+
+// "Song (autosaved on 2026-10-20 at 14h19)" in `folder`, "_2"... when that minute is taken (FL's naming, REA round 118)
+// `held` (round 192b): the name stays this backup's until `held` goes: another window, or another thread of this one, that backs
+// up the same project's name in the same minute takes the next one, though the file is not there yet. (64 locks at most for a
+// folder and kind; a system that gives none: the name is only looked for, as before.)
+juce::File newBackupFile (const juce::File& folder, const juce::String& stem, safety::BackupKind kind, HeldBackupName& held)
+{
+    folder.createDirectory(); // (that it failed is the write's to say: two windows may make the folder at once)
     const auto now = juce::Time::getCurrentTime();
     const auto name = safety::backupName (stem.toStdString(), kind, now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(), now.getMinutes());
-    const auto unique = safety::uniqueName (name, [&folder] (const std::string& n) {
-        return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
+    int refused = 0;
+    const auto unique = safety::uniqueName (name, [&] (const std::string& n) {
+        const auto file = folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension);
+        const auto took = held.take (file, "LYNX-backup-" + juce::String::toHexString (folder.getFullPathName().hashCode())
+                                               + "-" + juce::String ((file.getFileName().hashCode() & 63) + 64 * (int) kind));
+        return took == HeldBackupName::Take::inUseHere || (took == HeldBackupName::Take::noLock && ++refused < 64) || file.exists();
     });
     return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
@@ -12184,8 +12254,6 @@ void MainComponent::autosave()
     // (round 151: 180 ms every two minutes on a project with 71 plugins). One at a time.
     if (autosaveRunning->load())
         return;
-    const auto folder = autosaveFolder();
-    folder.createDirectory();
     const auto stem = projectStem (projectName);
     {
         const uitrace::Scope trace ("autosave: plugin states", false);
@@ -12194,13 +12262,24 @@ void MainComponent::autosave()
     }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
-    const auto file = newBackupFile (folder, stem, safety::BackupKind::autosaved);
     autosaveRunning->store (true);
-    juce::Thread::launch ([copy, layout = std::move (layout), file, running = autosaveRunning, safe = juce::Component::SafePointer<MainComponent> (this), stem] {
+    // (round 192b: the name, the file and the deletion of the oldest copies on that thread: on a busy disk one deletion held
+    // the window for 2 s. What it needs is fixed here: another project may be open before it is done)
+    juce::Thread::launch ([copy, layout = std::move (layout), folder = autosaveFolder(), stem, keep = autosaveKeep, running = autosaveRunning,
+                           beforeWrite = backupWriteForTest, safe = juce::Component::SafePointer<MainComponent> (this)] {
         juce::String error;
-        const auto ok = ProjectFile::save (*copy, file, error, layout);
+        bool ok = false;
+        {
+            HeldBackupName held; // (until the file is there)
+            const auto file = newBackupFile (folder, stem, safety::BackupKind::autosaved, held);
+            if (beforeWrite)
+                beforeWrite();
+            ok = ProjectFile::save (*copy, file, error, layout); // (makes the folder)
+            if (ok) // (only after a good copy; LYNX ended before this: one copy too many until the next one)
+                rotateBackupsIn (folder, stem, keep, file.getFileNameWithoutExtension());
+        }
         running->store (false);
-        juce::MessageManager::callAsync ([safe, ok, error, stem] {
+        juce::MessageManager::callAsync ([safe, ok, error, project = copy->projectId] {
             if (safe == nullptr)
                 return;
             if (! ok)
@@ -12216,9 +12295,8 @@ void MainComponent::autosave()
             }
             else
             {
-                safe->rotateBackups (stem);
                 safe->lastBackupMs = juce::Time::currentTimeMillis(); // (the Simple workflow's "Backed up ... ago")
-                safe->lastBackupProject = safe->engine.getSong().projectId;
+                safe->lastBackupProject = project;
                 // round 190xv (pro audit DET:82 / UX:37): the hint bar says it once, for 2.5 s ("Backup saved 14:19"), then
                 // the hover hints come back
                 ui::Hint saved;
@@ -12295,7 +12373,8 @@ int MainComponent::sweepSaveTemps (const juce::File& folder, const juce::String&
     int removed = 0;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, ".*_temp*" + juce::String (ProjectFile::extension)))
         if (safety::isStaleSaveTemp (f.getFileName().toStdString(), stem.toStdString())
-            && f.getLastModificationTime().toMilliseconds() < sessionStartMs && f.deleteFile())
+            && f.getLastModificationTime().toMilliseconds() < sessionStartMs - 60 * 60 * 1000 // (round 192b: an hour, a write in another window may have waited on the disk since before this start)
+            && f.deleteFile())
             ++removed;
     if (removed > 0)
         juce::Logger::writeToLog ("removed " + juce::String (removed) + " temporary file(s) of interrupted saves in " + folder.getFullPathName());
@@ -12307,15 +12386,17 @@ void MainComponent::rotateBackups (const juce::String& stem)
     rotateBackupsIn (autosaveFolder(), stem, autosaveKeep);
 }
 
-void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep)
+void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten)
 {
     sweepSaveTemps (folder, {}); // (round 190xd: interrupted autosaves' temporary files, any project's)
     // (round 190ap: a backup the user labelled in the Versions panel is one to find again: it is left alone and does
     // not count toward the number kept; without labels the rotation is exactly as before)
-    const auto files = safety::versions::withoutLabelled (backupFiles (folder), backupLabels (folder, stem));
-    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep))
+    const auto files = safety::versions::withoutLabelled (safety::datedAheadIsOld (backupFiles (folder), juce::Time::currentTimeMillis()), backupLabels (folder, stem));
+    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep, justWritten.toStdString()))
     {
         const auto f = folder.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension);
+        if (HeldBackupName::inUse (f)) // (being written, or the copy of a close the system asked for: one too many until the next time)
+            continue;
         f.setReadOnly (false); // (FL clears the read-only flag before deleting an old backup too)
         f.deleteFile();
     }
@@ -12430,7 +12511,7 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
 void MainComponent::revertToLastBackup()
 {
     const auto stem = projectStem (projectName);
-    const auto name = safety::newestBackup (backupFiles (autosaveFolder()), stem.toStdString());
+    const auto name = safety::newestBackup (safety::datedAheadIsOld (backupFiles (autosaveFolder()), juce::Time::currentTimeMillis()), stem.toStdString());
     if (name.empty())
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Revert to last backup"),
@@ -12895,7 +12976,10 @@ void MainComponent::closeAskedBySystem()
     commitSongNotes();
     const auto folder = autosaveFolder();
     folder.createDirectory();
-    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved);
+    // (a timed backup of the same minute may still be writing: this copy takes a name of its own and does not wait for it. The
+    // name is held until the process ends: that backup's rotation, which comes later, leaves this copy alone)
+    static auto* const held = new HeldBackupName();
+    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved, *held);
     const auto layout = currentWindowLayout();
     juce::String error;
     if (! ProjectFile::save (engine.getSong(), file, error, layout))
@@ -12943,6 +13027,18 @@ void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
                         true);
 }
 
+// The backup a close asked for by the system left for this start, once (none: no file); `folder` has the session markers
+juce::File MainComponent::takeBackupOfAskedClose (const juce::File& folder)
+{
+    const auto asked = folder.getChildFile (askedCloseFile);
+    if (! asked.existsAsFile())
+        return {};
+    const auto name = asked.loadFileAsString().trim();
+    asked.deleteFile();
+    const auto backup = autosaveFolder().getChildFile (name);
+    return name.isNotEmpty() && juce::File::createLegalFileName (name) == name && backup.existsAsFile() ? backup : juce::File();
+}
+
 void MainComponent::startSession()
 {
     // Like FL's backup on crash: a marker exists while LYNX runs; finding one at start means the last session
@@ -12953,16 +13049,11 @@ void MainComponent::startSession()
     const auto folder = lynx::platform::settingsFile ("session-running.txt").getParentDirectory();
     folder.createDirectory();
     // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
-    if (const auto asked = folder.getChildFile (askedCloseFile); asked.existsAsFile())
-    {
-        const auto name = asked.loadFileAsString().trim();
-        asked.deleteFile();
-        if (const auto backup = autosaveFolder().getChildFile (name); name.isNotEmpty() && juce::File::createLegalFileName (name) == name && backup.existsAsFile())
-            juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
-                if (safe != nullptr)
-                    safe->offerBackupOfAskedClose (backup);
-            });
-    }
+    if (const auto backup = takeBackupOfAskedClose (folder); backup != juce::File())
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+            if (safe != nullptr)
+                safe->offerBackupOfAskedClose (backup);
+        });
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
     {
@@ -14925,23 +15016,19 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     job->onSaved = std::move (onSaved);
     const auto folder = autosaveFolder();
     // round 190zu-C (M-saveLoad 00d385): whether the file is there to be copied is asked on the worker (a stat of the
-    // project's own drive here could wait behind that drive's writes while the song plays); the copy's name in the
-    // backup folder (LYNX's profile) is made here, and dropped on the worker when there is nothing to copy
+    // project's own drive here could wait behind that drive's writes while the song plays); round 192b: the copy's name in
+    // the backup folder as well (no stem: no copy wanted)
     if (keepReplacedCopy && ! file.isAChildOf (folder))
-    {
-        folder.createDirectory();
         job->stem = projectStem (file.getFileNameWithoutExtension());
-        job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten);
-    }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
     engine.markSaved();
     pendingSave = job;
     juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
-        if (job->backup != juce::File() && ! job->file.existsAsFile()) // (round 190zu-C: asked here; nothing to copy)
-            job->backup = juce::File();
-        if (job->backup != juce::File())
+        if (job->stem.isNotEmpty() && job->file.existsAsFile()) // (round 190zu-C: asked here; else nothing to copy)
         {
+            HeldBackupName held; // (until the copy is there)
+            job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten, held);
             // (a copy that fails keeps the older backups: no rotation, as before; finishSave says so, round 190xu)
             job->backupOk = safewrite::copyFile (job->file, job->backup, job->backupError);
         }
@@ -14949,7 +15036,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
         job->bytes = job->ok ? (std::int64_t) job->file.getSize() : -1; // (round 190zu-C: the size, read on the worker)
         if (job->backupOk) // (round 190zu-C: the rotation here, not on the message thread)
         {
-            rotateBackupsIn (folder, job->stem, keep);
+            rotateBackupsIn (folder, job->stem, keep, job->backup.getFileNameWithoutExtension());
             job->rotated = true;
         }
         copy.reset(); // (the song's copy is freed here, not on the message thread)

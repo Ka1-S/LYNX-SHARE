@@ -217,6 +217,16 @@ TEST (onboard190np_empty_state_hints)
     CHECK (playlistEmpty (other));
     other.arrangements[1].clips.push_back (c);
     CHECK (! playlistEmpty (other));
+    // issue #578: a clip on a video track is content too, in every layout; a video track without one isn't
+    auto video = onboard190np::empty();
+    video.videoTracks.emplace_back();
+    CHECK (playlistEmpty (video) && emptyHintFor (Style::pattern, video, false, true) == EmptyHint::playlist);
+    videotrack::addClip (video.videoTracks[0], "take.mp4", 0.0, 8.0, 1);
+    CHECK (! playlistEmpty (video));
+    CHECK (emptyHintFor (Style::pattern, video, false, true) == EmptyHint::none);
+    CHECK (emptyHintFor (Style::clipLaunch, video, false, true) == EmptyHint::none);
+    CHECK (! songModeEmptySignal (true, video, Style::pattern)); // (Play in Song mode has something to show)
+    CHECK (! arrangementHasClip (video) && arrangementHasClip (other)); // (but nothing there to fill the grid from)
     // a slot with a clip: the grid's hint goes
     auto grid = onboard190np::empty();
     grid.clipGrid.emplace();

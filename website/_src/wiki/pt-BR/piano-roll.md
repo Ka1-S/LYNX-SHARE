@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O Piano Roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Clique em uma tecla do teclado para ouvi-la. Quanto mais à direita na tecla, ma
 
 `Exibir › Estilo do teclado` no menu do Piano Roll escolhe entre `Teclas planas` e `Teclas de piano (linhas entre as teclas brancas)`, que desenha um teclado tradicional.
 
-Clique na régua para definir a posição. `Ctrl`+arrastar, arrastar com o botão direito ou clique duplo e arrastar na régua seleciona as notas de um intervalo de tempo. `Ctrl`+roda dá zoom e `Shift`+roda rola.
+Clique na régua para definir a posição. `Ctrl`+arrastar, arrastar com o botão direito ou clique duplo e arrastar na régua seleciona as notas de um intervalo de tempo. `Shift`+arrastar move o intervalo, e arrastar com o botão direito quando já existe um intervalo ali move a borda mais próxima dele. `Ctrl`+roda dá zoom e `Shift`+roda rola.
 
 ## Barra de ferramentas
 
@@ -62,7 +62,7 @@ Clique na régua para definir a posição. `Ctrl`+arrastar, arrastar com o botã
 | Grade | "Main" segue a grade da barra de ferramentas principal, ou escolha uma para esta janela. |
 | Acorde | Clicar cria o acorde escolhido, com a nota clicada como fundamental. `Shift+N` volta às notas simples. A mesma lista é `Carimbo de acorde` no menu do Piano Roll. |
 | Escala | Destaca as notas de uma escala. Um botão separado ajusta as notas novas e movidas, e o MIDI recebido, à escala escolhida. As notas movidas passam então a andar por passos da escala, de modo que um acorde fica na escala, e `Shift+Up` e `Shift+Down` movem um passo da escala. |
-| Slide (`S`) | As notas novas são notas slide. A nota que está soando desliza até elas (glide 808). |
+| Slide (`S`) | As notas novas são notas slide. As notas da mesma cor que estão soando deslizam até elas (glide 808). Um plugin hospedado tem um só pitch wheel, então ali todas as notas que estão soando dobram juntas. |
 | Notas fantasma (`Alt+V`) | Mostra as notas dos outros canais atrás das suas. |
 | Cor da nota | As notas novas recebem esta cor. São 16. |
 | Follow | A vista rola com o cursor de reprodução enquanto o pattern toca. |

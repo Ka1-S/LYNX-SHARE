@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 4cd7b9cef6
+review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![La finestra di esportazione con WAV selezionato: intervallo, coda e file a sinistra, formato a destra, opzioni del mix sotto](/assets/img/wiki/export.webp)
 
@@ -141,7 +142,7 @@ Il `.dawproject` contiene tracce, cartelle, clip, note, audio con i suoi marker 
 - `Dither` è disattivato per MP3, OGG, M4A e WAV a 32 bit, e le opzioni di tempo e marker sono disattivate per ogni formato tranne WAV.
 - Con `Selezione della Playlist` e nessuna selezione nella Playlist, viene renderizzato tutto il brano. La finestra ti avvisa.
 - Se l'insert Master è in mute, la finestra avvisa che il file sarà silenzioso.
-- `Scrivi anche un video con questo mix` compare solo quando il progetto ha una traccia video, e richiede FFmpeg.
+- `Video (MP4)` sotto `Salva anche` compare solo quando il progetto ha un video su una traccia attiva, e richiede FFmpeg. Scrive le tue tracce video come le mostra la finestra video, con il mix come audio: prima la traccia in alto, nero dove non c'è una clip. L'audio dei file video stessi resta fuori, come quando LYNX SHARE riproduce. Per usarlo, fai clic destro sulla clip e scegli `Estrai il suono in una clip audio`. Con `Brano (Playlist)` il video continua fino alla fine della sua ultima clip, in silenzio quando la musica è finita. Non viene scritto per un singolo pattern, per gli stem, con un file per sezione o in un'esportazione in tempo reale; la finestra lo dice accanto alla casella.
 - `Renderizza attraverso l'hardware in tempo reale` compare solo quando il progetto ha un insert hardware attivo. Quell'esportazione dura quanto il brano.
 - Sforamenti: i file a 16 e 24 bit e MP3, OGG e M4A tagliano al fondo scala (0 dBFS) ogni campione che lo supera, e può suonare aspro. Un WAV a 32 bit float conserva gli sforamenti, così si può abbassare in seguito senza danni. Vedi [Headroom e sforamenti](/wiki/mixer/#headroom-and-overs).
 - Test di nullità: due esportazioni dello stesso progetto sono identiche, campione per campione. Fruity Reeverb 2 aggiunge una costante di 10⁻²⁰ (circa −400 dB) dentro la sua vasca perché la coda non rallenti la CPU (numeri denormali), quindi in una parte silenziosa un test di nullità contro un altro rendering può mostrare un residuo così piccolo. È molto al di sotto di qualsiasi cosa un file possa contenere.

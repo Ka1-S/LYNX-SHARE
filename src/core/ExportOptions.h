@@ -172,6 +172,9 @@ struct Options
     // Round 190ol (LYNX's own, off by default): "One file per section" — the same, cut at the Sections lane's sections
     // (core/Sections.h) instead of the markers; each file is named after its section. Wins over `sections` when both are on.
     bool songSections = false;
+    // Issue #579 (round 193c): also the project's video with this mix as its sound (core/VideoExport.h). Before, a switch that
+    // was remembered until LYNX closed. Saved ("withVideo") only when it is on.
+    bool withVideo = false;
     // Issue #215 (round 190ng): the file name's template with wildcards (core/ExportNaming.h; "$project" = as before)
     std::string nameTemplate = "$project";
     // Issue #483 (round 191m; not saved, set by the Export window as it starts a render): with several formats, what in
@@ -189,6 +192,8 @@ const std::vector<int>& oggBitrates();  // kbps (JUCE's Vorbis encoder's setting
 const std::vector<int>& aacBitrates();  // kbps (Media Foundation's AAC encoder: 96, 128, 160, 192)
 // Round 190yw (G-audioExport:3.0): 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz (22.05 / 32 / 176.4 added)
 const std::vector<double>& sampleRates();
+// Round 192f: whether a file of `format` can have this rate: above 192 kHz WAV, FLAC and AIFF, never MP3, Ogg or M4A
+bool carriesRate (Format format, double rate) noexcept;
 // Round 190yw: the average bitrate (kbps) LAME's VBR quality `q` (0..9) gives a typical mix (LAME's own -V table:
 // 245, 225, 190, 175, 165, 130, 115, 100, 85, 65) — the window's size estimate; −1 / out of range: 0
 int mp3VbrKbps (int q) noexcept;

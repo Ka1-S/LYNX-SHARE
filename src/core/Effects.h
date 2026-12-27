@@ -230,6 +230,12 @@ public:
     virtual ~Effect() = default;
 
     virtual void prepare (double sampleRate) noexcept = 0;
+    // Round 192f (discussion #577): prepare() from the audio thread (a snapshot made before the device opened at another
+    // rate). An effect whose prepare() may allocate at some rates overrides this: it keeps the memory it has.
+    virtual void prepareInPlace (double sampleRate) noexcept { prepare (sampleRate); }
+    // Whether the memory it has is enough for this rate (any thread). RackState::build and the Patcher make an effect that
+    // says no again instead of keeping the running one.
+    virtual bool holdsRate (double /*sampleRate*/) const noexcept { return true; }
     virtual void reset() noexcept = 0;
     // FL's Settings › Audio › "Reset plugins on transport" (REA_rodada167j §3, round 167k): playback started or jumped.
     // A built-in effect clears its state; a hosted plugin is reset only with its wrapper's "Reset plugin when FL Studio

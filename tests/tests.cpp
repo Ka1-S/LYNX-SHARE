@@ -22,6 +22,7 @@
 #include <tuple>
 #include <vector>
 
+#include "core/TweakStore.h"
 #include "core/FlTrackMenus.h" // round 190dx
 #include "core/OneClickRec.h"
 #include "core/StretchDefer.h" // round 190un
@@ -17817,6 +17818,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlTrans165Tests.inc"
 #include "VideoPlayer165Tests.inc"
 #include "Video174dTests.inc"
+#include "VideoExport193cTests.inc"
 #include "Dash165Tests.inc"
 #include "LinuxMouse165Tests.inc"
 #include "Fl165Tests.inc"
@@ -18672,3 +18674,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
 #include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
 #include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
+#include "Delay192fTests.inc" // round 192f: the Delay above 192 kHz (discussion #577)
+#include "Tweaks193dTests.inc" // round 193d (PR #549): the last tweaked parameters follow a moved channel, slot or track
+#include "Sawer192fTests.inc" // round 192f (#577): Sawer leaves nothing behind after its notes at 176.4 and 384 kHz
+#include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes

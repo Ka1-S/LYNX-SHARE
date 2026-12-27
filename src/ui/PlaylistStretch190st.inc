@@ -457,7 +457,7 @@ void PlaylistComponent::gripMouseDrag (const juce::MouseEvent& e)
     const auto& c = gripOriginals[(std::size_t) gripClip];
     auto target = stretchgrip::dragTarget (gripDownTick, gripDownTick, xToTick (e.x), e.mods.isShiftDown());
     if (! e.mods.isShiftDown() && ! e.mods.isAltDown())
-        target = (double) snap (target + gridTicks() / 2.0, true);
+        target = (double) snap (halfOn (target, true), true);
     if (gripAnchor >= 0.0) // round 192e
     {
         const auto ratio = stretchgrip::ratioAround (gripAnchor, gripDownTick, target, gripStretch0);

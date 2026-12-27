@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Bir sesi duymak için klavyedeki bir tuşa tıklayın. Tuşun daha sağına tık
 
 Piano roll menüsündeki `Görünüm › Klavye stili`, `Düz tuşlar` ile geleneksel bir klavye çizen `Piyano tuşları (beyaz tuşlar arasında çizgiler)` arasında seçim yapar.
 
-Konumu belirlemek için cetvele tıklayın. Cetvelde `Ctrl`+sürükleme, sağ tuşla sürükleme veya çift tıklayıp sürükleme bir zaman aralığındaki notaları seçer. `Ctrl`+tekerlek zoom yapar, `Shift`+tekerlek kaydırır.
+Konumu belirlemek için cetvele tıklayın. Cetvelde `Ctrl`+sürükleme, sağ tuşla sürükleme veya çift tıklayıp sürükleme bir zaman aralığındaki notaları seçer. `Shift`+sürükleme aralığı taşır; orada zaten bir aralık varken sağ tuşla sürükleme, onun yakın olan kenarını taşır. `Ctrl`+tekerlek zoom yapar, `Shift`+tekerlek kaydırır.
 
 ## Araç çubuğu
 
@@ -62,7 +62,7 @@ Konumu belirlemek için cetvele tıklayın. Cetvelde `Ctrl`+sürükleme, sağ tu
 | Snap | "Main", ana araç çubuğundaki snap'i izler; ya da bu pencere için birini seçin. |
 | Chord | Tıklama, tıklanan nota kök olacak şekilde seçilen akoru oluşturur. `Shift+N` tek notalara geri döner. Aynı liste, Piano roll menüsündeki `Akor damgası`'tir. |
 | Scale | Bir gamın notalarını vurgular. Ayrı bir düğme, yeni ve taşınan notaları ve gelen MIDI'yi seçilen gama oturtur. Taşınan notalar o zaman gam adımlarıyla hareket eder, böylece bir akor gamda kalır; `Shift+Up` ve `Shift+Down` bir gam adımı hareket eder. |
-| Slide (`S`) | Yeni notalar slide notası olur. Çalmakta olan nota onlara kayar (808 glide). |
+| Slide (`S`) | Yeni notalar slide notası olur. Çalmakta olan aynı renkteki notalar onlara kayar (808 glide). Barındırılan bir eklentinin tek bir pitch tekerleği vardır, bu yüzden orada çalan her nota birlikte bükülür. |
 | Ghost notes (`Alt+V`) | Diğer kanalların notalarını sizinkilerin arkasında gösterir. |
 | Note color | Yeni notalar bu rengi alır. 16 tane vardır. |
 | Follow | Pattern çalarken görünüm çalma imleciyle birlikte kayar. |

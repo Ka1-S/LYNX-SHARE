@@ -57,6 +57,11 @@ const std::vector<double>& sampleRates()
     return list;
 }
 
+bool carriesRate (Format format, double rate) noexcept
+{
+    return rate <= 192000.0 || format == Format::wav || format == Format::flac || format == Format::aiff;
+}
+
 int mp3VbrKbps (int q) noexcept
 {
     // LAME 3.100's -V table (its usage text / hydrogenaudio's "LAME settings": the average bitrate of typical music)
@@ -624,6 +629,7 @@ std::string toText (const Options& o)
       << "masterLufs=" << o.masterLufs << "\n"
       << "sections=" << (o.sections ? 1 : 0) << "\n"
       << "songSections=" << (o.songSections ? 1 : 0) << "\n"
+      << (o.withVideo ? "withVideo=1\n" : "") // (issue #579, round 193c)
       << "nameTemplate=" << o.nameTemplate << "\n" // (issue #215, round 190ng)
       << "nameTemplateV=2\n"; // (issue #483, round 190xm: "$bitdepth" is the number alone; older templates are migrated)
     return s.str();
@@ -675,6 +681,7 @@ Options fromText (const std::string& text)
     o.masterLufs = toDouble (kv, "masterLufs", d.masterLufs);
     o.sections = toInt (kv, "sections", d.sections ? 1 : 0) != 0;
     o.songSections = toInt (kv, "songSections", d.songSections ? 1 : 0) != 0; // (round 190ol)
+    o.withVideo = toInt (kv, "withVideo", d.withVideo ? 1 : 0) != 0; // (issue #579, round 193c)
     if (const auto it = kv.find ("nameTemplate"); it != kv.end() && ! it->second.empty())
         o.nameTemplate = it->second;
     if (kv.find ("nameTemplateV") == kv.end()) // (issue #483: saved before 0.1.35, "$bitdepth" meant "24bit")

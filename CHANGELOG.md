@@ -3,6 +3,135 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.36 beta
+
+**Plugins and exports**
+- A plugin process that hangs is ended safely, and only if it is LYNX SHARE's own.
+- Plugins that share a process no longer time out because of a slow one.
+- Adding a plugin that has to wait for another can be cancelled with the button or Esc.
+- If a plugin cannot save its settings, LYNX SHARE keeps the last ones and tells you.
+- When a plugin in a separate process did not get ready for an export, or was lost during it, the export could finish
+  without that plugin's sound and without a message. It now stops and names the plugin.
+- After an export at another sample rate, a plugin in a separate process could keep that rate and play out of tune. It
+  now goes back to the device's rate.
+- LYNX SHARE's own plugins tell the host when their latency changes.
+- Opening a project over another one no longer carries over echoes, reverb, LFO positions or plugin knobs, also with
+  "Revert to last backup".
+- A real-time export starts from silence: nothing of what played before gets into the file.
+- A real-time export says so when it cannot start, and works in an Ableton Link session.
+- Stopping, or switching a loop region on, past the song's end no longer plays a short piece of its start.
+
+**Piano roll and Playlist**
+- Piano roll: in Pattern mode a time selection now plays in a loop, as in FL Studio. It shows on the ruler, in the
+  control lanes, in the overview strip and in the toolbar's position slider, and it ends when the Piano roll closes.
+- Playlist: a time selection takes the song position to its start, also after Ctrl+B, as in FL Studio.
+- Fixed: moving the time selection while loop recording put the earlier passes of an audio take in the wrong place.
+- Fixed: a slide note missed its pitch when the channel's pitch was automated, the pitch wheel was held, or the main
+  pitch moved while notes of several colors sounded.
+- Playlist: "Stretch from the song position" (right-click the STRETCH button): a pin marks the song position on the
+  clip, and that spot stays where it is while you stretch. Off by default; turning it on also turns on STRETCH and the
+  stretch grip. (#291)
+- Playlist: the middle line over audio clips fades when you are close enough to see the samples, so quiet parts stay
+  readable. Playlist > View > "Middle line over audio clips" has "As in FL Studio" and "Off" too. (#277)
+- Playlist: a clip's gain can be shown and dragged in its title bar. Off by default: Settings > LYNX extras > "The
+  clip's gain in its title bar (LYNX)". (#274)
+- Hold Shift+F1 to read the full hint of the control under the mouse; the key can be changed in Manage shortcuts. (#296)
+- "Master and return rows at the bottom of the Playlist" is also in the menu of a right-click on a track. (#294)
+- Resting the mouse on a pinned action shows its full name, the function's own name and its shortcut. (#553)
+- Ctrl+B puts the copy right after the last selected note or clip, in the Piano roll and the Playlist (Pattern and
+  Simple layouts), as in FL Studio. A time range sets the distance instead and moves on with each Ctrl+B. (#558)
+- Piano roll: Ctrl+A also selects the pattern's time, so Ctrl+A and Ctrl+B repeat on the bar line. (#558)
+- In the Pattern layout, a click after dropping a sample on the Playlist places that sample again, as in FL Studio.
+  (#554)
+- F4's name box says in its title that it names a new pattern. (#557)
+
+**Fixed from your reports**
+- 15 shortcuts with Shift did nothing while the typing keyboard was on, among them Shift+D, Shift+C and Shift+I in the
+  Piano roll. (#551)
+- "Discard lengths" gives the notes the length of the Piano roll's magnet; with "No snap" they lose their length, as
+  before. (#551)
+- The menu of a pinned action opens at the pointer again. (#552)
+- A slide note moves only the notes of its own color in LYNX SHARE's own instruments. A plugin has one pitch wheel per
+  channel, so its other notes still bend along. (#547)
+- LYNX SHARE no longer calls an ARA plugin while its window opens or resizes, which could freeze both when the plugin
+  runs through a bridge such as yabridge. Reproduced with a test plugin; not tried with Melodyne. (#556)
+- OK without typing in a Playlist track's rename window no longer stores the suggested name, also not on the linked
+  mixer insert. (#557)
+- In a menu, pressing a letter again goes on to the next entry with that letter, also when the first one opens a
+  submenu. (#182)
+- The gain handle stays in the middle of the clip's visible part, also while scrolling sideways. (#274)
+- Hiding the Master and return rows switches the setting off as well, so menu and Settings agree. (#294)
+- Playlist toolbar: in a narrow window, tools without room go to the "More tools" menu instead of being cut off.
+- Piano roll: a time selection's shade goes on through the control lanes, behind their values, as in FL Studio.
+
+**Align to a lead vocal**
+- **Align to a lead vocal** (#550): right-click your doubles or harmonies, choose "Align to a lead vocal..." and press
+  Apply. LYNX moves the words so they start and end with the lead's. Pitch and loudness stay as they are, you see and
+  hear before and after, and one undo takes it all back.
+- If a word lands in the wrong place, right-click it, add a sync point and drag it where it belongs; the rest follows.
+
+**Helix and Braid**
+- Helix has a new page that is easier to start with: Sound, Effects and Modulation. A sound shows what it uses, and
+  "More..." or "Show all controls" opens the rest. Your sounds do not change.
+- When Helix is docked, its presets are on the page, with arrows to step through them.
+- Helix's macros have the name of what they move, and 18 factory presets now come with macros. At 0 these presets sound
+  as before.
+- Modulation in Helix: drag a source onto a knob, or click the ring around a knob to change its amounts. The Modulation
+  page lists everything that moves; the grid is still one click away.
+- In Helix a control that does nothing at the moment is dimmed, and its hint says why. A source that is off has a
+  "Switch on" button, and each effect that is off says in one line what it does.
+- Helix's filter and envelope pictures can be dragged.
+- Braid has a new page: engines A and B side by side and everything visible without scrolling. In a small window (1000 x
+  700) it shows at 75 % of its size, before at most 35 %. Your sounds do not change.
+- On and off, waveforms and modes are switches and lists in Braid now, no longer knobs. What is switched off is dimmed.
+- Fixed: Helix shows modulation amounts on pitch in semitones; an amount of 20 semitones was shown as "2".
+- Fixed: Braid's synced LFO rate read "1500%"; it now reads as a length, for example "1/8". Only the text was wrong.
+- Fixed: an instrument window that is docked and larger than the workspace was cut off at its right and bottom edge.
+
+**Windows and controls**
+- Playlist track headers and Mixer rows follow a volume or pan you drag somewhere else while the button is still down.
+  They used to wait for the release.
+- An automation clip's line follows the Channel rack's MIN and MAX knobs while you turn them.
+- The Mixer's stereo separation knob moves with its automation, as volume and pan do.
+- Pressing a track's volume bar in the Playlist shows the new level at once.
+- FPC: an empty kit says that it has no samples and how to load one.
+- The search in the Clip-launch browser also finds plugins.
+- LYNX SHARE's own instruments: no more hard edges in a button's light, no text that changes its size while you turn a
+  knob beside it (seen in GMS, Kepler Exo, PoiZone, Sawer and Toxic Biohazard).
+- Toxic Biohazard's emblem no longer lies over the Glide time knob.
+- Text on lit buttons of LYNX SHARE's own plugins is easier to read: at least 4.5:1 contrast on all of them.
+- Linux, interface size other than 100 %: menus and windows are placed by the screen they are on. (#530)
+- Linux, interface size other than 100 %: dragging a file out of LYNX SHARE finds the window under the mouse.
+
+**Speed and files**
+- Linux: the page of some instruments appears sooner, SimSynth most of all.
+- Linux, first start on a busy disk: the window appears in about a second instead of more than ten.
+- Linux, busy disk: a click no longer waits until the last step for a crash report is on the disk.
+- On a slow disk the window no longer waits when you open the File menu, search with "?", switch to the Simple layout or
+  change the text size.
+- A sample opened from the Browser into a new channel is read in the background: the channel is there at once and sounds
+  when the file is read.
+
+**Fixes**
+- "Transpose..." and naming a plugin in a mixer slot (middle click) work again on Linux: the box closed by itself before
+  anything could be typed. (#505)
+- Naming a plugin in a mixer slot (middle click) also works again on macOS. (#505)
+- On Windows, Return after naming a plugin no longer adds a Mixer track.
+- On Linux, menus and windows in Korean could be blank when the only font installed for it had no Korean characters.
+  LYNX SHARE now uses its own font then.
+- On Linux, names of files, tracks and presets in Korean, Japanese or Chinese now show in every interface language, also
+  when no installed font has their everyday characters.
+- Fixed (Linux): a rare crash that was possible when quitting, or when LYNX SHARE drew text in two places at once.
+- Opening a damaged project or preset is safer: settings far out of range in the saved state of 24 plug-in readers, a
+  .flp's echo delay and an LMMS project are now limited instead of overflowing. Intact projects read and sound exactly
+  as before.
+- A damaged audio file could freeze LYNX when opened as metronome sound, start-up sound, wavetable or in the audio
+  editor.
+- LYNX SHARE no longer gives up on a healthy plugin in a separate process just because LYNX SHARE itself was paused for
+  more than 10 seconds. The Plugin manager now shows which plugins run separately because of an earlier crash, and can
+  forget it.
+- JSFX: a script that hides all its sliders now lists them instead of showing an empty window. (#568)
+
 ## 0.1.35.1 beta: a Windows fix
 
 - Fixed (Windows): 0.1.35 drew the toolbar, the Browser, the Playlist and other panels 6 to 28 % too large, so a click

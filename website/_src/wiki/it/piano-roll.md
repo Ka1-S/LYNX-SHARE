@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Il Piano roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Clicca un tasto sulla tastiera per sentirlo. Più a destra sul tasto è più for
 
 `Vista › Stile della tastiera` nel menu del Piano roll sceglie tra `Tasti piatti` e `Tasti di pianoforte (linee tra i tasti bianchi)`, che disegna una tastiera tradizionale.
 
-Clicca il righello per impostare la posizione. `Ctrl`+trascina, trascina con il tasto destro o doppio clic e trascina sul righello selezionano le note in un intervallo di tempo. `Ctrl`+rotellina fa lo zoom e `Shift`+rotellina scorre.
+Clicca il righello per impostare la posizione. `Ctrl`+trascina, trascina con il tasto destro o doppio clic e trascina sul righello selezionano le note in un intervallo di tempo. `Shift`+trascina sposta l'intervallo, e trascinando con il tasto destro quando c'è già un intervallo si sposta il suo bordo più vicino. `Ctrl`+rotellina fa lo zoom e `Shift`+rotellina scorre.
 
 ## Barra degli strumenti
 
@@ -62,7 +62,7 @@ Clicca il righello per impostare la posizione. `Ctrl`+trascina, trascina con il 
 | Snap | "Main" segue lo snap della barra degli strumenti principale, oppure ne scegli uno per questa finestra. |
 | Accordo | Cliccando si crea l'accordo scelto, con la nota cliccata come fondamentale. `Shift+N` torna alle note singole. La stessa lista è `Timbro accordo` nel menu del Piano roll. |
 | Scala | Evidenzia le note di una scala. Un pulsante separato aggancia alla scala scelta le note nuove e spostate, e il MIDI in ingresso. Le note spostate si muovono allora per gradi della scala, così un accordo resta nella scala, e `Shift+Up` e `Shift+Down` spostano di un grado della scala. |
-| Slide (`S`) | Le nuove note sono note slide. La nota che sta suonando scivola verso di esse (glide 808). |
+| Slide (`S`) | Le nuove note sono note slide. Le note dello stesso colore che stanno suonando scivolano verso di esse (glide 808). Un plugin ospitato ha una sola rotella del pitch, quindi lì si piegano tutte le note che suonano. |
 | Note fantasma (`Alt+V`) | Mostra dietro alle tue le note degli altri canali. |
 | Colore nota | Le nuove note ricevono questo colore. Ce ne sono 16. |
 | Segui | La vista scorre con il cursore di riproduzione mentre il pattern suona. |

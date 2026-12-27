@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="4216713e";
+window.LYNX_LANG=lang;window.LYNX_V="cf335bef";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=4216713e">
+<link rel="stylesheet" href="/assets/site.css?v=cf335bef">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -98,7 +98,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <h2 id="video">Video</h2>
 <ol><li>Choose <code>File › Import › Video file...</code>. The video goes on a video track in the Playlist.</li><li>Right-click the video track's header and choose <code>Open the video window</code>. The picture plays in time with the song.</li><li>Right-click the video clip for <code>Extract the sound to an audio clip</code>, or drag its edges to trim it. <code>Alt</code> while dragging leaves the frame grid.</li></ol>
 <p>Right-click the video window for <code>Keep aspect ratio</code>, <code>Always on top</code>, <code>Full screen</code> and <code>Burn-in timecode</code>. The window comes back at its size and place when you open the project again.</p>
-<p>Import uses the system's decoders on Windows and macOS, and needs FFmpeg on Linux. To write the video back with your mix, tick <code>Also write a video with this mix</code> in the export window. That needs FFmpeg on every system. See <a href="/wiki/exporting/">Exporting</a> and <a href="/wiki/troubleshooting/">Troubleshooting</a>.</p>
+<p>Import uses the system's decoders on Windows and macOS, and needs FFmpeg on Linux. To write the video back with your mix, tick <code>Video (MP4)</code> under <code>Also save</code> in the export window. That needs FFmpeg on every system. See <a href="/wiki/exporting/">Exporting</a> and <a href="/wiki/troubleshooting/">Troubleshooting</a>.</p>
 <h2 id="related">Related</h2>
 <ul><li><a href="/wiki/layouts/">Layouts</a></li><li><a href="/wiki/file-formats/">File formats</a></li><li><a href="/wiki/coming-from-bandlab/">Coming from BandLab</a></li></ul></div></div><nav class="wpn"><a href="/wiki/remote-api/"><span data-i18n="wiki.prev">Previous</span><b data-i18n="wk.remote-api.t">Remote API</b></a><a href="/wiki/built-in/" style="text-align:right"><span data-i18n="wiki.next">Next</span><b data-i18n="wk.built-in.t">Built-in instruments and effects</b></a></nav></article></div>
 </main>
@@ -110,8 +110,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=4216713e" defer></script>
-<script src="/assets/wiki.js?v=4216713e" defer></script>
-<script src="/assets/motion.js?v=4216713e" defer></script>
+<script src="/assets/site.js?v=cf335bef" defer></script>
+<script src="/assets/wiki.js?v=cf335bef" defer></script>
+<script src="/assets/motion.js?v=cf335bef" defer></script>
 </body>
 </html>

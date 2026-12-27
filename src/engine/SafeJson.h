@@ -8,13 +8,16 @@
 
 #include <juce_core/juce_core.h>
 
+#include <cstring>
+
 #include "core/SafeLimits.h"
 
 namespace lynx::safejson
 {
 inline bool tooDeep (const juce::String& text)
 {
-    return saferead::jsonNestingDepth (text.toRawUTF8(), text.getNumBytesAsUTF8()) > saferead::maxNesting;
+    const auto* utf8 = text.toRawUTF8(); // (strlen: getNumBytesAsUTF8 decodes every character, as long as the scan took)
+    return saferead::jsonNestingDepth (utf8, std::strlen (utf8)) > saferead::maxNesting;
 }
 
 inline juce::Result parse (const juce::String& text, juce::var& result)

@@ -23,6 +23,7 @@
 #include "core/PatternBlocks.h"
 #include "core/SessionIds.h"
 
+#include "core/MeterGrid.h"
 #include "core/MixerOps.h"
 #include "core/PlaylistOps.h"
 #include "core/NoteEdit.h" // round 190jf: normalizeFolders
@@ -3442,6 +3443,8 @@ juce::String toJson (const Song& song, bool stampVersion)
                 markers.add (one);
             }
             o->setProperty ("markers", markers);
+            if (metergrid::changes (p.markers) && ! p.projectBars) // issue #504 (round 193d): automatic length in its own bars
+                o->setProperty ("ownBars", true);
             // round 190nu (core/KeyRegions.h): the Key/Scale markers' keys, [marker index, root, scale], beside the list
             // (a marker array longer than 5 is skipped whole by older releases; this way they keep the named marker)
             juce::Array<juce::var> keys;
@@ -4607,6 +4610,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                         m.keyFlScale = projectkey::validFlScale (scale) || scale == -1 ? scale : -2;
                     }
             std::stable_sort (pattern.markers.begin(), pattern.markers.end(), [] (const Marker& x, const Marker& y) { return x.tick < y.tick; });
+            pattern.projectBars = metergrid::changes (pattern.markers) && ! (bool) p.getProperty ("ownBars", false); // (round 193d)
 
             std::vector<int> heldAt; // (round 190oz: FL's held step notes, by their place in "notes")
             if (const auto* h = p["heldNotes"].getArray())

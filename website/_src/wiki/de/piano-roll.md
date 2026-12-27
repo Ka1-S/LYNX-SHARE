@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Piano Roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Klicke auf eine Taste der Klaviatur, um sie zu hören. Weiter rechts auf der Tas
 
 `Ansicht › Klaviatur-Stil` im Menü des Piano Roll wählt zwischen `Flache Tasten` und `Klaviertasten (Linien zwischen den weißen Tasten)`, was eine herkömmliche Klaviatur zeichnet.
 
-Klicke auf das Lineal, um die Position zu setzen. `Ctrl`+Ziehen, Ziehen mit rechts oder Doppelklick-Ziehen auf dem Lineal wählt die Noten in einem Zeitbereich. `Ctrl`+Mausrad zoomt und `Shift`+Mausrad scrollt.
+Klicke auf das Lineal, um die Position zu setzen. `Ctrl`+Ziehen, Ziehen mit rechts oder Doppelklick-Ziehen auf dem Lineal wählt die Noten in einem Zeitbereich. `Shift`+Ziehen verschiebt den Bereich, und Ziehen mit rechts verschiebt, wenn es dort schon einen Bereich gibt, dessen nähere Kante. `Ctrl`+Mausrad zoomt und `Shift`+Mausrad scrollt.
 
 ## Werkzeugleiste
 
@@ -62,7 +62,7 @@ Klicke auf das Lineal, um die Position zu setzen. `Ctrl`+Ziehen, Ziehen mit rech
 | Raster | „Main“ folgt dem Raster der Haupt-Werkzeugleiste, oder du wählst eines für dieses Fenster. |
 | Akkord | Ein Klick erzeugt den gewählten Akkord, mit der angeklickten Note als Grundton. `Shift+N` geht zurück zu einzelnen Noten. Dieselbe Liste ist `Akkord-Stempel` im Menü des Piano Roll. |
 | Skala | Hebt die Noten einer Skala hervor. Ein eigener Button rastet neue und verschobene Noten sowie eingehendes MIDI auf die gewählte Skala ein. Verschobene Noten bewegen sich dann in Skalenschritten, sodass ein Akkord in der Skala bleibt, und `Shift+Up` und `Shift+Down` bewegen um einen Skalenschritt. |
-| Slide (`S`) | Neue Noten sind Slide-Noten. Die gerade klingende Note gleitet zu ihnen (808-Glide). |
+| Slide (`S`) | Neue Noten sind Slide-Noten. Die gerade klingenden Noten derselben Farbe gleiten zu ihnen (808-Glide). Ein gehostetes Plugin hat nur ein Pitch-Rad, deshalb biegt sich dort jede klingende Note mit. |
 | Ghost-Notes (`Alt+V`) | Zeigt die Noten der anderen Kanäle hinter deinen. |
 | Notenfarbe | Neue Noten bekommen diese Farbe. Es gibt 16. |
 | Folgen | Die Ansicht scrollt mit dem Abspielcursor, während das Pattern spielt. |

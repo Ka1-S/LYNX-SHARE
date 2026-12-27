@@ -1,4 +1,5 @@
 #include "core/Song.h"
+#include "core/MeterGrid.h"
 #include "core/UnitSplit.h"
 #include "core/TempoMap.h"
 #include "core/ModelParams.h"
@@ -72,6 +73,9 @@ std::int64_t Pattern::effectiveLength (Meter meter) const noexcept
         end = std::max (end, n.start + std::max<std::int64_t> (n.length, 1));
     for (auto& n : autoNotes) // (round 190ow: FL's pattern length counts the automation clip channels' notes too)
         end = std::max (end, n.start + std::max<std::int64_t> (n.length, 1));
+
+    if (! projectBars && metergrid::changes (markers)) // (issue #504, round 193d: whole bars of its own signatures, as FL)
+        return metergrid::automaticLength (markers, meter, end);
 
     return std::max<std::int64_t> (bar, (end + bar - 1) / bar * bar);
 }
@@ -1209,43 +1213,7 @@ void Song::addMarker (Marker marker)
 
 std::vector<Bar> Song::barsBetween (std::int64_t from, std::int64_t to) const
 {
-    std::vector<Bar> bars;
-    auto barLength = [] (int numerator, int denominator) {
-        return std::max<std::int64_t> (1, (std::int64_t) ppq * 4 * std::max (1, numerator) / std::max (1, denominator));
-    };
-
-    Bar bar { 0, barLength (beatsPerBar, beatUnit), 1 };
-    const auto& list = markers();
-    std::size_t next = 0;
-
-    while (bar.tick < to)
-    {
-        // time signature changes falling at the start of this bar apply to it
-        while (next < list.size() && (! list[next].isSignature() || list[next].tick <= bar.tick))
-        {
-            if (list[next].isSignature())
-                bar.length = barLength (list[next].numerator, list[next].denominator);
-            ++next;
-        }
-
-        // the next change cuts this bar short and starts a new one there
-        const auto end = next < list.size() ? std::min (bar.tick + bar.length, list[next].tick) : bar.tick + bar.length;
-
-        if (end > from)
-            bars.push_back ({ bar.tick, end - bar.tick, bar.number });
-
-        bar = { end, bar.length, bar.number + 1 };
-
-        // no changes ahead: the rest is arithmetic (avoids walking bar by bar up to `from`)
-        if (bar.tick < from && next >= list.size())
-        {
-            const auto skip = (from - bar.tick) / bar.length;
-            bar.tick += skip * bar.length;
-            bar.number += (int) skip;
-        }
-    }
-
-    return bars;
+    return metergrid::barsBetween (markers(), Meter (beatsPerBar, beatUnit), from, to);
 }
 
 Bar Song::barAt (std::int64_t tick) const

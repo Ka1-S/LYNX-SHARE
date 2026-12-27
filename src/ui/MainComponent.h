@@ -169,6 +169,13 @@ public:
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
     void closeAskedBySystem(); // round 192a: a signal asks LYNX to close: unsaved work goes into a backup first
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
+    // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
+    void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }
+    bool backupRunningForTest() const { return autosaveRunning->load(); }
+    // (rollup 0.1.36) runs on the timed backup's thread once its name is taken, before the write; the session marker's place
+    void setBackupWriteForTest (std::function<void()> beforeWrite) { backupWriteForTest = std::move (beforeWrite); }
+    void setSessionMarkerForTest (const juce::File& marker) { sessionMarker = marker; }
+    static juce::File takeBackupOfAskedClose (const juce::File& folder);
     // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
     // `done` runs on the message thread once the file is written
     void saveNowForTest (const juce::File& file, std::function<void()> done) { writeProjectFile (file, std::move (done), false); }
@@ -1058,11 +1065,12 @@ private:
     void rotateBackups (const juce::String& stem);
     // round 190zu-C: the same for any thread (a save's worker rotates after its copy: the deletions waited on the disk's
     // journal behind the project's write when they ran on the message thread)
-    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep);
+    // `justWritten` (round 192b): the copy it follows, the newest whatever its time says
+    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten = {});
 public:
     // Round 190xd (audit W6 J-saveSafety): deletes the hidden ".<stem>_temp<hex>.lynx" files a save cut short left in
-    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are older than this session's start (a save running
-    // now, here or in another LYNX window, is newer). On open (beside the project) and in the backup rotation (the backup
+    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are over an hour older than this session's start (not
+    // a save that runs now, here or in another LYNX window). On open (beside the project) and in the backup rotation (the backup
     // folder). Returns how many went.
     static int sweepSaveTemps (const juce::File& folder, const juce::String& stem);
 private:
@@ -1107,6 +1115,7 @@ private:
     void checkInterruptedTakes(); // round 163: takes left by a crash while recording
     void quickRecordAudio();      // round 163: one key from "record" to a clip
     juce::File sessionMarker;
+    std::function<void()> backupWriteForTest;
     int autosaveTicks = 0;
     std::shared_ptr<std::atomic<bool>> autosaveRunning = std::make_shared<std::atomic<bool>> (false); // the backup file is being written
     int autosaveMinutes = 2, autosaveKeep = 10; // Settings › General › Backup
@@ -1253,6 +1262,7 @@ private:
     bool stepEditKey (bool forward);
     void stepEditSkip (std::int64_t step);
     void syncStepWriter();
+    std::int64_t mainSnapTicks() const;
     std::int64_t stepEditStep() const;
     void seekToStepWriter();
     void refreshRecordOptionButtons();

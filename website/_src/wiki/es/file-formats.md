@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE guarda los proyectos como archivos `.lynx`. También abre proyectos de otros programas, carga los archivos de audio habituales y exporta audio, MIDI y proyectos para otros programas. La tabla lista todos los formatos de la 0.1.33 alpha.
 
@@ -47,7 +47,7 @@ Un proyecto abierto desde el formato de otro programa es una importación. Enton
 | `.agr` | `Importar un archivo de groove...` del Groove Pool | No | Archivo de groove de Ableton Live: los tiempos y acentos de las notas de la plantilla, Base, Quantize, Timing, Random y Velocity. El Groove Pool propio de un set de Live entra con el `.als` |
 | `.scr` | En `Diseño` del menú del teclado de escritura, desde la carpeta `Typing to piano` de FL Studio y la propia de LYNX SHARE | No | Distribución del teclado de escritura de FL Studio. Parcial: se leen las notas de las teclas y las teclas bloqueadas |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Cargar archivo de preset...` en el menú de presets de un plugin alojado | `Guardar preset...` y `Exportar archivo de preset...` | Presets de plugins de terceros. `.fxp` y `.fxb` son para plugins VST2 y `.vstpreset` para plugins VST3, y solo mientras el plugin se ejecuta dentro de LYNX SHARE |
-| Archivo de video | `Archivo › Importar › Archivo de video...` pone un video en la Playlist | `Escribir también un video con esta mezcla` en la ventana de exportación | La importación usa los decodificadores del sistema en Windows y macOS, y necesita FFmpeg en Linux. La exportación necesita FFmpeg |
+| Archivo de video | `Archivo › Importar › Archivo de video...` pone un video en la Playlist | `Video (MP4)` bajo `Guardar también` en la ventana de exportación | La importación usa los decodificadores del sistema en Windows y macOS, y necesita FFmpeg en Linux. La exportación necesita FFmpeg |
 
 ## Otras exportaciones
 

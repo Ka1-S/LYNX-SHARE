@@ -88,6 +88,7 @@ public:
     ~Graph();
 
     void prepare (double sampleRate) noexcept;
+    void prepareInPlace (double sampleRate) noexcept; // from the audio thread (round 192f, Effect::prepareInPlace)
     void reset() noexcept;
     void setSongPosition (double ticks) noexcept;
     // Round 190yg: what the rack tells a channel's instrument before each block (Instrument::setSongPlaying /

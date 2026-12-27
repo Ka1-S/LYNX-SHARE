@@ -243,5 +243,7 @@
             const auto r = AudioEngine::sampleZeroSelfTest ([&log] (const juce::String& line) { log << "     " << line << "\n"; });
             check ("sample 0: " + r, r.startsWith ("OK"));
         }
+        if (const auto backups = backup192bCheck (log); backups != "OK" && result == "OK") // round 192b: src/Backup192b.inc
+            result = backups;
         return result;
     }

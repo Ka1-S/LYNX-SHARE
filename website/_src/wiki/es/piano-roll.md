@@ -1,5 +1,5 @@
 ---
-source: c6feb076bf
+source: a2d7cec7b3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El Piano Roll](/assets/img/pianoroll.webp)
@@ -53,7 +53,7 @@ Haz clic en una tecla del teclado para oírla. Cuanto más a la derecha de la te
 
 `Ver › Estilo del teclado` en el menú del Piano Roll elige entre `Teclas planas` y `Teclas de piano (líneas entre las teclas blancas)`, que dibuja un teclado tradicional.
 
-Haz clic en la regla para fijar la posición. `Ctrl`+arrastrar, arrastrar con el botón derecho o doble clic y arrastrar en la regla selecciona las notas de un rango de tiempo. `Ctrl`+rueda hace zoom y `Shift`+rueda desplaza.
+Haz clic en la regla para fijar la posición. `Ctrl`+arrastrar, arrastrar con el botón derecho o doble clic y arrastrar en la regla selecciona las notas de un rango de tiempo. `Shift`+arrastrar mueve el rango, y arrastrar con el botón derecho cuando ya hay un rango mueve su borde más cercano. `Ctrl`+rueda hace zoom y `Shift`+rueda desplaza.
 
 ## Barra de herramientas
 
@@ -62,7 +62,7 @@ Haz clic en la regla para fijar la posición. `Ctrl`+arrastrar, arrastrar con el
 | Ajuste | "Main" sigue el ajuste de la barra de herramientas principal, o elige uno para esta ventana. |
 | Acorde | Al hacer clic se crea el acorde elegido, con la nota pulsada como fundamental. `Shift+N` vuelve a las notas sueltas. La misma lista es `Sello de acorde` en el menú del Piano Roll. |
 | Escala | Resalta las notas de una escala. Un botón aparte ajusta a la escala elegida las notas nuevas y movidas, y el MIDI entrante. Las notas movidas se mueven entonces por pasos de escala, de modo que un acorde se queda en la escala, y `Shift+Up` y `Shift+Down` mueven un paso de escala. |
-| Slide (`S`) | Las notas nuevas son notas slide. La nota que está sonando se desliza hacia ellas (glide 808). |
+| Slide (`S`) | Las notas nuevas son notas slide. Las notas del mismo color que están sonando se deslizan hacia ellas (glide 808). Un plugin alojado tiene una sola rueda de pitch, así que allí se doblan todas las notas que suenan. |
 | Notas fantasma (`Alt+V`) | Muestra las notas de los otros canales detrás de las tuyas. |
 | Color de nota | Las notas nuevas reciben este color. Hay 16. |
 | Seguir | La vista se desplaza con el cursor de reproducción mientras suena el patrón. |

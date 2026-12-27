@@ -1428,31 +1428,6 @@ const VideoClip* exportClip (const Song& song)
     return nullptr;
 }
 
-juce::String runFfmpeg (const juce::StringArray& args, int& exitCode)
-{
-    juce::ChildProcess p;
-    if (! p.start (args, juce::ChildProcess::wantStdErr | juce::ChildProcess::wantStdOut))
-    {
-        exitCode = -1;
-        // (round 190zc-W, 763da0: translated, with the next step)
-        return tr ("ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again.");
-    }
-    // (read as it runs: a full pipe would stall ffmpeg)
-    juce::MemoryOutputStream log;
-    char buffer[4096];
-    while (p.isRunning())
-    {
-        const auto n = p.readProcessOutput (buffer, sizeof (buffer));
-        if (n > 0)
-            log.write (buffer, (size_t) n);
-        else
-            juce::Thread::sleep (20);
-    }
-    for (int n; (n = p.readProcessOutput (buffer, sizeof (buffer))) > 0;)
-        log.write (buffer, (size_t) n);
-    exitCode = (int) p.getExitCode();
-    return log.toString();
-}
 } // namespace
 
 bool hasVideo (const Song& song) { return exportClip (song) != nullptr; }
@@ -1466,77 +1441,25 @@ juce::File videoFileFor (const Song& song, const juce::File& audio)
         if (source == ".mov" || source == ".mkv" || source == ".m4v" || source == ".mp4")
             ext = source;
     }
+    // (issue #579, round 193c: never a video the project itself uses: "clip.wav" beside its "clip.mp4" replaced that one)
+    const auto taken = [&] (const juce::File& f) {
+        if (f == audio)
+            return true;
+        for (const auto& t : song.videoTracks)
+            for (const auto& c : t.clips)
+                if (f == juce::File (lynx::utf8text::toJuce (c.path)))
+                    return true;
+        return false;
+    };
     auto f = audio.withFileExtension (ext);
-    return f == audio ? audio.getSiblingFile (audio.getFileNameWithoutExtension() + " (video)" + ext) : f;
+    for (int n = 1; taken (f); ++n)
+        f = audio.getSiblingFile (audio.getFileNameWithoutExtension() + (n == 1 ? juce::String (" (video)") : " (video " + juce::String (n) + ")") + ext);
+    return f;
 }
 
-juce::String muxWithVideo (const Song& song, double origin, const juce::File& audio, const juce::File& out)
+void offerFfmpeg (std::function<void()> again)
 {
-    const auto* clip = exportClip (song);
-    if (clip == nullptr)
-        return tr ("The project has no video clip");
-    const auto ffmpeg = findFfmpeg();
-    if (! ffmpeg.existsAsFile())
-        return media::ffmpegInstallHelp (true);
-    double audioLength = 0.0;
-    {
-        juce::AudioFormatManager formats;
-        formats.registerBasicFormats();
-        if (std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (audio)); r != nullptr && r->sampleRate > 0)
-            audioLength = (double) r->lengthInSamples / r->sampleRate;
-    }
-    if (audioLength <= 0.0)
-        return tr ("Could not read {0}", { audio.getFullPathName() });
-    const auto video = juce::File (lynx::utf8text::toJuce (clip->path));
-    if (! video.existsAsFile())
-        return tr ("Could not read {0}", { video.getFullPathName() });
-    // where the clip's picture starts in the export, and from where in its file
-    const auto frame = 1.0 / std::max (1.0, song.video.rate.fps());
-    auto delay = clip->start - origin;
-    auto from = clip->offset;
-    if (delay < 0.0)
-    {
-        from -= delay;
-        delay = 0.0;
-    }
-    const auto seconds = [] (double v) { return juce::String (v, 6); };
-    out.deleteFile();
-    juce::StringArray base { ffmpeg.getFullPathName(), "-hide_banner", "-nostdin", "-y" };
-    int code = 0;
-    juce::String log;
-    if (delay < frame * 0.5 && from < frame * 0.5)
-    {
-        // the picture as it is (no re-encode, no quality loss)
-        auto a = base;
-        a.addArray ({ "-i", video.getFullPathName(), "-i", audio.getFullPathName(), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-                      "-b:a", "320k", "-t", seconds (audioLength), out.getFullPathName() });
-        log = runFfmpeg (a, code);
-        if (code == 0 && out.existsAsFile())
-            return {};
-    }
-    // re-encoded: black until the clip starts, the clip from `from`, as long as the audio (the video's own encoder
-    // choice: H.264 when this ffmpeg has one, else MPEG-4 Part 2)
-    const auto end = std::min (clip->length, audioLength - delay);
-    for (const auto* codec : { "libx264", "mpeg4" })
-    {
-        auto a = base;
-        a.addArray ({ "-ss", seconds (from), "-t", seconds (std::max (frame, end)), "-i", video.getFullPathName(), "-i", audio.getFullPathName(),
-                      "-filter_complex",
-                      "[0:v:0]tpad=start_duration=" + seconds (delay) + ":start_mode=add:color=black:stop_mode=add:stop_duration="
-                          + seconds (std::max (0.0, audioLength - delay - end)) + ",fps=" + juce::String (song.video.rate.num) + "/"
-                          + juce::String (song.video.rate.den) + ",format=yuv420p[v]",
-                      "-map", "[v]", "-map", "1:a:0", "-c:v", codec });
-        if (juce::String (codec) == "libx264")
-            a.addArray ({ "-crf", "16", "-preset", "medium" });
-        else
-            a.addArray ({ "-q:v", "2" });
-        a.addArray ({ "-c:a", "aac", "-b:a", "320k", "-t", seconds (audioLength), out.getFullPathName() });
-        log = runFfmpeg (a, code);
-        if (code == 0 && out.existsAsFile())
-            return {};
-    }
-    out.deleteFile();
-    return tr ("FFmpeg could not write the video (check the folder and the free disk space):") + "\n" + log.trim().getLastCharacters (600);
+    problemBox (tr ("Needs FFmpeg"), media::ffmpegInstallHelp (true), std::move (again));
 }
 } // namespace videotracks
 } // namespace lynx

@@ -69,6 +69,7 @@ endif()
 
 add_library(lynx_core STATIC
     src/flp/Flp.cpp
+    src/core/MeterGrid.cpp
     src/core/Song.cpp
     src/core/Scheduler.cpp
     src/core/MarkerPlan.cpp
@@ -258,6 +259,7 @@ add_library(lynx_core STATIC
     src/core/VideoPlayer.cpp
     src/core/VideoTime.cpp
     src/core/VideoTrack.cpp
+    src/core/VideoExport.cpp
     src/core/Adr.cpp
     src/core/DialogueAlign.cpp
     src/core/FruityDance.cpp
@@ -744,6 +746,7 @@ if(LYNX_BUILD_APP)
         src/engine/SamplerPitch190udTest.cpp
         src/engine/TempoStretch190unTest.cpp
         src/engine/Export397Test.cpp
+        src/engine/RealtimeRates192fTest.cpp
         src/engine/Morphine399Test.cpp
         src/engine/UnicodePath190viTest.cpp
         src/engine/DeviceGuard.cpp
@@ -775,6 +778,7 @@ if(LYNX_BUILD_APP)
         src/engine/AuditW6L.cpp
         src/engine/Modulators190oxTest.cpp
         src/engine/Exporter.cpp
+        src/engine/VideoWriter.cpp
         # M4A export through the system's AAC encoder (owner decision D5): each file compiles on its own platform only
         # (Windows: Media Foundation, linked below; macOS: AudioToolbox; elsewhere: not available)
         src/engine/AacEncoder.cpp

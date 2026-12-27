@@ -443,38 +443,30 @@ bool paintWouldStack (const std::vector<Clip>& playlist, const Clip& c)
     return false;
 }
 
+std::optional<std::int64_t> nearestOf (double tick, const std::vector<std::int64_t>& candidates, double maxDistance)
+{
+    std::optional<std::int64_t> best;
+    auto distance = maxDistance;
+    for (const auto c : candidates)
+        if (const auto d = std::abs ((double) c - tick); best.has_value() ? d < distance : d <= distance)
+            best = c, distance = d;
+    return best;
+}
+
 std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidates, double maxDistance, std::int64_t fallbackStep)
 {
-    auto best = -1.0;
-    std::int64_t bestTick = 0;
-
-    for (auto c : candidates)
-    {
-        const auto d = std::abs ((double) c - tick);
-
-        if (d <= maxDistance && (best < 0.0 || d < best))
-        {
-            best = d;
-            bestTick = c;
-        }
-    }
-
-    return best >= 0.0 ? bestTick : snapDown (tick, fallbackStep);
+    return nearestOf (tick, candidates, maxDistance).value_or (snapDown (tick, fallbackStep));
 }
 
 std::int64_t rangeEdge (double tick, std::int64_t step, const std::vector<std::int64_t>& edges, double maxDistance)
 {
     tick = std::max (0.0, tick);
-    const std::int64_t* best = nullptr;
-    for (const auto& c : edges)
-        if (const auto d = std::abs ((double) c - tick); c >= 0 && d <= maxDistance && (best == nullptr || d < std::abs ((double) *best - tick)))
-            best = &c;
-    return best != nullptr ? *best : snapRound (tick, step);
+    return nearestOf (tick, edges, maxDistance).value_or (snapRound (tick, step));
 }
 
-std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels)
+std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels, std::int64_t beat)
 {
-    for (const std::int64_t step : { (std::int64_t) ticksPerStep / 4, (std::int64_t) ticksPerStep / 2, (std::int64_t) ticksPerStep, (std::int64_t) ppq })
+    for (const std::int64_t step : { (std::int64_t) ticksPerStep / 4, (std::int64_t) ticksPerStep / 2, (std::int64_t) ticksPerStep, beat })
         if (step * pixelsPerTick >= minPixels && step < bar)
             return step;
 
@@ -1635,6 +1627,7 @@ void addPatternSignatureChange (Pattern& pattern, std::int64_t from, std::int64_
     denominator = std::clamp (denominator, 1, 32);
     from = std::max<std::int64_t> (0, from / ppq * ppq); // (floored to a beat, like the Playlist's)
     const auto before = patternSignatureAt (pattern, from, meter);
+    pattern.projectBars = false; // (issue #504, round 193d: from here on its length is in its own bars)
     auto add = [&pattern] (std::int64_t tick, int n, int d) {
         pattern.markers.erase (std::remove_if (pattern.markers.begin(), pattern.markers.end(),
                                                [tick] (const Marker& m) { return m.isSignature() && m.tick == tick; }),

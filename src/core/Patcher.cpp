@@ -415,7 +415,7 @@ Graph::Graph (const PatcherDoc& doc, double sampleRate, const Factories& factori
                 node->effect = makeEffect (src.effect, sampleRate, factories, reuse->effect.get());
                 node->effect->prepare (sampleRate);
             }
-            else if (reuse != nullptr)
+            else if (reuse != nullptr && (reuse->effect == nullptr || reuse->effect->holdsRate (sampleRate)))
                 node->effect = reuse->effect;
             else if (factories.effect)
                 node->effect = factories.effect (src.effect);
@@ -440,7 +440,7 @@ Graph::Graph (const PatcherDoc& doc, double sampleRate, const Factories& factori
                         const Node::Head* old = nullptr;
                         if (reuse != nullptr)
                             for (const auto& o : reuse->heads)
-                                if (o.bus == h.bus && o.effect != nullptr && sameEffectSetup (o.slot, h.slot))
+                                if (o.bus == h.bus && o.effect != nullptr && o.effect->holdsRate (sampleRate) && sameEffectSetup (o.slot, h.slot))
                                     old = &o;
                         h.effect = old != nullptr ? old->effect : (factories.effect ? factories.effect (h.slot) : nullptr);
                         if (h.effect == nullptr)
@@ -874,6 +874,23 @@ void Graph::prepare (double sampleRate) noexcept
         for (auto& h : n->heads)
             if (h.effect != nullptr)
                 h.effect->prepare (sampleRate);
+    }
+}
+
+void Graph::prepareInPlace (double sampleRate) noexcept
+{
+    if (sampleRate == rate)
+        return;
+    rate = sampleRate;
+    for (auto& n : nodes)
+    {
+        if (n->effect != nullptr)
+            n->effect->prepareInPlace (sampleRate);
+        if (n->instrument != nullptr)
+            n->instrument->prepareInPlace (sampleRate);
+        for (auto& h : n->heads)
+            if (h.effect != nullptr)
+                h.effect->prepareInPlace (sampleRate);
     }
 }
 
@@ -1921,6 +1938,7 @@ public:
     }
 
     void prepare (double sampleRate) noexcept override { graph.prepare (sampleRate); }
+    void prepareInPlace (double sampleRate) noexcept override { graph.prepareInPlace (sampleRate); }
     void reset() noexcept override { graph.reset(); }
     void setHardwareIo (const LiveInput* in, HardwareOutput* out, int offset) noexcept override
     {
@@ -1998,6 +2016,7 @@ public:
     }
 
     void prepare (double sampleRate) noexcept override { graph.prepare (sampleRate); }
+    void prepareInPlace (double sampleRate) noexcept override { graph.prepareInPlace (sampleRate); }
     void noteOn (int key, float velocity) noexcept override { graph.noteOn (key, velocity); }
     void noteOff (int key) noexcept override { graph.noteOff (key); }
     void allNotesOff() noexcept override { graph.allNotesOff(); }

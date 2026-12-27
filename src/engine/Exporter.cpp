@@ -60,7 +60,8 @@ namespace
 // The file of format `f` in an export whose first file is `main`: the same name with f's extension, and, issue #483
 // (round 191m), the wildcards that depend on the format ($bitdepth, $format...) filled for f (Options::formatRenames,
 // from the Export window)
-juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f)
+// (`make`: the folder a wildcard names is made; the list of an export's files only asks)
+juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f, bool make = true)
 {
     if (f == o.format)
         return main;
@@ -74,7 +75,7 @@ juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::F
     if (renamed == path)
         return file;
     const auto result = juce::File (lynx::utf8text::toJuce (renamed).replace ("/", sep));
-    return result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
+    return ! make || result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
 }
 
 // M4A without a system AAC encoder (Linux; a Windows N edition without the Media Feature Pack): said before the render
@@ -472,6 +473,10 @@ ExportJob::ExportJob (AudioEngine& liveEngine, const Options& o, const juce::Fil
       artist (liveEngine.getSong().info.author)
 {
     live = &liveEngine;
+    // round 192f (discussion #577): the sound comes at the device's own rate, whatever the window's list has. clamped()
+    // took the nearest of the list, so at 384 kHz the file said 192 kHz and played at half speed
+    if (const auto rate = liveEngine.getTransport().sampleRate.load(); rate > 0.0)
+        options.sampleRate = rate;
     const auto& song = liveEngine.getSong();
     std::int64_t musicTicks = 0, loopTicks = 0;
     const auto copy = makeRenderSong (song, options, 0, musicTicks, loopTicks);
@@ -1112,6 +1117,17 @@ bool ExportJob::writeBuffered (std::vector<float>& left, std::vector<float>& rig
 
 bool ExportJob::writeFile (const Options& o, const juce::File& file, float* left, float* right, int frames, int channels, juce::String& error)
 {
+    // round 192f (discussion #577): MP3, Ogg and M4A have no rate above 192 kHz. Only a real-time bounce of a device at such
+    // a rate comes here with one: halved until it fits
+    if (! carriesRate (o.format, o.sampleRate))
+    {
+        auto half = o;
+        half.sampleRate = o.sampleRate * 0.5;
+        auto l = decimate (std::vector<float> (left, left + frames), o.sampleRate, 2);
+        auto r = channels == 2 ? decimate (std::vector<float> (right, right + frames), o.sampleRate, 2) : l;
+        return writeFile (half, file, l.data(), r.data(), (int) l.size(), channels, error);
+    }
+
     juce::TemporaryFile temp (file);
 
     if (o.format == exportopts::Format::mp3)
@@ -1616,6 +1632,14 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
                                     set, t, makeBounceSong (from, t), o });
 }
 } // namespace
+
+std::vector<juce::File> filesOfExport (const Options& options, const juce::File& main)
+{
+    std::vector<juce::File> files;
+    for (const auto f : formatsOf (options))
+        files.push_back (fileOfFormat (options, main, f, false));
+    return files;
+}
 
 StemPlan planStemExport (const Song& song, const Options& options, const juce::File& base, const std::vector<int>& onlyTracks)
 {

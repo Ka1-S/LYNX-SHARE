@@ -20,6 +20,7 @@
 #if JUCE_MAC
  #include "platform/MacMessagePump.h" // (rollup 0.1.32 step 6; round 192b: the checks' message pump on macOS)
  #include <signal.h>   // (round 190ur: src/Round190urCheck.inc, the helper processes it starts)
+ #include <sys/resource.h> // (round 192b: setrlimit, src/Backup192b.inc)
  #include <sys/wait.h>
  #include <unistd.h>
 #endif
@@ -260,6 +261,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "engine/LiveTest.h"
 #include "engine/ShortExportTest.h"
 #include "engine/Export397Test.h" // (round 190uz, issue #397)
+#include "engine/RealtimeRates192fTest.h" // (round 192f, discussion #577)
 #include "engine/Morphine399Test.h" // (round 190vd, issue #399)
 #include "engine/UnicodePath190viTest.h" // (round 190vi, issue #400)
 #include "core/SessionIds.h"
@@ -584,6 +586,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/OpusDecode.h" // round 190xc (--round190xctest: Opus / WebM test files)
 #include "engine/OpusFormat.h" // round 190xc
 #include "engine/Mp3Format.h" // round 190xc (registerAudioFormats)
+#include "engine/VideoWriter.h" // round 193c (issue #579)
 #include "core/AutoWarp.h"      // round 190wi: --autowarp (src/AuditRoutes190wi.inc)
 #include "core/ChordLaneOps.h"  // round 190wi: --chords
 #include "core/FlAutoSlicer.h"  // round 190wi: --slices
@@ -915,6 +918,24 @@ UncleanCause uncleanCause()
     return cause;
 }
 
+// Round 192b: a LYNX that ended in the first write of its session left only the file beside it (CrashGuard.cpp): that one
+// gets the session's name, so that it is counted, told and removed as the others. A running LYNX keeps its own.
+void nameCutOffSessions (const juce::File& folder)
+{
+    for (const auto* ending : { ".end", ".new" })
+        for (const auto& part : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt" + juce::String (ending)))
+        {
+            const auto file = part.getSiblingFile (part.getFileNameWithoutExtension());
+            const auto pid = (std::uint32_t) file.getFileNameWithoutExtension().fromFirstOccurrenceOf ("-", false, false).getLargeIntValue();
+            if (pid == lynx::crashguard::processId() || lynx::crashguard::processRunning (pid, 0))
+                continue;
+            if (file.exists()) // (now, however its session is judged: left alone, the next start would take it for a session)
+                part.deleteFile();
+            else
+                part.moveFileTo (file);
+        }
+}
+
 // Round 190rp (crash reports since 0.1.31.2, G1): the device the newest unclean session was opening when it ended (its
 // last steps, after the hang watch's own lines, are AudioEngine::openingDeviceStep without "audio device opened"): the
 // driver hung or crashed in its open. "" when the session got past it.
@@ -931,11 +952,12 @@ juce::String uncleanDeviceOpen()
     return {};
 }
 
-juce::String collectUncleanSessions()
+juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder())
 {
     juce::String lastStep;
+    nameCutOffSessions (folder);
     juce::Time newest;
-    for (const auto& file : sessionsFolder().findChildFiles (juce::File::findFiles, false, "session-*.txt"))
+    for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session-*.txt"))
     {
         const auto text = file.loadFileAsString();
         juce::StringPairArray values;
@@ -947,7 +969,11 @@ juce::String collectUncleanSessions()
             else if (line.contains ("="))
                 values.set (line.upToFirstOccurrenceOf ("=", false, false), line.fromFirstOccurrenceOf ("=", false, false));
         }
-        const auto pid = (std::uint32_t) values["pid"].getLargeIntValue();
+        // (round 192b: a step cut off in its name is not told; the process id is in the file's name too, whatever the file holds)
+        if (! text.endsWithChar ('\n') && text.fromLastOccurrenceOf ("\n", false, false).startsWith ("step="))
+            steps.remove (steps.size() - 1);
+        const auto named = (std::uint32_t) file.getFileNameWithoutExtension().fromFirstOccurrenceOf ("-", false, false).getLargeIntValue();
+        const auto pid = named != 0 ? named : (std::uint32_t) values["pid"].getLargeIntValue();
         const auto start = (std::uint64_t) values["start"].getLargeIntValue();
         if (pid == lynx::crashguard::processId() || lynx::crashguard::processRunning (pid, start))
             continue; // this run, or another LYNX window still open
@@ -960,7 +986,7 @@ juce::String collectUncleanSessions()
         }
 
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log")
-            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + text + "\n");
+            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + (text.isEmpty() ? juce::String ("(no step of it is on file)\n") : text) + "\n");
         // round 190xv: how it ended, for the opt-in session counter (sent only for sessions it counted, and only when on)
         lynx::sessioncounter::noteUncleanSession (pid, lynx::crashreporter::parseSession (text).kind(), file.getLastModificationTime().toMilliseconds());
         file.deleteFile();
@@ -968,7 +994,7 @@ juce::String collectUncleanSessions()
         if (const auto modified = file.getLastModificationTime(); lastStep.isEmpty() || modified > newest)
         {
             newest = modified;
-            lastStep = steps.isEmpty() ? juce::String ("start-up") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);
+            lastStep = steps.isEmpty() ? juce::String (text.endsWithChar ('\n') ? "start-up" : "unknown") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);
             uncleanSessionText = text;
             // round 192a: what this start can tell about the end, for the report. Before the last step: that one names the report
             if (const auto since = lynx::crashguard::lifeSince (values["info.life"].toStdString(), values["info.closing"].toStdString()); ! since.empty() && ! steps.isEmpty())
@@ -1353,19 +1379,66 @@ public:
             // the disk needs 0.7 s for each write, and with no handler at all: the step has to be in <folder>/session.txt.
             // step-writer / step-locked = the fault is in the thread that writes the step, or while its lock is held: the
             // handler does not wait for itself (the second leaves the steps before it)
+            // step-cut1 / 2 / 3 = LYNX is killed in the middle of the write: the steps before it stay. step-read / step-held =
+            // another program reads the file (step-held, Windows: and lets nobody replace it): nothing is lost for that
             if (args[i + 1].startsWith ("step"))
             {
+                if (args[i + 1].startsWith ("step-first") && args[i + 1].getTrailingIntValue() > 0) // (ends in its first write: the file is open, half written, closed)
+                    lynx::crashguard::dieInSessionWriteForTest (args[i + 1].getTrailingIntValue());
                 lynx::crashguard::beginSession (crashFolderForTest.getChildFile ("session.txt").getFullPathName().toStdString(), "LYNX session\n");
+                if (args[i + 1].startsWith ("step-first") && args[i + 1].getTrailingIntValue() > 0)
+                    std::this_thread::sleep_for (std::chrono::seconds (15)); // (the writer's thread ends LYNX)
                 if (args[i + 1] == "step-slow")
                     lynx::crashguard::delaySessionFileForTest (700);
                 lynx::crashguard::note ("an earlier step");
+                const auto problem = [] (const char* text) { crashFolderForTest.getChildFile ("problem.txt").replaceWithText (text); };
+                if (args[i + 1].startsWith ("step-cut") || args[i + 1] == "step-read" || args[i + 1] == "step-held")
+                {
+                    const auto session = crashFolderForTest.getChildFile ("session.txt");
+                    if (! lynx::crashguard::finishSessionFile (20000))
+                        problem ("the earlier step was not written");
+                    if (args[i + 1].startsWith ("step-cut"))
+                    {
+                        lynx::crashguard::dieInSessionWriteForTest (args[i + 1].getTrailingIntValue());
+                        lynx::crashguard::note ("the last click");
+                        std::this_thread::sleep_for (std::chrono::seconds (15));
+                        problem ("the write went on");
+                    }
+                    else if (args[i + 1] == "step-read")
+                    {
+                        juce::FileInputStream reader (session);
+                        lynx::crashguard::note ("the last click");
+                        if (! reader.openedOk() || ! lynx::crashguard::finishSessionFile (20000))
+                            problem ("the last step was not written");
+                    }
+                    else // (step-held)
+                    {
+                        auto* const reader = lynx::crashguard::holdFileForTest (session.getFullPathName().toStdString());
+                        lynx::crashguard::note ("the last click");
+                        std::this_thread::sleep_for (std::chrono::milliseconds (400));
+                        if (reader == nullptr || ! session.loadFileAsString().contains ("an earlier step"))
+                            problem ("the earlier step is gone while the file is read");
+                        lynx::crashguard::releaseFileForTest (reader);
+                        std::this_thread::sleep_for (std::chrono::milliseconds (600));
+                        lynx::crashguard::finishSessionFile (20000);
+                    }
+                    lynx::crashguard::dieForTest();
+                }
                 if (args[i + 1] == "step-writer" || args[i + 1] == "step-locked")
                     lynx::crashguard::faultInSessionForTest (args[i + 1] == "step-writer" ? 1 : 2);
+                // (step-killed: the earlier step is on file and has to stay; step-first, for tests/round/session192b.sh: LYNX ends
+                // while its first text may still be on the way to the disk)
+                if (args[i + 1] == "step-killed" && ! lynx::crashguard::finishSessionFile (20000))
+                    problem ("the earlier step was not written");
                 lynx::crashguard::note ("the last click");
                 if (args[i + 1] == "step-writer") // (the fault is in the other thread)
                     std::this_thread::sleep_for (std::chrono::seconds (50));
-                if (args[i + 1] == "step-killed")
+                if (args[i + 1] == "step-killed" || args[i + 1] == "step-first")
+                {
+                    if (! lynx::crashguard::finishSessionFile (0)) // (a disk slower than the 50 ms a step waits: only the last one may be missing)
+                        crashFolderForTest.getChildFile ("late.txt").create();
                     lynx::crashguard::dieForTest();
+                }
                 lynx::crashguard::faultForTest (false);
             }
             if (args[i + 1] == "recovery")
@@ -3286,6 +3359,42 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round193dtest")) // round 193d: issue #504, the time signature's beats (src/Round193dCheck.inc)
+        {
+            const auto i = args.indexOf ("--round193dtest");
+            juce::String log, result;
+            try
+            {
+                result = round193dCheck (log, args[i + 2].unquoted());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round193d=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round193dbars")) // round 193d: the Playlist's toolbar in every language (src/Round193dCheck.inc)
+        {
+            const auto i = args.indexOf ("--round193dbars");
+            juce::String log, result;
+            try
+            {
+                result = round193dToolbarCheck (log, args[i + 2].unquoted());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round193dbars=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191jtest")) // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         {
             const auto i = args.indexOf ("--round191jtest");
@@ -3355,6 +3464,19 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--rates192ftest")) // --rates192ftest report.txt [folder for the files] (round 192f, #577): engine/RealtimeRates192fTest.cpp
+        {
+            const auto i = args.indexOf ("--rates192ftest");
+            const auto keep = i + 2 < args.size() && juce::File::isAbsolutePath (args[i + 2].unquoted()) ? juce::File (args[i + 2].unquoted()) : juce::File();
+            if (keep != juce::File())
+                keep.createDirectory();
+            juce::String log;
+            const auto result = lynx::realtimeRates192fSelfTest (log, keep);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "rates192f=" + result + "\n");
+            setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191stest")) // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
         {
             const auto i = args.indexOf ("--round191stest");
@@ -3371,6 +3493,36 @@ public:
                 result = "FAILED";
             }
             report.replaceWithText (log + "round191s=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round193cvtest")) // round 193cv: #579 the video with the mix (src/Round193cvCheck.inc)
+        {
+            const auto i = args.indexOf ("--round193cvtest");
+            const auto report = juce::File (args[i + 1].unquoted());
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            juce::String log, result;
+            try
+            {
+                result = round193cvCheck (log, shots);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            if (result == "OK" && shots.isNotEmpty() && lynx::findFfmpeg().existsAsFile())
+            {
+                // D: one export through the window itself, with the event loop running (its folder has C's files)
+                round193cvWindowExport (juce::File (shots), [this, report, log] (const juce::String& more, bool ok) {
+                    report.replaceWithText (log + more + "round193cv=" + (ok ? "OK" : "ERROR D") + "\n");
+                    setApplicationReturnValue (ok ? 0 : 1);
+                    quit();
+                });
+                return;
+            }
+            report.replaceWithText (log + "round193cv=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -5759,7 +5911,7 @@ public:
         if (args.contains ("--qa190rfchild"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
-            // LYNX --qa190rfchild exit|display|xerror|watched|thread|stuck|closed|forked|rtlimit|rtlimit-before <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
+            // LYNX --qa190rfchild exit|display|xerror|watched|slowdisk|hungdisk|audio|thread|stuck|closed|forked|rtlimit|rtlimit-before <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
             // watch's thread running that ends through exit() ("exit": exit code 3 expected; the static hang watch's
             // destructor called std::terminate before) or whose display connection breaks ("display", Linux: exit code 1
             // through crashguard::watchDisplayConnection, its session file names the lost display)
@@ -5774,10 +5926,25 @@ public:
            #if ! JUCE_WINDOWS
             // round 192a (#572): "watched": exit() with LYNX's note; "thread": on another thread; "stuck": with a save that
             // never ends; "closed": after a clean end; "forked": in a child process
-            if (mode == "watched" || mode == "closed" || mode == "forked" || mode == "thread" || mode == "stuck")
+            if (mode == "watched" || mode == "slowdisk" || mode == "hungdisk" || mode == "audio" || mode == "closed" || mode == "forked" || mode == "thread" || mode == "stuck")
             {
                 lynx::crashguard::watchExit();
                 lynx::crashguard::watchExit(); // (as after a plugin was loaded)
+                // "slowdisk": each write of the session's file takes 10 ms; "hungdisk": it never comes back; "audio": the same,
+                // and exit() on an audio thread. How long that thread waited goes into waited.txt
+                if (mode == "slowdisk" || mode == "hungdisk" || mode == "audio")
+                {
+                    static const auto waited = folder.getChildFile ("waited.txt");
+                    waited.deleteFile();
+                    lynx::crashguard::delaySessionFileForTest (mode == "slowdisk" ? 10 : 60000);
+                    lynx::crashguard::watchDisplayConnection ([] { waited.replaceWithText (juce::String (lynx::crashguard::exitWaitForTest())); });
+                }
+                if (mode == "audio")
+                {
+                    std::thread ([] { lynx::rt::noteAudioThread (false); std::exit (3); }).detach();
+                    for (;;)
+                        ::pause();
+                }
                 if (mode == "stuck") // (the save never comes back)
                     lynx::crashguard::watchDisplayConnection ([] { for (;;) ::pause(); });
                 if (mode == "thread")
@@ -5995,6 +6162,19 @@ public:
             const auto result = community190riCheck (log, args[i + 2].unquoted());
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "community190ri=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--backupwriter192b"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --backupwriter192b <backup folder> <n>: started twice by src/Backup192b.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto i = args.indexOf ("--backupwriter192b");
+            const auto n = args[i + 2].getIntValue();
+            setApplicationReturnValue (backupWriter192b (juce::File (args[i + 1].unquoted()), n) == n ? 0 : 1);
             quit();
             return;
             wentOn = true; }))
@@ -10637,6 +10817,7 @@ public:
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
+        lynx::videowriter::stopAll();   // (and a video being written with a mix, its unfinished files deleted: round 193c)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
         if (mainWindow != nullptr && mainWindow->isVisible())
             mainWindow->saveState();
@@ -10943,6 +11124,53 @@ private:
         return problems.isEmpty() ? juce::String ("OK") : "ERROR " + problems;
     }
 
+    // Round 192b: what the next start tells of a session whose file was cut off: nothing in it (LYNX up to 0.1.35.1), or only
+    // the file beside it, because LYNX ended in the write of its first text (CrashGuard.cpp). It ended without closing all the
+    // same; a step is told only if it is whole, else "unknown". A session still running is left alone.
+    static juce::StringArray cutOffSessions192b (const juce::File& folder)
+    {
+        const auto keptSteps = uncleanSteps;
+        const auto keptText = uncleanSessionText;
+        const juce::String head ("LYNX session\nversion=0\n"), whole (head + "step=10:00:00 an earlier step\n");
+        struct Case
+        {
+            const char* what;
+            std::optional<juce::String> file, beside;
+            juce::String told;
+            bool running = false;
+        };
+        const Case cases[] = { { "an empty file", "", {}, "unknown" },
+                               { "an empty file beside none", {}, "", "unknown" },
+                               { "a header beside none", {}, head, "start-up" },
+                               { "a whole text beside none", {}, whole, "an earlier step" },
+                               { "half a step beside none", {}, whole + "step=10:00:01 the la", "an earlier step" },
+                               { "half a step", whole + "step=10:00:01 the la", {}, "an earlier step" },
+                               { "half a header", juce::String ("LYNX ses"), {}, "unknown" },
+                               { "an empty file beside a whole one", whole, "", "an earlier step" },
+                               { "an empty file of a running LYNX", "", {}, "", true },
+                               { "an empty file beside none, of a running LYNX", {}, "", "", true } };
+        juce::StringArray problems;
+        for (const auto& c : cases)
+        {
+            folder.createDirectory();
+            // (2100000001: over every system's highest process id)
+            const auto file = folder.getChildFile ("session-" + (c.running ? juce::String (lynx::crashguard::processId()) : juce::String (2100000001)) + ".txt");
+            if (c.file)
+                file.create(), file.appendText (*c.file, false, false, "\n");
+            if (const auto beside = file.getSiblingFile (file.getFileName() + ".new"); c.beside)
+                beside.create(), beside.appendText (*c.beside, false, false, "\n");
+            const auto before = folder.getNumberOfChildFiles (juce::File::findFiles);
+            const auto told = collectUncleanSessions (folder);
+            const auto left = folder.getNumberOfChildFiles (juce::File::findFiles);
+            if (told != c.told || left != (c.running ? before : 0))
+                problems.add ("the next start after " + juce::String (c.what) + ": told \"" + told + "\", wanted \"" + c.told + "\", " + juce::String (left) + " files left");
+            folder.deleteRecursively();
+        }
+        uncleanSteps = keptSteps;
+        uncleanSessionText = keptText;
+        return problems;
+    }
+
     static juce::String faultReportSelfTest()
     {
        #if (JUCE_WINDOWS && (defined (_M_X64) || defined (__x86_64__))) \
@@ -11016,9 +11244,15 @@ private:
                               + " (exit code 0x" + juce::String::toHexString ((juce::int64) child.getExitCode()) + ")");
         }
         // round 192b: the step noted right before the end is in the session file (crash reports are read by it)
-        for (int k = 0; k < 16; ++k)
+        juce::StringArray endings { "step", "step", "step-slow", "step-slow", "step-writer", "step-locked", "step-cut1", "step-cut2", "step-cut3", "step-read" };
+       #if JUCE_WINDOWS
+        endings.add ("step-held");
+       #endif
+        for (int k = 0; k < 10; ++k)
+            endings.add ("step-killed");
+        for (int k = 0; k < endings.size(); ++k)
         {
-            const auto kind = juce::String (k < 2 ? "step" : k < 4 ? "step-slow" : k == 4 ? "step-writer" : k == 5 ? "step-locked" : "step-killed");
+            const auto kind = endings[k];
             const auto folder = root.getChildFile (kind + juce::String (k));
             folder.createDirectory();
             const auto t0 = juce::Time::getMillisecondCounterHiRes();
@@ -11033,12 +11267,48 @@ private:
             const auto text = folder.getChildFile ("session.txt").loadFileAsString();
             if (seconds > 20.0)
                 problems.add (kind + ": ended after " + juce::String (seconds, 1) + " s");
-            if (kind != "step-killed" && folder.findChildFiles (juce::File::findFiles, false, "crash *.txt").isEmpty())
+            const auto cut = kind.startsWith ("step-cut"), handled = k < 6; // (the first six end by a fault)
+            if (handled && folder.findChildFiles (juce::File::findFiles, false, "crash *.txt").isEmpty())
                 problems.add (kind + ": no crash file");
-            if (kind == "step-locked" ? ! text.contains ("an earlier step")
-                                      : ! text.contains ("the last click") || (kind != "step-killed" && ! text.contains ("crashed: backtrace")))
+            if (const auto told = folder.getChildFile ("problem.txt"); told.existsAsFile())
+                problems.add (kind + ": " + told.loadFileAsString());
+            // the steps before the last one are there however LYNX ended, and the last one too unless it ended in its write
+            const auto last = kind != "step-locked" && ! cut && ! folder.getChildFile ("late.txt").existsAsFile();
+            if (! text.startsWith ("LYNX session") || ! text.contains ("an earlier step") || (last && ! text.contains ("the last click"))
+                || (handled && kind != "step-locked" && ! text.contains ("crashed: backtrace")))
                 problems.add (kind + " " + juce::String (k) + ": the session file has \"" + text.trim().replace ("\n", " | ") + "\"");
         }
+        // round 192b: LYNX ends in the first write of its session (the file is open, half written, closed): no text was ever on
+        // file, and the next start says so without naming a step ("start-up": the whole header is there)
+        for (int point = 1; point <= 3; ++point)
+        {
+            const auto kind = "step-first" + juce::String (point);
+            const auto folder = root.getChildFile (kind);
+            folder.createDirectory();
+            juce::ChildProcess child;
+            if (! child.start (juce::StringArray { exe.getFullPathName(), "--faulttest", kind, folder.getFullPathName() }, 0) || ! child.waitForProcessToFinish (60000))
+            {
+                child.kill();
+                problems.add (kind + ": did not start or end");
+                continue;
+            }
+            const auto sessions = root.getChildFile (kind + " sessions");
+            sessions.createDirectory();
+            juce::StringArray found;
+            for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "session.txt*"))
+            {
+                found.add (file.getFileName() + " (" + juce::String (file.getSize()) + ")");
+                file.moveFileTo (sessions.getChildFile (file.getFileName().replace ("session.txt", "session-2100000001.txt")));
+            }
+            const auto keptSteps = uncleanSteps;
+            const auto keptText = uncleanSessionText;
+            const auto told = collectUncleanSessions (sessions);
+            uncleanSteps = keptSteps;
+            uncleanSessionText = keptText;
+            if (const auto left = sessions.getNumberOfChildFiles (juce::File::findFiles); found.size() != 1 || told != (point == 3 ? "start-up" : "unknown") || left != 0)
+                problems.add (kind + ": left " + found.joinIntoString (", ") + "; the next start told \"" + told + "\", " + juce::String (left) + " files left");
+        }
+        problems.addArray (cutOffSessions192b (root.getChildFile ("cut off")));
         root.deleteRecursively();
        #if JUCE_WINDOWS
         _putenv_s ("LYNX_CRASH_WATCHDOG_S", "");
@@ -15583,6 +15853,10 @@ private:
         const auto round191daResult = LYNX_SELFTEST_CHECK (round191daCheck (round191daLog));
         juce::String issues192eLog; // round 192e: reported issues for 0.1.36 (src/Issues192eCheck.inc)
         const auto issues192eResult = LYNX_SELFTEST_CHECK (issues192eCheck (issues192eLog));
+        juce::String round193dLog; // round 193d: issue #504 (src/Round193dCheck.inc)
+        const auto round193dResult = LYNX_SELFTEST_CHECK (round193dCheck (round193dLog));
+        juce::String round193dBarsLog; // round 193d: the Playlist's toolbar in every language
+        const auto round193dBarsResult = LYNX_SELFTEST_CHECK (round193dToolbarCheck (round193dBarsLog));
         juce::String round191jLog; // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         const auto round191jResult = LYNX_SELFTEST_CHECK (round191jCheck (round191jLog));
         juce::String round191mLog; // round 191m: #468 the input loop guard, #519 the wheel on Settings sliders, #517 an upload at quit (src/Round191mCheck.inc)
@@ -15605,8 +15879,12 @@ private:
         const auto round192cResult = LYNX_SELFTEST_CHECK (round192cCheck (round192cLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
+        juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
+        const auto rates192fResult = LYNX_SELFTEST_CHECK (lynx::realtimeRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
+        juce::String round193cvLog; // round 193c: #579 the video with the mix (src/Round193cvCheck.inc)
+        const auto round193cvResult = LYNX_SELFTEST_CHECK (round193cvCheck (round193cvLog));
         juce::String round191tLog; // round 191t: docked editors fit the main window, the shell off the UI thread (src/Round191tCheck.inc)
         const auto round191tResult = LYNX_SELFTEST_CHECK (round191tCheck (round191tLog));
         juce::String round192bLog; // round 192b: controls follow the mouse, the demo's drag paints nothing (src/Round192bCheck.inc)
@@ -17486,6 +17764,8 @@ private:
                         && round191daResult == "OK" // (round 191d-A)
                         && round191jResult == "OK" // (round 191j)
                         && issues192eResult == "OK" // (round 192e)
+                        && round193dResult == "OK" // (round 193d)
+                        && round193dBarsResult == "OK" // (round 193d)
                         && round191mResult == "OK" // (round 191m)
                         && round191nResult == "OK" // (round 191n)
                         && round191pResult == "OK" // (round 191p)
@@ -17496,6 +17776,8 @@ private:
                         && round192cResult == "OK" // (round 192c)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
+                        && round193cvResult == "OK" // (round 193c, #579)
+                        && rates192fResult == "OK" // (round 192f)
                         && round191tResult == "OK" // (round 191t)
                         && round192bResult == "OK" // (round 192b)
                         && round191vResult == "OK" // (round 191v)
@@ -17646,6 +17928,8 @@ private:
                << "round191dB=" << round191dBResult << (round191dBResult == "OK" ? juce::String() : " | " + round191dBLog.replace ("\n", "; ")) << "\n"
                << "round191da=" << round191daResult << (round191daResult == "OK" ? juce::String() : " | " + round191daLog.replace ("\n", "; ")) << "\n"
                << "issues192e=" << issues192eResult << (issues192eResult == "OK" ? juce::String() : " | " + issues192eLog.replace ("\n", "; ")) << "\n"
+               << "round193d=" << round193dResult << (round193dResult == "OK" ? juce::String() : " | " + round193dLog.replace ("\n", "; ")) << "\n"
+               << "round193dbars=" << round193dBarsResult << (round193dBarsResult == "OK" ? juce::String() : " | " + round193dBarsLog.replace ("\n", "; ")) << "\n"
                << "round191j=" << round191jResult << (round191jResult == "OK" ? juce::String() : " | " + round191jLog.replace ("\n", "; ")) << "\n"
                << "round191m=" << round191mResult << (round191mResult == "OK" ? juce::String() : " | " + round191mLog.replace ("\n", "; ")) << "\n"
                << "round191n=" << round191nResult << (round191nResult == "OK" ? juce::String() : " | " + round191nLog.replace ("\n", "; ")) << "\n"
@@ -17656,8 +17940,10 @@ private:
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
+               << "rates192f=" << rates192fResult << (rates192fResult == "OK" ? juce::String() : " | " + rates192fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round192b=" << round192bResult << (round192bResult == "OK" ? juce::String() : " | " + round192bLog.replace ("\n", "; ")) << "\n"
+               << "round193cv=" << round193cvResult << (round193cvResult == "OK" ? juce::String() : " | " + round193cvLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
@@ -28291,6 +28577,19 @@ private:
             check ("link_all_parameters", targets.size() == 3 && targets[2].param == 2 && targets[2].index == 1);
             auto* cutoff = static_cast<juce::AudioParameterFloat*> (plugin.getParameters()[0]);
             *cutoff = 0.2f;
+            // (round 193d: the plugin window's own item, greyed for a control of another channel and offered for one of its own)
+            const auto lastItem = [&engine, &plugin] {
+                juce::PopupMenu m;
+                lynx::addPluginWrapperItems (m, engine, plugin, { AutomationTargetKind::channelParam, 1, 0, 0 });
+                for (juce::PopupMenu::MenuItemIterator it (m); it.next();)
+                    if (it.getItem().text.startsWith (lynx::tr ("Automation for last tweaked parameter")))
+                        return it.getItem().isEnabled ? 1 : 0;
+                return -1;
+            };
+            engine.noteTweaked ({ AutomationTargetKind::channelVolume, 0, 0, 0 });
+            check ("last_tweaked_greyed", lastItem() == 0, juce::String (lastItem()));
+            engine.noteTweaked ({ AutomationTargetKind::channelVolume, 1, 0, 0 });
+            check ("last_tweaked_offered", lastItem() == 1, juce::String (lastItem()));
             check ("spare_store", clickMenuItem (menu, lynx::tr ("Store in spare state")));
             *cutoff = 0.9f;
             juce::PopupMenu again;
@@ -29287,6 +29586,7 @@ private:
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
+#include "Round193dCheck.inc" // round 193d: issue #504, the time signature's beats in both editors, the position, the metronome
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
 #include "Round191mCheck.inc" // round 191m: issues #468 (the input loop guard), #519 (the wheel on Settings sliders), #517 (an upload at quit)
 #include "Round191nCheck.inc" // round 191n: issue #538 (MIDI recorded into the armed track's clip)
@@ -29299,6 +29599,7 @@ private:
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
+#include "Round193cvCheck.inc" // round 193c: #579 the video with the mix
 #include "Round191tCheck.inc" // round 191t: docked editors fit the main window, the shell off the UI thread
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
@@ -29365,6 +29666,7 @@ private:
 #include "Uhe190sjTest.inc" // round 190sj: issues #329 / #255, u-he editors opened, closed and removed (--uhe190sjtest)
 #include "Issue325Check190sg.inc" // round 190sg: issue #325, a sample dropped on an audio clip replaces its channel's sample (FL)
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
+#include "Backup192b.inc" // round 192b: the timed backup, off the window's thread, and what it never deletes
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
 #include "Issues190rtShot.inc" // round 190rt: issues #309 / #310 / #311 (--issues190rtshot, --issues190rttest)
@@ -34127,7 +34429,15 @@ private:
                         {
                             const juce::File out (prefix + "-mux-" + juce::String ((int) origin) + ".mp4");
                             const auto t0 = juce::Time::getMillisecondCounterHiRes();
-                            const auto error = lynx::videotracks::muxWithVideo (offline.getSong(), origin, wav, out);
+                            auto cut = offline.getSong();
+                            lynx::exportopts::Options o;
+                            if (origin > 0.0)
+                            {
+                                o.range = lynx::exportopts::Range::selection;
+                                cut.loopStart = (std::int64_t) (origin * cut.bpm / 60.0 * lynx::ppq);
+                                cut.loopEnd = cut.loopStart + (std::int64_t) (3.0 * cut.bpm / 60.0 * lynx::ppq);
+                            }
+                            const auto error = lynx::videowriter::write (cut, o, { wav, 3.0, 0.0 }, out);
                             report << "export with video from " << origin << " s: " << (error.isEmpty() ? "OK " + juce::String (out.getSize()) + " bytes" : "FAILED " + error)
                                    << " (" << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 2) << " s)\n";
                         }

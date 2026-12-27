@@ -44,6 +44,7 @@
 #include "core/CountIn.h"
 #include "core/EdisonFx.h"
 #include "core/FlSettings.h"
+#include "core/MeterGrid.h"
 #include "core/MixerOps.h" // (round 190mv: keepCurrentLast)
 #include "core/LiveSession.h"
 
@@ -2054,6 +2055,8 @@ void AudioEngine::seek (double ticks) noexcept
     transport.pendingJumpAt.store (-1.0); // a direct seek replaces a quantized jump still waiting
     if (transport.playing.load())
         resetToInitialValues(); // a jump while the song plays (FL sets the position the same way)
+    if (recorder.isActive() && song.mode == PlayMode::pattern)
+        recorder.setRange (liveInput.playedRange(), patternPassTicks()); // (round 192e: the passes count from there)
     transport.seekRequest.store (juce::jmax (0.0, ticks));
 }
 
@@ -5247,6 +5250,7 @@ void AudioEngine::setSong (Song newSong)
     undoStack.clear();
     deltaListened.clear(); // (round 190zs, #524: Delta listen is this project's monitoring only)
     lastWheelControl = 0; // (round 190tv)
+    lastTweaked.clear(); // (round 193d: another project, as FL)
     redoStack.clear();
     sessionUndo.clear();
     sessionRedo.clear();
@@ -7557,12 +7561,17 @@ void AudioEngine::publishSong()
         // time-signature table for the metronome: the start (the song's meter) and each signature change
         transport.signatureVersion.fetch_add (1, std::memory_order_acq_rel); // odd: writing
         int count = 0;
+        // (issue #504, round 193d: in Pattern mode the pattern's own signatures, as FL)
+        const auto* pattern = song.mode == PlayMode::pattern && ! song.patterns.empty()
+                                  ? &song.patterns[(std::size_t) juce::jlimit (0, (int) song.patterns.size() - 1, song.currentPattern)] : nullptr;
+        const auto ofPattern = pattern != nullptr && metergrid::changes (pattern->markers);
+        transport.signaturesOfPattern.store (ofPattern, std::memory_order_relaxed);
         transport.signatureTick[0].store (0, std::memory_order_relaxed);
         transport.signatureLength[0].store (song.barTicks(), std::memory_order_relaxed);
         transport.signatureBeat[0].store (song.beatTicks(), std::memory_order_relaxed);
         ++count;
 
-        for (const auto& m : song.markers())
+        for (const auto& m : ofPattern ? pattern->markers : song.markers())
             if (m.isSignature() && count < Transport::maxSignatures)
             {
                 const auto length = juce::jmax<std::int64_t> (1, (std::int64_t) ppq * 4 * m.numerator / juce::jmax (1, m.denominator));
@@ -7578,7 +7587,14 @@ void AudioEngine::publishSong()
     }
     noteTakeRegion(); // (before the region is there for the audio thread)
     transport.patternLength.store (patternrange::period (song, {})); // (for the Piano roll's range, before the mode)
-    transport.barLength.store (song.barTicks());
+    if (! transport.playing.load()) // (the audio callback keeps it while it plays: a range may make the passes longer)
+        transport.patternPassNow.store (patternrange::period (song, {}));
+    {
+        const auto last = song.patterns.empty() ? metergrid::sectionAt ({}, song.meter(), 0) // (round 193d)
+                                                : metergrid::sectionAt (song, song.patterns[(std::size_t) juce::jlimit (0, (int) song.patterns.size() - 1, song.currentPattern)], metergrid::forever);
+        transport.barLength.store (last.bar());
+        transport.barsFrom.store (last.tick);
+    }
     transport.songMode.store (song.mode == PlayMode::song);
     transport.loopStart.store (song.loopPlays() ? (double) song.loopStart : 0.0); // (round 190cg: the loop switch off = the range stays in the Song, playback runs through)
     transport.loopEnd.store (song.loopPlays() ? (double) song.loopEnd : 0.0);
@@ -8084,11 +8100,7 @@ void AudioEngine::noteTweaked (const AutomationTarget& target, bool held)
         publishReleasedTargets();
     }
 
-    if (! (lastTweaked[0] == target))
-    {
-        lastTweaked[1] = lastTweaked[0];
-        lastTweaked[0] = target;
-    }
+    lastTweaked.note (song, target);
 
     const auto now = juce::Time::getMillisecondCounterHiRes();
     auto it = std::find_if (touches.begin(), touches.end(), [&] (const Touch& t) { return t.target == target; });
@@ -8157,10 +8169,8 @@ void AudioEngine::tweakReleased (const AutomationTarget& target)
 
 std::optional<AutomationTarget> AudioEngine::getLastTweaked (int which) const
 {
-    if (which < 0 || which > 1 || lastTweaked[(std::size_t) which].kind == AutomationTargetKind::none
-        || currentTargetValue (lastTweaked[(std::size_t) which]) < 0.0f)
-        return std::nullopt;
-    return lastTweaked[(std::size_t) which];
+    const auto target = lastTweaked.get (song, which);
+    return target && currentTargetValue (*target) >= 0.0f ? target : std::nullopt;
 }
 
 float AudioEngine::currentTargetValue (const AutomationTarget& t) const
@@ -11191,6 +11201,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 transport.positionTicks.store (position, std::memory_order_relaxed);
             }
             rtPatternPass = pass;
+            transport.patternPassNow.store (pass, std::memory_order_relaxed); // (the metronome's, round 193d)
             rtRangePlayed = range.active();
             passLoop = patternrange::loopAt (range, pass, position);
             if (passLoop.active() && playing && tps > 0.0 && transportReached (position, passLoop.end)) // past it: back at once, into the next pass

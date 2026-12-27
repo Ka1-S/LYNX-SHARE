@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 4cd7b9cef6
+review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Das Export-Fenster mit gewähltem WAV: Bereich, Ausklang und Dateien links, Format rechts, Mix-Optionen darunter](/assets/img/wiki/export.webp)
 
@@ -141,7 +142,7 @@ Die `.dawproject` enthält Spuren, Ordner, Clips, Noten, Audio mit seinen Warp-M
 - `Dither` ist bei MP3, OGG, M4A und 32-Bit-WAV ausgegraut, und die Tempo- und Marker-Optionen sind bei jedem Format außer WAV ausgegraut.
 - Bei `Playlist-Auswahl` ohne Auswahl in der Playlist wird der ganze Song gerendert. Das Fenster warnt dich.
 - Ist das Master-Insert stummgeschaltet, warnt das Fenster, dass die Datei stumm sein wird.
-- `Auch ein Video mit diesem Mix schreiben` erscheint nur, wenn das Projekt eine Videospur hat, und braucht FFmpeg.
+- `Video (MP4)` unter `Auch speichern` erscheint nur, wenn das Projekt ein Video auf einer eingeschalteten Spur hat, und braucht FFmpeg. Es schreibt deine Videospuren so, wie das Videofenster sie zeigt, mit dem Mix als Ton: die obere Spur zuerst, schwarz, wo kein Clip liegt. Der Ton der Videodateien selbst bleibt weg, wie beim Abspielen in LYNX SHARE. Willst du ihn verwenden, klicke mit rechts auf den Clip und wähle `Ton in einen Audioclip extrahieren`. Mit `Song (Playlist)` läuft das Video bis zum Ende seines letzten Clips weiter, nach dem Ende der Musik in Stille. Bei einem einzelnen Pattern, Stems, einer Datei pro Abschnitt oder einem Export in Echtzeit wird es nicht geschrieben; das Fenster sagt das neben dem Häkchen.
 - `In Echtzeit über die Hardware rendern` erscheint nur, wenn das Projekt ein aktives Hardware-Insert hat. Dieser Export dauert so lang wie der Song.
 - Übersteuerungen: 16-Bit- und 24-Bit-Dateien sowie MP3, OGG und M4A schneiden jedes Sample über Vollaussteuerung (0 dBFS) auf Vollaussteuerung ab, was hart klingen kann. Ein 32-Bit-Float-WAV behält die Übersteuerungen, sodass es später ohne Schaden leiser gemacht werden kann. Siehe [Headroom und Übersteuerungen](/wiki/mixer/#headroom-and-overs).
 - Nulltests: Zwei Exporte desselben Projekts sind Sample für Sample identisch. Fruity Reeverb 2 addiert in seinem Tank eine Konstante von 10⁻²⁰ (etwa −400 dB), damit sein Ausklang die CPU nicht bremst (denormale Zahlen); in einem stillen Teil kann ein Nulltest gegen einen anderen Render daher einen so kleinen Rest zeigen. Er liegt weit unter allem, was eine Datei speichern kann.

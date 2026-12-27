@@ -252,6 +252,9 @@ private:
     std::int64_t mixLength = -1;
 };
 
+// Round 193c (#579): the files one render whose first file is `main` writes, one per format (nothing is made)
+std::vector<juce::File> filesOfExport (const exportopts::Options& options, const juce::File& main);
+
 // The files of an export with stems or sections (the Export window, the Mixer's "Render armed tracks", --stemexport),
 // in the order they are written. A set is one song with its options (the song, or one of its marker sections).
 struct StemPlan
