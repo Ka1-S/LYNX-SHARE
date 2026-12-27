@@ -1779,7 +1779,7 @@ Layout vintagePhaser()
     main (knob (220, 157, 30, "L/R phase", TR_NOOP ("L/R phase"), 186));
     main (knob (281, 157, 30, "Tension", TR_NOOP ("Tension"), 186));
     fader (348, "LFO speed", TR_NOOP ("Speed"));
-    main (toggle (364, 180, 14, 12, "Tempo sync", "T", boxed));
+    main (toggle (373, 180, 14, 12, "Tempo sync", "T", boxed)); // (beside the caption's box: a long word for Speed ran under it, round 192c)
 
     main (section (396, 45, 217, 165, TR_NOOP ("Delay")));
     main (toggle (582, 49, 20, 10, "Delay", nullptr));
@@ -4154,7 +4154,7 @@ Layout latticeLayout()
     }
     // round 135: the reference's MODE menu — its nine algorithms by their tap layout (LYNX's own names, the reference's
     // type index: lattice::tapCount); the engine plays the three 6-tap ones and the two 16-tap ones alike for now
-    v.push_back (label (8, 268, 40, 18, TR_NOOP ("Mode")));
+    v.push_back (label (8, 268, 36, 18, TR_NOOP ("Mode"))); // (clear of the menu: round 192c)
     v.push_back (menuOf (46, 266, 128, 22, "Taps", TR_NOOP ("Mode"),
                          TR_NOOP ("2-tap chorus|4-tap ensemble|6-tap chorus|6-tap random|Dual ensemble|8-tap|16-tap phase|16-tap|32-tap"),
                          { 1.5f / 24.0f, 2.5f / 24.0f, 3.5f / 24.0f, 4.5f / 24.0f, 5.5f / 24.0f, 6.5f / 24.0f, 7.5f / 24.0f, 8.5f / 24.0f, 9.5f / 24.0f }));

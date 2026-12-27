@@ -3415,6 +3415,9 @@ private:
     {
         const auto a = panel();
         const auto cy = a.getY() + 12.0f;
+        // the trim: a small disc (first: its ground lay on the "15 dB" beside it, round 192c)
+        const auto trimSlot = juce::Rectangle<float> (612.0f, a.getBottom() - 112.0f, 100.0f, 108.0f);
+        discKnob (g, trimSlot, juce::Rectangle<float> (46.0f, 46.0f).withCentre ({ 662.0f, a.getBottom() - 62.0f }), P ("Output"), tr ("Trim"), false);
         // the two big discs (the slots drawn by layoutControls; their captions and values move inside the disc)
         for (const auto& [x, p, cap, top] : { std::tuple<float, int, juce::String, const char*> { 125.0f, pMid(), tr ("Mid air"), "100" },
                                               std::tuple<float, int, juce::String, const char*> { 445.0f, pHigh(), tr ("High air"), "15 dB" } })
@@ -3428,9 +3431,6 @@ private:
             g.drawText ("0", juce::Rectangle<float> (disc.getX() - 34.0f, disc.getBottom() - 16.0f, 30.0f, 14.0f), juce::Justification::centredRight, false);
             g.drawText (top, juce::Rectangle<float> (disc.getRight() + 4.0f, disc.getBottom() - 16.0f, 52.0f, 14.0f), juce::Justification::centredLeft, false);
         }
-        // the trim: a small disc
-        const auto trimSlot = juce::Rectangle<float> (612.0f, a.getBottom() - 112.0f, 100.0f, 108.0f);
-        discKnob (g, trimSlot, juce::Rectangle<float> (46.0f, 46.0f).withCentre ({ 662.0f, a.getBottom() - 62.0f }), P ("Output"), tr ("Trim"), false);
         // the link: a frosted pill with two chain links, rimmed in the accent while linked
         const auto link = juce::Rectangle<float> (330.0f, cy + 70.0f, 60.0f, 28.0f);
         frostFill (g, link.expanded (2.0f));
