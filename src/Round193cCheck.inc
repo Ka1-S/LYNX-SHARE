@@ -79,6 +79,7 @@
         round193cWindow (check, dir.getChildFile ("window"));
         round193cPlaces (check, dir.getChildFile ("places"));
         lynx::convertui::shutdown();
+        log << "note " << round193cTimes (dir.getChildFile ("times")) << "\n";
         hadChoices ? (void) choices.replaceWithText (oldChoices) : (void) choices.deleteFile();
         hadPresets ? (void) presets.replaceWithText (oldPresets) : (void) presets.deleteFile();
         dir.deleteRecursively();
@@ -452,6 +453,69 @@
         }
         panel = nullptr;
         convertui::shutdown();
+    }
+
+    // How long one file takes here (10 s of stereo WAV to FLAC with its peak measured, about 1.5 MB): by itself on this thread, and
+    // by the list's own threads, which give way to everything else; each the sound's part, then until it is on the disk under its
+    // name. And a plain file of that size written to the disk. Said, not judged: a machine can be busy.
+    static juce::String round193cTimes (const juce::File& dir)
+    {
+        using namespace lynx::convert;
+        const auto ms = [] { return juce::Time::getMillisecondCounterHiRes(); };
+        const auto text = [] (double v) { return juce::String (juce::roundToInt (v)); };
+        juce::AudioBuffer<float> samples;
+        const auto source = dir.getChildFile ("Ten seconds.wav");
+        sound193c (source, 16, 2, 480000, samples);
+        Settings s;
+        s.out.format = lynx::exportopts::Format::flac;
+        s.level = Level::peak;
+        s.levelDb = -1.0;
+        s.folder = dir.getChildFile ("new").getFullPathName().toStdString();
+        juce::String all = "one file in ms (sound + disk): directly";
+        juce::int64 size = 0;
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto start = ms();
+            auto sound = start;
+            auto asked = false;
+            Control control;
+            control.progress = [&] (float p) { if (p < 1.0f || sound == start) sound = ms(); };
+            const auto to = dir.getChildFile ("direct " + juce::String (i) + ".flac");
+            const auto r = convertFile (source, [&asked, to] { return std::exchange (asked, true) ? juce::File() : to; }, s, control);
+            all << " " << text (sound - start) << "+" << text (ms() - sound) << (r.state == State::done ? "" : "!");
+            size = to.getSize();
+        }
+        all << ", in the list";
+        for (int i = 0; i < 3; ++i)
+        {
+            Row row;
+            row.source = source;
+            Batch batch ({ row }, s);
+            const auto start = ms();
+            auto sound = start;
+            batch.start();
+            while (batch.running() && ms() - start < 240000.0)
+            {
+                if (batch.rows()[0].progress < 0.98f)
+                    sound = ms();
+                juce::Thread::sleep (1);
+            }
+            all << " " << text (sound - start) << "+" << text (ms() - sound) << (batch.rows()[0].state == State::done ? "" : "!");
+        }
+        all << ", " << juce::String (size) << " bytes to the disk";
+        juce::MemoryBlock bytes ((size_t) size);
+        juce::Random().fillBitsRandomly (bytes.getData(), bytes.getSize());
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto start = ms();
+            {
+                juce::FileOutputStream out (dir.getChildFile ("plain " + juce::String (i)));
+                out.write (bytes.getData(), bytes.getSize());
+                out.flush();
+            }
+            all << " " << text (ms() - start);
+        }
+        return all + ", " + juce::String (juce::SystemStats::getNumCpus()) + " processors";
     }
 
     // Tools menu, search action, Browser menus
