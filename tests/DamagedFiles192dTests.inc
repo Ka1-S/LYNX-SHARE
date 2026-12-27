@@ -348,6 +348,22 @@ TEST (damaged192d_state_numbers_made_here)
         }
         CHECK (! harmorStateUsable (d));
     }
+    // Harmor with part A alone, its volume past every number and the frequency domain's at 0: infinite x 0 (fuzz_flpstate, run
+    // 52032201444). The part that is not there was read then, and LYNX ended while the project opened
+    for (const std::int32_t volume : { 1000, 2000, high, low })
+        for (const std::int32_t second : { 0, 1000 })
+        {
+            const std::size_t block = 4 * 385 + 0x30 + 0x4b;
+            std::vector<std::uint8_t> d (8 + 4 + block);
+            word (d, 0, 11), word (d, 4, 1), word (d, 8, (std::int32_t) block);
+            word (d, 12 + 4 * 11, volume), word (d, 12 + 4 * 12, second), word (d, 12 + 4 * 40, 10000), word (d, 12 + 4 * 41, 1);
+            SynthSettings synth;
+            float gain = 0.0f;
+            CHECK (synthFromHarmor (d, synth, gain));
+            // (part A alone at the middle of A & B: 1000 x 1000 is a half, 2000 four times that)
+            const auto level = second == 0 ? 1.0f : volume == 1000 ? 0.5f : volume == 2000 ? 2.0f : 4.0f;
+            CHECK (std::abs (synth.osc[0].level - level) < 1.0e-5f && synth.osc[1].level == 0.0f);
+        }
     // Ogun's two seeds at int's ends (the state is a version and a zlib stream: the knobs, then 82 one-point curves)
     for (const auto seed : { low, low + 1, high })
         for (const std::uint8_t perNote : { 0, 1 })
