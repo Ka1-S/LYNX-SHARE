@@ -1,0 +1,42 @@
+# Throw-away (round 192c): the recorded actions of the OS input run that ended with a quit (52106088166, simple, seed 3403), replayed on
+# the build it happened on (lanes, e5bfd038af) and on one without the lanes (0f55fe9e39), on one machine, in turn, two rounds
+name: Monkey replay
+on:
+  push:
+    branches: ['bisect/monkey-**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: Replay simple with OS input
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/lanes, run-id: 52106088166, github-token: '${{ github.token }}' } }
+      - { uses: actions/download-artifact@v8, with: { name: LYNX-selftest-bin, path: app/without, run-id: 52095082584, github-token: '${{ github.token }}' } }
+      - name: Replay in turn
+        id: replay
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          pip install pillow > /dev/null
+          mkdir -p monkey; ls -l app/*/LYNX.exe
+          one () { # <app> <round>
+            local out="$RUNNER_TEMP/m/$1-$2" n="$1-$2"
+            mkdir -p "$RUNNER_TEMP/m"
+            python replay/ownpaths.py replay/simple-os-actions.jsonl "$out" > "$RUNNER_TEMP/list-$n.jsonl"
+            timeout 900 python replay/run.py "$out" --windows --os-input --app "$PWD/app/$1/LYNX.exe" --out "$out" --layout simple --replay "$RUNNER_TEMP/list-$n.jsonl" > "monkey/$n.log" 2>&1 || true
+            cp "$out/result.json" "monkey/$n-result.json" || true
+            cp "$out/actions.jsonl" "monkey/$n-actions.jsonl" || true
+            cp "$out"-windows.txt "$out"-shot-*.png monkey/ || true
+            cp "$out/profile/LYNX/startup.log" "monkey/$n-startup.log" || true
+            python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("REPLAY", sys.argv[2], "actions", r["actions"], r["status"], "|", r["detail"], "|", r["seconds"], "s")' "monkey/$n-result.json" "$n" || true
+          }
+          one lanes 1; one without 1; one without 2; one lanes 2
+          [ "$(ls monkey/*-result.json | wc -l)" = 4 ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: replay-simple-os, retention-days: 14, path: monkey/ }
