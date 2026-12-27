@@ -1,5 +1,5 @@
 ---
-source: 4cd7b9cef6
+source: 4503c9376a
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![A janela de exportação com WAV selecionado: intervalo, cauda e arquivos à esquerda, formato à direita, opções de mixagem embaixo](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Marque `Também a mixagem completa` para ter a mixagem ao lado dos stems. A linh
 Quando a música tem seções na faixa Sections, `Um arquivo por seção` a corta nas seções e dá a cada arquivo o nome da sua seção. Com stems, cada seção recebe o seu próprio conjunto.
 
 `Arquivo › Exportar › Todas as faixas da Playlist` e `Todos os grupos de faixas da Playlist` gravam um arquivo por faixa da Playlist ou por grupo. No menu do Mixer, `Gravação em disco › Renderizar as faixas armadas em arquivo(s) WAV...` (`Alt+R`) abre a janela de exportação só para os inserts armados.
+
+## Converter muitos arquivos de uma vez
+
+`Ferramentas › Converter arquivos de áudio...` transforma arquivos de áudio ou pastas inteiras em WAV, AIFF, FLAC, MP3, OGG ou M4A, sem um projeto. O M4A só existe no Windows e no macOS.
+
+1. Solte arquivos ou pastas na janela, ou use `Adicionar arquivos...`.
+2. Escolha o formato em `Converter para` e se os arquivos novos vão `Ao lado de cada arquivo de origem` ou `Em uma pasta só`.
+3. Clique em `Converter`.
+
+Os arquivos de origem nunca são alterados, e nenhum arquivo existente é substituído: em `Se já existir`, você escolhe entre `Adicionar um número` e `Pular o arquivo`. `Manter tags, marcadores e loops` leva tudo isso junto quando o formato novo consegue guardar. `Nível`, `Silêncio nas pontas` e `Fade in e fade out` não mudam nada até você ajustá-los.
+
+Se um arquivo não puder ser convertido, a lista diz por quê. No Browser, clique com o botão direito em um arquivo ou uma pasta e escolha `Converter...`.
 
 ## Outras entradas do menu Exportar
 

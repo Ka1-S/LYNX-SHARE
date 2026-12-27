@@ -1,5 +1,5 @@
 ---
-source: 4cd7b9cef6
+source: 4503c9376a
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Jendela ekspor dengan WAV terpilih: rentang, tail, dan file di kiri, format di kanan, opsi mix di bawah](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Centang `Juga mix penuh` untuk mendapatkan mix di samping stem. Baris di bagian 
 Ketika lagu memiliki bagian di jalur Sections, `Satu file per bagian` memotongnya pada bagian-bagian itu dan menamai setiap file sesuai bagiannya. Dengan stem, setiap bagian mendapat set sendiri.
 
 `File › Ekspor › Semua track Playlist` dan `Semua grup track Playlist` menulis satu file per track atau per grup Playlist. Di menu Mixer, `Perekaman ke disk › Render track yang disiagakan ke file wave...` (`Alt+R`) membuka jendela ekspor hanya untuk insert yang disiagakan.
+
+## Mengubah banyak file sekaligus
+
+`Alat › Ubah file audio...` mengubah file audio atau seluruh folder menjadi WAV, AIFF, FLAC, MP3, OGG, atau M4A, tanpa proyek. M4A hanya ada di Windows dan macOS.
+
+1. Letakkan file atau folder di jendelanya, atau pakai `Tambah file...`.
+2. Pilih formatnya di `Ubah ke`, dan apakah file baru disimpan `Di samping tiap file sumber` atau `Ke satu folder`.
+3. Klik `Ubah`.
+
+File sumber tidak pernah diubah, dan tidak ada file yang sudah ada yang diganti: di `Jika nama terpakai` Anda memilih antara `Tambah nomor` dan `Lewati file`. `Pertahankan tag, marker, dan loop` membawanya serta jika format baru bisa menyimpannya. `Level`, `Hening di kedua ujung`, dan `Fade in dan fade out` tidak mengubah apa pun sampai Anda mengaturnya.
+
+Untuk file yang tidak bisa diubah formatnya, alasannya tertulis di daftar. Di Browser, klik kanan file atau folder dan pilih `Ubah...`.
 
 ## Entri lain di menu Ekspor
 

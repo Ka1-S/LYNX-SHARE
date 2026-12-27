@@ -115,6 +115,18 @@ When the song has sections in the Sections lane, `One file per section` cuts it 
 
 `File › Export › All playlist tracks` and `All playlist track groups` write one file per Playlist track or per group. In the Mixer's menu, `Disk recording › Render armed tracks to wave file(s)...` (`Alt+R`) opens the export window for the armed inserts only.
 
+## Convert many files at once
+
+`Tools › Convert audio files...` turns audio files or whole folders into WAV, AIFF, FLAC, MP3, OGG or M4A, without a project. M4A is there on Windows and macOS only.
+
+1. Drop files or folders on the window, or use `Add files...`.
+2. Choose the format under `Convert to`, and whether the new files go `Next to each source file` or `Into one folder`.
+3. Click `Convert`.
+
+The source files are never changed, and no existing file is replaced: under `Name taken` you choose between `Add a number` and `Skip the file`. `Keep tags, markers and loops` takes them along where the new format can hold them. `Level`, `Silence at the ends` and `Fade in and out` change nothing until you set them.
+
+A file that can't be converted says why in the list. In the Browser, right-click a file or folder and choose `Convert...`.
+
 ## Other entries of the Export menu
 
 | Command | Key | What it does |

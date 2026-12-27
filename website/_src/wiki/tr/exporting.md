@@ -1,5 +1,5 @@
 ---
-source: 4cd7b9cef6
+source: 4503c9376a
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![WAV seçili dışa aktarma penceresi: solda aralık, kuyruk ve dosyalar, sağda format, altta miks seçenekleri](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Stem'lerin yanında miksi de almak için `Tam mix de` kutusunu işaretleyin. Alt
 Şarkının Sections şeridinde bölümleri varsa `Bölüm başına bir dosya` onu bölümlerden keser ve her dosyayı kendi bölümünün adıyla adlandırır. Stem'lerde her bölüm kendi setini alır.
 
 `Dosya › Dışa aktar › Tüm Playlist izleri` ve `Tüm Playlist iz grupları`, her Playlist izi ya da her grup için bir dosya yazar. Mixer'ın menüsündeki `Diske kayıt › Kayda hazır kanalları WAV dosya(lar)ına render al...` (`Alt+R`), dışa aktarma penceresini yalnızca kayda hazır insert'ler için açar.
+
+## Çok sayıda dosyayı bir kerede dönüştürme
+
+`Araçlar › Ses dosyalarını dönüştür...`, ses dosyalarını veya klasörlerin tamamını proje olmadan WAV, AIFF, FLAC, MP3, OGG veya M4A'ya dönüştürür. M4A yalnızca Windows ve macOS'ta vardır.
+
+1. Dosyaları veya klasörleri pencereye bırakın ya da `Dosya ekle...` kullanın.
+2. `Dönüştürme` altında formatı, yeni dosyaların nereye gideceğini de `Her kaynak dosyanın yanına` veya `Tek bir klasöre` olarak seçin.
+3. `Dönüştür` düğmesine tıklayın.
+
+Kaynak dosyalar asla değiştirilmez ve var olan hiçbir dosyanın yerine yazılmaz: `Ad doluysa` altında `Numara ekle` ile `Dosyayı atla` arasında seçim yaparsınız. `Etiket, işaretçi ve loop'ları koru`, yeni format bunları tutabiliyorsa onları da taşır. `Seviye`, `Uçlardaki sessizlik` ve `Fade-in ve fade-out` siz ayarlayana kadar hiçbir şeyi değiştirmez.
+
+Dönüştürülemeyen bir dosyanın nedeni listede yazar. Browser'da bir dosyaya veya klasöre sağ tıklayın ve `Dönüştür...` seçin.
 
 ## Export menüsünün diğer girişleri
 

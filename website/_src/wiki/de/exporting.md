@@ -1,5 +1,5 @@
 ---
-source: 4cd7b9cef6
+source: 4503c9376a
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Das Export-Fenster mit gewähltem WAV: Bereich, Ausklang und Dateien links, Format rechts, Mix-Optionen darunter](/assets/img/wiki/export.webp)
@@ -112,6 +112,18 @@ Hake `Auch den Gesamtmix` an, um den Mix neben den Stems zu bekommen. Die Zeile 
 Wenn der Song Abschnitte in der Abschnittsspur hat, schneidet `Eine Datei pro Abschnitt` ihn an den Abschnitten und benennt jede Datei nach ihrem Abschnitt. Bei Stems bekommt jeder Abschnitt einen eigenen Satz.
 
 `Datei › Exportieren › Alle Playlist-Spuren` und `Alle Playlist-Spurgruppen` schreiben eine Datei pro Playlist-Spur oder pro Gruppe. Im Menü des Mixers öffnet `Aufnahme auf Festplatte › Aufnahmebereite Inserts in WAV-Datei(en) rendern...` (`Alt+R`) das Export-Fenster nur für die scharfgeschalteten Inserts.
+
+## Viele Dateien auf einmal umwandeln
+
+`Tools › Audiodateien umwandeln...` macht aus Audiodateien oder ganzen Ordnern WAV, AIFF, FLAC, MP3, OGG oder M4A, ohne Projekt. M4A gibt es nur unter Windows und macOS.
+
+1. Zieh Dateien oder Ordner auf das Fenster, oder nimm `Dateien hinzufügen...`.
+2. Wähle das Format unter `Umwandeln in` und ob die neuen Dateien `Neben jede Quelldatei` oder `In einen Ordner` kommen.
+3. Klicke auf `Umwandeln`.
+
+Die Quelldateien werden nie verändert, und keine vorhandene Datei wird ersetzt: Unter `Name vergeben` wählst du zwischen `Nummer anhängen` und `Datei überspringen`. `Tags, Marker und Loops behalten` nimmt sie mit, wenn das neue Format sie aufnehmen kann. `Pegel`, `Stille an den Enden` und `Ein- und ausblenden` ändern nichts, bis du sie einstellst.
+
+Bei einer Datei, die sich nicht umwandeln lässt, steht der Grund in der Liste. Im Browser klickst du mit rechts auf eine Datei oder einen Ordner und wählst `Umwandeln...`.
 
 ## Weitere Einträge des Menüs Exportieren
 
