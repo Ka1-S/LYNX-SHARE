@@ -263,6 +263,27 @@ void markSecondaryWindow (juce::Component& window)
     followSize (window);
 }
 
+void setDialogOwner (juce::Component& dialog, juce::Component& owner)
+{
+    auto *peer = dialog.getPeer(), *above = owner.getPeer();
+    if (peer != nullptr && above != nullptr && x11::available())
+        x11::setTransientDialog (peer->getNativeHandle(), above->getNativeHandle(), (peer->getStyleFlags() & juce::ComponentPeer::windowHasTitleBar) == 0);
+}
+
+namespace
+{
+void lookForDialogProgram (juce::Component::SafePointer<juce::Component> owner, std::weak_ptr<void> wanted, int looks)
+{
+    juce::Timer::callAfterDelay (100, [owner, wanted = std::move (wanted), looks] {
+        auto* peer = owner != nullptr ? owner->getPeer() : nullptr;
+        if (! wanted.expired() && peer != nullptr && x11::available() && ! x11::tieDialogProgram (peer->getNativeHandle()) && looks > 1)
+            lookForDialogProgram (owner, wanted, looks - 1);
+    });
+}
+} // namespace
+
+void followDialogProgram (juce::Component& owner, std::weak_ptr<void> wanted) { lookForDialogProgram (&owner, std::move (wanted), 150); }
+
 void prepare (juce::Component& window, const juce::String& placeKey)
 {
     if (! x11::available())
@@ -321,6 +342,8 @@ std::vector<MapSeen> stopMapSpyForTest()
 #else
 bool startMapSpyForTest() { return false; }
 std::vector<MapSeen> stopMapSpyForTest() { return {}; }
+void setDialogOwner (juce::Component&, juce::Component&) {}
+void followDialogProgram (juce::Component&, std::weak_ptr<void>) {}
 void markSecondaryWindow (juce::Component&) {}
 void prepare (juce::Component&, const juce::String&) {}
 Seen seenForTest (juce::Component&) { return {}; }
