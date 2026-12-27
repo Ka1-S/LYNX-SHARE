@@ -11,11 +11,33 @@ APP, OUT, NAME = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys
 AHEAD = sys.argv[4] if len(sys.argv) > 4 else '1'
 ONLY = sys.argv[5:]
 # which project: '' = as LYNX saves it now; 'old' = the same one saved by LYNX 0.1.31; 'no-ids' = as before clips had ids (0.1.20);
-# 'same-ids' = a silent clip that starts earlier has the sounding one's id
+# 'same-ids' = a silent clip that starts earlier has the sounding one's id; 'pieces' = a file that Split at silence cuts into 40
+# pieces, the song position in the 30th; 'fade-out' = the clip 14.5 s long with a fade-out over its last half second (round 192e)
 KIND = os.environ.get('CLIPEDITS_SONG', '')
 W = os.path.join(OUT, 'work-' + NAME)
 RATE, TONE, GAP = 44100, 3.0, 1.0
 FIRST, SLOPE = 200.0, 20.0                      # Hz at the file's start, Hz a second
+CLIPLEN, FADE = (14.5, 0.5) if KIND == 'fade-out' else (50.0, 0.0)
+WAIT = {'pieces': 14.0, 'fade-out': 8.0}.get(KIND, 9.0)  # seconds from Play to the edit
+def sound(t):                                    # the file's level at t: 1 in a tone, 0 in silence (with 10 ms / 5 ms edges)
+    if KIND == 'pieces':                         # 29 short tones every 0.3 s, one from 9 to 24 s, 10 short ones from 25 s
+        for at, n, long in ((0.0, 29, 0.02), (9.0, 1, 15.0), (25.0, 10, 0.02)):
+            k = t - at
+            if 0 <= k < n * 0.3 - 0.28 + long - 0.02 and k % 0.3 < long if n > 1 else 0 <= k < long:
+                k = k % 0.3 if n > 1 else k; e = .005 if long < 1 else .01
+                return min(1.0, k / e, (long - k) / e)
+        return 0.0
+    k = t % (TONE + GAP)
+    return min(1.0, k / .01, (TONE - k) / .01) if k < TONE else 0.0
+def gate(p):                                     # what is heard at the file's place p: 1 a tone, 0 silence, None either (an edge)
+    if p > CLIPLEN + .1: return 0
+    if p > CLIPLEN - FADE - .1: return None
+    if KIND == 'pieces':
+        if 9.1 < p < 23.9: return 1
+        if 24.1 < p < 24.9 or 28.1 < p: return 0
+        return None
+    k = p % (TONE + GAP)
+    return 1 if .1 < k < TONE - .1 else 0 if TONE + .1 < k < TONE + GAP - .1 else None
 shutil.rmtree(W, ignore_errors=True)
 for d in ('profile/LYNX', 'home'): os.makedirs(os.path.join(W, d))
 os.makedirs(OUT, exist_ok=True)
@@ -24,8 +46,7 @@ os.makedirs(OUT, exist_ok=True)
 def sweep(path, seconds):
     a, ph = array.array('h'), 0.0
     for i in range(RATE * seconds):
-        t = i / RATE; ph += 2 * math.pi * (FIRST + SLOPE * t) / RATE; k = t % (TONE + GAP)
-        g = min(1.0, k / .01, (TONE - k) / .01) if k < TONE else 0.0
+        t = i / RATE; ph += 2 * math.pi * (FIRST + SLOPE * t) / RATE; g = sound(t)
         v = int(9000 * g * math.sin(ph)); a.append(v); a.append(v)
     w = wave.open(path, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(a.tobytes()); w.close()
 sweep(os.path.join(W, 'sweep.wav'), 52)
@@ -41,6 +62,8 @@ song = {"format": "lynx-project", "version": 1, "savedBy": "0.1.35.1", "beatsLaw
         "clipFadesPerClip": True, "playlistTracks": [[0, "One", False], [1, "Muted", True], [2, "Three", False], [3, "Four", False]], "playlistRowHeight": 48,
         "arrangements": [{"name": "Arrangement 1"}], "currentArrangement": 0, "mode": "song",
         "mixer": [{"name": "Master", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}, {"name": "Insert 1", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}]}
+if KIND == 'fade-out':
+    song['playlist'][1][3], song['playlist'][1][8] = int(CLIPLEN * 1920), int(FADE * 1920)   # (ticks: 960 a beat, 2 beats a second)
 if KIND == 'old':
     song = json.load(open(os.path.join(HERE, 'clipedits192e_031.lynx'))); assert song['savedBy'].startswith('0.1.31')
     song['channels'][0]['sample'] = os.path.join(W, 'sweep.wav')
@@ -139,13 +162,13 @@ try:
     for name, edit, want in CASES:
         if ONLY and name not in ONLY: continue
         if app.poll() is not None: break
-        press(*STOP); time.sleep(.4); press(*STOP); time.sleep(.6); press(*PLAY); time.sleep(9.0)
+        press(*STOP); time.sleep(.4); press(*STOP); time.sleep(.6); press(*PLAY); time.sleep(WAIT)
         a = mono(); edit(); b = mono(); time.sleep(1.2); shot(name); time.sleep(max(0.0, 2.4 - (mono() - b)))
         c = mono()
         focus(); key('Control_L+z')
-        e = mono(); time.sleep(2.4); f = mono(); shot(name + '-undone')
+        e = mono(); time.sleep(2.4 if not FADE else 5.5); f = mono(); shot(name + '-undone')   # (the fade-out: past the clip's end)
         g = h = None
-        if name in REDO: # (and Ctrl+Y: the edit again, while the clip sounds)
+        if name in REDO and not FADE: # (and Ctrl+Y: the edit again, while the clip sounds)
             focus(); key('Control_L+y'); g = mono(); time.sleep(2.4); h = mono(); shot(name + '-redone')
         marks.append((name, want, a, b, c, e, f, g, h))
         press(*STOP); time.sleep(.3)
@@ -181,11 +204,11 @@ def listen(fr, until, off, want, one, ratio=1.0):
             n += 1
             if level > .01: p = place(i, N); wrong.append('%+.1f s: heard%s' % (t - fr, '' if p is None else ' at %.2f s' % p))
         else:
-            p = i / RATE + .05 + off + want; k = p % (TONE + GAP)
-            if .1 < k < TONE - .1:
+            p = i / RATE + .05 + off + want; k = gate(p)
+            if k == 1:
                 n += 1; q = place(i, N, ratio)
                 if not .93 < level < 1.07 or q is None or abs(q - p) > .12: wrong.append('%+.1f s: %.2fx at %s, not at %.2f s' % (t - fr, level, 'no place' if q is None else '%.2f s' % q, p))
-            elif TONE + .1 < k < TONE + GAP - .1:
+            elif k == 0:
                 n += 1
                 if level > .01: wrong.append('%+.1f s: %.2fx in the silent part' % (t - fr, level))
         t += .1
@@ -208,6 +231,11 @@ for name, want, a, b, c, e, f, g, h in marks:
     for what, (w, n) in heard:
         ok = not w and n >= 5; bad += not ok
         lines.append('%s %s%s: %s' % ('ok  ' if ok else 'FAIL', name, what, ('%d moments right' % n) if ok else '%d of %d moments wrong; %s' % (len(w), n, '; '.join(w[:2]))))
+    if FADE: # (the clip's fade-out after the Undo: as loud as before 0.7 s ahead of its end, below 3/4 in its middle)
+        at = lambda q: int((q - off) * RATE)
+        early, late = rms(at(CLIPLEN - .8), N) / one, rms(at(CLIPLEN - .3), N) / one
+        ok = early > .9 and late < .75; bad += not ok
+        lines.append('%s %s, undone: its fade-out, %.2fx 0.75 s before its end, %.2fx 0.25 s before it' % ('ok  ' if ok else 'FAIL', name, early, late))
     ok = loud < 1.105; bad += not ok
     lines.append('%s %s: the loudest 10 ms %.2fx one voice' % ('ok  ' if ok else 'FAIL', name, loud))
     # (a jump by a tenth of the tone's height would be 3; a voice that ends or starts with its short fade stays under 2)

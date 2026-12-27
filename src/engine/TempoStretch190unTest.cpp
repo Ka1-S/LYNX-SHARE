@@ -920,6 +920,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             double ratioBefore = 1.0;
             bool smooth = false; // the old voice fades out under the new one, it is not cut off dead
             bool oneVoice = false; // never louder than one voice after it either (no second voice of the same place)
+            double fadeEnd = 0.0;  // > 0: the clip's end (seconds into the song) and a fade-out of half a second before it
         };
         const auto pl = [] (Song& s) -> Clip& { return s.playlist.edit()[1]; };
         const auto split = [pl] (Song& s) { // (pieces [0, 1) and [2, 20) beats; the song position is at about 3.6 beats)
@@ -928,6 +929,56 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             b.length = 18 * ppq;
             pl (s).length = ppq;
             s.playlist.edit().push_back (b);
+        };
+        // (round 192e, 192d's reading: the engine's own Undo and Redo, a quarter of a second after the edit and each other)
+        const auto undoRedo = [] (const std::function<void (Song&)>& edit, bool redo, double afterwards) {
+            return [edit, redo, afterwards] (AudioEngine& e) {
+                const auto wait = [&e] (double msec) {
+                    for (const auto t0 = juce::Time::getMillisecondCounterHiRes(); juce::Time::getMillisecondCounterHiRes() - t0 < msec;)
+                    {
+                        e.timerCallback();
+                        juce::Thread::sleep (5);
+                    }
+                };
+                e.editSong (edit);
+                wait (250.0);
+                e.undo();
+                wait (250.0);
+                if (redo)
+                    e.redo();
+                wait (afterwards);
+            };
+        };
+        // Split at silence into 40 pieces: 29 short ones before the song position, the 30th holds it, 10 after it
+        const auto split40 = [pl] (Song& s) {
+            const auto whole = pl (s);
+            const auto piece = [&s, &whole] (double from, double to) {
+                auto b = whole;
+                b.start = b.offset = (std::int64_t) (from * ppq);
+                b.length = (std::int64_t) ((to - from) * ppq);
+                s.playlist.edit().push_back (b);
+            };
+            pl (s).length = ppq / 20;
+            for (int k = 1; k < 29; ++k)
+                piece (k * 0.1, k * 0.1 + 0.05);
+            piece (3.0, 12.0);
+            for (int k = 0; k < 10; ++k)
+                piece (12.5 + k * 0.2, 12.6 + k * 0.2);
+        };
+        // a clip of 6 beats (3 s) with a fade-out over its last beat, in three pieces: [0, 1), [2, 4.6), [4.6, 6); the song
+        // position is in the middle one when Undo brings the whole clip back
+        const auto fadeClip = [pl] (Song& s) { pl (s).length = 6 * ppq; pl (s).fadeOut = ppq; };
+        const auto split3 = [pl] (Song& s) {
+            auto b = pl (s), c = pl (s);
+            b.start = b.offset = 2 * ppq;
+            b.length = (std::int64_t) (2.6 * ppq);
+            b.fadeOut = 0;
+            c.start = c.offset = (std::int64_t) (4.6 * ppq);
+            c.length = (std::int64_t) (1.4 * ppq);
+            pl (s).length = ppq;
+            pl (s).fadeOut = 0;
+            s.playlist.edit().push_back (b);
+            s.playlist.edit().push_back (c);
         };
         const Edit edits[] = {
             { "a sounding clip is deleted", true, 0.0, false, false, [] (Song& s, double) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); } },
@@ -950,6 +1001,10 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
               {}, false, {}, 1.0, true, true },
             { "Split at silence, the pieces keep the clip's id", false, 0.0, false, false, [split] (Song& s, double) { split (s); }, 150.0, 1.0,
               [pl] (Song& s) { pl (s).uid = 0x1000000000000002ull; }, false, {}, 1.0, true, true },
+            { "Split at silence into 40 pieces, the song position in the 30th, then Undo and Redo while it sounds", false, 0.0, false, false, {},
+              150.0, 1.0, {}, false, undoRedo (split40, true, 0.0), 1.0, true, true },
+            { "a clip with a fade-out Split at silence, Undo while a middle piece sounds: the fade-out at its end", true, 0.0, false, false, {},
+              150.0, 1.0, fadeClip, false, undoRedo (split3, false, 1300.0), 1.0, false, true, 3.0 },
             // (round 192e, 192d's reading: the voice goes on as the later piece's; the engine's own Undo brings the whole clip
             // back while that voice sounds, Redo cuts it again: one voice all the time)
             { "Split at silence, then Undo and Redo while it sounds", false, 0.0, false, false, {}, 150.0, 1.0, {}, false,
@@ -1062,6 +1117,18 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
                 for (int i = beforeAt + window; i < afterAt + window; ++i)
                     most = juce::jmax (most, std::abs (out[(std::size_t) i]));
                 check (what + ": never louder than one voice", most < level * 1.03f, juce::String (most / juce::jmax (1.0e-6f, level), 2) + "x");
+            }
+            if (edit.fadeEnd > 0.0)
+            {
+                const auto peak = [&out] (double from, double to) {
+                    auto most = 0.0f;
+                    for (auto i = (std::size_t) (from * deviceRate190un); i < (std::size_t) (to * deviceRate190un) && i < out.size(); ++i)
+                        most = juce::jmax (most, std::abs (out[i]));
+                    return most;
+                };
+                const auto early = peak (edit.fadeEnd - 0.9, edit.fadeEnd - 0.7), late = peak (edit.fadeEnd - 0.2, edit.fadeEnd - 0.1);
+                check (what + ": heard until its fade-out, faded out in it", early > level * 0.9f && late < level * 0.6f,
+                       juce::String (early / juce::jmax (1.0e-6f, level), 2) + "x 0.8 s before its end, " + juce::String (late / juce::jmax (1.0e-6f, level), 2) + "x 0.15 s before it");
             }
             if (edit.drag)
                 check (what + ": never louder than one voice meanwhile", loudest < level * 1.05f, juce::String (loudest / juce::jmax (1.0e-6f, level), 2) + "x");

@@ -33,4 +33,14 @@ for kind in old no-ids same-ids; do
         delete split-at-silence drag-sideways drag-to-another-track delete-another-clip drag-another-clip | cut -c1-260
     [[ ${PIPESTATUS[0]} == 0 ]] || bad=1
 done
+# Split at silence into 40 pieces with the song position in the 30th, and a clip with a fade-out: Ctrl+Z (and Ctrl+Y) while it
+# sounds (round 192e, 192d's reading); the base only told
+for kind in pieces fade-out; do
+    for v in base head; do
+        app="$APP"; [[ $v == base ]] && app="${BASE_APP:-}"
+        [[ -n "$app" ]] || continue
+        CLIPEDITS_SONG=$kind timeout 900 python3 -I tests/round/clipedits192e.py "$app" "$OUT/mouse" "$v-$kind" 1 split-at-silence | cut -c1-260
+        [[ $v == base || ${PIPESTATUS[0]} == 0 ]] || bad=1
+    done
+done
 exit $bad
