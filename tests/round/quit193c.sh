@@ -47,24 +47,36 @@ static int dead (void) // always, or (drive193c.sh) from the moment a file is th
     const char* from = getenv ("LYNX_DRIVE_DEAD_FROM");
     return getenv ("LYNX_DRIVE_DEAD") != NULL || (from != NULL && syscall (SYS_faccessat, AT_FDCWD, from, F_OK) == 0);
 }
+// a drive that is merely slow: its first answer takes LYNX_DRIVE_WAKE ms (a disk spinning up), counted from the first look at it once
+// the file LYNX_DRIVE_WAKE_FROM is there (none: from the start); then it is awake
+static long long clockMs (void) { struct timespec now; clock_gettime (CLOCK_BOOTTIME, &now); return now.tv_sec * 1000ll + now.tv_nsec / 1000000; }
+static int asleep (void)
+{
+    static long long awake = 0; const char *ms = getenv ("LYNX_DRIVE_WAKE"), *from = getenv ("LYNX_DRIVE_WAKE_FROM"); long long none = 0;
+    if (ms == NULL || (from != NULL && __atomic_load_n (&awake, __ATOMIC_SEQ_CST) == 0 && syscall (SYS_faccessat, AT_FDCWD, from, F_OK) != 0)) return 0;
+    __atomic_compare_exchange_n (&awake, &none, clockMs() + atoll (ms), 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+    return clockMs() < __atomic_load_n (&awake, __ATOMIC_SEQ_CST);
+}
+static void nap (void) { struct timespec t = { 0, 10000000 }; nanosleep (&t, NULL); }
 static void look (const char* path)
 {
     if (path == NULL || strstr (path, "dead drive") == NULL || getpid() != lynx) return;
     if (syscall (SYS_gettid) == lynx)
     {
-        void* at[24]; char line[1024]; int n = backtrace (at, 24), used = snprintf (line, sizeof line, "%d main thread%s:", (int) lynx, dead() ? " waits" : "");
+        void* at[24]; char line[1024]; int n = backtrace (at, 24), used = snprintf (line, sizeof line, "%d main thread%s:", (int) lynx, dead() || asleep() ? " waits" : "");
         for (int i = 2; i < n && used < 900; ++i)
         {
             Dl_info info; if (dladdr (at[i], &info) && info.dli_fname && strstr (info.dli_fname, "/LYNX")) used += snprintf (line + used, sizeof line - (size_t) used, " LYNX+0x%lx", (long) ((char*) at[i] - (char*) info.dli_fbase));
         }
         snprintf (line + used, sizeof line - (size_t) used, "\n"); say (line);
         if (dead()) { struct timespec t = { 0, 250000000 }; nanosleep (&t, NULL); } // (not for ever: all such places are seen in one run)
+        if (asleep()) { long long t = clockMs(); while (asleep()) nap(); snprintf (line, sizeof line, "%d window stood still for %lld ms\n", (int) lynx, clockMs() - t); say (line); }
         return;
     }
     char name[32] = "", line[96]; const char* only = getenv ("LYNX_DRIVE_DEAD_FOR"); // (one kind of thread alone: drive193c.sh)
     pthread_getname_np (pthread_self(), name, sizeof name); snprintf (line, sizeof line, "%d a thread aside: %s\n", (int) lynx, name); say (line);
     if (only != NULL && strcmp (only, name) == 0) for (;;) pause();
-    while (dead()) { struct timespec t = { 0, 50000000 }; nanosleep (&t, NULL); } // (for good, or until drive193c.sh takes the file away: the drive is back)
+    while (dead() || asleep()) nap(); // (for good, or until drive193c.sh takes the file away: the drive is back)
     if (getenv ("LYNX_DRIVE_SLOW")) { long ms = atol (getenv ("LYNX_DRIVE_SLOW")); struct timespec t = { ms / 1000, ms % 1000 * 1000000 }; nanosleep (&t, NULL); }
 }
 #define REAL(name) static __typeof__ (name)* real; if (! real) real = (__typeof__ (name)*) dlsym (RTLD_NEXT, #name)
@@ -76,6 +88,16 @@ int fstatat (int d, const char* p, struct stat* s, int f) { REAL (fstatat); look
 int fstatat64 (int d, const char* p, struct stat64* s, int f) { REAL (fstatat64); look (p); return real (d, p, s, f); }
 int statx (int d, const char* p, int f, unsigned m, struct statx* s) { REAL (statx); look (p); return real (d, p, f, m, s); }
 int access (const char* p, int m) { REAL (access); look (p); return real (p, m); }
+// the drive dies in the middle of the project being written to it: at the flush, or at the rename that puts it in place
+static void dies (const char* at, const char* path)
+{
+    const char *when = getenv ("LYNX_DRIVE_DIES_AT"), *from = getenv ("LYNX_DRIVE_DEAD_FROM"); char line[64]; int f;
+    if (when == NULL || from == NULL || strcmp (when, at) != 0 || path == NULL || strstr (path, "dead drive/project") == NULL || getpid() != lynx) return;
+    f = (int) syscall (SYS_openat, AT_FDCWD, from, O_WRONLY | O_CREAT | O_CLOEXEC, 0644); if (f >= 0) close (f);
+    snprintf (line, sizeof line, "%d the drive died at the %s\n", (int) lynx, at); say (line); look (path);
+}
+int fsync (int f) { REAL (fsync); char link[40], path[1024]; ssize_t n; snprintf (link, sizeof link, "/proc/self/fd/%d", f); n = readlink (link, path, sizeof path - 1); path[n < 0 ? 0 : n] = 0; dies ("flush", path); return real (f); }
+int rename (const char* a, const char* b) { REAL (rename); dies ("rename", b); return real (a, b); }
 DIR* opendir (const char* p) { REAL (opendir); look (p); return real (p); }
 int open (const char* p, int f, ...) { REAL (open); va_list a; va_start (a, f); mode_t m = (mode_t) va_arg (a, int); va_end (a); look (p); return real (p, f, m); }
 int open64 (const char* p, int f, ...) { REAL (open64); va_list a; va_start (a, f); mode_t m = (mode_t) va_arg (a, int); va_end (a); look (p); return real (p, f, m); }
