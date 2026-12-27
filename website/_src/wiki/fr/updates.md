@@ -1,5 +1,5 @@
 ---
-source: f1e2d4304c
+source: 75cee3828b
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE est mis à jour souvent. Il peut vous dire quand une nouvelle version est sortie, l'installer, et remettre la précédente si la nouvelle ne vous convient pas. Il n'y a ni compte ni serveur LYNX là-dedans : la liste des versions vient de la page publique des releases du projet sur GitHub.
@@ -8,20 +8,21 @@ LYNX SHARE est mis à jour souvent. Il peut vous dire quand une nouvelle version
 
 La première fois que vous lancez LYNX SHARE, la carte de bienvenue affiche `Rechercher automatiquement les mises à jour`, coché. Rien n'est demandé avant que vous répondiez à la carte. Ensuite, quelques secondes après chaque démarrage, LYNX SHARE lit la liste des versions et compare le numéro le plus récent au sien. La liste est gardée trois heures, donc la vérification ne demande qu'une fois au plus pendant ce temps.
 
-Quand une version plus récente existe, une barre sous la barre d'outils affiche `LYNX SHARE <version> est disponible`. Elle a `Nouveautés`, un bouton `Mettre à jour` (ou `Télécharger...`, voir plus bas) et un bouton de fermeture qui ignore cette version. `Aide › Nouveautés de cette version...` ouvre les notes de version sur le site.
+Quand une version plus récente existe, une barre sous la barre d'outils affiche `LYNX SHARE <version> est disponible`. Elle a `Nouveautés`, un bouton `Mettre à jour` (ou `Télécharger...`, voir plus bas), `Ignorer cette version` et un bouton de fermeture qui masque la barre jusqu'au prochain démarrage. `Aide › Nouveautés de cette version...` ouvre les notes de version sur le site.
 
 Pour désactiver la vérification automatique, ouvrez `Options › Réglages généraux...` et décochez `Rechercher automatiquement les mises à jour` dans la section `Mises à jour`. `Rechercher maintenant` à cet endroit et `Aide › Rechercher des mises à jour...` la lancent à tout moment. Si une vérification échoue, seule une vérification manuelle vous le dit ; l'automatique reste silencieuse.
 
 ## Canaux
 
-Il n'y a pas de canal à choisir. LYNX SHARE propose toujours la version la plus récente dont le numéro est supérieur au vôtre, et l'étape dans son nom (`alpha`, `beta`) ne décide de rien. Un build et sa propre release ont la même version, donc la 0.1.34 ne se voit pas proposer la 0.1.34-beta.
+`Options › Réglages généraux...` propose deux canaux dans `Mises à jour`. `Stable (versions finales uniquement)` ne propose que des versions finales. `Bêta (versions de test aussi)` propose aussi des versions de test, qui arrivent plus tôt et peuvent avoir plus de bugs. Tant que vous n'avez pas choisi, une version de test suit le canal Bêta et une version finale le canal Stable. LYNX SHARE ne propose qu'une version dont le numéro est supérieur au vôtre. Un build et sa propre release ont la même version, donc la 0.1.34 ne se voit pas proposer la 0.1.34-beta.
 
 ## Ce que fait `Mettre à jour`
 
 | Votre build | Ce qui se passe |
 |---|---|
 | Installateur Windows | Télécharge le nouvel installateur, propose d'enregistrer votre projet, l'installe et redémarre |
-| Zip portable Windows, macOS | Télécharge le nouveau fichier dans votre dossier Téléchargements et l'affiche |
+| Zip portable Windows | Télécharge le nouveau zip dans votre dossier Téléchargements et l'affiche |
+| macOS | Télécharge la nouvelle version, propose d'enregistrer votre projet, remplace l'app et redémarre. Si le dossier de l'app n'est pas modifiable, le `.dmg` va dans votre dossier Téléchargements |
 | AppImage Linux | Met à jour le fichier AppImage sur place, en ne téléchargeant que ce qui a changé quand c'est possible |
 | `.tar.gz` Linux | `Télécharger...` ouvre la page de la release dans votre navigateur |
 | Microsoft Store | Le Store le met à jour. Ce build n'a ni vérification ni barre de mise à jour |

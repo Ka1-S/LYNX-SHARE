@@ -1,5 +1,5 @@
 ---
-source: 7c7bc6f2e3
+source: d77ecaafa2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Każde wydanie ma wersje dla Windows, macOS i Linuksa na [stronie wydań](https://github.com/Ka1-S/LYNX-SHARE/releases). Pliki są budowane z otagowanego kodu źródłowego przez GitHub Actions i wymienione z sumami SHA-256 w `SHA256SUMS.txt`. Strona [Pobieranie](/download/) odsyła do bieżących.
@@ -72,7 +72,8 @@ Przy starcie LYNX SHARE pyta GitHub o numer najnowszej wersji. Nic o Tobie nie j
 | Wersja | Jak się aktualizuje |
 |---|---|
 | Instalator Windows | `Aktualizuj` pobiera nowy instalator, pyta o niezapisane zmiany, instaluje i uruchamia ponownie |
-| Przenośny zip Windows, macOS | `Aktualizuj` pobiera nowy plik i pokazuje go w jego folderze |
+| Przenośny zip Windows | `Aktualizuj` pobiera nowy zip i pokazuje go w jego folderze |
+| macOS | `Aktualizuj` pobiera nową wersję, pyta o niezapisane zmiany, podmienia aplikację i uruchamia ją ponownie |
 | AppImage na Linuksie | `Aktualizuj` aktualizuje plik AppImage na miejscu. Gear Lever i AppImageUpdate potrafią to samo z zewnątrz |
 | Linux `.tar.gz` | `Pobierz...` otwiera stronę pobierania |
 | Microsoft Store | Aktualizuje Store. Ta wersja nie ma własnego sprawdzania aktualizacji |
