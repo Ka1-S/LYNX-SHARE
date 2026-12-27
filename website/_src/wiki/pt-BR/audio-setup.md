@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página Audio da janela Settings, ainda sem dispositivo de saída escolhido](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ Se o LYNX SHARE terminar enquanto abre um dispositivo, por exemplo porque o driv
 
 - O ASIO existe só no Windows.
 - Com `Windows Audio (compartilhado)`, o menor buffer é o passo de mixagem do sistema. A nota embaixo da caixa `Driver` dá o valor para o seu dispositivo. Para menos latência, use o modo exclusivo ou um driver ASIO.
-- Com o PipeWire, o buffer vai de 32 a 2048 amostras e a taxa de amostragem de 44,1 a 192 kHz. Se o PipeWire mantiver a taxa dele, ele reamostra o fluxo do LYNX SHARE.
+- Com o PipeWire, o buffer vai de 32 a 2048 amostras e a taxa de amostragem de 44,1 a 384 kHz. Se o PipeWire mantiver a taxa dele, ele reamostra o fluxo do LYNX SHARE.
 - Com o PipeWire, quando um dispositivo nomeado é desconectado, o LYNX SHARE volta para `System default` e mantém o tamanho do buffer.
 - Se o PipeWire abre o dispositivo mas nunca pede áudio ao LYNX SHARE, uma mensagem avisa depois de um segundo e meio. Isso acontece quando nenhum gerenciador de sessão (WirePlumber) está rodando para conectar os fluxos. Inicie-o, por exemplo com `systemctl --user start wireplumber`, ou escolha ALSA.
 - O `Estado` também mostra a carga de CPU do áudio e conta as falhas (buffer underruns). Com uma entrada aberta, mostra a latência de entrada e a ida e volta: a medida, quando `Medir a ida e volta` tem um resultado para esta configuração, senão os números do driver.

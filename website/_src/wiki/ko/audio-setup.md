@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![아직 출력 장치를 고르지 않은 설정 창의 오디오 페이지](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ MIDI 장치도 같은 방식입니다. 나중에 꽂은 키보드는 재시작 �
 
 - ASIO는 Windows에만 있습니다.
 - `Windows 오디오(공유)`에서 가장 작은 버퍼는 시스템의 믹싱 간격입니다. `드라이버` 상자 아래의 설명에 사용 중인 장치의 수치가 나옵니다. 레이턴시를 더 낮추려면 독점 모드나 ASIO 드라이버를 쓰세요.
-- PipeWire에서는 버퍼가 32~2048샘플, 샘플 레이트가 44.1~192 kHz입니다. PipeWire가 자체 샘플 레이트를 유지하면 LYNX SHARE의 스트림을 리샘플링합니다.
+- PipeWire에서는 버퍼가 32~2048샘플, 샘플 레이트가 44.1~384 kHz입니다. PipeWire가 자체 샘플 레이트를 유지하면 LYNX SHARE의 스트림을 리샘플링합니다.
 - PipeWire에서 이름을 지정한 장치를 뽑으면 LYNX SHARE는 `System default`로 돌아가고 버퍼 크기는 유지합니다.
 - PipeWire가 장치를 열었는데도 LYNX SHARE에 오디오를 한 번도 요청하지 않으면 1.5초 뒤에 메시지로 알려 줍니다. 스트림을 연결할 세션 관리자(WirePlumber)가 실행 중이지 않을 때 생깁니다. 예를 들어 `systemctl --user start wireplumber`로 실행하거나 ALSA를 선택하세요.
 - `상태`에는 오디오 CPU 부하도 표시되고, 소리 끊김(버퍼 언더런)도 집계됩니다. 입력이 열려 있으면 입력 레이턴시와 라운드 트립도 표시합니다. 이 구성에서 `왕복 지연 측정` 결과가 있으면 그 측정값을, 없으면 드라이버의 값을 보여 줍니다.

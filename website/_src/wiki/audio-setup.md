@@ -114,7 +114,7 @@ If LYNX SHARE ends while it is opening a device, for example because the driver 
 
 - ASIO exists only on Windows.
 - With `Windows Audio (shared)` the smallest buffer is the system's mixing step. The note under the `Driver` box gives the figure for your device. For lower latency use the exclusive mode or an ASIO driver.
-- With PipeWire the buffer goes from 32 to 2048 samples and the sample rate from 44.1 to 192 kHz. If PipeWire keeps its own rate, it resamples LYNX SHARE's stream.
+- With PipeWire the buffer goes from 32 to 2048 samples and the sample rate from 44.1 to 384 kHz. If PipeWire keeps its own rate, it resamples LYNX SHARE's stream.
 - With PipeWire, when a named device is unplugged LYNX SHARE falls back to `System default` and keeps the buffer size.
 - If PipeWire opens the device but never asks LYNX SHARE for audio, a message says so after a second and a half. This happens when no session manager (WirePlumber) is running to connect the streams. Start it, for example with `systemctl --user start wireplumber`, or choose ALSA.
 - `Status` also shows the audio CPU load and counts dropouts (buffer underruns). With an input open it shows the input latency and the round trip: the measured one when `Measure the round trip` has a result for this setup, else the driver's figures.

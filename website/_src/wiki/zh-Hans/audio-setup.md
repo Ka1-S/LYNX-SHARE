@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![设置窗口的音频页面，尚未选择输出设备](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ MIDI 设备遵循同样的思路。你稍后插入的键盘会出现在 `输入�
 
 - ASIO 只存在于 Windows。
 - 使用 `Windows音频（共享）` 时，最小缓冲区就是系统的混合步长。`驱动程序` 下拉框下方的说明会给出你的设备的具体数值。要获得更低的延迟，请使用独占模式或 ASIO 驱动程序。
-- 使用 PipeWire 时，缓冲区范围是 32 到 2048 个采样，采样率范围是 44.1 到 192 kHz。如果 PipeWire 保持自己的采样率，它会对 LYNX SHARE 的音频流重新采样。
+- 使用 PipeWire 时，缓冲区范围是 32 到 2048 个采样，采样率范围是 44.1 到 384 kHz。如果 PipeWire 保持自己的采样率，它会对 LYNX SHARE 的音频流重新采样。
 - 使用 PipeWire 时，如果拔掉了指定名称的设备，LYNX SHARE 会回退到 `System default`，并保持缓冲区大小不变。
 - 如果 PipeWire 打开了设备却从不向 LYNX SHARE 请求音频，一秒半后会有消息提示。这发生在没有运行会话管理器（WirePlumber）来连接音频流时。请启动它，例如用 `systemctl --user start wireplumber`，或者选择 ALSA。
 - `状态` 还会显示音频 CPU 负载，并统计掉帧次数（缓冲区欠载）。打开输入时，它会显示输入延迟和往返延迟：如果 `测量往返延迟` 对当前设置有结果，则显示实测值，否则显示驱动程序给出的数值。

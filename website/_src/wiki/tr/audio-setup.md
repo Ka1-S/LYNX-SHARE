@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Ayarlar penceresinin Audio sayfası, henüz bir çıkış aygıtı seçilmemiş](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ LYNX SHARE bir aygıtı açarken sona ererse, örneğin sürücü takılırsa, s
 
 - ASIO yalnızca Windows'ta vardır.
 - `Windows Audio (paylaşımlı)` ile en küçük arabellek, sistemin miks adımıdır. `Sürücü` kutusunun altındaki not, aygıtınız için değeri verir. Daha düşük gecikme için özel modu veya bir ASIO sürücüsü kullanın.
-- PipeWire'da arabellek 32 ile 2048 sample, örnekleme hızı 44,1 ile 192 kHz arasındadır. PipeWire kendi hızını korursa LYNX SHARE'in akışını yeniden örnekler.
+- PipeWire'da arabellek 32 ile 2048 sample, örnekleme hızı 44,1 ile 384 kHz arasındadır. PipeWire kendi hızını korursa LYNX SHARE'in akışını yeniden örnekler.
 - PipeWire'da adı verilmiş bir aygıtın fişi çekilirse LYNX SHARE `System default` seçeneğine döner ve arabellek boyutunu korur.
 - PipeWire aygıtı açar ama LYNX SHARE'den hiç ses istemezse, bir buçuk saniye sonra bir mesaj bunu söyler. Bu, akışları bağlayacak bir oturum yöneticisi (WirePlumber) çalışmadığında olur. Onu başlatın, örneğin `systemctl --user start wireplumber` ile, ya da ALSA'yı seçin.
 - `Durum` ayrıca ses CPU yükünü gösterir ve kopmaları (arabellek boşalmalarını) sayar. Açık bir girişle giriş gecikmesini ve gidiş-dönüşü gösterir: bu kurulum için `Gidiş-dönüşü ölç` bir sonuç verdiyse ölçülen değeri, yoksa sürücünün değerlerini.

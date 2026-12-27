@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![設定視窗的音訊頁面，尚未選擇輸出裝置](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ MIDI 裝置也是同樣的思路。你稍後才插上的鍵盤，會出現在 `�
 
 - ASIO 只有 Windows 上才有。
 - 使用 `Windows音訊（共享）` 時，最小的緩衝區就是系統的混合間隔。`驅動程式` 方塊下方的說明會給出你裝置的數值。要更低的延遲，請用獨佔模式或 ASIO 驅動程式。
-- 使用 PipeWire 時，緩衝區範圍是 32 到 2048 個取樣，取樣率範圍是 44.1 到 192 kHz。如果 PipeWire 維持自己的取樣率，它會對 LYNX SHARE 的串流重新取樣。
+- 使用 PipeWire 時，緩衝區範圍是 32 到 2048 個取樣，取樣率範圍是 44.1 到 384 kHz。如果 PipeWire 維持自己的取樣率，它會對 LYNX SHARE 的串流重新取樣。
 - 使用 PipeWire 時，如果拔掉了某個指定的裝置，LYNX SHARE 會退回 `System default`，並保留緩衝區大小。
 - 如果 PipeWire 開啟了裝置卻從不向 LYNX SHARE 要求音訊，一秒半後會有訊息提示。這發生在沒有執行工作階段管理員（WirePlumber）來連接音訊串流時。請啟動它，例如用 `systemctl --user start wireplumber`，或改選 ALSA。
 - `狀態` 也會顯示音訊 CPU 負載，並統計中斷次數（緩衝區欠載）。開啟輸入時，它會顯示輸入延遲和往返延遲：如果 `測量往返延遲` 對目前的設定有結果，就顯示實測值，否則顯示驅動程式提供的數值。

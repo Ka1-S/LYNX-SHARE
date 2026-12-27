@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina Audio van het venster Instellingen, nog zonder gekozen uitvoerapparaat](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ Als LYNX SHARE eindigt terwijl het een apparaat opent, bijvoorbeeld doordat de d
 
 - ASIO bestaat alleen op Windows.
 - Met `Windows Audio (gedeeld)` is de kleinste buffer de mengstap van het systeem. De opmerking onder het vak `Driver` geeft het getal voor jouw apparaat. Gebruik voor lagere latentie de exclusieve modus of een ASIO-driver.
-- Met PipeWire loopt de buffer van 32 tot 2048 samples en de samplefrequentie van 44,1 tot 192 kHz. Houdt PipeWire zijn eigen frequentie aan, dan resamplet het de stream van LYNX SHARE.
+- Met PipeWire loopt de buffer van 32 tot 2048 samples en de samplefrequentie van 44,1 tot 384 kHz. Houdt PipeWire zijn eigen frequentie aan, dan resamplet het de stream van LYNX SHARE.
 - Met PipeWire valt LYNX SHARE terug op `System default` als een genoemd apparaat wordt losgekoppeld, en blijft de buffergrootte behouden.
 - Als PipeWire het apparaat opent maar LYNX SHARE nooit om audio vraagt, meldt een bericht dat na anderhalve seconde. Dat gebeurt als er geen sessiebeheerder (WirePlumber) draait om de streams te verbinden. Start hem, bijvoorbeeld met `systemctl --user start wireplumber`, of kies ALSA.
 - `Status` toont ook de audio-CPU-belasting en telt dropouts (buffer underruns). Is er een ingang open, dan toont het de ingangslatentie en de totale latentie (round trip): de gemeten waarde als `De round trip meten` voor deze opstelling een resultaat heeft, anders de cijfers van de driver.

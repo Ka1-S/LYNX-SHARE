@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Audio im Einstellungsfenster, noch ohne gewähltes Ausgabegerät](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ Beendet sich LYNX SHARE, während es ein Gerät öffnet, zum Beispiel weil der T
 
 - ASIO gibt es nur unter Windows.
 - Mit `Windows Audio (gemeinsam)` ist der kleinste Puffer der Mischschritt des Systems. Der Hinweis unter dem Feld `Treiber` nennt den Wert für dein Gerät. Für niedrigere Latenz nimm den exklusiven Modus oder einen ASIO-Treiber.
-- Mit PipeWire reicht der Puffer von 32 bis 2048 Samples und die Samplerate von 44,1 bis 192 kHz. Behält PipeWire seine eigene Rate, resampelt es den Stream von LYNX SHARE.
+- Mit PipeWire reicht der Puffer von 32 bis 2048 Samples und die Samplerate von 44,1 bis 384 kHz. Behält PipeWire seine eigene Rate, resampelt es den Stream von LYNX SHARE.
 - Wird mit PipeWire ein benanntes Gerät abgesteckt, fällt LYNX SHARE auf `System default` zurück und behält die Puffergröße.
 - Öffnet PipeWire das Gerät, fragt LYNX SHARE aber nie nach Audio, meldet eine Nachricht das nach anderthalb Sekunden. Das passiert, wenn kein Sitzungsmanager (WirePlumber) läuft, der die Streams verbindet. Starte ihn, zum Beispiel mit `systemctl --user start wireplumber`, oder wähle ALSA.
 - `Status` zeigt auch die CPU-Last des Audios und zählt Aussetzer (Buffer Underruns). Ist ein Eingang geöffnet, zeigt es die Eingangslatenz und die Gesamtlatenz (Round Trip): die gemessene, wenn `Round Trip messen` für dieses Setup ein Ergebnis hat, sonst die Angaben des Treibers.

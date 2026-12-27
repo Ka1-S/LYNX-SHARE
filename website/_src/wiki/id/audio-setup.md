@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman Audio di jendela Settings, belum ada perangkat output yang dipilih](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ Kalau LYNX SHARE berakhir saat sedang membuka perangkat, misalnya karena driver 
 
 - ASIO hanya ada di Windows.
 - Dengan `Windows Audio (bersama)`, buffer terkecil adalah langkah pencampuran sistem. Catatan di bawah kotak `Driver` menyebut angkanya untuk perangkat Anda. Untuk latensi lebih rendah, pakai mode eksklusif atau driver ASIO.
-- Dengan PipeWire, buffer berkisar dari 32 sampai 2048 sample dan sample rate dari 44,1 sampai 192 kHz. Kalau PipeWire mempertahankan rate-nya sendiri, ia me-resample stream LYNX SHARE.
+- Dengan PipeWire, buffer berkisar dari 32 sampai 2048 sample dan sample rate dari 44,1 sampai 384 kHz. Kalau PipeWire mempertahankan rate-nya sendiri, ia me-resample stream LYNX SHARE.
 - Dengan PipeWire, saat perangkat bernama dicabut, LYNX SHARE kembali ke `System default` dan mempertahankan ukuran buffer.
 - Jika PipeWire membuka perangkat tetapi tidak pernah meminta audio dari LYNX SHARE, sebuah pesan memberitahukannya setelah satu setengah detik. Ini terjadi saat tidak ada session manager (WirePlumber) yang berjalan untuk menghubungkan stream. Jalankan, misalnya dengan `systemctl --user start wireplumber`, atau pilih ALSA.
 - `Status` juga menampilkan beban CPU audio dan menghitung dropout (buffer underrun). Dengan input terbuka, ia menampilkan latensi input dan round trip: hasil ukur jika `Ukur round trip` sudah memiliki hasil untuk pengaturan ini, jika tidak angka dari driver.

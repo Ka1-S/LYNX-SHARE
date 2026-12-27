@@ -1,5 +1,5 @@
 ---
-source: 6da1c6e236
+source: 5ae5511118
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Audio w oknie Ustawienia, z jeszcze niewybranym urządzeniem wyjściowym](/assets/img/wiki/settings-audio.webp)
@@ -113,7 +113,7 @@ Jeśli LYNX SHARE zakończy działanie podczas otwierania urządzenia, na przyk�
 
 - ASIO istnieje tylko w Windows.
 - Przy `Windows Audio (współdzielony)` najmniejszy bufor to systemowy odstęp miksowania. Notatka pod polem `Sterownik` podaje wartość dla twojego urządzenia. Dla niższej latencji użyj trybu wyłącznego albo sterownika ASIO.
-- Z PipeWire bufor sięga od 32 do 2048 próbek, a częstotliwość próbkowania od 44,1 do 192 kHz. Jeśli PipeWire zachowa własną częstotliwość, przesampluje strumień LYNX SHARE.
+- Z PipeWire bufor sięga od 32 do 2048 próbek, a częstotliwość próbkowania od 44,1 do 384 kHz. Jeśli PipeWire zachowa własną częstotliwość, przesampluje strumień LYNX SHARE.
 - Z PipeWire, gdy nazwane urządzenie zostanie odłączone, LYNX SHARE wraca do `System default` i zachowuje rozmiar bufora.
 - Jeśli PipeWire otwiera urządzenie, ale nigdy nie prosi LYNX SHARE o dźwięk, po półtorej sekundy pojawia się komunikat. Dzieje się tak, gdy nie działa menedżer sesji (WirePlumber), który łączy strumienie. Uruchom go, na przykład poleceniem `systemctl --user start wireplumber`, albo wybierz ALSA.
 - `Stan` pokazuje też obciążenie procesora przez audio i liczy zerwania dźwięku (niedobory bufora). Gdy wejście jest otwarte, pokazuje latencję wejścia i pełną pętlę (round trip): zmierzoną, jeśli `Zmierz opóźnienie w obie strony` ma wynik dla tej konfiguracji, a w przeciwnym razie wartości sterownika.
