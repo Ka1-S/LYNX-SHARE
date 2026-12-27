@@ -232,6 +232,8 @@ def case(app, known, out, log, kind, sep, first, hands):
                 time.sleep(0.03)
             hands.key("space", True)
             return states
+        shot(out / (name + "-opened.png"))
+        ask("not clicked: space", lambda: hands.tap("space"))
         focus()
         shot(out / (name + ".png"))
         ask("space", lambda: hands.tap("space"))
@@ -258,13 +260,21 @@ def case(app, known, out, log, kind, sep, first, hands):
         focus()
         if kind == "Field":
             ask("typed: a, space, b", lambda: [hands.tap(k) for k in ("a", "space", "b")] and None)
-        for what, x in (("menu open", 50), ("box open", 140)):
+        for what, x in (("menu", 50), ("box", 140)):
+            before = len(seen())
             hands.click(ox + x, oy + 22)
-            time.sleep(0.6)
-            shot(out / (name + "-" + what.split()[0] + ".png"))
-            ask(what + ": space", lambda: hands.tap("space"))
-            hands.tap("escape")
-            time.sleep(0.5)
+            time.sleep(0.8)
+            shot(out / (name + "-" + what + ".png"))
+            r[what + " opened"] = any(what + " opens" in s for s in seen()[before:])
+            ask(what + " open: space", lambda: hands.tap("space"))
+            if not any(what + " closes" in s for s in seen()[before:]):  # (Esc with nothing open closes the plug-in's window)
+                hands.tap("escape")
+                time.sleep(0.5)
+            r[what + " closed"] = any(what + " closes" in s for s in seen()[before:])
+        main_ = windows("LYNX SHARE")[0]
+        hands.click(main_[3][0] + main_[3][2] - 30, main_[3][1] + main_[3][3] - 12)
+        ask("LYNX's own window: space held", held)
+        user.SetForegroundWindow(h)
         r["windows at the end"] = [x[2] for x in windows("LYNX Keys")]
         if any(x[0] == h for x in windows("LYNX Keys")):
             focus()
