@@ -9771,7 +9771,14 @@ public:
         fitToPage();
     }
     // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
-    void keepScale() { chosen = stored; }
+    // (`drawn`: at the percent nearest to the size it has now. While it is drawn, `stored` follows from two percent on, so an edge
+    // drawn slowly was kept up to one and a half beside where it was let go)
+    void keepScale (bool drawn)
+    {
+        if (const auto percent = editorscale::percentForWidth (getWidth(), pageSize().x); drawn && percent != editorscale::percentOf (stored))
+            stored = editorscale::storedFor (percent);
+        chosen = stored;
+    }
     void setChosen (int newChosen) { chosen = newChosen; } // (the scale the next tab opens at; the size now stays)
     std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
     juce::Rectangle<int> windowBefore;   // (the window's bounds before that change)
@@ -10085,7 +10092,7 @@ public:
         setContentOwned (scaled, true);
         aspect.pageSize = [this] { return scaled->pageSize(); };
         aspect.onResizeEnd = [this] {
-            scaled->keepScale();
+            scaled->keepScale (wantedSize (*this) == juce::Point<int> (getWidth(), getHeight())); // (not the size it was fitted to)
             remember (scaled->storedScale());
             ownScale = fittedScale = 0.0; // (the Scaling has it now: a scale drawn on Linux no longer counts, in the kept place neither)
             windowplaces::noteAgain (*this);
@@ -10427,7 +10434,7 @@ private:
                 quietUntil = juce::jmax (quietUntil, now + 2000.0);
         }
         const auto given = std::abs (size.x - givenSize.x) <= 2 && std::abs (size.y - givenSize.y) <= 2;
-        if (given && screenRescaled) // (still moved about on the new screen: it has not come to rest)
+        if (size == givenSize && screenRescaled) // (still moved about on the new screen: it has not come to rest; an edge drawn slowly is no move)
             quietUntil = juce::jmax (quietUntil, now + 1000.0);
         if (now < quietUntil)
             givenSize = size;
