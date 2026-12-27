@@ -55,6 +55,10 @@ inline SwapResult parseSwapResult (const std::string& text)
     return r;
 }
 
+// An app with the quarantine mark, opened from Downloads or straight from the dmg, runs from a read-only copy that macOS makes
+// under a random path (App Translocation): what lies beside it is not the user's app
+inline bool isTranslocated (const std::string& path) { return path.find ("/AppTranslocation/") != std::string::npos; }
+
 // What LYNX leaves before it quits: still there at the next start = the script never got to work
 inline const char* swapNotBegun = "not-swapped the update did not begin after LYNX closed";
 

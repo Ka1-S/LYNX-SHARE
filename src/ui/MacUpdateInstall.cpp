@@ -43,7 +43,8 @@ juce::File installedApp()
 
 bool canReplace (const juce::File& app)
 {
-    return app != juce::File() && app.isDirectory() && app.getParentDirectory().hasWriteAccess() && app.hasWriteAccess();
+    // (a translocated copy and an opened dmg are read-only too, so the write access says no as well; the rule says why)
+    return app != juce::File() && app.isDirectory() && ! isTranslocated (app.getFullPathName().toStdString()) && app.getParentDirectory().hasWriteAccess() && app.hasWriteAccess();
 }
 
 bool isStaged (const juce::File& f) { return f.getFileName().endsWith (".app.update") && f.isDirectory(); }
