@@ -24,6 +24,7 @@
                 arrowkeys::setPlainMoves (moves);
             }
         } keep;
+        const SelfTestPatternLayout patternLayout; // (round 193d: so are the arrows, whatever ran before)
         arrowkeys::setPlainMoves (false);
 
         AudioEngine offline (false);
