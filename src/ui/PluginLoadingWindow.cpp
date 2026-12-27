@@ -83,13 +83,14 @@ std::unique_ptr<juce::Component> makePanel (const juce::String& plugin) { return
 
 namespace ui
 {
-juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where, const juce::String& name, const juce::Font& font, float width)
+juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where, const juce::String& name, const juce::Font& font, float width,
+                        NarrowPlace narrow)
 {
     const auto load = engine.loadingPlugin (where);
     if (load == nullptr)
         return name;
     const auto whole = loadingText (load->name);
-    return juce::GlyphArrangement::getStringWidth (font, whole) <= width ? whole : tr ("Loading...");
+    return juce::GlyphArrangement::getStringWidth (font, whole) <= width ? whole : narrow == NarrowPlace::showsName ? name : tr ("Loading...");
 }
 
 juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where)

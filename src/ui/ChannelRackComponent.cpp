@@ -1739,7 +1739,8 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     leftTrim += 15.0f;
                 }
                 const auto textArea = nameArea.withTrimmedLeft (leftTrim).withTrimmedRight (rightTrim);
-                const auto shownName = ui::loadingOr (engine, { row, -1, -1 }, lynx::utf8text::toJuce (channel.name), g.getCurrentFont(), textArea.getWidth()); // (round 192a2)
+                const auto shownName = ui::loadingOr (engine, { row, -1, -1 }, lynx::utf8text::toJuce (channel.name), g.getCurrentFont(), textArea.getWidth(),
+                                                       ui::NarrowPlace::saysLoading); // (round 192a2)
                 textcache::drawText (g, theme::fitMiddle (shownName, g.getCurrentFont(), textArea.getWidth()), textArea,
                                      left ? juce::Justification::centredLeft : juce::Justification::centred, false);
                 g.setFont (theme::font (theme::type::body));

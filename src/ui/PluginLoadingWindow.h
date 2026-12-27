@@ -23,9 +23,11 @@ std::unique_ptr<juce::Component> makePanel (const juce::String& plugin);
 
 namespace ui
 {
-// What a slot's or a channel's name place shows while its plugin loads: "Loading <plugin>...", in a narrow one "Loading...";
-// `name` when it does not load
-juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where, const juce::String& name, const juce::Font& font, float width);
+// What a slot's or a channel's name place shows while its plugin loads: "Loading <plugin>...". Where that does not fit: a mixer
+// slot its name, as once it is loaded (several that all say "Loading..." tell nobody which is which; the hint and the pointer's
+// tip say that it loads), a channel "Loading...". `name` when it does not load
+enum class NarrowPlace { showsName, saysLoading };
+juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where, const juce::String& name, const juce::Font& font, float width, NarrowPlace narrow);
 // The whole "Loading <plugin>..." (hints), "" when it does not load
 juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where);
 } // namespace ui

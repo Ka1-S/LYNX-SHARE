@@ -1901,7 +1901,7 @@ void MixerStrips::paintFlInsertList (juce::Graphics& g, int t)
         const auto& slot = fx[(std::size_t) item];
         const auto text = row.withTrimmedLeft (4).withTrimmedRight (2);
         g.setColour (juce::Colour (0xffc6d3d9).withAlpha (playing ? 1.0f : 0.5f)); // (FL's text; a bypassed one dims, no mark)
-        const auto shownName = ui::loadingOr (engine, { -1, t, item }, quickpick::slotName (engine, slot), f, (float) text.getWidth()); // (round 192a2)
+        const auto shownName = ui::loadingOr (engine, { -1, t, item }, quickpick::slotName (engine, slot), f, (float) text.getWidth(), ui::NarrowPlace::showsName); // (round 192a2)
         textcache::drawText (g, theme::fitMiddle (shownName, f, (float) text.getWidth()), text, juce::Justification::centredLeft, false);
     }
     if (const auto items = stripinserts::itemCount (geo, effects); items > rows)
@@ -8483,8 +8483,8 @@ void EffectsPanel::paint (juce::Graphics& g)
                 g.setFont (keep);
                 g.setColour (slot.enabled ? colour::textPrimary : colour::textDisabled);
             }
-            textcache::drawText (g, ui::loadingOr (engine, { -1, track, i }, name, g.getCurrentFont(), (float) text.getWidth()), text,
-                                 juce::Justification::centredLeft); // (round 192a2)
+            textcache::drawText (g, ui::loadingOr (engine, { -1, track, i }, name, g.getCurrentFont(), (float) text.getWidth(), ui::NarrowPlace::showsName),
+                                 text, juce::Justification::centredLeft); // (round 192a2)
 
             // slot's dry/wet knob
             const auto mixActive = (hoverParam == mixParam && hoverSlot == row) || (dragParam == mixParam && selectedSlot == i);
@@ -9309,6 +9309,25 @@ void EffectsPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
     juce::Component::mouseWheelMove (e, wheel);
 }
 
+// round 192a2: "Loading <plugin>..." for the slot whose name is at `p`, while its plugin loads in its own process, else ""
+juce::String EffectsPanel::loadingNameAt (juce::Point<int> p) const
+{
+    for (int i = 0; i < rowCount(); ++i)
+        if (slotBounds (i).contains (p))
+            return effectIn (i) >= 0 && ! arrowBounds (i).contains (p) && ! ledBounds (i).contains (p) && ! mixBounds (i).contains (p)
+                     ? ui::loadingOr (engine, { -1, track, effectIn (i) }) : juce::String();
+    return {};
+}
+
+juce::String EffectsPanel::quickTipAt (juce::Point<int> p, juce::Rectangle<int>& target) const
+{
+    const auto tip = loadingNameAt (p);
+    for (int i = 0; tip.isNotEmpty() && i < rowCount(); ++i)
+        if (slotBounds (i).contains (p))
+            target = slotBounds (i);
+    return tip;
+}
+
 ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
 {
     const auto gesture = ui::valueGestures();
@@ -9428,6 +9447,8 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
                                                           : tr ("Effect slot: click shows or hides its window (and its knobs below), the LED bypasses, the wheel or a drag moves it up or down, right-click: options"))
                           : tr ("Empty slot: click to add an effect, double-click or middle-click to search for one");
             h.hasMenu = used;
+            if (const auto loading = loadingNameAt (p); loading.isNotEmpty()) // (round 192a2)
+                h.text = loading;
         }
 
     return h;

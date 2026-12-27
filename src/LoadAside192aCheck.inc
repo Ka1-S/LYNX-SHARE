@@ -452,7 +452,7 @@
                 strips.setLayout (layout);
                 strips.updateSize();
                 Xm190Kit::settle (400);
-                if (rows) // (the pointer rests on the first slot: its tip)
+                if (layout != mixerlayout::Layout::compact) // (the pointer rests on the first slot: its tip)
                 {
                     stripSays (strips, "screen " + juce::String (name));
                     juce::Desktop::setMousePosition (strips.localPointToGlobal (strips.insertsAreaForSnapshot (1).getTopLeft() + juce::Point<int> (24, 5)));
@@ -489,6 +489,13 @@
                 rack.setVisible (true);
                 rack.setSize (width, 220);
                 save (rack, "rack-" + juce::String (width));
+            }
+            {
+                const juce::Font font (theme::font (theme::type::body));
+                const auto said = [&] (float width, ui::NarrowPlace narrow) { return ui::loadingOr (e, { -1, 1, 0 }, "Vital", font, width, narrow); };
+                check ("pictures: where \"Loading Vital...\" does not fit, a slot shows the name, a channel \"Loading...\"",
+                       said (400.0f, ui::NarrowPlace::showsName) == tr ("Loading {0}...", { "Vital" }) && said (400.0f, ui::NarrowPlace::saysLoading) == tr ("Loading {0}...", { "Vital" })
+                           && said (40.0f, ui::NarrowPlace::showsName) == "Vital" && said (40.0f, ui::NarrowPlace::saysLoading) == tr ("Loading..."));
             }
             const juce::ScopedValueSetter<bool> list (MixerStrips::showStripInserts, true);
             for (const auto& [layout, name] : { std::pair { mixerlayout::Layout::compact, "compact" }, std::pair { mixerlayout::Layout::wide, "wide" },

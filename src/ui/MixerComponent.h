@@ -749,6 +749,7 @@ private:
 //    (frequency, width)
 class EffectsPanel final : public juce::Component,
                            public ui::HintSource,
+                           public ui::QuickTipSource,
                            public demo::CellSource,
                            public juce::DragAndDropTarget,
                            public juce::FileDragAndDropTarget,
@@ -875,6 +876,7 @@ public:
     void mouseMove (const juce::MouseEvent& e) override;
     void mouseExit (const juce::MouseEvent& e) override;
     ui::Hint hintAt (juce::Point<int> position) override;
+    juce::String quickTipAt (juce::Point<int> p, juce::Rectangle<int>& target) const override; // (round 192a2: a slot that loads)
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
@@ -983,6 +985,7 @@ public:
     void toggleAllWindows(); // (round 190tm: also the strip's "Enable effect slots / view editors" icon, right-click)
 private:
     int slotAt (juce::Point<int> p) const;
+    juce::String loadingNameAt (juce::Point<int> p) const; // (round 192a2)
     int dragSlot = -1, dropSlot = -1; // dragging a slot (an effect index) to another slot (a row)
     // the rows of FL's slot places (round 170b): the row an effect shows in, the effect in a row (-1 = empty)
     int rowOf (int index) const;
