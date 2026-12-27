@@ -4088,6 +4088,18 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--midiqueue193atest")) // round 193a: notes from the window and from a keyboard at once (src/MidiQueue193aCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::String log;
+            const auto result = midiQueue193aCheck (log);
+            juce::File (args[args.indexOf ("--midiqueue193atest") + 1].unquoted()).replaceWithText (log + "midiqueue193a=" + result + "\nresult=" + (result == "OK" ? "OK" : "FAIL") + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--round193actrltest")) // round 193a: MIDI controllers in the real window (src/Round193aCtrlCheck.inc)
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -16238,6 +16250,8 @@ private:
         const auto round191pResult = LYNX_SELFTEST_CHECK (round191pCheck (round191pLog));
         juce::String round193aCtrlLog; // round 193a: MIDI controllers in the real window (src/Round193aCtrlCheck.inc)
         const auto round193aCtrlResult = LYNX_SELFTEST_CHECK (round193aCtrlCheck (round193aCtrlLog));
+        juce::String midiQueue193aLog; // round 193a: notes from the window and from a keyboard at once (src/MidiQueue193aCheck.inc)
+        const auto midiQueue193aResult = LYNX_SELFTEST_CHECK (midiQueue193aCheck (midiQueue193aLog));
         juce::String round191uLog; // round 191u: the discoverability package (src/Round191uCheck.inc)
         const auto round191uResult = LYNX_SELFTEST_CHECK (round191uCheck (round191uLog));
         juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
@@ -18157,6 +18171,7 @@ private:
                         && round191pResult == "OK" // (round 191p)
                         && round191uResult == "OK" // (round 191u)
                         && round193aCtrlResult == "OK" // (round 193a)
+                        && midiQueue193aResult == "OK" // (round 193a)
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191zResult == "OK" // (round 191z)
                         && round192cPlaceResult == "OK" // (round 192c)
@@ -18327,6 +18342,7 @@ private:
                << "round191m=" << round191mResult << (round191mResult == "OK" ? juce::String() : " | " + round191mLog.replace ("\n", "; ")) << "\n"
                << "round191n=" << round191nResult << (round191nResult == "OK" ? juce::String() : " | " + round191nLog.replace ("\n", "; ")) << "\n"
                << "round193actrl=" << round193aCtrlResult << (round193aCtrlResult == "OK" ? juce::String() : " | " + round193aCtrlLog.replace ("\n", "; ")) << "\n"
+               << "midiqueue193a=" << midiQueue193aResult << (midiQueue193aResult == "OK" ? juce::String() : " | " + midiQueue193aLog.replace ("\n", "; ")) << "\n"
                << "round191p=" << round191pResult << (round191pResult == "OK" ? juce::String() : " | " + round191pLog.replace ("\n", "; ")) << "\n"
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
@@ -30095,6 +30111,7 @@ private:
 #include "QuitCheck193d.inc" // round 193d: LYNX quits with every kind of window open (LYNX_QUIT_CHECK, tests/round/quit193d.sh)
 #include "Round193aCtrlCheck.inc" // round 193a: MIDI controllers in the real window (--round193actrltest)
 #include "CloseFreeze192aCheck.inc" // round 192a, issue #556: a plugin whose window never finishes closing (--closefreeze192atest)
+#include "MidiQueue193aCheck.inc" // round 193a: notes from the window and from a keyboard at once (--midiqueue193atest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
 #include "BasePictures192bCheck.inc" // round 192b: the instrument pages' base pictures (--basepictures192btest)

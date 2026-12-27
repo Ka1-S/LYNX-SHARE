@@ -114,6 +114,7 @@ private:
     int pressSource = 0;                         // who presses now: a Machine Control message's device, else 0
     std::atomic<bool> machineControl { true };
 
+    friend class AudioEngine; // (holdMidiLocksForTest)
     juce::SpinLock claimLock;                    // guards `claimed` and `generation` (message thread writes, MIDI thread reads)
     std::vector<Claimed> claimed;
     std::uint32_t generation = 0;

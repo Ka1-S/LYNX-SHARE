@@ -336,6 +336,7 @@ public:
     void stopWhileStopped() noexcept { midiSync.requestTransportNotesOff(); }
     // --cliplooptest (round 167q): the device callback, driven by hand with a stand-in device
     juce::AudioIODeviceCallback& deviceCallback() noexcept { return *this; }
+    juce::MidiInputCallback& midiCallback() noexcept { return *this; } // (tests: a MIDI thread's own way in)
 
     // Performance mode (round 165m, core/Performance.h): launch / release / stop zone clips (message thread). The
     // clips start on the next block, quantized by their track's Performance settings; nothing launches while stopped.
@@ -750,11 +751,18 @@ public:
     void setRecordingTarget (const juce::File& folder, const juce::String& projectStem);
     juce::File getRecordingFolder() const { return recordingFolder; }
     juce::String getRecordingStem() const { return recordingStem; }
+    // (Test, round 193a) Runs `f` with every lock held that the MIDI threads take on a note's way in: the audio callback goes on
+    // through all of it, because it takes none of them.
+    template <typename F> void holdMidiLocksForTest (F&& f)
+    {
+        const juce::SpinLock::ScopedLockType a (midiInputLock), b (controllerIo.claimLock), c (midiPrefsLock), d (coarseStampLock), g (scoreLogLock);
+        f();
+    }
     // A MIDI message as if a controller had sent it (the --bendrectest of round 167a). Message thread.
-    void injectMidiInput (const juce::MidiMessage& message) { handleMidiInput (nullptr, {}, message); }
+    void injectMidiInput (const juce::MidiMessage& message);
     // Round 190pl (--demo midi.input): the same as from an input device with this name ("LYNX demo keyboard"), so the
     // device's MIDI settings (on / off, MIDI channel, what it plays) apply as to hardware. Message thread.
-    void injectMidiInput (const juce::MidiMessage& message, const juce::String& deviceName) { handleMidiInput (nullptr, deviceName.toStdString(), message); }
+    void injectMidiInput (const juce::MidiMessage& message, const juce::String& deviceName);
     // Round 190zm (--midiintiming --port): a message from a MidiInput the caller opened, through the device callback
     // itself (AudioDeviceManager's MIDI callbacks call the same function). MIDI thread.
     void midiFromDevice (juce::MidiInput* source, const juce::MidiMessage& message) { handleIncomingMidiMessage (source, message); }
@@ -2240,7 +2248,8 @@ private:
     mutable juce::SpinLock scoreLogLock;             // MIDI thread and UI thread write, the UI reads
     scorelog::Log scoreLog;
     std::atomic<bool> stepEditOn { false };
-    std::vector<stepedit::Played> stepEditQueue;     // under scoreLogLock
+    static constexpr std::size_t stepEditQueueSize = 512;
+    std::vector<stepedit::Played> stepEditQueue;     // under scoreLogLock; room for all of it from the start (setStepEdit)
     std::atomic<bool> stepPedalDown { false };       // round 190xr: the sustain pedal's last state while step editing
     std::map<std::tuple<int, int, int, int, int, int>, prefs::PickupState> pickups; // (cc, channel, target) -> takeover
     // round 190zb (LYNX extra "midi.learnDetect", core/MidiLearnDetect.h): the controller MIDI learn just linked, watched
