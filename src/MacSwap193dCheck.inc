@@ -37,6 +37,15 @@
         older.replaceWithText (text);
         check ("(written as 0.1.35 did, it has)", carriageReturns (older) > 10, juce::String (carriageReturns (older)));
         folder.deleteRecursively();
+        // what the next start says of it: a card with the reason, where the details are, and a way to the new version
+        using Kind = lynx::macupdate::SwapResult::Kind;
+        const juce::File details ("/Users/somebody with a long name/Library/Application Support/LYNX/update-swap.log");
+        const auto told = lynx::updater::macSwapNotice ({ Kind::notSwapped, "the update did not begin after LYNX closed" }, details);
+        check ("not swapped: the reason and the details", told.detail.contains ("the update did not begin after LYNX closed") && told.detail.contains (details.getFullPathName()), told.detail);
+        check ("not swapped: a button, and it stays", told.actionText.isNotEmpty() && told.action != nullptr && told.holdMs >= 60000);
+        const auto back = lynx::updater::macSwapNotice ({ Kind::notStarted, "LYNX did not start" }, details);
+        check ("swapped, not opened: the details, no button", back.detail.contains (details.getFullPathName()) && back.actionText.isEmpty(), back.detail);
+        check ("nothing went wrong: nothing is said", lynx::updater::macSwapNotice ({}, details).detail.isEmpty());
         return result;
        #endif
     }

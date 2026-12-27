@@ -1,7 +1,6 @@
 #include "ui/Updater.h"
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
-#include "core/MacUpdateSwap.h"  // (issue #441)
 #include "ui/MacUpdateInstall.h" // (issue #441)
 #include "engine/SafeWrite.h"
 
@@ -1645,6 +1644,32 @@ static void removeStagedLeftover()
     log (juce::String ("after start: ") + (ok ? "removed " : "could not remove ") + left.getFullPathName() + " (" + fromUtf8 (version) + ", never swapped in)");
 }
 
+ui::Notice macSwapNotice (const macupdate::SwapResult& r, const juce::File& logFile)
+{
+    ui::Notice n;
+    n.id = "update.macSwap";
+    n.text = tr ("Update");
+    n.holdMs = 10 * 60 * 1000;
+    if (r.kind == macupdate::SwapResult::Kind::notSwapped)
+    {
+        n.kind = ui::Notice::Kind::problem;
+        n.detail = tr ("The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}.",
+                       { fromUtf8 (r.detail), logFile.getFullPathName() });
+        // (the dmg is gone once its app was staged: the page has it, to install it by hand)
+        n.actionText = tr ("Open the release page");
+        n.action = [] {
+            if (platform::testMode())
+                platform::testModeLog (juce::String ("update: open ") + update::releasesPage);
+            else
+                lynx::openLinkWithSystem (update::releasesPage);
+        };
+    }
+    else if (r.kind == macupdate::SwapResult::Kind::notStarted)
+        n.detail = tr ("LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}.",
+                       { fromUtf8 (runningVersion().text()), logFile.getFullPathName() });
+    return n;
+}
+
 static void afterMacSwap()
 {
     if (flavour() != update::Flavour::macos)
@@ -1654,30 +1679,20 @@ static void afterMacSwap()
     const auto file = macupdate::swapResultFile (logFile);
     if (! file.existsAsFile())
         return;
-    const auto r = macupdate::parseSwapResult (utf8 (file.loadFileAsString()));
-    file.deleteFile();
-    log ("after start: the app swap left " + fromUtf8 (r.detail));
-    if (r.kind == macupdate::SwapResult::Kind::notSwapped)
-    {
-        // (the dmg is gone once its app was staged: the page has it, to install it by hand)
-        const auto text = tr ("The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}.",
-                              { fromUtf8 (r.detail), logFile.getFullPathName() });
-        if (platform::testMode())
-            platform::testModeLog ("update: " + tr ("Update") + ": " + text);
-        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Update"), text, tr ("Open the release page"), tr ("Close"), nullptr,
-                                            juce::ModalCallbackFunction::create ([] (int result) {
-                                                if (result == 0)
-                                                    return;
-                                                if (platform::testMode())
-                                                    platform::testModeLog (juce::String ("update: open ") + update::releasesPage);
-                                                else
-                                                    lynx::openLinkWithSystem (update::releasesPage);
-                                            }));
-    }
-    else if (r.kind == macupdate::SwapResult::Kind::notStarted)
-        message (juce::MessageBoxIconType::InfoIcon, tr ("Update"),
-                 tr ("LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}.",
-                     { fromUtf8 (runningVersion().text()), logFile.getFullPathName() }));
+    // A card in the main window, not a box: LYNX's first start fills the screen, on a Mac as a desktop (Space) of its own, and a
+    // box that opens during that change could stay on the desktop before, unseen, while LYNX took no clicks. A second later, so
+    // that it lies over the start page and at the window's final size; it stays until it is closed (10 minutes at most)
+    juce::Timer::callAfterDelay (1000, [file, logFile] {
+        const auto r = macupdate::parseSwapResult (utf8 (file.loadFileAsString()));
+        file.deleteFile();
+        log ("after start: the app swap left " + fromUtf8 (r.detail));
+        if (auto n = macSwapNotice (r, logFile); n.detail.isNotEmpty())
+        {
+            if (platform::testMode())
+                platform::testModeLog ("update: " + n.text + ": " + n.detail);
+            ui::notify (std::move (n));
+        }
+    });
 }
 
 void afterStart()
