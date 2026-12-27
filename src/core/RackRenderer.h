@@ -1715,7 +1715,7 @@ private:
     // issue #496: the voices the channel's instrument said it was mixing after its last render, + 1 (0 = it doesn't
     // say, or wasn't rendered: the held / releasing keys count instead)
     std::array<std::int16_t, maxChannels> instrumentVoices {};
-    // issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips changed while playing: at the next chunk the
+    // issue #493 (round 190xm, core/ClipFollow.h): a new snapshot while playing: at the next chunk the
     // clips in progress that no voice plays start (resumeUnplayedClips)
     bool followClips = false;
     void followClipsNow (const RackState& state, double startTick, double tps) noexcept;

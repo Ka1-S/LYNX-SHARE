@@ -834,19 +834,22 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
     // program a clip deleted or moved under the song position played on to its end.
     {
         const auto file = folder.getChildFile ("sweep192e.wav"); // (its pitch tells where it is read: 150 Hz + 40 Hz a second)
+        const auto other = folder.getChildFile ("sweep192e-other.wav"); // (another recording: 600 Hz + 40 Hz a second)
+        for (const auto first : { 150.0, 600.0 })
         {
             const auto frames = (int) (deviceRate190un * 12.0);
             juce::AudioBuffer<float> b (2, frames);
             double phase = 0.0;
             for (int i = 0; i < frames; ++i)
             {
-                phase += 2.0 * juce::MathConstants<double>::pi * (150.0 + 40.0 * i / deviceRate190un) / deviceRate190un;
+                phase += 2.0 * juce::MathConstants<double>::pi * (first + 40.0 * i / deviceRate190un) / deviceRate190un;
                 b.setSample (0, i, (float) (0.25 * std::sin (phase)));
                 b.setSample (1, i, b.getSample (0, i));
             }
-            file.deleteFile();
+            const auto& to = first < 200.0 ? file : other;
+            to.deleteFile();
             juce::WavAudioFormat wav;
-            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (file.createOutputStream().release(), deviceRate190un, 2, 24, {}, 0));
+            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (to.createOutputStream().release(), deviceRate190un, 2, 24, {}, 0));
             check ("E: the test file was written", w != nullptr && w->writeFromAudioSampleBuffer (b, 0, frames));
         }
         Song base;
@@ -883,7 +886,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         base.mode = PlayMode::song;
 
         const auto saved = juce::ModifierKeys::currentModifiers;
-        const auto sweepAt = [] (const std::vector<float>& x, int from, int n) { // (seconds into the file; < 0 = silent)
+        const auto sweepAt = [] (const std::vector<float>& x, int from, int n, double first0 = 150.0, double ratio = 1.0) { // (seconds into the file; < 0 = silent)
             double first = -1.0, last = -1.0, sum = 0.0;
             int crossings = 0;
             for (int i = from + 1; i < from + n; ++i)
@@ -899,7 +902,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             }
             if (std::sqrt (sum / n) < 1.0e-3 || crossings < 3)
                 return -1.0;
-            return ((crossings - 1) * deviceRate190un / (last - first) - 150.0) / 40.0;
+            return ((crossings - 1) * deviceRate190un / (last - first) / ratio - first0) / 40.0;
         };
         struct Edit
         {
@@ -908,6 +911,11 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             double shift;
             bool drag, noRelease; // in 15 moves with the button held; its mouseUp never comes
             std::function<void (Song&, double)> move;
+            // (a clip whose channel is built again, or that was not heard before the edit: it is heard at its place from there)
+            double first = 150.0, ratio = 1.0;          // what the sweep's place is read with after the edit
+            std::function<void (Song&)> prepare = {};   // the song before it plays
+            bool unheard = false;                       // nothing sounds before the edit
+            std::function<void (AudioEngine&)> call = {}; // instead of an edit of the song
         };
         const auto pl = [] (Song& s) -> Clip& { return s.playlist.edit()[1]; };
         const Edit edits[] = {
@@ -917,10 +925,25 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             { "a sounding clip is dragged half a second to the right", false, -0.5, true, false, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * ppq); } },
             { "the same, and the button's release never comes", false, -0.5, true, true, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * ppq); } },
             { "a sounding clip is dragged past the song position", true, 0.0, true, false, [pl] (Song& s, double x) { pl (s).start = (std::int64_t) (x * 16.0 * ppq); } },
+            // the channel's instrument is made anew, and the voice went with the old one
+            { "a sounding clip is pitched", false, 0.0, false, false, [pl] (Song& s, double) { pl (s).pitch = 5.0f; }, 150.0, std::pow (2.0, 5.0 / 12.0) },
+            { "a sounding clip gets another sample", false, 0.0, false, false, [&other] (Song& s, double) { s.channels[1].samplePath = other.getFullPathName().toStdString(); }, 600.0 },
+            { "keep pitch is switched off for a sounding clip", false, 0.0, false, false, [] (Song& s, double) { s.channels[1].sampler.keepPitch = false; }, 150.0, 1.0,
+              [] (Song& s) { s.channels[1].sampler.keepPitch = true; s.channels[1].sampler.stretchBeats = 24.0f; } },
+            { "a precomputed effect of a sounding clip is switched on", false, 0.0, false, false, [] (Song& s, double) { s.channels[1].sampler.precompute.reversePolarity = true; } },
+            { "a sounding clip's file is read again", false, 0.0, false, false, {}, 150.0, 1.0, {}, false,
+              [&file] (AudioEngine& e) { bool ara = false; e.reloadSampleEverywhere (file.getFullPathName(), ara); } },
+            { "a muted channel is switched on in the middle of its clip", false, 0.0, false, false, [] (Song& s, double) { s.channels[1].muted = false; }, 150.0, 1.0,
+              [] (Song& s) { s.channels[1].muted = true; }, true },
+            { "Pattern is switched to Song in the middle of a clip", false, 0.0, false, false, [] (Song& s, double) { s.mode = PlayMode::song; }, 150.0, 1.0,
+              [] (Song& s) { s.mode = PlayMode::pattern; }, true },
         };
         for (const auto& edit : edits)
         {
-            auto live = start (base, true);
+            auto song = base;
+            if (edit.prepare)
+                edit.prepare (song);
+            auto live = start (song, true);
             if (live.engine == nullptr)
                 continue;
             auto& engine = *live.engine;
@@ -941,8 +964,12 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             run (1800.0);
             const auto window = (int) (deviceRate190un * 0.2);
             const auto beforeAt = TempoDevice::captured.load() - window;
-            const auto before = sweepAt (out, beforeAt, window);
-            if (edit.drag)
+            // (nothing heard before: the place the transport is at, half a window back)
+            const auto before = edit.unheard ? engine.transport.positionTicks.load() / ppq * 60.0 / base.bpm - window * 0.5 / deviceRate190un : sweepAt (out, beforeAt, window);
+            const auto heard = edit.unheard && sweepAt (out, beforeAt, window) > 0.0;
+            if (edit.call)
+                edit.call (engine);
+            else if (edit.drag)
             {
                 juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
                 engine.beginUndoGesture();
@@ -961,7 +988,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             run (900.0);
             TempoDevice::recording = false;
             const auto afterAt = TempoDevice::captured.load() - window;
-            const auto after = sweepAt (out, afterAt, window);
+            const auto after = sweepAt (out, afterAt, window, edit.first, edit.ratio);
             float loudest = 0.0f, level = 0.0f;
             for (int i = beforeAt; i < beforeAt + window; ++i)
                 level = juce::jmax (level, std::abs (out[(std::size_t) i]));
@@ -970,8 +997,13 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             const auto moved = after - before - (afterAt - beforeAt) / deviceRate190un;
             const auto what = "E: " + juce::String (edit.name);
             check (what + (edit.silent ? ": it is silent after that" : ": it is heard at its place after that"),
-                   before > 0.0 && (edit.silent ? after < 0.0 : after > 0.0 && std::abs (moved - edit.shift) < 0.06),
+                   before > 0.0 && ! heard && (edit.silent ? after < 0.0 : after > 0.0 && std::abs (moved - edit.shift) < 0.06),
                    "read at " + juce::String (before, 2) + " s before, " + (after < 0.0 ? juce::String ("silent") : juce::String (after, 2) + " s, shifted by " + juce::String (moved, 2) + " s") + " after");
+            if (! edit.silent)
+            {
+                const auto gap = longestSilenceMs (out, done, afterAt + window);
+                check (what + ": it is heard without a break", gap < 60.0, "longest silence " + ms (gap));
+            }
             if (edit.drag)
                 check (what + ": never louder than one voice meanwhile", loudest < level * 1.05f, juce::String (loudest / juce::jmax (1.0e-6f, level), 2) + "x");
             engine.stop();
