@@ -206,6 +206,10 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     // from here with the new one. On a channel with a pitched clip so does any other change of what is played: until 0.1.35
     // each edit built such a channel again (no Playlist to compare with: it looked newly pitched every time), and the change
     // was heard at once.
+    const auto sameFades = [] (const Clip& a, const Clip& b) { // (an automatic crossfade too, and where the fade at the end begins)
+        return a.effectiveFadeIn() == b.effectiveFadeIn() && a.effectiveFadeOut() == b.effectiveFadeOut()
+               && (a.length == b.length || b.effectiveFadeOut() == 0);
+    };
     for (std::size_t o = 0; o < before.size(); ++o)
         if (const auto n = m.to[o]; n >= 0)
         {
@@ -213,7 +217,7 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             const auto& b = now[(std::size_t) n];
             if (a.pitch != b.pitch
                 || (pitchedChannels != nullptr && b.channel >= 0 && (std::size_t) b.channel < pitchedChannels->size()
-                    && (*pitchedChannels)[(std::size_t) b.channel] != 0 && ! samePlayed (a, b)))
+                    && (*pitchedChannels)[(std::size_t) b.channel] != 0 && ! (samePlayed (a, b) && sameFades (a, b))))
             {
                 m.to[o] = elsewhere;
                 m.moved = true;

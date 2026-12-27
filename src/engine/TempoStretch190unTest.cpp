@@ -1042,6 +1042,9 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
                  s.channels[1].volume /= 16.0f; }, colour, -1.0, -1.0, 16.0 },
             { "a clip made half as loud (heard at its next start)", {}, [pl] (Song& s) { pl (s).gain = 0.5f; }, 1.0, -1.0 },
             { "a pitched clip made half as loud", [pl] (Song& s) { pl (s).pitch = 5.0f; }, [pl] (Song& s) { pl (s).gain = 0.5f; }, 1.0, 0.5 },
+            // (faded out over its last 4 beats, from beat 16 on; made 14 beats shorter, the fade has begun at beat 2: 0.45 of it at 3.7)
+            { "a pitched clip made shorter, its fade at the end comes sooner",
+              [pl] (Song& s) { pl (s).pitch = 5.0f; pl (s).fadeOut = 4 * ppq; }, [pl] (Song& s) { pl (s).length = 6 * ppq; }, 1.0, -1.0 },
             { "the same clip twice on one spot", twin, colour, 2.0, 2.0 },
             { "the same clip twice on one spot, a clip before them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin()); }, 2.0, 2.0 },
             { "the same clip twice on one spot, one of them deleted", twin, [] (Song& s) { s.playlist.edit().erase (s.playlist.edit().begin() + 1); }, 2.0, 1.0 },
