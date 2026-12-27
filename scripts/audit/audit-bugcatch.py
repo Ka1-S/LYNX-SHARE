@@ -240,7 +240,7 @@ def card_line(iid: str, a: dict | None, build: str, date: str, since: str) -> st
 
 
 def find_issues_file() -> Path | None:
-    for p in (Path("/mnt/e/lynx-work/audit035_190we/gh-all.json"), al.AUDIT_ROOT / "evidence/L/gh-all.json"):
+    for p in (al.WORK / "audit035_190we/gh-all.json", al.AUDIT_ROOT / "evidence/L/gh-all.json"):
         if p.exists():
             return p
     return None

@@ -8,7 +8,7 @@
 # Writes <out>/selftest.txt and <out>/run.out; prints the result line and the =FAIL / =ERROR checks. Starts its own Xvfb
 # when the display is free (XVFB=<Xvfb binary>, default from PATH) and stops it again. Exit 0 = result=OK, and no crash at the end.
 # env: APP_LD_LIBRARY_PATH (LYNX's libraries on a machine without them installed), TMO (s, default 1800), QUIETWAIT
-# (a script to wait on first, e.g. /mnt/e/lynx-work/coord-scripts/quietwait.sh).
+# (a script to wait on first, e.g. $LYNX_WORK/coord-scripts/quietwait.sh).
 set -u
 app="$(realpath "$1")"; out="$(mkdir -p "$2" && realpath "$2")"; dn="${3:-183}"
 [ -x "$app" ] || { echo "ciself: no LYNX binary at $1" >&2; exit 2; }
