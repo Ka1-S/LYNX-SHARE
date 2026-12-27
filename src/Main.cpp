@@ -3174,6 +3174,13 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--fulldisk192etest")) // round 192e: the disk is full (src/FullDisk192eCheck.inc)
+        {
+            const auto i = args.indexOf ("--fulldisk192etest");
+            setApplicationReturnValue (fullDisk192e (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), args.size() > i + 3 ? args[i + 3].unquoted() : juce::String()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
         {
             setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);
@@ -25699,6 +25706,7 @@ private:
 
 #include "LoopTakes192eCheck.inc" // round 192e: recording in a loop with the selection made before it
 #include "KeepTakes192eCheck.inc" // round 192e: a recording that ends with nothing on the Playlist keeps its file
+#include "FullDisk192eCheck.inc" // round 192e: the disk is full
 
     // --renderaheadtest (round 190gq): see the command line above
     void runRenderAheadTest (const juce::File& report, const juce::StringArray& projects, int block, double seconds)
