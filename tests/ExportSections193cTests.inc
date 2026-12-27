@@ -70,7 +70,15 @@ TEST (exportsections193c_names_with_section)
     // the same name twice gets a number, also when only its case differs or when the number itself is a name
     CHECK (names ("$section", { "Rain", "Rain", "rain" }) == (List { "Rain", "Rain 2", "rain 3" }));
     CHECK (names ("$section", { "Rain", "Rain 2", "Rain" }) == (List { "Rain", "Rain 2", "Rain 3" }));
-    CHECK (names ("$section", { "Rain", "Rain", "Rain 2" }) == (List { "Rain", "Rain 2", "Rain 2 2" }));
+    CHECK (names ("$section", { "Rain", "Rain", "Rain 2" }) == (List { "Rain", "Rain 3", "Rain 2" })); // (its own name first)
+    CHECK (names ("$section", { "Rain 2", "Rain", "Rain", "Rain 2" }) == (List { "Rain 2", "Rain", "Rain 3", "Rain 2 2" }));
+    CHECK (names ("$section", { "Door/slam", "Door_slam", "Door:slam 2" }) == (List { "Door_slam", "Door_slam 3", "Door_slam 2" }));
+    // what Windows and macOS take for the same file: capitals with accents, Greek, Cyrillic, one accent written in two ways
+    CHECK (names ("$section", { "\xc3\x84ther", "\xc3\xa4ther" }) == (List { "\xc3\x84ther", "\xc3\xa4ther 2" }));
+    CHECK (names ("$section", { "\xd0\x94\xd0\xbe\xd0\xb6\xd0\xb4\xd1\x8c", "\xd0\xb4\xd0\xbe\xd0\xb6\xd0\xb4\xd1\x8c" })[1] == "\xd0\xb4\xd0\xbe\xd0\xb6\xd0\xb4\xd1\x8c 2");
+    CHECK (names ("$section", { "\xce\x89\xcf\x87\xce\xbf\xcf\x82", "\xce\xae\xcf\x87\xce\xbf\xcf\x83" })[1] == "\xce\xae\xcf\x87\xce\xbf\xcf\x83 2");
+    CHECK (names ("$section", { "Caf\xc3\xa9", "Cafe\xcc\x81" })[1] == "Cafe\xcc\x81 2");
+    CHECK (names ("$section", { "\xe9\x9b\xa8", "\xe9\xa2\xa8" }) == (List { "\xe9\x9b\xa8", "\xe9\xa2\xa8" }));
     // characters no file can have, also when they make two names the same
     CHECK (names ("$section", { "A/B", "A:B", "Who?", "..\\x" }) == (List { "A_B", "A_B 2", "Who_", ".._x" }));
     CHECK (names ("$section", { "CON" }) == (List { "_CON" }));

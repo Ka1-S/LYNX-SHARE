@@ -16026,3 +16026,5 @@ countries: jp
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "曲の先頭 {0} からのフレーム数。プロジェクトのフレームレート（{1}）で数えます。ビデオファイルのレートは異なる場合があります"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "ドロップフレームはタイムコードの番号を飛ばすだけで、画像は飛ばしません。ここではすべてのフレームを数えます"
 "Video window" = "ビデオウィンドウ"
+"MIDI: {0}" = "MIDI：{0}"
+"No video there: {0}" = "ビデオなし：{0}"

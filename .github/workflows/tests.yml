@@ -278,9 +278,9 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     env:
-      # (round 193c, #579) this machine installs ffmpeg below: a self-test that does not find it fails instead of leaving the
+      # (round 193c, #579) both machines install ffmpeg below: a self-test that does not find it fails instead of leaving the
       # video's part out (src/Round193cvCheck.inc)
-      LYNX_NEEDS_FFMPEG: ${{ matrix.os == 'ubuntu-24.04' && '1' || '' }}
+      LYNX_NEEDS_FFMPEG: '1'
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
       CCACHE_COMPILERCHECK: content
@@ -303,6 +303,7 @@ jobs:
         run: |
           brew list ninja > /dev/null 2>&1 || brew install ninja
           brew list ccache > /dev/null 2>&1 || brew install ccache
+          command -v ffmpeg > /dev/null 2>&1 || brew install ffmpeg
 
       # (round speed185a) ccache between runs: main saves it, other branches start from main's
       - uses: actions/cache/restore@v4
@@ -570,6 +571,23 @@ jobs:
             twowin/*.log
           retention-days: 14
           if-no-files-found: ignore
+
+      # Round 193c (#404, #579): the export with video through its own window, and the video window's frame steps with this
+      # system's ffmpeg (an even film and one with a phone's uneven frames). They need the event loop, so the self-test above
+      # leaves them out; Windows runs them as its focused check.
+      - name: Video window and video export
+        id: video-window
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; x=()
+          if [[ "$RUNNER_OS" == Linux ]]; then bin=build/LYNX_artefacts/Release/LYNX; x=(xvfb-run -a -s "-screen 0 1600x900x24"); fi
+          mkdir -p "$PWD/video-check"
+          status=0
+          LYNX_PROFILE_DIR="$PWD/video-profile" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 780 ${x[@]+"${x[@]}"} "$bin" --round193cvtest "$PWD/video-check.txt" "$PWD/video-check" || status=$?
+          cat video-check.txt || { echo "(no report)"; status=1; }
+          exit $status
 
       # Round 191d (NOTES-SWEEP C13; #433's class: a user's own settings file crashed every start of 0.1.33): LYNX starts
       # with every LYNX extra on / off in each layout, every key-map action pinned, a reporter's file and damaged copies

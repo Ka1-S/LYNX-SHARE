@@ -16022,3 +16022,5 @@ countries: fr be ch ca lu
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "Images depuis {0}, où le morceau commence, à la fréquence du projet ({1} ; le fichier vidéo peut en avoir une autre)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "Le drop frame saute des numéros dans le timecode, pas des images : ici, chaque image est comptée"
 "Video window" = "Fenêtre vidéo"
+"MIDI: {0}" = "MIDI : {0}"
+"No video there: {0}" = "Pas de vidéo à cet endroit : {0}"

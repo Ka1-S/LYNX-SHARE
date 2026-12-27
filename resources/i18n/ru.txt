@@ -16023,3 +16023,5 @@ countries: ru by kz
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "Кадры от {0}, где начинается композиция, с частотой проекта ({1}; у видеофайла она может быть другой)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "Drop frame пропускает номера в таймкоде, а не изображения: здесь считается каждый кадр"
 "Video window" = "Окно видео"
+"MIDI: {0}" = "MIDI: {0}"
+"No video there: {0}" = "Там нет видео: {0}"

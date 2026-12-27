@@ -16023,3 +16023,5 @@ countries: cn sg
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "从歌曲开头 {0} 起的帧数，按工程的帧率计算（{1}；视频文件的帧率可能不同）"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "丢帧只跳过时间码中的编号，不跳过画面：这里计算每一帧"
 "Video window" = "视频窗口"
+"MIDI: {0}" = "MIDI：{0}"
+"No video there: {0}" = "此处没有视频：{0}"

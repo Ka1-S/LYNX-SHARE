@@ -190,6 +190,16 @@
         source ("other.mp4", "200x240", "30000/1001");
         source ("fast.mkv", "640x360", "50");
         source ("short.mp4", "320x180", "24000/1001");
+        {
+            // as a phone writes it: frames 28 to 90 ms long, one of 0.6 s, and one exactly where the picture changes
+            juce::String changes;
+            for (const auto t : at)
+                changes << "+eq(n," << juce::roundToInt (t * 1000.0) << ")+eq(n," << juce::roundToInt (t * 1000.0) + 120 << ")";
+            const auto error = run ("-v error -nostdin -y -f lavfi -i color=c=0x5a5a5a:s=320x180:r=1000:d=16 -vf \"drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='" + white
+                                    + "',select='isnan(prev_selected_t)+gte(t-prev_selected_t,0.028+0.062*pow(abs(sin(n)),6))*not(between(t,1.4,1.9995))" + changes
+                                    + "',format=yuv420p\" -fps_mode vfr " + quoted ("phone.mp4"));
+            check ("C a source was made: phone.mp4", error.isEmpty(), error);
+        }
         const auto clicks = folder.getChildFile ("clicks.wav");
         {
             juce::AudioBuffer<float> b (1, 48000 * 16);
@@ -275,6 +285,17 @@
             check ("C a clip past its file's end is black, the rest stays in place",
                    seen.error.isEmpty() && seen.flashes.size() == 2 && seen.clicks.size() == 3 && std::abs (seen.flashes[1] - seen.clicks[2]) < 0.042 && std::abs (seen.picture - 6.0) < 0.081,
                    seen.error + " flashes " + text (seen.flashes) + " | clicks " + text (seen.clicks) + " | " + juce::String (seen.picture, 2) + " s");
+        }
+        {
+            auto s = song (16.0);
+            addClip (s.videoTracks[0], "phone.mp4", 0.0, 9.5);
+            exportopts::Options o;
+            o.leadSeconds = 1.0; // (so the picture is made again)
+            const auto seen = make ("phone", s, o);
+            auto ok = seen.error.isEmpty() && seen.flashes.size() == 5 && seen.clicks.size() == 8;
+            for (std::size_t i = 0; ok && i < 5; ++i)
+                ok = std::abs (seen.flashes[i] - seen.clicks[i]) <= 1.0 / round193cvRate + 0.002;
+            check ("C a phone's film, whose frames are not all the same length", ok, seen.error + " flashes " + text (seen.flashes) + " | clicks " + text (seen.clicks));
         }
         {
             auto s = song (6.0);
@@ -498,6 +519,7 @@
                     check (juce::String (w.file) + " holds its own part, picture and sound together", ok,
                            seen.error + " flashes " + round193cvText (seen.flashes) + " | clicks " + round193cvText (seen.clicks) + " | " + juce::String (seen.picture, 2) + " s");
                 }
+                check ("the finished message names the section without a video", videoMessageForCheck() == tr ("No video there: {0}", { "Door_slam" }), videoMessageForCheck());
                 done (log, good);
             });
         };
@@ -506,7 +528,7 @@
 
     // H. The video window: the strip's steps with the picture that belongs to them. No sound device: the play position is put
     // where a step asks for it, as the audio thread does
-    static void round193cvWindowSteps (const juce::File& folder, std::function<void (juce::String, bool)> done)
+    static void round193cvWindowSteps (const juce::File& folder, const juce::String& film, std::function<void (juce::String, bool)> done)
     {
         using namespace lynx;
         struct Step
@@ -520,7 +542,7 @@
         static constexpr Step steps[] = {
             { "in the middle of the frame before the flash", 1.975, 0, 49, false }, { "a step on: the flash", -1.0, 1, 50, true }, { "a step back", -1.0, -1, 49, false },
             { "Right", -1.0, 2, 50, true },     { "Right again", -1.0, 2, 51, true }, { "and again", -1.0, 2, 52, true }, { "past the flash", -1.0, 2, 53, false },
-            { "Left", -1.0, -2, 52, true },     { "the last moment of the flash", 2.115, 0, 52, true }, { "the first after it", 2.121, 0, 53, false },
+            { "Left", -1.0, -2, 52, true },     { "inside a frame of 0.6 s", 1.7, 0, 42, false }, { "the last moment of the flash", 2.115, 0, 52, true }, { "the first after it", 2.121, 0, 53, false },
         };
         struct Running
         {
@@ -533,7 +555,7 @@
         auto running = std::make_shared<Running>();
         auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
         VideoClip clip;
-        clip.path = folder.getChildFile ("main.mp4").getFullPathName().toStdString();
+        clip.path = folder.getChildFile (film).getFullPathName().toStdString();
         clip.length = clip.duration = 16.0;
         song.videoTracks[0].clips.push_back (clip);
         song.video.startTimecode = 3600.0;
@@ -591,7 +613,7 @@
                 return;
             }
             const auto ok = right && frame == step.frame;
-            r.log << (ok ? "ok   " : "FAIL ") << "H " << step.what << "  [frame " << frame << ", " << juce::String (light, 2) << " after " << juce::String (now - r.since, 0) << " ms]\n";
+            r.log << (ok ? "ok   " : "FAIL ") << "H " << film << ": " << step.what << "  [frame " << frame << ", " << juce::String (light, 2) << " after " << juce::String (now - r.since, 0) << " ms]\n";
             r.good = r.good && ok;
             r.set = false;
             ++r.step;
@@ -605,7 +627,9 @@
     {
         round193cvWindowExport (folder, [folder, done] (const juce::String& d, bool okD) {
             round193cvSectionsExport (folder, [folder, done, d, okD] (const juce::String& g, bool okG) {
-                round193cvWindowSteps (folder, [done, d, okD, g, okG] (const juce::String& h, bool okH) { done (d + g + h, okD && okG && okH); });
+                round193cvWindowSteps (folder, "main.mp4", [folder, done, d, okD, g, okG] (const juce::String& h, bool okH) {
+                    round193cvWindowSteps (folder, "phone.mp4", [done, d, okD, g, okG, h, okH] (const juce::String& p, bool okP) { done (d + g + h + p, okD && okG && okH && okP); });
+                });
             });
         });
     }

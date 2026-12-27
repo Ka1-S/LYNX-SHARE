@@ -16023,3 +16023,5 @@ countries: nl be
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "Frames sinds {0}, waar het nummer begint, op de framerate van het project ({1}; het videobestand kan een andere hebben)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "Drop frame slaat nummers in de timecode over, geen beelden: hier telt elk frame mee"
 "Video window" = "Videovenster"
+"MIDI: {0}" = "MIDI: {0}"
+"No video there: {0}" = "Geen video daar: {0}"

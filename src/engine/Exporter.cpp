@@ -1540,16 +1540,21 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
     const auto ext = extension (o.format);
     const auto baseName = base.getFileNameWithoutExtension().toStdString();
     // (round 190ri: a "$track" name of two inserts called the same gets "_2"; one file would overwrite the other)
+    const auto used = [&plan] (const juce::File& x) { return std::any_of (plan.items.begin(), plan.items.end(), [&x] (const StemPlan::Item& i) { return i.file == x; }); };
     auto file = [&] (int number, const std::string& name) {
         auto f = base.getSiblingFile (lynx::utf8text::toJuce (stemFileName (baseName, number, name, ext)));
-        const auto used = [&plan] (const juce::File& x) { return std::any_of (plan.items.begin(), plan.items.end(), [&x] (const StemPlan::Item& i) { return i.file == x; }); };
         for (int n = 2; used (f); ++n)
             f = base.getSiblingFile (lynx::utf8text::toJuce (stemFileName (baseName, number, name, "")) + "_" + juce::String (n) + ext);
         return f;
     };
 
     if (o.stemsIncludeMaster) // (round 190ri: with "$track" in the name the full mix was called "...$track.wav")
-        plan.items.push_back ({ prefix + juce::String ("Master"), exportnaming::hasStemWildcard (baseName) ? file (0, "Master") : base, set, 0, from, o });
+    {
+        auto mix = exportnaming::hasStemWildcard (baseName) ? file (0, "Master") : base;
+        for (int n = 2; used (mix); ++n) // (round 193c, #404: a section called as an earlier section's stem, "Rain - 1 Bass")
+            mix = base.getSiblingFile (base.getFileNameWithoutExtension() + "_" + juce::String (n) + ext);
+        plan.items.push_back ({ prefix + juce::String ("Master"), mix, set, 0, from, o });
+    }
 
     // round 190vt (QW-F10): FL's "Current" box, the Current track's stem (its own render: core/ExportOptions.h currentStemSong)
     if (includesCurrentStem (from, o))

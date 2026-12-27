@@ -16026,3 +16026,5 @@ countries: kr
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "곡이 시작되는 {0}부터 센 프레임 수, 프로젝트의 프레임 레이트 기준({1}, 비디오 파일은 다를 수 있음)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "드롭 프레임은 타임코드의 번호를 건너뛸 뿐 그림은 건너뛰지 않습니다: 여기서는 모든 프레임을 셉니다"
 "Video window" = "비디오 창"
+"MIDI: {0}" = "MIDI: {0}"
+"No video there: {0}" = "비디오 없음: {0}"

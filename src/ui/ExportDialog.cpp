@@ -78,11 +78,13 @@ std::vector<juce::File> videoFilesFor (const Song& song, const std::vector<juce:
     {
         auto file = videotracks::videoFileFor (song, mix);
         for (int n = 2; std::find (list.begin(), list.end(), file) != list.end(); ++n)
-            file = file.getSiblingFile (videotracks::videoFileFor (song, mix).getFileNameWithoutExtension() + " " + juce::String (n) + file.getFileExtension());
+            file = videotracks::videoFileFor (song, mix.getSiblingFile (videotracks::videoFileFor (song, mix).getFileNameWithoutExtension() + " " + juce::String (n) + mix.getFileExtension()));
         list.push_back (file);
     }
     return list;
 }
+
+juce::String lastVideoMessage; // (the checks: what the finished message said about sections without a video)
 
 // The exported mix (or each section's) under the project's video, next to the audio file, one after another (in the
 // background: encoding takes a while)
@@ -93,11 +95,12 @@ struct VideoToWrite
     videowriter::Mix mix;
     juce::File out;
 };
-void writeVideosWithMix (std::vector<VideoToWrite> videos)
+// `without`: the sections that show no clip, for the finished message
+void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray without = {})
 {
-    if (videos.empty())
+    if (videos.empty() && without.isEmpty())
         return;
-    std::thread ([videos = std::move (videos)] {
+    std::thread ([videos = std::move (videos), without = std::move (without)] {
         juce::StringArray errors;
         for (std::size_t i = 0; i < videos.size(); ++i)
         {
@@ -111,15 +114,23 @@ void writeVideosWithMix (std::vector<VideoToWrite> videos)
             if (error.isNotEmpty()) // (the other sections' videos are written all the same)
                 errors.add (videos.size() > 1 ? v.out.getFileName() + ": " + error : error);
         }
-        juce::MessageManager::callAsync ([errors, out = videos.front().out, count = (int) videos.size()] {
-            if (errors.isEmpty())
+        juce::MessageManager::callAsync ([errors, without, out = videos.empty() ? juce::File() : videos.front().out, count = (int) videos.size()] {
+            constexpr int most = 8;
+            auto missing = without;
+            missing.removeRange (most, missing.size());
+            const auto noVideo = missing.isEmpty() ? juce::String()
+                                                   : tr ("No video there: {0}", { missing.joinIntoString (", ") }) + (without.size() > most ? " " + tr ("...and {0} more", { juce::String (without.size() - most) }) : juce::String());
+            lastVideoMessage = noVideo;
+            if (count == 0)
+                ui::postHint ({ noVideo, {} }, 15000);
+            else if (errors.isEmpty())
                 ui::postHint ({ tr ("Video written") + ": "
                                     + (count > 1 ? tr ("{0} file(s) in {1}", { juce::String (count), out.getParentDirectory().getFullPathName() }) : out.getFullPathName()),
-                                {} },
-                              8000);
+                                noVideo },
+                              noVideo.isEmpty() ? 8000 : 15000);
             else
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not write the video: see the reason below, then try again"),
-                                                        errors.joinIntoString ("\n\n"));
+                                                        errors.joinIntoString ("\n\n") + (noVideo.isEmpty() ? juce::String() : "\n\n" + noVideo));
         });
     }).detach();
 }
@@ -436,17 +447,23 @@ private:
             mixes.push_back (item.file);
         const auto outs = videoFilesFor (plan.items.empty() ? Song() : plan.items.front().song, mixes); // (as the question named them)
         std::vector<VideoToWrite> videos;
+        juce::StringArray without;
         for (std::size_t i = 0; i < plan.items.size(); ++i)
         {
             const auto& item = plan.items[i];
             const auto mix = stats.mixes.find (i);
-            if (made[i] == 0 || mix == stats.mixes.end() || ! videoexport::showsVideo (item.song, item.options))
+            if (made[i] == 0 || mix == stats.mixes.end())
                 continue;
+            if (! videoexport::showsVideo (item.song, item.options))
+            {
+                without.add (item.file.getFileNameWithoutExtension());
+                continue;
+            }
             const auto rate = std::max (1.0, item.options.sampleRate);
             const auto lead = (double) exportopts::leadFrames (item.options, rate) / rate;
             videos.push_back ({ item.song, item.options, { item.file, lead + (double) mix->second.frames / rate, lead + mix->second.latency / rate, true }, outs[i] });
         }
-        writeVideosWithMix (std::move (videos));
+        writeVideosWithMix (std::move (videos), std::move (without));
     }
 
     TrackRenderDone afterRender;
@@ -2396,6 +2413,8 @@ private:
             info << "  ·  " << tr ("{0} file(s)", { juce::String ((int) stemTracks (song, onlyTracks).size() + (options.stemsIncludeMaster ? 1 : 0)) });
         else if (options.stems == Stems::channels || options.stems == Stems::channelsDry)
             info << "  ·  " << tr ("{0} file(s)", { juce::String ((int) stemChannels (song, options.range).size() + (options.stemsIncludeMaster ? 1 : 0)) });
+        if (options.midiFile == 2) // (one for the whole song; the count before it is the audio's)
+            info << "  ·  " << tr ("MIDI: {0}", { tr ("{0} file(s)", { "1" }) });
         if (options.stems == Stems::none || realtime)
             info << "  ·  " << tr ("Disk space: {0}", { juce::File::descriptionOfSizeInBytes (estimatedBytes (shown, seconds)) });
         if (videoShown && alsoVideo.isEnabled() && options.withVideo) // (issue #579: the whole song's video goes on to the end of its last clip)
@@ -3995,6 +4014,8 @@ std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, c
     return panel;
 }
 
+juce::String videoMessageForCheck() { return lastVideoMessage; }
+
 std::shared_ptr<juce::Component> exportSectionsForCheck (AudioEngine& engine, const juce::File& file)
 {
     auto panel = std::make_shared<ExportPanel> (engine, file.getParentDirectory(), "Song", false, 0);
@@ -4116,6 +4137,29 @@ juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder,
         s.setStartNotExported (false);
         expect ("nothing is written while all are ticked", ! ProjectFile::toJson (s).contains ("NotExported"));
     }
+    // no file over another: a section called as a stem of the one before it, and a video the project itself uses
+    {
+        auto s = song;
+        if (s.mixer.size() > 1)
+        {
+            s.mixer[1].name = "Bass";
+            s.sections()[0].name = "Rain";
+            s.sections()[1].name = exportopts::stemFileName ("Rain", 1, "Bass", "");
+            auto stems = o;
+            stems.stems = Stems::mixerTracks;
+            stems.stemsIncludeMaster = true;
+            juce::StringArray names;
+            for (const auto& item : planStemExport (s, stems, dir.getChildFile ("$section.wav"), { 1 }).items)
+                names.add (item.file.getFileName());
+            auto once = names;
+            once.removeDuplicates (true);
+            expect ("a stem and a section's mix never share a file", names.size() == 8 && once.size() == names.size(), names.joinIntoString (", "));
+        }
+        s.videoTracks[0].clips[0].path = dir.getChildFile ("Rain 2.mp4").getFullPathName().toStdString();
+        const auto videos = videoFilesFor (s, { dir.getChildFile ("Rain.wav"), dir.getChildFile ("Rain 2.wav"), dir.getChildFile ("Rain 2 (video).wav") });
+        const auto got = videos[0].getFileName() + ", " + videos[1].getFileName() + ", " + videos[2].getFileName();
+        expect ("the project's own video is never written over, nor one section's by another's", got == "Rain.mp4, Rain 2 (video).mp4, Rain 2 (video) 2.mp4", got);
+    }
     // the videos beside them, and the question before files are replaced
     if (findFfmpeg().existsAsFile())
     {
@@ -4129,6 +4173,7 @@ juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder,
         panel.setSectionsForCheck (o, true, { true, false, true, true });
         auto got = panel.videoLineForCheck (o);
         expect ("a video beside each section", got == "[x]", got);
+        expect ("the MIDI file is counted by itself", panel.summaryForCheck().contains (tr ("MIDI: {0}", { tr ("{0} file(s)", { "1" }) })), panel.summaryForCheck());
         expect ("two of the three show the film", panel.summaryForCheck().contains (tr ("Video: {0}", { tr ("{0} file(s)", { "2" }) })), panel.summaryForCheck());
         picture (panel, "-window.png");
         auto started = 0;

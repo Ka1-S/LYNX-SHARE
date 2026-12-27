@@ -16022,3 +16022,5 @@ countries: tw hk mo
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "從歌曲開頭 {0} 起的影格數，依專案的影格率計算（{1}；影片檔案的影格率可能不同）"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "丟格只跳過時間碼中的編號，不跳過畫面：這裡計算每一個影格"
 "Video window" = "影片視窗"
+"MIDI: {0}" = "MIDI：{0}"
+"No video there: {0}" = "此處沒有影片：{0}"

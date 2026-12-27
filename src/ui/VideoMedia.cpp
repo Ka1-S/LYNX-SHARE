@@ -630,8 +630,7 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
         bytes.resize ((std::size_t) w * (std::size_t) h * 4);
         if (! moving)
         {
-            const auto frameOf = [fps] (double at) { return std::floor (at * fps + 0.001); };
-            if (lastShown >= 0.0 && frameOf (t) == frameOf (lastShown))
+            if (std::abs (t - lastShown) < 0.0005) // (any other place can be another frame: they are not all the same length)
             {
                 if (streaming)
                 {
@@ -710,15 +709,17 @@ void FrameDecoder::startProcess (const juce::String& p, double t, double runIn, 
     const auto ffmpeg = findFfmpeg();
     if (! ffmpeg.existsAsFile())
         return;
-    // Round 193c (#404): -ss gives the first picture that starts at or after its time, which is the next one for nearly every
-    // place in the song: a frame less, so it is the one showing at `t` (+ 1 ms: Matroska's times are rounded to that)
-    // (`runIn`: the sound starts before the picture's 0, and -ss counts from there)
-    const auto from = std::max (0.0, t - 1.0 / fps + 0.001) + runIn;
-    juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-ss", juce::String (from, 6), "-i", p, "-an", "-sn" };
+    // Round 193c (#404): the picture showing at `t` is the last one that started by then, however long its frame is (a phone's
+    // frames are not all the same length, a still can last seconds). -ss alone gives the next one: so the reading starts before
+    // `t`, -noaccurate_seek keeps the pictures before that, and fps with round=up holds each until the next has started.
+    // + 1 ms: Matroska's times are rounded to that. `runIn`: the sound starts before the picture's 0, and -ss counts from there.
+    // Playing: from the start of the frame at `t` in the file's even rate (nextTime), so an even film's frames come exactly.
+    const auto at = (moving ? std::floor (t * fps + 0.001) / fps : t) + 0.001;
+    const auto before = std::min (0.5, at);
+    juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-noaccurate_seek", "-ss", juce::String (at - before + runIn, 6), "-i", p, "-an", "-sn" };
     if (! moving)
         args.addArray ({ "-frames:v", "1" });
-    // (setpts: the first picture at 0, or ffmpeg would show it twice when it starts more than half a frame after `from`)
-    args.addArray ({ "-vf", "setpts=PTS-STARTPTS,fps=" + juce::String (fps, 6) + ",scale=" + juce::String (w) + ":" + juce::String (h) + ":flags=bilinear",
+    args.addArray ({ "-vf", "setpts=PTS-" + juce::String (before, 6) + "/TB,fps=" + (moving ? juce::String (fps, 6) : juce::String ("1000")) + ":start_time=0:round=up,scale=" + juce::String (w) + ":" + juce::String (h) + ":flags=bilinear",
                      "-pix_fmt", "bgra", "-f", "rawvideo", "-" });
     auto proc = std::make_unique<juce::ChildProcess>();
     if (! proc->start (args, juce::ChildProcess::wantStdOut))

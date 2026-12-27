@@ -30,6 +30,7 @@ std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, c
 juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // ...and one export as its button makes it: one file per ticked marker section into `file`'s folder, each with its video
 std::shared_ptr<juce::Component> exportSectionsForCheck (AudioEngine& engine, const juce::File& file);
+juce::String videoMessageForCheck(); // (what the finished message said about the sections without a video)
 juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // Round 190pl (--demo file.export): the song (or the pattern, as the window picks) rendered into `file` in `format` (0 WAV,
 // 1 MP3...) with the Export window's remembered choices, on the calling (message) thread, without a window. `seconds` and

@@ -1,4 +1,8 @@
 #include "core/ExportOptions.h"
+
+#include <set>
+
+#include "core/ActionSearch.h"
 #include "core/Utf8Path.h"
 #include "core/ExportNaming.h"
 #include "core/MarkerPlan.h"
@@ -1363,15 +1367,16 @@ std::vector<std::string> sectionFileNames (const std::string& base, const std::v
             names.push_back (sectionBaseName (base, (int) i + 1, (int) sections.size(), sections[i].name));
         return names;
     }
-    const auto same = [] (const std::string& a, const std::string& b) { // (Windows and macOS: "rain" is "Rain")
-        return a.size() == b.size() && std::equal (a.begin(), a.end(), b.begin(), [] (char x, char y) {
-                   const auto lower = [] (char c) { return c >= 'A' && c <= 'Z' ? (char) (c - 'A' + 'a') : c; };
-                   return lower (x) == lower (y);
-               });
+    // what Windows and macOS can take for one file: "rain" and "Rain", "\xc3\x84" and "\xc3\xa4", one accent written in two ways
+    // (names that differ in an accent alone count as the same too: a number too many does no harm, a lost file does)
+    const auto key = [] (const std::string& name) {
+        auto k = actionsearch::fold (name);
+        for (auto& c : k)
+            c = c >= 0x1E00 && c <= 0x1EFF ? (c | 1) : c == 0x386 ? 0x3AC : c >= 0x388 && c <= 0x38A ? c + 37 : c == 0x38C ? 0x3CC : c == 0x38E || c == 0x38F ? c + 63 : c == 0x3C2 ? 0x3C3 : c;
+        return k;
     };
     exportnaming::Context c;
-    for (const auto& s : sections)
-    {
+    const auto nameOf = [&] (const Section& s, int n) {
         auto part = s.name; // (a name cut at its end by the file name's limit would lose its number)
         if (part.size() > 100)
         {
@@ -1380,16 +1385,23 @@ std::vector<std::string> sectionFileNames (const std::string& base, const std::v
                 --cut;
             part.resize (cut);
         }
-        for (int n = 1;; ++n)
+        c.section = part + (n > 1 ? " " + std::to_string (n) : std::string());
+        return exportnaming::sanitise (exportnaming::substituteOnly (base, c, "section"));
+    };
+    std::set<std::u32string> own, taken; // the sections' own names; what is given away
+    for (const auto& s : sections)
+        own.insert (key (nameOf (s, 1)));
+    for (const auto& s : sections)
+        for (int n = 1;; ++n) // (a number that makes another section's own name is left out: "Rain 2" is the section called that)
         {
-            c.section = part + (n > 1 ? " " + std::to_string (n) : std::string());
-            const auto name = exportnaming::sanitise (exportnaming::substituteOnly (base, c, "section"));
-            if (n < 10000 && std::any_of (names.begin(), names.end(), [&] (const std::string& other) { return same (other, name); }))
+            const auto name = nameOf (s, n);
+            const auto k = key (name);
+            if ((taken.count (k) != 0 || (n > 1 && own.count (k) != 0)) && n < 10000)
                 continue;
+            taken.insert (k);
             names.push_back (name);
             break;
         }
-    }
     return names;
 }
 

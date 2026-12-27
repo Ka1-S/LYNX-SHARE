@@ -16022,3 +16022,5 @@ countries: tr
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "Şarkının başladığı {0} anından beri geçen kareler, projenin kare hızıyla ({1}; video dosyasınınki farklı olabilir)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "Drop frame timecode'daki numaraları atlar, görüntüleri değil: burada her kare sayılır"
 "Video window" = "Video penceresi"
+"MIDI: {0}" = "MIDI: {0}"
+"No video there: {0}" = "Orada video yok: {0}"

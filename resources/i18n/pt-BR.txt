@@ -16196,3 +16196,5 @@ countries: br
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "Quadros desde {0}, onde a música começa, na taxa do projeto ({1}; o arquivo de vídeo pode ter outra)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "O drop frame pula números no timecode, não imagens: aqui todo quadro é contado"
 "Video window" = "Janela de vídeo"
+"MIDI: {0}" = "MIDI: {0}"
+"No video there: {0}" = "Sem vídeo ali: {0}"

@@ -16029,3 +16029,5 @@ countries: id
 "Frames since {0}, where the song starts, at the project's rate ({1}; the video file can have another)" = "Frame sejak {0}, tempat lagu dimulai, pada laju proyek ({1}; file video bisa punya laju lain)"
 "Drop frame leaves out numbers in the timecode, not pictures: every frame is counted here" = "Drop frame melewati nomor di timecode, bukan gambar: di sini setiap frame dihitung"
 "Video window" = "Jendela video"
+"MIDI: {0}" = "MIDI: {0}"
+"No video there: {0}" = "Tidak ada video di sana: {0}"
