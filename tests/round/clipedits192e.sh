@@ -12,6 +12,19 @@ done
 [[ $(grep -c "^ok   E: " "$OUT/head-engine.txt") -ge 10 ]] || { echo "the check didn't run whole"; bad=1; }
 grep -q "^FAIL E: " "$OUT/head-engine.txt" && bad=1
 if [[ -n "${BASE_APP:-}" ]]; then
-    grep -q "^FAIL E: a sounding clip is deleted" "$OUT/base-engine.txt" || { echo "the base was not red"; bad=1; }
+    grep -q "^FAIL E: a sounding clip is deleted" "$OUT/base-engine.txt" || { echo "the base was not red: E"; bad=1; }
 fi
+# the same with real mouse and key events, what is played written to a file (a screen of its own, Xvfb :98)
+for v in base head; do
+    app="$APP"; [[ $v == base ]] && app="${BASE_APP:-}"
+    [[ -n "$app" ]] || continue
+    for ahead in 1 0; do
+        timeout 600 python3 -I tests/round/clipedits192e.py "$app" "$OUT/mouse" "$v-ahead$ahead" "$ahead" | cut -c1-260
+        rc=${PIPESTATUS[0]}
+        [[ $v == base || $rc == 0 ]] || bad=1
+        [[ $v == head ]] || for c in delete delete-track slice split-at-silence drag-onto-muted-track drag-past-the-play-head drag-sideways; do
+            grep -q "^FAIL $c: " "$OUT/mouse/$v-ahead$ahead.txt" || { echo "the base was not red: $c, render ahead $ahead"; bad=1; }
+        done
+    done
+done
 exit $bad
