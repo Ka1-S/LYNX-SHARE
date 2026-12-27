@@ -1,0 +1,50 @@
+# Throw-away (round 192b): what LYNX holds after menus were opened and closed, and what menus left open cost, on apps that older
+# Windows runs have built (tools/menu_windows.py).
+name: Menu count
+on:
+  push:
+    branches: ['bisect/menus-**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  menus:
+    name: ${{ matrix.p.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        p:
+          - { name: '192b-files 4f923d8ad7', run: 51956119444, id: b, grow: '' }
+          - { name: '192a 491bd10478', run: 51974468773, id: a, grow: '' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+          run-id: ${{ matrix.p.run }}
+          github-token: ${{ github.token }}
+      # (each app twice, and 192b's with its larger Direct2D buffers in between: the same machine for both sides of the switch)
+      - name: Menus closed and left open
+        shell: bash
+        run: |
+          mkdir -p menus; bad=0
+          for part in one grow two; do
+            [[ $part == grow && "$ID" != b ]] && continue
+            [[ $part == grow ]] && export LYNX_D2D_GROW=1 || export LYNX_D2D_GROW=
+            echo "== $part (LYNX_D2D_GROW=$LYNX_D2D_GROW)"
+            timeout 480 python tools/menu_windows.py . "$PWD/bin/LYNX.exe" "$RUNNER_TEMP/menus/$part" 2>&1 | tee "menus/$part.txt" || bad=1
+            cp "$RUNNER_TEMP/menus/$part/menu-result.json" "menus/$part.json" || bad=1
+          done
+          exit $bad
+        env:
+          ID: ${{ matrix.p.id }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: menus-${{ matrix.p.id }}
+          retention-days: 14
+          path: menus/
