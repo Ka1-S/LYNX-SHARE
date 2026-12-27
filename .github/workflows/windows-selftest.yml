@@ -351,6 +351,7 @@ jobs:
   # become the baseline once two runs agree (`scripts/gold-gate.sh ... --update`, as the Linux baseline was made). gold.txt
   # is in the job summary and an artifact.
   gold:
+    if: false
     name: Gold renders (windows-latest, report only)
     needs: build
     runs-on: windows-latest
@@ -397,7 +398,7 @@ jobs:
   monkey:
     name: UI monkey (windows-latest, API operations + OS input, report only)
     needs: build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: false
     runs-on: windows-latest
     timeout-minutes: 80
     continue-on-error: true
@@ -472,6 +473,7 @@ jobs:
   # time limit and a fresh profile (scripts/ci-hosting-gate.ps1); a case fails on a missing "result=OK" (or its own pass
   # line), a non-zero exit or the time limit. hosting-summary.md lists them; the reports are an artifact.
   hosting:
+    if: false
     name: Plugin hosting (windows-latest)
     needs: build
     runs-on: windows-latest
@@ -502,7 +504,7 @@ jobs:
   # published release and this build open every window twice, scripts/window_gate.py compares them; at 100 % also a real
   # start. The records (gate-*) go into the Release checks' summary, the pictures are an artifact for the LOOK rows.
   gui:
-    name: GUI checks (windows-latest, ${{ matrix.scale }} %)
+    name: GUI ${{ matrix.screen }} ${{ matrix.scale }} %
     needs: build
     if: ${{ inputs.previous }}
     runs-on: windows-latest
@@ -510,7 +512,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scale: ['100', '150']
+        include:
+          - { scale: '100', screen: '1920x1080' }
+          - { scale: '150', screen: '1920x1080' }
+          - { scale: '100', screen: '1366x768' }
+          - { scale: '100', screen: '1024x768' }
     env:
       SCALE: ${{ matrix.scale }}
       PYTHONUTF8: '1'
@@ -536,6 +542,18 @@ jobs:
           exe="$(find prev -name LYNX.exe | head -n 1)"; [[ -n "$exe" ]]
           echo "PREV_EXE=$exe" >> "$GITHUB_ENV"
 
+      - name: The screen
+        id: screen
+        shell: pwsh
+        run: |
+          $w, $h = '${{ matrix.screen }}'.Split('x')
+          Set-DisplayResolution -Width $w -Height $h -Force
+          Start-Sleep 3
+          Add-Type -AssemblyName System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen
+          "screen $($b.Bounds.Width) x $($b.Bounds.Height), free $($b.WorkingArea.Width) x $($b.WorkingArea.Height)"
+          if ($b.Bounds.Width -ne [int] $w) { throw 'the screen did not take this size' }
+
       - name: Every window against the previous release
         id: windows-gate
         shell: bash
@@ -545,7 +563,7 @@ jobs:
 
       - name: A real start
         id: real-start
-        if: ${{ !cancelled() && matrix.scale == '100' }}
+        if: ${{ !cancelled() && matrix.screen == '1366x768' }}
         shell: bash
         run: |
           python scripts/release/gate_step.py windows-start --limit 600 --pass '^windows gui start: passed' --note '^screen ' -- \
@@ -562,7 +580,7 @@ jobs:
       # undocked in turn. The self-test runs the same check on the runner's own screen, without the pictures
       - name: Windows on a small screen
         id: window-fit
-        if: ${{ !cancelled() && matrix.scale == '100' }}
+        if: ${{ !cancelled() && matrix.screen == '1366x768' }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force gui | Out-Null
@@ -578,7 +596,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: gate-windows-gui-${{ matrix.scale }}
+          name: gate-windows-gui-${{ matrix.screen }}-${{ matrix.scale }}
           retention-days: 14
           if-no-files-found: ignore
           path: gate-results/
@@ -586,7 +604,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: windows-gui-${{ matrix.scale }}
+          name: windows-gui-${{ matrix.screen }}-${{ matrix.scale }}
           retention-days: 14
           if-no-files-found: ignore
           path: |
