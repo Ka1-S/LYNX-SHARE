@@ -508,7 +508,7 @@ Layout sawerLayout()
     v.push_back (fader (378, 289, 22, 76, "EGF sustain", "S"));
     v.push_back (fader (411, 289, 22, 76, "EGF release", "R"));
     v.push_back (fader (454, 289, 22, 76, "EGF amount", TR_NOOP ("Amount")));
-    v.push_back (radio (500, 284, 80, 84, "EGF destination", TR_NOOP ("Cutoff|Sync|Sub phase|Pitch"), four));
+    v.push_back (radio (500, 293, 80, 84, "EGF destination", TR_NOOP ("Cutoff|Sync|Sub phase|Pitch"), four)); // (below the section title: round 192c)
     v.push_back (radio (624, 290, 36, 60, "LFO retrig", TR_NOOP ("Free|Sync"), two));
     v.push_back (radio (662, 290, 34, 60, "LFO tempo sync", TR_NOOP ("Hz|Beat"), two));
     v.push_back (toggle (700, 276, 36, 14, "LFO invert", TR_NOOP ("Inv")));

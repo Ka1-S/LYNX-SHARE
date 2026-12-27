@@ -3506,6 +3506,24 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192clabeltest")) // round 192c: no button of LYNX's pages on a title or a label (src/Round192cLabelCheck.inc)
+        {
+            const auto i = args.indexOf ("--round192clabeltest");
+            juce::String log, result;
+            try
+            {
+                result = round192cLabelCheck (log, i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round192clabel=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192cplacetest")) // round 192c: a channel's own window has its page's size (src/Round192cPlaceCheck.inc)
         {
             juce::String log, result;
@@ -15917,6 +15935,8 @@ private:
         const auto round191kcResult = LYNX_SELFTEST_CHECK (round191kcCheck (round191kcLog));
         juce::String round191zLog; // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
         const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
+        juce::String round192cLabelLog; // round 192c: no button of LYNX's pages on a title or a label (src/Round192cLabelCheck.inc)
+        const auto round192cLabelResult = LYNX_SELFTEST_CHECK (round192cLabelCheck (round192cLabelLog));
         juce::String round192cPlaceLog; // round 192c: a channel's own window has its page's size (src/Round192cPlaceCheck.inc)
         const auto round192cPlaceResult = LYNX_SELFTEST_CHECK (round192cPlaceCheck (round192cPlaceLog));
         juce::String round192cRowLog; // round 192c: the Channel rack's add row and step lights stay in view (src/Round192cRowCheck.inc)
@@ -17830,6 +17850,7 @@ private:
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191zResult == "OK" // (round 191z)
                         && round192cPlaceResult == "OK" // (round 192c)
+                        && round192cLabelResult == "OK" // (round 192c)
                         && round192cRowResult == "OK" // (round 192c)
                         && round192cResult == "OK" // (round 192c)
                         && round192cUndoResult == "OK" // (round 192c)
@@ -18000,6 +18021,7 @@ private:
                << "round191p=" << round191pResult << (round191pResult == "OK" ? juce::String() : " | " + round191pLog.replace ("\n", "; ")) << "\n"
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
+               << "round192clabel=" << round192cLabelResult << (round192cLabelResult == "OK" ? juce::String() : " | " + round192cLabelLog.replace ("\n", "; ")) << "\n"
                << "round192cplace=" << round192cPlaceResult << (round192cPlaceResult == "OK" ? juce::String() : " | " + round192cPlaceLog.replace ("\n", "; ")) << "\n"
                << "round192crow=" << round192cRowResult << (round192cRowResult == "OK" ? juce::String() : " | " + round192cRowLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
@@ -29672,6 +29694,7 @@ private:
 #include "Round192cCheck.inc" // round 192c: the faults of Helix's page (what it showed, dragged or named wrongly)
 #include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
+#include "Round192cLabelCheck.inc" // round 192c: no button of LYNX's own pages on a section's title or a label
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
 #include "Round192cRowCheck.inc" // round 192c: the Channel rack's add row stays in view
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
