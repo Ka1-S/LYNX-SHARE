@@ -189,7 +189,9 @@ for name, want, a, b, c, e, f in marks:
         lines.append('%s %s%s: %s' % ('ok  ' if ok else 'FAIL', name, what, ('%d moments right' % n) if ok else '%d of %d moments wrong; %s' % (len(w), n, '; '.join(w[:2]))))
     ok = loud < 1.2; bad += not ok
     lines.append('%s %s: the loudest 10 ms %.2fx one voice' % ('ok  ' if ok else 'FAIL', name, loud))
-    lines.append('info %s: the sharpest bend %.1f (the tone itself at most 1)' % (name, jump))
+    # (a jump by a tenth of the tone's height would be 3; a voice that ends or starts with its short fade stays under 2)
+    ok = jump < 3; bad += not ok
+    lines.append('%s %s: no click, the sharpest bend is %.1f (the tone itself at most 1)' % ('ok  ' if ok else 'FAIL', name, jump))
 if not alive: lines.append('FAIL LYNX ended by itself'); bad += 1
 if len(marks) < (len(ONLY) or len(CASES)): lines.append('FAIL only %d cases ran' % len(marks)); bad += 1
 text = '\n'.join(['== %s, render ahead %s%s' % (NAME, 'on' if AHEAD == '1' else 'off', ', project: ' + KIND if KIND else '')] + lines + ['result=' + ('OK' if not bad else 'RED %d' % bad)])
