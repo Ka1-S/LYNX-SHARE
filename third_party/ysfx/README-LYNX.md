@@ -50,4 +50,6 @@ LYNX's changes (marked "LYNX" in the files):
     picture. Both found by `tests/fuzz/fuzz_jsfxdraw.cpp`; the drawing files are compiled with `-fwrapv`.
   - `WDL/lice/lice.cpp` (`LICE_MemBitmap::__resize`), `gfx_setimgdim`: a new picture, or one of a new size, is empty. It held what
     other plugins' pictures had left in memory; scripts that expect black drew it (REAPER calls the contents undefined).
+  - `WDL/eel2/eel_strings.h`, `GetStringForIndex`: a negative string number is no string before the bases are taken from it (an
+    int overflow, without a wild access; found by `fuzz_jsfxdraw`).
   - `ysfx_lynx_set_panel_colour` (`gfx_getsyscol`), `ysfx_lynx_gfx_reads_keys` (whether the script asks for typed keys).
