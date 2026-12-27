@@ -308,3 +308,6 @@ countries:
 "@knob caption: Modulator" = "Mod"
 "@knob caption: Carrier" = "Car"
 "@knob caption: Retrig" = "Rtg"
+
+// round 192f: "After" beside "Before" (the key "After" alone is the clip grid's "after N bars" in the other languages)
+"After (the aligned version)" = "After"

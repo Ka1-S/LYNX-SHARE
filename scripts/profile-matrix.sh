@@ -113,7 +113,8 @@ run_one () { # <profile dir> <name>; prints one table row, returns 0 on pass
         unset WAYLAND_DISPLAY LYNX_FL_INSTALL
         exec timeout 300 prlimit --as=6442450944 -- "$APP" --"$c"test "$P/$c.txt" ) >> "$log" 2>&1
       local crc=$?
-      if ! grep -aqE "^(result|$c)=OK" "$P/$c.txt" 2>/dev/null; then verdict="check $c: $(grep -a -m1 -E 'FAIL|^result=' "$P/$c.txt" 2>/dev/null | cut -c1-80) (exit $crc)"; fi
+      if [ $crc -ge 128 ]; then verdict="check $c: crashed (exit $crc)"
+      elif ! grep -aqE "^(result|$c)=OK" "$P/$c.txt" 2>/dev/null; then verdict="check $c: $(grep -a -m1 -E 'FAIL|^result=' "$P/$c.txt" 2>/dev/null | cut -c1-80) (exit $crc)"; fi
       extra="$extra $c"
     done;;
   esac

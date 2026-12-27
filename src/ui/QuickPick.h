@@ -99,7 +99,9 @@ bool inUserFolder (AudioEngine& engine, const std::string& key);
 // way and its users arrange it in Explorer). pluginDatabaseFolder(): Documents/LYNX/Plugin database, or the folder of
 // one kind's user folder ("" = Effects / Generators). refreshPluginDatabase reads it into the plugin host (folders,
 // places, names; the first time it is made from the settings), at most every two seconds unless `force`; the plugin
-// menus, the Browser's Plugin database and the Plugin picker call it before they list anything. installPluginDatabase
+// menus, the Browser's Plugin database and the Plugin picker call it before they list anything. Round 192b: it only asks
+// for the read, which runs on a thread of its own (nothing here waits for the disk): the lists show what was read last,
+// and the host's onDatabaseRead is called when a read brought something else. installPluginDatabase
 // (once, at start) also makes the host write the changes made in LYNX to the folder. Nothing happens for an engine
 // whose plugin host keeps no settings (snapshots, exports, tests).
 juce::File pluginDatabaseFolder();
@@ -109,7 +111,14 @@ void refreshPluginDatabase (AudioEngine& engine, bool force = false);
 // a missing file when it has none), for the Browser's "System" items; and "the folder changed on disk" (the folder
 // watcher, ui/MainComponent): the next plugin menu or picker reads it again (FL: menus and the picker that are already
 // open stay as they are, the next one shows the change).
-juce::File pluginDatabaseEntry (const std::string& key, bool instruments);
+// Round 192b: looked for on the reader's thread; `then` is called on the message thread.
+void findPluginDatabaseEntry (const std::string& key, bool instruments, std::function<void (juce::File)> then);
+void findInPluginDatabase (std::function<juce::File (const std::string& root)> find, std::function<void (juce::File)> then);
+// `then` once the newest read asked for so far is in (at once when none is under way)
+void whenPluginDatabaseRead (std::function<void()> then);
+// At exit: the changes made in LYNX are in the folder when this returns. waitForPluginDatabase: tests, tools: the reads too
+void finishPluginDatabase();
+void waitForPluginDatabase();
 void markPluginDatabaseChanged();
 // Round 190mf: the folder is watched (the app's folder watcher calls markPluginDatabaseChanged / a forced refresh after
 // every change on disk): refreshPluginDatabase then reads it only when it was marked changed or the plugin list changed,

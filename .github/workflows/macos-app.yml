@@ -213,10 +213,10 @@ jobs:
         id: self-test-and-demo-project
         run: |
           bin=merged/LYNX.app/Contents/MacOS/LYNX
-          "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
+          "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || scripts/ended.sh $? "the self-test" selftest.txt
           cat selftest.txt
           grep -q '^result=OK' selftest.txt
-          "$bin" --showcase "$PWD/Demo.lynx" || true
+          "$bin" --showcase "$PWD/Demo.lynx" || scripts/ended.sh $? "the demo project"
           test -s Demo.lynx
 
       # round 190zp-c (K-platformConventions a30164 / 00a82d): the Mac's own conventions checked on a Mac. The self-test above runs
@@ -229,8 +229,8 @@ jobs:
         run: |
           bin=merged/LYNX.app/Contents/MacOS/LYNX
           prof="$RUNNER_TEMP/lynx-mac-profile"; mkdir -p "$prof" mac-conventions
-          LYNX_PROFILE_DIR="$prof" "$bin" --round190uktest "$PWD/mac-conventions/round190uk.txt" "$PWD/mac-conventions/uk" || true
-          LYNX_PROFILE_DIR="$prof" "$bin" --round190zpctest "$PWD/mac-conventions/round190zpc.txt" "$PWD/mac-conventions/zpc" || true
+          LYNX_PROFILE_DIR="$prof" "$bin" --round190uktest "$PWD/mac-conventions/round190uk.txt" "$PWD/mac-conventions/uk" || scripts/ended.sh $? "--round190uktest"
+          LYNX_PROFILE_DIR="$prof" "$bin" --round190zpctest "$PWD/mac-conventions/round190zpc.txt" "$PWD/mac-conventions/zpc" || scripts/ended.sh $? "--round190zpctest"
           cat mac-conventions/round190uk.txt mac-conventions/round190zpc.txt || true
           grep -q '^round190uk=OK' mac-conventions/round190uk.txt
           grep -q '^round190zpc=OK' mac-conventions/round190zpc.txt
@@ -265,7 +265,7 @@ jobs:
           status=0; n=0
           for id in "AudioUnit:Effects/aufx,dely,appl" "AudioUnit:Synths/aumu,msyn,appl"; do
             n=$((n + 1))
-            LYNX_PROFILE_DIR="$PWD/au-profile-$n" perl -e 'alarm shift; exec @ARGV' 300 "$bin" --plugintest "$id" "$PWD/au-$n.txt" || true
+            LYNX_PROFILE_DIR="$PWD/au-profile-$n" perl -e 'alarm shift; exec @ARGV' 300 "$bin" --plugintest "$id" "$PWD/au-$n.txt" || scripts/ended.sh $? "$id" || status=1
             echo "--- $id"; cat "au-$n.txt" || true
             grep -q '^result=OK' "au-$n.txt" || status=1
           done
@@ -300,6 +300,7 @@ jobs:
           LYNX_PROFILE_DIR="$PWD/au-profile-surge" perl -e 'alarm shift; exec @ARGV' 300 "$bin" --plugintest "$id" "$PWD/au-surge.txt" || rc=$?
           echo "--- $id (exit $rc)"; cat au-surge.txt || true
           { echo "### Surge XT Audio Unit hosting (report only): $id"; echo '```'; cat au-surge.txt 2> /dev/null || echo "(no report)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          scripts/ended.sh "$rc" "$id"
           grep -q '^result=OK' au-surge.txt
 
       # Round 190zt (audit L-goldRenders ad32db: Linux had the only gold hashes): scripts/gold-gate.sh on the CI gold list

@@ -50,19 +50,18 @@ void markSimpleWelcomeSeen (SimpleWorkflow* simple, bool persistent)
     if (! persistent)
         return;
     const auto file = FirstSongTour::stateFile();
-    auto state = tour::parse (file.loadFileAsString().toStdString());
+    auto state = tour::parse (safewrite::loadTextLatest (file).toStdString());
     if (! state.welcomeSeen)
     {
         state.welcomeSeen = true;
-        safewrite::replaceWithText (file, juce::String (tour::serialize (state)));
+        safewrite::saveSetting (file, juce::String (tour::serialize (state)));
     }
 }
 } // namespace
 
 void MainComponent::loadOnboarding()
 {
-    safewrite::flushPendingWrites(); // (round 190wv: a save still on its way lands first)
-    onboard = onboarding::parse (onboardingFile().loadFileAsString().toStdString());
+    onboard = onboarding::parse (safewrite::loadTextLatest (onboardingFile()).toStdString()); // (a save still on its way counts, without a wait for the disk)
 }
 
 // Round 190wv (W4 P3): written off the message thread (safewrite::LaterWriter). A window's first tip saved it at once,
@@ -309,7 +308,7 @@ void MainComponent::showStartPage()
     if (persistent)
     {
         juce::StringArray lines;
-        lines.addLines (platform::settingsFile ("start-page-order.txt").loadFileAsString());
+        lines.addLines (safewrite::loadTextLatest (platform::settingsFile ("start-page-order.txt")));
         lines.removeEmptyStrings();
         for (const auto& l : lines)
             host.templateOrder.push_back (l.toStdString());
@@ -319,9 +318,9 @@ void MainComponent::showStartPage()
                 lines.add (lynx::utf8text::toJuce (n));
             const auto file = platform::settingsFile ("start-page-order.txt");
             if (lines.isEmpty())
-                file.deleteFile();
+                safewrite::removeSetting (file);
             else
-                safewrite::replaceWithText (file, lines.joinIntoString ("\n"));
+                safewrite::saveSetting (file, lines.joinIntoString ("\n"));
         };
     }
     const auto closeThen = [safe] (std::function<void (MainComponent&)> then) {

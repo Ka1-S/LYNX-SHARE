@@ -95,6 +95,8 @@ struct TransportModel
     // the Transport's atomics as the callback reads them
     double loopStart = 0.0, loopEnd = 0.0, songEnd = 0.0, songStart = 0.0;
     bool linear = false, throughRegion = false;
+    patternrange::Range range {}; // Pattern mode: the Piano roll's time selection (round 192e, LiveInput::playedRange)
+    std::int64_t patternPass = 0; // ...and the ticks of one pass under it (patternrange::period)
     const MarkerPlan* markers = nullptr; // Song mode: FL's marker actions (nullptr = none)
     double pendingAt = -1.0;             // the user's quantized jump waiting at this tick (< 0 = none)
     // anything the window cannot foresee (an external MIDI clock): false
@@ -133,6 +135,7 @@ struct Block
     int sideTrack = -1;           // the side-chain bus's insert (live)
     int captureTrack = -1;        // an insert the audio editor records (live)
     bool metering = true;         // false: an export through the graph (no render-ahead)
+    LiveInput::PlayFlags flags;   // (round 192a) how the song goes on at its end, as the callback read it for this block
 };
 
 // Counters for the tests, perfbench and the CPU panel (audio thread writes, any thread reads)
@@ -336,7 +339,7 @@ private:
     void waitWhileThreadRenders() noexcept;
     void releaseOwnerFromThread() noexcept;
     void releaseClaim() noexcept;
-    void renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers) noexcept;
+    void renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers, std::int64_t dueNs) noexcept;
     void harvestMeters (Entry& entry) noexcept;
     void replayMeters (const Entry& entry, MeterBank* meters) noexcept;
     bool engage (const RackState& state, const renderahead::Block& block) noexcept;
@@ -395,8 +398,8 @@ private:
     int nextDone = 0;
     std::atomic<bool> modelStop { true }; // nothing past the last planned block can be foreseen
     renderahead::Block jobBlock;      // the transport options of the jobs
-    bool jobRecording = false, jobLinear = false;
-    double jobPatternOrigin = -1.0;
+    bool jobRecording = false;
+    LiveInput::PlayFlags jobFlags;
 
     // snapshots: the callback's (live) state, the one the ahead renderer uses, the one waiting for a sync
     const RackState* liveState = nullptr;

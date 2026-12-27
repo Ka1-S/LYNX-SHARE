@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Algumas dessas teclas fazem outra coisa dentro de um editor que tem o foco. No P
 | `Alt+F7` | Teclado na tela |
 | `Ctrl+F5` | Tap de tempo |
 | `F1` | Folha de atalhos |
+| `Shift+F1` | Segure para ler a dica completa do controle sob o mouse. Soltar não muda nada |
 
 ## Clip View e Device View
 

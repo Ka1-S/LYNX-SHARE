@@ -2609,7 +2609,7 @@ public:
     {
         if (lastKey < 0 || std::none_of (sounding.begin(), sounding.end(), [] (int k) { return k >= 0; }))
             return;
-        slide.start (100.0f * (float) (key - lastKey) + cents - lastCents, samples);
+        slide.start (100.0f * (float) (key - lastKey) + cents - lastCents, samples, lastKey);
     }
 
     // automation of a plugin parameter (0…1): ProcessParam with REC_FromMIDI → min + Round(value·(max − min))

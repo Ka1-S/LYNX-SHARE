@@ -4,11 +4,16 @@
 #include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "engine/SafeText.h"
 #include "ui/HelixEditor.h"
+#include "ui/AccessibilityLynx.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <map>
+#include <optional>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -16,12 +21,16 @@
 #include "core/Song.h"
 #include "core/WavetableSynth.h"
 #include "engine/AudioEngine.h"
+#include "platform/Paths.h"
+#include "ui/ChannelSettings.h"
 #include "ui/DetailView.h"
 #include "ui/FileChoosers.h"
+#include "ui/FlMods.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/LiveLook.h"
 #include "ui/Theme.h"
+#include "ui/TimerWhileShowing.h"
 #include "ui/ValueControl.h"
 #include "ui/WindowOwner.h"
 
@@ -86,6 +95,40 @@ double toPosition (Curve c, double v, const EngineParam& p)
     return p.high > p.low ? std::clamp ((v - p.low) / (p.high - p.low), 0.0, 1.0) : 0.0;
 }
 
+// the law an envelope's or an LFO's value turns by (round 192c; they were all linear, a pixel of Decay 0.1 s): times and
+// rates over their decades, the level that reads in dB in dB. Only the feel of the control: the stored value is the same
+Curve sourceCurve (int index)
+{
+    if (index >= w::ampEnv && index < w::lfoBase (0))
+    {
+        const auto k = index < w::envBase (1) ? 0 : index < w::envBase (2) ? 1 : 2, e = index - w::envBase (k);
+        return e == w::env::attack ? Curve::time
+               : e == w::env::decay || e == w::env::release ? Curve::logRange // (they start above 0)
+               : e == w::env::sustain && k == 0 ? Curve::gain : Curve::linear;
+    }
+    if (index >= w::lfoBase (0) && index < w::timeScale)
+    {
+        const auto e = (index - w::lfoBase (0)) % w::lfo::stride;
+        return e == w::lfo::rate ? Curve::rate : e == w::lfo::attack ? Curve::time : Curve::linear;
+    }
+    return Curve::linear;
+}
+
+// a time or a frequency typed with its unit ("250 ms", "1.2 s", "2 kHz", "2k"); a bare number is a time in the unit the
+// control shows now, a frequency in Hz (in kHz below the control's range: "2" for a filter that starts at 20 Hz)
+std::optional<double> typedWithUnit (const juce::String& typed, const juce::String& shown, double low)
+{
+    const auto t = typed.trim().replaceCharacter (',', '.');
+    if (! t.containsAnyOf ("0123456789"))
+        return std::nullopt;
+    const auto unitOf = [] (const juce::String& s) { return s.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz"); };
+    const auto v = t.getDoubleValue();
+    if (unitOf (t).isEmpty() && unitOf (shown).endsWith ("hz"))
+        return v < low ? v * 1000.0 : v;
+    const auto unit = unitOf (t).isNotEmpty() ? unitOf (t) : unitOf (shown);
+    return unit == "ms" ? v * 0.001 : unit.startsWith ("k") ? v * 1000.0 : v;
+}
+
 // --- the page's shared state ------------------------------------------------------------------------------------------
 struct Page
 {
@@ -93,7 +136,7 @@ struct Page
     std::function<ChannelDef* (Song&)> locate;
     int channel = -1;
     bool live = false;
-    int osc = 0;      // the oscillator shown (0 / 1)
+    int osc = 0;      // the oscillator shown (0 / 1; the new page, HelixPage.inc: 2 too)
     int modTab = 0;   // Mod Sources, Matrix, MIDI, MPE
     int source = 0;   // Amp, Env 2, Env 3, LFO 1, LFO 2
     int envView = 0;  // Time / Slope / Value
@@ -124,25 +167,139 @@ struct Page
             c->modelParams[(std::size_t) index] = (float) v;
         }, undoable);
     }
+    // several values in one edit (a handle that sets two at once, round 192c)
+    void setAll (const std::vector<std::pair<int, double>>& values) const
+    {
+        if (values.empty())
+            return;
+        engine.editSong ([l = locate, values] (Song& s) {
+            auto* c = l ? l (s) : nullptr;
+            if (c == nullptr || c->instrument != InstrumentKind::helix)
+                return;
+            for (const auto& [index, v] : values)
+            {
+                padHelixState (*c, index >= w::extBase);
+                c->modelParams[(std::size_t) index] = (float) v;
+            }
+        }, true);
+        if (ui::onTweak && channel >= 0) // (the last tweaked parameter, as ui::reportTweak)
+            ui::onTweak ({ AutomationTargetKind::channelParam, channel, 0, values.front().first });
+    }
     juce::String name() const
     {
         const auto* c = def();
         return c != nullptr && ! c->name.empty() ? u8 (c->name) : juce::String ("Helix");
     }
-    int oscParam (int p) const { return w::oscBase (osc) + p; }
+    int oscParam (int p) const { return w::oscIndex (osc, p); }
     double xv (int extIndex) const { return value (w::extBase + extIndex); }
     double xv2 (int ext2Index) const { return value (w::ext2Base + ext2Index); }
     bool plusLive() const { return value (w::extBase) >= 0.5; }
     bool plus2Live() const { return value (w::extBase) >= 1.5; }
 
+    // filter k with the values in force now (round 192c)
+    w::FilterView filterView (int k) const
+    {
+        const auto b = w::filterBase (k);
+        const auto whole = [this] (int index, int high) { return std::clamp ((int) std::lround (value (index)), 0, high); };
+        w::FilterView f;
+        f.type = whole (b + w::flt::type, 4);
+        f.circuit = f.type <= 1 ? whole (b + w::flt::circuitLpHp, 4) : whole (b + w::flt::circuitBpNoMo, 1);
+        f.xtype = plusLive() ? whole (w::extBase + w::ext::filterType + k, w::xfilter::count - 1) : w::xfilter::live;
+        f.steep = value (b + w::flt::slope) > 0.5;
+        const auto* c = def();
+        f.fitted = c == nullptr || c->engineRev >= 21;
+        f.hz = value (b + w::flt::freq), f.res = value (b + w::flt::res), f.morph = value (b + w::flt::morph);
+        return f;
+    }
+
+    // round 192c: why the control of `index` changes nothing with the values in force now ("": it does): it is drawn dimmed
+    // and its hint says so
+    juce::String noEffect (int index) const
+    {
+        if (resting != nullptr)
+            if (auto why = resting (index); why.isNotEmpty())
+                return why;
+        return noEffectWhenOn (index);
+    }
+    std::function<juce::String (int)> resting; // (the new page: the control belongs to a source or a filter that is off)
+    bool plain = false;                        // (the new page: a box's value in the text colour, right-click on its menus and buttons)
+    juce::String noEffectWhenOn (int index) const
+    {
+        if (index >= w::filterBase (0) && index < w::routing)
+        {
+            const auto k = (index - w::filterBase (0)) / w::flt::stride, field = (index - w::filterBase (0)) % w::flt::stride;
+            if (field == w::flt::on || field == w::flt::freq || field == w::flt::res)
+                return {};
+            const auto f = filterView (k);
+            const bool own = f.xtype != w::xfilter::live;
+            if (field == w::flt::drive)
+                return ! own && f.circuit == 0 ? tr ("No effect: the Clean circuit has no drive") : juce::String();
+            if (field == w::flt::morph)
+                return f.xtype == w::xfilter::formant || f.xtype == w::xfilter::phaser || (! own && f.type == 4) ? juce::String()
+                                                                                                                  : tr ("No effect with this filter type");
+            return own ? tr ("No effect: Filter+ plays {0} on this filter", { tr (u8 (w::paramText (w::extBase + w::ext::filterType, f.xtype))) }) : juce::String();
+        }
+        const auto rests = [this] { return (int) std::lround (value (w::unisonMode)) == w::unisonNone; };
+        const auto unisonPlus = index - w::extBase;
+        if (unisonPlus == w::ext::unisonBlend || unisonPlus == w::ext::unisonWidth || unisonPlus == w::ext::unisonStack)
+            return rests() ? tr ("No effect while Unison is None") : juce::String(); // (its Voices switch Unison on)
+        if (index == w::unisonVoices || index == w::unisonAmount)
+        {
+            if (rests())
+                return live ? juce::String() : tr ("No effect while Unison is None"); // (the card keeps Live's look)
+            const auto count = plusLive() ? (int) std::lround (xv (w::ext::unisonCount)) : 0;
+            return index == w::unisonVoices && count >= 2 && ! plain ? tr ("No effect: Unison+ sets {0} voices", { juce::String (std::min (count, w::maxUnison)) }) : juce::String();
+        }
+        return {};
+    }
+    // the colours of the control of `index`
+    Look lookOf (int index) const
+    {
+        auto l = look();
+        if (noEffect (index).isNotEmpty())
+            l.accent = l.accent2 = l.text = l.dim;
+        return l;
+    }
+    juce::String tipOf (int index, const juce::String& tip) const // (a menu's or a switch's tooltip, with the reason)
+    {
+        const auto why = noEffect (index);
+        return why.isEmpty() ? tip : tip.isEmpty() ? why : tip + " - " + why;
+    }
+
     // --- Helix+ 2 (round 190ml): the channel's user tables and sample (its pluginState), decoded once per change
     struct UserCache
     {
         std::vector<std::uint8_t> bytes;
+        int stamp = 0; // (another one after every change: a picture made from the data knows that it is old)
         w::HelixUserData data;
         std::array<std::shared_ptr<const w::Table>, w::oscCount> tables {};
     };
     std::shared_ptr<UserCache> cache = std::make_shared<UserCache>();
+    // round 192c: the unison voices. The engine has two counts, the device's (2 ... 8) and Unison+'s (2 ... 16, 0: as the
+    // device); this is the one that plays. Setting it: up to 8 the device's, so the Device View's card shows the same and the
+    // .als export keeps it, above that Unison+'s; both in one step. While Unison+'s is automated or linked only that one is
+    // written: the device's would not play
+    static constexpr int voicesOwn = w::unisonVoices, voicesPlus = w::extBase + w::ext::unisonCount;
+    bool plusCounts() const { return plusLive() && value (voicesPlus) >= 1.5; }
+    double voices() const { return plusCounts() ? std::min (std::round (value (voicesPlus)), (double) w::maxUnison) : std::round (value (voicesOwn)); }
+    void setVoices (int n, bool plusDriven) const
+    {
+        n = std::clamp (n, 2, w::maxUnison);
+        std::vector<std::pair<int, double>> values;
+        const auto put = [&] (int index, int v) {
+            if ((int) std::lround (value (index)) != v)
+                values.emplace_back (index, (double) v);
+        };
+        if (plusDriven || n > (int) paramOf (voicesOwn).high)
+            put (voicesPlus, n);
+        else
+        {
+            put (voicesOwn, n);
+            if (plusCounts())
+                values.emplace_back (voicesPlus, 0.0);
+        }
+        setAll (values);
+    }
     const w::HelixUserData& userData() const
     {
         const auto* c = def();
@@ -150,6 +307,7 @@ struct Page
         if (c != nullptr && bytes != cache->bytes)
         {
             cache->bytes = bytes;
+            ++cache->stamp;
             cache->data = {};
             (void) w::decodeUserData (cache->bytes, cache->data);
             cache->tables = {};
@@ -189,6 +347,23 @@ struct Page
                 also (*c);
         }, true);
     }
+    // --- the modulation amounts (round 192c, the new page): a pitch row in semitones, the others in percent
+    double semitones (int row) const { return plain ? w::targetSemitones (row) : row == w::tgt::pitch ? 48.0 : 0.0; }
+    juce::String amountText (int row, double a) const // (with its sign)
+    {
+        const auto st = semitones (row);
+        const auto v = st > 0.0 ? a * st : a * 100.0;
+        const auto whole = std::round (v);
+        return (a > 0.0 ? "+" : "") + (std::abs (v - whole) < 1.0e-4 ? juce::String ((int) whole) : juce::String (v, st > 0.0 ? 2 : 1)) + (st > 0.0 ? " st" : " %");
+    }
+    // the amount a source starts with on a row: half the way, on a pitch half a semitone (half the way were one or two octaves)
+    double firstAmount (int row) const
+    {
+        const auto st = plain ? w::targetSemitones (row) : 0.0;
+        return st > 0.0 ? 0.5 / st : 0.5;
+    }
+    std::function<void (int, juce::Component&)> openAmounts; // the row's amounts at the control
+    int dragged = -1;                                        // the source in the hand: what can take it has an outline
     // the summed modulation amounts on a matrix row (the knob's ring)
     double rowAmount (int row) const
     {
@@ -201,6 +376,24 @@ struct Page
     }
 };
 
+// a handle of a picture held by the mouse: its way in pixels since the press, slower with Ctrl as the controls (round 192c)
+class HandleDrag
+{
+public:
+    void begin (const juce::MouseEvent& e) { last = e.position, way = {}, sideways = upright = false; }
+    void update (const juce::MouseEvent& e)
+    {
+        way += (e.position - last) * (float) controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown());
+        last = e.position;
+        sideways = sideways || ! juce::exactlyEqual (way.x, 0.0f), upright = upright || ! juce::exactlyEqual (way.y, 0.0f);
+    }
+    juce::Point<float> way;
+    bool sideways = false, upright = false; // (a value is written only once the mouse moved its way)
+
+private:
+    juce::Point<float> last;
+};
+
 void caption (juce::Graphics& g, const Look& l, juce::Rectangle<int> r, const juce::String& text, juce::Justification j = juce::Justification::centredLeft)
 {
     g.setColour (l.text);
@@ -208,6 +401,10 @@ void caption (juce::Graphics& g, const Look& l, juce::Rectangle<int> r, const ju
     // before it is cut, as the other editors' captions do since round 190zp-a)
     ui::drawFittingText (g, text, r.toFloat(), j, theme::font (10.5f), 7.0f);
 }
+
+// the right-click menu of a control that is no knob, or stands for two parameters: the first one's items, the others in
+// submenus with their names (round 192c, the new page: today's menus and switches had none, so no way to automate them)
+void paramMenu (juce::Component& target, const Page& page, const std::vector<int>& indices);
 
 // --- one parameter's control: a knob, a value box or a slider ---------------------------------------------------------
 class Ctl final : public juce::Component, public ui::HintSource, public juce::DragAndDropTarget
@@ -220,9 +417,32 @@ public:
         setComponentID ("helix." + juce::String (i)); // (round 190pg: --demo, by its engine parameter)
     }
     void setIndex (int i) { index = i; setComponentID ("helix." + juce::String (i)); repaint(); }
+    int engineIndex() const { return index; }
+    void setSourceIndex (int i) { curve = sourceCurve (i); setIndex (i); } // (an envelope's or an LFO's box)
     void setLabel (juce::String s) { label = std::move (s); repaint(); }
-    const EngineParam& param() const { return paramOf (index); }
+    void setLabelIfOther (const juce::String& s) { if (label != s) setLabel (s); }
+    const EngineParam& param() const { return counts() ? voiceRange() : paramOf (index); }
+    // (the new page) the one Voices knob of the engine's two counts (Page::voices): set, `plusDriven` says whether Unison+'s
+    // count is automated or linked. Its index is the device's count
+    std::function<bool()> plusDriven;
+    bool counts() const { return plusDriven != nullptr; }
+    static const EngineParam& voiceRange()
+    {
+        static const auto range = [] {
+            auto p = paramOf (Page::voicesOwn);
+            p.high = (float) w::maxUnison;
+            return p;
+        }();
+        return range;
+    }
+    // the parameter that automation of this control drives
+    int targetIndex() const { return counts() && (page.plusCounts() || plusDriven()) ? Page::voicesPlus : index; }
     bool liveKnob = false; // (Helix+ 2's card panel: Live's own knob, theme::livelook)
+    // (the new page, HelixPage.inc) the ring's size when it is smaller than the room, so that knobs of one row share the
+    // lines of their names and values; a box's name in the middle over its value
+    float ring = 0.0f;
+    bool captionCentred = false;
+    std::function<juce::String()> about; // (the new page) more for its hint: what a macro moves
 
     ui::ValueSpec spec() const
     {
@@ -235,23 +455,84 @@ public:
         s.pixelsForRange = param().stepped ? std::clamp (8.0 * (param().high - param().low), 60.0, 300.0) : 180.0;
         const auto i = index;
         const auto c = curve;
-        s.toText = [i, c] (double x) { return u8 (w::paramText (i, toValue (c, x, paramOf (i)))); };
+        s.toText = [i, c, voicesOnly = counts()] (double x) {
+            return voicesOnly ? juce::String ((int) std::lround (toValue (c, x, voiceRange()))) : u8 (w::paramText (i, toValue (c, x, paramOf (i))));
+        };
         s.fromText = ui::inverseOf (s.toText, 0.0, 1.0);
+        if (c != Curve::linear && c != Curve::gain) // (by its unit: inverseOf took "2 s" for the first "2" it met, 2 ms)
+            s.fromText = [i, c, text = s.toText, now = position()] (const juce::String& typed) -> std::optional<double> {
+                const auto v = typedWithUnit (typed, text (now), paramOf (i).low);
+                return v ? std::optional<double> (toPosition (c, *v, paramOf (i))) : std::nullopt;
+            };
+        // (what the box shows, typed back, is the value it has, not its rounded text; with a point or a comma)
+        s.fromText = [parse = s.fromText, text = s.toText, now = position()] (const juce::String& typed) -> std::optional<double> {
+            return typed.trim().replaceCharacter (',', '.').equalsIgnoreCase (text (now).replaceCharacter (',', '.')) ? std::optional<double> (now) : parse (typed);
+        };
         if (page.channel >= 0)
-            s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, index };
+            s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, targetIndex() };
         return s;
     }
-    double position() const { return toPosition (curve, page.value (index), param()); }
+    double position() const { return toPosition (curve, counts() ? page.voices() : page.value (index), param()); }
     void setPosition (double x)
     {
-        page.set (index, toValue (curve, x, param()));
+        // (the default's own place gives the default to the bit: a law and its inverse may differ in the last digit)
+        const auto normal = w::defaults()[(std::size_t) index];
+        if (counts())
+        {
+            const auto n = (int) std::lround (toValue (curve, x, param()));
+            if (n != (int) std::lround (page.voices()))
+                page.setVoices (n, plusDriven());
+            repaint();
+            return;
+        }
+        const bool toNormal = x > 0.0 && x == toPosition (curve, normal, param());
+        // (and the place of the value the channel has writes nothing)
+        if (const auto* c = page.def(); ! toNormal && c != nullptr && index < (int) c->modelParams.size())
+            if (x == toPosition (curve, (double) c->modelParams[(std::size_t) index], param()))
+                return;
+        page.set (index, toNormal ? normal : toValue (curve, x, param()));
         repaint();
     }
-    ui::Hint hintAt (juce::Point<int>) override { return ui::valueHint (spec(), position(), ui::valueGestures()); }
+    ui::Hint hintAt (juce::Point<int>) override
+    {
+        auto why = page.noEffect (index);
+        if (why.isNotEmpty())
+            return ui::valueHint (spec(), position(), why);
+        juce::StringArray parts;
+        if (about != nullptr)
+            parts.add (about());
+        if (const auto row = page.plain ? w::targetOfParam (index) : -1; row >= 0) // (what modulates it, and how much)
+        {
+            juce::StringArray by;
+            for (int s = 0; s < w::allSourceCount; ++s)
+                if (const auto a = page.value (w::cellIndex (row, s)); a != 0.0)
+                    by.add (tr (u8 (w::sourceName (s))) + " " + page.amountText (row, a));
+            parts.add (by.joinIntoString (", "));
+            if (! by.isEmpty() && kind == Kind::knob)
+                parts.add (tr ("Click the ring for the amounts"));
+        }
+        parts.add (ui::valueGestures());
+        parts.removeEmptyStrings();
+        return ui::valueHint (spec(), position(), parts.joinIntoString (" - "));
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::slider;
+        s.title = [this] { return getTitle().isNotEmpty() ? getTitle() : u8 (param().name); };
+        s.help = [this] { return hintAt ({}).text; };
+        s.value = a11y::Value::of (spec(), [this] { return position(); }, [this] (double v) {
+            setPosition (v);
+            if (page.refresh)
+                page.refresh();
+        });
+        s.showMenu = [this] { showMenu(); };
+        return std::make_unique<a11y::Handler> (*this, s);
+    }
 
     void paint (juce::Graphics& g) override
     {
-        const auto l = page.look();
+        const auto l = page.lookOf (index);
         auto r = getLocalBounds();
         const auto text = spec().text (position());
         const bool hot = isMouseOverOrDragging();
@@ -259,12 +540,23 @@ public:
         {
             // Live's value box: caption above (if any), the value in a dark box, accent text
             if (label.isNotEmpty())
-                caption (g, l, r.removeFromTop (13), label);
+                caption (g, l, r.removeFromTop (13), label, captionCentred ? juce::Justification::centred : juce::Justification::centredLeft);
             g.setColour (hot ? l.line : l.valueBox);
             g.fillRect (r.reduced (0, 1));
-            g.setColour (l.accent);
+            g.setColour (page.plain ? l.text : l.accent); // (the accent on this box is 4.3:1, the text colour 15:1)
             g.setFont (theme::font (10.5f));
             lynx::textcache::drawFittedText (g, text, r, juce::Justification::centred, 1, 1.0f);
+            if (const auto way = modulation()) // (a thin bar at the box's foot, from the value)
+            {
+                const auto x0 = std::min (way->first, way->second), x1 = std::max (way->first, way->second), wide = (float) r.getWidth();
+                g.setColour (l.accent2);
+                g.fillRect (juce::Rectangle<float> ((float) r.getX() + x0 * wide, (float) r.getBottom() - 3.0f, std::max (1.0f, (x1 - x0) * wide), 2.0f));
+            }
+            if (dropHot || takesDragged())
+            {
+                g.setColour (l.accent2.withAlpha (dropHot ? 0.8f : 0.4f));
+                g.drawRect (r.toFloat(), dropHot ? 1.5f : 1.0f);
+            }
             return;
         }
         if (kind == Kind::vslider)
@@ -276,6 +568,17 @@ public:
             g.setColour (l.accent);
             g.fillRect (track.withTop (y));
             g.fillRect (juce::Rectangle<int> (r.getX(), y - 1, r.getWidth(), 3));
+            if (const auto way = modulation()) // (beside the track, from the value)
+            {
+                const auto top = std::max (way->first, way->second), foot = std::min (way->first, way->second), high = (float) track.getHeight();
+                g.setColour (l.accent2);
+                g.fillRect (juce::Rectangle<float> ((float) track.getRight() + 2.0f, (float) track.getBottom() - top * high, 2.0f, std::max (1.0f, (top - foot) * high)));
+            }
+            if (dropHot)
+            {
+                g.setColour (l.accent2.withAlpha (0.8f));
+                g.drawRect (r.toFloat(), 1.5f);
+            }
             return;
         }
         if (liveKnob) // Live's knob (the Live-look card rules: ring #111111, needle, value arc from the default)
@@ -294,7 +597,8 @@ public:
         if (label.isNotEmpty())
             caption (g, l, r.removeFromTop (13), label, juce::Justification::centred);
         const auto valueRow = r.removeFromBottom (13);
-        const auto size = (float) std::min (r.getWidth(), r.getHeight()) - 4.0f;
+        const auto room = (float) std::min (r.getWidth(), r.getHeight()) - 4.0f;
+        const auto size = ring > 0.0f ? std::min (room, ring) : room;
         const auto c = r.toFloat().getCentre();
         constexpr float start = juce::MathConstants<float>::pi * 1.25f, end = juce::MathConstants<float>::pi * 2.75f;
         juce::Path ring;
@@ -310,19 +614,17 @@ public:
         g.setColour (hot ? arcColour.brighter (0.2f) : arcColour);
         g.strokePath (arc, juce::PathStrokeType (2.5f));
         // Helix+ (LYNX's look): the modulation on this knob as a thin outer ring from the value (round 190mi)
-        if (! page.live)
-            if (const auto row = w::targetOfParam (index); row >= 0)
-                if (const auto amount = std::clamp (page.rowAmount (row), -1.0, 1.0); amount != 0.0)
-                {
-                    const auto b1 = std::clamp (a1 + (end - start) * (float) amount, start, end);
-                    juce::Path mod;
-                    mod.addCentredArc (c.x, c.y, size * 0.5f + 3.0f, size * 0.5f + 3.0f, 0.0f, std::min (a1, b1), std::max (a1, b1), true);
-                    g.setColour (l.accent2);
-                    g.strokePath (mod, juce::PathStrokeType (1.6f));
-                }
-        if (dropHot)
+        if (const auto way = modulation())
         {
-            g.setColour (l.accent2.withAlpha (0.5f));
+            const auto b1 = start + (end - start) * way->second;
+            juce::Path mod;
+            mod.addCentredArc (c.x, c.y, size * 0.5f + 3.0f, size * 0.5f + 3.0f, 0.0f, std::min (a1, b1), std::max (a1, b1), true);
+            g.setColour (l.accent2);
+            g.strokePath (mod, juce::PathStrokeType (1.6f));
+        }
+        if (dropHot || takesDragged())
+        {
+            g.setColour (l.accent2.withAlpha (dropHot && page.plain ? 0.9f : dropHot ? 0.5f : 0.35f));
             g.drawEllipse (c.x - size * 0.5f - 4.0f, c.y - size * 0.5f - 4.0f, size + 8.0f, size + 8.0f, 1.5f);
         }
         const auto tip = c.getPointOnCircumference (size * 0.5f - 1.0f, a1);
@@ -334,9 +636,10 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        onRing = false;
         if (e.mods.isPopupMenu())
         {
-            ui::showValueMenu (*this, &page.engine, spec(), position(), [this] (double v) { setPosition (v); });
+            showMenu();
             return;
         }
         if (ui::isResetClick (e))
@@ -344,7 +647,35 @@ public:
             setPosition (spec().defaultValue);
             return;
         }
+        onRing = atRing (e.position);
         drag.begin (e, position());
+    }
+    void showMenu()
+    {
+        if (counts()) // (its other count by its own name)
+        {
+            paramMenu (*this, page, { targetIndex(), targetIndex() == index ? Page::voicesPlus : index });
+            return;
+        }
+        std::function<void (juce::PopupMenu&)> amounts;
+        if (page.openAmounts != nullptr && w::targetOfParam (index) >= 0)
+            amounts = [this] (juce::PopupMenu& m) {
+                m.addItem (tr ("Modulation") + "...", [safe = juce::Component::SafePointer<Ctl> (this)] {
+                    if (safe != nullptr)
+                        safe->page.openAmounts (safe->index, *safe);
+                });
+            };
+        ui::showValueMenu (*this, &page.engine, spec(), position(), [this] (double v) { setPosition (v); }, amounts);
+    }
+    // is the place on the ring of a modulated knob (its value arc, the modulation around it)?
+    bool atRing (juce::Point<float> at) const
+    {
+        if (kind != Kind::knob || page.openAmounts == nullptr || ! modulation())
+            return false;
+        const auto r = getLocalBounds().withTrimmedTop (label.isNotEmpty() ? 13 : 0).withTrimmedBottom (13).toFloat();
+        const auto room = std::min (r.getWidth(), r.getHeight()) - 4.0f, size = ring > 0.0f ? std::min (room, ring) : room;
+        const auto away = r.getCentre().getDistanceFrom (at) - size * 0.5f;
+        return away > -4.0f && away < 7.0f;
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
@@ -357,10 +688,13 @@ public:
         if (page.refresh)
             page.refresh();
     }
-    void mouseUp (const juce::MouseEvent&) override
+    void mouseUp (const juce::MouseEvent& e) override
     {
         drag.end();
         ui::hideValueTip();
+        if (onRing && e.getDistanceFromDragStart() < 3 && e.getNumberOfClicks() == 1)
+            page.openAmounts (index, *this);
+        onRing = false;
     }
     void mouseDoubleClick (const juce::MouseEvent&) override { setPosition (spec().defaultValue); }
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wh) override
@@ -381,6 +715,17 @@ public:
         const auto t = d.description.toString();
         return t.startsWith (modDragPrefix) ? t.fromFirstOccurrenceOf (modDragPrefix, false, false).getIntValue() : -1;
     }
+    // (LYNX's look) where the sources can take the value, as places on its way 0…1: from the value to the value and all amounts
+    // on its row; nothing: none moves it (round 192c: boxes and sliders show it too, a source could be dropped on them unseen)
+    std::optional<std::pair<float, float>> modulation() const
+    {
+        const auto row = page.live ? -1 : w::targetOfParam (index);
+        const auto amount = row >= 0 ? std::clamp (page.rowAmount (row), -1.0, 1.0) : 0.0;
+        if (amount == 0.0)
+            return std::nullopt;
+        const auto x = position();
+        return std::make_pair ((float) x, (float) std::clamp (x + amount, 0.0, 1.0));
+    }
     bool isInterestedInDragSource (const SourceDetails& d) override
     {
         const auto src = sourceOf (d);
@@ -396,7 +741,12 @@ public:
             return;
         const auto cell = w::cellIndex (row, src);
         if (page.value (cell) == 0.0)
-            page.set (cell, 0.5);
+            page.set (cell, page.firstAmount (row));
+        if (page.openAmounts != nullptr) // (the new page: the amount at the knob, to be set at once)
+        {
+            page.openAmounts (index, *this);
+            return;
+        }
         ui::flashValueTip (*this, getLocalBounds(), tr (u8 (w::sourceName (src))) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + tr (u8 (w::targetName (row))));
         if (page.refresh)
             page.refresh();
@@ -410,8 +760,52 @@ private:
     Curve curve;
     juce::String label;
     ui::ValueDrag drag;
-    bool dropHot = false;
+    bool dropHot = false, onRing = false;
+    bool takesDragged() const { return page.dragged >= 0 && w::targetOfParam (index) >= 0; }
 };
+
+void paramMenu (juce::Component& target, const Page& page, const std::vector<int>& indices)
+{
+    juce::PopupMenu menu;
+    bool first = true;
+    for (const auto index : indices)
+    {
+        const auto& all = helixEngineParams();
+        if (std::none_of (all.begin(), all.end(), [index] (const EngineParam& p) { return p.index == index; }))
+            continue;
+        const auto& p = paramOf (index);
+        ui::ValueSpec s;
+        s.name = page.name() + " - " + u8 (p.name);
+        s.minimum = p.low, s.maximum = p.high, s.defaultValue = w::defaults()[(std::size_t) index];
+        s.interval = p.stepped ? 1.0 : 0.0;
+        s.toText = [index] (double v) { return tr (u8 (w::paramText (index, v))); };
+        if (page.channel >= 0)
+            s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, index };
+        const auto now = page.value (index);
+        const auto set = [safe = juce::Component::SafePointer<juce::Component> (&target), &page, index] (double v) {
+            if (safe == nullptr || v == page.value (index))
+                return;
+            page.setAll ({ { index, v } });
+            if (page.refresh)
+                page.refresh();
+        };
+        if (first)
+        {
+            menu.addSectionHeader (s.name + ": " + s.text (now));
+            ui::addValueItems (menu, target, &page.engine, s, now, set);
+        }
+        else
+        {
+            juce::PopupMenu other;
+            ui::addValueItems (other, target, &page.engine, s, now, set);
+            menu.addSeparator();
+            menu.addSubMenu (u8 (p.name) + ": " + s.text (now), other);
+        }
+        first = false;
+    }
+    if (! first)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition());
+}
 
 // --- a menu of a stepped parameter (or of anything, through callbacks) -------------------------------------------------
 class Menu final : public juce::Component, public juce::SettableTooltipClient
@@ -437,19 +831,35 @@ public:
                     });
             });
         menu->english = [&p, index] { return u8 (w::paramText (index(), p.value (index()))); };
+        menu->param = index;
         return menu;
     }
     std::function<juce::String()> english; // (round 190zx: the value's English name, for its filter-shape icon)
+    std::function<int()> param;            // (round 192c: its engine parameter, to be dimmed while it has no effect)
+    bool boxed = false;                    // (the new page, HelixPage.inc: a box with its text in the text colour)
+    std::vector<int> values;               // (the new page: the parameters of its right-click menu)
+    juce::String getTooltip() override
+    {
+        const auto tip = juce::SettableTooltipClient::getTooltip();
+        return param != nullptr ? page.tipOf (param(), tip) : tip;
+    }
     void paint (juce::Graphics& g) override
     {
-        const auto l = page.look();
+        const auto l = param != nullptr ? page.lookOf (param()) : page.look();
         auto r = getLocalBounds();
-        if (isMouseOver())
+        if (boxed)
+        {
+            g.setColour (l.dark);
+            g.fillRoundedRectangle (r.toFloat(), 3.0f);
+            g.setColour (isMouseOver() ? l.dim : l.line);
+            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 3.0f, 1.0f);
+        }
+        else if (isMouseOver())
         {
             g.setColour (l.line);
             g.fillRect (r);
         }
-        g.setColour (l.accent);
+        g.setColour (boxed ? l.text : l.accent);
         const auto shown = text() + juce::String::fromUTF8 (" \xe2\x96\xbe");
         const auto font = theme::font (10.5f);
         const auto area = r.reduced (3, 0).toFloat();
@@ -494,14 +904,40 @@ public:
         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), arrowArea, juce::Justification::centredRight, false);
         return true;
     }
-    void mouseDown (const juce::MouseEvent&) override
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (page.plain && e.mods.isPopupMenu() && ! values.empty())
+        {
+            paramMenu (*this, page, values);
+            return;
+        }
+        showChoices();
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::comboBox;
+        s.title = [this] { return getTitle().isNotEmpty() ? getTitle() : param != nullptr ? u8 (paramOf (param()).name) : text(); };
+        s.help = [this] { return getTooltip(); };
+        s.valueText = [this] { return text(); };
+        s.press = [this] { showChoices(); };
+        s.showMenu = [this] {
+            if (page.plain && ! values.empty())
+                paramMenu (*this, page, values);
+            else
+                showChoices();
+        };
+        return std::make_unique<a11y::Handler> (*this, s);
+    }
+
+private:
+    void showChoices()
     {
         juce::PopupMenu m;
         build (m);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
     }
-
-private:
     Page& page;
     std::function<juce::String()> text;
     std::function<void (juce::PopupMenu&)> build;
@@ -517,9 +953,11 @@ public:
     }
     bool switchStyle = false; // a switch (Sub, Poly, the octave): filled with the accent when on, as Live draws them
     bool powerStyle = false;  // (Helix+ 2's card panel) Live's power disc and the name beside it
+    int param = -1;           // (round 192c: its engine parameter, to be dimmed while it has no effect)
+    juce::String getTooltip() override { return page.tipOf (param, juce::SettableTooltipClient::getTooltip()); }
     void paint (juce::Graphics& g) override
     {
-        const auto l = page.look();
+        const auto l = page.lookOf (param);
         const auto on = isOn();
         if (powerStyle)
         {
@@ -540,9 +978,16 @@ public:
         }
         if (switchStyle)
         {
-            g.setColour (on ? l.accent : l.dark);
+            auto fill = on ? l.accent : l.dark, ink = on ? l.dark : l.text;
+            if (on && page.plain) // (round 192c: LYNX's own lit button, white on the accent deepened to 4.56:1; it was near-black on red)
+            {
+                const auto lit = theme::buttonColours (themes::ButtonKind::secondary, true, isMouseOver() ? 1.0f : 0.0f, false, true);
+                const bool rests = page.noEffect (param).isNotEmpty();
+                fill = rests ? l.line : lit.fill, ink = rests ? l.text : lit.content;
+            }
+            g.setColour (fill);
             g.fillRect (getLocalBounds().reduced (1));
-            g.setColour (on ? l.dark : l.text);
+            g.setColour (ink);
             ui::drawFittingText (g, text, getLocalBounds().toFloat(), juce::Justification::centred, theme::font (10.5f), 7.0f); // (round 190zx)
             return;
         }
@@ -551,11 +996,32 @@ public:
         g.setColour (on ? l.accent : l.text);
         ui::drawFittingText (g, text, getLocalBounds().toFloat(), juce::Justification::centred, theme::font (10.5f), 7.0f); // (round 190zx)
     }
-    void mouseDown (const juce::MouseEvent&) override
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (page.plain && param >= 0 && e.mods.isPopupMenu())
+        {
+            paramMenu (*this, page, { param });
+            return;
+        }
+        press();
+    }
+    void press()
     {
         onClick();
         if (page.refresh)
             page.refresh();
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::toggleButton;
+        s.title = [this] { return getTitle().isNotEmpty() ? getTitle() : text.isNotEmpty() ? text : param >= 0 ? u8 (paramOf (param).name) : getTooltip(); };
+        s.help = [this] { return getTooltip(); };
+        s.checked = isOn;
+        s.press = s.toggle = [this] { press(); };
+        if (page.plain && param >= 0)
+            s.showMenu = [this] { paramMenu (*this, page, { param }); };
+        return std::make_unique<a11y::Handler> (*this, s);
     }
     // a modulation source (LYNX's look): drag it onto a knob (Helix+, round 190mi)
     int dragSource = -1;
@@ -738,62 +1204,80 @@ class FilterDisplay final : public juce::Component
 {
 public:
     explicit FilterDisplay (Page& p) : page (p) {}
-    double magnitude (int k, double hz) const
-    {
-        const auto b = w::filterBase (k);
-        if (page.value (b + w::flt::on) < 0.5)
-            return -1.0;
-        const auto fc = page.value (b + w::flt::freq), res = std::clamp (page.value (b + w::flt::res), 0.0, 1.0);
-        const auto q = 0.5 + 6.0 * res * res;
-        const auto x = hz / fc;
-        const auto den = std::sqrt ((1.0 - x * x) * (1.0 - x * x) + (x / q) * (x / q));
-        const auto type = (int) std::lround (page.value (b + w::flt::type));
-        double m = type == 0 ? 1.0 / den : type == 1 ? x * x / den : type == 2 ? (x / q) / den : type == 3 ? std::abs (1.0 - x * x) / den : 1.0 / den;
-        if (page.value (b + w::flt::slope) > 0.5)
-            m *= m;
-        return m;
-    }
+    // round 192c: what plays, by the engine's own laws (w::filterResponse: Filter+'s types, Morph, the circuits and the
+    // resonance as heard), joined as the routing joins the filters; in Split each filter has its own curve. (Before: Live's
+    // types with a made-up resonance, Morph as a low pass, Split as Parallel.)
     void paint (juce::Graphics& g) override
     {
         const auto l = page.look();
         g.setColour (l.dark);
         g.fillRect (getLocalBounds());
-        auto r = getLocalBounds().toFloat().reduced (4.0f, 6.0f);
-        const auto route = (int) std::lround (page.value (w::routing));
-        juce::Path path;
-        bool any = false;
-        for (int i = 0; i <= 120; ++i)
-        {
-            const auto hz = 20.0 * std::pow (1024.0, i / 120.0);
-            const auto m1 = magnitude (0, hz), m2 = magnitude (1, hz);
-            double m;
-            if (m1 < 0.0 && m2 < 0.0)
-                m = 1.0;
-            else if (route == w::routeSerial)
-                m = (m1 < 0.0 ? 1.0 : m1) * (m2 < 0.0 ? 1.0 : m2);
-            else
-                m = 0.5 * ((m1 < 0.0 ? 0.0 : m1) + (m2 < 0.0 ? 0.0 : m2)) * (m1 >= 0.0 && m2 >= 0.0 ? 1.0 : 2.0);
-            any = any || m1 >= 0.0 || m2 >= 0.0;
-            const auto db = std::clamp (20.0 * std::log10 (std::max (m, 1e-6)), -36.0, 18.0);
-            const auto px = r.getX() + r.getWidth() * (float) i / 120.0f, py = r.getY() + r.getHeight() * (float) ((18.0 - db) / 54.0);
-            i == 0 ? path.startNewSubPath (px, py) : path.lineTo (px, py);
-        }
-        if (! any)
-            return;
-        auto fill = path;
-        fill.lineTo (r.getRight(), r.getBottom());
-        fill.lineTo (r.getX(), r.getBottom());
-        fill.closeSubPath();
-        g.setColour (l.accent2.withAlpha (0.25f));
-        g.fillPath (fill);
-        g.setColour (l.accent2);
-        g.strokePath (path, juce::PathStrokeType (1.5f));
-        // the cutoffs' markers (1 and 2)
+        const auto r = area();
+        std::array<std::optional<w::FilterView>, 2> filter;
+        bool ownTypes = false, combs = false;
         for (int k = 0; k < 2; ++k)
             if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
             {
-                const auto x = r.getX() + r.getWidth() * (float) w::filterNorm (page.value (w::filterBase (k) + w::flt::freq));
-                const juce::Rectangle<float> dot (x - 6.0f, r.getBottom() - 14.0f, 12.0f, 12.0f);
+                const auto view = page.filterView (k);
+                ownTypes = ownTypes || view.xtype != w::xfilter::live;
+                combs = combs || view.xtype == w::xfilter::combPlus || view.xtype == w::xfilter::combMinus;
+                filter[(std::size_t) k] = view;
+            }
+        const bool both = filter[0] && filter[1];
+        if (! filter[0] && ! filter[1])
+            return;
+        const auto route = (int) std::lround (page.value (w::routing));
+        auto* device = page.engine.getDeviceManager().getCurrentAudioDevice();
+        const auto rate = device != nullptr && device->getCurrentSampleRate() > 0.0 ? device->getCurrentSampleRate() : 48000.0;
+        // the level at hz of one filter (`only` 0 / 1) or of both together (−1)
+        const auto power = [&] (double hz, int only) {
+            const auto of = [&] (int k) { return w::filterResponse (*filter[(std::size_t) k], hz, rate); };
+            if (only >= 0)
+                return std::norm (of (only));
+            if (! both)
+                return std::norm (of (filter[0] ? 0 : 1));
+            if (route == w::routeSerial)
+                return std::norm (of (0) * of (1));
+            return std::norm ((of (0) + of (1)) * (filter[0]->fitted && ! ownTypes ? 0.5 : 1.0)); // (Parallel: half of each, as it plays)
+        };
+        const auto columns = std::max (1, (int) r.getWidth());
+        const int detail = combs ? 8 : 1; // (a comb's teeth are finer than a pixel at the top: their mean there)
+        const auto curve = [&] (int only) {
+            juce::Path path;
+            for (int i = 0; i <= columns; ++i)
+            {
+                double sum = 0.0;
+                for (int j = 0; j < detail; ++j)
+                    sum += power (20.0 * std::pow (1024.0, (i + (double) j / detail) / columns), only);
+                const auto db = std::clamp (10.0 * std::log10 (std::max (sum / detail, 1e-12)), bottomDb, topDb);
+                const auto px = r.getX() + r.getWidth() * (float) i / (float) columns;
+                const auto py = r.getY() + r.getHeight() * (float) ((topDb - db) / (topDb - bottomDb));
+                i == 0 ? path.startNewSubPath (px, py) : path.lineTo (px, py);
+            }
+            return path;
+        };
+        const auto draw = [&] (const juce::Path& path, juce::Colour colour) {
+            auto fill = path;
+            fill.lineTo (r.getRight(), r.getBottom());
+            fill.lineTo (r.getX(), r.getBottom());
+            fill.closeSubPath();
+            g.setColour (colour.withAlpha (0.25f));
+            g.fillPath (fill);
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (1.5f));
+        };
+        if (route == w::routeSplit && both)
+        {
+            draw (curve (0), l.accent2);
+            draw (curve (1), l.accent2.brighter (0.6f));
+        }
+        else
+            draw (curve (-1), l.accent2);
+        // the cutoffs' dots (1 and 2)
+        for (int k = 0; k < 2; ++k)
+            if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
+            {
+                const auto dot = juce::Rectangle<float> (12.0f, 12.0f).withCentre (dotOf (k));
                 g.setColour (l.accent);
                 g.fillEllipse (dot);
                 g.setColour (l.dark);
@@ -802,8 +1286,71 @@ public:
             }
     }
 
+    // round 192c: a dot moves: left / right its filter's frequency, up / down its resonance (they were only drawn)
+    static constexpr double topRes = 1.25;
+    static constexpr double topDb = 24.0, bottomDb = -36.0; // (the sharpest resonance reaches +23.5 dB)
+    // (the new page: room for a dot, 12 px across, at both ends: at 20 kHz it was cut)
+    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (page.plain ? 8.0f : 4.0f, 6.0f); }
+    juce::Point<float> dotOf (int k) const
+    {
+        const auto r = area();
+        const auto b = w::filterBase (k);
+        return { r.getX() + r.getWidth() * (float) w::filterNorm (page.value (b + w::flt::freq)),
+                 r.getBottom() - 8.0f - (r.getHeight() - 16.0f) * (float) std::clamp (page.value (b + w::flt::res) / topRes, 0.0, 1.0) };
+    }
+    int dotAt (juce::Point<float> at) const
+    {
+        int found = -1;
+        auto nearest = 9.0f;
+        for (int k = 0; k < 2; ++k)
+            if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
+                if (const auto d = dotOf (k).getDistanceFrom (at); d <= nearest) // (of two in one place the one on top)
+                    nearest = d, found = k;
+        return found;
+    }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (dotAt (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        held = e.mods.isPopupMenu() ? -1 : dotAt (e.position);
+        if (held < 0)
+            return;
+        const auto b = w::filterBase (held);
+        startNorm = w::filterNorm (page.value (b + w::flt::freq)), startRes = page.value (b + w::flt::res);
+        drag.begin (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (held < 0)
+            return;
+        drag.update (e);
+        const auto r = area();
+        const auto b = w::filterBase (held);
+        std::vector<std::pair<int, double>> values;
+        if (drag.sideways)
+            values.emplace_back (b + w::flt::freq, w::filterHz (std::clamp (startNorm + drag.way.x / r.getWidth(), 0.0, 1.0)));
+        if (drag.upright)
+            values.emplace_back (b + w::flt::res, std::clamp (startRes - drag.way.y / (r.getHeight() - 16.0f) * topRes, 0.0, topRes));
+        page.setAll (values);
+        repaint();
+        ui::showValueTip (*this, juce::Rectangle<float> (12.0f, 12.0f).withCentre (dotOf (held)).toNearestInt(),
+                          u8 (w::paramText (b + w::flt::freq, page.value (b + w::flt::freq))) + " / " + u8 (w::paramText (b + w::flt::res, page.value (b + w::flt::res))));
+        if (page.refresh)
+            page.refresh();
+    }
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        held = -1;
+        ui::hideValueTip();
+    }
+
 private:
     Page& page;
+    int held = -1; // the dot the mouse holds
+    double startNorm = 0.0, startRes = 0.0;
+    HandleDrag drag;
 };
 
 // --- an envelope's or an LFO's shape --------------------------------------------------------------------------------------
@@ -822,33 +1369,29 @@ public:
         {
             const auto b = w::envBase (page.source);
             const auto v = [&] (int e) { return page.value (b + e); };
-            const auto a = v (w::env::attack), d = v (w::env::decay), rel = v (w::env::release);
-            const auto hold = std::max (0.25, 0.3 * (a + d + rel));
-            const auto total = std::max (0.01, a + d + hold + rel);
-            const bool values = page.source > 0;
-            const auto i0 = values ? v (w::env::initial) : 0.0, pk = values ? v (w::env::peak) : 1.0, sus = v (w::env::sustain), fin = values ? v (w::env::final) : 0.0;
-            const auto x = [&] (double t) { return r.getX() + (float) (t / total) * r.getWidth(); };
-            const auto y = [&] (double lv) { return r.getBottom() - (float) std::clamp (lv, 0.0, 1.0) * r.getHeight(); };
-            std::vector<juce::Point<float>> points;
+            const auto env = envelope();
+            const auto x = [&] (double t) { return env.place (r, t, 0.0).x; };
+            const auto y = [&] (double lv) { return env.place (r, 0.0, lv).y; };
+            const auto a = env.a, d = env.d, hold = env.hold, i0 = env.i0, pk = env.pk, sus = env.sus, fin = env.fin;
+            const auto end = a + d + hold + env.rel;
             const auto seg = [&] (double t0, double t1, double l0, double l1, double slope, bool first) {
                 for (int i = first ? 0 : 1; i <= 24; ++i)
                 {
                     const auto s = (double) w::segment ((float) i / 24.0f, (float) slope);
                     const auto px = x (t0 + (t1 - t0) * i / 24.0), py = y (l0 + (l1 - l0) * s);
-                    path.isEmpty() ? path.startNewSubPath (px, py) : path.lineTo (px, py);
+                    first && i == 0 ? path.startNewSubPath (px, py) : path.lineTo (px, py); // (Path::isEmpty() is true until the first line)
                 }
-                points.push_back ({ x (t1), y (l1) });
             };
-            points.push_back ({ x (0.0), y (i0) });
             seg (0.0, a, i0, pk, v (w::env::attackSlope), true);
             seg (a, a + d, pk, sus, v (w::env::decaySlope), false);
             path.lineTo (x (a + d + hold), y (sus));
-            points.push_back ({ x (a + d + hold), y (sus) });
-            seg (a + d + hold, total, sus, fin, v (w::env::releaseSlope), false);
+            seg (a + d + hold, end, sus, fin, v (w::env::releaseSlope), false);
             g.setColour (l.accent2);
             g.strokePath (path, juce::PathStrokeType (1.5f));
-            for (const auto& pnt : points)
+            const auto squares = env.handles (r);
+            for (int i = firstHandle(); i < (int) squares.size(); ++i)
             {
+                const auto pnt = squares[(std::size_t) i];
                 g.setColour (l.dark);
                 g.fillRect (juce::Rectangle<float> (7.0f, 7.0f).withCentre (pnt));
                 g.setColour (l.accent);
@@ -885,6 +1428,94 @@ public:
         }
         g.setColour (l.accent);
         g.strokePath (path, juce::PathStrokeType (1.8f));
+    }
+
+    // --- an envelope's squares (round 192c: they were only drawn): the start's level, the peak (Attack and its level), the
+    // sustain's two (Decay and its level; the level), the end (Release and its level). The Amp envelope's levels but Sustain
+    // are fixed, so its start has no square.
+    struct Envelope
+    {
+        double a = 0.0, d = 0.0, rel = 0.0, hold = 0.25, total = 1.0; // seconds; the hold is the picture's own
+        double i0 = 0.0, pk = 1.0, sus = 0.0, fin = 0.0;
+        juce::Point<float> place (juce::Rectangle<float> r, double t, double level) const
+        {
+            return { r.getX() + (float) (t / total) * r.getWidth(), r.getBottom() - (float) std::clamp (level, 0.0, 1.0) * r.getHeight() };
+        }
+        std::array<juce::Point<float>, 5> handles (juce::Rectangle<float> r) const
+        {
+            return { place (r, 0.0, i0), place (r, a, pk), place (r, a + d, sus), place (r, a + d + hold, sus), place (r, a + d + hold + rel, fin) };
+        }
+    };
+    Envelope envelope() const
+    {
+        const auto b = w::envBase (std::min (page.source, 2));
+        const auto v = [&] (int e) { return page.value (b + e); };
+        Envelope e;
+        e.a = v (w::env::attack), e.d = v (w::env::decay), e.rel = v (w::env::release), e.sus = v (w::env::sustain);
+        if (page.source > 0)
+            e.i0 = v (w::env::initial), e.pk = v (w::env::peak), e.fin = v (w::env::final);
+        e.hold = held >= 0 ? heldFrom.hold : std::max (0.25, 0.3 * (e.a + e.d + e.rel));
+        e.total = held >= 0 ? heldFrom.total : std::max (0.01, e.a + e.d + e.hold + e.rel); // (the scale stands while a square moves)
+        return e;
+    }
+    int firstHandle() const { return page.source > 0 ? 0 : 1; }
+    int handleAt (juce::Point<float> at) const
+    {
+        const auto points = envelope().handles (area());
+        int found = -1;
+        auto nearest = 9.0f;
+        for (int i = firstHandle(); i < (int) points.size(); ++i)
+            if (const auto d = points[(std::size_t) i].getDistanceFrom (at); d <= nearest) // (of two in one place the later: it can move right)
+                nearest = d, found = i;
+        return found;
+    }
+    void dragHandle (const juce::MouseEvent& e)
+    {
+        drag.update (e);
+        const auto r = area();
+        const auto b = w::envBase (page.source);
+        std::vector<std::pair<int, double>> values;
+        const auto time = [&] (int field, double from) {
+            const auto& p = paramOf (b + field);
+            if (drag.sideways)
+                values.emplace_back (b + field, std::clamp (from + drag.way.x / r.getWidth() * heldFrom.total, (double) p.low, (double) p.high));
+        };
+        const auto level = [&] (int field, double from) {
+            if (drag.upright)
+                values.emplace_back (b + field, std::clamp (from - drag.way.y / r.getHeight(), 0.0, 1.0));
+        };
+        const bool levels = page.source > 0; // (Amp: 0, full and 0)
+        switch (held)
+        {
+            case 0: level (w::env::initial, heldFrom.i0); break;
+            case 1:
+                time (w::env::attack, heldFrom.a);
+                if (levels)
+                    level (w::env::peak, heldFrom.pk);
+                break;
+            case 2: time (w::env::decay, heldFrom.d); level (w::env::sustain, heldFrom.sus); break;
+            case 3: level (w::env::sustain, heldFrom.sus); break;
+            default:
+                time (w::env::release, heldFrom.rel);
+                if (levels)
+                    level (w::env::final, heldFrom.fin);
+                break;
+        }
+        if (values.empty())
+            return;
+        page.setAll (values);
+        repaint();
+        juce::StringArray texts;
+        for (const auto& [index, v] : values)
+            texts.add (u8 (w::paramText (index, v)));
+        ui::showValueTip (*this, juce::Rectangle<float> (8.0f, 8.0f).withCentre (envelope().handles (r)[(std::size_t) held]).toNearestInt(),
+                          texts.joinIntoString (" / "));
+        if (page.refresh)
+            page.refresh();
+    }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (page.source <= 2 && handleAt (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
     }
 
     // --- Helix+'s drawn LFO (round 190mi): one cycle, its points; LYNX's look edits it ---------------------------------
@@ -949,6 +1580,17 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (page.source <= 2)
+        {
+            if (! e.mods.isPopupMenu())
+                if (const auto i = handleAt (e.position); i >= 0)
+                {
+                    heldFrom = envelope();
+                    held = i;
+                    drag.begin (e);
+                }
+            return;
+        }
         if (! drawn() || page.live)
             return;
         auto p = points();
@@ -1002,6 +1644,11 @@ public:
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (held >= 0 && page.source <= 2)
+        {
+            dragHandle (e);
+            return;
+        }
         if (! drawn() || page.live)
             return;
         auto p = points();
@@ -1028,19 +1675,27 @@ public:
     void mouseUp (const juce::MouseEvent&) override
     {
         dragging = -1, bendSegment = -1;
+        if (held >= 0)
+            ui::hideValueTip();
+        held = -1;
         repaint();
     }
 
 private:
     Page& page;
+    int held = -1;     // the envelope's square the mouse holds
+    Envelope heldFrom; // the envelope at the press
+    HandleDrag drag;
     int dragging = -1, bendSegment = -1;
     float bendFrom = 0.0f;
     double bendStart = 0.0;
 };
 
 // --- the modulation matrix: the rows with any amount, a column per source -----------------------------------------------
-class MatrixView final : public juce::Component
+class MatrixView final : public juce::Component, public juce::TooltipClient
 {
+    Page& page;
+
 public:
     explicit MatrixView (Page& p) : page (p) {}
     std::vector<int> columns() const
@@ -1062,9 +1717,20 @@ public:
                     c.push_back (w::src::chaos1 + k);
                 return c;
             }
+            case 5: // (the new page: every source; the macros 5 ... 8 once one of them is at work)
+            {
+                std::vector<int> c { w::src::amp, w::src::env2, w::src::env3, w::src::lfo1, w::src::lfo2, w::src::velocity, w::src::note, w::src::pitchBend,
+                                     w::src::pressure, w::src::modWheel, w::src::random, w::src::notePitchBend, w::src::slide };
+                for (int j = 0; j < (allMacros ? w::macroCount : w::plusMacroCount); ++j)
+                    c.push_back (w::src::macro1 + j);
+                for (int k = 0; k < w::chaosCount; ++k)
+                    c.push_back (w::src::chaos1 + k);
+                return c;
+            }
             default: return { w::src::velocity, w::src::notePitchBend, w::src::slide, w::src::pressure };
         }
     }
+    bool allMacros = false;
     static juce::String columnName (int s)
     {
         switch (s)
@@ -1103,12 +1769,15 @@ public:
                                       (int) std::lround (page.value (w::oscBase (1) + w::osc::effectMode)))));
     }
     // a cell's text: Pitch rows in semitones (Live: Pitch ← PB 1/24 = "2"), the rest in percent
-    static juce::String cellText (int t, double a)
+    juce::String cellText (int t, double a) const
     {
         if (a == 0.0)
             return {};
-        if (t == w::tgt::pitch)
-            return juce::String (a * 48.0, std::abs (a * 48.0) < 10.0 ? 1 : 0).trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
+        if (const auto st = page.semitones (t); st > 0.0)
+        {
+            const auto v = std::round (a * st * 10.0) / 10.0; // (round 192c: 20 st read "2", its zero cut off with the decimals)
+            return v == std::round (v) ? juce::String ((int) v) : juce::String (v, 1);
+        }
         return juce::String (juce::roundToInt (a * 100.0));
     }
     juce::Rectangle<int> cell (int row, int col) const
@@ -1116,6 +1785,24 @@ public:
         const auto cols = (int) columns().size();
         const auto cw = (getWidth() - nameWidth) / std::max (1, cols);
         return { nameWidth + col * cw, header + row * rowHeight - scroll, cw, rowHeight };
+    }
+    // a cell's amount as the other controls' values: its name, the drag (150 px for 100 %, Ctrl fine), typing (round 192c)
+    ui::ValueSpec cellSpec (int t, int s) const
+    {
+        ui::ValueSpec v;
+        v.name = tr (u8 (w::sourceName (s))) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + rowName (t);
+        v.minimum = -1.0;
+        v.maximum = 1.0;
+        v.pixelsForRange = 300.0;
+        const auto st = page.semitones (t); // (a pitch row in semitones, as its cells read)
+        v.toText = [st] (double a) { return st > 0.0 ? juce::String (a * st, 2) + " st" : juce::String (a * 100.0, 1) + " %"; };
+        v.fromText = [st, text = v.toText, now = page.value (w::cellIndex (t, s))] (const juce::String& typed) -> std::optional<double> {
+            if (typed.trim().replaceCharacter (',', '.').equalsIgnoreCase (text (now)))
+                return now; // (as the controls: what it shows, typed back, is the amount it has)
+            const auto n = typedWithUnit (typed, {}, 0.0);
+            return n ? std::optional<double> (*n / (st > 0.0 ? st : 100.0)) : std::nullopt;
+        };
+        return v;
     }
     void paint (juce::Graphics& g) override
     {
@@ -1125,12 +1812,20 @@ public:
         const auto cols = columns();
         g.setFont (theme::font (10.5f));
         g.setColour (l.text);
-        g.drawText (tr ("Target"), juce::Rectangle<int> (4, 0, nameWidth - 4, header), juce::Justification::centredLeft, false);
+        g.drawText (tr ("Target"), juce::Rectangle<int> (4, header - 16, nameWidth - 4, 16), juce::Justification::centredLeft, false);
         for (int c = 0; c < (int) cols.size(); ++c)
         {
             const auto r = cell (0, c).withY (0).withHeight (header);
+            g.setColour (page.plain ? l.text : l.accent2);
+            if (page.plain) // (nineteen or more columns, too narrow for a name across: it stands upright, read from below)
+            {
+                const juce::Graphics::ScopedSaveState state (g);
+                g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi).translated ((float) r.getX(), (float) header - 5.0f));
+                ui::drawFittingText (g, tr (u8 (w::sourceName (cols[(std::size_t) c]))), { 0.0f, 0.0f, (float) header - 7.0f, (float) r.getWidth() }, juce::Justification::centredLeft, theme::font (10.5f), 7.0f);
+            }
+            else
+                lynx::textcache::drawFittedText (g, columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
             g.setColour (l.accent2);
-            lynx::textcache::drawFittedText (g, columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
             g.fillRect (r.getX() + 2, header - 2, r.getWidth() - 4, 1);
         }
         const auto rs = rows();
@@ -1142,7 +1837,10 @@ public:
             g.setColour (l.bg);
             g.fillRect (2, y + 1, nameWidth - 4, rowHeight - 2);
             g.setColour (l.text);
-            lynx::textcache::drawFittedText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 8, rowHeight), juce::Justification::centredLeft, 1, 1.0f);
+            if (page.plain)
+                ui::drawFittingText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 10, rowHeight).toFloat(), juce::Justification::centredLeft, theme::font (10.5f), 7.0f);
+            else
+                lynx::textcache::drawFittedText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 8, rowHeight), juce::Justification::centredLeft, 1, 1.0f);
             for (int c = 0; c < (int) cols.size(); ++c)
             {
                 const auto r = cell (i, c).reduced (1);
@@ -1151,8 +1849,12 @@ public:
                 g.fillRect (r);
                 if (a != 0.0)
                 {
+                    g.setColour (page.plain ? l.text : l.accent);
+                    if (page.plain)
+                        ui::drawFittingText (g, cellText (t, a), r.withTrimmedBottom (3).toFloat(), juce::Justification::centred, theme::font (10.5f), 7.0f);
+                    else
+                        lynx::textcache::drawFittedText (g, cellText (t, a), r.withTrimmedBottom (3), juce::Justification::centred, 1, 1.0f);
                     g.setColour (l.accent);
-                    lynx::textcache::drawFittedText (g, cellText (t, a), r.withTrimmedBottom (3), juce::Justification::centred, 1, 1.0f);
                     const auto bw = (int) std::lround (std::min (1.0, std::abs (a)) * (r.getWidth() / 2 - 2));
                     g.fillRect (a > 0 ? r.getCentreX() : r.getCentreX() - bw, r.getBottom() - 3, bw, 2);
                 }
@@ -1171,6 +1873,19 @@ public:
             return { -1, -1 };
         return { rs[(std::size_t) row], cols[(std::size_t) col] };
     }
+    // the source under the mouse by its whole name, a cell's also with its target and amount
+    juce::String getTooltip() override
+    {
+        const auto at = getMouseXYRelative();
+        if (const auto [t, s] = hit (at); t >= 0)
+        {
+            const auto spec = cellSpec (t, s);
+            return spec.name + ": " + spec.text (page.value (w::cellIndex (t, s)));
+        }
+        const auto cols = columns();
+        const auto col = at.x < nameWidth || at.y < 0 || at.y >= header ? -1 : (at.x - nameWidth) / std::max (1, cell (0, 0).getWidth());
+        return col >= 0 && col < (int) cols.size() ? tr (u8 (w::sourceName (cols[(std::size_t) col]))) : juce::String();
+    }
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto [t, s] = hit (e.getPosition());
@@ -1180,22 +1895,44 @@ public:
                 showAddMenu();
             return;
         }
-        dragTarget = t, dragSource = s, startValue = page.value (w::cellIndex (t, s)), startY = e.y;
         if (e.mods.isPopupMenu())
         {
             juce::PopupMenu m;
             m.addItem (tr ("Reset"), [this, t = t, s = s] { setCell (t, s, 0.0); });
+            m.addItem (tr ("Type in value..."), [this, t = t, s = s] {
+                ui::typeValue (*this, cellSpec (t, s), page.value (w::cellIndex (t, s)), [safe = juce::Component::SafePointer<MatrixView> (this), t, s] (double v) {
+                    if (safe != nullptr)
+                        safe->setCell (t, s, v);
+                });
+            });
             m.addItem (tr ("Add a modulation target"), [this] { showAddMenu(); });
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
-            dragTarget = -1;
+            return;
         }
+        if (ui::isResetClick (e)) // (Alt+click, as on every control)
+        {
+            setCell (t, s, 0.0);
+            return;
+        }
+        dragTarget = t, dragSource = s;
+        drag.begin (e, page.value (w::cellIndex (t, s)));
+        const auto rs = rows(), cols = columns();
+        dragCell = cell ((int) (std::find (rs.begin(), rs.end(), t) - rs.begin()), (int) (std::find (cols.begin(), cols.end(), s) - cols.begin()));
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (dragTarget >= 0)
-            setCell (dragTarget, dragSource, std::clamp (startValue + (startY - e.y) / 150.0, -1.0, 1.0));
+        if (dragTarget < 0)
+            return;
+        const auto v = cellSpec (dragTarget, dragSource);
+        setCell (dragTarget, dragSource, drag.update (e, v));
+        ui::showValueTip (*this, dragCell, v.text (page.value (w::cellIndex (dragTarget, dragSource))));
     }
-    void mouseUp (const juce::MouseEvent&) override { dragTarget = -1; }
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        dragTarget = -1;
+        drag.end();
+        ui::hideValueTip();
+    }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         if (const auto [t, s] = hit (e.getPosition()); t >= 0)
@@ -1228,11 +1965,12 @@ public:
     }
 
 private:
-    static constexpr int nameWidth = 78, header = 16, rowHeight = 19;
-    Page& page;
+    static constexpr int rowHeight = 19;
+    const int header = page.plain ? 84 : 16, nameWidth = page.plain ? 92 : 78; // (the new page: the sources' whole names, upright)
     std::vector<int> extra; // rows added with no amount yet (this view only)
-    int scroll = 0, dragTarget = -1, dragSource = 0, startY = 0;
-    double startValue = 0.0;
+    int scroll = 0, dragTarget = -1, dragSource = 0;
+    ui::ValueDrag drag;
+    juce::Rectangle<int> dragCell; // (where the value tip stands: the row itself may go while its last amount is 0)
 };
 
 // --- the device ----------------------------------------------------------------------------------------------------------
@@ -1303,6 +2041,7 @@ public:
             fSlope[(std::size_t) k] = tab ("12", [this, b] { return page.value (b + w::flt::slope) > 0.5; },
                                            [this, b] { page.set (b + w::flt::slope, page.value (b + w::flt::slope) > 0.5 ? 0.0 : 1.0); });
             fSlope[(std::size_t) k]->setTooltip (tr ("Slope: 12 dB / 24 dB per octave (lit: 24)"));
+            fSlope[(std::size_t) k]->param = b + w::flt::slope;
             fCircuit[(std::size_t) k] = menu (Menu::of (page, [this, b] {
                 return (int) std::lround (page.value (b + w::flt::type)) <= 1 ? b + w::flt::circuitLpHp : b + w::flt::circuitBpNoMo;
             }));
@@ -1349,7 +2088,7 @@ public:
             page.set (i, page.value (i) > 0.5 ? 0.0 : 1.0);
         });
         lfoRetrig->setTooltip (tr ("Retrigger: the LFO restarts with every note"));
-        lfoAttack = ctl (w::lfoBase (0) + w::lfo::attack, K::box, {}, Curve::time);
+        lfoAttack = ctl (w::lfoBase (0) + w::lfo::attack, K::box, page.live ? juce::String() : tr ("Attack"), Curve::time);
         envLoop = menu (Menu::of (page, [this] { return w::envBase (std::min (page.source, 2)) + w::env::loopMode; }));
         globalTime = ctl (w::timeScale, K::box, tr ("Time"));
         globalAmount = ctl (w::modAmount, K::box, tr ("Amount"));
@@ -1395,10 +2134,17 @@ public:
         caption (g, l, { globalArea.getX() + 2, 84, 70, 12 }, tr ("Unison"));
         const auto mode = (int) std::lround (page.value (page.oscParam (w::osc::effectMode)));
         static const char* fxNames[4][2] { { "FX 1", "FX 2" }, { "Tune", "Amt" }, { "PW", "Sync" }, { "Warp", "Fold" } };
-        g.setFont (theme::font (10.0f));
         g.setColour (l.text);
-        g.drawText (tr (fxNames[std::clamp (mode, 0, 3)][0]), fx1->getBounds().withX (fx1->getX() - 30).withWidth (28), juce::Justification::centredRight, false);
-        g.drawText (tr (fxNames[std::clamp (mode, 0, 3)][1]), fx2->getBounds().withX (fx2->getX() - 26).withWidth (24), juce::Justification::centredRight, false);
+        // (round 192c: "Fold" is the wave fold here, the bare key is the menus' fold / unfold; both names shrink to the 7 px
+        // floor before they are cut)
+        const auto fxName = [&g] (const juce::String& name, juce::Rectangle<int> r) {
+            ui::drawFittingText (g, name, r.toFloat(), juce::Justification::centredRight, theme::font (10.0f), 7.0f);
+        };
+        // (the first one has 10 px more beside the short word "Modern": Russian's Warp needs them)
+        const int room = mode == w::effectModern ? 38 : 28;
+        fxName (tr (fxNames[std::clamp (mode, 0, 3)][0]), fx1->getBounds().withX (fx1->getX() - 2 - room).withWidth (room));
+        fxName (mode == w::effectModern ? trc ("@oscillator effect: Fold") : tr (fxNames[std::clamp (mode, 0, 3)][1]), fx2->getBounds().withX (fx2->getX() - 26).withWidth (24));
+        g.setFont (theme::font (10.0f));
         g.drawText (tr ("Semi"), semi->getBounds().withX (semi->getX() - 26).withWidth (24), juce::Justification::centredRight, false);
         g.drawText (tr ("Det"), det->getBounds().withX (det->getX() - 18).withWidth (17), juce::Justification::centredRight, false);
         if (page.modTab == 1)
@@ -1454,16 +2200,18 @@ public:
             fSlope[(std::size_t) k]->setBounds (x + 55, 3, 18, 16);
             fCircuit[(std::size_t) k]->setBounds (x + 74, 3, 40, 16);
         }
-        filters.setBounds (filterArea.getX() + 2, 22, filterArea.getWidth() - 4, 70);
-        routing->setBounds (filterArea.getX() + 6, 94, 70, 15);
+        // (round 192c: LYNX's look has Drive and Morph under the picture, each filter's at its own side of the routing; they
+        // were 0 px high before. The card keeps Live's: neither shows there on the Clean circuit [SHOT 190ja live-wt-*])
+        filters.setBounds (filterArea.getX() + 2, 22, filterArea.getWidth() - 4, page.live ? 70 : 56);
+        routing->setBounds (page.live ? juce::Rectangle<int> (filterArea.getX() + 6, 94, 70, 15) : juce::Rectangle<int> (filterArea.getX() + 82, 93, 70, 15));
         fRes[0]->setBounds (filterArea.getX() + 2, 112, 44, h - 114);
         fFreq[0]->setBounds (filterArea.getX() + 46, 112, 66, h - 114);
         fFreq[1]->setBounds (filterArea.getX() + 120, 112, 66, h - 114);
         fRes[1]->setBounds (filterArea.getX() + 188, 112, 44, h - 114);
         for (int k = 0; k < 2; ++k)
         {
-            fDrive[(std::size_t) k]->setBounds (filterArea.getX() + 80 + k * 76, 92, 36, 0); // (shown in the value menus / automation; folded here)
-            fMorph[(std::size_t) k]->setBounds (filterArea.getX() + 120 + k * 60, 92, 36, 0);
+            fDrive[(std::size_t) k]->setBounds (filterArea.getX() + 2 + k * 152, 80, 38, page.live ? 0 : 28);
+            fMorph[(std::size_t) k]->setBounds (filterArea.getX() + 42 + k * 152, 80, 38, page.live ? 0 : 28);
         }
         // global column
         volume->setBounds (globalArea.getX() + 2, 2, 66, 28);
@@ -1579,14 +2327,14 @@ private:
             auto* c = envBoxes[(std::size_t) i];
             c->setVisible (env);
             const auto e = page.envView == 0 ? times[i] : page.envView == 1 ? slopes[i] : values[i];
-            c->setIndex (b + e);
+            c->setSourceIndex (b + e);
             c->setLabel (tr (page.envView == 2 ? valueCaps[i] : timeCaps[i]));
             c->setBounds (x + 30 + i * (wdt - 60) / 4, h - 30, (wdt - 60) / 4 - 6, 28);
         }
         // LFO: shape, rate (or sync rate), amount, shaping ("Morph"), phase offset; attack, sync, retrigger
         const auto lb = w::lfoBase (std::max (0, page.source - 3));
         lfoShape->setVisible (lfo);
-        lfoShape->setBounds (x + 6, h - 30, 66, 14);
+        lfoShape->setBounds (x + 6, page.live ? h - 30 : h - 44, 66, 14);
         const bool synced = page.value (lb + w::lfo::sync) > 0.5;
         const int lfoParams[4] { synced ? w::lfo::syncedRate : w::lfo::rate, w::lfo::amount, w::lfo::shaping, w::lfo::phase };
         static const char* lfoCaps[4] { "Rate", "Amount", "Morph", "Offset" };
@@ -1594,13 +2342,14 @@ private:
         {
             auto* c = lfoBoxes[(std::size_t) i];
             c->setVisible (lfo);
-            c->setIndex (lb + lfoParams[i]);
+            c->setSourceIndex (lb + lfoParams[i]);
             c->setLabel (tr (lfoCaps[i]));
             c->setBounds (x + 78 + i * 58, h - 30, 54, 28);
         }
         lfoAttack->setVisible (lfo);
-        lfoAttack->setIndex (lb + w::lfo::attack);
-        lfoAttack->setBounds (x + wdt - 150, y + 36, 58, 14);
+        lfoAttack->setSourceIndex (lb + w::lfo::attack);
+        // (round 192c: LYNX's look has it in the row with its name; the card as before, a bare time over the picture)
+        lfoAttack->setBounds (page.live ? juce::Rectangle<int> (x + wdt - 150, y + 36, 58, 14) : juce::Rectangle<int> (x + 6, h - 30, 66, 28));
         lfoSync->setVisible (lfo);
         lfoSync->setBounds (x + wdt - 88, y + 36, 40, 14);
         lfoRetrig->setVisible (lfo);
@@ -2800,6 +3549,15 @@ private:
     HelixPlusStrip strip;
 };
 
+#include "ui/HelixPage.inc" // (round 192c: the page that took this one's place)
+
+// the switch between the two (helixcards::useNewPage): the new one, or with the environment's LYNX_HELIX_PAGE=0 the old
+bool& newPageUsed()
+{
+    static bool used = juce::SystemStats::getEnvironmentVariable ("LYNX_HELIX_PAGE", {}) != "0";
+    return used;
+}
+
 // --- Helix+ 2 (round 190ml): Helix+'s controls in the Clip-launch layout's Device View card, in Live's look (the card
 // rules of round 190jn: #363636 sections on #2A2A2A, Live's knob and power disc, orange values, #B5B5B5 captions). A
 // LYNX-own panel beside Live's device, shown by the card's title-bar well; Live's device itself stays as it was.
@@ -3060,6 +3818,8 @@ private:
 
 std::unique_ptr<juce::Component> makeHelixEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel)
 {
+    if (newPageUsed())
+        return std::make_unique<HelixPage> (engine, std::move (locate), channel);
     return std::make_unique<HelixWindowPage> (engine, std::move (locate), channel);
 }
 
@@ -3103,9 +3863,160 @@ std::unique_ptr<juce::Component> makeTableEditor (AudioEngine& engine, std::func
     return editor;
 }
 
+bool typeInto (juce::Component& root, int index, const juce::String& typed)
+{
+    if (auto* r = dynamic_cast<AmountRow*> (&root); r != nullptr && r->isVisible() && r->cell() == index)
+    {
+        const auto v = r->spec().parse (typed);
+        if (v)
+            r->set (*v);
+        return v.has_value();
+    }
+    if (auto* c = dynamic_cast<Ctl*> (&root); c != nullptr && c->isVisible() && c->engineIndex() == index)
+    {
+        const auto v = c->spec().parse (typed);
+        if (v)
+            c->setPosition (*v);
+        return v.has_value();
+    }
+    if (auto* m = dynamic_cast<MatrixView*> (&root); m != nullptr && m->isVisible())
+        for (int t = 0; t < m->rowCount(); ++t)
+            for (const auto s : m->columns())
+                if (w::cellIndex (t, s) == index)
+                {
+                    const auto v = m->cellSpec (t, s).parse (typed);
+                    if (v)
+                        m->setCell (t, s, *v);
+                    return v.has_value();
+                }
+    for (auto* c : root.getChildren())
+        if (typeInto (*c, index, typed))
+            return true;
+    return false;
+}
+
+bool useNewPage (bool on)
+{
+    const auto was = newPageUsed();
+    newPageUsed() = on;
+    return was;
+}
+std::vector<int> parametersShown (juce::Component& root)
+{
+    std::vector<int> all;
+    const auto add = [&all] (int index) {
+        if (index >= 0)
+            all.push_back (index);
+    };
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
+        if (! c.isVisible())
+            return;
+        if (auto* k = dynamic_cast<Ctl*> (&c))
+        {
+            add (k->engineIndex());
+            if (k->counts())
+                add (Page::voicesPlus);
+        }
+        else if (auto* m = dynamic_cast<Menu*> (&c))
+        {
+            for (const auto i : m->values)
+                add (i);
+        }
+        else if (auto* t = dynamic_cast<Tab*> (&c))
+            add (t->param);
+        else if (auto* p = dynamic_cast<Pick*> (&c))
+            for (const auto i : p->values)
+                add (i);
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+    for (auto* child : root.getChildren())
+        walk (*child);
+    return all;
+}
+void showAllControls (bool on) { HelixPage::showAll() = on; }
+bool showPage (juce::Component& root, const PageView& view)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->show (view);
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (showPage (*c, view))
+            return true;
+    return false;
+}
+
+bool followAutomation (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->followAutomation();
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (followAutomation (*c))
+            return true;
+    return false;
+}
+bool addModulation (juce::Component& root, int target, int source)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->startModulation (target, source);
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (addModulation (*c, target, source))
+            return true;
+    return false;
+}
+
+ModulationList modulationList (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+        return p->modulationList();
+    for (auto* c : root.getChildren())
+        if (const auto found = modulationList (*c); found.rows > 0)
+            return found;
+    return {};
+}
+bool frameChanged (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->frameChanged();
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (frameChanged (*c))
+            return true;
+    return false;
+}
+bool presetLoaded (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->presetLoaded();
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (presetLoaded (*c))
+            return true;
+    return false;
+}
+
 int showView (juce::Component& root, int modTab, int source, int osc)
 {
     int found = 0;
+    if (auto* page = dynamic_cast<HelixPage*> (&root)) // (the nearest view of the new page)
+    {
+        PageView v;
+        v.page = modTab == 0 ? 0 : 2, v.modulator = source, v.source = osc;
+        page->show (v);
+        return 1;
+    }
     if (auto* p = dynamic_cast<HelixPanel*> (&root))
     {
         p->showView (modTab, source, osc);

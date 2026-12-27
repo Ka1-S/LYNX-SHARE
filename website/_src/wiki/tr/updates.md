@@ -1,5 +1,5 @@
 ---
-source: f1e2d4304c
+source: 75cee3828b
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE sık güncellenir. Yeni bir sürüm çıktığında size söyleyebilir, kurabilir ve yeni sürüm size uymazsa öncekini geri koyabilir. Bunda hesap da yok, LYNX sunucusu da yok: sürüm listesi projenin GitHub'daki herkese açık sürümler sayfasından gelir.
@@ -8,20 +8,21 @@ LYNX SHARE sık güncellenir. Yeni bir sürüm çıktığında size söyleyebili
 
 LYNX SHARE'i ilk başlattığınızda karşılama kartı işaretli bir `Güncellemeleri otomatik denetle` seçeneği gösterir. Karta yanıt verene kadar hiçbir şey sorulmaz. Ondan sonra her açılıştan birkaç saniye sonra LYNX SHARE sürüm listesini okur ve en yeni numarayı kendi numarasıyla karşılaştırır. Liste üç saat saklanır, bu yüzden denetim bu sürede en fazla bir kez sorar.
 
-Daha yeni bir sürüm olduğunda araç çubuğunun altındaki bir çubuk `LYNX SHARE <version> çıktı` der. Çubukta `Yenilikler`, bir `Güncelle` düğmesi (ya da `İndir...`, aşağıya bakın) ve o sürümü atlayan bir kapatma düğmesi vardır. `Yardım › Bu sürümdeki yenilikler...` sürüm notlarını web sitesinde açar.
+Daha yeni bir sürüm olduğunda araç çubuğunun altındaki bir çubuk `LYNX SHARE <version> çıktı` der. Çubukta `Yenilikler`, bir `Güncelle` düğmesi (ya da `İndir...`, aşağıya bakın), `Bu sürümü atla` ve çubuğu bir sonraki açılışa kadar gizleyen bir kapatma düğmesi vardır. `Yardım › Bu sürümdeki yenilikler...` sürüm notlarını web sitesinde açar.
 
 Otomatik denetimi kapatmak için `Seçenekler › Genel ayarlar...` yolunu açın ve `Güncellemeler` bölümünde `Güncellemeleri otomatik denetle` işaretini kaldırın. Oradaki `Şimdi denetle` ve `Yardım › Güncellemeleri denetle...` istediğiniz zaman sorar. Bir denetim başarısız olursa bunu yalnızca elle yapılan denetim size söyler; otomatik olan sessiz kalır.
 
 ## Kanallar
 
-Seçilecek bir kanal yoktur. LYNX SHARE her zaman sizinkinden yüksek sürüm numaralı en yeni sürümü sunar ve adındaki aşama (`alpha`, `beta`) hiçbir şeye karar vermez. Bir derleme ve kendi sürümü aynı sürümdür, bu yüzden 0.1.34'e 0.1.34-beta sunulmaz.
+`Seçenekler › Genel ayarlar...` içinde, `Güncellemeler` altında iki kanal vardır. `Kararlı (yalnızca son sürümler)` yalnızca son sürümleri sunar. `Beta (test sürümleri de)` test sürümlerini de sunar; bunlar daha erken gelir ve daha çok hata içerebilir. Siz seçene kadar bir test sürümü Beta kanalını, son bir sürüm Kararlı kanalını izler. LYNX SHARE yalnızca numarası sizinkinden yüksek bir sürümü sunar. Bir derleme ve kendi sürümü aynı sürümdür, bu yüzden 0.1.34'e 0.1.34-beta sunulmaz.
 
 ## `Güncelle` ne yapar
 
 | Derlemeniz | Ne olur |
 |---|---|
 | Windows kurulum dosyası | Yeni kurulum dosyasını indirir, projenizi kaydetmeyi sorar, kurar ve yeniden başlar |
-| Windows taşınabilir zip, macOS | Yeni dosyayı İndirilenler klasörünüze indirir ve gösterir |
+| Windows taşınabilir zip | Yeni zip'i İndirilenler klasörünüze indirir ve gösterir |
+| macOS | Yeni sürümü indirir, projenizi kaydetmenizi ister, uygulamayı değiştirir ve yeniden başlar. Uygulamanın klasörüne yazılamıyorsa `.dmg` İndirilenler klasörünüze gider |
 | Linux AppImage | AppImage dosyasını yerinde günceller, mümkünse yalnızca değişeni indirir |
 | Linux `.tar.gz` | `İndir...` sürüm sayfasını tarayıcınızda açar |
 | Microsoft Store | Store günceller. Bu derlemede denetim ve güncelleme çubuğu yoktur |

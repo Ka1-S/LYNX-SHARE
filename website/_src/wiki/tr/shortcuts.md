@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![Kısayolları yönet penceresi: her eylemin tuşlarıyla aranabilir bir liste](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Bu tuşların bazıları odaktaki bir editörde başka bir şey yapar. Piano Rol
 | `Alt+F7` | Dokunmatik klavye |
 | `Ctrl+F5` | Tempo tapper |
 | `F1` | Kısayol listesi |
+| `Shift+F1` | Farenin altındaki denetimin tam ipucunu okumak için basılı tutun. Bırakmak hiçbir şeyi değiştirmez |
 
 ## Clip View ve Device View
 

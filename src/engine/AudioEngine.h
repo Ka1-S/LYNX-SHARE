@@ -252,6 +252,10 @@ public:
     bool hostedPluginDown (HostedSlot where) const;
     // The plugins that are down (channels first); `named`: only the ones with that PluginRef name.
     std::vector<HostedSlot> downHostedPlugins (const std::string& named = {}) const;
+    // Round 192a: the ones to start again by themselves: nothing is wrong with them, only the connection to their process broke,
+    // and it is the first time. `waits`: an export runs; ask again after it. Message thread; noteBroughtBack once they were.
+    std::vector<HostedSlot> cutOffHostedPlugins (bool& waits) const;
+    void noteBroughtBack (const std::vector<HostedSlot>& which);
     // Starts those plugins again, each from its last captured state (a running plugin's is captured now; one that is
     // down keeps what the last save, backup or capture took), without reopening the project. Only ever on request:
     // a plugin that goes down again stays down until this is called again. The song and the undo history are not
@@ -286,6 +290,12 @@ public:
     void markCreatedFrom (const juce::File& file);
     // Offline render mode for the hosted plugins (setNonRealtime), around renderOffline.
     void setPluginsRenderMode (bool offline);
+    // round 192a: the render's thread, before it starts: every plugin is ready (false: cancelled, or lastRenderStats.notReady)
+    bool waitForPluginSetUps (const std::function<bool (double)>& progress);
+    // round 192a: the hosted plugins that run (or their names, of `before`, that no longer do: the first one)
+    std::vector<juce::AudioPluginInstance*> runningHostedPlugins() const;
+    static juce::String lostPlugin (const std::vector<juce::AudioPluginInstance*>& before);
+    std::vector<juce::AudioPluginInstance*> bouncePlugins;
     // Round 190jb (owner decision: FL-exact; REA_rodada190jb): an export renders with the hosted plugin instances that
     // play, as FL does, not with new copies (engine/Exporter.h, LiveExportHold). holdForExport (message thread) stops
     // playback, makes the device callback output silence without touching the rack and halts render-ahead; it returns
@@ -294,6 +304,15 @@ public:
     // instances, as before). releaseAfterExport (message thread) lets the engine play again and publishes the song
     // (the units take this song's routes and side inputs back).
     bool holdForExport (int timeoutMs = 3000);
+    // (message thread) the device block in progress has ended; false: not until `until` (Time::getMillisecondCounterHiRes).
+    // Round 192a: what was stopped before the call is stopped for every block after it (the callback marks itself busy
+    // before it reads whether the song plays, both seq_cst).
+    bool waitForBlockEnd (double until) const noexcept;
+    // Round 192a (a real-time export starts as an offline one does): stopped, everything that still sounds in LYNX ends —
+    // its own instruments are cut (one that still sounds is made anew), then Stop sound and RackRenderer::cleanStartChannel — and the rack has
+    // done it when this returns true; false: not until `until`. (Outboard gear and a plugin without a reset ring on.)
+    bool startFromSilence (double until);
+    int cleanStarts = 0;
     void releaseAfterExport();
     bool heldForExport() const noexcept { return exportHold.load (std::memory_order_acquire); }
     // The export engine's side: its rack builds take the hosted plugins (and the Patchers that host plugins) these return
@@ -557,6 +576,13 @@ public:
     // A file something already holds is handed back at once (no worker). UI thread.
     void loadSampleLater (const juce::String& path, std::shared_ptr<const std::atomic<std::uint64_t>> wanted, std::uint64_t serial,
                           std::function<void (std::shared_ptr<const SampleData>)> done);
+    // Round 192b: editSong for an edit that brings in `path` as a new channel's sample. A file nothing holds decoded yet is
+    // read on the preview's worker: the edit is there at once (the path in the song, so a save made meanwhile has it), the
+    // channel is silent until the file is read and gets its sample then, outside the undo history (as a lazily read one,
+    // round 190xe). True when the file is still to be read. Message thread.
+    bool editSongReadingSampleLater (const juce::String& path, const std::function<void (Song&)>& edit);
+    // a test hook: loadSampleLater's worker waits this long before it reads, as a slow disk would
+    static std::atomic<int> laterReadDelayMsForTest;
     // How long the last prepared preview took (tempo detection + stretch), in ms (diagnostics).
     double getLastPreviewPrepareMs() const noexcept { return lastPreviewPrepareMs; }
     // How many previews started on a beat (diagnostics, tests).
@@ -664,6 +690,17 @@ public:
     };
     TrackTake takeEndedTrackTake() noexcept { return std::exchange (lastTrackTake, TrackTake {}); }
     // Pattern mode, a take with Loop record off (round 170e5): the transport tick the pattern plays once from, < 0: none
+    // Pattern mode: the Piano roll's time selection, which plays and loops (round 192e, core/PatternRange.h). A state of the
+    // editor, not of the song: nothing is changed or saved, exports never see it.
+    void setPatternRange (patternrange::Range range) noexcept
+    {
+        liveInput.patternRange.store (patternrange::pack (range), std::memory_order_release);
+        if (recorder.isActive() && song.mode == PlayMode::pattern) // (changed under a take)
+            recorder.setRange (liveInput.playedRange(), patternPassTicks());
+    }
+    patternrange::Range patternRange() const noexcept { return patternrange::unpack (liveInput.patternRange.load (std::memory_order_relaxed)); }
+    // the ticks one pass of the current pattern takes (longer than the pattern under a range that ends past it)
+    std::int64_t patternPassTicks() const noexcept { return patternrange::period (song, liveInput.playedRange()); }
     double patternLinearOrigin() const noexcept { return liveInput.patternOrigin.load (std::memory_order_relaxed); }
 
     // Round 177d: the recording in progress as the editors draw it live (core/LiveRecordView.h). UI thread.
@@ -1239,6 +1276,10 @@ public:
     // all edits made while the same mouse click is held down
     // (dragging a note, turning a knob) become a single step.
     void editSong (const std::function<void (Song&)>& edit, bool undoable = true);
+    // Round 192a: an undoable edit that adds a plugin, for a caller that can do with nothing having happened. While the new
+    // plugin waits for its turn in its group's process the user may cancel (PluginCreationWatch::line): the song, the rack and
+    // the undo history are then as before the edit, and this says false.
+    [[nodiscard]] bool editSongOrCancel (const std::function<void (Song&)>& edit);
     // Round 190td (QUEUE 0.1.33 item 72): the same, naming the undo step's action (core/UndoNames.h: FL's names in the
     // Pattern layout, Live's in Clip-launch). Without a name the step is named from what changed (core/History.h).
     void editSong (undonames::Action action, const std::function<void (Song&)>& edit, bool undoable = true)
@@ -1438,11 +1479,15 @@ public:
     bool isBouncing() const noexcept { return bouncing; }
     // While bouncing: the transport still plays (false: the user stopped it), the delay compensation's total at the
     // start, the device's dropouts and the frames the tap lost since the start.
-    bool bounceStillPlaying() const noexcept { return transport.playing.load(); }
+    // (round 192a: a start waiting for the Ableton Link session's phase has not stopped. While that wait begins or ends,
+    // both values can be off for a part of one block: a caller takes several answers in a row for a stop)
+    bool bounceStillPlaying() const noexcept { return transport.playing.load() || transport.linkWaiting.load(); }
     int bounceLatency() const noexcept { return bounceStartLatency; }
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
     void finishRealtimeBounce();
+    // Round 192a: a plugin that ran when the bounce began and is down now (empty: none): the file misses it. Message thread
+    juce::String bounceLostPlugin() const;
     // Renders without an audio device. Writes to `output` if not nullptr.
     // After `seconds`, continues for up to `tailSeconds` while there is still sound.
     // `progress(0..1)` returns false to cancel. Returns the peak (used by the self-test),
@@ -1522,8 +1567,12 @@ public:
         warmup::Result warmUp; // the plugin warm-up before the render (blocks == 0: none ran)
         int trimmedSamples = 0; // the PDC trim used
         double araWaitMs = 0.0; // round 190kx: how long the render waited for ARA plugins to finish their analysis
+        juce::String notReady;  // round 192a: the plugin in a separate process that did not get ready, or was lost on the way: no file
     };
-    RenderStats getLastRenderStats() const noexcept { return lastRenderStats; }
+    RenderStats getLastRenderStats() const { return lastRenderStats; }
+    // Round 192a: the plugin an offline render waits for now (it is being set up in its own process), for the progress window
+    // (any thread; empty: none, or for less than half a second so far)
+    static juce::String renderWaitsFor();
     float renderOffline (double seconds, double sampleRate, juce::AudioFormatWriter* output = nullptr)
     {
         RenderOptions o;
@@ -1625,6 +1674,9 @@ public:
     // length and adding up to the mix, group effects and multi-output inserts in "one per mixer insert", the delay
     // compensation's trim on and off. "OK (...)" or "ERROR ...". `log` receives a line per check.
     static juce::String exportParitySelfTest (const std::function<void (const juce::String&)>& log = {});
+    // (its part 4, round 192a) the end and the start of a real-time export, a loop region switched on during a take and the end
+    // of a Pattern mode take, each made to land inside one block of the device callback: what went wrong
+    static juce::StringArray insideBlockChecks (Song song, const juce::File& folder, const std::function<void (const juce::String&)>& say);
     // Round 190ub (issue #371): armed inserts record the audio routed into them with no input device, each take equal to its
     // insert's export and placed to the sample (src/engine/InsertRecord190ubTest.cpp; --round190ubtest, --selftest "round190ub")
     static juce::String insertRecord190ubSelfTest (const std::function<void (const juce::String&)>& log = {});
@@ -1705,6 +1757,9 @@ private:
     void stopLazySamples();
     void adoptLazySamples (const std::vector<std::string>& paths);
     bool isLazySample (const std::string& path) const;
+    // round 192b: a file still being read, read now for a render that can't wait (held while it runs: the rack's factories
+    // only look a pending file up); null for any other
+    std::shared_ptr<const SampleData> readPendingSample (const std::string& path);
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
                                            int numInputChannels,
                                            float* const* outputChannelData,
@@ -1742,6 +1797,14 @@ private:
     // position requests (Rewind, a seek), so the self-test can make the UI's start land exactly there; nullptr otherwise
     std::atomic<void (*) (void*)> afterPositionRequests { nullptr };
     void* afterPositionRequestsContext = nullptr;
+    // (round 192a, the same test only; message thread) in startRealtimeBounce, when the rack is silent and the song is about
+    // to start: the start waits for the block before it to end, so a test can hold a block open only from here on
+    std::function<void()> beforeBounceStarts;
+    // Round 192a (the same self-test): called on the audio thread inside a part of a device block, so that a stop or a start
+    // of the UI can be made to land exactly there; nullptr otherwise. 1: the callback has just read whether the song plays;
+    // 2: the rack is about to render the part. (the context is set before the function)
+    std::atomic<void (*) (void*, int)> insideBlock { nullptr };
+    void* insideBlockContext = nullptr;
     std::vector<UnitLoad> heaviestUnits;
     dropouts::Log dropoutLog;
     juce::String unitDisplayName (std::uint32_t unit) const; // core/Dropouts.h unit → "Kick", "Insert 2 / 1 Serum"
@@ -2257,6 +2320,8 @@ private:
     std::array<float, maxMixerTracks * 2> lastInputPeaks {};
     std::array<int, LiveInput::maxChannels> inputSlot {}; // device input channel -> callback input index (-1: closed)
     // audio thread: its copy of the markers' actions (Transport::readMarkers) and how many marker jumps it made
+    std::int64_t rtPatternPass = 0; // audio thread: the ticks of a pattern's pass as last played, 0 = not Pattern mode / a new position
+    bool rtRangePlayed = false;     // ...and whether the Piano roll's time selection looped then (round 192e)
     MarkerPlan rtMarkers;
     std::uint32_t rtMarkerVersion = 0;
 public:
@@ -2273,7 +2338,9 @@ private:
     std::atomic<juce::int64> takeFrames { 0 };
     std::atomic<double> takeTicks { 0.0 };         // ticks the transport moved while recording (not wrapped)
     std::array<std::atomic<juce::int64>, 256> takeWraps {}; // take frames at which the loop jumped back (loop recording)
+    std::array<std::atomic<double>, 256> takeWrapTo {}; // ... and the tick each of them went to (round 192e: the region can move)
     std::atomic<int> takeWrapCount { 0 };
+    void noteTakeWrap (double to) noexcept; // audio thread
     mutable std::vector<int> liveTakeTracks;         // the Playlist tracks the open takes will land on (round 177d)
     double takeSampleRate = 44100.0;
     double takeTicksPerSample = 0.0;
@@ -2288,6 +2355,10 @@ private:
     // round 190us (queue item 134): the Clip-launch layout plays on past the song's end unless the loop region loops
     // (core/SongWrap.h playsOnPastEnd), as a linear recording does: no wrap, the song's values hold past its end
     bool playsOnPastEnd = false;
+    // Round 192e: the loop region changed during this audio take, whose passes are then where the loop was at the time
+    bool takeRegionMoved = false;
+    std::pair<std::int64_t, std::int64_t> publishedRegion { 0, 0 };
+    void noteTakeRegion();
     void updateLinearSong() noexcept
     {
         const auto on = (takeCount > 0 || automationLinear || noteTakeLinear) && linearRecording();
@@ -2373,6 +2444,7 @@ private:
     juce::Time tweakPress, lastPushPress;
     double tweakMs = -1.0e9, lastPushMs = -1.0e9;
     std::size_t lastPushSize = 0;
+    std::function<void()> takeBackEdit; // (round 192a: editSongOrCancel, an undo: set while its publish may be cancelled)
     std::uint64_t undoPushes = 0; // (round 191c: steps saveUndoStep pushed)
     // round 191c: the plugin editor gestures in progress (or ended, within the quiet gap), by the plugin they belong to
     struct PluginEdit
@@ -2446,6 +2518,7 @@ private:
     void failRemoteHistory (bool uncertain);
     static juce::String remoteDeviceStateHashOf (const Song&);
     RackState lastPublishedShape; // channels + instruments of the last snapshot, to reuse voices
+    bool anotherProject = false;  // (round 192a: setSong; the next build reuses nothing of that snapshot)
     // round 190yt (D6): the snapshot's Gross Beat slots (pumpGrossBeatPicks), listed for this serial / mixer size
     std::vector<std::pair<int, int>> grossBeatSlots;
     std::uint64_t grossBeatSlotsSerial = ~std::uint64_t { 0 };

@@ -356,13 +356,15 @@ bool takesState (const juce::AudioPluginInstance& plugin, const std::string& sta
             tell = entry.name;
     }
     if (! tell.empty())
-        crashguard::note ("plugin " + tell + " saved nothing: its last known settings are kept");
+        notePluginStateKept (lynx::utf8text::toJuce (tell));
     return false;
 }
 } // namespace
 
 bool pluginSavedNothing (const juce::AudioPluginInstance& plugin)
 {
+    if (sandboxedPluginSavedNothing (plugin))
+        return true;
     const std::lock_guard<std::mutex> lock (adaptersLock);
     const auto it = adapters().find (&plugin);
     return it != adapters().end() && it->second.gaveNothing;
@@ -402,6 +404,19 @@ bool callPluginFromUi (juce::AudioPluginInstance& plugin, const char* what, cons
     recordCrash (name, code);
     crashguard::note ("plugin " + name + " crashed while " + what + " (" + crashguard::describe (code) + "): switched off");
     return false;
+}
+
+PluginStateRead readPluginStateFromUi (juce::AudioPluginInstance& plugin, const char* what, juce::MemoryBlock& state)
+{
+    if (! callPluginFromUi (plugin, what, [&] { plugin.getStateInformation (state); }))
+        return PluginStateRead::down;
+    if (pluginStateNotRead (plugin))
+        return PluginStateRead::notInTime;
+    if (sandboxedPluginSavedNothing (plugin))
+        return PluginStateRead::nothing;
+    // (its beginning is all takesState looks at: a sampler's state can be 100 MB)
+    const juce::MemoryBlock head (state.getData(), juce::jmin (state.getSize(), (std::size_t) 450));
+    return takesState (plugin, head.toBase64Encoding().toStdString()) ? PluginStateRead::ok : PluginStateRead::nothing;
 }
 
 namespace
@@ -583,7 +598,8 @@ std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std:
         recordCrashOnce (crashed, name, code);
         return std::nullopt;
     }
-    if (pluginStateNotRead (plugin)) // (round 191p: no answer in time: an older state is never given as the current one)
+    // (round 191p: no answer in time: an older state is never given as the current one; round 192a: nor when its save failed)
+    if (pluginStateNotRead (plugin) || sandboxedPluginSavedNothing (plugin))
         return std::nullopt;
     auto text = state.toBase64Encoding().toStdString();
     if (! takesState (plugin, text)) // (round 192a: the plugin's save failed: the state known is kept)
@@ -946,7 +962,10 @@ void PluginInstrument::slideTo (int key, float, float samples) noexcept
 {
     if (lastKey < 0)
         return; // nothing sounds that could slide
-    slideTarget = (float) (key - lastKey);
+    // (issue #547) over a chord, or with notes of other colours held: the interval from the slide note's own colour's highest
+    // note, not from the note that started last. One pitch wheel bends every note of the plugin, the other colours too
+    const auto& shift = HostSlide::pendingShift();
+    slideTarget = shift.on ? shift.cents / 100.0f : (float) (key - lastKey);
     slideLeft = juce::jmax (1.0f, samples);
 }
 
@@ -2535,10 +2554,10 @@ PluginHost::PluginHost (bool keep)
     {
         if (auto xml = safeparse::parseXml (settingsFolder().getChildFile ("plugins.xml"))) // (round 190xd, W6-L-3: depth limit)
             known.recreateFromXml (*xml);
-        favouriteIds = prefs::parseFavourites (settingsFolder().getChildFile ("plugin-favourites.txt").loadFileAsString().toStdString());
-        recentKeys = pluginpicks::parseRecent (settingsFolder().getChildFile ("plugin-recent.txt").loadFileAsString().toStdString());
-        hiddenIds = prefs::parseFavourites (settingsFolder().getChildFile ("plugin-hidden.txt").loadFileAsString().toStdString());
-        userNames = prefs::parsePluginNames (settingsFolder().getChildFile ("plugin-names.txt").loadFileAsString().toStdString());
+        favouriteIds = prefs::parseFavourites (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-favourites.txt")).toStdString());
+        recentKeys = pluginpicks::parseRecent (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-recent.txt")).toStdString());
+        hiddenIds = prefs::parseFavourites (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-hidden.txt")).toStdString());
+        userNames = prefs::parsePluginNames (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-names.txt")).toStdString());
         // (plugin-database.txt since round 190ba; before, the folders shared plugin-folders.txt with the scan folders)
         const auto databaseFile = settingsFolder().getChildFile ("plugin-database.txt");
         userFolders = plugincatalog::parseFolders ((databaseFile.existsAsFile() ? databaseFile : settingsFolder().getChildFile ("plugin-folders.txt")).loadFileAsString().toStdString());
@@ -3552,7 +3571,7 @@ void PluginHost::setFavourite (const std::string& id, bool favourite)
     else
         favouriteIds.erase (id);
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-favourites.txt"), juce::String (prefs::formatFavourites (favouriteIds)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-favourites.txt"), juce::String (prefs::formatFavourites (favouriteIds)));
 }
 
 void PluginHost::notePluginPicked (const std::string& key)
@@ -3562,7 +3581,7 @@ void PluginHost::notePluginPicked (const std::string& key)
         return;
     recentKeys = std::move (now);
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-recent.txt"), lynx::utf8text::toJuce (pluginpicks::formatRecent (recentKeys)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-recent.txt"), lynx::utf8text::toJuce (pluginpicks::formatRecent (recentKeys)));
 }
 
 void PluginHost::setHidden (const std::string& id, bool hidden)
@@ -3570,7 +3589,7 @@ void PluginHost::setHidden (const std::string& id, bool hidden)
     if (id.empty() || (hidden ? ! hiddenIds.insert (id).second : hiddenIds.erase (id) == 0))
         return;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-hidden.txt"), lynx::utf8text::toJuce (prefs::formatFavourites (hiddenIds)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-hidden.txt"), lynx::utf8text::toJuce (prefs::formatFavourites (hiddenIds)));
 }
 
 void PluginHost::setPluginName (const std::string& key, const std::string& name)
@@ -3581,7 +3600,7 @@ void PluginHost::setPluginName (const std::string& key, const std::string& name)
     else
         userNames[key] = clean;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
     if (onDatabaseEdited)
         onDatabaseEdited();
 }
@@ -3592,7 +3611,7 @@ void PluginHost::setDatabaseFolders (const plugincatalog::Folders& folders)
                           && folders.hidden == userFolders.hidden && folders.top == userFolders.top;
     userFolders = folders;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-database.txt"), lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-database.txt"), lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
     if (onDatabaseEdited && ! viewOnly)
         onDatabaseEdited();
 }
@@ -4439,12 +4458,12 @@ int PluginHost::applySubstitutes (Song& song, int* restored, int* substituted)
 
 bool pluginSubstitutesEnabled()
 {
-    return PluginHost::settingsFolder().getChildFile ("substitutes.txt").loadFileAsString().trim() != "0";
+    return safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("substitutes.txt")).trim() != "0";
 }
 
 void setPluginSubstitutesEnabled (bool enabled)
 {
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("substitutes.txt"), enabled ? "1" : "0");
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("substitutes.txt"), enabled ? "1" : "0");
 }
 
 std::string PluginHost::preloadKey (const PluginRef& ref, double sampleRate)
@@ -4672,21 +4691,21 @@ namespace
 class CreationNote
 {
 public:
-    CreationNote (std::shared_ptr<const PluginCreationWatch> w, juce::String n, const std::string& pluginId, const juce::PluginDescription& d)
-        : watch (std::move (w)), name (std::move (n)), id (pluginId)
+    CreationNote (std::shared_ptr<const PluginCreationWatch> w, juce::String n, const std::string& pluginId, const juce::PluginDescription& d, bool opening)
+        : watch (std::move (w)), name (std::move (n)), id (pluginId), projectOpens (opening)
     {
         if (watch == nullptr)
             return;
         start = juce::Time::getMillisecondCounterHiRes();
         if (watch->begin)
-            watch->begin (name, isLicenceWrapped (d) || knownSlow (id, false));
+            watch->begin (name, ! projectOpens && (isLicenceWrapped (d) || knownSlow (id, false)));
     }
     ~CreationNote()
     {
         if (watch == nullptr)
             return;
         const auto seconds = (juce::Time::getMillisecondCounterHiRes() - start) / 1000.0;
-        if (seconds >= 1.0)
+        if (seconds >= 1.0 && ! projectOpens)
             knownSlow (id, true);
         if (watch->end)
             watch->end (name, seconds);
@@ -4707,6 +4726,7 @@ private:
     std::shared_ptr<const PluginCreationWatch> watch;
     juce::String name;
     std::string id;
+    const bool projectOpens;
     double start = 0.0;
 };
 } // namespace
@@ -4721,9 +4741,12 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
             *error = heldMessage (ref);
         return nullptr;
     }
+    if (wasCancelled()) // round 192a: the edit is taken back, nothing more is made for it
+        return nullptr;
     // round 190zo (audit 190zl finding 2): the app's "Loading ..." note for a plugin made on the message thread outside a
     // project open (that has its own panel, which onInstantiate drives)
-    const auto watched = onInstantiate == nullptr && juce::MessageManager::getInstanceWithoutCreating() != nullptr
+    // (round 192a: `end` is told in an open too: a note that came up while it waited for a separate process stayed on)
+    const auto watched = juce::MessageManager::getInstanceWithoutCreating() != nullptr
                          && juce::MessageManager::getInstanceWithoutCreating()->isThisTheMessageThread();
     if (onInstantiate)
         onInstantiate (lynx::utf8text::toJuce (ref.name));
@@ -4738,7 +4761,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         return nullptr;
     }
 
-    CreationNote note (watched ? pluginCreationWatch() : nullptr, lynx::utf8text::toJuce (ref.name), ref.id, *description);
+    CreationNote note (watched ? pluginCreationWatch() : nullptr, lynx::utf8text::toJuce (ref.name), ref.id, *description, onInstantiate != nullptr);
 
     // a module still starting ahead on its own thread (round 121): wait for it here rather than enter it from two
     // threads at once (the open's panel waits without blocking before it gets here; this is for anything else)
@@ -4775,10 +4798,15 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         const auto own = ref.separateProcess || alwaysSeparate;
         const auto group = own ? juce::String() : sandboxGroupFor (*description, crashProne ? SandboxMode::perPluginType : sandboxMode);
         auto failure = SandboxFailure::none;
-        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure))
+        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure, isUiThread() && cancelOffered))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
             return remote;
+        }
+        if (failure == SandboxFailure::cancelled)
+        {
+            cancelled = true;
+            return nullptr;
         }
         // round 190zo: a crash-prone plugin whose process crashed or hung while it made the plugin is NOT loaded here
         // instead (that repeated the crash in LYNX, caught or not, with a second prompt); one whose process could not
@@ -5018,7 +5046,7 @@ std::shared_ptr<Instrument> PluginHost::makeInstrument (const PluginRef& ref, do
         return made;
     }
 
-    if (! pluginHeld (ref.id)) // (switched off on purpose is not a load failure, round 190ap)
+    if (! pluginHeld (ref.id) && ! wasCancelled()) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
     {
         const std::scoped_lock lock (failuresLock);
         loadFailures.addIfNotAlreadyThere (failureLine (ref, why));
@@ -5041,7 +5069,7 @@ std::shared_ptr<Effect> PluginHost::makeEffect (const PluginRef& ref, double sam
         return made;
     }
 
-    if (! pluginHeld (ref.id)) // (switched off on purpose is not a load failure, round 190ap)
+    if (! pluginHeld (ref.id) && ! wasCancelled()) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
     {
         const std::scoped_lock lock (failuresLock);
         loadFailures.addIfNotAlreadyThere (failureLine (ref, why));

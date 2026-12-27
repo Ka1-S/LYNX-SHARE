@@ -3433,7 +3433,8 @@ int ChannelRackComponent::addChannel (ChannelDef c, bool openEditor, int insert)
     if (c.instrument == InstrumentKind::plugin && flsettings::options().smartDisableNewPlugins.load())
         c.setSmartDisable (true);
     // (round 190rs D-3: no insert asked for = where a channel added to the rack goes in this layout, the Master in Pattern)
-    engine.editSong ([&] (Song& s) { index = addChannelRouted (s, c, insert >= 0 ? insert : newChannelInsert (s, layoutstyle::current())); });
+    if (! engine.editSongOrCancel ([&] (Song& s) { index = addChannelRouted (s, c, insert >= 0 ? insert : newChannelInsert (s, layoutstyle::current())); }))
+        return -1; // (round 192a: the user did not want to wait for the plugin)
     selectionAnchor = index;
     selectRows ({ index }, index);
 
@@ -4210,7 +4211,14 @@ void ChannelRackComponent::mouseUp (const juce::MouseEvent& e)
     selectDragBase.clear();
     ui::hideValueTip();
     ui::clearPostedHint();
-    paintMode = PaintMode::none;
+    // round 192b: the step under the mouse lights up again when the drawing ends (it does not while drawing)
+    if (std::exchange (paintMode, PaintMode::none) != PaintMode::none && hoverRow >= 0)
+    {
+        if (hoverArea == Area::grid)
+            repaint (rowBounds (hoverRow));
+        else if (hoverArea == Area::autoStep)
+            repaint (automationRowBounds (hoverRow));
+    }
     laneDownStep = -1;
     if (laneScaleBase >= 0.0f && graphLevel == notetools::graphShift) // (rollup step 11: a Ctrl-scaled Shift moved notes in their
         engine.editSong ([] (Song& s) { s.activePattern().sortNotes(); }); //  steps; sorted once the drag ends, as round 190ma's lane does)
@@ -4572,7 +4580,8 @@ juce::PopupMenu ChannelRackComponent::replaceMenu (int channel)
             return;
         closeEditor (channel);
         const auto kind = generator.instrument;
-        engine.editSong ([channel, &generator] (Song& s) { replaceGenerator (s, channel, std::move (generator)); });
+        if (! engine.editSongOrCancel ([channel, &generator] (Song& s) { replaceGenerator (s, channel, std::move (generator)); }))
+            return; // (round 192a: the user did not want to wait: the channel keeps its instrument)
         selectionAnchor = channel;
         selectRows ({ channel }, channel);
         openNewGenerator (channel, kind);
@@ -5079,10 +5088,11 @@ void ChannelRackComponent::addGeneratorChannel (ChannelDef c, int insertAt)
     if (filterGroup >= 0 && c.group < 0)
         c.group = filterGroup;
     const auto kind = c.instrument;
-    engine.editSong ([&] (Song& s) {
+    if (! engine.editSongOrCancel ([&] (Song& s) {
         c.mixerTrack = newChannelInsert (s, layoutstyle::current()); // (round 190rs D-3: the Master in the Pattern layout, as FL)
         index = insertAt < 0 ? (s.channels.push_back (c), (int) s.channels.size() - 1) : insertChannel (s, insertAt, c);
-    });
+    }))
+        return; // (round 192a: the user did not want to wait for the plugin)
     selectionAnchor = index;
     selectRows ({ index }, index);
     openNewGenerator (index, kind);
@@ -5826,7 +5836,8 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
     {
         const auto& song = engine.getSong();
         // (between two audio blocks it moves on at the song's tempo, round 174e: the step lights when it is heard)
-        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks());
+        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks(),
+                                                          -1.0, engine.patternPassTicks());
         if (tick >= 0.0)
             step = (int) (tick / ticksPerStep);
         playheadTicks = tick;
@@ -5914,7 +5925,8 @@ void ChannelRackComponent::itemDropped (const SourceDetails& details)
             {
                 closeEditor (row);
                 const auto kind = c->instrument;
-                engine.editSong ([row, &c] (Song& s) { replaceGenerator (s, row, std::move (*c)); });
+                if (! engine.editSongOrCancel ([row, &c] (Song& s) { replaceGenerator (s, row, std::move (*c)); }))
+                    return; // (round 192a: the user did not want to wait: the channel keeps its instrument)
                 selectionAnchor = row;
                 selectRows ({ row }, row);
                 if (kind == InstrumentKind::plugin)

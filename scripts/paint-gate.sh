@@ -62,6 +62,7 @@ finally:
     os.close(fd)
 PY
 done
+rm -f "$OUT/crashed.txt"
 for run in $(seq 1 "$RUNS"); do
   for p in $PROJECTS; do
     sides="before after"; [ $((run % 2)) = 0 ] && sides="after before"
@@ -72,7 +73,10 @@ for run in $(seq 1 "$RUNS"); do
       views=(); [ -n "${VIEWS:-}" ] && views=(LYNX_PAINTBENCH_VIEWS="$VIEWS")
       env LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$prof" XDG_CONFIG_HOME="$OUT/xdg-$side" LYNX_PAINTBENCH_FRAMES="${FRAMES:-20}" \
         LYNX_PAINTBENCH_FRAMES_OUT=1 "${views[@]}" timeout 1500 "${NOASLR[@]}" "$app" --paintbench "$(project_file "$p")" "$OUT/paint-$side-$name-$run.txt" \
-        > "$OUT/paint-$side-$name-$run.log" 2>&1
+        > "$OUT/paint-$side-$name-$run.log" 2>&1; prc=$?
+      if [ "$side" = after ]; then "$(dirname "$(readlink -f "$0")")/ended.sh" "$prc" "paint-gate: $side $p run $run" >&2 || echo "$prc" >> "$OUT/crashed.txt"
+      # (not red: an older build's crash is not this build's fault, but it is one that users may have)
+      elif [ $prc -ge 128 ]; then echo "::warning::paint-gate: the baseline ended with exit code $prc ($p, run $run)" >&2; fi
       grep -q '^result=OK' "$OUT/paint-$side-$name-$run.txt" 2> /dev/null || echo "paint-gate: $side $p run $run failed (see $OUT/paint-$side-$name-$run.log)" >&2
       rm -rf "$prof"
     done
@@ -137,6 +141,7 @@ print("\n".join(lines))
 sys.exit(1 if failed else 0)
 EOF
 rc=$?
+[ ! -s "$OUT/crashed.txt" ] || { echo "paint gate: FAIL: LYNX crashed at the end of a run"; exit 1; }
 [ $rc = 1 ] && [ $CONFIRM_CG = 1 ] || exit $rc
 # --confirm-callgrind: the failing cells again under callgrind; the summary's last line is rewritten
 last=$(tail -1 "$OUT/summary-paint.md"); left=(); noise=()

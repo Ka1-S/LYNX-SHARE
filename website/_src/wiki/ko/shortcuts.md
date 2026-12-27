@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![단축키 관리 창: 검색할 수 있는 동작 목록과 각 동작의 키](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ LYNX SHARE는 macOS, GNOME, KDE Plasma의 키를 시스템에 맡깁니다. 시�
 | `Alt+F7` | 터치 키보드 |
 | `Ctrl+F5` | 템포 태퍼 |
 | `F1` | 단축키 목록 |
+| `Shift+F1` | 누르고 있는 동안 마우스 아래 컨트롤의 전체 힌트를 보여 줍니다. 놓아도 아무것도 바뀌지 않습니다 |
 
 ## Clip View와 Device View
 

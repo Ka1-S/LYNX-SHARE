@@ -869,7 +869,7 @@ struct Engine::Impl
     {
         for (auto& v : voices)
             if (v.active && v.gate)
-                v.slide.start ((toSt - ((float) v.key + v.pitch)) * 100.0f, samples);
+                v.slide.start ((toSt - ((float) v.key + v.pitch)) * 100.0f, samples, v.key);
     }
 
     void noteOff (int key) noexcept

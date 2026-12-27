@@ -251,6 +251,7 @@ public:
     juce::StringArray loopRowTextsForCheck() const;   // round 190kx: "name: 4 bars · 102 BPM · D minor" per row that has one
     std::size_t loopInfoQueuedForCheck();             // round 190kx: files the loop analysis still has to do
     juce::StringArray resultLabelsForCheck() const;
+    void openFileForCheck (const juce::File& file) { openFile (file); } // (round 192b: a double-click that adds a channel)
     void showPluginDatabaseForSnapshot();
     void showJsfxForSnapshot(); // round 190pj: the Plugin database's JSFX categories (Generators and Effects) open
     // round 191k-B (191h D3): the Plugin database with these folders open ("Plugin database", "Plugin database/Generators",

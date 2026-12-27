@@ -103,6 +103,7 @@ while IFS=$'\t' read -r -u 4 kind name; do
     if command -v md5sum > /dev/null; then h="$(md5sum < "$wav" 2>/dev/null | cut -c1-12)"; else h="$(md5 -q "$wav" 2>/dev/null | cut -c1-12)"; fi
     [[ -s "$wav" ]] || h=""
     if [[ -z "$h" ]]; then status="FAILED (export rc=$rc, no WAV)"; failed=$((failed + 1))
+    elif [[ $rc -ge 128 ]]; then status="FAILED (export rc=$rc: it crashed after the WAV)"; failed=$((failed + 1))
     elif [[ -z "$g" ]]; then status=NEW; new=$((new + 1))
     elif [[ "$h" == "$g" ]]; then status=IDENTICAL; identical=$((identical + 1))
     else status=CHANGED; changed=$((changed + 1)); fi

@@ -2563,7 +2563,8 @@ void MixerStrips::paint (juce::Graphics& g)
                   engine.getAutomationDisplay().shown (AutomationTarget { AutomationTargetKind::mixerPan, t }, (track.pan + 1.0f) * 0.5f), true,
                   dragging (Part::pan) ? colour::accent : colour::info, hovered (Part::pan) || dragging (Part::pan));
         if (sp.stereoKnob)
-            drawKnob (g, stereoArea (t).toFloat().withSizeKeepingCentre (stereoKnob, stereoKnob), (track.stereo + 1.0f) * 0.5f, true,
+            drawKnob (g, stereoArea (t).toFloat().withSizeKeepingCentre (stereoKnob, stereoKnob), // (round 192b: its automation, as the pan's)
+                      engine.getAutomationDisplay().shown (AutomationTarget { AutomationTargetKind::mixerStereo, t }, (track.stereo + 1.0f) * 0.5f), true,
                       dragging (Part::stereo) ? colour::accent : colour::knobArc, hovered (Part::stereo) || dragging (Part::stereo));
         // round 190lr (DF-80): FL's polarity and swap icons
         if (const auto inv = invertIcon (t); ! inv.isEmpty())
@@ -5512,7 +5513,7 @@ void MixerStrips::repaintAutomatedStrips()
     sendAutomatedStrips.clear();
     for (const auto& t : shown.automatedTargets())
     {
-        if (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan)
+        if (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan || t.kind == AutomationTargetKind::mixerStereo)
             strips.push_back (t.index);
         else if (t.kind == AutomationTargetKind::mixerSend && t.index == selected)
         {
@@ -5531,13 +5532,14 @@ void MixerStrips::repaintAutomatedStrips()
     all.erase (std::unique (all.begin(), all.end()), all.end());
     const auto& mixer = engine.getSong().mixer;
     const auto count = (int) mixer.size();
-    automatedShown.resize (mixer.size(), { -1.0f, -1.0f });
+    automatedShown.resize (mixer.size(), { -1.0f, -1.0f, -1.0f });
     for (const auto t : all)
     {
         if (t < 0 || t >= count || isHidden (t) || isFoldTab (t)) // (a folded member has no control on screen to move)
             continue;
-        const std::array<float, 2> now { shownVolume (t),
-                                         shown.shown (AutomationTarget { AutomationTargetKind::mixerPan, t }, (mixer[(std::size_t) t].pan + 1.0f) * 0.5f) };
+        const std::array<float, 3> now { shownVolume (t),
+                                         shown.shown (AutomationTarget { AutomationTargetKind::mixerPan, t }, (mixer[(std::size_t) t].pan + 1.0f) * 0.5f),
+                                         shown.shown (AutomationTarget { AutomationTargetKind::mixerStereo, t }, (mixer[(std::size_t) t].stereo + 1.0f) * 0.5f) };
         auto& was = automatedShown[(std::size_t) t];
         if (now[0] != was[0])
         {
@@ -5552,6 +5554,8 @@ void MixerStrips::repaintAutomatedStrips()
         }
         if (now[1] != was[1])
             repaint (panArea (t).expanded (2));
+        if (now[2] != was[2])
+            repaint (stereoArea (t).expanded (2)); // (round 192b)
         if (std::find (sendAutomatedStrips.begin(), sendAutomatedStrips.end(), t) != sendAutomatedStrips.end())
             repaint (routeArea (t).expanded (2)); // (a send knob: small; round 174e2: only when a send is automated)
         was = now;
@@ -10177,7 +10181,7 @@ int EffectsPanel::placeEffectAtRow (int row, EffectSlot fx)
     const auto araOn = fx.kind == EffectKind::plugin && ! fx.ara && aramenu::araByDefault (engine, track, fx.plugin);
     fx.ara = fx.ara || araOn;
     int at = -1;
-    engine.editSong ([t = track, row, &fx, &at] (Song& song) {
+    const auto kept = engine.editSongOrCancel ([t = track, row, &fx, &at] (Song& song) {
         if (t < 0 || t >= (int) song.mixer.size() || (int) song.mixer[(std::size_t) t].effects.size() >= maxEffectSlots)
             return;
         at = mixerops::insertEffectAtRow (song, t, fx, row);
@@ -10188,6 +10192,8 @@ int EffectsPanel::placeEffectAtRow (int row, EffectSlot fx)
         }
         mixerops::linkAddedSidechain (song, t, at); // round 170h: the sole sidechain sender feeds a new compressor
     });
+    if (! kept)
+        return cancelledAdd;
     if (at < 0)
         return at;
     if (araOn)
@@ -10258,10 +10264,11 @@ void EffectsPanel::showSlotMenu (int slot)
     // the same categories as the empty slot's menu (rounds 166f / 170b)
     juce::PopupMenu replace;
     quickpick::addFolderGroups (replace, engine, std::function<void (EffectSlot)> ([this, slot] (EffectSlot fx) {
-        engine.editSong ([t = track, slot, fx] (Song& song) {
+        if (! engine.editSongOrCancel ([t = track, slot, fx] (Song& song) {
             if (t < (int) song.mixer.size() && slot < (int) song.mixer[(std::size_t) t].effects.size())
                 song.mixer[(std::size_t) t].effects[(std::size_t) slot] = fx;
-        });
+        }))
+            return; // (round 192a: the user did not want to wait: the slot keeps its plugin)
         if (slot < (int) slots()->size() && (*slots())[(std::size_t) slot].kind == EffectKind::plugin)
             openPluginWindow (slot);
     }));
@@ -11194,10 +11201,11 @@ MixerComponent::MixerComponent (AudioEngine& e)
     strips.onEffectDropped = [this] (int track, EffectSlot fx) {
         strips.selectTrack (track);
         effects.setTrack (track);
-        if (! addEffectToSelected (std::move (fx)))
+        auto cancelled = false; // (round 192a)
+        if (! addEffectToSelected (std::move (fx), &cancelled))
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Plugin database"),
                                                     tr ("The selected insert has no free effect slot."));
-        else // FL opens the dropped effect's window (round 171c: the Plugin picker's drag is FL's Browser drag)
+        else if (! cancelled) // FL opens the dropped effect's window (round 171c: the Plugin picker's drag is FL's Browser drag)
             openSlotEditor (track, (int) engine.getSong().mixer[(std::size_t) track].effects.size() - 1);
     };
     strips.onInstrumentDropped = [this] (int track, ChannelDef c) {
@@ -11279,11 +11287,11 @@ bool MixerComponent::loadPresetOnSelection (const juce::File& file)
     return mixerpresets::loadOnTracks (engine, strips.getSelection(), file);
 }
 
-bool MixerComponent::addEffectToSelected (EffectSlot slot)
+bool MixerComponent::addEffectToSelected (EffectSlot slot, bool* cancelled)
 {
     const auto t = strips.getSelectedTrack();
     bool added = false;
-    engine.editSong ([t, &slot, &added] (Song& s) {
+    const auto kept = engine.editSongOrCancel ([t, &slot, &added] (Song& s) {
         if (s.mixer.empty())
             s.mixer = Song::defaultMixer (0);
         if (t < (int) s.mixer.size() && (int) s.mixer[(std::size_t) t].effects.size() < maxEffectSlots)
@@ -11292,8 +11300,10 @@ bool MixerComponent::addEffectToSelected (EffectSlot slot)
             added = true;
         }
     });
+    if (cancelled != nullptr)
+        *cancelled = ! kept;
 
-    if (added)
+    if (added && kept)
     {
         effects.setTrack (t);
         effects.selectSlot ((int) engine.getSong().mixer[(std::size_t) t].effects.size() - 1);

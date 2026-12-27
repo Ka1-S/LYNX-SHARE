@@ -102,6 +102,9 @@ struct RackState
     // Round 168s (issue #32): this snapshot's number, the one it was built from, and for each channel the channel of
     // that snapshot it is (−1 = new): the renderer moves its per-channel note state along when channels moved
     std::uint64_t serial = 0, builtFrom = 0;
+    // Round 192a: which opened project it is a snapshot of (0: none was opened, as in tests). Kept from build to build, so a
+    // renderer sees that another project came even when it never played that project's first snapshot
+    std::uint64_t project = 0;
     std::vector<int> channelFrom;
     bool channelsMoved = false;
     // Round 190zk (audit M-pdcReplan 31f7b4, issue #427): the same for the inserts (MixerTrack::instance; −1 = new) and for
@@ -816,6 +819,15 @@ public:
     // A live choke event on this channel = FL's Stop sound (round 170h2): every effect and plugin is reset (the
     // all-notes-off is the panic event, channel −1, sent just before it)
     static constexpr int stopSoundChannel = -2;
+    // Round 192a: a live choke event on this channel = the rack gets ready for a real-time export, stopped. Its `velocity`
+    // is one of these: LYNX's own instruments are cut (Instrument::cut(), a cut group's short fade); nothing, only the
+    // answer; or what still holds sound is emptied: LYNX's own effects, the inserts' EQs, the delay compensation's lines, the
+    // notes an arpeggiator or an echo delay still has to play. (Hosted plugins get FL's Stop sound: their reset is a wrapper
+    // option.) After that block the event's `key` stands in cleanStartDone(), and cleanStartSounding() says which channels'
+    // own instruments (not a hosted plugin's) are not at rest.
+    static constexpr int cleanStartChannel = -3;
+    static constexpr float cleanStartAsk = 0.0f, cleanStartCut = 1.0f, cleanStartEmpty = 2.0f;
+    int cleanStartDone() const noexcept { return cleanDone.load (std::memory_order_acquire); }
 
     ProcessTimes& processTimes() noexcept { return *times; }
     // tests (round 190mx): the value automation slot `slot` had in the last block (NaN: none; the first piece's)
@@ -827,6 +839,13 @@ public:
     // External audio input (REA_rodada88): inserts with an input source hear it (per their monitor mode) and
     // meter it. The caller fills `input` before each process() call on the same thread. Set before playback.
     void setLiveInput (LiveInput* input) noexcept { liveInput = input; }
+    // Round 192a: how the song goes on at its end in the next process() blocks (LiveInput::PlayFlags), as the caller read it
+    // for the block; without a call, each process() reads the live input's once. Same thread as process().
+    void setPlayFlags (const LiveInput::PlayFlags& flags) noexcept
+    {
+        playFlags = flags;
+        playFlagsGiven = true;
+    }
     // Hardware output targets of the inserts (REA round 156): their post-fader output is added into `out`'s buses
     // while `out->active`. Set before playback.
     void setHardwareOutput (HardwareOutput* out) noexcept { hwOut = out; }
@@ -916,6 +935,15 @@ public:
     // effect slot, accumulated while profiling is on. Off by default (it costs two clock reads per unit and chunk).
     // Written by the audio thread and the workers, read by any thread (relaxed counters, nanoseconds).
     static constexpr int maxChannels = 1024;
+    // (round 192a: cleanStartChannel) bit c: channel c
+    using ChannelMask = std::array<std::uint64_t, (std::size_t) maxChannels / 64>;
+    ChannelMask cleanStartSounding() const noexcept // (after cleanStartDone())
+    {
+        ChannelMask m {};
+        for (std::size_t w = 0; w < m.size(); ++w)
+            m[w] = cleanSounding[w].load (std::memory_order_relaxed);
+        return m;
+    }
     struct UnitTimes
     {
         std::array<std::atomic<std::uint64_t>, maxChannels> channelNs {};
@@ -1385,7 +1413,7 @@ private:
         }
     }
     // ticks from `tick` to the next pattern event (or pattern clip edge) that changes a lane's value; +inf if none
-    static double ticksToNextEvent (const RackState& state, double tick) noexcept;
+    double ticksToNextEvent (const RackState& state, double tick) const noexcept;
     // round 190tk (FL's automation timing): LYNX ticks per FL tick for a song (0 = LYNX's own timing); the FL tick of a
     // sample; how many samples to FL's next tick, and to the next FL tick where an automation value may change
     static double flAutomationTicks (const Song& song) noexcept;
@@ -1396,6 +1424,7 @@ private:
     void applyPluginParams (const RackState& state, int firstSlot, bool andLive = false) noexcept;
     void applyPluginParam (const RackState& state, std::size_t index, int firstSlot, bool andLive) noexcept; // (one binding)
     void applyOrDeferParams (const RackState& state, int firstSlot, bool andLive) noexcept;               // (round 190kz)
+    double playedPatternLength (const Song& song) const noexcept; // Pattern mode: the ticks of one pass
     bool updatePatternTriggers (const RackState& state, double startTick) noexcept; // (round 190ow, DE-123)
     // Round 190jg (sample-accurate automation): the automation's changes inside this chunk for hosted CLAP / VST3
     // plugins (Instrument / Effect::setParameterAt), after the chunk's values. Clip automation and lanes (not pattern
@@ -1541,6 +1570,8 @@ private:
     double bpm = 120.0;
     double ownBpm = 120.0;
     double tempoOverride = 0.0;
+    LiveInput::PlayFlags playFlags; // (round 192a: this block's; nothing else in a block reads the live input's own)
+    bool playFlagsGiven = false;
     double playSpeed = 1.0;
     bool wasPlaying = false;
     double expectedTick = -1.0; // where the next block should start, to detect jumps
@@ -1555,7 +1586,7 @@ private:
     // the channels of lastState's song. Within a block lastState itself must not be read once a newer snapshot was taken:
     // SnapshotExchange::acquire has handed it back by then, and the message thread may have freed it (round 191o)
     std::size_t lastChannelCount = 0;
-    std::uint64_t lastSerial = 0;
+    std::uint64_t lastSerial = 0, lastProject = 0;
     std::vector<VoiceOrder> voiceOrderScratch;   // (round 168s: moving the note state with moved channels)
     std::vector<NoteMask> heldScratch;
     PieceEvents events; // (round 190kz: per piece)
@@ -1696,6 +1727,12 @@ private:
     std::vector<channelpoly::Layer> polyScratch; // (round 168s: channels moved, see process)
     channelpoly::Mode polyMode (const ChannelDef& c, const Instrument& instrument) const noexcept;
     void clearPolyLayers() noexcept;
+    // (round 192a: cleanStartChannel)
+    void cleanStart (const RackState& state, bool empty) noexcept;
+    void publishOwnSounding (const RackState& state) noexcept;
+    int cleanKey = 0; // the event of this block (0: none)
+    std::atomic<int> cleanDone { 0 };
+    std::array<std::atomic<std::uint64_t>, (std::size_t) maxChannels / 64> cleanSounding {};
     static constexpr int chunkCapacity = 512;               // chunks processed at once
     PieceValue<double> chunkStartTick { 0.0 }, chunkTps { 1.0 }; // of the chunk being rendered (for the arpeggiator)
     PieceValue<bool> clipEnvTableShown { false };          // round 190gi: the last chunk's song had clip envelopes
@@ -1913,7 +1950,7 @@ private:
         std::vector<char> lowLatency;
     };
     std::unique_ptr<TrackMoveScratch> moveScratch;
-    void moveTracks (const RackState& state) noexcept;
+    void moveTracks (const RackState& state, bool anotherProject) noexcept; // (anotherProject, round 192a: every one is new)
     // round 190zq (item 2): the rest of a channel's own renderer state goes with it when channels are put in, removed or
     // moved during a live edit (round 168s moved the held keys, voice order and mono / porta layers): the automated bend
     // sent, the layer turn and picks, the slide in progress (its ticks and the keys' properties), the notes struck for the
@@ -1939,7 +1976,7 @@ private:
         std::vector<std::int16_t> layerPick;
     };
     std::unique_ptr<ChannelMoveScratch> channelMoveScratch;
-    void moveChannelState (const RackState& state) noexcept;
+    void moveChannelState (const RackState& state, bool anotherProject) noexcept;
     PieceValue<double> chunkTick { 0.0 };   // start of the block (for the global LFOs)
     PieceValue<bool> chunkPlaying { false }; // the song plays during the block (effects that follow the transport)
     // round 190zj (D7): the transport the last serial was made for, and the serial (Instrument::transportRepeats)

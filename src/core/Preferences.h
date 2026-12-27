@@ -390,6 +390,8 @@ struct PluginRow
     bool favourite = false;
     std::string bits = {}; // FL's Bits column (Windows, round 176a): "64", "32" or "32+64"
     bool separate = false; // round 190gg (LYNX-own): on the "always run in a separate process" list
+    bool crashedBefore = false; // round 192a: in a separate process because it crashed or stopped responding here before
+    bool knownToCrash = false;  // round 192a: in a separate process because it is on LYNX's own list of crash-prone plugins
     bool hidden = false;   // round 190qi (LYNX-own): left out of the plugin lists (core/PluginPicks.h)
 };
 

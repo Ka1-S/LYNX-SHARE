@@ -1129,7 +1129,7 @@ public:
         for (int i = 0; i < 128; ++i)
             if (held[i].on && ! held[i].released)
             {
-                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples);
+                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples, i);
                 sliding = true;
             }
     }
@@ -1364,7 +1364,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
-        plugin.slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+        plugin.slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void allNotesOff() noexcept override

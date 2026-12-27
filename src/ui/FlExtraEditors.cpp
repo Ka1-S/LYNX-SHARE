@@ -187,9 +187,9 @@ public:
         skin::button (g, box.withWidth (half), ! s, isMouseOver(), theme::colour::accent);
         skin::button (g, box.withTrimmedLeft (half), s, isMouseOver(), theme::colour::accent);
         g.setFont (theme::font (theme::type::small, true));
-        g.setColour (! s ? theme::colour::textPrimary : theme::colour::textSecondary);
+        g.setColour (! s ? skin::litText (theme::colour::accent) : theme::colour::textSecondary);
         g.drawFittedText (off, box.withWidth (half).toNearestInt(), juce::Justification::centred, 1);
-        g.setColour (s ? theme::colour::textPrimary : theme::colour::textSecondary);
+        g.setColour (s ? skin::litText (theme::colour::accent) : theme::colour::textSecondary);
         g.drawFittedText (on, box.withTrimmedLeft (half).toNearestInt(), juce::Justification::centred, 1);
         g.setFont (theme::font (theme::type::caption));
         g.setColour (skin::captionColour());
@@ -867,7 +867,7 @@ public:
             const auto lit = direction() == i - 1;
             skin::button (g, cell, lit, isMouseOver(), theme::colour::accent);
             g.setFont (theme::font (theme::type::small, true));
-            g.setColour (lit ? theme::colour::textPrimary : theme::colour::textSecondary);
+            g.setColour (lit ? skin::litText (theme::colour::accent) : theme::colour::textSecondary);
             g.drawFittedText (labels[i], cell.toNearestInt(), juce::Justification::centred, 1);
         }
     }

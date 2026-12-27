@@ -702,23 +702,23 @@ std::unique_ptr<juce::Component> makeSetupWizardOverlay (AudioEngine& engine, st
 
 bool setupWizardDone()
 {
-    return setupFile().existsAsFile();
+    return safewrite::existsLatest (setupFile());
 }
 
 void markSetupWizardDone()
 {
-    if (! setupFile().existsAsFile())
-        safewrite::replaceWithText (setupFile(), juce::Time::getCurrentTime().toISO8601 (true));
+    if (! safewrite::existsLatest (setupFile()))
+        safewrite::saveSetting (setupFile(), juce::Time::getCurrentTime().toISO8601 (true));
 }
 
 bool backgroundScanAtStart()
 {
-    return scanAtStartFile().loadFileAsString().trim() != "0";
+    return safewrite::loadTextLatest (scanAtStartFile()).trim() != "0";
 }
 
 void setBackgroundScanAtStart (bool on)
 {
-    safewrite::replaceWithText (scanAtStartFile(), on ? "1" : "0");
+    safewrite::saveSetting (scanAtStartFile(), on ? "1" : "0");
 }
 // --- round 190yv (K-onboarding ac1f8a) ---------------------------------------------------------------------------------------
 void setupWizardAfterWelcomeCard() { afterWelcomeCard = true; }

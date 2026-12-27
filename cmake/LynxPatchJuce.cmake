@@ -674,6 +674,40 @@
 #    nothing while a size asked for is unanswered (X has reported neither it nor a new size of the window manager's own; 5 s at
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
+#
+# 650. (round 192e, issue #182) Every platform, juce_gui_basics/menus/juce_PopupMenu.cpp (issue #182, round 192e): the letter
+#    that opened a submenu goes on in the menu above. "P" in the track menu opens Performance settings (its accelerator, fix
+#    13); a second "P" went to that submenu, which has no such item, and was lost. With no item for it there, the submenu now
+#    closes and the menu above goes on to its next item with the letter (fix 37's rule). A submenu that has the letter keeps it.
+
+# 660. (round 192a) Every platform, juce_events/interprocess/juce_ConnectedChildProcess.cpp and juce_InterprocessConnection.cpp,
+#    Windows also juce_core/native/juce_Files_windows.cpp: with a negative timeout the connection between LYNX and a plugin's own
+#    process is patient: neither a late ping nor a quiet pipe ends it (they did after 10 s, also when the PC was only busy). A
+#    closed pipe does, as before, and so does a message that is none (a write that timed out in the middle; JUCE stopped
+#    listening without a word). Writing and the first connection keep the time (without its sign).
+
+# 670. (round 192f; a crash of --selftest's qa190rb on Linux: text drawn on a thread while the typeface cache is emptied) Linux
+#    / BSD, juce_graphics/native/juce_Fonts_freetype.cpp: every face JUCE opens belongs to one FT_Library, and FreeType
+#    asks for a lock around opening, sharing and closing faces of one library. JUCE has none, also not for its list of known
+#    faces: two threads that needed a typeface at once (the window and the visualizer's OpenGL thread) could crash in
+#    FT_Reference_Face. One lock now covers FreeType's calls and that list, and HarfBuzz's share of a face closes under it
+#    too. Shaping and drawing never take it: HarfBuzz reads the font's own bytes (FreeType's Unix file layer maps the file), not
+#    FreeType. The crash's own way: the typeface cache opens faces under its lock, but whoever drops the last reference closes
+#    the face under none, and FreeType's count of a face's users is a plain number: an update lost there freed a face in use.
+#    Every platform, fonts/juce_Font.cpp: the typeface cache stamps the face it found while it only holds the read lock; the
+#    stamps are atomic now. Test: tests/FontThreadsJuceTests.cpp (crashes without, clean under ThreadSanitizer with it).
+
+# 671. (round 192f; Korean names stayed blank on Linux) Every platform, juce_graphics/fonts/juce_Font.cpp: when the system's fallback
+#    has none of a text's characters, JUCE drew nothing for them. lynxLastFallbackTypeface (set by src/ui/Theme.cpp on Linux and
+#    the BSDs, nullptr elsewhere) is then asked for LYNX's own CJK face. An installed font that has them still comes first, so a
+#    name is drawn in one design. Test: src/Round190zpACheck.inc.
+
+# 680. (round 192b, issue #530 with LYNX's own UI scale; found by the self-test "issues191c" at 125, 150 and 200 %) Linux / BSD
+#    only, juce_gui_basics/desktop/juce_Displays.cpp and native/juce_Windowing_linux.cpp: a window's bounds (ComponentPeer) are
+#    points times the global scale, a display's areas are points. JUCE looked such bounds up among the displays without the
+#    scale: with monitors of different scales a window or menu near a monitor's edge was taken for one on the next monitor
+#    and placed there, or got that monitor's scale. The lookup divides by the global scale now, as logicalToPhysical's own
+#    arithmetic does. Nothing changes at a UI scale of 100 %. LYNX_FIX680=0 turns it off (A/B).
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
@@ -862,6 +896,15 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("menus close when LYNX leaves the front: the close (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): LYNX left the front"
             "    void handleMousePosition (Point<int> globalMousePos)|NL|    {|NL|        auto localMousePos = window.getLocalPoint (nullptr, globalMousePos);|NL|        auto timeNow = Time::getMillisecondCounter();|NL|"
             "    void handleMousePosition (Point<int> globalMousePos)|NL|    {|NL|        auto localMousePos = window.getLocalPoint (nullptr, globalMousePos);|NL|        auto timeNow = Time::getMillisecondCounter();|NL||NL|        // LYNX patch (round 191ab, fix 610, issue #541): LYNX left the front: the whole menu closes, returning nothing, and|NL|        // nothing is raised (JUCE's own close on an app change)|NL|        if (window.lynxLeftFront (timeNow))|NL|        {|NL|            PopupMenuSettings::menuWasHiddenBecauseOfAppChange = true;|NL|            window.dismissMenu (nullptr);|NL|            return; // (this object may have been deleted)|NL|        }|NL|")
+        lynx_juce_fix("the letter that opened a submenu goes on: the letter (fix 650)" "LYNX patch (round 192e, fix 650): the letter that opens a submenu"
+            "        // FL: the first item with the key (in menu order) runs, even when another one has the same key|NL|"
+            "        // FL: the first item with the key (in menu order) runs, even when another one has the same key|NL|        lynxOpenedBy = typed; // LYNX patch (round 192e, fix 650): the letter that opens a submenu|NL|")
+        lynx_juce_fix("the letter that opened a submenu goes on: the way (fix 650)" "LYNX patch (round 192e, fix 650, issue #182): the letter that opened this submenu"
+            "    bool keyPressed (const KeyPress& key) override|NL|    {|NL|        if (key.isKeyCode (KeyPress::downKey))"
+            "    // LYNX patch (round 192e, fix 650, issue #182): the letter that opened this submenu (its accelerator in the menu it hangs|NL|    // from) typed again, and nothing here starts with it: the submenu closes and that menu goes on to its next item with the|NL|    // letter (\"P\", \"P\": Performance settings, Pin to top)|NL|    juce_wchar lynxOpenedBy = 0; // (in the menu above: the letter)|NL|    bool lynxLetterGoesOn (const KeyPress& key)|NL|    {|NL|        const auto mods = key.getModifiers();|NL|        const auto typed = CharacterFunctions::toLowerCase (key.getTextCharacter());|NL|        if (parent == nullptr || typed <= 32 || parent->lynxOpenedBy != typed || mods.isCtrlDown() || mods.isCommandDown() || mods.isAltDown())|NL|            return false;|NL||NL|        const auto starts = [typed] (const PopupMenu::Item& item) {|NL|            const auto text = item.text.removeCharacters (String::charToString ((juce_wchar) 1)).trimStart();|NL|            return (canBeTriggered (item) || hasActiveSubMenu (item)) && CharacterFunctions::toLowerCase (text[0]) == typed;|NL|        };|NL|        const auto marked = [typed] (const PopupMenu::Item& item) {|NL|            const auto at = item.text.indexOfChar ((juce_wchar) 1);|NL|            return at >= 0 && (canBeTriggered (item) || hasActiveSubMenu (item)) && CharacterFunctions::toLowerCase (item.text[at + 1]) == typed;|NL|        };|NL|        for (auto* child : items)|NL|            if (starts (child->item) || marked (child->item))|NL|                return false; // (this submenu's own item, as before)|NL||NL|        auto* openedFrom = parent->currentChild.getComponent();|NL|        auto another = false;|NL|        for (auto* child : parent->items)|NL|            another = another || (child != openedFrom && starts (child->item));|NL|        if (! another)|NL|            return false;|NL||NL|        Component::SafePointer<MenuWindow> parentWindow (parent);|NL|        hide (nullptr, true);|NL||NL|        if (parentWindow != nullptr)|NL|        {|NL|            parentWindow->setCurrentlyHighlightedChild (openedFrom);|NL|            parentWindow->lynxMenuTypeAhead (key);|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|    bool keyPressed (const KeyPress& key) override|NL|    {|NL|        if (key.isKeyCode (KeyPress::downKey))")
+        lynx_juce_fix("the letter that opened a submenu goes on: the keys (fix 650)" "LYNX patch (round 192e, fix 650): the letter again"
+            "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key)"
+            "        else if (lynxLetterGoesOn (key)) // LYNX patch (round 192e, fix 650): the letter again|NL|        {|NL|            return true;|NL|        }|NL|        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key)")
     elseif(file MATCHES "juce_Slider.cpp$")
         lynx_juce_fix("a bar slider leaves its box's wheel to its contract (fix 490)" "LYNX patch (round 191m, fix 490, issue #519)"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))"
@@ -947,10 +990,28 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a size asked for is not undone by the first paint (fix 640): the members" "LYNX patch (round 191o, fix 640): the last size"
             "    bool inConfigureNotifyHandler = false;|NL|"
             "    bool inConfigureNotifyHandler = false;|NL|    // LYNX patch (round 191o, fix 640): the last size asked of the window manager and the sizes before it (5 s at most;|NL|    // LYNX_FIX640=0: off)|NL|    std::pair<int, int> lynxAskedSize;|NL|    std::vector<std::pair<int, int>> lynxOlderSizes;|NL|    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    bool lynxSizeStillOpen() const|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX640\", {}) == \"0\";|NL|        return ! off && lynxSizeOpen && Time::getMillisecondCounter() - lynxAskedAt < 5000;|NL|    }|NL|")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a window's scale" "LYNX patch (round 192b, fix 680): the UI scale out"
+            "        if (auto* display = desktop.getDisplays().getDisplayForRect (newBounds.translated (translation.x, translation.y),|NL|                                                                     isPhysical))"
+            "        // LYNX patch (round 192b, fix 680): the UI scale out of a window's own bounds before the lookup (juce_Displays.cpp)|NL|        Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>);|NL|        const auto lynxPlace = newBounds.translated (translation.x, translation.y);|NL||NL|        if (auto* display = desktop.getDisplays().getDisplayForRect (isPhysical ? lynxPlace : lynxPeerBoundsForLookup (lynxPlace),|NL|                                                                     isPhysical))")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): the frame rate" "getDisplayForRect (lynxPeerBoundsForLookup (bounds)))"
+            "        if (auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (bounds))"
+            "        Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>); // LYNX patch (fix 680)|NL||NL|        if (auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (lynxPeerBoundsForLookup (bounds)))")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): full screen" "getDisplayForRect (lynxPeerBoundsForLookup (bounds))->userArea"
+            "            if (shouldBeFullScreen)|NL|                r = usingNativeTitleBar ? XWindowSystem::getInstance()->getWindowBounds (windowH, parentWindow)|NL|                                        : Desktop::getInstance().getDisplays().getDisplayForRect (bounds)->userArea;"
+            "            Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>); // LYNX patch (fix 680)|NL||NL|            if (shouldBeFullScreen)|NL|                r = usingNativeTitleBar ? XWindowSystem::getInstance()->getWindowBounds (windowH, parentWindow)|NL|                                        : Desktop::getInstance().getDisplays().getDisplayForRect (lynxPeerBoundsForLookup (bounds))->userArea;")
     elseif(file MATCHES "juce_Displays.cpp$")
         lynx_juce_fix("monitors that touch no other" "LYNX patch (issue #45): a monitor that touches"
             "        // All of the nodes should have a parent|NL|        jassert (node.parent != nullptr);|NL|"
             "        // LYNX patch (issue #45): a monitor that touches no other one keeps its own place (physical / scale)|NL|        if (node.parent == nullptr)|NL|            node.logicalArea = node.display->totalArea.toDouble() / node.display->scale;|NL|")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): the lookup" "LYNX patch (round 192b, fix 680): bounds of a peer"
+            "const Displays::Display* Displays::getDisplayForRect (Rectangle<int> rect, bool isPhysical) const noexcept|NL|{"
+            "// LYNX patch (round 192b, fix 680): bounds of a peer (points times the global scale) as the displays' areas have them|NL|// (points). LYNX_FIX680=0 = as JUCE had it (cmake/LynxPatchJuce.cmake)|NL|static float lynxPeerScale()|NL|{|NL|   #if JUCE_LINUX || JUCE_BSD|NL|    static const bool on = SystemStats::getEnvironmentVariable (\"LYNX_FIX680\", {}) != \"0\";|NL|    return on ? Desktop::getInstance().getGlobalScaleFactor() : 1.0f;|NL|   #else|NL|    return 1.0f;|NL|   #endif|NL|}|NL||NL|Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int> rect)|NL|{|NL|    const auto scale = lynxPeerScale();|NL|    return approximatelyEqual (scale, 1.0f) ? rect : (rect.toFloat() / scale).getSmallestIntegerContainer();|NL|}|NL||NL|const Displays::Display* Displays::getDisplayForRect (Rectangle<int> rect, bool isPhysical) const noexcept|NL|{")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a rectangle" "getDisplayForRect (lynxPeerBoundsForLookup"
+            "getDisplayForRect (rect.toNearestInt(), false);"
+            "getDisplayForRect (lynxPeerBoundsForLookup (rect.toNearestInt()), false); // LYNX patch (fix 680)")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a point" "getDisplayForPoint ((point.toFloat() / lynxPeerScale())"
+            "getDisplayForPoint (point.roundToInt(), false);"
+            "getDisplayForPoint ((point.toFloat() / lynxPeerScale()).roundToInt(), false); // LYNX patch (fix 680)")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
         lynx_juce_fix("X11 icon: one BitmapData for the _NET_WM_ICON pixels (fix 397)" "LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON"
             "    for (int y = 0; y < newIcon.getHeight(); ++y)|NL|        for (int x = 0; x < newIcon.getWidth(); ++x)|NL|            data[index++] = (unsigned long) newIcon.getPixelAt (x, y).getARGB();|NL|"
@@ -1157,9 +1218,21 @@ function(lynx_patch_juce_file file)
             "        LruCache<ArrangementArgs, ConfiguredArrangement, 1024> cache;"
             "        LruCache<ArrangementArgs, ConfiguredArrangement, 1024> cache;|NL|        uint32 lynxGeneration = 0; // LYNX patch (round 191c, fix 420): the generation the cache's lines were shaped in")
     elseif(file MATCHES "juce_Font.cpp$")
+        lynx_juce_fix("typeface cache: the usage stamps, written under a shared lock (fix 670)" "LYNX patch (round 192f, fix 670): two threads"
+            "        Key key;|NL|        size_t lastUsageCount = 0;|NL|        Typeface::Ptr typeface;"
+            "        Key key;|NL||NL|        // LYNX patch (round 192f, fix 670): two threads may find a face at once (findTypefaceFor stamps it under the read lock)|NL|        struct LynxStamp|NL|        {|NL|            LynxStamp (size_t v = 0) noexcept : value (v) {}|NL|            LynxStamp (const LynxStamp& o) noexcept : value (o.value.load (std::memory_order_relaxed)) {}|NL|            LynxStamp& operator= (const LynxStamp& o) noexcept { value.store (o.value.load (std::memory_order_relaxed), std::memory_order_relaxed); return *this; }|NL|            operator size_t() const noexcept { return value.load (std::memory_order_relaxed); }|NL|            std::atomic<size_t> value;|NL|        };|NL||NL|        LynxStamp lastUsageCount;|NL|        Typeface::Ptr typeface;")
+        lynx_juce_fix("typeface cache: the usage counter (fix 670)" "LYNX patch (round 192f, fix 670): as the stamps"
+            "    size_t counter = 0;"
+            "    std::atomic<size_t> counter { 0 }; // LYNX patch (round 192f, fix 670): as the stamps")
         lynx_juce_fix("text arrangement caches follow the typeface cache: raised (fix 420)" "LYNX patch (round 191c, fix 420): the shaped lines"
             "    TypefaceCache::getInstance()->clear();|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();"
             "    TypefaceCache::getInstance()->clear();|NL||NL|    // LYNX patch (round 191c, fix 420): the shaped lines Graphics keeps go too (juce_GraphicsContext.cpp)|NL|    ++lynxGlyphArrangementGeneration;|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();")
+        lynx_juce_fix("text no installed font has: LYNX's own CJK face (fix 671)" "LYNX patch (round 192f, fix 671): the last"
+            "Font Font::findSuitableFontForText (const String& text, const String& language) const|NL|{|NL|"
+            "// LYNX patch (round 192f, fix 671): the last fallback, for characters no installed font has (set by src/ui/Theme.cpp)|NL|Typeface::Ptr (*lynxLastFallbackTypeface) (bool bold) = nullptr;|NL||NL|static bool lynxHasAnyGlyph (const Typeface::Ptr& face, const String& text)|NL|{|NL|    for (const auto c : text)|NL|        if (face != nullptr && face->getNominalGlyphForCodepoint (c).has_value())|NL|            return true;|NL||NL|    return false;|NL|}|NL||NL|Font Font::findSuitableFontForText (const String& text, const String& language) const|NL|{|NL|")
+        lynx_juce_fix("text no installed font has: asked after the system (fix 671)" "LYNX patch (round 192f, fix 671): asked after"
+            "        if (auto suggested = current->createSystemFallback (text, language))|NL|        {|NL|"
+            "        auto suggested = current->createSystemFallback (text, language);|NL||NL|        // LYNX patch (round 192f, fix 671): asked after the system, whose best offer may have none of the characters|NL|        if (lynxLastFallbackTypeface != nullptr && ! lynxHasAnyGlyph (suggested, text))|NL|            if (auto own = lynxLastFallbackTypeface (isBold()); lynxHasAnyGlyph (own, text))|NL|                suggested = own;|NL||NL|        if (suggested != nullptr)|NL|        {|NL|")
     elseif(file MATCHES "juce_SimpleShapedText.cpp$")
         lynx_juce_fix("no walk back over no glyphs" "LYNX patch (issue #142): no glyphs"
             "                        auto it = glyphs.cend();|NL||NL|                        while (--it != glyphs.begin())"
@@ -1491,6 +1564,56 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("event loop: queued events before sleeping, part 2 (fix 59)" "// LYNX patch (fix 59, issue #347): a connection whose library already read events into"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            // LYNX patch (fix 59, issue #347): a connection whose library already read events into its own queue (Xlib|NL|            // during any round trip: a timer's isShowing() reads a window property) is not readable, so poll() slept|NL|            // with them unhandled. During a drag from a Wayland app through XWayland nothing else arrives on the X socket|NL|            // and the bridge waits for the XdndStatus of its last XdndPosition: the drop outline stopped until the next|NL|            // unrelated X event|NL|            if (lynxFdWithQueuedEvents != nullptr)|NL|                if (const auto queuedFd = lynxFdWithQueuedEvents(); queuedFd >= 0)|NL|                {|NL|                    runLoop->dispatchEvent (queuedFd);|NL|                    break;|NL|                }|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;")
+    elseif(file MATCHES "juce_Fonts_freetype.cpp$")
+        # --- fix 670 (round 192f): see 670. above
+        lynx_juce_fix("FreeType: one lock for faces and the list of them (fix 670)" "LYNX patch (round 192f, fix 670): FreeType wants one thread"
+            "struct FTLibWrapper final : public ReferenceCountedObject|NL|{|NL|"
+            "// LYNX patch (round 192f, fix 670): FreeType wants one thread at a time where faces of one library are opened, shared or|NL|// closed (FT_New_Face, FT_Reference_Face, FT_Done_Face), and HarfBuzz closes its share of a face on whichever thread lets go of|NL|// it last. The list of known faces is guarded by the same lock. Only FreeType and that list are used under it, never|NL|// JUCE's caches or LYNX's code.|NL|static CriticalSection& lynxFreeTypeLock()|NL|{|NL|    static auto* lock = new CriticalSection; // (never deleted: typefaces in statics close after it would be gone)|NL|    return *lock;|NL|}|NL||NL|static hb_face_t* lynxHarfBuzzFace (FT_Face face)|NL|{|NL|    const ScopedLock sl (lynxFreeTypeLock());|NL|    FT_Reference_Face (face);|NL|    return hb_ft_face_create (face, [] (void* data)|NL|    {|NL|        const ScopedLock closing (lynxFreeTypeLock());|NL|        FT_Done_Face (static_cast<FT_Face> (data));|NL|    });|NL|}|NL||NL|struct FTLibWrapper final : public ReferenceCountedObject|NL|{|NL|")
+        lynx_juce_fix("FreeType: a file's face opened under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a file's face"
+            "        FT_Face result{};|NL||NL|        if (FT_New_Face ("
+            "        FT_Face result{};|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a file's face|NL||NL|        if (FT_New_Face (")
+        lynx_juce_fix("FreeType: a face from memory opened under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a face from memory"
+            "        FT_Face result{};|NL|        if (FT_New_Memory_Face ("
+            "        FT_Face result{};|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a face from memory|NL|        if (FT_New_Memory_Face (")
+        lynx_juce_fix("FreeType: a face closed under the lock (fix 670)" "LYNX patch (round 192f, fix 670): closed"
+            "        if (face != nullptr)|NL|            FT_Done_Face (face);"
+            "        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): closed|NL|        if (face != nullptr)|NL|            FT_Done_Face (face);")
+        lynx_juce_fix("FreeType: the list searched under the lock (fix 670)" "LYNX patch (round 192f, fix 670): the list searched"
+            "        auto ftFace = matchTypeface (fontName, fontStyle);|NL|"
+            "        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): the list searched, and its entry used, in one go|NL|        auto ftFace = matchTypeface (fontName, fontStyle);|NL|")
+        lynx_juce_fix("FreeType: family names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): family names"
+            "        std::set<String> set;|NL||NL|"
+            "        std::set<String> set;|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): family names|NL||NL|")
+        lynx_juce_fix("FreeType: styles under the lock (fix 670)" "LYNX patch (round 192f, fix 670): styles"
+            "        StringArray s;|NL||NL|        for (const auto& face : faces)|NL|            if (face->family == family)|NL|"
+            "        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): styles|NL|        StringArray s;|NL||NL|        for (const auto& face : faces)|NL|            if (face->family == family)|NL|")
+        lynx_juce_fix("FreeType: monospaced names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): monospaced names"
+            "    void getMonospacedNames (StringArray& monoSpaced) const|NL|    {|NL|"
+            "    void getMonospacedNames (StringArray& monoSpaced) const|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): monospaced names|NL|")
+        lynx_juce_fix("FreeType: serif names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): serif names"
+            "    void getSerifNames (StringArray& serif) const|NL|    {|NL|"
+            "    void getSerifNames (StringArray& serif) const|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): serif names|NL|")
+        lynx_juce_fix("FreeType: sans serif names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): sans serif names"
+            "    void getSansSerifNames (StringArray& sansSerif) const|NL|    {|NL|"
+            "    void getSansSerifNames (StringArray& sansSerif) const|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): sans serif names|NL|")
+        lynx_juce_fix("FreeType: a folder's fonts added under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a folder's fonts added"
+            "    void scanFontPaths (const StringArray& paths)|NL|    {|NL|"
+            "    void scanFontPaths (const StringArray& paths)|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a folder's fonts added|NL|")
+        lynx_juce_fix("FreeType: a memory face added under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a memory face added"
+            "    void addMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|"
+            "    void addMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a memory face added|NL|")
+        lynx_juce_fix("FreeType: a memory face removed under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a memory face removed"
+            "    void removeMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|"
+            "    void removeMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a memory face removed|NL|")
+        lynx_juce_fix("FreeType: HarfBuzz's share of a font's face (fix 670)" "auto* hbFace = lynxHarfBuzzFace (face->face); // for a font"
+            "        auto face = FTTypefaceList::getInstance()->createFace (name, style);|NL||NL|        if (face == nullptr)|NL|            return {};|NL||NL|        auto* hbFace = hb_ft_face_create_referenced (face->face);"
+            "        auto face = FTTypefaceList::getInstance()->createFace (name, style);|NL||NL|        if (face == nullptr)|NL|            return {};|NL||NL|        auto* hbFace = lynxHarfBuzzFace (face->face); // for a font (LYNX patch (round 192f, fix 670))")
+        lynx_juce_fix("FreeType: HarfBuzz's share of a memory face (fix 670)" "auto* hbFace = lynxHarfBuzzFace (face->face); // from memory"
+            "        auto* hbFace = hb_ft_face_create_referenced (face->face);"
+            "        auto* hbFace = lynxHarfBuzzFace (face->face); // from memory (LYNX patch (round 192f, fix 670))")
+        lynx_juce_fix("FreeType: HarfBuzz's share of a fallback face (fix 670)" "hbFace { lynxHarfBuzzFace (face->face) };"
+            "            const HbFace hbFace { hb_ft_face_create_referenced (face->face) };"
+            "            const HbFace hbFace { lynxHarfBuzzFace (face->face) }; // LYNX patch (round 192f, fix 670)")
     elseif(file MATCHES "juce_CommonFile_linux.cpp$")
         lynx_juce_fix("directory names that are not UTF-8: skipped (fix 470)" "LYNX patch (round 191j, fix 470, issue #532): a name"
             "                if (fnmatch (wildcardUTF8, de->d_name, FNM_CASEFOLD) == 0)|NL|                {|NL|                    filenameFound = CharPointer_UTF8 (de->d_name);"
@@ -1601,6 +1724,34 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
             "bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));"
             "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));")
+    elseif(file MATCHES "juce_ConnectedChildProcess.cpp$")
+        # --- fix 660 (round 192a): the connection between LYNX and a plugin's own process. JUCE calls it lost after a time without
+        #    a ping, whose thread has a low priority, or without any data: a healthy plugin was cut off when every core was busy
+        #    for 10 s. engine/PluginSandbox.cpp and SandboxWorker.cpp ask for a patient one (a negative timeout) and watch the
+        #    processes themselves; every other user of these classes keeps JUCE's rule.
+        lynx_juce_fix("a separate plugin's connection is patient, part 1 (fix 660)" "fix 660, round 192a): a negative timeout"
+            "    ChildProcessPingThread (int timeout)  : Thread (SystemStats::getJUCEVersion() + \": IPC ping\"), timeoutMs (timeout)"
+            "    // LYNX patch (fix 660, round 192a): a negative timeout is a patient connection. The other process may be alive and silent|NL|    // for any time (every core busy: this thread's low priority never gets one; a debugger; the PC asleep), so no ping, or|NL|    // one that could not be written, is no lost connection there. A closed pipe is, as before (InterprocessConnection)|NL|    ChildProcessPingThread (int timeout)  : Thread (SystemStats::getJUCEVersion() + \": IPC ping\"), timeoutMs (timeout)")
+        lynx_juce_fix("a separate plugin's connection is patient, part 2 (fix 660)" "&& timeoutMs > 0) // LYNX patch (fix 660"
+            "            if (--countdown <= 0 || ! sendPingMessage ({ pingMessage, specialMessageSize }))"
+            "            const auto lynxSent = sendPingMessage ({ pingMessage, specialMessageSize });|NL|            if ((--countdown <= 0 || ! lynxSent) && timeoutMs > 0) // LYNX patch (fix 660, round 192a)")
+        lynx_juce_fix("a separate plugin's connection is patient, part 3 (fix 660)" "lynxPatientTimeout"
+            "static bool isMessageType (const MemoryBlock& mb, const char* messageType) noexcept"
+            "// LYNX patch (fix 660, round 192a): 0: JUCE's own; below 0: patient (ChildProcessPingThread)|NL|static int lynxPatientTimeout (int timeoutMs) noexcept { return timeoutMs == 0 ? (int) defaultTimeoutMs : timeoutMs; }|NL||NL|static bool isMessageType (const MemoryBlock& mb, const char* messageType) noexcept")
+        lynx_juce_fix("a separate plugin's connection is patient, part 4 (fix 660)" "new Connection (*this, pipeName, lynxPatientTimeout (timeoutMs)));"
+            "new Connection (*this, pipeName, timeoutMs <= 0 ? defaultTimeoutMs : timeoutMs));"
+            "new Connection (*this, pipeName, lynxPatientTimeout (timeoutMs)));")
+    elseif(file MATCHES "juce_InterprocessConnection.cpp$")
+        lynx_juce_fix("a separate plugin's connection is patient, part 5 (fix 660)" "LYNX patch (fix 660, round 192a)"
+            "        return pipe->write (data, dataSize, pipeReceiveMessageTimeout);"
+            "        // LYNX patch (fix 660, round 192a): a patient connection (below -1) waits for ever only for what comes in|NL|        return pipe->write (data, dataSize, pipeReceiveMessageTimeout < -1 ? -pipeReceiveMessageTimeout : pipeReceiveMessageTimeout);")
+        lynx_juce_fix("a separate plugin's connection is patient, part 7 (fix 660)" "fix 660, round 192a): what came in is no message"
+            "        connectionLostInt();|NL|    }|NL||NL|    return false;|NL|}"
+            "        connectionLostInt();|NL|    }|NL|    else if (pipe != nullptr && pipeReceiveMessageTimeout < -1)|NL|    {|NL|        // LYNX patch (fix 660, round 192a): what came in is no message (the other side gave up in the middle of one): this|NL|        // thread ends, and nobody was told|NL|        connectionLostInt();|NL|    }|NL||NL|    return false;|NL|}")
+    elseif(file MATCHES "juce_Files_windows.cpp$")
+        lynx_juce_fix("a separate plugin's connection is patient, part 6 (fix 660)" "LYNX patch (fix 660, round 192a)"
+            "        while (connect (timeOutMilliseconds))|NL|        {|NL|            if (maxBytesToRead <= 0)"
+            "        // LYNX patch (fix 660, round 192a): below -1: that long for the other side to connect, then for ever for its data. A pipe|NL|        // that is closed there still ends the wait at once|NL|        while (connect (timeOutMilliseconds < -1 ? -timeOutMilliseconds : timeOutMilliseconds))|NL|        {|NL|            if (maxBytesToRead <= 0)")
     else()
         lynx_juce_fix("drop target search after an unused drop" "LYNX patch (issue #11): a drop nobody took"
             "bool ComponentPeer::handleDragDrop (const ComponentPeer::DragInfo& info)|NL|{|NL|    handleDragMove (info);|NL|"
@@ -1656,11 +1807,14 @@ function(lynx_patch_juce juce_dir)
     # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
     if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_Fonts_freetype.cpp") # (fix 670)
     endif()
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)
     endif()
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_ConnectedChildProcess.cpp") # (fix 660)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_InterprocessConnection.cpp") # (fix 660)
     # (Windows only, so a Linux or macOS configure never rewrites it in a JUCE checkout that others share)
     if(WIN32 OR CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_FileChooser_windows.cpp")
@@ -1670,6 +1824,7 @@ function(lynx_patch_juce juce_dir)
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_DirectX_windows.h")
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/threads/juce_WaitableEvent.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_Threads_windows.cpp") # (fix 510)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_Files_windows.cpp") # (fix 660)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/juce_gui_basics.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_VBlank_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_VBlankAttachment.cpp")

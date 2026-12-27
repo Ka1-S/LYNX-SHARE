@@ -38,6 +38,7 @@ shots () {
     timeout 3600 "${PREFIX[@]}" "$APP" --editorshots "$dir" "$@" > "$OUT/$name.log" 2>&1
   local rc=$?
   rm -rf "$OUT/profile-$name"
+  "$ROOT/scripts/ended.sh" "$rc" "editor-paint-gate: run $name" >&2 || return 1
   [ -s "$dir/paint.tsv" ] || { echo "editor-paint-gate: run $name made no paint.tsv (rc $rc; see $OUT/$name.log)" >&2; return 1; }
   echo "$dir/paint.tsv"
 }

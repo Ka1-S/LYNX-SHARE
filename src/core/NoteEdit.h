@@ -62,9 +62,24 @@ void span (const std::vector<Note>& notes, std::int64_t& start, std::int64_t& en
 // span length rounded up to a multiple of `grid`. Returns the new indices.
 std::vector<int> duplicate (Pattern& pattern, const std::vector<int>& indices, std::int64_t grid);
 
-// The Piano roll's Ctrl+B / Duplicate (round 170h, FL 2026 driven with the snap on Step): the copy goes whole bars
-// later, the selection's span rounded up to bars (notes over steps 1-8 -> bar 2, over 1-24 -> bar 3), so a riff
-// repeats in time even when its last note ends before the bar line.
+// Ctrl+B / Duplicate, FL's rule (issue #558, round 192e; docs/analise/REA_rodada192e.md), for notes and for clips:
+//  - without a time selection the copy starts exactly where the last of the sources ends (a note of no length counts one
+//    step): no rounding to the grid or to bars;
+//  - with one, its length is the distance, for every source, inside it or not (repeatTime for clips), and it moves on by
+//    its own length (movedTimeSelection);
+//  - if every copied note would then overlap a note of its channel and key that is there already (the sources too), all of
+//    them move one step further, once and whatever the snap, so no copy hides on another note. Notes only: FL lets clips
+//    overlap.
+// "Select all" makes a time selection over the whole pattern, which ends on a bar line, so select all + duplicate repeats in time.
+std::vector<int> duplicateAfter (Pattern& pattern, const std::vector<int>& indices);
+std::vector<int> duplicateAfter (std::vector<Clip>& clips, const std::vector<int>& indices);
+std::vector<int> duplicateBy (Pattern& pattern, const std::vector<int>& indices, std::int64_t offset);
+// Those of `indices` that a time selection takes: every note it touches, one that began before it too (as clipsInTime; FL).
+std::vector<int> notesInTime (const std::vector<Note>& notes, const std::vector<int>& indices, std::int64_t from, std::int64_t to);
+
+// The Clip-launch layout's Duplicate and the clip view's button: the copy goes whole bars later, the selection's span
+// rounded up to bars (notes over steps 1-8 -> bar 2, over 1-24 -> bar 3), so a riff repeats in time even when its last note
+// ends before the bar line. (Every layout until issue #558: round 170h read it from FL after a Ctrl+A.)
 std::vector<int> duplicateBars (Pattern& pattern, const std::vector<int>& indices, Meter meter);
 
 // Rounds the notes' start to the nearest multiple of `grid` (length kept).
@@ -114,6 +129,11 @@ std::int64_t snapRound (double tick, std::int64_t step);
 
 // The candidate closest to `tick` when it lies within `maxDistance` ticks; otherwise snapDown (tick, fallbackStep).
 std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidates, double maxDistance, std::int64_t fallbackStep);
+
+// An edge of a time range drawn on a ruler (issue #565; FL's FUN_00e5a620 / FUN_00e5a350, REA_rodada192e.md): the grid line
+// nearest to `tick` for the start as for the end, never before the start of the song; step <= 1 (no snap, Alt): the nearest
+// whole tick. `edges` (LYNX's "Events" snap): one within `maxDistance` ticks goes first.
+std::int64_t rangeEdge (double tick, std::int64_t step, const std::vector<std::int64_t>& edges = {}, double maxDistance = 0.0);
 
 // The finest of the usual grid steps (1/4 step, 1/2 step, step, beat, bar, then whole multiples of bars)
 // whose width on screen is at least `minPixels`, i.e. the lines the editor draws ("Screen" grid).
