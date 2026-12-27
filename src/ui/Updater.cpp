@@ -1622,10 +1622,34 @@ void shutdown()
 
 // Issue #441 (round 193d): what the Mac's swap script could not do. Not swapped: this is the version from before. Swapped but
 // not opened again: somebody just opened it by hand
+// Issue #441 (round 193d): 0.1.35 and 0.1.35.1 staged the new app and never swapped it in: "LYNX.app.update" stayed beside the
+// app, and still does once the user has installed a version by hand. It goes at the start when it is a LYNX bundle that isn't
+// newer than this one; not while a switch is pending (the note: going back stages an older version, for another window's
+// "Restart now").
+static void removeStagedLeftover()
+{
+    const auto app = macupdate::installedApp();
+    if (app == juce::File() || appImageNotePath().existsAsFile())
+        return;
+    const auto left = app.getSiblingFile (app.getFileName() + ".update");
+    if (! macupdate::isStaged (left) || left.isSymbolicLink())
+        return;
+    const auto version = macupdate::lynxBundleVersion (utf8 (left.getChildFile ("Contents/Info.plist").loadFileAsString()));
+    const auto parsed = update::parseVersion (version);
+    if (! parsed.valid || update::compare (parsed, runningVersion()) > 0)
+    {
+        log ("after start: " + left.getFullPathName() + " stays (" + (version.empty() ? juce::String ("not LYNX") : fromUtf8 (version)) + ")");
+        return;
+    }
+    const auto ok = left.deleteRecursively();
+    log (juce::String ("after start: ") + (ok ? "removed " : "could not remove ") + left.getFullPathName() + " (" + fromUtf8 (version) + ", never swapped in)");
+}
+
 static void afterMacSwap()
 {
     if (flavour() != update::Flavour::macos)
         return;
+    removeStagedLeftover();
     const auto logFile = platform::settingsFile ("update-swap.log");
     const auto file = macupdate::swapResultFile (logFile);
     if (! file.existsAsFile())
@@ -1634,9 +1658,22 @@ static void afterMacSwap()
     file.deleteFile();
     log ("after start: the app swap left " + fromUtf8 (r.detail));
     if (r.kind == macupdate::SwapResult::Kind::notSwapped)
-        message (juce::MessageBoxIconType::WarningIcon, tr ("Update"),
-                 tr ("The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}.",
-                     { fromUtf8 (r.detail), logFile.getFullPathName() }));
+    {
+        // (the dmg is gone once its app was staged: the page has it, to install it by hand)
+        const auto text = tr ("The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}.",
+                              { fromUtf8 (r.detail), logFile.getFullPathName() });
+        if (platform::testMode())
+            platform::testModeLog ("update: " + tr ("Update") + ": " + text);
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Update"), text, tr ("Open the release page"), tr ("Close"), nullptr,
+                                            juce::ModalCallbackFunction::create ([] (int result) {
+                                                if (result == 0)
+                                                    return;
+                                                if (platform::testMode())
+                                                    platform::testModeLog (juce::String ("update: open ") + update::releasesPage);
+                                                else
+                                                    lynx::openLinkWithSystem (update::releasesPage);
+                                            }));
+    }
     else if (r.kind == macupdate::SwapResult::Kind::notStarted)
         message (juce::MessageBoxIconType::InfoIcon, tr ("Update"),
                  tr ("LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}.",

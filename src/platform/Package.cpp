@@ -130,6 +130,16 @@ bool relaunchApp()
             return true;
     }
    #endif
+   #if JUCE_MAC
+    // (issue #441, round 193d: the program inside the bundle, opened as a file, runs in a Terminal window: measured on macOS 15.
+    // The bundle is opened, and `open` is waited for: the caller quits next)
+    if (const auto app = juce::File::getSpecialLocation (juce::File::currentApplicationFile); app.isDirectory())
+    {
+        juce::ChildProcess open;
+        if (open.start (juce::StringArray { "/usr/bin/open", "-n", app.getFullPathName() }, 0) && open.waitForProcessToFinish (10000) && open.getExitCode() == 0)
+            return true;
+    }
+   #endif
     return juce::File::getSpecialLocation (juce::File::currentExecutableFile).startAsProcess();
 }
 

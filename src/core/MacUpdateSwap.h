@@ -5,12 +5,17 @@
 // read-only, its LYNX.app copied beside the installed one, its ad-hoc signature verified, the quarantine flag cleared);
 // after "Restart now" and the save prompt, this script (run by /bin/sh, detached) waits for LYNX to end, swaps the two
 // bundles (the old one put back when the swap fails), removes the old one and opens the new one with the project.
-// Round 193d: 0.1.35 swapped and LYNX did not come back (#441). The script now looks whether LYNX really runs, asks again a
+// Round 193d: after an update from 0.1.35 LYNX did not come back (#441). The script now looks whether LYNX really runs, asks again a
 // few times, starts the bundle's program itself when `open` does not do it, writes every step to the log, and leaves a
-// result for the next start (SwapResult) when something failed.
+// result for the next start (SwapResult) when something failed. Seen on a Mac with 0.1.35: the script was gone before its first
+// line and nothing was swapped. So it takes nothing of LYNX's along (platform/DetachedProcess.h), LYNX quits only once the
+// script says that it waits, and LYNX writes the result "not begun" itself before that; only the script takes it away.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 namespace lynx::macupdate
@@ -53,6 +58,30 @@ inline SwapResult parseSwapResult (const std::string& text)
     return r;
 }
 
+// An app with the quarantine mark, opened from Downloads or straight from the dmg, runs from a read-only copy that macOS makes
+// under a random path (App Translocation): what lies beside it is not the user's app
+inline bool isTranslocated (const std::string& path) { return path.find ("/AppTranslocation/") != std::string::npos; }
+
+// What LYNX leaves before it quits: still there at the next start = the script never got to work
+inline const char* swapNotBegun = "not-swapped the update did not begin after LYNX closed";
+
+// The version of a LYNX bundle from its Contents/Info.plist (XML, as CMake writes it); "" = not a LYNX bundle, or not readable
+inline std::string lynxBundleVersion (const std::string& plist)
+{
+    const auto value = [&plist] (const std::string& key) -> std::string {
+        const auto k = "<key>" + key + "</key>";
+        auto at = plist.find (k);
+        if (at == std::string::npos)
+            return {};
+        at = plist.find_first_not_of (" \t\r\n", at + k.size());
+        if (at == std::string::npos || plist.compare (at, 8, "<string>") != 0)
+            return {};
+        const auto end = plist.find ("</string>", at);
+        return end == std::string::npos ? std::string() : plist.substr (at + 8, end - at - 8);
+    };
+    return value ("CFBundleIdentifier") == "com.ka1-s.lynx" ? value ("CFBundleShortVersionString") : std::string();
+}
+
 // A word for /bin/sh: in single quotes, a quote inside as '\''
 inline std::string shellQuote (const std::string& s)
 {
@@ -65,6 +94,18 @@ inline std::string shellQuote (const std::string& s)
 // The staged copy's name beside the installed app ("<target>.update")
 inline std::string stagedPathFor (const std::string& target) { return target + ".update"; }
 
+// The script's first words in the log. LYNX quits only once they are there: a script that never got to work leaves LYNX open
+inline std::string waitingLine (std::uint32_t pid) { return "waiting for " + std::to_string (pid) + " to end"; }
+
+// Whether the log has them, past its first `from` bytes (what older updates wrote)
+inline bool scriptWaits (const std::string& log, std::int64_t from, std::uint32_t pid)
+{
+    std::ifstream in (std::filesystem::path (log), std::ios::binary);
+    in.seekg ((std::streamoff) from);
+    const std::string text { std::istreambuf_iterator<char> (in), {} };
+    return text.find (waitingLine (pid) + "\n") != std::string::npos;
+}
+
 inline std::string swapScript (const SwapPlan& p)
 {
     const auto n = [] (int v) { return std::to_string (v); };
@@ -73,6 +114,7 @@ inline std::string swapScript (const SwapPlan& p)
     s += "# LYNX SHARE update (issue #441): swap the app bundle once LYNX has ended, then open the new one\n";
     s += "exec >>" + shellQuote (p.log) + " 2>&1 </dev/null\n";
     s += "trap '' HUP\n";
+    s += "echo '" + waitingLine (p.pid) + "'\n"; // (nothing before it starts another program: LYNX waits for this line)
     s += "pid=" + std::to_string (p.pid) + "\n";
     s += "staged=" + shellQuote (p.staged) + "\n";
     s += "target=" + shellQuote (p.target) + "\n";
@@ -105,7 +147,6 @@ started() {
   if again=$(fresh); then say "LYNX runs (process $again)"; return 0; fi
   say "LYNX started (process $new) and ended again"; return 1
 }
-say "waiting for $pid to end"
 i=0
 while kill -0 "$pid" 2>/dev/null; do
   i=$((i+1)); if [ $i -gt )sh" + n (p.waitSeconds * 5) + R"sh( ]; then tell "not-swapped LYNX did not end"; exit 1; fi
@@ -118,6 +159,7 @@ if [ ! -d "$staged" ]; then
 elif rm -rf "$target.old"; mv "$target" "$target.old"; then
   if mv "$staged" "$target"; then
     rm -rf "$target.old"; swapped=1; say "swapped"
+    if [ -n "$result" ]; then rm -f "$result"; fi
   else
     mv "$target.old" "$target"; tell "not-swapped the new app could not be moved in, the old one is back"
   fi
