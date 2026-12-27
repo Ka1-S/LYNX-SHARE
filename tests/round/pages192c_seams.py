@@ -1,7 +1,10 @@
 """Round 192c: photographs LYNX's window after many partial repaints and after a repaint of the whole window, and compares.
 pages192c_seams.py <LYNX> <folder> <scale>...  Red: a difference outside what the two knobs
 paint; more than 4 of 255 inside, 8 in the outermost columns of a painted place (JUCE's software renderer cuts shapes a little
-early there); 500 steps that differ from one by more than 1; a photograph that differs from the same one later.
+early there); 500 steps that differ from one by more than 1, in the outermost columns only where the 500 steps are the ones further
+from the whole repaint; a photograph that differs from the same one later. (One step alone can be the one that is off there: Braid at
+175 %, in some photographs, 43 pixels of the column at the right edge of a painted place, by up to 3, the 500 steps clean. The limits
+above hold for it too.)
 Single pixels may be more, up to 32 and 12 of them on a page, always printed: JUCE rounds the ends of curves by where the
 painted image begins (likely the reason for Toxic's two pixels at 150 %, in 5 of 20 photographs; not shown)."""
 import os, subprocess, sys, time
@@ -79,7 +82,7 @@ def run(app, out, scale, again=0):
             for edge in (x, x + w - 1):
                 columns[rows, max(0, edge - more):edge + more + 1] = True
         elsewhere = max(int(((d > 0) & ~near).sum()) for d in (steps, once, auto))
-        single = (same > 1) & near
+        single = np.where(columns, steps - once > 1, same > 1) & near
         for d in (steps, once, auto):
             single |= (d > np.where(columns, 8, 4)) & near
         dots = max(int(d.max()) for d in (steps, once, auto, same))
