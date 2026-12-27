@@ -783,6 +783,11 @@
 #    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
 #    call", June 2026): with a JUCE that has it, see whether this fix can go.
 
+# 666. (round 192a, issue #567) Linux / BSD only, juce_gui_basics/native/juce_Windowing_linux.cpp: a window's picture is as large as the
+#    part of it that is to be painted, seen or not. A window that a plugin's view had blown up to 30480 x 30572 asked for one of 3.7 GB,
+#    did not get it, and LYNX crashed clearing it. Past 8192 pixels only what twice all the screens could show is painted, 16384 at
+#    most. LYNX keeps its plugin windows smaller than that itself (core/HostedSize.h); an LV2 view also has a JUCE window inside.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1076,6 +1081,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a size asked for is not undone by the first paint (fix 640): the members" "LYNX patch (round 191o, fix 640): the last size"
             "    bool inConfigureNotifyHandler = false;|NL|"
             "    bool inConfigureNotifyHandler = false;|NL|    // LYNX patch (round 191o, fix 640): the last size asked of the window manager and the sizes before it (5 s at most;|NL|    // LYNX_FIX640=0: off)|NL|    std::pair<int, int> lynxAskedSize;|NL|    std::vector<std::pair<int, int>> lynxOlderSizes;|NL|    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    bool lynxSizeStillOpen() const|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX640\", {}) == \"0\";|NL|        return ! off && lynxSizeOpen && Time::getMillisecondCounter() - lynxAskedAt < 5000;|NL|    }|NL|")
+        # --- fix 666 (round 192a): see 666. above
+        lynx_juce_fix("no picture larger than the screens (fix 666)" "LYNX patch (round 192a, fix 666)"
+            "            regionsNeedingRepaint.clear();|NL|            auto totalArea = originalRepaintRegion.getBounds();"
+            "            regionsNeedingRepaint.clear();|NL||NL|            // LYNX patch (round 192a, fix 666): of a window larger than any screen, only what screens could show|NL|            if (const auto all = originalRepaintRegion.getBounds(); all.getRight() > 8192 || all.getBottom() > 8192)|NL|            {|NL|                Rectangle<double> screens;|NL|                for (auto& d : Desktop::getInstance().getDisplays().displays)|NL|                    screens = screens.getUnion (d.totalArea.toDouble() * d.scale);|NL|                originalRepaintRegion.clipTo ({ jlimit (8192, 16384, roundToInt (screens.getWidth() * 2.0)), jlimit (8192, 16384, roundToInt (screens.getHeight() * 2.0)) });|NL|            }|NL||NL|            auto totalArea = originalRepaintRegion.getBounds();")
         # --- fix 663 (round 192a): see 663. above
         lynx_juce_fix("a window at rest keeps its size limits (fix 663): the first paint only" "LYNX patch (round 192a, fix 663): once"
             "                        if (! peer.lynxSizeStillOpen())|NL|                            peer.forceSetBounds (detail::ScalingHelpers"

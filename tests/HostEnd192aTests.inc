@@ -3,6 +3,7 @@
 // the blocks it missed (core/MissedMidi.h).
 
 #include "core/HostEnd.h"
+#include "core/HostedSize.h"
 #include "core/HostQueue.h"
 #include "core/HostRequests.h"
 #include "core/LiveDeadline.h"
@@ -413,4 +414,16 @@ TEST (host192a_late_plugins_share_the_time_until_the_block_is_due)
     patient() = true;
     CHECK (same (callbackMs (block64), 500.0) && waitMs (0, start, block64) == 500);
     patient() = false;
+}
+
+TEST (host192a_a_plugins_window_has_a_largest_size)
+{
+    using lynx::hostedsize::longestSide;
+    CHECK (longestSide (3840, 1.0) == 7680);  // twice the largest screen
+    CHECK (longestSide (1920, 2.0) == 3840);  // the same screen at a scale of 200 %
+    CHECK (longestSide (800, 1.0) == 4096);   // a small screen: a view may still be larger than two of them
+    CHECK (longestSide (0, 1.0) == 4096);     // no screen known
+    CHECK (longestSide (20000, 1.0) == 16384);
+    CHECK (longestSide (2000000000, 0.0) == 16384);
+    CHECK (longestSide (15360, 2.0) == 8192); // never more than 16384 pixels
 }

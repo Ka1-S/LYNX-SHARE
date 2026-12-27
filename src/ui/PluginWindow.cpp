@@ -45,6 +45,7 @@
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowHints.h"
+#include "ui/HostedSizeLimit.h"
 #include "core/Discover.h" // round 191u (d2)
 #if JUCE_LINUX || JUCE_BSD
  #include "ui/WindowHintsX11.h" // (round 190zy-C: the loading frame flushed before the editor is made)
@@ -1626,8 +1627,13 @@ private:
             // forced wider than the strip needs just left blank space beside it. Round 190pw: the floor stays for an
             // editor narrower than the strip (it would squeeze the tabs and the channel's controls), but minimumWidth()
             // counts only what the strip shows: docked (the presets in the title strip) a channel's is 364 px
-            const auto w = juce::jmax (minimumWidth(), editor->getWidth());
-            setSize (w, editor->getHeight() + currentHeaderHeight());
+            const auto most = hostedsize::most(); // (round 192a: whatever size the view asks for)
+            {
+                const juce::ScopedValueSetter<bool> guard (laying, true);
+                hostedsize::keepWithin (*editor, most);
+            }
+            const auto w = juce::jmax (minimumWidth(), juce::jmin (editor->getWidth(), most.x));
+            setSize (w, juce::jmin (editor->getHeight(), most.y) + currentHeaderHeight());
         }
     }
 
