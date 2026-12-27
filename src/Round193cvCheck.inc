@@ -13,7 +13,8 @@
     //     file measured; the section without a tick and the video of the one without a picture are not there.
     //  I. The View menu's line for the video window: always there, greyed with the reason without a video, ticked while it is open.
     //  H. (as D) the video window's strip: a frame back and on by its buttons and by the keys, each time with the right picture.
-    // Without ffmpeg C, D, G and H are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
+    //  K. (as D) a film that was missing, half copied or on a drive that is gone (src/Round193cFilmCheck.inc).
+    // Without ffmpeg C, D, G, H and K are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
     // it: tests.yml, windows-selftest.yml, on every push) that is an error, so a missing ffmpeg can't pass for a check that ran.
     static bool round193cvNeedsFfmpeg() { return juce::SystemStats::getEnvironmentVariable ("LYNX_NEEDS_FFMPEG", {}) == "1"; }
 
@@ -622,13 +623,15 @@
         juce::Timer::callAfterDelay (300, *poll);
     }
 
-    // D, G and H one after another
-    static void round193cvWithWindows (const juce::File& folder, std::function<void (juce::String, bool)> done)
+    // D, G, H and K one after another
+    void round193cvWithWindows (const juce::File& folder, std::function<void (juce::String, bool)> done)
     {
-        round193cvWindowExport (folder, [folder, done] (const juce::String& d, bool okD) {
-            round193cvSectionsExport (folder, [folder, done, d, okD] (const juce::String& g, bool okG) {
-                round193cvWindowSteps (folder, "main.mp4", [folder, done, d, okD, g, okG] (const juce::String& h, bool okH) {
-                    round193cvWindowSteps (folder, "phone.mp4", [done, d, okD, g, okG, h, okH] (const juce::String& p, bool okP) { done (d + g + h + p, okD && okG && okH && okP); });
+        round193cvWindowExport (folder, [this, folder, done] (const juce::String& d, bool okD) {
+            round193cvSectionsExport (folder, [this, folder, done, d, okD] (const juce::String& g, bool okG) {
+                round193cvWindowSteps (folder, "main.mp4", [this, folder, done, d, okD, g, okG] (const juce::String& h, bool okH) {
+                    round193cvWindowSteps (folder, "phone.mp4", [this, folder, done, d, okD, g, okG, h, okH] (const juce::String& p, bool okP) {
+                        round193cFilmCheck (folder, [done, d, okD, g, okG, h, okH, p, okP] (const juce::String& k, bool okK) { done (d + g + h + p + k, okD && okG && okH && okP && okK); });
+                    });
                 });
             });
         });
