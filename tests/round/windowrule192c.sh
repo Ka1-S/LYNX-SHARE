@@ -6,8 +6,8 @@ here="$(cd "$(dirname "$0")/../.." && pwd)"; dir="$(mktemp -d)"; rc=0
 trap 'rm -rf "$dir"' EXIT
 row() { printf 'instrument %s\t%s\t%s\t1\t-1\t1\t-1\t-1\tnone\n' "$1" "$2" "$3"; }
 head_line=$'window\twidth\theight\tfirst_ms\tfirst_instr\tsecond_ms\tsecond_instr\tpaint_instr\thash'
-one() { # <what> <expected: 0 | text of the FAIL row> <window> <page w h> <old w h> <new w h>
-    { echo "$head_line"; row "$3" "$6" "$7"; } > "$dir/base.tsv"
+one() { # <what> <expected: 0 | text of the FAIL row> <window> <page w h> <old w h> <new w h> [<the page before w h> [<window it belongs to>]]
+    { echo "$head_line"; [[ -z "${10:-}" ]] || printf '# page\tinstrument %s\t%s\t%s\t0\t0\t667\t441\n' "${12:-$3}" "${10}" "${11}"; row "$3" "$6" "$7"; } > "$dir/base.tsv"
     { echo "$head_line"; [[ "$4" == - ]] || printf '# page\tinstrument %s\t%s\t%s\t0\t0\t667\t441\n' "$3" "$4" "$5"; row "$3" "$8" "$9"; } > "$dir/head.tsv"
     local said code
     said="$(python3 "$here/scripts/window_gate.py" "$dir/out.md" --head "$dir/head.tsv" "$dir/head.tsv" --base "$dir/base.tsv" "$dir/base.tsv" --no-instructions --sizes "$here/tests/window-sizes-expected.tsv")"; code=$?
@@ -16,6 +16,17 @@ one() { # <what> <expected: 0 | text of the FAIL row> <window> <page w h> <old w
 one "3x Osc, larger than the screen before, now whole and in proportion: accepted" 0 "3x Osc" 716 550 716 550 574 441
 one "Harmor, limited by the width: accepted" 0 "Harmor" 1216 578 1216 578 667 317
 one "hat, the empty space gone: accepted by its line" 0 "hat" 491 182 683 182 491 182
+one "Audio Clip as on 1920 x 1080 at 150 %, the page whole at its full size, only empty space gone: accepted" 0 "Audio Clip" 600 400 600 460 600 400
+one "... the page cut below by a row of knobs: red" "empty beside the page" "Audio Clip" 600 400 600 460 600 340
+one "... cut by 4 px: red" "empty beside the page" "Audio Clip" 600 400 600 460 600 396
+one "... cut at the side: red" "empty beside the page" "Audio Clip" 600 400 600 460 560 400
+one "... whole, but the old one was narrower than the page: red without a line" "expected?" "Audio Clip" 600 400 580 460 600 400
+one "... whole, but the old one fitted the screen (the user had it larger): red without a line" "expected?" "Audio Clip" 600 400 640 430 600 400
+one "... whole, the page the same as before: accepted" 0 "Audio Clip" 600 400 600 460 600 400 600 400
+one "... whole, but the page itself lost a row of controls: red" "its page is not the one before" "Audio Clip" 600 400 600 460 600 400 600 456
+one "... whole, but the baseline has pages and none for this window: red" "its page is not the one before" "Audio Clip" 600 400 600 460 600 400 445 255 "BooBass"
+one "3x Osc in proportion, the page the same as before: accepted" 0 "3x Osc" 716 550 716 550 574 441 716 550
+one "3x Osc in proportion, but its page lost its right side: red" "its page is not the one before" "3x Osc" 600 550 716 550 481 441 716 550
 one "a window that did not change: accepted" 0 "BooBass" 445 255 445 255 445 255
 one "3x Osc, each side cut alone (the head before the repair): red" "empty beside the page" "3x Osc" 716 550 716 550 667 441
 one "Harmor, each side cut alone: red" "empty beside the page" "Harmor" 1216 578 1216 578 667 441
@@ -25,4 +36,21 @@ one "a page drawn smaller although it fitted: red" "smaller than it has to be" "
 one "the old one fitted, the new one is larger: red without a line" "expected?" "BooBass" 445 255 400 229 445 255
 one "a strip that was there before too: red" "empty beside the page" "3x Osc" 716 550 667 441 667 441
 one "larger than the free screen: red" "larger than the free screen" "3x Osc" 716 550 716 550 716 550
+# samewindows192c.sh: when a window whose picture differs counts as the same (one letter per run and build, - = no picture taken)
+pictures() { # <what> <expected: same | red> <the head's runs> <the baseline's runs>
+    local build runs k said; mkdir -p "$dir/gate"; echo "- LOOK effect X: pixels changed (a -> b)" > "$dir/gate/window-gate-100.md"
+    for build in head base; do
+        [[ $build == head ]] && runs="$3" || runs="$4"
+        rm -f "$dir/gate/$build-100-"*.tsv
+        for ((k = 0; k < ${#runs}; ++k)); do printf '%s\neffect X\t9\t9\t1\t-1\t1\t-1\t-1\t%s\n' "$head_line" "$(sed 's/-/none/' <<< "${runs:k:1}")" > "$dir/gate/$build-100-$k.tsv"; done
+    done
+    said="$(bash "$here/tests/round/samewindows192c.sh" --differing "$dir/gate")" || said="the judge did not run"
+    [[ "$said" == "$([[ $2 == red ]] && echo "effect X")" ]] && echo "ok   $1" || { echo "FAIL $1: said '$said'"; rc=1; }
+}
+pictures "another picture in every run: red" red AAAA BBBB
+pictures "a live display, both pictures seen in both builds: the same" same AAAB BBBA
+pictures "one failed capture in each build is no common picture: red" red AA- BB-
+pictures "one build without any picture: red" red -- BB
+pictures "one state changed, the other caught once in each build: red" red AAAC BBBC
+pictures "only the baseline's usual picture is seen in both: red" red AAAB BBBB
 exit $rc

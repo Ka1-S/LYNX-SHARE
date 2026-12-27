@@ -15,7 +15,8 @@ Rules (a FAIL blocks the release; a LOOK is for the release round's eyes, with t
         window opened at the size of the one before it, and the job was green)
         One rule accepts a size without a line: the old window was larger than the free screen, the new one fits, has its page's
         proportion (no empty strip beside the page) and is as large as the screen allows. The free screen and the page's size come
-        from the build itself ("# page" lines); a build without them has no such rule
+        from the build itself ("# page" lines); a build without them has no such rule. The page has to be the one the baseline
+        reports, or a page that lost a row of controls would pass; a baseline without such lines is named in the LOOK
   FAIL  a window with a "# page" line has a strip empty beside its page, or is smaller than page and screen allow
   LOOK  first open: instructions +10 % (caches, first decode)
   LOOK  an expected change of size, with its reason; a size that differs in one of the two runs only; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
@@ -120,7 +121,7 @@ def main():
     bases = [read(f) for f in a.base]
     pairs = list(zip(heads, bases)) or [(heads[0], bases[0])]
     names = sorted(set().union(*[set(b) for b in bases]) | set().union(*[set(h) for h in heads]))
-    known_pages = pages(a.head[0])
+    known_pages, pages_before = pages(a.head[0]), pages(a.base[0])
     fails, looks, lines, screens = [], [], [], []
     measured = 0
 
@@ -165,13 +166,23 @@ def main():
             wrong, best = fitted(now, page) if page else ("", (0, 0))
             whole = page is not None and (page[0] + page[2], page[1] + page[3])
             too_large = page is not None and (was[0] > page[4] or was[1] > page[5])
+            before = pages_before.get(name)
+            same_page = page is not None and (before[:4] == page[:4] if before else not pages_before)
+            by_rule = page is not None and not wrong and too_large and same_page
+            unseen = "" if before else "; the page itself is not compared, the baseline reports none"
             if reason:
                 looks.append(f"LOOK {name}: size {old} -> {new}, expected: {reason}")
-            elif page and not wrong and too_large and best != whole:
+            elif by_rule and best != whole:
                 looks.append(f"LOOK {name}: size {old} -> {new}, by the rule: the old one was larger than the free screen ({page[4]} x {page[5]}), "
-                             f"the new one is the largest that fits with the proportion of its page ({page[0]} x {page[1]})")
+                             f"the new one is the largest that fits with the proportion of its page ({page[0]} x {page[1]}){unseen}")
+            elif by_rule and best == whole and max(abs(now[0] - whole[0]), abs(now[1] - whole[1])) <= 1 and was[0] >= now[0] and was[1] >= now[1]:
+                looks.append(f"LOOK {name}: size {old} -> {new}, by the rule: the old one was larger than the free screen ({page[4]} x {page[5]}), "
+                             f"the new one shows its page ({page[0]} x {page[1]}) whole at its full size: only the empty space beside it is gone{unseen}")
             elif len(changed) < len(sizes):
                 looks.append(f"LOOK {name}: size {old} -> {new} in one of {len(sizes)} runs")
+            elif page and not same_page:
+                was_page = f"{before[0]} x {before[1]}" if before else "none"
+                fails.append(f"FAIL {name}: size {old} -> {new}, and its page is not the one before ({was_page} -> {page[0]} x {page[1]}) (expected? a line with the reason in {a.sizes.name})")
             else:
                 fails.append(f"FAIL {name}: size {old} -> {new} (expected? a line with the reason in {a.sizes.name})")
         if name in known_pages:
