@@ -573,6 +573,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/LynxBanks.h"
 #include "core/Morphine.h"
 #include "core/ToolsGuideCatalog.h" // round 190vg
+#include "core/UncleanSession.h" // round 192a (the "closed unexpectedly" window)
 #include "ui/AnalyseSample.h" // round 190vj: --round190vjtest
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: --round190xatest (GitHub and site builds only)
@@ -6102,6 +6103,22 @@ public:
             juce::String log;
             const auto result = stab190rpCheck (log);
             juce::File (args[args.indexOf ("--recoverytest") + 1].unquoted()).replaceWithText (log + "stab190rp=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--crashwindow192atest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --crashwindow192atest report.txt [folder for pictures] (round 192a): src/CrashWindow192aCheck.inc. Its own
+            // profile only (LYNX_PROFILE_DIR): the window's offers write settings
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto at = args.indexOf ("--crashwindow192atest");
+            const auto result = crashWindow192aCheck (log, args[at + 2].isEmpty() || args[at + 2].startsWith ("--") ? juce::File() : juce::File (args[at + 2].unquoted()));
+            juce::File (args[at + 1].unquoted()).replaceWithText (log + "crashwindow192a=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -29490,6 +29507,7 @@ private:
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
 #include "Backup192b.inc" // round 192b: the timed backup, off the window's thread, and what it never deletes
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
+#include "CrashWindow192aCheck.inc" // round 192a: what the "closed unexpectedly" window says of made-up sessions
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
 #include "Issues190rtShot.inc" // round 190rt: issues #309 / #310 / #311 (--issues190rtshot, --issues190rttest)
 #include "Env191vShot.inc" // round 191v: the Envelope / instrument tab as FL 2026's (--env191vshot, --round191vtest)
