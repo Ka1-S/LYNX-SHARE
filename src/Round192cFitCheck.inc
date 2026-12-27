@@ -294,7 +294,11 @@
         }
 
         // 4a. a window that was fitted to a small screen, made larger by hand: that size stays, also closed and opened again. Drawn past
-        // the screen's edge it stays while it is open; opened again it fits the screen, and a larger screen gives the drawn size
+        // the screen's edge it stays while it is open; opened again it fits the screen, and a larger screen gives the drawn size.
+        // What resizeEnd keeps is the channel's Scaling, a whole percent of FL's size: the page's size at the percent nearest to the
+        // drawn edge comes back, to the pixel, and the same one each of five times (Sawer's page is 1072 wide, a percent of it 8.6
+        // pixels: drawn 416 wide = 48.5 %, kept as 49 %, 420 wide). Expected on Windows and macOS just the same: there JUCE calls
+        // resizeEnd itself, here the check does
         {
             juce::StringArray bad, seen;
             for (const auto& [kind, name] : kinds)
@@ -308,44 +312,96 @@
                     return shown();
                 };
                 const auto draw = [] (juce::DocumentWindow& w, int width) {
+                    // (as a hand draws it: two pixels at a time)
                     w.getConstrainer()->resizeStart();
-                    w.getConstrainer()->setBoundsForComponent (&w, w.getBounds().withWidth (width), false, false, false, true);
+                    for (auto now = w.getWidth(); now != width;)
+                    {
+                        now += juce::jlimit (-2, 2, width - now);
+                        w.getConstrainer()->setBoundsForComponent (&w, w.getBounds().withWidth (now), false, false, false, true);
+                    }
                     w.getConstrainer()->resizeEnd();
                     Xm190Kit::settle (30);
                 };
-                const auto alike = [] (juce::Rectangle<int> a, juce::Rectangle<int> b) { return std::abs (a.getWidth() - b.getWidth()) <= juce::jmax (3, b.getWidth() / 100) && std::abs (a.getHeight() - b.getHeight()) <= juce::jmax (3, b.getHeight() / 100); };
-                juce::Rectangle<int> fitted, smaller, larger, again, past, pastAgain, big;
+                const auto alike = [] (juce::Rectangle<int> a, juce::Rectangle<int> b) { return std::abs (a.getWidth() - b.getWidth()) <= 1 && std::abs (a.getHeight() - b.getHeight()) <= 1; };
+                juce::Point<int> page, room;
+                const auto scaling = [&] { return editorscale::percentOf (engine.getSong().channels[0].editorScale); };
+                const auto contentOf = [] (juce::DocumentWindow& w) { return juce::Point<int> (w.getContentComponent()->getWidth(), w.getContentComponent()->getHeight()); };
+                // (the nearest percent; the drawn width itself is rounded to a pixel)
+                const auto nearest = [&] (juce::Point<int> drawnTo, int percent) { return std::abs (drawnTo.x * (double) editorscale::defaultPercent / page.x - percent) <= 0.5 + (double) editorscale::defaultPercent / page.x; };
+                const auto atPercent = [&] (juce::Point<int> now, int percent, juce::Point<int> limit) {
+                    auto factor = editorscale::factorOf (percent);
+                    if (limit.x > 0)
+                        factor = juce::jmin (factor, limit.x / (double) page.x, limit.y / (double) page.y);
+                    return std::abs (now.x - page.x * factor) <= 1.5 && std::abs (now.y - page.y * factor) <= 1.5;
+                };
+                juce::Rectangle<int> fitted, smaller, larger, past, pastAgain, big;
+                juce::Point<int> largerPage, pastPage, bigPage;
+                int percent = 0, pastPercent = 0;
+                auto kept = true, slowly = true;
+                juce::String five, ends;
                 withArea ({ 0, 0, 640, 400 }, [&] {
                     if (auto* w = open())
                     {
                         fitted = w->getBounds();
+                        if (auto* inside = w->getContentComponent()->getChildComponent (0))
+                            page = { juce::jmax (1, inside->getWidth()), juce::jmax (1, inside->getHeight()) };
                         draw (*w, fitted.getWidth() * 6 / 10);
                         smaller = w->getBounds();
+                        // two edges a percent apart, each drawn up from there: the Scaling is the percent the edge was let go at
+                        const auto first = juce::roundToInt (fitted.getWidth() * 0.75 * editorscale::defaultPercent / page.x);
+                        for (const auto at : { first, first + 1 })
+                        {
+                            draw (*w, smaller.getWidth());
+                            draw (*w, juce::roundToInt (page.x * editorscale::factorOf (at)) + w->getContentComponentBorder().getLeftAndRight());
+                            const auto off = std::abs (contentOf (*w).x - page.x * editorscale::factorOf (scaling()));
+                            ends << (ends.isEmpty() ? "" : ", ") << contentOf (*w).x << " = " << at << " %, kept " << scaling() << " %, " << juce::String (off, 1) << " px off";
+                            slowly = slowly && scaling() == at && off <= 1.5;
+                        }
                         draw (*w, fitted.getWidth() * 8 / 10);
                         larger = w->getBounds();
+                        largerPage = contentOf (*w);
+                        percent = scaling();
+                        kept = page.x > 0 && nearest (largerPage, percent);
                     }
                     closeChannelSettings();
                     Xm190Kit::settle (20);
-                    if (auto* w = open())
+                    juce::Point<int> firstTime;
+                    for (int k = 0; k < 5; ++k)
                     {
-                        again = w->getBounds();
-                        draw (*w, fitted.getWidth() * 11 / 10);
-                        past = w->getBounds();
+                        auto* w = open();
+                        const auto now = w != nullptr ? contentOf (*w) : juce::Point<int>();
+                        if (k == 0)
+                            firstTime = now;
+                        five << (k > 0 ? ", " : "") << now.x << " x " << now.y;
+                        kept = kept && w != nullptr && page.x > 0 && now == firstTime && scaling() == percent && atPercent (now, percent, {});
+                        if (k == 4 && w != nullptr)
+                        {
+                            draw (*w, fitted.getWidth() * 11 / 10);
+                            past = w->getBounds();
+                            pastPage = contentOf (*w);
+                            pastPercent = scaling();
+                            kept = kept && page.x > 0 && nearest (pastPage, pastPercent);
+                        }
+                        closeChannelSettings();
+                        Xm190Kit::settle (20);
                     }
-                    closeChannelSettings();
-                    Xm190Kit::settle (20);
                     if (auto* w = open())
                         pastAgain = w->getBounds();
                     closeChannelSettings();
                     Xm190Kit::settle (20);
                 });
                 if (auto* w = open())
+                {
                     big = w->getBounds();
+                    bigPage = contentOf (*w);
+                    const auto border = w->getContentComponentBorder();
+                    room = roomOf (*w) - juce::Point<int> (border.getLeftAndRight(), border.getTopAndBottom()); // (the real screen may be small too)
+                }
                 closeChannelSettings();
-                const auto row = juce::String (name) + ": fitted " + text (fitted) + ", drawn smaller " + text (smaller) + ", then larger " + text (larger) + ", opened again " + text (again) + ", drawn past the edge " + text (past)
-                                 + ", opened again " + text (pastAgain) + ", on the whole screen " + text (big);
+                const auto row = juce::String (name) + ": fitted " + text (fitted) + ", drawn smaller " + text (smaller) + ", drawn slowly to " + ends + ", then larger " + text (larger) + ", Scaling " + juce::String (percent) + " %, opened five times " + five + ", drawn past the edge " + text (past)
+                                 + ", Scaling " + juce::String (pastPercent) + " %, opened again " + text (pastAgain) + ", on the whole screen " + text (big) + ", the page " + juce::String (page.x) + " x " + juce::String (page.y);
                 seen.add (row);
-                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || ! alike (again, larger) || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || ! alike (big, past))
+                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || ends.isEmpty() || ! slowly || ! kept || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || big.isEmpty() || ! atPercent (bigPage, pastPercent, room))
                     bad.add (row);
             }
             log << "     " << seen.joinIntoString ("\n     ") << "\n";
@@ -580,9 +636,33 @@
                 Xm190Kit::settle (40);
                 note();
                 closeChannelSettings();
+                const auto keptScale = windowplaces::all()[windowplaces::channelKey (uid, 0)].scale;
+                // and an edge drawn slowly long after it, a pixel or two at a time, is the user's all the same
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (1400);
                 desktop.setGlobalScaleFactor (zoomBefore);
+                Xm190Kit::settle (2500);
+                auto before = 0.0, slow = 0.0, reopened = 0.0;
+                if (auto* w = shown())
+                {
+                    before = scaleOf (w);
+                    const auto start = w->getBounds();
+                    for (int k = 1; k <= 45; ++k)
+                    {
+                        w->setSize (start.getWidth() + 2 * k, juce::roundToInt (start.getHeight() * (start.getWidth() + 2 * k) / (double) start.getWidth()));
+                        Xm190Kit::settle (30);
+                    }
+                    slow = scaleOf (w);
+                }
+                closeChannelSettings();
+                Xm190Kit::settle (20);
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (300);
+                reopened = scaleOf (shown());
+                closeChannelSettings();
                 Xm190Kit::settle (100);
-                row ("Kick, LYNX's zoom half as large again", windowplaces::all()[windowplaces::channelKey (uid, 0)].scale == 0.0, "kept scale " + num (windowplaces::all()[windowplaces::channelKey (uid, 0)].scale) + "; " + sizes);
+                row ("Kick, drawn slowly after the zoom changed", slow > before * 1.1 && same (reopened, slow), "from " + num (before) + " to " + num (slow) + ", opened again " + num (reopened));
+                row ("Kick, LYNX's zoom half as large again", keptScale == 0.0, "kept scale " + num (keptScale) + "; " + sizes);
             }
             check ("Linux: an edge drawn without resizeEnd stays, closed and opened, on each tab, saved and loaded; what nobody drew isn't kept", bad.isEmpty(), bad.joinIntoString ("; "));
         }
