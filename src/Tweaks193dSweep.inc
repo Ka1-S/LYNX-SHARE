@@ -6,6 +6,7 @@
     // Pages are found by clicking: a click that changes no parameter but a good part of the window opens another page.
     // What a silent control changed: a parameter LYNX has (it only has to be reported), several (a preset), or none (LYNX keeps
     // the value in the plugin's state, where nothing can automate it yet).
+    //   LYNX_SWEEP_MENUS=1: before a control is moved, its right-click menu goes to <report>.menus.tsv (tests/round/deadclips193d.sh)
     //   LYNX_SWEEP_FL=1: with this computer's FL Studio found (its natives' own pages), else without
     //   [name,name...] = "@list": only writes the plugins' names, a line each (the round's script runs one process per plugin)
     struct Sweep193d
@@ -130,8 +131,44 @@
             return fx.kind == EffectKind::plugin || fx.kind == EffectKind::patcher || t.param < (int) effectInfo (fx.kind).params.size();
         }
 
+        // the entries of the menu that a right click there opens ("" = none), as the screen reader hears them; submenus by their name
+        static void entriesOf (juce::Component& c, juce::StringArray& out)
+        {
+            for (auto* child : c.getChildren())
+            {
+                if (auto* h = child->getAccessibilityHandler(); h != nullptr && h->getRole() == juce::AccessibilityRole::menuItem)
+                    out.add (h->getTitle());
+                entriesOf (*child, out);
+            }
+        }
+        static juce::String rightMenu (juce::Component& page, juce::Point<int> at)
+        {
+            juce::Point<int> local;
+            auto* c = under (page, at, local);
+            if (c == nullptr)
+                return {};
+            const juce::Component::SafePointer<juce::Component> safe (c);
+            const auto e = Xm190Kit::event (*c, local, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+            c->mouseDown (e);
+            juce::StringArray entries;
+            const auto read = [&entries] {
+                if (auto* menu = juce::Component::getCurrentlyModalComponent())
+                    entriesOf (*menu, entries);
+            };
+            read(); // (at once: one in some 500 was gone again after the wait)
+            if (safe != nullptr)
+                c->mouseUp (e);
+            if (entries.isEmpty())
+                read();
+            Xm190Kit::settle (2);
+            if (entries.isEmpty())
+                read(); // (one that opens a moment later)
+            leaveNothing();
+            return entries.joinIntoString (" | ").replaceCharacters ("\t\n\r", "   ");
+        }
+
         // one plugin: `make` gives a new one each time (a page is reached by its clicks from the start)
-        static void sweep (const juce::String& what, const std::function<Made()>& make, juce::String& rows, juce::String& silent)
+        static void sweep (const juce::String& what, const std::function<Made()>& make, juce::String& rows, juce::String& silent, juce::String* menus = nullptr)
         {
             using namespace lynx;
             struct Page
@@ -227,6 +264,8 @@
                         else
                             ++times;
                         ++spots;
+                        if (menus != nullptr)
+                            *menus << what << "\t" << where << "\t" << x << "," << y << "\t" << name << "\t" << rightMenu (*made.page, { x, y }) << "\n";
                         const auto result = move ({ x, y }, isSwitch);
                         leaveNothing();
                         if (result != 0)
@@ -292,8 +331,12 @@
         ui::installSliderContract();
         const auto tweakWas = ui::onTweak;
         const auto wanted = [&only, listOnly] (const juce::String& name) { return listOnly || only.isEmpty() || only.contains (name, true); };
+        const auto withMenus = juce::SystemStats::getEnvironmentVariable ("LYNX_SWEEP_MENUS", {}) == "1";
+        juce::String menus;
         juce::String rows = "plugin\tpages\tplaces moved\tknobs reported\tknobs silent\tswitches reported\tswitches silent\n", silent;
-        const auto write = [&] { report.replaceWithText (rows + "\nplugin\tpage\tkind\tat\tname\twhat it changed\n" + silent); }; // (after each: a crash keeps the rest)
+        const auto write = [&] { report.replaceWithText (rows + "\nplugin\tpage\tkind\tat\tname\twhat it changed\n" + silent);
+            if (withMenus)
+                juce::File (report.getFullPathName() + ".menus.tsv").replaceWithText (menus, false, false, "\n"); }; // (after each: a crash keeps the rest)
         const auto run = [&] (const juce::String& what, const std::function<Sweep193d::Made()>& make) {
             if (listOnly)
             {
@@ -302,7 +345,7 @@
             }
             const auto since = juce::Time::getMillisecondCounter();
             report.getSiblingFile (report.getFileNameWithoutExtension() + "-now.txt").replaceWithText (what);
-            Sweep193d::sweep (what, make, rows, silent);
+            Sweep193d::sweep (what, make, rows, silent, withMenus ? &menus : nullptr);
             ui::onTweak = nullptr;
             rows = rows.trimEnd() + "\t" + juce::String ((juce::Time::getMillisecondCounter() - since) / 1000) + " s\n";
             write();
@@ -339,10 +382,20 @@
             const auto name = juce::String::fromUTF8 (effectInfo (kind).name != nullptr ? effectInfo (kind).name : "?");
             if (skipped.count (kind) != 0 || ! wanted (name))
                 continue;
-            const auto slot = natives::newEffect (kind, flStudioAccess());
+            auto slot = natives::newEffect (kind, flStudioAccess());
             if (! slot)
                 continue;
             ++seen;
+            if (withMenus && kind == EffectKind::facetEq) // (its window opens with a dynamic band's own panel, side chain set to Free)
+            {
+                auto& p = slot->params;
+                p[(std::size_t) facet::param (0, 0)] = facet::shapeValue (facet::Shape::bell);
+                p[(std::size_t) facet::param (0, 1)] = facet::hzValue (1000.0);
+                p[(std::size_t) facet::param (0, 2)] = facet::gainValue (6.0);
+                p[(std::size_t) facet::rangeParam0] = facet::rangeValue (-15.0);
+                p[(std::size_t) facet::thresholdParam0] = facet::thresholdValue (-40.0);
+                p[(std::size_t) facet::sideChainParam0] = facet::sideChainValue (false, true);
+            }
             run ("effect " + name, [&slot, kind] {
                 Sweep193d::Made m;
                 ChannelDef synth;
