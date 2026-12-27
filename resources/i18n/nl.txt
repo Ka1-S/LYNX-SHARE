@@ -4792,6 +4792,7 @@ countries: nl be
 "Keep the files only" = "Alleen de bestanden bewaren"
 "{0} recovered take(s) placed on the Playlist" = "{0} herstelde take(s) in de Playlist gezet"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "De schijf voor opnames is bijna vol: nog ongeveer {0} minuut/minuten opnametijd. Maak ruimte vrij of kies een andere projectmap."
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "De schijf voor opnames is vol: er wordt geen audio opgenomen. Maak ruimte vrij of kies een andere projectmap."
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "Insert {0} is record safe en kan dus niet worden gearmd. Klik op het ingangsvak en zet eerst \"Record safe\" uit."
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "De schijf kon het opnemen niet bijhouden: {0} sample(s) werden stilte (de timing van de take is behouden). Neem op naar een snellere schijf of sluit andere programma's die de schijf gebruiken."
 "Record safe (arming locked)" = "Record safe (armen vergrendeld)"

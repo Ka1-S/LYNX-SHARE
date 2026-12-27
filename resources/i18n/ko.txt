@@ -4794,6 +4794,7 @@ countries: kr
 "Keep the files only" = "파일만 유지"
 "{0} recovered take(s) placed on the Playlist" = "복구한 테이크 {0}개를 플레이리스트에 배치했습니다"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "녹음 드라이브가 거의 찼습니다: 약 {0}분 녹음 가능. 공간을 확보하거나 다른 프로젝트 폴더를 선택하세요."
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "녹음 드라이브가 가득 찼습니다: 오디오가 녹음되지 않습니다. 공간을 확보하거나 다른 프로젝트 폴더를 선택하세요."
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "인서트 {0}: 녹음 보호 상태라 녹음 대기할 수 없습니다. 먼저 입력 상자를 클릭하여 ‘녹음 보호’를 끄세요."
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "녹음 중 디스크 속도가 따라가지 못했습니다: 샘플 {0}개가 무음이 되었습니다(테이크의 타이밍은 유지). 더 빠른 드라이브에 녹음하거나 디스크를 사용하는 다른 프로그램을 닫으세요."
 "Record safe (arming locked)" = "녹음 보호(녹음 대기 잠금)"

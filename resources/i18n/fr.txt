@@ -4793,6 +4793,7 @@ countries: fr be ch ca lu
 "Keep the files only" = "Garder uniquement les fichiers"
 "{0} recovered take(s) placed on the Playlist" = "{0} prise(s) récupérée(s) placée(s) dans la Playlist"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "Le disque des enregistrements est presque plein : il reste environ {0} minute(s) d'enregistrement. Libérez de l'espace ou choisissez un autre dossier de projet."
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "Le disque des enregistrements est plein : aucun audio n'est enregistré. Libérez de l'espace ou choisissez un autre dossier de projet."
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "L'insert {0} est protégé contre l'enregistrement, il ne peut donc pas être armé. Cliquez sur sa case d'entrée et désactivez d'abord « Protection d'enregistrement »."
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "Le disque n'a pas suivi pendant l'enregistrement : {0} échantillon(s) sont devenus du silence (le timing de la prise a été conservé). Enregistrez sur un disque plus rapide ou fermez les autres programmes qui utilisent le disque."
 "Record safe (arming locked)" = "Protection d'enregistrement (armement verrouillé)"

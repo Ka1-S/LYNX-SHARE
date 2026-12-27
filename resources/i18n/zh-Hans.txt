@@ -4793,6 +4793,7 @@ countries: cn sg
 "Keep the files only" = "只保留文件"
 "{0} recovered take(s) placed on the Playlist" = "已将{0}段恢复的录音放到播放列表中"
 "The recordings drive is almost full: about {0} minute(s) of recording left. Free some space or choose another project folder." = "录音所在磁盘几乎已满：大约还能录制{0}分钟。请释放空间或选择其他工程文件夹。"
+"The recordings drive is full: no audio is being recorded. Free some space or choose another project folder." = "录音所在磁盘已满：未录制任何音频。请释放空间或选择其他工程文件夹。"
 "Insert {0} is record safe, so it can't be armed. Click its input box and turn \"Record safe\" off first." = "插入轨{0}处于录音保护状态，因此无法预备。请先单击其输入框并关闭“录音保护”。"
 "The disk could not keep up while recording: {0} sample(s) became silence (the timing of the take was kept). Record to a faster drive or close other programs that use the disk." = "录制时磁盘跟不上：{0}个采样变为静音（录音的时间位置保持不变）。请录制到更快的磁盘，或关闭其他占用磁盘的程序。"
 "Record safe (arming locked)" = "录音保护（预备已锁定）"

@@ -2167,7 +2167,7 @@ void MainComponent::paint (juce::Graphics& g)
         g.setFont (font (type::small, true));
         g.setColour (colour::textSecondary);
         if (const auto rest = titleArea.withTrimmedLeft (people > 0 ? people + 10 : 0); rest.getWidth() >= 50)
-            g.drawFittedText ((engine.isModified() ? juce::String ("* ") : juce::String()) + name
+            g.drawFittedText ((showsUnsaved() ? juce::String ("* ") : juce::String()) + name
                                   + (engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String()), // round 190ap
                               rest, juce::Justification::centredRight, 1, 1.0f);
     }
@@ -11425,10 +11425,11 @@ void MainComponent::timerCallback()
         metronomeButton.setToggleState (engine.getTransport().metronome.load(), juce::dontSendNotification);
     }
 
-    if (engine.isModified() != lastModified)
+    if (engine.isModified() != lastModified || showsUnsaved() != lastUnsaved)
     {
         const uitrace::Scope part ("timer: title", false);
         lastModified = engine.isModified();
+        lastUnsaved = showsUnsaved();
         updateTitle();
     }
 
@@ -11442,7 +11443,8 @@ void MainComponent::timerCallback()
     // a backup copy every few minutes (Settings › General) when there are changes
     // (not in the middle of a recording: FL also postpones the timed backup until the transport is free; round 177d:
     // with "Wait with backups..." on, also while playing and for a few seconds after MIDI input, so writing the plugin
-    // states never stutters the sound, up to the longest wait set there)
+    // states never stutters the sound, up to the longest wait set there; round 192e: Record lit and nothing playing is no
+    // recording: many leave it on for hours, and no backup was made)
     if (const auto midi = engine.getMidiPlayed(); midi != backupMidiSeen)
     {
         backupMidiSeen = midi;
@@ -11452,7 +11454,7 @@ void MainComponent::timerCallback()
     if (! engine.heldForExport() && takeBackupAfterSetUp()) // (round 192a: the last one has a plugin's settings from before)
         autosaveTicks = juce::jmax (autosaveTicks, backupDueTicks);
     if (autosaveMinutes > 0 && ++autosaveTicks >= backupDueTicks
-        && prefs::backupMayRun (engine.isRecording(), engine.getTransport().playing.load(),
+        && prefs::backupMayRun (engine.isTakeRunning(), engine.getTransport().playing.load(),
                                 juce::Time::getMillisecondCounterHiRes() - backupMidiMs, backupWaitsForQuiet,
                                 autosaveTicks * 1000.0 / 30.0, backupLongestWaitMinutes * 60000.0))
     {
@@ -11898,7 +11900,7 @@ void MainComponent::updateTitle()
         const auto pluginsOff = engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String();
         // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
         const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
-        window->setName ((engine.isModified() ? "* " : "")
+        window->setName ((showsUnsaved() ? "* " : "")
                          + lynx::utf8text::toJuce (windowtitle::compose (projectName.toStdString(), // (issue #566: the version, a LYNX extra)
                                                                          juce::JUCEApplicationBase::getInstance() != nullptr
                                                                              ? juce::JUCEApplicationBase::getInstance()->getApplicationVersion().toStdString()
@@ -12326,7 +12328,7 @@ void MainComponent::autosave()
 // thread, so it reaches the disk even if the export never comes back. A LYNX extra: FL only backs up on its timer.
 void MainComponent::backupBeforeExport()
 {
-    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isRecording())
+    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isTakeRunning()) // (round 192e: Record lit alone is no recording)
         return;
     autosaveTicks = 0;
     autosave();
@@ -12355,7 +12357,7 @@ void MainComponent::backupBeforeEdit (bool riskyEdit)
 // backs it up by itself. Empty when there is nothing to say (a new project with nothing in it yet).
 juce::String MainComponent::simpleSaveStatus() const
 {
-    return simpleSaveStatusText (engine.isModified(), currentFile.existsAsFile(),
+    return simpleSaveStatusText (showsUnsaved(), currentFile.existsAsFile(),
                                  lastBackupProject == engine.getSong().projectId ? lastBackupMs : 0, juce::Time::currentTimeMillis(), importedFileName);
 }
 
@@ -15089,6 +15091,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
         job->stem = projectStem (file.getFileNameWithoutExtension());
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
+    job->hadChanges = engine.isModified();
     engine.markSaved();
     pendingSave = job;
     juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
