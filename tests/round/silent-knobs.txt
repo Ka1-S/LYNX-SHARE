@@ -1,42 +1,7 @@
 # LYNX's own plugins: the controls that change something and don't report it as the last tweaked parameter (round 193d).
 # Measured WITHOUT menus: the sweep closes every popup menu, so a choice that can only be made in one is not in here, neither as
 # silent nor as good. --tweaksrecord193d picks entries in a few menus of several kinds. Pages shown with FL installed: not measured.
-effect Aether	parameter	Insert 1 - Aether - Enabled
-effect Anvil Bus	parameter	Insert 1 - Anvil Bus - Enabled
-effect Anvil Bus	parameter	Insert 1 - Comp
-effect Apex Limiter	parameter	Insert 1 - Apex Limiter - Enabled
-effect Apex Limiter	parameter	Insert 1 - Ceiling
-effect Apex Limiter	parameter	Insert 1 - Gain
-effect Apex Limiter	parameter	Insert 1 - Loudness meter
 effect Apex Limiter	parameter	Insert 1 - Loudness reset
-effect Apex Limiter	parameter	Insert 1 - True Peak
-effect Atrium	parameter	Insert 1 - Atrium - Enabled
-effect Atrium	parameter	Insert 1 - Law
-effect Atrium	parameter	Insert 1 - Type
-effect Auto-pan	parameter	Insert 1 - Auto-pan - Enabled
-effect Auto-pan	parameter	Insert 1 - Control only
-effect Auto-pan	parameter	Insert 1 - FL pan law
-effect Auto-pan	parameter	Insert 1 - Voicing
-effect Chain mixer	parameter	Insert 1 - Chain mixer - Enabled
-effect Chorus	parameter	Insert 1 - Chorus - Enabled
-effect Compressor	parameter	Insert 1 - Auto gain
-effect Compressor	parameter	Insert 1 - Compressor - Enabled
-effect Compressor	parameter	Insert 1 - Limiter
-effect Control Surface	parameter	Insert 1 - Control Surface - Enabled
-effect Corrode	parameter	Insert 1 - Corrode - Enabled
-effect Crest Compressor	parameter	Insert 1 - Crest Compressor - Enabled
-effect Crest Compressor	parameter	Insert 1 - Input meter
-effect Crest Compressor	parameter	Insert 1 - Threshold
-effect Crossover	parameter	Insert 1 - Crossover - Enabled
-effect Crossover	parameter	Insert 1 - High-pass
-effect Crossover	parameter	Insert 1 - Low-pass
-effect Delay	parameter	Insert 1 - Delay - Enabled
-effect Delay	parameter	Insert 1 - Ping-pong
-effect Diptych	parameter	Insert 1 - Diptych - Enabled
-effect Diptych	parameter	Insert 1 - Mode
-effect Distortion	parameter	Insert 1 - Distortion - Enabled
-effect Distructor	parameter	Insert 1 - Clipper
-effect Distructor	parameter	Insert 1 - Distructor - Enabled
 effect Distructor	value	Insert # - Distructor - M# Center
 effect Distructor	value	Insert # - Distructor - M# Fast dist mix
 effect Distructor	value	Insert # - Distructor - M# Fast dist post gain
@@ -47,112 +12,14 @@ effect Distructor	value	Insert # - Distructor - M# On
 effect Distructor	value	Insert # - Distructor - M# Oversampling: arrows step, click for the list, drag or mouse wh
 effect Distructor	value	Insert # - Distructor - M# Stereo separation in
 effect Distructor	value	Insert # - Distructor - M# Stereo separation out
-effect EQ	parameter	Insert 1 - EQ - Enabled
-effect EQUO	parameter	Insert 1 - Add mode
-effect EQUO	parameter	Insert 1 - EQUO - Enabled
-effect EQUO	parameter	Insert 1 - Oversample
-effect EQUO	parameter	Insert 1 - Send only
 effect EQUO	value	Drag a handle (frequency and gain); mouse wheel = Q; right-click = type and key; double-cl
-effect Echoform	parameter	Insert 1 - Echoform - Enabled
-effect Echoform	parameter	Insert 1 - Mode
-effect Echoform	parameter	Insert 1 - Prime numbers
-effect Echoform	parameter	Insert 1 - Tape voicing
-effect Edison	parameter	Insert 1 - Edison - Enabled
-effect Effector	parameter	Insert 1 - Bypass
-effect Effector	parameter	Insert 1 - Effector - Enabled
-effect Effector	parameter	Insert 1 - Mod rate
 effect Effector	parameter	Insert 1 - X
-effect Ember Saturator	parameter	Insert 1 - Classic auto
-effect Ember Saturator	parameter	Insert 1 - Classic punish
-effect Ember Saturator	parameter	Insert 1 - Classic steep
-effect Ember Saturator	parameter	Insert 1 - Classic thump
-effect Ember Saturator	parameter	Insert 1 - Crossover slope
-effect Ember Saturator	parameter	Insert 1 - Ember Saturator - Enabled
-effect Ember Saturator	parameter	Insert 1 - Voicing
-effect Emphasis	parameter	Insert 1 - Bypass
-effect Emphasis	parameter	Insert 1 - DC block
-effect Emphasis	parameter	Insert 1 - Delta
-effect Emphasis	parameter	Insert 1 - Emphasis - Enabled
-effect Emphasis	parameter	Insert 1 - Envelope order
-effect Emphasis	parameter	Insert 1 - Hardness
-effect Emphasis	parameter	Insert 1 - Instant recovery
-effect Emphasis	parameter	Insert 1 - Level matching
-effect Emphasis	parameter	Insert 1 - Loudness compensation
-effect Emphasis	parameter	Insert 1 - True peak
-effect Emphasizer	parameter	Insert 1 - Bypass
-effect Emphasizer	parameter	Insert 1 - Emphasizer - Enabled
-effect Emphasizer	parameter	Insert 1 - Level matching
-effect Epoch Verb	parameter	Insert 1 - Color
-effect Epoch Verb	parameter	Insert 1 - Epoch Verb - Enabled
-effect Epoch Verb	parameter	Insert 1 - Law
-effect Epoch Verb	parameter	Insert 1 - Mode
-effect Facet EQ	parameter	Insert 1 - Auto Gain
 effect Facet EQ	parameter	Insert 1 - Display Range
-effect Facet EQ	parameter	Insert 1 - Facet EQ - Enabled
-effect Filter	parameter	Insert 1 - Filter - Enabled
-effect Foil Plate	parameter	Insert 1 - Foil Plate - Enabled
-effect Foil Plate	parameter	Insert 1 - Infinite
-effect Foil Plate	parameter	Insert 1 - Law
-effect Foil Plate	parameter	Insert 1 - Type
-effect Foil Plate	parameter	Insert 1 - Voicing
-effect Formula Controller	parameter	Insert 1 - Formula Controller - Enabled
-effect Frequency Shifter	parameter	Insert 1 - Frequency Shifter - Enabled
-effect Frequency Shifter	parameter	Insert 1 - Range
-effect Frequency Shifter	parameter	Insert 1 - Type
-effect Frequency Splitter	parameter	Insert 1 - 3 bands
-effect Frequency Splitter	parameter	Insert 1 - FFT mode
-effect Frequency Splitter	parameter	Insert 1 - Frequency Splitter - Enabled
-effect Frequency Splitter	parameter	Insert 1 - High mute
-effect Frequency Splitter	parameter	Insert 1 - High send mute
-effect Frequency Splitter	parameter	Insert 1 - Low mute
-effect Frequency Splitter	parameter	Insert 1 - Low send mute
-effect Frequency Splitter	parameter	Insert 1 - Low/mid slope
-effect Frequency Splitter	parameter	Insert 1 - Mid mute
-effect Frequency Splitter	parameter	Insert 1 - Mid send mute
-effect Frequency Splitter	parameter	Insert 1 - Mid/high slope
-effect Frequency Splitter	parameter	Insert 1 - Out: high
-effect Frequency Splitter	parameter	Insert 1 - Out: low
-effect Frequency Splitter	parameter	Insert 1 - Out: mid
-effect Frequency shifter	parameter	Insert 1 - Frequency shifter - Enabled
-effect Fret Channel	parameter	Insert 1 - All-pass in
-effect Fret Channel	parameter	Insert 1 - All-pass order
-effect Fret Channel	parameter	Insert 1 - Auto gain
-effect Fret Channel	parameter	Insert 1 - Compressor
-effect Fret Channel	parameter	Insert 1 - Delay
-effect Fret Channel	parameter	Insert 1 - Delay in
-effect Fret Channel	parameter	Insert 1 - Drive in
-effect Fret Channel	parameter	Insert 1 - EQ auto listen
-effect Fret Channel	parameter	Insert 1 - EQ in
-effect Fret Channel	parameter	Insert 1 - EQ post
-effect Fret Channel	parameter	Insert 1 - Fret Channel - Enabled
-effect Fret Channel	parameter	Insert 1 - Mono listen
-effect Fret Channel	parameter	Insert 1 - Phase correction
-effect Fret Channel	parameter	Insert 1 - Phase invert
-effect Fret Channel	parameter	Insert 1 - Side-chain listen
-effect Fruity 7 Band EQ	parameter	Insert 1 - Fruity 7 Band EQ - Enabled
-effect Fruity Balance	parameter	Insert 1 - Fruity Balance - Enabled
-effect Fruity Bass Boost	parameter	Insert 1 - Fruity Bass Boost - Enabled
-effect Fruity Big Clock	parameter	Insert 1 - Fruity Big Clock - Enabled
-effect Fruity Blood Overdrive	parameter	Insert 1 - Fruity Blood Overdrive - Enabled
-effect Fruity Blood Overdrive	parameter	Insert 1 - x100
-effect Fruity Center	parameter	Insert 1 - Fruity Center - Enabled
-effect Fruity Center	parameter	Insert 1 - On
-effect Fruity Chorus	parameter	Insert 1 - Fruity Chorus - Enabled
-effect Fruity Compressor	parameter	Insert 1 - Fruity Compressor - Enabled
-effect Fruity Convolver	parameter	Insert 1 - Fruity Convolver - Enabled
 effect Fruity Convolver	value	Insert # - Fruity Convolver - EQ
 effect Fruity Convolver	value	Insert # - Fruity Convolver - Normalize
 effect Fruity Convolver	value	Insert # - Fruity Convolver - Predelay
 effect Fruity Convolver	value	Insert # - Fruity Convolver - Self-conv
 effect Fruity Convolver	value	Insert # - Fruity Convolver - Stretch
-effect Fruity Delay	parameter	Insert 1 - Fruity Delay - Enabled
-effect Fruity Delay 2	parameter	Insert 1 - Fruity Delay 2 - Enabled
-effect Fruity Delay 3	parameter	Insert 1 - Delay type
-effect Fruity Delay 3	parameter	Insert 1 - Fruity Delay 3 - Enabled
-effect Fruity Delay 3	parameter	Insert 1 - Keep pitch
-effect Fruity Delay 3	parameter	Insert 1 - Saturation type
-effect Fruity Delay 3	parameter	Insert 1 - Tempo sync
-effect Fruity Delay Bank	parameter	Insert 1 - Fruity Delay Bank - Enabled
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Feedback cross
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Feedback level
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Feedback pan
@@ -174,19 +41,7 @@ effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Stereo offset
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Sync
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Tap
 effect Fruity Delay Bank	value	Insert # - Fruity Delay Bank - B# Time
-effect Fruity Fast Dist	parameter	Insert 1 - Fruity Fast Dist - Enabled
-effect Fruity Fast LP	parameter	Insert 1 - Fruity Fast LP - Enabled
-effect Fruity Filter	parameter	Insert 1 - Fruity Filter - Enabled
-effect Fruity Flanger	parameter	Insert 1 - Fruity Flanger - Enabled
-effect Fruity Flangus	parameter	Insert 1 - Fruity Flangus - Enabled
-effect Fruity Free Filter	parameter	Insert 1 - Fruity Free Filter - Enabled
-effect Fruity HTML NoteBook	parameter	Insert 1 - Fruity HTML NoteBook - Enabled
-effect Fruity Limiter	parameter	Insert 1 - Attack curve
-effect Fruity Limiter	parameter	Insert 1 - Fruity Limiter - Enabled
-effect Fruity Limiter	parameter	Insert 1 - Release curve
-effect Fruity Love Philter	parameter	Insert 1 - Fruity Love Philter - Enabled
 effect Fruity Love Philter	parameter	Insert 1 - Mod X
-effect Fruity Love Philter	parameter	Insert 1 - Pattern
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Center
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - HQ envelopes
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Oversampling: arrows step, click for the list, drag or mo
@@ -200,115 +55,19 @@ effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # shaper 
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # shaper unipolar
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Unit # type: arrows step, click for the list, drag or mou
 effect Fruity Love Philter	value	Insert # - Fruity Love Philter - Use unit #
-effect Fruity Multiband Compressor	parameter	Insert 1 - Fruity Multiband Compressor - Enabled
-effect Fruity Multiband Compressor	parameter	Insert 1 - High mode
-effect Fruity Multiband Compressor	parameter	Insert 1 - Limiter
-effect Fruity Multiband Compressor	parameter	Insert 1 - Low mode
-effect Fruity Multiband Compressor	parameter	Insert 1 - Mid mode
-effect Fruity Mute 2	parameter	Insert 1 - Fruity Mute 2 - Enabled
-effect Fruity PanOMatic	parameter	Insert 1 - Fruity PanOMatic - Enabled
-effect Fruity PanOMatic	parameter	Insert 1 - LFO shape
-effect Fruity Phase Inverter	parameter	Insert 1 - Fruity Phase Inverter - Enabled
-effect Fruity Phase Inverter	parameter	Insert 1 - Invert
-effect Fruity Phaser	parameter	Insert 1 - Fruity Phaser - Enabled
-effect Fruity Scratcher	parameter	Insert 1 - Fruity Scratcher - Enabled
-effect Fruity Send	parameter	Insert 1 - Fruity Send - Enabled
-effect Fruity Soft Clipper	parameter	Insert 1 - Fruity Soft Clipper - Enabled
-effect Fruity WaveShaper	parameter	Insert 1 - Center
-effect Fruity WaveShaper	parameter	Insert 1 - Fruity WaveShaper - Enabled
-effect Fruity WaveShaper	parameter	Insert 1 - HQ
-effect Fruity WaveShaper	parameter	Insert 1 - Oversampling
-effect Fruity WaveShaper	parameter	Insert 1 - Smooth
 effect Fruity WaveShaper	value	Point: [LMB] drag moves ([Shift] keeps the level, [Ctrl] the position)  [Alt][LMB] delete
 effect Fruity WaveShaper	value	Tension: [LMB] drag up / down bends the segment ([Ctrl] fine)  [RMB] straight
-effect Gemini Doubler	parameter	Insert 1 - Align
-effect Gemini Doubler	parameter	Insert 1 - Direct
-effect Gemini Doubler	parameter	Insert 1 - EQ law
-effect Gemini Doubler	parameter	Insert 1 - Gemini Doubler - Enabled
-effect Gemini Doubler	parameter	Insert 1 - Head law
-effect Gemini Doubler	parameter	Insert 1 - High shelf
-effect Gemini Doubler	parameter	Insert 1 - Low shelf
-effect Gemini Doubler	parameter	Insert 1 - Mod reset
-effect Gemini Doubler	parameter	Insert 1 - V1 octave
-effect Gemini Doubler	parameter	Insert 1 - V1 on
-effect Gemini Doubler	parameter	Insert 1 - V1 source
-effect Gemini Doubler	parameter	Insert 1 - V2 octave
-effect Gemini Doubler	parameter	Insert 1 - V2 on
-effect Gemini Doubler	parameter	Insert 1 - V2 source
-effect Glow Leveler	parameter	Insert 1 - Analog
-effect Glow Leveler	parameter	Insert 1 - Auto makeup
-effect Glow Leveler	parameter	Insert 1 - Glow Leveler - Enabled
-effect Glow Leveler	parameter	Insert 1 - Limit
-effect Glow Leveler	parameter	Insert 1 - VU display
-effect Glow Leveler	parameter	Insert 1 - Voicing
-effect Gross Beat	parameter	Insert 1 - Gross Beat - Enabled
-effect Gross Beat	parameter	Insert 1 - Hold
-effect Gross Beat	parameter	Insert 1 - Time slot
-effect Gross Beat	parameter	Insert 1 - Volume slot
 effect Gross Beat	value	Key-held (back to previous slot on key release)
 effect Gross Beat	value	Link volume slot
 effect Gross Beat	value	One-shot (back to first slot once done)
 effect Gross Beat	value	Point: [LMB] drag moves it ([Alt] no snap)  [RMB] shape, value, delete  [Alt][RMB] delete
-effect Halo	parameter	Insert 1 - Halo - Enabled
-effect Halo	parameter	Insert 1 - Law
-effect Hardcore	parameter	Insert 1 - Box 1 on
-effect Hardcore	parameter	Insert 1 - Box 2 on
-effect Hardcore	parameter	Insert 1 - Box 3 on
-effect Hardcore	parameter	Insert 1 - Box 4 on
-effect Hardcore	parameter	Insert 1 - Box 5 on
-effect Hardcore	parameter	Insert 1 - EQ on
-effect Hardcore	parameter	Insert 1 - Hardcore - Enabled
-effect Harmonia	parameter	Insert 1 - Harmonia - Enabled
-effect Horizon	parameter	Insert 1 - Color
-effect Horizon	parameter	Insert 1 - Echo mode
-effect Horizon	parameter	Insert 1 - Echo note
-effect Horizon	parameter	Insert 1 - Horizon - Enabled
-effect Horizon	parameter	Insert 1 - Law
-effect Horizon	parameter	Insert 1 - Reverb mode
 effect Hush De-esser	parameter	Insert 1 - Display
-effect Hush De-esser	parameter	Insert 1 - Hush De-esser - Enabled
-effect Hush De-esser	parameter	Insert 1 - Listen
-effect Hush De-esser	parameter	Insert 1 - Lookahead
-effect Hush De-esser	parameter	Insert 1 - Threshold
-effect Hyper Chorus	parameter	Insert 1 - ArachnaChor mode
 effect Hyper Chorus	parameter	Insert 1 - Delay
-effect Hyper Chorus	parameter	Insert 1 - Hyper Chorus - Enabled
 effect Kiln Channel	parameter	Insert 1 - Console
 effect Kiln Channel	parameter	Insert 1 - Group I/O
 effect Kiln Channel	parameter	Insert 1 - Group bypass
-effect Kiln Channel	parameter	Insert 1 - Kiln Channel - Enabled
 effect Kiln Channel	parameter	Insert 1 - Link I/O
 effect Kiln Channel	parameter	Insert 1 - Noise reduction
-effect LYNX Tune	parameter	Insert 1 - Classic
-effect LYNX Tune	parameter	Insert 1 - Formant preserve
-effect LYNX Tune	parameter	Insert 1 - Group octaves
-effect LYNX Tune	parameter	Insert 1 - LYNX Tune - Enabled
-effect LYNX Tune	parameter	Insert 1 - Learn MIDI
-effect LYNX Tune	parameter	Insert 1 - Low latency
-effect LYNX Tune	parameter	Insert 1 - Range low
-effect LYNX Tune	parameter	Insert 1 - Receive
-effect LYNX Tune	parameter	Insert 1 - Transpose
-effect LYNX Tune	parameter	Insert 1 - Transpose in scale
-effect Lattice Mod	parameter	Insert 1 - Lattice Mod - Enabled
-effect Lattice Mod	parameter	Insert 1 - Taps
-effect Limiter	parameter	Insert 1 - Limiter - Enabled
-effect Lo-fi	parameter	Insert 1 - Lo-fi - Enabled
-effect Low Lifter	parameter	Insert 1 - High band
-effect Low Lifter	parameter	Insert 1 - Invert polarity
-effect Low Lifter	parameter	Insert 1 - Look-ahead
-effect Low Lifter	parameter	Insert 1 - Low Lifter - Enabled
-effect Low Lifter	parameter	Insert 1 - Low band
-effect Low Lifter	parameter	Insert 1 - Multiband
-effect Low Lifter	parameter	Insert 1 - On
-effect LuxeVerb	parameter	Insert 1 - Envelope mode
-effect LuxeVerb	parameter	Insert 1 - Feedback
-effect LuxeVerb	parameter	Insert 1 - Feedback delay sync
-effect LuxeVerb	parameter	Insert 1 - High quality
-effect LuxeVerb	parameter	Insert 1 - Limiter
-effect LuxeVerb	parameter	Insert 1 - LuxeVerb - Enabled
-effect LuxeVerb	parameter	Insert 1 - Pre-delay sync
-effect LuxeVerb	parameter	Insert 1 - Reverb
-effect Maximus	parameter	Insert 1 - Maximus - Enabled
 effect Maximus	value	Insert # - Maximus - High band slope
 effect Maximus	value	Insert # - Maximus - LMH lookahead delay
 effect Maximus	value	Insert # - Maximus - LMH mix
@@ -326,256 +85,15 @@ effect Maximus	value	Insert # - Maximus - Low saturation threshold
 effect Maximus	value	Insert # - Maximus - Low stereo separation
 effect Maximus	value	Insert # - Maximus - Low sustain
 effect Maximus	value	Point: [LMB] drag moves  [RMB] shape, value, delete  [Alt][RMB] delete
-effect Multiband Delay	parameter	Insert 1 - Delay x0.1
-effect Multiband Delay	parameter	Insert 1 - Harmonic scale
-effect Multiband Delay	parameter	Insert 1 - Keep pitch
-effect Multiband Delay	parameter	Insert 1 - Multiband Delay - Enabled
-effect Multiband Delay	parameter	Insert 1 - Weighting
 effect Multiband Delay	value	Drag a handle (frequency and gain); mouse wheel = Q; right-click = type and key; double-cl
 effect Multiband Delay	value	Insert # - Multiband Delay - Bank
-effect Nebula	parameter	Insert 1 - Clear
-effect Nebula	parameter	Insert 1 - Law
-effect Nebula	parameter	Insert 1 - Mode
-effect Nebula	parameter	Insert 1 - Nebula - Enabled
-effect Newtime	parameter	Insert 1 - Newtime - Enabled
-effect Newtone	parameter	Insert 1 - Newtone - Enabled
-effect Orbit	parameter	Insert 1 - Law
-effect Orbit	parameter	Insert 1 - Mode
-effect Orbit	parameter	Insert 1 - Orbit - Enabled
-effect Parametric EQ	parameter	Insert 1 - Output
-effect Parametric EQ	parameter	Insert 1 - Parametric EQ - Enabled
-effect Peak Controller	parameter	Insert 1 - Mute
-effect Peak Controller	parameter	Insert 1 - Peak Controller - Enabled
-effect Peak Controller	parameter	Insert 1 - Ramp
 effect Pitch Shifter	parameter	Insert 1 - Pitch
-effect Pitch Shifter	parameter	Insert 1 - Pitch Shifter - Enabled
-effect Pitch Shifter	parameter	Insert 1 - Tempo sync
-effect Pitch correction	parameter	Insert 1 - A
-effect Pitch correction	parameter	Insert 1 - A off
-effect Pitch correction	parameter	Insert 1 - A#
-effect Pitch correction	parameter	Insert 1 - A# off
-effect Pitch correction	parameter	Insert 1 - B
-effect Pitch correction	parameter	Insert 1 - B off
-effect Pitch correction	parameter	Insert 1 - Bypass all
-effect Pitch correction	parameter	Insert 1 - C
-effect Pitch correction	parameter	Insert 1 - C off
-effect Pitch correction	parameter	Insert 1 - C#
-effect Pitch correction	parameter	Insert 1 - C# off
-effect Pitch correction	parameter	Insert 1 - D
-effect Pitch correction	parameter	Insert 1 - D off
-effect Pitch correction	parameter	Insert 1 - D#
-effect Pitch correction	parameter	Insert 1 - D# off
-effect Pitch correction	parameter	Insert 1 - E
-effect Pitch correction	parameter	Insert 1 - E off
-effect Pitch correction	parameter	Insert 1 - F
-effect Pitch correction	parameter	Insert 1 - F off
-effect Pitch correction	parameter	Insert 1 - F#
-effect Pitch correction	parameter	Insert 1 - F# off
-effect Pitch correction	parameter	Insert 1 - Formant
-effect Pitch correction	parameter	Insert 1 - G
-effect Pitch correction	parameter	Insert 1 - G off
-effect Pitch correction	parameter	Insert 1 - G#
-effect Pitch correction	parameter	Insert 1 - G# off
-effect Pitch correction	parameter	Insert 1 - Harmonize
-effect Pitch correction	parameter	Insert 1 - MIDI
 effect Pitch correction	parameter	Insert 1 - MIDI port
-effect Pitch correction	parameter	Insert 1 - Octaves
-effect Pitch correction	parameter	Insert 1 - Pitch correction - Enabled
-effect Pitch correction	parameter	Insert 1 - Vel
-effect Pitch shift	parameter	Insert 1 - Pitch shift - Enabled
-effect Platter	parameter	Insert 1 - Pinch
-effect Platter	parameter	Insert 1 - Platter - Enabled
-effect Platter	parameter	Insert 1 - Tracing
-effect Pocket Autoduck	parameter	Insert 1 - Pocket Autoduck - Enabled
-effect Pocket Autoduck	parameter	Insert 1 - Shape
-effect Pocket Autoduck	parameter	Insert 1 - Shift
-effect Pocket Chorus	parameter	Insert 1 - Pocket Chorus - Enabled
-effect Pocket Comb Filter	parameter	Insert 1 - Mode
-effect Pocket Comb Filter	parameter	Insert 1 - Pocket Comb Filter - Enabled
-effect Pocket Comb Filter	parameter	Insert 1 - Polarity
-effect Pocket Comb Filter	parameter	Insert 1 - Snap
-effect Pocket Compressor	parameter	Insert 1 - Auto gain
-effect Pocket Compressor	parameter	Insert 1 - Pocket Compressor - Enabled
-effect Pocket Distortion	parameter	Insert 1 - Pocket Distortion - Enabled
-effect Pocket EQ	parameter	Insert 1 - Channel 4
 effect Pocket EQ	parameter	Insert 1 - Gain 4
-effect Pocket EQ	parameter	Insert 1 - Kind 4
-effect Pocket EQ	parameter	Insert 1 - Pocket EQ - Enabled
-effect Pocket Filter	parameter	Insert 1 - Pocket Filter - Enabled
-effect Pocket Filter	parameter	Insert 1 - Slope
-effect Pocket Flanger	parameter	Insert 1 - Invert feedback
-effect Pocket Flanger	parameter	Insert 1 - Invert mix
-effect Pocket Flanger	parameter	Insert 1 - LFO shape
-effect Pocket Flanger	parameter	Insert 1 - Pocket Flanger - Enabled
-effect Pocket Flanger	parameter	Insert 1 - Sync
-effect Pocket Gate	parameter	Insert 1 - Pocket Gate - Enabled
-effect Pocket Graphic EQ	parameter	Insert 1 - Pocket Graphic EQ - Enabled
-effect Pocket Leveller	parameter	Insert 1 - Gain
-effect Pocket Leveller	parameter	Insert 1 - Pocket Leveller - Enabled
-effect Pocket Limiter	parameter	Insert 1 - Pocket Limiter - Enabled
-effect Pocket Limiter Classic	parameter	Insert 1 - Pocket Limiter Classic - Enabled
-effect Pocket MultiFX	parameter	Insert 1 - FX kind
-effect Pocket MultiFX	parameter	Insert 1 - LFO rate
-effect Pocket MultiFX	parameter	Insert 1 - LFO shape
-effect Pocket MultiFX	parameter	Insert 1 - Pocket MultiFX - Enabled
 effect Pocket MultiFX	parameter	Insert 1 - X
-effect Pocket Multiband Compressor	parameter	Insert 1 - Pocket Multiband Compressor - Enabled
-effect Pocket Multiband Compressor	parameter	Insert 1 - Solo
-effect Pocket Phaser	parameter	Insert 1 - LFO rate
-effect Pocket Phaser	parameter	Insert 1 - LFO shape
-effect Pocket Phaser	parameter	Insert 1 - Pocket Phaser - Enabled
-effect Pocket Phaser	parameter	Insert 1 - Sync
-effect Pocket Reverb	parameter	Insert 1 - Pocket Reverb - Enabled
-effect Pocket Reverb 2	parameter	Insert 1 - Pocket Reverb 2 - Enabled
-effect Pocket Reverb 2	parameter	Insert 1 - Side input
-effect Pocket Reverb 2	parameter	Insert 1 - Tempo
-effect Pocket Reverb Classic	parameter	Insert 1 - Pocket Reverb Classic - Enabled
-effect Pocket Spacer	parameter	Insert 1 - L/R inversion
-effect Pocket Spacer	parameter	Insert 1 - M/S inversion
-effect Pocket Spacer	parameter	Insert 1 - Pocket Spacer - Enabled
-effect Pocket Spacer	parameter	Insert 1 - Stereo mode
-effect Pocket Spreader	parameter	Insert 1 - Mono bass
-effect Pocket Spreader	parameter	Insert 1 - Pocket Spreader - Enabled
-effect Pocket Stereoizer	parameter	Insert 1 - Pocket Stereoizer - Enabled
-effect Pocket Tape Delay	parameter	Insert 1 - Pocket Tape Delay - Enabled
-effect Pocket Tape Stop	parameter	Insert 1 - Play
-effect Pocket Tape Stop	parameter	Insert 1 - Pocket Tape Stop - Enabled
-effect Pocket Tape Stop	parameter	Insert 1 - Sync
-effect Pocket Tape Stop	parameter	Insert 1 - Warp
-effect Pocket Trance Delay	parameter	Insert 1 - Pocket Trance Delay - Enabled
-effect Pocket Trance Delay	parameter	Insert 1 - Time
-effect Pocket Tremolo	parameter	Insert 1 - Amount max
-effect Pocket Tremolo	parameter	Insert 1 - Amount min
-effect Pocket Tremolo	parameter	Insert 1 - Pocket Tremolo - Enabled
-effect Pocket Tremolo	parameter	Insert 1 - Sync
-effect Pocket Waveshaper	parameter	Insert 1 - LFO shape
-effect Pocket Waveshaper	parameter	Insert 1 - LFO sync
-effect Pocket Waveshaper	parameter	Insert 1 - Pocket Waveshaper - Enabled
 effect Pocket Waveshaper	parameter	Insert 1 - X
-effect Pocket Wow & Flutter	parameter	Insert 1 - Pocket Wow & Flutter - Enabled
-effect Pocket Wow & Flutter	parameter	Insert 1 - Sync
-effect Prism Multiband	parameter	Insert 1 - Audition
-effect Prism Multiband	parameter	Insert 1 - B1 level
-effect Prism Multiband	parameter	Insert 1 - B1 on
-effect Prism Multiband	parameter	Insert 1 - B1 solo
-effect Prism Multiband	parameter	Insert 1 - B3 SC input
-effect Prism Multiband	parameter	Insert 1 - B3 expand
-effect Prism Multiband	parameter	Insert 1 - B3 link mode
-effect Prism Multiband	parameter	Insert 1 - Crossover 1
-effect Prism Multiband	parameter	Insert 1 - Prism Multiband - Enabled
-effect Quell Denoiser	parameter	Insert 1 - Listen
-effect Quell Denoiser	parameter	Insert 1 - Matched
-effect Quell Denoiser	parameter	Insert 1 - Quell Denoiser - Enabled
-effect Reeverb	parameter	Insert 1 - Reeverb - Enabled
-effect Reeverb 2	parameter	Insert 1 - Reeverb 2 - Enabled
-effect Reeverb 2	parameter	Insert 1 - Tempo predelay
-effect Reverb	parameter	Insert 1 - Reverb - Enabled
-effect Rhythmic envelope	parameter	Insert 1 - Control only
-effect Rhythmic envelope	parameter	Insert 1 - Points
-effect Rhythmic envelope	parameter	Insert 1 - Rhythmic envelope - Enabled
 effect Ridge Strip	parameter	Insert 1 - 4K voicing
-effect Ridge Strip	parameter	Insert 1 - Analog
-effect Ridge Strip	parameter	Insert 1 - Auto make-up
-effect Ridge Strip	parameter	Insert 1 - Drive in
-effect Ridge Strip	parameter	Insert 1 - Dynamics on
-effect Ridge Strip	parameter	Insert 1 - EQ on
-effect Ridge Strip	parameter	Insert 1 - EQ to SC
-effect Ridge Strip	parameter	Insert 1 - Fast attack
-effect Ridge Strip	parameter	Insert 1 - Gate fast
-effect Ridge Strip	parameter	Insert 1 - HF bell
-effect Ridge Strip	parameter	Insert 1 - LF bell
-effect Ridge Strip	parameter	Insert 1 - Modern voicing
-effect Ridge Strip	parameter	Insert 1 - Order
-effect Ridge Strip	parameter	Insert 1 - Param 93
-effect Ridge Strip	parameter	Insert 1 - Phase
-effect Ridge Strip	parameter	Insert 1 - Ridge Strip - Enabled
-effect Ridge Strip	parameter	Insert 1 - Vocal strip
-effect Sentry Gate	parameter	Insert 1 - Lookahead on
-effect Sentry Gate	parameter	Insert 1 - Sentry Gate - Enabled
-effect Sentry Gate	parameter	Insert 1 - Threshold
-effect Sentry Gate	parameter	Insert 1 - Trigger
-effect Shell Channel	parameter	Insert 1 - Gate
-effect Shell Channel	parameter	Insert 1 - High enhancer
-effect Shell Channel	parameter	Insert 1 - Listen mic
-effect Shell Channel	parameter	Insert 1 - Low enhancer
-effect Shell Channel	parameter	Insert 1 - Narrow band
-effect Shell Channel	parameter	Insert 1 - Shaper invert
-effect Shell Channel	parameter	Insert 1 - Shaper listen
-effect Shell Channel	parameter	Insert 1 - Shell Channel - Enabled
-effect Shell Channel	parameter	Insert 1 - Transient shaper
-effect Soundboard	parameter	Insert 1 - Filter
-effect Soundboard	parameter	Insert 1 - Soundboard - Enabled
-effect Soundboard	parameter	Insert 1 - Type
-effect Spiral Echo	parameter	Insert 1 - Law
-effect Spiral Echo	parameter	Insert 1 - Spiral Echo - Enabled
-effect Spreader	parameter	Insert 1 - Enable
-effect Spreader	parameter	Insert 1 - Mono bass
-effect Spreader	parameter	Insert 1 - Spreader - Enabled
-effect Squeeze	parameter	Insert 1 - Filter
-effect Squeeze	parameter	Insert 1 - Squeeze - Enabled
-effect Stereo Enhancer	parameter	Insert 1 - Effects post
-effect Stereo Enhancer	parameter	Insert 1 - Stereo Enhancer - Enabled
-effect Stereo Shaper	parameter	Insert 1 - Difference
-effect Stereo Shaper	parameter	Insert 1 - Stereo Shaper - Enabled
-effect Strike Shaper	parameter	Insert 1 - Guard
-effect Strike Shaper	parameter	Insert 1 - Link
-effect Strike Shaper	parameter	Insert 1 - Strike Shaper - Enabled
-effect Surround Panner	parameter	Insert 1 - Surround Panner - Enabled
-effect Timeprism	parameter	Insert 1 - Delay
-effect Timeprism	parameter	Insert 1 - Freeze
-effect Timeprism	parameter	Insert 1 - Freezer
-effect Timeprism	parameter	Insert 1 - Resolution
-effect Timeprism	parameter	Insert 1 - Retrigger
-effect Timeprism	parameter	Insert 1 - Sync units
-effect Timeprism	parameter	Insert 1 - Time mode
-effect Timeprism	parameter	Insert 1 - Timeprism - Enabled
-effect Transient Processor	parameter	Insert 1 - On
-effect Transient Processor	parameter	Insert 1 - Transient Processor - Enabled
-effect Transmitter	parameter	Insert 1 - Lookahead
-effect Transmitter	parameter	Insert 1 - Mode
-effect Transmitter	parameter	Insert 1 - Stereo link
-effect Transmitter	parameter	Insert 1 - Sustain on
-effect Transmitter	parameter	Insert 1 - Transient on
-effect Transmitter	parameter	Insert 1 - Transmitter - Enabled
-effect Transporter	parameter	Insert 1 - Bypass
-effect Transporter	parameter	Insert 1 - Flush
-effect Transporter	parameter	Insert 1 - Freeze
-effect Transporter	parameter	Insert 1 - Stereo
-effect Transporter	parameter	Insert 1 - Transporter - Enabled
-effect Transporter	parameter	Insert 1 - Update loop A
-effect Transporter	parameter	Insert 1 - Update loop B
-effect Transporter	parameter	Insert 1 - Update loops A/B
-effect Tuner	parameter	Insert 1 - Tuner - Enabled
-effect Utility	parameter	Insert 1 - Param 10
-effect Utility	parameter	Insert 1 - Param 11
-effect Utility	parameter	Insert 1 - Param 12
-effect Utility	parameter	Insert 1 - Param 13
-effect Utility	parameter	Insert 1 - Param 8
-effect Utility	parameter	Insert 1 - Param 9
-effect Utility	parameter	Insert 1 - Utility - Enabled
-effect Vintage Chorus	parameter	Insert 1 - LFO sync
-effect Vintage Chorus	parameter	Insert 1 - Mono input
-effect Vintage Chorus	parameter	Insert 1 - Noise gate
-effect Vintage Chorus	parameter	Insert 1 - Vintage Chorus - Enabled
-effect Vintage Chorus	parameter	Insert 1 - Wet polarity
-effect Vintage Phaser	parameter	Insert 1 - Delay
-effect Vintage Phaser	parameter	Insert 1 - Delay sync
-effect Vintage Phaser	parameter	Insert 1 - Gate
-effect Vintage Phaser	parameter	Insert 1 - HQ
-effect Vintage Phaser	parameter	Insert 1 - Keep pitch
-effect Vintage Phaser	parameter	Insert 1 - Manual
-effect Vintage Phaser	parameter	Insert 1 - Mono input
-effect Vintage Phaser	parameter	Insert 1 - Tempo sync
-effect Vintage Phaser	parameter	Insert 1 - Vintage Phaser - Enabled
-effect Visualizer	parameter	Insert 1 - Visualizer - Enabled
-effect Vocoder	parameter	Insert 1 - Bands
-effect Vocoder	parameter	Insert 1 - Invert
-effect Vocoder	parameter	Insert 1 - Listen
-effect Vocoder	parameter	Insert 1 - Order
-effect Vocoder	parameter	Insert 1 - Swap L/R
-effect Vocoder	parameter	Insert 1 - Vocoder - Enabled
 effect Vocoder	value	Band # - #Hz  #%
-effect Vocodex	parameter	Insert 1 - Vocodex - Enabled
 effect Vocodex	value	Insert # - Vocodex - Attack
 effect Vocodex	value	Insert # - Vocodex - Attack curve
 effect Vocodex	value	Insert # - Vocodex - Band width
@@ -610,12 +128,6 @@ effect Vocodex	value	Insert # - Vocodex - Unison pan
 effect Vocodex	value	Insert # - Vocodex - Unison pitch
 effect Vocodex	value	Insert # - Vocodex - Wet
 effect Vocodex	value	Point: [LMB] drag moves  [RMB] shape, value, delete  [Alt][RMB] delete
-effect Voice Shift	parameter	Insert 1 - Link
-effect Voice Shift	parameter	Insert 1 - Voice Shift - Enabled
-effect Volume gate	parameter	Insert 1 - Volume gate - Enabled
-effect Wave Candy	parameter	Insert 1 - Wave Candy - Enabled
-effect X-Y Controller	parameter	Insert 1 - X-Y Controller - Enabled
-effect X-Y-Z Controller	parameter	Insert 1 - X-Y-Z Controller - Enabled
 generator 3x Osc	value	Osc # coarse
 generator 3x Osc	value	Osc # detune
 generator 3x Osc	value	Osc # fine
@@ -718,40 +230,8 @@ generator Harmor	value	Part A / B mix
 generator Harmor	value	Reverb wet
 generator Harmor	value	Volume post-FX
 generator Harmor	value	Volume pre-FX
-generator Helix	parameter	Helix - Param 10
-generator Helix	parameter	Helix - Param 1191
-generator Helix	parameter	Helix - Param 1202
-generator Helix	parameter	Helix - Param 1208
-generator Helix	parameter	Helix - Param 1221
-generator Helix	parameter	Helix - Param 1224
-generator Helix	parameter	Helix - Param 1229
-generator Helix	parameter	Helix - Param 13
-generator Helix	parameter	Helix - Param 1853
-generator Helix	parameter	Helix - Param 1862
-generator Helix	parameter	Helix - Param 1873
-generator Helix	parameter	Helix - Param 19
-generator Helix	parameter	Helix - Param 22
-generator Helix	parameter	Helix - Param 23
-generator Helix	parameter	Helix - Param 27
-generator Helix	parameter	Helix - Param 32
-generator Helix	parameter	Helix - Param 36
-generator Helix	parameter	Helix - Param 784
-generator Helix	parameter	Helix - Param 797
-generator Helix	parameter	Helix - Param 798
-generator Helix	parameter	Helix - Param 799
-generator Helix	parameter	Helix - Param 803
-generator Helix	parameter	Helix - Param 807
-generator Helix	parameter	Helix - Param 810
-generator Helix	parameter	Helix - Param 812
-generator Helix	parameter	Helix - Param 98
 generator Keyboard Controller	value	Drag to draw each key's value; right-drag draws a straight line
 generator Keyboard Controller	value	Note off value
-generator LYNX Model	parameter	LYNX Model - Param 3
-generator LYNX Soundfont	parameter	LYNX Soundfont - Param 24
-generator LYNX Soundfont	parameter	LYNX Soundfont - Param 25
-generator LYNX Soundfont	parameter	LYNX Soundfont - Param 28
-generator LYNX Soundfont	parameter	LYNX Soundfont - Param 5
-generator LYNX Soundfont	parameter	LYNX Soundfont - Param 9
 generator Layer	value	Layer - Fade
 generator MIDI Out	value	+
 generator Slicex	parameter	Slicex - Modulation X
@@ -791,34 +271,6 @@ generator Sytrus	value	Vol attack
 generator Sytrus	value	Vol decay
 generator Sytrus	value	Vol release
 generator Sytrus	value	Vol sustain
-generator Tetra	parameter	Tetra - Param 1
-generator Tetra	parameter	Tetra - Param 101
-generator Tetra	parameter	Tetra - Param 102
-generator Tetra	parameter	Tetra - Param 11
-generator Tetra	parameter	Tetra - Param 124
-generator Tetra	parameter	Tetra - Param 125
-generator Tetra	parameter	Tetra - Param 128
-generator Tetra	parameter	Tetra - Param 133
-generator Tetra	parameter	Tetra - Param 136
-generator Tetra	parameter	Tetra - Param 14
-generator Tetra	parameter	Tetra - Param 15
-generator Tetra	parameter	Tetra - Param 151
-generator Tetra	parameter	Tetra - Param 168
-generator Tetra	parameter	Tetra - Param 30
-generator Tetra	parameter	Tetra - Param 35
-generator Tetra	parameter	Tetra - Param 40
-generator Tetra	parameter	Tetra - Param 43
-generator Tetra	parameter	Tetra - Param 44
-generator Tetra	parameter	Tetra - Param 59
-generator Tetra	parameter	Tetra - Param 6
-generator Tetra	parameter	Tetra - Param 64
-generator Tetra	parameter	Tetra - Param 69
-generator Tetra	parameter	Tetra - Param 72
-generator Tetra	parameter	Tetra - Param 73
-generator Tetra	parameter	Tetra - Param 88
-generator Tetra	parameter	Tetra - Param 93
-generator Tetra	parameter	Tetra - Param 98
-generator Tetra	value	Algorithm: how the four operators modulate each other (click one)
 generator VFX Color Mapper	value	+
 generator VFX Color Mapper	value	-
 generator VFX Envelope	value	+
@@ -858,7 +310,6 @@ generator VFX Script	value	+
 generator VFX Script	value	-
 generator VFX Sequencer	value	+
 generator VFX Sequencer	value	-
-generator VFX Sequencer	value	<
 generator VFX Sequencer	value	<<
 generator VFX Sequencer	value	>
 generator VFX Sequencer	value	>>
