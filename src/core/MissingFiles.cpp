@@ -210,6 +210,35 @@ std::vector<MissingFile> findMissingSamples (const Song& song, const std::functi
     return list;
 }
 
+namespace
+{
+FilmsThere filmsThere;
+}
+void setFilmsThere (FilmsThere ask) { filmsThere = std::move (ask); }
+
+std::function<bool (const std::string&)> songFileExists (const Song& song, std::function<bool (const std::string&)> fileExists, bool unanswered)
+{
+    std::set<std::string> films;
+    if (filmsThere)
+        forEachSample (song, [&] (const std::string& path, const std::string& user) {
+            const std::string tag = ": video"; // (channelSamples; the video tracks' clips follow)
+            if (! path.empty() && user.size() > tag.size() && user.compare (user.size() - tag.size(), tag.size(), tag) == 0)
+                films.insert (path);
+        });
+    for (const auto& track : song.videoTracks)
+        for (const auto& clip : track.clips)
+            if (filmsThere && ! clip.path.empty())
+                films.insert (clip.path);
+    if (films.empty())
+        return fileExists;
+    return [films, unanswered, fileExists = std::move (fileExists), there = filmsThere ({ films.begin(), films.end() })] (const std::string& path) {
+        if (films.count (path) == 0)
+            return fileExists (path);
+        const auto known = there.find (path);
+        return known != there.end() ? known->second : unanswered;
+    };
+}
+
 int relocationScore (const std::string& missingPath, const std::string& candidate)
 {
     const auto a = pathParts (missingPath), b = pathParts (candidate);

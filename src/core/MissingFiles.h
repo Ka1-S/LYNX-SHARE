@@ -83,6 +83,14 @@ void addMissingFile (std::vector<MissingFile>& list, const std::string& path, co
 // (Newtone/Newtime), also inside parallel containers and Patcher graphs. FL Studio installation data some engines keep in samplePath (DLLs, wave folders) is left out.
 std::vector<MissingFile> findMissingSamples (const Song& song, const std::function<bool (const std::string&)>& fileExists);
 
+// Round 193c: whether a song's file is there, for the two questions asked while a project opens (findMissingSamples,
+// safety::resolveProjectSamples). Its films are asked about all at once by what the app installed, which waits only a moment for
+// them: LYNX hung here on a network drive that was gone. A film without an answer by then counts as `unanswered` says; the
+// other files, and all of them when nothing is installed, are asked with `fileExists`.
+using FilmsThere = std::function<std::map<std::string, bool> (const std::vector<std::string>& films)>; // those with an answer
+void setFilmsThere (FilmsThere ask);
+std::function<bool (const std::string&)> songFileExists (const Song& song, std::function<bool (const std::string&)> fileExists, bool unanswered);
+
 // How well a found file matches a missing path: 0 = different file name; otherwise 1 + the number of trailing folder
 // names they share ("Drums\Kicks\kick.wav" vs ".../Kicks/kick.wav" = 2). Case-insensitive.
 int relocationScore (const std::string& missingPath, const std::string& candidate);
