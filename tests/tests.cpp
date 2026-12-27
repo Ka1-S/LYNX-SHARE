@@ -18685,3 +18685,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "WindowSizeLimits193bTests.inc" // round 193b (issue #581): the size limits LYNX tells an X11 window manager fit X11's own at every scale
 #include "DamagedFiles192dTests.inc" // round 192d: a damaged file for each repair of the readers
 #include "DamagedPlay192dTests.inc" // round 192d: the damaged plug-in states play without a crash or a hang
+#include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note

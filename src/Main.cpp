@@ -3300,6 +3300,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round193bpinstest")) // round 193b: #561, #553, #274 (src/Round193bPins.inc)
+        {
+            const auto i = args.indexOf ("--round193bpinstest"); // <report> [<shot prefix>]
+            juce::String log, result;
+            try
+            {
+                result = round193bPinsCheck (log, i + 2 < args.size() ? args[i + 2].unquoted() : juce::String());
+            }
+            catch (const std::exception& e)
+            {
+                result = juce::String ("FAILED: ") + e.what();
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round193bPins=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--issues192etest")) // round 192e: reported issues for 0.1.36 (src/Issues192eCheck.inc)
         {
             const auto i = args.indexOf ("--issues192etest");
@@ -15826,6 +15843,8 @@ private:
         const auto round193bResult = LYNX_SELFTEST_CHECK (round193bCheck (round193bLog));
         juce::String round193b2Log; // round 193b2: the Linux reports of 26 December (src/Round193b2Check.inc)
         const auto round193b2Result = LYNX_SELFTEST_CHECK (round193b2Check (round193b2Log));
+        juce::String round193bPinsLog; // round 193b: #561, #553, #274 (src/Round193bPins.inc)
+        const auto round193bPinsResult = LYNX_SELFTEST_CHECK (round193bPinsCheck (round193bPinsLog));
         juce::String round191jLog; // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         const auto round191jResult = LYNX_SELFTEST_CHECK (round191jCheck (round191jLog));
         juce::String round191mLog; // round 191m: #468 the input loop guard, #519 the wheel on Settings sliders, #517 an upload at quit (src/Round191mCheck.inc)
@@ -17741,6 +17760,7 @@ private:
                         && round193dBarsResult == "OK" // (round 193d)
                         && round193bResult == "OK" // (round 193b)
                         && round193b2Result == "OK" // (round 193b2)
+                        && round193bPinsResult == "OK" // (round 193b)
                         && round191mResult == "OK" // (round 191m)
                         && round191nResult == "OK" // (round 191n)
                         && round191pResult == "OK" // (round 191p)
@@ -17907,6 +17927,7 @@ private:
                << "issues192e=" << issues192eResult << (issues192eResult == "OK" ? juce::String() : " | " + issues192eLog.replace ("\n", "; ")) << "\n"
                << "round193d=" << round193dResult << (round193dResult == "OK" ? juce::String() : " | " + round193dLog.replace ("\n", "; ")) << "\n"
                << "round193dbars=" << round193dBarsResult << (round193dBarsResult == "OK" ? juce::String() : " | " + round193dBarsLog.replace ("\n", "; ")) << "\n"
+               << "round193bPins=" << round193bPinsResult << (round193bPinsResult == "OK" ? juce::String() : " | " + round193bPinsLog.replace ("\n", "; ")) << "\n"
                << "round191j=" << round191jResult << (round191jResult == "OK" ? juce::String() : " | " + round191jLog.replace ("\n", "; ")) << "\n"
                << "round193b=" << round193bResult << (round193bResult == "OK" ? juce::String() : " | " + round193bLog.replace ("\n", "; ")) << "\n"
                << "round193b2=" << round193b2Result << (round193b2Result == "OK" ? juce::String() : " | " + round193b2Log.replace ("\n", "; ")) << "\n"
@@ -29571,6 +29592,7 @@ private:
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
 #include "Round193dCheck.inc" // round 193d: issue #504, the time signature's beats in both editors, the position, the metronome
+#include "Round193bPins.inc" // round 193b: issues #561, #553 (a pin's note), #274
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
 #include "Round193b2Check.inc" // round 193b2: the Linux reports of 26 December (#244, #569 - #574, the welcome box)
 #include "Round193bCheck.inc" // round 193b: the small interface issues of 26 December (#557, #559, #560, #562, #563, #564, #566)

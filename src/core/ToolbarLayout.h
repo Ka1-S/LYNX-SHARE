@@ -154,6 +154,7 @@ struct Pin
     // on (0 = the first)
     std::uint32_t colour = 0;
     int page = 0;
+    std::string info; // round 193b (#553): the user's own note, the last line of its tooltip ("" = none)
     bool operator== (const Pin&) const = default;
 };
 
@@ -169,6 +170,7 @@ inline bool resizable (Group g) noexcept
 }
 constexpr int maxPanelWidth = 900; // (a width set by hand, at 100 %)
 constexpr int maxPinPages = 16;     // (round 190xm, #458)
+constexpr int maxPinInfo = 300;     // (round 193b, #553: letters of a pin's note)
 
 struct Layout
 {
@@ -892,15 +894,18 @@ inline std::string pinsToString (const std::vector<Pin>& pins)
             s += ',';
         s += text::escape (p.id) + ':' + text::escape (p.name) + ':' + (p.renamed ? "1" : "0");
         // round 190xm: ":<colour>:<page>" only when set (#430, #458): a pin without them is written as before
-        if (p.colour != 0 || p.page > 0)
+        // round 193b (#553): ":<colour>:<page>:<info>" when it has a note (a LYNX before 0.1.36 doesn't read the last part)
+        if (p.colour != 0 || p.page > 0 || ! p.info.empty())
         {
             static constexpr char hex[] = "0123456789ABCDEF";
             s += ':';
             if (p.colour != 0)
                 for (int shift = 28; shift >= 0; shift -= 4)
                     s += hex[(p.colour >> shift) & 15];
-            if (p.page > 0)
-                s += ':' + std::to_string (p.page);
+            if (p.page > 0 || ! p.info.empty())
+                s += ':' + std::to_string (std::max (0, p.page));
+            if (! p.info.empty())
+                s += ':' + text::escape (p.info);
         }
     }
     return s;
@@ -937,6 +942,8 @@ inline std::vector<Pin> pinsFromString (const std::string& line)
             p.colour = (std::uint32_t) std::max (0LL, pinNumber (parts[3], 16, 8));
         if (parts.size() > 4)
             p.page = (int) std::clamp (pinNumber (parts[4], 10, 2), 0LL, (long long) maxPinPages - 1);
+        if (parts.size() > 5) // (round 193b: the note)
+            p.info = text::unescape (parts[5]);
         if (std::none_of (pins.begin(), pins.end(), [&p] (const Pin& q) { return q.id == p.id; }))
             pins.push_back (std::move (p));
     }

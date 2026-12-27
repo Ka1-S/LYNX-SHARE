@@ -63,6 +63,9 @@ public:
     virtual juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const = 0;
 };
 
+// A tip is "name", "name<tab>shortcut", with more shortcuts after more tabs (round 193b, #561), and may end with this
+// character and a note, which gets lines of its own under them (#553: a pinned action's).
+constexpr juce::juce_wchar quickTipNote = 0x0b;
 // The bubble: its size for a tip, and its drawing (shared by the window and the UI snapshots).
 juce::Rectangle<int> quickTipSize (const juce::String& tip);
 void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce::String& tip);
