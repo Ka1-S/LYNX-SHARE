@@ -311,6 +311,9 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "ui/PatternBlocksView.h"
 #include "ui/PaintAB.h"
 #include <typeinfo>
+#if defined(__linux__)
+ #include <dlfcn.h> // round 192a (src/CloseFreeze192aCheck.inc)
+#endif
 #include "ui/PatcherEditor.h"
 #include "ui/VisualEditors.h"
 #include "ui/FlExtraEditors.h"
@@ -3612,6 +3615,19 @@ public:
             const auto result = round191adCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191ad=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--closefreeze192atest")) // round 192a, issue #556: a plugin whose window never finishes closing (src/CloseFreeze192aCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto at = args.indexOf ("--closefreeze192atest");
+            const auto result = closeFreeze192a (juce::File (args[at + 1].unquoted()), juce::File (args[at + 2].unquoted()), args[at + 3]);
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+            setApplicationReturnValue (result ? 0 : 1);
             quit();
             return;
             wentOn = true; }))
@@ -29164,6 +29180,7 @@ private:
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
+#include "CloseFreeze192aCheck.inc" // round 192a, issue #556: a plugin whose window never finishes closing (--closefreeze192atest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
 #include "Round192bCheck.inc" // round 192b: controls follow the mouse (--round192btest)
