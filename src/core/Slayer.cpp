@@ -2127,6 +2127,14 @@ void Engine::effects (float* l, float* r, int n) noexcept
                 break;
             default: break;
         }
+    // Round 192f (discussion #577): the plugin ends at 192 kHz, and up to there every line and value below is its own. Above, its
+    // lines were too short (the cabinet's 64 samples at 44.1 kHz are 557 at 384, in a line of 512: they came back as 45, a notch at
+    // 4 kHz) and its DC filter, fixed per sample, took ever more bass: longer lines, and the filter where it is at 192 kHz.
+    const bool above = rate > 192000.0f;
+    const int ampLine = above ? 0xfff : 0x1ff, line = above ? 0x3fff : 0xfff, longLine = above ? 0xffff : 0x7fff;
+    const int shortLine = above ? 0x3ff : 0x1ff; // (the leslie reads it from the far end: twice the line is the same time)
+    const ld dcA = above ? (ld) F ((ld) 0.004999999888241291f * (ld) 192000.0f / (ld) rate) : (ld) 0.004999999888241291f;
+    const ld dcB = above ? (ld) F ((ld) 1.0f - dcA) : (ld) 0.9950000047683716f;
     if (! skipAmp && active == 1)
     {
         const int ampType = (std::int8_t) ftol ((ld) P (12) * (ld) 3.990000009536743f);
@@ -2154,7 +2162,7 @@ void Engine::effects (float* l, float* r, int n) noexcept
                 ld a;
                 if (ampType == 0)
                 {
-                    const ld dc = (ld) x * (ld) 0.004999999888241291f + (ld) M (0x23c) * (ld) 0.9950000047683716f;
+                    const ld dc = (ld) x * dcA + (ld) M (0x23c) * dcB;
                     M (0x23c) = F (dc);
                     const ld r0 = SLAYER_EQ3 (F (((ld) x - dc) + tiny));
                     a = eqGain (*this) * r0 * (ld) 0.5f * (ld) drv * (ld) 3.0f;
@@ -2163,15 +2171,15 @@ void Engine::effects (float* l, float* r, int n) noexcept
                     a = ampFuzz (x, P (14), drv, rate) * (ld) 0.5f;
                 else
                 {
-                    const ld dc = (ld) x * (ld) 0.004999999888241291f + (ld) M (0x23c) * (ld) 0.9950000047683716f;
+                    const ld dc = (ld) x * dcA + (ld) M (0x23c) * dcB;
                     M (0x23c) = F (dc);
                     const float xx = F ((ld) x - dc);
                     a = (ampType == 1 ? ampClean (xx, P (14), drv, rate) : ampDrive (xx, P (14), drv, rate)) * (ld) 0.5f;
                 }
                 const float aF = F (a);
                 const ld f = ampFilter (0x4dc, aF, cutF, fb, 0.0f) * (ld) 0.25f;
-                bufE[(std::size_t) (ampIdx & 0x1ff)] = F (f);
-                const ld s = f + (ld) bufE[(std::size_t) ((ampIdx - dl) & 0x1ff)];
+                bufE[(std::size_t) (ampIdx & ampLine)] = F (f);
+                const ld s = f + (ld) bufE[(std::size_t) ((ampIdx - dl) & ampLine)];
                 ++ampIdx;
                 const ld w0 = fsin ((ld) M (0x858) * (ld) 12566.3603515625f);
                 const ld w = w0 + w0;
@@ -2215,7 +2223,7 @@ void Engine::effects (float* l, float* r, int n) noexcept
             for (int i = 0; i < n; ++i)
             {
                 const float x = l[i];
-                bufA[(std::size_t) (cnt8c & 0xfff)] = x;
+                bufA[(std::size_t) (cnt8c & line)] = x;
                 const float t = F (tri (lfoE));
                 float ph = F ((ld) inc + (ld) lfoE);
                 lfoE = ph;
@@ -2226,10 +2234,10 @@ void Engine::effects (float* l, float* r, int n) noexcept
                 const float p2 = F (((ld) 1.0f - (ld) t) * (ld) depth + (ld) base);
                 const int k2 = fistp ((ld) p2);
                 const ld fr2 = (ld) p2 - (ld) k2;
-                const float A = F (((ld) 1.0f - (ld) fr1) * (ld) bufA[(std::size_t) ((cnt8c - k1) & 0xfff)]
-                                   + (ld) fr1 * (ld) bufA[(std::size_t) ((cnt8c - k1 - 1) & 0xfff)]);
+                const float A = F (((ld) 1.0f - (ld) fr1) * (ld) bufA[(std::size_t) ((cnt8c - k1) & line)]
+                                   + (ld) fr1 * (ld) bufA[(std::size_t) ((cnt8c - k1 - 1) & line)]);
                 const float xh = F ((ld) x * (ld) 0.5f);
-                const ld B = ((ld) 1.0f - fr2) * (ld) bufA[(std::size_t) ((cnt8c - k2) & 0xfff)] + fr2 * (ld) bufA[(std::size_t) ((cnt8c - k2 - 1) & 0xfff)];
+                const ld B = ((ld) 1.0f - fr2) * (ld) bufA[(std::size_t) ((cnt8c - k2) & line)] + fr2 * (ld) bufA[(std::size_t) ((cnt8c - k2 - 1) & line)];
                 l[i] = F ((B * (ld) 0.5f + (ld) xh) * (ld) 1.600000023841858f);
                 r[i] = F (((ld) A * (ld) 0.5f + (ld) xh) * (ld) 1.600000023841858f);
                 ++cnt8c;
@@ -2244,8 +2252,8 @@ void Engine::effects (float* l, float* r, int n) noexcept
             for (int i = 0; i < n; ++i)
             {
                 const float x = l[i];
-                bufA[(std::size_t) (cnt8c & 0xfff)] = F ((ld) tapA * (ld) 0.800000011920929f + (ld) x);
-                bufB[(std::size_t) (cnt8c & 0xfff)] = F ((ld) tapB * (ld) 0.800000011920929f + (ld) x);
+                bufA[(std::size_t) (cnt8c & line)] = F ((ld) tapA * (ld) 0.800000011920929f + (ld) x);
+                bufB[(std::size_t) (cnt8c & line)] = F ((ld) tapB * (ld) 0.800000011920929f + (ld) x);
                 const float t = F (tri (lfoE));
                 float ph = F ((ld) inc + (ld) lfoE);
                 lfoE = ph;
@@ -2256,10 +2264,10 @@ void Engine::effects (float* l, float* r, int n) noexcept
                 const float fr1 = F ((ld) p1 - (ld) k1);
                 const int k2 = fistp ((ld) p2);
                 const ld fr2 = (ld) p2 - (ld) k2;
-                const float A = F (((ld) 1.0f - (ld) fr1) * (ld) bufA[(std::size_t) ((cnt8c - k1) & 0xfff)]
-                                   + (ld) fr1 * (ld) bufA[(std::size_t) ((cnt8c - k1 - 1) & 0xfff)]);
-                const float B = F (((ld) 1.0f - fr2) * (ld) bufB[(std::size_t) ((cnt8c - k2) & 0xfff)]
-                                   + fr2 * (ld) bufB[(std::size_t) ((cnt8c - k2 - 1) & 0xfff)]);
+                const float A = F (((ld) 1.0f - (ld) fr1) * (ld) bufA[(std::size_t) ((cnt8c - k1) & line)]
+                                   + (ld) fr1 * (ld) bufA[(std::size_t) ((cnt8c - k1 - 1) & line)]);
+                const float B = F (((ld) 1.0f - fr2) * (ld) bufB[(std::size_t) ((cnt8c - k2) & line)]
+                                   + fr2 * (ld) bufB[(std::size_t) ((cnt8c - k2 - 1) & line)]);
                 const ld xh = (ld) x * (ld) 0.5f;
                 l[i] = F (((ld) A * (ld) 0.5f + xh) * (ld) 1.600000023841858f);
                 r[i] = F (((ld) B * (ld) 0.5f + xh) * (ld) 1.600000023841858f);
@@ -2294,7 +2302,7 @@ void Engine::effects (float* l, float* r, int n) noexcept
             for (int i = 0; i < n; ++i)
             {
                 const float D = F (((ld) 1.0f - p21) * ((ld) rate * (ld) 0.0009070294909179211f));
-                bufA[(std::size_t) (cnt8c & 0x1ff)] = l[i];
+                bufA[(std::size_t) (cnt8c & shortLine)] = l[i];
                 const float q = F ((ld) lfoE + (ld) 0.25f);
                 const float d1 = F ((tri (q) + (ld) 1.0f) * (ld) D);
                 const float d2 = F (((ld) 1.0f - tri (q)) * (ld) D);
@@ -2304,11 +2312,11 @@ void Engine::effects (float* l, float* r, int n) noexcept
                 const float fr2 = F ((ld) d2 - (ld) fistp ((ld) d2));
                 const int i1a = fistp ((ld) F ((ld) cnt8c + (ld) k1 + (ld) 3.0f));
                 const int i1b = fistp ((ld) F ((ld) (k1 + 1) + (ld) cnt8c + (ld) 3.0f));
-                const float A = F (((ld) 1.0f - (ld) fr1) * (ld) bufA[(std::size_t) (i1a & 0x1ff)] + (ld) fr1 * (ld) bufA[(std::size_t) (i1b & 0x1ff)]
+                const float A = F (((ld) 1.0f - (ld) fr1) * (ld) bufA[(std::size_t) (i1a & shortLine)] + (ld) fr1 * (ld) bufA[(std::size_t) (i1b & shortLine)]
                                    + (ld) 0.0010000000474974513f);
                 const int i2a = fistp ((ld) F ((ld) cnt8c + (ld) k2 + (ld) 3.0f));
                 const int i2b = fistp ((ld) F ((ld) (k2 + 1) + (ld) cnt8c + (ld) 3.0f));
-                const float B = F (((ld) 1.0f - (ld) fr2) * (ld) bufA[(std::size_t) (i2a & 0x1ff)] + (ld) fr2 * (ld) bufA[(std::size_t) (i2b & 0x1ff)]
+                const float B = F (((ld) 1.0f - (ld) fr2) * (ld) bufA[(std::size_t) (i2a & shortLine)] + (ld) fr2 * (ld) bufA[(std::size_t) (i2b & shortLine)]
                                    + (ld) 0.0010000000474974513f);
                 float ph = F ((p21 + (ld) 0.20000000298023224f) * (ld) M (0x858) * (ld) 8.819999694824219f + (ld) lfoE);
                 lfoE = ph;
@@ -2362,9 +2370,9 @@ void Engine::effects (float* l, float* r, int n) noexcept
             const int D = fistp ((ld) F (p21 * (ld) rate * (ld) 0.09287981688976288f)) + 1;
             for (int i = 0; i < n; ++i)
             {
-                cnt8c = (cnt8c + 1) & 0x7fff;
+                cnt8c = (cnt8c + 1) & longLine;
                 const float x = l[i];
-                const float y = bufA[(std::size_t) ((cnt8c - D) & 0x7fff)];
+                const float y = bufA[(std::size_t) ((cnt8c - D) & longLine)];
                 bufA[(std::size_t) cnt8c] = x;
                 l[i] = y;
                 r[i] = x;
