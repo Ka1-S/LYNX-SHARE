@@ -3,7 +3,8 @@
 //  - full at Record: the message says that no audio is recorded, Play says it again, notes are recorded all the same, and once space is
 //    free the next Play records from its first sample without Record being touched
 //  - full while it records: one message, no second one about a disk too slow, what fitted is in the file sample by sample
-//  - the project is saved to a slow, a full, and a slow and full disk: the star stays until the file is there
+//  - the project is saved to a slow, a full, and a slow and full disk: the star stays until the file is there,
+//    in the window's title and in the toolbar of every layout
 //  - the timed backup: made while Record is lit and nothing plays, none while a take runs, the first after it has the take
 // Uses only what 0.1.35.1 has, or asks for it. Part of the app's class in Main.cpp, after KeepTakes192eCheck.inc.
 template <class Issue>
@@ -24,6 +25,15 @@ static Issue driveFull192e()
         return Issue::driveFull;
     else
         return Issue::none;
+}
+
+template <class Ui>
+static juce::String toolbarShows192e (Ui& ui)
+{
+    if constexpr (requires { ui.savedShownForCheck(); })
+        return ui.savedShownForCheck();
+    else
+        return {};
 }
 
 bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce::String& shots)
@@ -525,6 +535,90 @@ bool fullDisk192e (const juce::File& report, const juce::File& disk, const juce:
         kit.check ("Save as while a save is written: both files are right",
                    ! star() && same() && ui.currentFileForChecks() == named && std::abs (tempoOf (version) - first) < 1.0e-6, tell (seen));
         kit.check ("... no star only once it is there (Save as)", seen.dark < 150.0, juce::String (seen.dark, 0) + " ms");
+
+        // the toolbar says the same as the window's title, in every layout
+        for (const auto& [name, style] : { std::pair { "Pattern", layoutstyle::Style::pattern }, std::pair { "Clip launch", layoutstyle::Style::clipLaunch }, std::pair { "Simple", layoutstyle::Style::simple } })
+        {
+            ui.setLayoutStyle (style, false);
+            ui.setSize (1920, 1000);
+            faster();
+            Xm190Kit::settle (300);
+            const auto switchBefore = discover::layoutSwitch;
+            juce::String room;
+            if (toolbarShows192e (ui).isEmpty()) // (no room for the project's name beside the menus: without the layout switch, then wider)
+            {
+                discover::layoutSwitch = false;
+                ui.resized();
+                Xm190Kit::settle (300);
+                room = "without the layout switch";
+                for (const auto width : { 2200, 2560, 3200, 3840 })
+                    if (toolbarShows192e (ui).isEmpty())
+                    {
+                        ui.setSize (width, 1000);
+                        Xm190Kit::settle (300);
+                        room = "without the layout switch, " + juce::String (width) + " px";
+                    }
+            }
+            kit.check (juce::String ("the toolbar of ") + name + " shows the project's name or its save status", toolbarShows192e (ui).isNotEmpty(), room);
+            // what the toolbar shows, with the window title's star and the engine's own state beside it, and a picture
+            juce::String seenAll;
+            const auto shown = [&] (const char* when) {
+                const auto value = toolbarShows192e (ui);
+                seenAll << (seenAll.isEmpty() ? "" : " | ") << when << ": " << value << (star() ? " *" : " -") << (offline.isModified() ? " changed" : " unchanged")
+                        << (ui.isSaveWriting() ? " writing" : "");
+                kit.snap (ui, { 0, 0, ui.getWidth(), 110 }, juce::String ("toolbar-") + layoutstyle::id (style) + "-" + when);
+                return value;
+            };
+            const auto changed = shown ("changed");
+            // Save as..., cancelled
+            const auto windowBefore = saveextras::saveWindowAlways();
+            saveextras::setSaveWindowAlways (true); // (LYNX's own window, not the system's file dialog)
+            ui.saveForCheck (true);
+            Xm190Kit::settle (300);
+            const auto opened = findToolWindow ("save-project") != nullptr;
+            closeToolWindow ("save-project");
+            Xm190Kit::closeModals();
+            Xm190Kit::settle (200);
+            saveextras::setSaveWindowAlways (windowBefore);
+            const auto cancelled = shown ("cancelled");
+            kit.check (juce::String ("Save as cancelled, the toolbar of ") + name + ": still unsaved", opened && findToolWindow ("save-project") == nullptr && changed.isNotEmpty() && cancelled == changed && star() && ! ui.isSaveWriting() && ! same(),
+                       (opened ? "" : "no window; ") + seenAll);
+            seenAll.clear();
+            // a save that fails: unsaved while it is written, and after its message is closed
+            fill (0);
+            slow (1200);
+            ui.saveForCheck (false);
+            Xm190Kit::settle (300);
+            const auto failing = shown ("failing");
+            const auto wasWriting = ui.isSaveWriting();
+            ui.finishPendingSave();
+            slow (0);
+            Xm190Kit::settle (200);
+            const auto asked = writeblocked::openDialogForCheck() != nullptr;
+            Xm190Kit::closeModals();
+            Xm190Kit::settle (200);
+            const auto failedShown = shown ("failed");
+            other.deleteFile();
+            kit.check (juce::String ("a save that fails, the toolbar of ") + name + ": unsaved all the time, and after the message is closed",
+                       wasWriting && asked && changed.isNotEmpty() && failing == changed && failedShown == changed && star() && ! same(),
+                       changed + " | " + seenAll);
+            seenAll.clear();
+            slow (1200);
+            ui.saveForCheck (false);
+            Xm190Kit::settle (300);
+            const auto during2 = shown ("writing");
+            const auto writing = ui.isSaveWriting() && ! same();
+            ui.finishPendingSave();
+            slow (0);
+            Xm190Kit::settle (300);
+            const auto after = shown ("saved");
+            kit.check (juce::String ("save, a slow disk, the toolbar of ") + name + ": unsaved until the file is there",
+                       writing && changed.isNotEmpty() && during2 == changed && after != changed && ! star() && same(), changed + " | " + seenAll);
+            discover::layoutSwitch = switchBefore;
+        }
+        ui.setLayoutStyle (layoutstyle::Style::pattern, false);
+        ui.setSize (1280, 720);
+        Xm190Kit::settle (300);
 
         // another project (as closing) while a save is written: it waits for the file; a save that fails asks
         faster();
