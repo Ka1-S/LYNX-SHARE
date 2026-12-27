@@ -212,5 +212,6 @@ text = '\n'.join(['== %s, render ahead %s%s' % (NAME, 'on' if AHEAD == '1' else 
 open(os.path.join(OUT, NAME + '.txt'), 'w').write(text + '\n'); print(text)
 # (each case's moments as frames of the recording: before the edit, after it, its end, the undo, its end; for a closer look)
 json.dump([[m[0]] + [index(t) for t in m[2:]] for m in marks], open(os.path.join(OUT, NAME + '-marks.json'), 'w'))
-for f in ('out.raw', 'sweep.wav'): os.remove(os.path.join(W, f))
+for f in ('out.raw', 'sweep.wav'):
+    if not os.environ.get('CLIPEDITS_KEEP'): os.remove(os.path.join(W, f))   # (CLIPEDITS_KEEP=1: the recording stays, for a closer look)
 sys.exit(1 if bad else 0)
