@@ -2,6 +2,7 @@
 
 #include "ui/I18n.h"
 #include "ui/Theme.h"
+#include "ui/WindowClosers.h"
 #include "ui/WindowOwner.h"
 
 namespace lynx
@@ -272,6 +273,7 @@ public:
         static std::unique_ptr<MappingCurveWindow> window;
         return window;
     }
+    static inline const bool closesWithLynx = ui::registerWindowCloser ([] { instance().reset(); });
 };
 } // namespace
 

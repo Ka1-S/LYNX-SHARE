@@ -6,6 +6,7 @@
 #include "ui/I18n.h"
 #include "ui/MissingFilesDialog.h"
 #include "ui/Theme.h"
+#include "ui/WindowClosers.h"
 #include "ui/WindowOwner.h"
 
 namespace lynx
@@ -293,6 +294,8 @@ public:
             current() = nullptr;
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (this)] { delete safe.getComponent(); });
     }
+
+    static inline const bool closesWithLynx = ui::registerWindowCloser ([] { ui::deleteOpenWindows<ProjectFilesWindow>(); });
 
 private:
     ProjectFilesPanel* panel = nullptr;
