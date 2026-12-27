@@ -11946,7 +11946,7 @@ countries: tw hk mo
 "Rename, color and icon of the selected Playlist track" = "所選播放清單軌道的名稱、顏色和圖示"
 "Select a track first (click its header) to rename it" = "請先選擇一個軌道（按一下其標頭）再重新命名"
 "A pin that is on shows a bar and bold text (LYNX)" = "開啟的固定動作顯示直條和粗體文字 (LYNX)"
-"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "開啟的固定動作會在左邊緣顯示一條短的強調色直條，名稱變為粗體，方便和帶有自己顏色的固定動作區分。關閉：只用強調色表示它已開啟。唯一的開關在這裡。"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. So that a pin turning on never moves the others, every pin takes the width of its name in bold, and a few fewer fit before the overflow button. Off: only the accent colour shows that it is on. Its only switch is here." = "開啟的固定動作會在左邊緣顯示一條短的強調色直條，名稱變為粗體，方便和帶有自己顏色的固定動作區分。為了讓開啟的固定動作不推動其他動作，每個固定動作都按粗體名稱的寬度排列，因此溢出按鈕前能放下的會少幾個。關閉：只用強調色表示它已開啟。唯一的開關在這裡。"
 "The version in the window's title (LYNX)" = "在視窗標題中顯示版本（LYNX）"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "主視窗的標題在名稱之後、專案之前顯示版本：LYNX SHARE 0.1.36 - 我的歌曲。預設關閉。唯一的開關在這裡。"
 "Rename, color and icon of the selected mixer track" = "所選混音器軌道的名稱、顏色和圖示"
@@ -12048,7 +12048,7 @@ countries: tw hk mo
 
 # --- round 190nq: issue #227 (ruler click with every tool)
 "A click on the ruler moves the song position with every tool" = "點擊尺規可用任何工具移動歌曲位置"
-"In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu." = "在 FL Studio 中，用選取或縮放工具點擊播放清單或鋼琴捲軸的尺規會選取或縮放一段時間範圍，歌曲位置不變。開啟：這些工具也會像其他工具一樣移動歌曲位置；Ctrl+拖曳、雙擊後拖曳或右鍵拖曳仍會選取範圍。預設關閉。 也在播放清單尺規的右鍵選單中。"
+"In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu. With it on, a Ctrl+click on the ruler without dragging also moves the song position, in both editors, with any tool. Also in the Piano roll's View menu." = "在 FL Studio 中，用選取或縮放工具點擊播放清單或鋼琴捲軸的尺規會選取或縮放一段時間範圍，歌曲位置不變。開啟：這些工具也會像其他工具一樣移動歌曲位置；Ctrl+拖曳、雙擊後拖曳或右鍵拖曳仍會選取範圍。預設關閉。 也在播放清單尺規的右鍵選單中。開啟時，在尺規上按住 Ctrl 按一下（不拖曳）也會移動歌曲位置，兩個編輯器都適用，任何工具都可以。也在鋼琴捲軸的檢視選單中。"
 
 # --- round 190nq: issue #228 (action search)
 "Search every LYNX action and run it" = "搜尋任何 LYNX 動作並執行"

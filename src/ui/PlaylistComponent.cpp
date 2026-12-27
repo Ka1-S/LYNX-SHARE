@@ -10532,9 +10532,11 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         rulerMark = -1;
         if (! flmods::of (downMods).shift)
             setSelection ({});
-        // issue #592 (round 193c): a Ctrl+click also moves the song position there, with every tool, as in the Piano roll
-        // (a Ctrl+click on a marker's tag selects up to the next marker and never comes here; Ctrl+Shift keeps its meanings)
-        if (flmods::of (downMods).ctrl && ! flmods::of (downMods).shift && ! rulerDoubleDrag)
+        // issue #592 (round 193c): with the LYNX extra "A click on the ruler moves the song position with every tool" a
+        // Ctrl+click also moves the song position there, as in the Piano roll; without it FL's gesture stays exactly (Ctrl is
+        // FL's time-range key: a Ctrl+click only clears). (A Ctrl+click on a marker's tag selects up to the next marker and
+        // never comes here; Ctrl+Shift keeps its meanings.)
+        if (ruler::seekWithAnyTool() && flmods::of (downMods).ctrl && ! flmods::of (downMods).shift && ! rulerDoubleDrag)
             seekTo (e.getMouseDownX(), ! downMods.isAltDown());
     }
     else if (drag == Drag::loop && rulerMenuOnClick && ruler::isClick (e.getDistanceFromDragStartX(), e.getDistanceFromDragStartY()))

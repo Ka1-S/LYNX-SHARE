@@ -53,7 +53,8 @@ struct Press
 // #227 (round 190nq), a LYNX extra, off by default (FL 2026 checked: with the Select tool a click on the Playlist's ruler
 // leaves the song position where it is, [SHOT] 190nq f03c / f04c; with the Paint tool it moves it, f05c): "A click on the
 // ruler moves the song position with every tool". On: the Select and Zoom tools' plain left press on the ruler scrubs as
-// the other tools' does (Ctrl, a double click or the right button still select / zoom a range). Settings › LYNX extras,
+// the other tools' does (a Ctrl drag, a double click or the right button still select / zoom a range; issue #592, round 193c: a
+// Ctrl+click released in place also moves the song position, in both editors, only while this is on). Settings › LYNX extras,
 // ui-options.txt "rulerSeeksAnyTool". Playlist and Piano roll.
 inline bool& seekWithAnyTool() noexcept
 {

@@ -11944,7 +11944,7 @@ countries: jp
 "Rename, color and icon of the selected Playlist track" = "選択したプレイリストトラックの名前、カラー、アイコン"
 "Select a track first (click its header) to rename it" = "先にトラックを選択してください (ヘッダーをクリック)。その後で名前を変更できます"
 "A pin that is on shows a bar and bold text (LYNX)" = "オンのピン留めにバーと太字を表示 (LYNX)"
-"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here." = "オンになっているピン留めアクションの左端に短いアクセントカラーのバーを付け、名前を太字にします。独自の色を持つピン留めと区別しやすくなります。オフ: オンであることはアクセントカラーだけで示されます。切り替えはここだけです。"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. So that a pin turning on never moves the others, every pin takes the width of its name in bold, and a few fewer fit before the overflow button. Off: only the accent colour shows that it is on. Its only switch is here." = "オンになっているピン留めアクションの左端に短いアクセントカラーのバーを付け、名前を太字にします。独自の色を持つピン留めと区別しやすくなります。オンになったピン留めが他を動かさないよう、すべてのピン留めは太字の名前の幅を取るため、オーバーフローボタンの前に収まる数が少し減ります。オフ: オンであることはアクセントカラーだけで示されます。切り替えはここだけです。"
 "The version in the window's title (LYNX)" = "ウィンドウのタイトルにバージョンを表示 (LYNX)"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "メインウィンドウのタイトルで、名前の後、プロジェクトの前にバージョンを表示します: LYNX SHARE 0.1.36 - マイソング。初期設定はオフ。切り替えはここだけです。"
 "Rename, color and icon of the selected mixer track" = "選択したミキサートラックの名前、色、アイコン"
@@ -12046,7 +12046,7 @@ countries: jp
 
 # --- round 190nq: issue #227 (ruler click with every tool)
 "A click on the ruler moves the song position with every tool" = "ルーラーのクリックでどのツールでもソング位置を移動"
-"In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu." = "FL Studioでは、選択ツールまたはズームツールでプレイリストやピアノロールのルーラーをクリックすると時間範囲を選択またはズームし、ソング位置は変わりません。オン：これらのツールでも他のツールと同様にソング位置が移動します。Ctrl+ドラッグ、ダブルクリック後のドラッグ、右ドラッグでは引き続き範囲を選択します。既定ではオフ。 プレイリストのルーラーの右クリックメニューにもあります。"
+"In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu. With it on, a Ctrl+click on the ruler without dragging also moves the song position, in both editors, with any tool. Also in the Piano roll's View menu." = "FL Studioでは、選択ツールまたはズームツールでプレイリストやピアノロールのルーラーをクリックすると時間範囲を選択またはズームし、ソング位置は変わりません。オン：これらのツールでも他のツールと同様にソング位置が移動します。Ctrl+ドラッグ、ダブルクリック後のドラッグ、右ドラッグでは引き続き範囲を選択します。既定ではオフ。 プレイリストのルーラーの右クリックメニューにもあります。オンのときは、ルーラーをドラッグせずに Ctrl+クリックしても、どちらのエディターでもどのツールでも曲の位置が移動します。ピアノロールの表示メニューにもあります。"
 
 # --- round 190nq: issue #228 (action search)
 "Search every LYNX action and run it" = "LYNXのあらゆるアクションを検索して実行"

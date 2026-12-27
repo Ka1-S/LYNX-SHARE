@@ -3,6 +3,8 @@
 # Piano roll and its cells are: tests/round/ctl193c.py; every action is real input with xdotool):
 #   playlist-seek  the same in the Playlist first (its ruler, step 24, the tracks' column)
 #   seek   the Select tool (key E), Ctrl+click on the ruler at step 24: the song position's line appears in the grid there
+#   (seek and playlist-seek with the LYNX extra "A click on the ruler moves the song position with every tool" on, ui-options.txt
+#   rulerSeeksAnyTool=1; a second run without it must leave the position where it was: FL's Ctrl+click only clears)
 #   move   with the LYNX extra "Move notes with the Select tool" on (ui-options.txt selectToolMoves=1), a note drawn with the
 #          Draw tool (key P, a click at key 60 step 8) and dragged with the Select tool to step 16: it is there afterwards and
 #          gone from step 8
@@ -27,10 +29,10 @@ column() { # <before.png> <after.png> <x> <top> <bottom>: "changed rows" of a 7 
     done
     echo "$changed $rows"
 }
-one() { # <who> <app>: prints its lines, returns 0 both green, 1 any red, 2 could not tell
+one() { # <who> <app> [ui-options.txt]: prints its lines, returns 0 all green, 1 any red, 2 could not tell
     local who="$1" app="$2" O="$OUT/$1" prof pid px py pw ph cx cy cw ch x24 y8 x8 x16 ry rows=0 changed=0 seek move
     mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
-    printf 'selectToolMoves=1\n' > "$prof/LYNX/ui-options.txt"
+    printf '%b' "${3:-selectToolMoves=1\nrulerSeeksAnyTool=1\n}" > "$prof/LYNX/ui-options.txt"
     LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
@@ -99,10 +101,15 @@ one() { # <who> <app>: prints its lines, returns 0 both green, 1 any red, 2 coul
 }
 : > "$OUT/table.txt"
 one head "$APP"; head=$?
+# without the ruler extra, FL's gesture stays exactly: a Ctrl+click on either ruler only clears, the position stays (red)
+one head-fl "$APP" 'selectToolMoves=1\n'
 base=0; if [[ -n "${BASE_APP:-}" ]]; then one base "$BASE_APP"; base=$?; fi
 cat "$OUT/table.txt"
 echo "== head $head, base ${BASE_APP:+$base}${BASE_APP:-not asked} (0 green, 1 red, 2 could not tell)"
 [[ $head -eq 0 ]] || exit 1
+for what in seek playlist-seek; do
+    grep -q "^head-fl $what: .*-> RED" "$OUT/table.txt" || { echo "without the ruler extra a Ctrl+click moved the position ($what): FL's gesture changed"; exit 1; }
+done
 if [[ -n "${BASE_APP:-}" ]]; then
     for what in seek move playlist-seek; do
         grep -q "^base $what: .*-> RED" "$OUT/table.txt" || { echo "the base is not red in $what: this proves nothing"; exit 1; }

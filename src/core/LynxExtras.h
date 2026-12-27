@@ -191,7 +191,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:escClearsSelection" },
     // round 190nq (issue #227): FL keeps the song position when the Select tool clicks the ruler; this makes every tool scrub
     { "playlist.rulerSeeksAnyTool", TR_NOOP ("Playlist"), TR_NOOP ("A click on the ruler moves the song position with every tool"),
-      TR_NOOP ("In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu."),
+      TR_NOOP ("In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu. With it on, a Ctrl+click on the ruler without dragging also moves the song position, in both editors, with any tool. Also in the Piano roll's View menu."),
       "ui-options.txt:rulerSeeksAnyTool" },
     // round 190ol (research190oe P1, owner decision O-1): the Pattern layout's Sections lane (the Simple layout shows it once
     // the song has a section; the Clip-launch layout has none)
@@ -595,7 +595,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:toolbarLayoutSwitch" },
     // issue #588 (round 193c, core/Discover.h): visual only, on by default, off in FL-exact
     { "toolbar.litPinCue", TR_NOOP ("Toolbar"), TR_NOOP ("A pin that is on shows a bar and bold text (LYNX)"),
-      TR_NOOP ("A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. Off: only the accent colour shows that it is on. Its only switch is here."),
+      TR_NOOP ("A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. So that a pin turning on never moves the others, every pin takes the width of its name in bold, and a few fewer fit before the overflow button. Off: only the accent colour shows that it is on. Its only switch is here."),
       "ui-options.txt:toolbarLitPinCue" },
     // issue #566 (round 193b, core/WindowTitle.h): off by default
     { "general.titleVersion", TR_NOOP ("Windows"), TR_NOOP ("The version in the window's title (LYNX)"),
