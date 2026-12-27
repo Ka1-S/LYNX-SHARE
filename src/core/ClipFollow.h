@@ -390,6 +390,11 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                     {
                         m.to[o] = (std::int32_t) n;
                         m.moved = true;
+                        if (a.start == b.start && a.length == b.length)
+                        {
+                            kept[n] = 1; // (one voice of the same clip goes on as b's, not one of each of two the same)
+                            break;
+                        }
                     }
                 }
             }
