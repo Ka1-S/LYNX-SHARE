@@ -1,5 +1,5 @@
 ---
-source: ad700686d1
+source: d6e920a0fe
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Jendela ekspor dengan WAV terpilih: rentang, tail, dan file di kiri, format di kanan, opsi mix di bawah](/assets/img/wiki/export.webp)

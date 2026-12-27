@@ -1,5 +1,5 @@
 ---
-source: ad700686d1
+source: d6e920a0fe
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![WAVを選んだエクスポートウィンドウ。左に範囲、テール、ファイル、右に形式、下にミックスのオプション](/assets/img/wiki/export.webp)

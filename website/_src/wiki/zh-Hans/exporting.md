@@ -1,5 +1,5 @@
 ---
-source: ad700686d1
+source: d6e920a0fe
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![选择了 WAV 的导出窗口：左侧是范围、尾音和文件，右侧是格式，下方是混音选项](/assets/img/wiki/export.webp)

@@ -1,5 +1,5 @@
 ---
-source: ad700686d1
+source: d6e920a0fe
 review: export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 ![Окно экспорта с выбранным WAV: диапазон, хвост и файлы слева, формат справа, параметры микса снизу](/assets/img/wiki/export.webp)
