@@ -1,0 +1,154 @@
+# Throw-away branch (round 192e): takes that end on a full disk, Windows
+name: Takes on a full disk (Windows)
+on:
+  push:
+    branches: ['screen/192e-winfull']
+permissions:
+  contents: read
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: LYNX.exe (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      matrix:
+        include:
+          - { name: base, ref: 'a4d36a119169de5d4fcef809322e0ab50fb066ac' }
+          - { name: head, ref: 'c39b8d032190e111b7522b02ce532fc4218e0b1f' }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+      - id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - env:
+          LYNX_WIN_OPT: -O2 -Xclang -O3
+          LYNX_WIN_LTO: thin
+        run: |
+          set -o pipefail
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          ./scripts/fetch-onnxruntime.sh windows build-win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: win-${{ matrix.name }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            build-win/LYNX.exe
+            build-win/*.dll
+  takes:
+    name: Takes on a full disk
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: win-*
+          path: app
+      - name: A small virtual disk
+        shell: pwsh
+        run: |
+          if ((Get-Volume).DriveLetter -contains 'V') { throw 'V: is taken' }
+          @"
+          create vdisk file="$env:RUNNER_TEMP\full.vhd" maximum=100 type=fixed
+          select vdisk file="$env:RUNNER_TEMP\full.vhd"
+          attach vdisk
+          create partition primary
+          format fs=ntfs quick label=LYNXFULL
+          assign letter=V
+          "@ | Set-Content -Encoding ascii $env:RUNNER_TEMP\make.txt
+          diskpart /s $env:RUNNER_TEMP\make.txt | Out-Null
+          $v = Get-Volume -DriveLetter V
+          if ($v.Size -gt 200MB -or $v.FileSystemLabel -ne 'LYNXFULL') { throw 'not the small disk' }
+      - name: The published 0.1.35.1
+        shell: pwsh
+        run: |
+          mkdir app\published | Out-Null
+          gh release download v0.1.35.1-beta -R ${{ github.repository }} -p LYNX.exe -p SHA256SUMS.txt -D app\published
+          $sum = (Get-FileHash app\published\LYNX.exe).Hash.ToLower()
+          if (-not (Select-String -Path app\published\SHA256SUMS.txt -Pattern "^$sum\s+\*?LYNX.exe$" -Quiet)) { throw 'not the published file' }
+          "published LYNX.exe $sum"
+          pip install --quiet soundfile numpy
+      - name: Checks
+        shell: pwsh
+        run: |
+          mkdir out, out\renders, probe | Out-Null
+          $bad = 0
+          function Run($exe, $name, $list) {
+            $env:LYNX_PROFILE_DIR = "$PWD\profiles\$name"
+            $quoted = $list | ForEach-Object { '"' + $_ + '"' }
+            $p = Start-Process $exe -ArgumentList $quoted -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(900000)) { $p.Kill(); Write-Host "== ${name}: still running after 15 minutes"; return 99 }
+            Write-Host "== ${name}: exit code $($p.ExitCode)"
+            return $p.ExitCode
+          }
+          foreach ($v in 'base', 'head') {
+            foreach ($part in 'takes', 'reopen') {
+              $rc = Run "app\win-$v\LYNX.exe" "$v-$part" @('--fulldisk192etest', "$PWD\out\$part-$v.txt", "V:\$v", "$PWD\out\takes-$v", $part)
+              if (Test-Path "out\$part-$v.txt") { Get-Content "out\$part-$v.txt" }
+              if ($v -eq 'head' -and $rc -ne 0) { $bad = 1 }
+            }
+            "== $v, other readers"
+            python takewav192e.py out\takes-$v
+            if ($v -eq 'head' -and $LASTEXITCODE -ne 0) { $bad = 1 }
+          }
+          '== takes by the old code, opened by the old and by the new code (their check of the samples)'
+          foreach ($v in 'base', 'head') {
+            $rc = Run "app\win-$v\LYNX.exe" "$v-old" @('--fulldisk192etest', "$PWD\out\old-$v.txt", "V:\$v", "$PWD\out\takes-base", 'old')
+            if (Test-Path "out\old-$v.txt") { Get-Content "out\old-$v.txt" }
+            if ($rc -ne 0) { $bad = 1 }
+          }
+          '== takes by the old code, their projects rendered by the published 0.1.35.1 and by the new code'
+          foreach ($p in Get-ChildItem out\takes-base\*.lynx) {
+            $rc = Run 'app\published\LYNX.exe' "published-render" @('--render', $p.FullName, "$PWD\out\renders\$($p.BaseName) - 0.1.35.1.wav", '50')
+            if ($rc -ne 0) { $bad = 1 }
+            $rc = Run 'app\win-head\LYNX.exe' "head-render" @('--render', $p.FullName, "$PWD\out\renders\$($p.BaseName) - head.wav", '50')
+            if ($rc -ne 0) { $bad = 1 }
+          }
+          python render.py out\takes-base out\renders
+          if ($LASTEXITCODE -ne 0) { $bad = 1 }
+          '== the whole full-disk check'
+          $rc = Run 'app\win-head\LYNX.exe' 'head-full' @('--fulldisk192etest', "$PWD\out\full-head.txt", 'V:\full', "$PWD\out\full")
+          Get-Content out\full-head.txt
+          if ($rc -ne 0) { $bad = 1 }
+          "processes left: $(@(Get-Process LYNX* -ErrorAction SilentlyContinue).Count)"
+          "crash events: $(@(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting', 'Application Hang' } -ErrorAction SilentlyContinue | Where-Object Message -match 'LYNX').Count)"
+          '== the writer alone: old, new, old, new'
+          mkdir V:\t | Out-Null
+          foreach ($k in 1, 2) { foreach ($w in 'before', 'after') { "-- $w"; & ".\$w.exe" V:\t probe } }
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wintakes
+          path: out/
+          retention-days: 3
