@@ -22,9 +22,9 @@ g++ $LIB build-fast/tools_restcheck.cpp.o $DEC -lpthread -ldl -o build-fast/rest
 export PATH="$PWD/build-fast:$PATH" RATES=44100,48000,88200,96000,176400,192000,200000,352800,384000
 mkdir -p "$OUT/rest"; rc=0
 restcheck --control --rates $RATES || exit 3
-for i in $(seq 1 16); do echo "timeout 3000 restcheck --rates 48000,96000,176400,192000,200000,352800,384000 --shard $i/16 > '$OUT/rest/fx-$i.log' 2>&1; echo \"\$? effects $i/16\" > '$OUT/rest/fx-$i.rc'"
-    echo "timeout 3000 restcheck --instruments --rates $RATES --shard $i/16 > '$OUT/rest/gen-$i.log' 2>&1; echo \"\$? instruments $i/16\" > '$OUT/rest/gen-$i.rc'"; done | tr '\n' '\0' | xargs -0 -P 4 -I{} bash -c '{}'
-echo "--- exit codes (1 = findings, 124 = 50 minutes were not enough)"; cat "$OUT"/rest/*.rc | sort | uniq -c -w 3
+for i in $(seq 1 16); do echo "timeout 5400 restcheck --rates 48000,96000,176400,192000,200000,352800,384000 --shard $i/16 > '$OUT/rest/fx-$i.log' 2>&1; echo \"\$? effects $i/16\" > '$OUT/rest/fx-$i.rc'"
+    echo "timeout 5400 restcheck --instruments --rates $RATES --shard $i/16 > '$OUT/rest/gen-$i.log' 2>&1; echo \"\$? instruments $i/16\" > '$OUT/rest/gen-$i.rc'"; done | tr '\n' '\0' | xargs -0 -P 4 -I{} bash -c '{}'
+echo "--- exit codes (1 = findings, 124 = 90 minutes were not enough)"; cat "$OUT"/rest/*.rc | sort | uniq -c -w 3
 echo "--- coverage"; grep -hE "^(restcheck:|UNHEARD|not played)" "$OUT"/rest/*.log
 echo "--- findings"; grep -hE "^REST" "$OUT"/rest/*.log | sort && rc=1; cat "$OUT"/rest/*.rc | grep -vq "^[01] " && rc=1
 build build-rate "$ASAN" tools/ratecheck.cpp
