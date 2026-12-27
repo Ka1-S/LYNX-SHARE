@@ -1113,6 +1113,7 @@ private:
     juce::Point<float> clipPointAt (const ClipLaneView& v, const rollclips::Piece& piece, int point) const;
     juce::Point<float> clipHandleAt (const ClipLaneView& v, const rollclips::Piece& piece, int point) const;
     ClipLaneHit clipLaneHit (const ClipLaneView& v, juce::Point<int> pos) const;
+    juce::String clipLaneName (int index) const;
     juce::String clipLaneTitle (const ClipLaneView& v) const;
     void paintClipLane (juce::Graphics& g);
     void clipLaneDown (const juce::MouseEvent& e);

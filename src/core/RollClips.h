@@ -77,6 +77,8 @@ struct Lane
     std::string name;
     std::vector<Piece> pieces; // in order, none over another
     AutomationTarget target;
+    int track = -1;          // its first clip over the place, in the Playlist's order (lanesAt; -1: none there)
+    std::int64_t start = 0;  // that clip's start
 };
 
 inline bool plays (const Song& song, const Clip& c) noexcept
@@ -174,8 +176,27 @@ inline std::vector<Lane> lanesAt (const Song& song, const Place& place)
             || std::any_of (out.begin(), out.end(), [automation] (const Lane& l) { return l.automation == automation; }))
             continue;
         out.push_back (laneOf (song, {}, automation));
+        out.back().track = song.playlist[(std::size_t) i].track;
+        out.back().start = song.playlist[(std::size_t) i].start;
     }
     return out;
+}
+
+// What a list has to add to a lane's name so that no other of `lanes` reads the same: nothing, the track, or the bar as well
+enum class NameNeeds { nothing, track, trackAndBar };
+inline NameNeeds nameNeeds (const std::vector<Lane>& lanes, const Lane& lane) noexcept
+{
+    auto needs = NameNeeds::nothing;
+    if (lane.track < 0)
+        return needs;
+    for (const auto& l : lanes)
+        if (l.automation != lane.automation && l.name == lane.name)
+        {
+            if (l.track == lane.track)
+                return NameNeeds::trackAndBar;
+            needs = NameNeeds::track;
+        }
+    return needs;
 }
 
 // the piece at a song tick (its end counts where no other begins, so a point on a clip's last tick is reached)

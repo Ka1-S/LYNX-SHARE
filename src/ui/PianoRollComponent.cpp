@@ -7900,7 +7900,7 @@ void PianoRollComponent::rebuildLaneBox (std::optional<AutomationTarget> shown, 
         if (now >= 0 && it == lanes.end())
             lanes.push_back (rollclips::laneOf (engine.getSong(), {}, now));
     }
-    const auto listed = [] (const rollclips::Lane& a, const rollclips::Lane& b) { return a.uid == b.uid && a.automation == b.automation && a.name == b.name && a.target == b.target; };
+    const auto listed = [] (const rollclips::Lane& a, const rollclips::Lane& b) { return a.uid == b.uid && a.automation == b.automation && a.name == b.name && a.target == b.target && a.track == b.track && a.start == b.start; };
     if (targets == eventTargets && lanes.size() == clipLanes.size() && std::equal (lanes.begin(), lanes.end(), clipLanes.begin(), listed) && ! force)
         return;
 
@@ -7914,7 +7914,7 @@ void PianoRollComponent::rebuildLaneBox (std::optional<AutomationTarget> shown, 
     if (! clipLanes.empty())
         laneBox.addSectionHeading (tr ("Automation clips"));
     for (int k = 0; k < (int) clipLanes.size(); ++k)
-        laneBox.addItem (clipLanes[(std::size_t) k].name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (clipLanes[(std::size_t) k].name), clipLaneIdBase + k);
+        laneBox.addItem (clipLaneName (k), clipLaneIdBase + k);
     if (previous >= 1 && previous <= laneLast)
         lastNoteLane = previous;
     auto id = clipAt >= 0 ? clipLaneIdBase + clipAt : lastNoteLane;

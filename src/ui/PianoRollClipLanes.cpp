@@ -103,9 +103,23 @@ PianoRollComponent::ClipLaneHit PianoRollComponent::clipLaneHit (const ClipLaneV
     return hit;
 }
 
+// the automation's name; with its clip's track (and bar) where another in the list has the same one
+juce::String PianoRollComponent::clipLaneName (int index) const
+{
+    const auto& lane = clipLanes[(std::size_t) index];
+    auto name = lane.name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (lane.name);
+    const auto needs = rollclips::nameNeeds (clipLanes, lane);
+    if (needs != rollclips::NameNeeds::nothing)
+        name = tr ("{0} (track {1})", { name, juce::String (lane.track + 1) });
+    if (needs == rollclips::NameNeeds::trackAndBar)
+        name = tr ("{0} (bar {1})", { name, juce::String (engine.getSong().barAt (lane.start).number) });
+    return name;
+}
+
 juce::String PianoRollComponent::clipLaneTitle (const ClipLaneView& v) const
 {
-    const auto name = v.lane.name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (v.lane.name);
+    const auto k = clipLaneIndex();
+    const auto name = k >= 0 ? clipLaneName (k) : tr ("Automation clip");
     if (! v.place.valid())
         return name;
     const auto& song = engine.getSong();

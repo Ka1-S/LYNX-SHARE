@@ -216,7 +216,15 @@ TEST (lanes192c_a_clips_curve_under_the_notes_is_what_they_play_with)
     tempo.points = std::vector<AutomationPoint> { slow, fast };
     s.automations.push_back (tempo);
     place = rollclips::placeOf (s, 0, 0.0);
-    CHECK (rollclips::lanesAt (s, place).size() == 2);
+    lanes = rollclips::lanesAt (s, place);
+    CHECK (lanes.size() == 2 && lanes[0].track == 1 && lanes[1].track == 3 && lanes[1].start == bar);
+    // two of one name can be told apart: by the track, on one track by the bar as well; one automation used twice is one
+    using Needs = rollclips::NameNeeds;
+    CHECK (rollclips::nameNeeds (lanes, lanes[0]) == Needs::nothing && rollclips::nameNeeds (lanes, lanes[1]) == Needs::nothing);
+    lanes[1].name = lanes[0].name;
+    CHECK (rollclips::nameNeeds (lanes, lanes[0]) == Needs::track && rollclips::nameNeeds (lanes, lanes[1]) == Needs::track);
+    lanes[1].track = lanes[0].track;
+    CHECK (rollclips::nameNeeds (lanes, lanes[0]) == Needs::trackAndBar && rollclips::nameNeeds (lanes, lanes[1]) == Needs::trackAndBar);
     CHECK (againstTheEngine (s, place, rollclips::laneOf (s, place, 0)) == 12 && againstTheEngine (s, place, rollclips::laneOf (s, place, 1)) == 12);
 
     // the LFO and the MIN / MAX knobs are in the curve

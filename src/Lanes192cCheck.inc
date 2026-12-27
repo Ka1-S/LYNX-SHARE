@@ -247,6 +247,30 @@
             kit.snap (ui, {}, "lane-position");
             offline.getTransport().positionTicks.store (0.0);
 
+            // ===== a second automation of the same name and control: the list and the lane's title tell them apart
+            const auto oneClip = offline.getSong().playlist.vec();
+            offline.editSong ([&] (Song& s) {
+                s.automations.push_back (Automation (s.automations[0]));
+                s.automations.back().uid = 0;
+                auto d = s.playlist[1];
+                d.automation = 1, d.track = 5, d.start = 0, d.length = bar + ppq;
+                s.playlist.push_back (d);
+            });
+            Xm190Kit::settle (120);
+            const auto named = [] (const char* track, const char* inBar) {
+                const auto name = tr ("{0} (track {1})", { "Kick volume", track });
+                return juce::String (inBar).isEmpty() ? name : tr ("{0} (bar {1})", { name, inBar });
+            };
+            kit.check ("two clips of one name are told apart by their track", section (tr ("Automation clips")) == named ("4", "") + ", " + named ("6", "") + ",", listed());
+            kit.check ("...in the lane's title too", roll.clipLaneTitleForCheck().startsWith (named ("4", "")), roll.clipLaneTitleForCheck());
+            kit.snap (ui, {}, "lane-two-of-one-name");
+            offline.editSong ([&] (Song& s) { s.playlist[s.playlist.size() - 1].track = s.playlist[1].track; });
+            Xm190Kit::settle (120);
+            kit.check ("...on one track by the bar as well", section (tr ("Automation clips")) == named ("4", "1") + ", " + named ("4", "2") + ",", listed());
+            offline.editSong ([&] (Song& s) { s.playlist = oneClip; });
+            Xm190Kit::settle (120);
+            kit.check ("one automation used twice is one entry", section (tr ("Automation clips")) == "Kick volume,", listed());
+
             // ===== the pattern used nowhere: the lane says so, and the list has neither the clips nor their headline
             offline.editSong ([] (Song& s) { s.playlist.erase (std::remove_if (s.playlist.begin(), s.playlist.end(), [] (const Clip& c) { return c.kind == ClipKind::pattern; }), s.playlist.end()); });
             Xm190Kit::settle (60);
