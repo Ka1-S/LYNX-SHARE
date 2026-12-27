@@ -9,10 +9,10 @@ for v in base head; do
     LYNX_PROFILE_DIR="$TMPDIR/p-engine-$v" timeout 1500 "$app" --round190untest "$OUT/$v-engine.txt" 20 > "$OUT/$v-engine.log" 2>&1
     echo "== $v, the engine's own publishes"; grep "E: " "$OUT/$v-engine.txt" | cut -c1-260
 done
-[[ $(grep -c "^ok   E: " "$OUT/head-engine.txt") -ge 10 ]] || { echo "the check didn't run whole"; bad=1; }
+[[ $(grep -c "^ok   E: " "$OUT/head-engine.txt") -ge 26 ]] || { echo "the check didn't run whole"; bad=1; }
 grep -q "^FAIL E: " "$OUT/head-engine.txt" && bad=1
 if [[ -n "${BASE_APP:-}" ]]; then
-    grep -q "^FAIL E: a sounding clip is deleted" "$OUT/base-engine.txt" || { echo "the base was not red: E"; bad=1; }
+    grep -q "^FAIL E: ${BASE_RED:-a sounding clip is deleted}" "$OUT/base-engine.txt" || { echo "the base was not red: E"; bad=1; }
 fi
 # the same with real mouse and key events, what is played written to a file (a screen of its own, Xvfb :98)
 for v in base head; do

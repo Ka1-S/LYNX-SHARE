@@ -88,6 +88,7 @@ def key(names):
     X.XSync(d, 0); time.sleep(.05)
     for k in reversed(c): T.XTestFakeKeyEvent(d, k, 0, 0)
     X.XSync(d, 0)
+def hold(name, down): T.XTestFakeKeyEvent(d, X.XKeysymToKeycode(d, X.XStringToKeysym(name.encode())), down, 0); X.XSync(d, 0)
 def shot(what): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', '1920x1080', '-i', display, '-frames:v', '1', os.path.join(OUT, '%s-%s.png' % (NAME, what))], check=False)
 def drag(x, y, way, held=.15):
     to(x, y); time.sleep(.12); button(1, 1); time.sleep(.12)
@@ -102,6 +103,7 @@ OTHER = 336 if KIND == 'same-ids' else 480       # the silent clip on track 3, o
 def slice_():
     press(*SLICE); time.sleep(.15); x = BAR(8); drag(x, 215, [(x, 215 + 3 * i) for i in range(1, 16)]); press(*DRAW)
 def menu(at, b, entry): press(*at, b); time.sleep(.6); press(*entry)
+def pitch(): X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('8')   # (selected, then a semitone up)
 def silence(): menu((659, 219), 1, (1124, 383)); time.sleep(.6); key('Return')
 CASES = [  # name, the edit, what is heard after it: None = nothing, else how much later in the file (s), against before
     ('delete', lambda: press(900, Y, 3), None),
@@ -117,8 +119,11 @@ CASES = [  # name, the edit, what is heard after it: None = nothing, else how mu
     # another clip that starts earlier goes away, or starts later than the sounding one: that one's number in the list changes
     ('delete-another-clip', lambda: press(900, OTHER, 3), 0.0),
     ('drag-another-clip', lambda: drag(900, OTHER, [(900 + 2 * i, OTHER) for i in range(1, 25)]), 0.0),
+    # the first pitched clip of a channel: the channel gets a new instrument while the clip sounds, and again when it is undone
+    ('pitch-clip', pitch, 0.0),
     ('100-quick-edits', lambda: drag(900, Y, [(900, Y + (96 if i % 2 else 0)) for i in range(100)] + [(900, Y)]), 0.0),
 ]
+RATIO = {'pitch-clip': 2 ** (1 / 12)}            # how much higher it sounds after the edit
 marks = []
 try:
     deadline = time.time() + 120
@@ -148,13 +153,13 @@ def index(t):
     i = min(max(1, bisect.bisect(ct, t)), len(ct) - 1); (t0, f0), (t1, f1) = clock[i - 1], clock[i]
     return int(f0 + (f1 - f0) * (t - t0) / max(1e-9, t1 - t0))
 def rms(i, n): z = x[max(0, i):i + n]; return math.sqrt(sum(s * s for s in z) / max(1, len(z)))
-def place(i, n):                                 # the file's place heard in the middle of x[i:i+n]
+def place(i, n, ratio=1.0):                      # the file's place heard in the middle of x[i:i+n]
     z, up = x[i:i + n], []
     for k in range(1, len(z)):
         if z[k - 1] < 0 <= z[k]: up.append(k - 1 + z[k - 1] / (z[k - 1] - z[k]))
-    return None if len(up) < 5 else ((len(up) - 1) * RATE / (up[-1] - up[0]) - FIRST) / SLOPE
+    return None if len(up) < 5 else ((len(up) - 1) * RATE / (up[-1] - up[0]) / ratio - FIRST) / SLOPE
 N, bad, lines = int(.1 * RATE), 0, []
-def listen(fr, until, off, want, one):
+def listen(fr, until, off, want, one, ratio=1.0):
     """every tenth of a second: silent where it should be, else at its place and at one voice's level"""
     wrong, n, t = [], 0, fr
     while t + .1 < until:
@@ -165,7 +170,7 @@ def listen(fr, until, off, want, one):
         else:
             p = i / RATE + .05 + off + want; k = p % (TONE + GAP)
             if .1 < k < TONE - .1:
-                n += 1; q = place(i, N)
+                n += 1; q = place(i, N, ratio)
                 if not .93 < level < 1.07 or q is None or abs(q - p) > .12: wrong.append('%+.1f s: %.2fx at %s, not at %.2f s' % (t - fr, level, 'no place' if q is None else '%.2f s' % q, p))
             elif TONE + .1 < k < TONE + GAP - .1:
                 n += 1
@@ -184,10 +189,10 @@ for name, want, a, b, c, e, f in marks:
     z = range(index(a), index(f), 441); loud = max(rms(i, 441) for i in z) / one
     amp, top = one * math.sqrt(2), 2 * math.pi * (FIRST + SLOPE * 52) / RATE
     s = x[index(a):index(f)]; jump = max(abs(s[k] - 2 * s[k - 1] + s[k - 2]) for k in range(2, len(s))) / (amp * top * top)
-    for what, (w, n) in (('', listen(b + .3, c, off, want, one)), (', undone', listen(e + .4, f, off, 0.0, one))):
+    for what, (w, n) in (('', listen(b + .3, c, off, want, one, RATIO.get(name, 1.0))), (', undone', listen(e + .4, f, off, 0.0, one))):
         ok = not w and n >= 5; bad += not ok
         lines.append('%s %s%s: %s' % ('ok  ' if ok else 'FAIL', name, what, ('%d moments right' % n) if ok else '%d of %d moments wrong; %s' % (len(w), n, '; '.join(w[:2]))))
-    ok = loud < 1.2; bad += not ok
+    ok = loud < 1.105; bad += not ok
     lines.append('%s %s: the loudest 10 ms %.2fx one voice' % ('ok  ' if ok else 'FAIL', name, loud))
     # (a jump by a tenth of the tone's height would be 3; a voice that ends or starts with its short fade stays under 2)
     ok = jump < 3; bad += not ok
