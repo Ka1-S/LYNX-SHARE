@@ -70,6 +70,7 @@
             }
             MainComponent ui (e, false);
             ui.setSize (1600, 900);
+            ui.setVisible (true); // (no window: Map Mode's overlay looks for what is under each place, and nothing is under an invisible one)
             ui.setClipLaunchWorkflow (true);
             e.dispatchPendingMessages();
             e.deviceCallback().audioDeviceAboutToStart (&device);
@@ -351,6 +352,7 @@
                 ui.keyPressed (juce::KeyPress ('G', juce::ModifierKeys::noModifiers, 'g'));
                 run (4);
                 const auto on = e.getTransport().playing.load();
+                ui.keyStateChanged (false); // (let go: else the next press is this one's repeat)
                 e.stop();
                 run (4);
                 return on;
@@ -361,6 +363,21 @@
             inputextras::keyMapInPattern = false;
             ui.setClipLaunchWorkflow (true);
             check ("... and in the Clip-launch layout as before", pressG());
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist, workspace::Panel::browser }); // (no floating window over the grid)
+            ui.setClipGridView (PlaylistArea::GridView::grid);
+            ui.resized();
+            e.dispatchPendingMessages();
+            ui.setMapMode (remotemap::Mode::midi);
+            if (auto* places = ui.mapOverlayForSnapshot())
+            {
+                places->refresh();
+                const auto& spots = places->spots();
+                const auto clips = std::count_if (spots.begin(), spots.end(), [] (const auto& p) { return p.target.action == RemoteAction::clipSlot; });
+                check ("MIDI Map Mode in the Clip-launch layout marks the clip slots too", clips > 0, juce::String ((int) clips) + " of " + juce::String ((int) spots.size()) + " places");
+            }
+            if (shots.isNotEmpty())
+                savePng (lynx::shot::snapshot (ui), shots + "-midi-map-cliplaunch.png");
+            ui.setMapMode (remotemap::Mode::off);
             e.deviceCallback().audioDeviceStopped();
         }
 
@@ -381,11 +398,40 @@
                     auto panel = makeSettingsPanel (engine, SettingsPage::midi, false, hooks);
                     panel->setSize (width, 700);
                     savePng (panel->createComponentSnapshot (panel->getLocalBounds(), true, 1.0f), shots + "-settings-midi-" + id + "-" + juce::String (width) + ".png");
+                    // (the switch for Machine Control is further down: the search takes the page there)
+                    check ("the MIDI page's MMC switch is found by its name (" + id + ")", settingsFindForSnapshot (*panel, tr ("Play, stop and record from MMC buttons (LYNX)")).matches > 0);
+                    savePng (panel->createComponentSnapshot (panel->getLocalBounds(), true, 1.0f), shots + "-settings-mmc-" + id + "-" + juce::String (width) + ".png");
                 }
                 auto panel = makeSettingsPanel (engine, SettingsPage::extras, false, hooks);
                 panel->setSize (720, 700);
-                settingsFindForSnapshot (*panel, tr ("MIDI Map Mode in the Pattern layout (LYNX)"));
+                const auto row = tr ("MIDI Map Mode in the Pattern layout (LYNX)").upToFirstOccurrenceOf ("(LYNX)", false, false).trim(); // (the page's captions go without it)
+                check ("the LYNX extras page has the MIDI Map Mode switch (" + id + ")", settingsFindForSnapshot (*panel, row).matches > 0);
                 savePng (panel->createComponentSnapshot (panel->getLocalBounds(), true, 1.0f), shots + "-extras-" + id + ".png");
+            }
+            // the MIDI page as it opens, in every language: the three buttons under the devices as wide as their texts
+            for (const auto& lang : i18n::languages())
+            {
+                i18n::apply (lang.id);
+                AudioEngine engine (false);
+                auto panel = makeSettingsPanel (engine, SettingsPage::midi);
+                const std::function<juce::Button*(juce::Component&, const juce::String&)> button = [&button] (juce::Component& in, const juce::String& text) -> juce::Button* {
+                    for (auto* c : in.getChildren())
+                    {
+                        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == text)
+                            return b;
+                        if (auto* found = button (*c, text))
+                            return found;
+                    }
+                    return nullptr;
+                };
+                auto wide = 0, wanted = 0, found = 0;
+                for (const auto* text : { "Refresh device list", "Controller profiles folder", "How to connect a controller" })
+                    if (auto* b = dynamic_cast<juce::TextButton*> (button (*panel, tr (text))))
+                        ++found, wide += b->getWidth(), wanted += b->getBestWidthForHeight (b->getHeight());
+                check ("the three buttons keep their texts on one line (" + juce::String (lang.id) + ")", found == 3 && wide >= wanted, juce::String (wide) + " wide, " + juce::String (wanted) + " wanted");
+                savePng (panel->createComponentSnapshot (panel->getLocalBounds(), true, 1.0f), shots + "-midi-page-" + juce::String (lang.id) + ".png");
+                if (juce::String (lang.id) == "en") // (the handbook's picture, website/assets/img/wiki/settings-midi.webp: from a Windows build)
+                    savePng (panel->createComponentSnapshot (panel->getLocalBounds(), true, 2.0f), shots + "-midi-page-en@2x.png");
             }
             i18n::apply (language);
         }

@@ -2614,7 +2614,17 @@ public:
         bottom.removeFromLeft (8);
         type.setBounds (bottom.removeFromLeft (190));
         bottom.removeFromLeft (12);
-        offsetLabel.setBounds (bottom.removeFromLeft (76));
+        {
+            // (round 193a) as wide as its text where the row has room; else the unit goes on a line of its own, not half its bracket
+            const auto text = tr ("Offset (ms)");
+            offsetLabel.setText (text, juce::dontSendNotification);
+            const auto needed = theme::labelColumnWidth ({ &offsetLabel }, 0, 2000);
+            const auto w = juce::jlimit (76, juce::jmax (76, bottom.getWidth() - (110 + 10 + 48 + 44)), needed);
+            const auto unit = text.lastIndexOfChar ('(');
+            if (needed > w && unit > 0)
+                offsetLabel.setText (text.substring (0, unit).trimEnd() + "\n" + text.substring (unit), juce::dontSendNotification);
+            offsetLabel.setBounds (bottom.removeFromLeft (w));
+        }
         offset.setBounds (bottom.removeFromLeft (110));
         bottom.removeFromLeft (10);
         port->setBounds (bottom.removeFromRight (48).reduced (0, 2)); // (where the input rows have theirs)
@@ -2921,12 +2931,18 @@ private:
             row->setBounds (r.full (66).translated (0, -4));
         {
             auto buttons = r.full();
-            refresh.setBounds (buttons.removeFromLeft (150));
-            buttons.removeFromLeft (8);
-            profilesFolder.setBounds (buttons.removeFromLeft (210));
-            buttons.removeFromLeft (8);
-            const auto wide = controllerGuide.getBestWidthForHeight (buttons.getHeight());
-            controllerGuide.setBounds (wide <= buttons.getWidth() ? buttons.removeFromLeft (wide) : r.full().withWidth (wide)); // (a line of its own when narrow)
+            // (round 193a) each as wide as its text; all three narrower by the same share when the row is full
+            juce::TextButton* const three[] { &refresh, &profilesFolder, &controllerGuide };
+            auto wanted = 0;
+            for (auto* b : three)
+                wanted += b->getBestWidthForHeight (buttons.getHeight());
+            const auto room = buttons.getWidth() - 2 * 8;
+            for (auto* b : three)
+            {
+                const auto best = b->getBestWidthForHeight (buttons.getHeight());
+                b->setBounds (buttons.removeFromLeft (wanted <= room ? best : best * room / wanted));
+                buttons.removeFromLeft (8);
+            }
         }
         if (rawShown) // issue #474: raw MIDI ports (Linux)
         {
