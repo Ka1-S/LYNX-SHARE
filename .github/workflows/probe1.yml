@@ -1,0 +1,42 @@
+# Throw-away branch (round 192e, #493): the pitch-clip and split-at-silence cases recorded for a closer look, 0.1.35.1 and d46cdc7840
+name: Clip edits, a closer look (throw-away)
+on:
+  push:
+    branches: ['screen/192e-probe1']
+permissions:
+  contents: read
+  actions: read
+env:
+  APT_APP: xvfb xauth openbox xsettingsd xdotool imagemagick python3-numpy libxtst6 libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev
+jobs:
+  look:
+    name: ${{ matrix.v }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { v: released, run: '52119438557', app: linux-released }
+          - { v: new, run: '52115665002', app: linux-head }
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with: { name: '${{ matrix.app }}', path: a, run-id: '${{ matrix.run }}', github-token: '${{ github.token }}' }
+      - shell: bash
+        run: |
+          set +e
+          tar -C a -xzf a/LYNX-linux.tar.gz; mkdir -p out keep
+          export LYNX_OFFLINE=1 LYNX_NO_FL=1
+          for ahead in 1 0; do
+            for k in 1 2; do timeout 600 python3 -I tests/round/clipedits192e.py "$PWD/a/LYNX" out pitch-$ahead-$k $ahead pitch-clip | cut -c1-260; done
+          done
+          for k in 1 2; do CLIPEDITS_SONG=no-ids timeout 600 python3 -I tests/round/clipedits192e.py "$PWD/a/LYNX" out split-noids-$k 1 split-at-silence | cut -c1-260; done
+          for k in 1 2; do timeout 600 python3 -I tests/round/clipedits192e.py "$PWD/a/LYNX" out split-$k 1 split-at-silence | cut -c1-260; done
+          for w in out/work-*; do n=${w#out/work-}; cp $w/out.raw keep/$n.raw; cp $w/out.raw.clock keep/$n.clock; done
+          cp out/*.txt out/*.json keep/; gzip keep/*.raw
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'look-${{ matrix.v }}', path: keep/, retention-days: 7 }
