@@ -1440,7 +1440,21 @@ int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& 
             }
             continue;
         }
-        if (clip.length <= 0 || ! clipPlaysInSong (song, clip, zoneEnd) || sounding (context, clip.channel, key) != 0)
+        if (clip.length <= 0)
+            continue;
+        const auto plays = clipPlaysInSong (song, clip, zoneEnd);
+        const auto voice = sounding (context, clip.channel, key);
+        if (! plays && clip.start >= zoneEnd && voice == 1) // moved onto a muted track: its voice does not go on there
+        {
+            NoteEvent off;
+            off.type = NoteEvent::Type::off;
+            off.channel = clip.channel;
+            off.key = key;
+            off.sampleOffset = 0;
+            out.add (off);
+            ++added;
+        }
+        if (! plays || voice != 0)
             continue;
         if (resumeAudioClipAt (song, clip, i, at, tps, out))
             ++added;

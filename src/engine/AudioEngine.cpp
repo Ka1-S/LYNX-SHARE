@@ -5520,17 +5520,9 @@ void AudioEngine::beginUndoGesture() noexcept
 
 void AudioEngine::endUndoGesture() noexcept
 {
-    const auto playing = transport.playing.load (std::memory_order_relaxed);
     gestureOpen = false;
     gestureSaved = false;
     gestureEnding = false;
-    if (clipFollowReleasePending)
-    {
-        if (playing)
-            editPublishPending = true; // the next timer tick publishes the released clips once more, now at their final place
-        else
-            clipFollowReleasePending = false; // (stopped: the voices are reset with the transport)
-    }
 }
 
 void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoable)
@@ -7743,7 +7735,8 @@ void AudioEngine::publishSong()
     factories.movePdcLines = liveDevice; // (round 190qh: a live edit moves the PDC lines without a cut; never in a render)
     // A clip dragged while the song plays keeps its sounding voice on every mouse move; the release's publish is the one
     // that moves it to its final reading position (the drag would otherwise start a new voice under the fading old one).
-    factories.keepMovedClips = transport.playing.load (std::memory_order_relaxed) && gestureOpen && gestureRealMouse && ! gestureEnding;
+    // (the button itself is asked: a gesture whose mouseUp never came stays open until the next edit)
+    factories.keepMovedClips = transport.playing.load (std::memory_order_relaxed) && isEditGestureHeld() && ! gestureEnding;
     // (round 190sz: the rack's song shares the song's copy-on-write lists and states, as the undo history's copies do,
     // instead of copying them whole at every publish: the audio thread only reads it (a const RackState), the message
     // thread frees it (SnapshotExchange), and the song's next change copies for itself what it changes, core/CowVector.h)
@@ -7766,8 +7759,7 @@ void AudioEngine::publishSong()
     const auto cancelled = plugins.takeCancel();
     if (factories.keepMovedClips)
     {
-        if (state->clipStep != nullptr && state->clipStep->match.held)
-            clipFollowReleasePending = true;
+        clipFollowReleasePending = state->clipStep != nullptr && ! state->clipStep->match.behind.empty();
     }
     else
         clipFollowReleasePending = false; // (a normal publish: the clips' final places are in this snapshot)
@@ -8976,6 +8968,8 @@ void AudioEngine::timerCallback()
     }
 
     updateRealtimeStats();
+    if (clipFollowReleasePending && ! isEditGestureHeld()) // a drag of a sounding clip is over, however it ended: its voice goes to its place
+        publishSong();
     // round 190un (issue #381): a deferred stretch is ready: the channel is built again from it (a cache hit, no render here)
     if (stretchWorker != nullptr && stretchWorker->ready.exchange (false))
         publishSong();
