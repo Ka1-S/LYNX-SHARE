@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Round 193c, issue #584 (a measuring run before the repair): where the text of LYNX's one-line text boxes sits in their
+# height, at the interface sizes 100, 150 and 200 % (ui-options.txt uiScale). LYNX starts with --demo so that its control API
+# can open the places and say where each box is (ui.find by the text it shows); the pictures are of the real screen. Each box
+# twice: as it opens (its hint or its text), and after a real click into it and typing "Hamburg" with xdotool (caps, a
+# descender, the caret). tests/round/textbox193c.py reads the offset of the caps' middle from the box's middle.
+# The places of the issue's pictures: Simple layout's Instrument "Search sounds", the start page's recent projects, the
+# Browser, Project info (Genre, Web link), the Plugin manager, the Plugin picker, the Quick-add palette, Rename and colour
+# (Name), Settings > Theme (Hex), the Lyrics panel. Exit 0 when it ran (it measures, it does not judge yet).
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+op() { python3 -I "$here/ctl193c.py" "$conn" "$@"; }
+rect() {
+    python3 -I -c 'import json, sys; a = (json.loads(sys.argv[1]).get("result") or {}); r = a.get("control", {}).get("screen") or {}; print(r.get("x", -1), r.get("y", -1), r.get("width", 0), r.get("height", 0))' "$1"
+}
+measure() { # <place> <shown text>: both pictures of that box
+    local place="$1" text="$2" x y w h s px py pw ph f
+    read -r x y w h <<< "$(rect "$(op ui.find "{\"target\":\"text:$text\"}")")"
+    if [[ "$x" -lt 0 || "$w" -le 0 ]]; then echo "$who $pct% $place: \"$text\" not found" | tee -a "$OUT/table.txt"; return; fi
+    s="$(python3 -c "print($pct / 100)")"
+    read -r px py pw ph <<< "$(python3 -c "s = $pct / 100; print(round($x * s), round($y * s), round($w * s), round($h * s))")"
+    f="$O/$pct-$place"
+    xdotool mousemove 2 2; sleep 0.8; import -window root "$f-shown.png"
+    echo "$who $pct% $place shown \"$text\": $(python3 -I "$here/textbox193c.py" "$f-shown.png" "$px" "$py" "$pw" "$ph" "$s" "$(python3 -c "print(round(30 * $s))")")" | tee -a "$OUT/table.txt"
+    xdotool mousemove "$((px + pw * 3 / 4))" "$((py + ph / 2))" click 1; sleep 0.4
+    xdotool key ctrl+a; xdotool type --delay 40 "Hamburg"; sleep 0.3
+    xdotool mousemove 2 2; sleep 0.8; import -window root "$f-typed.png"
+    echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png" "$px" "$py" "$pw" "$ph" "$s" "$(python3 -c "print(round(30 * $s))")")" | tee -a "$OUT/table.txt"
+    xdotool key ctrl+a BackSpace Escape; sleep 0.3
+}
+one() { # <who> <app> <percent>
+    who="$1"; local app="$2"; pct="$3"; local prof pid
+    O="$OUT/$who"; mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
+    printf 'uiScale=%s\n' "$pct" > "$prof/LYNX/ui-options.txt"
+    LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx-$pct.log" 2>&1 & pid=$!
+    conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
+    [[ -n "$conn" ]] || { echo "$who $pct%: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return; }
+    sleep 8
+    op ui.window '{}' > "$O/window-$pct.json"
+    op ui.show '{"panel":"browser"}' > /dev/null; sleep 1.5
+    measure browser "Search (Ctrl+F)"
+    op ui.show '{"panel":"pluginManager"}' > /dev/null; sleep 2
+    measure pluginManager "Search name, vendor, format or file"; xdotool key Escape; sleep 0.5
+    op ui.action '{"id":"view.pluginPicker"}' > /dev/null; sleep 2
+    measure pluginPicker "Find (name, vendor, format or category)"; op ui.action '{"id":"view.pluginPicker"}' > /dev/null; sleep 0.8
+    op ui.action '{"id":"panel.quickAdd"}' > /dev/null; sleep 2
+    measure quickAdd "Type to filter (e.g. reverb, synth OR bass, -delay)"; op ui.action '{"id":"panel.quickAdd"}' > /dev/null; sleep 0.8
+    op ui.action '{"id":"view.lyrics"}' > /dev/null; sleep 1.5
+    measure lyrics "Search the lyrics"; op ui.action '{"id":"view.lyrics"}' > /dev/null; sleep 0.8
+    op ui.action '{"id":"view.projectInfo"}' > /dev/null; sleep 2
+    measure projectGenre "e.g. House, Trap, Lo-fi"
+    measure projectLink "https://"; op ui.action '{"id":"view.projectInfo"}' > /dev/null; sleep 0.8
+    op ui.action '{"id":"view.settings"}' > /dev/null; sleep 2
+    op ui.click '{"target":"text:Theme"}' > "$O/theme-$pct.json"; sleep 1.5
+    measure themeHex "#E5383B"; op ui.action '{"id":"view.settings"}' > /dev/null; sleep 0.8
+    op ui.action '{"id":"pattern.rename"}' > /dev/null; sleep 2
+    measure renameName "Pattern 1"; xdotool key Escape; sleep 0.8
+    op ui.action '{"id":"view.startPage"}' > /dev/null; sleep 2
+    measure startPage "Search recent projects"; op ui.action '{"id":"view.startPage"}' > /dev/null; sleep 0.8
+    op ui.layout '{"style":"simple"}' > /dev/null; sleep 2; op ui.show '{"panel":"dock"}' > /dev/null; sleep 2
+    measure simpleSounds "Search sounds"
+    import -window root "$O/$pct-end.png"
+    kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+}
+: > "$OUT/table.txt"
+for pct in 100 150 200; do one head "$APP" "$pct"; done
+if [[ -n "${BASE_APP:-}" ]]; then for pct in 100 150 200; do one base "$BASE_APP" "$pct"; done; fi
+cat "$OUT/table.txt"
+exit 0
