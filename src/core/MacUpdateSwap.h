@@ -7,7 +7,9 @@
 // bundles (the old one put back when the swap fails), removes the old one and opens the new one with the project.
 // Round 193d: 0.1.35 swapped and LYNX did not come back (#441). The script now looks whether LYNX really runs, asks again a
 // few times, starts the bundle's program itself when `open` does not do it, writes every step to the log, and leaves a
-// result for the next start (SwapResult) when something failed.
+// result for the next start (SwapResult) when something failed. The reason it did not come back: macOS had ended the script
+// together with LYNX, before its first line (platform/DetachedProcess.h), so LYNX writes the result "not begun" itself before
+// it quits, and only the script takes it away.
 // No JUCE: tests/Issues190xmUiTests.inc runs the script on Linux with folders standing in for the bundles.
 
 #include <cstdint>
@@ -51,6 +53,26 @@ inline SwapResult parseSwapResult (const std::string& text)
     if (r.kind != SwapResult::Kind::none && space != std::string::npos)
         r.detail = line.substr (space + 1);
     return r;
+}
+
+// What LYNX leaves before it quits: still there at the next start = the script never got to work
+inline const char* swapNotBegun = "not-swapped the update did not begin after LYNX closed";
+
+// The version of a LYNX bundle from its Contents/Info.plist (XML, as CMake writes it); "" = not a LYNX bundle, or not readable
+inline std::string lynxBundleVersion (const std::string& plist)
+{
+    const auto value = [&plist] (const std::string& key) -> std::string {
+        const auto k = "<key>" + key + "</key>";
+        auto at = plist.find (k);
+        if (at == std::string::npos)
+            return {};
+        at = plist.find_first_not_of (" \t\r\n", at + k.size());
+        if (at == std::string::npos || plist.compare (at, 8, "<string>") != 0)
+            return {};
+        const auto end = plist.find ("</string>", at);
+        return end == std::string::npos ? std::string() : plist.substr (at + 8, end - at - 8);
+    };
+    return value ("CFBundleIdentifier") == "com.ka1-s.lynx" ? value ("CFBundleShortVersionString") : std::string();
 }
 
 // A word for /bin/sh: in single quotes, a quote inside as '\''
@@ -118,6 +140,7 @@ if [ ! -d "$staged" ]; then
 elif rm -rf "$target.old"; mv "$target" "$target.old"; then
   if mv "$staged" "$target"; then
     rm -rf "$target.old"; swapped=1; say "swapped"
+    if [ -n "$result" ]; then rm -f "$result"; fi
   else
     mv "$target.old" "$target"; tell "not-swapped the new app could not be moved in, the old one is back"
   fi

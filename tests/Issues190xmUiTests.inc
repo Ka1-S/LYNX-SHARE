@@ -254,6 +254,7 @@ inline Run run (const char* name, const std::string& open, const std::string& pr
     p.staySeconds = 0;
     p.pauseSeconds = 0;
     std::ofstream (dir / "swap.sh") << swapScript (p);
+    std::ofstream (dir / "result.txt") << swapNotBegun << "\n"; // (as LYNX leaves it before it quits)
     Run r;
     r.code = std::system (("/bin/sh " + shellQuote ((dir / "swap.sh").string())).c_str());
     r.log = read (dir / "swap.log");
@@ -342,5 +343,67 @@ TEST (issues193d_441_mac_swap_failure_is_told)
     CHECK (lynx::macupdate::parseSwapResult ("").kind == K::none && lynx::macupdate::parseSwapResult ("nonsense here\n").kind == K::none);
     const auto two = lynx::macupdate::parseSwapResult ("not-started LYNX did not start\r\nmore\n");
     CHECK (two.kind == K::notStarted && two.detail == "LYNX did not start");
+    const auto none = lynx::macupdate::parseSwapResult (std::string (lynx::macupdate::swapNotBegun) + "\n");
+    CHECK (none.kind == K::notSwapped && ! none.detail.empty());
+}
+
+TEST (issues193d_441_leftover_is_a_lynx_bundle)
+{
+    using lynx::macupdate::lynxBundleVersion;
+    const std::string head = "<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>LYNX</string>\n\t<key>CFBundleIdentifier</key>\n\t<string>",
+                      mid = "</string>\n\t<key>CFBundleShortVersionString</key>\n\t<string>", tail = "</string>\n</dict>\n</plist>\n";
+    CHECK (lynxBundleVersion (head + "com.ka1-s.lynx" + mid + "0.1.35.1" + tail) == "0.1.35.1");
+    CHECK (lynxBundleVersion (head + "com.other.app" + mid + "0.1.35.1" + tail).empty());
+    CHECK (lynxBundleVersion ("").empty() && lynxBundleVersion ("bplist00").empty());
+    CHECK (lynxBundleVersion ("<key>CFBundleIdentifier</key><true/><string>com.ka1-s.lynx</string>").empty());
+    CHECK (lynxBundleVersion ("<key>CFBundleIdentifier</key>").empty());
+}
+
+#include "platform/DetachedProcess.h"
+#include <csignal>
+#include <sys/wait.h>
+
+// macOS ends what is left of an app's process group once the app has ended (#441: with it went the swap script). The same
+// here by hand: a program leads a group, starts a child that writes a file a little later, ends, and its group is killed.
+TEST (issues193d_441_the_swap_script_outlives_lynx)
+{
+    namespace fs = std::filesystem;
+    const auto survives = [] (bool detached) {
+        const auto file = fs::temp_directory_path() / ("lynx 193d-detached " + std::to_string (::getpid()) + (detached ? " a" : " b"));
+        fs::remove (file);
+        const auto line = "sleep 1; echo x > " + lynx::macupdate::shellQuote (file.string());
+        int ready[2];
+        if (::pipe (ready) != 0)
+            return false;
+        const auto app = ::fork();
+        if (app == 0)
+        {
+            ::setpgid (0, 0);
+            if (detached)
+                lynx::platform::startDetached ({ "/bin/sh", "-c", line });
+            else if (::fork() == 0) // (as juce::ChildProcess does it)
+            {
+                ::execl ("/bin/sh", "sh", "-c", line.c_str(), (char*) nullptr);
+                ::_exit (127);
+            }
+            ::usleep (300000);
+            [[maybe_unused]] const auto n = ::write (ready[1], "x", 1);
+            ::_exit (0);
+        }
+        char c;
+        [[maybe_unused]] const auto n = ::read (ready[0], &c, 1);
+        ::kill (-app, SIGKILL);
+        int status = 0;
+        ::waitpid (app, &status, 0);
+        ::close (ready[0]);
+        ::close (ready[1]);
+        for (int i = 0; i < 40 && ! fs::exists (file); ++i)
+            ::usleep (100000);
+        const auto there = fs::exists (file);
+        fs::remove (file);
+        return there;
+    };
+    CHECK (survives (true));
+    CHECK (! survives (false));
 }
 #endif
