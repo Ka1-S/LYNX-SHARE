@@ -192,7 +192,7 @@
                 const auto place = roll.clipLanePlaceForCheck();
                 const auto wantedAt = [] (int note) { return 0.15f + 0.12f * (float) (note - 3); };
                 const auto drawn = [&] (int note) { drag ({ { xOf (note * third) + 1, yOf (wantedAt (note)) } }, left); };
-                const auto against = [&] (int from, int to, int without) { // (what the engine has at the notes' starts, where it isn't the value drawn)
+                const auto against = [&] (int from, int to, int without, int slot = 0) { // (what the engine has at the notes' starts, where it isn't the value drawn)
                     juce::String off;
                     const auto state = RackState::build (offline.getSong(), nullptr, 48000.0);
                     for (int i = from; i < to; ++i)
@@ -204,7 +204,7 @@
                         renderer.prepare (48000.0, 64);
                         std::vector<float> l (1), r (1);
                         renderer.process (state.get(), true, (double) at, 1, l.data(), r.data());
-                        const auto heard = renderer.automationValueForCheck (0);
+                        const auto heard = renderer.automationValueForCheck (slot);
                         if (! (std::abs (heard - wantedAt (i)) < 0.04f)) // (a pixel of the lane, and without snap a pixel beside the note's start)
                             off << "note " << i << ": drawn " << juce::String (wantedAt (i), 3) << ", engine " << juce::String (heard, 3) << "; ";
                     }
@@ -246,6 +246,54 @@
                 undoIn (workspace::Panel::pianoRoll);
                 kit.check ("...one step too, on the first point", points().size() == before.size() && std::abs (points().front().value - 0.6f) < 1.0e-4f, told());
                 restore();
+
+                // ...and on any other point: that one moves, no second one on its tick with a jump between them
+                drag ({ { xOf (6 * third) + 1, yOf (0.1f) }, { xOf (6 * third) + 2, yOf (wantedAt (6)) } }, left);
+                off = against (6, 7, -1);
+                kit.check ("...and on a later point of the clip", off.isEmpty() && points().size() == before.size(), off + told());
+                undoIn (workspace::Panel::pianoRoll);
+                kit.check ("...one step too, on a later point", points().size() == before.size() && std::abs (points()[1].value - before[1].value) < 1.0e-4f, told());
+                restore();
+
+                // a second automation of the same control (issue #97), its clip started later, over beat 3: the engine takes that one there
+                const auto playlistBefore = offline.getSong().playlist.vec();
+                offline.editSong ([&] (Song& s) {
+                    s.automations.push_back (Automation (s.automations[0]));
+                    auto& b = s.automations.back();
+                    b.uid = 0, b.name = "Kick volume 2";
+                    AutomationPoint low;
+                    low.value = 0.05f;
+                    b.points = std::vector<AutomationPoint> { low };
+                    auto d = s.playlist[1];
+                    d.automation = 1, d.track = 5, d.start = bar + ppq, d.length = ppq, d.offset = 0;
+                    s.playlist.push_back (d);
+                });
+                Xm190Kit::settle (120);
+                for (int i = 3; i < 6; ++i)
+                    drawn (i);
+                off = against (3, 6, -1, 1);
+                kit.check ("two automations of one control: drawn where this one decides, the engine has it", off.isEmpty(), off + told());
+                const auto published = offline.getPublishCount();
+                for (int i = 7; i < 9; ++i)
+                    drawn (i);
+                kit.check ("...where the other one decides nothing is drawn", offline.getPublishCount() == published, told());
+                kit.snap (ui, {}, "lane-two-automations");
+                offline.editSong ([&] (Song& s) { s.automations.pop_back(), s.playlist = playlistBefore; });
+                restore();
+
+                // Performance mode: a clip before the song's start plays only when it is launched
+                const auto markersBefore = offline.getSong().markers();
+                offline.editSong ([&] (Song& s) {
+                    s.performanceMode = true;
+                    Marker m;
+                    m.tick = 3 * bar, m.action = Marker::songStart;
+                    s.markers() = { m };
+                });
+                Xm190Kit::settle (120);
+                kit.check ("Performance mode: a clip that waits for its launch shows no curve", roll.clipLanePiecesForCheck() == 0, juce::String (roll.clipLanePiecesForCheck()));
+                offline.editSong ([&] (Song& s) { s.performanceMode = false, s.markers() = markersBefore; });
+                Xm190Kit::settle (120);
+                kit.check ("...and out of it again its curve", roll.clipLanePiecesForCheck() == 1, juce::String (roll.clipLanePiecesForCheck()));
                 EditorGlobals::get().setGridOption (grid::noneOption);
             }
 
