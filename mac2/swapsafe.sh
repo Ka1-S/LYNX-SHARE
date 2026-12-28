@@ -5,6 +5,34 @@ sw_vers; fetch 0.1.35.1; serve; clang -o "$W/box" mac2/box.c -framework Applicat
 N="$W/new.app"; ditto "$1" "$N"; /usr/libexec/PlistBuddy -c 'Set CFBundleShortVersionString 0.1.35' "$N/Contents/Info.plist"; codesign --force --deep --sign - "$N"
 P="$HOME/My 'song' ü.lynx"
 
+# 0 the same real wheel event over Settings and over the Playlist, in 0.1.35.1 and in this build (a real wheel did not scroll
+# Settings in run 52197750626: a user's bug, or the check's?); a view "moved" when its picture changed
+wheel() { # <name> <app>
+  local name=$1 d="$out/wheel/$1" st how n; mkdir -p "$d"
+  stop; rm -rf "$S" "$A"*; mkdir -p "$S"; ditto "$2" "$A"; cp mac2/profile/* "$S/"
+  /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
+  "$W/box" list; screencapture -x "$d/0-start.png"
+  for how in line pixel; do n=-5; [ $how = pixel ] && n=-120
+    # (the Playlist's track names and grid, left of the "small screen" tip; the mouse is put there first, with no turn, so a
+    # hover look is in both pictures)
+    "$W/box" scroll 550 450 0 $how; sleep 0.7; screencapture -x -R 376,280,244,330 "$d/playlist-$how-a.png"
+    for k in 1 2 3; do "$W/box" scroll 550 450 $n $how; done; sleep 1
+    screencapture -x -R 376,280,244,330 "$d/playlist-$how-b.png"
+    cmp -s "$d/playlist-$how-a.png" "$d/playlist-$how-b.png" && pl=still || pl=moved
+    "$W/box" key 43 cmd; sleep 3
+    st=$("$W/box" list | sed -n 's/.*layer 0 on screen  *\(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\) \([0-9]*\)x\([0-9]*\) "Settings".*/\1 \2 \3 \4/p' | head -1)
+    if [ -z "$st" ]; then echo "RESULT wheel $name $how: Settings did not open; Playlist $pl"; continue; fi
+    set -- $st; local r="$(( $1 + 20 )),$(( $2 + 90 )),$(( $3 - 60 )),$(( $4 - 170 ))"
+    "$W/box" scroll $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) 0 $how; sleep 0.7; screencapture -x -R "$r" "$d/settings-$how-a.png"; for k in 1 2 3; do "$W/box" scroll $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) $n $how; done; sleep 1
+    screencapture -x -R "$r" "$d/settings-$how-b.png"; screencapture -x "$d/settings-$how-full.png"
+    cmp -s "$d/settings-$how-a.png" "$d/settings-$how-b.png" && se=still || se=moved
+    echo "RESULT wheel $name $how: Settings $se, Playlist $pl"
+    "$W/box" key 43 cmd; sleep 2
+  done
+  stop
+}
+wheel 0.1.35.1 "$W/0.1.35.1.app"; wheel this-build "$N"
+
 # 1 the good way, through LYNX's own bar
 cp mac2/song.lynx "$P"; route good "$N" "$P" "" back
 grep -q 'try 2' "$S/update-swap.log" && echo "RESULT good-once: FAIL (opened more than once)" || echo "RESULT good-once: ok"; ls -d "$A".* 2>/dev/null && echo "RESULT good-clean: FAIL (a copy is left)" || echo "RESULT good-clean: ok"

@@ -1,7 +1,7 @@
 // box list            every window of LYNX, front to back: number, layer, on this screen now or not, place, name
 // box click <x> <y>   a mouse click there
 // box key <code> [cmd] a key press (43 = the comma), with the command key held
-// box scroll <x> <y> <lines>  the mouse moved there, then the wheel turned (lines < 0: towards the end)
+// box scroll <x> <y> <lines> [pixel]  the mouse moved there, then the wheel turned (lines < 0: towards the end; pixel: in pixels, as a trackpad or a smooth mouse sends it)
 // box type <text>     the text typed, one key press per character
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdio.h>
@@ -19,7 +19,7 @@ int main (int argc, char** argv)
     if (argc > 4 && ! strcmp (argv[1], "scroll"))
     {
         CGPoint p = CGPointMake (atof (argv[2]), atof (argv[3]));
-        CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, p, 0), w = CGEventCreateScrollWheelEvent (NULL, kCGScrollEventUnitLine, 1, atoi (argv[4]));
+        CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, p, 0), w = CGEventCreateScrollWheelEvent (NULL, argc > 5 && ! strcmp (argv[5], "pixel") ? kCGScrollEventUnitPixel : kCGScrollEventUnitLine, 1, atoi (argv[4]));
         CGEventPost (kCGHIDEventTap, m); usleep (100000); CGEventSetLocation (w, p); CGEventPost (kCGHIDEventTap, w); usleep (150000); return 0;
     }
     if (argc > 2 && ! strcmp (argv[1], "type"))
