@@ -100,6 +100,7 @@ countries: tw hk mo
 "Playlist, Channel Rack, Piano Roll, Mixer" = "播放清單、通道機架、鋼琴捲軸、混音器"
 "Show or hide the Browser" = "顯示或隱藏瀏覽器"
 "Pattern / song mode" = "樣式/歌曲模式"
+"Pattern / song mode (Playlist)" = "樣式/歌曲模式（播放清單）"
 "PC keyboard as a piano (selected channel)" = "電腦鍵盤當鋼琴（所選通道）"
 "Click" = "點擊"
 "Create a note (or chord, via the selector)" = "建立音符（或透過選擇器建立和弦）"

@@ -100,6 +100,7 @@ countries: cn sg
 "Playlist, Channel Rack, Piano Roll, Mixer" = "播放列表、通道机架、钢琴卷帘、混音器"
 "Show or hide the Browser" = "显示或隐藏浏览器"
 "Pattern / song mode" = "样式/歌曲模式"
+"Pattern / song mode (Playlist)" = "样式/歌曲模式（播放列表）"
 "PC keyboard as a piano (selected channel)" = "电脑键盘当钢琴（所选通道）"
 "Click" = "单击"
 "Create a note (or chord, via the selector)" = "创建音符（或通过选择器创建和弦）"

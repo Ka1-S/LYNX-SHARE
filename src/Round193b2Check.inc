@@ -346,6 +346,13 @@
             // (round 194t: Alt+Shift+L; Ctrl+L stays FL's Pattern / Song switch in the Playlist)
             kit.check ("#573 Alt+Shift+L is that action in the Playlist", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::alt | keys::shift }, keys::Context::playlist, false) == "playlist.linkEmptyTracks");
             kit.check ("#573 Ctrl+L in the Playlist switches Pattern / Song, as in FL", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::ctrl }, keys::Context::playlist, false) == "playlist.toggleMode");
+            if (const auto* a = keys::findAction ("playlist.toggleMode"))
+            {
+                const auto langWas = i18n::current();
+                i18n::apply ("pt-BR");
+                kit.check ("#573 Manage shortcuts names the Playlist's Ctrl+L action apart (pt-BR)", tr (a->description) == juce::String::fromUTF8 ("Modo Pattern / song (Playlist)"), tr (a->description));
+                i18n::apply (langWas);
+            }
             {
                 // Q46b follow-up (round 194t): in English our own "@context: " keys show without the context, from the
                 // compiled-in tables (no resources folder is read), and a name from outside that looks like one stays

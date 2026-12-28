@@ -100,6 +100,7 @@ countries: nl be
 "Playlist, Channel Rack, Piano Roll, Mixer" = "Playlist, Channel Rack, Piano Roll, Mixer"
 "Show or hide the Browser" = "Browser tonen of verbergen"
 "Pattern / song mode" = "Pattern-/song-modus"
+"Pattern / song mode (Playlist)" = "Pattern-/song-modus (Playlist)"
 "PC keyboard as a piano (selected channel)" = "Pc-toetsenbord als piano (geselecteerd kanaal)"
 "Click" = "Klik"
 "Create a note (or chord, via the selector)" = "Noot maken (of akkoord, via de selector)"

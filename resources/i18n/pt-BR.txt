@@ -104,6 +104,7 @@ countries: br
 "Playlist, Channel Rack, Piano Roll, Mixer" = "Playlist, Channel Rack, Piano Roll, Mixer"
 "Show or hide the Browser" = "Mostrar ou ocultar o Browser"
 "Pattern / song mode" = "Modo Pattern / song"
+"Pattern / song mode (Playlist)" = "Modo Pattern / song (Playlist)"
 "PC keyboard as a piano (selected channel)" = "Teclado do PC como piano (canal selecionado)"
 "Click" = "Clique"
 "Create a note (or chord, via the selector)" = "Cria uma nota (ou acorde, pelo seletor)"

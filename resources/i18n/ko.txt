@@ -100,6 +100,7 @@ countries: kr
 "Playlist, Channel Rack, Piano Roll, Mixer" = "플레이리스트, 채널 랙, 피아노 롤, 믹서"
 "Show or hide the Browser" = "브라우저 표시 또는 숨기기"
 "Pattern / song mode" = "패턴 / 송 모드"
+"Pattern / song mode (Playlist)" = "패턴 / 송 모드(플레이리스트)"
 "PC keyboard as a piano (selected channel)" = "PC 키보드를 피아노로 사용(선택한 채널)"
 "Click" = "클릭"
 "Create a note (or chord, via the selector)" = "노트 생성(선택기로 코드도 가능)"

@@ -687,7 +687,7 @@ std::vector<Action> makeActions()
         // issue #573 (round 194t): FL 2026.1.7's Playlist switches Pattern / Song on Ctrl+L too (checked with the Playlist
         // focused on 12-28, shots gui-batch-fl/4: two presses toggle twice, no track changes). Only there: elsewhere Ctrl+L
         // stays free or is the focused panel's own (Channel rack, Piano roll, Mixer, Audio editor)
-        { "playlist.toggleMode", TR_NOOP ("Pattern / song mode"), Context::playlist, { chord ('L', ctrl) } },
+        { "playlist.toggleMode", TR_NOOP ("Pattern / song mode (Playlist)"), Context::playlist, { chord ('L', ctrl) } },
         // issue #249 (round 190qo): no key in FL (a track is muted with its LED, soloed with a right-click or Ctrl+click on it);
         // free for the user to bind in the Shortcut manager
         { "playlist.muteTracks", TR_NOOP ("Mute / unmute the selected playlist track(s)"), Context::playlist, {} },

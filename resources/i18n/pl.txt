@@ -100,6 +100,7 @@ countries: pl
 "Playlist, Channel Rack, Piano Roll, Mixer" = "Playlist, Channel Rack, Piano Roll, Mikser"
 "Show or hide the Browser" = "Pokaż lub ukryj Browser"
 "Pattern / song mode" = "Tryb pattern / song"
+"Pattern / song mode (Playlist)" = "Tryb pattern / song (Playlist)"
 "PC keyboard as a piano (selected channel)" = "Klawiatura PC jako pianino (wybrany kanał)"
 "Click" = "Klik"
 "Create a note (or chord, via the selector)" = "Tworzy nutę (lub akord, przez selektor)"

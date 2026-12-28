@@ -111,3 +111,21 @@ TEST (round194t_own_context_keys_are_compiled_in)
     const auto escaped = lynx::contextkey::ownKeysFromTable ("\"@q: say \\\"hi\\\"\\nthere\" = \"x\"\n\"plain\" = \"y\"\n");
     CHECK (escaped.size() == 1 && escaped.count ("@q: say \"hi\"\nthere") == 1);
 }
+
+// --- #573 (192d's read): the Playlist's Ctrl+L action has its own name in Manage shortcuts, so the two "Pattern / song mode"
+// rows can be told apart
+TEST (round194t_playlist_toggle_mode_has_its_own_label)
+{
+    using namespace lynx::keys;
+    const auto* global = findAction ("transport.toggleMode");
+    const auto* playlist = findAction ("playlist.toggleMode");
+    CHECK (global != nullptr && playlist != nullptr);
+    if (global == nullptr || playlist == nullptr)
+        return;
+    CHECK (std::string (global->description) == "Pattern / song mode");
+    CHECK (std::string (playlist->description) == "Pattern / song mode (Playlist)");
+    CHECK (playlist->context == Context::playlist);
+    KeyMap map;
+    CHECK (map.find ({ 'L', ctrl }, Context::playlist, false) == "playlist.toggleMode");
+    CHECK (map.find ({ 'L', ctrl }, Context::global, true).empty());
+}
