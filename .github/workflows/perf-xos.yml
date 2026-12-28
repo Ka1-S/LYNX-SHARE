@@ -72,12 +72,22 @@ jobs:
             -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON "-DCMAKE_EXE_LINKER_FLAGS=-lwinmm"
           cmake --build build-win --target perfbench -- -k 0 -j 3
           ls -la build-win/perfbench.exe
+          # (job branch 193r only: the same perfbench of v0.1.35.1-beta, the same toolchain, for perf-gate.sh ab)
+          git fetch -q --depth=1 origin tag v0.1.35.1-beta
+          git worktree add -q "$RUNNER_TEMP/base" v0.1.35.1-beta
+          cmake -S "$RUNNER_TEMP/base" -B build-win-base -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$W/toolchain.cmake" \
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON "-DCMAKE_EXE_LINKER_FLAGS=-lwinmm"
+          cmake --build build-win-base --target perfbench -- -k 0 -j 3
+          cp build-win-base/perfbench.exe build-win/perfbench-base.exe
+          ls -la build-win/perfbench-base.exe
       - uses: actions/upload-artifact@v4
         with:
           name: perfxos-windows-bin
           retention-days: 3
           if-no-files-found: error
-          path: build-win/perfbench.exe
+          path: |
+            build-win/perfbench.exe
+            build-win/perfbench-base.exe
 
   windows:
     name: Perf cells (windows-latest)
@@ -103,19 +113,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
           export PATH="$RUNNER_TEMP/py3:$PATH"
           bin/perfbench.exe calibrate
-          PROFILE=ci-windows APP=0 PERFBENCH=bin/perfbench.exe scripts/perf-gate.sh compare "$PWD/perfxos"
+          bin/perfbench-base.exe calibrate
+          # (job branch 193r only: this commit against v0.1.35.1-beta on this one machine, 5 rounds alternating, median vs median)
+          PROFILE=ci-windows APP=0 PERFBENCH=bin/perfbench.exe BASE_PERFBENCH=bin/perfbench-base.exe ROUNDS=5 scripts/perf-gate.sh ab "$PWD/perfxos" || true
+          # offline render, 3 runs a side alternating
+          for n in 1 2 3; do
+            order="base new"; [ $((n % 2)) = 1 ] || order="new base"
+            for who in $order; do
+              pb=bin/perfbench.exe; [ $who = new ] || pb=bin/perfbench-base.exe
+              for s in synth100 inserts50 stream big200 automation; do "$pb" "$s" --offline --block 512 --seconds 8 --reps 3 --gate > "perfxos/render-$who-$s-$n.txt" 2>&1 || echo "render $who $s $n exit $?"; done
+              "$pb" calibrate > "perfxos/render-calib-$who-$n.txt" 2>&1
+            done
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: perfxos-windows
           retention-days: 30
           path: |
-            perfxos/*.txt
-            perfxos/*.json
-            perfxos/*.md
+            perfxos/
 
   macos:
     name: Perf cells (macos-15)
+    if: false # (job branch 193r only: Windows against v0.1.35.1-beta)
     runs-on: macos-15
     timeout-minutes: 150
     env:
