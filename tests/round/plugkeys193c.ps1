@@ -7,6 +7,8 @@
 # Printed: which of them the plug-in got. Compared by the workflow between 0.1.35.1 and the repaired build: the repair must
 # give the plug-in every key 0.1.35.1 gave it.
 param([string]$Exe, [string]$Plug, [string]$Out)
+# (an absolute folder: a relative LYNX_PROFILE_DIR is not taken, and LYNX then used the runner's own profile)
+New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path; $Exe = (Resolve-Path $Exe).Path
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -AssemblyName System.Drawing
