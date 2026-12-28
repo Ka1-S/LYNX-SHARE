@@ -83,7 +83,7 @@
             settle (60);
         };
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        log << "LYNX_FIX610 " << (juce::SystemStats::getEnvironmentVariable ("LYNX_FIX610", {}) == "0" ? "0 (off: the old behaviour)" : "on") << "\n";
+        log << "LYNX_FIX610 " << (juce::lynxSwitchedOff ("LYNX_FIX610") ? "0 (off: the old behaviour)" : "on") << "\n";
 
         AudioEngine offline (false);
         MainComponent ui (offline, false);

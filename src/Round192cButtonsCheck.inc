@@ -16,13 +16,33 @@
     juce::String round192cButtonsCheck (juce::String& log)
     {
         juce::String result = "OK";
-       #if JUCE_WINDOWS
-        using Part = lynx::nativechild::TitlePart;
         const auto check = [&] (const juce::String& what, bool ok) {
             log << (ok ? "ok   " : "FAIL ") << what << "\n";
             if (! ok && result == "OK")
                 result = "ERROR " + what;
         };
+        {
+            // round 192b: a fix's switch (LYNX_FIX<n>=0) counts in a test only (cmake/LynxPatchJuce.cmake)
+            const auto env = [] (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}); };
+            const auto setEnv = [] (const char* name, const juce::String& value) {
+               #if JUCE_WINDOWS
+                _putenv_s (name, value.toRawUTF8());
+               #else
+                value.isEmpty() ? unsetenv (name) : setenv (name, value.toRawUTF8(), 1);
+               #endif
+            };
+            const auto asked = [&] (const juce::String& value, const juce::String& testMode) {
+                setEnv ("LYNX_FIX_CHECK192B", value);
+                setEnv ("LYNX_TEST_MODE", testMode);
+                return env ("LYNX_FIX_CHECK192B") == value && env ("LYNX_TEST_MODE") == testMode ? (int) juce::lynxSwitchedOff ("LYNX_FIX_CHECK192B") : -1;
+            };
+            const auto before = env ("LYNX_TEST_MODE");
+            check ("a fix's switch alone is ignored, with LYNX_TEST_MODE=1 it counts",
+                   asked ("0", {}) == 0 && asked ("0", "0") == 0 && asked ("0", "1") == 1 && asked ({}, "1") == 0 && asked ("1", "1") == 0);
+            asked ({}, before);
+        }
+       #if JUCE_WINDOWS
+        using Part = lynx::nativechild::TitlePart;
         ButtonsWindow192c main ("round 192c, main", 60), tool ("round 192c, tool", 420);
         const auto messages = [] {
             for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}

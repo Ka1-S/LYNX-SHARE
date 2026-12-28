@@ -246,6 +246,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <unistd.h>
 #endif
 namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: programs ChildProcess started)
+namespace juce { bool lynxSwitchedOff (const char* name); } // (round 192b: a JUCE fix's LYNX_FIX<n>=0, in a test only; juce_SystemStats.cpp)
 namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issue #541: LYNX in or out of front, simulated; src/Round191abCheck.inc)
 #include "engine/HostingTests.h"
 #include "engine/AuditW6.h"
