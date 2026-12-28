@@ -177,6 +177,11 @@ function NumpadChecks($main, $video) {
     [U]::PressWith(0x11, 0x41); Start-Sleep -Milliseconds 200; [U]::Press(0x2E, $false); Start-Sleep -Milliseconds 400
   }
   if (-not [U]::NumLockOn()) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 300 }
+  # an old key of the user's: Ctrl+Numpad+ recorded as "Ctrl++" on the metronome (keys.json above) still switches it
+  & $focus; $metroBox = New-Object Drawing.Rectangle ($mc.X + 690), ($mc.Y + 8), 40, 42
+  $m0 = Area $metroBox "metro0"; [U]::PressWith(0x11, 0x6B); Start-Sleep -Milliseconds 700; $m1 = Area $metroBox "metro1"
+  Say ("pad old binding: Ctrl+Numpad+ (saved as Ctrl++ on the metronome) changed {0} pixels of the metronome button" -f [U]::Differ($m0, $m1))
+  [U]::PressWith(0x11, 0x6B); Start-Sleep -Milliseconds 300
   # step edit: the Piano roll (F7), step edit on (Ctrl+E), then Numpad * (a step on): the window must change
   & $focus; [U]::Press(0x76, $false); Start-Sleep -Milliseconds 1200; [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 800
   $w0 = Area $mc "step0"; [U]::Press(0x6A, $false); Start-Sleep -Milliseconds 800; $w1 = Area $mc "step1"
@@ -186,6 +191,8 @@ function NumpadChecks($main, $video) {
 
 foreach ($film in $films) {
   $prof = "$Out\prof-$($film.name)"; [void](New-Item -ItemType Directory "$prof\LYNX"); [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en')
+  # (the user's own key as a Windows LYNX before 0.1.36 saved Ctrl+Numpad+: "Ctrl++", on the metronome; it must still work)
+  if ($film.name -eq 'even') { [IO.File]::WriteAllText("$prof\LYNX\keys.json", "{`n  `"transport.metronome`": [`"Ctrl++`"]`n}`n") }
   $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
   $p = Start-Process $Exe -ArgumentList ('"' + $film.project + '"') -PassThru
   try {
