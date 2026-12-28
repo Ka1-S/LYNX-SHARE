@@ -6,7 +6,10 @@ build). The real program, real clicks, the folder typed into the file dialog (JU
 
 "off": the tick is off, as on a fresh profile. "Choose...", a folder: it is still off. Create: no project file in that folder. File > New project... again: still off.
 "own": the user's own click on the tick, then "Choose...": it is on. Create: the project file is in the folder. File > New project... again: on, remembered.
-"own, off again": the tick clicked off again before "Choose...": off, no file."""
+"own, off again": the tick clicked off again before "Choose...": off, no file.
+"first save": the tick off, "Choose...", a folder: the line under it says that the project is saved there with File > Save. Create, Ctrl+S, Return in the Save as
+window: the project is in that folder. "first save, file dialog": the same with that window switched off in the settings (askSaveWindow=0): the file dialog
+shows the folder; only a name is typed. "next project": after such a Create another new project without "Choose...": its first save does not go there."""
 import json, os, subprocess, sys, time
 from pathlib import Path
 
@@ -38,12 +41,15 @@ def windows():
 
 
 class Lynx:
-    def __init__(self, folder):
+    def __init__(self, folder, options=""):
         sys.argv = ["ui_monkey.py", "--app", app, "--out", str(folder), "--display", os.environ["DISPLAY"]]
         self.m, self.folder = ui_monkey.Monkey(ui_monkey.parse()), folder
+        if options:
+            (self.m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
+            (self.m.profile / "LYNX/ui-options.txt").write_text(options)
         disc = folder / "lynx.json"
         self.log = open(folder / "lynx.out", "ab")
-        self.p = subprocess.Popen([app, "--demo"], env={**self.m.env(), "LYNX_CONTROL_DISCOVERY": str(disc)}, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
+        self.p = subprocess.Popen([app, "--demo"], env={**self.m.env(), "LYNX_CONTROL_DISCOVERY": str(disc)}, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, cwd=str(folder))
 
         def up():
             try:
@@ -101,6 +107,33 @@ class Lynx:
             raise RuntimeError("the folder dialog stayed open")
         time.sleep(0.7)
 
+    def save(self, name=None):
+        """Ctrl+S with the main window in front, then Return in what comes up (after a name, when there is a file dialog)"""
+        before = windows()
+        size = lambda i: (lambda g: int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0)))(  # noqa: E731
+            dict(v.split("=", 1) for v in sh("xdotool", "getwindowgeometry", "--shell", i).split() if "=" in v))
+        sh("xdotool", "windowactivate", "--sync", max(before, key=size))
+        time.sleep(0.4)
+        c, k = self.control("panelmenu:playlist"), (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        if c:  # (the Playlist's title: LYNX has the keyboard then)
+            sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k), "click", 1)
+            time.sleep(0.4)
+        sh("xdotool", "key", "ctrl+s")
+        box = until(lambda: next((i for i, t in windows().items() if i not in before and t and t != "menu"), None), 12)
+        if not box:
+            self.picture("no-save-window")
+            return False  # (the project has its file already)
+        time.sleep(1)
+        self.picture("save")
+        if name:
+            g = dict(v.split("=", 1) for v in sh("xdotool", "getwindowgeometry", "--shell", box).split() if "=" in v)
+            left, top, wide, high = (int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+            sh("xdotool", "mousemove", left + wide * 6 // 10, top + high - 61, "click", 1, "key", "ctrl+a")
+            sh("xdotool", "type", "--delay", "15", name)
+        sh("xdotool", "key", "Return")
+        time.sleep(3)
+        return True
+
     def end(self):
         if self.p.poll() is None:
             self.p.kill()
@@ -134,11 +167,45 @@ def row(kind, n):
     return {**r, "right": not r["at first"] and r["before Choose"] == on and r["after Choose"] == on and bool(r["files"]) == on and r["next time"] == on}
 
 
+def first_save(kind, n):
+    folder = out / f"{kind.replace(', ', '-').replace(' ', '-')}{n}"
+    place = folder / "My songs"
+    place.mkdir(parents=True)
+    dialog = kind.endswith("file dialog")
+    x, r = Lynx(folder, "askSaveWindow=0\n" if dialog else ""), {}
+    try:
+        x.new_project()
+        x.choose(place)
+        r["the line"] = "saved there" if x.control("text:Saved here when you choose File › Save") else "not saved" if x.control("text:Not saved until you choose File › Save") else "another"
+        x.picture("chosen")
+        x.press("text:Create")
+        time.sleep(3)
+        r["files after Create"] = [str(p.relative_to(place)) for p in place.rglob("*.lynx")]
+        if kind == "next project":
+            x.new_project()
+            r["the next one's line"] = "saved there" if x.control("text:Saved here when you choose File › Save") else "not saved" if x.control("text:Not saved until you choose File › Save") else "another"
+            x.press("text:Create")
+            time.sleep(3)
+        r["the first save asks for a place"] = x.save("Track" if dialog else None)
+        x.picture("saved")
+        r["files after the first save"] = [str(p.relative_to(place)) for p in place.rglob("*.lynx")]
+        r["elsewhere"] = [str(p.relative_to(folder)) for p in folder.rglob("*.lynx") if place not in p.parents and "autosave" not in str(p)]
+    finally:
+        x.end()
+    there, away = r["files after the first save"], r["elsewhere"]
+    if not r["the first save asks for a place"]:
+        return {**r, "right": False}
+    if kind == "next project":
+        return {**r, "right": r["the line"] == "saved there" and r["the next one's line"] == "not saved" and not there and len(away) == 1}
+    return {**r, "right": r["the line"] == "saved there" and not r["files after Create"] and not away
+            and there == (["Track.lynx"] if dialog else ["Project_1/Project_1.lynx"])}
+
+
 results = []
-for kind in ("off", "own", "own, off again"):
+for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project"):
     for n in range(1, rounds + 1):
         try:
-            r = row(kind, n)
+            r = (first_save if kind.startswith(("first", "next")) else row)(kind, n)
         except Exception as e:
             r = {"problem": f"{type(e).__name__}: {e}"}
         r = {"case": kind, "round": n, "right": False, **r}
