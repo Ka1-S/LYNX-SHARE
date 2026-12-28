@@ -2,7 +2,7 @@
 """Round 192b: Cancel and the main window's close button while LYNX exports, on Windows, with real mouse and keyboard input (SendInput); any build, the released ones too.
 The Linux rows are in tests/round/exportfreeze192b.py.
 
-  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--report-only]
+  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--same-file] [--report-only]
 
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 Each round: the demo song at 10 BPM (a render of about half a minute), Ctrl+R, Export..., a typed file name, Return, and 1.5 s after the export's
@@ -395,6 +395,8 @@ def references():
 
 def same_sound(q):
     """as near to the reference as a second uninterrupted export (6 dB more at most; never looser than -60 dB)"""
+    if "--same-file" in sys.argv:  # (exported again, the same file: as many frames, and every sample the same)
+        return q["frames more than the reference"] == 0 and q["loudest dB"] is not None and q["loudest dB"] > -40 and q["largest difference dB"] is None
     control = reference["control"]["largest difference dB"]
     limit = -90.0 if control is None else min(-60.0, max(-90.0, control + 6))
     more = abs(q["frames more than the reference"]) <= (4800 if realtime else 0)  # (in real time the end of the tail is looked for every 40 ms)
