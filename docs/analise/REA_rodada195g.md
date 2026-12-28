@@ -58,3 +58,18 @@ Old projects: the factory bank and every existing preset are unchanged; a projec
   test loop: the pitch tells which part of the beat plays), then Slot banks › Grooves and gates (sixteenth-note levels).
   Red on R5 and on 0.1.35.1 at "Slot banks"; 0.1.35.1 is also driven to its own Time › Stutter 1/8. Null test: projects
   saved by 0.1.35.1 with Gross Beat set by hand (with and without a state) render bit for bit the same.
+
+## 5. Results (GitHub run 52252003936, Linux, LYNX_NO_FL=1, real input)
+
+| row | 0.1.35.1 | R5 (19e67b28e5) | this round |
+|---|---|---|---|
+| preset menu has Slot banks | no (red) | no (red) | yes |
+| Slot banks › Stutters, render pitch 90th percentile (untouched loop 746 Hz) | — | — | 253 Hz (stutters every ⅛ beat) |
+| Slot banks › Grooves and gates, sixteenth notes of both bars | — | — | 1101101101101011 × 2 = Trance 1 |
+| its time slot 1 plays as it comes (90th percentile) | — | — | 744 Hz |
+| what 0.1.35.1 offered: Time › Stutter 1/8 | 253 Hz (works) | — | unchanged |
+| null test, 9 projects saved by 0.1.35.1 with Gross Beat set by hand (4 with a state, 4 without, 1 saved through the GUI) | — | — | 9 / 9 bit for bit the same |
+
+Core suite (all, clang): green. The validity test first found 7 shapes ending a hair off the bar (gates and a
+tremolo of 1/6, 1/12, 1/48 beat summed); they now count their periods.
+
