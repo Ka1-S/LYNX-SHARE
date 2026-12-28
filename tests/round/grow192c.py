@@ -257,7 +257,12 @@ try:
                     told("mousemove", a + 6 + (x - w[1]) * k // 20, b + (y - w[2]) * k // 20); time.sleep(0.04)
                 time.sleep(0.3); told("mouseup", 1); time.sleep(1)
         else:
-            told("windowmove", w[0], x - 1, y - 20)  # (openbox: the frame's corner)
+            dx = dy = 0  # (the window manager puts the frame's corner there: how far the page is from it is seen after the first move)
+            for _ in range(3):
+                told("windowmove", w[0], x + dx, y + dy); time.sleep(0.8); at = window()
+                if at[1:3] == (x, y):
+                    break
+                dx, dy = dx + x - at[1], dy + y - at[2]
         time.sleep(1.5); return window()[1:]
     lower = win.lower_edge() if windows else 1080
     for edge in ("left", "lower"):
