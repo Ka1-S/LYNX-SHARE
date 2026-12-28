@@ -4,6 +4,8 @@
 # open-twice: the same twice in a row: offered with its tick: a process of its own from then on.
 # open-close-open: a session that ended well in between: as open-once.
 # declined: twice in a row, the tick taken away: on no list.
+# downgrade: this LYNX ends so twice, and the next one is 0.1.35.1, with this one's session file and open-at-the-end.txt in its folder: it starts, opens
+#   the project with the plug-in and closes as always, and leaves that file alone; then this LYNX again.
 from realuser192a import *
 from longsession192a import seed, end
 
@@ -46,6 +48,23 @@ def row(b, name):
     r['ok'] = r['tried'] and free(r['first']) and free(r['answered']) and ((r['own_process'] > 0 and not free(r['last'])) if name == 'open-twice' else (r['own_process'] == 0 and free(r['last'])))
     return r
 
+def downgrade(b):
+    project(PLUGIN); r = dict(build=b, row='downgrade')
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            L = Lynx(b, 'downgrade', scale=100, test_mode=True); m = L.main(); SC.keys('F9'); time.sleep(1.5); SC.click(m['x'] + NOTIPS[0], m['y'] + NOTIPS[1]); time.sleep(.7)
+            r['open'] = opened(L); end(L, signal.SIGKILL); again(L, b, L.project); r['box'] = box(L); f = L.prof + '/open-at-the-end.txt'; r['file'] = open(f).read() if os.path.exists(f) else None
+            r['open2'] = opened(L); s = glob.glob(L.prof + '/sessions/session-*.txt'); r['line'] = any('info.startFinished=' in open(x, errors='replace').read() for x in s); end(L, signal.SIGKILL)
+            again(L, 'rel', L.project); r['older'] = bool(L.main()); L.shot('older'); r['older_box'] = box(L); r['older_open'] = opened(L); r['older_closed'] = close(L); r['file_after'] = open(f).read() if os.path.exists(f) else None
+            again(L, b, L.project); r['back'] = bool(L.main()); L.shot('back'); r['back_closed'] = close(L)
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: L.stop()
+    r['tried'] = bool(r.get('open') and r.get('open2') and r.get('file') and r.get('line') and 'error' not in r)
+    r['ok'] = r['tried'] and r['older'] and r['older_open'] and r['older_closed']['exit'] == 0 and not r['older_closed']['notes'] and r['file_after'] == r['file'] and r['back'] and r['back_closed']['exit'] == 0
+    return r
+
 if __name__ == '__main__':
     PLUGIN = seed(); bad = {b: [] for b in BUILDS}; only = os.environ.get('ROWS', '').split()
     if not PLUGIN: print('FAIL the scan did not find the test plug-in'); sys.exit(2)
@@ -54,4 +73,7 @@ if __name__ == '__main__':
         for b in BUILDS:
             r = row(b, name); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', b, name, json.dumps(r), flush=True)
             if not r['ok']: bad[b].append(name)
+    if 'rel' in BUILDS and 'head' in BUILDS and (not only or 'downgrade' in only):
+        r = downgrade('head'); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', 'head, then 0.1.35.1', json.dumps(r), flush=True)
+        if not r['ok']: bad['head'].append('downgrade')
     print('red rows:', bad); sys.exit(1 if bad.get('head') else 0)

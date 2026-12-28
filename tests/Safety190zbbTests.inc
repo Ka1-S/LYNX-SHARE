@@ -129,6 +129,16 @@ TEST (sandbox190zbb_editor_crash_keeps_its_offer_and_vst2_gets_a_line)
     CHECK (formatOf ({ "broken" }, "broken").empty());
 }
 
+#include "core/SettingsTransfer.h"
+
+// Round 192a: what this computer's crashes left behind is not in an export of the settings
+TEST (settingstransfer192a_the_crash_lists_stay_on_this_computer)
+{
+    for (const auto* name : { "crashed-plugins.txt", "open-at-the-end.txt", "sandbox-offer.txt", "Open-At-The-End.txt" })
+        CHECK (! lynx::settingstransfer::exportable (name, false));
+    CHECK (lynx::settingstransfer::exportable ("ui-options.txt", false)); // (the user's own settings are)
+}
+
 // Round 192a (issue #556): a plugin whose window was merely open when the session ended is offered, not ticked
 TEST (sandboxoffer192a_an_open_window_is_no_crash)
 {
