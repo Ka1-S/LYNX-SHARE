@@ -2546,6 +2546,16 @@ private:
     std::size_t grossBeatSlotsMixer = 0;
     int latencyPollTicks = 0; // (round 190yt, D6: stopped, the latency walk runs every 6th tick)
     bool liveDevice = false; // (round 190qh) an engine made to play on an audio device (the app's); exports have none
+    // Round 193c: the position requests (Rewind, a seek) are taken by the audio callback. With no callback running (no
+    // device chosen, or it failed or was unplugged) the engine's timer takes them, so the song position still moves while
+    // stopped (a ruler click, a marker jump, a video frame step). One taker at a time: `positionTaker` is held by whoever
+    // applies them (the callback never waits for it: a held flag leaves the request for its next block), and the timer
+    // takes them only while no callback has run for `callbackQuietMs`.
+    std::atomic<std::uint32_t> lastCallbackMs { 0 }; // juce::Time::getMillisecondCounter() at the last callback's start, 0 = none yet
+    std::atomic<bool> positionTaker { false };
+    static constexpr std::uint32_t callbackQuietMs = 250;
+    void applyPositionRequests() noexcept; // (the holder of positionTaker)
+    void takePositionRequestsWithoutDevice() noexcept; // message thread (the timer), the live engine only
     // Round 190un (issue #381, core/StretchDefer.h): the stretches of keep-pitch channels are rendered off the message
     // thread (a new tempo, other warp markers) while the channel's running instrument plays on; the engine's timer builds
     // the rack again when one is ready. On for an engine with an audio device (deferStretches = liveDevice); the tests set it.

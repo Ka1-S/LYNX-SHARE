@@ -2693,6 +2693,45 @@ void AudioEngine::noteTakeWrap (double to) noexcept
     }
 }
 
+void AudioEngine::applyPositionRequests() noexcept
+{
+    if (transport.rewindRequested.exchange (false))
+    {
+        rtPatternPass = 0; // (the new position is one in the pattern as it is now)
+        noteTakeJump (0.0);
+        transport.positionTicks.store (0.0);
+        transport.userJumps.fetch_add (1, std::memory_order_relaxed);
+        if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
+            midiSync.requestTransportNotesOff(); // FL: CC 123 to the "Send all notes off" outputs (REA 167l §6)
+    }
+
+    if (const auto target = transport.seekRequest.exchange (-1.0); target >= 0.0)
+    {
+        rtPatternPass = 0;
+        noteTakeJump (target);
+        transport.positionTicks.store (target);
+        transport.userJumps.fetch_add (1, std::memory_order_relaxed);
+        if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
+            midiSync.requestTransportNotesOff();
+    }
+}
+
+void AudioEngine::takePositionRequestsWithoutDevice() noexcept
+{
+    if (! liveDevice || (transport.seekRequest.load() < 0.0 && ! transport.rewindRequested.load()))
+        return;
+    const auto quiet = [this] {
+        const auto last = lastCallbackMs.load (std::memory_order_seq_cst);
+        return last == 0 || juce::Time::getMillisecondCounter() - last >= callbackQuietMs;
+    };
+    if (! quiet() || positionTaker.exchange (true, std::memory_order_acquire))
+        return;
+    // (checked again while holding it: a callback that started meanwhile skips the requests until it is let go)
+    if (quiet())
+        applyPositionRequests();
+    positionTaker.store (false, std::memory_order_release);
+}
+
 void AudioEngine::noteTakeJump (double to) noexcept
 {
     if (! takeNotesJumps.load (std::memory_order_relaxed) || ! transport.playing.load (std::memory_order_relaxed)
@@ -8998,6 +9037,7 @@ void AudioEngine::timerCallback()
 {
     liveBacklog.flush (liveEvents); // (round 190yb: the note-offs that did not fit the live queue)
     pingAfterDeviceOpen(); // (round 190zn)
+    takePositionRequestsWithoutDevice(); // (round 193c: no audio callback running: a seek still moves the position)
 
     // MIDI inputs: open the enabled devices that appeared (or were not ready) and reopen the ones that came back
     if (midiOpen && ++midiCheckTicks >= 60) // every 2 s
@@ -11116,6 +11156,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // callback is inside its block; the hold is read after it is set (both sequentially consistent), so holdForExport,
     // which sets the hold and then waits for the flag to drop, knows no block of this engine runs the rack any more.
     callbackBusy.store (true, std::memory_order_seq_cst);
+    lastCallbackMs.store (juce::jmax (1u, juce::Time::getMillisecondCounter()), std::memory_order_seq_cst); // (round 193c)
     struct LeaveBlock
     {
         std::atomic<bool>& busy;
@@ -11144,25 +11185,12 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // that plays (the loop below).
     auto requestsTakenWhilePlaying = transport.playing.load (std::memory_order_acquire);
     auto takePositionRequests = [this] {
-        if (transport.rewindRequested.exchange (false))
-        {
-            rtPatternPass = 0; // (the new position is one in the pattern as it is now)
-            noteTakeJump (0.0);
-            transport.positionTicks.store (0.0);
-            transport.userJumps.fetch_add (1, std::memory_order_relaxed);
-            if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
-                midiSync.requestTransportNotesOff(); // FL: CC 123 to the "Send all notes off" outputs (REA 167l §6)
-        }
-
-        if (const auto target = transport.seekRequest.exchange (-1.0); target >= 0.0)
-        {
-            rtPatternPass = 0;
-            noteTakeJump (target);
-            transport.positionTicks.store (target);
-            transport.userJumps.fetch_add (1, std::memory_order_relaxed);
-            if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
-                midiSync.requestTransportNotesOff();
-        }
+        // (round 193c: the engine's timer may be applying them right now, with no callback before this one for a while:
+        // then they are its, and anything newer waits for the next block; the callback never waits)
+        if (positionTaker.exchange (true, std::memory_order_acquire))
+            return;
+        applyPositionRequests();
+        positionTaker.store (false, std::memory_order_release);
     };
     takePositionRequests();
     // (round 190hn, the export parity self-test only: the UI's start lands here, after the requests were taken)
