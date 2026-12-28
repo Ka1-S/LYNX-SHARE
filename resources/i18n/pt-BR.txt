@@ -6273,6 +6273,8 @@ countries: br
 "Precomputed effects..." = "Efeitos pré-calculados..."
 "FL's precomputed effects: remove DC, normalize, reverse polarity, fades, swap / fade stereo, trim, loop crossfade, loop points and the declicking mode" = "Efeitos pré-calculados do FL: remover DC, normalizar, inverter polaridade, fades, inverter / fade estéreo, aparar, crossfade do loop, pontos de loop e o modo de declick"
 "Fast declick for cut groups (use faster ramping when cutting notes)" = "Declick rápido para grupos de corte (rampa mais rápida ao cortar notas)"
+"Same sound at every sample rate (LYNX)" = "Mesmo som em qualquer taxa de amostragem (LYNX)"
+"Some built-ins sound different at another sample rate, as they do in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard and MiniSynth get quieter at 192 kHz. On: they sound at every rate as at 44.1 kHz (FL Slayer: only its amp's low cut). Off: as in FL Studio." = "Alguns recursos nativos soam diferente em outra taxa de amostragem, como no FL Studio: o delay do PoiZone soa por mais tempo a 96 kHz; Toxic Biohazard e MiniSynth ficam mais baixos a 192 kHz. Ligado: soam em qualquer taxa como a 44,1 kHz (FL Slayer: só o corte de graves do amplificador). Desligado: como no FL Studio."
 
 # --- Round 167c: Edison scripts / Deverb / Convert to score, Scratcher DVS
 "(LYNX SHARE has no Control Surface presets: use FL Studio for them)" = "(o LYNX SHARE não tem presets do Control Surface: use o FL Studio para eles)"

@@ -2,3 +2,5 @@
 # A new UI string needs its pt-BR translation right away; if you can't translate it into the other languages,
 # list it here so the tests pass — the table maintainers translate the pending keys and empty this file.
 # python3 tools/i18n_tool.py pending   rewrites this file with every key some table still lacks.
+"Same sound at every sample rate (LYNX)"
+"Some built-ins sound different at another sample rate, as they do in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard and MiniSynth get quieter at 192 kHz. On: they sound at every rate as at 44.1 kHz (FL Slayer: only its amp's low cut). Off: as in FL Studio."

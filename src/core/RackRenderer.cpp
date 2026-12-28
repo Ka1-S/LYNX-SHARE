@@ -1,3 +1,4 @@
+#include "core/RateOption.h"
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
 #include "core/DeltaListen.h"
@@ -1065,6 +1066,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     Song& writable = songIn;
     const Song& song = songIn;
     const auto& samples = factories.samples;
+    rateopt::sameSound().store (song.sameSoundAtEveryRate, std::memory_order_relaxed); // round 192f (core/RateOption.h)
     // round 190op (P4): deactivated channels and inserts are never built (the app's engine passes its projection
     // already; the export plugin and the tools come through here). Nothing changes for a song without any.
     if (deactivate::anyMarked (song))

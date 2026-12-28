@@ -17851,6 +17851,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Left167Tests.inc"
 #include "Wheel173dTests.inc"
 #include "PoiZoneWheels173dTests.inc"
+#include "RateOption192fTests.inc" // round 192f (Q72 / Q73): the project switch "Same sound at every sample rate" (core/RateOption.h)
 #include "Tune166cTests.inc"
 #include "TuneBreath190bbTests.inc"
 #include "Update166bTests.inc"
