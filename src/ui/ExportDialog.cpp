@@ -138,6 +138,7 @@ void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray wit
             {
                 juce::MessageManager::callAsync ([] {
                     ui::dismiss (writingVideoId);
+                    juce::Logger::writeToLog ("LYNX notice: Video export cancelled"); // (the checks read it in the log)
                     ui::postHint ({ tr ("Video export cancelled"), {} }, 6000);
                 });
                 return;
