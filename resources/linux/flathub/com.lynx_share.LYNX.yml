@@ -68,7 +68,13 @@ modules:
         -DLYNX_BUILD_TESTS=OFF
         -DLYNX_BUILD_TOOLS=OFF
       - cmake --build build --target LYNX -j"${FLATPAK_BUILDER_N_JOBS}"
-      - install -Dm755 build/LYNX_artefacts/Release/LYNX /app/bin/LYNX
+      # Flathub wants `command` to be a name, so Flatpak starts LYNX with argv[0] = "LYNX". JUCE takes LYNX's own path
+      # (currentExecutableFile) from argv[0], relative to the working folder, and LYNX starts itself again with it
+      # (child processes, restart): with a bare name those starts fail (the self-test in Flatpak showed exit code 255
+      # for every child, round 197a). So /app/bin/LYNX is a two-line launcher that runs the program by its full path.
+      - install -Dm755 build/LYNX_artefacts/Release/LYNX /app/lib/lynx/LYNX
+      - printf '#!/bin/sh\nexec /app/lib/lynx/LYNX "$@"\n' > /app/bin/LYNX
+      - chmod 755 /app/bin/LYNX
       # Exported files must start with the app ID; the upstream files keep their names in the source.
       - install -Dm644 resources/linux/lynx.desktop /app/share/applications/${FLATPAK_ID}.desktop
       - sed -i "s/^Icon=lynx$/Icon=${FLATPAK_ID}/" /app/share/applications/${FLATPAK_ID}.desktop

@@ -137,7 +137,7 @@ jobs:
           if [ "$rc" != 0 ]; then grep -nE 'error|Error|FAILED' "$OUT/build.log" | tail -60; exit 1; fi
           mkdir -p "$W/build/files/share/app-info/media"
           ostree commit --repo="$W/repo" --canonical-permissions --branch=screenshots/x86_64 "$W/build/files/share/app-info/media"
-          ls -la "$W/build/files/bin" "$W/build/files/share/app-info/media" || true
+          ls -la "$W/build/files/bin" "$W/build/files/lib/lynx" "$W/build/files/share/app-info/media" || true
           df -h / | tail -1
 
       - name: Save the compiler cache
@@ -174,22 +174,22 @@ jobs:
           set +e
           fr() { dbus-run-session -- flatpak run "$@"; }
           {
-            echo "== /app/bin"; fr --command=ls "$APP_ID" -la /app/bin
+            echo "== /app/bin, /app/lib/lynx"; fr --command=ls "$APP_ID" -la /app/bin /app/lib/lynx; fr --command=cat "$APP_ID" /app/bin/LYNX
             echo "== ONNX Runtime (expected: none)"; fr --command=sh "$APP_ID" -c 'ls /app/bin/libonnxruntime* /app/lib/libonnxruntime* 2>&1'
             echo "== programs on PATH"
             fr --command=sh "$APP_ID" -c 'for p in curl zenity kdialog ffmpeg git; do printf "%s: %s\n" "$p" "$(command -v $p || echo missing)"; done'
             echo "== libraries LYNX loads at run time"
             fr --command=sh "$APP_ID" -c 'for l in libjack.so.0 libpipewire-0.3.so.0 libcurl.so.4 libgio-2.0.so.0 libdbus-1.so.3 libGL.so.1 libX11.so.6 libXrender.so.1 libasound.so.2; do printf "%s: " "$l"; ldconfig -p | grep -m1 -F "$l" || echo missing; done'
-            echo "== ldd /app/bin/LYNX"; fr --command=ldd "$APP_ID" /app/bin/LYNX
+            echo "== ldd /app/lib/lynx/LYNX"; fr --command=ldd "$APP_ID" /app/lib/lynx/LYNX
             echo "== licences"; fr --command=ls "$APP_ID" /app/share/licenses/"$APP_ID" /app/share/licenses/"$APP_ID"/licenses | head -80
           } 2>&1 | tee "$OUT/sandbox.txt"
           marks=0
           for m in yt-dlp SHA2-256SUMS LYNX_FAKE_DOWNLOADER "Install the downloader" denoland/deno "Install a JavaScript runtime"; do
-            if grep -aqF "$m" "$W/build/files/bin/LYNX"; then echo "downloader mark in the binary: $m"; marks=1; fi
+            if grep -aqF "$m" "$W/build/files/lib/lynx/LYNX"; then echo "downloader mark in the binary: $m"; marks=1; fi
           done
           grep -qF 'downloader:start' "$W/build/files/share/licenses/$APP_ID/PRIVACY.md" && { echo "PRIVACY.md keeps the downloader rows"; marks=1; }
           echo "DOWNLOADER_MARKS=$marks" | tee -a "$OUT/sandbox.txt" >> "$GITHUB_ENV"
-          test -e "$W/build/files/bin/libonnxruntime.so.1.23.2" && echo "ONNX=present" >> "$GITHUB_ENV" || echo "ONNX=absent" >> "$GITHUB_ENV"
+          ls "$W/build/files/bin" "$W/build/files/lib/lynx" | grep -q libonnxruntime && echo "ONNX=present" >> "$GITHUB_ENV" || echo "ONNX=absent" >> "$GITHUB_ENV"
 
       - name: Self-test inside Flatpak under Xvfb
         run: |

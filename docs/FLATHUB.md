@@ -27,7 +27,11 @@ The manifest builds one module, `lynx`, from three pinned sources:
 The build is a Release build of the app alone: `-DCMAKE_BUILD_TYPE=Release -DLYNX_DOWNLOADER=OFF
 -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF`. It installs:
 
-- `/app/bin/LYNX`
+- the program as `/app/lib/lynx/LYNX`, and `/app/bin/LYNX`, a two-line launcher that runs it by its full path.
+  Flathub wants the manifest's `command` to be a name, so Flatpak starts the app with `argv[0]` = `LYNX`. JUCE takes
+  the program's own path from `argv[0]`, relative to the working folder (`juce_getExecutableFile`), and LYNX starts
+  itself again with that path (its child processes, a restart). Without the launcher those starts fail: in round
+  197a's self-test inside Flatpak, every child exited with 255, JUCE's code for a failed `execvp`.
 - the desktop file as `com.lynx_share.LYNX.desktop`, with `Icon=com.lynx_share.LYNX`
 - the hicolor icons from 16 to 512 px as `com.lynx_share.LYNX.png`
 - the MIME types as `com.lynx_share.LYNX.xml`
