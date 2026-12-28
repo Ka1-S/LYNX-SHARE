@@ -35,6 +35,7 @@ inline Tail poizoneTail (double rate, bool same)
     if (rack == nullptr || rack->instruments.empty() || rack->instruments[0] == nullptr)
         return out;
     auto& synth = *rack->instruments[0];
+    const rateopt::Scope sameRates (same); // (what RackRenderer sets for the rack's engines)
     std::vector<float> l (512), r (512);
     const auto blocks = [rate] (double s) { return (int) (s * rate / 512.0); };
     double q = 0.0, n = 0.0;
@@ -77,7 +78,7 @@ TEST (rateopt192f_poizone_delay_rings_the_same_at_96_khz_with_the_switch_on)
     for (const auto* t : { &on48, &on96, &on192 })
         CHECK (t->rms15 > 0.0 && std::abs (db (t->rms15, on44.rms15)) < 3.0);
     // the switch goes back off: FL's numbers again (the process-wide value follows the song of the last rack built)
-    CHECK (std::abs (poizoneTail (96000.0, false).rms15 / off96.rms15 - 1.0) < 1e-9 && ! lynx::rateopt::sameSound().load());
+    CHECK (std::abs (poizoneTail (96000.0, false).rms15 / off96.rms15 - 1.0) < 1e-9 && ! lynx::rateopt::sameSound());
 }
 
 // Toxic Biohazard (its envelope clock counts 1/44100 s a sample), MiniSynth (its envelopes and DC low cut are per sample)
@@ -102,6 +103,7 @@ inline std::pair<double, std::uint64_t> instrumentLevel (const ChannelDef& made,
     if (rack == nullptr || rack->instruments.empty() || rack->instruments[0] == nullptr)
         return { 0.0, 0 };
     auto& synth = *rack->instruments[0];
+    const rateopt::Scope sameRates (same); // (what RackRenderer sets for the rack's engines)
     std::vector<float> l (512), r (512);
     double q = 0.0, n = 0.0;
     std::uint64_t hash = 1469598103934665603ull;
@@ -231,4 +233,5 @@ TEST (rateopt192f_the_switch_is_each_projects_own_in_one_process)
     CHECK (bb->hash == aloneB->hash);
     CHECK (a->hash == aloneA->hash);
     CHECK (a->hash != bb->hash && a->tail < bb->tail * 0.1);
+    CHECK (! rateopt::sameSound());
 }

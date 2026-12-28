@@ -278,7 +278,7 @@ struct Biq
     }
     void set (float nf, float nq, float nfs) noexcept
     {
-        const auto sameNow = rateopt::sameSound().load (std::memory_order_relaxed);
+        const auto sameNow = rateopt::sameSound();
         if (nf == f && nq == q && nfs == fs && sameNow == same)
             return;
         f = nf, q = nq, fs = nfs, same = sameNow;
@@ -592,7 +592,7 @@ struct Delay
             return;
         // round 192f (core/RateOption.h): the project's switch changed since the filters were set: set them again (only
         // their gain moves, nothing is reset)
-        if (hasLines && lines[0].lp.same != rateopt::sameSound().load (std::memory_order_relaxed))
+        if (hasLines && lines[0].lp.same != rateopt::sameSound())
             for (auto& t : lines)
                 t.setLp (lpf, fs), t.setHp (hpf, fs);
         for (int i = 0; i < n; ++i)

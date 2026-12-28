@@ -230,7 +230,7 @@ float envRate (double p, bool attack) noexcept
 template <typename T>
 inline T atRate (T c, double rate) noexcept
 {
-    if (rate == 44100.0 || c <= (T) 0 || c >= (T) 1 || ! rateopt::sameSound().load (std::memory_order_relaxed))
+    if (rate == 44100.0 || c <= (T) 0 || c >= (T) 1 || ! rateopt::sameSound())
         return c;
     return (T) (1.0 - std::pow (1.0 - (double) c, 44100.0 / rate));
 }

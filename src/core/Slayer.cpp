@@ -2154,7 +2154,7 @@ void Engine::effects (float* l, float* r, int n) noexcept
             // core/RateOption.h): with "Same sound at every sample rate" on, the 44.1 kHz corner at any rate; off or at
             // 44.1 kHz, FL's two constants themselves
             float dcIn = 0.004999999888241291f, dcKeep = 0.9950000047683716f;
-            if (rate != 44100.0f && rateopt::sameSound().load (std::memory_order_relaxed))
+            if (rate != 44100.0f && rateopt::sameSound())
                 dcKeep = (float) std::pow ((double) dcKeep, 44100.0 / (double) rate), dcIn = 1.0f - dcKeep;
             for (int i = 0; i < n; ++i)
             {

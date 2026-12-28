@@ -62,7 +62,8 @@ PY
 }
 rc=0
 rel="$TMPDIR/rel135"; mkdir -p "$rel"
-if gh release download v0.1.35.1-beta -R "${GITHUB_REPOSITORY:-Ka1-S/LYNX-SHARE}" -p 'LYNX-0.1.35.1-beta-linux-x86_64.tar.gz' -D "$rel" > /dev/null 2>&1 \
+for try in 1 2 3; do gh release download v0.1.35.1-beta -R "${GITHUB_REPOSITORY:-Ka1-S/LYNX-SHARE}" -p 'LYNX-0.1.35.1-beta-linux-x86_64.tar.gz' -D "$rel" --clobber > /dev/null 2>&1 && break; sleep 20; done
+if [[ -s "$rel/LYNX-0.1.35.1-beta-linux-x86_64.tar.gz" ]] \
    && tar -xzf "$rel"/LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -C "$rel" && relapp=$(find "$rel" -type f -name LYNX -perm -u+x | head -n 1) && [[ -n "$relapp" ]]; then
     echo "== 0.1.35.1"; drive rel135 "$relapp" && { echo "FAIL 0.1.35.1 is green too"; rc=1; }
 else
@@ -70,4 +71,11 @@ else
 fi
 if [[ -n "${BASE_APP:-}" ]]; then echo "== base"; drive base "$BASE_APP" && { echo "FAIL the base is green too"; rc=1; }; fi
 echo "== head"; drive head "$APP" || rc=1
+# 192d: with the switch off, the sound at 96 kHz is the base's (R5's engines) byte for byte, not only at 44.1 kHz
+if [[ -n "${BASE_APP:-}" && -s "$OUT/head/off-96000.wav" && -s "$OUT/base/off-96000.wav" ]]; then
+    if cmp -s "$OUT/head/off-96000.wav" "$OUT/base/off-96000.wav"; then echo "ok   off at 96 kHz: the head's file is the base's, byte for byte"
+    else echo "FAIL off at 96 kHz: the head's file differs from the base's"; rc=1; fi
+else
+    echo "FAIL off at 96 kHz: no pair of files to compare"; rc=1
+fi
 [[ $rc == 0 ]] && echo "rateopt192f.sh: OK"; exit $rc

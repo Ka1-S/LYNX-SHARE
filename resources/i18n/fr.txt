@@ -6173,6 +6173,8 @@ countries: fr be ch ca lu
 "Precomputed effects..." = "Effets précalculés..."
 "FL's precomputed effects: remove DC, normalize, reverse polarity, fades, swap / fade stereo, trim, loop crossfade, loop points and the declicking mode" = "Effets précalculés de FL : retirer le DC, normaliser, inverser la polarité, fondus, inverser / fondu stéréo, rognage, fondu de boucle, points de boucle et le mode de déclic"
 "Fast declick for cut groups (use faster ramping when cutting notes)" = "Déclic rapide pour les groupes de coupure (rampe plus rapide en coupant les notes)"
+"Same sound at every sample rate (LYNX)" = "Même son à toutes les fréquences d'échantillonnage (LYNX)"
+"Some built-ins sound different at other sample rates, as in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard, MiniSynth and FL Slayer get quieter at 192 kHz. On: they stay much closer to their 44.1 kHz sound (PoiZone and MiniSynth within half a dB; at 192 kHz Toxic is still about 1.6 dB and FL Slayer about 3 dB quieter). Off: as in FL Studio." = "Certains instruments et effets intégrés sonnent différemment à d'autres fréquences d'échantillonnage, comme dans FL Studio : le delay de PoiZone résonne plus longtemps à 96 kHz ; Toxic Biohazard, MiniSynth et FL Slayer sont plus faibles à 192 kHz. Activé : ils restent bien plus proches de leur son à 44,1 kHz (PoiZone et MiniSynth à moins d'un demi-dB ; à 192 kHz, Toxic reste environ 1,6 dB et FL Slayer environ 3 dB plus faibles). Désactivé : comme dans FL Studio."
 
 # --- Round 167c: Edison scripts / Deverb / Convert to score, Scratcher DVS
 "(LYNX SHARE has no Control Surface presets: use FL Studio for them)" = "(LYNX SHARE n'a pas de presets Control Surface : utilisez FL Studio pour ceux-ci)"

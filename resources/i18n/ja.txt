@@ -6172,6 +6172,8 @@ countries: jp
 "Precomputed effects..." = "プリコンピュート エフェクト..."
 "FL's precomputed effects: remove DC, normalize, reverse polarity, fades, swap / fade stereo, trim, loop crossfade, loop points and the declicking mode" = "FL のプリコンピュート エフェクト: DC 除去、ノーマライズ、極性反転、フェード、ステレオ入れ替え / フェード、トリム、ループのクロスフェード、ループポイント、デクリックモード"
 "Fast declick for cut groups (use faster ramping when cutting notes)" = "カットグループの高速デクリック (ノートをカットするときに速いランプを使う)"
+"Same sound at every sample rate (LYNX)" = "どのサンプルレートでも同じ音 (LYNX)"
+"Some built-ins sound different at other sample rates, as in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard, MiniSynth and FL Slayer get quieter at 192 kHz. On: they stay much closer to their 44.1 kHz sound (PoiZone and MiniSynth within half a dB; at 192 kHz Toxic is still about 1.6 dB and FL Slayer about 3 dB quieter). Off: as in FL Studio." = "一部の内蔵音源とエフェクトは、FL Studio と同じく別のサンプルレートで鳴り方が変わります。PoiZone のディレイは 96 kHz で長く響き、Toxic Biohazard、MiniSynth、FL Slayer は 192 kHz で小さくなります。オン: 44.1 kHz での音にずっと近くなります (PoiZone と MiniSynth は 0.5 dB 以内。192 kHz では Toxic がまだ約 1.6 dB、FL Slayer が約 3 dB 小さい)。オフ: FL Studio と同じ。"
 
 # --- Round 167c: Edison scripts / Deverb / Convert to score, Scratcher DVS
 "(LYNX SHARE has no Control Surface presets: use FL Studio for them)" = "(LYNX SHARE には Control Surface のプリセットがありません。FL Studio で使ってください)"

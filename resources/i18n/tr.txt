@@ -6172,6 +6172,8 @@ countries: tr
 "Precomputed effects..." = "Önceden hesaplanan efektler..."
 "FL's precomputed effects: remove DC, normalize, reverse polarity, fades, swap / fade stereo, trim, loop crossfade, loop points and the declicking mode" = "FL'nin önceden hesaplanan efektleri: DC kaldırma, normalleştirme, kutup çevirme, açılış/kapanışlar, stereo değiştirme / geçiş, kırpma, döngü geçişi, döngü noktaları ve tık giderme modu"
 "Fast declick for cut groups (use faster ramping when cutting notes)" = "Kesme grupları için hızlı tık giderme (notalar kesilirken daha hızlı rampa)"
+"Same sound at every sample rate (LYNX)" = "Her örnekleme hızında aynı ses (LYNX)"
+"Some built-ins sound different at other sample rates, as in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard, MiniSynth and FL Slayer get quieter at 192 kHz. On: they stay much closer to their 44.1 kHz sound (PoiZone and MiniSynth within half a dB; at 192 kHz Toxic is still about 1.6 dB and FL Slayer about 3 dB quieter). Off: as in FL Studio." = "Bazı yerleşik çalgı ve efektler, FL Studio'da olduğu gibi başka örnekleme hızlarında farklı ses verir: PoiZone'un delay'i 96 kHz'de daha uzun çınlar; Toxic Biohazard, MiniSynth ve FL Slayer 192 kHz'de daha kısık çalar. Açık: 44,1 kHz'deki seslerine çok daha yakın kalırlar (PoiZone ve MiniSynth yarım dB içinde; 192 kHz'de Toxic yaklaşık 1,6 dB, FL Slayer yaklaşık 3 dB daha kısık kalır). Kapalı: FL Studio'daki gibi."
 
 # --- Round 167c: Edison scripts / Deverb / Convert to score, Scratcher DVS
 "(LYNX SHARE has no Control Surface presets: use FL Studio for them)" = "(LYNX SHARE'de Control Surface preset'leri yok: bunlar için FL Studio'yu kullanın)"
