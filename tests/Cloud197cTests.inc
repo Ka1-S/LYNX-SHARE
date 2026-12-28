@@ -1,6 +1,7 @@
 // Round 197c: cloud copies, the encryption on the user's computer (core/CloudCrypto.h). The server half has its own tests
 // (server/tests/test_cloud.py); the app's clicks are in tests/round/cloud197c.sh.
 #include "core/CloudCrypto.h"
+#include "core/CloudPending.h"
 #include "core/SettingsTransfer.h"
 
 TEST (cloud197c_codes_are_random_and_forgiving)
@@ -80,4 +81,31 @@ TEST (cloud197c_recovery_code_file_stays_out_of_settings_export)
     // the settings file that holds the code (REVISIONS-0.1.36.md, "Settings-folder files")
     CHECK (! lynx::settingstransfer::exportable ("cloud-copies-secret.txt", false));
     CHECK (lynx::settingstransfer::exportable ("ui-options.txt", false)); // (the filter still lets ordinary settings through)
+}
+
+TEST (cloud197c_pending_list_is_capped_on_every_save)
+{
+    // 192d / coordinator: at most 200 waiting projects, the newest kept, on load and on every save
+    using lynx::cloudpending::set;
+    std::vector<std::string> list;
+    for (int i = 0; i < 250; ++i)
+        CHECK (set (list, "/p/" + std::to_string (i) + ".lynx", true));
+    CHECK (list.size() == lynx::cloudpending::maxPending);
+    CHECK (list.front() == "/p/50.lynx" && list.back() == "/p/249.lynx");
+    CHECK (! set (list, std::string ("/p/249.lynx"), true));        // already waiting: unchanged
+    CHECK (set (list, std::string ("/p/120.lynx"), false) && list.size() == 199);
+    CHECK (! set (list, std::string ("/p/120.lynx"), false));       // not there any more
+    std::vector<std::string> loaded (300, "x");
+    lynx::cloudpending::cap (loaded);
+    CHECK (loaded.size() == 200);
+}
+
+TEST (cloud197c_resend_at_start_asks_again)
+{
+    // the resend ~30 s after the start goes only when, at that moment, the switch is on, a code is kept and offline is off
+    using lynx::cloudpending::resendNow;
+    CHECK (resendNow (true, true, false));
+    CHECK (! resendNow (false, true, false)); // switched off meanwhile
+    CHECK (! resendNow (true, false, false)); // no code
+    CHECK (! resendNow (true, true, true));   // offline mode on meanwhile
 }

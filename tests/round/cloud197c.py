@@ -251,6 +251,7 @@ def rows(app, out):
         lx.shot("1-setup")
         lx.click("cloudSetup.new")
         code = text_of(lx, "cloudSetup.code", 5)
+        lx.shot("1b-code")
         check("a new recovery code is shown", code.startswith("LYNXC-") and len(code) == 36, code[:6] + "...")
         ok_btn = lx.find("cloudSetup.ok")
         check("Turn on waits until 'I have written down...' is ticked", ok_btn is not None and ok_btn.get("enabled") is False)
@@ -288,6 +289,7 @@ def rows(app, out):
         # 4. the local file is deleted; Restore by clicks brings it back byte for byte
         project.unlink()
         lx.click("cloud.list", dy=22)  # (the first row)
+        lx.shot("4b-selected")
         check("Restore is enabled for the chosen copy", (lx.find("cloud.restore") or {}).get("enabled") is True)
         lx.click("cloud.restore")
         end = time.time() + 30

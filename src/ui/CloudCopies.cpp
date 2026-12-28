@@ -8,6 +8,7 @@
 #include <mutex>
 
 #include "core/CloudCrypto.h"
+#include "core/CloudPending.h"
 #include "core/Offline.h"
 #include "engine/SafeJson.h"
 #include "engine/SafeText.h"
@@ -77,9 +78,10 @@ void loadLocked (Store& s)
             if (const auto parsed = cc::parseCode (value.toStdString()))
                 s.code = *parsed;
         }
-        else if (key == "pending" && juce::File::isAbsolutePath (value) && s.pending.size() < 200)
+        else if (key == "pending" && juce::File::isAbsolutePath (value))
             s.pending.push_back (value);
     }
+    cloudpending::cap (s.pending); // (the newest 200)
     if (s.code.empty())
         s.on = false;
 }
@@ -142,15 +144,8 @@ void setPending (const juce::File& f, bool waiting)
     auto& s = store();
     const std::lock_guard<std::mutex> l (s.m);
     loadLocked (s);
-    const auto path = f.getFullPathName();
-    const auto it = std::find (s.pending.begin(), s.pending.end(), path);
-    if (waiting == (it != s.pending.end()))
-        return;
-    if (waiting)
-        s.pending.push_back (path);
-    else
-        s.pending.erase (it);
-    saveLocked (s);
+    if (cloudpending::set (s.pending, f.getFullPathName(), waiting)) // (capped at 200 on every save too)
+        saveLocked (s);
 }
 
 juce::String env (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}); }
@@ -703,6 +698,9 @@ void begin()
     if (waiting.empty())
         return;
     juce::Timer::callAfterDelay (platform::testMode() ? 3000 : 30000, [waiting] { // (not in the start's way)
+        // (192d / coordinator: asked again now; switched off or offline meanwhile: the entries stay for a later start)
+        if (! cloudpending::resendNow (enabled(), hasCode(), offline::enabled()))
+            return;
         for (const auto& path : waiting)
             if (const juce::File f (path); f.existsAsFile())
                 noteSaved (f);
