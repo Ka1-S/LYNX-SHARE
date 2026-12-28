@@ -1,0 +1,56 @@
+# Round 196h, throwaway branch only: which keys come back from a plug-in's window (discussion #345): 0.1.35.1, R5 and the new build,
+# real keys (SendInput) on GitHub's Windows machines. The test plug-ins and the two builds come from earlier runs (ids below).
+name: Host keys 196h
+on:
+  push:
+    branches: ['ci-win/196h-keys**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  keys:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [old, r5]
+    steps:
+      - uses: actions/checkout@v5
+      - name: The test plug-ins (run 52090132580, tools/testplugin/keys)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52090132580 -R "$GITHUB_REPOSITORY" -n hostkeys-plugins -D plugins && find plugins -type f | head
+      - name: The build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ matrix.build }}
+        run: |
+          mkdir app && cd app
+          case "$BUILD" in
+            old) gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" -p LYNX-0.1.35.1-beta-windows-x64.zip -p SHA256SUMS.txt
+                 grep "windows-x64.zip" SHA256SUMS.txt | sha256sum -c --ignore-missing -
+                 python -m zipfile -e LYNX-0.1.35.1-beta-windows-x64.zip . ;;
+            r5)  gh run download 52179948780 -R "$GITHUB_REPOSITORY" -n LYNX-selftest-bin -D . ;;
+            new) # (the build job's artifact, also while the rest of that run still runs)
+                 for i in $(seq 60); do
+                   aid=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/0/artifacts" --jq '.artifacts[] | select(.name=="LYNX-selftest-bin") | .id' | head -1)
+                   [ -n "$aid" ] && break; sleep 60
+                 done
+                 gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" > bin.zip && python -m zipfile -e bin.zip . ;;
+          esac
+          find . -name 'LYNX.exe'
+      - name: Real keys
+        shell: bash
+        run: python tools/hostkeys192a.py --app "$(find app -name LYNX.exe | head -1)" --plugins plugins --out keys-out --tag ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: hostkeys-${{ matrix.build }}
+          retention-days: 7
+          path: |
+            keys-out/*.json
+            keys-out/*/*.png
+            keys-out/*/plugin.log
