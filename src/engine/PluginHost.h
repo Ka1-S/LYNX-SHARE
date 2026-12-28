@@ -68,6 +68,10 @@ bool callPluginFromUi (juce::AudioPluginInstance& plugin, const char* what, cons
 // failed (a plugin that never had a state is taken at its word: ok). UI thread.
 enum class PluginStateRead { ok, down, notInTime, nothing };
 PluginStateRead readPluginStateFromUi (juce::AudioPluginInstance& plugin, const char* what, juce::MemoryBlock& state);
+// Round 192b: the name of a plugin that has been in the same block for `seconds` ("" when none). It knows only what it saw: ask it
+// again and again while a render runs (ui/WindowOwner.cpp does, ten times a second). A plugin found so is not asked for its settings
+// until it comes back; the project keeps the last ones it gave. UI thread.
+juce::String pluginStuckInBlock (double seconds);
 // The plugin's adapter crashed (or a UI call crashed it): it must not be called any more. UI thread.
 bool pluginInstanceDown (const juce::AudioPluginInstance& plugin);
 // Round 190gg (B4; Linux / macOS): faults on hosted plugins' own threads (platform/CrashGuard.h, watchPluginModule) that
@@ -338,6 +342,7 @@ private:
     int blockSize;
     std::string name;
     std::atomic<bool> crashed { false };
+    std::atomic<std::uint32_t> blocks { 0 }; // (round 192b: odd while the plugin is in a block, see pluginStuckInBlock)
     std::unique_ptr<FixedBlock> fixed;
     std::vector<float> scratch; // fixed blocks: the delayed output before it is mixed in
     juce::MidiBuffer pending; // fixed blocks: MIDI waiting for the block being collected, at its offsets in it
@@ -447,6 +452,7 @@ private:
     std::mutex layoutLock;  // held by process() (try_lock) and by setSideInputActive while it lays the buses out again
     std::string name;
     std::atomic<bool> crashed { false };
+    std::atomic<std::uint32_t> blocks { 0 }; // (round 192b: odd while the plugin is in a block, see pluginStuckInBlock)
     std::unique_ptr<FixedBlock> fixed;
     HostedOptions options;
     std::atomic<bool> resetPending { false }; // "Reset plugins on transport": reset before the next block (audio thread)

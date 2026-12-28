@@ -106,6 +106,21 @@ bool openedFromFloatingPanel();
 // (the Simple layout's tuner, which stops listening when it is hidden).
 void closeModalWindows();
 
+// Round 192b: tells every export (and other work behind a progress box) to stop, as its Cancel does, and runs `then` on this
+// thread once they have ended (at once when none runs). For a quit, its questions already answered. One that has not ended after a
+// minute: LYNX ends without it (ProgressEnd::end).
+void stopProgressWindowsThen (std::function<void()> then, int waitedMs = 0);
+
+// Round 192b: what a progress box does when its thread does not stop, a plugin that never comes back from its block mostly. The
+// thread is never killed and never left running beside the user's work: after 30 s the box names the plugin and offers "Keep
+// waiting" and "Save a copy and quit". Both functions are Main.cpp's; `plugin` may be empty.
+struct ProgressEnd
+{
+    std::function<bool (juce::String& error)> saveCopy;     // the project, offered by the next start
+    std::function<void (const juce::String& plugin)> end;   // the process ends now: no destructor, no crash file, a line in the log
+};
+void watchProgressWindows (ProgressEnd how);
+
 // Keys a secondary window does not use (no component in it took them) go to the main window's global shortcuts, as in
 // FL (round 165q / issue #12: Space, F12 or a user's key did nothing while the Undo history, Settings, a plugin window...
 // had the focus). keepAboveMainWindow installs the forwarding on the window; the main window sets the handler. A window

@@ -16267,3 +16267,12 @@ countries: id
 "The crash was in the graphics driver ({0})." = "Crash terjadi di driver grafis ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Jendela {0} sudah pernah crash sebelumnya dalam sesi itu. Itu belum tentu penyebabnya."
 "The last call was into the graphics driver ({0})." = "Panggilan terakhir masuk ke driver grafis ({0})."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} tidak merespons, jadi proses ini tidak bisa dihentikan."
+"This can't be stopped at the moment." = "Proses ini tidak bisa dihentikan saat ini."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE akan menutup sendiri sebentar lagi."
+"Save a copy and quit" = "Simpan salinan dan keluar"
+"Keep waiting" = "Tetap menunggu"
+"Waiting for {0}..." = "Menunggu {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Anda bisa tetap menunggu, atau menyimpan salinan proyek dan keluar. Salinan itu berisi pengaturan plugin yang terakhir dibaca LYNX SHARE; saat dibuka lagi, LYNX SHARE menawarkan untuk membukanya."

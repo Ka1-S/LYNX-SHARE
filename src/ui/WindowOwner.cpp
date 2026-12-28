@@ -1,6 +1,7 @@
 #include "core/EscClose.h"
 #include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
+#include "ui/I18n.h"
 #include "ui/WindowHints.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
@@ -31,6 +32,8 @@
 namespace juce
 {
 extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
+int lynxStopProgressWindows(); // (round 192b: fix 682, juce_ThreadWithProgressWindow.cpp)
+extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs);
 }
 
 #if JUCE_WINDOWS
@@ -1071,6 +1074,92 @@ LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 }
 } // namespace
 #endif
+
+// Round 192b: a quit while an export (or any other work with a progress box) runs. The engine went while its thread still
+// rendered with it. Now that work is told to stop, as its Cancel does (cmake/LynxPatchJuce.cmake, fix 682), and `then` runs
+// once it has ended; this thread keeps running meanwhile, because the export gives its plugins back on it.
+juce::String pluginStuckInBlock (double seconds); // (engine/PluginHost.h, whose headers and <intrin.h> above don't go together on Windows)
+namespace
+{
+ProgressEnd progressEnd;
+bool quitting = false;
+constexpr double stuckSeconds = 10.0;
+constexpr int askAfterMs = 30000, endAfterMs = 60000;
+
+// ten times a second for every progress box, on the message thread; `stoppedForMs`: since its thread was told to stop (0: not)
+void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 stoppedForMs)
+{
+    const auto plugin = pluginStuckInBlock (stuckSeconds); // (also when nothing is stopped: a save then doesn't ask it)
+    auto* box = window.getAlertWindow();
+    if (stoppedForMs < (juce::uint32) askAfterMs || box == nullptr)
+        return;
+    const auto who = plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : tr ("This can't be stopped at the moment.");
+    if (quitting)
+    {
+        window.setStatusMessage (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
+        return;
+    }
+    static const juce::Identifier asked ("lynxAsked"), waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
+    auto& state = box->getProperties();
+    if (! state.contains (asked) && progressEnd.end != nullptr)
+    {
+        state.set (asked, true);
+        const juce::Component::SafePointer<juce::AlertWindow> safe (box);
+        if (box->getNumButtons() == 0)
+            box->addButton ({}, 0);
+        auto* quit = box->getButton (0); // (it was Cancel, which has done all it can)
+        quit->setButtonText (tr ("Save a copy and quit"));
+        quit->clearShortcuts();
+        quit->onClick = [safe] {
+            juce::String error;
+            if (progressEnd.saveCopy == nullptr || progressEnd.saveCopy (error))
+                progressEnd.end (pluginStuckInBlock (stuckSeconds));
+            else if (safe != nullptr)
+                safe->getProperties().set (failure, error);
+        };
+        box->addButton (tr ("Keep waiting"), 1, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
+        auto* keep = box->getButton (1);
+        keep->onClick = [safe] {
+            if (safe == nullptr)
+                return;
+            safe->getProperties().set (waitUntil, juce::Time::currentTimeMillis() + askAfterMs);
+            safe->getProperties().remove (failure);
+            safe->getButton (1)->setEnabled (false);
+        };
+        keep->grabKeyboardFocus();
+        crashguard::note ("an export does not stop" + (plugin.isNotEmpty() ? ": " + plugin.toStdString() + " is still in its block" : std::string()));
+    }
+    const auto waits = (juce::int64) state.getWithDefault (waitUntil, 0) > juce::Time::currentTimeMillis();
+    if (auto* keep = box->getButton (1); keep != nullptr && ! waits && ! keep->isEnabled())
+    {
+        keep->setEnabled (true);
+        keep->grabKeyboardFocus();
+    }
+    if (const auto error = state[failure].toString(); error.isNotEmpty())
+        window.setStatusMessage (tr ("Could not save: see the reason below, then try again") + "\n\n" + error);
+    else if (waits)
+        window.setStatusMessage (plugin.isNotEmpty() ? tr ("Waiting for {0}...", { plugin }) : tr ("Waiting..."));
+    else
+        window.setStatusMessage (who + "\n\n" + tr ("You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it."));
+}
+} // namespace
+
+void watchProgressWindows (ProgressEnd how)
+{
+    progressEnd = std::move (how);
+    juce::lynxProgressWindowTick = progressWindowTick;
+}
+
+void stopProgressWindowsThen (std::function<void()> then, int waitedMs)
+{
+    quitting = juce::lynxStopProgressWindows() > 0;
+    if (! quitting)
+        then();
+    else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
+        progressEnd.end (pluginStuckInBlock (stuckSeconds));
+    else
+        juce::Timer::callAfterDelay (50, [then = std::move (then), waitedMs] { stopProgressWindowsThen (then, waitedMs + 50); });
+}
 
 void closeModalWindows()
 {
