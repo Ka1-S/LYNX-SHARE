@@ -8851,4 +8851,13 @@ void closeAll()
     ProEditorWindows::closeAll();
 }
 } // namespace NativeEffectWindows
+
+void windowplaces::belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page)
+{
+    const auto& mixer = engine.getSong().mixer;
+    if (track < 0 || slot < 0 || track >= (int) mixer.size() || slot >= (int) mixer[(std::size_t) track].effects.size())
+        return;
+    const auto name = lynx::utf8text::toJuce (effectInfo (mixer[(std::size_t) track].effects[(std::size_t) slot].kind).name);
+    belongsTo (window, page.isEmpty() ? name : name + " " + page);
+}
 } // namespace lynx

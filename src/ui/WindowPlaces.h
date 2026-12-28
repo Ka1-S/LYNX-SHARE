@@ -98,7 +98,7 @@ inline juce::String channelKey (std::uint64_t uid, int index) { return uid != 0 
 // Whose window this is: a mixer slot's or a channel's place may be another effect's by now (replaced, moved up or down). The next
 // one opens there with its own size, not with that of the one before
 inline void belongsTo (juce::Component& window, const juce::String& effect) { window.getProperties().set ("lynxPlaceOf", effect); }
-void belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page = {}); // (ui/WindowOwner.cpp: the slot's effect now)
+void belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page = {}); // (ui/PluginEditors.cpp: the slot's effect now)
 inline juce::String ownerOf (const juce::Component& window) { return window.getProperties()["lynxPlaceOf"].toString(); }
 
 inline juce::String slotKey (int track, int slot) { return "fx:" + juce::String (track) + ":" + juce::String (slot); }
@@ -220,9 +220,8 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
         auto exact = false; // (the user's own size of this page: a strip they left beside it is theirs too)
         if (page.size.x > 0 && page.size.y > 0)
         {
-            if (place.page.isOrigin() && place.kind.isEmpty()) // (an older project's: as large as there, without the strip that a small screen left)
-                size = sizeWithin (window, had, had, true);
-            else if (place.kind == page.kind && place.page == page.size)
+            // (a project of 0.1.35.1 or older does not say whose size it is: the page's own then, as there)
+            if (place.kind == page.kind && place.page == page.size)
                 size = had, exact = true;
             else if (place.kind == page.kind && place.page.x > 0 && place.page.y > 0) // (another tab: the same scale)
             {

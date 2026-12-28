@@ -19,6 +19,14 @@ under() { # <window manager> <name> <program> <rounds> <busy cores>
     kill "${busy[@]}" "$wm" "$x" 2> /dev/null; wait 2> /dev/null
     return "$r"
 }
+# a project as 0.1.35.1 saved it: Sytrus on a channel that had been a Kick, a Kick once drawn larger. As large as in the build before
+for old in "sytrus 491x182" "kick 731x282" "sawer 1312x842"; do
+    read -r kind size <<< "$old"
+    KIND=$kind OLD_PLACE=$size under openbox "now-old-$kind" "$APP" 0 0 || { echo "FAIL now-old-$kind"; rc=1; }
+    [[ -n "${BASE_APP:-}" ]] || continue
+    KIND=$kind OLD_PLACE=$size under openbox "before-old-$kind" "$BASE_APP" 0 0 || { echo "FAIL before-old-$kind"; rc=1; }
+    [[ "$(grep "^saved by" "$OUT/now-old-$kind.txt")" == "$(grep "^saved by" "$OUT/before-old-$kind.txt")" ]] || { echo "FAIL $kind of an older project opens at another size than in the build before"; rc=1; }
+done
 for wm in openbox kwin; do
     under "$wm" "now-$wm" "$APP" 10 0 || { echo "FAIL now-$wm"; rc=1; }
     under "$wm" "now-$wm-busy" "$APP" 10 "$(($(nproc) * 2))" || { echo "FAIL now-$wm-busy"; rc=1; }
