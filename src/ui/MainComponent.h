@@ -175,6 +175,8 @@ public:
     // (rollup 0.1.36) runs on the timed backup's thread once its name is taken, before the write; the session marker's place
     void setBackupWriteForTest (std::function<void()> beforeWrite) { backupWriteForTest = std::move (beforeWrite); }
     void setSessionMarkerForTest (const juce::File& marker) { sessionMarker = marker; }
+    static int sweepSaveTempsForTest (const juce::File& folder) { return sweepSaveTemps (folder, {}); }
+    static void rotateBackupsForTest (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten) { rotateBackupsIn (folder, stem, keep, justWritten); }
     static juce::File takeBackupOfAskedClose (const juce::File& folder);
     // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
     // `done` runs on the message thread once the file is written

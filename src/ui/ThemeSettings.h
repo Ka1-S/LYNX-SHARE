@@ -27,6 +27,7 @@ std::optional<themes::Spec> fromJson (const juce::String& json);
 bool saveFile (const themes::Spec& spec, const juce::File& file);
 std::optional<themes::Spec> loadFile (const juce::File& file);
 juce::File userThemesFolder(); // <settings>/Themes
+bool savePicture (const juce::Image& picture, const juce::File& file); // a saved theme's small picture, a PNG
 
 // Issue #12: workspace images live in a "Backgrounds" folder next to LYNX.exe (a portable LYNX keeps them when moved;
 // the settings folder's "Backgrounds" when LYNX's own folder can't be written; the test profile's under

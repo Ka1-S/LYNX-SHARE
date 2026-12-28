@@ -248,6 +248,26 @@
                     check ("backup: a close the system asks for does not wait for the timed backup", isNamed && stillWriting && sameMinute, detail);
                     check ("backup: both have a copy of their own in the same minute", names.size() == 2 && states.contains ("older") && states.contains ("newest"), detail);
                     check ("backup: the next start offers the close's copy, with the newest state", offered.existsAsFile() && comments (offered) == "newest", detail);
+                    std::vector<safety::BackupFile> dated; // (as "Revert to last backup" looks at them)
+                    for (const auto& name : names)
+                        dated.push_back ({ name.toStdString(), folder.getChildFile (name + ext).getLastModificationTime().toMilliseconds() });
+                    check ("backup: the last backup is the close's copy, though the timed one was finished after it",
+                           comments (folder.getChildFile (juce::String::fromUTF8 (safety::newestBackup (dated, stem.toStdString()).c_str()) + ext)) == "newest", detail);
+                    {
+                        // another window goes on with a project of that name and keeps one backup
+                        const auto mark = platform::settingsFile ("closed-by-system.txt");
+                        const auto was = mark.existsAsFile() ? mark.loadFileAsString() : juce::String();
+                        mark.replaceWithText (offered.getFileName());
+                        const auto later = folder.getChildFile (stem + " (autosaved on 2099-01-01 at 10h00)" + ext);
+                        offered.copyFileTo (later);
+                        MainComponent::rotateBackupsForTest (folder, stem, 1, later.getFileNameWithoutExtension());
+                        check ("backup: another window's rotation leaves the copy the next start offers", offered.existsAsFile() && later.existsAsFile(), copiesOf (stem).joinIntoString (", "));
+                        mark.deleteFile();
+                        MainComponent::rotateBackupsForTest (folder, stem, 1, later.getFileNameWithoutExtension());
+                        check ("backup: once offered it is a backup as any other", ! offered.existsAsFile() && later.existsAsFile(), copiesOf (stem).joinIntoString (", "));
+                        if (was.isNotEmpty())
+                            mark.replaceWithText (was);
+                    }
                     break;
                 }
                 ui.setSessionMarkerForTest ({});
@@ -289,6 +309,59 @@
             check ("... and goes with the next backup", copiesOf (stem).size() == 3 && ! copiesOf (stem).contains (old (stem, 0)), copiesOf (stem).joinIntoString (", "));
            #endif
             clear (stem);
+        }
+
+        // --- the sweep for interrupted saves, while another window puts its files in place: none of those is one it removed
+        {
+            const auto busy = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-sweep192b-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()));
+            busy.createDirectory();
+            const auto temp = [&] (int i) { return busy.getChildFile (".Song_temp" + juce::String::toHexString (0x1000 + i) + ext); };
+            int removed = 0, sweeps = 0, placed = 0;
+            for (int round = 0; round < 10; ++round)
+            {
+                constexpr int many = 300;
+                for (int i = 0; i < many; ++i)
+                    temp (i).replaceWithText ("a save being written");
+                std::atomic<bool> done { false };
+                std::thread other ([&] {
+                    for (int i = many; --i >= 0;) // (the folder is mostly read from its start: the last ones are still to be looked at)
+                        temp (i).moveFileTo (busy.getChildFile ("Song " + juce::String (round) + "-" + juce::String (i) + ext));
+                    done = true;
+                });
+                while (! done)
+                {
+                    removed += MainComponent::sweepSaveTempsForTest (busy);
+                    ++sweeps;
+                }
+                other.join();
+                placed += many;
+            }
+            const auto there = busy.getNumberOfChildFiles (juce::File::findFiles, "Song *");
+            check ("backup: the sweep counts no file that another window has just put in place", removed == 0 && there == placed,
+                   juce::String (removed) + " counted in " + juce::String (sweeps) + " sweeps, " + juce::String (there) + " of " + juce::String (placed) + " files in place");
+            busy.deleteRecursively();
+        }
+
+        // --- a saved theme's small picture: the old one is whole until the new one is there (a reader that has it open reads on)
+        {
+            const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-theme192b-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()) + ".png");
+            juce::Image first (juce::Image::RGB, 120, 80, true), second (juce::Image::RGB, 90, 60, true);
+            second.clear (second.getBounds(), juce::Colours::red);
+            const auto wrote = themeui::savePicture (first, file);
+            juce::MemoryBlock before, after;
+            file.loadFileAsData (before);
+           #if ! JUCE_WINDOWS // (Windows: a file that a reader has open keeps its place)
+            juce::FileInputStream reader (file);
+           #endif
+            const auto wroteAgain = themeui::savePicture (second, file);
+           #if ! JUCE_WINDOWS
+            reader.readIntoMemoryBlock (after);
+            check ("theme picture: the old one is not emptied while the new one is written", before.getSize() > 0 && after == before,
+                   juce::String ((int) before.getSize()) + " bytes, then " + juce::String ((int) after.getSize()));
+           #endif
+            const auto shown = juce::ImageFileFormat::loadFrom (file);
+            check ("theme picture: written twice, the second one is there", wrote && wroteAgain && shown.getWidth() == 90 && shown.getPixelAt (5, 5) == juce::Colours::red);
+            file.deleteFile();
         }
 
         // --- two LYNX back up a project of the same name in the same minute: no copy takes the other's name
