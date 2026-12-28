@@ -17,8 +17,8 @@ python3 "$py" seed "$work/seed.lynx" || exit 2
 timeout 300 python3 "$py" prepare "$APP" "$work/seed.lynx" "$work/valid.lynx" "$work" || exit 2
 python3 "$py" variants "$work/valid.lynx" "$files" || exit 2
 HOME="$work/home" timeout 300 "$APP" --convert190rm "$files/pos-valid.lynx" "$work/als/pos-valid.als" > "$work/als.log" 2>&1
-cat "$work/als/pos-valid.als.txt" 2>/dev/null | grep -E '^(als|result)='
-exported="$(sed -n 's/^als=//p' "$work/als/pos-valid.als.txt" 2>/dev/null)"
+tr -d '\r' < "$work/als/pos-valid.als.txt" 2>/dev/null | grep -E '^(als|result)=' # (JUCE's replaceWithText writes CR LF)
+exported="$(tr -d '\r' < "$work/als/pos-valid.als.txt" 2>/dev/null | sed -n 's/^als=//p')"
 [[ -f "$exported" ]] || { echo "no Live set exported"; cat "$work/als.log"; exit 2; }
 cp "$exported" "$files/pos-valid.als"
 python3 "$py" als "$exported" "$files/pos-minus.als" -0.5 || exit 2
@@ -44,7 +44,7 @@ for f in pos-valid.lynx pos-minus.lynx pos-nan.lynx pos-valid.als pos-minus.als;
 done
 
 # --- the sound: the valid project, head against base (and each against itself); the head's -0.5 and NaN files ---
-render() { HOME="$work/home" timeout 300 "$1" --render "$2" "$3" 5 > /dev/null 2>&1; grep -h '^result=' "$3.txt" 2>/dev/null | sed "s|^|  $(basename "$3"): |"; [[ -s "$3" ]]; }
+render() { HOME="$work/home" timeout 300 "$1" --render "$2" "$3" 5 > /dev/null 2>&1; tr -d '\r' < "$3.txt" 2>/dev/null | grep '^result=' | sed "s|^|  $(basename "$3"): |"; [[ -s "$3" ]]; }
 render "$APP" "$files/pos-valid.lynx" "$work/head1.wav" && render "$APP" "$files/pos-valid.lynx" "$work/head2.wav" || bad "the head does not render the valid project"
 echo -n "head against itself: "; python3 "$py" compare "$work/head1.wav" "$work/head2.wav" | tee "$work/hh.txt"
 if [[ -n "${BASE_APP:-}" ]]; then
