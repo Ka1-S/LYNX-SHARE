@@ -51,7 +51,7 @@ $prof = "$Out\prof"; New-Item -ItemType Directory -Force "$prof\LYNX" | Out-Null
 [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en'); [IO.File]::WriteAllText("$prof\LYNX\setup-done.txt", 'x')
 [IO.File]::WriteAllText("$prof\LYNX\ui-options.txt", "startPage=0`n"); [IO.File]::WriteAllText("$prof\LYNX\onboarding.txt", "choice=keep`ntipsOff=1`n")
 [IO.File]::WriteAllText("$prof\LYNX\plugin-folders.txt", "$Plug`n")
-$env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
+$env:LYNX_PROFILE_DIR = $prof; Remove-Item Env:LYNX_TEST_MODE -ErrorAction SilentlyContinue # (test mode skips the background scan at start)
 # 1. a start that scans the folder
 function Shot($name) { $b = New-Object Drawing.Bitmap 1024, 768; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$Out\$name.png"); $g.Dispose(); $b.Dispose() }
 $p = Start-Process $Exe -PassThru; Start-Sleep -Seconds 45; Shot 'scan-45s'
