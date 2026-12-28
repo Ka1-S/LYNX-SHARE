@@ -190,7 +190,11 @@ function NumpadChecks($main, $video) {
   Say ("pad old binding: Ctrl+Numpad+ (saved as Ctrl++ on 'Show, focus or hide the Browser') changed {0} pixels of the Browser" -f [U]::Differ($m0, $m1))
   [U]::PressWith(0x11, 0x6B); Start-Sleep -Milliseconds 300
   # step edit: the Piano roll (F7), step edit on (Ctrl+E), then Numpad * (a step on): the window must change
-  & $focus; [U]::Press(0x76, $false); Start-Sleep -Milliseconds 1200; [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 800
+  & $focus; [U]::Press(0x76, $false); Start-Sleep -Milliseconds 1200
+  # Q91: in the Piano roll, Numpad + reaches the old "+" on Zoom in (keys.json above)
+  $z0 = Area $mc "zoom0"; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 800; $z1 = Area $mc "zoom1"
+  Say ("pad Q91 piano roll: Numpad + (the old '+' on the Piano roll's Zoom in) changed {0} pixels of the main window (pad-zoom0/1.png)" -f [U]::Differ($z0, $z1))
+  [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 800
   $w0 = Area $mc "step0"; [U]::Press(0x6A, $false); Start-Sleep -Milliseconds 800; $w1 = Area $mc "step1"
   Say ("pad step edit: Numpad * changed {0} pixels of the main window (pad-step0/1.png)" -f [U]::Differ($w0, $w1))
   [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 300
@@ -199,7 +203,9 @@ function NumpadChecks($main, $video) {
 foreach ($film in $films) {
   $prof = "$Out\prof-$($film.name)"; [void](New-Item -ItemType Directory "$prof\LYNX"); [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en')
   # (the user's own key as a Windows LYNX before 0.1.36 saved Ctrl+Numpad+: "Ctrl++", on the Browser's show/hide; it must still work; the metronome button is off the runner's narrow window)
-  if ($film.name -eq 'even') { [IO.File]::WriteAllText("$prof\LYNX\keys.json", "{`n  `"panel.browser`": [`"Ctrl++`"]`n}`n") }
+  # (Q91: and a Piano roll key recorded the same way, Numpad + saved as "+" on Zoom in: it must keep working in the Piano roll
+  # and must not take Numpad + (the next pattern) from the other panels)
+  if ($film.name -eq 'even') { [IO.File]::WriteAllText("$prof\LYNX\keys.json", "{`n  `"panel.browser`": [`"Ctrl++`"],`n  `"pianoRoll.zoomIn`": [`"+`"]`n}`n") }
   $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
   $p = Start-Process $Exe -ArgumentList ('"' + $film.project + '"') -PassThru
   try {
