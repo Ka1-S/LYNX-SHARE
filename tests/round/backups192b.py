@@ -13,7 +13,10 @@ copied. The next LYNX ("Ignore" clicked), File > Revert to last backup > Revert:
 second picture is a new file in the first one's place (the file's number tells; emptied and written again it keeps it).
 "older" (--cases older): a project an older LYNX saved ("savedBy" 0.1.34, and one that says nothing) is opened, changed and saved four times with
 Ctrl+S, with "Keep: 3": its file as it was has to be in the backup folder still, once, byte for byte. One this LYNX saved gets no such copy;
-nor does the older one with the setting off."""
+nor does the older one with the setting off.
+"second" (--cases second, with --slow): Settings > General > "Also copy backups to" is clicked and a folder's path typed into the dialog. Five saves
+with Ctrl+S, "Keep: 3": the backups are in that folder too, the same bytes, three of them. The folder gone: the save is as quick, the notice comes,
+and the next one with the folder back is copied. A folder on a disk that needs 8 s: neither the save nor the quit waits. "Off": no copy more."""
 import json, os, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
@@ -47,14 +50,14 @@ def until(f, seconds, step=0.1):
 class Window:
     """one LYNX of the round's profile, with a control connection of its own"""
 
-    def __init__(self, folder, name, song=None, preload=None):
+    def __init__(self, folder, name, song=None, preload=None, slow_name="(autosaved on"):
         sys.argv = ["ui_monkey.py", "--app", app, "--out", str(folder), "--display", os.environ["DISPLAY"]]
         self.m = ui_monkey.Monkey(ui_monkey.parse())
         self.name, self.folder = name, folder
         disc = folder / f"{name}.json"
         env = {**self.m.env(), "LYNX_CONTROL_DISCOVERY": str(disc)}
         if preload:
-            env.update(LD_PRELOAD=preload, SLOW192B="(autosaved on", SLOW192B_S="8")
+            env.update(LD_PRELOAD=preload, SLOW192B=slow_name, SLOW192B_S="8")
         self.log = open(folder / f"{name}.out", "ab")
         self.p = subprocess.Popen([app, "--demo"] + ([str(song)] if song else []), env=env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
         running.append(self)
@@ -263,8 +266,110 @@ def older(n):
     return {**r, "right": right}
 
 
+def second(n):
+    os.environ["LYNX_FILE_DIALOG"] = "builtin"
+    folder, backups, (song, _) = setup("second", n, 3)
+    other = folder / "synced"
+    other.mkdir()
+    r, wrong = {}, []
+    ids = lambda: {i: sh("xdotool", "getwindowname", i).strip() for i in sh("xdotool", "search", "--onlyvisible", "--name", ".").split()}  # noqa: E731
+    names = lambda d: {p.name: p.read_bytes() for p in d.glob("*.lynx")}  # noqa: E731
+    there = lambda: next(iter(other.glob("LYNX SHARE backups - *")), other / "none")  # noqa: E731
+    options = folder / "profile/LYNX/ui-options.txt"
+
+    def save(w, bpm):
+        """how long until the project file is the new one"""
+        w.bpm(bpm)
+        t = time.time()
+        save_with_keys(w)
+        done = until(lambda: song.exists() and json.loads(song.read_text())["bpm"] == bpm, 20, 0.05)
+        return round(time.time() - t, 1) if done else None
+
+    def settings(w, press):
+        w.press("text:Options")
+        w.press("menu:General settings...")
+        time.sleep(1.5)
+        box = next((i for i, t in ids().items() if "Settings" in t), None)
+        if not box:
+            picture(folder, "no-settings")
+            return False
+        g = dict(x.split("=", 1) for x in sh("xdotool", "getwindowgeometry", "--shell", box).split() if "=" in x)
+        x, y, wide, high = (int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+        sh("xdotool", "mousemove", x + wide * 3 // 5, y + high // 2)
+        for _ in range(80):  # (the page is longer than the window: the wheel, until the control is well inside)
+            c = w.shows(press)
+            if not c or c["screen"]["y"] + 60 < y + high:
+                break
+            sh("xdotool", "click", 5)
+            time.sleep(0.15)
+        picture(folder, "0-settings")
+        ok = w.press(press)
+        time.sleep(1)
+        return ok
+    w = Window(folder, "A", song)
+    r["button"] = settings(w, "general.secondBackup")
+    picture(folder, "1-dialog")
+    box = next((i for i, t in ids().items() if "copy backups" in t), None)
+    if not r["button"] or not box:
+        return {**r, "problem": f"no folder dialog: {ids()}"}
+    g = dict(x.split("=", 1) for x in sh("xdotool", "getwindowgeometry", "--shell", box).split() if "=" in x)
+    x, y, wide, high = (int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+    for do in (("mousemove", x + wide * 6 // 10, y + high - 61), ("click", 1), ("key", "ctrl+a"), ("type", "--delay", "15", str(other)), ("key", "Return")):
+        sh("xdotool", *do)
+        time.sleep(0.4)
+    picture(folder, "2-typed")
+    if box in ids():
+        sh("xdotool", "mousemove", x + wide - 45, y + high - 24)
+        sh("xdotool", "click", 1)
+    time.sleep(1.5)
+    r["chosen"] = next((x for x in options.read_text().splitlines() if x.startswith("secondBackupFolder=")), None)
+    picture(folder, "3-chosen")
+    if r["chosen"] != f"secondBackupFolder={other}":
+        return {**r, "problem": "the folder was not taken"}
+    r["saves, s"] = [save(w, 100 + i) for i in range(5)]
+    time.sleep(3)
+    a, b = names(backups), names(there())
+    r["backups"], r["in the second folder"] = sorted(a), sorted(b)
+    if a != b or len(b) != 3:
+        wrong.append("not the same three")
+    other.rename(folder / "gone")
+    r["folder gone: save, s"] = save(w, 110)
+    r["notice"] = bool(until(lambda: w.shows("text:The backup could not be copied to the second folder"), 10, 0.5))
+    picture(folder, "4-notice")
+    if not r["notice"] or r["folder gone: save, s"] is None or other.exists():
+        wrong.append("folder gone")
+    (folder / "gone").rename(other)
+    save(w, 111)
+    time.sleep(3)
+    r["folder back"] = len(names(there()).keys() - b.keys())
+    if not r["folder back"]:
+        wrong.append("folder back")
+    r["Off"] = settings(w, "general.secondBackupOff")
+    b = names(there())
+    save(w, 112)
+    time.sleep(3)
+    r["after Off"] = names(there()) == b and "secondBackupFolder" not in options.read_text()
+    if not r["Off"] or not r["after Off"]:
+        wrong.append("Off")
+    w.end()
+    if slow:
+        with open(options, "a") as f:
+            f.write(f"\nsecondBackupFolder={other}\n")
+        w = Window(folder, "B", song, slow, "LYNX SHARE backups")
+        r["slow disk: save, s"] = save(w, 120)
+        r["slow disk was used"] = bool(until(lambda: "slow192b:" in (folder / "B.out").read_text(errors="replace"), 5))
+        t = time.time()
+        w.m.call("app.quit", {"discard": True}, timeout_ok=True)
+        r["slow disk: quit, s"] = round(time.time() - t, 1) if until(lambda: w.p.poll() is not None, 30) is not None else None
+        if not r["slow disk was used"]:
+            return {**r, "problem": "the slow disk was not asked"}
+        if (r["slow disk: save, s"] or 99) > 4 or (r["slow disk: quit, s"] or 99) > 5:
+            wrong.append("slow disk")
+    return {**r, "wrong": wrong, "right": not wrong}
+
+
 results = []
-all_cases = {"offered": offered, "last": last, "theme": theme, "older": older}
+all_cases = {"second": second, "offered": offered, "last": last, "theme": theme, "older": older}
 for case in [all_cases[x] for x in wanted_cases.split(",")] if wanted_cases else [offered] + ([last] if slow else []) + [theme]:
     for n in range(1, rounds + 1):
         try:
