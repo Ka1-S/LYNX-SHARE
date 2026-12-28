@@ -13,6 +13,10 @@
 #include <mutex>
 #include <thread>
 
+#if JUCE_LINUX
+ #include <unistd.h>
+#endif
+
 namespace lynx
 {
 juce::String findYabridgectl()
@@ -22,7 +26,7 @@ juce::String findYabridgectl()
     for (const auto& path : yabridge::candidates (juce::SystemStats::getEnvironmentVariable ("PATH", {}).toStdString(), home))
     {
         const juce::File f (lynx::utf8text::toJuce (path));
-        if (f.existsAsFile() && f.hasExecutePermission())
+        if (f.existsAsFile() && ::access (f.getFullPathName().toRawUTF8(), X_OK) == 0)
             return f.getFullPathName();
     }
 #endif
