@@ -121,6 +121,8 @@ if __name__ == '__main__':
             r = smallrow(b, name); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', b, name, json.dumps(r), flush=True)
             if not r['ok']: bad[b].append(name)
     if 'rel' in BUILDS and 'head' in BUILDS and (not only or 'downgrade' in only):
-        r = downgrade('head'); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', 'head, then 0.1.35.1', json.dumps(r), flush=True)
-        if not r['ok']: bad['head'].append('downgrade')
+        for b in ('base', 'head'):
+            if b not in BUILDS: continue
+            r = downgrade(b); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', b + ', then 0.1.35.1', json.dumps(r), flush=True)
+            if not r['ok']: bad[b].append('downgrade')
     print('red rows:', bad); sys.exit(1 if bad.get('head') else 0)
