@@ -7,7 +7,7 @@ and keyboard input (SendInput) and a sound card (VB-CABLE); any build, the relea
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 The project: a kick through "LYNX Test Slow FX" (a quarter as loud behind it), then a note of "LYNX Test Slow", both always in a separate process, and a
 hardware insert on an insert nothing plays through, which makes LYNX offer "Render through the hardware in real time". LYNX's own scan has found both before.
-Each plug-in needs LOAD_S to load (LYNX gives one up after a minute). Each row opens the project, which waits for them in every version; then both plug-ins'
+Each plug-in needs LOAD_S to load (asleep all that time: LYNX gives up on one that does nothing for 30 s). Each row opens the project, which waits for them in every version; then both plug-ins'
 processes end, as in a crash, and LYNX's own "Reload" is clicked; while they load again: File > Export, the switch, Export..., a typed file name, Return.
   whole   the file has both plug-ins' sound, as loud as in a second export made once they are there
   cancel  the export's Cancel while it waits: gone within 3 s, no file, LYNX goes on; an export after the load is whole
@@ -20,7 +20,7 @@ from pathlib import Path
 
 repo, app, out, label, plugs = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4], Path(sys.argv[5]).resolve()
 times = int(sys.argv[sys.argv.index("--times") + 1]) if "--times" in sys.argv else 2
-LOAD_S, NAMES = 40, ("LYNX Test Slow", "LYNX Test Slow FX")
+LOAD_S, NAMES = 25, ("LYNX Test Slow", "LYNX Test Slow FX")
 sys.path.insert(0, str(repo / "tools"))
 import numpy, psutil  # noqa: E402,E401
 import ui_monkey, wininput  # noqa: E402,E401
