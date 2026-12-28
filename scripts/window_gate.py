@@ -92,6 +92,16 @@ def pages(path):
     return known
 
 
+def closed_by_itself(path):
+    """{window: (width, height)}: what was open at its first frame and gone 250 ms later, while LYNX was not the foreground program"""
+    known = {}
+    for line in open(path, encoding="utf-8", errors="replace"):
+        cells = line.rstrip("\n").split("\t")
+        if cells[0] == "# closed by itself" and len(cells) == 5 and cells[4] == "not in front":
+            known[cells[1]] = (int(cells[2]), int(cells[3]))
+    return known
+
+
 def own_sizes(path):
     """{window: (width, height)}: the "# own" lines, an effect's window alone in a fresh slot"""
     known = {}
@@ -141,6 +151,7 @@ def main():
     known_pages, pages_before = pages(a.head[0]), pages(a.base[0])
     own_now, own_before = own_sizes(a.head[0]), own_sizes(a.base[0])
     at_base = [read(f, "# atbase") for f in a.head]
+    gone = [closed_by_itself(f) for f in a.head]
     fails, looks, lines, screens = [], [], [], []
     measured = measured_at_base = 0
 
@@ -160,6 +171,11 @@ def main():
         if not (in_base and in_head):
             continue
         b0, h0 = bases[0][name], heads[0][name]
+        # (it did open, at the baseline's size, and JUCE closed it because another program was in front; in another run it stayed)
+        stayed = next((h[name] for h in heads if h[name]["width"] > 0), None)
+        if b0["width"] > 0 and h0["width"] == 0 and stayed and gone[0].get(name) == (b0["width"], b0["height"]) == (stayed["width"], stayed["height"]):
+            looks.append(f"LOOK {name}: opened at {b0['width']} x {b0['height']} and closed by itself in one run, LYNX was not in front; the other run is right")
+            continue
         if b0["width"] > 0 and h0["width"] == 0:
             fails.append(f"FAIL {name}: opens nothing now (the baseline opened {b0['width']} x {b0['height']})")
             continue
@@ -174,7 +190,9 @@ def main():
         if own is not None and not own_before:
             costs = at_base
             if not all(name in r and (r[name]["width"], r[name]["height"]) == (b[name]["width"], b[name]["height"]) for r, b in zip(at_base, bases)):
-                fails.append(f"FAIL {name}: its cost is not compared, the head did not open it at the baseline's {size_before[0]} x {size_before[1]}")
+                # (without instructions, Windows, there is no cost to compare: only its pixels are not)
+                (looks if a.no_instructions else fails).append(f"{'LOOK' if a.no_instructions else 'FAIL'} {name}: its {'pixels are' if a.no_instructions else 'cost is'} not compared, "
+                                                               f"the head did not open it at the baseline's {size_before[0]} x {size_before[1]}")
                 costs = []
         c0 = costs[0][name] if costs else h0
         if costs and not a.no_instructions and all(r[name]["second_instr"] > 0 for r in costs + bases):

@@ -361,6 +361,11 @@
                         {
                             settled = paintNew (before, &ui, panelsBefore);
                             settled.paint = first.paint;
+                            // (round 192c: a call-out panel, "Metronome volume (100%)...", closes itself after 200 ms while LYNX is not the
+                            // foreground program: JUCE's juce_CallOutBox.cpp. On a Windows runner the first program the job starts may not be)
+                            if (settled.width == 0 && first.width > 0)
+                                tsv << "# closed by itself\t" << e.path.replaceCharacters ("\t\n", "  ") << "\t" << first.width << "\t" << first.height << "\t"
+                                    << (juce::Process::isForegroundProcess() ? "in front" : "not in front") << "\n";
                         }
                         closeAll();
                     }
