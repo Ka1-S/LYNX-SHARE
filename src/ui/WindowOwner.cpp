@@ -897,6 +897,8 @@ int juceKeyCodeOf (WPARAM vk)
         case VK_NEXT: return juce::KeyPress::pageDownKey;
         case VK_ADD: return juce::KeyPress::numberPadAdd;
         case VK_SUBTRACT: return juce::KeyPress::numberPadSubtract;
+        case VK_MULTIPLY: return juce::KeyPress::numberPadMultiply; // (round 193c: Alt+Numpad* / Numpad* with a plug-in focused)
+        case VK_DIVIDE: return juce::KeyPress::numberPadDivide;
         default: return 0;
     }
 }
