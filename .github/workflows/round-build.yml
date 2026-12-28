@@ -113,9 +113,9 @@ jobs:
           path: bin
       - name: Core tests
         shell: bash
-        run: scripts/run-core-tests-windows.sh bin/lynx_tests.exe coretests-windows
+        run: MINUTES=60 scripts/run-core-tests-windows.sh bin/lynx_tests.exe coretests-windows
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: always()
         with:
           name: coretests-windows
           retention-days: 14

@@ -7,9 +7,15 @@ set -uo pipefail
 bin="$1"; out="$2"; mkdir -p "$out"
 [[ -f "$bin" ]] || { echo "::error::no $bin (built with LYNX_BUILD_CORE_TESTS=1?)"; exit 1; }
 start=$(date +%s)
-LYNX_TEST_LOGS="$out/shards" scripts/run-tests.sh -j "$(nproc 2> /dev/null || echo 4)" "$bin" > "$out/suite.txt" 2>&1
+# (run 52212679614: the whole job ran into its 90 minutes with nothing to show; now the suite has MINUTES (default 60), and
+# each shard's last started test is named: a test that never ends on Windows)
+timeout "${MINUTES:-60}m" env LYNX_TEST_LOGS="$out/shards" scripts/run-tests.sh -j "$(nproc 2> /dev/null || echo 4)" "$bin" > "$out/suite.txt" 2>&1
 rc=$?
 echo "core tests (Windows): exit $rc after $(( $(date +%s) - start )) s"
+if [[ $rc == 124 ]]; then
+    echo "::error::the core tests did not end within ${MINUTES:-60} minutes; the test each shard was running:"
+    for f in "$out"/shards/*.log; do [[ -f "$f" ]] && echo "  ${f##*/}: $(grep -v '^ ' "$f" | tail -n 1) ($(grep -c '^  time ' "$f") tests done)"; done | tee "$out/unfinished.txt"
+fi
 grep -E "FAILED|crash" "$out/suite.txt" | head -80
 tail -n 3 "$out/suite.txt"
 { echo "### Core tests (Windows)"; echo '```'; grep -E "FAILED" "$out/suite.txt" | head -40; tail -n 1 "$out/suite.txt"; echo "$(( $(date +%s) - start )) s"; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

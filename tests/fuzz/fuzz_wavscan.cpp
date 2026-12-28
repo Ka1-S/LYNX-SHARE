@@ -34,7 +34,8 @@ lynx::soundstream::Input inMemory (const std::uint8_t* data, std::size_t size)
         if (at >= size)
             return 0;
         const auto n = (std::size_t) std::min<std::uint64_t> (bytes, size - at);
-        std::memcpy (into, data + at, n);
+        if (n > 0) // (run 52212675630: a read of 0 bytes into an empty buffer's null pointer, the harness's own fault)
+            std::memcpy (into, data + at, n);
         return n;
     };
     return in;
