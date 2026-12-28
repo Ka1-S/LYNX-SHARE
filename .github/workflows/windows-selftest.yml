@@ -19,7 +19,8 @@
 #                        published release at 100 and 150 %, and a real start with its picture (scripts/ci-windows-gui.ps1)
 #   gold      (windows)  round 190zt (audit L-goldRenders ad32db): scripts/gold-gate.sh on the CI gold list, report only
 #   monkey    (windows)  round 190zt (audit L-uiMonkey ba7bad): tools/ui_monkey.py --windows --api-only, one seed per layout
-#                        (main and by hand only), report only; round 191h-C: then --os-input (SendInput), one seed per layout
+#                        (main, wip/rollup* and by hand); round 191h-C: then --os-input (SendInput), one seed per layout;
+#                        round 196t: judged by tests/monkey/limits-windows.json, blocking on main and wip/rollup*, advisory elsewhere
 # Runs on every push to main, wip/** and selftest/** (code changes only: docs, site and Markdown pushes skip it; a newer
 # push to the same branch cancels the older run, main keeps every run), and by hand (workflow_dispatch). A commit message
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
@@ -393,12 +394,13 @@ jobs:
   # (Pattern, Clip-launch, Simple), MINUTES each. A run passes when it ends by its timer with no crash file and no UI stall.
   # On main and by hand only (about 20 minutes); report only until its first runs are green (then drop continue-on-error).
   monkey:
-    name: UI monkey (windows-latest, API operations + OS input, report only)
+    name: UI monkey (windows-latest, API operations + OS input; stall limits block on main and wip/rollup*)
     needs: build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/rollup') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 80
-    continue-on-error: true
+    # (round 196t, coordinator: over the stall limits the run is red on main and wip/rollup* heads; elsewhere advisory)
+    continue-on-error: ${{ !(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/rollup')) }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -410,6 +412,7 @@ jobs:
           path: bin
 
       - name: UI monkey, one seed per layout
+        continue-on-error: true # (the stall limits step below judges every run: status, crash reports, stalls)
         shell: bash
         env:
           MINUTES: '5'
@@ -435,6 +438,7 @@ jobs:
       # run: GitHub-hosted runners only). One seed per layout; result.json's os_input counts the events sent and refused.
       - name: UI monkey with OS input (SendInput), one seed per layout
         if: ${{ !cancelled() }}
+        continue-on-error: true # (judged by the stall limits step below)
         shell: bash
         env:
           MINUTES: '5'
@@ -461,7 +465,8 @@ jobs:
           exit $status
 
       # Round 196t (QUEUE-0.1.37 line 81): every run had stalls, so the job was red each time and main's growth from 4-10
-      # stalls to 46 (52057291546) went unseen. The job is red now only past tests/monkey/limits-windows.json.
+      # stalls to 46 (52057291546) went unseen. This step is the judge: past tests/monkey/limits-windows.json, a crash or a
+      # run that did not end by its timer it is red, and on main and wip/rollup* that makes the run red.
       - name: Stall limits
         if: ${{ !cancelled() }}
         shell: bash
