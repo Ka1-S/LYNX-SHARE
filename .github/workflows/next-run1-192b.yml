@@ -1,0 +1,512 @@
+# Throw-away (round 192b), never merge: file dialogs of 0.1.35.1 (red) and of this branch (green), real mouse and keys
+name: Dialogs, typed paths, backups, packages, a dead drive (192b)
+on:
+  push:
+    branches: ['wip/192b-next-run1']
+permissions:
+  contents: read
+  actions: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [both, old, sync] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 40 }
+      - name: The checks alone (old), or the typed path as first written (sync)
+        if: matrix.what != 'both'
+        run: git checkout --detach ${{ matrix.what == 'old' && '2134e253b6211700445cc78a50dbbfd9c00e727b' || '816a785dd9' }} && git log --oneline -2
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX lynx_tests -- -j 3
+          ccache --show-stats || true
+          cp "$(find build -type f -name lynx_tests -perm -u+x | head -1)" build/LYNX_artefacts/Release/
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - name: The Save as window's own checks (round 190ue)
+        if: matrix.what == 'both'
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" timeout 600 build/LYNX_artefacts/Release/LYNX --round190uetest "$PWD/ue.txt" || echo "ended with $?"
+          cat ue.txt; grep -q "^round190ue=OK" ue.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  linux:
+    name: Linux, ${{ matrix.wm }}, ${{ matrix.dialog }}, ${{ matrix.part }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        wm: [openbox, kwin_x11]
+        dialog: [builtin, native]
+        part: [order, typed]
+        exclude: # (the change is in LYNX's own dialog: of the system's one only the typed name is looked at)
+          - { dialog: native, part: order }
+    steps:
+      - uses: actions/checkout@v5
+      - name: The test's commit and checksum
+        run: git log -1 --format='test from %H, on top of %P' && sha256sum tests/round/dialogs192b.py
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-both, path: new }
+      - name: Window manager and zenity
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox kwin-x11 zenity xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 dbus-daemon \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          zenity --version
+      - name: Dialogs
+        env:
+          WM: ${{ matrix.wm }}
+          PART: ${{ matrix.part }}
+          LYNX_FILE_DIALOG: ${{ matrix.dialog }}
+        run: |
+          mkdir -p old out
+          gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D old
+          (cd old && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          tar xzf new/LYNX-linux.tar.gz -C new
+          mkdir -p plugins && cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_gain.c -o "plugins/LYNX Test Gain.clap"
+          export LYNX_DLG_PLUGINS="$PWD/plugins"
+          n=90
+          run() { # name, LYNX, X server arguments, test arguments
+            n=$((n + 1)); echo "== $1"
+            Xvfb ":$n" $3 > "out/xvfb-$n.log" 2>&1 & x=$!
+            sleep 2
+            # (LYNX, the window manager and zenity in one D-Bus session, as on a desktop)
+            if [[ "$3" == *-crtcs* ]]; then # (one screen, two outputs side by side)
+              DISPLAY=":$n" bash -c 'xrandr --newmode two 148.5 1920 2008 2052 2200 1080 1084 1089 1125; for o in $(xrandr | awk "/connected/ { print \$1 }"); do xrandr --addmode $o two; done
+                set -- $(xrandr | awk "/connected/ { print \$1 }"); xrandr --output $1 --mode two --pos 0x0 --output $2 --mode two --pos 1920x0; xrandr | grep connected' || true
+            fi
+            DISPLAY=":$n" KWIN_COMPOSE=N GDK_BACKEND=x11 dbus-run-session -- bash -c '"$WM" > "$0" 2>&1 & w=$!; sleep 4; timeout 2400 "$@"; r=$?; kill $w; exit $r' \
+              "out/wm-$1.log" python3 tests/round/dialogs192b.py . "$2" "$RUNNER_TEMP/$1" "$1" $4; rc=$?
+            mkdir -p "out/$1"; cp -r "$RUNNER_TEMP/$1/pictures" "$RUNNER_TEMP/$1"/*.json "$RUNNER_TEMP/$1"/lynx.out "out/$1/" || true
+            kill "$x" 2> /dev/null; wait "$x" 2> /dev/null || true
+            return $rc
+          }
+          one="-screen 0 1920x1080x24"; two="-screen 0 3840x1080x24 -crtcs 2"; bad=0
+          echo "test script $(sha256sum tests/round/dialogs192b.py)"
+          for which in old new; do
+            bin=$(find "$which" -type f -name LYNX -perm -u+x | head -1); report=; [ $which = old ] && report=--report-only
+            if [ "$PART" = typed ]; then
+              run "$which-typed" "$bin" "$one" "--cases typed $report" || bad=1
+              run "$which-escapes" "$bin" "$one" "--cases escapes $report" || bad=1
+              continue
+            fi
+            for part in export,main,settings,two,channel,plugin,browser escape,overwrite,ontop,under,closes again run,quit; do
+              run "$which-${part%%,*}" "$bin" "$one" "--cases $part $report" || bad=1
+            done
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'dialogs-${{ matrix.wm }}-${{ matrix.dialog }}-${{ matrix.part }}', retention-days: 14, path: out/ }
+  winbuild:
+    name: Build for Windows, repair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 8 }
+      - run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh 2>&1 | tee build.log
+          exit "${PIPESTATUS[0]}"
+      - run: grep -n "fix 682\|re-check" build.log || true
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-windows-new', retention-days: 7, path: "build-win/*.exe\nbuild-win/*.dll\nbuild-win/*.pdb" }
+  pathold:
+    name: Typed path, Linux, ${{ matrix.which }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { which: [old] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.which == 'new' }}
+        with: { name: LYNX-linux-both, path: new }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 dbus-daemon \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          W=${{ matrix.which }}; mkdir -p "$W" out; report=
+          if [ $W = old ]; then
+            report=--report-only
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D old
+            (cd old && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else
+            tar xzf new/LYNX-linux.tar.gz -C new
+          fi
+          bin=$(find "$W" -type f -name LYNX -perm -u+x | head -1)
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 &
+          sleep 2; export DISPLAY=:91; openbox > out/wm.log 2>&1 &
+          sleep 3; rc=0
+          DISPLAY=:91 dbus-run-session -- timeout 1200 python3 tests/round/dialogs192b.py . "$bin" "$RUNNER_TEMP/$W" "$W" --cases several,path $report || rc=$?
+          cp -r "$RUNNER_TEMP/$W/pictures" "$RUNNER_TEMP/$W"/*.json "$RUNNER_TEMP/$W"/lynx.out out/ || true
+          exit $rc
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'path-linux-${{ matrix.which }}', retention-days: 14, path: out/ }
+  path:
+    name: Typed path, Linux, ${{ matrix.which }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { which: [new] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.which == 'new' }}
+        with: { name: LYNX-linux-both, path: new }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 dbus-daemon \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          W=${{ matrix.which }}; mkdir -p "$W" out; report=
+          if [ $W = old ]; then
+            report=--report-only
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D old
+            (cd old && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else
+            tar xzf new/LYNX-linux.tar.gz -C new
+          fi
+          bin=$(find "$W" -type f -name LYNX -perm -u+x | head -1)
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 &
+          sleep 2; export DISPLAY=:91; openbox > out/wm.log 2>&1 &
+          sleep 3; rc=0
+          DISPLAY=:91 dbus-run-session -- timeout 1200 python3 tests/round/dialogs192b.py . "$bin" "$RUNNER_TEMP/$W" "$W" --cases several,path $report || rc=$?
+          cp -r "$RUNNER_TEMP/$W/pictures" "$RUNNER_TEMP/$W"/*.json "$RUNNER_TEMP/$W"/lynx.out out/ || true
+          exit $rc
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'path-linux-${{ matrix.which }}', retention-days: 14, path: out/ }
+  pathwinold:
+    name: Typed path, Windows, ${{ matrix.which }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { which: [old] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        if: ${{ matrix.which == 'new' }}
+        with: { name: LYNX-windows-new, path: app }
+      - shell: bash
+        run: |
+          W=${{ matrix.which }}; mkdir -p app out; report=
+          if [ $W = old ]; then
+            report=--report-only
+            gh release download "$TAG" -p LYNX.exe -p SHA256SUMS.txt -D app
+            (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+          fi
+          rc=0; timeout 1200 python tests/round/dialogs192b.py . app/LYNX.exe "$RUNNER_TEMP/d/$W" "$W" --cases path $report || rc=$?
+          cp -r "$RUNNER_TEMP/d/$W/pictures" "$RUNNER_TEMP/d/$W"/*.json "$RUNNER_TEMP/d/$W"/lynx.out out/ || true
+          exit $rc
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'path-windows-${{ matrix.which }}', retention-days: 14, path: out/ }
+  pathwin:
+    name: Typed path, Windows, ${{ matrix.which }}
+    needs: winbuild
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { which: [new] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        if: ${{ matrix.which == 'new' }}
+        with: { name: LYNX-windows-new, path: app }
+      - shell: bash
+        run: |
+          W=${{ matrix.which }}; mkdir -p app out; report=
+          if [ $W = old ]; then
+            report=--report-only
+            gh release download "$TAG" -p LYNX.exe -p SHA256SUMS.txt -D app
+            (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+          fi
+          rc=0; timeout 1200 python tests/round/dialogs192b.py . app/LYNX.exe "$RUNNER_TEMP/d/$W" "$W" --cases path $report || rc=$?
+          cp -r "$RUNNER_TEMP/d/$W/pictures" "$RUNNER_TEMP/d/$W"/*.json "$RUNNER_TEMP/d/$W"/lynx.out out/ || true
+          exit $rc
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'path-windows-${{ matrix.which }}', retention-days: 14, path: out/ }
+  windows:
+    name: Windows, two heap crashes
+    needs: winbuild
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows-new, path: new }
+      - shell: bash
+        run: |
+          set +e; mkdir -p old out
+          gh release download "$TAG" -p LYNX.exe -p SHA256SUMS.txt -D old; (cd old && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -) || exit 1
+          for v in old new; do for i in 1 2; do
+            mkdir -p "out/$v"; LYNX_OFFLINE=1 timeout 120 $v/LYNX.exe --faulttest heap "$(cygpath -w "$PWD/out/$v")"; echo "$v, crash $i: exit $?"; sleep 2; done; ls -la "out/$v"; done
+          o=$(ls out/old | grep -c "^crash heap-corruption.*txt"); n=$(ls out/new | grep -c "^crash heap-corruption.*txt")
+          echo "heap reports after two crashes: 0.1.35.1 $o, repair $n"
+          LYNX_OFFLINE=1 LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$(cygpath -w "$RUNNER_TEMP/p")" new/LYNX.exe --recoverytest "$(cygpath -w "$PWD/out/recovery.txt")"; echo "recoverytest exit $?"
+          grep -E "backup|theme picture" out/recovery.txt
+          [ "$o" = 1 ] && [ "$n" = 2 ] && ! grep -qE "^FAIL (backup|theme picture)" out/recovery.txt && grep -q "theme picture" out/recovery.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: files2-windows, retention-days: 14, path: out/ }
+  backups:
+    name: Backups, Linux, ${{ matrix.version }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { version: [old, repair] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.version != '0.1.35.1' }}
+        with: { name: "LYNX-linux-${{ matrix.version == 'repair' && 'both' || 'old' }}", path: app }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+      - env: { V: "${{ matrix.version }}" }
+        run: |
+          mkdir -p app out
+          if [ "$V" = 0.1.35.1 ]; then
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else tar xzf app/LYNX-linux.tar.gz -C app; fi
+          bin=$(find app -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          want=0; [ "$V" = repair ] || want=3; bad=0
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2; export DISPLAY=:91
+          openbox > out/openbox.log 2>&1 & sleep 2
+          if [ "$V" != 0.1.35.1 ]; then # the checks inside LYNX and the core suite: red on the old behaviour
+            LYNX_PROFILE_DIR="$RUNNER_TEMP/p" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 timeout 900 "$bin" --recoverytest out/recovery.txt; echo "recoverytest exit $?"
+            grep -E "backup|theme picture|stab190rp" out/recovery.txt
+            if [ "$V" = repair ]; then ! grep -E "^FAIL (backup|theme picture)" out/recovery.txt && grep -q "theme picture" out/recovery.txt || bad=1
+            else # (each of the four has to fail here)
+              for w in "backup: the sweep counts" "theme picture: the old one" "backup: the last backup is" "backup: another window"; do grep -q "^FAIL $w" out/recovery.txt || { echo "NOT RED: $w"; bad=1; }; done; fi
+            app/lynx_tests --filter cache_log_is_shortened > out/core.txt 2>&1; c=$?; tail -5 out/core.txt; echo "core exit $c"
+            [ "$V" = repair ] && { [ $c = 0 ] || bad=1; }; [ "$V" = old ] && { grep -q "FAILED.*CacheLog192b" out/core.txt || bad=1; }
+          fi
+          python3 tests/round/backups192b.py . "$bin" out/rows "$V" --slow "$PWD/slow.so" --rounds 5; r=$?
+          echo "rows exit $r, expected $want"; [ $r = $want ] || bad=1
+          if [ "$V" != old ]; then # the copy of an older version's project: red on 0.1.35.1
+            python3 tests/round/backups192b.py . "$bin" out/older "$V" --cases older --rounds 3; r=$?
+            echo "older exit $r, expected $want"; [ $r = $want ] || bad=1
+          fi
+          if [ "$V" = repair ]; then # the second backup folder
+            app/lynx_tests --filter safety_ > out/core2.txt 2>&1; c=$?; tail -3 out/core2.txt; [ $c = 0 ] || bad=1
+            python3 tests/round/backups192b.py . "$bin" out/second "$V" --cases second --slow "$PWD/slow.so" --rounds 3; r=$?
+            echo "second exit $r, expected 0"; [ $r = 0 ] || bad=1
+          fi
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'files2-${{ matrix.version }}'
+          retention-days: 14
+          path: |
+            out/*.txt
+            out/older/*.json
+            out/older/**/*.png
+            out/older/**/*.out
+            out/second/*.json
+            out/second/**/*.png
+            out/second/**/*.out
+            out/rows/*.json
+            out/rows/**/*.png
+            out/rows/**/*.out
+  backupsold:
+    name: Backups, Linux, ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { version: [0.1.35.1] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.version != '0.1.35.1' }}
+        with: { name: "LYNX-linux-${{ matrix.version }}", path: app }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+      - env: { V: "${{ matrix.version }}" }
+        run: |
+          mkdir -p app out
+          if [ "$V" = 0.1.35.1 ]; then
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else tar xzf app/LYNX-linux.tar.gz -C app; fi
+          bin=$(find app -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          want=0; [ "$V" = repair ] || want=3; bad=0
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2; export DISPLAY=:91
+          openbox > out/openbox.log 2>&1 & sleep 2
+          if [ "$V" != 0.1.35.1 ]; then # the checks inside LYNX and the core suite: red on the old behaviour
+            LYNX_PROFILE_DIR="$RUNNER_TEMP/p" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 timeout 900 "$bin" --recoverytest out/recovery.txt; echo "recoverytest exit $?"
+            grep -E "backup|theme picture|stab190rp" out/recovery.txt
+            if [ "$V" = repair ]; then ! grep -E "^FAIL (backup|theme picture)" out/recovery.txt && grep -q "theme picture" out/recovery.txt || bad=1
+            else # (each of the four has to fail here)
+              for w in "backup: the sweep counts" "theme picture: the old one" "backup: the last backup is" "backup: another window"; do grep -q "^FAIL $w" out/recovery.txt || { echo "NOT RED: $w"; bad=1; }; done; fi
+            app/lynx_tests --filter cache_log_is_shortened > out/core.txt 2>&1; c=$?; tail -5 out/core.txt; echo "core exit $c"
+            [ "$V" = repair ] && { [ $c = 0 ] || bad=1; }; [ "$V" = old ] && { grep -q "FAILED.*CacheLog192b" out/core.txt || bad=1; }
+          fi
+          python3 tests/round/backups192b.py . "$bin" out/rows "$V" --slow "$PWD/slow.so" --rounds 5; r=$?
+          echo "rows exit $r, expected $want"; [ $r = $want ] || bad=1
+          if [ "$V" != old ]; then # the copy of an older version's project: red on 0.1.35.1
+            python3 tests/round/backups192b.py . "$bin" out/older "$V" --cases older --rounds 3; r=$?
+            echo "older exit $r, expected $want"; [ $r = $want ] || bad=1
+          fi
+          if [ "$V" = repair ]; then # the second backup folder
+            app/lynx_tests --filter safety_ > out/core2.txt 2>&1; c=$?; tail -3 out/core2.txt; [ $c = 0 ] || bad=1
+            python3 tests/round/backups192b.py . "$bin" out/second "$V" --cases second --slow "$PWD/slow.so" --rounds 3; r=$?
+            echo "second exit $r, expected 0"; [ $r = 0 ] || bad=1
+          fi
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'files2-${{ matrix.version }}'
+          retention-days: 14
+          path: |
+            out/*.txt
+            out/older/*.json
+            out/older/**/*.png
+            out/older/**/*.out
+            out/second/*.json
+            out/second/**/*.png
+            out/second/**/*.out
+            out/rows/*.json
+            out/rows/**/*.png
+            out/rows/**/*.out
+  killed:
+    name: Killed and dead drive, ${{ matrix.which }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { which: [both, sync] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.which != '0.1.35.1' }}
+        with: { name: "LYNX-linux-${{ matrix.which }}", path: app }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 python3-fusepy fuse3 libfuse2t64 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          uname -r
+      - env: { V: "${{ matrix.which }}" }
+        run: |
+          mkdir -p app out
+          if [ "$V" = 0.1.35.1 ]; then
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else tar xzf app/LYNX-linux.tar.gz -C app; fi
+          bin=$(find app -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2; export DISPLAY=:91
+          openbox > out/openbox.log 2>&1 & sleep 2; bad=0
+          check() { echo "$1 exit $2, expected $3"; [ "$2" = "$3" ] || bad=1; }
+          if [ "$V" != sync ]; then
+            want=0; [ "$V" = both ] || want=3
+            r=0; /usr/bin/python3 tests/round/packagekill192b.py . "$bin" out/packages "$V" --slow slow.so --rounds 4 || r=$?; check packages $r $want
+          fi
+          if [ "$V" = both ]; then r=0; /usr/bin/python3 tests/round/deadmount192b.py . "$bin" out/dead "$V" --rounds 4 || r=$?; check dead $r 0; fi
+          if [ "$V" = sync ]; then r=0; /usr/bin/python3 tests/round/deadmount192b.py . "$bin" out/dead "$V" --cases typed --rounds 3 || r=$?; check dead $r 3; fi
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'killed-dead-${{ matrix.which }}'
+          retention-days: 14
+          path: |
+            out/**/*.json
+            out/**/*.png
+            out/**/*.out
+            out/**/*.log
+  killedold:
+    name: Killed and dead drive, ${{ matrix.which }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { which: [0.1.35.1] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.which != '0.1.35.1' }}
+        with: { name: "LYNX-linux-${{ matrix.which }}", path: app }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 python3-fusepy fuse3 libfuse2t64 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          uname -r
+      - env: { V: "${{ matrix.which }}" }
+        run: |
+          mkdir -p app out
+          if [ "$V" = 0.1.35.1 ]; then
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else tar xzf app/LYNX-linux.tar.gz -C app; fi
+          bin=$(find app -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2; export DISPLAY=:91
+          openbox > out/openbox.log 2>&1 & sleep 2; bad=0
+          check() { echo "$1 exit $2, expected $3"; [ "$2" = "$3" ] || bad=1; }
+          if [ "$V" != sync ]; then
+            want=0; [ "$V" = both ] || want=3
+            r=0; /usr/bin/python3 tests/round/packagekill192b.py . "$bin" out/packages "$V" --slow slow.so --rounds 4 || r=$?; check packages $r $want
+          fi
+          if [ "$V" = both ]; then r=0; /usr/bin/python3 tests/round/deadmount192b.py . "$bin" out/dead "$V" --rounds 4 || r=$?; check dead $r 0; fi
+          if [ "$V" = sync ]; then r=0; /usr/bin/python3 tests/round/deadmount192b.py . "$bin" out/dead "$V" --cases typed --rounds 3 || r=$?; check dead $r 3; fi
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'killed-dead-${{ matrix.which }}'
+          retention-days: 14
+          path: |
+            out/**/*.json
+            out/**/*.png
+            out/**/*.out
+            out/**/*.log
