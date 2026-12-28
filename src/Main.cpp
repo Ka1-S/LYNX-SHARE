@@ -10214,6 +10214,7 @@ public:
             lynx::crashguard::note (std::string (lynx::startupguard::safeStartStep));
         // round 190yi (notes C19 / 190we S9): the start mode goes with a report of this session
         lynx::crashguard::setSessionInfo ("startMode", lynx::startupguard::startModeName (safeStartWhy));
+        lynx::crashguard::setSessionInfo (std::string (lynx::startupguard::finishedInfo), "0"); // (round 192a, #572: until noteStartFinished)
         startHangWatch();
         // LYNX_PROFILE_MAIN=<file> (round 174f): the message thread sampled every millisecond, 5-second windows
         if (const auto profile = juce::SystemStats::getEnvironmentVariable ("LYNX_PROFILE_MAIN", {}); profile.isNotEmpty())
@@ -10586,7 +10587,10 @@ public:
     // the session file a moment later, so that a hang or crash in the first seconds still counts as an unfinished start
     static void noteStartFinished()
     {
-        juce::Timer::callAfterDelay (2000, [] { lynx::crashguard::note (std::string (lynx::startupguard::finishedStep)); });
+        juce::Timer::callAfterDelay (2000, [] {
+            lynx::crashguard::setSessionInfo (std::string (lynx::startupguard::finishedInfo), "1"); // (round 192a, #572: the step below goes with the 60th after it)
+            lynx::crashguard::note (std::string (lynx::startupguard::finishedStep));
+        });
     }
 
     // Issue #433 (round 190vu): what a safe start skipped, for the notices (English source, translated)

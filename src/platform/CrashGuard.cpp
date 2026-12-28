@@ -587,7 +587,7 @@ std::string sessionFile, sessionHeader;
 std::deque<std::string> sessionSteps;
 std::vector<std::pair<std::string, std::string>> sessionInfo; // "info.<key>=value" lines (round 159)
 std::vector<std::string> sessionPlugins;                       // "plugin=" lines: third-party plugins loaded
-constexpr std::size_t maxSteps = 60; // (round 159: the crash report sends the last 60; was 10)
+constexpr std::size_t maxSteps = 60; // (round 159: the crash report sends the last 60; was 10. core/StartupGuard.h keptSteps is the same)
 
 // Round 190rf (ThreadSanitizer): std::localtime's result is one buffer for the process; the hang watch's thread and the
 // message thread both stamp lines (Windows' is per thread)
