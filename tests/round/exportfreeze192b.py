@@ -588,7 +588,8 @@ for i in range(rounds):
     time.sleep(0.7)  # (the window is up and in its place)
     before = {x["id"] for x in windows()}
     if realtime:
-        if i == 0 and not press("text:Render through the hardware in real time"):
+        switch = "text:Render through the hardware in real time"  # (each Export window starts with it off)
+        if not ((m.call("ui.find", {"target": switch}) or {}).get("control") or {}).get("on") and not press(switch):
             r["problem"] = "no real-time switch"
         r["real time"] = (m.call("ui.find", {"target": "text:Render through the hardware in real time"}) or {}).get("control")
         sh("import", "-window", "root", out / f"{label}-realtime-{i + 1}.png")
