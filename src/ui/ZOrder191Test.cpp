@@ -20,6 +20,8 @@
  #include <windows.h>
 #endif
 
+namespace juce { bool lynxSwitchedOff (const char* name); } // (a fix's LYNX_FIX<n>=0, in a test only; cmake/LynxPatchJuce.cmake)
+
 namespace lynx
 {
 namespace
@@ -180,7 +182,7 @@ struct ZOrderTest final : juce::Timer
             return;
         finished = true;
         stopTimer();
-        line (juce::String ("fix191=") + (juce::SystemStats::getEnvironmentVariable ("LYNX_FIX191", {}).trim() == "0" ? "off" : "on"));
+        line (juce::String ("fix191=") + (juce::lynxSwitchedOff ("LYNX_FIX191") ? "off" : "on"));
         line (ok ? "result=OK" : "result=FAILED");
         juce::MessageManager::callAsync ([this] {
             PluginWindows::closeAll();

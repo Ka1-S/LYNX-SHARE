@@ -155,6 +155,10 @@ bool isLayered (void* window);
 // of its client area, in physical pixels (a message to that window only: nothing goes through the system's input).
 void* innermostChild (void* window);
 void postClickForTest (void* window, juce::Point<int> clientPoint);
+// round 192c (JUCE fix 711): the left button goes down or comes up on a part of a window's title bar. The window handles it before
+// this returns; a close it asks for comes with the next messages. Nothing on Linux and macOS
+enum class TitlePart { caption, minimise, maximise, close, content }; // (content: not the title bar, the window's inside)
+void titleBarButtonForTest (void* window, bool down, TitlePart part);
 // Tests (Windows; elsewhere false), round 190fc: Space pressed as the system delivers it — key-down and key-up posted to the
 // window that has the system's keyboard focus (when it is one of LYNX's own; else `fallback`), then the thread's
 // messages pumped for a moment (TranslateMessage makes the character, as for a real key). True when it was posted.

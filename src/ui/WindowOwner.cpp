@@ -33,6 +33,7 @@
 
 namespace juce
 {
+bool lynxSwitchedOff (const char* name); // (a JUCE fix's LYNX_FIX<n>=0, in a test only; cmake/LynxPatchJuce.cmake)
 extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
 int lynxStopProgressWindows(); // (round 192b: fix 682, juce_ThreadWithProgressWindow.cpp)
 extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs);
@@ -2250,7 +2251,7 @@ namespace
 {
 bool fix191On()
 {
-    static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX191", {}).trim() != "0";
+    static const bool on = ! juce::lynxSwitchedOff ("LYNX_FIX191");
     return on;
 }
 
@@ -2356,7 +2357,7 @@ bool appInFront()
 
 bool appLeftFront()
 {
-    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX610", {}) == "0";
+    static const bool off = juce::lynxSwitchedOff ("LYNX_FIX610");
     struct State
     {
         bool seenInFront = false;

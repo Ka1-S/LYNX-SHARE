@@ -1676,8 +1676,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     installDialogTextFocus(); // dialogs open with their text field focused (round 165q)
     // issue #218 (round 190ng): the toolbar's drop-downs (Pattern, snap) never keep the PC keyboard; any drop-down or button
     // of this window or a panel window that gets it hands it back (ui/KeyFocus.h)
-    // (LYNX_FIX218=0: as before, for the before / after check of --focus218shot190ng)
-    if (juce::SystemStats::getEnvironmentVariable ("LYNX_FIX218", "1") != "0")
+    // (LYNX_FIX218=0 with LYNX_TEST_MODE=1: as before, for the before / after check of --focus218shot190ng)
+    if (! juce::lynxSwitchedOff ("LYNX_FIX218"))
     {
         for (auto* box : std::initializer_list<juce::Component*> { &patternBox, &gridBox })
         {
