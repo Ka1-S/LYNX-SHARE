@@ -6,7 +6,9 @@ jackd, its dummy backend will do; any build, the released ones too). Real keys a
 
 A hardware insert is put on the last insert that has no effects (nothing plays through it), for the window's switch. Each round: Ctrl+R: until the Export window can be
 used; "Render through the hardware in real time" clicked; Export..., a path typed, Return: until LYNX plays; Cancel. In every second round the song plays when Ctrl+R is
-pressed. While the window is open the control interface is asked 50 times a second: the longest time without an answer."""
+pressed; in every third one Return follows as fast as a hand can (the switch, Export..., Return, with the name the dialog offers): the time from the click on the
+switch. While the window is open the control interface is asked all the time: the longest time without an answer. LYNX's peak memory from the window's opening until
+three seconds after the start."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -97,6 +99,10 @@ def press(target):
     sh("xdotool", "click", 1)
 
 
+def memory(what):
+    return next(int(x.split()[1]) / 1024 for x in Path(f"/proc/{m.proc.pid}/status").read_text().splitlines() if x.startswith(what))
+
+
 mixer = json.loads(project.read_text())["mixer"]
 free = max((t for t in range(1, len(mixer)) if not mixer[t].get("effects")), default=len(mixer))
 h = (m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
@@ -105,7 +111,7 @@ time.sleep(3)
 main = next(i for i, t in windows().items() if "LYNX SHARE" in t)
 results = []
 for n in range(1, rounds + 1):
-    r = {"round": n, "playing before": n % 2 == 0}
+    r, quick = {"round": n, "playing before": n % 2 == 0}, n % 3 == 0
     try:
         sh("xdotool", "windowactivate", "--sync", main)
         c, k = control("panelmenu:playlist"), (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
@@ -114,6 +120,8 @@ for n in range(1, rounds + 1):
         if n % 2 == 0:
             m.call("ui.action", {"id": "transport.playStop"})
             time.sleep(1.5)
+        Path(f"/proc/{m.proc.pid}/clear_refs").write_text("5")  # (the peak begins here)
+        r["memory before, MB"] = round(memory("VmRSS"), 1)
         before = windows()
         sh("xdotool", "keydown", "ctrl", "keydown", "r")
         t = time.time()
@@ -122,30 +130,35 @@ for n in range(1, rounds + 1):
         w = Watch()
         time.sleep(0.5)
         press(SWITCH)
-        time.sleep(1)
+        clicked = time.time()
+        if not quick:
+            time.sleep(1)
         r["on"] = bool((control(SWITCH) or {}).get("on"))
         there = windows()
         press("text:Export...")
         box = until(lambda: next((i for i, x in windows().items() if i not in there and x and x != "menu"), None), 10, 0.1)
         if not box:
             raise RuntimeError(f"no file dialog: {windows()}")
-        time.sleep(0.8)
+        time.sleep(0.15 if quick else 0.8)
         g = dict(v.split("=", 1) for v in sh("xdotool", "getwindowgeometry", "--shell", box).split() if "=" in v)
         left, top, wide, high = (int(g[x]) for x in ("X", "Y", "WIDTH", "HEIGHT"))
-        sh("xdotool", "mousemove", left + wide * 6 // 10, top + high - 61, "click", 1, "key", "ctrl+a")
-        sh("xdotool", "type", "--delay", "8", out / f"{label}-{n}.wav")
-        sh("xdotool", "key", "Return")  # (goes to the folder)
-        time.sleep(0.8)
-        sh("import", "-window", "root", out / f"{label}-{n}.png")
+        if not quick:
+            sh("xdotool", "mousemove", left + wide * 6 // 10, top + high - 61, "click", 1, "key", "ctrl+a")
+            sh("xdotool", "type", "--delay", "8", out / f"{label}-{n}.wav")
+            sh("xdotool", "key", "Return")  # (goes to the folder)
+            time.sleep(0.8)
+            sh("import", "-window", "root", out / f"{label}-{n}.png")
         r["longest without an answer, the window open, s"] = round(w.worst, 3)
         w.since = 0.0
         t = time.time()
         sh("xdotool", "key", "Return")
-        r["it plays after s"] = round(w.since - t, 3) if until(lambda: w.since > t, 60, 0.002) else None
-        time.sleep(1.5)
+        r["Return came after the switch by s"] = round(t - clicked, 2)
+        r["Return at once: it plays after s" if quick else "it plays after s"] = round(w.since - t, 3) if until(lambda: w.since > t, 60, 0.002) else None
+        time.sleep(3)
+        r["peak memory, MB"] = round(memory("VmHWM"), 1)
         r["title"] = next((x for x in windows().values() if x.startswith("Exporting")), None)
         w.stop = True
-        sh("xdotool", "key", "Escape")
+        sh("xdotool", "key", "Escape")  # (the export's box: Cancel)
         until(lambda: not any(x.startswith("Exporting") for x in windows().values()), 15, 0.1)
     except Exception as e:
         r["problem"] = f"{type(e).__name__}: {e}"
@@ -159,4 +172,4 @@ for n in range(1, rounds + 1):
 (out / f"exportstart-{label}.json").write_text(json.dumps(results, indent=1))
 if m.alive():
     m.proc.kill()
-sys.exit(1 if any("problem" in r or r["it plays after s"] is None for r in results) else 0)
+sys.exit(1 if any("problem" in r or (r.get("it plays after s") or r.get("Return at once: it plays after s")) is None for r in results) else 0)
