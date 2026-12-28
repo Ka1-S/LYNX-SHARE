@@ -8,7 +8,8 @@ A hardware insert is put on the last insert that has no effects (nothing plays t
 used; "Render through the hardware in real time" clicked; Export..., a path typed, Return: until LYNX plays; Cancel. In every second round the song plays when Ctrl+R is
 pressed; in every third one Return follows as fast as a hand can (the switch, Export..., Return, with the name the dialog offers): the time from the click on the
 switch. While the window is open the control interface is asked all the time: the longest time without an answer. LYNX's peak memory from the window's opening until
-three seconds after the start."""
+three seconds after the start.
+At the end: LYNX quits, and is ended as at a log-out, while the Export window is open with the switch on: code 0, no crash file."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -169,7 +170,43 @@ for n in range(1, rounds + 1):
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
     time.sleep(1)
+# LYNX ends while the Export window is open with the switch on (the units are made, the rack is held): by its own quit, and as the system ends it at a log-out
+import signal  # noqa: E402
+for how in ("quit", "log-out"):
+    r = {"round": how}
+    try:
+        if not m.alive():
+            disc.unlink(missing_ok=True)
+            if not m.start(""):
+                raise RuntimeError("LYNX did not start again")
+            m.call("ui.welcome", {"choice": "skip"})
+            m.call("ui.open", {"file": str(project)})
+            time.sleep(10)
+            edit("effect.load", {"mixerIndex": free, "effectId": h[0]["effectId"]})
+            time.sleep(3)
+        main = next(i for i, t in windows().items() if "LYNX SHARE" in t)
+        sh("xdotool", "windowactivate", "--sync", main)
+        c, k = control("panelmenu:playlist"), (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k), "click", 1)
+        time.sleep(0.4)
+        sh("xdotool", "key", "ctrl+r")
+        press(SWITCH)
+        time.sleep(5)
+        r["on"] = bool((control(SWITCH) or {}).get("on"))
+        t = time.time()
+        if how == "quit":
+            m.call("app.quit", {"discard": True}, timeout_ok=True)
+        else:
+            m.proc.send_signal(signal.SIGTERM)
+        until(lambda: m.proc.poll() is not None, 60, 0.05)
+        r["ended after s"], r["exit code"] = round(time.time() - t, 2) if m.proc.poll() is not None else None, m.proc.poll()
+        r["crash files"] = [p.name for p in (m.profile / "LYNX").rglob("*") if p.name.startswith(("crash 2", "hang"))]
+        r["ends right"] = r["on"] and r["exit code"] == 0 and r["ended after s"] <= 15 and not r["crash files"]
+    except Exception as e:
+        r["problem"] = f"{type(e).__name__}: {e}"
+    results.append(r)
+    print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstart-{label}.json").write_text(json.dumps(results, indent=1))
 if m.alive():
     m.proc.kill()
-sys.exit(1 if any("problem" in r or (r.get("it plays after s") or r.get("Return at once: it plays after s")) is None for r in results) else 0)
+sys.exit(1 if any("problem" in r or r.get("ends right") is False or "ends right" not in r and (r.get("it plays after s") or r.get("Return at once: it plays after s")) is None for r in results) else 0)

@@ -24,7 +24,10 @@ user = defaultdict(lambda: defaultdict(list))
 for line in (folder / "user.txt").read_text(errors="replace").splitlines():
     m = re.match(r"(released|repair)-(\w+)-\d+ (\{.*\})", line)  # (a round)
     if m:
-        for k, v in json.loads(m[3]).items():
+        row = json.loads(m[3])
+        if m[1] == "repair" and ("problem" in row or row.get("ends right") is False):
+            bad.append(f"{m[2]}, round {row['round']}: {row.get('problem', 'LYNX did not end right with the window open')}")
+        for k, v in row.items():
             if isinstance(v, float):
                 user[m[2], k][m[1]].append(v)
 
