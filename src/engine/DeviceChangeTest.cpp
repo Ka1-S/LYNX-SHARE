@@ -775,7 +775,7 @@ juce::String AudioEngine::deviceLostSelfTest()
             s.mode = PlayMode::song;
             Clip c;
             c.pattern = 0;
-            c.length = 64 * ppq; // (32 s at 120 BPM)
+            c.length = 7200 * ppq; // (an hour at 120 BPM: the stand-in devices play as fast as the engine renders)
             s.playlist.edit().push_back (c);
         });
         run (300, {});
@@ -787,7 +787,9 @@ juce::String AudioEngine::deviceLostSelfTest()
         juce::String error;
         auto ok = true;
         std::thread worker ([&] { ok = job->run ({}, error); done = true; });
-        run (1500, {});
+        // (unplugged as soon as the bounce plays: the stand-ins have no pace of their own, a short song was done before)
+        run (5000, [&] { return engine.isBouncing() && engine.transport.playing.load(); });
+        run (200, {});
         type->setPlugged (name(), false);
         const auto ended = run (8000, [&] { return done.load(); });
         if (! ended)
