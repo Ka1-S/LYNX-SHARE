@@ -28,6 +28,7 @@ launch() { # <who> <app> <profile> <project>
     LYNX_PROFILE_DIR="$3" "$2" --demo "$4" >> "$OUT/$1/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$3" -name connection.json -newer "$OUT/$1/stamp" 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || return 1
+    op ui.open "{\"file\":\"$4\"}" > /dev/null; sleep 3 # (opened as File > Open does: a project after --demo on the command line was not opened)
     sleep 10
     local win; win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
     op ui.show '{"panel":"playlist"}' > /dev/null; sleep 1
