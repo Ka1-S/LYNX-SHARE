@@ -38,8 +38,13 @@ def main():
         pass
     try:
         asyncio.run(asyncio.wait_for(run(sys.argv[1]), 45))
-    except Exception as e:  # the verdict line, whatever went wrong
-        print("FAIL", type(e).__name__, str(e)[:300])
+    except Exception as e:  # the verdict line, whatever went wrong (the innermost errors of an exception group)
+        import traceback
+        traceback.print_exc()
+        inner = [e]
+        while inner and hasattr(inner[0], "exceptions"):
+            inner = list(inner[0].exceptions)
+        print("FAIL", "; ".join(f"{type(x).__name__}: {str(x)[:300]}" for x in inner))
         return 1
     return 0
 

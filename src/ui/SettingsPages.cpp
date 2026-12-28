@@ -293,8 +293,14 @@ public:
         mcpCopy.setTooltip (tr ("Copies the settings an MCP app (Claude Desktop, Claude Code, Cursor...) needs to start LYNX --mcp"));
         mcpCopy.onClick = [this] {
             const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
-            juce::SystemClipboard::copyTextToClipboard (juce::JSON::toString (juce::JSON::parse (
-                "{\"mcpServers\":{\"lynx-share\":{\"command\":" + juce::JSON::toString (exe) + ",\"args\":[\"--mcp\"]}}}")));
+            auto* server = new juce::DynamicObject();
+            server->setProperty ("command", exe);
+            server->setProperty ("args", juce::Array<juce::var> { "--mcp" });
+            auto* servers = new juce::DynamicObject();
+            servers->setProperty ("lynx-share", juce::var (server));
+            auto* root = new juce::DynamicObject();
+            root->setProperty ("mcpServers", juce::var (servers));
+            juce::SystemClipboard::copyTextToClipboard (juce::JSON::toString (juce::var (root)));
             mcpCopy.setButtonText (tr ("Copied"));
             juce::Component::SafePointer<juce::TextButton> safe (&mcpCopy);
             juce::Timer::callAfterDelay (2000, [safe] { if (safe != nullptr) safe->setButtonText (tr ("Copy setup for AI apps")); });

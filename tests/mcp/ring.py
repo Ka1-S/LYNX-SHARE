@@ -5,7 +5,8 @@
   switch, in screen coordinates), or exit 1. The optional rectangle (the Settings window) limits the search.
 
 Reads the picture through ImageMagick (`convert ... ppm:-`). The ring is the accent colour (#e5383b): two long horizontal
-runs (top and bottom edge) over the same columns, 14 to 80 px apart.
+runs (top and bottom edge) over the same columns, 14 to 80 px apart; the widest such ring (the Find box's outline is
+narrower).
 """
 import subprocess
 import sys
@@ -32,9 +33,10 @@ def main():
     w, h = int(parts[1]), int(parts[2])
     px = data[pos:]
 
-    def accent(x, y):
+    def accent(x, y):  # the outline is the accent drawn partly transparent and smoothed: red, not exactly #e5383b
         i = (y * w + x) * 3
-        return all(abs(px[i + k] - ACCENT[k]) <= 28 for k in range(3))
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        return r >= 150 and g <= 75 and b <= 80 and r - g >= 100
 
     runs = []  # (y, x0, x1) of runs at least 120 px long
     for y in range(h):
@@ -54,7 +56,8 @@ def main():
             if 14 <= y1 - y0 <= 80 and abs(a1 - a0) <= 6 and abs(b1 - b0) <= 6:
                 # the sides: accent at the left edge between the two runs
                 side = sum(1 for y in range(y0 + 2, y1 - 1) if any(accent(x, y) for x in range(max(0, a0 - 2), a0 + 4)))
-                if side >= (y1 - y0 - 3) * 0.6 and (best is None or y1 - y0 < best[1] - best[0]):
+                # (the widest ring: the Find box at the bottom has a red outline too, narrower than a settings row)
+                if side >= (y1 - y0 - 3) * 0.6 and (best is None or b0 - a0 > best[3] - best[2]):
                     best = (y0, y1, a0, b0)
     if best is None:
         print("no ring", file=sys.stderr)

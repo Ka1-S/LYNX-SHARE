@@ -589,7 +589,7 @@ const Tool* findTool (const juce::String& name)
 juce::var parseSchema (const char* text)
 {
     auto json = juce::String (text).replace ("TARGET", targetSchema);
-    return juce::JSON::parse (json);
+    return lynx::safejson::parse (json);
 }
 
 // the arguments against the schema's top level: no unknown names, the required ones there
@@ -1258,19 +1258,19 @@ int stdioSelfCheck (const juce::File& report)
     const auto meta = R"("_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"stdio-self-check","version":"1"}})";
     const auto t0 = juce::Time::getMillisecondCounterHiRes();
     child.send (juce::String (R"({"jsonrpc":"2.0","id":1,"method":"server/discover","params":{)") + meta + "}}");
-    const auto discover = juce::JSON::parse (juce::String (child.receive (30000)));
+    const auto discover = lynx::safejson::parse (juce::String (child.receive (30000)));
     check (discover["id"] == juce::var (1) && juce::JSON::toString (discover["result"]["supportedVersions"]).contains ("2026-07-28"),
            "server/discover answered in " + juce::String (juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - t0)) + " ms: "
                + juce::JSON::toString (discover, true).substring (0, 160));
     child.send (juce::String (R"({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{)") + meta + "}}");
-    const auto tools = juce::JSON::parse (juce::String (child.receive (10000)));
+    const auto tools = lynx::safejson::parse (juce::String (child.receive (10000)));
     const auto count = tools["result"]["tools"].getArray() != nullptr ? tools["result"]["tools"].getArray()->size() : 0;
     check (tools["id"] == juce::var (2) && count == Server::toolList().getArray()->size(), "tools/list: " + juce::String (count) + " tools");
     child.send (R"({"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"stdio-self-check","version":"1"}}})");
-    const auto init = juce::JSON::parse (juce::String (child.receive (10000)));
+    const auto init = lynx::safejson::parse (juce::String (child.receive (10000)));
     check (init["result"]["protocolVersion"].toString() == "2025-06-18", "initialize (2025-06-18): " + juce::JSON::toString (init["result"]["protocolVersion"]));
     child.send (R"({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_project_info","arguments":{}}})");
-    const auto call = juce::JSON::parse (juce::String (child.receive (15000)));
+    const auto call = lynx::safejson::parse (juce::String (child.receive (15000)));
     check ((bool) call["result"]["isError"] && call["result"]["content"][0]["text"].toString().contains ("not reachable"),
            "a tool call with MCP off: " + call["result"]["content"][0]["text"].toString().substring (0, 120));
     check (child.closeAndWait (10000), "it ended after its input closed");
