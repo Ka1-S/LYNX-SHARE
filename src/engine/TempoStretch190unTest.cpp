@@ -969,6 +969,24 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         // a clip of 6 beats (3 s) with a fade-out over its last beat, in three pieces: [0, 1), [2, 4.6), [4.6, 6); the song
         // position is in the middle one when Undo brings the whole clip back
         const auto fadeClip = [pl] (Song& s) { pl (s).length = 6 * ppq; pl (s).fadeOut = ppq; };
+        const auto longFade = [pl] (Song& s) { pl (s).length = 6 * ppq; pl (s).fadeOut = 3 * ppq; }; // (from beat 3 on: 1.5 s)
+        // (the Undo and, at once after it, another edit: two snapshots with a step each before the renderer's next block, 192d)
+        const auto undoAndMore = [] (const std::function<void (Song&)>& edit, double afterwards) {
+            return [edit, afterwards] (AudioEngine& e) {
+                const auto wait = [&e] (double msec) {
+                    for (const auto t0 = juce::Time::getMillisecondCounterHiRes(); juce::Time::getMillisecondCounterHiRes() - t0 < msec;)
+                    {
+                        e.timerCallback();
+                        juce::Thread::sleep (5);
+                    }
+                };
+                e.editSong (edit);
+                wait (250.0);
+                e.undo();
+                e.editSong ([] (Song& s) { s.channels.edit()[0].colour ^= 0x00010101u; });
+                wait (afterwards);
+            };
+        };
         const auto split3 = [pl] (Song& s) {
             auto b = pl (s), c = pl (s);
             b.start = b.offset = 2 * ppq;
@@ -1031,6 +1049,10 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
               [] (Song& s) { s.playlist.edit()[0].track = 2; }, false, undoRedo ([] (Song& s) { removeChannels (s, { 0 }); }, true, 0.0), 1.0, true, true },
             { "a clip with a fade-out Split at silence, Undo while a middle piece sounds: the fade-out at its end", true, 0.0, false, false, {},
               150.0, 1.0, fadeClip, false, undoRedo (split3, false, 1300.0), 1.0, false, true, 3.0 },
+            { "a clip with a fade-out Split at silence, Undo and another edit at once while a middle piece sounds: the fade-out at its end",
+              true, 0.0, false, false, {}, 150.0, 1.0, fadeClip, false, undoAndMore (split3, 1300.0), 1.0, false, true, 3.0 },
+            { "a clip with a long fade-out Split at silence, Undo inside that fade while a middle piece sounds: no step in its level",
+              true, 0.0, false, false, {}, 150.0, 1.0, longFade, false, undoRedo (split3, false, 1300.0), 1.0, true, true },
             // (round 192e, 192d's reading: the voice goes on as the later piece's; the engine's own Undo brings the whole clip
             // back while that voice sounds, Redo cuts it again: one voice all the time)
             { "Split at silence, then Undo and Redo while it sounds", false, 0.0, false, false, {}, 150.0, 1.0, {}, false,

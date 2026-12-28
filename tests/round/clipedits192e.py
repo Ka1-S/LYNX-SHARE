@@ -115,6 +115,41 @@ def key(names):
     for k in reversed(c): T.XTestFakeKeyEvent(d, k, 0, 0)
     X.XSync(d, 0)
 def hold(name, down): T.XTestFakeKeyEvent(d, X.XKeysymToKeycode(d, X.XStringToKeysym(name.encode())), down, 0); X.XSync(d, 0)
+# (the windows on the screen by name: a dialog or menu left open spoils every later case, round 192e; no window manager here, so
+# every top-level window is a child of the root)
+class XWA(C.Structure):
+    _fields_ = [('x', C.c_int), ('y', C.c_int), ('width', C.c_int), ('height', C.c_int), ('border_width', C.c_int), ('depth', C.c_int),
+                ('visual', C.c_void_p), ('root', C.c_ulong), ('cls', C.c_int), ('bit_gravity', C.c_int), ('win_gravity', C.c_int),
+                ('backing_store', C.c_int), ('backing_planes', C.c_ulong), ('backing_pixel', C.c_ulong), ('save_under', C.c_int),
+                ('colormap', C.c_ulong), ('map_installed', C.c_int), ('map_state', C.c_int), ('all_event_masks', C.c_long),
+                ('your_event_mask', C.c_long), ('do_not_propagate_mask', C.c_long), ('override_redirect', C.c_int), ('screen', C.c_void_p)]
+X.XDefaultRootWindow.argtypes = [C.c_void_p]; X.XDefaultRootWindow.restype = C.c_ulong
+X.XQueryTree.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(C.c_ulong), C.POINTER(C.c_ulong), C.POINTER(C.POINTER(C.c_ulong)), C.POINTER(C.c_uint)]
+X.XGetWindowAttributes.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(XWA)]
+X.XFetchName.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(C.c_char_p)]
+X.XFree.argtypes = [C.c_void_p]
+def shown():                                     # the names of the windows shown now ('' for one without a name)
+    r, p, ch, n, names = C.c_ulong(), C.c_ulong(), C.POINTER(C.c_ulong)(), C.c_uint(), []
+    X.XSync(d, 0); X.XQueryTree(d, X.XDefaultRootWindow(d), C.byref(r), C.byref(p), C.byref(ch), C.byref(n))
+    for k in range(n.value):
+        a, nm = XWA(), C.c_char_p()
+        if X.XGetWindowAttributes(d, ch[k], C.byref(a)) and a.map_state == 2:
+            X.XFetchName(d, ch[k], C.byref(nm)); names.append((nm.value or b'').decode('utf-8', 'replace'))
+    if n.value: X.XFree(ch)
+    return sorted(names)
+def extra(before):                               # the windows shown now that weren't before
+    now = shown()
+    for w in before:
+        if w in now: now.remove(w)
+    return now
+PROJECT = os.path.join(W, 'edits.lynx')
+def saved_clips():                               # Ctrl+S, then the saved project's Playlist length; None: it wasn't saved
+    t0 = os.path.getmtime(PROJECT); focus(); key('Control_L+s')
+    for _ in range(30):
+        time.sleep(.1)
+        if os.path.getmtime(PROJECT) != t0: time.sleep(.3); return len(json.load(open(PROJECT))['playlist'])
+    return None
+invalid = None                                   # why the running case can't be read (a step that didn't happen)
 shooting = []
 def shot(what): # (in the background, so a slow picture never moves the check's timing; ffmpeg, else ImageMagick's import)
     path = os.path.join(OUT, '%s-%s.png' % (NAME, what))
@@ -137,10 +172,18 @@ def slice_():
 def menu(at, b, entry): press(*at, b); time.sleep(.6); press(*entry)
 def pitch(): X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('8')   # (selected, then a semitone up)
 def silence():
+    global invalid
+    first = saved_clips()
     if KIND == 'stacked': # (both selected: the clip clicked with Ctrl, then Ctrl+A; the menu's Split at silence takes the selection)
         X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('Control_L+a'); time.sleep(.3)
     # (its window's OK clicked: Return went to the threshold box or nowhere, and the window stayed open over every later case)
-    menu((659, 219), 1, (1124, 383)); time.sleep(.8); press(1123, 714)
+    menu((659, 219), 1, (1124, 383)); time.sleep(.8)
+    if not any('Split at silence' in w for w in shown()): invalid = 'the Split at silence window did not open'; return
+    press(1123, 714); time.sleep(.6)
+    if any('Split at silence' in w for w in shown()): invalid = 'the Split at silence window did not close'; return
+    then = saved_clips()
+    if first is None or then is None: invalid = 'Ctrl+S did not save the project, the clips were not counted'
+    elif then <= first: invalid = 'the clips did not become more (%d, then %d)' % (first, then)
 CASES = [  # name, the edit, what is heard after it: None = nothing, else how much later in the file (s), against before
     ('delete', lambda: press(900, Y, 3), None),
     ('delete-track', lambda: menu((545, 222), 3, (795, 472)), None),
@@ -161,7 +204,7 @@ CASES = [  # name, the edit, what is heard after it: None = nothing, else how mu
 ]
 RATIO = {'pitch-clip': 2 ** (1 / 12)}            # how much higher it sounds after the edit
 REDO = ('split-at-silence', 'pitch-clip')         # also Ctrl+Y after the Ctrl+Z
-marks = []
+marks, bad, lines = [], 0, []
 try:
     deadline = time.time() + 120
     while time.time() < deadline and not (os.path.exists(raw) and os.path.getsize(raw) > 8 * RATE): time.sleep(.5)
@@ -170,15 +213,22 @@ try:
         if ONLY and name not in ONLY: continue
         if app.poll() is not None: break
         press(*STOP); time.sleep(.4); press(*STOP); time.sleep(.6); press(*PLAY); time.sleep(WAIT)
+        invalid, windows = None, shown()
         a = mono(); edit(); b = mono(); time.sleep(1.2); shot(name); time.sleep(max(0.0, 2.4 - (mono() - b)))
+        left = extra(windows)
+        if invalid is None and left: invalid = 'left open after the edit: %s' % ', '.join(repr(w) for w in left)
+        if invalid is not None: lines.append('INVALID %s: %s; no case after it was run' % (name, invalid)); bad += 1; shot(name + '-invalid'); break
         c = mono()
         focus(); key('Control_L+z')
         e = mono(); time.sleep(2.4 if not FADE else 5.5); f = mono(); shot(name + '-undone')   # (the fade-out: past the clip's end)
         g = h = None
         if name in REDO and not FADE: # (and Ctrl+Y: the edit again, while the clip sounds)
             focus(); key('Control_L+y'); g = mono(); time.sleep(2.4); h = mono(); shot(name + '-redone')
+        left = extra(windows)
+        if left: lines.append('INVALID %s: left open after Ctrl+Z / Ctrl+Y: %s; no case after it was run' % (name, ', '.join(repr(w) for w in left))); bad += 1; break
         marks.append((name, want, a, b, c, e, f, g, h))
         press(*STOP); time.sleep(.3)
+        if g is not None: focus(); key('Control_L+z'); time.sleep(.3)   # (back to the project as it was, for the next case)
     alive = app.poll() is None
 finally:
     for p in shooting:
@@ -201,7 +251,7 @@ def place(i, n, ratio=1.0):                      # the file's place heard in the
     for k in range(1, len(z)):
         if z[k - 1] < 0 <= z[k]: up.append(k - 1 + z[k - 1] / (z[k - 1] - z[k]))
     return None if len(up) < 5 else ((len(up) - 1) * RATE / (up[-1] - up[0]) / ratio - FIRST) / SLOPE
-N, bad, lines = int(.1 * RATE), 0, []
+N = int(.1 * RATE)
 def listen(fr, until, off, want, one, ratio=1.0):
     """every tenth of a second: silent where it should be, else at its place and at one voice's level"""
     wrong, n, t = [], 0, fr
