@@ -28,6 +28,8 @@
 #include <optional>
 #include <thread>
 
+#include "engine/SafeText.h"
+
 #if ! defined(_WIN32)
  #include <fcntl.h>
  #include <unistd.h>
@@ -294,7 +296,7 @@ public:
             const std::lock_guard<std::mutex> lock (mutex);
             for (const auto& [path, l] : latest)
                 if (l.removed)
-                    gone.add (juce::File (juce::String::fromUTF8 (path.c_str())));
+                    gone.add (juce::File (lynx::utf8text::toJuce (path)));
             if (writing != juce::File())
                 gone.add (writing);
         }
