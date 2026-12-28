@@ -36,21 +36,28 @@ one "a page drawn smaller although it fitted: red" "smaller than it has to be" "
 one "the old one fitted, the new one is larger: red without a line" "expected?" "BooBass" 445 255 400 229 445 255
 one "a strip that was there before too: red" "empty beside the page" "3x Osc" 716 550 667 441 667 441
 one "larger than the free screen: red" "larger than the free screen" "3x Osc" 716 550 716 550 716 550
-# an effect's window: its own size, as alone in a fresh slot (paint of 1 M and 9 M instructions: a cost that would be red)
-effect() { # <what> <expected: 0 | text of the FAIL row> <old w h> <new w h> <own w h | - -> [<own w h in the baseline>]
-    local said code
-    { echo "$head_line"; [[ -z "${9:-}" ]] || printf '# own\teffect X\t%s\t%s\n' "$9" "${10}"; printf 'effect X\t%s\t%s\t1\t9\t1\t9\t1000000\tnone\n' "$3" "$4"; } > "$dir/base.tsv"
-    { echo "$head_line"; [[ "$7" == - ]] && echo $'# own\teffect Y\t1\t1' || printf '# own\teffect X\t%s\t%s\n' "$7" "$8"; printf 'effect X\t%s\t%s\t1\t9\t1\t9\t9000000\tnone\n' "$5" "$6"; } > "$dir/head.tsv"
+# an effect's window: its own size, as alone in a fresh slot; its cost (paint of 1 M instructions in the baseline) at the baseline's size
+effect() { # <what> <expected: 0 | text of the FAIL row> <old w h> <new w h> <own w h | - -> <own w h in the baseline | - -> <head at the baseline's size: w h paint | - - -> <paint at its new size>
+    local said code told
+    { echo "$head_line"; [[ "$9" == - ]] || printf '# own\teffect X\t%s\t%s\n' "$9" "${10}"; printf 'effect X\t%s\t%s\t1\t9\t1\t9\t1000000\taaa\n' "$3" "$4"; } > "$dir/base.tsv"
+    { echo "$head_line"; [[ "${11}" == - ]] || printf '# atbase\teffect X\t%s\t%s\t1\t9\t1\t9\t%s\t%s\n' "${11}" "${12}" "${13}" "$([[ "${15:-}" == other ]] && echo bbb || echo aaa)"
+      [[ "$7" == - ]] && echo $'# own\teffect Y\t1\t1' || printf '# own\teffect X\t%s\t%s\n' "$7" "$8"; printf 'effect X\t%s\t%s\t1\t9\t1\t9\t%s\tccc\n' "$5" "$6" "${14}"; } > "$dir/head.tsv"
     said="$(python3 "$here/scripts/window_gate.py" "$dir/out.md" --head "$dir/head.tsv" "$dir/head.tsv" --base "$dir/base.tsv" "$dir/base.tsv" --sizes "$here/tests/window-sizes-expected.tsv")"; code=$?
-    if [[ "$2" == 0 ]]; then [[ $code == 0 ]] && grep -q "| size changed, cost not comparable |" "$dir/out.md" && grep -q "its own (alone in a fresh slot $7 x $8)" <<< "$said"
+    [[ "${15:-}" == other ]] && told="LOOK effect X: pixels changed at $3 x $4 (aaa -> bbb)" || told="its own (alone in a fresh slot $7 x $8); size changed, cost compared at $3 x $4"
+    if [[ "$2" == 0 ]]; then [[ $code == 0 ]] && grep -qF "$told" <<< "$said" && grep -qF "instructions compared in 1 of 1 (1 effects at the baseline's size)" <<< "$said"
     else [[ $code == 1 ]] && grep -q -- "- FAIL effect X: .*$2" <<< "$said"; fi && echo "ok   $1" || { echo "FAIL $1"; echo "$said"; rc=1; }
 }
-effect "an effect at its own size, before at another effect's: accepted, its cost marked" 0 525 341 940 301 940 301
-effect "... a new size that is not its own: red" "alone in a fresh one 940 x 301" 525 341 940 310 940 301
-effect "... still the size of the effect before: red" "alone in a fresh one 940 x 301" 525 341 525 341 940 301
-effect "... without a size of its own in the report: red" "alone in a fresh one no size" 525 341 940 301 - -
-effect "... its own size itself is another one than in the baseline: red without a line" "expected?" 940 301 900 301 900 301 940 301
-effect "... the size as before: its cost is compared" "paint_instr" 940 301 940 301 940 301
+effect "an effect at its own size, before at another effect's, as dear as before at that size: accepted" 0 525 341 940 301 940 301 - - 525 341 1000000 9000000
+effect "... dearer at the baseline's size: red" "paint_instr +800.0 % at 525 x 341" 525 341 940 301 940 301 - - 525 341 9000000 1000000
+effect "... another picture at the baseline's size: named" 0 525 341 940 301 940 301 - - 525 341 1000000 1000000 other
+effect "... not measured at the baseline's size: red" "its cost is not compared" 525 341 940 301 940 301 - - - - - 1000000
+effect "... measured at another size than the baseline's: red" "its cost is not compared" 525 341 940 301 940 301 - - 500 341 1000000 1000000
+effect "... a new size that is not its own: red" "alone in a fresh one 940 x 301" 525 341 940 310 940 301 - - 525 341 1000000 1000000
+effect "... still the size of the effect before: red" "alone in a fresh one 940 x 301" 525 341 525 341 940 301 - - 525 341 1000000 1000000
+effect "... without a size of its own in the report: red" "alone in a fresh one no size" 525 341 940 301 - - - - 525 341 1000000 1000000
+effect "... its own size itself is another one than in the baseline: red without a line" "expected?" 940 301 900 301 900 301 940 301 525 341 1000000 1000000
+effect "... own sizes in both builds: the cost at that size is compared" "paint_instr +800.0 % (" 940 301 940 301 940 301 940 301 525 341 1000000 9000000
+effect "the first effect, its size as before, cheap only because it was opened a second time: red" "paint_instr +800.0 % (" 525 341 525 341 525 341 - - 525 341 9000000 1000000
 # samewindows192c.sh: when a window whose picture differs counts as the same (one letter per run and build, - = no picture taken)
 pictures() { # <what> <expected: same | red> <the head's runs> <the baseline's runs>
     local build runs k said; mkdir -p "$dir/gate"; echo "- LOOK effect X: pixels changed (a -> b)" > "$dir/gate/window-gate-100.md"

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """fxsize192c.py <LYNX> <out folder>: the window of an effect as a user has it, under the window manager that runs: two effects on the Master, each opened
 with a click in the Mixer and closed (Alt+F4); "Move down" in the slot's menu; each opened again where the other one was; the corner of one drawn with the
-mouse, closed and opened; the project saved and opened again with File > Open's window, then moved once more. The end: "own sizes" when each window kept its own. Nothing in LYNX is asked: 0.1.35.1 and this build are used alike."""
+mouse, closed and opened; the project saved, the window drawn to another size after that, and the project opened again with File > Open's window: the
+saved size has to come back, not the last one; then moved once more. The end: "own sizes" when each window kept its own. Nothing in LYNX is asked: 0.1.35.1 and this build are used alike."""
 import ctypes, json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
@@ -128,13 +129,17 @@ def move_first_down(picture):
     shot(picture); click(menu[1] + MOVE_DOWN[0], menu[2] + menu[4] - MOVE_DOWN[1])
 
 
-def save_and_open():
-    """Ctrl+S, Ctrl+O, the file's name typed into the window, Enter"""
+def save():
     before = project.stat().st_mtime_ns; main = named("LYNX SHARE - effects")[0]
     told("windowactivate", "--sync", main); time.sleep(0.5); told("key", "ctrl+s")
     if not until(lambda: project.stat().st_mtime_ns != before, 15):
         shot("8-not-saved"); print("FAIL the project was not saved"); sys.exit(2)
-    time.sleep(1.5); told("key", "ctrl+o"); box = until(lambda: named("^Open project$"), 10)
+    time.sleep(1.5)
+
+
+def open_again():
+    """Ctrl+O, the file's name typed into the window, Enter"""
+    told("windowactivate", "--sync", named("LYNX SHARE - effects")[0]); time.sleep(0.5); told("key", "ctrl+o"); box = until(lambda: named("^Open project$"), 10)
     if not box:
         shot("8-no-box"); print("FAIL File > Open's window did not open"); sys.exit(2)
     time.sleep(0.8); _, x, y, wide, high = named("^Open project$"); click(x + wide // 2, y + high - 63)
@@ -163,10 +168,13 @@ try:
     print(f"     drawn by hand to {drawn[0]} x {drawn[1]}", flush=True)
     for k in range(3):
         check(f"Fruity Delay 3 drawn by hand, opening {k + 1}", opened(0, "Fruity Delay 3", f"7-again-{k + 1}"), drawn)
-    save_and_open()
-    check("saved and opened again: Fruity Delay 3 as drawn", opened(0, "Fruity Delay 3", "9-delay"), drawn)
+    save()
+    later = opened(0, "Fruity Delay 3", "8-later", draw=(-120, -40))
+    print(f"     drawn to {later[0]} x {later[1]} after saving: not to come back", flush=True)
+    open_again()
+    check("saved and opened again: Fruity Delay 3 as it was saved", opened(0, "Fruity Delay 3", "9-delay"), drawn)
     check("saved and opened again: Fruity Balance", opened(1, "Fruity Balance", "9-balance"), balance)
-    save_and_open(); move_first_down("10-menu")
+    save(); open_again(); move_first_down("10-menu")
     check("... then moved: Fruity Balance where the drawn window was", opened(0, "Fruity Balance", "10-balance"), balance)
     check("... then moved: Fruity Delay 3 where Fruity Balance was", opened(1, "Fruity Delay 3", "10-delay"), delay)
 finally:

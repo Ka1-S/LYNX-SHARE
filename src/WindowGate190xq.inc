@@ -89,9 +89,10 @@
         const auto safeName = [] (const juce::String& name) {
             return name.retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-()>").replace (" > ", "-").replaceCharacter (' ', '_');
         };
-        const auto row = [&] (const juce::String& name, const Frame& frame, const double (&ms)[2], const long long (&instr)[2]) {
-            ++rows;
-            if (frame.width == 0)
+        const auto row = [&] (const juce::String& name, const Frame& frame, const double (&ms)[2], const long long (&instr)[2], bool atBase = false) {
+            if (atBase)
+                tsv << "# atbase\t";
+            else if (++rows; frame.width == 0)
                 ++empty;
             tsv << name.replaceCharacters ("\t\n", "  ") << "\t" << frame.width << "\t" << frame.height << "\t" << juce::String (ms[0], 2) << "\t"
                 << juce::String ((juce::int64) instr[0]) << "\t" << juce::String (ms[1], 2) << "\t" << juce::String ((juce::int64) instr[1]) << "\t"
@@ -99,7 +100,7 @@
             juce::File (reportPath).replaceWithText (tsv);
             if (shotsPath.isNotEmpty() && frame.image.isValid())
             {
-                const auto file = shots.getChildFile (safeName (name) + "@" + juce::String (percent) + ".png");
+                const auto file = shots.getChildFile (safeName (name) + (atBase ? "-atbase@" : "@") + juce::String (percent) + ".png");
                 file.deleteFile();
                 if (auto out = file.createOutputStream())
                     juce::PNGImageFormat().writeImageToStream (frame.image, *out);
@@ -116,10 +117,13 @@
             }
         };
 
-        // 1. the built-in effect and instrument windows (as --windowopentime opens them): open + first frame, twice
-        {
+        // 1. the built-in effect and instrument windows (as --windowopentime opens them): open + first frame, twice.
+        // Round 192c: the effects twice over. `atBase`: each at the size of the one before it in the slot, as 0.1.35.1 opened them all,
+        // in the same order with nothing opened before that 0.1.35.1 did not open: "# atbase" lines, whose cost can be compared with
+        // it. As users have them now (each at its own size), after everything else
+        const auto builtIn = [&] (bool atBase) {
             AudioEngine engine (false);
-            const auto measure = [&] (const juce::String& name, const std::function<void()>& open, const std::function<void()>& close) {
+            const auto measure = [&] (const juce::String& name, const std::function<void()>& open, const std::function<void()>& close, bool effectAtBase = false) {
                 Frame first;
                 double ms[2] {};
                 long long instr[2] { -1, -1 };
@@ -159,7 +163,7 @@
                     }
                     close();
                 }
-                row (name, first, ms, instr);
+                row (name, first, ms, instr, effectAtBase);
             };
             const auto songWith = [] (const EffectSlot& fx) {
                 auto song = Song::makeDefault();
@@ -177,7 +181,12 @@
                 engine.setSong (songWith (natives::newEffect (kind, flStudioAccess()).value_or (makeEffectSlot (kind))));
                 engine.dispatchPendingMessages();
                 const auto name = "effect " + juce::String::fromUTF8 (effectInfo (kind).name);
-                measure (name, [&engine] { NativeEffectWindows::open (engine, 1, 0); }, [] { NativeEffectWindows::closeAll(); });
+                if (atBase) // (nobody's size: the next effect takes it, as from a project of 0.1.35.1)
+                    if (const auto it = windowplaces::all().find (windowplaces::slotKey (1, 0)); it != windowplaces::all().end())
+                        it->second.kind = {};
+                measure (name, [&engine] { NativeEffectWindows::open (engine, 1, 0); }, [] { NativeEffectWindows::closeAll(); }, atBase);
+                if (atBase)
+                    continue;
                 // round 192c: the size it has alone, in a slot that never held another effect. The row above has it where the effect
                 // before had its window: every one opened at 525 x 341, and the job was green
                 const auto places = windowplaces::all();
@@ -193,7 +202,7 @@
                 NativeEffectWindows::closeAll();
                 windowplaces::all() = places;
             }
-            for (int k = 0; k <= (int) InstrumentKind::soundfont; ++k)
+            for (int k = 0; atBase && k <= (int) InstrumentKind::soundfont; ++k)
             {
                 const auto kind = (InstrumentKind) k;
                 if (kind == InstrumentKind::plugin || kind == InstrumentKind::patcher)
@@ -211,7 +220,8 @@
                          [] { closeChannelSettings(); });
             }
             NativeEffectWindows::closeAll();
-        }
+        };
+        builtIn (true);
 
         // 2. every "..." item of every menu but Help, through the real menu (MainComponent's items and their own actions)
         {
@@ -339,6 +349,9 @@
             }
             setEnv ("LYNX_FILE_DIALOG", oldDialog);
         }
+
+        // 3. the effects at their own size
+        builtIn (false);
         tsv << "# windows " << rows << ", without a window " << empty << "\n";
         juce::File (reportPath).replaceWithText (tsv);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);

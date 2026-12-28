@@ -18,8 +18,9 @@ Rules (a FAIL blocks the release; a LOOK is for the release round's eyes, with t
         from the build itself ("# page" lines); a build without them has no such rule. The page has to be the one the baseline
         reports, or a page that lost a row of controls would pass; a baseline without such lines is named in the LOOK
   FAIL  an effect's window has another size than alone in a fresh slot ("# own" lines, round 192c). Against a baseline without such
-        lines, which opened every effect at the size of the one before it in the slot, a change to its own size is a LOOK, and its
-        cost is not compared: the row says so (the cost needs a baseline that opens it at that size too)
+        lines, which opened every effect at the size of the one before it in the slot, a change to its own size is a LOOK. Its cost and
+        its pixels are compared at the baseline's size, at which the head opens it too ("# atbase" lines, measured in the
+        baseline's order: nothing is warmer than there); without a measurement at that very size: FAIL
   FAIL  a window with a "# page" line has a strip empty beside its page, or is smaller than page and screen allow
   LOOK  first open: instructions +10 % (caches, first decode)
   LOOK  an expected change of size, with its reason; a size that differs in one of the two runs only; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
@@ -34,11 +35,14 @@ import pathlib
 import sys
 
 
-def read(path):
+def read(path, marked=""):
+    """{window: its row}; with `marked`, the rows of the lines that begin with it ("# atbase") instead"""
     rows = {}
     header = []
     for line in open(path, encoding="utf-8", errors="replace"):
         line = line.rstrip("\n")
+        if marked and not line.startswith("window\t"):
+            line = line[len(marked) + 1:] if line.startswith(marked + "\t") else ""
         if not line or line.startswith("#"):
             continue
         cells = line.split("\t")
@@ -136,8 +140,9 @@ def main():
     names = sorted(set().union(*[set(b) for b in bases]) | set().union(*[set(h) for h in heads]))
     known_pages, pages_before = pages(a.head[0]), pages(a.base[0])
     own_now, own_before = own_sizes(a.head[0]), own_sizes(a.base[0])
+    at_base = [read(f, "# atbase") for f in a.head]
     fails, looks, lines, screens = [], [], [], []
-    measured = 0
+    measured = measured_at_base = 0
 
     def stable_hash(runs, name):
         hs = {r[name]["hash"] for r in runs if name in r}
@@ -164,15 +169,25 @@ def main():
             told = f"{own[0]} x {own[1]}" if own else "no size"
             fails.append(f"FAIL {name}: {size_now[0]} x {size_now[1]} after another effect in its slot, alone in a fresh one {told}")
         to_own = own is not None and own == size_now and size_before != size_now and not own_before
-        if not a.no_instructions and not to_own and all(r[name]["second_instr"] > 0 for r in heads + bases):
+        # what its cost and its pixels are compared by: the head's window as such a baseline opened it, at the size of the one before
+        costs, at = heads, f" at {size_before[0]} x {size_before[1]}" if to_own else ""
+        if own is not None and not own_before:
+            costs = at_base
+            if not all(name in r and (r[name]["width"], r[name]["height"]) == (b[name]["width"], b[name]["height"]) for r, b in zip(at_base, bases)):
+                fails.append(f"FAIL {name}: its cost is not compared, the head did not open it at the baseline's {size_before[0]} x {size_before[1]}")
+                costs = []
+        c0 = costs[0][name] if costs else h0
+        if costs and not a.no_instructions and all(r[name]["second_instr"] > 0 for r in costs + bases):
             measured += 1
+            measured_at_base += costs is at_base
         for key, rel, absolute, kind in (("second_instr", 0.03, 1_000_000, "FAIL"), ("paint_instr", 0.03, 500_000, "FAIL"),
                                          ("first_instr", 0.10, 1_000_000, "LOOK")):
-            if a.no_instructions or to_own:
+            if a.no_instructions or not costs:
                 break
-            if all(grew(h[name][key], b[name][key], rel, absolute) for h, b in pairs if name in h and name in b):
-                worst = min(h[name][key] / b[name][key] - 1 for h, b in pairs if name in h and name in b and b[name][key] > 0)
-                msg = f"{kind} {name}: {key} +{worst * 100:.1f} % ({b0[key]:,} -> {h0[key]:,})"
+            cost_pairs = list(zip(costs, bases))
+            if all(grew(h[name][key], b[name][key], rel, absolute) for h, b in cost_pairs):
+                worst = min(h[name][key] / b[name][key] - 1 for h, b in cost_pairs)
+                msg = f"{kind} {name}: {key} +{worst * 100:.1f} %{at} ({b0[key]:,} -> {c0[key]:,})"
                 (fails if kind == "FAIL" else looks).append(msg)
                 verdicts.append(kind)
         sizes = [tuple(f"{r[name]['width']} x {r[name]['height']}" for r in pair) for pair in ((b, h) for h, b in pairs)]
@@ -192,7 +207,8 @@ def main():
             if reason:
                 looks.append(f"LOOK {name}: size {old} -> {new}, expected: {reason}")
             elif to_own:
-                looks.append(f"LOOK {name}: size {old} -> {new}, its own (alone in a fresh slot {own[0]} x {own[1]}); size changed, cost not comparable")
+                looks.append(f"LOOK {name}: size {old} -> {new}, its own (alone in a fresh slot {own[0]} x {own[1]}); size changed, cost compared{at}" if costs else
+                             f"LOOK {name}: size {old} -> {new}, its own; size changed, cost not compared")
             elif by_rule and best != whole:
                 looks.append(f"LOOK {name}: size {old} -> {new}, by the rule: the old one was larger than the free screen ({page[4]} x {page[5]}), "
                              f"the new one is the largest that fits with the proportion of its page ({page[0]} x {page[1]}){unseen}")
@@ -212,15 +228,16 @@ def main():
             screens.append(f"| {name} | {page[0]} x {page[1]} | {page[4]} x {page[5]} | {b0['width']} x {b0['height']} | {h0['width']} x {h0['height']} | {wrong or 'fits'} |")
             if wrong:
                 fails.append(f"FAIL {name}: {h0['width']} x {h0['height']}, {wrong}; page {page[0]} x {page[1]}, free screen {page[4]} x {page[5]}")
-        hb, hh = stable_hash(bases, name), stable_hash(heads, name)
-        if hb and hh and hb != hh and hb != "none" and not to_own:
-            looks.append(f"LOOK {name}: pixels changed ({hb} -> {hh})")
-        lines.append(f"| {name} | {h0['width']} x {h0['height']} | {b0['second_instr']:,} | {h0['second_instr']:,} | "
-                     f"{b0['paint_instr']:,} | {h0['paint_instr']:,} | {b0['second_ms']:.1f} | {h0['second_ms']:.1f} | "
-                     f"{'size changed, cost not comparable' if to_own else 'same' if hb and hh and hb == hh else ('animated' if not (hb and hh) else 'changed')} |")
+        hb, hh = stable_hash(bases, name), stable_hash(costs, name)
+        if hb and hh and hb != hh and hb != "none":
+            looks.append(f"LOOK {name}: pixels changed{at} ({hb} -> {hh})")
+        lines.append(f"| {name} | {h0['width']} x {h0['height']} | {b0['second_instr']:,} | {c0['second_instr']:,} | "
+                     f"{b0['paint_instr']:,} | {c0['paint_instr']:,} | {b0['second_ms']:.1f} | {c0['second_ms']:.1f} | "
+                     f"{f'size changed, cost{at}: ' if to_own and costs else ''}{'not compared' if not costs else 'same' if hb and hh and hb == hh else ('animated' if not (hb and hh) else 'changed')} |")
     title = f"## Window gate {a.label}".rstrip()
     md = [title, "", f"windows: baseline {len(bases[0])}, head {len(heads[0])}; FAIL {len(fails)}, LOOK {len(looks)}; "
           f"instructions compared in {measured} of {len(lines)}"
+          + (f" ({measured_at_base} effects at the baseline's size)" if measured_at_base else "")
           + (f"; effects at their own size {sum(own_now[n] == (heads[0][n]['width'], heads[0][n]['height']) for n in own_now if n in heads[0])} of {len(own_now)}" if own_now else ""), ""]
     md += [f"- {x}" for x in fails + looks] + [""]
     md += ["| Window | Size | 2nd open instr (base) | (head) | paint instr (base) | (head) | 2nd ms (base) | (head) | pixels |",
