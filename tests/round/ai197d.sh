@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Round 197d: the in-app AI assistant, as a person uses it. Run by scripts/ci-round-check.sh (tools/ci-round-linux.sh
+# tests/round/ai197d.sh with LYNX_CI_BASE=03aabe0b1f, i.e. 0.1.35.1 as BASE_APP). A FAKE Anthropic-compatible server
+# (tests/ai/fake_anthropic.py) on 127.0.0.1 scripts the model's side; LYNX reaches it only through LYNX_AI_BASE_URL, which
+# LYNX honours only with LYNX_TEST_MODE=1. Every click and key below is a real X event (xdotool); the panel logs where its
+# controls are (LYNX_TEST_MODE) so the clicks land on them. Rows go to $OUT/rows.txt as "<who> <row> PASS|FAIL <detail>".
+#  off        LYNX started as a person does, no key: no request reaches the server, no assistant file is written
+#  setup      Settings (Ctrl+,), "AI assistant" typed into Find a setting, "Set up the AI assistant..." clicked, the key typed
+#             into its field and Save key clicked: the key file is in the owner-only folder (0700 / 0600)
+#  testkey    Test key clicked: "The key works."
+#  open       Alt+F1 opens the panel (FL's Gopher key)
+#  edit       the prompt typed and Send clicked: the fake model reads the project, adds 4 notes and sets 128 BPM; Ctrl+S: the
+#             saved project has 4 more notes in pattern 0 and 128 BPM; the panel lists both changes with Undo
+#  shape      what LYNX sent: anthropic-version 2026-10-21, the key, stream, effort medium, no thinking field, both cache
+#             breakpoints, server-side fallback, the MCP server's exact tool list, append-only history, the thinking block
+#             with its signature sent back, one tool_result per tool_use
+#  undo       Undo clicked on the tempo row, then on the notes row; Ctrl+S: the project is as before the assistant
+#  deny       "[remove]": the assistant asks before removing notes; Deny clicked; nothing removed, the model is told so
+#  refusal    "[refuse]": the panel says the model declined, and starts a new conversation
+#  fallback   "[fallback]": a refusal partway, another model continues; the fallback block goes back in the next request
+#  stop       "[slow]": Stop clicked; the panel says Stopped, the request's connection is closed
+#  wrongkey   a wrong key saved: Test key says the key was refused (401), and a message gets the same clean error
+#  secret     the key appears in no log, no project, and Settings > Export (a real export through the menu) holds neither
+#             ai-assistant file
+#  offline    LYNX_OFFLINE=1: Send says offline mode is on; no request reaches the server
+# Red on the base is expected for every row but off.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 2
+root="$PWD"
+rows=(python3 -I "$root/tests/ai/rows197d.py")
+demo="$root/resources/demos/LYNX Demo - Sunrise.lynx"
+R="$OUT/rows.txt"; : > "$R"
+KEY="sk-ant-test-$RANDOM$RANDOM-197d"
+note() { printf '%s %s %s\n' "$1" "$2" "$3" | tee -a "$R"; }
+row() { local who="$1" name="$2"; shift 2; local line; line="$("$@" 2>&1 | tail -n 1)"; note "$who" "$name" "$line"; }
+shot() { import -window root "$OUT/$1.png" 2> /dev/null; }
+
+python3 -I "$root/tests/ai/fake_anthropic.py" --key "$KEY" --log "$OUT/requests.jsonl" --port-file "$OUT/port.txt" > "$OUT/fake.log" 2>&1 & fake=$!
+trap 'kill $fake 2> /dev/null' EXIT
+for _ in $(seq 20); do [[ -s "$OUT/port.txt" ]] && break; sleep 0.5; done
+BASE_URL="http://127.0.0.1:$(cat "$OUT/port.txt")"
+
+envfor() { echo "HOME=$1/home" "XDG_CONFIG_HOME=$1/home/.config" "LYNX_PROFILE_DIR=$1" "LYNX_TEST_MODE=1" "LYNX_AI_BASE_URL=$BASE_URL" "LYNX_FILE_DIALOG=juce"; }
+start_app() { # <who> <app> <profile> [project]
+    mkdir -p "$3/home/.config"
+    env -u LYNX_OFFLINE $(envfor "$3") ${EXTRA_ENV:-} "$2" ${4:+"$4"} > "$OUT/$1-app.log" 2>&1 & pid=$!
+    win=""
+    for _ in $(seq 90); do
+        sleep 1; win="$(xdotool search --onlyvisible --pid "$pid" --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -z "$win" ]] || break
+    done
+    sleep 15
+    LOG="$3/LYNX/test-mode.log"
+}
+stop_app() {
+    kill "$pid" 2> /dev/null
+    for _ in $(seq 30); do kill -0 "$pid" 2> /dev/null || break; sleep 0.5; done
+    kill -9 "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+}
+focus() { xdotool windowactivate --sync "$win" 2> /dev/null; sleep 0.4; }
+click_at() { xdotool mousemove $1 $2; sleep 0.3; xdotool click 1; sleep 1; }
+click() { # <control name>: a real click on a control the panel logged
+    local xy; xy="$("${rows[@]}" place "$LOG" "$1" "${2:-20}")" || { echo "no place for $1"; return 1; }
+    click_at $xy
+}
+typein() { xdotool type --delay 40 "$1"; sleep 0.5; }
+save() { focus; xdotool key ctrl+s; sleep 3; }
+send() { # <who> <step> <text>: types into the panel's box and clicks Send
+    click input && typein "$3" && click send; sleep 1; shot "$1-$2-sent"
+}
+wait_idle() { sleep 2; "${rows[@]}" idle "$LOG" "${1:-60}"; sleep 1; }
+
+setup_key() { # <who> <key>
+    focus; xdotool key ctrl+comma; sleep 3
+    xdotool type --delay 80 "AI assistant"; sleep 2.5; shot "$1-settings-found"
+    local sw geo xy
+    sw="$(xdotool getactivewindow 2> /dev/null)"
+    geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
+    if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$1-settings-found.png" $geo)"; then
+        click_at $xy; sleep 2; shot "$1-setup-open"
+    else
+        echo "$1: no outlined match in Settings"; return 1
+    fi
+    click setup-key 10 || return 1
+    xdotool key ctrl+a; typein "$2"; click setup-save; sleep 1; shot "$1-setup-saved"
+}
+
+one() { # <who> <app>
+    local who="$1" app="$2" T t0; T="$(mktemp -d)"
+    # --- off -------------------------------------------------------------------------------------------------------------
+    t0="$(date +%s.%N)"
+    start_app "$who" "$app" "$T/p0"; shot "$who-start"; stop_app
+    row "$who" off-requests "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" none
+    note "$who" off-files "$([[ -z "$(ls "$T/p0/LYNX" 2> /dev/null | grep -i 'ai-assistant')" && ! -e "$T/p0/LYNX/control/ai-assistant-secret.bin" ]] && echo PASS || echo FAIL) assistant files: $(ls "$T/p0/LYNX" "$T/p0/LYNX/control" 2> /dev/null | grep -i ai-assistant | tr '\n' ' ')"
+    (cd "$T/p0" && find . -type f | sort) > "$OUT/$who-files-off.txt"
+
+    # --- setup / open / edit / shape / undo -----------------------------------------------------------------------------
+    cp "$demo" "$T/song.lynx"
+    read -r notes0 bpm0 <<< "$("${rows[@]}" notes "$T/song.lynx" 0)"
+    start_app "$who" "$app" "$T/p1" "$T/song.lynx"
+    t0="$(date +%s.%N)"
+    if setup_key "$who" "$KEY"; then
+        local sec="$T/p1/LYNX/control/ai-assistant-secret.bin"
+        note "$who" setup "$([[ "$(stat -c %a "$sec" 2> /dev/null)" == 600 && "$(stat -c %a "$(dirname "$sec")")" == 700 ]] && echo PASS || echo FAIL) key file mode $(stat -c %a "$sec" 2> /dev/null), folder $(stat -c %a "$(dirname "$sec")" 2> /dev/null)"
+        click setup-test; row "$who" testkey "${rows[@]}" wait "$LOG" "^test-key " 30
+        xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
+    else
+        note "$who" setup "FAIL no setup window"
+    fi
+    focus; xdotool key alt+F1; sleep 3; shot "$who-panel"
+    note "$who" open "$("${rows[@]}" place "$LOG" input 15 > /dev/null && echo PASS || echo FAIL) panel input placed"
+    send "$who" edit "Add a short melody to the first pattern and set the tempo to 128"
+    "${rows[@]}" wait "$LOG" "entry \d+ assistant .*Done:" 90 > /dev/null; wait_idle; shot "$who-edit-done"
+    save
+    row "$who" edit "${rows[@]}" project "$T/song.lynx" 128 0 $(( notes0 + 4 ))
+    row "$who" shape "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" shape
+    local tempoRow notesRow
+    tempoRow="$("${rows[@]}" lastid "$LOG" action 'Tempo')"; notesRow="$("${rows[@]}" lastid "$LOG" action 'Notes')"
+    note "$who" actions "$([[ -n "$tempoRow" && -n "$notesRow" ]] && echo PASS || echo FAIL) action rows: tempo ${tempoRow:-none}, notes ${notesRow:-none}"
+    [[ -n "$tempoRow" ]] && click "undo $tempoRow"; sleep 1
+    [[ -n "$notesRow" ]] && click "undo $notesRow"; sleep 1; shot "$who-undone"
+    save
+    row "$who" undo "${rows[@]}" project "$T/song.lynx" "$bpm0" 0 "$notes0"
+
+    # --- deny / refusal / fallback / stop -------------------------------------------------------------------------------
+    send "$who" deny "[remove] remove the first note"
+    local ask; ask="$("${rows[@]}" wait "$LOG" "^deny \d+" 40)"
+    if [[ -n "$ask" ]]; then click "${ask% * * * *}"; fi
+    "${rows[@]}" wait "$LOG" "entry \d+ assistant .*left the notes" 40 > /dev/null; wait_idle; save
+    local nd; read -r nd _ <<< "$("${rows[@]}" notes "$T/song.lynx" 0)"
+    note "$who" deny "$([[ -n "$ask" && "$nd" == "$notes0" ]] && echo PASS || echo FAIL) asked: ${ask:-no}; notes $nd (want $notes0)"
+    row "$who" deny-told "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" declined
+    send "$who" refusal "[refuse] something"
+    row "$who" refusal "${rows[@]}" wait "$LOG" "entry \d+ error .*declined this request" 40
+    "${rows[@]}" wait "$LOG" "entry \d+ divider" 10 > /dev/null; wait_idle
+    send "$who" fallback "[fallback] a question"
+    row "$who" fallback "${rows[@]}" wait "$LOG" "entry \d+ assistant .*fallback model wrote this" 40
+    wait_idle
+    send "$who" fallback2 "Thanks"
+    wait_idle
+    row "$who" fallback-back "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" fallback-sent-back
+    send "$who" stop "[slow] take your time"
+    sleep 3; click stop; sleep 2; shot "$who-stopped"
+    row "$who" stop "${rows[@]}" wait "$LOG" "entry \d+ notice Stopped" 20
+    row "$who" stop-closed "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" closed
+    wait_idle
+
+    # --- wrong key ------------------------------------------------------------------------------------------------------
+    click settings; sleep 2
+    click setup-key 10 && { xdotool key ctrl+a; typein "sk-ant-wrong-197d"; click setup-save; click setup-test; }
+    row "$who" wrongkey-test "${rows[@]}" wait "$LOG" "^test-key .*refused \(401\)" 30
+    xdotool key Escape; sleep 1
+    send "$who" wrongkey "hello"
+    row "$who" wrongkey "${rows[@]}" wait "$LOG" "entry \d+ error .*refused \(401\)" 30
+    wait_idle
+
+    # --- secret: logs, project, a real Settings > Export ----------------------------------------------------------------
+    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Export settings"; sleep 2.5; shot "$who-export-found"
+    local sw geo xy zip="$T/settings-export.zip"
+    sw="$(xdotool getactivewindow 2> /dev/null)"
+    geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
+    if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
+        click_at $xy; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
+    fi
+    xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
+    stop_app
+    local listing; listing="$(unzip -l "$zip" 2> /dev/null)"
+    note "$who" export "$([[ -s "$zip" ]] && ! grep -qi 'ai-assistant' <<< "$listing" && echo PASS || echo FAIL) zip $(stat -c %s "$zip" 2> /dev/null || echo none) bytes, $(grep -c '' <<< "$listing") lines, ai-assistant entries: $(grep -ci 'ai-assistant' <<< "$listing")"
+    local leaks; leaks="$(grep -rl --binary-files=text -e "$KEY" -e "sk-ant-wrong-197d" "$T" "$OUT"/*-app.log 2> /dev/null | grep -v 'ai-assistant-secret.bin' | head -n 5)"
+    note "$who" secret "$([[ -z "$leaks" ]] && echo PASS || echo FAIL) files holding a key outside the key file: ${leaks:-none}"
+
+    # --- offline --------------------------------------------------------------------------------------------------------
+    EXTRA_ENV="LYNX_OFFLINE=1" start_app "$who" "$app" "$T/p1" "$T/song.lynx"
+    t0="$(date +%s.%N)"
+    focus; xdotool key alt+F1; sleep 3
+    click input 15 && typein "hello" && click send
+    sleep 3; shot "$who-offline"
+    row "$who" offline "${rows[@]}" wait "$LOG" "^status .*[Oo]ffline" 15
+    row "$who" offline-requests "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" none
+    stop_app
+}
+
+[[ -n "${BASE_APP:-}" ]] && one base "$BASE_APP"
+one head "$APP"
+if [[ -n "${BASE_APP:-}" ]]; then # with the assistant untouched, a start leaves the same files as 0.1.35.1's
+    diff "$OUT/base-files-off.txt" "$OUT/head-files-off.txt" > "$OUT/files-off.diff"
+    note head same-files "$(! grep -qi 'ai-assistant' "$OUT/files-off.diff" && echo PASS || echo FAIL) no assistant file differs from the base after a start without a key ($(grep -c '^[<>]' "$OUT/files-off.diff") differing lines in all, from any round: files-off.diff)"
+fi
+cp "$OUT/requests.jsonl" "$OUT/requests-all.jsonl" 2> /dev/null
+echo "--- rows"; cat "$R"
+! grep -q '^head .* FAIL' "$R"

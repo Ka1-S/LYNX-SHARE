@@ -126,7 +126,7 @@ public:
         if (fallback)
             put (body, "fallbacks", "default");
         lastBody = juce::JSON::toString (body, true);
-        juce::StringArray headers { "content-type: application/json", "accept: text/event-stream", "x-api-key: " + config.key,
+        juce::StringArray headers { "Content-Type: application/json", "Accept: text/event-stream", "x-api-key: " + config.key,
                                     juce::String ("anthropic-version: ") + apiVersion };
         if (fallback)
             headers.add (juce::String ("anthropic-beta: ") + fallbackBeta);

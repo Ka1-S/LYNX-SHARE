@@ -229,6 +229,9 @@ std::vector<Action> makeActions()
         { "help.searchActions", TR_NOOP ("Search every LYNX action and run it"), Context::global, {} },
         // round 190vg (LYNX's own): the Tools guide, every window, tool, instrument and effect with Show me; no key of its own
         { "help.toolsGuide", TR_NOOP ("Tools guide: every window, tool, instrument and effect, with Show me"), Context::global, {} },
+        // round 197d (owner-approved, LYNX's own): the AI assistant with the person's own API key; Alt+F1 is FL Studio's
+        // Gopher key (FL's AI assistant), free in LYNX; GNOME and KDE keep it (core/OsKeys.cpp), so it moves there
+        { "view.aiAssistant", TR_NOOP ("AI assistant: ask it to change this project (with your own API key; press again to close)"), Context::global, { chord (f1, alt) } },
         // round 190vj (LYNX's own): Tools › Analyse sample... (tempo, key, Camelot, length, loudness; Use in project); no key
         { "tools.analyseSample", TR_NOOP ("Analyze sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
         // round 193c (issue #548, LYNX's own): Tools › Convert audio files...; no key

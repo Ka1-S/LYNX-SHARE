@@ -217,7 +217,7 @@ for m in "${MODULES[@]}" juce_core_CompilationTime juce_graphics_Harfbuzz juce_g
     fi'
 
 APP_SOURCES=(src/Main.cpp
-             src/engine/RemotePatternControl.cpp src/engine/RemoteControl.cpp src/engine/McpServer.cpp src/engine/RemoteProjectControl.cpp src/engine/RemoteProjectDocument.cpp
+             src/engine/RemotePatternControl.cpp src/engine/RemoteControl.cpp src/engine/McpServer.cpp src/engine/AiHttp.cpp src/engine/AiProvider.cpp src/engine/AiAnthropic.cpp src/engine/AiOpenAi.cpp src/engine/AiSettings.cpp src/engine/AiSession.cpp src/engine/AiToolsMcp.cpp src/ui/AiAssistantUi.cpp src/engine/RemoteProjectControl.cpp src/engine/RemoteProjectDocument.cpp
              src/engine/RemotePluginControl.cpp src/engine/RemoteInstrumentControl.cpp src/engine/RemotePlaylistControl.cpp
              src/engine/GeneratorCatalog.cpp src/ui/RemoteControlSettings.cpp src/ui/MappingCurve.cpp
              src/engine/RemoteOsc.cpp src/engine/RemoteWeb.cpp src/ui/RemoteOscDialog.cpp
@@ -553,7 +553,7 @@ for src in "${APP_SOURCES[@]}"; do APP_OBJECTS+=("$OUT/app/$(echo "$src" | tr / 
 # (one list: the plugins of LYNX_BUILD_PLUGINS=1 below link the same app objects, so they need the same libraries)
 APP_LIBS=(-lole32 -loleaut32 -luuid -lwinmm -lws2_32 -lshlwapi -lversion -lwininet -limm32 -lcomdlg32
           -lgdi32 -luser32 -lcomctl32 -lshell32 -ladvapi32 -lrpcrt4 -ldbghelp -lsetupapi -luxtheme -ldwmapi
-          -ld2d1 -ldcomp -ldwrite -ldxgi -ld3d11 -ldxguid -lwsock32 -lopengl32 -lpropsys -lmfplat -lmfreadwrite -lmfuuid -lksuser -lavrt -lwinhttp -lbcrypt
+          -ld2d1 -ldcomp -ldwrite -ldxgi -ld3d11 -ldxguid -lwsock32 -lopengl32 -lpropsys -lmfplat -lmfreadwrite -lmfuuid -lksuser -lavrt -lwinhttp -lbcrypt -lcrypt32
           -liphlpapi) # (iphlpapi: Ableton Link's network interfaces, round 190gl)
 link_start=$(date +%s)
 LINK_INPUTS=("$OUT"/juce/*.o "${APP_OBJECTS[@]}" "$OUT"/wavpack/*.o "$OUT"/vorbis/*.o "$OUT"/opus/*.o "$OUT"/lame/*.o "$OUT"/pocketpy/*.o "$OUT"/monocypher/*.o "$OUT"/libxmp/*.o "$OUT"/ysfx/*.o "$OUT/LYNX.res")

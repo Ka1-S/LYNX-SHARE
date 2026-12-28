@@ -16,6 +16,7 @@
 #include "ui/LabelFont.h"
 #include "core/TextSize.h"
 #include "ui/RemoteControlSettings.h"
+#include "ui/AiAssistantUi.h" // round 197d
 #include "platform/Paths.h"
 #include "platform/CrashGuard.h" // (round 190zb_b: the import names this process)
 #include "ui/Notices.h"
@@ -305,6 +306,13 @@ public:
             juce::Component::SafePointer<juce::TextButton> safe (&mcpCopy);
             juce::Timer::callAfterDelay (2000, [safe] { if (safe != nullptr) safe->setButtonText (tr ("Copy setup for AI apps")); });
         };
+        add (aiTitle); // round 197d: the AI assistant (the person's own API key; off until one is entered)
+        add (aiNote);
+        add (aiSetup);
+        styleNote (aiNote, aiui::setupSummary());
+        aiSetup.setButtonText (tr ("Set up the AI assistant..."));
+        aiSetup.setTooltip (tr ("Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat."));
+        aiSetup.onClick = [] { aiui::openSetup(); };
         add (oscButton); // round 190zz-C (I-remoteControl fc6f76 / 6ea82d, LYNX's own): OSC and the phone remote
         oscButton.setButtonText (tr ("OSC and phone remote..."));
         oscButton.setTooltip (tr ("Control LYNX SHARE from TouchOSC, Lemur or a phone or tablet (off until you turn it on)"));
@@ -933,6 +941,7 @@ public:
             words (mcpControl, "MCP AI assistant Claude Cursor agent model context protocol automation");
             words (mcpCopy, "MCP AI assistant Claude setup config");
             words (oscButton, "OSC TouchOSC Lemur phone tablet web remote network");
+            words (aiSetup, "AI assistant chat Claude Anthropic OpenAI API key model Gopher");
         }
 
         for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox, &channelBox, &cacheBudgetBox })
@@ -1106,6 +1115,9 @@ private:
         mcpStatus.setBounds (r.full (36));
         mcpCopy.setBounds (r.full (26).removeFromLeft (juce::jmin (260, width - 40)));
         oscButton.setBounds (r.full (26).removeFromLeft (juce::jmin (260, width - 40)));
+        r.section (aiTitle); // (round 197d)
+        aiNote.setBounds (r.full (24));
+        aiSetup.setBounds (r.full (26).removeFromLeft (juce::jmin (260, width - 40)));
         if (updatesTitle.isVisible())
         {
             r.section (updatesTitle);
@@ -1177,6 +1189,7 @@ private:
         mcpControl.setToggleState (remoteui::mcpEnabled(), juce::dontSendNotification); // (round 196m)
         mcpStatus.setText (tr (remoteui::mcpStatus()), juce::dontSendNotification);
         mcpStatus.setColour (juce::Label::textColourId, remoteui::mcpActive() ? theme::colour::accent : theme::colour::textSecondary);
+        aiNote.setText (aiui::setupSummary(), juce::dontSendNotification); // (round 197d)
     }
 
     void toggle (juce::ToggleButton& t, const juce::String& text, bool value, std::function<void (bool)> set)
@@ -1392,7 +1405,7 @@ private:
     SectionTitle languageTitle { tr ("Language and display") }, displayTitle, startupTitle { tr ("Startup") }, editingTitle { tr ("Editing") },
         inputTitle { tr ("Input") }, miscTitle { tr ("Miscellaneous") }, undoTitle { tr ("Undo history") }, // (round 190qx)
         backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") },
-        offlineTitle { tr ("Offline mode") };
+        offlineTitle { tr ("Offline mode") }, aiTitle { tr ("AI assistant") };
     juce::Label longestWaitLabel, reduceMotionLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, sessionCounterNote, updatesNote, previousLabel, lastCheckNote, offlineNote, channelLabel;
     juce::Label fontLabel, fontPreview, fontNote, textSizeLabel, boldLabel;
     juce::ComboBox fontBox, textSizeBox, boldBox;
@@ -1411,6 +1424,8 @@ private:
     juce::Label mcpStatus;
     juce::TextButton mcpCopy;
     juce::TextButton oscButton; // (round 190zz-C)
+    juce::Label aiNote;      // (round 197d)
+    juce::TextButton aiSetup;
     juce::HyperlinkButton translationLink;
     juce::ComboBox reduceMotionBox, animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
     juce::ToggleButton backgroundSlow; // (round 190zh)

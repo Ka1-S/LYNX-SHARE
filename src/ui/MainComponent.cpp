@@ -150,6 +150,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/ProjectPickerView.h"
 #include "ui/PatcherEditor.h"
 #include "ui/ToolWindow.h"
+#include "ui/AiAssistantUi.h" // round 197d
 #include "core/CustomActions.h" // round 190zp-c
 #include "ui/RackEditor.h"
 #include "ui/ShotShowing.h"
@@ -1945,6 +1946,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    aiui::shutdown(); // round 197d: a running assistant request stops, its session ends before the engine goes
     templatesListener.reset();
     // round 190zu-C: the recent list's write in flight reaches the disk before the window goes
     if (const std::lock_guard<std::mutex> lock (recentWriter->mutex); recentWriter->running)
@@ -4786,6 +4788,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("audioEditor.extendToPrevTransient")) return audioEditorTransient (-1, true);
     else if (is ("help.toolsGuide")) // round 190vg
         showToolsGuide();
+    else if (is ("view.aiAssistant")) // round 197d: the AI assistant (the person's own API key); again: closes it
+        aiui::togglePanel (engine, [safe = juce::Component::SafePointer<MainComponent> (this)] { return safe != nullptr ? safe->projectName : juce::String(); });
     else if (is ("view.startPage")) // issue #449 (round 190xm): File › Start page... as an action; again: closes it
     {
         if (isStartPageShowing())
@@ -16471,6 +16475,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         for (auto panel : panelOrder)
             menu.addItem (panelName (panel) + shortcutText (panelAction (panel)), true, workspace.isPanelVisible (panel), [this, panel] { togglePanel (panel); });
 
+        // round 197d: the AI assistant (off until the person enters their own API key)
+        menu.addItem (tr ("AI assistant...") + shortcutText ("view.aiAssistant"), true, aiui::panelOpen(), [this] { runAction ("view.aiAssistant"); });
         menu.addSeparator();
         menu.addItem (tr ("Maximize or restore the Playlist") + shortcutText ("panel.maximisePlaylist"), [this] {
             workspace.toggleMaximised (Panel::playlist);

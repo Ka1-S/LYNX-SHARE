@@ -107,6 +107,10 @@ std::vector<Reserved> linuxKeys()
         { w (escape, true, false, true), J::system, TR_NOOP ("Switch windows"), nullptr, gnome },
         { w (escape, true, true, true), J::system, TR_NOOP ("Switch windows"), nullptr, gnome },
         { w (f2, false, false, true), J::system, TR_NOOP ("Run a command"), nullptr, (std::uint8_t) (gnome | kde) },
+        // round 197d: GNOME's Activities overview (org.gnome.desktop.wm.keybindings panel-main-menu) and KDE's application
+        // launcher both answer Alt+F1
+        { w (f1, false, false, true), J::system, TR_NOOP ("Show the overview"), nullptr, gnome },
+        { w (f1, false, false, true), J::system, TR_NOOP ("Application launcher"), nullptr, kde },
         { w (space, false, false, true), J::system, TR_NOOP ("Window menu"), nullptr, gnome },
         { w (f5, false, false, true), J::system, TR_NOOP ("Restore the window"), nullptr, gnome },
         { w (f6, false, false, true), J::system, TR_NOOP ("Switch windows"), nullptr, gnome },

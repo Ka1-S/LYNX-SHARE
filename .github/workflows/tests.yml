@@ -337,7 +337,7 @@ jobs:
           # (round 192d) src/Main.cpp first and alone: clang takes 3.0 GB for it (all its checks are one unit) and 1.7 GB for MainComponent.cpp;
           # side by side they made the 7 GB Mac swap for 75 of 82 minutes (run 51925374291). Every round changes Main.cpp.
           if [[ "$RUNNER_OS" == macOS ]]; then cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2 || true; fi # (the next line reports its errors)
-          cmake --build build --target LYNX lynx_remote_project_tests lynx_utf8_text_tests lynx_named_pipe_tests ${{ runner.os == 'Linux' && 'lynx_font_thread_tests' || '' }} perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
+          cmake --build build --target LYNX lynx_remote_project_tests lynx_ai_tests lynx_utf8_text_tests lynx_named_pipe_tests ${{ runner.os == 'Linux' && 'lynx_font_thread_tests' || '' }} perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
           ccache --show-stats || true
 
       # (round 192d) the Linux app of every push, so that nobody has to build it again for pictures or a check by hand
@@ -359,7 +359,7 @@ jobs:
       - name: Remote project document and outside-UTF-8 regressions
         id: remote-project-document-and-outside-utf
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests|lynx_font_thread_tests)$'
+        run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_ai_tests|lynx_utf8_text_tests|lynx_named_pipe_tests|lynx_font_thread_tests)$'
 
       - name: Only this build's objects stay in the cache
         id: only-this-build-s-objects-stay-in-the-ca

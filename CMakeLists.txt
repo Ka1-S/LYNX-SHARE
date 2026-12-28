@@ -728,6 +728,14 @@ if(LYNX_BUILD_APP)
         src/engine/AudioEngine.cpp
         src/engine/RemoteControl.cpp
         src/engine/McpServer.cpp
+        src/engine/AiHttp.cpp
+        src/engine/AiProvider.cpp
+        src/engine/AiAnthropic.cpp
+        src/engine/AiOpenAi.cpp
+        src/engine/AiSettings.cpp
+        src/engine/AiSession.cpp
+        src/engine/AiToolsMcp.cpp
+        src/ui/AiAssistantUi.cpp
         src/engine/RemoteProjectControl.cpp
         src/engine/RemoteProjectDocument.cpp
         src/ui/RemoteControlSettings.cpp
@@ -1107,7 +1115,7 @@ if(LYNX_BUILD_APP)
     if(WIN32)
         target_include_directories(LYNX PRIVATE third_party/asiosdk/common)
         target_compile_definitions(LYNX PRIVATE JUCE_ASIO=1) # ASIO SDK headers in third_party/asiosdk (GPLv3 option)
-        target_link_libraries(LYNX PRIVATE winhttp bcrypt advapi32) # live sessions' WebSocket (engine/LiveLink.cpp)
+        target_link_libraries(LYNX PRIVATE winhttp bcrypt advapi32 crypt32) # live sessions' WebSocket (engine/LiveLink.cpp); crypt32: the AI assistant key (DPAPI, round 197d)
         target_link_libraries(LYNX PRIVATE ws2_32 iphlpapi) # Ableton Link's sockets and network interfaces (round 190gl)
         # the system's video decoder (round 174d) and AAC encoder (M4A export, engine/AacEncoderWindows.cpp)
         target_link_libraries(LYNX PRIVATE mfplat mfreadwrite mfuuid propsys)
@@ -1199,6 +1207,12 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_remote_project_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_remote_project_tests COMMAND lynx_remote_project_tests)
+        # round 197d: the AI assistant's framing and error texts, and Settings > Export leaving its files out
+        add_executable(lynx_ai_tests tests/AiAssistantTests.cpp src/engine/AiProvider.cpp tests/TrEnglish.cpp)
+        target_include_directories(lynx_ai_tests PRIVATE src)
+        target_compile_definitions(lynx_ai_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+        target_link_libraries(lynx_ai_tests PRIVATE juce::juce_core)
+        add_test(NAME lynx_ai_tests COMMAND lynx_ai_tests)
         # round 190wx (W6-I-2): outside UTF-8 through JUCE's text, a sanitizer regression test (the hostile relay's frame)
         add_executable(lynx_utf8_text_tests tests/Utf8TextJuceTests.cpp)
         target_include_directories(lynx_utf8_text_tests PRIVATE src)

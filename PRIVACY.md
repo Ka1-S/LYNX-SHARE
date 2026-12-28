@@ -83,6 +83,7 @@ user or the person installing or operating it.
     start, once the mode is off and you agree;
   - a download is refused with a message: the stem model (*Extract stems from sample*) is not fetched when it is not
     installed yet (an installed model works as usual; copy the file into the models folder to use it offline).
+  - the AI assistant sends nothing (*View › AI assistant* says that offline mode is on);
   It does not touch the settings: the same installation behaves as before when the variable is gone. What it does not
   cover: *Help* and *Support LYNX SHARE* links open your web browser, as a click of yours always did, and third-party
   plugins are other programs (see below); run LYNX SHARE in a network namespace or with `firejail --net=none` as well if
@@ -103,6 +104,30 @@ user or the person installing or operating it.
   (`%LOCALAPPDATA%\Packages\<LYNX package>\LocalCache\Roaming\LYNX`, removed when the app is uninstalled) and
   registers no file types itself (Windows does, from the package).
 - **Crash logs** are written to local files (`autosave\crash *.txt`, `hang *.txt`, `crash-history.log`).
+
+## AI assistant (off until you enter your own API key)
+
+*View › AI assistant* (round 197d) is a chat inside LYNX SHARE that can change the open project. It uses **your own API
+key**: you pay the AI service directly, and LYNX SHARE runs no server in between.
+
+- **Off until you set it up.** With no key in *Settings › General › AI assistant › Set up the AI assistant...*, nothing
+  is sent anywhere and no assistant file is written. With a key, still nothing is sent until you press *Send* (or
+  *Test key*, which asks the service for its model list).
+- **Where it goes.** To Anthropic (`api.anthropic.com`, the Claude model you chose), or to the OpenAI-compatible
+  endpoint you typed (https, or http only on this computer).
+- **What is sent.** Your messages, and what the assistant reads from the project through its tools: names of channels,
+  patterns, mixer tracks and plugins, tempo, notes, levels, Playlist clips. No audio, no files, no file paths. The tools
+  are exactly those of the MCP server ([docs/MCP.md](docs/MCP.md)); each change is one undo step and is listed in the
+  panel with *Undo*. Tools that remove or replace things wait for your *Allow*.
+- **What the service keeps** is up to that service and your account with it. Anthropic's Claude Opus 5.6 needs your
+  Anthropic organization to keep 30-day data retention (Anthropic's rule for that model).
+- **Your key** stays on this computer in `control/ai-assistant-secret.bin` inside the settings folder (a folder only your
+  user account can open; on Windows the key is also encrypted for your Windows account with DPAPI). It is never written
+  into projects, logs or crash reports, and *Settings › Export* leaves it out. *Remove key* deletes it.
+- **The conversation** stays in memory while LYNX SHARE runs and is never saved; *New conversation* forgets it.
+- **Limits.** A token limit per session (2,000,000 by default, can be changed or switched off), at most 25 requests per
+  message and 20 per minute, and *Stop* ends a request at once.
+- **Offline mode** (`LYNX_OFFLINE=1`, `--offline` or the setting) blocks it: *Send* says so and nothing is sent.
 
 ## Update check (on by default, chosen on the first start, switchable)
 
