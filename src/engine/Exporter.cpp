@@ -535,16 +535,26 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
 
     const auto rate = options.sampleRate;
     const auto latency = (std::int64_t) live->bounceLatency();
-    const auto trim = options.trimPdc ? latency : 0;
-    const auto music = (std::int64_t) std::llround (musicSeconds * rate);
-    const auto maxTail = options.tail == TailMode::cut ? 0 : (std::int64_t) (options.maxTailSeconds * rate);
-    const auto expected = latency + music + maxTail;
-    std::vector<float> left, right;
+    // Round 192b: what is recorded goes through the offline render's own end (engine/RenderStream.h) in blocks of the same size from the same start:
+    // the latency trimmed, the music, and the tail until half a second of blocks was silent (a constant offset counts as silence). This had a rule
+    // of its own, which counted samples and looked every 40 ms: each time the file was some blocks longer or shorter, and not as long as the
+    // offline one
+    std::vector<float> recordedLeft, recordedRight, left, right;
+    RenderStream::Setup setup;
+    setup.sampleRate = rate;
+    setup.trim = options.trimPdc ? latency : 0;
+    setup.musicSamples = (std::int64_t) (musicSeconds * rate) + setup.trim;
+    setup.totalSamples = setup.musicSamples + (std::int64_t) (tailSecondsFor (options) * rate);
+    setup.keepOvers = true; // (writeBuffered clamps what the format can't hold)
+    setup.capture = [&left, &right] (const float* l, const float* r, int n) {
+        left.insert (left.end(), l, l + n);
+        right.insert (right.end(), r, r + n);
+    };
+    RenderStream stream (std::move (setup));
+    const auto expected = stream.getSetup().totalSamples;
     left.reserve ((std::size_t) expected + 65536);
     right.reserve ((std::size_t) expected + 65536);
-
-    constexpr float silence = 3.0e-5f; // ~ -90 dB, as the offline render's tail
-    std::int64_t quiet = 0, checked = 0, tailEnd = -1; // (`tailEnd`: where the tail's half second of silence was full)
+    std::int64_t done = 0; // (recorded frames the stream has taken; `recorded...` holds only what comes after them)
     auto cancelled = false, stopped = false;
     auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
     juce::String lost;   // (round 192a: a plugin whose process went down on the way: silence in the file)
@@ -560,19 +570,20 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     for (;;)
     {
         juce::Thread::sleep (40);
-        live->pullRealtimeBounce (left, right);
-        const auto frames = (std::int64_t) left.size();
-        // the tail: half a second of silence after the music ends it (as the offline render)
-        // (round 192b: it ends at that very sample. The file went on to wherever this look came, some blocks of silence more or less each time)
-        for (; checked < frames && tailEnd < 0; ++checked)
-            if (checked >= latency + music)
-            {
-                quiet = std::abs (left[(std::size_t) checked]) < silence && std::abs (right[(std::size_t) checked]) < silence ? quiet + 1 : 0;
-                if (quiet > (std::int64_t) (rate * 0.5))
-                    tailEnd = checked + 1;
-            }
-        const auto tailDone = frames >= latency + music && (maxTail == 0 || tailEnd >= 0 || frames >= expected);
-        if (look() || tailDone)
+        live->pullRealtimeBounce (recordedLeft, recordedRight);
+        const auto frames = done + (std::int64_t) recordedLeft.size();
+        std::size_t used = 0;
+        for (auto n = stream.blockAt (done, AudioEngine::renderBlockSize); n > 0 && used + (std::size_t) n <= recordedLeft.size(); n = stream.blockAt (done, AudioEngine::renderBlockSize))
+        {
+            float* block[] { recordedLeft.data() + used, recordedRight.data() + used };
+            juce::AudioBuffer<float> view (block, 2, n);
+            stream.block (view, done, n);
+            done += n;
+            used += (std::size_t) n;
+        }
+        recordedLeft.erase (recordedLeft.begin(), recordedLeft.begin() + (std::ptrdiff_t) used);
+        recordedRight.erase (recordedRight.begin(), recordedRight.begin() + (std::ptrdiff_t) used);
+        if (look() || stream.hasEnded())
             break;
         if (progress && ! progress (juce::jlimit (0.0, 1.0, (double) frames / (double) juce::jmax<std::int64_t> (1, expected))))
         {
@@ -605,12 +616,6 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
         return false;
     }
 
-    // keep: the latency's silence trimmed, the music, and the tail as far as it went
-    auto end = std::min<std::int64_t> ((std::int64_t) left.size(), maxTail == 0 ? latency + music : tailEnd >= 0 ? std::min (tailEnd, expected) : expected);
-    left.resize ((std::size_t) end);
-    right.resize ((std::size_t) end);
-    left.erase (left.begin(), left.begin() + (std::ptrdiff_t) std::min<std::int64_t> (trim, end));
-    right.erase (right.begin(), right.begin() + (std::ptrdiff_t) std::min<std::int64_t> (trim, end));
     if (dropouts > 0)
         notice = tr ("{0} audio dropout(s) happened during the real-time export: listen to the file (a larger buffer size helps)",
                      { juce::String (dropouts) });
