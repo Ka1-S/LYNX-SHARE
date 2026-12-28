@@ -32,58 +32,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: LYNX.exe (${{ matrix.name }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      matrix:
-        include:
-          - { name: repair, ref: 'ba48ecca9889d686c4f1edf86aa27e6fab1aee6d' }
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ matrix.ref }}
-      - id: cache
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/opt
-          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/opt && cd ~/opt
-          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
-          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
-          tar xf zig.tar.xz && rm zig.tar.xz
-          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
-          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
-          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
-      - uses: actions/cache/restore@v5
-        with:
-          path: ~/.cache/lynx-objcache
-          key: winselftest-objcache-${{ github.run_id }}
-          restore-keys: winselftest-objcache-
-      - env:
-          LYNX_WIN_OPT: -O2 -Xclang -O3
-          LYNX_WIN_LTO: thin
-        run: |
-          set -o pipefail
-          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
-            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
-          ./scripts/fetch-onnxruntime.sh windows build-win
-      - uses: actions/upload-artifact@v7
-        with:
-          name: win-${{ matrix.name }}
-          retention-days: 3
-          if-no-files-found: error
-          path: |
-            build-win/LYNX.exe
-            build-win/*.dll
   devchange:
-    needs: build
     name: Device change (${{ matrix.name }})
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -92,9 +44,10 @@ jobs:
             source: release
             tag: v0.1.35.1-beta
             asset: LYNX-0.1.35.1-beta-windows-x64.zip
-          # the repair (round 192e: wip/192e-device-back), built above
+          # the repair (round 192e: wip/192e-device-back ba48ecca98), LYNX.exe built in run 52254533596
           - name: repair
-            source: build
+            source: artifact
+            run: '52254533596'
             artifact: win-repair
     steps:
       - uses: actions/checkout@v5
@@ -125,9 +78,11 @@ jobs:
         shell: pwsh
         run: .github\devchange\install-audio.ps1 -Work "$env:RUNNER_TEMP\audio" -Devices "$env:GITHUB_WORKSPACE\devchange-out\devices.json"
       - name: Device changes while LYNX plays
+        timeout-minutes: 30   # (round 192e: a hang still leaves the verdicts, the pictures and the logs to be uploaded)
         shell: pwsh
         run: python .github\devchange\devchange.py "$env:LYNX_EXE" devchange-out\devices.json "devchange-out\${{ matrix.name }}"
       - name: The verdicts (0.1.35.1 has to be red, the repair green)
+        if: always()
         shell: pwsh
         run: |
           $f = Get-ChildItem devchange-out -Recurse -Filter notes.txt | Select-Object -First 1

@@ -65,6 +65,8 @@ u.ShowWindow.argtypes = [W.HWND, C.c_int]
 u.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
 u.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 u.MapVirtualKeyW.argtypes = [W.UINT, W.UINT]
+u.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, C.POINTER(C.c_size_t)]; u.SendMessageTimeoutW.restype = C.c_size_t
+u.IsHungAppWindow.argtypes = [W.HWND]
 def pid_of(h):
     p = W.DWORD(); u.GetWindowThreadProcessId(h, C.byref(p)); return p.value
 def text(h, fn=u.GetWindowTextW):
@@ -106,6 +108,30 @@ def shot(name):
         from PIL import ImageGrab
         ImageGrab.grab(all_screens=True).save(os.path.join(OUT, 'shot-%s.png' % name))
     except Exception as e: say('no shot %s: %r' % (name, e))
+# (round 192e) every step of the run has its own limit: a step that hangs is named, pictured and left behind, and the run goes
+# on (before, one hang ate the job's 40 minutes and nothing was uploaded). Whether LYNX itself answered then is logged too:
+# LYNX not answering while a device changes is a fault of LYNX, not of the test.
+import threading
+LYNX_WINDOW = [None]
+def lynx_answers():
+    h = LYNX_WINDOW[0]
+    if not h: return 'no window known'
+    res = C.c_size_t(); t = pc()
+    ok = u.SendMessageTimeoutW(h, 0, 0, 0, 0x0002, 5000, C.byref(res))   # WM_NULL, SMTO_ABORTIFHUNG, 5 s
+    return 'LYNX answers (%.0f ms)' % ((pc() - t) * 1000) if ok else 'LYNX DOES NOT ANSWER (5 s, hung %s)' % bool(u.IsHungAppWindow(h))
+def bounded(name, fn, limit=60.0):
+    box = {}
+    def work():
+        try: C.OleDLL('ole32').CoInitializeEx(None, 0)   # (the COM calls run on this thread: SetDefaultEndpoint, visibility)
+        except OSError: pass
+        try: box['out'] = fn()
+        except Exception as e: box['out'] = 'error %r' % (e,)
+    th = threading.Thread(target=work, daemon=True); th.start(); th.join(limit)
+    if th.is_alive():
+        msg = 'TIMEOUT: step %s still running after %.0f s; %s' % (name, limit, lynx_answers())
+        say(msg); shot('timeout-' + name)
+        return msg
+    return box.get('out')
 def uilog_size():
     try: return os.path.getsize(UILOG)
     except OSError: return 0
@@ -160,14 +186,15 @@ REF_HZ = 1500.0
 def ref_tone(name, seconds=1.0):
     try:
         import sounddevice as sd, numpy as np
-        sd._terminate(); sd._initialize()
-        found = [(i, d) for i, d in enumerate(sd.query_devices()) if d['max_output_channels'] > 0 and d['name'] == dev['lynx_output']
+        listed = bounded(name + '-devices', lambda: (sd._terminate(), sd._initialize(), list(enumerate(sd.query_devices())))[2], 20.0)
+        if not isinstance(listed, list): say('%s: the device list did not come: %s' % (name, listed)); return
+        found = [(i, d) for i, d in listed if d['max_output_channels'] > 0 and d['name'] == dev['lynx_output']
                  and sd.query_hostapis(d['hostapi'])['name'] == 'Windows WASAPI']
         if not found: say('%s: no %r' % (name, dev['lynx_output'])); return
         i, d = found[0]; rate = int(d['default_samplerate'])
         t = np.arange(int(rate * seconds)) / rate; y = (0.05 * np.sin(2 * np.pi * REF_HZ * t)).astype(np.float32)
         y = np.stack([y] * min(2, d['max_output_channels']), 1)
-        a = pc(); sd.play(y, rate, device=i, blocking=True); b = pc()
+        a = pc(); bounded(name, lambda: sd.play(y, rate, device=i, blocking=True), 20.0); b = pc()
         events.append((name, a, b, uilog_size())); say('%s: %.0f ms on %r' % (name, (b - a) * 1000, d['name']))
     except Exception as e: say('%s: error %r' % (name, e))
 
@@ -202,7 +229,7 @@ try:
     if failed: raise RuntimeError(failed)
     say('window after %.1f s; windows: %s' % (pc() - t_launch, windows(app.pid)))
     time.sleep(8)                                  # (start-up settles: a fresh profile's first second is busy)
-    ws = windows(app.pid); main = ws[0][1]
+    ws = windows(app.pid); main = ws[0][1]; LYNX_WINDOW[0] = main
     say('windows now: %s' % ws)
     shot('started')
     probe = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'probe.py'), str(main), os.path.join(OUT, 'probe.txt'), STOP])
@@ -224,15 +251,14 @@ try:
 
     def change(name, what, fn, after):           # one change: fn() runs it and returns its text
         a = pc(); before = uilog_size()
-        try: out = fn()
-        except Exception as e: out = 'error %r' % (e,)
+        out = bounded(name, fn, 60.0)
         b = pc()
         events.append((name, a, b, before))
         say('%-20s %s: %.0f ms: %s' % (name, what, (b - a) * 1000, ' '.join(str(out).split())[-300:]))
         time.sleep(after)
     def run(cmd):
-        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
-        except subprocess.TimeoutExpired: return 'TIMEOUT after 90 s'
+        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=55)
+        except subprocess.TimeoutExpired: return 'TIMEOUT after 55 s (%s)' % lynx_answers()
         return 'exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip())
     def pnp(name, verb, instance, after):
         change(name, 'pnputil /%s-device %s' % (verb, instance), lambda: run(['pnputil', '/%s-device' % verb, instance]), after)
@@ -247,13 +273,13 @@ try:
     pnp('lynx-endpoint-on', 'enable', dev['lynx_endpoint'], 5)
     epid = dev['lynx_endpoint'].split('\\')[-1]
     # (round 192e) Windows' default output switched to the other card and back while LYNX plays on its own (chosen) device
-    say('Windows default output now: %s' % default_output())
+    say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
     if dev.get('other_output'):
         oid = dev['other_output'].split('\\')[-1]
         change('default-to-other', 'SetDefaultEndpoint(%s)' % oid, lambda: set_default(oid), 4)
-        say('Windows default output now: %s' % default_output())
+        say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
         change('default-back', 'SetDefaultEndpoint(%s)' % epid, lambda: set_default(epid), 4)
-        say('Windows default output now: %s' % default_output())
+        say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
     else: say('no other output endpoint: the default-switch cases are skipped')
     # the Sound control panel's Disable / Enable of LYNX's endpoint (IPolicyConfig::SetEndpointVisibility): the device lost
     # (when CABLE Input is Windows' default output, as here, this is also the default device unplugged and plugged in again)
@@ -282,9 +308,9 @@ try:
     # disable of this card needs a reboot). Last: the endpoints are made anew
     if dev.get('devcon') and dev.get('lynx_inf'):
         change('lynx-remove', 'devcon remove %s' % dev['lynx_hwid'], lambda: run([dev['devcon'], 'remove', dev['lynx_hwid']]), 4)
-        say('Windows default output now: %s' % default_output())
+        say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
         change('lynx-add', 'devcon install %s %s' % (dev['lynx_inf'], dev['lynx_hwid']), lambda: run([dev['devcon'], 'install', dev['lynx_inf'], dev['lynx_hwid']]), 12)
-        say('Windows default output now: %s' % default_output())
+        say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
         shot('after-readd')
         ref_tone('ref-after-readd'); time.sleep(2)
     else: say('no devcon / inf: the remove-and-add case is skipped')
