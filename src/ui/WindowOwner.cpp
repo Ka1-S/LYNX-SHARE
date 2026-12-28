@@ -1027,14 +1027,20 @@ bool hostTakesKey (WPARAM vk)
     // discussion #345 (round 196h): with the wrapper's box "Allow LYNX to process keyboard presses" off only the plugin gets
     // the keys; a text field of the plugin being typed into, or a menu it opened, keeps every key, whatever the options say
     if (! leavesKeysToHost (*window) || pluginkeys::pluginKeepsKeys (GetFocus()))
+    {
+        pluginkeys::trace ("own vk " + juce::String ((int) vk) + " stays the plugin's (box off or kept); box " + juce::String ((int) leavesKeysToHost (*window)));
         return false;
+    }
     takenAsPlainKey[vk] = hostTakesPlainKey (vk, *window);
     // (round 190ra: in a view JUCE hosts, only the plain keys the window's option gives to the host; shortcuts keep going
     // to the plugin first, as in 0.1.31.1, and come back to LYNX when it leaves them unused.) Round 196h (discussion #345):
     // with the plugin's Typing keyboard priority off (LYNX first) the shortcuts go to LYNX first there too, Space included,
     // as FL's manual says: "FL Studio uses keyboard shortcuts first then any unused shortcuts are passed to the plugin"
     const auto lynxFirst = plainKeysAllowed != nullptr && plainKeysAllowed (*window);
-    return takenAsPlainKey[vk] || ((! hosted || lynxFirst) && hostTakesShortcut (vk));
+    const auto taken = takenAsPlainKey[vk] || ((! hosted || lynxFirst) && hostTakesShortcut (vk));
+    pluginkeys::trace ("own vk " + juce::String ((int) vk) + " window \"" + window->getName() + "\" hosted " + juce::String ((int) hosted)
+                       + " lynxFirst " + juce::String ((int) lynxFirst) + " plain " + juce::String ((int) takenAsPlainKey[vk]) + " taken " + juce::String ((int) taken));
+    return taken;
 }
 
 void hostKeyRepeats (WPARAM vk)
@@ -1061,6 +1067,8 @@ HostKeyGate keyGate;
 LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 {
     auto* msg = reinterpret_cast<MSG*> (data);
+    if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr && msg->message == WM_KEYDOWN && msg->wParam == VK_SPACE && (msg->lParam & (1 << 30)) == 0)
+        pluginkeys::trace ("own hook: Space to " + pluginkeys::windowText (msg->hwnd) + ", focus " + pluginkeys::windowText (GetFocus()));
     if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr
         && (msg->message == WM_KEYDOWN || msg->message == WM_KEYUP || msg->message == WM_SYSKEYDOWN || msg->message == WM_SYSKEYUP)
         && msg->hwnd != nullptr && msg->hwnd == GetFocus())

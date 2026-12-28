@@ -190,6 +190,7 @@ private:
         for (auto* w : all())
             if (w->getWindowHandle() == (void*) root)
             {
+                pluginkeys::trace ("sep space: keysFirst " + juce::String ((int) w->keysFirst) + " box " + juce::String ((int) w->leftKeysToHost));
                 if (! w->keysFirst || ! w->leftKeysToHost || w->onUnusedKey == nullptr || (GetKeyState (VK_MENU) & 0x8000) != 0
                     || pluginkeys::pluginKeepsKeys (focus))
                     return false;
@@ -216,6 +217,8 @@ private:
             const auto repeat = (msg->lParam & (1 << 30)) != 0;
             if (gate.message ((std::size_t) VK_SPACE, down, repeat, [focus] { return spaceFirst (focus); }))
                 msg->message = WM_NULL;
+            if (down && ! repeat)
+                pluginkeys::trace ("sep space down to " + pluginkeys::windowText (focus) + " taken " + juce::String ((int) (msg->message == WM_NULL)));
         }
         return CallNextHookEx (hook, code, removal, data);
     }

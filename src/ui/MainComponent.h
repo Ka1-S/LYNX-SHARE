@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ui/HowTo.h" // round 190qx
-#include "engine/LeftKeys.h"
 #include "core/LiveKeys.h" // (round 190ih)
 
 #include "core/ProjectKey.h"
@@ -1494,10 +1493,6 @@ private:
     void startHeldHint();
     bool hintHeld = false;
     int pressedKey = 0, hintKey = 0;
-    // Round 196h (discussion #345): the key whose action runAction is running (none: a menu, a button, a controller), and the
-    // press a held key's repeats belong to: playback starts or stops once per press (runAction)
-    juce::KeyPress keyRunning;
-    leftkeys::OncePerPress transportPress;
     double hintUntilMs = 0.0;
     void setQuickTips();
     void showLanguageChoice (const juce::String& id);

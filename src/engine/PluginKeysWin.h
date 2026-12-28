@@ -75,10 +75,64 @@ inline bool pluginPopupShown (HWND viewRoot)
     return look.found;
 }
 
+// Round 196h, tests only (LYNX_TEST_MODE=1 and LYNX_KEYS_TRACE=<file>): one line per decision of the key hooks, appended
+inline void trace (const juce::String& line)
+{
+    static const auto path = [] {
+        const auto mode = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_MODE", {}).trim().toLowerCase();
+        const auto on = mode.isNotEmpty() && mode != "0" && mode != "false" && mode != "no" && mode != "off";
+        return on ? juce::SystemStats::getEnvironmentVariable ("LYNX_KEYS_TRACE", {}) : juce::String();
+    }();
+    if (path.isNotEmpty())
+        juce::File (path).appendText (juce::String ((int) GetCurrentProcessId()) + " " + line + "\n", false, false, "\n");
+}
+
+inline juce::String windowText (HWND h)
+{
+    wchar_t cls[64] = {}, title[128] = {};
+    if (h != nullptr)
+        GetClassNameW (h, cls, 63), GetWindowTextW (h, title, 127);
+    return juce::String ((juce::pointer_sized_int) h, 16) + " '" + juce::String (cls) + "' \"" + juce::String (title) + "\"";
+}
+
+struct PopupName
+{
+    HWND root, found;
+};
+
+inline BOOL CALLBACK nameThePopup (HWND h, LPARAM data)
+{
+    auto& name = *reinterpret_cast<PopupName*> (data);
+    PopupLook one { name.root, false };
+    if (lookForPopup (h, (LPARAM) &one) == FALSE)
+    {
+        name.found = h;
+        return FALSE;
+    }
+    return TRUE;
+}
+
 // Every key stays the plugin's now: a text field of it is being typed into, or a menu is open
 inline bool pluginKeepsKeys (HWND focus)
 {
-    return focus != nullptr && (caretShown() || nativeMenuOpen() || pluginPopupShown (GetAncestor (focus, GA_ROOT)));
+    if (focus == nullptr)
+        return false;
+    const auto caret = caretShown(), menu = nativeMenuOpen();
+    PopupLook look { GetAncestor (focus, GA_ROOT), false };
+    HWND found = nullptr;
+    if (! caret && ! menu)
+    {
+        EnumThreadWindows (GetCurrentThreadId(), lookForPopup, (LPARAM) &look);
+        if (look.found) // (again, to name it in the trace)
+        {
+            PopupName name { look.root, nullptr };
+            EnumThreadWindows (GetCurrentThreadId(), nameThePopup, (LPARAM) &name);
+            found = name.found;
+        }
+    }
+    trace ("keeps? focus " + windowText (focus) + " caret " + juce::String ((int) caret) + " menu " + juce::String ((int) menu)
+           + " popup " + juce::String ((int) look.found) + (look.found ? " " + windowText (found) : juce::String()));
+    return caret || menu || look.found;
 }
 } // namespace lynx::pluginkeys
 #endif

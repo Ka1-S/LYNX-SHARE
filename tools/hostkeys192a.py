@@ -30,6 +30,8 @@ class Lynx:
         disc = home / "control/connection.json"
         env = dict(os.environ, LYNX_OFFLINE="1", LYNX_NO_FL="1", LYNX_PROFILE_DIR=str(home), LYNX_CONTROL_ENABLED="1", LYNX_CONTROL_DISCOVERY=str(disc),
                    LYNX_KEYS_LOG=str(log), LYNX_KEYS_RUN=home.name)
+        if os.environ.get("HOSTKEYS_TRACE") == "1":  # (round 196h: LYNX's own trace of its key decisions; test mode, so not for the rows)
+            env.update(LYNX_TEST_MODE="1", LYNX_KEYS_TRACE=str(home / "keys-trace.txt"))
         self.p = subprocess.Popen([str(app), "--demo"] + [str(a) for a in args], env=env, cwd=str(home))
         end = time.time() + 90
         while True:
@@ -234,6 +236,8 @@ def case(app, known, out, log, kind, sep, first, hands, boxoff=False):
         # two clicks there, as in FL: open, close). The remote opening only when no button is found.
         # (the button: left of the row's first step; steps start 25 px after its right edge, ChannelRackComponent::stepBounds)
         try:
+            lynx.call("ui.show", panel="channelRack")  # (the project opens on the Playlist: the rack shown, as a person would with F6)
+            time.sleep(1)
             step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
         except Exception as e:
             step, r["channel row"] = None, str(e)

@@ -1,5 +1,6 @@
 #include <cstring> // (round 190xw: alsSavedView)
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
+#include "engine/LeftKeys.h" // (round 196h)
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
@@ -3519,6 +3520,18 @@ bool MainComponent::shouldDropFilesWhenDraggedExternally (const juce::DragAndDro
 std::function<void (const juce::KeyPress&)> MainComponent::keySeenForCheck;
 std::function<void()> MainComponent::exitForCheck;
 
+namespace
+{
+// Round 196h (discussion #345): the key whose action runAction is running (none: a menu, a button, a controller), and the press
+// a held key's repeats belong to: playback starts or stops once per press. (Here, not in the header: one main window.)
+juce::KeyPress keyRunning;
+lynx::leftkeys::OncePerPress& transportPress()
+{
+    static auto* press = new lynx::leftkeys::OncePerPress(); // (never deleted: a timer must not go after the message loop)
+    return *press;
+}
+} // namespace
+
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
     const juce::ScopedValueSetter<juce::KeyPress> running (keyRunning, key); // (round 196h: runAction)
@@ -4300,7 +4313,7 @@ bool MainComponent::runAction (const std::string& id)
     // 1.5 s in 0.1.35.1), over the main window, a tool window and a plugin's window alike. JUCE doesn't say which presses are
     // repeats: one of the same key while it is still down since the last is.
     if (keyRunning.isValid() && (is ("transport.playStop") || is ("transport.pause") || is ("transport.playFromStart") || is ("transport.record"))
-        && ! transportPress.first (keyRunning))
+        && ! transportPress().first (keyRunning))
         return true;
 
     // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
