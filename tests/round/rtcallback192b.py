@@ -6,24 +6,30 @@ tests/round/rtcallback192b.c.
   python rtcallback192b.py --proved <probe's file>         recorded with RTCB_PROVE=1: the probe saw its own memory and lock in every 100th callback
 
 An export lasts from its row's time less its "seconds" to its row's time; "in the middle" leaves out its first 3 s and its last 2 s. Right (else exit 1): <new> asks for memory,
-gives some back and waits no more often in a callback than <old>, over the whole export and in the middle; takes no more locks per callback; and the CPU time of
-its callbacks, middle and 95th percentile (the median over the exports), is at most 5 % over <old>'s. With <LYNX> the calls that asked for memory or waited are named."""
+gives some back, waits, reads or writes no more often in a callback than <old>, over the whole export and in the middle, and in no more callbacks (a burst at the start is
+not lost in a mean); takes no more locks per callback; its helper threads (workers, render-ahead) ask for no more memory; and the CPU time of its callbacks, middle and
+95th percentile (the median over the exports), is at most 5 % over <old>'s. Written down but no reason to fail, since they hang on the machine's moment: the longest
+callbacks, locks waited for, turns given up, pages touched first, and the helpers' CPU time (they spin while they wait). Linux with JACK only. With <LYNX> the calls that asked for memory or waited are named."""
 import json, re, struct, subprocess, sys
 from collections import defaultdict
 from statistics import median
 
-KINDS = ("asked for memory", "gave memory back", "locks taken", "locks waited for", "other waits")
-STACKS, DEPTH, HEAD = 256, 24, 24
+KINDS = ("asked for memory", "gave memory back", "locks taken", "locks waited for", "other waits", "turns given up", "reads and writes", "pages touched first")
+STRICT = (0, 1, 4, 6)
+STACKS, DEPTH, HEAD, SIZE, MOST = 256, 24, 32, 48, 400000
+FIRST = 4  # (a call: time, by the clock, CPU, the helpers' CPU, then the kinds, the helpers' first four, frames)
 
 
 def recording(path):
     b = open(path, "rb").read()
     if b[:8] != b"rtcb192b":
         sys.exit(f"rtcallback192b: {path} is no recording")
-    calls = struct.unpack_from("<Q", b, 8)[0]
+    calls, _, untimed = struct.unpack_from("<QQQ", b, 8)
+    if calls >= MOST or untimed:
+        print(f"{path}: {'cut off after ' + str(calls) + ' callbacks; ' if calls >= MOST else ''}{untimed} callbacks not timed")
     seen = [struct.unpack_from(f"<QII{DEPTH}Q", b, HEAD + i * (16 + 8 * DEPTH)) for i in range(STACKS)]
     at = HEAD + STACKS * (16 + 8 * DEPTH)
-    return [struct.unpack_from("<dff6H", b, at + 32 * i) for i in range(calls)], [s for s in seen if s[0]]
+    return [struct.unpack_from("<dfff13H", b, at + SIZE * i) for i in range(calls)], [s for s in seen if s[0]]
 
 
 def named(app, offsets):
@@ -42,8 +48,8 @@ def percentile(v, p):
 if sys.argv[1] == "--proved":
     calls, seen = recording(sys.argv[2])
     ones = calls[::100]
-    ok = len(ones) > 5 and all(min(c[3:6]) >= 7 for c in ones) and any(s[1] == 0 for s in seen)
-    print(f"the probe's own memory and lock: seen in {sum(min(c[3:6]) >= 7 for c in ones)} of {len(ones)} callbacks that did it, {len(calls)} callbacks in all")
+    ok = len(ones) > 5 and all(min(c[FIRST:FIRST + 3]) >= 7 for c in ones) and any(s[1] == 0 for s in seen)
+    print(f"the probe's own memory and lock: seen in {sum(min(c[FIRST:FIRST + 3]) >= 7 for c in ones)} of {len(ones)} callbacks that did it, {len(calls)} callbacks in all")
     sys.exit(0 if ok else 1)
 
 old, new = sys.argv[1:3]
@@ -65,9 +71,14 @@ for argument in sys.argv[3:]:
             print(f"{version}: only {len(middle)} callbacks in the middle of an export")
             continue
         e = {"callbacks": len(whole), "middle us": percentile([c[2] for c in middle], 0.5), "95 % us": percentile([c[2] for c in middle], 0.95),
-             "longest us": max(c[2] for c in middle), "95 % us, by the clock": percentile([c[1] for c in middle], 0.95)}
+             "longest us": max(c[2] for c in middle), "95 % us, by the clock": percentile([c[1] for c in middle], 0.95),
+             "99.9 % us, by the clock, whole": percentile([c[1] for c in whole], 0.999), "longest us, by the clock, whole": max(c[1] for c in whole),
+             "helpers' CPU us": sum(c[3] for c in middle) / len(middle)}
         for i, k in enumerate(KINDS):
-            e[k], e[k + ", in the middle"] = sum(c[3 + i] for c in whole), sum(c[3 + i] for c in middle)
+            e[k], e[k + ", in the middle"] = sum(c[FIRST + i] for c in whole), sum(c[FIRST + i] for c in middle)
+            e["callbacks with: " + k] = sum(c[FIRST + i] > 0 for c in whole)
+        for i, k in enumerate(KINDS[:4]):
+            e["helpers: " + k] = sum(c[FIRST + len(KINDS) + i] for c in whole)
         e["locks per callback"] = e["locks taken, in the middle"] / len(middle)
         exports[version].append(e)
         print(f"{version} {json.dumps({k: round(v, 2) for k, v in e.items()})}")
@@ -80,7 +91,7 @@ bad = []
 for k in exports[old][0]:
     a, b = median(e[k] for e in exports[old]), median(e[k] for e in exports[new])
     more = sum(e[k] for e in exports[new]) / len(exports[new]) - sum(e[k] for e in exports[old]) / len(exports[old])
-    wrong = b > a * 1.05 if k in ("middle us", "95 % us") else b > a + 0.01 if k == "locks per callback" else more > 0 if k.startswith((KINDS[0], KINDS[1], KINDS[4])) else False
+    wrong = b > a * 1.05 if k in ("middle us", "95 % us") else b > a + 0.01 if k == "locks per callback" else more > 0 if k.replace("callbacks with: ", "").startswith(tuple(KINDS[i] for i in STRICT)) or k == "helpers: " + KINDS[0] else False
     bad += [k] if wrong else []
     others = "".join(f", {v} {median(e[k] for e in exports[v]):.2f}" for v in exports if v not in (old, new))
     print(f"{'MORE ' if wrong else 'ok   '}{k}: {old} {a:.2f} ({min(e[k] for e in exports[old]):.2f} to {max(e[k] for e in exports[old]):.2f}), "

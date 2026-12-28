@@ -1,7 +1,9 @@
 // gcc -O2 -fPIC -shared rtcallback192b.c -o rtcallback192b.so -ldl -lpthread; for tests/round/rtcallback192b.py
 // LD_PRELOAD probe (round 192b; Linux, JACK): what every audio callback of a program that loads libjack with dlopen costs and does: its time, the CPU time
-// of its thread, and how often that thread asked for memory, gave some back, took a lock (and had to wait for it) or waited for something, while inside the
-// callback. Any build, the released ones too. RTCB_OUT=<file>: written there (a mapped file: nothing is lost when the program is ended by force).
+// of its thread, and how often that thread asked for memory, gave some back, took a lock (and had to wait for it), waited for something, gave up its turn, read
+// or wrote, or touched a page for the first time, while inside the callback. Beside it, from one callback to the next, the same (memory and locks) and the CPU
+// time of LYNX's helper threads: "LYNX worker 1..n" and "LYNX render-ahead", known by the names they give themselves. Not seen: what glibc does inside itself
+// (its allocator's own locks), spin locks and bare futexes. Any build, the released ones too. RTCB_OUT=<file>: written there (a mapped file: nothing is lost when the program is ended by force).
 // RTCB_PROVE=1: every 100th callback asks for memory and takes a lock itself, seven times, which has to show up (the probe's own check).
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -9,23 +11,30 @@
 #include <execinfo.h>
 #include <fcntl.h>
 #include <link.h>
+#include <poll.h>
 #include <pthread.h>
+#include <sched.h>
 #include <semaphore.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
 
-enum { asked, given, locked, contended, waited, kinds, most = 400000, stacks = 256, depth = 24 };
-struct Call { double at; float wall, cpu; uint16_t n[kinds], frames; };                 // 32 bytes
+enum { asked, given, locked, contended, waited, yielded, io, faults, kinds, helped = 4, most = 400000, stacks = 256, depth = 24 };
+struct Call { double at; float wall, cpu, helpersCpu; uint16_t n[kinds], helpers[helped], frames; }; // 48 bytes; `helpers`: the first four kinds
 struct Stack { uint64_t hash; uint32_t kind, count; uint64_t from[depth]; };            // 208 bytes; offsets in the program, or 0
-struct File { char magic[8]; uint64_t calls, base; struct Stack seen[stacks]; struct Call call[most]; };
+struct File { char magic[8]; uint64_t calls, base, untimed; struct Stack seen[stacks]; struct Call call[most]; };
 static struct File* file;
 static __thread int inside __attribute__ ((tls_model ("initial-exec")));
 static __thread uint16_t count[kinds] __attribute__ ((tls_model ("initial-exec")));
+static __thread int helper __attribute__ ((tls_model ("initial-exec")));
+static uint32_t helpersCount[helped]; // (atomic)
+static struct { clockid_t clock; int on; } helperClock[64];
+static int helperClocks;
 
 extern void* __libc_malloc (size_t);
 extern void* __libc_calloc (size_t, size_t);
@@ -43,15 +52,18 @@ static void* next (const char* name)
 
 static void note (int kind)
 {
-    if (! inside)
+    if (! inside && ! (helper && kind < helped))
         return;
-    const int was = inside;
-    inside = 0; // (what this does itself is not the program's)
-    ++count[kind];
+    const int was = inside, wasHelper = helper;
+    inside = helper = 0; // (what this does itself is not the program's)
+    if (was) ++count[kind];
+    else __atomic_fetch_add (&helpersCount[kind], 1, __ATOMIC_RELAXED);
     if (kind != locked && kind != given && file)
     {
         void* st[depth];
         const int n = backtrace (st, depth);
+        static int busy;
+        while (__atomic_exchange_n (&busy, 1, __ATOMIC_ACQUIRE)) {}
         uint64_t h = 1469598103934665603ull + (uint64_t) kind;
         for (int i = 0; i < n; ++i) h = (h ^ (uint64_t) st[i]) * 1099511628211ull;
         for (int i = 0; i < stacks; ++i)
@@ -64,8 +76,10 @@ static void note (int kind)
             }
             if (s->hash == h) { ++s->count; break; }
         }
+        __atomic_store_n (&busy, 0, __ATOMIC_RELEASE);
     }
     inside = was;
+    helper = wasHelper;
 }
 
 void* malloc (size_t n) { note (asked); return __libc_malloc (n); }
@@ -80,7 +94,7 @@ int pthread_mutex_lock (pthread_mutex_t* m)
 {
     static int (*lock) (pthread_mutex_t*), (*tryLock) (pthread_mutex_t*);
     if (! tryLock) { *(void**) &lock = next ("pthread_mutex_lock"); *(void**) &tryLock = next ("pthread_mutex_trylock"); }
-    if (! inside)
+    if (! inside && ! helper)
         return lock (m);
     note (locked);
     const int r = tryLock (m);
@@ -89,16 +103,37 @@ int pthread_mutex_lock (pthread_mutex_t* m)
     note (contended);
     return lock (m);
 }
-#define WAITS(name, kind, args, call) \
-    int name args { static int (*real) args; if (! real) *(void**) &real = next (#name); note (kind); return real call; }
-WAITS (pthread_rwlock_rdlock, locked, (pthread_rwlock_t* l), (l))
-WAITS (pthread_rwlock_wrlock, locked, (pthread_rwlock_t* l), (l))
-WAITS (pthread_cond_wait, waited, (pthread_cond_t* c, pthread_mutex_t* m), (c, m))
-WAITS (pthread_cond_timedwait, waited, (pthread_cond_t* c, pthread_mutex_t* m, const struct timespec* t), (c, m, t))
-WAITS (pthread_cond_clockwait, waited, (pthread_cond_t* c, pthread_mutex_t* m, clockid_t k, const struct timespec* t), (c, m, k, t))
-WAITS (sem_wait, waited, (sem_t* s), (s))
-WAITS (nanosleep, waited, (const struct timespec* a, struct timespec* b), (a, b))
-WAITS (clock_nanosleep, waited, (clockid_t k, int f, const struct timespec* a, struct timespec* b), (k, f, a, b))
+#define CALLS(type, name, kind, args, call) \
+    type name args { static type (*real) args; if (! real) *(void**) &real = next (#name); note (kind); return real call; }
+CALLS (int, pthread_rwlock_rdlock, locked, (pthread_rwlock_t* l), (l))
+CALLS (int, pthread_rwlock_wrlock, locked, (pthread_rwlock_t* l), (l))
+CALLS (int, pthread_cond_wait, waited, (pthread_cond_t* c, pthread_mutex_t* m), (c, m))
+CALLS (int, pthread_cond_timedwait, waited, (pthread_cond_t* c, pthread_mutex_t* m, const struct timespec* t), (c, m, t))
+CALLS (int, pthread_cond_clockwait, waited, (pthread_cond_t* c, pthread_mutex_t* m, clockid_t k, const struct timespec* t), (c, m, k, t))
+CALLS (int, sem_wait, waited, (sem_t* s), (s))
+CALLS (int, pthread_mutex_timedlock, waited, (pthread_mutex_t* m, const struct timespec* t), (m, t))
+CALLS (int, sem_timedwait, waited, (sem_t* s, const struct timespec* t), (s, t))
+CALLS (int, usleep, waited, (useconds_t t), (t))
+CALLS (int, sched_yield, yielded, (void), ())
+CALLS (int, poll, io, (struct pollfd* f, nfds_t n, int t), (f, n, t))
+CALLS (ssize_t, read, io, (int f, void* b, size_t n), (f, b, n))
+CALLS (ssize_t, write, io, (int f, const void* b, size_t n), (f, b, n))
+CALLS (int, nanosleep, waited, (const struct timespec* a, struct timespec* b), (a, b))
+CALLS (int, clock_nanosleep, waited, (clockid_t k, int f, const struct timespec* a, struct timespec* b), (k, f, a, b))
+
+int pthread_setname_np (pthread_t t, const char* name)
+{
+    static int (*real) (pthread_t, const char*);
+    if (! real) *(void**) &real = next ("pthread_setname_np");
+    if (! helper && pthread_equal (t, pthread_self()) && (strncmp (name, "LYNX worker", 11) == 0 || strncmp (name, "LYNX render-ahe", 15) == 0))
+    {
+        const int i = __atomic_fetch_add (&helperClocks, 1, __ATOMIC_RELAXED);
+        if (i < 64 && pthread_getcpuclockid (t, &helperClock[i].clock) == 0)
+            __atomic_store_n (&helperClock[i].on, 1, __ATOMIC_RELEASE);
+        helper = 1;
+    }
+    return real (t, name);
+}
 
 typedef int (*Process) (uint32_t, void*);
 static Process process;
@@ -107,8 +142,13 @@ static double seconds (clockid_t k) { struct timespec t; clock_gettime (k, &t); 
 static int timed (uint32_t frames, void* arg)
 {
     if (! arg)
+    {
+        if (file) ++file->untimed;
         return process (frames, arg);
+    }
     memset (count, 0, sizeof count);
+    struct rusage before, after;
+    getrusage (RUSAGE_THREAD, &before);
     const double at = seconds (CLOCK_REALTIME), wall = seconds (CLOCK_MONOTONIC), cpu = seconds (CLOCK_THREAD_CPUTIME_ID);
     inside = 1;
     if (prove && file->calls % 100 == 0)
@@ -124,11 +164,29 @@ static int timed (uint32_t frames, void* arg)
     }
     const int r = process (frames, arg);
     inside = 0;
+    const double cpuThen = seconds (CLOCK_THREAD_CPUTIME_ID), wallThen = seconds (CLOCK_MONOTONIC);
+    getrusage (RUSAGE_THREAD, &after);
+    count[faults] = (uint16_t) (after.ru_minflt - before.ru_minflt);
+    // the helpers since the last callback's end: what they did, and their CPU time
+    static double last[64];
+    double helpersCpu = 0;
+    for (int i = 0; i < 64; ++i)
+        if (__atomic_load_n (&helperClock[i].on, __ATOMIC_ACQUIRE))
+        {
+            struct timespec t;
+            if (clock_gettime (helperClock[i].clock, &t) != 0) continue; // (it has ended)
+            const double now = (double) t.tv_sec + (double) t.tv_nsec * 1e-9;
+            helpersCpu += now - last[i];
+            last[i] = now;
+        }
     if (file->calls < most)
     {
         struct Call* c = &file->call[file->calls];
-        c->cpu = (float) (1e6 * (seconds (CLOCK_THREAD_CPUTIME_ID) - cpu));
-        c->wall = (float) (1e6 * (seconds (CLOCK_MONOTONIC) - wall));
+        c->cpu = (float) (1e6 * (cpuThen - cpu));
+        c->wall = (float) (1e6 * (wallThen - wall));
+        c->helpersCpu = (float) (1e6 * helpersCpu);
+        for (int k = 0; k < helped; ++k)
+            c->helpers[k] = (uint16_t) __atomic_exchange_n (&helpersCount[k], 0, __ATOMIC_RELAXED);
         c->at = at; c->frames = (uint16_t) frames;
         memcpy (c->n, count, sizeof count);
         ++file->calls;
