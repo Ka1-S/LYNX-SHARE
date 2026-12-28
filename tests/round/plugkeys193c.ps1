@@ -43,6 +43,16 @@ public static class K {
       return found == null; }, IntPtr.Zero);
     return found;
   }
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId (IntPtr h, out uint pid);
+  // LYNX's main window: the largest visible top window of the process
+  public static string Main (int pid) {
+    string found = null; long best = 0;
+    EnumWindows ((top, l) => {
+      uint p; GetWindowThreadProcessId (top, out p);
+      if (p == (uint) pid && IsWindowVisible (top)) { RECT r; GetWindowRect (top, out r); long a = (long) (r.R - r.L) * (r.B - r.T); if (a > best) { best = a; found = r.L + " " + r.T + " " + r.R + " " + r.B; } }
+      return true; }, IntPtr.Zero);
+    return found;
+  }
 }
 "@
 function Say($t) { $t; Add-Content "$Out\report.txt" $t }
@@ -94,7 +104,13 @@ try {
   [K]::Click($r.x + [int]($r.width / 2), $r.y + [int]($r.height / 2), 2); Start-Sleep -Seconds 4
   $ed = [K]::Editor()
   if (-not $ed) { Say "plug-in keys: its editor did not open"; exit 2 }
-  $e = $ed -split ' '; [K]::Click([int](([int]$e[0] + [int]$e[2]) / 2), [int](([int]$e[1] + [int]$e[3]) / 2), 1); Start-Sleep -Milliseconds 600
+  $e = $ed -split ' '
+  # (the negative: Numpad 9 with LYNX's own window clicked, so the keys are LYNX's: the plug-in must not get it; this row
+  # shows the key log can say no)
+  $mainTop = [K]::Main($p.Id); if ($mainTop) { $m = $mainTop -split ' '; [K]::Click([int]$m[0] + 300, [int]$m[1] + 12, 1); Start-Sleep -Milliseconds 600; [K]::Press([uint16]0x69); Start-Sleep -Milliseconds 600 }
+  $before = if (Test-Path $keyLog) { Get-Content $keyLog } else { @() }
+  Say ("plug-in key control: Numpad 9 with LYNX's main window clicked: the plug-in got it {0} (want no; main window {1})" -f $(if ($before -contains "down 0x69") { 'yes' } else { 'no' }), $(if ($mainTop) { 'found' } else { 'NOT found' }))
+  [K]::Click([int](([int]$e[0] + [int]$e[2]) / 2), [int](([int]$e[1] + [int]$e[3]) / 2), 1); Start-Sleep -Milliseconds 600
   $keys = [ordered]@{ 'Numpad *' = 0x6A; 'Numpad /' = 0x6F; 'Numpad 5' = 0x65; 'Numpad +' = 0x6B; 'Numpad -' = 0x6D; 'main 7' = 0x37; 'main /' = 0xBF }
   foreach ($k in $keys.Keys) { [K]::Press([uint16]$keys[$k]); Start-Sleep -Milliseconds 400 }
   Start-Sleep -Seconds 1
