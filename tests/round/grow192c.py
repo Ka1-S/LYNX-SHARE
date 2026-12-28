@@ -162,7 +162,7 @@ try:
         if key:
             told("keyup", key)
         time.sleep(2.5)
-        w = window()
+        w = window(); print("   tried the", how, "- now", w[3] if w else 0, "x", w[4] if w else 0, flush=True)
         if w and w[3] > first[3] + 100:
             grabbed = w; print("drawn by the", how, flush=True); break
     if not grabbed:
