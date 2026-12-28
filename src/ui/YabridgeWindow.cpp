@@ -44,17 +44,23 @@ public:
         alive = std::make_shared<std::atomic<bool>> (true);
         worker = std::thread ([this, args, done, flag = alive] {
             auto process = std::make_shared<juce::ChildProcess>();
+            bool started = false;
             {
+                // (stored and started under the lock: a stop() that came first finds the flag off and nothing is started)
                 const std::scoped_lock l (lock);
+                if (! flag->load())
+                    return;
                 current = process;
+                started = process->start (args, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr);
             }
             int code = -1;
             juce::String output;
-            if (process->start (args, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
+            if (started)
             {
                 output = process->readAllProcessOutput();
-                process->waitForProcessToFinish (5000);
-                code = process->isRunning() ? -1 : (int) process->getExitCode();
+                // (192d: JUCE's posix isRunning() reaps the child once; asking it again reads "exited with 0", so the exit code is
+                // taken only from the wait that saw it end)
+                code = process->waitForProcessToFinish (5000) ? (int) process->getExitCode() : -1;
             }
             else
                 output = "could not start " + args[0];
@@ -72,10 +78,10 @@ public:
 
     void stop()
     {
-        if (alive != nullptr)
-            alive->store (false);
         {
             const std::scoped_lock l (lock);
+            if (alive != nullptr)
+                alive->store (false);
             if (current != nullptr)
                 current->kill();
         }

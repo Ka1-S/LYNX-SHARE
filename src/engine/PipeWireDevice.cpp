@@ -653,7 +653,7 @@ public:
     void applySessionName()
     {
         const auto now = sessionname::generation.load();
-        if (now == nameGeneration || ! isOpenFlag)
+        if (now == nameGeneration || ! isOpenFlag || connection->broken) // (a broken connection: the streams are named again when they reopen)
             return;
         nameGeneration = now;
         auto& api = connection->api;

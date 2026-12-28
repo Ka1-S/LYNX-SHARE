@@ -265,12 +265,7 @@ public:
         start();
     }
 
-    ~CheckWindow() override
-    {
-        alive->store (false);
-        if (worker.joinable())
-            worker.join(); // (at most PipeWire's few seconds; the window is gone by then)
-    }
+    ~CheckWindow() override { alive->store (false); }
 
 private:
     void start()
@@ -282,16 +277,16 @@ private:
         auto flag = alive;
         auto safe = juce::Component::SafePointer<CheckWindow> (this);
         // (PipeWire's settings come over a connection of their own, which may wait up to a few seconds: off the message thread)
-        if (worker.joinable())
-            worker.join();
-        worker = std::thread ([facts, flag, safe] {
+        // (detached: closing the window or Check again never waits for a slow PipeWire; the facts are the thread's own, and
+        // the result reaches only a window that is still there)
+        std::thread ([facts, flag, safe] {
             readSystemPart (*facts);
             if (flag->load())
                 juce::MessageManager::callAsync ([facts, safe] {
                     if (safe != nullptr)
                         safe->show (*facts);
                 });
-        });
+        }).detach();
     }
 
     void show (const syscheck::Facts& facts)
@@ -352,7 +347,6 @@ private:
     std::vector<std::unique_ptr<RowView>> views;
     juce::TextButton again, copyAll, close;
     std::string reportText;
-    std::thread worker;
 };
 
 juce::Component::SafePointer<juce::DialogWindow>& openWindow()

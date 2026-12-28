@@ -7,7 +7,7 @@ set -uo pipefail
 . tests/round/lib197a.sh
 install197a new-session-manager
 release197a
-command -v nsmd > /dev/null || { echo "no nsmd: nothing is known"; echo "nsm197a: skipped, because nsmd could not be installed" > "$OUT/skipped.txt"; exit 0; }
+command -v nsmd > /dev/null || { echo "no nsmd: nothing is known (not green)"; exit 2; }
 here="$PWD/tests/round"
 osc() { python3 -I "$here/nsm197a.py" "$port" "$@"; }
 bad=0; port=15197
@@ -43,7 +43,7 @@ while read -r who app; do
     if [[ "$who" == head ]]; then
         [[ -n "$file" ]] || { echo "FAIL head: no project in the client's folder after the open"; bad=1; continue; }
         [[ "$file" == "$root/song/"*"/"*.lynx ]] || { echo "FAIL head: the project is not inside the client's own folder: $file"; bad=1; }
-        grep -qi 'client.*saved\|save.*ok\|Saved' "$OUT/head-nsmd.log" "$OUT/head-save.txt" || [[ "$after" != "$before" ]] || { echo "FAIL head: the save left the file as it was"; bad=1; }
+        [[ -n "$after" && "$after" != "$before" ]] || { echo "FAIL head: the save left the project file as it was ($before / $after)"; bad=1; }
         [[ "$still" == 0 ]] || { echo "FAIL head: LYNX still runs after Close"; bad=1; }
         [[ -n "$reopened" ]] || { echo "FAIL head: no LYNX after the session was opened again"; bad=1; }
         grep -q 'Opened' "$OUT/head-nsmd.log" || echo "note: nsmd's log does not repeat LYNX's 'Opened' reply"
