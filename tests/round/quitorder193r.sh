@@ -25,7 +25,9 @@ for who in base head; do
     if kill -0 "$PID" 2> /dev/null; then rc=hung; kill -9 "$PID"; wait "$PID" 2> /dev/null; else wait "$PID"; rc=$?; fi
     PID=""
     waited="$(grep -a 'the quit waited' "$OUT/$who-quitorder-app.log" | tail -n 1)"
-    left="$(find "$HOME197A/profile" -path '*/sessions/*' -type f 2> /dev/null | head -n 3 | paste -sd' ')"
+    # (both marks: the session's folder and session-running-<pid>.txt in the settings folder, which makes the next start say
+    # "did not close properly"; 192a)
+    left="$(find "$HOME197A" \( -path '*/sessions/*' -o -name 'session-running-*' \) -type f 2> /dev/null | head -n 3 | paste -sd' ')"
     echo "$who quitorder: window gone after ${gone:-never} ms; exit $rc after $ended ms; ${waited:-no wait line}; session markers left: ${left:-none}"
     if [[ $who == head ]]; then
         [[ -n "$gone" ]] && ((gone <= 100)) || { echo "FAIL head quitorder: the window was not gone within 100 ms (${gone:-never})"; bad=1; }
