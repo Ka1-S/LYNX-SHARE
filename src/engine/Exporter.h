@@ -136,6 +136,8 @@ public:
     // ... and those a LYNX that has ended left behind (that one, or a crash): every LYNX keeps a list of its own in the settings
     // folder while it writes, the next start deletes what is still there and says so in crash-history.log. Any thread
     static void deleteFilesLeftBehind();
+    // `temporaryFile` is on that list for as long as what this returns lives (the zipped loop package, the DAWproject export)
+    static std::shared_ptr<void> listUnfinishedFile (const juce::File& temporaryFile);
     static bool anyRunning() noexcept; // a job of any window is inside run() (round 193d: an update waits for it)
 
     double getMusicSeconds() const noexcept { return musicSeconds; }

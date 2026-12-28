@@ -1,6 +1,7 @@
 #include "ui/DawProjectExport.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
+#include "engine/Exporter.h"
 
 #include <map>
 #include <thread>
@@ -9,6 +10,7 @@
 #include "engine/Mp3Format.h"
 #include "engine/ProjectFile.h"
 #include "ui/FileChoosers.h"
+#include "ui/ReplaceQuestion.h"
 #include "ui/I18n.h"
 #include "ui/AlsExportDialog.h" // (round 190rm: samples other apps cannot read, as WAV)
 
@@ -181,7 +183,9 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         return false;
     }
     // (round 190rm: the checked writer: a full disk left a cut .dawproject that "exported" before)
-    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why))
+    std::shared_ptr<void> listed; // (round 192b: LYNX ended by force in the middle: the next start deletes the temporary file)
+    if (juce::String why; ! safewrite::writeWith (target, [&result] (juce::OutputStream& out) { return out.write (result.bytes.data(), result.bytes.size()); }, why,
+                                                  [&listed] (const juce::File& temporary) { listed = ExportJob::listUnfinishedFile (temporary); }))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), target.getFileName() });
         return false;
@@ -273,15 +277,16 @@ void showDawProjectExport (AudioEngine& engine, juce::Component* parent, const j
                        // chooser: launchChooser's shared_ptr form relies on that. Without it the chooser died when this
                        // function returned, its dialog with it, and the export never ran (0.1.31.x).
                        [&engine, chooser, safe = juce::Component::SafePointer<juce::Component> (parent)] (const juce::FileChooser& c) {
-                           auto target = c.getResult();
-                           if (target == juce::File())
+                           const auto chosen = c.getResult();
+                           if (chosen == juce::File())
                                return;
-                           if (! target.hasFileExtension ("dawproject"))
-                               target = target.withFileExtension ("dawproject");
-                           engine.capturePluginStates();
-                           // (round 190ri) a copy of the song and the plugins' records on this thread; the file on a worker
-                           auto records = collectPluginRecords (engine.getSong(), engine.getPluginHost());
-                           (new DawProjectThread (engine.getSong(), std::move (records), target, safe.getComponent()))->launchThread();
+                           const auto target = chosen.hasFileExtension ("dawproject") ? chosen : chosen.withFileExtension ("dawproject");
+                           ui::askBeforeReplacing (tr ("Export DAWproject"), chosen, target, [&engine, target, safe] { // (round 192b)
+                               engine.capturePluginStates();
+                               // (round 190ri) a copy of the song and the plugins' records on this thread; the file on a worker
+                               auto records = collectPluginRecords (engine.getSong(), engine.getPluginHost());
+                               (new DawProjectThread (engine.getSong(), std::move (records), target, safe.getComponent()))->launchThread();
+                           });
                        });
 }
 } // namespace lynx

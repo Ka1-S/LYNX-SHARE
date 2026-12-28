@@ -11697,6 +11697,15 @@ private:
                 if (juce::String (kind) == "heap" && (seconds > 20.0 || ! text.contains ("heap-corruption abort") || recovered != 0))
                     problems.add ("heap: " + juce::String (seconds, 1) + " s, " + (text.isEmpty() ? juce::String ("no crash file") : text.upToFirstOccurrenceOf ("\n", false, false))
                                   + ", " + juce::String (recovered) + " recovered project(s)");
+                if (juce::String (kind) == "heap") // (round 192b: a second one keeps the first one's file)
+                {
+                    juce::Thread::sleep (1100); // (the names go by the second)
+                    juce::ChildProcess again;
+                    if (! again.start (juce::StringArray { exe.getFullPathName(), "--faulttest", kind, folder.getFullPathName() }, 0) || ! again.waitForProcessToFinish (60000))
+                        problems.add ("heap: the second one did not end");
+                    if (const auto files = folder.findChildFiles (juce::File::findFiles, false, "crash heap-corruption*.txt").size(); files != 2)
+                        problems.add ("heap: " + juce::String (files) + " file(s) after two of them");
+                }
                 // round 190yh (audit J-crashReports 4915f1): the heap file's frames are "module+0x<offset>" lines, no paths
                 if (juce::String (kind) == "heap" && text.isNotEmpty())
                 {

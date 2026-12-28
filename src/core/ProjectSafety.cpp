@@ -89,9 +89,40 @@ bool isBackupOf (const std::string& name, const std::string& stem)
     return name.size() > stem.size() && name.compare (0, stem.size(), stem) == 0 && isNewStamp (name.substr (stem.size()));
 }
 
+namespace
+{
+constexpr const char* olderCopyHead = " (as saved by ";
+constexpr const char* olderCopyUnknown = "an older version";
+} // namespace
+
+std::string olderVersionCopyName (const std::string& stem, const std::string& savedBy)
+{
+    return stem + olderCopyHead + (savedBy.empty() ? std::string (olderCopyUnknown) : savedBy) + ")";
+}
+
+bool isOlderVersionCopy (const std::string& name)
+{
+    auto body = name;
+    if (const auto v = versionSuffix (body); v != std::string::npos)
+        body = body.substr (0, v);
+    const auto at = body.rfind (olderCopyHead);
+    if (at == std::string::npos || at == 0 || body.back() != ')')
+        return false;
+    const auto from = at + std::strlen (olderCopyHead);
+    const auto by = body.substr (from, body.size() - 1 - from);
+    return by == olderCopyUnknown || (! by.empty() && std::isdigit ((unsigned char) by[0]) != 0 && by.find_first_of (" ()") == std::string::npos);
+}
+
+bool isOlderVersionCopyOf (const std::string& name, const std::string& stem)
+{
+    return name.size() > stem.size() && name.compare (0, stem.size(), stem) == 0 && name.compare (stem.size(), std::strlen (olderCopyHead), olderCopyHead) == 0
+           && name.find (olderCopyHead, stem.size() + 1) == std::string::npos && isOlderVersionCopy (name);
+}
+
 BackupKind backupKind (const std::string& name)
 {
-    return name.find (" (overwritten on ") != std::string::npos ? BackupKind::overwritten : BackupKind::autosaved;
+    // (an older version's copy is the file a save replaced too: never what the next start offers after a crash)
+    return name.find (" (overwritten on ") != std::string::npos || isOlderVersionCopy (name) ? BackupKind::overwritten : BackupKind::autosaved;
 }
 
 std::vector<BackupFile> datedAheadIsOld (std::vector<BackupFile> files, std::int64_t nowMs)
@@ -312,7 +343,7 @@ std::vector<Entry> list (const std::vector<FileInfo>& projectFolder, const std::
 
     for (const auto& f : backupFolder)
         for (const auto& m : members)
-            if (isBackupOf (f.name, m))
+            if (isBackupOf (f.name, m) || isOlderVersionCopyOf (f.name, m))
             {
                 out.push_back ({ f.name, backupKind (f.name) == BackupKind::overwritten ? Kind::overwritten : Kind::autosaved, 0, f.time, f.size, false,
                                  labelOf (backupLabels, f.name) });

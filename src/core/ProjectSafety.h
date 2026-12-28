@@ -33,6 +33,13 @@ bool isBackupOf (const std::string& name, const std::string& stem);
 // The kind of a backup name made by backupName (older names count as autosaves).
 BackupKind backupKind (const std::string& name);
 
+// Round 192b: the copy kept when this LYNX first saves over a project that an older one wrote: "Song (as saved by 0.1.34)", or
+// "Song (as saved by an older version)" when the project does not say which (before "savedBy" was written). It is no backup of
+// the rotation (isBackupOf): it stays until the user deletes it.
+std::string olderVersionCopyName (const std::string& stem, const std::string& savedBy);
+bool isOlderVersionCopy (const std::string& name); // (with an optional "_N")
+bool isOlderVersionCopyOf (const std::string& name, const std::string& stem);
+
 // A file in the backup folder: its name without extension and its modification time (any monotonic unit).
 struct BackupFile
 {
@@ -138,6 +145,9 @@ inline bool savedByNewerVersion (const std::string& savedBy, const std::string& 
 {
     return ! savedBy.empty() && compareVersions (savedBy, running) > 0;
 }
+
+// True when `running` is newer than the build that wrote the project; a project without "savedBy" is older than all that write it.
+inline bool savedByOlderVersion (const std::string& savedBy, const std::string& running) { return compareVersions (savedBy, running) < 0; }
 
 // --- the Versions panel (round 190ap) -------------------------------------------------------------------------------
 // One list of a project's saved versions ("Save new version": Song, Song_2, Song_3... next to the project) and of its

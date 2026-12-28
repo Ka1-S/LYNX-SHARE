@@ -42,6 +42,7 @@
 #include "ui/AutomationUi.h"
 #include "ui/DetailView.h"
 #include "ui/Dialogs.h"
+#include "ui/FileChoosers.h" // round 192b
 #include "ui/MapMode.h"
 #include "ui/MappingCurve.h" // round 190zb
 #include "ui/RemoteOscDialog.h" // round 190zz-C: OSC and the phone remote
@@ -246,7 +247,7 @@ public:
                                                                  &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox, &macMenuLabel, &macMenuBox,
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &reduceMotionLabel, &reduceMotionBox, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &openInRunning, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
-                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
+                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &secondLabel, &secondFolder, &secondOff, &olderCopy, &unusedTakes, &saveWindow, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &sessionCounter, &sessionCounterNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &channelLabel, &channelBox,
                                                                  &previousLabel, &goBack, &lastCheckNote, &offlineTitle, &offlineMode, &offlineNote, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
@@ -620,6 +621,27 @@ public:
         selectNearest (longestWaitBox, options.backupLongestWaitMinutes);
         longestWaitBox.setEnabled (options.backupWaitsForQuiet);
         longestWaitBox.onChange = [this] { change ([&] { options.backupLongestWaitMinutes = longestWaitBox.getSelectedId(); }); };
+        // round 192b (LYNX extra, off): every backup in a second folder too, one that is synced or on another drive
+        styleLabel (secondLabel, tr ("Also copy backups to"));
+        secondFolder.setComponentID ("general.secondBackup");
+        secondOff.setComponentID ("general.secondBackupOff");
+        showSecondFolder();
+        secondFolder.onClick = [this] {
+            folderChooser = lynx::ui::makeFileChooser (tr ("Also copy backups to"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)); // (never in the chosen one: it may be on a drive that does not answer)
+            lynx::ui::launchChooser (folderChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                     [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& fc) {
+                                         if (safe == nullptr || ! fc.getResult().isDirectory())
+                                             return;
+                                         safe->change ([&] { safe->options.secondBackupFolder = fc.getResult(); });
+                                         safe->showSecondFolder();
+                                     });
+        };
+        secondOff.onClick = [this] {
+            change ([&] { options.secondBackupFolder = juce::File(); });
+            showSecondFolder();
+        };
+        toggle (olderCopy, tr ("Keep a copy of a project from an older LYNX SHARE when it is saved here for the first time"), options.keepOlderCopy,
+                [this] (bool on) { options.keepOlderCopy = on; });
         toggle (unusedTakes, tr ("When a project closes, offer to delete the recordings it no longer uses"), options.askUnusedRecordings,
                 [this] (bool on) { options.askUnusedRecordings = on; });
         // round 190ue (PR #373): FL's Save as window for a new project; its "Don't show this in the future" turns this off
@@ -885,6 +907,9 @@ public:
             words (importSettings, "export import settings backup move new computer migrate transfer profile");
             backupQuiet.setTooltip (tr ("A backup waits while the song plays or you play a MIDI keyboard, up to the longest wait below"));
             longestWaitBox.setTooltip (tr ("A backup that is waiting is written anyway after this long"));
+            words (secondFolder, "backup second folder cloud sync nextcloud syncthing dropbox drive copy");
+            olderCopy.setTooltip (tr ("The copy goes to the backup folder, named after the version that saved it, and is never deleted by itself"));
+            words (olderCopy, "backup older version upgrade downgrade copy project previous");
             unusedTakes.setTooltip (tr ("When a project closes, its recorded takes that no clip uses are listed, with an offer to delete them"));
             words (unusedTakes, "takes recordings clean up delete unused audio files disk space");
             saveWindow.setTooltip (tr ("The first save of a new project opens the Save as window (name, location, project folder); off: the file dialog at once"));
@@ -1022,6 +1047,13 @@ private:
         keepBox.setBounds (r.row (keepLabel, 120));
         backupQuiet.setBounds (r.full (24));
         longestWaitBox.setBounds (r.row (longestWaitLabel, 120));
+        {
+            auto row = r.row (secondLabel, 0); // (round 192b)
+            secondOff.setBounds (row.removeFromRight (60));
+            row.removeFromRight (8);
+            secondFolder.setBounds (row);
+        }
+        olderCopy.setBounds (r.full (24)); // (round 192b)
         unusedTakes.setBounds (r.full (24));
         saveWindow.setBounds (r.full (24));
         {
@@ -1379,7 +1411,7 @@ private:
     juce::HyperlinkButton translationLink;
     juce::ComboBox reduceMotionBox, animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
     juce::ToggleButton backgroundSlow; // (round 190zh)
-    juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, openInRunning, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode, sessionCounter;
+    juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, openInRunning, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, olderCopy, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode, sessionCounter;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)
     juce::ToggleButton undoKnobTweaks; // round 190mv (DF-134)
@@ -1391,6 +1423,16 @@ private:
     juce::ToggleButton escCloses; // round 190ng (issue #217)
     juce::ToggleButton showTips; // round 190qx
     juce::ToggleButton saveWindow; // round 190ue (PR #373)
+    juce::Label secondLabel; // round 192b
+    juce::TextButton secondFolder, secondOff { tr ("Off") };
+    std::unique_ptr<juce::FileChooser> folderChooser;
+    void showSecondFolder()
+    {
+        const auto& f = options.secondBackupFolder;
+        secondFolder.setButtonText (f == juce::File() ? tr ("Choose...") : f.getFullPathName());
+        secondFolder.setTooltip (f == juce::File() ? tr ("A second folder for every backup copy, such as one that is synced or on another drive") : f.getFullPathName());
+        secondOff.setEnabled (f != juce::File());
+    }
     juce::TextButton openBackups { tr ("Open backup folder") }, managePlugins { tr ("Plugin manager...") }, manageShortcuts { tr ("Manage shortcuts...") },
         checkNow { tr ("Check now") }, manageMessages { tr ("Manage messages") }, goBack;
     juce::TextButton exportSettings { tr ("Export settings...") }, importSettings { tr ("Import settings...") }; // round 190zb_b

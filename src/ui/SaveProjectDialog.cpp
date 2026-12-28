@@ -246,12 +246,91 @@ private:
     static constexpr int width = 485, foldedHeight = 380, openHeight = 590;
 
     juce::String typedName() const { return name.getText().trim(); }
-    juce::String legalName() const
+    // Round 192b: a whole path typed as the name ("/home/me/Songs/Track", "C:/Songs/Track.lynx", "~/Songs/") says the place and the
+    // name; it became a folder called "_home_me_Songs_Track" in the projects folder. A folder that is there, or one written with a
+    // separator at its end, is the place alone. A name with a slash in it ("AC/DC") stays a name. Nothing else: no file
+    static juce::File typedPath (const juce::String& typed)
+    {
+       #if JUCE_WINDOWS
+        const auto whole = typed.startsWith ("\\\\") || (typed.length() > 2 && typed[1] == ':' && (typed[2] == '\\' || typed[2] == '/'));
+       #else
+        const auto whole = typed.startsWithChar ('/') || typed.startsWith ("~/");
+       #endif
+        return whole ? juce::File (typed.replaceCharacter ('/', juce::File::getSeparatorChar())) : juce::File();
+    }
+    static bool endsAsFolder (const juce::String& typed) { return typed.endsWithChar ('/') || typed.endsWithChar (juce::File::getSeparatorChar()); }
+    // What the disk says about a typed path: whether it is a folder, and the first free name in it. Asked on another thread while
+    // it is typed and before it is written to: a server or a drive that is gone answers after seconds, or never
+    struct Looked
+    {
+        juce::String typed;
+        bool ownFolder = false, folder = false;
+        juce::String freeName;
+    };
+    static Looked lookAt (const juce::String& typed, const juce::String& base, bool own)
+    {
+        Looked l { typed, own, false, {} };
+        const auto path = typedPath (typed);
+        l.folder = path != juce::File() && (endsAsFolder (typed) || path.isDirectory());
+        if (l.folder)
+            l.freeName = fromStd (freeProjectName (path.getFullPathName().toStdString(), base.toStdString(), own, ProjectFile::extension));
+        return l;
+    }
+    bool lookedAtThis() const { return looked.typed == typedName() && looked.ownFolder == ownFolder.getToggleState(); }
+    // `then` on the message thread; false: no thread
+    bool lookLater (std::function<void (SaveProjectPanel&, const Looked&)> then)
+    {
+        return juce::Thread::launch ([safe = juce::Component::SafePointer<SaveProjectPanel> (this), typed = typedName(), base = setup.name, own = ownFolder.getToggleState(),
+                                      then = std::move (then)]() mutable {
+            auto answer = lookAt (typed, base, own);
+            juce::MessageManager::callAsync ([safe, answer = std::move (answer), then = std::move (then)] {
+                if (safe != nullptr)
+                    then (*safe, answer);
+            });
+        });
+    }
+    // for the Location line: once the typing pauses; at most four questions wait for a disk that does not answer
+    void askTheDisk()
+    {
+        if (lookedAtThis() || typedPath (typedName()) == juce::File())
+            return;
+        juce::Timer::callAfterDelay (200, [safe = juce::Component::SafePointer<SaveProjectPanel> (this), typed = typedName()] {
+            if (safe == nullptr || safe->typedName() != typed || safe->lookedAtThis() || safe->waitingForDisk >= 4)
+                return;
+            const auto asked = safe->lookLater ([] (SaveProjectPanel& p, const Looked& answer) {
+                --p.waitingForDisk;
+                p.looked = answer;
+                if (p.lookedAtThis())
+                    p.updatePath();
+            });
+            safe->waitingForDisk += asked ? 1 : 0;
+        });
+    }
+    bool typedPlaceOnly() const
     {
         const auto n = typedName();
+        return typedPath (n) != juce::File() && (endsAsFolder (n) || (lookedAtThis() && looked.folder));
+    }
+    juce::File place() const
+    {
+        const auto path = typedPath (typedName());
+        return path == juce::File() ? folder : typedPlaceOnly() ? path : path.getParentDirectory();
+    }
+    juce::String legalName() const
+    {
+        auto n = typedName();
+        if (typedPlaceOnly()) // (the name offered there: the first that is free)
+            n = lookedAtThis() ? looked.freeName : juce::String();
+        else if (const auto path = typedPath (n); path != juce::File())
+            n = path.hasFileExtension (ProjectFile::extension) ? path.getFileNameWithoutExtension() : path.getFileName();
         return fromStd (legalProjectName ((n.isEmpty() ? autoName : n).toStdString()));
     }
-    juce::File projectFolder() const { return ownFolder.getToggleState() ? folder.getChildFile (legalName()) : folder; }
+    juce::File projectFolder() const
+    {
+        // (a typed ".../Track/Track.lynx" is in its own folder already)
+        const auto inIt = ! ownFolder.getToggleState() || (typedPath (typedName()) != juce::File() && place().getFileName() == legalName());
+        return inIt ? place() : place().getChildFile (legalName());
+    }
     juce::File targetFile() const { return projectFolder().getChildFile (legalName() + ProjectFile::extension); }
 
     // the name follows the location (and the folder switch) until the user types one of their own (FL: Project_N, the
@@ -269,6 +348,7 @@ private:
     void updatePath()
     {
         refreshAutoName();
+        askTheDisk();
         // FL shows the folder the project goes in, with a trailing separator ("...\Projects\Project_1\")
         location.setText (projectFolder().getFullPathName() + juce::File::getSeparatorString(), juce::dontSendNotification);
         location.setTooltip (targetFile().getFullPathName());
@@ -310,7 +390,37 @@ private:
 
     void cancel() { closeToolWindowOf (*this); }
 
+    // Save with a typed path: the disk is asked first, and a drive that does not answer in five seconds is said to be so
     void commit()
+    {
+        if (busy)
+            return;
+        if (typedPath (typedName()) == juce::File())
+        {
+            commitThere();
+            return;
+        }
+        busy = true;
+        const auto over = std::make_shared<bool> (false);
+        const auto folder = typedPath (typedName()).getFullPathName();
+        lookLater ([over] (SaveProjectPanel& p, const Looked& answer) {
+            if (std::exchange (*over, true))
+                return;
+            p.busy = false;
+            p.looked = answer;
+            if (p.lookedAtThis()) // (not when something else was typed meanwhile)
+                p.commitThere();
+        });
+        juce::Timer::callAfterDelay (5000, [safe = juce::Component::SafePointer<SaveProjectPanel> (this), over, folder] {
+            if (std::exchange (*over, true) || safe == nullptr)
+                return;
+            safe->busy = false;
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
+                                                    tr ("{0} does not answer. Check the drive or the network, or choose another folder.", { folder }));
+        });
+    }
+
+    void commitThere()
     {
         if (legalName().isEmpty() || busy)
             return;
@@ -381,6 +491,8 @@ private:
     SaveProjectConfirm confirm;
     juce::File folder;
     juce::String autoName;
+    Looked looked;
+    int waitingForDisk = 0;
     bool infoShown = false, busy = false;
     SectionTitle nameTitle;
     juce::Label nameLabel, locationLabel, location, createdLabel, titleLabel, authorLabel, urlLabel, genreLabel;

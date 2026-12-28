@@ -7,9 +7,13 @@
 
 #if JUCE_LINUX || JUCE_BSD
  #include <algorithm>
+ #include <cstdlib>
  #include <cstring>
  #include <map>
  #include <vector>
+
+ #include <dirent.h>
+ #include <unistd.h>
 
 namespace lynx::windowhints::x11
 {
@@ -152,6 +156,145 @@ void setTransientDialog (void* window, void* parent, bool ownTitleBar)
             types.push_back (kde);
     types.push_back (atom (d, "_NET_WM_WINDOW_TYPE_DIALOG"));
     x->xChangeProperty (d, w, atom (d, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, (const unsigned char*) types.data(), (int) types.size());
+}
+
+namespace
+{
+// /proc/<pid>/stat: "<pid> (<name>) <state> <parent> ..."; empty: no such process
+juce::String statOf (unsigned long pid) { return juce::File ("/proc/" + juce::String ((juce::int64) pid) + "/stat").loadFileAsString(); }
+unsigned long parentIn (const juce::String& stat)
+{
+    return (unsigned long) stat.fromLastOccurrenceOf (") ", false, false).fromFirstOccurrenceOf (" ", false, false).getLargeIntValue();
+}
+
+// whether `pid` is zenity or kdialog, and one of `processes` or started by one of them (a wrapper script; up to three processes between)
+bool isDialogProgram (unsigned long pid, const std::vector<unsigned long>& processes)
+{
+    auto stat = statOf (pid);
+    const auto name = stat.fromFirstOccurrenceOf ("(", false, false).upToLastOccurrenceOf (")", false, false);
+    if (! name.startsWith ("zenity") && ! name.startsWith ("kdialog"))
+        return false;
+    for (int k = 0; k < 4 && pid > 1; ++k)
+    {
+        if (std::find (processes.begin(), processes.end(), pid) != processes.end())
+            return true;
+        pid = parentIn (stat);
+        stat = statOf (pid);
+    }
+    return false;
+}
+} // namespace
+
+static void askOnTop (Display* d, ::Window w)
+{
+    XEvent ev {};
+    ev.xclient.type = ClientMessage;
+    ev.xclient.display = d;
+    ev.xclient.window = w;
+    ev.xclient.message_type = atom (d, "_NET_WM_STATE");
+    ev.xclient.format = 32;
+    ev.xclient.data.l[0] = 1; // (add)
+    ev.xclient.data.l[1] = (long) atom (d, "_NET_WM_STATE_ABOVE");
+    ev.xclient.data.l[3] = 1; // (an application asks)
+    juce::X11Symbols::getInstance()->xSendEvent (d, rootOf (d), False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+}
+
+static bool isOnTop (Display* d, ::Window w)
+{
+    const auto above = atom (d, "_NET_WM_STATE_ABOVE");
+    juce::XWindowSystemUtilities::GetXProperty prop (d, w, atom (d, "_NET_WM_STATE"), 0, 64, false, XA_ATOM);
+    if (prop.success && prop.data != nullptr && prop.actualFormat == 32)
+        for (unsigned long i = 0; i < prop.numItems; ++i)
+        {
+            Atom state = None;
+            std::memcpy (&state, prop.data + i * sizeof (Atom), sizeof (Atom));
+            if (state == above)
+                return true;
+        }
+    return false;
+}
+
+bool anyOnTop (const std::vector<void*>& windows)
+{
+    auto* d = display();
+    if (d == nullptr)
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    return std::any_of (windows.begin(), windows.end(), [d] (void* w) { return w != nullptr && isOnTop (d, idOf (w)); });
+}
+
+void keepOnTop (void* window)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    askOnTop (d, idOf (window));
+    juce::X11Symbols::getInstance()->xFlush (d);
+}
+
+std::vector<unsigned long> childProcesses()
+{
+    std::vector<unsigned long> found;
+    // each thread's own list of what it started: some thirty short files. Without them (a kernel built without the option), every
+    // process of the system is asked for its parent
+    if (auto* threads = ::opendir ("/proc/self/task"))
+    {
+        auto listed = false;
+        while (const auto* entry = ::readdir (threads))
+            if (entry->d_name[0] != '.')
+                if (const juce::File list ("/proc/self/task/" + juce::String (entry->d_name) + "/children"); list.existsAsFile())
+                {
+                    listed = true;
+                    for (const auto& pid : juce::StringArray::fromTokens (list.loadFileAsString(), " ", {}))
+                        if (const auto number = (unsigned long) pid.getLargeIntValue(); number > 1)
+                            found.push_back (number);
+                }
+        ::closedir (threads);
+        if (listed)
+            return found;
+    }
+    const auto own = (unsigned long) ::getpid();
+    if (auto* proc = ::opendir ("/proc"))
+    {
+        while (const auto* entry = ::readdir (proc))
+            if (const auto pid = std::strtoul (entry->d_name, nullptr, 10); pid > 1 && parentIn (statOf (pid)) == own)
+                found.push_back (pid);
+        ::closedir (proc);
+    }
+    return found;
+}
+
+bool tieDialogProgram (void* parent, const std::vector<unsigned long>& processes, bool onTop)
+{
+    auto* d = display();
+    if (d == nullptr || parent == nullptr || processes.empty())
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    const auto numbers = [d] (::Window w, const char* name, Atom type, long most) {
+        std::vector<unsigned long> out;
+        juce::XWindowSystemUtilities::GetXProperty prop (d, w, atom (d, name), 0, most, false, type);
+        if (prop.success && prop.data != nullptr && prop.actualFormat == 32)
+            for (unsigned long i = 0; i < prop.numItems; ++i)
+            {
+                out.push_back (0);
+                std::memcpy (&out.back(), prop.data + i * sizeof (unsigned long), sizeof (unsigned long));
+            }
+        return out;
+    };
+    auto tied = false;
+    for (const auto w : numbers (rootOf (d), "_NET_CLIENT_LIST", XA_WINDOW, 4096))
+        if (const auto pid = numbers ((::Window) w, "_NET_WM_PID", XA_CARDINAL, 1); ! pid.empty() && isDialogProgram (pid.front(), processes))
+        {
+            const auto p = idOf (parent);
+            juce::X11Symbols::getInstance()->xChangeProperty (d, (::Window) w, XA_WM_TRANSIENT_FOR, XA_WINDOW, 32, PropModeReplace, (const unsigned char*) &p, 1);
+            if (onTop)
+                askOnTop (d, (::Window) w);
+            tied = true;
+        }
+    if (tied)
+        juce::X11Symbols::getInstance()->xFlush (d);
+    return tied;
 }
 
 void setName (void* window, const juce::String& title)

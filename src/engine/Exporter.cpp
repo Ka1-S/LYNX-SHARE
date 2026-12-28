@@ -678,6 +678,8 @@ struct UnfinishedFile
 };
 } // namespace
 
+std::shared_ptr<void> ExportJob::listUnfinishedFile (const juce::File& temporaryFile) { return std::make_shared<UnfinishedFile> (temporaryFile); }
+
 void ExportJob::deleteUnfinishedFiles()
 {
     const std::lock_guard<std::mutex> hold (UnfinishedFile::all().lock);
