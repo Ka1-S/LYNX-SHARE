@@ -4637,6 +4637,13 @@ countries: it ch sm
 "LYNX SHARE was updated to {0}" = "LYNX SHARE è stato aggiornato a {0}"
 "This release has no release notes." = "Questa versione non ha note di rilascio."
 "Open on GitHub" = "Apri su GitHub"
+"Flatpak has an update for LYNX SHARE." = "Flatpak ha un aggiornamento per LYNX SHARE."
+"Install update" = "Installa aggiornamento"
+"Installing the update: {0}%. You can keep working." = "Installazione dell'aggiornamento: {0}%. Puoi continuare a lavorare."
+"Installing the update. You can keep working." = "Installazione dell'aggiornamento. Puoi continuare a lavorare."
+"The update is installed. Restart LYNX SHARE when you're ready." = "L'aggiornamento è installato. Riavvia LYNX SHARE quando vuoi."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Nessun aggiornamento è stato installato. Se hai aggiornato LYNX SHARE separatamente, riavvia quando vuoi."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Usa il tuo gestore software o esegui flatpak update com.lynx_share.LYNX."
 "What's new in LYNX SHARE {0}" = "Novità di LYNX SHARE {0}"
 "Crash reports" = "Report di crash"
 "Ask after a crash or freeze" = "Chiedi dopo un crash o un blocco"
@@ -13425,10 +13432,6 @@ countries: it ch sm
 "More pinned actions: the ones this row has no room for" = "Altre azioni fissate: quelle per cui questa riga non ha spazio"
 "Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu" = "Azioni fissate: clic destro su una riga della tavolozza comandi › Fissa sulla barra per aggiungerne una  [RMB] menu delle azioni fissate"
 "Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin" = "Fissata: {0}  [LMB] esegui  trascina per spostare  [RMB] rinomina, rimuovi"
-
-# --- Not in pt-BR.txt (yet)
-"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] apri/chiudi l'editor  [Alt]+[LMB] lascia aperti gli altri  [Ctrl]+[LMB] ascolta  [2xLMB] Piano Roll  [LMB] trascina su/giù riordina  [RMB] menu del canale"
-"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Meter di picco (sinistra/destra) con peak hold  [LMB] spegne la spia di clip"
 "Slice cancelled" = "Taglio annullato"
 "Slicing at the line  [Shift] slanted  [Alt] no snap" = "Taglio sulla linea  [Shift] inclinata  [Alt] senza aggancio"
 "[Esc] cancels" = "[Esc] annulla"
@@ -13526,8 +13529,6 @@ countries: it ch sm
 "Right arrow: scroll right (FL), or shift the selected notes right" = "Freccia destra: scorri a destra (FL) o sposta a destra le note selezionate"
 "Up arrow: scroll up a track (FL)" = "Freccia su: scorri su di una traccia (FL)"
 "Down arrow: scroll down a track (FL)" = "Freccia giù: scorri giù di una traccia (FL)"
-
-# round 190ta (the 0.1.33 REA gap-hunt): FL's Channel rack / Browser / chord tool / Emphasizer items, Live's Select on Launch
 "Color selected" = "Colora selezionati"
 "Mute selected" = "Silenzia selezionati"
 "Unmute selected" = "Riattiva selezionati"
@@ -13714,8 +13715,6 @@ countries: it ch sm
 "LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:" = "LYNX SHARE legge i file {0} su Linux con ffmpeg, che non è installato. Installalo (gratuito), poi carica di nuovo il file:"
 "the audio in this file could not be decoded (convert it to WAV, then try again)" = "l'audio di questo file non può essere decodificato (convertilo in WAV, poi riprova)"
 "Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)." = "Campioni: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw e M4A / AAC (su Linux con ffmpeg)."
-
-# round 190ue (PR #373): FL's Save as window for a new project
 "Create new project folder" = "Crea nuova cartella del progetto"
 "Copy used samples to the project folder" = "Copia i campioni usati nella cartella del progetto"
 "Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "I campioni fuori dalla cartella del progetto vengono copiati in Samples/Imported e il progetto usa le copie"
@@ -13765,15 +13764,11 @@ countries: it ch sm
 "Exit LYNX SHARE (asks to save the changes first)" = "Esci da LYNX SHARE (chiede prima se salvare le modifiche)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} è il tasto di sistema per \"{1}\": il sistema lo prende prima di LYNX, quindi potrebbe non arrivare mai a questa azione."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} è il tasto di sistema per \"{1}\". Assegnato qui, esegue invece questa azione in LYNX."
-
-# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
 "Shift selects with the Draw tool too, and only adds (LYNX)" = "Shift seleziona anche con lo strumento Disegna, e aggiunge soltanto (LYNX)"
 "In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "Nel Piano Roll, Shift è un tasto di selezione con lo strumento Disegna come con lo strumento Seleziona (Shift+trascina disegna un riquadro di selezione, Shift+clic seleziona una nota), e Shift+clic o un riquadro con Shift aggiungono soltanto note alla selezione; Ctrl+Shift+clic toglie ancora una nota. Disattivato, come in FL Studio: Shift con lo strumento Disegna aggiunge una nota in modalità allungamento o trascina una copia, e Shift con lo strumento Seleziona aggiunge una nota o la toglie. Anche nel menu Visualizza del Piano Roll."
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift seleziona anche con lo strumento Disegna, e aggiunge soltanto, attivo/disattivo (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] trascinare disegna un riquadro di selezione  [Shift] aggiunge o toglie"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Selezione  [Shift] aggiunge note o le toglie (decide la prima)"
-
-# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
 "Selecting  [Shift] adds clips or takes them out (the first one decides)" = "Selezione  [Shift] aggiunge clip o le toglie (decide la prima)"
 "(every selected channel follows)" = "(tutti i canali selezionati seguono)"
 "[Shift][LMB] drag: every selected channel" = "[Shift][LMB] trascina: tutti i canali selezionati"
@@ -13786,11 +13781,13 @@ countries: it ch sm
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "Crea catena di azioni successive"
+
 # --- round 190ug: auto-warp on drop (owner decision)
 "Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "L'audio trascinato nella Playlist segue il tempo (layout Pattern, LYNX)"
 "A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "Un loop o una registrazione lunga trascinati nella Playlist ricevono subito i marker di warp (il tempo dal nome, altrimenti dall'audio), così suonano a tempo e seguono il tempo del progetto, come in Ableton Live. I one-shot brevi mantengono la propria velocità. FL Studio inserisce l'audio alla sua velocità, quindi qui è spento nel layout Pattern. Il suo unico interruttore è qui."
 "Audio dropped in the Clip-launch layout follows the tempo" = "L'audio trascinato nel layout Clip-launch segue il tempo"
 "The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "Lo stesso nel layout Clip-launch, sulla griglia dei clip e nella Playlist: un loop o una registrazione lunga trascinati vengono subito adattati al tempo del progetto, come fa Live di default. I one-shot brevi mantengono la propria velocità. Il suo unico interruttore è qui."
+
 # --- round 190vg: the Tools guide's built-in plugins (tools/gen_tools_guide.py, from the site's catalogue)
 "Samplers" = "Sampler"
 "EQ and filters" = "EQ e filtri"
@@ -14002,6 +13999,7 @@ countries: it ch sm
 "A Patcher note processor that turns held notes into arpeggios and step sequences, using a bank of 128 programs with six lanes of 64 steps." = "Un processore di note per Patcher che trasforma le note tenute in arpeggi e sequenze a step, usando un banco di 128 programmi con sei corsie da 64 step."
 "Turns notes into control voltages and clock pulses for modular gear, through a DC-coupled audio interface. It makes no audible sound itself." = "Trasforma le note in tensioni di controllo e impulsi di clock per apparecchi modulari, tramite un'interfaccia audio accoppiata in DC. Di per sé non produce alcun suono udibile."
 "Plays a loaded sample by moving a read position along a drawn curve, with a second curve for volume. It plays imported FL Studio Wave Traveller channels." = "Suona un sample caricato spostando una posizione di lettura lungo una curva disegnata, con una seconda curva per il volume. Suona i canali Wave Traveller di FL Studio importati."
+
 # --- round 190vg: the Tools guide (Help › Tools guide..., Show me, the tour of the main windows)
 "Tools guide..." = "Guida agli strumenti..."
 "Tour of the main windows" = "Giro delle finestre principali"
@@ -14157,6 +14155,7 @@ countries: it ch sm
 "New audio in Downloads: {0}" = "Nuovo audio in Download: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "{0} nuovi file audio in Download, il più recente: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Trova tempo e tonalità, poi usalo nel progetto. Anche in Download recenti del Browser."
+
 # --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
 "The project has the sample's tempo and key, and the sample is on the Playlist." = "Il progetto ha il tempo e la tonalità del sample, e il sample è sulla Playlist."
 "{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "{0} sulla traccia del Mixer del sample può seguirne la tonalità: Tonalità {1}, Scala {2}"
@@ -14186,7 +14185,6 @@ countries: it ch sm
 "Keep existing pattern names when cloning" = "Mantieni i nomi dei pattern esistenti durante la clonazione"
 "On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here." = "Attivo di default: Clona (menu Patterns, menu del pattern nel Picker, Ctrl+Shift+C) dà alla copia il nome della sorgente (\"Pattern 3 #2\") e lascia invariato il nome di tutti gli altri pattern. Disattivo, come in FL Studio: la copia di un pattern con nome predefinito prende il numero successivo e i pattern con nome predefinito dopo di essa scendono di uno (Pattern 4 diventa Pattern 5). Il suo unico interruttore è qui."
 "FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay." = "I tasti di FL Studio, oppure Ctrl+D di Ableton Live e REAPER per Duplica (Deseleziona passa a Ctrl+Shift+A). Le scorciatoie che hai cambiato tu restano."
-# round 190vt: the 0.1.34 REA quick wins
 "Delete file in Browser warning" = "Avviso di eliminazione file nel Browser"
 "Select in playlist" = "Seleziona nella playlist"
 "Open in project browser" = "Apri nel browser del progetto"
@@ -14238,11 +14236,8 @@ countries: it ch sm
 "To shape the song's structure quickly." = "Per dare forma rapidamente alla struttura del brano."
 "Ready-made beats of many genres that start a song in one click." = "Beat pronti di molti generi che avviano un brano con un clic."
 "When the project is empty and you want a quick start." = "Quando il progetto è vuoto e vuoi iniziare in fretta."
-# round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Apre la palette dei comandi: l'azione scelta (Invio o doppio clic) viene fissata"
 "Deselected. Duplicate the selection: {0}" = "Selezione annullata. Duplica la selezione: {0}"
-
-# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
 "Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Trascina la selezione temporale sul righello: spostala o ridimensionala dai bordi (LYNX)"
 "On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Sul righello della Playlist un semplice trascinamento dentro la selezione temporale la sposta, e i bordi sinistro e destro sono maniglie che la allungano o la accorciano. Disattivato, come in FL Studio: un semplice clic sul righello imposta la posizione del brano; Maiusc+trascina sposta la selezione e il trascinamento con il tasto destro sposta il bordo più vicino. Sempre attivo nei layout Clip-launch e Simple. Il suo unico interruttore è qui."
 "Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Selezione temporale: [LMB] trascina: spostala  [LMB] clic: posizione del brano  [Alt] senza snap"
@@ -14295,7 +14290,8 @@ countries: it ch sm
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "In questa versione le esportazioni possono suonare questi canali nella modalità di riproduzione, non nella modalità di render con cui FL li esporta: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "In questa versione il ritardo di Pitch shift non è compensato (il suo suono arriva in ritardo di circa metà della sua Window): {0}"
 "Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "In questa versione i cambi di tempo valgono per ogni blocco audio, non per ogni tick come in FL: su una rampa di tempo i battiti possono cadere fuori di qualche millisecondo"
-# --- round 190wr: audio clip tools in the palette and the Tools guide, the smart jobs, Extract stems, Convert to MIDI
+
+# --- Audio clip tools: stems, MIDI, slicing, tempo, key, chords, warp
 "Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks" = "Estrai gli stem dalla clip audio selezionata: batteria, basso, strumenti e voci su nuove tracce"
 "Convert the selected audio clip to MIDI notes" = "Converti la clip audio selezionata in note MIDI"
 "Slice the selected audio clip to a new MIDI track" = "Affetta la clip audio selezionata in una nuova traccia MIDI"
@@ -14363,7 +14359,6 @@ countries: it ch sm
 "Rendered" = "Renderizzati"
 "Recent files" = "File recenti"
 "Recent files: the projects you opened lately, newest first (File > Recent projects)" = "File recenti: i progetti aperti di recente, i più nuovi per primi (File > Progetti recenti)"
-# round 190xd: update bar, crash dialog's update offer, save read-back, single instance, latency ping offer
 "Hide until LYNX SHARE starts again" = "Nascondi fino al prossimo avvio di LYNX SHARE"
 "Fixed in LYNX SHARE {0}. Update now to get the fix." = "Corretto in LYNX SHARE {0}. Aggiorna ora per avere la correzione."
 "LYNX SHARE {0} is available. Updating may fix this crash." = "LYNX SHARE {0} è disponibile. Aggiornare può risolvere questo crash."
@@ -14378,6 +14373,7 @@ countries: it ch sm
 "The ping stays in Settings > Audio > Recording; this note does not come back for these devices" = "Il ping resta in Impostazioni > Audio > Registrazione; questa nota non torna per questi dispositivi"
 "New audio devices" = "Nuovi dispositivi audio"
 "{0}: measure the recording latency once, so takes land in time?" = "{0}: misurare una volta la latenza di registrazione, così le riprese cadono a tempo?"
+
 # --- round 190xj: Tools guide rows for every window, How-to cards (machine-translated, for native review)
 "A mixer strip under each clip grid column: in / out, sends, volume, pan, solo and arm, with the returns and Main." = "Uno strip di mixer sotto ogni colonna della griglia di clip: ingresso / uscita, mandate, volume, pan, solo e registrazione, con i ritorni e il Principale."
 "A note can be Plain, Slide or Porta: a Slide or Porta note glides up or down from the note before it." = "Una nota può essere Plain, Slide o Porta: una nota Slide o Porta scivola verso l'alto o il basso dalla nota precedente."
@@ -14465,7 +14461,6 @@ countries: it ch sm
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Aprire un set di Live (.als) trasforma ogni device di Live in uno proprio di LYNX, come EQ Eight in Facet EQ e Operator in Tetra; il rapporto di importazione elenca il resto."
 "When an opened set sounds different from Live: check the report." = "Quando un set aperto suona diverso da Live: controlla il rapporto."
 "The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "L'altra metà è la vista Clip: le note o l'audio del clip selezionato, con le sue impostazioni di lancio."
-# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Questo file è danneggiato o incompleto, quindi LYNX non l'ha aperto e non è stato cambiato nulla. Apri un backup o una copia precedente, oppure richiedi di nuovo il file."
 "Detail: {0}" = "Dettaglio: {0}"
 "Technical detail (in English): {0}" = "Dettaglio tecnico (in inglese): {0}"
@@ -14482,8 +14477,6 @@ countries: it ch sm
 "The LYNX SHARE relay restarted: the session goes on." = "Il relay di LYNX SHARE si è riavviato: la sessione continua."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Il relay di LYNX SHARE si è riavviato mentre entravi. Riprova tra un momento."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} usa LYNX SHARE {1}: aggiornalo perché la sessione abbia la crittografia più recente (chiavi nuove a ogni connessione)"
-
-# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
 "Auto name playlist tracks" = "Nomina automaticamente le tracce della playlist"
 "Group loop recorded takes" = "Raggruppa le take registrate in loop"
 "Step edit: skip forward a step (a rest; held notes get longer)" = "Inserimento a passi: avanza di un passo (una pausa; le note tenute si allungano)"
@@ -14500,14 +14493,11 @@ countries: it ch sm
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "La modalità offline è attiva, quindi LYNX SHARE non ha aperto il browser. Il link è copiato, da incollare dove vuoi:"
 "PipeWire did not connect LYNX SHARE to {0}" = "PipeWire non ha collegato LYNX SHARE a {0}"
 "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "Niente suona né registra. Il gestore di sessione (WirePlumber) è in esecuzione? Avvialo, oppure scegli ALSA in Impostazioni › Audio."
-# round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
 "Count sessions (anonymous, helps measure stability)" = "Conta le sessioni (in forma anonima, aiuta a misurare la stabilità)"
 "When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "Quando una sessione finisce, LYNX SHARE invia solo la sua versione, la famiglia del sistema (Windows, macOS o Linux), il tipo di processore, come è terminata (chiusa, andata in crash, bloccata o interrotta in altro modo) e la sua durata approssimativa. Nessun ID, nessun nome, nessun file; il tuo indirizzo non viene conservato. Disattivato per impostazione predefinita."
-# round 190xv: pro-audit details (Master loudness M / LRA, the CPU hint's buffer, the backup line)
 "M = momentary (400 ms, LUFS), LRA = loudness range (LU)" = "M = momentanea (400 ms, LUFS), LRA = gamma di loudness (LU)"
 "Audio buffer: {0} samples = {1} ms at {2} Hz" = "Buffer audio: {0} campioni = {1} ms a {2} Hz"
 "Backup saved {0}" = "Backup salvato {0}"
-# round 190xy (#367): the audio clip tools Tame sibilance / Level the clip
 "Tame sibilance..." = "Attenua le sibilanti..."
 "Level the clip..." = "Livella la clip..."
 "Tame sibilance" = "Attenua le sibilanti"
@@ -14532,8 +14522,6 @@ countries: it ch sm
 "Nothing to level: the clip is silent." = "Niente da livellare: la clip è silenziosa."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Il volume va da {0} a {1} dB; loudness da {2} a {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Il volume della clip sale di {0} dB (l'inviluppo può solo abbassare)."
-
-# round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "Misuratore di loudness accanto al Master nel layout Simple (LYNX)"
 "The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "Lo stesso pannello di loudness accanto al Master mentre è mostrato il layout Simple: attivo di default lì. La voce del menu del Mixer attiva o disattiva il pannello del layout mostrato."
 "Phase meter beside the Master (LYNX)" = "Misuratore di fase accanto al Master (LYNX)"
@@ -14555,8 +14543,6 @@ countries: it ch sm
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Maiusc+rotellina su un clip audio)"
 "Shift+Alt+wheel" = "Maiusc+Alt+rotellina"
 "Nudge the selected clips, or the content of the clip under the mouse" = "Sposta le clip selezionate o il contenuto della clip sotto il mouse"
-
-# round 190ya (issue #289): the N-channel Master, the fold-down, the Surround Panner
 "Azimuth" = "Azimut"
 "Channels 1-2 are the Master's own pair (its effects and EQ); the others pass its fader and go to the next outputs" = "I canali 1-2 sono la coppia del Master (i suoi effetti ed EQ); gli altri passano dal suo fader e vanno alle uscite successive"
 "Fold down to stereo for monitoring" = "Riduci a stereo per l'ascolto"
@@ -14585,7 +14571,6 @@ countries: it ch sm
 "{0} inserts now play into the Master's channels 1 to {0} (named, colored, in one VCA)" = "{0} insert ora suonano nei canali da 1 a {0} del Master (con nome, colore, in un VCA)"
 "The Surround Panner is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Il Surround Panner non è in questa versione: diventa un Utility spento nel suo slot, e la sua automazione non fa nulla ({0})"
 "The Master's channels (5.1 / 7.1) are not in this release: every insert plays into the Master's stereo pair ({0})" = "I canali del Master (5.1 / 7.1) non sono in questa versione: ogni insert suona nella coppia stereo del Master ({0})"
-# round 190yd (0.1.35): ARA key / chords, read back, Stop editing asks, analysis progress; Newtone Sibilant balance and Center law
 "Center keeps small detunes" = "Center mantiene le piccole stonature"
 "Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}" = "Il bilanciamento delle sibilanti di Newtone e la legge di Center che mantiene le piccole stonature vengono omessi (le note mantengono la loro altezza): {0}"
 "Notes from {0} to a new pattern" = "Note da {0} in un nuovo pattern"
@@ -14606,6 +14591,7 @@ countries: it ch sm
 "{0} notes from {1} in a new pattern" = "{0} note da {1} in un nuovo pattern"
 "Keep the timbre on pitch edits" = "Mantieni il timbro nelle modifiche di intonazione"
 "Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "L'opzione \"Mantieni il timbro nelle modifiche di intonazione\" di Newtone viene omessa (le note modificate suonano un po' più scure): {0}"
+
 # --- round 190xs: Braid's modulation matrix page
 "Amp Env" = "Inv Amp"
 "Mod Env" = "Inv Mod"
@@ -14626,7 +14612,6 @@ countries: it ch sm
 "Every target is listed" = "Tutte le destinazioni sono elencate"
 "Modulation matrix" = "Matrice di modulazione"
 "Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much" = "Quale inviluppo, LFO o sorgente MIDI muove quale manopola di Braid, e di quanto"
-# round 190xm (0.1.35 GitHub issues batch)
 "Enable envelope" = "Attiva inviluppo"
 "Raw MIDI port" = "Porta MIDI raw"
 "Add raw device" = "Aggiungi dispositivo raw"
@@ -14687,11 +14672,7 @@ countries: it ch sm
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here." = "Alt+rotella sulla Playlist cambia l'altezza delle tracce mentre la parte alta della traccia sotto il mouse resta dov'è, quindi quella traccia cresce verso il basso. Disattivato, come in FL Studio: lo zoom si centra sul mouse. Il suo unico interruttore è qui."
 "Right-click deletes Playlist clips in every layout (FL)" = "Il clic destro elimina le clip della Playlist in ogni layout (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "Nei layout Clip-launch e Simple un clic destro su una clip della Playlist la elimina, e un trascinamento col tasto destro elimina ogni clip che attraversa, come in FL Studio e nel layout Pattern. Il menu della clip resta sulla piccola icona di menu in alto a sinistra della clip. La griglia delle clip mantiene il proprio menu. Disattivato: un clic destro su una clip ne apre il menu. Il suo unico interruttore è qui."
-
-# round 190xm (0.1.35 GitHub issues batch)
 "On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "Attivo: le porte MIDI raw sono elencate anche quando il sequencer di ALSA elenca gli stessi dispositivi"
-
-# round 190xt (0.1.35 FL-exact UX texts, batch B13)
 "Export a Wave file" = "Esporta un file Wave"
 "More options..." = "Altre opzioni..."
 "The Export window: sample rate, bit depth, quality and more" = "La finestra Esporta: frequenza di campionamento, profondità di bit, qualità e altro"
@@ -14762,14 +14743,6 @@ countries: it ch sm
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Esporta audio: WAV, MP3, OGG, FLAC, AIFF o M4A"
 "No mixer track: click to give this track a new one, right-click to pick a mixer track" = "Nessuna traccia del mixer: fai clic per assegnarne una nuova a questa traccia, clic destro per sceglierne una"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Questo file non c'è più (spostato, rinominato o disinstallato). Trova nuovi plugin lo trova nella sua nuova posizione; clic destro > Rimuovi dall'elenco elimina questa riga."
-# Flatpak updates (PR #394; filled by rollup round 190yj)
-"Flatpak has an update for LYNX SHARE." = "Flatpak ha un aggiornamento per LYNX SHARE."
-"Install update" = "Installa aggiornamento"
-"Installing the update: {0}%. You can keep working." = "Installazione dell'aggiornamento: {0}%. Puoi continuare a lavorare."
-"Installing the update. You can keep working." = "Installazione dell'aggiornamento. Puoi continuare a lavorare."
-"The update is installed. Restart LYNX SHARE when you're ready." = "L'aggiornamento è installato. Riavvia LYNX SHARE quando vuoi."
-"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Nessun aggiornamento è stato installato. Se hai aggiornato LYNX SHARE separatamente, riavvia quando vuoi."
-"Use your software center or run flatpak update com.lynx_share.LYNX." = "Usa il tuo gestore software o esegui flatpak update com.lynx_share.LYNX."
 "@Live monitor switch: In" = "In"
 "@Live monitor switch: Auto" = "Auto"
 "@Live monitor switch: Off" = "Off"
@@ -14874,7 +14847,6 @@ countries: it ch sm
 "half note" = "minima"
 "eighth note" = "croma"
 "sixteenth note" = "semicroma"
-# round 190yv
 "Insert spacer right" = "Inserisci spaziatore a destra"
 "Paste shows where the clips land first" = "Incolla mostra prima dove finiscono le clip"
 "In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here." = "Nel layout Simple, Ctrl+V mostra prima una sagoma delle clip copiate che segue il mouse lungo la timeline, come fa FL Studio Mobile; un clic le rilascia lì, Enter le rilascia dov'è la sagoma ed Esc annulla. Le clip mantengono le loro tracce. Disattivato: Ctrl+V incolla subito alla testina di riproduzione. Il layout Pattern mantiene l'incolla di FL Studio. Il suo unico interruttore è qui."
@@ -14979,9 +14951,11 @@ countries: it ch sm
 "Time|Notes|16th|16th T|16th D" = "Tempo|Note|16mi|16mi T|16mi P"
 "Low|Mid|High|Ultra" = "Bassa|Media|Alta|Ultra"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
 "Bass Mono" = "Bassi mono"
 "Live balance" = "Bilanciamento Live"
+
 # --- round 190yz: FL Studio Mobile module pages (Pocket editors)
 "Asym" = "Asimmetria"
 "Auto Gain" = "Gain automatico"
@@ -15047,7 +15021,6 @@ countries: it ch sm
 "Stereo Spread" = "Diffusione stereo"
 "Song position {0} of {1}" = "Posizione nel brano {0} di {1}"
 "about {0} left" = "circa {0} rimanenti"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 "A bar across the whole song or pattern: click or drag it to move the playhead." = "Una barra su tutto il brano o il pattern: clicca o trascinala per spostare il cursore di riproduzione."
 "A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "Una corsia sopra la Playlist con gli accordi del brano: doppio clic per aggiungerne uno, oppure lascia che Rileva accordi la riempia da audio o note."
 "Before you record, to record only notes or only audio." = "Prima di registrare, per registrare solo note o solo audio."
@@ -15084,8 +15057,6 @@ countries: it ch sm
 "Where: the Plugin picker, or + add channel under the Channel rack." = "Dove: il Selettore plugin, oppure + aggiungi canale sotto il Channel rack."
 "Where: the Plugin picker, or the Browser: drag it onto a track." = "Dove: il Selettore plugin, oppure il Browser: trascinalo su una traccia."
 "Where: the track dock's effects." = "Dove: gli effetti del pannello della traccia."
-
-# round 190zc-W
 "(none yet: download a sample or loop, or use Get from a link)" = "(ancora niente: scarica un sample o un loop, oppure usa Scarica da un link)"
 "All actions" = "Tutte le azioni"
 "Auto smoothing" = "Smussamento automatico"
@@ -15146,7 +15117,6 @@ countries: it ch sm
 "Variation Select" = "Seleziona variazione"
 "Latest Variation Launch" = "Avvia ultima variazione"
 "Latest" = "Ultima"
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 "Absolute" = "Assoluto"
 "14-bit (CC + CC 32 higher)" = "14 bit (CC + CC 32 più alto)"
 "Endless (1 up, 127 down)" = "Infinito (1 su, 127 giù)"
@@ -15248,10 +15218,6 @@ countries: it ch sm
 "{0} copies found (right-click to choose):" = "{0} copie trovate (clic destro per scegliere):"
 "Copies found, best match first" = "Copie trovate, la migliore per prima"
 "Refresh plugin list (fast scan)" = "Aggiorna l'elenco dei plugin (scansione rapida)"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
-
-# round 190zc-W
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
 "Memory" = "Memoria"
 "Cache settings..." = "Impostazioni della cache..."
 "Total" = "Totale"
@@ -15272,22 +15238,17 @@ countries: it ch sm
 "Over it, audio clip samples are read from the disk cache instead" = "Oltre il limite, i sample delle clip audio vengono letti dalla cache su disco"
 "[LMB] what the memory is made of" = "[LMB] di cosa è fatta la memoria"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Sample decodificati tenuti in memoria. Oltre questo valore, i sample suonati solo da clip audio vengono letti dalla cache su disco, come succede sempre per i sample lunghi: lo stesso suono, meno memoria. Automatico: un quarto della memoria di questo computer"
-# round 190zo-D: the .lynx open behind the progress panel
 "Loading samples..." = "Caricamento dei campioni..."
 "Loading samples... {1} of {2}" = "Caricamento dei campioni... {1} di {2}"
 "Play starts once the project has loaded" = "La riproduzione parte quando il progetto è caricato"
 "Plugin format in plugin window titles (LYNX)" = "Formato del plugin nel titolo delle sue finestre (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Il titolo della finestra di un plugin di terze parti indica il formato dopo il nome, come \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 o AU; \"32-bit\" per un plugin nel ponte a 32 bit). FL Studio non mostra il formato: disattiva per i titoli di FL. L'unico interruttore è qui."
 "Delta: hear only what this effect changes" = "Delta: ascolta solo ciò che questo effetto cambia"
-
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
-# round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Gli slot effetto commutati dall'automazione fanno dissolvenza (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Attiva di default: quando un clip di automazione accende o spegne uno slot effetto del Mixer, lo slot fa una dissolvenza incrociata di circa 3 ms, come fa il suo interruttore, così il cambio non fa mai clic. Spenta, come in FL Studio: lo slot si accende o si spegne subito. Il suo unico interruttore è qui."
 "Sleeping effect slots show a dim LED (LYNX)" = "Gli slot effetto addormentati mostrano un LED attenuato (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Attiva di default: negli slot effetto del Mixer, il LED di un effetto che lo Smart disable ha escluso mentre il suo ingresso è in silenzio si attenua, e il suggerimento lo dice; si riaccende appena torna il suono. FL Studio non mostra nulla. Il suo unico interruttore è qui."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Addormentato: il suo ingresso è in silenzio da un po', quindi questo effetto è escluso finché non torna il suono (Smart disable)"
-# round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Clicca una fetta per ascoltarla"
 "Higher: more slices (softer hits too)" = "Più alto: più fette (anche i colpi deboli)"
 "{0} slices" = "{0} fette"
@@ -15320,6 +15281,7 @@ countries: it ch sm
 "Fix generate seed" = "Blocca il seme di generazione"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} assegnazione/i di tasto / MIDI dei comandi di variazione del rack vengono tralasciate"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "I controlli Live di Utility (Fase L / R, Ampiezza, Bassi mono, bilanciamento Live) non esistono in questa versione: Utility applica solo la sua matrice e il bilanciamento: {0}"
+
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Vol. wet"
 "Filter cut" = "Taglio filtro"
@@ -15333,7 +15295,6 @@ countries: it ch sm
 "Low bass" = "Sub-bassi"
 "Upper mid" = "Medio-alti"
 "@band ruler: Low mid" = "Medio-bassi"
-# round 190zg-a
 "Starter kits (FL Studio's packs)" = "Kit iniziali (pack di FL Studio)"
 "Clip View" = "Vista clip"
 "Device View" = "Vista dispositivi"
@@ -15347,7 +15308,6 @@ countries: it ch sm
 "Select an audio input and start recording in the Playlist." = "Scegli un ingresso audio e inizia a registrare nella Playlist."
 "Remix" = "Remix"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "NOTA: puoi remixare i brani per uso personale.\nMa non pubblicarli senza il permesso dell'autore."
-# round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Modifica l'inviluppo successivo (onda, volume, panning, separazione stereo)"
 "Cursor to the start" = "Cursore all'inizio"
 "Cursor to the end" = "Cursore alla fine"
@@ -15380,20 +15340,16 @@ countries: it ch sm
 "Paste at the cursor, or over the selection" = "Incolla nel punto del cursore, o sopra la selezione"
 "Delete the selection" = "Elimina la selezione"
 "Add a marker at the cursor" = "Aggiungi un marker nel punto del cursore"
-# round 190zg-c
 "A high-resolution screen: Interface size {0} % may read better" = "Schermo ad alta risoluzione: la dimensione dell'interfaccia al {0} % può leggersi meglio"
 "A small screen: Interface size {0} % shows more" = "Schermo piccolo: la dimensione dell'interfaccia al {0} % mostra di più"
 "Change it any time in Settings › General › Interface size." = "Si cambia quando vuoi in Impostazioni › Generale › Dimensione dell'interfaccia."
 "Use {0} %" = "Usa {0} %"
-# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "Collegamento rapido dei controlli in coda (LYNX)"
 "Quick global link the queued controls (LYNX)" = "Collegamento globale rapido dei controlli in coda (LYNX)"
-# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
 "@channel header: Pan" = "Pan"
 "@arpeggiator knob: Repeat" = "Ripet."
 "@cut group knob: Cut group" = "Gruppo"
 "@time stretching: Mode" = "Modo"
-# round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "I tasti annulla seguono la modalità annulla alternativa (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "Nell'editor audio, Ctrl+Z e Ctrl+Alt+Z fanno ciò che la modalità annulla alternativa assegna loro nel resto di LYNX (attiva: Ctrl+Z torna indietro di un passo). Disattiva, come in Edison di FL Studio: Ctrl+Z alterna tra annulla e ripeti. Il suo unico interruttore è qui."
 "Undo for large samples on at start (LYNX)" = "Annulla per sample grandi attivo all'avvio (LYNX)"
@@ -15407,19 +15363,15 @@ countries: it ch sm
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Per un loopback che resta collegato: l'andata e ritorno può cambiare un po' a ogni avvio di un driver. Suona i clic (e il rumore) sull'uscita del ping un secondo dopo l'apertura del dispositivo."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Non misurato: i driver spesso dichiarano meno del ritardo reale, quindi le take possono finire qualche ms in ritardo. Misura l'andata e ritorno con un cavo (o loopback) da un'uscita a un ingresso."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL funziona con qualsiasi dispositivo, ma ricorda il dispositivo per ogni programma: se non senti niente, apri \"Impostazioni del driver...\" e attiva lì la tua interfaccia (e disattiva le altre)."
-# round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Mostra i plugin nascosti"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Penna: trascina disegna la curva a mano libera  (Linux: se Alt+trascina sposta la finestra, imposta Super come tasto di spostamento del window manager)"
-# round 190zp (lead): context keys
 "@ADR cue: Notes" = "Appunti"
 "The same text as the Lyrics panel and Notes › Project." = "Lo stesso testo del pannello Testo e di Appunti › Progetto."
-# round 190zp (lead): issue #520 Reduce motion
 "Reduce motion" = "Riduci movimento"
 "Follow the system" = "Segui il sistema"
 "@reduce motion: On" = "Attivo"
 "@reduce motion: Off" = "Disattivo"
 "On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Attivo: pannelli e pulsanti cambiano subito e la rotella scorre a scatti. Il cursore di riproduzione e gli indicatori continuano a muoversi."
-# round 190zp-a
 "Render minimized" = "Renderizza ridotto"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Avvia il rendering con la finestra principale ridotta a icona; torna quando il rendering è finito"
 "How to use the Event editor" = "Come usare l'editor degli eventi"
@@ -15428,7 +15380,6 @@ countries: it ch sm
 "Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "Scala, Offset, Randomizza e LFO cambiano la selezione (o tutto il pattern); Cancella ne rimuove gli eventi."
 "To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "In automazione... trasforma gli eventi in una clip di automazione nella Playlist; File li apre o li salva come partitura .fsc."
 "MAIN|TUNE" = "PRINCIPALE|REGOLAZIONE"
-# round 190zp-a: short forms of plugin editors' captions, shown only where the whole caption does not fit
 "@knob caption: Slave playback to host" = "Segui host"
 "@knob caption: Maximum recording time" = "Tempo max reg."
 "@knob caption: Ignore own selection" = "Ignora selez."
@@ -15449,7 +15400,6 @@ countries: it ch sm
 "@knob caption: Split balance" = "Bil. divis."
 "@knob caption: Makeup ref" = "Rif. makeup"
 "@knob caption: Sawtooth" = "Dente sega"
-# round 190zp-b: Live's Link Tracks / Overview / Back to Arrangement, per-layout Settings words, BandLab's MIDI Editor
 "Link Tracks" = "Collega le tracce"
 "Unlink Track(s)" = "Scollega le tracce"
 "{0} linked track(s) are not linked there (Link Tracks)" = "{0} tracce collegate non sono collegate lì (Collega le tracce)"
@@ -15478,7 +15428,6 @@ countries: it ch sm
 "Linked: the envelope follows the clip's loop and length" = "Collegato: l'inviluppo segue il loop e la lunghezza della clip"
 "Starter kit: {0}" = "Kit iniziale: {0}"
 "A Sampler track with 16 sounds of this genre on its pads" = "Una traccia Sampler con 16 suoni di questo genere sui suoi pad"
-# round 190zp-c (sub-round C: Touch pads, Custom actions, keys, a11y)
 "A key for it: Manage shortcuts, \"Custom action {0}\"" = "Un tasto: Gestisci scorciatoie, \"Azione personalizzata {0}\""
 "Add here" = "Aggiungi qui"
 "Add step" = "Aggiungi passo"
@@ -15572,8 +15521,6 @@ countries: it ch sm
 "Show in Explorer" = "Mostra in Esplora risorse"
 "Show Similar Files" = "Mostra file simili"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] mostra la ricerca salvata  [RMB] rinomina, rimuovi, icona"
-
-# round 190zp-c (catch-up: patterns, control menu)
 "New pattern (find first / next empty)" = "Nuovo pattern (cerca il primo / prossimo vuoto)"
 "Edit patterns in" = "Modifica i pattern in"
 "Scroll to position" = "Scorri alla posizione"
@@ -15600,14 +15547,11 @@ countries: it ch sm
 "Time segments" = "Segmenti di tempo"
 "Helpers" = "Aiuti"
 "Time signature change" = "Cambio di tempo in chiave"
-# round 190zt (audit J-updater 7bb084): signed update metadata
 "the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "la versione non è firmata (non ha SHA256SUMS.txt.minisig) e LYNX SHARE installa solo versioni firmate: scaricala da lynx-share.com"
 "the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "la firma della versione (SHA256SUMS.txt.minisig) non è leggibile, quindi LYNX SHARE non la installa"
 "the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "la versione non è firmata con la chiave di LYNX SHARE, quindi LYNX SHARE non la installa"
 "the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "i checksum della versione (SHA256SUMS.txt) non corrispondono alla loro firma, quindi LYNX SHARE non la installa"
 "the release's signature belongs to another release, so LYNX SHARE does not install it" = "la firma della versione appartiene a un'altra versione, quindi LYNX SHARE non la installa"
-
-# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Punto di prelievo"
 "Pre FX" = "Pre-FX"
 "Post FX" = "Post-FX"
@@ -15668,7 +15612,6 @@ countries: it ch sm
 "1 Voice" = "1 voce"
 "{0} St" = "{0} st"
 "{0} Oct" = "{0} ott"
-# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
 "Tracing Model" = "Modello tracing"
 "Pinch" = "Pinch"
 "Crackle" = "Crepitio"
@@ -15773,7 +15716,6 @@ countries: it ch sm
 "Your first clip" = "Il tuo primo clip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Trascina un loop dal Browser su uno slot vuoto della griglia di clip, poi fai clic sul pulsante play dello slot: il clip parte a tempo."
 "In a new set, to hear something in the first minute." = "In un set nuovo, per sentire qualcosa nel primo minuto."
-# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
 "Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Divisione del tempo: movimenti per battuta e step per movimento. Indicazione di tempo: indicazioni tradizionali (numeratore / denominatore)."
 "The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Lo swing sposta gli ottavi in levare (il \"e\" di ogni battito) invece dei sedicesimi in levare. Disattivato: solo i sedicesimi hanno lo swing."
 "Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Fade e crossfade delle clip (con tutti gli interruttori disattivati, le clip suonano senza fade né crossfade)"
@@ -15784,13 +15726,12 @@ countries: it ch sm
 "Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Disattivato: i pezzi si uniscono senza stacchi. Anche in Impostazioni › Extra di LYNX"
 "Every switch off and the lengths and shapes back to their defaults" = "Tutti gli interruttori disattivati e durate e forme ai valori predefiniti"
 "BPM counts quarter notes: {0} = {1}" = "I BPM contano semiminime: {0} = {1}"
-# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
 "By mixer track number" = "Per numero di traccia del Mixer"
-# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Fai clic con la Matita ({0}) per posizionare il pattern che stai modificando; la casella pattern della barra degli strumenti dice quale."
 "Shortcuts work while a menu is open (LYNX)" = "Le scorciatoie funzionano con un menu aperto (LYNX)"
 "A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Una scorciatoia con Ctrl, Alt o Cmd, o un tasto funzione, premuta con un menu o un menu contestuale aperto chiude il menu ed esegue l'azione, come nella maggior parte delle app. Disattivato, come in FL Studio: il menu aperto tiene quei tasti e non succede nulla. Il suo unico interruttore è qui."
 "A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Una nota senza durata, come la durata \"Infinite\" di FL Studio (Duration a 0): non ha una fine propria, come uno step del Channel Rack. Utile per note slide e porta"
+
 # --- Round 191m: #468 the input loop guard, #422 the area dots and plugin title tones
 "The input is no longer heard: LYNX's own sound came back on the audio input and went round in a loop" = "L'ingresso non si sente più: il suono stesso di LYNX è tornato sull'ingresso audio ed è entrato in loop"
 "The input is a monitor of the output, a loopback or a microphone at the speakers. Choose another input in Settings › Audio, or use headphones. The switch: Settings › LYNX extras › Input loop guard." = "L'ingresso è un monitor dell'uscita, un loopback o un microfono davanti agli altoparlanti. Scegli un altro ingresso in Impostazioni › Audio o usa le cuffie. L'interruttore: Impostazioni › Extra di LYNX › Protezione dai loop dell'ingresso."
@@ -15803,8 +15744,6 @@ countries: it ch sm
 "The title strip of effect windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "La striscia del titolo delle finestre degli effetti. Clic: modifica questo colore con il selettore. Doppio clic: il tono che LYNX calcola dal tema."
 "This area's color. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Il colore di quest'area. Clic: modifica questo colore con il selettore. Doppio clic: il tono che LYNX calcola dal tema."
 "Areas (LYNX): the top bar, the Browser, the Mixer and the plugin windows' title strips" = "Aree (LYNX): la barra in alto, il Browser, il Mixer e le strisce del titolo delle finestre dei plugin"
-
-# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
 "Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Spento: una scansione rapida elenca i nuovi file di plugin senza verificarli (i plugin VST3 che portano la propria descrizione e i plugin CLAP sono subito utilizzabili)."
 "A plugin scan is running: try again when it ends." = "È in corso una scansione dei plugin: riprova quando finisce."
 "Verifying {0}..." = "Verifica di {0}..."
@@ -15818,7 +15757,6 @@ countries: it ch sm
 "{0} samples used in project, {1} missing, {2} unused recordings" = "{0} sample usati nel progetto, {1} mancanti, {2} registrazioni inutilizzate"
 "Play a step's sound when it is turned on (LYNX)" = "Suona il suono di uno step quando lo attivi (LYNX)"
 "Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Attivare uno step con un clic nello step sequencer del Channel Rack suona il suo canale una volta, attraverso la traccia del mixer del canale, a brano fermo. Uno step disattivato resta muto e nulla viene aggiunto alla cronologia degli annullamenti. In FL Studio i clic sugli step sono muti. Il suo unico interruttore è qui."
-# round 191k-C
 "Automation points with FL's curve types bend as this release's simple curves: {0}" = "I punti di automazione con i tipi di curva di FL si piegano come le curve semplici di questa versione: {0}"
 "Clip: velocities outside the range take its nearest end" = "Clip: le velocity fuori dalla gamma prendono l'estremo più vicino"
 "Comp." = "Comp."
@@ -15875,6 +15813,7 @@ countries: it ch sm
 "Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Note (MIDI e tastiera del PC) in una nuova clip sulla traccia armata"
 "Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Note (MIDI e tastiera del PC) in una nuova clip sulla traccia selezionata"
 "Notes recorded into a new clip on {0}" = "Note registrate in una nuova clip su {0}"
+
 # --- Round 191s: a refused recording / save / export explains itself (core/WriteBlock.h)
 "The recording could not be written" = "Impossibile scrivere la registrazione"
 "The project could not be saved" = "Impossibile salvare il progetto"
@@ -15892,8 +15831,10 @@ countries: it ch sm
 "On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here." = "Attivo per impostazione predefinita: quando il sistema non lascia che LYNX scriva una registrazione, un progetto o un'esportazione, una finestra dice perché con parole semplici e cosa fare. Su Windows nomina l'Accesso alle cartelle controllato (Sicurezza di Windows › Protezione ransomware), la causa abituale, e ha pulsanti per aprire Sicurezza di Windows o scegliere un'altra cartella. Disattivo: un breve messaggio con il motivo, come prima. Il suo unico interruttore è qui."
 "Recordings go to {0} until LYNX SHARE closes" = "Le registrazioni vanno in {0} finché LYNX SHARE non si chiude"
 "Record again to use it" = "Registra di nuovo per usarla"
+
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "Metti tutto in loop"
+
 # --- Round 191u: Work like, Layout in View, What's new (FeatureMap), pop-out button
 "Work like" = "Lavora come"
 "Where are you coming from?..." = "Da dove arrivi?..."
@@ -15980,6 +15921,7 @@ countries: it ch sm
 "Now working like {0}: the {1} layout, and plugin windows stay docked." = "Ora lavori come {0}: il layout {1}, e le finestre dei plugin restano agganciate."
 "Dock back: put this window back in the LYNX workspace" = "Riaggancia: rimetti questa finestra nell'area di lavoro di LYNX"
 "Detach: move this window anywhere, even outside LYNX" = "Separa: sposta questa finestra ovunque, anche fuori da LYNX"
+
 # --- Round 191u round 2: palette field, LYNX SHARE groups, Did you know, What LYNX can do
 "What LYNX can do..." = "Cosa sa fare LYNX..."
 "Choose a layout" = "Scegli un layout"
@@ -16002,6 +15944,7 @@ countries: it ch sm
 "Show suggestions on the start page" = "Mostra suggerimenti nella pagina iniziale"
 "Did you know" = "Lo sapevi"
 "Don't show this one again" = "Non mostrare più questo"
+
 # --- Round 191u round 3: layout switch, Live suggestion, Keep my setup, Did you know tips, menu sections
 "Switch to Clip-launch" = "Passa a Clip-launch"
 "Keep my setup" = "Mantieni la mia configurazione"
@@ -16025,6 +15968,7 @@ countries: it ch sm
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "Inserisci {0} prima di {1}"
 "Replace {0} with {1}" = "Sostituisci {0} con {1}"
+
 # --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
 "Attack time" = "Tempo di attacco"
 "Hold time" = "Tempo di mantenimento"
@@ -16036,14 +15980,17 @@ countries: it ch sm
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Trascina su o giù su un tratto per cambiarne il tempo; con il tasto destro, la tensione"
 "Drag up or down to change the LFO's amount" = "Trascina su o giù per cambiare la quantità dell'LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Questo canale suona gli inviluppi e gli LFO della sua scheda Inviluppo / strumento (quelli di FL); questi tornano a valere quando il suo inviluppo o filtro viene impostato negli Extra di LYNX."
+
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "Editor del plugin"
 "Miscellaneous functions" = "Funzioni varie"
+
 # --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
 "@cut group: Cut" = "Taglia"
 "@cut group: By" = "Da"
 "Envelope / instrument settings" = "Impostazioni inviluppo / strumento"
 "Arpeggiator direction: {0}" = "Direzione dell'arpeggiatore: {0}"
+
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} non ha risposto in tempo, quindi non è stato possibile leggere le sue impostazioni. Riprova tra un momento."
 "No answer in time from: {0}" = "Nessuna risposta in tempo da: {0}"
@@ -16122,8 +16069,6 @@ countries: it ch sm
 "Stacked voices" = "Voci impilate"
 "Link envelopes" = "Collega inviluppi"
 "@knob caption: Reset" = "Riprist."
-
-# round 192f (#550): Align to a lead vocal
 "The voice the others follow. It does not change." = "La voce che le altre seguono. Non cambia."
 "Lead vocal" = "Voce principale"
 "Tightness" = "Precisione"
@@ -16182,6 +16127,7 @@ countries: it ch sm
 "Select the tracks first (click their headers)" = "Seleziona prima le tracce (fai clic sulle intestazioni)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "La nuova versione ha preso il posto e il nome del vecchio file, quindi la voce del menu e i collegamenti la avviano. Puoi rinominare il file tu stesso: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Attiva prima «Collega le tracce della Playlist alle tracce del mixer» (menu della Playlist)"
+
 # --- Round 193c: Convert audio files (issue #548)
 "not an audio format LYNX SHARE reads" = "non è un formato audio che LYNX SHARE legge"
 "Convert..." = "Converti..."
@@ -16263,3 +16209,78 @@ countries: it ch sm
 "The crash was in the graphics driver ({0})." = "Il crash è avvenuto nel driver grafico ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "La finestra di {0} era già andata in crash prima in quella sessione. Non è detto che sia la causa."
 "The last call was into the graphics driver ({0})." = "L'ultima chiamata era al driver grafico ({0})."
+"Audio thread" = "Thread audio"
+"Runs with real-time priority." = "Gira con priorità real-time."
+"Runs at normal priority, so the sound breaks up more easily under load. RealtimeKit is installed but did not allow it: allow real-time priority through the audio group (commands below)." = "Gira con priorità normale, quindi il suono si interrompe più facilmente sotto carico. RealtimeKit è installato ma non l'ha concessa: consenti la priorità real-time tramite il gruppo audio (comandi qui sotto)."
+"Runs at normal priority, so the sound breaks up more easily under load. Install RealtimeKit (the package is usually called rtkit), or allow real-time priority through the audio group (commands below)." = "Gira con priorità normale, quindi il suono si interrompe più facilmente sotto carico. Installa RealtimeKit (di solito il pacchetto si chiama rtkit) oppure consenti la priorità real-time tramite il gruppo audio (comandi qui sotto)."
+"Not known yet: no audio device has played since LYNX SHARE started. Open an audio device in Settings › Audio, play a moment, then check again." = "Non ancora noto: nessun dispositivo audio ha suonato da quando LYNX SHARE è stato avviato. Apri un dispositivo audio in Impostazioni › Audio, riproduci per un momento, poi controlla di nuovo."
+"Real-time limit" = "Limite real-time"
+"Could not be read." = "Impossibile leggerlo."
+"Programs you start may ask for real-time priority themselves (as JACK does)." = "I programmi che avvii possono chiedere da soli la priorità real-time (come fa JACK)."
+"No limit of your own, but the audio thread got real-time priority another way (RealtimeKit, the desktop portal or the driver): nothing to do." = "Nessun limite tuo, ma il thread audio ha ottenuto la priorità real-time in un altro modo (RealtimeKit, il portale del desktop o il driver): niente da fare."
+"You are in the audio group, but it has no real-time limit (or you have not logged in again since joining it)." = "Sei nel gruppo audio, ma non ha un limite real-time (oppure non hai rifatto l'accesso da quando ti sei unito al gruppo)."
+"Your account may not ask for real-time priority. The usual way (as for JACK) is the audio group with an rtprio limit. Some systems name it differently: Arch's realtime-privileges package uses the realtime group, and Debian / Ubuntu ask \"Enable realtime process priority?\" in sudo dpkg-reconfigure jackd2." = "Il tuo account non può chiedere la priorità real-time. La via abituale (come per JACK) è il gruppo audio con un limite rtprio. Alcuni sistemi lo chiamano diversamente: il pacchetto realtime-privileges di Arch usa il gruppo realtime, e Debian / Ubuntu chiedono \"Enable realtime process priority?\" in sudo dpkg-reconfigure jackd2."
+"Locked-memory limit" = "Limite di memoria bloccata"
+"Large sample libraries can be kept locked in RAM." = "Le librerie di sample grandi possono restare bloccate nella RAM."
+"Small: large sample libraries are read into RAM instead of being locked there. They sound the same; with little free RAM the system may swap them out and playback can stutter. Raise it with the audio group's memlock line." = "Basso: le librerie di sample grandi vengono lette nella RAM invece di restarci bloccate. Il suono è lo stesso; con poca RAM libera il sistema può spostarle nello swap e la riproduzione può scattare. Aumentalo con la riga memlock del gruppo audio."
+"CPU frequency governor" = "Governor di frequenza della CPU"
+"This system does not show one (a virtual machine, or a fixed clock)." = "Questo sistema non ne mostra nessuno (una macchina virtuale o un clock fisso)."
+"The CPU speeds up quickly when the audio needs it." = "La CPU accelera rapidamente quando l'audio ne ha bisogno."
+"The CPU's own driver raises the clock under load, which suits most work. If small buffers still drop out, the performance governor (or the Performance power profile) while making music can help." = "Il driver della CPU stessa alza il clock sotto carico, il che va bene per la maggior parte del lavoro. Se i buffer piccoli si interrompono ancora, il governor performance (o il profilo energetico Prestazioni) mentre fai musica può aiutare."
+"The CPU may stay slow while the audio needs it, which causes dropouts at small buffers. Use the performance governor (or the Performance power profile) while making music." = "La CPU può restare lenta mentre l'audio ne ha bisogno, causando interruzioni con buffer piccoli. Usa il governor performance (o il profilo energetico Prestazioni) mentre fai musica."
+"PipeWire" = "PipeWire"
+"No PipeWire daemon answered." = "Nessun servizio PipeWire ha risposto."
+"No audio device of LYNX SHARE is open, so there is nothing to compare." = "Nessun dispositivo audio di LYNX SHARE è aperto, quindi non c'è nulla da confrontare."
+"PipeWire runs, but LYNX SHARE uses ALSA directly: the sound card may be busy, and other programs go silent while LYNX SHARE holds it. Choose the PipeWire driver in Settings › Audio unless you need ALSA on purpose." = "PipeWire è in esecuzione, ma LYNX SHARE usa ALSA direttamente: la scheda audio può risultare occupata e gli altri programmi restano muti finché LYNX SHARE la tiene. Scegli il driver PipeWire in Impostazioni › Audio, a meno che tu non abbia bisogno di ALSA di proposito."
+"LYNX SHARE does not use PipeWire now (driver {0})." = "LYNX SHARE al momento non usa PipeWire (driver {0})."
+"PipeWire is forced to {0} frames (clock.force-quantum), so LYNX SHARE's buffer of {1} has no effect. Clear the forced value, or set it to the buffer you want." = "PipeWire è forzato a {0} frame (clock.force-quantum), quindi il buffer di {1} di LYNX SHARE non ha effetto. Cancella il valore forzato o impostalo sul buffer che vuoi."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes below {1} (clock.min-quantum): the sound comes later than the buffer says. Lower PipeWire's minimum, or choose a buffer of {1} or more." = "LYNX SHARE chiede {0} frame, ma PipeWire non scende mai sotto {1} (clock.min-quantum): il suono arriva più tardi di quanto indica il buffer. Abbassa il minimo di PipeWire o scegli un buffer di {1} o più."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes above {1} (clock.max-quantum): it runs smaller cycles than the buffer you chose. Raise PipeWire's maximum, or choose a buffer of {1} or less." = "LYNX SHARE chiede {0} frame, ma PipeWire non supera mai {1} (clock.max-quantum): gira con cicli più piccoli del buffer che hai scelto. Alza il massimo di PipeWire o scegli un buffer di {1} o meno."
+"PipeWire runs {0} frames while LYNX SHARE asks for {1}: another program asks for a different size, and PipeWire runs the smallest one asked. LYNX SHARE works in its own block size either way." = "PipeWire gira a {0} frame mentre LYNX SHARE ne chiede {1}: un altro programma chiede una dimensione diversa e PipeWire usa la più piccola richiesta. LYNX SHARE lavora comunque con la propria dimensione di blocco."
+"Runs the buffer LYNX SHARE asks for ({0} frames)." = "Gira con il buffer chiesto da LYNX SHARE ({0} frame)."
+"PipeWire sample rate" = "Frequenza di campionamento di PipeWire"
+"PipeWire runs at {0} Hz and LYNX SHARE at {1} Hz, so PipeWire converts the rate (a little more CPU and latency). Let PipeWire switch to {1} Hz, or choose {0} Hz in Settings › Audio." = "PipeWire gira a {0} Hz e LYNX SHARE a {1} Hz, quindi PipeWire converte la frequenza (un po' più di CPU e di latenza). Lascia che PipeWire passi a {1} Hz o scegli {0} Hz in Impostazioni › Audio."
+"Swappiness" = "Swappiness"
+"The system moves idle memory to disk early. With little RAM a low value (10) keeps samples and plugins in memory." = "Il sistema sposta presto su disco la memoria inattiva. Con poca RAM un valore basso (10) mantiene sample e plugin in memoria."
+"Memory stays in RAM as long as it can." = "La memoria resta nella RAM il più a lungo possibile."
+"Kernel" = "Kernel"
+"Preempts quickly: good for small buffers." = "Preemption rapida: ottimo per buffer piccoli."
+"Most work runs fine on this kernel. For very small buffers (64 frames or less) a low-latency kernel, or preempt=full on the kernel command line, answers the audio sooner." = "La maggior parte del lavoro gira bene con questo kernel. Per buffer molto piccoli (64 frame o meno) un kernel a bassa latenza, o preempt=full nella riga di comando del kernel, serve l'audio prima."
+"@system check: OK" = "OK"
+"@system check: Advice" = "Consiglio"
+"@system check: Note" = "Nota"
+"Copies these commands. LYNX SHARE never runs them: run them in a terminal if you want this change." = "Copia questi comandi. LYNX SHARE non li esegue mai: eseguili in un terminale se vuoi questa modifica."
+"LYNX SHARE only reads these settings; it changes nothing. Each fix is shown for you to copy and run yourself, if you want it." = "LYNX SHARE legge soltanto queste impostazioni; non cambia nulla. Ogni correzione viene mostrata perché tu possa copiarla ed eseguirla da solo, se la vuoi."
+"Check again" = "Controlla di nuovo"
+"Copy report" = "Copia rapporto"
+"Copies every finding as plain text (in English), for a forum post or a bug report." = "Copia tutti i risultati come testo semplice (in inglese), per un post su un forum o una segnalazione di bug."
+"Checking..." = "Controllo in corso..."
+"Nothing to improve was found for audio on this system." = "Non è stato trovato nulla da migliorare per l'audio su questo sistema."
+"1 thing could work better for audio on this system." = "1 cosa potrebbe funzionare meglio per l'audio su questo sistema."
+"{0} things could work better for audio on this system." = "{0} cose potrebbero funzionare meglio per l'audio su questo sistema."
+"Linux system check" = "Controllo del sistema Linux"
+"Check this Linux system..." = "Controlla questo sistema Linux..."
+"Reads how this Linux system is set up for audio (real-time limits, CPU governor, PipeWire's buffer) and shows plain fixes. Changes nothing." = "Legge come è configurato questo sistema Linux per l'audio (limiti real-time, governor della CPU, buffer di PipeWire) e mostra correzioni semplici. Non cambia nulla."
+"Check this system..." = "Controlla questo sistema..."
+"PipeWire runs {0}/{1}, as asked" = "PipeWire gira a {0}/{1}, come richiesto"
+"PipeWire runs {0}/{1}, asked {2}: Help › Check this Linux system... says why" = "PipeWire gira a {0}/{1}, richiesto {2}: Aiuto › Controlla questo sistema Linux... spiega perché"
+"Your desktop is set to {0} %: Interface size {1} % matches it" = "Il tuo desktop è impostato al {0} %: Dimensione dell'interfaccia al {1} % corrisponde"
+"yabridge..." = "yabridge..."
+"Windows plugins through yabridge: its status, the plugins it made, and Sync." = "Plugin Windows tramite yabridge: il suo stato, i plugin che ha creato e Sync."
+"A Windows plugin, through yabridge: {0}" = "Un plugin Windows, tramite yabridge: {0}"
+"yabridge: Windows plugins on Linux" = "yabridge: plugin Windows su Linux"
+"Found {0}. LYNX SHARE runs only the yabridgectl commands you confirm here." = "Trovato {0}. LYNX SHARE esegue solo i comandi yabridgectl che confermi qui."
+"Sync..." = "Sync..."
+"Runs yabridgectl sync after you confirm: it makes a Linux plugin for each Windows plugin in yabridge's folders." = "Esegue yabridgectl sync dopo la tua conferma: crea un plugin Linux per ogni plugin Windows nelle cartelle di yabridge."
+"Scans the plugin folders, as the Plugin manager's button does, so the plugins the sync made are listed." = "Scansiona le cartelle dei plugin, come fa il pulsante di Gestione plugin, così i plugin creati dalla sincronizzazione compaiono nell'elenco."
+"Plugins of LYNX SHARE's list that yabridge made: {0}" = "Plugin dell'elenco di LYNX SHARE creati da yabridge: {0}"
+"Run yabridgectl sync?" = "Eseguire yabridgectl sync?"
+"LYNX SHARE will run this command:" = "LYNX SHARE eseguirà questo comando:"
+"It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)." = "Prepara per Linux i plugin Windows nelle cartelle di yabridge (il lavoro lo fa il programma di yabridge stesso)."
+"Sync finished. Press Find new plugins to list what it added." = "Sincronizzazione completata. Premi Trova nuovi plugin per elencare ciò che ha aggiunto."
+"yabridgectl sync ended with exit code {0}: see its words above." = "yabridgectl sync è terminato con codice di uscita {0}: vedi il suo messaggio qui sopra."
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again." = "Lo stream di LYNX SHARE non ha ancora suonato, quindi non si sa cosa esegue PipeWire per esso. Riproduci per un momento, poi controlla di nuovo."
+
+# --- Not in pt-BR.txt (yet)
+"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] apri/chiudi l'editor  [Alt]+[LMB] lascia aperti gli altri  [Ctrl]+[LMB] ascolta  [2xLMB] Piano Roll  [LMB] trascina su/giù riordina  [RMB] menu del canale"
+"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Meter di picco (sinistra/destra) con peak hold  [LMB] spegne la spia di clip"

@@ -781,6 +781,7 @@ countries: jp
 "Arpeggiate..." = "アルペジエート..."
 "Strum..." = "ストラム..."
 "Flip..." = "反転..."
+"Randomize..." = "ランダマイズ..."
 "Scale levels..." = "レベルをスケール..."
 "Limit to a range..." = "範囲に制限..."
 "Zoom in" = "ズームイン"
@@ -4636,6 +4637,13 @@ countries: jp
 "LYNX SHARE was updated to {0}" = "LYNX SHARE を {0} に更新しました"
 "This release has no release notes." = "このリリースにはリリースノートがありません。"
 "Open on GitHub" = "GitHub で開く"
+"Flatpak has an update for LYNX SHARE." = "Flatpak に LYNX SHARE のアップデートがあります。"
+"Install update" = "アップデートをインストール"
+"Installing the update: {0}%. You can keep working." = "アップデートをインストール中: {0}%。作業を続けられます。"
+"Installing the update. You can keep working." = "アップデートをインストール中です。作業を続けられます。"
+"The update is installed. Restart LYNX SHARE when you're ready." = "アップデートがインストールされました。都合のよいときに LYNX SHARE を再起動してください。"
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "アップデートはインストールされませんでした。LYNX SHARE を別の方法で更新した場合は、都合のよいときに再起動してください。"
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "ソフトウェアセンターを使うか、flatpak update com.lynx_share.LYNX を実行してください。"
 "What's new in LYNX SHARE {0}" = "LYNX SHARE {0} の新機能"
 "Crash reports" = "クラッシュレポート"
 "Ask after a crash or freeze" = "クラッシュやフリーズの後に確認"
@@ -7803,6 +7811,7 @@ countries: jp
 "Back to Playlist" = "プレイリストに戻る"
 "Tracks that launched a clip stay silent in the Playlist until this is pressed" = "クリップを起動したトラックは、これを押すまでプレイリスト上で無音のままです"
 "Launch quantization: when a launched clip starts" = "起動クオンタイズ: 起動したクリップが始まるタイミング"
+"Launch quantization" = "ローンチのクオンタイズ"
 "Put a pattern here" = "ここにパターンを置く"
 "Legato (keep the position)" = "レガート (位置を維持)"
 "Insert scene" = "シーンを挿入"
@@ -12803,7 +12812,6 @@ countries: jp
 "reconnect the MIDI inputs" = "MIDI 入力を再接続"
 "Nudge the tempo down" = "テンポを下にナッジ"
 "Nudge the tempo up" = "テンポを上にナッジ"
-"Launch quantization" = "ローンチのクオンタイズ"
 "Stop the MIDI preview" = "MIDI プレビューを停止"
 "Play the MIDI file on the selected channel" = "選択したチャンネルで MIDI ファイルを再生"
 "No notes" = "ノートなし"
@@ -13424,10 +13432,6 @@ countries: jp
 "More pinned actions: the ones this row has no room for" = "ほかのピン留めアクション：この行に収まらないもの"
 "Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu" = "ピン留めアクション：コマンドパレットの行を右クリック › ツールバーにピン留めで追加  [RMB] ピン留めアクションメニュー"
 "Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin" = "ピン留め：{0}  [LMB] 実行  ドラッグで移動  [RMB] 名前変更、ピン留め解除"
-
-# --- Not in pt-BR.txt (yet)
-"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] エディターを開く/閉じる  [Alt]+[LMB] 他を開いたまま  [Ctrl]+[LMB] 試聴  [2xLMB] ピアノロール  [LMB] 上下ドラッグで並べ替え  [RMB] チャンネルメニュー"
-"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "ピークメーター (左/右) とピークホールド  [LMB] クリップランプをクリア"
 "Slice cancelled" = "スライスを取り消しました"
 "Slicing at the line  [Shift] slanted  [Alt] no snap" = "線の位置でスライス  [Shift] 斜め  [Alt] スナップなし"
 "[Esc] cancels" = "[Esc] 取り消し"
@@ -13525,8 +13529,6 @@ countries: jp
 "Right arrow: scroll right (FL), or shift the selected notes right" = "右矢印: 右へスクロール (FL)、または選択したノートを右へずらす"
 "Up arrow: scroll up a track (FL)" = "上矢印: 1 トラック上へスクロール (FL)"
 "Down arrow: scroll down a track (FL)" = "下矢印: 1 トラック下へスクロール (FL)"
-
-# round 190ta (the 0.1.33 REA gap-hunt): FL's Channel rack / Browser / chord tool / Emphasizer items, Live's Select on Launch
 "Color selected" = "選択をカラー設定"
 "Mute selected" = "選択をミュート"
 "Unmute selected" = "選択のミュートを解除"
@@ -13713,8 +13715,6 @@ countries: jp
 "LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:" = "LYNX SHARE は Linux で {0} ファイルを ffmpeg で読み込みますが、ffmpeg がインストールされていません。インストール（無料）してから、ファイルを読み込み直してください："
 "the audio in this file could not be decoded (convert it to WAV, then try again)" = "このファイルのオーディオをデコードできませんでした（WAV に変換して、もう一度お試しください）"
 "Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)." = "サンプル: WAV、AIFF、FLAC、OGG、MP3、WavPack、Kontakt .ncw、M4A / AAC（Linux では ffmpeg で読み込み）。"
-
-# round 190ue (PR #373): FL's Save as window for a new project
 "Create new project folder" = "新しいプロジェクトフォルダーを作成"
 "Copy used samples to the project folder" = "使用中のサンプルをプロジェクトフォルダーにコピー"
 "Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "プロジェクトフォルダー外のサンプルは Samples/Imported にコピーされ、プロジェクトはそのコピーを使います"
@@ -13764,15 +13764,11 @@ countries: jp
 "Exit LYNX SHARE (asks to save the changes first)" = "LYNX SHARE を終了（先に変更を保存するか確認します）"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} はシステムの「{1}」のキーです。システムが LYNX より先に受け取るため、このアクションに届かないことがあります。"
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} はシステムの「{1}」のキーです。ここで割り当てると、LYNX ではこのアクションが代わりに実行されます。"
-
-# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
 "Shift selects with the Draw tool too, and only adds (LYNX)" = "描画ツールでも Shift で選択し、追加のみ行う (LYNX)"
 "In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "ピアノロールで、描画ツールでも選択ツールと同じく Shift を選択キーにします（Shift+ドラッグで選択ボックスを描き、Shift+クリックでノートを選択）。Shift+クリックや Shift ボックスは選択にノートを追加するだけで、Ctrl+Shift+クリックでは引き続きノートを外せます。オフにすると FL Studio と同じく、描画ツールの Shift はストレッチモードでノートを追加するかコピーをドラッグし、選択ツールの Shift はノートを追加または外します。ピアノロールの表示メニューにもあります。"
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "ピアノロール: 描画ツールでも Shift で選択し、追加のみ行う オン/オフ (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] ドラッグで選択ボックスを描画  [Shift] 追加または除外"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "選択中  [Shift] ノートを追加または除外 (最初のノートで決まる)"
-
-# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
 "Selecting  [Shift] adds clips or takes them out (the first one decides)" = "選択中  [Shift] クリップを追加または除外 (最初のクリップで決まる)"
 "(every selected channel follows)" = "(選択中のすべてのチャンネルが追従)"
 "[Shift][LMB] drag: every selected channel" = "[Shift][LMB] ドラッグ: 選択中のすべてのチャンネル"
@@ -13785,11 +13781,13 @@ countries: jp
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "フォローアクションチェーンを作成"
+
 # --- round 190ug: auto-warp on drop (owner decision)
 "Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "プレイリストにドロップしたオーディオがテンポに追従（パターンレイアウト、LYNX）"
 "A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "プレイリストにドロップしたループや長い録音にすぐワープマーカーを付けます（テンポは名前から、なければオーディオから）。Ableton Live と同じく、拍に合って再生され、プロジェクトのテンポに追従します。短いワンショットは元の速さのままです。FL Studio はオーディオを元の速さで置くため、パターンレイアウトではオフです。スイッチはここだけです。"
 "Audio dropped in the Clip-launch layout follows the tempo" = "クリップ起動レイアウトでドロップしたオーディオがテンポに追従"
 "The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "クリップ起動レイアウトのクリップグリッドとプレイリストでも同じです。ドロップしたループや長い録音は、Live の既定と同じくすぐプロジェクトのテンポにワープされます。短いワンショットは元の速さのままです。スイッチはここだけです。"
+
 # --- round 190vg: the Tools guide's built-in plugins (tools/gen_tools_guide.py, from the site's catalogue)
 "Samplers" = "サンプラー"
 "EQ and filters" = "EQとフィルター"
@@ -14001,6 +13999,7 @@ countries: jp
 "A Patcher note processor that turns held notes into arpeggios and step sequences, using a bank of 128 programs with six lanes of 64 steps." = "押さえたノートを、アルペジオとステップシーケンスに変えるPatcherのノートプロセッサー。128個のプログラムのバンクを使い、各プログラムに64ステップのレーンが6本あります。"
 "Turns notes into control voltages and clock pulses for modular gear, through a DC-coupled audio interface. It makes no audible sound itself." = "DC結合のオーディオインターフェース経由で、ノートをモジュラー機器用のコントロール電圧とクロックパルスに変換します。それ自体は聞こえる音を出しません。"
 "Plays a loaded sample by moving a read position along a drawn curve, with a second curve for volume. It plays imported FL Studio Wave Traveller channels." = "描いたカーブに沿って読み取り位置を動かし、読み込んだサンプルを再生します。ボリューム用に2本目のカーブがあります。読み込んだFL StudioのWave Travellerチャンネルを再生します。"
+
 # --- round 190vg: the Tools guide (Help › Tools guide..., Show me, the tour of the main windows)
 "Tools guide..." = "ツールガイド..."
 "Tour of the main windows" = "主要ウィンドウのツアー"
@@ -14156,6 +14155,7 @@ countries: jp
 "New audio in Downloads: {0}" = "「ダウンロード」に新しいオーディオ: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "「ダウンロード」に新しいオーディオファイルが {0} 個、最新: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "テンポとキーを調べてプロジェクトで使えます。ブラウザーの「最近のダウンロード」にもあります。"
+
 # --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
 "The project has the sample's tempo and key, and the sample is on the Playlist." = "プロジェクトにサンプルのテンポとキーが入り、サンプルがプレイリストに置かれました。"
 "{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "サンプルのミキサートラックの{0}は、そのキーに追従できます：キー {1}、スケール {2}"
@@ -14185,7 +14185,6 @@ countries: jp
 "Keep existing pattern names when cloning" = "複製時に既存のパターン名を保持する"
 "On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here." = "既定でオン: 複製（Patterns メニュー、Picker のパターンメニュー、Ctrl+Shift+C）はコピーに元の名前を付け（\"Pattern 3 #2\"）、他のパターン名は変更しません。オフにすると FL Studio と同じく、既定名のパターンのコピーが次の番号を取り、その後ろの既定名のパターンが 1 つずつ繰り下がります（Pattern 4 が Pattern 5 になります）。スイッチはここだけです。"
 "FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay." = "FL Studio のキー、または複製に Ableton Live と REAPER の Ctrl+D（選択解除は Ctrl+Shift+A に移動）。自分で変更したショートカットはそのまま残ります。"
-# round 190vt: the 0.1.34 REA quick wins
 "Delete file in Browser warning" = "ブラウザーでのファイル削除の警告"
 "Select in playlist" = "プレイリストで選択"
 "Open in project browser" = "プロジェクトブラウザーで開く"
@@ -14196,7 +14195,6 @@ countries: jp
 "Include the Master track when splitting mixer tracks" = "ミキサートラックを分割するときにマスタートラックを含める"
 "Include the Current track when splitting mixer tracks" = "ミキサートラックを分割するときにカレントトラックを含める"
 "Add a new track after the selected track" = "選択したトラックの後に新しいトラックを追加"
-"Randomize..." = "ランダマイズ..."
 "@piano roll tools: Glue" = "結合"
 "Work as effect on the existing score" = "既存のスコアにエフェクトとして働く"
 "Creates the progression" = "進行を作成"
@@ -14238,11 +14236,8 @@ countries: jp
 "To shape the song's structure quickly." = "曲の構成を素早く組み立てるときに。"
 "Ready-made beats of many genres that start a song in one click." = "ワンクリックで曲を始められる、さまざまなジャンルの既製ビート。"
 "When the project is empty and you want a quick start." = "プロジェクトが空で、すぐに始めたいときに。"
-# round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "コマンドパレットを開きます: 選んだアクション (Enter またはダブルクリック) が固定されます"
 "Deselected. Duplicate the selection: {0}" = "選択を解除しました。選択を複製: {0}"
-
-# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
 "Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "ルーラー上の時間選択をドラッグ: 移動、または端でサイズ変更 (LYNX)"
 "On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "プレイリストのルーラーで、時間選択の内側を普通にドラッグすると選択が移動し、左右の端はハンドルになって選択を長くしたり短くしたりできます。オフにすると FL Studio と同じく、ルーラーを普通にクリックするとソング位置が移動します。Shift+ドラッグで選択を移動し、右ドラッグで近い方の端を動かします。Clip-launch と Simple のレイアウトでは常にオンです。切り替えはここだけです。"
 "Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "時間選択: [LMB] ドラッグ: 移動  [LMB] クリック: ソング位置  [Alt] スナップなし"
@@ -14295,7 +14290,8 @@ countries: jp
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "このリリースでは、書き出し時にこれらのチャンネルが FL の書き出しで使われるレンダーモードではなく、再生モードで鳴ることがあります: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "このリリースでは Pitch shift の遅延は補正されません (音が Window の約半分だけ遅れます): {0}"
 "Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "このリリースではテンポの変化がオーディオブロックごとに保持され、FL のようにティックごとではありません: テンポのランプでは拍が数ミリ秒ずれることがあります"
-# --- round 190wr: audio clip tools in the palette and the Tools guide, the smart jobs, Extract stems, Convert to MIDI
+
+# --- Audio clip tools: stems, MIDI, slicing, tempo, key, chords, warp
 "Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks" = "選択したオーディオクリップからステムを抽出: ドラム、ベース、楽器、ボーカルを新規トラックに"
 "Convert the selected audio clip to MIDI notes" = "選択したオーディオクリップをMIDIノートに変換"
 "Slice the selected audio clip to a new MIDI track" = "選択したオーディオクリップを新規MIDIトラックにスライス"
@@ -14363,7 +14359,6 @@ countries: jp
 "Rendered" = "レンダリング済み"
 "Recent files" = "最近のファイル"
 "Recent files: the projects you opened lately, newest first (File > Recent projects)" = "最近のファイル：最近開いたプロジェクト（新しい順、ファイル > 最近のプロジェクト）"
-# round 190xd: update bar, crash dialog's update offer, save read-back, single instance, latency ping offer
 "Hide until LYNX SHARE starts again" = "LYNX SHARE を次に起動するまで隠す"
 "Fixed in LYNX SHARE {0}. Update now to get the fix." = "LYNX SHARE {0} で修正済みです。今すぐ更新して修正を入手してください。"
 "LYNX SHARE {0} is available. Updating may fix this crash." = "LYNX SHARE {0} が利用できます。更新するとこのクラッシュが直る可能性があります。"
@@ -14378,6 +14373,7 @@ countries: jp
 "The ping stays in Settings > Audio > Recording; this note does not come back for these devices" = "ping は 設定 > オーディオ > 録音 にあります。このデバイスについてこの通知は再表示されません"
 "New audio devices" = "新しいオーディオデバイス"
 "{0}: measure the recording latency once, so takes land in time?" = "{0}: テイクがタイミングどおりに収まるよう、録音レイテンシーを一度測定しますか?"
+
 # --- round 190xj: Tools guide rows for every window, How-to cards (machine-translated, for native review)
 "A mixer strip under each clip grid column: in / out, sends, volume, pan, solo and arm, with the returns and Main." = "クリップグリッドの各列の下にあるミキサーストリップ：入力 / 出力、センド、ボリューム、パン、ソロ、録音待機。リターンとメインも含みます。"
 "A note can be Plain, Slide or Porta: a Slide or Porta note glides up or down from the note before it." = "ノートは Plain、Slide、Porta のいずれかにできます。Slide または Porta のノートは、直前のノートから上下にグライドします。"
@@ -14465,7 +14461,6 @@ countries: jp
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Live セット（.als）を開くと、各 Live デバイスが LYNX 独自のものに置き換わります。たとえば EQ Eight は Facet EQ、Operator は Tetra になり、残りはインポートレポートに一覧表示されます。"
 "When an opened set sounds different from Live: check the report." = "開いたセットが Live と違って聞こえるとき：レポートを確認してください。"
 "The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "もう半分はクリップビューです。選択したクリップのノートまたはオーディオと、その起動設定が表示されます。"
-# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "このファイルは破損しているか不完全なため、LYNX は開かず、何も変更していません。バックアップや以前のコピーを開くか、ファイルをもう一度入手してください。"
 "Detail: {0}" = "詳細: {0}"
 "Technical detail (in English): {0}" = "技術的な詳細 (英語): {0}"
@@ -14482,8 +14477,6 @@ countries: jp
 "The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE リレーが再起動しました: セッションは続きます。"
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "参加中に LYNX SHARE リレーが再起動しました。少ししてからもう一度お試しください。"
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} は LYNX SHARE {1} を使っています: 更新すると、セッションに新しい暗号化が使われます（接続ごとに新しい鍵）"
-
-# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
 "Auto name playlist tracks" = "プレイリストトラックに自動で名前を付ける"
 "Group loop recorded takes" = "ループ録音のテイクをグループ化"
 "Step edit: skip forward a step (a rest; held notes get longer)" = "ステップ入力: 1ステップ進む (休符。押さえているノートは長くなる)"
@@ -14500,14 +14493,11 @@ countries: jp
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "オフラインモードがオンのため、LYNX SHARE は Web ブラウザーを開きませんでした。リンクはコピー済みなので、好きな場所に貼り付けられます:"
 "PipeWire did not connect LYNX SHARE to {0}" = "PipeWire が LYNX SHARE を {0} に接続しませんでした"
 "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "再生も録音もされません。セッションマネージャー (WirePlumber) は動いていますか? 起動するか、設定 › オーディオで ALSA を選んでください。"
-# round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
 "Count sessions (anonymous, helps measure stability)" = "セッションを数える (匿名、安定性の測定に役立ちます)"
 "When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "セッションの終了時に LYNX SHARE が送るのは、バージョン、システムの種類 (Windows、macOS、Linux)、プロセッサーの種類、終わり方 (正常に閉じた、クラッシュ、フリーズ、その他の停止)、おおよその長さだけです。ID、名前、ファイルは送らず、アドレスも保存されません。既定ではオフです。"
-# round 190xv: pro-audit details (Master loudness M / LRA, the CPU hint's buffer, the backup line)
 "M = momentary (400 ms, LUFS), LRA = loudness range (LU)" = "M = モーメンタリー (400 ms、LUFS)、LRA = ラウドネスレンジ (LU)"
 "Audio buffer: {0} samples = {1} ms at {2} Hz" = "オーディオバッファー: {0} サンプル = {2} Hz で {1} ms"
 "Backup saved {0}" = "バックアップを保存しました {0}"
-# round 190xy (#367): the audio clip tools Tame sibilance / Level the clip
 "Tame sibilance..." = "歯擦音を抑える..."
 "Level the clip..." = "クリップをならす..."
 "Tame sibilance" = "歯擦音を抑える"
@@ -14532,8 +14522,6 @@ countries: jp
 "Nothing to level: the clip is silent." = "ならすものがありません: クリップは無音です。"
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "音量 {0}〜{1} dB、ラウドネス {2} → {3} LUFS。"
 "The clip volume goes up {0} dB (the envelope only turns down)." = "クリップの音量が {0} dB 上がります (エンベロープは下げるだけです)。"
-
-# round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "シンプルレイアウトでマスターの横にラウドネスメーター (LYNX)"
 "The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "シンプルレイアウト表示中、マスターの横に同じラウドネスパネルを表示します：そこでは既定でオン。ミキサーメニューの項目は表示中のレイアウトのパネルを切り替えます。"
 "Phase meter beside the Master (LYNX)" = "マスターの横に位相メーター (LYNX)"
@@ -14555,8 +14543,6 @@ countries: jp
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (オーディオクリップ上で Alt+Shift+ホイール)"
 "Shift+Alt+wheel" = "Shift+Alt+ホイール"
 "Nudge the selected clips, or the content of the clip under the mouse" = "選択したクリップ、またはマウス下のクリップの内容を微調整"
-
-# round 190ya (issue #289): the N-channel Master, the fold-down, the Surround Panner
 "Azimuth" = "方位角"
 "Channels 1-2 are the Master's own pair (its effects and EQ); the others pass its fader and go to the next outputs" = "チャンネル 1-2 はマスター自身のペア (エフェクトと EQ)。ほかはマスターのフェーダーを通り、次の出力へ送られます"
 "Fold down to stereo for monitoring" = "モニター用にステレオへダウンミックス"
@@ -14585,7 +14571,6 @@ countries: jp
 "{0} inserts now play into the Master's channels 1 to {0} (named, colored, in one VCA)" = "{0} 個のインサートがマスターのチャンネル 1～{0} へ送られます (名前と色を付け、1 つの VCA に)"
 "The Surround Panner is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Surround Panner はこのリリースにありません: そのスロットでオフの Utility になり、オートメーションは何もしません ({0})"
 "The Master's channels (5.1 / 7.1) are not in this release: every insert plays into the Master's stereo pair ({0})" = "マスターのチャンネル (5.1 / 7.1) はこのリリースにありません: すべてのインサートはマスターのステレオペアへ送られます ({0})"
-# round 190yd (0.1.35): ARA key / chords, read back, Stop editing asks, analysis progress; Newtone Sibilant balance and Center law
 "Center keeps small detunes" = "Center で小さなピッチのずれを残す"
 "Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}" = "Newtone の歯擦音バランスと、小さなピッチのずれを残す Center の法則は省かれます（ノートの音程はそのまま）: {0}"
 "Notes from {0} to a new pattern" = "{0} のノートを新しいパターンへ"
@@ -14606,6 +14591,7 @@ countries: jp
 "{0} notes from {1} in a new pattern" = "{1} の {0} ノートを新しいパターンに"
 "Keep the timbre on pitch edits" = "ピッチ編集で音色を保つ"
 "Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Newtone の「ピッチ編集で音色を保つ」は省かれます（編集したノートは少し暗く聞こえます）: {0}"
+
 # --- round 190xs: Braid's modulation matrix page
 "Amp Env" = "アンプEG"
 "Mod Env" = "モジュEG"
@@ -14626,7 +14612,6 @@ countries: jp
 "Every target is listed" = "すべてのターゲットが一覧にあります"
 "Modulation matrix" = "モジュレーションマトリクス"
 "Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much" = "どのエンベロープ、LFO、MIDIソースがBraidのどのノブをどれだけ動かすか"
-# round 190xm (0.1.35 GitHub issues batch)
 "Enable envelope" = "エンベロープを有効にする"
 "Raw MIDI port" = "Raw MIDI ポート"
 "Add raw device" = "Raw デバイスを追加"
@@ -14687,11 +14672,7 @@ countries: jp
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here." = "プレイリスト上で Alt+ホイールを使うと、マウス下のトラックの上端をその場に保ったままトラックの高さが変わり、そのトラックは下に向かって伸びます。オフ (FL Studio と同じ): ズームはマウスを中心に行われます。スイッチはここだけです。"
 "Right-click deletes Playlist clips in every layout (FL)" = "右クリックですべてのレイアウトのプレイリストクリップを削除 (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "Clip-launch と シンプルレイアウトで、プレイリストのクリップを右クリックすると削除し、右ドラッグで通過したクリップをすべて削除します (FL Studio とパターンレイアウトと同じ)。クリップメニューはクリップ左上の小さなメニューアイコンに残ります。クリップグリッドは独自のメニューのままです。オフ: クリップを右クリックするとそのメニューが開きます。スイッチはここだけです。"
-
-# round 190xm (0.1.35 GitHub issues batch)
 "On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "オン: ALSA のシーケンサーが同じ機器を表示していても raw MIDI ポートを表示します"
-
-# round 190xt (0.1.35 FL-exact UX texts, batch B13)
 "Export a Wave file" = "WAVファイルをエクスポート"
 "More options..." = "その他のオプション..."
 "The Export window: sample rate, bit depth, quality and more" = "エクスポートウィンドウ：サンプルレート、ビット深度、品質など"
@@ -14762,14 +14743,6 @@ countries: jp
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "オーディオをエクスポート: WAV、MP3、OGG、FLAC、AIFF、M4A"
 "No mixer track: click to give this track a new one, right-click to pick a mixer track" = "ミキサートラックなし: クリックで新しいトラックを割り当て、右クリックでミキサートラックを選択"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "このファイルはもうありません (移動、名前の変更、またはアンインストール)。新しいプラグインを検索 で新しい場所から見つかります。右クリック > リストから削除 でこの行を消せます。"
-# Flatpak updates (PR #394; filled by rollup round 190yj)
-"Flatpak has an update for LYNX SHARE." = "Flatpak に LYNX SHARE のアップデートがあります。"
-"Install update" = "アップデートをインストール"
-"Installing the update: {0}%. You can keep working." = "アップデートをインストール中: {0}%。作業を続けられます。"
-"Installing the update. You can keep working." = "アップデートをインストール中です。作業を続けられます。"
-"The update is installed. Restart LYNX SHARE when you're ready." = "アップデートがインストールされました。都合のよいときに LYNX SHARE を再起動してください。"
-"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "アップデートはインストールされませんでした。LYNX SHARE を別の方法で更新した場合は、都合のよいときに再起動してください。"
-"Use your software center or run flatpak update com.lynx_share.LYNX." = "ソフトウェアセンターを使うか、flatpak update com.lynx_share.LYNX を実行してください。"
 "@Live monitor switch: In" = "In"
 "@Live monitor switch: Auto" = "Auto"
 "@Live monitor switch: Off" = "Off"
@@ -14874,7 +14847,6 @@ countries: jp
 "half note" = "2 分音符"
 "eighth note" = "8 分音符"
 "sixteenth note" = "16 分音符"
-# round 190yv
 "Insert spacer right" = "右にスペーサーを挿入"
 "Paste shows where the clips land first" = "貼り付け時にクリップの行き先を先に表示"
 "In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here." = "シンプルレイアウトでは、Ctrl+V でまずコピーしたクリップのゴーストが表示され、FL Studio Mobile と同じくマウスに合わせてタイムライン上を動きます。クリックでその位置に置き、Enter でゴーストの位置に置き、Esc でキャンセルします。クリップは元のトラックのままです。オフ: Ctrl+V で再生ヘッドの位置にすぐ貼り付けます。Pattern（パターン）レイアウトは FL Studio の貼り付けのままです。切り替えはここだけです。"
@@ -14979,9 +14951,11 @@ countries: jp
 "Time|Notes|16th|16th T|16th D" = "時間|音符|16分|16分3連|付点16分"
 "Low|Mid|High|Ultra" = "低|中|高|最高"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
 "Bass Mono" = "モノラル低域"
 "Live balance" = "Live バランス"
+
 # --- round 190yz: FL Studio Mobile module pages (Pocket editors)
 "Asym" = "非対称"
 "Auto Gain" = "オートゲイン"
@@ -15047,7 +15021,6 @@ countries: jp
 "Stereo Spread" = "ステレオスプレッド"
 "Song position {0} of {1}" = "ソングの位置 {0} / {1}"
 "about {0} left" = "残り約 {0}"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 "A bar across the whole song or pattern: click or drag it to move the playhead." = "ソングやパターン全体にわたるバー。クリックかドラッグで再生ヘッドを動かします。"
 "A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "プレイリストの上にソングのコードを並べるレーン。ダブルクリックで追加するか、コードを検出でオーディオやノートから埋めます。"
 "Before you record, to record only notes or only audio." = "録音の前に、ノートだけ、またはオーディオだけを録音したいとき。"
@@ -15084,8 +15057,6 @@ countries: jp
 "Where: the Plugin picker, or + add channel under the Channel rack." = "場所：プラグインピッカー、またはチャンネルラックの下の + チャンネルを追加。"
 "Where: the Plugin picker, or the Browser: drag it onto a track." = "場所：プラグインピッカー、またはブラウザー（トラックへドラッグ）。"
 "Where: the track dock's effects." = "場所：トラックドックのエフェクト。"
-
-# round 190zc-W
 "(none yet: download a sample or loop, or use Get from a link)" = "(まだありません: サンプルやループをダウンロードするか、「リンクから取得」を使ってください)"
 "All actions" = "すべてのアクション"
 "Auto smoothing" = "自動スムージング"
@@ -15146,7 +15117,6 @@ countries: jp
 "Variation Select" = "バリエーションを選択"
 "Latest Variation Launch" = "最新のバリエーションを起動"
 "Latest" = "最新"
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 "Absolute" = "絶対値"
 "14-bit (CC + CC 32 higher)" = "14 ビット (CC + 32 上の CC)"
 "Endless (1 up, 127 down)" = "エンドレス (1 で上、127 で下)"
@@ -15248,10 +15218,6 @@ countries: jp
 "{0} copies found (right-click to choose):" = "{0} 件のコピーが見つかりました (右クリックで選択):"
 "Copies found, best match first" = "見つかったコピー (最適なものが先頭)"
 "Refresh plugin list (fast scan)" = "プラグイン一覧を更新 (高速スキャン)"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
-
-# round 190zc-W
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
 "Memory" = "メモリ"
 "Cache settings..." = "キャッシュ設定..."
 "Total" = "合計"
@@ -15272,22 +15238,17 @@ countries: jp
 "Over it, audio clip samples are read from the disk cache instead" = "上限を超えると、オーディオクリップのサンプルはディスクキャッシュから読みます"
 "[LMB] what the memory is made of" = "[LMB] メモリの内訳"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "メモリに保持するデコード済みサンプル。これを超えると、オーディオクリップだけが再生するサンプルは、長いサンプルと同じくディスクキャッシュから読みます：同じ音で、メモリは少なく。自動：このコンピューターのメモリの 4 分の 1"
-# round 190zo-D: the .lynx open behind the progress panel
 "Loading samples..." = "サンプルを読み込み中..."
 "Loading samples... {1} of {2}" = "サンプルを読み込み中... {1}/{2}"
 "Play starts once the project has loaded" = "プロジェクトの読み込みが終わると再生が始まります"
 "Plugin format in plugin window titles (LYNX)" = "プラグインウィンドウのタイトルにプラグイン形式を表示 (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "サードパーティ製プラグインのウィンドウタイトルの名前の後に形式を表示します (例: \"Compressor [VST3]\"。VST2、VST3、CLAP、LV2、AU。32 ビットブリッジ内のプラグインは \"32-bit\")。FL Studio は形式を表示しません。FL のタイトルにするにはオフにします。切り替えはここだけです。"
 "Delta: hear only what this effect changes" = "デルタ: このエフェクトが変える部分だけを聴く"
-
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
-# round 190zk
 "Effect slots switched by automation fade (LYNX)" = "オートメーションで切り替わるエフェクトスロットをフェード (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "既定でオン：オートメーションクリップがミキサーのエフェクトスロットをオン／オフすると、スロット自体のスイッチと同じく約 3 ms でクロスフェードするので、切り替えでクリックノイズが出ません。オフ（FL Studio と同じ）：スロットは即座にオン／オフします。切り替えはここだけです。"
 "Sleeping effect slots show a dim LED (LYNX)" = "スリープ中のエフェクトスロットは LED が暗くなる (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "既定でオン：ミキサーのエフェクトスロットで、入力が無音の間スマート無効化によって外されているエフェクトの LED が暗くなり、ヒントでその理由を示します。音が戻るとすぐに再び点灯します。FL Studio では何も表示されません。切り替えはここだけです。"
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "スリープ中：しばらく入力が無音のため、音が戻るまでこのエフェクトは外されています（スマート無効化）"
-# round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "スライスをクリックで試聴"
 "Higher: more slices (softer hits too)" = "高いほど多く分割(弱い打音も)"
 "{0} slices" = "{0} スライス"
@@ -15320,6 +15281,7 @@ countries: jp
 "Fix generate seed" = "生成シードを固定"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "ラックのバリエーションコマンドのキー / MIDI 割り当て {0} 件は含まれません"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility の Live コントロール（位相L / R、幅、モノラル低域、Live バランス）はこのリリースにはありません。Utility はマトリクスとバランスのみで再生します: {0}"
+
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "ウェット音量"
 "Filter cut" = "フィルターカット"
@@ -15333,7 +15295,6 @@ countries: jp
 "Low bass" = "ローベース"
 "Upper mid" = "アッパーミッド"
 "@band ruler: Low mid" = "ローミッド"
-# round 190zg-a
 "Starter kits (FL Studio's packs)" = "スターターキット（FL Studio のパック）"
 "Clip View" = "クリップビュー"
 "Device View" = "デバイスビュー"
@@ -15347,7 +15308,6 @@ countries: jp
 "Select an audio input and start recording in the Playlist." = "オーディオ入力を選んで、プレイリストで録音を始めます。"
 "Remix" = "リミックス"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "注意：個人で使う範囲なら自由に曲をリミックスできます。\n作者の許可なく公開しないでください。"
-# round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "次のエンベロープを編集(波形、ボリューム、パン、ステレオセパレーション)"
 "Cursor to the start" = "カーソルを先頭へ"
 "Cursor to the end" = "カーソルを末尾へ"
@@ -15380,20 +15340,16 @@ countries: jp
 "Paste at the cursor, or over the selection" = "カーソル位置、または選択範囲に貼り付け"
 "Delete the selection" = "選択範囲を削除"
 "Add a marker at the cursor" = "カーソル位置にマーカーを追加"
-# round 190zg-c
 "A high-resolution screen: Interface size {0} % may read better" = "高解像度の画面: インターフェースのサイズ {0} % の方が読みやすいかもしれません"
 "A small screen: Interface size {0} % shows more" = "小さな画面: インターフェースのサイズ {0} % ならより多く表示できます"
 "Change it any time in Settings › General › Interface size." = "設定 › 全般 › インターフェースのサイズ でいつでも変更できます。"
 "Use {0} %" = "{0} % にする"
-# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "待機中のコントロールをクイックリンク (LYNX)"
 "Quick global link the queued controls (LYNX)" = "待機中のコントロールをクイックグローバルリンク (LYNX)"
-# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
 "@channel header: Pan" = "パン"
 "@arpeggiator knob: Repeat" = "リピート"
 "@cut group knob: Cut group" = "カットグループ"
 "@time stretching: Mode" = "モード"
-# round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "元に戻すキーが代替の元に戻すモードに従う (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "オーディオエディターでは、Ctrl+Z と Ctrl+Alt+Z は LYNX の他の場所で代替の元に戻すモードが割り当てる動作をします (オン: Ctrl+Z で1ステップ戻る)。オフにすると FL Studio の Edison と同じ: Ctrl+Z で元に戻すとやり直しを切り替えます。スイッチはここだけです。"
 "Undo for large samples on at start (LYNX)" = "大きなサンプルの元に戻すを起動時にオン (LYNX)"
@@ -15407,19 +15363,15 @@ countries: jp
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "接続したままのループバック向け: ラウンドトリップはドライバーが起動するたびに少し変わることがあります。デバイスを開いた 1 秒後にピング出力でクリック (とノイズ) を鳴らします。"
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "未計測: ドライバーは実際の遅延より小さく報告することが多く、テイクが数 ms 遅れて置かれることがあります。出力から入力へのケーブル (またはループバック) でラウンドトリップを計測してください。"
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL はどのデバイスでも使えますが、プログラムごとにデバイスを記憶します: 何も聞こえないときは \"ドライバー設定...\" を開き、そこでお使いのインターフェースをオンに (ほかはオフに) してください。"
-# round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "非表示のプラグインを表示"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "ペン: ドラッグでカーブをフリーハンド描画  (Linux: Alt+ドラッグでウィンドウが動く場合は、ウィンドウマネージャーの移動キーを Super に設定)"
-# round 190zp (lead): context keys
 "@ADR cue: Notes" = "メモ"
 "The same text as the Lyrics panel and Notes › Project." = "歌詞パネルおよびメモ › プロジェクトと同じテキストです。"
-# round 190zp (lead): issue #520 Reduce motion
 "Reduce motion" = "動きを減らす"
 "Follow the system" = "システムに従う"
 "@reduce motion: On" = "オン"
 "@reduce motion: Off" = "オフ"
 "On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "オン: パネルとボタンは即座に切り替わり、マウスホイールは段階的にスクロールします。再生ヘッドとメーターは動き続けます。"
-# round 190zp-a
 "Render minimized" = "最小化してレンダリング"
 "Start rendering with the main window minimized; it comes back when the render is done" = "メインウィンドウを最小化してレンダリングを開始します。レンダリングが終わると元に戻ります"
 "How to use the Event editor" = "イベントエディターの使い方"
@@ -15428,12 +15380,12 @@ countries: jp
 "Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "スケール、オフセット、ランダム化、LFOは選択範囲(またはパターン全体)を変更し、クリアはそのイベントを削除します。"
 "To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "オートメーションへ...はイベントをプレイリストのオートメーションクリップに変換し、ファイルは.fscスコアとして開く・保存します。"
 "MAIN|TUNE" = "メイン|調整"
-# round 190zp-a: (the plugin editors' caption keys; these languages keep the whole caption)
 "@knob caption: Slave playback to host" = "ホストに再生を同期"
 "@knob caption: Maximum recording time" = "最大録音時間"
 "@knob caption: Ignore own selection" = "自身の選択範囲を無視"
 "@knob caption: Slave to host playback" = "ホストの再生に追従"
 "@knob caption: Modulator" = "モジュレーター"
+"@knob caption: Carrier" = "キャリア"
 "@knob caption: Depth" = "デプス"
 "@knob caption: Feedback" = "フィードバック"
 "@knob caption: Spread" = "スプレッド"
@@ -15448,7 +15400,6 @@ countries: jp
 "@knob caption: Split balance" = "スプリットバランス"
 "@knob caption: Makeup ref" = "メイクアップ基準"
 "@knob caption: Sawtooth" = "ノコギリ波"
-# round 190zp-b: Live's Link Tracks / Overview / Back to Arrangement, per-layout Settings words, BandLab's MIDI Editor
 "Link Tracks" = "トラックをリンク"
 "Unlink Track(s)" = "トラックのリンクを解除"
 "{0} linked track(s) are not linked there (Link Tracks)" = "リンクされた {0} 個のトラックは、そこではリンクされません (トラックをリンク)"
@@ -15477,7 +15428,6 @@ countries: jp
 "Linked: the envelope follows the clip's loop and length" = "リンク: エンベロープはクリップのループと長さに従います"
 "Starter kit: {0}" = "スターターキット: {0}"
 "A Sampler track with 16 sounds of this genre on its pads" = "このジャンルの 16 個のサウンドをパッドに載せたサンプラートラック"
-# round 190zp-c (sub-round C: Touch pads, Custom actions, keys, a11y)
 "A key for it: Manage shortcuts, \"Custom action {0}\"" = "キーの割り当て: ショートカットの管理 の「カスタムアクション {0}」"
 "Add here" = "ここに追加"
 "Add step" = "ステップを追加"
@@ -15547,6 +15497,13 @@ countries: jp
 "Preview the notes before adding them (LYNX)" = "追加する前にノートをプレビュー (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "見つかったノートを先に表示します。「ノートを追加」でプロジェクトに入れ、「キャンセル」で元のままにします。"
 "Track inspector on left side" = "トラックインスペクターを左側に"
+"@knob caption: DEPTH" = "デプス"
+"@knob caption: Saw" = "ノコギリ"
+"@knob caption: Count" = "数"
+"@knob caption: Order" = "次数"
+"@knob caption: Free" = "フリー"
+"@knob caption: Hold" = "ホールド"
+"@knob caption: Period" = "周期"
 "Add Label" = "ラベルを追加"
 "Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "ラベルを追加: 現在の検索結果と有効なフィルターをブラウザーのサイドバーのユーザーラベルにします"
 "Clear the search" = "検索をクリア"
@@ -15564,16 +15521,6 @@ countries: jp
 "Show in Explorer" = "エクスプローラーで表示"
 "Show Similar Files" = "類似ファイルを表示"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] 保存した検索を表示  [RMB] 名前変更、削除、アイコン"
-"@knob caption: Carrier" = "キャリア"
-"@knob caption: DEPTH" = "デプス"
-"@knob caption: Saw" = "ノコギリ"
-"@knob caption: Count" = "数"
-"@knob caption: Order" = "次数"
-"@knob caption: Free" = "フリー"
-"@knob caption: Hold" = "ホールド"
-"@knob caption: Period" = "周期"
-
-# round 190zp-c (catch-up: patterns, control menu)
 "New pattern (find first / next empty)" = "新規パターン（最初 / 次の空きを検索）"
 "Edit patterns in" = "パターンの編集先"
 "Scroll to position" = "位置までスクロール"
@@ -15600,14 +15547,11 @@ countries: jp
 "Time segments" = "時間セグメント"
 "Helpers" = "補助"
 "Time signature change" = "拍子の変更"
-# round 190zt (audit J-updater 7bb084): signed update metadata
 "the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "このリリースは署名されていません（SHA256SUMS.txt.minisig がありません）。LYNX SHARE は署名済みのリリースのみをインストールします：lynx-share.com からダウンロードしてください"
 "the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "リリースの署名（SHA256SUMS.txt.minisig）を読み取れないため、LYNX SHARE はインストールしません"
 "the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "このリリースは LYNX SHARE の鍵で署名されていないため、LYNX SHARE はインストールしません"
 "the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "リリースのチェックサム（SHA256SUMS.txt）が署名と一致しないため、LYNX SHARE はインストールしません"
 "the release's signature belongs to another release, so LYNX SHARE does not install it" = "リリースの署名は別のリリースのものなので、LYNX SHARE はインストールしません"
-
-# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "取り出し位置"
 "Pre FX" = "プリ FX"
 "Post FX" = "ポスト FX"
@@ -15668,7 +15612,6 @@ countries: jp
 "1 Voice" = "1 ボイス"
 "{0} St" = "{0} 半音"
 "{0} Oct" = "{0} オクターブ"
-# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
 "Tracing Model" = "トレース モデル"
 "Pinch" = "ピンチ"
 "Crackle" = "クラックル"
@@ -15773,7 +15716,6 @@ countries: jp
 "Your first clip" = "はじめてのクリップ"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "ブラウザーからループをクリップグリッドの空のスロットへドラッグし、スロットの再生ボタンをクリックします: クリップがテンポに合わせて始まります。"
 "In a new set, to hear something in the first minute." = "新しいセットで、最初の 1 分で音を出すとき。"
-# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
 "Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "タイムディビジョン: 1 小節の拍数と 1 拍のステップ数。拍子: 一般的な拍子 (分子 / 分母)。"
 "The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "スウィングが裏拍の 16 分音符ではなく裏拍の 8 分音符（各拍の「エン」）を動かします。オフ: 16 分音符だけがスウィングします。"
 "Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "クリップのフェードとクロスフェード (すべてのスイッチをオフにすると、クリップはフェードもクロスフェードもなしで再生されます)"
@@ -15784,13 +15726,12 @@ countries: jp
 "Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "オフ：断片は継ぎ目なくつながります。設定 › LYNX の追加機能 にもあります"
 "Every switch off and the lengths and shapes back to their defaults" = "すべてのスイッチをオフにし、長さとカーブを既定に戻します"
 "BPM counts quarter notes: {0} = {1}" = "BPM は 4 分音符で数えます: {0} = {1}"
-# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
 "By mixer track number" = "ミキサートラック番号順"
-# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "鉛筆 ({0}) でクリックすると、編集中のパターンを配置します。ツールバーのパターンボックスにどれか表示されます。"
 "Shortcuts work while a menu is open (LYNX)" = "メニューを開いている間もショートカットが効く (LYNX)"
 "A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "メニューや右クリックメニューを開いている間に、Ctrl・Alt・Cmd 付きのショートカットまたはファンクションキーを押すと、メニューが閉じてその操作が実行されます（多くのアプリと同じ）。オフにすると FL Studio と同じく、開いているメニューがそのキーを受け取り、何も起きません。切り替えはここだけです。"
 "A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "長さのないノート。FL Studio の \"Infinite\" デュレーション（Duration を 0）と同じで、チャンネルラックのステップのように自身の終わりを持ちません。スライドやポルタのノートに便利です"
+
 # --- Round 191m: #468 the input loop guard, #422 the area dots and plugin title tones
 "The input is no longer heard: LYNX's own sound came back on the audio input and went round in a loop" = "入力は聞こえなくなりました: LYNX 自身の音がオーディオ入力に戻り、ループしていました"
 "The input is a monitor of the output, a loopback or a microphone at the speakers. Choose another input in Settings › Audio, or use headphones. The switch: Settings › LYNX extras › Input loop guard." = "その入力は出力のモニター、ループバック、またはスピーカーの前のマイクです。設定 › オーディオ で別の入力を選ぶか、ヘッドホンを使ってください。スイッチ: 設定 › LYNX の追加機能 › 入力ループガード。"
@@ -15803,8 +15744,6 @@ countries: jp
 "The title strip of effect windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "エフェクトウィンドウのタイトル帯。クリック: この色をピッカーで編集。ダブルクリック: LYNX がテーマから計算する色合い。"
 "This area's color. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "このエリアの色。クリック: この色をピッカーで編集。ダブルクリック: LYNX がテーマから計算する色合い。"
 "Areas (LYNX): the top bar, the Browser, the Mixer and the plugin windows' title strips" = "エリア (LYNX): 上部バー、ブラウザー、ミキサー、プラグインウィンドウのタイトル帯"
-
-# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
 "Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "オフ: 高速スキャンは新しいプラグインファイルを検証せずに一覧にします (自身の説明を持つ VST3 プラグインと CLAP プラグインはすぐに使えます)。"
 "A plugin scan is running: try again when it ends." = "プラグインスキャンの実行中です: 終わってからもう一度試してください。"
 "Verifying {0}..." = "{0} を検証中..."
@@ -15818,7 +15757,6 @@ countries: jp
 "{0} samples used in project, {1} missing, {2} unused recordings" = "プロジェクトで使用中のサンプル {0}、見つからない {1}、未使用の録音 {2}"
 "Play a step's sound when it is turned on (LYNX)" = "ステップをオンにしたときにその音を鳴らす (LYNX)"
 "Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "チャンネルラックのステップシーケンサーでクリックしてステップをオンにすると、曲が停止中なら、そのチャンネルがチャンネルのミキサートラックを通して一度鳴ります。オフにしたステップは鳴らず、元に戻す履歴にも何も追加されません。FL Studio ではステップのクリックは無音です。このスイッチはここだけです。"
-# round 191k-C
 "Automation points with FL's curve types bend as this release's simple curves: {0}" = "FL のカーブタイプを持つオートメーションポイントは、このバージョンの単純なカーブになります: {0}"
 "Clip: velocities outside the range take its nearest end" = "クリップ: 範囲外のベロシティは近い方の端の値になります"
 "Comp." = "コンプ"
@@ -15875,6 +15813,7 @@ countries: jp
 "Notes (MIDI and PC keyboard) into a new clip on the armed track" = "ノート (MIDIとPCキーボード) を録音待機中のトラックの新しいクリップへ"
 "Notes (MIDI and PC keyboard) into a new clip on the selected track" = "ノート (MIDIとPCキーボード) を選択中のトラックの新しいクリップへ"
 "Notes recorded into a new clip on {0}" = "ノートを {0} の新しいクリップに録音しました"
+
 # --- Round 191s: a refused recording / save / export explains itself (core/WriteBlock.h)
 "The recording could not be written" = "録音を書き込めませんでした"
 "The project could not be saved" = "プロジェクトを保存できませんでした"
@@ -15892,8 +15831,10 @@ countries: jp
 "On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here." = "既定でオン：システムが LYNX に録音、プロジェクト、エクスポートの書き込みを許可しないとき、理由とすべきことを分かりやすい言葉でウィンドウが伝えます。Windows では、よくある原因であるコントロールされたフォルダー アクセス (Windows セキュリティ › ランサムウェア防止) を示し、Windows セキュリティを開くボタンと別のフォルダーを選ぶボタンがあります。オフ：これまでどおり理由付きの短いメッセージ。このスイッチはここだけです。"
 "Recordings go to {0} until LYNX SHARE closes" = "LYNX SHARE を閉じるまで録音は {0} に保存されます"
 "Record again to use it" = "使うにはもう一度録音してください"
+
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "全体をループにする"
+
 # --- Round 191u: Work like, Layout in View, What's new (FeatureMap), pop-out button
 "Work like" = "作業スタイル"
 "Where are you coming from?..." = "これまで何を使っていましたか?..."
@@ -15980,6 +15921,7 @@ countries: jp
 "Now working like {0}: the {1} layout, and plugin windows stay docked." = "{0} の作業スタイルになりました: {1} レイアウト、プラグインウィンドウはドッキングのまま。"
 "Dock back: put this window back in the LYNX workspace" = "ドッキングに戻す: このウィンドウを LYNX のワークスペースに戻す"
 "Detach: move this window anywhere, even outside LYNX" = "切り離し: このウィンドウを LYNX の外も含めどこへでも移動"
+
 # --- Round 191u round 2: palette field, LYNX SHARE groups, Did you know, What LYNX can do
 "What LYNX can do..." = "LYNX でできること..."
 "Choose a layout" = "レイアウトを選ぶ"
@@ -16002,6 +15944,7 @@ countries: jp
 "Show suggestions on the start page" = "スタートページに提案を表示"
 "Did you know" = "知っていましたか"
 "Don't show this one again" = "これを今後表示しない"
+
 # --- Round 191u round 3: layout switch, Live suggestion, Keep my setup, Did you know tips, menu sections
 "Switch to Clip-launch" = "クリップ起動に切り替える"
 "Keep my setup" = "今の設定のままにする"
@@ -16025,6 +15968,7 @@ countries: jp
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "{1} の前に {0} を挿入"
 "Replace {0} with {1}" = "{0} を {1} に置き換え"
+
 # --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
 "Attack time" = "アタックタイム"
 "Hold time" = "ホールドタイム"
@@ -16036,14 +15980,17 @@ countries: jp
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "区間の上で上下にドラッグするとその時間が、右ボタンではテンションが変わります"
 "Drag up or down to change the LFO's amount" = "上下にドラッグすると LFO の量が変わります"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "このチャンネルは エンベロープ / インストゥルメント タブ (FL のもの) のエンベロープと LFO で鳴ります。LYNX の追加機能でエンベロープかフィルターを設定すると、こちらが再び有効になります。"
+
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "プラグインエディター"
 "Miscellaneous functions" = "その他の機能"
+
 # --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
 "@cut group: Cut" = "カット"
 "@cut group: By" = "カット元"
 "Envelope / instrument settings" = "エンベロープ / インストゥルメント設定"
 "Arpeggiator direction: {0}" = "アルペジエーターの方向: {0}"
+
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} が時間内に応答しなかったため、設定を読み取れませんでした。しばらくしてからもう一度お試しください。"
 "No answer in time from: {0}" = "時間内に応答なし: {0}"
@@ -16122,8 +16069,6 @@ countries: jp
 "Stacked voices" = "スタックボイス"
 "Link envelopes" = "エンベロープをリンク"
 "@knob caption: Reset" = "リセット"
-
-# round 192f (#550): Align to a lead vocal
 "The voice the others follow. It does not change." = "ほかの声が合わせる基準の声です。変更されません。"
 "Lead vocal" = "リードボーカル"
 "Tightness" = "合わせ具合"
@@ -16182,6 +16127,7 @@ countries: jp
 "Select the tracks first (click their headers)" = "先にトラックを選択してください (ヘッダーをクリック)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "新しいバージョンは古いファイルの場所と名前を引き継いだので、メニュー項目やショートカットから起動できます。ファイル名は自分で変更できます: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "先に「プレイリストのトラックをミキサートラックにリンク」をオンにしてください (プレイリストメニュー)"
+
 # --- Round 193c: Convert audio files (issue #548)
 "not an audio format LYNX SHARE reads" = "LYNX SHARE が読めないオーディオ形式です"
 "Convert..." = "変換..."
@@ -16263,3 +16209,78 @@ countries: jp
 "The crash was in the graphics driver ({0})." = "クラッシュはグラフィックドライバー ({0}) で発生しました。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}のウィンドウは、そのセッション中にすでに一度クラッシュしていました。原因とは限りません。"
 "The last call was into the graphics driver ({0})." = "最後の呼び出しはグラフィックドライバー ({0}) に対するものでした。"
+"Audio thread" = "オーディオスレッド"
+"Runs with real-time priority." = "リアルタイム優先度で動作しています。"
+"Runs at normal priority, so the sound breaks up more easily under load. RealtimeKit is installed but did not allow it: allow real-time priority through the audio group (commands below)." = "通常の優先度で動作しているため、負荷がかかると音が途切れやすくなります。RealtimeKit はインストールされていますが、許可されませんでした。audio グループでリアルタイム優先度を許可してください（下のコマンド）。"
+"Runs at normal priority, so the sound breaks up more easily under load. Install RealtimeKit (the package is usually called rtkit), or allow real-time priority through the audio group (commands below)." = "通常の優先度で動作しているため、負荷がかかると音が途切れやすくなります。RealtimeKit をインストールする（パッケージ名は通常 rtkit）か、audio グループでリアルタイム優先度を許可してください（下のコマンド）。"
+"Not known yet: no audio device has played since LYNX SHARE started. Open an audio device in Settings › Audio, play a moment, then check again." = "まだ不明です：LYNX SHARE の起動後、どのオーディオデバイスも再生していません。設定 › オーディオ でオーディオデバイスを開き、少し再生してから再チェックしてください。"
+"Real-time limit" = "リアルタイム制限"
+"Could not be read." = "読み取れませんでした。"
+"Programs you start may ask for real-time priority themselves (as JACK does)." = "起動したプログラムは、自分でリアルタイム優先度を要求できます（JACK と同様）。"
+"No limit of your own, but the audio thread got real-time priority another way (RealtimeKit, the desktop portal or the driver): nothing to do." = "自分の制限はありませんが、オーディオスレッドは別の方法（RealtimeKit、デスクトップポータル、またはドライバー）でリアルタイム優先度を得ています。対応は不要です。"
+"You are in the audio group, but it has no real-time limit (or you have not logged in again since joining it)." = "audio グループに入っていますが、このグループにはリアルタイム制限がありません（または、グループに参加してから再ログインしていません）。"
+"Your account may not ask for real-time priority. The usual way (as for JACK) is the audio group with an rtprio limit. Some systems name it differently: Arch's realtime-privileges package uses the realtime group, and Debian / Ubuntu ask \"Enable realtime process priority?\" in sudo dpkg-reconfigure jackd2." = "このアカウントはリアルタイム優先度を要求できません。一般的な方法は（JACK と同様）rtprio 制限付きの audio グループです。システムによっては名前が異なります：Arch の realtime-privileges パッケージは realtime グループを使い、Debian / Ubuntu では sudo dpkg-reconfigure jackd2 で \"Enable realtime process priority?\" と尋ねられます。"
+"Locked-memory limit" = "ロックメモリ制限"
+"Large sample libraries can be kept locked in RAM." = "大きなサンプルライブラリを RAM にロックしておけます。"
+"Small: large sample libraries are read into RAM instead of being locked there. They sound the same; with little free RAM the system may swap them out and playback can stutter. Raise it with the audio group's memlock line." = "小さい：大きなサンプルライブラリは RAM にロックされず、読み込まれるだけです。音は同じですが、空き RAM が少ないとシステムがスワップアウトし、再生が途切れることがあります。audio グループの memlock 行で引き上げてください。"
+"CPU frequency governor" = "CPU 周波数ガバナー"
+"This system does not show one (a virtual machine, or a fixed clock)." = "このシステムでは表示されません（仮想マシン、または固定クロック）。"
+"The CPU speeds up quickly when the audio needs it." = "オーディオが必要とするとき、CPU はすぐに速くなります。"
+"The CPU's own driver raises the clock under load, which suits most work. If small buffers still drop out, the performance governor (or the Performance power profile) while making music can help." = "CPU 自身のドライバーが負荷に応じてクロックを上げるため、ほとんどの作業に適しています。小さいバッファーでまだ音が途切れる場合は、音楽制作中に performance ガバナー（または「パフォーマンス」電源プロファイル）を使うと改善することがあります。"
+"The CPU may stay slow while the audio needs it, which causes dropouts at small buffers. Use the performance governor (or the Performance power profile) while making music." = "オーディオが必要としているのに CPU が低速のままになることがあり、小さいバッファーで音切れの原因になります。音楽制作中は performance ガバナー（または「パフォーマンス」電源プロファイル）を使ってください。"
+"PipeWire" = "PipeWire"
+"No PipeWire daemon answered." = "PipeWire デーモンが応答しませんでした。"
+"No audio device of LYNX SHARE is open, so there is nothing to compare." = "LYNX SHARE のオーディオデバイスが開いていないため、比較できるものがありません。"
+"PipeWire runs, but LYNX SHARE uses ALSA directly: the sound card may be busy, and other programs go silent while LYNX SHARE holds it. Choose the PipeWire driver in Settings › Audio unless you need ALSA on purpose." = "PipeWire が動作していますが、LYNX SHARE は ALSA を直接使っています：サウンドカードが占有され、LYNX SHARE が使っている間は他のプログラムの音が出なくなることがあります。意図して ALSA が必要な場合を除き、設定 › オーディオ で PipeWire ドライバーを選んでください。"
+"LYNX SHARE does not use PipeWire now (driver {0})." = "LYNX SHARE は現在 PipeWire を使っていません（ドライバー {0}）。"
+"PipeWire is forced to {0} frames (clock.force-quantum), so LYNX SHARE's buffer of {1} has no effect. Clear the forced value, or set it to the buffer you want." = "PipeWire が {0} フレームに固定されている（clock.force-quantum）ため、LYNX SHARE のバッファー {1} は効果がありません。固定値を解除するか、希望するバッファーに設定してください。"
+"LYNX SHARE asks for {0} frames, but PipeWire never goes below {1} (clock.min-quantum): the sound comes later than the buffer says. Lower PipeWire's minimum, or choose a buffer of {1} or more." = "LYNX SHARE は {0} フレームを要求していますが、PipeWire は {1} 未満になりません（clock.min-quantum）：音はバッファーの値より遅れて届きます。PipeWire の最小値を下げるか、{1} 以上のバッファーを選んでください。"
+"LYNX SHARE asks for {0} frames, but PipeWire never goes above {1} (clock.max-quantum): it runs smaller cycles than the buffer you chose. Raise PipeWire's maximum, or choose a buffer of {1} or less." = "LYNX SHARE は {0} フレームを要求していますが、PipeWire は {1} を超えません（clock.max-quantum）：選んだバッファーより小さいサイクルで動作します。PipeWire の最大値を上げるか、{1} 以下のバッファーを選んでください。"
+"PipeWire runs {0} frames while LYNX SHARE asks for {1}: another program asks for a different size, and PipeWire runs the smallest one asked. LYNX SHARE works in its own block size either way." = "PipeWire は {0} フレームで動作していますが、LYNX SHARE は {1} を要求しています：別のプログラムが異なるサイズを要求しており、PipeWire は要求のうち最小のもので動作します。いずれにしても LYNX SHARE は自身のブロックサイズで処理します。"
+"Runs the buffer LYNX SHARE asks for ({0} frames)." = "LYNX SHARE が要求したバッファー（{0} フレーム）で動作しています。"
+"PipeWire sample rate" = "PipeWire のサンプルレート"
+"PipeWire runs at {0} Hz and LYNX SHARE at {1} Hz, so PipeWire converts the rate (a little more CPU and latency). Let PipeWire switch to {1} Hz, or choose {0} Hz in Settings › Audio." = "PipeWire は {0} Hz、LYNX SHARE は {1} Hz で動作しているため、PipeWire がレートを変換しています（CPU とレイテンシーが少し増えます）。PipeWire を {1} Hz に切り替えるか、設定 › オーディオ で {0} Hz を選んでください。"
+"Swappiness" = "Swappiness"
+"The system moves idle memory to disk early. With little RAM a low value (10) keeps samples and plugins in memory." = "システムが使われていないメモリを早めにディスクへ移します。RAM が少ない場合、低い値（10）にするとサンプルやプラグインがメモリに残ります。"
+"Memory stays in RAM as long as it can." = "メモリはできるだけ長く RAM に残ります。"
+"Kernel" = "カーネル"
+"Preempts quickly: good for small buffers." = "すばやくプリエンプトします：小さいバッファーに適しています。"
+"Most work runs fine on this kernel. For very small buffers (64 frames or less) a low-latency kernel, or preempt=full on the kernel command line, answers the audio sooner." = "ほとんどの作業はこのカーネルで問題なく動きます。非常に小さいバッファー（64 フレーム以下）では、低レイテンシーカーネル、またはカーネルコマンドラインの preempt=full により、オーディオへの応答が早くなります。"
+"@system check: OK" = "OK"
+"@system check: Advice" = "アドバイス"
+"@system check: Note" = "注記"
+"Copies these commands. LYNX SHARE never runs them: run them in a terminal if you want this change." = "これらのコマンドをコピーします。LYNX SHARE がこれらを実行することはありません。この変更をしたい場合は、ターミナルで実行してください。"
+"LYNX SHARE only reads these settings; it changes nothing. Each fix is shown for you to copy and run yourself, if you want it." = "LYNX SHARE はこれらの設定を読み取るだけで、何も変更しません。各修正方法は、必要に応じてご自身でコピーして実行できるよう表示されます。"
+"Check again" = "再チェック"
+"Copy report" = "レポートをコピー"
+"Copies every finding as plain text (in English), for a forum post or a bug report." = "すべての結果をプレーンテキスト（英語）でコピーします。フォーラムへの投稿やバグ報告に使えます。"
+"Checking..." = "チェック中..."
+"Nothing to improve was found for audio on this system." = "このシステムでは、オーディオについて改善すべき点は見つかりませんでした。"
+"1 thing could work better for audio on this system." = "このシステムでは、オーディオについて改善できる点が 1 件あります。"
+"{0} things could work better for audio on this system." = "このシステムでは、オーディオについて改善できる点が {0} 件あります。"
+"Linux system check" = "Linux システムチェック"
+"Check this Linux system..." = "この Linux システムをチェック..."
+"Reads how this Linux system is set up for audio (real-time limits, CPU governor, PipeWire's buffer) and shows plain fixes. Changes nothing." = "この Linux システムのオーディオ設定（リアルタイム制限、CPU ガバナー、PipeWire のバッファー）を読み取り、簡単な修正方法を示します。何も変更しません。"
+"Check this system..." = "このシステムをチェック..."
+"PipeWire runs {0}/{1}, as asked" = "PipeWire は要求どおり {0}/{1} で動作しています"
+"PipeWire runs {0}/{1}, asked {2}: Help › Check this Linux system... says why" = "PipeWire は {0}/{1} で動作しています（要求は {2}）：理由は ヘルプ › この Linux システムをチェック... で確認できます"
+"Your desktop is set to {0} %: Interface size {1} % matches it" = "デスクトップは {0} % に設定されています：インターフェースのサイズ {1} % はこれに合っています"
+"yabridge..." = "yabridge..."
+"Windows plugins through yabridge: its status, the plugins it made, and Sync." = "yabridge 経由の Windows プラグイン：状態、作成されたプラグイン、同期。"
+"A Windows plugin, through yabridge: {0}" = "yabridge 経由の Windows プラグイン：{0}"
+"yabridge: Windows plugins on Linux" = "yabridge：Linux で Windows プラグインを使う"
+"Found {0}. LYNX SHARE runs only the yabridgectl commands you confirm here." = "{0} が見つかりました。LYNX SHARE は、ここで確認した yabridgectl コマンドだけを実行します。"
+"Sync..." = "同期..."
+"Runs yabridgectl sync after you confirm: it makes a Linux plugin for each Windows plugin in yabridge's folders." = "確認後に yabridgectl sync を実行します：yabridge のフォルダー内の各 Windows プラグインに対応する Linux プラグインを作成します。"
+"Scans the plugin folders, as the Plugin manager's button does, so the plugins the sync made are listed." = "プラグインマネージャーのボタンと同様にプラグインフォルダーをスキャンし、同期で作成されたプラグインを一覧に表示します。"
+"Plugins of LYNX SHARE's list that yabridge made: {0}" = "LYNX SHARE のリストのうち yabridge が作成したプラグイン：{0}"
+"Run yabridgectl sync?" = "yabridgectl sync を実行しますか？"
+"LYNX SHARE will run this command:" = "LYNX SHARE は次のコマンドを実行します："
+"It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)." = "yabridge のフォルダー内の Windows プラグインを Linux 用にセットアップします（作業は yabridge 自身のプログラムが行います）。"
+"Sync finished. Press Find new plugins to list what it added." = "同期が完了しました。「新しいプラグインを検索」を押すと、追加されたものが一覧に表示されます。"
+"yabridgectl sync ended with exit code {0}: see its words above." = "yabridgectl sync は終了コード {0} で終了しました：上のメッセージを確認してください。"
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again." = "LYNX SHARE のストリームはまだ再生されていないため、PipeWire がどう動作しているかは不明です。少し再生してから再チェックしてください。"
+
+# --- Not in pt-BR.txt (yet)
+"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] エディターを開く/閉じる  [Alt]+[LMB] 他を開いたまま  [Ctrl]+[LMB] 試聴  [2xLMB] ピアノロール  [LMB] 上下ドラッグで並べ替え  [RMB] チャンネルメニュー"
+"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "ピークメーター (左/右) とピークホールド  [LMB] クリップランプをクリア"
