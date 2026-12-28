@@ -179,6 +179,9 @@ public:
     AudioCapture logTap;
     // the Audio logger's memory (round 181b): the last minutes of the Master, pre or post effects
     RollingAudioLog rollingLog;
+    // round 193c (issue #589): the Global sampler's memory, the last seconds of the Master or of one mixer track after its
+    // fader (Position::trackOutput); off (the LYNX extra) it holds nothing and costs one relaxed load per tap
+    RollingAudioLog globalSampler;
     // the real-time bounce's tap (round 165c): the Master while the song plays, during Export › "Render through the
     // hardware in real time"
     AudioCapture bounceTap;

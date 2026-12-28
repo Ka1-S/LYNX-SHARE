@@ -970,6 +970,7 @@ if(LYNX_BUILD_APP)
         src/ui/AnalyseSample.cpp
         src/engine/AudioConvert.cpp
         src/ui/ConvertWindow.cpp
+        src/ui/GlobalSamplerWindow.cpp
         src/ui/RecentDownloads.cpp
         src/ui/FinishDock.cpp
         src/ui/SimpleDock.cpp

@@ -233,6 +233,7 @@ std::vector<Action> makeActions()
         { "tools.analyseSample", TR_NOOP ("Analyze sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
         // round 193c (issue #548, LYNX's own): Tools › Convert audio files...; no key
         { "tools.convertAudio", TR_NOOP ("Convert audio files: many at once into one format, without a project"), Context::global, {} },
+        { "tools.globalSampler", TR_NOOP ("Global sampler: the last seconds of the Master or of a track, to drag onto the Playlist (LYNX)"), Context::global, {} }, // round 193c (issue #589)
         // round 190wr (audit W2 X5: the audio clip menu's smart tools were found only there): the same on the selected
         // audio clip, for the command palette and the Tools guide; no keys of their own
         { "tools.extractStems", TR_NOOP ("Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks"), Context::global, {} },

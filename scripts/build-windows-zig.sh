@@ -392,6 +392,7 @@ APP_SOURCES+=(src/core/VisualFx.cpp src/core/FruityDance.cpp src/ui/VisualEditor
 APP_SOURCES+=(src/ui/CoachFind.cpp src/ui/ToolsGuide.cpp src/ui/MainToolsGuide.cpp) # round 190vg (the Tools guide)
 APP_SOURCES+=(src/core/SampleAnalysis.cpp src/ui/AnalyseSample.cpp src/ui/RecentDownloads.cpp) # round 190vj (Analyse sample, Recent downloads)
 APP_SOURCES+=(src/core/SoundStreams.cpp src/core/AudioTags.cpp src/engine/AudioConvert.cpp src/ui/ConvertWindow.cpp) # round 193c (Convert audio files)
+APP_SOURCES+=(src/ui/GlobalSamplerWindow.cpp) # round 193c (issue #589: the Global sampler)
 # round 190xa (0.1.35 "Get from a link", part C): the user's own downloader, GitHub and site builds only. LYNX_DOWNLOADER=0
 # builds the Microsoft Store's LYNX.exe without it: no Downloader sources, and the files that call it compile those lines
 # out (they alone get -DLYNX_DOWNLOADER=1, so the other objects stay the same and come from the object cache)

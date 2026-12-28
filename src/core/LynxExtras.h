@@ -539,6 +539,10 @@ inline constexpr Item items[] = {
     { "playlist.ioOneClick", TR_NOOP ("Playlist"), TR_NOOP ("A click on the I/O column opens the Mixer routing (LYNX)"),
       TR_NOOP ("On a linked track header's I/O column a plain click shows the track's routing in the Mixer, as before 0.1.35. Off: a plain click selects the track like the rest of the header, and Ctrl+click shows the routing. Also in Customize › Track header."),
       "ui-options.txt:ioOneClick" },
+    // round 193c (issue #589): off by default; off, nothing is kept and nothing changes
+    { "tools.globalSampler", TR_NOOP ("Mixer"), TR_NOOP ("Global sampler: keep the last seconds of the sound (LYNX)"),
+      TR_NOOP ("LYNX keeps the last 60 seconds of the Master (or of one mixer track) in memory, all the time. Tools › Global sampler shows them as one strip: select any part and drag it onto the Playlist, where it becomes an audio clip. Uses about 22 MB of memory at 48 kHz for 60 seconds. Off: nothing is kept."),
+      "ui-options.txt:globalSampler" },
     // round 190wm (issue #468, audio2000): on by default (the owner's decision); no sound changes while the signal is sane
     { "audio.outputGuard", TR_NOOP ("Mixer"), TR_NOOP ("Output guard"),
       TR_NOOP ("On by default: when the sound turns invalid or runs away (far over 0 dBFS for a moment, as a filter or a feedback loop that blows up), the output is muted at once, every effect and plugin is reset (Stop sound), a notice says so, and the sound comes back once it is clean. A normal mix, however loud, is never touched. Off: the output is only clamped to full scale. Its only switch is here."),

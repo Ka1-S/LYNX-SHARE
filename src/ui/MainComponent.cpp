@@ -206,6 +206,8 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/ToolsGuide.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj
 #include "ui/ConvertWindow.h" // round 193c
+#include "core/GlobalSampler.h" // round 193c (issue #589)
+#include "ui/GlobalSamplerWindow.h" // round 193c (issue #589)
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: the downloader's once-a-day update (GitHub and site builds only)
 #endif
@@ -363,6 +365,20 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
       browser (e)
 {
     keyMap.setFlFileKeys (layoutStyle == layoutstyle::Style::pattern); // round 190rs (D-4): the Pattern layout's FL Ctrl+N from the start
+    // round 193c (issue #589): the Global sampler's choices reach this window's engine (only the main window's: a check's
+    // second MainComponent may set it too, its own engine then; the last one made does it)
+    if (restoreUserSettings)
+    {
+        globalsampler::apply() = [&engine = engine] {
+            auto& memory = engine.getGlobalSampler();
+            memory.setPosition (RollingAudioLog::Position::trackOutput);
+            memory.setTrack (globalsampler::track().load());
+            memory.setLengthSeconds (globalsampler::seconds().load());
+            memory.setEnabled (globalsampler::wanted().load());
+        };
+        globalsampler::changed();
+        globalsampler::persist() = [this] { saveUiSettings(); };
+    }
     if (ui::keytext::liveMap() == nullptr) // issue #393 (round 190uv): the texts naming an action's key read the main window's map
         ui::keytext::setKeyMap (&keyMap);   // (a check's second MainComponent leaves the app's own in place)
     // round 190yw (J-templates:6.0:0b5853): a template that is an FL project or a Live set is imported as File › Open
@@ -1934,6 +1950,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    if (persistent)
+    {
+        globalsampler::apply() = nullptr; // (round 193c, #589: the engine may go with this window)
+        globalsampler::persist() = nullptr;
+    }
     templatesListener.reset();
     // round 190zu-C: the recent list's write in flight reaches the disk before the window goes
     if (const std::lock_guard<std::mutex> lock (recentWriter->mutex); recentWriter->running)
@@ -4787,6 +4808,8 @@ bool MainComponent::runAction (const std::string& id)
         openAnalyseSample ({});
     else if (is ("tools.convertAudio")) // round 193c (issue #548)
         convertui::open (engine);
+    else if (is ("tools.globalSampler")) // round 193c (issue #589)
+        globalsamplerui::open (engine);
     else if (is ("tools.detectKey")) // round 190wr: Analyse sample on the selected audio clip's file
     {
         const auto& song = engine.getSong();
@@ -5700,6 +5723,17 @@ void MainComponent::loadUiSettings()
             if (seconds == 60 || seconds == 120 || seconds == 300 || seconds == 600)
                 engine.getRollingLog().setLengthSeconds (seconds);
         }
+        else if (key == "globalSamplerTrack") // (round 193c, issue #589)
+        {
+            globalsampler::track().store (juce::jlimit (0, 1000, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue()));
+            globalsampler::changed();
+        }
+        else if (key == "globalSamplerSeconds") // (round 193c, issue #589)
+        {
+            if (const auto s = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue(); globalsampler::validLength (s))
+                globalsampler::seconds().store (s);
+            globalsampler::changed();
+        }
         else if (key == "audioLogPreEffects")
             engine.getRollingLog().setPosition (on ? RollingAudioLog::Position::preEffects : RollingAudioLog::Position::postEffects);
         else if (key == "chordDelayMs")
@@ -6145,6 +6179,8 @@ void MainComponent::saveUiSettings()
                                       + "\nprKeyStyle2=" + juce::String ((int) PianoRollComponent::keyStyle)
                                       + "\naudioLogEnabled=" + juce::String (engine.getRollingLog().isEnabled() ? 1 : 0)
                                       + "\naudioLogSeconds=" + juce::String (engine.getRollingLog().lengthSeconds())
+                                      + "\nglobalSamplerTrack=" + juce::String (globalsampler::track().load()) // (round 193c, #589)
+                                      + "\nglobalSamplerSeconds=" + juce::String (globalsampler::seconds().load())
                                       + "\naudioLogPreEffects=" + juce::String (engine.getRollingLog().getPosition() == RollingAudioLog::Position::preEffects ? 1 : 0)
                                       + "\nchordDelayMs=" + juce::String ((std::int64_t) chordReadout.getDelayMs())
                                       + "\nchordRoman=" + juce::String (chordReadout.getOptions().roman ? 1 : 0)
@@ -16024,6 +16060,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             to.addItem (tr ("Align to a lead vocal..."), ui::vocalaligndlg::canUse (engine, playlist.getSelectedClips()), false,
                         [this] { ui::vocalaligndlg::open (engine, playlist.getSelectedClips(), [this] { playlist.repaint(); }); });
             to.addItem (tr ("Convert audio files...") + shortcutText ("tools.convertAudio"), [this] { convertui::open (engine); }); // round 193c (issue #548)
+            to.addItem (tr ("Global sampler...") + " (LYNX)" + shortcutText ("tools.globalSampler"), [this] { globalsamplerui::open (engine); }); // round 193c (issue #589)
         };
         if (discover::flExactMenus())
             addLynxTools (menu);

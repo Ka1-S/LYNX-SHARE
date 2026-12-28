@@ -9409,6 +9409,7 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         meterPower (meters, 0, left, right, numSamples);
         meters->capture.push (0, folded.first, folded.second, numSamples); // (round 190ya: stereo taps take the fold-down)
         meters->logTap.push (0, folded.first, folded.second, numSamples);
+        meters->globalSampler.pushTrack (0, folded.first, folded.second, numSamples); // (round 193c, #589: one relaxed load while off)
         meters->loudness.push (folded.first, folded.second, numSamples, sampleRate); // (round 190am: one atomic load while it is off)
         meters->scope.push (folded.first, folded.second, numSamples); // (round 190y1: the phase panel; one atomic load while it is off)
         if (chunkPlaying)
@@ -11003,7 +11004,10 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
             lastMeterGain[(std::size_t) t] = { std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f };
         lastPre = preTarget;
         if (meters != nullptr)
+        {
             meters->capture.pushSilence (t, n);
+            meters->globalSampler.pushTrackSilence (t, n); // (round 193c, #589)
+        }
         return; // stays inactive: nobody pulls anything from it
     }
     lastMeterGain[(std::size_t) t] = { std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f };
@@ -11030,7 +11034,10 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
         last = target;
         lastPre = preTarget;
         if (meters != nullptr)
+        {
             meters->capture.pushSilence (t, n);
+            meters->globalSampler.pushTrackSilence (t, n); // (round 193c, #589)
+        }
         return;
     }
 
@@ -11128,12 +11135,14 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
         {
             meters->accumulate (t, 0.0f, 0.0f);
             meters->capture.push (t, trackInput (t, 0), trackInput (t, 1), n);
+            meters->globalSampler.pushTrack (t, trackInput (t, 0), trackInput (t, 1), n); // (round 193c, #589)
         }
         else
         {
             meters->accumulate (t, peakOf (l, n), peakOf (r, n));
             meterPower (meters, t, l, r, n);
             meters->capture.push (t, l, r, n);
+            meters->globalSampler.pushTrack (t, l, r, n); // (round 193c, #589)
         }
     }
 

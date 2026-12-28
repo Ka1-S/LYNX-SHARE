@@ -33,7 +33,10 @@ public:
     enum class Position
     {
         preEffects,  // the Master's input, before its effects
-        postEffects  // after the effects and the track EQ, before the fader
+        postEffects, // after the effects and the track EQ, before the fader
+        // round 193c (issue #589, the Global sampler): what a mixer track sends on, after its fader; 0 = what leaves the
+        // Master. Which track: setTrack. Only pushTrack / pushTrackSilence write in this position.
+        trackOutput
     };
 
     static constexpr int defaultSeconds = 60;
@@ -56,6 +59,9 @@ public:
     // Audio at the old rate would play wrong: another rate starts empty.
     void setSampleRate (double rate);
     void setPosition (Position p) noexcept { position.store (p, std::memory_order_relaxed); }
+    // (round 193c, #589) the track kept in Position::trackOutput: 0 the Master, n insert n
+    void setTrack (int t) noexcept { track.store (t, std::memory_order_relaxed); }
+    int getTrack() const noexcept { return track.load (std::memory_order_relaxed); }
 
     bool isEnabled() const;
     int lengthSeconds() const;
@@ -84,6 +90,21 @@ public:
         pushBlock (l, r, n);
     }
 
+    // Round 193c (#589): a track's output, Position::trackOutput only. The tracks of one mixer layer run on several threads:
+    // while the chosen track changes, two of them may both match for a block; the second one then leaves it (one writer).
+    void pushTrack (int t, const float* l, const float* r, int n) noexcept
+    {
+        if (! active.load (std::memory_order_relaxed) || position.load (std::memory_order_relaxed) != Position::trackOutput
+            || track.load (std::memory_order_relaxed) != t)
+            return;
+        if (trackWriter.exchange (true, std::memory_order_acquire))
+            return;
+        pushBlock (l, r, n);
+        trackWriter.store (false, std::memory_order_release);
+    }
+    // ... a block of silence from that track (a silent insert ends early and has no buffer to give)
+    void pushTrackSilence (int t, int n) noexcept;
+
 private:
     void pushBlock (const float* l, const float* r, int n) noexcept;
     void store (const float* l, const float* r, std::size_t n) noexcept;
@@ -97,6 +118,8 @@ private:
     std::atomic<std::size_t> lost { 0 };
     std::atomic<bool> writing { false };
     std::atomic<Position> position { Position::postEffects };
+    std::atomic<int> track { 0 };             // (round 193c, #589)
+    std::atomic<bool> trackWriter { false };  // (round 193c, #589: one writer at a time)
 
     // the spill (left, then right), and how much of it is used: the writer's while `active`
     std::unique_ptr<float[]> spill;

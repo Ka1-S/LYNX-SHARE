@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <new>
 #include <thread>
 
@@ -55,6 +56,23 @@ void RollingAudioLog::store (const float* l, const float* r, std::size_t n) noex
             at = 0;
     }
     head = at;
+}
+
+void RollingAudioLog::pushTrackSilence (int t, int n) noexcept
+{
+    if (! active.load (std::memory_order_relaxed) || position.load (std::memory_order_relaxed) != Position::trackOutput
+        || track.load (std::memory_order_relaxed) != t)
+        return;
+    if (trackWriter.exchange (true, std::memory_order_acquire))
+        return;
+    static const float zeros[1024] = {};
+    for (int done = 0; done < n;)
+    {
+        const auto part = std::min (n - done, (int) std::size (zeros));
+        pushBlock (zeros, zeros, part);
+        done += part;
+    }
+    trackWriter.store (false, std::memory_order_release);
 }
 
 void RollingAudioLog::pushBlock (const float* l, const float* r, int n) noexcept

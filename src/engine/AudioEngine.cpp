@@ -11670,6 +11670,7 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     }
     transport.sampleRate.store (device->getCurrentSampleRate());
     meters.rollingLog.setSampleRate (device->getCurrentSampleRate()); // (the audio thread isn't running yet: it may allocate)
+    meters.globalSampler.setSampleRate (device->getCurrentSampleRate()); // (round 193c, #589: the same)
     midiSync.deviceStarted (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples(), device->getOutputLatencyInSamples());
     abletonLink.deviceStarted (device->getCurrentSampleRate()); // (round 190gl: the Link session's sample clock starts over)
     // what is heard comes out one output buffer + the driver's output latency after it was rendered (round 170d, as

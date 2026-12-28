@@ -629,6 +629,7 @@ public:
     std::array<std::uint64_t, 2> heldInputKeyBits (int midiChannel) const noexcept;
     // The Audio logger's memory (Tools › Audio logger, round 181b). The audio thread writes it from the Master.
     RollingAudioLog& getRollingLog() noexcept;
+    RollingAudioLog& getGlobalSampler() noexcept { return meters.globalSampler; } // (round 193c, issue #589)
     // The keys sounding on a channel right now (song / pattern notes, keyboard, MIDI): the Piano roll's keyboard lights
     // them (issue #14). Any thread.
     NoteMask soundingKeys (int channel) const noexcept;

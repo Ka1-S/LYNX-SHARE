@@ -17768,6 +17768,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 }
 #include "Rea153Tests.inc"
 #include "Logger181bTests.inc"
+#include "GlobalSampler193cTests.inc" // round 193c (issue #589): the Global sampler's memory
 #include "Render155Tests.inc"
 #include "Tune157Tests.inc"
 #include "Tune165Tests.inc"
