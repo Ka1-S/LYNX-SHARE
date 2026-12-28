@@ -1,13 +1,13 @@
 # Issues #322 and #598, round 193d, throw-away branch: the released 0.1.35.1 against this branch's build on a real Mac
-name: Mac UI 322 598, 0.1.35.1 against this build, real clicks (throw-away)
+name: Mac wheel and welcome card, 0.1.35.1 against this build, real input (throw-away)
 on:
   push:
-    branches: ['screen/193d-macui']
+    branches: ['screen/193d-macui2']
 permissions:
   contents: read
 jobs:
   mac:
-    name: Hint bar and Chord helper
+    name: Settings wheel order and the welcome card with a file
     runs-on: macos-15
     timeout-minutes: 230
     env:
@@ -46,10 +46,10 @@ jobs:
           tar -C "$RUNNER_TEMP/built" -cf "$RUNNER_TEMP/built.tar" LYNX.app
       - name: Pictures, 0.1.35.1 and this build
         timeout-minutes: 30
-        run: bash mac2/macui.sh "$RUNNER_TEMP/built/LYNX.app"
+        run: bash mac2/macui2.sh "$RUNNER_TEMP/built/LYNX.app"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: macui
+          name: macui2
           path: out
           retention-days: 14
