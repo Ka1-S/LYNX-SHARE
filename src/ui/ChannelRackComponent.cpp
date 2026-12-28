@@ -314,9 +314,9 @@ int ChannelRackComponent::shownCount() const
 void ChannelRackComponent::stepFilterGroup (int direction)
 {
     const auto& song = engine.getSong();
-    std::vector<int> order { rackfilter::all, rackfilter::unsorted, rackfilter::audioClips };
+    std::vector<int> order { rackfilter::all, rackfilter::unsorted, rackfilter::audioClips, rackfilter::automation };
     for (int g = 0; g < (int) song.channelGroups.size(); ++g)
-        if (! rackfilter::isBuiltinName (song.channelGroups[(std::size_t) g]))
+        if (! rackfilter::isBuiltinName (song.channelGroups[(std::size_t) g]) && ! rackfilter::isAutomationName (song.channelGroups[(std::size_t) g]))
             order.push_back (g);
     const auto at = std::find (order.begin(), order.end(), filterGroup);
     const auto i = at == order.end() ? 0 : (int) (at - order.begin());
@@ -348,6 +348,8 @@ juce::String ChannelRackComponent::filterName() const
         return tr ("Audio");
     if (filterGroup == rackfilter::unsorted)
         return tr ("Unsorted");
+    if (filterGroup == rackfilter::automation) // (round 194t)
+        return tr ("Automation");
     return filterGroup >= 0 && filterGroup < (int) groups.size() ? lynx::utf8text::toJuce (rackfilter::shownName (groups[(std::size_t) filterGroup])) : tr ("All");
 }
 
@@ -364,9 +366,10 @@ void ChannelRackComponent::showFilterMenu (juce::Component* target)
         juce::String name;
         int filter;
     };
-    std::vector<Entry> entries { { tr ("Audio"), rackfilter::audioClips }, { tr ("Unsorted"), rackfilter::unsorted } };
+    // (round 194t: and FL's "Automation", the automation clips; FL's own group of that name from an .flp is that view)
+    std::vector<Entry> entries { { tr ("Audio"), rackfilter::audioClips }, { tr ("Automation"), rackfilter::automation }, { tr ("Unsorted"), rackfilter::unsorted } };
     for (int g = 0; g < (int) song.channelGroups.size(); ++g)
-        if (! rackfilter::isBuiltinName (song.channelGroups[(std::size_t) g])) // (FL's own "Audio" / "Unsorted": the views above)
+        if (! rackfilter::isBuiltinName (song.channelGroups[(std::size_t) g]) && ! rackfilter::isAutomationName (song.channelGroups[(std::size_t) g])) // (FL's own "Audio" / "Automation" / "Unsorted": the views above)
             entries.push_back ({ lynx::utf8text::toJuce (rackfilter::shownName (song.channelGroups[(std::size_t) g])), g });
     std::stable_sort (entries.begin(), entries.end(), [] (const Entry& a, const Entry& b) { return a.name.compareIgnoreCase (b.name) < 0; });
     menu.addSeparator();

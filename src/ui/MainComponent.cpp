@@ -1099,6 +1099,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             ui::postHint ({ tr ("Automation clip added to the Playlist"), lynx::utf8text::toJuce (song.automations[(std::size_t) automation].name) }, 3000);
         playlist.paintSource (ClipKind::automation, automation);
         playlist.selectClipsForSnapshot (clips);
+        // round 194t (FL 2026.1.7, live 12-28, gui-batch-fl/594/c-vol-after.png): FL's Channel rack switches to its
+        // "Automation" group, where the new clip's row is
+        rack.setFilterGroup (rackfilter::automation);
     };
     channelWrapperItemsHandler() = [this] (int channel, wrappermenu::Spec& spec) { rack.fillWindowMenu (channel, spec); }; // (round 190in, R8)
     wrappermenu::browseParametersHandler() = [this] (bool effect, int index, int slot) { // (round 190oa, DF-120)
