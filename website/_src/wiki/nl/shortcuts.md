@@ -34,7 +34,7 @@ LYNX SHARE laat de toetsen van macOS, GNOME en KDE Plasma aan het systeem. Waar 
 | `Space` | Afspelen, of stoppen en teruggaan naar waar het afspelen begon |
 | `Ctrl+Space` | Afspelen of pauzeren |
 | `Shift+Space` | Afspelen, of stoppen aan het begin van de song of het pattern |
-| `L` | Wisselen tussen de Pattern-modus en de Song-modus |
+| `L`, `Ctrl+L` | Wisselen tussen de Pattern-modus en de Song-modus (Ctrl+L zoals in FL Studio; het Channel Rack, de Piano Roll en de Mixer gebruiken Ctrl+L voor hun eigen opdracht) |
 | `R` | Opname aan of uit |
 | `Shift+R` | Nu audio opnemen: armt de geselecteerde insert en neemt op |
 | `Ctrl+M` | Metronoom aan of uit |

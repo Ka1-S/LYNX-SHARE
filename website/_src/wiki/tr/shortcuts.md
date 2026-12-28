@@ -34,7 +34,7 @@ LYNX SHARE, macOS, GNOME ve KDE Plasma'nın tuşlarını sisteme bırakır. Sist
 | `Space` | Çalar, ya da durdurup çalmanın başladığı yere döner |
 | `Ctrl+Space` | Çalar veya duraklatır |
 | `Shift+Space` | Çalar, ya da şarkının veya pattern'in başında durur |
-| `L` | Pattern modu ile Song modu arasında geçer |
+| `L`, `Ctrl+L` | Pattern modu ile Song modu arasında geçer (Ctrl+L FL Studio'daki gibi; Channel Rack, Piano Roll ve Mixer Ctrl+L'yi kendi komutları için kullanır) |
 | `R` | Kaydı açar veya kapatır |
 | `Shift+R` | Sesi şimdi kaydet: seçili insert'i kayda hazırlar ve kaydeder |
 | `Ctrl+M` | Metronomu açar veya kapatır |

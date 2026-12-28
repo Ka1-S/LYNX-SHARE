@@ -34,7 +34,7 @@ LYNX SHARE laisse au système les touches de macOS, GNOME et KDE Plasma. Là où
 | `Space` | Lecture, ou arrêt et retour au point de départ de la lecture |
 | `Ctrl+Space` | Lecture ou pause |
 | `Shift+Space` | Lecture, ou arrêt au début du morceau ou du pattern |
-| `L` | Passe du mode Pattern au mode Song et inversement |
+| `L`, `Ctrl+L` | Passe du mode Pattern au mode Song et inversement (Ctrl+L comme dans FL Studio ; le Channel Rack, le Piano Roll et le Mixer utilisent Ctrl+L pour leur propre commande) |
 | `R` | Active ou désactive l'enregistrement |
 | `Shift+R` | Enregistre l'audio maintenant : arme l'insert sélectionné et enregistre |
 | `Ctrl+M` | Active ou désactive le métronome |
