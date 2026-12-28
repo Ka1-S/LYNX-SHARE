@@ -39,7 +39,7 @@ EOF
 one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
     local who="$1" app="$2" O="$OUT/$1" prof pid win cx cy cw ch lx ly x16 x32 ry rows changed r m
     mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
-    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt" # (no welcome card over the window, as for a user who has set LYNX up)
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window) # (no welcome card over the window, as for a user who has set LYNX up)
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$project" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
@@ -73,6 +73,15 @@ one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
 one head "$APP"; h=$?
 b=0
 if [[ -n "${BASE_APP:-}" ]]; then one base "$BASE_APP"; b=$?; fi
+# the released 0.1.35.1 as a third column (its AppImage from the release, run without FUSE)
+rel="$(mktemp -d)"
+if gh release download v0.1.35.1-beta -R Ka1-S/LYNX-SHARE -p 'LYNX-0.1.35.1-beta-x86_64.AppImage' -D "$rel" > /dev/null 2>&1; then
+    chmod +x "$rel"/*.AppImage
+    printf '#!/bin/sh\nexec "%s" --appimage-extract-and-run "$@"\n' "$(ls "$rel"/*.AppImage)" > "$rel/lynx135"; chmod +x "$rel/lynx135"
+    one rel135 "$rel/lynx135"
+else
+    echo "rel135: the 0.1.35.1 AppImage could not be downloaded" | tee -a "$OUT/table.txt"
+fi
 cat "$OUT/table.txt"
 [[ $h -eq 2 || $b -eq 2 ]] && exit 2
 [[ $h -ne 0 ]] && exit 1
