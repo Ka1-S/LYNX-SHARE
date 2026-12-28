@@ -223,21 +223,22 @@ def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for
     finally: L.stop()
     return r
 
-def edge(b): # undone at the moment its load ends, 50 times, 20 ms before to 20 ms after; and the plug-in then hangs while it closes
-    L = desk(b, 'edge', LYNX_TEST_SLOW_CREATE=1500, LYNX_TEST_SLOW_DESTROY=30000); r = dict(times=0, longest_s=0, left=0)
+def edge(b): # undone at the moment its load ends, 50 times, 20 ms before to 20 ms after; and the plug-in then hangs for 30 s while it closes.
+    # left: its process still ran 12 s after it was undone before it had loaded (it has nothing to save). closing: one that had loaded: it may take its 30 s to close
+    L = desk(b, 'edge', LYNX_TEST_SLOW_CREATE=1500, LYNX_TEST_SLOW_DESTROY=30000); r = dict(times=0, longest_s=0, left=0, closing=0)
     try:
         t = drop(L); until(lambda: L.made() >= 1, 20, .002); takes = time.time() - t; time.sleep(.5); SC.keys('ctrl+z'); until(lambda: not hosts(), 45)
         n = L.made(); t = time.time(); SC.keys('ctrl+y'); until(lambda: L.made() > n, 20, .002); takes = time.time() - t; time.sleep(.5); SC.keys('ctrl+z'); until(lambda: not hosts(), 45); r['load_s'] = round(takes, 2)
         for i in range(50):
             if not L.alive(): break
-            t = time.time(); SC.keys('ctrl+y'); time.sleep(max(0, takes + (i % 9 - 4) * .005 - (time.time() - t))); t = time.time(); SC.keys('ctrl+z'); time.sleep(.3)
-            gone = until(lambda: not hosts(), 12, .02); r['times'] = i + 1; r['longest_s'] = max(r['longest_s'], since(t)); r['left'] += not gone
+            t = time.time(); before = L.made(); SC.keys('ctrl+y'); time.sleep(max(0, takes + (i % 9 - 4) * .005 - (time.time() - t))); t = time.time(); was = L.made(); SC.keys('ctrl+z'); time.sleep(.3)
+            gone = until(lambda: not hosts(), 12, .02); r['times'] = i + 1; r['longest_s'] = max(r['longest_s'], since(t)); r['left' if was == before else 'closing'] += not gone
             if not gone: until(lambda: not hosts(), 40)
         r['alive'] = L.alive(); r.update(close(L)); r['ok'] = r["times"] == 50 and r['left'] == 0 and r['exit'] == 0 and r['outlived_s'] < 10
     finally: L.stop()
     return r
 
-def quit_(b, wait, start=0): # Alt+F4 while it loads (a load of 20 s), `wait` s after it was let go; start: the plug-in's process itself needs that long to start
+def quit_(b, wait, start=0): # (30 ms at least: keys that fall together with the release of the mouse reach no window, in any version) Alt+F4 while it loads (a load of 20 s), `wait` s after it was let go; start: the plug-in's process itself needs that long to start
     L = desk(b, 'quit-%s%d' % ('start-' if start else '', wait * 1000), LYNX_TEST_SLOW_CREATE=20000, **(dict(LD_PRELOAD=W + '/slowexec.so', SLOWEXEC_MS=start) if start else {})); r = {}
     try:
         t = drop(L); time.sleep(max(0, wait - (time.time() - t))); t = time.time(); SC.keys('alt+F4'); r['asked_s'] = discard(L); t = getattr(L, 'answered', t); r['window_s'] = since(t) if until(lambda: not windows(), 40, .02) else None; r.update(L.ended())
@@ -282,7 +283,7 @@ def missing(b): # a project with an effect that is not on this PC, and another o
     return r
 
 ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('moved', moved), ('savewait', savewait), ('held', held), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
-    + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
+    + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (.03, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC
     song('one'); song('two')
