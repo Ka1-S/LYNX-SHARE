@@ -134,7 +134,7 @@ De kolom `Scripts` van het menu `Extra` toont de Piano Roll-scripts: die van LYN
 | Transponeren | `Shift+Up` / `Shift+Down` | Verplaatst de selectie een halve toon |
 | Octaaf transponeren | `Ctrl+Up` / `Ctrl+Down` | Verplaatst de selectie een octaaf |
 | Nudgen | `Shift+Left` / `Shift+Right` | Verplaatst de selectie een rasterstap |
-| Scrollen | `Up` / `Down` / `Left` / `Right` | Scrolt de weergave. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clip-launch- en Simple-lay-out, verplaatsen ze de selectie |
+| Scrollen | `Up` / `Down` / `Left` / `Right` | Scrolt de weergave. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clipstart-lay-out en de Eenvoudige lay-out, verplaatsen ze de selectie |
 | Snel kwantiseren | `Ctrl+Q` (`⌥⌘Q` op macOS) | Kwantiseert begin en lengte |
 | Begin kwantiseren | `Shift+Q` | Kwantiseert alleen het begin |
 | Chop | `Ctrl+U` | Hakt de noten op het raster |

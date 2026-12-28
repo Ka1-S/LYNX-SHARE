@@ -134,7 +134,7 @@ Piano roll menüsündeki `Araçlar › MIDI Araçları...`, Arpeggiate, Chop, Co
 | Transpoze | `Shift+Up` / `Shift+Down` | Seçimi bir yarım ton taşır |
 | Oktav transpoze | `Ctrl+Up` / `Ctrl+Down` | Seçimi bir oktav taşır |
 | Kaydır | `Shift+Left` / `Shift+Right` | Seçimi bir grid adımı taşır |
-| Scroll | `Up` / `Down` / `Left` / `Right` | Görünümü kaydırır. LYNX ekstrası `Ok tuşları seçimi Shift olmadan taşır (LYNX)` açıkken ve Clip-launch ile Simple düzenlerinde seçimi taşırlar |
+| Scroll | `Up` / `Down` / `Left` / `Right` | Görünümü kaydırır. LYNX ekstrası `Ok tuşları seçimi Shift olmadan taşır (LYNX)` açıkken ve Klip başlatma ile Basit iş akışlarında seçimi taşırlar |
 | Hızlı kuantize | `Ctrl+Q` (macOS'ta `⌥⌘Q`) | Başlangıçları ve uzunlukları kuantize eder |
 | Başlangıçları kuantize et | `Shift+Q` | Yalnızca başlangıçları kuantize eder |
 | Chop | `Ctrl+U` | Notaları grid'e göre doğrar |

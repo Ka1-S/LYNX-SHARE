@@ -152,7 +152,7 @@ Deze toetsen werken alleen in de Clipstart-lay-out.
 | `Shift+Up` / `Shift+Down` | De selectie een halve toon verplaatsen |
 | `Ctrl+Up` / `Ctrl+Down` | De selectie een octaaf verplaatsen |
 | `Shift+Left` / `Shift+Right` | De selectie één rasterstap verplaatsen |
-| `Up` / `Down` / `Left` / `Right` | De weergave scrollen. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clip-launch- en Simple-indeling, verplaatsen ze de selectie |
+| `Up` / `Down` / `Left` / `Right` | De weergave scrollen. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clipstart-lay-out en de Eenvoudige lay-out, verplaatsen ze de selectie |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | De noten binnen de maat roteren |
 | `Backspace` | Snap uit of aan |
 | `Ctrl+Q` | Snel kwantiseren (begin en lengte). `⌥⌘Q` op macOS |

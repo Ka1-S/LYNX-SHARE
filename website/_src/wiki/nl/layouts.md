@@ -62,11 +62,11 @@ Het slotmenu heeft ook twee opties voor het hele raster: `Tracks teruggeven aan 
 
 Als je een Live-set opent, komen de Session-clips en scènes ervan met hun lanceerinstellingen in het clipraster. `Bestand › Exporteren › Ableton Live-set (.als)` schrijft het raster terug als Session-clips. `Opties › Algemene instellingen` heeft `Sessieclips uit Live-sets`, waar `Playlist, na het arrangement` ze in plaats daarvan op de Playlist zet.
 
-## De Simple-lay-out
+## De Eenvoudige lay-out
 
-`Beeld › Lay-out › Eenvoudig (BandLab)` is één venster met de tracks en de tijdlijn, in de stijl van BandLab en FL Studio Mobile, en past goed bij een eerste song. `Beeld › Trackdock` toont onder de tijdlijn een dock voor de geselecteerde track, met de tabs `Effecten`, `Instrument`, `Klavier` en `Editor`. In deze lay-out heeft het menu `Help` de items `Tour van het eerste nummer` en `Welkomstscherm...`, dat een eerste song in zeven stappen, een demosong of een leeg project aanbiedt. Zie [Simple-lay-out](/wiki/simple-layout/).
+`Beeld › Lay-out › Eenvoudig (BandLab)` is één venster met de tracks en de tijdlijn, in de stijl van BandLab en FL Studio Mobile, en past goed bij een eerste song. `Beeld › Trackdock` toont onder de tijdlijn een dock voor de geselecteerde track, met de tabs `Effecten`, `Instrument`, `Klavier` en `Editor`. In deze lay-out heeft het menu `Help` de items `Tour van het eerste nummer` en `Welkomstscherm...`, dat een eerste song in zeven stappen, een demosong of een leeg project aanbiedt. Zie [Eenvoudige lay-out](/wiki/simple-layout/).
 
-`Songtekst`, `Noten` en `Referentie-afstemming...` in het menu `Beeld`, en `Heldere stem` in het menu van een Mixer-insert, zijn er in elke lay-out. In de Simple-lay-out zit `Heldere stem` ook in het menu van een track.
+`Songtekst`, `Noten` en `Referentie-afstemming...` in het menu `Beeld`, en `Heldere stem` in het menu van een Mixer-insert, zijn er in elke lay-out. In de Eenvoudige lay-out zit `Heldere stem` ook in het menu van een track.
 
 ## Terugschakelen
 

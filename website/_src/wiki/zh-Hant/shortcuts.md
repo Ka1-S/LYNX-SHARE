@@ -53,7 +53,7 @@ LYNX SHARE 把 macOS、GNOME 和 KDE Plasma 的按鍵留給系統。當系統佔
 
 | 按鍵 | 作用 |
 |---|---|
-| `Ctrl+N` | 在模式版面中為儲存新版本（和 FL Studio 一樣）；在片段啟動和簡易版面中為新增專案 |
+| `Ctrl+N` | 在模式版面中為儲存新版本（和 FL Studio 一樣）；在片段啟動和簡易工作流程中為新增專案 |
 | `Ctrl+O` | 開啟專案 |
 | `Ctrl+S` | 儲存 |
 | `Ctrl+Shift+S` | 儲存為 |
@@ -152,7 +152,7 @@ LYNX SHARE 把 macOS、GNOME 和 KDE Plasma 的按鍵留給系統。當系統佔
 | `Shift+Up` / `Shift+Down` | 將選取內容移動一個半音 |
 | `Ctrl+Up` / `Ctrl+Down` | 將選取內容移動一個八度 |
 | `Shift+Left` / `Shift+Right` | 將選取內容移動一個網格步 |
-| `Up` / `Down` / `Left` / `Right` | 捲動檢視。開啟 LYNX 附加功能 `方向鍵不按 Shift 也移動所選內容 (LYNX)` 時，以及在片段啟動版面和簡易版面中，則移動選取內容 |
+| `Up` / `Down` / `Left` / `Right` | 捲動檢視。開啟 LYNX 附加功能 `方向鍵不按 Shift 也移動所選內容 (LYNX)` 時，以及在片段啟動工作流程和簡易工作流程中，則移動選取內容 |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | 在小節內輪轉音符 |
 | `Backspace` | 關閉或開啟貼齊 |
 | `Ctrl+Q` | 快速量化（起點和長度）。macOS 上為 `⌥⌘Q` |

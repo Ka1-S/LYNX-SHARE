@@ -84,7 +84,7 @@ De Browser vormt de achtergrond van de werkruimte: hij blijft aan de zijkant vas
 - `Hoe gebruik je...` opent de hulpkaart van het venster, en `Wikipagina` opent de pagina van een ingebouwde plug-in.
 - `Volg de rondleiding` start de rondleiding door de hoofdvensters.
 
-`Help › Rondleiding door de hoofdvensters` stopt op zes plekken van de indeling, een voor een: in de Pattern-indeling de Browser, het Channel Rack, de Piano Roll, de Playlist, de Mixer en de hintbalk. `Terug`, `Volgende` en `Tour overslaan` brengen je erdoorheen. Na de welkomstkaart bij de eerste start biedt LYNX SHARE de rondleiding één keer aan.
+`Help › Rondleiding door de hoofdvensters` stopt op zes plekken van de indeling, een voor een: in de Pattern-lay-out de Browser, het Channel Rack, de Piano Roll, de Playlist, de Mixer en de hintbalk. `Terug`, `Volgende` en `Tour overslaan` brengen je erdoorheen. Na de welkomstkaart bij de eerste start biedt LYNX SHARE de rondleiding één keer aan.
 
 De Toolgids staat ook in het opdrachtpalet (`?`). Hij heeft geen toets, zodat de toetsen van FL Studio blijven zoals ze zijn; je kunt hem er een geven in de sneltoetseneditor.
 

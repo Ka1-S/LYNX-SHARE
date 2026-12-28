@@ -49,7 +49,7 @@ Ayarlar penceresinin dokuz sayfası vardır: FL Studio sırasıyla MIDI, Audio, 
 
 | Ayar | Ne yapar |
 |---|---|
-| `Yerleşim stili` | Pattern düzeni (varsayılan), Clip-launch düzeni veya Simple düzeni |
+| `Yerleşim stili` | Pattern iş akışı (varsayılan), Klip başlatma iş akışı veya Basit iş akışı |
 | `Varsayılan şablon`, `Başlangıç projesi` | `Dosya › Yeni` ile açılan şablon ve başlangıçta açılan şey: `Boş proje`, `Varsayılan şablon` veya `Son kullanılan proje`. `Dosya › Şablon olarak kaydet...` kendi şablonlarınızı ekler |
 | `Live setlerinin oturum klipleri` | İçe aktarılan bir Live setinin session kliplerinin gideceği yer: klip gridi veya aranjmandan sonra Playlist |
 | `Dil`, `Arayüz yazı tipi` | Bir sonraki açılışta uygulanır. Yazı tipi listesi her yazı tipini kendi harfleriyle gösterir |
@@ -99,7 +99,7 @@ Ayarlar penceresinin dokuz sayfası vardır: FL Studio sırasıyla MIDI, Audio, 
 
 ## LYNX extras
 
-`Seçenekler › LYNX ekstraları...`. LYNX SHARE'in kendi eklemeleri tek bir yerde. Yalnızca görünümü değiştirenlerin bazıları varsayılan olarak açıktır, birkaç küçük ekleme de öyle: Playlist'e bırakılan MIDI dosyaları pattern klibi olur, klibin kazanç tutamacı görünür kalır, Clip-launch düzenindeki yeni projelerde her track için bir mixer track'i olur, plugin listelerinde Recent listesi ve plugin başına tek satır, Browser'da MIDI önizlemesi, Tab ile tamamlama ve Recent downloads, ayrıca Clip-launch düzeninde bırakılan sesin tempoyu izlemesi. Açık olanlardan ikisi sesi değiştirir: esnetilmiş pattern klipleri pattern'lerini tekrarlar ve Simple düzeninde bırakılan bir loop, sesinde bulunan tempoyu ve tonu alır. Diğerleri kapalıdır. **FL-exact**, FL Studio'nun da yaptığı iki ekstra dışında tüm ekstraları kapatır: Esc ile odaktaki pencerenin kapanması ve başlangıç sayfası. **Recommended** her birini varsayılanına döndürür. Her anahtar, satırının adını verdiği menüdeki veya sayfadaki ayarın aynısıdır ve varsayılan olarak açık olan her birinin satırı bunu söyler.
+`Seçenekler › LYNX ekstraları...`. LYNX SHARE'in kendi eklemeleri tek bir yerde. Yalnızca görünümü değiştirenlerin bazıları varsayılan olarak açıktır, birkaç küçük ekleme de öyle: Playlist'e bırakılan MIDI dosyaları pattern klibi olur, klibin kazanç tutamacı görünür kalır, Klip başlatma iş akışındaki yeni projelerde her track için bir mixer track'i olur, plugin listelerinde Recent listesi ve plugin başına tek satır, Browser'da MIDI önizlemesi, Tab ile tamamlama ve Recent downloads, ayrıca Klip başlatma iş akışında bırakılan sesin tempoyu izlemesi. Açık olanlardan ikisi sesi değiştirir: esnetilmiş pattern klipleri pattern'lerini tekrarlar ve Basit iş akışında bırakılan bir loop, sesinde bulunan tempoyu ve tonu alır. Diğerleri kapalıdır. **FL-exact**, FL Studio'nun da yaptığı iki ekstra dışında tüm ekstraları kapatır: Esc ile odaktaki pencerenin kapanması ve başlangıç sayfası. **Recommended** her birini varsayılanına döndürür. Her anahtar, satırının adını verdiği menüdeki veya sayfadaki ayarın aynısıdır ve varsayılan olarak açık olan her birinin satırı bunu söyler.
 
 | Ayar | Ne yapar |
 |---|---|
@@ -121,8 +121,8 @@ Ayarlar penceresinin dokuz sayfası vardır: FL Studio sırasıyla MIDI, Audio, 
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Açık. Channel rack'te birkaç kanal seçiliyken knob her birinde hareket eder |
 | `Seçili bir kanalın düğmeleri ve sessiz anahtarları seçili tüm kanalları değiştirir (LYNX)` | Kapalı. Aynısı `Shift` olmadan; Ableton Live'ın mixer'ındaki gibi sıfırlama ve mute anahtarı için de geçerlidir |
 | `Browser'da son indirilenler (LYNX)` | Açık. Browser, Downloads klasörünüze gelen ses dosyalarını her biri bir `Analiz et` düğmesiyle listeler ve bir bildirim yeni bir dosyayı analiz etmeyi önerir. Bkz. [Browser](/wiki/browser/#recent-downloads) |
-| `Clip-launch düzeninde bırakılan ses tempoyu izler` | Açık. Clip-launch düzenine bırakılan ses, bırakmayla aynı geri alma adımında projenin temposuna warp edilir (Auto-warp) |
-| `Playlist'e bırakılan ses tempoyu izler (Pattern düzeni, LYNX)` | Kapalı. Aynısı, FL Studio'nun bırakılan klibi olduğu gibi bıraktığı Pattern düzeninde |
+| `Klip başlatma iş akışında bırakılan ses tempoyu izler` | Açık. Klip başlatma iş akışına bırakılan ses, bırakmayla aynı geri alma adımında projenin temposuna warp edilir (Auto-warp) |
+| `Playlist'e bırakılan ses tempoyu izler (Pattern iş akışı, LYNX)` | Kapalı. Aynısı, FL Studio'nun bırakılan klibi olduğu gibi bıraktığı Pattern iş akışında |
 
 ## Project
 
