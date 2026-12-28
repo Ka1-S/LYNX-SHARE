@@ -2,6 +2,8 @@
 """Round 192b, issue #517: does LYNX freeze while it exports with a plugin's window open? Linux, real keys and mouse (xdotool), seen from
 outside, so it runs on any build, the released ones too.
 
+(round 192a: on a Mac too, tests/round/exportmac192a.sh.)
+
   python exportfreeze192b.py <repo> <LYNX> <out folder> <label> --plugins <folder> --plugin <name> [--rounds N] [--project file] [--detached] [--patience S]
          [--then cancel|quit|close|term|elsewhere|stuck-cancel|stuck-quit|killed] [--after S] [--every N] [--allow S] [--turn N] [--realtime]
 
@@ -42,15 +44,23 @@ sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
 import ui_monkey  # noqa: E402
 
+mac = None
+if sys.platform == "darwin":  # (round 192a: the same rows on a Mac; Cmd+Q stands for Alt+F4 and for the close button, which a main window that fills the screen has not)
+    import macdesk192a as mac
+
 out.mkdir(parents=True, exist_ok=True)
 os.environ["LYNX_DOCKED_PLUGINS"] = "0"
 
 
 def sh(*a):
+    if mac and a[0] == "import":
+        return mac.picture(a[-1])
     return subprocess.run([str(x) for x in a], capture_output=True, text=True, errors="replace", timeout=30).stdout
 
 
 def windows():
+    if mac:
+        return mac.windows()
     ids = [x.strip() for x in sh("xprop", "-root", "_NET_CLIENT_LIST_STACKING").partition("#")[2].split(",") if x.strip().startswith("0x")]
     found = []
     for i in reversed(ids):
@@ -69,6 +79,8 @@ def main_window():
 
 
 def key(*names):
+    if mac:
+        return mac.key(*names)
     for n in names:
         sh("xdotool", "keydown", n)
     time.sleep(0.08)
@@ -78,10 +90,26 @@ def key(*names):
 
 
 def click(x, y):
+    if mac:
+        return mac.click(x, y)
     sh("xdotool", "mousemove", int(x), int(y))
     time.sleep(0.1)
     sh("xdotool", "click", 1)
     time.sleep(0.5)
+
+
+def click_title(a):
+    """the main window's title bar (it comes to the front)"""
+    if not mac:
+        click(a[0] + 150, a[1] - 9)
+
+
+def click_close(a):
+    """the main window's close button"""
+    if mac:
+        key("alt", "F4")
+    else:
+        click(a[2] - 10, a[1] - 9)
 
 
 def press(target):
@@ -144,9 +172,9 @@ def stop_export(r, watch, target):
         r.update({"cancelled: window gone after s": round(time.time() - t - 3, 1), "longest without an answer s": round(worst, 1), "LYNX ended": m.proc.poll(), "files left": [f"{x.name} {x.stat().st_size}" for x in out.glob(f"{label}-{r['round']}*.wav")]})
     else:
         a = main_window()["rect"]
-        click(a[0] + 150, a[1] - 9)
+        click_title(a)
         if then == "close":
-            click(a[2] - 10, a[1] - 9)
+            click_close(a)
         else:
             key("alt", "F4")
         asked, only_cancelled, worst = False, None, 0.0
@@ -158,7 +186,7 @@ def stop_export(r, watch, target):
                 only_cancelled = round(time.time() - t, 1)
                 time.sleep(1)
                 if m.proc.poll() is None:
-                    click(a[0] + 150, a[1] - 9)
+                    click_title(a)
                     key("alt", "F4")
             time.sleep(0.2)
             if int(time.time() - t) in (8, 30):
@@ -223,8 +251,8 @@ def saved_end(r, watch):
     if slow_from:
         Path(slow_from).touch()
     t = time.time()
-    click(a[0] + 150, a[1] - 9)
-    click(a[2] - 10, a[1] - 9)
+    click_title(a)
+    click_close(a)
     r["asked"] = bool(until(lambda: there("text:Discard"), 15))
     sh("import", "-window", "root", out / f"{label}-question.png")
     eyes = Eyes()
@@ -280,8 +308,8 @@ def full_disk(r, watch):
     time.sleep(6)
     a, kills, whole = main_window()["rect"], forced(), Path(project).read_text()
     fill = filled(Path(project).parent)
-    click(a[0] + 150, a[1] - 9)
-    click(a[2] - 10, a[1] - 9)
+    click_title(a)
+    click_close(a)
     r["asked"] = bool(until(lambda: there("text:Discard"), 15))
     answer, t = SaveAnswer() if r["asked"] else None, time.time()
     r["Save clicked"] = bool(answer and answer.clicks)
@@ -439,7 +467,7 @@ def stop_stuck(r, watch):
             press("text:Save a copy and quit")
     else:
         a = main_window()["rect"]
-        click(a[2] - 10, a[1] - 9)
+        click_close(a)
         r["Discard clicked"] = until(lambda: press("text:Discard"), 15)
         time.sleep(40)
         sh("import", "-window", "root", out / f"{label}-closing.png")
@@ -506,8 +534,8 @@ def edit(op, args):
 m = ui_monkey.Monkey(ui_monkey.parse())
 if realtime:
     (m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
-    (m.profile / "LYNX/audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="JACK" audioOutputDeviceName="system"'
-                                                     ' audioInputDeviceName="system" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n')
+    (m.profile / "LYNX/audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="%s" audioOutputDeviceName="%s"'
+                                                     ' audioInputDeviceName="%s" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n' % (("CoreAudio", "BlackHole 2ch", "BlackHole 2ch") if mac else ("JACK", "system", "system")))
 if not m.start(""):
     sys.exit("exportfreeze192b: LYNX did not start")
 (out / "pids").write_text(f"{os.getpid()} exportfreeze192b.py\n{m.proc.pid} LYNX\n")  # (what this run may end)
@@ -552,7 +580,7 @@ for i in range(rounds):
         m.call("ui.action", {"id": "transport.playStop"})
         time.sleep(0.5)
     main = main_window()
-    click(main["rect"][0] + 800, main["rect"][1] + 155)  # (the Playlist's ruler: with the keys in the Browser Ctrl+R rereads its folders)
+    click(main["rect"][0] + (320 if mac else 800), main["rect"][1] + (114 if mac else 155))  # (Mac: the Playlist's title) # (the Playlist's ruler: with the keys in the Browser Ctrl+R rereads its folders)
     key("ctrl", "r")
     end = time.time() + 15
     while time.time() < end and not (m.call("ui.find", {"target": "text:Export..."}) or {}).get("found"):
@@ -579,7 +607,7 @@ for i in range(rounds):
             q = d["rect"]
             click(q[0] + (q[2] - q[0]) * 6 // 10, q[3] - 61 * ((m.call("ui.window") or {}).get("scale", 1.0) or 1.0))
             key("ctrl", "a")
-            subprocess.run(["xdotool", "type", "--delay", "8", str(target)], timeout=60)
+            mac.type_text(str(target)) if mac else subprocess.run(["xdotool", "type", "--delay", "8", str(target)], timeout=60)
             time.sleep(0.3)
             t = time.time()
             for _ in range(2):  # (a name with a folder: the first Return goes there, the second one saves)
@@ -617,7 +645,7 @@ for i in range(rounds):
             while time.time() - t < 180 and not stopping:
                 for k in range(4):  # (the mouse moves over the plugin's window, as a waiting user's does)
                     if over:
-                        sh("xdotool", "mousemove", over[0] + 60 + 90 * k, over[1] + 200 + 30 * k)
+                        mac.move(over[0] + 60 + 90 * k, over[1] + 200 + 30 * k) if mac else sh("xdotool", "mousemove", over[0] + 60 + 90 * k, over[1] + 200 + 30 * k)
                     time.sleep(0.05)
                 if time.time() - watch.last > patience or m.proc.poll() is not None:
                     break
