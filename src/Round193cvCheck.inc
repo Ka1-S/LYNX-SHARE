@@ -282,11 +282,12 @@
                    seen.error + error + " " + juce::String (mine.getSize()) + " and " + juce::String (plain.getSize()) + " bytes");
         }
         {
-            auto s = song (6.0); // (round 192f, #577: a mix at 384 kHz; ffmpeg gives the video's AAC sound the highest rate that has)
+            auto s = song (6.0); // (round 192f, #577: a mix at the highest export rate, 192 kHz since round 192f's norates (352.8 / 384 kHz are
+            // Convert's only, which never writes a video); ffmpeg gives the video's AAC sound the highest rate that has, 96 kHz)
             addClip (s.videoTracks[0], "main.mp4", 0.0, 6.0);
             exportopts::Options o;
-            o.sampleRate = 384000.0;
-            together ("C a mix at 384 kHz", make ("rate-384", s, o), { 1, 2, 4 }, 6.0);
+            o.sampleRate = 192000.0;
+            together ("C a mix at 192 kHz", make ("rate-192", s, o), { 1, 2, 4 }, 6.0);
             // (the sound's rate as ffmpeg reports it: "Audio: aac (LC) (mp4a / 0x6134706D), 96000 Hz, ...")
             const auto rateOf = [&] (const char* name) {
                 juce::ChildProcess p;
@@ -294,8 +295,8 @@
                     return 0;
                 return p.readAllProcessOutput().fromFirstOccurrenceOf ("Audio: ", false, false).upToFirstOccurrenceOf (" Hz", false, false).fromLastOccurrenceOf (" ", false, false).getIntValue();
             };
-            const auto mixed = rateOf ("rate-384.wav"), made = rateOf ("rate-384-made.mp4");
-            check ("C the mix has 384 kHz, the video's sound 96", mixed == 384000 && made == 96000, juce::String (mixed) + " and " + juce::String (made) + " Hz");
+            const auto mixed = rateOf ("rate-192.wav"), made = rateOf ("rate-192-made.mp4");
+            check ("C the mix has 192 kHz, the video's sound 96", mixed == 192000 && made == 96000, juce::String (mixed) + " and " + juce::String (made) + " Hz");
         }
         check ("C nothing unfinished is left", folder.findChildFiles (juce::File::findFilesAndDirectories, true, "*unfinished*").isEmpty());
         {
