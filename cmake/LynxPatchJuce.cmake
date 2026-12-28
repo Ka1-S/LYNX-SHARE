@@ -788,7 +788,8 @@
 #    where it had gone down. Pressed on a tool window's title bar and moved up fast, the release came to the main window, whose
 #    X lies there (JUCE holds the mouse only from the first move on): LYNX was asked to close. The same after a press on
 #    another button or another window's X that was moved away. A release counts now when the press before it was on the same
-#    button of the same window. LYNX_FIX711=0 with LYNX_TEST_MODE=1 turns it off (A/B; a variable left on somebody's PC
+#    button of the same window; one let go elsewhere is forgotten at once, or at the next move over LYNX with the button up.
+#    LYNX_FIX711=0 with LYNX_TEST_MODE=1 turns it off (A/B; a variable left on somebody's PC
 #    alone does not). Guarded by the self-test (round192cbuttons).
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
@@ -1507,6 +1508,9 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("title bar buttons need their own press: the release (fix 711)" "LYNX patch (round 192c, fix 711): a release over a button"
             "            case WM_NCLBUTTONUP:|NL|                switch (wParam)|NL|"
             "            case WM_NCLBUTTONUP:|NL|                // LYNX patch (round 192c, fix 711): a release over a button counts when the press was on it too, not on another|NL|                // button or another window's title bar|NL|                if (static const auto on = SystemStats::getEnvironmentVariable (\"LYNX_FIX711\", {}) != \"0\"|NL|                                     || SystemStats::getEnvironmentVariable (\"LYNX_TEST_MODE\", {}) != \"1\"; // (off only in a test)|NL|                    std::exchange (lynxTitleBarPress(), {}) != std::pair<HWND, WPARAM> { h, wParam }|NL|                    && on && (wParam == HTCLOSE || wParam == HTMAXBUTTON || wParam == HTMINBUTTON))|NL|                    return 0;|NL||NL|                switch (wParam)|NL|")
+        lynx_juce_fix("title bar buttons need their own press: forgotten (fix 711)" "LYNX patch (round 192b, fix 711): a press let go elsewhere"
+            "    LRESULT peerWindowProc (HWND h, UINT message, WPARAM wParam, LPARAM lParam)|NL|    {|NL|"
+            "    LRESULT peerWindowProc (HWND h, UINT message, WPARAM wParam, LPARAM lParam)|NL|    {|NL|        // LYNX patch (round 192b, fix 711): a press let go elsewhere (over a window's content, or outside LYNX: the next move|NL|        // comes with the button up) must not count for a later release whose own press no window of LYNX saw (a plugin's)|NL|        if (message == WM_LBUTTONUP || message == WM_POINTERUP|NL|            || ((message == WM_MOUSEMOVE || message == WM_NCMOUSEMOVE) && GetKeyState (VK_LBUTTON) >= 0))|NL|            lynxTitleBarPress() = {};|NL||NL|")
         lynx_juce_fix("title bar buttons need their own press: kept (fix 711)" "LYNX patch (round 192c, fix 711): the last press"
             "    std::optional<LRESULT> onNcLButtonDown (WPARAM wParam, LPARAM lParam)|NL|"
             "    // LYNX patch (round 192c, fix 711): the last press outside a window's content, its window and the part it was on|NL|    static std::pair<HWND, WPARAM>& lynxTitleBarPress()|NL|    {|NL|        static std::pair<HWND, WPARAM> press {};|NL|        return press;|NL|    }|NL||NL|    std::optional<LRESULT> onNcLButtonDown (WPARAM wParam, LPARAM lParam)|NL|")

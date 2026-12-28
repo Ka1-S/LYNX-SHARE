@@ -1512,6 +1512,11 @@ void titleBarButtonForTest (void* window, bool down, TitlePart part)
     GetWindowThreadProcessId (h, &pid);
     if (h == nullptr || pid != GetCurrentProcessId())
         return;
+    if (part == TitlePart::content)
+    {
+        SendMessageW (h, down ? WM_LBUTTONDOWN : WM_LBUTTONUP, down ? MK_LBUTTON : 0, MAKELPARAM (40, 40));
+        return;
+    }
     RECT r {};
     GetWindowRect (h, &r);
     const auto hit = part == TitlePart::close ? HTCLOSE : part == TitlePart::maximise ? HTMAXBUTTON : part == TitlePart::minimise ? HTMINBUTTON : HTCAPTION;

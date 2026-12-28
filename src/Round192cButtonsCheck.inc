@@ -42,6 +42,8 @@
         check ("pressed on a tool window's X, let go over the main window's: nothing closes", closes (&tool, Part::close, main, Part::close) == 0);
         check ("pressed on minimise, let go over the X beside it: nothing closes", closes (&main, Part::minimise, main, Part::close) == 0);
         check ("a press that ended elsewhere doesn't count for the next release", closes (&main, Part::close, main, Part::caption) == 0 && closes (nullptr, Part::close, main, Part::close) == 0);
+        check ("pressed on the X, let go over the content: the next release over the X, pressed in no window of LYNX, doesn't close (round 192b)",
+               closes (&main, Part::close, main, Part::content) == 0 && closes (nullptr, Part::close, main, Part::close) == 0);
         check ("a tool window's title bar, let go over the main window's maximise and minimise: it stays as it is",
                closes (&tool, Part::caption, main, Part::maximise) == 0 && ! main.isFullScreen() && closes (&tool, Part::caption, main, Part::minimise) == 0 && ! main.isMinimised());
         closes (&main, Part::maximise, main, Part::maximise);
