@@ -12,15 +12,15 @@ trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh/lynx.log" "$OUT/host-
 SUDO=""; [[ "$(id -u)" == 0 ]] || SUDO=sudo
 unset LYNX_OFFLINE
 pids=""
-H=:99; G=:98; [[ "$mode" == calib ]] || G=:99
+H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog ]] || G=:99
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
-start_x "$H"; [[ "$mode" == calib ]] && start_x "$G"
+start_x "$H"; [[ "$G" != "$H" ]] && start_x "$G"
 
 host_up() {
     if [[ -n "${PLUGIN:-}" ]]; then # a first start without a project: the background scan finds the plug-in in ~/.vst3
@@ -199,6 +199,25 @@ pair_guest() {
 }
 
 case "$mode" in
+backlog) # host and guest over a local copy of the real relay, the host's upload slowed to 100 KB/s: the media of the join
+         # take longer than the relay's heartbeat (aiohttp: ping every 25 s, closed after 12.5 s without the pong), and the
+         # link must stay up (coordinator, round 195o)
+    root="$(cd "$here/../.." && pwd)"
+    ( cd "$root/server/app" && LYNX_RELAY_PORT=18082 LYNX_RELAY_PUBLIC_URL=ws://127.0.0.1:18196 python3 lynx_relay.py > "$OUT/relay.log" 2>&1 ) & helpers+=($!)
+    python3 -I "$here/live195o_throttle.py" 18196 18082 100000 "$OUT/throttle.log" & helpers+=($!)
+    sleep 3; curl -s http://127.0.0.1:18082/health | head -c 300 > "$OUT/relay-health.txt"
+    export LYNX_ENV="LYNX_RELAY_URL=http://127.0.0.1:18196"
+    host_up; guest_up
+    host_start_session && guest_join "$code" && host_let_in && {
+        base="$(now)"
+        titles "$G" 150 "$OUT/titles-guest.tsv" & tg=$!; titles "$H" 150 "$OUT/titles-host.tsv" & th=$!
+        guest_arrive; wait "$tg" "$th"
+        grep -c "Reconnecting\|Waiting for the host" "$OUT/titles-guest.tsv" "$OUT/titles-host.tsv" > "$OUT/reconnects.txt"
+        rec="$(cat "$OUT"/titles-*.tsv | grep -c "Reconnecting\|Waiting for the host")"
+        row backlog "upload 100 KB/s; samples on the guest after $(grep samples_all_s "$OUT/rows.tsv" | cut -d' ' -f2) s; link drops seen in the titles: $rec; relay heartbeat closes: $(grep -ci "heartbeat\|timeout\|closed by\|lost" "$OUT/relay.log")"
+        ((rec == 0)) || log "FAIL backlog: the link dropped during the upload ($rec title changes)"
+    }
+    ;;
 flood) # a relay that floods: LYNX must close the link and keep its memory (coordinator's must 3, round 195o)
     for kind in giant fragments pings; do
         log "flood: $kind"

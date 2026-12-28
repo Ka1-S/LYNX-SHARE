@@ -47,6 +47,8 @@ jobs:
                   for v in versions for x in roles]
           jobs += [{"version": v.split("@")[0], "role": "flood", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("flood", [])]
+          jobs += [{"version": v.split("@")[0], "role": "backlog", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("backlog", [])]
           versions = sorted({v.split("@")[0] for v in versions})
           print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false"))
           print("build=" + ("true" if any(v.startswith("head") for v in versions) and not app_run else "false"))
@@ -189,7 +191,7 @@ jobs:
         run: |
           S=""; [[ "$(id -u)" == 0 ]] || S=sudo
           for i in 1 2 3 4 5 6; do $S apt-get update -q && $S apt-get install -y -q --no-install-recommends git ca-certificates curl unzip python3 xvfb openbox xdotool imagemagick xclip tesseract-ocr tesseract-ocr-eng \
-            iptables iproute2 procps g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
+            iptables iproute2 procps python3-aiohttp g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
             && break; [ $i = 6 ] && exit 1; sleep 30; done
           (. /etc/os-release; echo "$PRETTY_NAME"; curl --version | head -n 3)
       - uses: actions/checkout@v5
@@ -225,6 +227,10 @@ jobs:
         run: |
           for i in 1 2 3; do curl -4 -s -o /dev/null --connect-timeout 15 -m 30 -w "relay: %{http_code} connect %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n" https://relay.lynx-share.com/health || echo "relay: failed ($?)"; done | tee net.txt
           curl -s -m 10 https://ipinfo.io/json | grep -E '"(region|country|org)"' | tee -a net.txt || true
+      - name: A slow upload longer than the relay's heartbeat (a local copy of the relay; the link must stay up)
+        if: matrix.job.role == 'backlog'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh backlog
       - name: A relay that floods (LYNX must close the link and keep its memory)
         if: matrix.job.role == 'flood'
         shell: bash

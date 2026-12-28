@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <functional>
 #include <optional>
 #include <random>
+#include <utility>
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -668,11 +670,13 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         out.push_back (wsframes::clientFrame (op, data, size, mask()));
     };
     auto halfSent = [&] { return outAt > 0; };
-    // one try at the front frame: 1 sent something, 0 the socket is full, -1 the connection broke
+    // one try at the front frame: 1 sent something, 0 the socket is full, -1 the connection broke. A pong due goes right
+    // after the frame on its way, ahead of the whole frames that wait (control frames may go between frames, RFC 6455
+    // §5.4): the relay's heartbeat (aiohttp, 25 s, closes after 12.5 s without the pong) stays on time under a media burst
     auto sendSome = [&] {
-        if (out.empty() && pongDue)
+        if (pongDue && outAt == 0)
         {
-            queueFrame (wsframes::pong, pongDue->data(), pongDue->size());
+            out.push_front (wsframes::clientFrame (wsframes::pong, pongDue->data(), pongDue->size(), mask()));
             pongDue.reset();
         }
         if (out.empty())
@@ -687,21 +691,31 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
             return 0;
         return r == curlOk ? 1 : -1;
     };
-    // writes what is queued; false when the connection broke. Waits (50 ms at a time) while the socket is full
+    // writes what is queued; false when the connection broke. While the socket is full it waits (50 ms at a time) and
+    // reads what arrives meanwhile, so a ping is seen and answered during a long upload (receiveWhileWaiting: below)
+    std::function<void()> receiveWhileWaiting;
+    bool flushing = false, done = false; // (done: the link is over, a close went out or came in: nothing more is written)
     auto flush = [&] (bool wait) {
-        while ((! out.empty() || pongDue) && ! stopping.load())
+        const bool outer = ! std::exchange (flushing, true);
+        while ((! out.empty() || pongDue) && ! stopping.load() && ! done)
         {
             const auto r = sendSome();
             if (r < 0)
+            {
+                flushing = ! outer;
                 return false;
+            }
             if (r == 0)
             {
                 if (! wait)
                     break;
-                pollfd p { fd, POLLOUT, 0 };
+                pollfd p { fd, (short) (POLLOUT | POLLIN), 0 };
                 ::poll (&p, 1, 50);
+                if ((p.revents & POLLIN) != 0 && outer && receiveWhileWaiting)
+                    receiveWhileWaiting();
             }
         }
+        flushing = ! outer;
         return true;
     };
     // the same until a moment (also while stopping); true when everything went
@@ -763,7 +777,7 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
     bool messageBinary = false, inMessage = false;
     Event closed;
     closed.type = Event::Type::closed;
-    bool done = false, closeSent = false, closeReceived = false;
+    bool closeSent = false, closeReceived = false;
     using Clock = std::chrono::steady_clock;
     auto sendClose = [&] (int code, Clock::time_point until) {
         if (closeSent || halfSent())
@@ -847,9 +861,13 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
             }
             decoder.feed (buffer.data(), got);
             handleFrames();
-            if (! done && (! out.empty() || pongDue) && ! stopping.load())
+            if (! done && ! flushing && (! out.empty() || pongDue) && ! stopping.load())
                 flush (false); // (the pong goes out as it comes, without waiting for a full socket)
         }
+    };
+    receiveWhileWaiting = [&] {
+        if (! done)
+            receive();
     };
     if (answerBytes.size() > answer->headerEnd) // (frames that came with the answer: the relay's welcome)
         decoder.feed ((const std::uint8_t*) answerBytes.data() + answer->headerEnd, answerBytes.size() - answer->headerEnd);
