@@ -58,6 +58,25 @@ effect "... without a size of its own in the report: red" "alone in a fresh one 
 effect "... its own size itself is another one than in the baseline: red without a line" "expected?" 940 301 900 301 900 301 940 301 525 341 1000000 1000000
 effect "... own sizes in both builds: the cost at that size is compared" "paint_instr +800.0 % (" 940 301 940 301 940 301 940 301 525 341 1000000 9000000
 effect "the first effect, its size as before, cheap only because it was opened a second time: red" "paint_instr +800.0 % (" 525 341 525 341 525 341 - - 525 341 9000000 1000000
+# Windows counts no instructions: nothing to compare there, so the head's window at the baseline's size is only missed for its pixels
+said="$({ echo "$head_line"; printf 'effect X\t525\t341\t1\t-1\t1\t-1\t-1\taaa\n'; } > "$dir/base.tsv"
+    { echo "$head_line"; printf '# own\teffect X\t940\t301\n# atbase\teffect X\t500\t341\t1\t-1\t1\t-1\t-1\taaa\neffect X\t940\t301\t1\t-1\t1\t-1\t-1\tccc\n'; } > "$dir/head.tsv"
+    python3 "$here/scripts/window_gate.py" "$dir/out.md" --head "$dir/head.tsv" "$dir/head.tsv" --base "$dir/base.tsv" "$dir/base.tsv" --no-instructions --sizes "$here/tests/window-sizes-expected.tsv")"; code=$?
+[[ $code == 0 ]] && grep -qF "LOOK effect X: its pixels are not compared, the head did not open it at the baseline's 525 x 341" <<< "$said" && echo "ok   no instructions, not opened at the baseline's size: named" || { echo "FAIL no instructions"; echo "$said"; rc=1; }
+# a call-out panel that closed by itself 250 ms after it opened (JUCE does that while another program is in front)
+panel() { # <what> <expected: 0 | 1> <in front | not in front | - : the report does not say> <the size it had> <its size in the other run>
+    local said code n="Options > Metronome volume (100% (0.0 dB))..."
+    { echo "$head_line"; printf '%s\t210\t190\t1\t-1\t1\t-1\t-1\taaa\n' "$n"; } > "$dir/base.tsv"
+    { echo "$head_line"; [[ "$3" == - ]] || printf '# closed by itself\t%s\t%s\t%s\t%s\n' "$n" "${4% *}" "${4#* }" "$3"; printf '%s\t0\t0\t1\t-1\t1\t-1\t-1\tnone\n' "$n"; } > "$dir/head.tsv"
+    { echo "$head_line"; printf '%s\t%s\t%s\t1\t-1\t1\t-1\t-1\taaa\n' "$n" "${5% *}" "${5#* }"; } > "$dir/head2.tsv"
+    said="$(python3 "$here/scripts/window_gate.py" "$dir/out.md" --head "$dir/head.tsv" "$dir/head2.tsv" --base "$dir/base.tsv" "$dir/base.tsv" --no-instructions --sizes "$here/tests/window-sizes-expected.tsv")"; code=$?
+    [[ $code == "$2" ]] && { [[ $2 == 1 ]] && grep -qF -- "- FAIL $n: opens nothing now" <<< "$said" || grep -qF "closed by itself in one run" <<< "$said"; } && echo "ok   $1" || { echo "FAIL $1"; echo "$said"; rc=1; }
+}
+panel "a panel closed by itself while another program was in front, right in the other run: named" 0 "not in front" "210 190" "210 190"
+panel "... LYNX was in front: red" 1 "in front" "210 190" "210 190"
+panel "... the report does not say: red" 1 - "210 190" "210 190"
+panel "... gone in the other run too: red" 1 "not in front" "210 190" "0 0"
+panel "... it had another size: red" 1 "not in front" "180 190" "210 190"
 # samewindows192c.sh: when a window whose picture differs counts as the same (one letter per run and build, - = no picture taken)
 pictures() { # <what> <expected: same | red> <the head's runs> <the baseline's runs>
     local build runs k said; mkdir -p "$dir/gate"; echo "- LOOK effect X: pixels changed (a -> b)" > "$dir/gate/window-gate-100.md"
