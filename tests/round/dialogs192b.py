@@ -13,6 +13,7 @@ escape (LYNX's own dialog: Escape with its path list, its New Folder box, its na
 Escape 20 times each, held for 80 ms and only tapped, from the name field and from the file list),
 typed (not by default: the Export dialog comes up and a name is typed at once, without a click into it, then Return: the file has to
 be there under that name, five times; and Escape right after the dialog came up, five times),
+path (not by default: LYNX's Save as window of a project never saved: whole paths typed as the name, one that can't be, "AC/DC"),
 monitor (not by default: two screens of 1920 side by side, the window is on the right one).
 
 Windows: only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere). Linux: on $DISPLAY (Xvfb with a window manager), needs
@@ -1089,7 +1090,75 @@ def case_typed():
     return {**r, "ok": r["saved under the typed name"] == r["Escape closed it"] == r["tries"]}
 
 
-EXTRA = {"typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+
+def saved_projects():
+    """every .lynx in the user's folder, the profile and this test's folder"""
+    found = set()
+    for top in {Path.home(), Path(out).resolve(), Path(m.profile).resolve()}:
+        for folder, inside_it, files in os.walk(top):
+            inside_it[:] = [x for x in inside_it if x not in ("Backup", "Backups", "node_modules", "juce") and (x[:1] != "." or folder != str(Path.home()))]
+            found |= {str(Path(folder, f)) for f in files if f.endswith(".lynx")}
+    return found
+
+
+def case_path():
+    """LYNX's Save as window of a project never saved: a whole path typed as the name is the place and the name; one that can't be is refused"""
+    place = Path(out).resolve() / "Songs here"
+    there = Path(out).resolve() / "There already"
+    there.mkdir(parents=True, exist_ok=True)
+    a_file = Path(out).resolve() / "a file"
+    a_file.write_text("x")
+    tries = {  # what is typed -> the project file it has to become (None: refused, nothing written)
+        str(place / "Track 1"): place / "Track 1/Track 1.lynx",
+        str(place / "Track 2.lynx"): place / "Track 2/Track 2.lynx",
+        str(there) + os.sep: there,
+        str(a_file / "Track 4"): None,
+        "AC/DC": Path("AC_DC/AC_DC.lynx"),
+    }
+    r = {"tries": len(tries), "right": 0, "seen": []}
+    for i, (typed, wanted) in enumerate(tries.items()):
+        if i:  # (each try is a project never saved: LYNX is ended and started anew)
+            m.call("app.quit", {"discard": True})
+            m.proc.wait(60)
+            (m.profile / "control/connection.json").unlink(missing_ok=True)
+            if not m.start(""):
+                return {**r, "problem": "LYNX did not start again"}
+            m.call("ui.welcome", {"choice": "skip"})
+            time.sleep(2)
+        old = saved_projects()
+        before = {x["id"] for x in windows()}
+        click(*quiet_place(main_window()))
+        key("ctrl+s")
+        box = new_window(before)
+        if box is None:
+            return {**r, "problem": "Ctrl+S opened no Save as window"}
+        type_text(typed)
+        time.sleep(0.5)
+        picture(f"path-{i}-1-typed")
+        with_box = {x["id"] for x in windows()}
+        key("Return")
+        end, new = time.time() + (8 if wanted is None else 25), set()
+        while time.time() < end and not new:
+            time.sleep(0.5)
+            new = saved_projects() - old
+        picture(f"path-{i}-2-after")
+        said = [x["title"] for x in windows() if x["id"] not in with_box]
+        if wanted is None:
+            good = not new and bool(said) and get(box) is not None
+        elif wanted == there:
+            good = len(new) == 1 and Path(next(iter(new))).is_relative_to(there)
+        else:
+            good = len(new) == 1 and next(iter(new)).endswith(str(wanted))
+        if wanted is None:
+            key("Return")  # (the box that says why)
+        r["right"] += good
+        r["seen"].append({"typed": typed, "ok": good, "written": sorted(new), "said": said})
+    if m.alive() and get(box) is not None:
+        close_window(box)
+    return {**r, "ok": r["right"] == r["tries"]}
+
+
+EXTRA = {"path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
