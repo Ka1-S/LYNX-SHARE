@@ -67,13 +67,13 @@ def row(b, name, windows, sig, first=None, wanted='normal'):
     if name == 'long-crashed': r['ok'] = r['ok'] and r.get('path_in_history') == ['autosave/']
     return r
 
-def writes(b): # in the first 12 s of a start by the icon, with nothing done
+def writes(b): # in the first 12 s of a start by the icon, with nothing done (`open` is watched too: Linux makes one event of two equal ones in a row, and 0.1.35.1 writes twice in a row at the start)
     project(); r = dict(build=b, row='writes')
     with Desk(1920, 1080):
         L = None
         try:
             L = Lynx(b, 'writes', scale=100, test_mode=True); close(L); d = L.prof + '/sessions'; os.makedirs(d, exist_ok=True); out = open(L.home + '/writes.txt', 'w')
-            w = P.Popen(['inotifywait', '-m', '-q', '-e', 'moved_to', '-e', 'close_write', '--format', '%e %f', d], stdout=out, stderr=P.DEVNULL); time.sleep(1)
+            w = P.Popen(['inotifywait', '-m', '-q', '-e', 'open', '-e', 'moved_to', '-e', 'close_write', '--format', '%e %f', d], stdout=out, stderr=P.DEVNULL); time.sleep(1)
             L.p = P.Popen([BUILDS[b]], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); time.sleep(12); r['window'] = bool(L.main()); r['finished'] = 'start-up finished' in steps(L)
             w.terminate(); w.wait(); mine = [l for l in open(L.home + '/writes.txt') if 'session-%d.txt' % L.p.pid in l]
             r['moved_in_place'] = sum(l.startswith('MOVED_TO') for l in mine); r['written'] = sum(l.startswith('CLOSE_WRITE') for l in mine); r.update(close(L))
