@@ -528,7 +528,7 @@ jobs:
   # published release and this build open every window twice, scripts/window_gate.py compares them; at 100 % also a real
   # start. The records (gate-*) go into the Release checks' summary, the pictures are an artifact for the LOOK rows.
   gui:
-    name: GUI checks (windows-latest, ${{ matrix.scale }} %)
+    name: GUI checks (windows-latest, ${{ matrix.scale }} %${{ matrix.screen && ', 1920x1080' || '' }})
     needs: build
     runs-on: windows-latest
     timeout-minutes: 150
@@ -536,6 +536,9 @@ jobs:
       fail-fast: false
       matrix:
         scale: ['100', '150']
+        screen: ['']
+        include:
+          - { scale: '150', screen: '1920x1080' }
     env:
       SCALE: ${{ matrix.scale }}
       PYTHONUTF8: '1'
@@ -548,6 +551,12 @@ jobs:
         with:
           name: LYNX-selftest-bin
           path: bin
+
+      - name: A larger screen
+        if: ${{ matrix.screen }}
+        shell: bash
+        run: |
+          python tests/round/screen192c.py
 
       - name: The previous release
         shell: bash
@@ -576,7 +585,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: gate-windows-gui-${{ matrix.scale }}
+          name: gate-windows-gui-${{ matrix.scale }}${{ matrix.screen && '-1080' || '' }}
           retention-days: 14
           if-no-files-found: ignore
           path: gate-results/
@@ -584,7 +593,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: windows-gui-${{ matrix.scale }}
+          name: windows-gui-${{ matrix.scale }}${{ matrix.screen && '-1080' || '' }}
           retention-days: 14
           if-no-files-found: ignore
           path: |
