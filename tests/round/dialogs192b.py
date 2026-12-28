@@ -391,7 +391,8 @@ def open_plugin():  # a hosted plugin's window (LYNX_DLG_PLUGINS: a folder with 
         r = m.call("ui.editor", {"insert": 1, "slot": 0})
         there = new_window(set(), 10, "test gain")
         if there is None:
-            return None, f"no plugin window: {json.dumps(r)[:200]}"
+            picture("no-plugin-window")
+            return None, f"no plugin window among {[(x['title'], x['class'], x['rect']) for x in windows()]}: {json.dumps(r)[:200]}"
     bring_up(there)
     return there, ""
 
