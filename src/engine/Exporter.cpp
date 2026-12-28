@@ -598,15 +598,13 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     juce::String started;
     {
         AudioEngine::BounceWait wait;
-        const auto from = juce::Time::getMillisecondCounterHiRes();
         const juce::ScopeGuard shown { [] { AudioEngine::setRenderWaitsFor ({}); } };
         for (;;)
         {
             onMessageThread ([this, &started, &wait] { started = live->startRealtimeBounce (startTick, &wait); });
             if (started.isNotEmpty() || ! wait.loading)
                 break;
-            if (juce::Time::getMillisecondCounterHiRes() - from > 500.0)
-                AudioEngine::setRenderWaitsFor (wait.plugin);
+            AudioEngine::setRenderWaitsFor (wait.plugin);
             if (progress && ! progress (0.0))
             {
                 error = "cancelled";

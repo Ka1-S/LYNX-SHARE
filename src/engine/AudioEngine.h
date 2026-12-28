@@ -1621,7 +1621,7 @@ public:
     RenderStats getLastRenderStats() const { return lastRenderStats; }
     // Round 192a: the plugin an offline render waits for now (it is being set up in its own process), for the progress window
     // (any thread; empty: none, or for less than half a second so far)
-    static juce::String renderWaitsFor();
+    static juce::String renderWaitsFor(); // (once it has waited for half a second)
     static void setRenderWaitsFor (const juce::String& plugin); // (any thread)
     float renderOffline (double seconds, double sampleRate, juce::AudioFormatWriter* output = nullptr)
     {

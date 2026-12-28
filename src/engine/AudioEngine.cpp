@@ -1452,6 +1452,7 @@ struct RenderWait
 {
     std::mutex lock;
     juce::String plugin;
+    double sinceMs = 0.0;     // since when it waits, for whichever plugin
     double shownMs = -1.0e12; // when somebody asked for that name last
 };
 RenderWait& renderWait()
@@ -1465,8 +1466,10 @@ juce::String AudioEngine::renderWaitsFor()
 {
     auto& w = renderWait();
     const std::scoped_lock l (w.lock);
-    if (w.plugin.isNotEmpty())
-        w.shownMs = juce::Time::getMillisecondCounterHiRes();
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (w.plugin.isEmpty() || now - w.sinceMs < 500.0) // (a moment is no wait to be shown)
+        return {};
+    w.shownMs = now;
     return w.plugin;
 }
 
@@ -1474,6 +1477,8 @@ void AudioEngine::setRenderWaitsFor (const juce::String& plugin)
 {
     auto& w = renderWait();
     const std::scoped_lock l (w.lock);
+    if (w.plugin.isEmpty())
+        w.sinceMs = juce::Time::getMillisecondCounterHiRes();
     w.plugin = plugin;
 }
 
@@ -1515,6 +1520,7 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
     for (auto* p : hosted)
         for (;;)
         {
+            setRenderWaitsFor (p->getName()); // (before the step, which could hang: whoever asks then knows for whom)
             const auto state = pluginSetUp (*p, userSees());
             if (state == PluginSetUp::ready)
                 break;
@@ -1524,8 +1530,6 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
                 return false;
             }
             const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
-            if (waited > 500.0)
-                setRenderWaitsFor (p->getName());
             if (progress && ! progress (0.0))
                 return false;
             juce::Thread::sleep (waited < 100.0 ? 1 : 20);
