@@ -57,9 +57,13 @@ public static class U {
   }
   [DllImport("user32.dll")] static extern short GetKeyState (int vk);
   public static bool NumLockOn() { return (GetKeyState (0x90) & 1) != 0; }
+  // (the modifier held as a hand holds it: JUCE reads modifiers with GetAsyncKeyState, so a modifier pressed and released in
+  // the same SendInput batch is already up when the key's message is handled; the proof build's key log showed "mods 0")
   public static void PressWith (ushort mod, ushort vk) {
-    var l = new List<INPUT>(); l.Add (Key (mod, false)); l.Add (Key (vk, false)); l.Add (Key (vk, true)); l.Add (Key (mod, true));
-    SendInput ((uint) l.Count, l.ToArray(), Marshal.SizeOf (typeof (INPUT)));
+    var size = Marshal.SizeOf (typeof (INPUT));
+    SendInput (1, new[] { Key (mod, false) }, size); System.Threading.Thread.Sleep (120);
+    SendInput (2, new[] { Key (vk, false), Key (vk, true) }, size); System.Threading.Thread.Sleep (250);
+    SendInput (1, new[] { Key (mod, true) }, size);
   }
   // how many pixels differ between two pictures of the same size (every 2nd pixel of every 2nd row)
   public static int Differ (Bitmap a, Bitmap b) {
