@@ -78,6 +78,15 @@ Steps:
    Patience (an .flp and an .als: the FL and the Live paths of every view; since round 190pb, after a design round gated
    on Thief alone let Patience's Channel rack and Clip-launch arrangement get 44 % and 72 % dearer), instruction counts per
    view and frame kind, 1 % per cell, whole-frame pixels equal unless the change means them to differ (`PIXELS=any`).
+   **The A/A noise floor (since 0.1.36, round 193r):** every `perf-gate.sh ab` and `lto` run measures a third side, a
+   byte-identical copy of the base binary, in rotating order, and judges each row against the base / copy difference (the
+   machine's own noise; a GitHub Windows runner once read +2.8 % and +6.4 % with the same binary on both sides). A row is a
+   regression only when every new run lies above every base and copy run and the difference is more than twice the A/A one
+   (at least 1 %, 0.5 MB or one count). Against the last release, give its app too (`BASE_LYNX_APP`, with `LYNX_APP` and
+   `OPENTIME=1`): start-up, project open, save / load and paint per view then get the same three sides. **An
+   "INCONCLUSIVE" summary (exit 3: the A/A pair itself differed past a metric's limit, or counted instructions were not
+   equal) BLOCKS the release** exactly as a regression does, until the same comparison is run again on a steady machine
+   (quiet local machine, or another runner) and ends "passed".
 3. Optional local package check: `scripts/make-installer.sh` (defaults to `build-win/LYNX.exe`) writes the installer,
    the zip and `SHA256SUMS.txt` to `dist/`. NSIS: `makensis` on PATH, `$MAKENSIS`, or the NSIS zip release unpacked
    into `~/opt/nsis-<version>` (its `makensis.exe` runs through WSL interop). Quick installer check:
