@@ -75,7 +75,8 @@ inline bool exportable (std::string_view name, bool isFolder)
                                "settings-index.txt", "soundfont-index.txt", "browser-index.txt", "browser-index-roots.txt", "audio-device.xml",
                                "crashed-plugins.txt", "session-name.txt", "recordings-in-progress.txt", "whats-new-shown.txt", "appimage-update.txt",
                                "recentes.txt", "plugin-recent.txt", "command-palette-recent.txt", "export-last.txt", "latency-offered.txt",
-                               "remote-control.txt", "startup.log", "test-mode.log", "sandbox-offer.txt" })
+                               "remote-control.txt", "startup.log", "test-mode.log", "sandbox-offer.txt",
+                               "ai-assistant.json" /* round 197d: its endpoint may be a private address */ })
         if (n == local)
             return false;
     for (const auto* prefix : { "scan-", "session-running", "cache-" })

@@ -11,6 +11,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <functional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -83,4 +84,13 @@ struct HttpAnswer
 bool httpAvailable();
 HttpAnswer http (const std::string& method, const std::string& url, const std::vector<std::string>& headers, const std::string& body,
                  const std::string& userAgent, int timeoutSeconds);
+
+// Round 197d (the AI assistant): one HTTP(S) request whose answer is handed over while it arrives (server-sent events),
+// with the same system libcurl; Linux only, as http() above. `onData` gets the HTTP status and each piece of the body and
+// returns false to stop; `cancelled` is polled while nothing arrives. No answer for `idleSeconds`: the request ends.
+// Returns the status (0: no connection, `error` says why); `headers` gets the answer's header lines.
+int httpStream (const std::string& method, const std::string& url, const std::vector<std::string>& headers, const std::string& body,
+                const std::string& userAgent, int connectSeconds, int idleSeconds,
+                const std::function<bool (int status, const char* data, std::size_t size)>& onData, const std::function<bool()>& cancelled,
+                std::string& error, std::vector<std::string>& responseHeaders);
 } // namespace lynx::livelink

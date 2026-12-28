@@ -620,8 +620,130 @@ HttpAnswer http (const std::string& method, const std::string& url, const std::v
         c.slistFree (list);
     return answer;
 }
+
+namespace
+{
+// round 197d: httpStream's state for libcurl's callbacks
+struct StreamState
+{
+    void* handle = nullptr;
+    const std::function<bool (int, const char*, std::size_t)>* onData = nullptr;
+    const std::function<bool()>* cancelled = nullptr;
+    std::vector<std::string>* headers = nullptr;
+    bool stopped = false;
+};
+constexpr int optHeaderFunction = 20079, optHeaderData = 10029, optLowSpeedLimit = 19, optLowSpeedTime = 20, optNoProgress = 43,
+              optXferInfoFunction = 20219, optXferInfoData = 10057;
+
+std::size_t streamBody (char* data, std::size_t size, std::size_t count, void* user)
+{
+    auto& s = *static_cast<StreamState*> (user);
+    long status = 0;
+    curl().getinfo (s.handle, infoResponseCode, &status);
+    if (s.stopped || ! (*s.onData) ((int) status, data, size * count))
+    {
+        s.stopped = true;
+        return 0; // (libcurl ends the transfer)
+    }
+    return size * count;
+}
+
+std::size_t streamHeader (char* data, std::size_t size, std::size_t count, void* user)
+{
+    auto& s = *static_cast<StreamState*> (user);
+    if (s.headers->size() < 200)
+    {
+        std::string line (data, size * count);
+        while (! line.empty() && (line.back() == '\r' || line.back() == '\n'))
+            line.pop_back();
+        if (! line.empty())
+            s.headers->push_back (std::move (line));
+    }
+    return size * count;
+}
+
+int streamProgress (void* user, long long, long long, long long, long long)
+{
+    auto& s = *static_cast<StreamState*> (user);
+    if (s.stopped || ((*s.cancelled) && (*s.cancelled)()))
+    {
+        s.stopped = true;
+        return 1;
+    }
+    return 0;
+}
+} // namespace
+
+int httpStream (const std::string& method, const std::string& url, const std::vector<std::string>& headers, const std::string& body,
+                const std::string& userAgent, int connectSeconds, int idleSeconds,
+                const std::function<bool (int, const char*, std::size_t)>& onData, const std::function<bool()>& cancelled,
+                std::string& error, std::vector<std::string>& responseHeaders)
+{
+    if (offline::enabled())
+    {
+        error = offline::whyShort;
+        return 0;
+    }
+    if (! httpAvailable())
+    {
+        error = curl().why.empty() ? std::string ("libcurl is not installed") : curl().why;
+        return 0;
+    }
+    auto& c = curl();
+    void* h = c.easyInit();
+    if (h == nullptr)
+    {
+        error = "curl_easy_init failed";
+        return 0;
+    }
+    void* list = nullptr;
+    for (const auto& line : headers)
+        list = c.slistAppend (list, line.c_str());
+    StreamState state;
+    state.handle = h;
+    state.onData = &onData;
+    state.cancelled = &cancelled;
+    state.headers = &responseHeaders;
+    c.setopt (h, optUrl, url.c_str());
+    c.setopt (h, optUserAgent, userAgent.c_str());
+    c.setopt (h, optCustomRequest, method.c_str());
+    if (list != nullptr)
+        c.setopt (h, optHttpHeader, list);
+    if (method == "POST")
+    {
+        c.setopt (h, optPostFields, body.c_str());
+        c.setopt (h, optPostFieldSize, (long) body.size());
+    }
+    c.setopt (h, optConnectTimeout, (long) connectSeconds);
+    c.setopt (h, optLowSpeedLimit, 1L);            // (less than 1 byte per second ...
+    c.setopt (h, optLowSpeedTime, (long) idleSeconds); // ... for this long: the request ends)
+    c.setopt (h, optNoSignal, 1L);
+    c.setopt (h, optWriteFunction, &streamBody);
+    c.setopt (h, optWriteData, &state);
+    c.setopt (h, optHeaderFunction, &streamHeader);
+    c.setopt (h, optHeaderData, &state);
+    c.setopt (h, optXferInfoFunction, &streamProgress);
+    c.setopt (h, optXferInfoData, &state);
+    c.setopt (h, optNoProgress, 0L);
+    const auto result = c.perform (h);
+    long status = 0;
+    c.getinfo (h, infoResponseCode, &status);
+    if (result != curlOk && ! state.stopped)
+        error = c.strerror != nullptr ? c.strerror (result) : "the connection failed";
+    c.cleanup (h);
+    if (list != nullptr)
+        c.slistFree (list);
+    return (int) status;
+}
 #else
 bool httpAvailable() { return false; }
 HttpAnswer http (const std::string&, const std::string&, const std::vector<std::string>&, const std::string&, const std::string&, int) { return {}; }
+int httpStream (const std::string&, const std::string&, const std::vector<std::string>&, const std::string&, const std::string&, int, int,
+                const std::function<bool (int, const char*, std::size_t)>&, const std::function<bool()>&, std::string& error,
+                std::vector<std::string>&)
+{
+    error = "not available on this system";
+    return 0;
+}
 #endif
 } // namespace lynx::livelink
