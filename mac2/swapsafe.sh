@@ -53,7 +53,11 @@ grep -q 'try 2' "$S/update-swap.log" && echo "RESULT good-once: FAIL (opened mor
 # 1b a used profile, as a real 0.1.35 user has it (set up, its "what's new" seen): after the update, does 0.1.35.1 show the
 # Welcome / setup wizard again? (in "good" the profile is new, and only --demo had skipped it)
 cp mac2/song.lynx "$P"; PROFILE=0.1.35 route used "$N" "$P" "" back
-screencapture -x "$out/used/after-20s.png"; ls "$S" | tr '\n' ' '; echo
+sleep 6; screencapture -x "$out/used/after-20s.png"; ls "$S" | tr '\n' ' '; echo; cp "$S/startup.log" "$out/used/startup-after.log" 2>/dev/null
+# (0.1.35.1 marks it in its start-up trace: "after the window: setup wizard shown" / "welcome card shown" / "... asked again")
+w=$(grep -ao 'after the window: \(setup wizard shown\|welcome card shown\|welcome card asked again\)' "$S/startup.log" 2>/dev/null | tail -1)
+[ -f "$S/startup.log" ] || w="unknown (no startup.log)"
+echo "RESULT used 0.1.35.1 after the update: ${w:-no wizard, no welcome card} (the profile is made up: mac2/profile with whats-new and defaults at 0.1.35; a real 0.1.35 profile may hold more that decides it)"
 
 # 2 the same with the app in a folder with an umlaut
 keepA=$A; A="/Applications/Töne ü/LYNX.app"; cp mac2/song.lynx "$P"; route umlaut "$N" "$P" "" back
