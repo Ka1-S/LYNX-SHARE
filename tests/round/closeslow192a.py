@@ -69,10 +69,33 @@ def cut(b, plugin): # each fsync takes 25 s: LYNX ends before its files are thro
     slow['old'] = [f for f in now if now[f] == old.get(f) != fast.get(f)]; slow['broken'] = [f for f in set(old) | set(now) if not (same(f, now.get(f), old.get(f)) or same(f, now.get(f), fast.get(f)))]
     slow['ok'] = slow['exit'] == 0 and not slow['broken'] and slow['gone_s'] is not None and slow['gone_s'] <= MOST; return slow, now, old, fast
 
+def pack(home): return sum(f.endswith('.jsfx') for _, _, k in os.walk(home + '/prof/LYNX/JSFX pack') for f in k)
+def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being written), closed after about 10 s: the scripts do not hold the end up, and the next start has them all
+    project(); r = dict(build=b, row='first'); start = W + '/slow-from-now'; open(start, 'w').close()
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            L = Lynx(b, 'first', scale=100, test_mode=True, env=dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_MS=700, SLOWFSYNC_FROM=start, SLOWFSYNC_LOG=OUT + '/first-%s.fsync' % b)); tree = Tree()
+            m = L.main(); ask(m['id'], '_NET_ACTIVE_WINDOW'); time.sleep(.6); r['written'] = pack(L.home); t = time.time(); SC.keys('alt+F4'); r['gone_s'] = round(time.time() - t, 2) if until(lambda: not windows(), 100, .02) else None
+            try: L.p.wait(25)
+            except P.TimeoutExpired: L.stacks('25s')
+            try: L.p.wait(150)
+            except P.TimeoutExpired: pass
+            r['ended_s'] = round(time.time() - t, 1); r['exit'] = L.p.poll(); r['notes'] = [n[:5] for n in L.notes()]; r['written_at_end'] = pack(L.home); os.remove(start)
+            L.p = P.Popen([BUILDS[b], L.project], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); until(lambda: L.main(), 60, .2); full = 0
+            for i in range(30): # (until the number stays the same for 3 s)
+                n = pack(L.home); time.sleep(3)
+                if n == pack(L.home) and n > 0 and i > 2: full = n; break
+            r['after_next_start'] = full; r['next'] = L.main() is not None
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: L.stop()
+    r['ok'] = r.get('gone_s') is not None and r['gone_s'] <= MOST and r['ended_s'] <= 20 and r['exit'] == 0 and not r['notes'] and r['next']; return r
+
 def main():
     with Desk(1920, 1080): plugins = seed()
     if 'CLAP' not in plugins: print('no plug-in was found'); return 2
-    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again cut').split()
+    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first cut').split()
     for name, plugin, sep in (('alone', None, False), ('inside', plugins['CLAP'], False), ('apart', plugins['CLAP'], True)):
         if name not in rows: continue
         for b in BUILDS:
@@ -82,6 +105,8 @@ def main():
             bad[b] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(fast), json.dumps(slow), flush=True)
             for f in differ[:4]: print('     ', f, repr(a.get(f, 'NONE')[:300]), '|', repr(c.get(f, 'NONE')[:300]))
     for b in BUILDS if 'again' in rows else (): r = again(b); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+    done = [first(b) for b in BUILDS] if 'first' in rows else []; full = max([r.get('after_next_start', 0) for r in done] or [0])
+    for r in done: ok = r['ok'] and r['after_next_start'] == full > 0; n += 1; bad[r['build']] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(r), flush=True)
     for b in BUILDS if 'cut' in rows else ():
         r, now, old, fast = cut(b, plugins['CLAP']); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
         for f in r['broken'][:4]: print('     ', f, repr(old.get(f, 'NONE')[:200]), '|', repr(now.get(f, 'NONE')[:200]), '|', repr(fast.get(f, 'NONE')[:200]))
