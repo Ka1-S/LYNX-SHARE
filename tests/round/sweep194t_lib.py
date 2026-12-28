@@ -148,13 +148,40 @@ def wheel(x, y, up=True, n=1, mods=()):
     time.sleep(0.4)
 
 
+def cursor_now():
+    """The pointer's cursor as the X server shows it (XFixes): (serial, name, width, height). The serial changes with the
+    cursor's shape."""
+    import ctypes, ctypes.util
+    class Img(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short), ("width", ctypes.c_ushort), ("height", ctypes.c_ushort),
+                    ("xhot", ctypes.c_ushort), ("yhot", ctypes.c_ushort), ("cursor_serial", ctypes.c_ulong),
+                    ("pixels", ctypes.c_void_p), ("atom", ctypes.c_ulong), ("name", ctypes.c_char_p)]
+    x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+    xf = ctypes.CDLL(ctypes.util.find_library("Xfixes") or "libXfixes.so.3")
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    xf.XFixesGetCursorImage.restype = ctypes.POINTER(Img)
+    xf.XFixesGetCursorImage.argtypes = [ctypes.c_void_p]
+    d = x11.XOpenDisplay((os.environ.get("SHOT_DISPLAY") or os.environ["DISPLAY"]).encode())
+    if not d:
+        return None
+    try:
+        im = xf.XFixesGetCursorImage(d)
+        if not im:
+            return None
+        c = im.contents
+        return c.cursor_serial, (c.name or b"").decode(errors="replace"), c.width, c.height
+    finally:
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        x11.XCloseDisplay(d)
+
+
 SCRATCH = Path(os.environ.get("TMPDIR", "/tmp")) / "sweep194t-scratch"
 
 
-def shot(folder, name, crop=None):
+def shot(folder, name, crop=None, delay=0.3):
     folder = Path(folder); folder.mkdir(parents=True, exist_ok=True)
     out = folder / (name + ".png")
-    time.sleep(0.3)
+    time.sleep(delay)
     disp = os.environ.get("SHOT_DISPLAY") or os.environ["DISPLAY"]
     if shutil.which("import"):
         args = ["import", "-display", disp, "-window", "root"]

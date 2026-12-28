@@ -1443,7 +1443,210 @@ def i559(shots):
     L.check("559 a colour mark before 'Out:'", coloured >= 6, str(coloured))
 
 
-PREP.update({"564": a_wav, "574": a_vst3})
+def master_rows_on(shots, tag):
+    """LYNX extras › Master and return rows at the bottom of the Playlist: on (command palette), unless already shown."""
+    pl = L.rect("playlist")
+    low = {"x": pl["x"], "y": pl["y"] + pl["height"] // 2, "width": pl["width"], "height": pl["height"] // 2}
+    m = L.find_text("Master", low, tries=1)
+    if m:
+        return m
+    L.key("ctrl+shift+y"); time.sleep(1); L.typ("Master and return rows"); time.sleep(1.2)
+    w = L.call("ui.window")["screen"]
+    row = L.find_text("Master and return rows", {"x": w["x"], "y": w["y"], "width": w["width"], "height": w["height"] // 2})
+    L.shot(shots, f"{tag}-0-palette")
+    if not row:
+        L.key("Escape"); return None
+    L.key("Return"); time.sleep(1.2)
+    return L.find_text("Master", low, tries=2)
+
+
+@scenario
+def i571(shots):
+    """The line between the Master row (bottom of the Playlist) and the tracks can be dragged: the pointer on it shows the
+    up / down resize cursor."""
+    start()
+    hide_rack()
+    m = master_rows_on(shots, "571")
+    if not L.check("571 the Master row shows at the bottom of the Playlist", m):
+        L.shot(shots, "571-0"); return
+    L.shot(shots, "571-1-master-row")
+    pl = L.rect("playlist")
+    x = pl["x"] + pl["width"] // 2
+    # the line: scanning up from the Master row's text for the place where the cursor turns into the up / down arrow
+    L.move(x, m[1] - 3); time.sleep(0.3); in_row = L.cursor_now()
+    L.move(x, m[1] - 45); time.sleep(0.3); in_grid = L.cursor_now()
+    found = None
+    for dy in range(5, 32):
+        L.move(x, m[1] - dy); time.sleep(0.1)
+        cur = L.cursor_now()
+        if cur and cur[0] not in (in_row[0], in_grid[0]):
+            found = (dy, cur); break
+    away = (in_row, in_grid)
+    L.shot(shots, "571-2-on-the-line")
+    print(f"cursor away from the line: {away}; the first other cursor going up from the Master row: {found}")
+    L.check("571 another cursor (the up / down one) shows on the line above the Master row", found, str(found))
+
+
+@scenario
+def i570(shots):
+    """Solo an insert, so the Playlist's corner shows "Solo in the Mixer: Insert ...", then zoom the Playlist (Ctrl+wheel):
+    pictures taken while it zooms show the tag once, never a squeezed copy beside it."""
+    start()
+    hide_rack()
+    if not L.check("570 the Mixer is on screen", open_mixer()):
+        return
+    st = cell("mixer.strips", 0, 6)  # (Insert 6's fader; its S button sits just above it, on the right)
+    s_btn = (st["x"] + st["width"] / 2 + 2, st["y"] - 18) if st else None
+    L.shot(shots, "570-1-mixer")
+    if not L.check("570 Insert 6's solo button", s_btn, str(st)):
+        return
+    L.click(*s_btn); time.sleep(0.8)
+    menubar("View", "Mixer"); time.sleep(0.8)  # (the Mixer away: the Playlist's corner in sight)
+    pl = L.rect("playlist")
+    corner = {"x": pl["x"] + pl["width"] // 3, "y": pl["y"] + 30, "width": pl["width"] * 2 // 3, "height": 70}
+    def tags(n, delay=0.3):
+        """Copies of the tag in the band under the ruler: its orange boxes (runs of tag-coloured columns), and the text read."""
+        import colorsys
+        from PIL import Image
+        im = Image.open(L.shot(shots, n, crop=corner, delay=delay)).convert("RGB")
+        cols = []
+        for x in range(im.width):
+            c = sum(1 for y in range(im.height) if (lambda h: 0.05 < h[0] < 0.14 and h[1] > 0.5 and h[2] > 0.5)(colorsys.rgb_to_hsv(*(v / 255 for v in im.getpixel((x, y))))))
+            cols.append(c >= 2)
+        runs = sum(1 for i in range(1, len(cols)) if cols[i] and not cols[i - 1]) + (1 if cols and cols[0] else 0)
+        return runs
+    t0 = tags("570-2-solo-tag")
+    if not L.check("570 the Solo tag shows in the Playlist", t0 >= 1, str(t0)):
+        return
+    worst = t0
+    g = center(cell("playlist", 3, 16))
+    L.move(*g)
+    for k in range(8):  # (each zoom step, then pictures at once and a moment later: the fault lasted one repaint)
+        L.xdo("keydown", "ctrl"); L.xdo("click", 4 if k < 4 else 5); L.xdo("keyup", "ctrl")
+        for j in range(3):
+            worst = max(worst, tags(f"570-3-zooming-{k}-{j}", delay=0.0))
+    print(f"'Solo' tags read: at rest {t0}, most while zooming {worst}")
+    L.check("570 the tag shows once while zooming (no smeared copy)", worst == 1, f"{worst} at most")
+
+
+def six_eight(folder):
+    """A project in 6/8 at 120 BPM (counted in quarter notes, as FL and Live): one bar = 6 eighths = 2880 ticks."""
+    project(folder, [[0, 480, 0, 60, 0.8]], extra={"beatsPerBar": 6, "beatUnit": 8})
+
+
+@scenario
+def i504(shots):
+    """6/8: a click on the Playlist right at the ruler's bar 2 places the pattern at 2880 ticks (6 eighths), the bar the
+    ruler draws, and the Channel rack / Playlist count in eighths."""
+    start()
+    hide_rack()
+    pl = L.rect("playlist")
+    c0 = cell("playlist", 0, 0)
+    L.move(*center(cell("playlist", 3, 3)))
+    for _ in range(5):  # (zoom in, so a bar is wide enough to hit)
+        L.xdo("keydown", "ctrl"); L.xdo("click", 4); L.xdo("keyup", "ctrl"); time.sleep(0.25)
+    time.sleep(0.6)
+    c0 = cell("playlist", 0, 0)
+    ruler = {"x": int(c0["x"]), "y": int(c0["y"]) - 40, "width": 1200, "height": 36}
+    words = [(w[1].strip("\\/|)(j!.,'"), w[2] + w[4] / 2) for w in L.ocr_words(ruler, scale=3, psm="11")]
+    L.shot(shots, "504-1-ruler", crop={"x": ruler["x"] - 20, "y": ruler["y"] - 10, "width": 1240, "height": 120})
+    two = [x for t, x in words if t == "2"]
+    s0 = L.song()
+    print(f"project: {s0.get('beatsPerBar')}/{s0.get('beatUnit')}; ruler words {words[:12]}")
+    if not L.check("504 the ruler's bar 2 is read", two, str(words[:12])):
+        return
+    L.click(two[0] + 2, center(c0)[1]); time.sleep(0.8)
+    pl_clips = L.song()["playlist"]
+    starts = sorted(c[2] for c in pl_clips)
+    L.shot(shots, "504-2-clip-at-bar-2", crop={"x": ruler["x"] - 20, "y": ruler["y"] - 10, "width": 1240, "height": 120})
+    print(f"clip starts after the click at bar 2: {starts}")
+    L.check("504 the clip placed at the ruler's bar 2 starts at 2880 ticks (one 6/8 bar)", starts and starts[0] == 2880, str(starts))
+
+
+@scenario
+def i504pr(shots):
+    """6/8 in the Piano roll: a note drawn right at its ruler's bar 2 starts at 2880 ticks (6 eighths), and the ruler's bars
+    are 6 eighths wide (bar 2 to 3 = 12 steps)."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("504pr the Piano roll is open", pr):
+        return
+    c = cell("pianoRoll", 60, 0)
+    ruler = {"x": int(c["x"]), "y": int(pr.get("title_y", c["y"] - 80)) + 14, "width": int(pr["x"] + pr["width"] - c["x"]), "height": 60}
+    L.shot(shots, "504pr-1-ruler", crop={"x": ruler["x"] - 20, "y": ruler["y"] - 10, "width": min(1400, ruler["width"]), "height": 120})
+    words = [(w[1].strip("\\/|)(j!.,'"), w[2] + w[4] / 2, w[3] + w[5] / 2) for w in L.ocr_words(ruler, scale=3, psm="11")]
+    bars = {t: x for t, x, y in words if t in ("2", "3")}
+    step_w = cell("pianoRoll", 60, 1)["x"] - c["x"]
+    print(f"ruler words {words[:14]}; step width {step_w}")
+    if not L.check("504pr the ruler's bars 2 and 3 are read", "2" in bars and "3" in bars, str(words[:14])):
+        return
+    span = (bars["3"] - bars["2"]) / step_w
+    before = notes_of()
+    # (a click in an empty key row, just right of where the label "2" is drawn: the bar line sits at the label's left)
+    k = cell("pianoRoll", 72, 0)
+    L.click(bars["2"] - 2, center(k)[1]); time.sleep(0.6)
+    new = [n for n in notes_of() if n not in before]
+    L.shot(shots, "504pr-2-note-at-bar-2")
+    print(f"bar 2 to bar 3 on the ruler: {span:.2f} steps; new note {new}")
+    L.check("504pr the ruler's bar is 6 eighths (12 steps) wide", abs(span - 12) < 0.6, f"{span:.2f} steps")
+    L.check("504pr a note drawn at the ruler's bar 2 starts at 2880 ticks", new and new[0][0] == 2880, str(new))
+
+
+def meter_changes(folder):
+    """4/4, then 6/8 from quarter 8, 7/8 from quarter 20, 3/4 from quarter 27 (signature markers in the Playlist, as #504's
+    reporter wants): bars start at quarters 0 4 8 11 14 17 20 23.5 27 30."""
+    project(folder, [[0, 480, 0, 60, 0.8]], extra={"arrangements": [{"name": "Arrangement 1", "markers": [
+        [8 * 960, "6/8", 6, 8], [20 * 960, "7/8", 7, 8], [27 * 960, "3/4", 3, 4]]}]})
+
+
+@scenario
+def i504mid(shots):
+    """Signature changes in the song (4/4, 6/8, 7/8, 3/4): with the Playlist's snap on Bar, a clip drawn at quarter 24.2 (in
+    the 7/8 part) starts on the 7/8 bar line before it, quarter 23.5 = 22560 ticks."""
+    start()
+    hide_rack()
+    c0 = cell("playlist", 0, 0)
+    L.move(*center(cell("playlist", 3, 3)))
+    for _ in range(6):
+        L.xdo("keydown", "ctrl"); L.xdo("click", 4); L.xdo("keyup", "ctrl"); time.sleep(0.25)
+    time.sleep(0.6)
+    c0 = cell("playlist", 0, 0)
+    ruler = {"x": int(c0["x"]) - 6, "y": int(c0["y"]) - 40, "width": 1400, "height": 36}
+    L.shot(shots, "504mid-1-ruler", crop={"x": ruler["x"] - 20, "y": ruler["y"] - 30, "width": 1440, "height": 140})
+    # the signature markers' blue flags on the ruler: each flag's left edge is its marker's line (quarters 8, 20, 27)
+    from PIL import Image
+    band = {"x": ruler["x"], "y": ruler["y"], "width": ruler["width"], "height": ruler["height"] + 12}
+    im = Image.open(L.shot(shots, "504mid-1b-flags", crop=band)).convert("RGB")
+    blue = [sum(1 for y in range(im.height) if (lambda p: p[2] > 170 and p[0] < 140 and p[2] - p[0] > 60)(im.getpixel((x, y)))) >= 3
+            for x in range(im.width)]
+    starts = [band["x"] + x for x in range(im.width) if blue[x] and (x == 0 or not blue[x - 1])]
+    print(f"marker flags start at {starts}")
+    if not L.check("504mid the three signature markers on the ruler", len(starts) >= 3, str(starts)):
+        return
+    pxq = (starts[1] - starts[0]) / 12.0  # (6/8 at quarter 8, 7/8 at quarter 20)
+    x_of = lambda q: starts[1] + (q - 20) * pxq
+    L.check("504mid the ruler is linear in quarters (3/4 marker at quarter 27)", abs(x_of(27) - starts[2]) <= 3, f"{x_of(27):.1f} vs {starts[2]}")
+    # the Playlist's snap: its magnet button › Bar
+    pl = L.rect("playlist")
+    w = L.call("ui.window")["screen"]
+    mag = L.find_text("Main:", {"x": pl["x"], "y": w["y"], "width": 1100, "height": max(120, int(c0["y"]) - w["y"] - 30)})
+    if not L.check("504mid the Playlist's magnet button", mag):
+        return
+    L.click(*mag); time.sleep(0.6)
+    L.shot(shots, "504mid-2-magnet-menu")
+    if not L.check("504mid magnet › Bar", menu_item("Bar")):
+        return
+    time.sleep(0.5)
+    before = L.song()["playlist"]
+    L.click(x_of(24.2), center(cell("playlist", 1, 0))[1]); time.sleep(0.8)
+    new = [c for c in L.song()["playlist"] if c not in before]
+    L.shot(shots, "504mid-3-clip", crop={"x": ruler["x"] - 20, "y": ruler["y"] - 30, "width": 1440, "height": 200})
+    print(f"{pxq:.2f} px per quarter; the clip drawn at quarter 24.2: {new}")
+    L.check("504mid the clip starts on the 7/8 bar line before it (22560 ticks)", new and new[0][2] == 22560, str(new))
+
+
+PREP.update({"564": a_wav, "574": a_vst3, "504": six_eight, "504pr": six_eight, "504mid": meter_changes})
+OPENS.update({"504", "504pr", "504mid"})
 PREP.update({"560": two_short_notes, "565": two_short_notes, "565snap": two_short_notes, "578": a_video})
 OPENS.update({"560", "565", "565snap"})
 
