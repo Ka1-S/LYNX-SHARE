@@ -8,7 +8,11 @@ with a window manager). The real program, real keys.
 second and has to answer within a second all the time. Return: within eight seconds a box says that the drive does not answer. The drive
 back: Return again saves the project there.
 "second": "Also copy backups to" is on the drive. One save with the drive alive is copied. Then the drive is dead ("all": nothing is answered;
-"write": the copy hangs in the middle of its file): Ctrl+S writes the project in four seconds, and LYNX ends by itself within five, exit code 0."""
+"write": the copy hangs in the middle of its file): Ctrl+S writes the project in four seconds, and LYNX ends by itself within five, exit code 0.
+"dialog" (--cases dialog; JUCE's own file dialog, LYNX_FILE_DIALOG=builtin): Ctrl+O, a click into the name field, a path on the dead drive typed: the window's
+thread answers within a second all the time; Cancel closes the dialog within two.
+"listing" (--cases listing): the dialog shows a folder of the drive with 3000 files when the drive dies (its list is read again: New Folder's
+neighbour, the path box, Return). Cancel closes it within two seconds, LYNX goes on answering, and ends within five."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -93,6 +97,9 @@ class Lynx:
         return r["control"] if isinstance(r, dict) and r.get("found") else None
 
     def save_keys(self):
+        self.keys("ctrl", "s")
+
+    def keys(self, held, key):
         ids = sh("xdotool", "search", "--onlyvisible", "--pid", self.p.pid).split()
         size = lambda i: (lambda g: int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0)))(  # noqa: E731
             dict(x.split("=", 1) for x in sh("xdotool", "getwindowgeometry", "--shell", i).split() if "=" in x))
@@ -103,9 +110,9 @@ class Lynx:
             sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k))
             sh("xdotool", "click", 1)
             time.sleep(0.4)
-        sh("xdotool", "keydown", "ctrl", "keydown", "s")
+        sh("xdotool", "keydown", held, "keydown", key)
         time.sleep(0.08)
-        sh("xdotool", "keyup", "s", "keyup", "ctrl")
+        sh("xdotool", "keyup", key, "keyup", held)
 
     def end(self):
         if self.p.poll() is None:
@@ -239,8 +246,86 @@ def second(n, how):
     return {**r, "right": (r["save, s"] or 99) <= 4 and r["longest without an answer, s"] <= 1 and (r["ended after, s"] or 99) <= 5 and r["exit code"] == 0}
 
 
+def shown_dialog(x, before):
+    x.keys("ctrl", "o")
+    return until(lambda: next((i for i, t in windows().items() if i not in before and t and t != "menu"), None), 12, 0.3)
+
+
+def place(win):
+    g = dict(v.split("=", 1) for v in sh("xdotool", "getwindowgeometry", "--shell", win).split() if "=" in v)
+    return tuple(int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+
+
+def click(x, y):
+    for do in (("mousemove", x, y), ("click", 1)):
+        sh("xdotool", *do)
+        time.sleep(0.15)
+
+
+def close_and_end(x, w, box, r):
+    left, top, wide, high = place(box)
+    t = time.time()
+    click(left + wide - 125, top + high - 24)  # (its Cancel)
+    r["Cancel: gone after, s"] = round(time.time() - t, 1) if until(lambda: box not in windows(), 25, 0.1) else None
+    time.sleep(2)
+    r["Cancel: longest without an answer, s"] = w.longest()
+    w.stop = True
+    time.sleep(0.5)
+    t = time.time()
+    x.m.call("app.quit", {"discard": True}, timeout_ok=True)
+    until(lambda: x.p.poll() is not None, 40)
+    r["ended after, s"], r["exit code"] = round(time.time() - t, 1) if x.p.poll() is not None else None, x.p.poll()
+    return (r["Cancel: gone after, s"] or 99) <= 2 and r["Cancel: longest without an answer, s"] <= 1 and (r["ended after, s"] or 99) <= 5 and r["exit code"] == 0
+
+
+def dialog(n, listing=False):
+    os.environ["LYNX_FILE_DIALOG"] = "builtin"
+    folder = out / f"{'listing' if listing else 'dialog'}{n}"
+    drive = Drive(folder)
+    (drive.real / "Songs").mkdir()
+    for i in range(3000 if listing else 5):
+        (drive.real / "Songs" / f"song {i:04}.lynx").write_bytes(b"{}")
+    x = Lynx(folder)
+    r = {}
+    try:
+        before = windows()
+        box = shown_dialog(x, before)
+        if not box:
+            picture(folder, "no-dialog")
+            return {"problem": f"Ctrl+O opened no dialog: {windows()}"}
+        time.sleep(1)
+        left, top, wide, high = place(box)
+        name = left + wide * 6 // 10, top + high - 61
+        click(*name)
+        sh("xdotool", "key", "ctrl+a")
+        if listing:
+            subprocess.run(["xdotool", "type", "--delay", "20", str(drive.mount / "Songs") + "/"], timeout=60)
+            sh("xdotool", "key", "Return")
+            time.sleep(2)
+            picture(folder, "listed")
+        drive.dead("all")
+        w = Watch(x)
+        if listing:  # (the folder is read again: its name typed once more, Return)
+            click(*name)
+            sh("xdotool", "key", "ctrl+a")
+            subprocess.run(["xdotool", "type", "--delay", "60", str(drive.mount) + "/"], timeout=60)
+            sh("xdotool", "key", "Return")
+        else:
+            subprocess.run(["xdotool", "type", "--delay", "60", str(drive.mount / "Songs/song 0001.lynx")], timeout=120)
+        time.sleep(3)
+        r["longest without an answer, s"] = w.longest()
+        picture(folder, "dead")
+        ok = close_and_end(x, w, box, r)
+        picture(folder, "after")
+    finally:
+        drive.back()
+        x.end()
+        drive.end()
+    return {**r, "right": ok and r["longest without an answer, s"] <= 1}
+
+
 results = []
-for name, case in (("typed", typed), ("second, all", lambda n: second(n, "all")), ("second, write", lambda n: second(n, "write"))):
+for name, case in (("dialog", dialog), ("listing", lambda n: dialog(n, True)), ("typed", typed), ("second, all", lambda n: second(n, "all")), ("second, write", lambda n: second(n, "write"))):
     if name.split(",")[0] not in wanted:
         continue
     for n in range(1, rounds + 1):
