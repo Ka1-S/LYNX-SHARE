@@ -11,10 +11,10 @@ Each row opens the project, each plug-in then needs LOAD_S to load; meanwhile Fi
   whole   the file has both plug-ins' sound, as loud as in a second export made once they are there
   cancel  the export's Cancel while it waits: gone within 3 s, no file, LYNX goes on; an export after the load is whole
   lost    the plug-ins' processes end while it waits: no file, or a whole one, never one without them; a message is on the screen (its picture)
-In every row: the window answers Windows (WM_NULL) all the time; the sound has arrived at the far end of the cable during an export that was made (so it
-is that device LYNX plays through, not a guess from its settings); LYNX closes with code 0. An export that began after the load, or did not begin at all,
+In every row: the window answers Windows (WM_NULL) all the time; Windows' own level meter shows LYNX's sound on the cable during an export that was made
+(so it is that device LYNX plays through, not a guess from its settings); LYNX closes with code 0. An export that began after the load, or did not begin at all,
 is "not tried", neither right nor wrong. Exit code: 0 all right, 1 one wrong, 3 one not tried."""
-import ctypes as c, ctypes.wintypes as w, json, re, shutil, subprocess, sys, threading, time
+import ctypes as c, ctypes.wintypes as w, io, json, os, re, shutil, subprocess, sys, threading, time, wave
 from pathlib import Path
 
 repo, app, out, label, plugs = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4], Path(sys.argv[5]).resolve()
@@ -24,8 +24,9 @@ sys.path.insert(0, str(repo / "tools"))
 import numpy, psutil  # noqa: E402,E401
 import ui_monkey, wininput  # noqa: E402,E401
 
-driver = wininput.Driver("Default")  # (first of all: sounddevice opens a window on this thread, and Windows then refuses it another desktop)
-import sounddevice  # noqa: E402
+driver = wininput.Driver("Default")  # (first of all: once a library has opened a window on this thread, Windows refuses it another desktop)
+import comtypes, winsound  # noqa: E402,E401
+from pycaw.pycaw import AudioUtilities, IAudioMeterInformation  # noqa: E402
 
 out.mkdir(parents=True, exist_ok=True)
 u = c.WinDLL("user32", use_last_error=True)
@@ -63,18 +64,36 @@ def until(f, seconds, step=0.05):
 
 
 class Cable(threading.Thread):
-    """the far end of the virtual cable: the loudest sample of every tenth of a second, with its time"""
+    """Windows' own level meter of one program's sound on the default output, which is the virtual cable (the runner has no other sound card): the
+    loudest sample of every look, with its time. (A recording at the cable's far end was refused: MME error 1.)"""
 
     def __init__(self):
         super().__init__(daemon=True)
-        self.heard = []
-        n = next((i for i, d in enumerate(sounddevice.query_devices()) if d["name"].startswith("CABLE Output") and d["max_input_channels"] > 0), None)
-        if n is None:
-            sys.exit(f"realtimeload192a: no cable among {[d['name'] for d in sounddevice.query_devices()]}")
-        rate = int(sounddevice.query_devices(n)["default_samplerate"])
-        self.stream = sounddevice.InputStream(device=n, samplerate=rate, channels=1, blocksize=rate // 10,
-                                              callback=lambda d, *_: self.heard.append((time.time(), float(numpy.abs(d).max()))))
-        self.stream.start()
+        self.pid, self.heard, self.wrong, self.device = os.getpid(), [], None, None
+        self.start()
+        # a tone of this program's own: a meter that can't be read must not pass for silence
+        rate, tone = 48000, io.BytesIO()
+        with wave.open(tone, "wb") as f:
+            f.setnchannels(1), f.setsampwidth(2), f.setframerate(rate)
+            f.writeframes((numpy.sin(numpy.arange(rate * 2) * 2 * numpy.pi * 440 / rate) * 8000).astype("<i2").tobytes())
+        t0 = time.time()
+        winsound.PlaySound(tone.getvalue(), winsound.SND_MEMORY)
+        own = self.loudest(t0, time.time())
+        print(f"default output: {self.device}; the test tone (0.244) on its meter: {own}; {self.wrong or 'no error'}", flush=True)
+        if own < 0.05 or "CABLE" not in str(self.device):
+            sys.exit("realtimeload192a: the meter does not hear the test tone on the cable")
+
+    def run(self):
+        comtypes.CoInitialize()
+        while True:
+            try:
+                if self.device is None:
+                    self.device = AudioUtilities.CreateDevice(AudioUtilities.GetDeviceEnumerator().GetDefaultAudioEndpoint(0, 1)).FriendlyName
+                v = max((x._ctl.QueryInterface(IAudioMeterInformation).GetPeakValue() for x in AudioUtilities.GetAllSessions() if x.ProcessId == self.pid), default=0.0)
+                self.heard.append((time.time(), float(v)))
+            except Exception as e:
+                self.wrong = repr(e)
+            time.sleep(0.03)
 
     def loudest(self, a, b):
         return round(max((v for t, v in list(self.heard) if a <= t <= b), default=0.0), 3)
@@ -135,6 +154,7 @@ class Lynx:
             sys.exit(f"realtimeload192a: LYNX did not start (exit {self.proc.poll()})")
         self.m.call("ui.welcome", {"choice": "skip"})
         time.sleep(3)
+        cable.pid = self.proc.pid
         self.silent, self.watching = [], True  # (from, to) of the times the main window did not answer
         threading.Thread(target=self.watch, daemon=True).start()
 
