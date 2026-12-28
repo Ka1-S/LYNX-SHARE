@@ -13,10 +13,14 @@ shutil.rmtree(out, ignore_errors=True)
 (out / "profile/LYNX/onboarding.txt").write_text("choice=skip\npending=0\ntipsOff=1\n")
 (out / "profile/LYNX/language.txt").write_text("en\n")
 project = out / "effects.lynx"
+# OLD=1: only this: a project as 0.1.35.1 saved it: Fruity Delay 3 in slot 1 with a size of its own remembered (whose, it does not say), Edison in slot 2,
+# drawn with the mouse, closed, opened, LYNX started again. Prints each size: they have to be those of 0.1.35.1
+old = os.environ.get("OLD") == "1"
 json.dump({"format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 4, "currentPattern": 0, "mode": "song", "automations": [], "playlist": [],
+           **({"windowPlaces": [["fx:0:0", 420, 260, 1030, 361, False]]} if old else {}),
            "channels": [{"name": "Kick", "instrument": "kick", "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 1, "uid": "0000010000000001"}],
            "patterns": [{"name": "", "length": 3840, "notes": [], "uid": "0000010000000004"}],
-           "mixer": [{"name": "Master", "volume": 0.8, "pan": 0.0, "effects": [{"kind": "fruityBalance", "on": True}, {"kind": "fruityDelay3", "on": True}]},
+           "mixer": [{"name": "Master", "volume": 0.8, "pan": 0.0, "effects": [{"kind": k, "on": True} for k in (("fruityDelay3", "edison") if old else ("fruityBalance", "fruityDelay3"))]},
                      {"name": "Insert 1", "volume": 0.8, "pan": 0.0, "effects": []}]}, open(project, "w"))
 env = dict(os.environ, LYNX_OFFLINE="1", LYNX_DOCKED_PLUGINS="0", LYNX_PROFILE_DIR=str(out / "profile"), XDG_CONFIG_HOME=str(out / "config"), XDG_DATA_HOME=str(out / "data"))
 env.pop("WAYLAND_DISPLAY", None)
@@ -157,6 +161,18 @@ try:
     time.sleep(8)
     told("key", 75); time.sleep(1.5)  # (F9, the Mixer; by its name xdotool holds Alt with it)
     on_main(MASTER)
+    if old:
+        print("old: Fruity Delay 3 with 1030 x 361 remembered opens at %d x %d" % opened(0, "Fruity Delay 3", "old-delay"), flush=True)
+        print("old: Edison opens at %d x %d" % opened(1, "Edison", "old-edison"), flush=True)
+        print("old: Edison drawn to %d x %d" % opened(1, "Edison", "old-edison-2", draw=(120, 70)), flush=True)
+        print("old: Edison opened again at %d x %d" % opened(1, "Edison", "old-edison-3"), flush=True)
+        save(); told("windowactivate", "--sync", named("LYNX SHARE - effects")[0]); time.sleep(0.5)  # (closed as a user does: ended from outside, it asks about that at the next start)
+        told("keydown", "alt"); time.sleep(0.2); told("key", 70); time.sleep(0.5); told("keyup", "alt"); lynx.wait(120)
+        lynx = subprocess.Popen([app, str(project)], env=env, stdout=log, stderr=log)
+        until(lambda: named("LYNX SHARE - effects", 800), 60); time.sleep(8); on_main(MASTER)
+        print("old: LYNX started again: Fruity Delay 3 at %d x %d" % opened(0, "Fruity Delay 3", "old-delay-4"), flush=True)
+        print("old: LYNX started again: Edison at %d x %d" % opened(1, "Edison", "old-edison-4"), flush=True)
+        sys.exit(0)
     delay, balance = opened(1, "Fruity Delay 3", "1-delay-alone"), opened(0, "Fruity Balance", "2-balance-alone")
     print(f"     alone: Fruity Balance {balance[0]} x {balance[1]}, Fruity Delay 3 {delay[0]} x {delay[1]}", flush=True)
     if delay == balance:
