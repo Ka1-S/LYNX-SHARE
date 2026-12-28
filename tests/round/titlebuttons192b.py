@@ -2,7 +2,7 @@
 """Round 192b, for JUCE fix 711 (round 192c): a window's X, maximise and minimise button act only when they were pressed there. Real mouse (and touch)
 input through SendInput / InjectTouchInput, seen from outside, so it runs on any Windows build, the released ones too.
 
-  python titlebuttons192b.py <repo> <LYNX.exe> <out folder> <label> [--report-only]
+  python titlebuttons192b.py <repo> <LYNX.exe> <out folder> <label> [--report-only] [--plugins <folder with editorplug192b.c's LYNX Test SC.dll>]
 
 Only on a GitHub-hosted Windows runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 
@@ -13,12 +13,18 @@ still on the title: Windows takes the move over), "slide" (pressed on one button
 beside it).
 Must work: a click on each button of both windows held for 80 ms, tapped (press and release in one SendInput call, as a touchpad's
 tap arrives) and touched; "back again" (pressed on the X, slid off, back on it and let go); Alt+F4.
-The same as before, whatever that is: a double click on maximise and on the title."""
+The same as before, whatever that is: a double click on maximise and on the title.
+
+With --plugins, a plugin's window too, and presses LYNX never sees ("plugin" is a press inside the plugin's own editor, which does not
+capture the mouse): dragged onto the main window's X it must do nothing; nor after a stale press (192d's finding): the main window's X
+pressed, slid over the content or outside LYNX and let go there, then that drag. And with an unsaved change: X asks once, also double
+clicked, a pull onto X asks nothing."""
 import ctypes as c, ctypes.wintypes as w, hashlib, json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
 report_only = "--report-only" in sys.argv
+plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if "--plugins" in sys.argv else None
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
 
@@ -28,7 +34,7 @@ u.SetProcessDpiAwarenessContext(c.c_void_p(-4))
 Enum = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 for f, args, res in (("EnumWindows", [Enum, w.LPARAM], w.BOOL), ("GetForegroundWindow", [], w.HWND), ("GetWindowTextW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
                      ("GetWindowRect", [w.HWND, c.POINTER(w.RECT)], w.BOOL), ("IsWindowVisible", [w.HWND], w.BOOL), ("IsZoomed", [w.HWND], w.BOOL),
-                     ("IsIconic", [w.HWND], w.BOOL), ("ShowWindow", [w.HWND, c.c_int], w.BOOL), ("SetForegroundWindow", [w.HWND], w.BOOL),
+                     ("IsIconic", [w.HWND], w.BOOL), ("EnumChildWindows", [w.HWND, Enum, w.LPARAM], w.BOOL), ("GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int), ("ShowWindow", [w.HWND, c.c_int], w.BOOL), ("SetForegroundWindow", [w.HWND], w.BOOL),
                      ("GetWindowThreadProcessId", [w.HWND, c.POINTER(w.DWORD)], w.DWORD), ("GetWindowLongW", [w.HWND, c.c_int], w.LONG),
                      ("WindowFromPoint", [w.POINT], w.HWND), ("GetAncestor", [w.HWND, w.UINT], w.HWND),
                      ("SetWindowPos", [w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT], w.BOOL),
@@ -68,6 +74,51 @@ class Lynx:
         self.m.call("ui.welcome", {"choice": "skip"})
         time.sleep(2)
         self.main = max(self.windows(), key=lambda h: area(rect(h)))
+
+    def edit(self, op, args):
+        i = self.m.call("session.inspect")
+        return self.m.call(op, {**args, "expectedProjectId": i["project"]["id"], "expectedEpoch": i["controlEpoch"], "expectedRevision": i["revision"]})
+
+    def plugin(self):
+        """the test plugin's window at the screen's lower left, and a point in the plugin's own view"""
+        def view():
+            for h in self.windows():
+                seen = []
+                u.EnumChildWindows(h, Enum(lambda k, _: seen.append(k) or True), 0)
+                for k in seen:
+                    if kind(k) == "PlainView192b" and u.IsWindowVisible(k):
+                        return h, k
+            return None
+        if not view():
+            asked, effect, end = 0, None, time.time() + 120
+            while time.time() < end and not effect:
+                if time.time() - asked > 25:
+                    self.m.call("plugin.scan", {"folders": [plugins]})
+                    asked = time.time()
+                time.sleep(1)
+                effect = next((e for e in (self.m.call("effect.catalog", {"query": "LYNX Test SC"}) or {}).get("effects", []) if e["type"] == "hosted"), None)
+            if not effect:
+                raise Problem("the scan did not find the test plugin")
+            self.edit("effect.load", {"mixerIndex": 1, "effectId": effect["effectId"]})
+            time.sleep(1)
+            self.m.call("ui.editor", {"insert": 1, "slot": 0})
+            end = time.time() + 20
+            while time.time() < end and not view():
+                time.sleep(0.3)
+        if not view():
+            raise Problem(f"the plugin's editor did not open; {[title(h) for h in self.windows()]}")
+        h, k = view()
+        u.SetWindowPos(h, None, 60, 380, 0, 0, 0x1 | 0x4)
+        time.sleep(0.4)
+        self.front(h)
+        r = rect(k)
+        p = (r[0] + r[2]) // 2, (r[1] + r[3]) // 2
+        if kind(u.WindowFromPoint(w.POINT(*p))) != "PlainView192b":
+            raise Problem(f"the plugin's view is covered at {p}")
+        self.plugin_window = h
+        return h, p
+
+    plugin_window = None
 
     def windows(self):
         found = []
@@ -149,6 +200,12 @@ class Problem(Exception):
 
 class Missing(Exception):
     """a button the window does not have: told, not judged"""
+
+
+def kind(h):
+    t = c.create_unicode_buffer(200)
+    u.GetClassNameW(h, t, 200)
+    return t.value
 
 
 def title(h):
@@ -270,7 +327,7 @@ lynx = None
 def fresh():
     """a running LYNX with nothing left over from the last try"""
     global lynx
-    if lynx is None or not lynx.alive() or any(h != lynx.main and not title(h).startswith("Plugin manager") for h in lynx.windows()):
+    if lynx is None or not lynx.alive() or any(h not in (lynx.main, lynx.plugin_window) and not title(h).startswith("Plugin manager") for h in lynx.windows()):
         if lynx is not None:
             lynx.end()
         lynx = Lynx()
@@ -423,6 +480,89 @@ def double(where):
     return do
 
 
+def drag_from_plugin(stale=None):
+    """a press LYNX never sees, let go on the main window's X; before it, with `stale`, that X pressed and let go elsewhere"""
+    def do():
+        x = fresh()
+        x.maximised(stale != "outside")
+        h, view = x.plugin()
+        if stale == "outside" and rect(x.main)[3] > screen[1] - 90:  # (room for the desktop below LYNX)
+            r = rect(x.main)
+            u.SetWindowPos(x.main, None, r[0], max(0, r[1]), r[2] - r[0], screen[1] - 100 - max(0, r[1]), 0x4)
+            time.sleep(0.5)
+        q = find(x.main, CLOSE)
+        more = {"plugin's view": view, "main's X": q}
+        if stale:
+            to = ((screen[0] * 2) // 3, screen[1] - 15) if stale == "outside" else (q[0] - 120, q[1] + 260)
+            owner = u.GetAncestor(u.WindowFromPoint(w.POINT(*to)), 2)
+            if (owner == x.main) == (stale == "outside"):
+                raise Problem(f"{to} belongs to '{title(owner)}'")
+            press(q), glide(q, to, 12), time.sleep(0.05), release(), time.sleep(0.3)
+            if not x.alive() or h not in x.windows():
+                return False, {**more, "after the first press": x.state()}
+        ok, end = nothing(lambda: (press(view), glide(view, q, 12), time.sleep(0.05), release()))
+        return ok, {**more, **end}
+    return do
+
+
+def across_plugin(pressed, a, over, b):
+    def do():
+        x = fresh()
+        x.maximised(True)
+        h, _ = x.plugin()
+        x.front(h)
+        at = {"plugin": h, "main": x.main}
+        p, q = find(at[pressed], a), find(at[over], b)
+        return nothing(lambda: (press(p), mouse.move(*q), time.sleep(0.05), release()))
+    return do
+
+
+def plugin_x():
+    x = fresh()
+    x.maximised(True)
+    h, _ = x.plugin()
+    held(find(h, CLOSE))
+    time.sleep(1.5)
+    return x.alive() and h not in x.windows(), {"after": x.state()}
+
+
+def unsaved(act):
+    """a change, then X: the question comes once and is gone for good after its Cancel; a pull onto X asks nothing"""
+    def do():
+        if os.environ.get("LYNX_TEST_MODE") == "1":
+            raise Missing("test mode asks nothing")
+        x = fresh()
+        x.maximised(True)
+        h = x.manager()
+        x.edit("tempo.set", {"bpm": 97})
+        time.sleep(0.5)
+
+        def question():
+            f = x.m.call("ui.find", {"target": "text:Discard"}, timeout_ok=True)
+            return isinstance(f, dict) and bool(f.get("found"))
+        q = find(x.main, CLOSE)
+        if act == "pull":
+            p = find(h, CAPTION)
+            press(p), mouse.move(*q), time.sleep(0.05), release()
+        else:
+            x.aside(h)
+            held(q)
+            if act == "double":
+                time.sleep(0.03)
+                held(q)
+        time.sleep(2)
+        if not x.alive():
+            return False, {"after": x.state()}
+        asked = question()
+        if act == "pull" or not asked:
+            return not asked if act == "pull" else False, {"asked": asked}
+        mouse.keys(["escape"])
+        time.sleep(1.5)
+        again = x.alive() and question()
+        return x.alive() and not again, {"asked": asked, "asked again": again, "after": x.state()}
+    return do
+
+
 def alt_f4():
     x = fresh()
     h = x.manager()
@@ -440,6 +580,14 @@ print(f"{label}: test script sha256 {hashlib.sha256(me.read_bytes().replace(byte
       f"{hashlib.sha256(Path(app).read_bytes()).hexdigest()}, LYNX_FIX711={os.environ.get('LYNX_FIX711', '(not set)')}, screen {screen}", flush=True)
 x = fresh()
 h = x.manager()
+if plugins:
+    pw, _ = x.plugin()
+    # (JUCE's two code paths: with the system's title bar the window is no WS_POPUP; one that JUCE draws is)
+    print(f"{label}: window styles: " + ", ".join(f"{n} {u.GetWindowLongW(k, -16) & 0xFFFFFFFF:08x} ({'JUCE draws the title bar' if u.GetWindowLongW(k, -16) & 0x80000000 else 'the title bar is the system one'})"
+                                                  for n, k in (("main", x.main), ("Plugin manager", h), ("plugin", pw))), flush=True)
+    lynx.end()
+    x = fresh()
+    h = x.manager()
 print(f"{label}: title bars drawn by Windows: main {bool(u.GetWindowLongW(x.main, -16) & 0xC00000 == 0xC00000)}, Plugin manager {bool(u.GetWindowLongW(h, -16) & 0xC00000 == 0xC00000)}", flush=True)
 attempt("pull", 5, pull(False, True))
 attempt("pull without shift", 3, pull(False, False))
@@ -460,6 +608,18 @@ attempt("works: X, slid off and back again", 3, works("manager", CLOSE, held, ag
 attempt("works: Alt+F4", 2, alt_f4)
 attempt("double click: main's maximise", 2, double(MAXIMISE))
 attempt("double click: main's title", 2, double(CAPTION))
+if plugins:
+    attempt("plugin's editor > main's X", 3, drag_from_plugin())
+    attempt("stale, main's X let go over the content; plugin's editor > main's X", 5, drag_from_plugin("content"))
+    attempt("stale, main's X let go outside LYNX; plugin's editor > main's X", 3, drag_from_plugin("outside"))
+    for a, b in ((CAPTION, CLOSE), (CAPTION, MAXIMISE), (CLOSE, CLOSE)):
+        attempt(f"across: plugin window's {NAME[a]} > main's {NAME[b]}", 2, across_plugin("plugin", a, "main", b))
+    attempt("across: main's X > plugin window's X", 2, across_plugin("main", CLOSE, "plugin", CLOSE))
+    attempt("works: plugin window's X, held", 3, plugin_x)
+    lynx.end()  # (without the plugin's window from here on)
+    attempt("unsaved: X asks once", 2, unsaved("click"))
+    attempt("unsaved: X double clicked asks once", 2, unsaved("double"))
+    attempt("unsaved: pull onto X asks nothing", 2, unsaved("pull"))
 print(f"{label}: the buttons' places, and what Windows calls them there (8 minimise, 9 maximise, 20 X): {json.dumps(places)}", flush=True)
 lynx.end()
 mouse.close()
