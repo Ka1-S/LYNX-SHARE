@@ -2344,4 +2344,265 @@ bool appLeftFront()
 #endif
 }
 
+// round 192b
+namespace
+{
+juce::FileChooserDialogBox* openBuiltInDialog()
+{
+    auto* modal = juce::ModalComponentManager::getInstanceWithoutCreating();
+    return modal != nullptr ? dynamic_cast<juce::FileChooserDialogBox*> (modal->getModalComponent (0)) : nullptr;
+}
+
+// Escape cancels the built-in dialog while its name field has the keyboard too: the field used the key up, and the Cancel
+// button's shortcut never saw it.
+void escapeCancels (juce::Component& part, juce::FileChooserDialogBox& box)
+{
+    for (auto* child : part.getChildren())
+        if (auto* field = dynamic_cast<juce::TextEditor*> (child))
+            field->onEscapeKey = [safe = juce::Component::SafePointer<juce::FileChooserDialogBox> (&box)] {
+                if (safe != nullptr)
+                    safe->setVisible (false); // (what its Cancel button does)
+            };
+        else
+            escapeCancels (*child, box);
+}
+
+// The name field of a built-in dialog that opens several files: JUCE makes it read-only (it lists what is chosen in the file list),
+// though it looks like any other. A name or a path can be typed here too; choosing in the list goes back to listing.
+class TypedName final : private juce::KeyListener, private juce::FileBrowserListener
+{
+public:
+    static std::unique_ptr<TypedName> forDialog (juce::Component& part)
+    {
+        for (auto* child : part.getChildren())
+        {
+            if (auto* b = dynamic_cast<juce::FileBrowserComponent*> (child))
+            {
+                for (auto* c : b->getChildren())
+                    if (auto* editor = dynamic_cast<juce::TextEditor*> (c); editor != nullptr && editor->isReadOnly())
+                        return std::unique_ptr<TypedName> (new TypedName (*b, *editor));
+                return {};
+            }
+            if (auto found = forDialog (*child))
+                return found;
+        }
+        return {};
+    }
+
+    ~TypedName() override
+    {
+        if (field != nullptr)
+        {
+            field->removeKeyListener (this);
+            field->onReturnKey = returnKey;
+            field->onFocusLost = focusLost;
+        }
+        if (browser != nullptr)
+            browser->removeListener (this);
+    }
+
+private:
+    TypedName (juce::FileBrowserComponent& b, juce::TextEditor& f) : browser (&b), field (&f), returnKey (f.onReturnKey), focusLost (f.onFocusLost)
+    {
+        f.addKeyListener (this);
+        b.addListener (this);
+        f.onReturnKey = [this] {
+            if (field->isReadOnly())
+                return;
+            const auto folder = isFolder();
+            take();
+            if (! folder && returnKey)
+                returnKey(); // (as a double click on it: opened, when it is there)
+        };
+        f.onFocusLost = [this] {
+            if (field->isReadOnly())
+                focusLost();
+            else
+                take();
+        };
+    }
+
+    juce::File typed() const { return browser->getRoot().getChildFile (field->getText().trim().unquoted()); }
+    bool isFolder() const { return typed().isDirectory(); }
+
+    // what is typed is the one chosen file, or the folder to show (JUCE does so with a text that has a separator in it)
+    void take()
+    {
+        if (field->getText().trim().isEmpty() || ! returnKey)
+            return;
+        const juce::ScopedValueSetter<bool> guard (taking, true);
+        field->setText (typed().getFullPathName(), false);
+        returnKey();
+    }
+
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
+    {
+        const auto mods = key.getModifiers();
+        const auto writes = key.getTextCharacter() >= 32 && key.getTextCharacter() != 127 && mods.isCtrlDown() == mods.isAltDown() && ! mods.isCommandDown();
+        const auto altGr = key.getTextCharacter() >= 32 && mods.isCtrlDown() && mods.isAltDown();
+        if (field != nullptr && field->isReadOnly()
+            && (writes || altGr || key == juce::KeyPress::backspaceKey || key == juce::KeyPress::deleteKey || key == juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0)))
+        {
+            field->setReadOnly (false);
+            field->selectAll();
+        }
+        return false; // (the field takes the key itself)
+    }
+
+    void selectionChanged() override
+    {
+        // (a choice in the list writes the names into the field while the list, or its mouse click, is what the user works with)
+        if (! taking && field != nullptr && ! field->hasKeyboardFocus (true) && ! browser->isSaveMode())
+        {
+            const auto several = browser->getNumSelectedFiles() != 1 || field->getText().contains (", ");
+            if (several == field->isReadOnly())
+                return;
+            field->setReadOnly (several);
+            if (field->onTextChange) // (what is chosen reads differently now: the dialog looks at its Open button again)
+                field->onTextChange();
+        }
+    }
+    void fileClicked (const juce::File&, const juce::MouseEvent&) override {}
+    void fileDoubleClicked (const juce::File&) override {}
+    void browserRootChanged (const juce::File&) override {}
+
+    juce::Component::SafePointer<juce::FileBrowserComponent> browser;
+    juce::Component::SafePointer<juce::TextEditor> field;
+    std::function<void()> returnKey, focusLost; // JUCE's own
+    bool taking = false;
+};
+
+#if JUCE_LINUX || JUCE_BSD
+// The window a dialog opened now belongs to: the dialog that blocks the others, else the one with the keyboard focus, the
+// active one, the main window (no menus, tooltips or minimised windows; a docked window's is the main window). May be null.
+juce::Component* fileDialogOwner()
+{
+    const auto windowOf = [] (juce::Component* c) -> juce::Component* {
+        auto* top = c != nullptr ? c->getTopLevelComponent() : nullptr;
+        if (top != nullptr && nativechild::isAttached (*top))
+            top = mainWindow().getComponent();
+        auto* peer = top != nullptr ? top->getPeer() : nullptr;
+        if (peer == nullptr || ! top->isShowing() || top->getBounds().isEmpty() || peer->isMinimised()
+            || (peer->getStyleFlags() & juce::ComponentPeer::windowIsTemporary) != 0)
+            return nullptr;
+        return top;
+    };
+    if (auto* modal = juce::ModalComponentManager::getInstanceWithoutCreating())
+        for (int i = 0; i < modal->getNumModalComponents(); ++i)
+            if (auto* window = windowOf (modal->getModalComponent (i)))
+                return window;
+    if (auto* window = windowOf (juce::Component::getCurrentlyFocusedComponent()))
+        return window;
+    if (auto* window = windowOf (juce::TopLevelWindow::getActiveTopLevelWindow()))
+        return window;
+    return windowOf (mainWindow().getComponent());
+}
+
+// An open file dialog and the window it belongs to. A window that closes while its dialog is open hands it to the main window.
+class FileDialogTie final : public juce::ComponentListener
+{
+public:
+    explicit FileDialogTie (juce::Component* w) : before (windowhints::childProcesses()) { follow (w); }
+    ~FileDialogTie() override { follow (nullptr); }
+
+    // the dialog has been launched
+    void launched()
+    {
+        if (owner == nullptr)
+            return;
+        box = openBuiltInDialog();
+        if (box == nullptr)
+            for (const auto id : windowhints::childProcesses())
+                if (std::find (before.begin(), before.end(), id) == before.end())
+                    program.ids.push_back (id);
+        tie();
+    }
+
+private:
+    void componentBeingDeleted (juce::Component&) override { handOver(); }
+    void componentVisibilityChanged (juce::Component& c) override
+    {
+        if (! c.isVisible())
+            handOver();
+    }
+
+    void follow (juce::Component* w)
+    {
+        if (owner != nullptr)
+            owner->removeComponentListener (this);
+        owner = w;
+        if (owner != nullptr)
+            owner->addComponentListener (this);
+    }
+
+    void handOver()
+    {
+        auto* main = mainWindow().getComponent();
+        follow (main != owner && main != nullptr && main->isShowing() ? main : nullptr);
+        tie();
+    }
+
+    // LYNX's own dialog, or the dialog program's window, to the owner
+    void tie()
+    {
+        if (owner == nullptr)
+            return;
+        if (box != nullptr)
+            windowhints::setDialogOwner (*box, *owner);
+        else if (! program.ids.empty())
+        {
+            search = std::make_shared<const windowhints::DialogProcesses> (program); // (ends the search for an earlier owner)
+            windowhints::followDialogProgram (*owner, search);
+        }
+    }
+
+    juce::Component* owner = nullptr;
+    juce::Component::SafePointer<juce::FileChooserDialogBox> box;
+    std::vector<unsigned long> before;    // LYNX's child processes just before the launch
+    windowhints::DialogProcesses program; // zenity / kdialog, started by this launch
+    std::shared_ptr<const windowhints::DialogProcesses> search; // the search for its window: over with the dialog
+};
+#endif
+} // namespace
+
+void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback)
+{
+    std::shared_ptr<std::unique_ptr<TypedName>> typedName; // (lives as long as the chooser keeps the callback)
+    if ((flags & juce::FileBrowserComponent::canSelectMultipleItems) != 0 && (flags & juce::FileBrowserComponent::filenameBoxIsReadOnly) == 0)
+    {
+        typedName = std::make_shared<std::unique_ptr<TypedName>>();
+        callback = [typedName, callback = std::move (callback)] (const juce::FileChooser& done) {
+            typedName->reset();
+            if (callback)
+                callback (done);
+        };
+    }
+   #if JUCE_LINUX || JUCE_BSD
+    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_DIALOG_OWNER", {}) == "0";
+    if (auto* owner = off ? nullptr : fileDialogOwner())
+    {
+        auto tie = std::make_shared<FileDialogTie> (owner); // (lives as long as the chooser keeps the callback)
+        chooser.launchAsync (flags, [tie, callback = std::move (callback)] (const juce::FileChooser& done) mutable {
+            tie.reset();
+            if (callback)
+                callback (done);
+        });
+        tie->launched();
+    }
+    else
+   #endif
+        chooser.launchAsync (flags, std::move (callback));
+    if (auto* box = openBuiltInDialog())
+    {
+        escapeCancels (*box, *box);
+        if (typedName != nullptr)
+            *typedName = TypedName::forDialog (*box);
+        // a dialog that saves starts in its name field, the name selected, as the system's do: the keys went to the file list, a
+        // typed name was lost and Return opened a folder
+        if ((flags & juce::FileBrowserComponent::saveMode) != 0)
+            if (auto* name = firstTextField (*box))
+                name->grabKeyboardFocus();
+    }
+}
+
 } // namespace lynx

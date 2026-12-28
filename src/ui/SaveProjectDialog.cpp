@@ -246,12 +246,47 @@ private:
     static constexpr int width = 485, foldedHeight = 380, openHeight = 590;
 
     juce::String typedName() const { return name.getText().trim(); }
-    juce::String legalName() const
+    // Round 192b: a whole path typed as the name ("/home/me/Songs/Track", "C:/Songs/Track.lynx", "~/Songs/") says the place and the
+    // name; it became a folder called "_home_me_Songs_Track" in the projects folder. A folder that is there, or one written with a
+    // separator at its end, is the place alone. A name with a slash in it ("AC/DC") stays a name. Nothing else: no file
+    static juce::File typedPath (const juce::String& typed)
+    {
+       #if JUCE_WINDOWS
+        const auto whole = typed.startsWith ("\\\\") || (typed.length() > 2 && typed[1] == ':' && (typed[2] == '\\' || typed[2] == '/'));
+       #else
+        const auto whole = typed.startsWithChar ('/') || typed.startsWith ("~/");
+       #endif
+        return whole ? juce::File (typed.replaceCharacter ('/', juce::File::getSeparatorChar())) : juce::File();
+    }
+    // (a Windows network path is not looked at while it is typed: a server that does not answer would hold the window)
+    static bool onNetwork (const juce::String& typed) { return typed.startsWith ("\\\\"); }
+    bool typedPlaceOnly() const
     {
         const auto n = typedName();
+        const auto path = typedPath (n);
+        return path != juce::File() && (n.endsWithChar ('/') || n.endsWithChar (juce::File::getSeparatorChar()) || (! onNetwork (n) && path.isDirectory()));
+    }
+    juce::File place() const
+    {
+        const auto path = typedPath (typedName());
+        return path == juce::File() ? folder : typedPlaceOnly() ? path : path.getParentDirectory();
+    }
+    juce::String legalName() const
+    {
+        auto n = typedName();
+        if (typedPlaceOnly()) // (the name offered there: the first that is free)
+            n = onNetwork (n) ? juce::String()
+                              : fromStd (freeProjectName (place().getFullPathName().toStdString(), setup.name.toStdString(), ownFolder.getToggleState(), ProjectFile::extension));
+        else if (const auto path = typedPath (n); path != juce::File())
+            n = path.hasFileExtension (ProjectFile::extension) ? path.getFileNameWithoutExtension() : path.getFileName();
         return fromStd (legalProjectName ((n.isEmpty() ? autoName : n).toStdString()));
     }
-    juce::File projectFolder() const { return ownFolder.getToggleState() ? folder.getChildFile (legalName()) : folder; }
+    juce::File projectFolder() const
+    {
+        // (a typed ".../Track/Track.lynx" is in its own folder already)
+        const auto inIt = ! ownFolder.getToggleState() || (typedPath (typedName()) != juce::File() && place().getFileName() == legalName());
+        return inIt ? place() : place().getChildFile (legalName());
+    }
     juce::File targetFile() const { return projectFolder().getChildFile (legalName() + ProjectFile::extension); }
 
     // the name follows the location (and the folder switch) until the user types one of their own (FL: Project_N, the
