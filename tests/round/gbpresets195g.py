@@ -91,6 +91,12 @@ def window_named(L, part, tries=12):
     return None
 
 
+def wincrop(w):
+    """The window and its title strip above (the X geometry starts under the plugin header's top on openbox)."""
+    top = max(0, w[3] - 45)
+    return {"x": max(0, w[2] - 4), "y": top, "width": w[4] + 8, "height": w[5] + (w[3] - top) + 4}
+
+
 def gb_window(L):
     w = window_named(L, "Gross Beat")
     return w
@@ -159,55 +165,55 @@ def save_and_render(L, app, project, wav, shots, tag):
 
 
 def read_wav(path):
-    import numpy as np
+    """The first channel as floats (plain Python: the check machines have no numpy)."""
+    import array
     with wave.open(path, "rb") as w:
         n, ch, width, rate = w.getnframes(), w.getnchannels(), w.getsampwidth(), w.getframerate()
         raw = w.readframes(n)
+    step = ch * width
     if width == 3:
-        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
-        v = (b[:, 0].astype(np.int32) | (b[:, 1].astype(np.int32) << 8) | (b[:, 2].astype(np.int32) << 16))
-        v = np.where(v >= 1 << 23, v - (1 << 24), v).astype(np.float64) / (1 << 23)
+        x = [int.from_bytes(raw[k:k + 3], "little", signed=True) / 8388608.0 for k in range(0, len(raw) - 2, step)]
     else:
-        v = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768
-    return v.reshape(-1, ch)[:, 0], rate
+        a = array.array("h"); a.frombytes(raw)
+        x = [v / 32768.0 for v in a[::ch]]
+    return x, rate
 
 
 def pitch_track(path):
     """Frequency every 10 ms from zero crossings (20 ms windows): the chirp's pitch says which part of the beat plays."""
-    import numpy as np
     x, rate = read_wav(path)
     out = []
     win, hop = int(0.02 * rate), int(0.01 * rate)
     for s0 in range(0, len(x) - win, hop):
         seg = x[s0:s0 + win]
-        if np.sqrt(np.mean(seg ** 2)) < 0.01:
+        if math.sqrt(sum(v * v for v in seg) / len(seg)) < 0.01:
             out.append(0.0); continue
-        z = np.where((seg[:-1] < 0) & (seg[1:] >= 0))[0]
-        if len(z) < 3:
-            out.append(0.0); continue
-        t = z + seg[z] / (seg[z] - seg[z + 1])
-        out.append(rate * (len(t) - 1) / (t[-1] - t[0]))
+        t = [k + seg[k] / (seg[k] - seg[k + 1]) for k in range(len(seg) - 1) if seg[k] < 0 <= seg[k + 1]]
+        out.append(rate * (len(t) - 1) / (t[-1] - t[0]) if len(t) >= 3 else 0.0)
     return out
+
+
+def percentile(v, q):
+    v = sorted(v)
+    return v[min(len(v) - 1, int(round(q / 100.0 * (len(v) - 1))))]
 
 
 def step_levels(path, steps=16, bars=2):
     """RMS of the last 40 % of every sixteenth note (120 BPM: 0.125 s)."""
-    import numpy as np
     x, rate = read_wav(path)
     n = int(0.125 * rate); levels = []
     for i in range(steps * bars):
         seg = x[i * n + int(0.6 * n):(i + 1) * n]
-        levels.append(float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0)
+        levels.append(math.sqrt(sum(v * v for v in seg) / len(seg)) if seg else 0.0)
     return levels
 
 
 def judge_stutter(path, tag):
-    import numpy as np
-    f = np.array([v for v in pitch_track(path) if v > 0])
+    f = [v for v in pitch_track(path) if v > 0]
     if len(f) < 50:
         L_check(tag + ": the render has sound", False, "%d windows" % len(f))
         return None
-    p90 = float(np.percentile(f, 90)); med = float(np.median(f))
+    p90 = percentile(f, 90); med = percentile(f, 50)
     print(f"{tag}: pitch median {med:.0f} Hz, 90th percentile {p90:.0f} Hz (unchanged chirp: ~440 / ~800)")
     return p90, med
 
@@ -229,6 +235,11 @@ def run(shots):
     global L_check
     L_check = L.check
     app = os.environ["RUN_APP"]; project = os.environ["RUN_PROJECT"]; mode = os.environ.get("RUN_MODE", "new")
+    import subprocess
+    ref = os.path.join(shots, "render-untouched.wav")
+    subprocess.run([app, "--render", project, ref, "4"], timeout=300, capture_output=True)
+    if os.path.exists(ref):
+        judge_stutter(ref, "the loop without Gross Beat")
     start(L)
     L.shot(shots, "01-start")
     if not cell(L, "mixer.slots", 0, 0):
@@ -250,7 +261,7 @@ def run(shots):
         w = gb_window(L)
     if not L.check("Gross Beat added through Find an effect, its window open", w and found, str(w)):
         L.shot(shots, "03-noeffect"); return 1
-    L.shot(shots, "03-grossbeat-new", crop={"x": w[2], "y": w[3], "width": w[4], "height": w[5]})
+    L.shot(shots, "03-grossbeat-new", crop=wincrop(w))
     print("new Gross Beat: preset %r" % found[2].get("preset", ""))
     if not L.check("the preset box opens its menu (a real click)", open_preset_menu(L, w)):
         L.shot(shots, "04-nomenu"); return 1
@@ -275,7 +286,7 @@ def run(shots):
     song = L.song(); fx = gross_effect(song)[2]
     print("after the pick: preset %r, params %s" % (fx.get("preset", ""), str(fx.get("params", ""))[:80]))
     w = gb_window(L)
-    L.shot(shots, "06-grossbeat-picked", crop={"x": w[2], "y": w[3], "width": w[4], "height": w[5]})
+    L.shot(shots, "06-grossbeat-picked", crop=wincrop(w))
     wav = save_and_render(L, app, project, os.path.join(shots, "render-stutter.wav"), shots, "stutter")
     if not wav:
         return 1
@@ -289,7 +300,7 @@ def run(shots):
             L.check("Slot banks > Grooves and gates picked", ok)
             time.sleep(1.5)
             w = gb_window(L)
-            L.shot(shots, "07-grossbeat-grooves", crop={"x": w[2], "y": w[3], "width": w[4], "height": w[5]})
+            L.shot(shots, "07-grossbeat-grooves", crop=wincrop(w))
             wav = save_and_render(L, app, project, os.path.join(shots, "render-gate.wav"), shots, "gate")
             if wav:
                 got = judge_gate(wav, "1101101101101011", "gate render")
