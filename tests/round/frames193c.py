@@ -77,7 +77,7 @@ def plan_for(folder, name, film, starts, length, places, rate):
         markers.append([tick, label, 0, 4])
         steps.append({"label": label, "tick": tick, "seconds": at, "frame": expected(starts, at)})
     project = {
-        "format": "lynx-project", "version": 1, "bpm": 120.0,
+        "format": "lynx-project", "version": 1, "bpm": 120.0, "mode": "song", # (song markers jump in Song mode)
         "video": {"rate": rate, "startTimecode": 0.0, "rateFromVideo": False, "timecodeRuler": True, "burnIn": False,
                   "tracks": [{"name": "Film", "height": 140,
                               "clips": [{"path": film, "start": 0.0, "offset": 0.0, "length": length, "duration": length, "uid": "193c0001"}]}]},

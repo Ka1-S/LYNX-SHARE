@@ -165,11 +165,11 @@ function NumpadChecks($main, $video) {
     if (([U]::NumLockOn() -and $lock -eq 'off') -or (-not [U]::NumLockOn() -and $lock -eq 'on')) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 400 }
     Say ("pad numlock {0}: asked {1}, Windows says {2}" -f $lock, $lock, $(if ([U]::NumLockOn()) { 'on' } else { 'off' }))
     & $focus
-    $metroArea = New-Object Drawing.Rectangle ($mc.X + 690), ($mc.Y + 8), 40, 42
+    $metroArea = New-Object Drawing.Rectangle ($mc.X + 5), ($mc.Y + 170), 200, 300
     $p0 = Area $patternBox "pattern0-$lock"; $n0 = Area $metroArea "padmetro0-$lock"; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 700
     $p1 = Area $patternBox "pattern1-$lock"; $n1 = Area $metroArea "padmetro1-$lock"; [U]::Press(0x6D, $false); Start-Sleep -Milliseconds 700
-    # (the negative of the old-binding row: keys.json binds only Ctrl++ to the metronome, so plain Numpad + stays the next pattern)
-    Say ("pad negative numlock {0}: plain Numpad + with the old Ctrl++ binding saved changed {1} pixels of the metronome button (want 0)" -f $lock, [U]::Differ($n0, $n1))
+    # (the negative of the old-binding row: keys.json binds only Ctrl++ to the Browser toggle, so plain Numpad + stays the next pattern)
+    Say ("pad negative numlock {0}: plain Numpad + with the old Ctrl++ binding saved changed {1} pixels of the Browser (want 0)" -f $lock, [U]::Differ($n0, $n1))
     $p2 = Area $patternBox "pattern2-$lock"
     Say ("pad numlock {0}: Numpad + (next pattern) changed {1} pixels of the pattern box, then Numpad - (previous) left {2} different from the start" -f $lock, [U]::Differ($p0, $p1), [U]::Differ($p0, $p2))
     # the Browser's search: typed with the numeric keypad's * and +, then emptied (Ctrl+A, Delete)
@@ -180,10 +180,10 @@ function NumpadChecks($main, $video) {
     [U]::PressWith(0x11, 0x41); Start-Sleep -Milliseconds 200; [U]::Press(0x2E, $false); Start-Sleep -Milliseconds 400
   }
   if (-not [U]::NumLockOn()) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 300 }
-  # an old key of the user's: Ctrl+Numpad+ recorded as "Ctrl++" on the metronome (keys.json above) still switches it
-  & $focus; $metroBox = New-Object Drawing.Rectangle ($mc.X + 690), ($mc.Y + 8), 40, 42
+  # an old key of the user's: Ctrl+Numpad+ recorded as "Ctrl++" on the Browser toggle (keys.json above) still works
+  & $focus; $metroBox = New-Object Drawing.Rectangle ($mc.X + 5), ($mc.Y + 170), 200, 300
   $m0 = Area $metroBox "metro0"; [U]::PressWith(0x11, 0x6B); Start-Sleep -Milliseconds 700; $m1 = Area $metroBox "metro1"
-  Say ("pad old binding: Ctrl+Numpad+ (saved as Ctrl++ on the metronome) changed {0} pixels of the metronome button" -f [U]::Differ($m0, $m1))
+  Say ("pad old binding: Ctrl+Numpad+ (saved as Ctrl++ on 'Show, focus or hide the Browser') changed {0} pixels of the Browser" -f [U]::Differ($m0, $m1))
   [U]::PressWith(0x11, 0x6B); Start-Sleep -Milliseconds 300
   # step edit: the Piano roll (F7), step edit on (Ctrl+E), then Numpad * (a step on): the window must change
   & $focus; [U]::Press(0x76, $false); Start-Sleep -Milliseconds 1200; [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 800
@@ -194,8 +194,8 @@ function NumpadChecks($main, $video) {
 
 foreach ($film in $films) {
   $prof = "$Out\prof-$($film.name)"; [void](New-Item -ItemType Directory "$prof\LYNX"); [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en')
-  # (the user's own key as a Windows LYNX before 0.1.36 saved Ctrl+Numpad+: "Ctrl++", on the metronome; it must still work)
-  if ($film.name -eq 'even') { [IO.File]::WriteAllText("$prof\LYNX\keys.json", "{`n  `"transport.metronome`": [`"Ctrl++`"]`n}`n") }
+  # (the user's own key as a Windows LYNX before 0.1.36 saved Ctrl+Numpad+: "Ctrl++", on the Browser's show/hide; it must still work; the metronome button is off the runner's narrow window)
+  if ($film.name -eq 'even') { [IO.File]::WriteAllText("$prof\LYNX\keys.json", "{`n  `"panel.browser`": [`"Ctrl++`"]`n}`n") }
   $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
   $p = Start-Process $Exe -ArgumentList ('"' + $film.project + '"') -PassThru
   try {
