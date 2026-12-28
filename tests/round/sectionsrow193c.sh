@@ -37,7 +37,7 @@ open() { op ui.open "{\"file\":\"$1\"}" > /dev/null; sleep 3; op ui.show '{"pane
 one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     local who="$1" app="$2" prof yS yE yOff yKept mx my mw mh vx vy vw vh ix iy iw ih r1=ok r2=ok r3=ok r4=ok
     mkdir -p "$OUT/$who"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
-    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window)
     touch "$OUT/$who/stamp"; sleep 1
     launch "$who" "$app" "$prof" "$W/sections.lynx" || { echo "$who: no control API"; kill "$pid" 2> /dev/null; return 2; }
     yS="$(rowtop)"; import -window root "$OUT/$who/sections.png"
