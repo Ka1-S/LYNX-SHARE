@@ -16278,3 +16278,4 @@ countries: fr be ch ca lu
 "closing" = "fermeture"
 "start-up" = "démarrage"
 "@gain: Trim" = "Gain"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "Place un son sur un anneau d'enceintes 5.1 ou 7.1 et envoie un signal par canal vers un Master surround ou vers un groupe d'inserts, avec Étalement et un envoi LFE."

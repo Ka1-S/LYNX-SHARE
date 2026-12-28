@@ -16278,3 +16278,4 @@ countries: tr
 "closing" = "kapanıyor"
 "start-up" = "başlangıç"
 "@gain: Trim" = "Kazanç"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "Bir sesi 5.1 veya 7.1 hoparlör halkasına yerleştirir ve her kanal için bir sinyali surround Master'a ya da bir insert grubuna gönderir; Yayılım ve bir LFE gönderimi vardır."

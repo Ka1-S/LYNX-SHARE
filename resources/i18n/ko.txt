@@ -16282,3 +16282,4 @@ countries: kr
 "closing" = "닫는 중"
 "start-up" = "시작"
 "@gain: Trim" = "게인"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "소리를 5.1 또는 7.1 스피커 링 위에 배치하고 채널마다 하나의 신호를 서라운드 Master나 인서트 그룹으로 보냅니다. 간격과 LFE 센드가 있습니다."

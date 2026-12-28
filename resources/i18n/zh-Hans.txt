@@ -16279,3 +16279,4 @@ countries: cn sg
 "closing" = "正在关闭"
 "start-up" = "启动"
 "@gain: Trim" = "增益"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "把声音放在 5.1 或 7.1 扬声器环上，并为每个声道向环绕 Master 或一组插入轨发送一路信号，带扩散和 LFE 发送。"

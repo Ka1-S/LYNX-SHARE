@@ -16282,3 +16282,4 @@ countries: nl be
 "closing" = "afsluiten"
 "start-up" = "opstarten"
 "@gain: Trim" = "Gain"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "Plaatst een geluid op een 5.1- of 7.1-luidsprekerring en stuurt per kanaal één signaal naar een surround-Master of naar een groep inserts, met Spreiding en een LFE-send."

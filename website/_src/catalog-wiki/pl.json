@@ -10551,5 +10551,39 @@
 "Kliknij węzeł, pin lub kabel prawym przyciskiem, by dostać te menu.",
 "Dodatkowe wyjścia audio mogą iść na inne inserty miksera."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner umieszcza źródło wokół słuchacza, na pierścieniu na wysokości uszu układu 5.1 lub 7.1. Sumuje wejście do mono i wysyła po jednym sygnale na kanał: do kanałów Mastera (menu wyjścia Mastera › Kanały Mastera (LYNX) ustawione na 5.1 lub więcej) albo do ciągu insertów bed utworzonego przez Podkład surround (LYNX). Źródło słychać wtedy tylko przez te sygnały. Gdy nie może wysyłać, na przykład przy stereofonicznym Masterze, składa sygnały do stereo na własnym wyjściu, więc nadal panoramuje.",
+"controls": [
+[
+"Azymut",
+"Gdzie dźwięk znajduje się wokół ciebie: 0° to przód, -90° lewo, +90° prawo, 180° tył. Radar po lewej pokazuje pozycję."
+],
+[
+"Rozrzut",
+"Rozkłada dźwięk na wszystkie głośniki pierścienia; przy 100 % wszystkie grają go tak samo."
+],
+[
+"5.1 / 7.1",
+"Głośniki zasilane przez panner. Master musi mieć co najmniej tyle kanałów."
+],
+[
+"Wysyłaj do",
+"Master wysyła sygnał 1 do kanału 1 Mastera, sygnał 2 do kanału 2 i tak dalej. Insert N wysyła sygnały do insertu N i kolejnych, po jednym na kanał, przed ich efektami i suwakami."
+],
+[
+"LFE",
+"Ile dźwięku trafia też do kanału LFE (subwoofer)."
+],
+[
+"Poziom",
+"Poziom każdego sygnału, od -24 dB do +12 dB."
+]
+],
+"tips": [
+"Aby zrobić bed, użyj menu insertu › Podkład surround (LYNX), a potem ustaw Wysyłaj do na pierwszy insert bedu.",
+"Wzmocnienia płynnie przechodzą z jednego bloku audio do następnego, więc automatyzacja azymutu obraca dźwięk bez trzasków."
+]
 }
 }

@@ -16282,3 +16282,4 @@ countries: jp
 "closing" = "終了中"
 "start-up" = "起動"
 "@gain: Trim" = "ゲイン"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "音を5.1または7.1のスピーカーリング上に配置し、チャンネルごとの信号をサラウンドのMasterまたはインサートのグループへ送ります。スプレッドと LFE センドを備えます。"

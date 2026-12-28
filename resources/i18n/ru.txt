@@ -16279,3 +16279,4 @@ countries: ru by kz
 "closing" = "закрытие"
 "start-up" = "запуск"
 "@gain: Trim" = "Уровень"
+"Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "Размещает звук на кольце колонок 5.1 или 7.1 и отправляет по сигналу на каждый канал в surround-Master или в группу инсертов, с разбросом и посылом на LFE."

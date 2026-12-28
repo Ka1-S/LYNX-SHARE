@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Badan resonan: input membunyikan sekumpulan mode tertala yang tersusun seperti balok, bilah marimba, senar, membran, pelat, pipa, atau tabung.",
 "c.fx-platter": "Efek keausan piringan hitam: kesalahan pelacakan jarum dan distorsi pinch pada dua band input, plus derak permukaan.",
 "c.fx-timeprism": "Delay spektral dan freezer: tiap frekuensi punya waktu delay sendiri, dengan tilt, spray, shift, feedback, dan freezer yang menahan suara.",
-"c.fx-harmonia": "Resonator spektral: input mengeksitasi hingga 256 parsial dari frekuensi terpilih, dengan stretch, shift, damping, modulasi, dan unison."
+"c.fx-harmonia": "Resonator spektral: input mengeksitasi hingga 256 parsial dari frekuensi terpilih, dengan stretch, shift, damping, modulasi, dan unison.",
+"c.fx-surround-panner": "Menempatkan suara pada cincin speaker 5.1 atau 7.1 dan mengirim satu sinyal per kanal ke Master surround atau ke sekelompok insert, dengan Sebaran dan kiriman LFE."
 }
