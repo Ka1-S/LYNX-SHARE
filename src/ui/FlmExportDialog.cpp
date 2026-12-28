@@ -6,6 +6,7 @@
 
 #include "engine/Mp3Format.h"
 #include "ui/FileChoosers.h"
+#include "ui/ReplaceQuestion.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
 
@@ -131,21 +132,22 @@ void showFlmExportDialog (AudioEngine& engine, juce::Component* parent, const ju
         ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                            // (round 190sk) the callback keeps the chooser alive (it died here before: nothing happened)
                            [&engine, safe, chooser] (const juce::FileChooser& c) {
-                               auto target = c.getResult();
-                               if (target == juce::File())
+                               const auto chosen = c.getResult();
+                               if (chosen == juce::File())
                                    return;
-                               if (! target.hasFileExtension ("flm"))
-                                   target = target.withFileExtension ("flm");
-                               engine.capturePluginStates();
-                               FlmExportResult result;
-                               juce::String error;
-                               if (! writeFlmCopy (engine.getSong(), target, result, error))
-                               {
-                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error, {},
-                                                                           safe.getComponent());
-                                   return;
-                               }
-                               ui::savedFile (tr ("Saved a copy for FL Studio Mobile"), target); // (round 190qx)
+                               const auto target = chosen.hasFileExtension ("flm") ? chosen : chosen.withFileExtension ("flm");
+                               ui::askBeforeReplacing (tr ("Save a copy as FL Studio Mobile project"), chosen, target, [&engine, safe, target] { // (round 192b)
+                                   engine.capturePluginStates();
+                                   FlmExportResult result;
+                                   juce::String error;
+                                   if (! writeFlmCopy (engine.getSong(), target, result, error))
+                                   {
+                                       juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error, {},
+                                                                               safe.getComponent());
+                                       return;
+                                   }
+                                   ui::savedFile (tr ("Saved a copy for FL Studio Mobile"), target); // (round 190qx)
+                               });
                            });
     }), true);
 }

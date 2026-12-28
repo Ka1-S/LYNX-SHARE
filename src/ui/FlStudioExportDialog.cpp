@@ -5,6 +5,7 @@
 #include "engine/Exporter.h"
 #include "engine/FlStudioExport.h"
 #include "ui/FileChoosers.h"
+#include "ui/ReplaceQuestion.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -238,16 +239,20 @@ private:
         chooser = lynx::ui::makeFileChooser (tr ("Export to FL Studio"), start, "*" + ext);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                               [safe = juce::Component::SafePointer<FlExportPanel> (this), zip, ext] (const juce::FileChooser& c) {
-                                  auto file = c.getResult();
-                                  if (safe == nullptr || file == juce::File())
+                                  const auto chosen = c.getResult();
+                                  if (safe == nullptr || chosen == juce::File())
                                       return;
-                                  file = file.withFileExtension (ext);
-                                  lastFolder = file.getParentDirectory();
-                                  auto& engine = safe->engine;
-                                  const auto mode = safe->mode();
-                                  safe->closeWindow();
-                                  engine.capturePluginStates();
-                                  (new FlExportThread (engine, mode, file, zip))->launchThread();
+                                  const auto file = chosen.withFileExtension (ext);
+                                  lynx::ui::askBeforeReplacing (tr ("Export to FL Studio"), chosen, file, [safe, zip, file] { // (round 192b)
+                                      if (safe == nullptr)
+                                          return;
+                                      lastFolder = file.getParentDirectory();
+                                      auto& engine = safe->engine;
+                                      const auto mode = safe->mode();
+                                      safe->closeWindow();
+                                      engine.capturePluginStates();
+                                      (new FlExportThread (engine, mode, file, zip))->launchThread();
+                                  });
                               });
     }
 

@@ -87,6 +87,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/SamplerPage.h"
 #include "core/SessionOps.h"
 #include "ui/FileChoosers.h"
+#include "ui/ReplaceQuestion.h"
 #include "ui/WriteBlockedDialog.h"
 #include "ui/ProjectLoading.h"
 #include "ui/UiTrace.h"
@@ -12955,8 +12956,13 @@ void MainComponent::exportPackage()
     lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                               [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& chooser) {
                                   const auto zip = chooser.getResult();
-                                  if (safe != nullptr && zip != juce::File())
-                                      safe->writePackage (zip.withFileExtension (".zip"));
+                                  if (safe == nullptr || zip == juce::File())
+                                      return;
+                                  const auto file = zip.withFileExtension (".zip");
+                                  lynx::ui::askBeforeReplacing (tr ("Zipped loop package"), zip, file, [safe, file] { // (round 192b)
+                                      if (safe != nullptr)
+                                          safe->writePackage (file);
+                                  });
                               });
 }
 
@@ -13940,22 +13946,24 @@ void MainComponent::saveCopyForOlder()
         safe->fileChooser = lynx::ui::makeFileChooser (tr ("Save a copy for LYNX SHARE {0}", { release }), start, juce::String ("*") + ProjectFile::extension);
         lynx::ui::launchChooser (safe->fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                                   [json, release] (const juce::FileChooser& chooser) {
-                                      auto file = chooser.getResult();
-                                      if (file == juce::File())
+                                      const auto chosen = chooser.getResult();
+                                      if (chosen == juce::File())
                                           return;
-                                      file = ProjectFile::withProjectExtension (file);
-                                      const auto copy = olderlynx::forRelease (json, release);
-                                      // (round 190rm: the checked writer; an existing file is left as it was on a failure)
-                                      juce::String why;
-                                      if (! copy.ok || ! safewrite::writeText (file, copy.json, why, false, false, nullptr) || file.loadFileAsString() != copy.json)
-                                      {
-                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
-                                                                                  ! copy.ok ? copy.error
-                                                                                  : why.isNotEmpty() ? tr ("Not written: {0}. {1} was not changed.", { tr (why), file.getFileName() })
-                                                                                                     : file.getFullPathName());
-                                          return;
-                                      }
-                                      ui::savedFile (tr ("Saved a copy for LYNX SHARE {0}", { release }), file); // (round 190qx)
+                                      const auto file = ProjectFile::withProjectExtension (chosen);
+                                      lynx::ui::askBeforeReplacing (tr ("Save a copy for an older LYNX"), chosen, file, [json, release, file] { // (round 192b)
+                                          const auto copy = olderlynx::forRelease (json, release);
+                                          // (round 190rm: the checked writer; an existing file is left as it was on a failure)
+                                          juce::String why;
+                                          if (! copy.ok || ! safewrite::writeText (file, copy.json, why, false, false, nullptr) || file.loadFileAsString() != copy.json)
+                                          {
+                                              juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
+                                                                                      ! copy.ok ? copy.error
+                                                                                      : why.isNotEmpty() ? tr ("Not written: {0}. {1} was not changed.", { tr (why), file.getFileName() })
+                                                                                                         : file.getFullPathName());
+                                              return;
+                                          }
+                                          ui::savedFile (tr ("Saved a copy for LYNX SHARE {0}", { release }), file); // (round 190qx)
+                                      });
                                   });
     }), true);
 }
