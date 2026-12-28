@@ -55,6 +55,17 @@ public static class U {
     SetCursorPos (x, y); System.Threading.Thread.Sleep (120);
     for (int c = 0; c < count; ++c) { SendInput (2, new[] { Mouse (0x2), Mouse (0x4) }, Marshal.SizeOf (typeof (INPUT))); System.Threading.Thread.Sleep (60); }
   }
+  [DllImport("user32.dll")] static extern short GetKeyState (int vk);
+  public static bool NumLockOn() { return (GetKeyState (0x90) & 1) != 0; }
+  public static void PressWith (ushort mod, ushort vk) {
+    var l = new List<INPUT>(); l.Add (Key (mod, false)); l.Add (Key (vk, false)); l.Add (Key (vk, true)); l.Add (Key (mod, true));
+    SendInput ((uint) l.Count, l.ToArray(), Marshal.SizeOf (typeof (INPUT)));
+  }
+  // how many pixels differ between two pictures of the same size (every 2nd pixel of every 2nd row)
+  public static int Differ (Bitmap a, Bitmap b) {
+    int n = 0; for (int y = 0; y < Math.Min (a.Height, b.Height); y += 2) for (int x = 0; x < Math.Min (a.Width, b.Width); x += 2) if (a.GetPixel (x, y).ToArgb() != b.GetPixel (x, y).ToArgb()) ++n;
+    return n;
+  }
   public static void Press (ushort vk, bool alt) {
     var l = new List<INPUT>(); if (alt) l.Add (Key (0x12, false)); l.Add (Key (vk, false)); l.Add (Key (vk, true)); if (alt) l.Add (Key (0x12, true));
     SendInput ((uint) l.Count, l.ToArray(), Marshal.SizeOf (typeof (INPUT)));
@@ -141,6 +152,38 @@ function Look($film, $win, $label, $want) {
   return $got
 }
 
+# Round 193c, JUCE fix 723: the numeric keypad's * + - / by real SendInput with scan codes (as a keyboard sends them), on
+# whichever build runs. Lines "pad ...": what changed on the screen; the Verdict step compares the builds.
+function Area($r, $name) { $b = [U]::Grab($r); $b.Save("$Out\pad-$name.png", [Drawing.Imaging.ImageFormat]::Png); return $b }
+function NumpadChecks($main, $video) {
+  $vr = [U]::Rect($video); [U]::Click($vr.Right - 23, $vr.Y + 15, 1); Start-Sleep -Milliseconds 800 # (the video window's close button)
+  $mc = [U]::Client($main)
+  $focus = { [U]::Click($mc.X + 110, $mc.Bottom - 30, 1); Start-Sleep -Milliseconds 500 }
+  $patternBox = New-Object Drawing.Rectangle ($mc.Right - 150), ($mc.Y + 38), 120, 32
+  $searchBox = New-Object Drawing.Rectangle ($mc.X + 10), ($mc.Y + 144), 130, 24
+  foreach ($lock in @('on', 'off')) {
+    if (([U]::NumLockOn() -and $lock -eq 'off') -or (-not [U]::NumLockOn() -and $lock -eq 'on')) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 400 }
+    Say ("pad numlock {0}: asked {1}, Windows says {2}" -f $lock, $lock, $(if ([U]::NumLockOn()) { 'on' } else { 'off' }))
+    & $focus
+    $p0 = Area $patternBox "pattern0-$lock"; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 700
+    $p1 = Area $patternBox "pattern1-$lock"; [U]::Press(0x6D, $false); Start-Sleep -Milliseconds 700
+    $p2 = Area $patternBox "pattern2-$lock"
+    Say ("pad numlock {0}: Numpad + (next pattern) changed {1} pixels of the pattern box, then Numpad - (previous) left {2} different from the start" -f $lock, [U]::Differ($p0, $p1), [U]::Differ($p0, $p2))
+    # the Browser's search: typed with the numeric keypad's * and +, then emptied (Ctrl+A, Delete)
+    [U]::Click($searchBox.X + 60, $searchBox.Y + 12, 1); Start-Sleep -Milliseconds 500
+    $s0 = Area $searchBox "search0-$lock"; [U]::Press(0x6A, $false); Start-Sleep -Milliseconds 200; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 600
+    $s1 = Area $searchBox "search1-$lock"
+    Say ("pad numlock {0}: Numpad * and Numpad + typed into the Browser's search changed {1} pixels of it (pad-search1-{0}.png)" -f $lock, [U]::Differ($s0, $s1))
+    [U]::PressWith(0x11, 0x41); Start-Sleep -Milliseconds 200; [U]::Press(0x2E, $false); Start-Sleep -Milliseconds 400
+  }
+  if (-not [U]::NumLockOn()) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 300 }
+  # step edit: the Piano roll (F7), step edit on (Ctrl+E), then Numpad * (a step on): the window must change
+  & $focus; [U]::Press(0x76, $false); Start-Sleep -Milliseconds 1200; [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 800
+  $w0 = Area $mc "step0"; [U]::Press(0x6A, $false); Start-Sleep -Milliseconds 800; $w1 = Area $mc "step1"
+  Say ("pad step edit: Numpad * changed {0} pixels of the main window (pad-step0/1.png)" -f [U]::Differ($w0, $w1))
+  [U]::PressWith(0x11, 0x45); Start-Sleep -Milliseconds 300
+}
+
 foreach ($film in $films) {
   $prof = "$Out\prof-$($film.name)"; [void](New-Item -ItemType Directory "$prof\LYNX"); [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en')
   $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
@@ -194,6 +237,7 @@ foreach ($film in $films) {
         [void](Look $film $video ("{0} (to tick {1}, {2:0.0000} s)" -f $s[2], $tick, ($tick / 1920.0)) $e)
       }
     }
+    if ($film.name -eq 'even') { NumpadChecks $main $video }
   } finally {
     $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
     if ($q -and $q.Path -eq $Exe) { Stop-Process -Id $p.Id -Force; $q.WaitForExit() }
