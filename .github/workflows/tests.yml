@@ -231,7 +231,9 @@ jobs:
         run: |
           sudo sysctl -w kernel.perf_event_paranoid=1 > /dev/null 2>&1 || true # (the CPU's instruction counter, where the VM has one)
           from=$(date +%s)
-          APP=0 scripts/perf-gate.sh lto "$PWD/perflto"
+          # (round 193r) three sides now (0.1.34, an identical copy of it as the A/A noise floor, this commit), 5 rounds: about
+          # 2x the runner minutes of the old two-sided A/B (~20 -> ~40 min); a release gate runs ROUNDS=7 (docs/RELEASE.md 2b)
+          APP=0 ROUNDS=5 scripts/perf-gate.sh lto "$PWD/perflto"
           ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" # (as the core's caches)
       - uses: actions/cache/save@v4
         if: always()

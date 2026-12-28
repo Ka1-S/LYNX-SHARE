@@ -1,0 +1,2 @@
+load 0.76
+GATE scenario=stream block=256 threads=0 seconds=4.00 cpu_pct=1.190 ns_per_sample=269.92 instr_per_sample=-1 import_ms=556.56 build_ms=1.44 rebuild_ms=1.24 edit_ms=0.03 rss_mb=505.0 hash=1cc312226d26cd73 hash_stable=1 out_rms_db=-8.42803 out_peak_db=1.44030 edit_cycles=83592 cycles_per_sample=701
