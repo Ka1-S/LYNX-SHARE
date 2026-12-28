@@ -13,10 +13,10 @@ back: Return again saves the project there.
 thread answers within a second all the time; Cancel closes the dialog within two.
 "listing" (--cases listing): the dialog shows a folder of the drive with 3000 files when the drive dies, and the folder above it is typed and
 asked for with Return. Cancel closes it within two seconds, LYNX goes on answering, and ends within five.
-"slowdrive" (--cases slowdrive): a drive that works but needs 0.3 s for each request. "Save as" in JUCE's own dialog, the path of a file that is there
+"slowdrive" (--cases slowdrive): a drive that works but needs 0.3 s for each request. "Save as" of an opened project in JUCE's own dialog, the path of a file that is there
 typed, Return: the question whether to overwrite it comes, the file is untouched until then, and "Overwrite" saves the project there; the window's
 thread answers within a second until the question is there.
-"unanswered" (--cases unanswered): "Save as" in JUCE's own dialog, a file that is there chosen, the drive dies, "Save" clicked twice at once: within eight
+"unanswered" (--cases unanswered): "Save as" of an opened project in JUCE's own dialog, a file that is there chosen, the drive dies, "Save" clicked twice at once: within eight
 seconds LYNX asks once whether to overwrite it, since nobody can tell whether it is there. Escape: the dialog is still there and no second question
 comes. Five more clicks, each with its question: LYNX has no more than three threads more than before. "Overwrite": LYNX says that it could not save.
 The drive back: the file is as it was."""
@@ -286,10 +286,30 @@ def close_and_end(x, w, box, r):
     w.stop = True
     time.sleep(0.5)
     t = time.time()
-    x.m.call("app.quit", {"discard": True}, timeout_ok=True)
+    try:
+        x.m.call("app.quit", {"discard": True}, timeout_ok=True)
+    except (OSError, RuntimeError):  # (a window that does not answer: how it ends is measured below)
+        r["the quit was not answered"] = True
     until(lambda: x.p.poll() is not None, 40)
     r["ended after, s"], r["exit code"] = round(time.time() - t, 1) if x.p.poll() is not None else None, x.p.poll()
     return (r["Cancel: gone after, s"] or 99) <= 2 and r["Cancel: longest without an answer, s"] <= 1 and (r["ended after, s"] or 99) <= 5 and r["exit code"] == 0
+
+
+def save_dialog(x, folder):
+    """JUCE's own dialog of "Save as..." (a project that has a file: one never saved gets LYNX's own Save as window); its window, or why it is not there"""
+    before = windows()
+    x.keys("ctrl+shift", "s")
+    box = until(lambda: next((i for i, t in windows().items() if i not in before and t and t != "menu"), None), 12, 0.3)
+    if box and windows().get(box, "").startswith("Save project"):
+        return box, None
+    picture(folder, "no-dialog")
+    return None, {"problem": f"no Save project dialog: {windows()}"}
+
+
+def opened(folder):
+    song = folder / "Opened.lynx"
+    song.write_bytes(source.read_bytes())
+    return song
 
 
 def slowdrive(n):
@@ -299,14 +319,11 @@ def slowdrive(n):
     (drive.real / "Songs").mkdir()
     kept = drive.real / "Songs/Kept.lynx"
     kept.write_bytes(b"the file that was there")
-    x, r = Lynx(folder), {}
+    x, r = Lynx(folder, opened(folder)), {}
     try:
-        before = windows()
-        x.keys("ctrl+shift", "s")
-        box = until(lambda: next((i for i, t in windows().items() if i not in before and t and t != "menu"), None), 12, 0.3)
+        box, why = save_dialog(x, folder)
         if not box:
-            picture(folder, "no-dialog")
-            return {"problem": f"no Save as dialog: {windows()}"}
+            return why
         time.sleep(1)
         left, top, wide, high = place(box)
         click(left + wide * 6 // 10, top + high - 61)
@@ -341,14 +358,11 @@ def unanswered(n):
     (drive.real / "Songs").mkdir()
     kept = drive.real / "Songs/Kept.lynx"
     kept.write_bytes(b"the file that was there")
-    x, r = Lynx(folder), {}
+    x, r = Lynx(folder, opened(folder)), {}
     try:
-        before = windows()
-        x.keys("ctrl+shift", "s")
-        box = until(lambda: next((i for i, t in windows().items() if i not in before and t and t != "menu"), None), 12, 0.3)
+        box, why = save_dialog(x, folder)
         if not box:
-            picture(folder, "no-dialog")
-            return {"problem": f"no Save as dialog: {windows()}"}
+            return why
         time.sleep(1)
         left, top, wide, high = place(box)
         click(left + wide * 6 // 10, top + high - 61)
