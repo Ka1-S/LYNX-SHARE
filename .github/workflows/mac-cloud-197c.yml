@@ -5,6 +5,8 @@ permissions: { contents: read }
 jobs:
   app:
     uses: ./.github/workflows/macos-app.yml
+    # (its "attach" job asks for contents: write; it runs only for a tag, so nothing is written from here)
+    permissions: { contents: write }
   rows:
     name: Mac cloud-copy rows
     needs: app
