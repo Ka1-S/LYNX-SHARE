@@ -627,8 +627,7 @@ public:
         secondOff.setComponentID ("general.secondBackupOff");
         showSecondFolder();
         secondFolder.onClick = [this] {
-            folderChooser = lynx::ui::makeFileChooser (tr ("Also copy backups to"), options.secondBackupFolder != juce::File() ? options.secondBackupFolder
-                                                                                              : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
+            folderChooser = lynx::ui::makeFileChooser (tr ("Also copy backups to"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)); // (never in the chosen one: it may be on a drive that does not answer)
             lynx::ui::launchChooser (folderChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                                      [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& fc) {
                                          if (safe == nullptr || ! fc.getResult().isDirectory())
