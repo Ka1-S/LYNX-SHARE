@@ -16267,3 +16267,4 @@ countries: jp
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "「オートメーションクリップを作成」で新しいクリップのエディターウィンドウをすぐに開きます。オフ（FL Studio と同じ）：クリップは選択された状態でプレイリストに表示され、ダブルクリックするとエディターが開きます。オプションにもあります。"
 "Automation clip added to the Playlist" = "オートメーションクリップをプレイリストに追加しました"
 "1 clip" = "1個のクリップ"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "停止と開始の速度カーブを曲げます。0%は直線的な変化で、それ以外の値では速度が最初または最後に速く変化します"

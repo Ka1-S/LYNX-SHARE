@@ -16263,3 +16263,4 @@ countries: tw hk mo
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "「建立自動化片段」會立即開啟新片段的編輯器視窗。關閉時與 FL Studio 相同：片段以選取狀態出現在播放清單中，按兩下即可開啟編輯器。也可在「選項」中找到。"
 "Automation clip added to the Playlist" = "自動化片段已加入播放清單"
 "1 clip" = "1個片段"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "彎曲停止與啟動的速度曲線：0% 為直線漸變；其他值讓速度在開頭或結尾變化得更快"

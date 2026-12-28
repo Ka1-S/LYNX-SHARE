@@ -16267,3 +16267,4 @@ countries: nl be
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Automatiseringsclip maken opent meteen het editorvenster van de nieuwe clip. Uit, zoals in FL Studio: de clip verschijnt geselecteerd in de Playlist en dubbelklikken erop opent de editor. Ook in Opties."
 "Automation clip added to the Playlist" = "Automatiseringsclip toegevoegd aan de Playlist"
 "1 clip" = "1 clip"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Buigt de snelheidscurve van een stop en een start: 0% is een rechte helling; andere waarden laten de snelheid aan het begin of aan het eind sneller veranderen"

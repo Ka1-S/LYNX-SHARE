@@ -16263,3 +16263,4 @@ countries: tr
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Otomasyon klibi oluştur, yeni klibin düzenleyici penceresini hemen açar. Kapalı, FL Studio'daki gibi: klip Playlist'te seçili olarak görünür ve üzerine çift tıklamak düzenleyiciyi açar. Seçenekler'de de var."
 "Automation clip added to the Playlist" = "Otomasyon klibi Playlist'e eklendi"
 "1 clip" = "1 klip"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Durma ve başlamanın hız eğrisini büker: %0 düz bir rampadır; diğer değerler hızın başta ya da sonda daha hızlı değişmesini sağlar"

@@ -16264,3 +16264,4 @@ countries: ru by kz
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "«Создать клип автоматизации» сразу открывает окно редактора нового клипа. Выключено, как в FL Studio: клип появляется выделенным в Playlist, а двойной щелчок по нему открывает редактор. Также в меню «Параметры»."
 "Automation clip added to the Playlist" = "Клип автоматизации добавлен в Playlist"
 "1 clip" = "1 клип"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Изгибает кривую скорости остановки и запуска: 0% — прямой спад; другие значения меняют скорость быстрее в начале или в конце"

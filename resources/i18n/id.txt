@@ -16271,3 +16271,4 @@ countries: id
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Buat clip otomasi langsung membuka jendela editor clip baru. Mati, seperti di FL Studio: clip muncul terpilih di Playlist, dan klik ganda padanya membuka editor. Juga di Opsi."
 "Automation clip added to the Playlist" = "Clip otomasi ditambahkan ke Playlist"
 "1 clip" = "1 clip"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Melengkungkan kurva kecepatan saat berhenti dan mulai: 0% adalah tanjakan lurus; nilai lain membuat kecepatan berubah lebih cepat di awal atau di akhir"

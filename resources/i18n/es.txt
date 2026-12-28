@@ -16267,3 +16267,4 @@ countries: es mx ar co cl pe ve
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Crear clip de automatización abre al instante la ventana del editor del nuevo clip. Desactivado, como en FL Studio: el clip aparece seleccionado en la Playlist y un doble clic en él abre el editor. También en Opciones."
 "Automation clip added to the Playlist" = "Clip de automatización añadido a la Playlist"
 "1 clip" = "1 clip"
+"Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Curva la velocidad de una parada y de un arranque: 0% es una rampa recta; otros valores hacen que la velocidad cambie más rápido al principio o al final"
