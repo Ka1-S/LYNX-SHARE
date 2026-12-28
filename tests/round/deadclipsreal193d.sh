@@ -3,8 +3,11 @@
 # Attack, Release, SC Low and Gain in the open editor, on the base and on the head. The menu's entries are read from its
 # picture by OCR (tesseract), not from LYNX. The base offers "Create automation clip" (and the other automation entries) for
 # Attack, Release and SC Low; the head offers none of them there and keeps "Create automation clip" for Gain. Then a real drag
-# on Attack and the key of "Automation for last tweaked parameter": the head's hint says "not for this control", the base's
-# does not. Set-up (profile, project, the editor opened and moved) by files and --demo operations: tests/round/deadclipsreal193d.py.
+# on Attack and the key of "Automation for last tweaked parameter": the head's hint bar says "not for this control", whole,
+# the base's does not (it makes a clip). Then, on Attack, what "Init song with this position", "Delete initial value",
+# "Link to controller..." (its dialog and Accept) and "Quick link" do, each by a real click: facts per entry (round 193d (a)).
+# The project pins Facet EQ to engine revision 32 (an old project; 192c's Q23 makes these controls automatable from 33).
+# Set-up (profile, project, the editor opened and moved) by files and --demo operations: tests/round/deadclipsreal193d.py.
 # Pictures: $OUT/<base|head>/menu-<control>.png (the screen with the menu), menu-<control>-crop.png (the menu), hint-*.png.
 set -uo pipefail
 here="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,6 +24,8 @@ echo "screen: $(xdpyinfo 2> /dev/null | grep -m1 dimensions)"; tesseract --versi
 [[ -n "${BASE_APP:-}" ]] || { echo "deadclipsreal193d: no base build (BASE_APP)"; exit 2; }
 python3 "$here/tests/round/deadclipsreal193d.py" base "$BASE_APP" "$OUT/base"
 python3 "$here/tests/round/deadclipsreal193d.py" head "$APP" "$OUT/head"
+# the hint bar in two longer languages (pictures: $OUT/head-<lang>/hintbar-1.png; not part of the verdict)
+for l in de ru; do python3 "$here/tests/round/deadclipsreal193d.py" "head-$l" "$APP" "$OUT/head-$l" "$l" > /dev/null; done
 python3 - "$OUT" << 'PY'
 import json, sys
 from pathlib import Path
@@ -53,12 +58,16 @@ for b in ("base", "head"):
 for b in ("base", "head"):
     t = r[b].get("lastTweaked") or []
     last = t[-1] if t else {}
-    print(f"{b} key after a drag on Attack: hint {last.get('hint') or '(none read)'!r}, 'not for this' seen: {last.get('notForThisControl')}"
+    print(f"{b} key after a drag on Attack: hint {last.get('hint') or '(none read)'!r}, 'not for this' seen: {last.get('notForThisControl')}, whole: {last.get('wholeReason')}"
           f" ({last.get('attempt', 'not done')}), automation clips it made: {r[b].get('automationsAfterKey')}")
+# round 193d (a): what the other entries do on band 1 Attack (no clip moves it), each by a real click: facts, not yet a verdict
+for b in ("base", "head"):
+    for entry, f in (r[b].get("entries") or {}).items():
+        print(f"{b} Attack entry {entry!r}: " + ", ".join(f"{k}={v}" for k, v in f.items()))
 hk = (r["head"].get("lastTweaked") or [{}])[-1]
 bk = (r["base"].get("lastTweaked") or [{}])[-1]
-if hk.get("notForThisControl") is not True or not hk.get("automationHint") or hk.get("clipsMade"):
-    print("head: the key did not say 'not for this control', or it made a clip"); ok = False
+if not hk.get("wholeReason") or not hk.get("automationHint") or hk.get("clipsMade"):
+    print("head: the key did not say 'not for this control' (whole, not cut), or it made a clip"); ok = False
 if bk.get("notForThisControl") is not False or bk.get("automationHint") or not bk.get("clipsMade"):
     print("base: the key's answer was not something else (it said 'not for this', or made no clip)"); base_red = False
 if not base_red:

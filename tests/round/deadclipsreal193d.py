@@ -28,6 +28,7 @@ ENTRIES = ["Edit events in the pattern", "Edit events in new window", "Create au
            "Modulate with"]
 KEY = "ctrl+shift+F6"  # (bound in keys.json below: "Ctrl+Shift+F6" is free in LYNX's map and in openbox's)
 name, app, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3]).resolve()
+lang = sys.argv[4] if len(sys.argv) > 4 else ""  # (another language: the hint bar's picture only, no menus)
 folder.mkdir(parents=True, exist_ok=True)
 log_lines = []
 
@@ -110,6 +111,205 @@ def window_geometry(pattern):
     return res
 
 
+
+def ocr_lines(img):
+    """the lines of a menu's picture with where they are: [(text, (x0, y0, x1, y1) in the picture, brightness)]"""
+    g = ImageOps.grayscale(img)
+    inv = ImageOps.autocontrast(ImageOps.invert(g)).resize((g.width * 3, g.height * 3), Image.LANCZOS)
+    tmp = folder / "ocr-tmp.png"
+    inv.save(tmp)
+    out = run("tesseract", tmp, "stdout", "--psm", "6", "tsv").stdout
+    lines = {}
+    for row in out.splitlines()[1:]:
+        c = row.split("\t")
+        if len(c) < 12 or not c[11].strip():
+            continue
+        key = (c[2], c[3], c[4])
+        x, y, w_, h_ = (int(v) // 3 for v in c[6:10])
+        t, b = lines.get(key, ("", None))
+        box = (x, y, x + w_, y + h_) if b is None else (min(b[0], x), min(b[1], y), max(b[2], x + w_), max(b[3], y + h_))
+        lines[key] = ((t + " " + c[11]).strip(), box)
+    res = []
+    for t, b in lines.values():
+        px = sorted(g.crop(b).getdata()) if b[2] > b[0] and b[3] > b[1] else [0]
+        res.append((t, b, px[int(len(px) * 0.97)]))  # (the text's own light: about 225 enabled, about 120 greyed)
+    return sorted(res, key=lambda r: r[1][1])
+
+
+def ocr_words(img):
+    """the words of a picture with their boxes: [(word, (x0, y0, x1, y1))]"""
+    g = ImageOps.autocontrast(ImageOps.invert(ImageOps.grayscale(img))).resize((img.width * 3, img.height * 3), Image.LANCZOS)
+    tmp = folder / "ocr-tmp.png"
+    g.save(tmp)
+    res = []
+    for row in run("tesseract", tmp, "stdout", "--psm", "11", "tsv").stdout.splitlines()[1:]:
+        c = row.split("\t")
+        if len(c) >= 12 and c[11].strip():
+            x, y, w_, h_ = (int(v) // 3 for v in c[6:10])
+            res.append((c[11], (x, y, x + w_, y + h_)))
+    return res
+
+
+def open_menu(ctl, tag):
+    """a real right click on a control; the menu's new X window, its picture and its lines"""
+    cx, cy = targets[ctl]
+    xdo("mousemove", cx, cy)
+    time.sleep(0.8)
+    before = windows()
+    xdo("click", 3)
+    time.sleep(1.5)
+    new = {k: v for k, v in windows().items() if (k not in before or before[k] != v) and v[2] > 40 and v[3] > 40}
+    img = shot(folder / f"{tag}.png")
+    if not new:
+        say(f"{tag}: no menu window opened")
+        return None
+    x0, y0 = min(v[0] for v in new.values()), min(v[1] for v in new.values())
+    x1, y1 = max(v[0] + v[2] for v in new.values()), max(v[1] + v[3] for v in new.values())
+    crop = img.crop((x0, y0, x1, y1))
+    crop.save(folder / f"{tag}-crop.png")
+    return {"origin": (x0, y0), "lines": ocr_lines(crop), "windows": set(new)}
+
+
+def click_entry(menu, entry, tag):
+    """a real left click on a menu's entry found by its words; (found, enabled)"""
+    best = None
+    for t, b, light in menu["lines"]:
+        r = difflib.SequenceMatcher(None, norm(entry), norm(t)[:len(norm(entry)) + 2]).ratio()
+        if best is None or r > best[0]:
+            best = (r, t, b, light)
+    if best is None or best[0] < 0.85:
+        say(f"{tag}: no line reads {entry!r}; the menu: {[l[0] for l in menu['lines']]}")
+        xdo("key", "Escape")
+        time.sleep(0.8)
+        return False, None
+    r, t, b, light = best
+    enabled = light >= 170
+    x, y = menu["origin"][0] + (b[0] + b[2]) // 2, menu["origin"][1] + (b[1] + b[3]) // 2
+    say(f"{tag}: entry {t!r} at {x},{y}, text light {light} -> {'enabled' if enabled else 'greyed'}; real click")
+    xdo("mousemove", x, y)
+    time.sleep(0.4)
+    xdo("click", 1)
+    time.sleep(1.2)
+    if any(k in windows() for k in menu["windows"]):  # (a greyed entry leaves the menu open)
+        xdo("key", "Escape")
+        time.sleep(0.8)
+    return True, enabled
+
+
+def song_now():
+    doc = json.loads(client.read_project()[0])
+    fxp = doc["mixer"][1]["effects"][0]["params"]
+    att = fxp[150] if len(fxp) > 150 else 0.0
+    inits = [v for v in doc.get("initialValues", []) if isinstance(v, list) and len(v) == 5 and v[1:4] == [1, 0, 150]]
+    links = [l for l in doc.get("midiLinks", []) if "150" in json.dumps(l)]
+    return round(att, 4), inits, links, doc
+
+
+def knob(tag):
+    x, y, wd, ht = result["controls"]["Attack"]["rect"]
+    shot(folder / "knob-tmp.png").crop((x - 4, y - 4, x + wd + 4, y + ht + 4)).save(folder / f"{tag}.png")
+
+
+def inject_cc(cc, values):
+    return client.call("midi.input", {"events": [{"type": "cc", "cc": cc, "value": v, "at": 0.15 * i} for i, v in enumerate(values)]})
+
+
+def entries_part():
+    facts = result.setdefault("entries", {})
+    cx, cy = targets["Attack"]
+    # 1. Init song with this position
+    a0, inits, _, _ = song_now()
+    menu = open_menu("Attack", "a-init-menu")
+    found, enabled = click_entry(menu, "Init song with this position", "Init song") if menu else (False, None)
+    a1, inits, _, _ = song_now()
+    say(f"Init song: Attack stored {a0}; initial values for it after the click: {inits}")
+    xdo("mousemove", cx, cy); time.sleep(0.4); xdo("mousedown", 1)
+    for k in range(1, 7):
+        time.sleep(0.05); xdo("mousemove", cx, cy - 7 * k)
+    xdo("mouseup", 1); time.sleep(0.8)
+    a2, _, _, _ = song_now()
+    knob("a-init-knob-moved")
+    xdo("key", "space"); time.sleep(1.5)  # (Play and Stop: the song starts from its initial values)
+    try:
+        client.read_project()
+        playing = False
+    except RuntimeError as e:  # (the project is not read while the song plays: that says it plays)
+        playing = "busy" in str(e).lower() or "playback" in str(e).lower()
+    xdo("key", "space"); time.sleep(1.0)
+    say(f"Init song: Space pressed: the song {'played' if playing else 'did NOT play'}")
+    a3, _, _, doc = song_now()
+    knob("a-init-knob-after-play")
+    reset = bool(inits) and abs(a3 - inits[0][4]) < 0.002 and abs(a2 - a3) > 0.002
+    say(f"Init song: moved to {a2}; after Play / Stop (mode {doc.get('mode')}) {a3} -> {'back to the initial value' if reset else 'NOT reset'}")
+    facts["Init song with this position"] = {"found": found, "enabled": enabled, "written": bool(inits), "before": a0, "moved": a2, "afterPlay": a3, "played": playing, "resetAtPlay": reset}
+    # 2. Delete initial value
+    menu = open_menu("Attack", "a-delete-menu")
+    found, enabled = click_entry(menu, "Delete initial value", "Delete initial value") if menu else (False, None)
+    _, inits2, _, _ = song_now()
+    say(f"Delete initial value: initial values for Attack after the click: {inits2}")
+    facts["Delete initial value"] = {"found": found, "enabled": enabled, "before": bool(inits), "after": bool(inits2)}
+    # 3. Link to controller...: its dialog, a controller moved (the --demo midi.input op: the runner has no MIDI device), Accept
+    menu = open_menu("Attack", "a-link-menu")
+    before = windows()
+    found, enabled = click_entry(menu, "Link to controller...", "Link to controller") if menu else (False, None)
+    time.sleep(1.0)
+    dialog = {k: v for k, v in windows().items() if k not in before and v[2] > 100 and v[3] > 100}
+    img = shot(folder / "a-link-dialog.png")
+    words = ""
+    accepted = False
+    if dialog:
+        x0, y0 = min(v[0] for v in dialog.values()), min(v[1] for v in dialog.values())
+        x1, y1 = max(v[0] + v[2] for v in dialog.values()), max(v[1] + v[3] for v in dialog.values())
+        crop = img.crop((x0, y0, x1, y1))
+        crop.save(folder / "a-link-dialog-crop.png")
+        words = " ".join(ocr(crop, 6).split())
+        say(f"Link to controller: a window opened at {x0},{y0} {x1 - x0}x{y1 - y0}: {words[:300]!r}")
+        say("Link to controller: midi.input CC 21 = 100, 110, 120 (no MIDI device on the runner):", inject_cc(21, [100, 110, 120]))
+        time.sleep(1.5)
+        img = shot(folder / "a-link-dialog-detected.png")
+        crop = img.crop((x0, y0, x1, y1))
+        crop.save(folder / "a-link-dialog-detected-crop.png")
+        acc = [wd for wd in ocr_words(crop) if norm(wd[0]) == "accept"]
+        if not acc:  # (the button row alone: the dialog's lower edge, light words on dark buttons)
+            low = crop.crop((0, max(0, crop.height - 90), crop.width, crop.height))
+            acc = [(t, (b[0], b[1] + crop.height - low.height, b[2], b[3] + crop.height - low.height))
+                   for t, b in ocr_words(low) if norm(t) == "accept"]
+        if acc:
+            t, b = acc[-1]
+            ax, ay = x0 + (b[0] + b[2]) // 2, y0 + (b[1] + b[3]) // 2
+            say(f"Link to controller: real click on {t!r} at {ax},{ay}")
+            xdo("mousemove", ax, ay); time.sleep(0.4); xdo("click", 1); time.sleep(1.5)
+            accepted = not any(k in windows() for k in dialog)
+        else:
+            say("Link to controller: no Accept read:", [l[0] for l in ocr_lines(crop)])
+        if any(k in windows() for k in dialog):
+            say("Link to controller: the dialog is still open")
+    else:
+        say("Link to controller: no window opened")
+    b4, _, links, _ = song_now()
+    say("Link to controller: midi.input CC 21 = 20:", inject_cc(21, [20]))
+    time.sleep(1.2)
+    b5, _, links, _ = song_now()
+    knob("a-link-knob")
+    say(f"Link to controller: links to Attack {links}; Attack {b4} -> {b5} after CC 21 = 20")
+    facts["Link to controller..."] = {"found": found, "enabled": enabled, "dialog": bool(dialog), "accepted": accepted, "links": links, "before": b4, "after": b5,
+                                      "moved": abs(b5 - b4) > 0.002}
+    # 4. Quick link: move a knob on the controller (LYNX)
+    menu = open_menu("Attack", "a-quick-menu")
+    found, enabled = click_entry(menu, "Quick link: move a knob on the controller (LYNX)", "Quick link") if menu else (False, None)
+    bar = shot(folder / "a-quick-armed.png").crop((w["screen"]["x"], w["screen"]["y"] + 25, w["screen"]["x"] + 700, w["screen"]["y"] + 80))
+    bar.save(folder / "a-quick-armed-bar.png")
+    say("Quick link: hint bar after the click:", repr(" ".join(ocr(bar, 6).split())))
+    say("Quick link: midi.input CC 22 = 90:", inject_cc(22, [90]))
+    time.sleep(1.2)
+    c0, _, _, _ = song_now()
+    inject_cc(22, [10])
+    time.sleep(1.2)
+    c1, _, links, _ = song_now()
+    knob("a-quick-knob")
+    say(f"Quick link: links to Attack {links}; Attack {c0} -> {c1} after CC 22 = 10")
+    facts["Quick link"] = {"found": found, "enabled": enabled, "links": links, "before": c0, "after": c1, "moved": abs(c1 - c0) > 0.002}
+
 # --- the profile: a user who has answered the first start; the key for the last tweaked control's automation --------------
 profile = folder / "profile"
 settings = profile / "LYNX"
@@ -127,7 +327,7 @@ discovery = profile / "control/connection.json"
 env = dict(os.environ, LYNX_PROFILE_DIR=str(profile), HOME=str(folder / "home"), XDG_CONFIG_HOME=str(folder / "home/.config"),
            LYNX_CONTROL_ENABLED="1", LYNX_CONTROL_DISCOVERY=str(discovery), LYNX_OFFLINE="1", LYNX_NO_FL="1")
 appout = open(folder / "app.log", "wb")
-proc = subprocess.Popen([app, "--demo"], env=env, stdin=subprocess.DEVNULL, stdout=appout, stderr=subprocess.STDOUT, cwd=str(folder))
+proc = subprocess.Popen([app, "--demo"] + (["--lang", lang] if lang else []), env=env, stdin=subprocess.DEVNULL, stdout=appout, stderr=subprocess.STDOUT, cwd=str(folder))
 result = {"name": name, "controls": {}, "lastTweaked": None, "setup": [], "errors": []}
 client = None
 
@@ -175,6 +375,11 @@ try:
     p[64] = 0.0                                    # powered
     p[166] = 0.5                                   # side chain: Free filtering (sideChainValue (false, true))
     fx["params"] = p
+    # an old project's slot: Facet EQ's engine revision 32, where a band's own attack, release and side chain are hidden
+    # parameters that no clip moves (round 193d). (192c's Q23 makes them automatable from revision 33: a revision-33 row,
+    # with all five automation entries on Attack, Release and SC Low, can go beside this one.)
+    fx["engineRev"] = 32
+    project["mode"] = "song"  # (Song mode: Play resets the song to its initial values, as FL does)
     facet_file = folder / "facet.lynx"
     facet_file.write_text(json.dumps(project))
     say("project: read", len(document), "bytes; facetEq with", len(p), "params ->", facet_file.name)
@@ -226,7 +431,7 @@ try:
         result["controls"][ctl] = {"rect": [x, y, wd, ht], "click": [cx, cy], "caption": read, "captionSeen": ok, "source": src}
 
     # --- the action under test: a real right click on each control ----------------------------------------------------------
-    for ctl in ["Attack", "Release", "SC Low", "Gain"]:
+    for ctl in ([] if lang else ["Attack", "Release", "SC Low", "Gain"]):
         cx, cy = targets[ctl]
         xdo("mousemove", cx, cy)
         time.sleep(1.0)
@@ -296,8 +501,9 @@ try:
             xdo("key", KEY)
             time.sleep(0.7)
             img = shot(folder / f"hint-{len(tries) + 1}.png")
-            # the hint bar: the main window's top left, under the menu bar (its own words, as a user reads them; the bar is
-            # narrow, so a long hint ends in "...": "not for this control" shows as "not for this ...")
+            # the hint bar: the main window's top left, under the menu bar (its own words, as a user reads them). Up to
+            # 1c3dba5fa4 the reason sat in the bar's value pill, a third of the bar wide, cut to "not for this ..."; now it
+            # is in the hint's text and has to be read whole
             wx, wy = w["screen"]["x"], w["screen"]["y"]
             bar = img.crop((wx, wy + 25, wx + 700, wy + 80))
             bar.save(folder / f"hintbar-{len(tries) + 1}.png")
@@ -306,7 +512,7 @@ try:
             flat = " ".join(text.split())  # (the bar's two lines and the LAST TWEAKED box beside them come out interleaved)
             made = clips() - clips_before
             said = "notforthis" in norm(flat)
-            tries.append({"attempt": attempt, "hint": flat, "automationHint": "automationforlast" in norm(flat) and "tweakedparameter" in norm(flat), "notForThisControl": said,
+            tries.append({"attempt": attempt, "hint": flat, "automationHint": "automationforlast" in norm(flat) and "tweakedparameter" in norm(flat), "notForThisControl": said, "wholeReason": "notforthiscontrol" in norm(flat),
                           "picture": f"hint-{len(tries) + 1}.png", "bar": f"hintbar-{len(tries) + 1}.png", "clipsMade": made})
             say(f"key {KEY} ({attempt}): hint bar reads: {flat!r}; 'not for this' {'seen' if said else 'not seen'}; automation clips made: {made}")
             m = tries[-1]["automationHint"]
@@ -314,6 +520,10 @@ try:
                 break
         result["lastTweaked"] = tries
         result["automationsAfterKey"] = tries[-1]["clipsMade"] if tries else None
+
+    # --- round 193d (a): the other entries of a control no clip moves (band 1 Attack), each by a real click on it ----------
+    if not lang and "Attack" in targets and client.call("ui.find", {"target": "facetEq"}).get("found"):
+        entries_part()
 except Exception as e:  # noqa: BLE001
     import traceback
     result["errors"].append(f"{type(e).__name__}: {e}")
