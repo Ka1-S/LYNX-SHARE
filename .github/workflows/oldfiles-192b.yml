@@ -1,0 +1,9 @@
+# never runs: only keeps the commit it is on (round 192b)
+name: Old behaviour, new checks (192b)
+on:
+  workflow_dispatch:
+jobs:
+  none:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: 'true'
