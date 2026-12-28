@@ -1526,6 +1526,10 @@ public:
         std::vector<std::shared_ptr<const PluginLoad>> loads; // (all it has waited for: one that failed is an error)
         juce::String plugin;
         bool loading = false; // (false, and no error: it plays)
+        // the audio device it waits on, as the first call found it, and the rate the file is made for (the caller's): once another
+        // device plays, or none, there is nothing left to wait for (issue #493)
+        juce::String device;
+        double rate = 0.0;
     };
     juce::String startRealtimeBounce (double startTick, BounceWait* wait = nullptr);
     // What the Master played since the last call, from the first sample the song played (one consumer thread).

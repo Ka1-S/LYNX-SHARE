@@ -12566,6 +12566,14 @@ void AudioEngine::applyHardwareInsertPings()
 juce::String AudioEngine::startRealtimeBounce (double startTick, BounceWait* wait)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
+    if (wait != nullptr) // (round 192a: it went, or gave way to another one, while the export waited for a plugin)
+    {
+        const auto now = device != nullptr && device->isOpen() ? device->getTypeName() + "\n" + device->getName() : juce::String();
+        if (wait->device.isEmpty())
+            wait->device = now;
+        if (wait->device.isNotEmpty() && (now != wait->device || (wait->rate > 0.0 && std::abs (transport.sampleRate.load() - wait->rate) > 0.5)))
+            return tr ("The audio device stopped during the real-time export, so the export was stopped and no file was written.");
+    }
     if (device == nullptr || transport.sampleRate.load() <= 0.0)
         return tr ("No audio device is open");
     if (transport.recording.load() || takeCount > 0)

@@ -598,6 +598,7 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     juce::String started;
     {
         AudioEngine::BounceWait wait;
+        wait.rate = options.sampleRate;
         const juce::ScopeGuard shown { [] { AudioEngine::setRenderWaitsFor ({}); } };
         for (;;)
         {
