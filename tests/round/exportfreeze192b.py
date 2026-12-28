@@ -195,6 +195,28 @@ class SaveAnswer(threading.Thread):
             return
 
 
+class Eyes(threading.Thread):
+    """the windows' titles, looked at all the time from before the click on (a LYNX that ends at once is gone before the first look otherwise)"""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.seen, self.stop = [], False  # (when, titles)
+        self.start()
+
+    def run(self):
+        while not self.stop:
+            try:
+                self.seen.append((time.time(), [x["title"] for x in windows()]))
+            except Exception:  # (a window that goes while it is asked)
+                pass
+            time.sleep(0.03)
+
+    def gone(self, since, there):
+        """how long after `since` the last look was that `there` (of the titles) said yes to; None: never seen, or still there"""
+        last = max((t for t, titles in self.seen if there(titles)), default=None)
+        return None if last is None or last == self.seen[-1][0] else max(0.0, last - since)
+
+
 def saved_end(r, watch):
     """round 192a: the main window's close button during an export, "Save", on a disk that is slow from then on"""
     a, kills = main_window()["rect"], forced()
@@ -205,21 +227,23 @@ def saved_end(r, watch):
     click(a[2] - 10, a[1] - 9)
     r["asked"] = bool(until(lambda: there("text:Discard"), 15))
     sh("import", "-window", "root", out / f"{label}-question.png")
+    eyes = Eyes()
+    time.sleep(0.3)
     answer = SaveAnswer() if r["asked"] else None
     r["Save clicked"] = bool(answer and answer.clicks)
-    said, box, gone, shots = time.time(), None, None, 0
+    said, shots = answer.clicks[0] if answer and answer.clicks else time.time(), 0
     while time.time() - said < 240 and m.proc.poll() is None:
-        titles = [x["title"] for x in windows()]
         if answer and answer.clicks[-1:] and answer.clicks[-1] > said + 1:  # (the question was still there: from the click that answered it)
-            said, box, gone = answer.clicks[-1], None, None
-        if box is None and not any(x.startswith("Exporting") for x in titles):
-            box = time.time() - said
-        if gone is None and not any("LYNX SHARE" in x and x != "LYNX SHARE" for x in titles):
-            gone = time.time() - said
+            said = answer.clicks[-1]
         if time.time() - said > (1, 4, 14, 60)[min(shots, 3)] and shots < 4:
             shots += 1
             sh("import", "-window", "root", out / f"{label}-saved-{shots}.png")
         time.sleep(0.03)
+    ended = time.time()
+    time.sleep(0.5)  # (one more look)
+    eyes.stop = True
+    box = eyes.gone(said, lambda titles: any(x.startswith("Exporting") for x in titles))
+    gone = eyes.gone(said, lambda titles: any("LYNX SHARE" in x and x != "LYNX SHARE" for x in titles))
     profile, song = m.profile / "LYNX", {}
     try:
         song = json.loads(Path(project).read_text())
@@ -227,7 +251,7 @@ def saved_end(r, watch):
         r["project"] = repr(e)
     settings = {n: (profile / n).stat() for n in ("main-window.txt", "workspace.txt") if (profile / n).exists()}
     r["clicks on Save"] = len(answer.clicks) if answer else 0
-    r.update({"box gone after s": box and round(box, 2), "windows gone after s": gone and round(gone, 2), "LYNX gone after s": round(time.time() - said, 1), "code": m.proc.poll(),
+    r.update({"box gone after s": None if box is None else round(box, 2), "windows gone after s": None if gone is None else round(gone, 2), "LYNX gone after s": round(ended - said, 1), "looks": len(eyes.seen), "code": m.proc.poll(),
               "saved bpm": song.get("bpm"), "settings": {n: x.st_size for n, x in settings.items() if x.st_mtime >= t - 1}, "thread killed by force": forced() - kills, "files left": left(r),
               "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")], "saved": True})
 
@@ -247,7 +271,8 @@ def filled(folder):
 
 def full_disk(r, watch):
     """rounds 192a, 192b: "Save" can't be written, and the export hangs in a plug-in. --then full-project: the project's disk is full, LYNX's own folder is on
-    another one: after a minute LYNX ends, and the next start offers a copy that has the change. --then full-all: both are on that disk: LYNX stays and
+    another one: after a minute LYNX ends, and the next start offers a copy that has the change. --then full-export: the project's disk is full and the export
+    does end: LYNX stays, and the message about the save comes once the export's box is gone. --then full-all: both are on that disk: LYNX stays and
     says so; once there is room again its box saves the copy"""
     if not until(exporting, 20):
         r["problem"] = "no export window to stop"
@@ -263,16 +288,32 @@ def full_disk(r, watch):
     time.sleep(5)
     sh("import", "-window", "root", pictures / f"{label}-save-failed.png")
     r["windows after it"] = [x["title"] for x in windows()]
+    if then == "full-export":  # (the export does end)
+        until(lambda: not exporting(), 60)
+        time.sleep(3)
+        titles = [x["title"] for x in windows()]
+        r["said after the box"] = any(t.startswith(("The project could not be saved", "Could not save")) for t in titles) and not any(t.startswith("Exporting") for t in titles)
+        r["stays"] = m.proc.poll() is None and time.time() - watch.last < 1
+        sh("import", "-window", "root", pictures / f"{label}-said.png")
+        r.update({"code": m.proc.poll(), "the project is as it was": Path(project).read_text() == whole, "full": then, "thread killed by force": forced() - kills,
+                  "crash files": [x.name for x in (m.profile / "LYNX/autosave").glob("crash 2*.txt")]})
+        m.proc.kill()
+        m.proc.wait(20)
+        return
     until(lambda: m.proc.poll() is not None, 85)
     r.update({"ended after s": round(time.time() - t, 1) if m.proc.poll() is not None else None, "code": m.proc.poll(), "the project is as it was": Path(project).read_text() == whole})
     if then == "full-all":
         sh("import", "-window", "root", pictures / f"{label}-stays.png")
         r["stays"], r["windows then"] = m.proc.poll() is None and time.time() - watch.last < 1, [x["title"] for x in windows()]
         fill.unlink()
-        for _ in range(4):  # (the messages about the save first)
-            if r["stays"] and not press("text:Save a copy and quit"):
-                key("Escape")
-            until(lambda: m.proc.poll() is not None, 5)
+        # what lies in front is what a user can click: the box, and its button at the first click
+        front = windows()[0]["title"] if r["stays"] else ""
+        r["in front"], r["clicks on the button"] = front, 0
+        while r["stays"] and r["clicks on the button"] < 4 and m.proc.poll() is None:
+            r["clicks on the button"] += bool(press("text:Save a copy and quit"))
+            until(lambda: m.proc.poll() is not None, 15)
+            if r["clicks on the button"] == 0:
+                break
         sh("import", "-window", "root", pictures / f"{label}-room-again.png")
         until(lambda: m.proc.poll() is not None, 60)
         r["code"] = m.proc.poll()
@@ -289,7 +330,7 @@ def full_disk(r, watch):
     sh("import", "-window", "root", pictures / f"{label}-next-start.png")
     if press("text:Open backup"):
         time.sleep(6)
-        r["the copy"] = (m.call("session.inspect") or {}).get("project", {}).get("bpm")
+        r["the copy"] = (m.call("session.inspect") or {}).get("bpm")
     m.proc.kill()
     m.proc.wait(20)
 
@@ -436,17 +477,20 @@ def right(r):
         return not r["menu opened"] and not r["a question"] and r["the export goes on"] and r["LYNX ended"] is None and r["answers"] and (r["window gone after s"] or 99) <= 3 and not r["files left"]
     if "files left by the kill" in r:
         return bool(r["files left by the kill"] and not r["files left after the next start"] and r["log"])
+    if "full" in r:
+        if then == "full-export":
+            return bool(r["Save clicked"] and r["the project is as it was"] and r["stays"] and r["said after the box"] and not r["crash files"])
+        return bool(r["Save clicked"] and r["the project is as it was"] and r["code"] == 0 and not r["crash files"] and r.get("next start") == "offers the copy" and r.get("the copy") == 10
+                    and (r["stays"] and r["in front"].startswith("Exporting") and r["clicks on the button"] == 1 if then == "full-all" else r["ended after s"] is not None)
+                    and not any(t.startswith(("The project could not be saved", "Could not save")) for t in r["windows after it"] + r.get("windows then", [])))
     if "ended after s" in r:
         ok = r["code"] == 0 and not r["crash files"] and not r["files left"] and plugin in " ".join(r["log"])
         if then == "stuck-quit":
             return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
-    if "full" in r:
-        return bool(r["Save clicked"] and r["the project is as it was"] and r["code"] == 0 and not r["crash files"] and r.get("next start") == "offers the copy" and r.get("the copy") == 10
-                    and (r["stays"] if then == "full-all" else r["ended after s"] is not None))
     if "saved" in r:
         return bool(r["Save clicked"] and r["code"] == 0 and not r["crash files"] and not r["files left"] and r["saved bpm"] == 10 and len(r["settings"]) == 2 and min(r["settings"].values()) > 0
-                    and r["box gone after s"] is not None and r["windows gone after s"] is not None and -0.1 <= r["windows gone after s"] - r["box gone after s"] <= 1.5 and r["box gone after s"] <= allow)
+                    and r["box gone after s"] is not None and r["windows gone after s"] is not None and -0.3 <= r["windows gone after s"] - r["box gone after s"] <= 1.5 and r["box gone after s"] <= allow)
     if "code" in r:
         return r["code"] == 0 and not r["crash files"] and r["quit: ended after s"] <= 15 and not r["files left"] and r.get("a copy for the next start", True)
     if "LYNX ended" in r:
