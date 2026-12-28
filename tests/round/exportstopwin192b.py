@@ -113,7 +113,6 @@ class Lynx:
             (self.m.profile / "LYNX/audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="Windows Audio"'
                                                                   f' audioOutputDeviceName="{cable("CABLE Input")}" audioInputDeviceName="{cable("CABLE Output")}" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n')
             print(f"  sound cards: {names}", flush=True)
-        self.realtime_on = False
         self.launch()
         self.m.call("ui.welcome", {"choice": "skip"})
         time.sleep(2)
@@ -274,11 +273,13 @@ def start_export(x, name):
     if not f:
         return "no Export window"
     time.sleep(0.7)
-    if realtime and not x.realtime_on:
-        if not press(x, "text:Render through the hardware in real time"):
+    if realtime:  # (LYNX does not remember the switch: each Export window starts without it)
+        switch = lambda: ((found(x, "text:Render through the hardware in real time") or {}).get("control") or {}).get("on")
+        if not switch():
+            press(x, "text:Render through the hardware in real time")
+            time.sleep(0.4)
+        if not switch():
             return "no real-time switch"
-        x.realtime_on = True
-        time.sleep(0.4)
         picture(x, f"{name}-real-time")
     f = found(x, "text:Export...")
     s, scale = f["control"]["screen"], (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
@@ -373,6 +374,8 @@ def round_of(kind, x, n):
     if not box:
         return {**r, "problem": f"no export window; {[text(h) for h in x.windows()]}"}
     began = time.time()
+    if realtime and "real time" not in text(box):
+        return {**r, "problem": f"not in real time: '{text(box)}'"}
     if kind in ("whole", "reference"):
         until(lambda: x.proc.poll() is not None or not x.named("Exporting"), 240, 0.02)
         r["took s"] = round(time.time() - began, 2)
