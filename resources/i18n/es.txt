@@ -16270,3 +16270,6 @@ countries: es mx ar co cl pe ve
 # round 192a (issue #556): a plugin whose window was open when LYNX ended
 "The window of {0} was open at the time, and the last time too." = "La ventana de {0} estaba abierta en ese momento, y la vez anterior también."
 "You can change this later in the Plugin manager, in the column \"Separate process\"." = "Puedes cambiarlo más tarde en el Gestor de plugins, en la columna «Proceso aparte»."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE ahora dibuja sus ventanas sin la GPU; puedes volver a activar el renderizado por GPU en Opciones > Configuración general (tras actualizar el driver, por ejemplo)."

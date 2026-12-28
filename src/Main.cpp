@@ -942,12 +942,13 @@ UncleanCause uncleanCause()
                                         "d3d11.dll", "d3d10warp", "dxgi.dll", "d2d1.dll", "opengl32.dll", "dcomp.dll" })
                 if (module.startsWith (driver))
                 {
-                    cause.gpuDriver = true;
                     cause.driverModule = module;
                     cause.driverPart = lynx::uncleansession::driverPart (text.toStdString(), module.toStdString());
+                    // (round 192a: the crash was in it, or the last call went there; not when it only stands further down, as the caller)
+                    cause.gpuDriver = cause.driverPart != lynx::uncleansession::DriverPart::none;
                     break;
                 }
-            if (cause.gpuDriver)
+            if (cause.driverModule.isNotEmpty())
                 break;
         }
     }
@@ -10904,10 +10905,15 @@ public:
         if (! editorOffered && cause.gpuDriver && lynx::gpuRenderingEnabled())
         {
             lynx::setGpuRenderingEnabled (false);
-            message << "\n\n"
-                    << lynx::tr ("The crash was in the graphics driver ({0}). LYNX SHARE now draws its windows without the GPU; you can turn GPU "
-                                 "rendering back on in Options > General settings (after a driver update, for example).",
-                                 { cause.driverModule });
+            if (cause.driverPart == lynx::uncleansession::DriverPart::lastCall) // (round 192a: not known to be in it)
+                message << "\n\n" << lynx::tr ("The last call was into the graphics driver ({0}).", { cause.driverModule }) << " "
+                        << lynx::tr ("LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General "
+                                     "settings (after a driver update, for example).");
+            else
+                message << "\n\n"
+                        << lynx::tr ("The crash was in the graphics driver ({0}). LYNX SHARE now draws its windows without the GPU; you can turn GPU "
+                                     "rendering back on in Options > General settings (after a driver update, for example).",
+                                     { cause.driverModule });
         }
 
         // round 165e: the Visualizer's GPU view was drawing when the session ended (a driver crash, a hang, the machine

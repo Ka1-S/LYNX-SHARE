@@ -16274,3 +16274,6 @@ countries: id
 # round 192a (issue #556): a plugin whose window was open when LYNX ended
 "The window of {0} was open at the time, and the last time too." = "Jendela {0} sedang terbuka saat itu, begitu juga sebelumnya."
 "You can change this later in the Plugin manager, in the column \"Separate process\"." = "Anda dapat mengubahnya nanti di Pengelola plugin, pada kolom “Proses terpisah”."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE kini menggambar jendelanya tanpa GPU; Anda dapat menyalakan lagi rendering GPU di Opsi > Pengaturan umum (misalnya setelah memperbarui driver)."
