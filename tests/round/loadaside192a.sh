@@ -10,9 +10,9 @@ LYNX_PROFILE_DIR="$TMPDIR/profile" LYNX_SANDBOX_LOG="$OUT/sandbox.log" timeout 9
 rc=$?; echo "exit $rc"; cat "$OUT/loadaside.txt"
 for i in $(seq 0 15); do left="$(pgrep -fc -- lynx-plugin-host)"; [ "$left" = 0 ] && break; sleep 1; done # (they end by themselves once LYNX is gone)
 echo "processes left: $left after $i s"; pgrep -fa -- lynx-plugin-host | cut -c1-200
-# the build before it, when one was asked (LYNX_CI_BASE): these two have to fail there
+# the build before it, when one was asked (LYNX_CI_BASE): what was repaired since has to fail there
 if [ -n "${BASE_APP:-}" ]; then
-    LYNX_PROFILE_DIR="$TMPDIR/profile-base" timeout 300 "$BASE_APP" --loadaside192atest "$OUT/base.txt" "$TMPDIR/plugins/LYNX Test Slow.clap" realtime,shared > "$OUT/base.log" 2>&1
+    LYNX_PROFILE_DIR="$TMPDIR/profile-base" timeout 600 "$BASE_APP" --loadaside192atest "$OUT/base.txt" "$TMPDIR/plugins/LYNX Test Slow.clap" add,history,realtime,shared > "$OUT/base.log" 2>&1
     echo "base: exit $?"; cat "$OUT/base.txt"
 fi
 # what the user sees meanwhile, to be looked at: the channel rack, the mixer's slots, the window (PNG files)
