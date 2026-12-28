@@ -487,8 +487,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                 platform::testModeLog ("safe start: restart normally");
                 if (platform::testMode()) // (tests: no second program is started)
                     return;
-                lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
-                juce::JUCEApplication::quit();
+                stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
+                    lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
+                    juce::JUCEApplication::quit();
+                });
             });
         };
         safeStartBar->onClose = [this] {
@@ -2023,11 +2025,7 @@ MainComponent::~MainComponent()
     setSecondaryWindowKeyHandler (nullptr);
     setLinkedWindowFocusHandler (nullptr);
     cancelProjectLoad(); // an open in progress uses the engine from its thread
-    if (sessionMarker != juce::File()) // a clean exit: no "LYNX did not close properly" next time
-    {
-        safewrite::removeSetting (sessionMarker); // (round 190wv: the marker is written off the message thread; it lands before it goes)
-        safewrite::flushBeforeGoing();
-    }
+    sessionClosed();
     mixerinput::openAudioSettings = nullptr;
     openMixerInsertHandler() = nullptr;
     channelWrapperItemsHandler() = nullptr;
@@ -13042,6 +13040,7 @@ void MainComponent::saveToNewProjectFolder()
 namespace
 {
 constexpr const char* askedCloseFile = "closed-by-system.txt"; // beside the session markers: the backup's file name
+constexpr const char* stuckCloseFile = "closed-beside-stuck-plugin.txt"; // ... and, when it was not the system, the plugin that did not answer (round 192b)
 }
 
 // Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can
@@ -13055,6 +13054,26 @@ void MainComponent::closeAskedBySystem()
         sessionMarker.deleteFile(); // (nothing to offer, however far the close gets)
         return;
     }
+    juce::String error;
+    juce::File file;
+    if (! saveCopyForNextStart (error, &file))
+        return; // (the marker stays: the next start offers the newest backup there is)
+    const ScopedStatePatience patience (StatePatience::background);
+    engine.capturePluginStates();
+    ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()); // (written beside it and put in its place: the first copy stays until then)
+}
+
+void MainComponent::sessionClosed()
+{
+    if (sessionMarker == juce::File())
+        return;
+    // a clean exit: no "LYNX did not close properly" next time
+    safewrite::removeSetting (sessionMarker); // (round 190wv: the marker is written off the message thread; it lands before it goes)
+    safewrite::flushBeforeGoing();            // (round 192a: not before the windows are off the screen)
+}
+
+bool MainComponent::saveCopyForNextStart (juce::String& error, juce::File* written)
+{
     commitSongNotes();
     const auto folder = autosaveFolder();
     folder.createDirectory();
@@ -13062,36 +13081,45 @@ void MainComponent::closeAskedBySystem()
     // name is held until the process ends: that backup's rotation, which comes later, leaves this copy alone)
     static auto* const held = new HeldBackupName();
     const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved, *held);
-    const auto layout = currentWindowLayout();
-    juce::String error;
-    if (! ProjectFile::save (engine.getSong(), file, error, layout))
+    if (! ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()))
     {
         crashguard::note ("backup before closing: not written");
-        return; // (the marker stays: the next start offers the newest backup there is)
+        return false;
     }
+    sessionMarker.getSiblingFile (stuckCloseFile).deleteFile();
     sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
     sessionMarker.deleteFile();
-    const ScopedStatePatience patience (StatePatience::background);
-    engine.capturePluginStates();
-    ProjectFile::save (engine.getSong(), file, error, layout); // (written beside it and put in its place: the first copy stays until then)
+    if (written != nullptr)
+        *written = file;
+    return true;
 }
 
-void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
+bool MainComponent::saveCopyBesideStuck (juce::String& error, const juce::String& plugin)
+{
+    const auto folder = sessionMarker.getParentDirectory(); // (the marker goes with the copy)
+    if (! saveCopyForNextStart (error))
+        return false;
+    folder.getChildFile (stuckCloseFile).replaceWithText (plugin + "\n");
+    return true;
+}
+
+void MainComponent::offerBackupOfAskedClose (const juce::File& backup, const std::optional<juce::String>& stuck)
 {
     if (juce::Component::getCurrentlyModalComponent() != nullptr) // (another dialog: ask later)
     {
-        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup, stuck] {
             if (safe != nullptr)
-                safe->offerBackupOfAskedClose (backup);
+                safe->offerBackupOfAskedClose (backup, stuck);
         });
         return;
     }
     platform::testModeLog ("backup of the last close offered: " + backup.getFileName());
-    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"),
-                                     tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
-                                         "Open the backup with them?\n{0}  ({1})",
-                                         { backup.getFileName(), backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M") }),
-                                     juce::MessageBoxIconType::InfoIcon);
+    const auto name = backup.getFileName(), when = backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M");
+    const auto text = ! stuck ? tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
+                                    "Open the backup with them?\n{0}  ({1})", { name, when })
+                    : stuck->isNotEmpty() ? tr ("LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})", { name, when, *stuck })
+                                          : tr ("LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})", { name, when });
+    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"), text, juce::MessageBoxIconType::InfoIcon);
     w->addButton (tr ("Open backup"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton (tr ("Open backup folder"), 2);
     w->addButton (tr ("Ignore"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -13130,11 +13158,18 @@ void MainComponent::startSession()
     // windows run (safety::newestEndedSession). The markers of ended sessions are removed once read.
     const auto folder = lynx::platform::settingsFile ("session-running.txt").getParentDirectory();
     folder.createDirectory();
+    juce::Thread::launch ([] { ExportJob::deleteFilesLeftBehind(); }); // (round 192b: not here, the files can be on a slow or lost drive)
     // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
+    std::optional<juce::String> stuck;
+    if (const auto why = folder.getChildFile (stuckCloseFile); why.existsAsFile())
+    {
+        stuck = why.loadFileAsString().trim();
+        why.deleteFile();
+    }
     if (const auto backup = takeBackupOfAskedClose (folder); backup != juce::File())
-        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup, stuck] {
             if (safe != nullptr)
-                safe->offerBackupOfAskedClose (backup);
+                safe->offerBackupOfAskedClose (backup, stuck);
         });
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
@@ -17158,8 +17193,10 @@ void MainComponent::showLanguageChoice (const juce::String& id)
     i18n::save (id);
     const auto restart = [this] {
         confirmDiscard ([] {
-            lynx::platform::relaunchApp(); // through the package in the Store build (platform/Package.h)
-            juce::JUCEApplication::quit();
+            stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
+                lynx::platform::relaunchApp(); // through the package in the Store build (platform/Package.h)
+                juce::JUCEApplication::quit();
+            });
         });
     };
 

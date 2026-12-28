@@ -36,6 +36,7 @@
 #include "core/LynxExtras.h"
 #include "core/RenderAhead.h"
 #include "core/Onboarding.h"
+#include "ui/WindowOwner.h" // (stopProgressWindowsThen)
 #include "ui/MainComponent.h" // round 190yv (647559): restartForSettings (confirmDiscard)
 #include "platform/Package.h"
 
@@ -2680,8 +2681,10 @@ void restartForSettings()
             if (auto* main = dynamic_cast<MainComponent*> (window->getContentComponent()))
             {
                 main->confirmDiscard ([] {
-                    lynx::platform::relaunchApp();
-                    juce::JUCEApplication::quit();
+                    stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
+                        lynx::platform::relaunchApp();
+                        juce::JUCEApplication::quit();
+                    });
                 });
                 return;
             }

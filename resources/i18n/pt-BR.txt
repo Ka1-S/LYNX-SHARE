@@ -16438,3 +16438,14 @@ countries: br
 "Saving {0} to disk..." = "Salvando {0} no disco..."
 "Show details" = "Mostrar detalhes"
 "The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "O disco está demorando a responder. O LYNX SHARE fecha sozinho assim que o arquivo for gravado ({0} s até agora)."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} não está respondendo, então não dá para parar agora."
+"This can't be stopped at the moment." = "Não é possível parar isto no momento."
+"LYNX SHARE closes by itself in a moment." = "O LYNX SHARE fecha sozinho em instantes."
+"Save a copy and quit" = "Salvar uma cópia e sair"
+"Keep waiting" = "Continuar esperando"
+"Waiting for {0}..." = "Aguardando {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Você pode continuar esperando, ou salvar uma cópia do projeto e sair. A cópia tem as últimas configurações dos plugins lidas pelo LYNX SHARE; a próxima abertura oferece abri-la."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "O LYNX SHARE foi fechado porque {2} não estava respondendo. Antes disso, uma cópia do seu projeto foi salva. Abrir a cópia?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "O LYNX SHARE foi fechado porque não foi possível parar uma exportação ou outra tarefa. Antes disso, uma cópia do seu projeto foi salva. Abrir a cópia?\n{0}  ({1})"

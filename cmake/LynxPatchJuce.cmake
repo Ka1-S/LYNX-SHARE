@@ -748,6 +748,14 @@
 #    LYNX painted. A window has it now until its first whole paint, and again when it is hidden and shown. While a window
 #    grows, its old picture stays until the new one is painted.
 
+# 682. (round 192b; found with issue #517) Every platform, juce_gui_basics/windows/juce_ThreadWithProgressWindow.cpp: Cancel made
+#    the message thread wait for the box's thread (up to 10 s) and then killed that thread by force. An export's thread asks the
+#    message thread to give the plugins back when it ends (since 0.1.35 always), so both waited: LYNX stood still for 10 s, and on
+#    Linux the kill ended the whole program. Now Cancel only tells the thread to stop: the message thread goes on, the box stays
+#    until the thread has ended by itself, then threadComplete (cancelled) comes as before. The thread is never killed and never left
+#    behind: lynxProgressWindowTick lets LYNX say in the box what does not answer (ui/WindowOwner.cpp, progressWindowTick), and
+#    lynxStopProgressWindows() tells every such thread to stop and says how many still run, which a quit waits for
+#    (stopProgressWindowsThen).
 # 661. (round 192a, issue #567) Linux / BSD only, juce_gui_extra/native/juce_XEmbedComponent_linux.cpp: an XEmbedComponent whose
 #    client is a window of this program's own (JUCE's LV2 view: the outer one holds a JUCE window, which holds the plugin's)
 #    kept that window's ConfigureNotify for itself. The JUCE window was resized on the screen and its component never heard of
@@ -1005,6 +1013,16 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a message box under the system's title bar has no title line of its own (fix 722)" "LYNX patch (fix 722, issue #562): the title line"
             "    attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (text.isNotEmpty())|NL|        attributedText.append ("
             "    // LYNX patch (fix 722, issue #562): the title line only when the system doesn't show it|NL|    if (! lynxNamed)|NL|        attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (lynxNamed)|NL|        attributedText.append (text, messageFont);|NL|    else if (text.isNotEmpty())|NL|        attributedText.append (")
+    elseif(file MATCHES "juce_ThreadWithProgressWindow.cpp$")
+        lynx_juce_fix("a progress window never waits for its thread (fix 682): the list" "LYNX patch (round 192b, fix 682): the ones that run"
+            "ThreadWithProgressWindow::~ThreadWithProgressWindow()|NL|{|NL|"
+            "// LYNX patch (round 192b, fix 682): the ones that run (message thread), and when they were told to stop (0: not)|NL|struct LynxProgressWindow { ThreadWithProgressWindow* window; uint32 stoppedAt; };|NL||NL|static std::vector<LynxProgressWindow>& lynxProgressWindows()|NL|{|NL|    static std::vector<LynxProgressWindow> list;|NL|    return list;|NL|}|NL||NL|static void lynxForgetProgressWindow (ThreadWithProgressWindow* w)|NL|{|NL|    auto& list = lynxProgressWindows();|NL|    list.erase (std::remove_if (list.begin(), list.end(), [w] (const LynxProgressWindow& p) { return p.window == w; }), list.end());|NL|}|NL||NL|// Set by LYNX (ui/WindowOwner.cpp): every timer tick while the thread runs; how long ago it was told to stop (0: it was not)|NL|void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs) = nullptr;|NL||NL|int lynxStopProgressWindows()|NL|{|NL|    for (auto& p : lynxProgressWindows())|NL|    {|NL|        if (p.stoppedAt == 0)|NL|            p.stoppedAt = jmax ((uint32) 1, Time::getMillisecondCounter());|NL||NL|        p.window->signalThreadShouldExit();|NL|        p.window->notify();|NL|    }|NL||NL|    return (int) lynxProgressWindows().size();|NL|}|NL||NL|ThreadWithProgressWindow::~ThreadWithProgressWindow()|NL|{|NL|    lynxForgetProgressWindow (this);|NL||NL|    // (no window goes before its thread has ended; one that does is told, because the thread is waited for and killed below)|NL|    if (isThreadRunning())|NL|        Logger::writeToLog (\"a progress window was deleted while its thread runs: \" + getThreadName());|NL||NL|")
+        lynx_juce_fix("a progress window never waits for its thread (fix 682): the start" "LYNX patch (round 192b, fix 682): it runs"
+            "    JUCE_ASSERT_MESSAGE_THREAD|NL||NL|    startThread (threadPriority);|NL|"
+            "    JUCE_ASSERT_MESSAGE_THREAD|NL||NL|    // LYNX patch (round 192b, fix 682): it runs|NL|    lynxForgetProgressWindow (this);|NL|    lynxProgressWindows().push_back ({ this, 0 });|NL|    wasCancelledByUser = false;|NL|    startThread (threadPriority);|NL|")
+        lynx_juce_fix("a progress window never waits for its thread (fix 682): Cancel" "LYNX patch (round 192b, fix 682): Cancel only tells the thread"
+            "    bool threadStillRunning = isThreadRunning();|NL||NL|    if (! (threadStillRunning && alertWindow->isCurrentlyModal (false)))|NL|    {|NL|        stopTimer();|NL|        stopThread (timeOutMsWhenCancelling);|NL|        alertWindow->exitModalState (1);|NL|        alertWindow->setVisible (false);|NL||NL|        wasCancelledByUser = threadStillRunning;|NL|        threadComplete (threadStillRunning);|NL|        return; // (this may be deleted now)|NL|    }|NL|"
+            "    // LYNX patch (round 192b, fix 682): Cancel only tells the thread to stop. This thread does not wait for it (it may be waiting|NL|    // for this one) and never kills it; the box stays until the thread has ended|NL|    uint32 stoppedAt = 0;|NL||NL|    for (auto& p : lynxProgressWindows())|NL|    {|NL|        if (p.window == this)|NL|        {|NL|            if (p.stoppedAt == 0 && isThreadRunning() && ! alertWindow->isCurrentlyModal (false))|NL|                p.stoppedAt = jmax ((uint32) 1, Time::getMillisecondCounter());|NL||NL|            stoppedAt = p.stoppedAt;|NL|        }|NL|    }|NL||NL|    wasCancelledByUser = stoppedAt != 0;|NL||NL|    if (! isThreadRunning())|NL|    {|NL|        stopTimer();|NL|        lynxForgetProgressWindow (this);|NL|        alertWindow->exitModalState (1);|NL|        alertWindow->setVisible (false);|NL|        threadComplete (wasCancelledByUser);|NL|        return; // (this may be deleted now)|NL|    }|NL||NL|    if (wasCancelledByUser)|NL|    {|NL|        signalThreadShouldExit();|NL|        notify();|NL||NL|        if (! alertWindow->isCurrentlyModal (false))|NL|            alertWindow->enterModalState();|NL|    }|NL||NL|    if (lynxProgressWindowTick != nullptr)|NL|        lynxProgressWindowTick (*this, stoppedAt != 0 ? jmax ((uint32) 1, Time::getMillisecondCounter() - stoppedAt) : 0);|NL|")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"
@@ -2032,6 +2050,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/menus/juce_PopupMenu.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_ListBox.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_AlertWindow.cpp") # (fix 722)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_ThreadWithProgressWindow.cpp") # (fix 682)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_Slider.cpp") # (fix 490)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_Windowing_linux.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/desktop/juce_Displays.cpp")

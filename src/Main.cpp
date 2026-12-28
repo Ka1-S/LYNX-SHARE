@@ -842,7 +842,7 @@ void onEndAsked()
 {
     juce::MessageManager::callAsync ([] {
         closeAskedOnMessageThread();
-        juce::JUCEApplication::quit();
+        lynx::stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); // (round 192b: a running export ends first)
     });
 }
 
@@ -10778,10 +10778,17 @@ public:
             mainWindow->getContent().setRecoveryClosing (lynx::closerescue::keptIn (uncleanSteps)); // (round 192a, #556)
         }
         lynx::setMainWindowForOwnership (mainWindow.get());
-        mainWindow->getContent().onQuitWaitsForSave = [this] { waitForSaveOutOfSight(); };
+        mainWindow->getContent().onQuitWaitsForSave = [this] { // (after a running export has ended, round 192b; a save that ended meanwhile quits by itself)
+            lynx::stopProgressWindowsThen ([this] {
+                if (mainWindow != nullptr && mainWindow->getContent().isSaveWriting())
+                    waitForSaveOutOfSight();
+            });
+        };
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
         windowToClose = &mainWindow->getContent();
+        lynx::watchProgressWindows ({ [this] (juce::String& error, const juce::String& plugin) { return mainWindow == nullptr || mainWindow->getContent().saveCopyBesideStuck (error, plugin); },
+                                      [this] (const juce::String& plugin) { endBesideStuckThread (plugin); } });
         lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
         endingsForTest();
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
@@ -11236,10 +11243,35 @@ public:
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
+    // Round 192b: an export's thread that never ends (a plugin that does not come back from its block; ui/WindowOwner.cpp). It still
+    // uses the engine and the plugins, so nothing of them is torn down: what LYNX keeps is written and the process ends. A clean
+    // end for the next start: no crash file, no "did not close properly"; a line in crash-history.log says what happened.
+    void endBesideStuckThread (const juce::String& plugin)
+    {
+        if (mainWindow != nullptr)
+            mainWindow->getContent().finishPendingSave (true); // (round 192a: "Save" was answered and the disk is slow: that file is never given up on)
+        const auto what = "ended while an export could not be stopped" + (plugin.isNotEmpty() ? ": " + plugin + " did not come back from its block" : juce::String());
+        lynx::crashguard::note (what.toStdString());
+        lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + what + "\n");
+        if (mainWindow != nullptr && mainWindow->isVisible())
+            mainWindow->saveState();
+        if (mainWindow != nullptr)
+            mainWindow->getContent().sessionClosed();
+        lynx::ExportJob::deleteUnfinishedFiles();
+        lynx::sessioncounter::endStart();
+        lynx::sessioncounter::endFinish();
+        lynx::crashguard::stopHangWatch();
+        if (! lynx::safewrite::flushPendingWrites (10000))
+            lynx::crashguard::note ("settings still being written at the end");
+        lynx::crashguard::endSession();
+        lynx::crashguard::exitNow (0);
+    }
+
     void systemRequestedQuit() override
     {
         if (mainWindow != nullptr)
-            mainWindow->confirmDiscard ([] { juce::JUCEApplication::quit(); }, true);
+            // (round 192b: a running export ends first, its box in sight; round 192a: then the windows go, and a save still being written ends)
+            mainWindow->confirmDiscard ([] { lynx::stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); }, true);
         else
             quit();
     }

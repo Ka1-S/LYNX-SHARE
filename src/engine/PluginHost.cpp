@@ -56,8 +56,21 @@ namespace
 modulewarm::Registry& warmup(); // (slow modules started ahead, round 121: below)
 } // namespace
 
+// Round 192b (issue #517): a plugin whose window is open is only set up where windows live: some hosts make its window
+// anew in prepareToPlay (JUCE's LV2 host), and from another thread that froze LYNX. A debug build stops here, any other
+// leaves a line in the report's steps.
+static void checkSetUpThread (const juce::AudioPluginInstance& plugin)
+{
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || mm->currentThreadHasLockedMessageManager() || plugin.getActiveEditor() == nullptr)
+        return;
+    crashguard::note ("plugin set up off the window thread with its window open: " + plugin.getName().toStdString());
+    jassertfalse;
+}
+
 void preparePlugin (juce::AudioPluginInstance& plugin, double sampleRate, int blockSize, bool sideInput)
 {
+    checkSetUpThread (plugin);
     // Try stereo output; plugins that don't accept it keep whatever layout they have.
     plugin.enableAllBuses();
     auto layout = plugin.getBusesLayout();
@@ -130,6 +143,7 @@ void setPluginRenderMode (juce::AudioPluginInstance& plugin, bool offline, int b
 {
     if (plugin.isNonRealtime() == offline)
         return;
+    checkSetUpThread (plugin);
     plugin.setNonRealtime (offline);
     if (plugin.getSampleRate() > 0.0)
     {
@@ -272,13 +286,17 @@ struct BlockCall
 };
 
 // a block call under the crash guard, with this thread's floating-point mode put back after it (core/Denormals.h)
-std::uint32_t runBlock (BlockCall call, std::atomic<bool>& crashed, const std::string& name) noexcept
+// (round 192b: `blocks`, written by the one thread that holds the instance, is odd meanwhile)
+std::uint32_t runBlock (BlockCall call, std::atomic<bool>& crashed, const std::string& name, std::atomic<std::uint32_t>* blocks = nullptr) noexcept
 {
     const KeepFloatMode keep;
     // The adapter holds the instance's callback try-lock for its whole render.
     // Keep the lock outside the crash guard so a guarded vendor fault unwinds it.
     if (crashed.load (std::memory_order_relaxed)) return alreadyCrashed;
+    const auto count = blocks != nullptr ? blocks->load (std::memory_order_relaxed) | 1u : 0u;
+    if (blocks != nullptr) blocks->store (count, std::memory_order_relaxed);
     const auto code = crashguard::run (call);
+    if (blocks != nullptr) blocks->store (count + 1, std::memory_order_relaxed);
     if (code != 0) recordCrashOnce (crashed, name, code);
     return code;
 }
@@ -302,6 +320,10 @@ struct AdapterEntry
     std::atomic<bool>* crashed = nullptr;
     std::string name, file;
     bool hasState = false, gaveNothing = false, told = false; // (round 192a: takesState)
+    const std::atomic<std::uint32_t>* blocks = nullptr; // (round 192b: pluginStuckInBlock; the block seen last, since when, stuck in it)
+    std::uint32_t seenBlock = 0;
+    double seenAt = 0.0;
+    bool stuck = false;
 };
 std::mutex adaptersLock;
 std::map<const juce::AudioProcessor*, AdapterEntry>& adapters()
@@ -323,11 +345,13 @@ std::string moduleFileOf (const juce::AudioPluginInstance& plugin)
     return file;
 }
 
-void registerAdapter (juce::AudioPluginInstance& plugin, std::atomic<bool>& crashed, const std::string& name)
+void registerAdapter (juce::AudioPluginInstance& plugin, std::atomic<bool>& crashed, const std::string& name, const std::atomic<std::uint32_t>& blocks)
 {
     const auto file = moduleFileOf (plugin);
     const std::lock_guard<std::mutex> lock (adaptersLock);
-    adapters()[&plugin] = { &crashed, name, file };
+    auto& entry = adapters()[&plugin];
+    entry = { &crashed, name, file };
+    entry.blocks = &blocks;
 }
 
 void forgetAdapter (const juce::AudioPluginInstance* plugin)
@@ -358,6 +382,36 @@ bool takesState (const juce::AudioPluginInstance& plugin, const std::string& sta
     if (! tell.empty())
         notePluginStateKept (lynx::utf8text::toJuce (tell));
     return false;
+}
+} // namespace
+
+juce::String pluginStuckInBlock (double seconds)
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+    std::string found;
+    const std::lock_guard<std::mutex> lock (adaptersLock);
+    for (auto& [plugin, entry] : adapters())
+    {
+        const auto block = entry.blocks != nullptr ? entry.blocks->load (std::memory_order_relaxed) : 0u;
+        if ((block & 1u) == 0 || block != entry.seenBlock)
+        {
+            entry.seenBlock = block;
+            entry.seenAt = now;
+        }
+        entry.stuck = (block & 1u) != 0 && now - entry.seenAt >= seconds;
+        if (entry.stuck && found.empty())
+            found = entry.name;
+    }
+    return lynx::utf8text::toJuce (found);
+}
+
+namespace
+{
+bool stuckInItsBlock (const juce::AudioPluginInstance& plugin)
+{
+    const std::lock_guard<std::mutex> lock (adaptersLock);
+    const auto it = adapters().find (&plugin);
+    return it != adapters().end() && it->second.stuck && it->second.blocks->load (std::memory_order_relaxed) == it->second.seenBlock;
 }
 } // namespace
 
@@ -570,7 +624,7 @@ std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std:
 std::optional<std::string> stateAtBases (juce::AudioPluginInstance& plugin, HostedParameterChanges& changes, std::atomic<bool>& crashed,
                                          const std::string& name, const std::vector<std::pair<int, float>>& bases)
 {
-    if (bases.empty() || crashed.load())
+    if (bases.empty() || crashed.load() || stuckInItsBlock (plugin))
         return guardedState (plugin, crashed, name);
     changes.hold (true);
     if (const auto code = crashguard::run ([&] {
@@ -590,7 +644,7 @@ std::optional<std::string> stateAtBases (juce::AudioPluginInstance& plugin, Host
 
 std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std::atomic<bool>& crashed, const std::string& name)
 {
-    if (crashed.load())
+    if (crashed.load() || stuckInItsBlock (plugin)) // (round 192b: one that never came back from its block may never answer this either)
         return std::nullopt;
     juce::MemoryBlock state;
     if (const auto code = crashguard::run ([&] { plugin.getStateInformation (state); }); code != 0)
@@ -691,7 +745,7 @@ PluginInstrument::PluginInstrument (std::unique_ptr<juce::AudioPluginInstance> i
         scratch.assign ((std::size_t) blockSize * (std::size_t) channels, 0.0f);
     }
     plugin->setPlayHead (&timelinePlayHead (options.sendLoopPosition));
-    registerAdapter (*plugin, crashed, name); // (round 190gg: crashes in UI calls and on the plugin's own threads)
+    registerAdapter (*plugin, crashed, name, blocks); // (round 190gg: crashes in UI calls and on the plugin's own threads)
     producesMidi = plugin->producesMidi(); // only then is what the buffer holds after processing the plugin's output
     // issue #63: a VST3's note ons carry the note's tuning (FL's wrapper); the patched JUCE host asks for it
     const auto format = plugin->getPluginDescription().pluginFormatName;
@@ -1315,7 +1369,7 @@ void PluginInstrument::render (float* left, float* right, int n, float gl, float
             {
                 rememberMidi (pending);
                 const auto hadEvents = ! pending.isEmpty(); // (round 190ok: generator smart disable)
-                if (const auto code = runBlock (BlockCall { plugin.get(), &view, &pending }, crashed, name); code != 0)
+                if (const auto code = runBlock (BlockCall { plugin.get(), &view, &pending }, crashed, name, &blocks); code != 0)
                 {
                     failed (code);
                     view.clear(); // silent from here on
@@ -1364,7 +1418,7 @@ void PluginInstrument::render (float* left, float* right, int n, float gl, float
         rememberMidi (midi);
         const auto hadEvents = ! midi.isEmpty(); // (round 190ok: generator smart disable)
         const TimedParameterQueue::Scope timedChanges (timed, chunkOffset + done, count); // (round 190jg)
-        if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
+        if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name, &blocks); code != 0)
         {
             midi.clear();
             failed (code);
@@ -1527,7 +1581,7 @@ PluginEffect::PluginEffect (std::unique_ptr<juce::AudioPluginInstance> instance,
     }
     options = o;
     plugin->setPlayHead (&timelinePlayHead (options.sendLoopPosition));
-    registerAdapter (*plugin, crashed, name); // (round 190gg: crashes in UI calls and on the plugin's own threads)
+    registerAdapter (*plugin, crashed, name, blocks); // (round 190gg: crashes in UI calls and on the plugin's own threads)
 }
 
 void PluginEffect::setRenderMode (bool offline)
@@ -2351,7 +2405,7 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
                 if (sideCount > 1)
                     view.copyFrom (sideChannel + 1, 0, ch[3], count);
             }
-            if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
+            if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name, &blocks); code != 0)
             {
                 midi.clear();
                 failed (code); // this block keeps its dry input
@@ -2410,7 +2464,7 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
         feedSide (view, done, count);
         // (round 191a: a call for a sub-range of the chunk — RackState::unitSplit — starts at hostBlockOffset; 0 otherwise)
         const TimedParameterQueue::Scope timedChanges (timed, hostBlockOffset() + done, count); // (round 190jg)
-        if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
+        if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name, &blocks); code != 0)
         {
             midi.clear();
             failed (code); // this block keeps its dry input
