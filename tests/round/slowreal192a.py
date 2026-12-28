@@ -187,6 +187,25 @@ def savewait(b): # "All plug-ins in one process": the project's effect runs, an 
     r['ok'] = good(r['wait']) and r['wait']['written'] == 1 and r['wait']['channels'] == 3 and good(r['cancel']) and r['cancel']['gone'] and r['cancel']['written'] == 0
     return r
 
+def held(b): # a song that plays (a sound server without a card), its first channel's note held for 32 s; a slow instrument (3 s) is dropped on that channel. The new
+    # one plays the held note once it is there, without another press, once (its own log); how long nothing sounded, from the drop
+    cfg = W + '/seed/prof/LYNX/audio-device.xml'; r = {}; L = None
+    if not shutil.which('jackd'): return dict(ok=False, error='not tried: no jackd')
+    jack = P.Popen(['jackd', '--no-realtime', '-d', 'dummy', '-r', '48000', '-p', '512'], stdout=open(OUT + '/jackd.log', 'a'), stderr=P.STDOUT); time.sleep(3)
+    open(cfg, 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="JACK" audioOutputDeviceName="system" audioInputDeviceName="system" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n')
+    song('held', [], [[0, 30720, 0, 60, .8]]); ons = lambda what='on': sum(' %s ' % what in l for l in open(L.log, errors='replace')) if os.path.exists(L.log) else 0
+    try:
+        L = Lynx(b, 'held', project='held', test_mode=True, env=dict(LYNX_TEST_SLOW_CREATE=3000)); m = L.main(); at = lambda x, y: (m['x'] + x, m['y'] + y)
+        for p in ((95, 231), (81, 255), (98, 375)): SC.click(*at(*p)); time.sleep(.8)
+        SC.keys('F6'); time.sleep(1.2); SC.keys('space'); time.sleep(1.5); a = SC.shot((m['x'], m['y'], m['x'] + m['w'], m['y'] + 60)); time.sleep(.5); r['plays'] = ImageChops.difference(a, SC.shot((m['x'], m['y'], m['x'] + m['w'], m['y'] + 60))).getbbox() is not None; L.shot('plays')
+        t = SC.drag(at(*PLUGIN), at(714, 165)); r['made_s'] = since(t) if until(lambda: L.made() >= 1, 20, .01) else None; r['sounds_s'] = since(t) if until(lambda: ons() > 0, 8, .01) else None; time.sleep(1.5); L.shot('after')
+        r['ons'] = ons(); before = ons('off'); SC.keys('space'); time.sleep(1); r['ends'] = ons('off') > before or ons('cc') > 0; SC.keys('ctrl+s'); time.sleep(1.5); c = json.load(open(L.project))['channels']; r['replaced'] = len(c) == 2 and c[0].get('plugin', {}).get('name') == 'LYNX Test Slow'; r.update(close(L))
+        r['tried'] = r['plays'] and r['made_s'] is not None and r['replaced']; r['ok'] = r['tried'] and r['sounds_s'] is not None and r['sounds_s'] - r['made_s'] < 1 and r['ons'] == 1 and r['ends'] and r['exit'] == 0
+    finally:
+        if L: L.stop()
+        os.remove(cfg); jack.terminate(); jack.wait()
+    return r
+
 def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for nothing
     L = desk(b, 'undo', LYNX_TEST_SLOW_CREATE=20000); r = {}
     try:
@@ -253,7 +272,7 @@ def missing(b): # a project with an effect that is not on this PC, and another o
     finally: L.stop()
     return r
 
-ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('moved', moved), ('savewait', savewait), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
+ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('moved', moved), ('savewait', savewait), ('held', held), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
     + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC
