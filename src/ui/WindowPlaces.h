@@ -98,7 +98,7 @@ inline juce::String channelKey (std::uint64_t uid, int index) { return uid != 0 
 // Whose window this is: a mixer slot's or a channel's place may be another effect's by now (replaced, moved up or down). The next
 // one opens there with its own size, not with that of the one before
 inline void belongsTo (juce::Component& window, const juce::String& effect) { window.getProperties().set ("lynxPlaceOf", effect); }
-void belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page = {}); // (ui/WindowOwner.cpp: the slot's effect now)
+void belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page = {}); // (ui/PluginEditors.cpp: the slot's effect now)
 inline juce::String ownerOf (const juce::Component& window) { return window.getProperties()["lynxPlaceOf"].toString(); }
 
 inline juce::String slotKey (int track, int slot) { return "fx:" + juce::String (track) + ":" + juce::String (slot); }
