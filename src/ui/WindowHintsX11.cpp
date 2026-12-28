@@ -185,9 +185,75 @@ bool isDialogProgram (unsigned long pid, const std::vector<unsigned long>& proce
 }
 } // namespace
 
+static void askOnTop (Display* d, ::Window w)
+{
+    XEvent ev {};
+    ev.xclient.type = ClientMessage;
+    ev.xclient.display = d;
+    ev.xclient.window = w;
+    ev.xclient.message_type = atom (d, "_NET_WM_STATE");
+    ev.xclient.format = 32;
+    ev.xclient.data.l[0] = 1; // (add)
+    ev.xclient.data.l[1] = (long) atom (d, "_NET_WM_STATE_ABOVE");
+    ev.xclient.data.l[3] = 1; // (an application asks)
+    juce::X11Symbols::getInstance()->xSendEvent (d, rootOf (d), False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+}
+
+static bool isOnTop (Display* d, ::Window w)
+{
+    const auto above = atom (d, "_NET_WM_STATE_ABOVE");
+    juce::XWindowSystemUtilities::GetXProperty prop (d, w, atom (d, "_NET_WM_STATE"), 0, 64, false, XA_ATOM);
+    if (prop.success && prop.data != nullptr && prop.actualFormat == 32)
+        for (unsigned long i = 0; i < prop.numItems; ++i)
+        {
+            Atom state = None;
+            std::memcpy (&state, prop.data + i * sizeof (Atom), sizeof (Atom));
+            if (state == above)
+                return true;
+        }
+    return false;
+}
+
+bool anyOnTop (const std::vector<void*>& windows)
+{
+    auto* d = display();
+    if (d == nullptr)
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    return std::any_of (windows.begin(), windows.end(), [d] (void* w) { return w != nullptr && isOnTop (d, idOf (w)); });
+}
+
+void keepOnTop (void* window)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    askOnTop (d, idOf (window));
+    juce::X11Symbols::getInstance()->xFlush (d);
+}
+
 std::vector<unsigned long> childProcesses()
 {
     std::vector<unsigned long> found;
+    // each thread's own list of what it started: some thirty short files. Without them (a kernel built without the option), every
+    // process of the system is asked for its parent
+    if (auto* threads = ::opendir ("/proc/self/task"))
+    {
+        auto listed = false;
+        while (const auto* entry = ::readdir (threads))
+            if (entry->d_name[0] != '.')
+                if (const juce::File list ("/proc/self/task/" + juce::String (entry->d_name) + "/children"); list.existsAsFile())
+                {
+                    listed = true;
+                    for (const auto& pid : juce::StringArray::fromTokens (list.loadFileAsString(), " ", {}))
+                        if (const auto number = (unsigned long) pid.getLargeIntValue(); number > 1)
+                            found.push_back (number);
+                }
+        ::closedir (threads);
+        if (listed)
+            return found;
+    }
     const auto own = (unsigned long) ::getpid();
     if (auto* proc = ::opendir ("/proc"))
     {
@@ -199,7 +265,7 @@ std::vector<unsigned long> childProcesses()
     return found;
 }
 
-bool tieDialogProgram (void* parent, const std::vector<unsigned long>& processes)
+bool tieDialogProgram (void* parent, const std::vector<unsigned long>& processes, bool onTop)
 {
     auto* d = display();
     if (d == nullptr || parent == nullptr || processes.empty())
@@ -222,6 +288,8 @@ bool tieDialogProgram (void* parent, const std::vector<unsigned long>& processes
         {
             const auto p = idOf (parent);
             juce::X11Symbols::getInstance()->xChangeProperty (d, (::Window) w, XA_WM_TRANSIENT_FOR, XA_WINDOW, 32, PropModeReplace, (const unsigned char*) &p, 1);
+            if (onTop)
+                askOnTop (d, (::Window) w);
             tied = true;
         }
     if (tied)

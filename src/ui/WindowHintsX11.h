@@ -21,7 +21,11 @@ void withdraw (void* window);
 void setTransientDialog (void* window, void* parent, bool ownTitleBar);
 // Round 192b: the window of the dialog program (zenity, kdialog) that is one of `processes`, or was started by one, gets
 // WM_TRANSIENT_FOR `parent`; false: no such window yet (or a dialog that is no X11 window)
-bool tieDialogProgram (void* parent, const std::vector<unsigned long>& processes);
+// (`onTop`: and the window manager's "always on top", see keepOnTop)
+bool tieDialogProgram (void* parent, const std::vector<unsigned long>& processes, bool onTop);
+// Round 192b: whether one of `windows` is "always on top" (_NET_WM_STATE_ABOVE), and that state asked for a window that is shown
+bool anyOnTop (const std::vector<void*>& windows);
+void keepOnTop (void* window);
 // the processes LYNX has started that run now (from /proc; empty on a system without it)
 std::vector<unsigned long> childProcesses();
 // WM_NORMAL_HINTS as JUCE writes them (position, size) plus the minimum and maximum sizes

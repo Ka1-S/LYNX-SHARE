@@ -274,11 +274,28 @@ void resizableChanged (juce::Component& window)
         applySizeHints (window);
 }
 
+namespace
+{
+// Round 192b (Q59): one of LYNX's windows is "always on top" (a pinned plugin window): a dialog that is not came up behind it
+bool aWindowIsOnTop (const juce::Component* but = nullptr)
+{
+    std::vector<void*> windows;
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* c = desktop.getComponent (i); c != nullptr && c != but && c->isShowing())
+            if (auto* peer = c->getPeer(); peer != nullptr && (peer->getStyleFlags() & juce::ComponentPeer::windowIsTemporary) == 0)
+                windows.push_back (peer->getNativeHandle());
+    return x11::anyOnTop (windows);
+}
+} // namespace
+
 void setDialogOwner (juce::Component& dialog, juce::Component& owner)
 {
     auto *peer = dialog.getPeer(), *above = owner.getPeer();
     if (peer != nullptr && above != nullptr && x11::available())
         x11::setTransientDialog (peer->getNativeHandle(), above->getNativeHandle(), (peer->getStyleFlags() & juce::ComponentPeer::windowHasTitleBar) == 0);
+    if (peer != nullptr && x11::available() && aWindowIsOnTop (&dialog))
+        x11::keepOnTop (peer->getNativeHandle());
 }
 
 namespace
@@ -288,7 +305,7 @@ void lookForDialogProgram (juce::Component::SafePointer<juce::Component> owner, 
     juce::Timer::callAfterDelay (100, [owner, wanted = std::move (wanted), looks] {
         auto* peer = owner != nullptr ? owner->getPeer() : nullptr;
         const auto processes = wanted.lock();
-        if (processes != nullptr && peer != nullptr && x11::available() && ! x11::tieDialogProgram (peer->getNativeHandle(), processes->ids) && looks > 1)
+        if (processes != nullptr && peer != nullptr && x11::available() && ! x11::tieDialogProgram (peer->getNativeHandle(), processes->ids, aWindowIsOnTop()) && looks > 1)
             lookForDialogProgram (owner, wanted, looks - 1);
     });
 }
