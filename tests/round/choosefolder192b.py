@@ -9,8 +9,11 @@ build). The real program, real clicks, the folder typed into the file dialog (JU
 "own, off again": the tick clicked off again before "Choose...": off, no file.
 "first save": the tick off, "Choose...", a folder: the line under it says that the project is saved there with File > Save. Create, Ctrl+S, Return in the Save as
 window: the project is in that folder. "first save, file dialog": the same with that window switched off in the settings (askSaveWindow=0): the file dialog
-shows the folder; only a name is typed. "next project": after such a Create another new project without "Choose...": its first save does not go there."""
-import json, os, subprocess, sys, time
+shows the folder; only a name is typed. "next project": after such a Create another new project without "Choose...": its first save does not go there.
+"default folder": the user's own tick, no "Choose...", Create: the project is in Documents/LYNX/Projects, where the Save as window puts projects too, and not in
+Documents/LYNX Projects. A project that is in that older folder, and in the recent files, stays as it is and opens from the File menu. "file dialog, start-up project":
+the Save as window switched off, Ctrl+S right after the start: the file dialog shows Documents/LYNX/Projects."""
+import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
@@ -41,12 +44,19 @@ def windows():
 
 
 class Lynx:
-    def __init__(self, folder, options=""):
+    def __init__(self, folder, options="", old=False):
         sys.argv = ["ui_monkey.py", "--app", app, "--out", str(folder), "--display", os.environ["DISPLAY"]]
         self.m, self.folder = ui_monkey.Monkey(ui_monkey.parse()), folder
         if options:
             (self.m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
             (self.m.profile / "LYNX/ui-options.txt").write_text(options)
+        self.documents = self.m.profile / "Documents"
+        if old:  # (a project of 0.1.35.1's New project window, and the list of recent files that names it)
+            self.old = self.documents / "LYNX Projects/Older song/Older song.lynx"
+            self.old.parent.mkdir(parents=True)
+            shutil.copy(sorted((repo / "resources/demos").glob("*.lynx"))[0], self.old)
+            (self.m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
+            (self.m.profile / "LYNX/recentes.txt").write_text(str(self.old) + "\n")
         disc = folder / "lynx.json"
         self.log = open(folder / "lynx.out", "ab")
         self.p = subprocess.Popen([app, "--demo"], env={**self.m.env(), "LYNX_CONTROL_DISCOVERY": str(disc)}, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, cwd=str(folder))
@@ -201,11 +211,38 @@ def first_save(kind, n):
             and there == (["Track.lynx"] if dialog else ["Project_1/Project_1.lynx"])}
 
 
+def default_folder(kind, n):
+    folder = out / f"{kind.replace(', ', '-').replace(' ', '-')}{n}"
+    folder.mkdir(parents=True)
+    dialog = kind.startswith("file dialog")
+    x, r = Lynx(folder, "askSaveWindow=0\n" if dialog else "", old=not dialog), {}
+    try:
+        if dialog:
+            r["asks for a place"] = x.save("Track")
+        else:
+            before = x.old.read_bytes()
+            x.new_project()
+            x.press(TICK)
+            x.picture("window")
+            x.press("text:Create")
+            time.sleep(3)
+            r["older project untouched"] = x.old.read_bytes() == before and sorted(p.name for p in x.old.parent.parent.iterdir()) == ["Older song"]
+            x.press("menu:File")
+            x.press("menu:Older song.lynx")
+            r["it opens from the File menu"] = bool(until(lambda: any("Older song" in t for t in windows().values()), 20))
+        x.picture("after")
+        r["files"] = sorted(str(p.relative_to(folder)) for p in folder.rglob("*.lynx") if "autosave" not in str(p) and "Older song" not in str(p))
+    finally:
+        x.end()
+    want = "profile/Documents/LYNX/Projects/" + ("Track.lynx" if dialog else "Project_1/Project_1.lynx")
+    return {**r, "right": r["files"] == [want] and (r["asks for a place"] if dialog else r["older project untouched"] and r["it opens from the File menu"])}
+
+
 results = []
-for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project"):
+for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project", "default folder", "file dialog, start-up project"):
     for n in range(1, rounds + 1):
         try:
-            r = (first_save if kind.startswith(("first", "next")) else row)(kind, n)
+            r = (first_save if kind.startswith(("first", "next")) else default_folder if kind.startswith(("default", "file")) else row)(kind, n)
         except Exception as e:
             r = {"problem": f"{type(e).__name__}: {e}"}
         r = {"case": kind, "round": n, "right": False, **r}
