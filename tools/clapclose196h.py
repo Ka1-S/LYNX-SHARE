@@ -142,6 +142,8 @@ def case(app, out, name, ident, listed, sep, env_extra):
         time.sleep(2)
         lynx.call("ui.open", file=str(home / "p.lynx"))
         time.sleep(3)
+        sh("xdotool", "key", "Escape")  # (the start page lies over the window: Esc keeps the open project)
+        time.sleep(1)
         lynx.call("ui.show", panel="channelRack")  # (the project opens on the Playlist: the rack shown, as F6 would)
         time.sleep(1)
         step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
