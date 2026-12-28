@@ -16372,3 +16372,5 @@ countries: jp
 "Off until you enter your own API key." = "自分のAPIキーを入力するまでオフです。"
 "AI assistant..." = "AIアシスタント..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "自分のAPIキー（Anthropic、またはOpenAI互換エンドポイント）、モデル、トークン上限を設定します。表示 > AIアシスタントでチャットが開きます。"
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "AIサービスから{0}秒間何も届かなかったため、リクエストを終了しました。もう一度お試しください。"
+"The assistant stopped because of an internal error." = "内部エラーのためアシスタントを停止しました。"

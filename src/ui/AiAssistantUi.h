@@ -20,8 +20,11 @@ void openPanel (AudioEngine& engine, std::function<juce::String()> projectName);
 bool panelOpen();
 // the setup window: provider, key (Test key), model, token limit
 void openSetup();
-// the main window is closing: stops a request and ends the session before the engine goes
+// the main window is closing: stops a request and ends the session before the engine goes. It waits about 2 s at most;
+// a request still under way then is left to the process's end (never killed), and leftBehind() says so: LYNX then ends
+// through crashguard::exitNow (Main.cpp), before static destructors run
 void shutdown();
+bool leftBehind();
 // one line for Settings > General (whether a key is set, which model)
 juce::String setupSummary();
 } // namespace lynx::aiui

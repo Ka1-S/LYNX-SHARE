@@ -812,13 +812,23 @@ void openSetup()
     openToolWindow (std::make_unique<Setup>(), tr ("Set up the AI assistant"), setupKey, false);
 }
 
+std::atomic<bool> leftRunning { false };
+
 void shutdown()
 {
     closeToolWindow (panelKey);
     closeToolWindow (setupKey);
+    if (session != nullptr && ! session->finishWithin (2000))
+    {
+        leftRunning = true;
+        platform::testModeLog ("aiui quit: a request was still under way after 2 s; left to the process's end");
+        session.release(); // (never destroyed: its thread may still run; the process ends through exitNow)
+    }
     session.reset();
     sessionEngine = nullptr;
 }
+
+bool leftBehind() { return leftRunning.load(); }
 
 juce::String setupSummary()
 {

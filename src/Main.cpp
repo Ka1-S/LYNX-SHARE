@@ -196,6 +196,8 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "engine/RemoteError.h"
 #include "engine/RemoteProjectControl.h" // (round 191p: nofl191pCheck)
 #include "ui/RemoteControlSettings.h"
+#include "ui/AiAssistantUi.h" // round 197d
+#include "engine/AiHttp.h" // round 197d (--aistreamtest)
 #include "engine/PreviewPlayer.h"
 #include "engine/Metronome.h"
 #include "engine/AudioLogger.h"
@@ -1307,6 +1309,17 @@ public:
             const auto at = tokens.indexOf ("--mcpstdiotest");
             const auto report = juce::File::getCurrentWorkingDirectory().getChildFile (tokens[at + 1].unquoted().isNotEmpty() ? tokens[at + 1].unquoted() : juce::String ("mcpstdio.txt"));
             setApplicationReturnValue (lynx::mcp::stdioSelfCheck (report));
+            quit();
+            return;
+        }
+        // round 197d (192d's notes): `LYNX --aistreamtest <report>` checks the AI assistant's request code against a server of
+        // its own on 127.0.0.1: a throwing answer handler, a stalled stream ending after the idle time, Stop
+        if (const auto tokens = juce::StringArray::fromTokens (commandLine, true); tokens.contains ("--aistreamtest"))
+        {
+            updateHelper = true;
+            const auto at = tokens.indexOf ("--aistreamtest");
+            const auto report = juce::File::getCurrentWorkingDirectory().getChildFile (tokens[at + 1].unquoted().isNotEmpty() ? tokens[at + 1].unquoted() : juce::String ("aistream.txt"));
+            setApplicationReturnValue (lynx::ai::streamSelfCheck (report));
             quit();
             return;
         }
@@ -11254,7 +11267,8 @@ public:
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
         // process whose static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
+        // (round 197d: nor while the AI assistant's request is still under way after the quit's 2 s)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::aiui::leftBehind())
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 

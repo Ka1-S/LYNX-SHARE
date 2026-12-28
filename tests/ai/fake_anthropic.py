@@ -94,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
                     first = [b.get("type") for b in nxt][:len(uses)] == ["tool_result"] * len(uses)
                     paired = (paired is not False) and sorted(results) == sorted(uses) and first
         checks["results_paired"] = paired
-        completed = self.headers.get("x-api-key") == args.key and "[slow]" not in last_text(messages)
+        completed = self.headers.get("x-api-key") == args.key and "[slow]" not in last_text(messages) and "[stall]" not in last_text(messages)
         record = {"t": time.time(), "path": self.path, "key_ok": self.headers.get("x-api-key") == args.key,
                   "version": self.headers.get("anthropic-version"), "beta": self.headers.get("anthropic-beta"),
                   "model": body.get("model"), "stream": body.get("stream"), "effort": (body.get("output_config") or {}).get("effort"),
@@ -132,6 +132,9 @@ class Handler(BaseHTTPRequestHandler):
                 since += 1
         last = last_text(messages)
         try:
+            if "[stall]" in last:  # message_start, then nothing at all (the person quits LYNX meanwhile)
+                time.sleep(90)
+                return
             if "[slow]" in last:
                 for _ in range(120):
                     self.event("ping", {"type": "ping"})

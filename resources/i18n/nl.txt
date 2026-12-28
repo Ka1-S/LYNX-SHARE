@@ -16372,3 +16372,5 @@ countries: nl be
 "Off until you enter your own API key." = "Uit totdat je je eigen API-sleutel invoert."
 "AI assistant..." = "AI-assistent..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "Je eigen API-sleutel (Anthropic, of een OpenAI-compatibel endpoint), het model en een tokenlimiet. Beeld > AI-assistent opent de chat."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "De AI-dienst stuurde {0} seconden lang niets, dus het verzoek is beëindigd. Probeer het opnieuw."
+"The assistant stopped because of an internal error." = "De assistent is gestopt door een interne fout."

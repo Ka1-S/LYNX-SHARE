@@ -16372,3 +16372,5 @@ countries: kr
 "Off until you enter your own API key." = "본인의 API 키를 입력하기 전까지 꺼져 있습니다."
 "AI assistant..." = "AI 어시스턴트..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "본인의 API 키(Anthropic 또는 OpenAI 호환 엔드포인트), 모델, 토큰 한도. 보기 > AI 어시스턴트에서 채팅을 엽니다."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "AI 서비스가 {0}초 동안 아무것도 보내지 않아 요청을 종료했습니다. 다시 시도하세요."
+"The assistant stopped because of an internal error." = "내부 오류로 어시스턴트가 멈췄습니다."

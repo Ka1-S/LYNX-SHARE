@@ -16369,3 +16369,5 @@ countries: cn sg
 "Off until you enter your own API key." = "在输入你自己的API密钥之前保持关闭。"
 "AI assistant..." = "AI助手..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "你自己的API密钥（Anthropic或OpenAI兼容端点）、模型和token上限。视图 > AI助手可打开聊天。"
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "AI 服务 {0} 秒内没有发送任何内容，因此请求已结束。请重试。"
+"The assistant stopped because of an internal error." = "助手因内部错误而停止。"

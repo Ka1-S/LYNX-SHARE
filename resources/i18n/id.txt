@@ -16376,3 +16376,5 @@ countries: id
 "Off until you enter your own API key." = "Nonaktif sampai Anda memasukkan API key sendiri."
 "AI assistant..." = "Asisten AI..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "API key Anda sendiri (Anthropic, atau endpoint kompatibel OpenAI), model, dan batas token. Tampilan > Asisten AI membuka chat."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "Layanan AI tidak mengirim apa pun selama {0} detik, jadi permintaan dihentikan. Coba lagi."
+"The assistant stopped because of an internal error." = "Asisten berhenti karena kesalahan internal."

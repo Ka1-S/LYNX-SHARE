@@ -39,12 +39,20 @@ Session::Session (std::unique_ptr<ToolsBridge> tools, ProviderFactory f)
 
 Session::~Session()
 {
+    // never JUCE's kill after a timeout (a killed thread is the crash class 192b's fix 682 removed): the owner called
+    // finishWithin first, so the worker has ended; otherwise this waits for it
+    finishWithin (0);
+    waitForThreadToExit (-1);
+}
+
+bool Session::finishWithin (int ms)
+{
     *alive = false;
     cancel = true;
     decided.signal();
     signalThreadShouldExit();
     work.signal();
-    stopThread (6000);
+    return waitForThreadToExit (ms);
 }
 
 int Session::add (Entry::Kind kind, const juce::String& text, const juce::var& revision)
@@ -300,7 +308,16 @@ void Session::run()
             const std::lock_guard<std::mutex> g (lock);
             text = pendingText;
         }
-        turnLoop (text);
+        try
+        {
+            turnLoop (text);
+        }
+        catch (...) // (nothing may leave the worker: the person sees an error, the conversation starts again)
+        {
+            add (Entry::Kind::error, tr ("The assistant stopped because of an internal error."));
+            const std::lock_guard<std::mutex> g (lock);
+            started = false;
+        }
         isThinking = false;
         {
             const std::lock_guard<std::mutex> g (lock);

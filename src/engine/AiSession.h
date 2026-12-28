@@ -70,6 +70,9 @@ public:
     // message thread. False + why when it can't start (busy, no key, offline, limit)
     bool send (const juce::String& text, juce::String& whyNot);
     void stop();
+    // the end (message thread): stops everything and waits up to `ms` for the worker; false: it still runs (then the
+    // Session must not be destroyed: the caller leaves it to the process's end). The thread is never killed.
+    bool finishWithin (int ms);
     void clear();                      // a new conversation; the token count starts again
     bool busy() const noexcept { return running.load(); }
     bool thinking() const noexcept { return isThinking.load(); }

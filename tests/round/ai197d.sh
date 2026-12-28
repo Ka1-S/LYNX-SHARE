@@ -144,6 +144,19 @@ one() { # <who> <app>
     sleep 2; row "$who" stop-closed "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" closed
     wait_idle
 
+    # --- quit while the answer has stalled (192d): a clean exit, no crash file, the quit no slower than ~2 s more --------
+    send "$who" stall "[stall] take a moment"
+    sleep 3; shot "$who-stalled"
+    local q0 q1 rc crashes
+    q0="$(date +%s.%N)"; focus; xdotool key alt+F4
+    for _ in $(seq 60); do kill -0 "$pid" 2> /dev/null || break; sleep 0.5; done
+    q1="$(date +%s.%N)"
+    if kill -0 "$pid" 2> /dev/null; then shot "$who-quit-stuck"; rc=stuck; stop_app; else wait "$pid"; rc=$?; fi
+    crashes="$(find "$T/p1" -newermt "@${q0%.*}" -type f \( -iname '*crash*' -o -name 'hang*' \) 2> /dev/null | head -n 5)"
+    note "$who" quit-stalled "$([[ "$rc" == 0 && -z "$crashes" ]] && echo PASS || echo FAIL) exit $rc after $(python3 -I -c "print(round($q1 - $q0, 1))") s, crash files: ${crashes:-none}$(grep -h 'aiui quit' "$LOG" 2> /dev/null | tail -n 1 | sed 's/^.*aiui / | /')"
+    start_app "$who" "$app" "$T/p1" "$T/song.lynx"
+    focus; xdotool key alt+F1; sleep 3
+
     # --- wrong key ------------------------------------------------------------------------------------------------------
     click settings; sleep 2
     click setup-key 10 && { xdotool key ctrl+a; typein "sk-ant-wrong-197d"; click setup-save; click setup-test; }
@@ -179,6 +192,10 @@ one() { # <who> <app>
     stop_app
 }
 
+# the request code itself (head only: the base has no such check and would just start): a throwing answer handler, a
+# stalled stream ending after the idle time, Stop
+( cd "$OUT" && env -u LYNX_OFFLINE LYNX_TEST_MODE=1 timeout 90 "$APP" --aistreamtest "$OUT/aistream.txt" > /dev/null 2>&1 )
+note head aistream "$(grep -q '^aistream=OK' "$OUT/aistream.txt" 2> /dev/null && echo PASS || echo FAIL) $(tr '\n' ';' < "$OUT/aistream.txt" 2> /dev/null | cut -c1-300)"
 if [[ -x "${TOOLS:-}/lynx_ai_tests" ]]; then # (LYNX_CI_TARGETS=lynx_ai_tests: the framing, the error texts, the export rule)
     "$TOOLS/lynx_ai_tests" > "$OUT/unit.txt" 2>&1
     note head unit "$(grep -q '^aiassistant=OK' "$OUT/unit.txt" && echo PASS || echo FAIL) $(grep -c '^ok' "$OUT/unit.txt") ok, $(grep -c '^FAIL' "$OUT/unit.txt") failed"

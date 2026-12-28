@@ -16375,3 +16375,5 @@ countries: de at ch li lu
 "Off until you enter your own API key." = "Aus, bis ein eigener API-Schlüssel eingegeben wird."
 "AI assistant..." = "KI-Assistent..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "Eigener API-Schlüssel (Anthropic oder ein OpenAI-kompatibler Endpunkt), das Modell und ein Token-Limit. Ansicht > KI-Assistent öffnet den Chat."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "Der KI-Dienst hat {0} Sekunden lang nichts gesendet, daher wurde die Anfrage beendet. Versuch es noch einmal."
+"The assistant stopped because of an internal error." = "Der KI-Assistent wurde wegen eines internen Fehlers angehalten."

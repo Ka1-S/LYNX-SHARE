@@ -16372,3 +16372,5 @@ countries: es mx ar co cl pe ve
 "Off until you enter your own API key." = "Desactivado hasta que introduzcas tu propia clave de API."
 "AI assistant..." = "Asistente de IA..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "Tu propia clave de API (Anthropic, o un endpoint compatible con OpenAI), el modelo y un límite de tokens. Ver > Asistente de IA abre el chat."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "El servicio de IA no envió nada durante {0} segundos, así que se terminó la solicitud. Inténtalo de nuevo."
+"The assistant stopped because of an internal error." = "El asistente se detuvo por un error interno."

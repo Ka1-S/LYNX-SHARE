@@ -16368,3 +16368,5 @@ countries: tr
 "Off until you enter your own API key." = "Kendi API anahtarınızı girene kadar kapalı."
 "AI assistant..." = "Yapay zeka asistanı..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "Kendi API anahtarınız (Anthropic veya OpenAI uyumlu bir uç nokta), model ve token sınırı. Görünüm > Yapay zeka asistanı sohbeti açar."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "Yapay zeka hizmeti {0} saniye boyunca hiçbir şey göndermedi, bu yüzden istek sonlandırıldı. Tekrar deneyin."
+"The assistant stopped because of an internal error." = "Asistan bir iç hata nedeniyle durdu."

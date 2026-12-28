@@ -23,6 +23,7 @@ namespace lynx::ai
 {
 namespace
 {
+constexpr int idleSeconds = 120; // (nothing from the service for this long: the request ends)
 using Field = std::pair<const char*, juce::var>;
 juce::var object (std::initializer_list<Field> fields)
 {
@@ -243,7 +244,7 @@ public:
                                        sse.feed (data, size, onEvent);
                                        return ! cancel.load();
                                    },
-                                   cancel);
+                                   cancel, 20, idleSeconds);
         r.httpStatus = http.status;
         r.servedModel = model.isNotEmpty() ? model : config.model;
         r.stopReason = stopReason;
@@ -287,6 +288,13 @@ public:
             else
                 r.errorText = describeHttpError (http.status, lynx::utf8text::toJuce (errorBody), r.errorType);
             r.retryAfterSeconds = http.header ("retry-after").getDoubleValue();
+            return r;
+        }
+        if (http.stalled)
+        {
+            r.stop = TurnResult::Stop::error;
+            r.errorType = "connection";
+            r.errorText = tr ("The AI service sent nothing for {0} seconds, so the request was ended. Try again.", { juce::String (idleSeconds) });
             return r;
         }
         if (streamErrorType.isNotEmpty())

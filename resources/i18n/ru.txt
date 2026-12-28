@@ -16369,3 +16369,5 @@ countries: ru by kz
 "Off until you enter your own API key." = "Выключен, пока вы не введете свой API-ключ."
 "AI assistant..." = "ИИ-ассистент..."
 "Your own API key (Anthropic, or an OpenAI-compatible endpoint), the model and a token limit. View > AI assistant opens the chat." = "Ваш API-ключ (Anthropic или OpenAI-совместимый эндпоинт), модель и лимит токенов. Вид > ИИ-ассистент открывает чат."
+"The AI service sent nothing for {0} seconds, so the request was ended. Try again." = "Сервис ИИ ничего не присылал {0} с, поэтому запрос завершён. Попробуйте ещё раз."
+"The assistant stopped because of an internal error." = "Ассистент остановлен из-за внутренней ошибки."
