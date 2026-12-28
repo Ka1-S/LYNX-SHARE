@@ -29,7 +29,7 @@ if BOX="$W/box" python3 mac2/real.py shown "Another LYNX SHARE window is still o
   BOX="$W/box" python3 mac2/real.py click "Restart now" 20 || bad "Restart now, the second time"
   BOX="$W/box" python3 mac2/real.py click Discard 4 || true
   for k in $(seq 90); do grep -q 'LYNX runs' "$S/update-swap.log" 2>/dev/null && break; sleep 1; done; sleep 6
-  sed 's/^/  | /' "$S/update-swap.log"; procs; screencapture -x "$out/two/after.png"
+  sed 's/^/  | /' "$S/update-swap.log"; procs; screencapture -x "$out/two/after.png"; indexers two
   [ "$(sum "$A")" = "$(sum "$W/0.1.35.1.app")" ] || bad "the new version is not in place after the other window was closed"
   [ "$(procs | wc -l | tr -d ' ')" = 1 ] && procs | grep -qF "LYNX $P" || bad "not one LYNX with the project"
 else
@@ -47,7 +47,7 @@ printf 'cp "%s" "%s.update/Contents/MacOS/LYNX" && codesign --force --deep --sig
 /usr/bin/open -n --env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json" "$A" --args "$P" --demo; sleep 8
 BOX="$W/box" python3 mac2/drive.py "$out/rollback" clean "$W/before.sh" || bad "drive.py"; t=$(date +%s)
 for k in $(seq 150); do grep -q 'new version did not start' "$S/update-swap.log" 2>/dev/null && [ "$(grep -c 'LYNX runs' "$S/update-swap.log")" -ge 1 ] && break; sleep 1; done; say "LYNX is back $(( $(date +%s) - t )) s after the click"
-sleep 8; "$W/box" list; screencapture -x "$out/rollback/card.png"; procs; sed 's/^/  | /' "$S/update-swap.log"; ls -la /Applications | grep -i lynx
+sleep 8; "$W/box" list; screencapture -x "$out/rollback/card.png"; procs; indexers rollback; sed 's/^/  | /' "$S/update-swap.log"; ls -la /Applications | grep -i lynx
 [ "$(sum "$A")" = "$(sum "$N")" ] || bad "the old version is not in place"
 [ "$(procs | wc -l | tr -d ' ')" = 1 ] || bad "not one LYNX"
 procs | grep -qF "LYNX $P" || bad "the project was not opened"
@@ -56,6 +56,26 @@ ls -d "$A".* 2>/dev/null && bad "a copy is left"
 tail -3 "$HOME/Library/Caches/LYNX/LYNX-update/update.log"; grep -q 'the app swap left the new version did not start' "$HOME/Library/Caches/LYNX/LYNX-update/update.log" || bad "LYNX did not tell it"
 cp "$S"/*.log "$S"/recentes.txt "$out/rollback/" 2>/dev/null; [ $good = 1 ] && echo "RESULT rollback: ok" || echo "RESULT rollback: FAIL"; stop
 echo "-- does the app in /Applications start now?"; /usr/bin/open -n "$A"; sleep 20; procs; [ "$(procs | wc -l | tr -d ' ')" -ge 1 ] && echo "RESULT rollback-starts: ok" || echo "RESULT rollback-starts: FAIL (no LYNX starts from /Applications)"; stop
+
+# 4 a normal quit (command + Q, a real key press): the browser indexer ends with its LYNX
+echo; echo "== quit"; good=1; bad() { echo "  FAIL $*"; good=0; }
+stop; rm -rf "$S" "$HOME/Library/Caches/LYNX" "$A"*; mkdir -p "$S" "$out/quit"; ditto "$N" "$A"; cp mac2/profile/* "$S/"
+/usr/bin/open -n "$A" --args --demo; q=""; ix=""
+for k in $(seq 60); do q=$(procs | awk 'NR == 1 {print $1}'); [ -n "$q" ] && ix=$(ps -axo pid=,ppid=,command= | awk -v p="$q" '$2 == p && /--browser-indexer/ && !/awk/ {print $1}' | head -1); [ -n "$ix" ] && break; sleep 1; done
+echo "  LYNX: process ${q:-none}, its browser indexer: process ${ix:-none}"; ps -axwwo pid=,ppid=,command= | grep '[/]MacOS/LYNX' | sed 's/^/  /'
+if [ -z "$q" ] || [ -z "$ix" ]; then bad "no LYNX with a browser indexer to quit"; else
+  BOX="$W/box" PYTHONPATH="$here" python3 -c 'import real; real.until("LYNX answers", "status", 60); print(real.call("ui.welcome", choice="skip"))'; sleep 2
+  /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 1; screencapture -x "$out/quit/1-before.png"
+  "$W/box" key 12 cmd; say "command + Q pressed"
+  for k in $(seq 50); do kill -0 "$q" 2>/dev/null || break; sleep 0.2; done
+  if kill -0 "$q" 2>/dev/null; then screencapture -x "$out/quit/2-asked.png"; BOX="$W/box" python3 mac2/real.py click Discard 4 || true; fi # (only when it asks)
+  for k in $(seq 100); do kill -0 "$q" 2>/dev/null || break; sleep 0.2; done
+  if kill -0 "$q" 2>/dev/null; then bad "LYNX did not quit on command + Q"; screencapture -x "$out/quit/x-still.png"; else say "LYNX ($q) has quit"; fi
+  sleep 5; ps -axwwo pid=,ppid=,command= | grep '[/]MacOS/LYNX' | sed 's/^/  /'
+  kill -0 "$q" 2>/dev/null || ! kill -0 "$ix" 2>/dev/null || bad "its browser indexer ($ix) still runs 5 s after LYNX quit"
+  indexers quit
+fi
+[ $good = 1 ] && echo "RESULT quit: ok" || echo "RESULT quit: FAIL"; stop
 
 echo; echo "== scripts/ci-mac-swap.sh with this build"; bash scripts/ci-mac-swap.sh "$1" "$out/ci" && echo "RESULT ci-mac-swap: ok" || echo "RESULT ci-mac-swap: FAIL"
 echo; echo "== all"; grep '^RESULT' "$out/route.log" | sort -u; [ "$(grep -c '^RESULT' "$out/route.log")" -ge 9 ] && ! grep -q '^RESULT.*FAIL' "$out/route.log"

@@ -13,6 +13,12 @@ fetch() { # <version>: $W/<version>.dmg and .app
   ditto "$W/$v.m/LYNX.app" "$W/$v.app"; hdiutil detach "$W/$v.m" > /dev/null
 }
 sum() { shasum -a 256 "$1/Contents/MacOS/LYNX" | cut -c1-16; }
+indexers() { # <name>: a browser indexer whose LYNX is gone (its parent is then launchd, ppid 1) is a finding, not a fault of the check;
+  # the indexer looks at its parent every 2 s (BrowserComponent.cpp waitForParentEnd), so a few seconds after its LYNX it must be gone
+  local o; o=$(ps -axwwo pid=,ppid=,lstart=,command= | awk '$2 == 1 && /--browser-indexer/ && !/awk/')
+  echo "-- browser indexers whose LYNX is gone (ppid 1):"; echo "${o:-   none}"
+  [ -z "$o" ] && echo "RESULT $1-indexer: ok" || echo "RESULT $1-indexer: FAIL (an indexer outlived its LYNX)"
+}
 watch() { # <pid> <file>: 60 s long, each 0.1 s, what is in LYNX's process group, and the script wherever it is
   local k; for k in $(seq 300); do echo "-- $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"
     ps -axwwo pid=,ppid=,pgid=,stat=,command= | awk -v g="$1" '($3 == g || /lynx-swap-update/) && !/awk/ {print substr($0, 1, 170)}'; sleep 0.1; done > "$2"
@@ -38,6 +44,7 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   [ -n "${TRACE:-}" ] && echo "-- every start, signal and end from 0.5 s before the script to 3 s after LYNX ($pid):"
   [ -n "${TRACE:-}" ] && python3 "$here/last.py" "$out/$name/trace.txt" "$pid"
   procs || echo "   (no LYNX)"
+  kill -0 "$pid" 2>/dev/null || indexers "$name" # (the old one ended: the swap, or the rollback)
   ls -la "$(dirname "$A")" | grep -i lynx; echo "-- update-swap.log:"; cat "$S/update-swap.log" 2>/dev/null || echo "(none)"
   now=$(sum "$A"); want=$(sum "$W/0.1.35.1.app"); echo "program $now, the released 0.1.35.1 is $want; Info.plist says $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$A/Contents/Info.plist")"
   screencapture -x "$out/$name/after.png"; cp "$S"/*.log "$S"/*.txt "$S/lynx-swap-update.sh" "$out/$name/" 2>/dev/null
