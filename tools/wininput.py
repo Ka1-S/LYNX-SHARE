@@ -187,7 +187,11 @@ class Driver:
             for chord in (n for n in rest if not n.startswith("--")):
                 if "--clearmodifiers" in rest and self.held:
                     self.keys(sorted(self.held), down=False)
-                self.keys(chord.split("+"))
+                names = chord.split("+")
+                if len(names) > 1:  # (in one batch LYNX's window looks for Ctrl when it is up again: 0 of 3 shortcuts came through)
+                    self.press(*names)
+                else:
+                    self.keys(names)
         time.sleep(0.01)
 
     def close(self):
