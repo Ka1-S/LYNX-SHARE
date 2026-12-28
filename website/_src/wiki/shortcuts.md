@@ -36,7 +36,7 @@ LYNX SHARE leaves the keys of macOS, GNOME and KDE Plasma to the system. Where t
 | `Space` | Play, or stop and go back to where playback started |
 | `Ctrl+Space` | Play or pause |
 | `Shift+Space` | Play, or stop at the start of the song or pattern |
-| `L` | Switch between Pattern mode and Song mode |
+| `L`, `Ctrl+L` | Switch between Pattern mode and Song mode (Ctrl+L as in FL Studio; the Channel rack, Piano roll and Mixer use Ctrl+L for their own command) |
 | `R` | Recording on or off |
 | `Shift+R` | Record audio now: arms the selected insert and records |
 | `Ctrl+M` | Metronome on or off |

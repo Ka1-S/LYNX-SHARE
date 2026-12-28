@@ -343,7 +343,9 @@
             kit.snap (pl, { 0, 0, juce::jmin (700, pl.getWidth()), juce::jmin (520, pl.getHeight()) }, "573-linked");
             offline.undo();
             settle();
-            kit.check ("#573 Ctrl+L is that action in the Playlist", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::ctrl }, keys::Context::playlist, false) == "playlist.linkEmptyTracks");
+            // (round 194t: Alt+Shift+L; Ctrl+L stays FL's Pattern / Song switch in the Playlist)
+            kit.check ("#573 Alt+Shift+L is that action in the Playlist", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::alt | keys::shift }, keys::Context::playlist, false) == "playlist.linkEmptyTracks");
+            kit.check ("#573 Ctrl+L in the Playlist switches Pattern / Song, as in FL", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::ctrl }, keys::Context::playlist, false) == "transport.toggleMode");
             offline.editSong ([] (Song& s) { s.linkTracksToMixer = false; });
             pl.runAction ("playlist.linkEmptyTracks");
             settle();

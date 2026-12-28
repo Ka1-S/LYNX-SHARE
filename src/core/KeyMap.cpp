@@ -63,7 +63,10 @@ std::vector<Action> makeActions()
         // action for it: those two windows take the key themselves. The global action has no key of its own (bind one in
         // the shortcut editor; LYNX's W extra runs it).
         { "transport.toStart", TR_NOOP ("Move the playback marker to the start of the song or pattern"), Context::global, {} },
-        { "transport.toggleMode", TR_NOOP ("Pattern / song mode"), Context::global, { chord ('L') }, true },
+        // issue #573 (round 194t): FL 2026.1.7 switches Pattern / Song on Ctrl+L too (checked with the Playlist focused on
+        // 12-28, shots gui-batch-fl/4: two presses toggle twice, no track changes); the Channel rack, Piano roll, Mixer and
+        // Audio editor keep their own Ctrl+L (the focused panel wins)
+        { "transport.toggleMode", TR_NOOP ("Pattern / song mode"), Context::global, { chord ('L'), chord ('L', ctrl) }, true },
         { "transport.nextMarker", TR_NOOP ("Jump to the next song marker (Quantize song jumps while playing)"), Context::global, { chord (numpadMultiply, alt) } },
         { "transport.previousMarker", TR_NOOP ("Jump to the previous song marker"), Context::global, { chord (numpadDivide, alt) } },
         { "view.typingPiano", TR_NOOP ("Typing keyboard to piano on/off"), Context::global, { chord ('T', ctrl) } },
@@ -681,9 +684,9 @@ std::vector<Action> makeActions()
         { "playlist.mergeSimilarClips", TR_NOOP ("Merge similar pattern clips"), Context::playlist, { chord ('G', ctrl | shift) } },
         { "playlist.mergeAutomationClips", TR_NOOP ("Merge automation clips"), Context::playlist, { chord ('G', ctrl | alt) } },
         { "playlist.cloneTracks", TR_NOOP ("Clone selected playlist track(s)"), Context::playlist, { chord ('B', ctrl | shift) } },
-        // issue #573 (round 193b2, LYNX extra): Ctrl+L does nothing in FL's Playlist (its Channel rack, Mixer and Piano roll have
-        // their own; [DFM ShortcutsModule] EEQuickLegatoAction is in the Piano roll's list of tools, not in the Playlist's)
-        { "playlist.linkEmptyTracks", TR_NOOP ("Give the selected empty tracks their mixer tracks"), Context::playlist, { chord ('L', ctrl) } },
+        // issue #573 (round 193b2, LYNX extra; key moved in round 194t): Alt+Shift+L, a chord no context uses. Ctrl+L is FL's
+        // Pattern / Song switch in the Playlist (live check 12-28), which round 193b2 had read as free
+        { "playlist.linkEmptyTracks", TR_NOOP ("Give the selected empty tracks their mixer tracks"), Context::playlist, { chord ('L', alt | shift) } },
         // issue #249 (round 190qo): no key in FL (a track is muted with its LED, soloed with a right-click or Ctrl+click on it);
         // free for the user to bind in the Shortcut manager
         { "playlist.muteTracks", TR_NOOP ("Mute / unmute the selected playlist track(s)"), Context::playlist, {} },
