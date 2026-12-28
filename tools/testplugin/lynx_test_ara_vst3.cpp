@@ -188,6 +188,8 @@ public:
         const char x = 1;
         std::ignore = ::write (fds[1], &x, 1);
     }
+    // the next request it hands over ends in a fault of its own, once the one who asked has its answer
+    std::atomic<bool> faultNext { false };
     std::atomic<int> asked { 0 };  // requests handed to the host's run loop so far
     std::atomic<int> served { 0 }; // calls of the host's run loop
     void PLUGIN_API onFDIsSet (Linux::FileDescriptor fd) override
@@ -207,6 +209,11 @@ public:
             tasks.pop_front();
         }
         job();
+        if (faultNext.exchange (false))
+        {
+            volatile int* nowhere = nullptr;
+            *nowhere = 1;
+        }
     }
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
@@ -444,7 +451,7 @@ public:
     tresult PLUGIN_API checkSizeConstraint (ViewRect*) override { return kResultTrue; }
 
     // what the plugin's GUI thread asks of the host's message thread, handed to the run loop when this returns: "size" a size
-    // change, "call" fn (ctx), "never quiet" the run loop's socket stays readable
+    // change, "call" fn (ctx), "fault" the call crashes in the plugin's code, "never quiet" the run loop's socket stays readable
     bool ask (const char* what, void (*fn) (void*), void* ctx)
     {
         const auto host = tasks;
@@ -456,7 +463,12 @@ public:
             return true;
         }
         const auto before = host->asked.load();
-        if (std::strcmp (what, "size") == 0)
+        if (std::strcmp (what, "fault") == 0)
+        {
+            host->faultNext = true;
+            gui().post ([host] { host->runAndWait ([] {}); });
+        }
+        else if (std::strcmp (what, "size") == 0)
             gui().post ([this, on = alive, host] { askSize (on, host); });
         else
             gui().post ([host, fn, ctx] { host->runAndWait ([fn, ctx] { fn (ctx); }); });

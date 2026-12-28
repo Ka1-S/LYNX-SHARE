@@ -837,7 +837,7 @@ void installAndRestart (const juce::File& setup)
         }
         if (c.rollingBack)
             log ("skipped " + fromUtf8 (runningVersion().text()) + " before the installer of " + versionText (c.release) + " runs");
-        juce::JUCEApplication::quit();
+        stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); // (round 192b)
     });
 }
 
@@ -858,7 +858,7 @@ void restartInto (const juce::File& program)
             fail (tr ("can't start {0}", { program.getFullPathName() }));
             return;
         }
-        juce::JUCEApplication::quit();
+        stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); // (round 192b)
     });
 }
 
@@ -1230,7 +1230,7 @@ void swapMacUpdate()
             return;
         }
         log ("swap script started (" + logFile.getFullPathName() + ")");
-        juce::JUCEApplication::quit();
+        stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); // (round 192b)
     });
 }
 

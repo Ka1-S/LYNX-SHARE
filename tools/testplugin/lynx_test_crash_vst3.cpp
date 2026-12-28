@@ -59,6 +59,7 @@
 
 #if defined(LYNX_TEST_VIEW)
  #include "lynx_test_view.h"
+ #include <unistd.h>
 #endif
 
 using namespace Steinberg;
@@ -398,6 +399,69 @@ private:
 #endif
 
 #if defined(LYNX_TEST_VIEW)
+// LYNX_TEST_VIEW_KIND=handoff: three parts of the plugin listen to one file descriptor (as a toolkit's do to its connection). The
+// one called first takes all three back during that call; the next timer registers them again. A host that then goes on through
+// the list it had calls into memory it has let go of, or a listener that is no longer registered: that one ends the program.
+struct SharedSource
+{
+    struct Listener final : public Linux::IEventHandler
+    {
+        tresult PLUGIN_API queryInterface (const TUID, void** obj) override { *obj = nullptr; return kNoInterface; }
+        uint32 PLUGIN_API addRef() override { return 2; }
+        uint32 PLUGIN_API release() override { return 1; }
+        void PLUGIN_API onFDIsSet (Linux::FileDescriptor fd) override
+        {
+            if (! owner->registered)
+            {
+                std::fprintf (stderr, "lynx_test_crash_vst3: a listener was called after it was taken back\n");
+                std::abort();
+            }
+            char byte;
+            (void) ! ::read (fd, &byte, 1);
+            owner->takeBack();
+        }
+        SharedSource* owner = nullptr;
+    };
+
+    void open (Linux::IRunLoop* l)
+    {
+        loop = l;
+        for (auto& one : listeners)
+            one.owner = this;
+        if (::pipe (ends) != 0)
+            loop = nullptr;
+    }
+    void next()
+    {
+        if (loop == nullptr || registered)
+            return;
+        registered = true;
+        for (auto& one : listeners)
+            loop->registerEventHandler (&one, ends[0]);
+        (void) ! ::write (ends[1], "x", 1);
+    }
+    void takeBack()
+    {
+        registered = false;
+        for (auto& one : listeners)
+            loop->unregisterEventHandler (&one);
+    }
+    void close()
+    {
+        if (loop == nullptr)
+            return;
+        if (registered)
+            takeBack();
+        ::close (ends[0]);
+        ::close (ends[1]);
+        loop = nullptr;
+    }
+    Linux::IRunLoop* loop = nullptr;
+    Listener listeners[3];
+    int ends[2] {};
+    bool registered = false;
+};
+
 // (LYNX --viewsizetest: a view that chooses its size and asks the host for it, see lynx_test_view.h)
 class SizedView final : public IPlugView, public Linux::ITimerHandler
 {
@@ -431,13 +495,18 @@ public:
         if (view_open (&view, (unsigned long) (std::uintptr_t) parent, width, height) == 0)
             return kResultFalse;
         if (frame != nullptr && frame->queryInterface (Linux::IRunLoop::iid, (void**) &loop) == kResultOk && loop != nullptr)
+        {
             loop->registerTimer (this, 30);
+            if (view_is ("handoff"))
+                shared.open (loop);
+        }
         return kResultOk;
     }
     tresult PLUGIN_API removed() override
     {
         if (loop != nullptr)
         {
+            shared.close();
             loop->unregisterTimer (this);
             loop->release();
             loop = nullptr;
@@ -448,6 +517,7 @@ public:
     void PLUGIN_API onTimer() override
     {
         int w = 0, h = 0;
+        shared.next();
         if (! view_asked (&view, &w, &h) || frame == nullptr)
             return;
         ViewRect wanted (0, 0, w, h);
@@ -478,6 +548,7 @@ public:
 
 private:
     TestView view {};
+    SharedSource shared;
     IPlugFrame* frame = nullptr;
     Linux::IRunLoop* loop = nullptr;
     int width = 240, height = 120;

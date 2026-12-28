@@ -22,6 +22,7 @@
 #include "engine/PluginSandbox.h"
 #include "engine/SandboxShared.h"
 #include "engine/TimedParameters.h"
+#include "ui/HostedSizeLimit.h"
 
 #if JUCE_LINUX
  #include <dlfcn.h>
@@ -125,6 +126,21 @@ public:
     }
 
     void closeButtonPressed() override { setVisible (false); }
+
+    // round 192a: the window takes the view's size, up to a limit (core/HostedSize.h), whatever the view asks for
+    void childBoundsChanged (juce::Component* child) override
+    {
+        const auto most = hostedsize::most();
+        if (child == nullptr || child != getContentComponent() || limiting || (child->getWidth() <= most.x && child->getHeight() <= most.y))
+        {
+            DocumentWindow::childBoundsChanged (child);
+            return;
+        }
+        const juce::ScopedValueSetter<bool> guard (limiting, true);
+        hostedsize::keepWithin (*child, most);
+        setContentComponentSize (juce::jmin (child->getWidth(), most.x), juce::jmin (child->getHeight(), most.y));
+    }
+    bool limiting = false;
 
     // A key the plugin's editor left unused (issue #99): LYNX never sees this process's keys, so it goes to LYNX's
     // shortcuts (Space plays, as with an in-process plugin window); Esc closes the window, as in LYNX's other windows.

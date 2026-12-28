@@ -16263,3 +16263,18 @@ countries: tw hk mo
 
 # round 192a: the Export window names the plugins the file is made without
 "Not in this export: {0}" = "此次匯出不包含：{0}"
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "正在將 {0} 儲存到磁碟..."
+"Show details" = "顯示詳細資訊"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "磁碟回應緩慢。檔案寫入完成後，LYNX SHARE 會自行關閉（目前已用 {0} 秒）。"
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} 沒有回應，因此無法停止。"
+"This can't be stopped at the moment." = "目前無法停止。"
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE 稍後會自動關閉。"
+"Save a copy and quit" = "儲存副本並退出"
+"Keep waiting" = "繼續等待"
+"Waiting for {0}..." = "正在等待 {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "您可以繼續等待，或儲存專案副本並退出。副本包含 LYNX SHARE 最後讀取的外掛設定；下次啟動時會提示開啟它。"
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "由於 {2} 沒有回應，LYNX SHARE 已關閉。關閉前已儲存專案副本。要開啟副本嗎？\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "由於無法停止匯出或其他工作，LYNX SHARE 已關閉。關閉前已儲存專案副本。要開啟副本嗎？\n{0}  ({1})"

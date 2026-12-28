@@ -134,6 +134,12 @@ public:
     // The frozen channels this render plays live because their audio is out of date (sessionpack::freshForExport)
     const std::vector<int>& channelsRenderedLive() const noexcept { return thawedForExport; }
     bool run (const std::function<bool (double)>& progress, juce::String& error);
+    // Round 192b: the half-written files of jobs still running, for an end that cannot wait for them (Main.cpp,
+    // endBesideStuckThread). Windows refuses while the job has its file open: it stays, named <name>_temp<number>.<extension>
+    static void deleteUnfinishedFiles();
+    // ... and those a LYNX that has ended left behind (that one, or a crash): every LYNX keeps a list of its own in the settings
+    // folder while it writes, the next start deletes what is still there and says so in crash-history.log. Any thread
+    static void deleteFilesLeftBehind();
     static bool anyRunning() noexcept; // a job of any window is inside run() (round 193d: an update waits for it)
 
     double getMusicSeconds() const noexcept { return musicSeconds; }

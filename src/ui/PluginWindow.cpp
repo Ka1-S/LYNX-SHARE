@@ -45,6 +45,7 @@
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowHints.h"
+#include "ui/HostedSizeLimit.h"
 #include "core/Discover.h" // round 191u (d2)
 #if JUCE_LINUX || JUCE_BSD
  #include "ui/WindowHintsX11.h" // (round 190zy-C: the loading frame flushed before the editor is made)
@@ -62,6 +63,10 @@ namespace juce
 // cmake/LynxPatchJuce.cmake fix 15 (juce_events, Windows): the message loop's DispatchMessage through this hook
 extern void (*lynxDispatchMessageHook) (const void*);
 } // namespace juce
+#endif
+
+#if JUCE_LINUX && JUCE_PLUGINHOST_VST3
+namespace juce { extern bool lynxVst3Serving; } // (JUCE fix 664)
 #endif
 
 #if JUCE_LINUX || JUCE_WINDOWS
@@ -1626,8 +1631,13 @@ private:
             // forced wider than the strip needs just left blank space beside it. Round 190pw: the floor stays for an
             // editor narrower than the strip (it would squeeze the tabs and the channel's controls), but minimumWidth()
             // counts only what the strip shows: docked (the presets in the title strip) a channel's is 364 px
-            const auto w = juce::jmax (minimumWidth(), editor->getWidth());
-            setSize (w, editor->getHeight() + currentHeaderHeight());
+            const auto most = hostedsize::most(); // (round 192a: whatever size the view asks for)
+            {
+                const juce::ScopedValueSetter<bool> guard (laying, true);
+                hostedsize::keepWithin (*editor, most);
+            }
+            const auto w = juce::jmax (minimumWidth(), juce::jmin (editor->getWidth(), most.x));
+            setSize (w, juce::jmin (editor->getHeight(), most.y) + currentHeaderHeight());
         }
     }
 
@@ -3069,8 +3079,16 @@ std::map<juce::AudioPluginInstance*, std::unique_ptr<EditorHost>>& windows()
 // guard (as onEditorFault's does). When the plugin faults there, the window object is left behind and LYNX goes on;
 // the session notes it as an editor crash (so a later unclean end offers the plugin a separate process) and
 // plugin-crashes.log lists it. The EditorHost keeps the plugin alive, so its name is read before.
+void vst3ServingEnded() // (round 192a: the crash left JUCE fix 664's lynxServe without its destructors; it would serve no other close)
+{
+   #if JUCE_LINUX && JUCE_PLUGINHOST_VST3
+    juce::lynxVst3Serving = false;
+   #endif
+}
+
 void noteEditorCloseFault (const juce::String& name, int code)
 {
+    vst3ServingEnded();
     crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (code) + " while its window closed): left behind")
                           .toStdString());
     PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
@@ -3371,6 +3389,7 @@ void* claimEditorWindow (void* window, const wchar_t* faultModule)
 
 void onEditorFault (const crashguard::WindowFault& fault)
 {
+    vst3ServingEnded();
     juce::AudioPluginInstance* faulted = nullptr;
     for (const auto& [plugin, w] : windows())
         if (w->nativeHandle() == fault.rootWindow)

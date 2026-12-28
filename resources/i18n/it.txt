@@ -16267,3 +16267,18 @@ countries: it ch sm
 
 # round 192a: the Export window names the plugins the file is made without
 "Not in this export: {0}" = "Non presente in questa esportazione: {0}"
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "Salvataggio di {0} su disco..."
+"Show details" = "Mostra dettagli"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "Il disco risponde lentamente. LYNX SHARE si chiude da solo appena il file è scritto (finora {0} s)."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} non risponde, quindi non è possibile interrompere."
+"This can't be stopped at the moment." = "Al momento non è possibile interrompere."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE si chiuderà da solo tra un momento."
+"Save a copy and quit" = "Salva una copia ed esci"
+"Keep waiting" = "Continua ad attendere"
+"Waiting for {0}..." = "In attesa di {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Puoi continuare ad attendere, oppure salvare una copia del progetto e uscire. La copia contiene le ultime impostazioni dei plugin lette da LYNX SHARE; al prossimo avvio verrà proposto di aprirla."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE è stato chiuso perché {2} non rispondeva. Prima è stata salvata una copia del progetto. Aprirla?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE è stato chiuso perché non è stato possibile interrompere un'esportazione o un'altra attività. Prima è stata salvata una copia del progetto. Aprirla?\n{0}  ({1})"
