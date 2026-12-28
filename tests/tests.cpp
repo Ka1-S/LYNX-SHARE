@@ -18704,3 +18704,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Yabridge197aTests.inc" // round 197a: the yabridge helper's rules (core/Yabridge.h)
 #include "Nsm197aTests.inc" // round 197a: LYNX as an NSM client, the protocol (core/NsmProtocol.h)
 #include "AutoFilter194tTests.inc" // round 194t: FL's "Automation" view in the Channel rack
+#include "Numpad193cTests.inc" // round 193c (JUCE fix 723): a numpad key falls back to an old binding on its plain character

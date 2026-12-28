@@ -9,6 +9,7 @@
 #include "engine/PluginHost.h"
 #include "ui/FileChoosers.h" // (round 190zc-W: Export... / Import...)
 #include "ui/I18n.h"
+#include "ui/KeyText.h" // (round 193c: chordFromKeyPress looks a numpad key up with the live key map)
 #include "ui/RowHover.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
@@ -32,6 +33,11 @@ void saveShortcutSet (keys::ShortcutSet set)
 }
 
 keys::Chord chordFromKeyPress (const juce::KeyPress& key)
+{
+    return ui::keytext::map().numpadFallback (recordedChordFromKeyPress (key)); // (round 193c)
+}
+
+keys::Chord recordedChordFromKeyPress (const juce::KeyPress& key)
 {
     keys::Chord c;
     const auto code = key.getKeyCode();
@@ -145,7 +151,7 @@ public:
 
     bool keyPressed (const juce::KeyPress& key) override
     {
-        const auto chord = chordFromKeyPress (key);
+        const auto chord = recordedChordFromKeyPress (key); // (the key pressed, as it is: a numpad key records as one)
         if (chord.key == keys::escape && chord.mods == keys::none)
         {
             if (onCancel)
