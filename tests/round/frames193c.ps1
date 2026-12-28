@@ -71,8 +71,8 @@ public static class U {
     return n;
   }
   public static void Press (ushort vk, bool alt) {
-    var l = new List<INPUT>(); if (alt) l.Add (Key (0x12, false)); l.Add (Key (vk, false)); l.Add (Key (vk, true)); if (alt) l.Add (Key (0x12, true));
-    SendInput ((uint) l.Count, l.ToArray(), Marshal.SizeOf (typeof (INPUT)));
+    if (alt) { PressWith (0x12, vk); return; } // (Alt held as a hand holds it, see PressWith)
+    SendInput (2, new[] { Key (vk, false), Key (vk, true) }, Marshal.SizeOf (typeof (INPUT)));
   }
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint (Point p);
   [DllImport("user32.dll")] static extern IntPtr GetAncestor (IntPtr h, uint flags);
