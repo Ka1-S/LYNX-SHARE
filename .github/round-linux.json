@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "tests/round/clipedits192e.sh",
+  "selftest"
+ ],
+ "suite": "all",
+ "base": "2e9f262c447402ac61d029db55314c76a34eb84d",
+ "targets": "",
+ "minutes": 170
+}
