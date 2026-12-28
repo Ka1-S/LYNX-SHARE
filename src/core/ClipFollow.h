@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -125,18 +126,33 @@ inline bool sameBetweenEdges (const Clip& a, const Clip& b) noexcept
 // still sounds (1.16 times one voice after Split at silence in a project without clip ids). Fades that Split at silence
 // would add at the cut (none by default) leave it to end and start again, as before.
 // `from`: the first clip looked at (of two clips the same stacked and both split, the second one's voice takes the next
-// piece when the first piece already has the first one's).
-inline int alignedContinuation (const std::vector<Clip>& playlist, std::size_t index, double at, std::size_t from = 0) noexcept
+// piece when the first piece already has the first one's). `schedule`: the snapshot's index of the Playlist by time; with
+// it only the clips near `at` are looked at (round 192e: at an edit, every voice still sounding of a clip that ended
+// looked through all 1,501 clips of a song, a tenth more for that block than in 0.1.35.1).
+inline int alignedContinuation (const std::vector<Clip>& playlist, std::size_t index, double at, std::size_t from = 0,
+                                const ScheduleIndex* schedule = nullptr) noexcept
 {
     if (index >= playlist.size())
         return -1;
-    for (std::size_t j = from; j < playlist.size(); ++j)
-    {
+    const auto fits = [&playlist, index, at] (std::size_t j) {
         const auto& b = playlist[j];
-        if (j != index && (double) b.start <= at && at < (double) b.end() && b.fadeIn <= 0 && b.crossfadeIn <= 0
-            && sameBetweenEdges (playlist[index], b))
-            return (int) j;
+        return j != index && (double) b.start <= at && at < (double) b.end() && b.fadeIn <= 0 && b.crossfadeIn <= 0
+               && sameBetweenEdges (playlist[index], b);
+    };
+    if (schedule != nullptr && schedule->bucketTicks > 0 && schedule->clipCount == playlist.size() && schedule->bucketFirst.size() >= 2
+        && std::isfinite (at))
+    {
+        // (the bucket of `at` holds, in Playlist order, every clip that meets it: all that can hold `at`)
+        const auto buckets = (std::int64_t) schedule->bucketFirst.size() - 1;
+        const auto b = (std::size_t) std::clamp<std::int64_t> ((std::int64_t) std::floor (at / (double) schedule->bucketTicks), 0, buckets - 1);
+        for (auto k = schedule->bucketFirst[b]; k < schedule->bucketFirst[b + 1]; ++k)
+            if (const auto j = (std::size_t) schedule->bucketClips[k]; j >= from && j < playlist.size() && fits (j))
+                return (int) j;
+        return -1;
     }
+    for (std::size_t j = from; j < playlist.size(); ++j)
+        if (fits (j))
+            return (int) j;
     return -1;
 }
 
