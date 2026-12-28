@@ -788,6 +788,10 @@
 #    did not get it, and LYNX crashed clearing it. Past 8192 pixels only what twice all the screens could show is painted, 16384 at
 #    most. LYNX keeps its plugin windows smaller than that itself (core/HostedSize.h); an LV2 view also has a JUCE window inside.
 
+# 669. (round 192a) Linux / BSD only, juce_gui_extra/native/juce_XEmbedComponent_linux.cpp: a plugin's view that changed its size makes its
+#    host window look at it again in a moment, by a call that held a bare pointer to that host. A plugin window closed in that moment
+#    left the call pointing at freed memory, and LYNX crashed (VST3 windows; also in 0.1.35.1).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1788,6 +1792,9 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("an embedded JUCE window hears of its own size (fix 661)" "LYNX patch (fix 661"
             "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL||NL|                    return true;"
             "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL||NL|                    // LYNX patch (fix 661, round 192a, issue #567): a client that is a JUCE window of this program (the LV2 view's|NL|                    // inner one) hears of its new size itself too, else what it holds keeps the old one|NL|                    static const bool lynxFix661 = SystemStats::getEnvironmentVariable (\"LYNX_FIX661\", {}) != \"0\"; // (0: off, A/B)|NL|                    for (int i = lynxFix661 ? ComponentPeer::getNumPeers() : 0; --i >= 0;)|NL|                        if (auto* peer = ComponentPeer::getPeer (i); peer != nullptr && reinterpret_cast<Window> (peer->getNativeHandle()) == client)|NL|                            return false;|NL||NL|                    return true;")
+        lynx_juce_fix("an embedded window that is gone is not laid out (fix 669)" "LYNX patch (round 192a, fix 669)"
+            "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL|"
+            "                        // LYNX patch (round 192a, fix 669): not when the plugin's window was closed meanwhile (see cmake/LynxPatchJuce.cmake)|NL|                        MessageManager::callAsync ([this, there = WeakReference<Component> (&owner)] { if (there != nullptr) componentMovedOrResized (owner, true, true); });|NL|")
         lynx_juce_fix("an embedded window's own size at any UI scale (fix 662)" "LYNX patch (fix 662"
             "            const double scale = (peer != nullptr ? peer->getPlatformScaleFactor()|NL|                                                  : displays.getPrimaryDisplay()->scale);|NL|"
             "            // LYNX patch (fix 662, round 192a, issue #567): the UI scale too, as getX11BoundsFromJuce has it (see cmake/LynxPatchJuce.cmake)|NL|            static const bool lynxFix662 = SystemStats::getEnvironmentVariable (\"LYNX_FIX662\", {}) != \"0\"; // (0: off, A/B)|NL|            if (const auto shown = getX11BoundsFromJuce(); lynxFix662 && peer != nullptr && shown.getWidth() == attr.width && shown.getHeight() == attr.height)|NL|                return;|NL||NL|            const double scale = (peer != nullptr ? peer->getPlatformScaleFactor() * (lynxFix662 ? peer->getComponent().getDesktopScaleFactor() : 1.0f)|NL|                                                  : displays.getPrimaryDisplay()->scale);|NL|")
