@@ -27,11 +27,11 @@ def history(L):
 def end(L, sig): # as the system does it, or a crash
     os.kill(L.p.pid, sig); L.p.wait(60); time.sleep(.5)
 def early(L, b): # another start in the same home, ended by force before it was through: the main window is not there yet, or just came
-    p = P.Popen([BUILDS[b]], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); L.p = p
+    L.env.pop('LYNX_TEST_MODE', None); p = P.Popen([BUILDS[b]], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); L.p = p
     n = until(lambda: any('audio device' in s for s in steps(L)), 30, .005); os.kill(p.pid, signal.SIGKILL); p.wait(30); return bool(n)
 
 def start(L, b): # LYNX by its icon, in the home of L; what kind of start it was
-    for v in ('LYNX_TEST_MODE',): L.env.pop(v, None)
+    L.env.pop('LYNX_TEST_MODE', None)
     for f in glob.glob(L.prof + '/startup.log'): os.remove(f)
     L.build = b; L.p = P.Popen([BUILDS[b]], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); r = dict(window=bool(until(lambda: L.main(), 60, .1)))
     log = lambda: open(L.prof + '/startup.log', errors='replace').read() if os.path.exists(L.prof + '/startup.log') else ''
