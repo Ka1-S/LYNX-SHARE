@@ -187,7 +187,7 @@ one() { # <who> <app>
     settings_shot "$who"
     focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Export settings"; sleep 2.5; shot "$who-export-found"
     local sw geo xy zip="$T/settings-export.zip"
-    sw="$(xdotool getactivewindow 2> /dev/null)"
+    sw="$(xdotool search --onlyvisible --pid "$pid" --name '^Settings$' 2> /dev/null | head -n 1)"; [[ -n "$sw" ]] || sw="$(xdotool getactivewindow 2> /dev/null)"
     geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
     if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
         read -r ex ey <<< "$xy"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"

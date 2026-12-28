@@ -97,7 +97,7 @@ public:
 
     int heightFor (int width)
     {
-        layoutText (width);
+        layoutText (textArea (width).getWidth()); // (the width the text is drawn at, so no line is cut off)
         auto h = (int) std::ceil (layout.getHeight()) + 12;
         if (kind == Entry::Kind::action)
             h = juce::jmax (h, 32);
@@ -164,9 +164,10 @@ public:
     const int entryId;
 
 private:
-    juce::Rectangle<int> textArea() const
+    juce::Rectangle<int> textArea() const { return textArea (getWidth(), getHeight()); }
+    juce::Rectangle<int> textArea (int width, int height = 1000) const
     {
-        auto b = getLocalBounds().reduced (8, 6);
+        auto b = juce::Rectangle<int> (0, 0, width, height).reduced (8, 6);
         if (kind == Entry::Kind::action && first.isVisible())
             b.removeFromRight (78);
         if (kind == Entry::Kind::confirm && first.isVisible())

@@ -46,14 +46,27 @@ HttpResult request (const juce::String& method, const juce::String& url, const j
         lastData = now();
         return onData (status, data, size);
     };
+    // the idle limit, as on Windows and macOS: nothing for idleSeconds ends the request (libcurl's low-speed limit stays as
+    // a second guard), checked with Stop in libcurl's progress callback
+    std::atomic<bool> idle { false };
+    const auto stop = [&cancel, &lastData, &idle, idleSeconds] {
+        if (cancel.load())
+            return true;
+        if (now() - lastData.load() > idleSeconds * 1000.0)
+        {
+            idle = true;
+            return true;
+        }
+        return false;
+    };
     result.status = livelink::httpStream (method.toStdString(), url.toStdString(), lines, body.toStdString(), userAgent().toStdString(),
-                                          connectSeconds, idleSeconds, counted, [&cancel] { return cancel.load(); }, error, answerHeaders);
+                                          connectSeconds, idleSeconds + 5, counted, stop, error, answerHeaders);
     result.error = lynx::utf8text::toJuce (error);
     for (const auto& h : answerHeaders)
         result.headers.add (lynx::utf8text::toJuce (h));
     result.cancelled = cancel.load();
     // libcurl's low-speed limit ended it: the same words as on Windows and macOS
-    if (! result.cancelled && result.error.isNotEmpty() && now() - lastData.load() >= idleSeconds * 1000.0 - 500.0)
+    if (! result.cancelled && (idle.load() || (result.error.isNotEmpty() && now() - lastData.load() >= idleSeconds * 1000.0 - 500.0)))
     {
         result.stalled = true;
         result.error = stallText (idleSeconds);
