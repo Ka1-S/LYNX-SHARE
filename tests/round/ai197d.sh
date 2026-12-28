@@ -71,7 +71,7 @@ wait_idle() { sleep 2; "${rows[@]}" idle "$LOG" "${1:-60}"; sleep 1; }
 
 setup_key() { # <who> <key>
     focus; xdotool key ctrl+comma; sleep 3
-    xdotool type --delay 80 "AI assistant"; sleep 2.5; shot "$1-settings-found"
+    xdotool type --delay 80 "Set up the AI assistant"; sleep 2.5; shot "$1-settings-found"
     local sw geo xy
     sw="$(xdotool getactivewindow 2> /dev/null)"
     geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
@@ -179,6 +179,10 @@ one() { # <who> <app>
     stop_app
 }
 
+if [[ -x "${TOOLS:-}/lynx_ai_tests" ]]; then # (LYNX_CI_TARGETS=lynx_ai_tests: the framing, the error texts, the export rule)
+    "$TOOLS/lynx_ai_tests" > "$OUT/unit.txt" 2>&1
+    note head unit "$(grep -q '^aiassistant=OK' "$OUT/unit.txt" && echo PASS || echo FAIL) $(grep -c '^ok' "$OUT/unit.txt") ok, $(grep -c '^FAIL' "$OUT/unit.txt") failed"
+fi
 [[ -n "${BASE_APP:-}" ]] && one base "$BASE_APP"
 one head "$APP"
 if [[ -n "${BASE_APP:-}" ]]; then # with the assistant untouched, a start leaves the same files as 0.1.35.1's

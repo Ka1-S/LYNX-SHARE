@@ -90,7 +90,7 @@ public:
             first.setVisible (pending);
             second.setVisible (pending);
             forSession.setVisible (pending);
-            styleButton (first, true);
+            ui::dialog::styleButton (first, true);
         }
     }
 
@@ -239,7 +239,7 @@ public:
         setup.setButtonText (tr ("Settings..."));
         setup.onClick = [] { openSetup(); };
         setupBig.setButtonText (tr ("Set up the AI assistant..."));
-        styleButton (setupBig, true);
+        ui::dialog::styleButton (setupBig, true);
         setupBig.onClick = [] { openSetup(); };
         viewport.setViewedComponent (&content, false);
         viewport.setScrollBarsShown (true, false);
@@ -248,7 +248,7 @@ public:
         input.setTextToShowWhenEmpty (tr ("Ask the assistant, e.g. \"Add a 4-bar bass line to pattern 1\""), theme::colour::textDisabled);
         input.onReturnKey = [this] { sendOrStop (false); };
         sendStop.onClick = [this] { sendOrStop (true); };
-        styleButton (sendStop, true);
+        ui::dialog::styleButton (sendStop, true);
         for (auto* l : { &sentLine, &counter, &status })
         {
             l->setFont (theme::font (theme::type::small));
@@ -515,7 +515,7 @@ public:
         keyLabel.setText (tr ("Your API key"), juce::dontSendNotification);
         key.setPasswordCharacter ((juce::juce_wchar) 0x2022);
         saveKey.setButtonText (tr ("Save key"));
-        styleButton (saveKey, true);
+        ui::dialog::styleButton (saveKey, true);
         saveKey.onClick = [this] {
             juce::String error;
             if (ai::storeKey (settings.provider, key.getText(), error))
