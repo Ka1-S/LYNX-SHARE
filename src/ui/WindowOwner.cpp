@@ -1112,6 +1112,7 @@ namespace
 ProgressEnd progressEnd;
 bool quitting = false;
 constexpr double stuckSeconds = 10.0;
+juce::Component::SafePointer<juce::AlertWindow> progressBox; // (the last one that ticked)
 constexpr int askAfterMs = 30000, askWithoutNameMs = 120000, endAfterMs = 60000;
 
 // ten times a second for every progress box, on the message thread; `stoppedForMs`: since its thread was told to stop (0: not)
@@ -1119,9 +1120,18 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
 {
     const auto plugin = pluginStuckInBlock (stuckSeconds); // (also when nothing is stopped: a save then doesn't ask it)
     auto* box = window.getAlertWindow();
-    if (stoppedForMs < (juce::uint32) askAfterMs || box == nullptr)
+    if (box == nullptr)
         return;
-    const auto who = plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : tr ("This can't be stopped at the moment.");
+    progressBox = box;
+    static const juce::Identifier unsaved ("lynxUnsaved");
+    const auto notSaved = box->getProperties()[unsaved].toString();
+    if (stoppedForMs < (juce::uint32) askAfterMs)
+    {
+        if (notSaved.isNotEmpty())
+            window.setStatusMessage (notSaved);
+        return;
+    }
+    const auto who = (plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : tr ("This can't be stopped at the moment.")) + (notSaved.isNotEmpty() ? "\n\n" + notSaved : juce::String());
     if (quitting)
     {
         window.setStatusMessage (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
@@ -1183,6 +1193,30 @@ void watchProgressWindows (ProgressEnd how)
 {
     progressEnd = std::move (how);
     juce::lynxProgressWindowTick = progressWindowTick;
+}
+
+bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> later)
+{
+    if (progressBox == nullptr || ! progressBox->isVisible())
+        return false;
+    progressBox->getProperties().set ("lynxUnsaved", whyNotSaved);
+    if (later)
+    {
+        struct Wait
+        {
+            static void look (std::function<void()> then)
+            {
+                juce::Timer::callAfterDelay (200, [then = std::move (then)]() mutable {
+                    if (progressBox != nullptr && progressBox->isVisible())
+                        look (std::move (then));
+                    else
+                        then();
+                });
+            }
+        };
+        Wait::look (std::move (later));
+    }
+    return true;
 }
 
 void stopProgressWindowsThen (std::function<void()> then, int waitedMs)

@@ -11263,7 +11263,8 @@ public:
             if (juce::String error; ui.lastSaveFailed() && ! ui.saveCopyBesideStuck (error, plugin))
             {
                 lynx::crashguard::note (("LYNX stays: the project could not be saved, nor a copy of it: " + error).toStdString());
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, lynx::tr ("Could not save: see the reason below, then try again"), error);
+                if (! lynx::sayInProgressBox (error)) // (round 192b)
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, lynx::tr ("Could not save: see the reason below, then try again"), error);
                 return;
             }
         }

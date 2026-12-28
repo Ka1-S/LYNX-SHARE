@@ -14,6 +14,7 @@ recorded here), whether LYNX lives and exports again, the files left behind. Rig
 for the close button: it does nothing while the export's window is there (as in every version), so the export has to end whole, and the same button and
 "Discard" then end LYNX with code 0. For Alt+F4: as for Cancel, or the export unharmed, or LYNX ended with code 0 and no file left.
 --realtime: a hardware insert on insert 2 and "Render through the hardware in real time" clicked (needs a sound card: VB-CABLE); the whole export at 240 BPM.
+--killed N: LYNX ended by force while it writes the file: the next start deletes the half-written one and nothing else.
 --stuck N: N rounds each with the plugin of stuckclap192b.c ("Never Returns", in <folder>) on insert 1. Cancel: half a minute later the box has to offer
 "Keep waiting" (clicked in every second round, then half a minute more) and "Save a copy and quit" (clicked): code 0, no crash file, the plugin's name in
 the log, and the next start offers the copy, which has the tempo and the plugin, and deletes the half-written file."""
@@ -29,7 +30,7 @@ def option(name, default):
 
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
-middle, last = option("--middle", 0), option("--last", 0)
+middle, last, killed = option("--middle", 0), option("--last", 0), option("--killed", 0)
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
@@ -486,6 +487,36 @@ def stuck_round(kind, n):
     return r
 
 
+def killed_round(n):
+    """LYNX is ended by force (as the Task Manager does it) while it writes the file, beside a whole export with a name like it; the next start"""
+    x = Lynx()
+    r = {"row": "killed", "round": n}
+    whole = x.out / f"killed{n}-whole.wav"
+    whole.write_bytes(b"RIFF" + bytes(200000))
+    users = x.out / f"killed{n}_temp5e1f.wav"  # (named like a half-written one, but no export of LYNX's)
+    users.write_bytes(b"mine")
+    target = start_export(x, f"killed{n}.wav")
+    left = lambda: sorted(p.name for p in x.out.glob(f"killed{n}*") if p not in (whole, users))  # noqa: E731
+    if isinstance(target, str) or not until(lambda: x.named("Exporting"), 20) or not until(left, 20):
+        x.end()
+        return {**r, "problem": target if isinstance(target, str) else "no export window or no file"}
+    time.sleep(1)
+    x.proc.kill()
+    x.proc.wait(20)
+    x.end_watch = True
+    time.sleep(1)
+    r["left by the end"] = left()
+    x.launch()
+    until(lambda: not left(), 20)
+    log = x.m.profile / "LYNX/crash-history.log"
+    r.update({"left after the next start": left(), "the others are there": whole.exists() and users.exists() and users.read_bytes() == b"mine",
+              "log": [t for t in (log.read_text(errors="replace").splitlines() if log.exists() else []) if "export" in t.lower()][-1:],
+              "thread killed by force": 0, "crash files": []})
+    picture(x, f"killed{n}-next-start")
+    x.end()
+    return r
+
+
 def press(x, target):
     f = found(x, target)
     if not f:
@@ -510,6 +541,8 @@ def right(r):
         return r["file"] > 1000000 and r["answers"] and same_sound(r["sound"])
     if r["thread killed by force"] or r["crash files"]:
         return False
+    if r["row"] == "killed":
+        return bool(r["left by the end"]) and not r["left after the next start"] and r["the others are there"]
     if r["row"].startswith("stuck"):
         ok = r["code"] == 0 and "Never Returns" in " ".join(r["log"]) and r.get("files left after the next start") == []
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
@@ -555,8 +588,13 @@ for n in range(1, stuck + 1):
         r["right"] = right(r)
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
+for n in range(1, killed + 1):
+    r = killed_round(n)
+    r["right"] = right(r)
+    results.append(r)
+    print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel"):
+for row in ("cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "
