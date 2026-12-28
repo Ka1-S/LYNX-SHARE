@@ -48,6 +48,7 @@ jobs:
         run: |
           python3 scripts/ci-changes.py --selftest
           python3 scripts/ci-all-ran.py --selftest
+          python3 tools/monkey_limits.py --selftest
           python3 scripts/ci-changes.py tests.yml
 
   server:

@@ -1,0 +1,6 @@
+{
+ "_why": "tools/monkey_limits.py (round 196t). api: the four main runs before 03aabe0b1f had 4-10 stalls in the three runs (at most 6 in one), 03aabe0b1f had 46 (52057291546). os: 0 stalls and 0 gaps in 15 runs on main.",
+ "first": 1000,
+ "api": {"stalls_per_run": 8, "stalls_total": 15},
+ "os": {"stalls_per_run": 2, "stalls_total": 2, "gaps_first_per_run": 2}
+}
