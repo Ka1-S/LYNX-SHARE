@@ -45,6 +45,8 @@ public:
     virtual std::vector<Tool> tools() = 0;            // message thread
     virtual CallResult call (const juce::String& name, const juce::var& args) = 0; // message thread
     virtual juce::var currentRevision() = 0;          // message thread
+    // what a call would do, in words for the person ("Remove 1 note from pattern Drums (note 1)"); message thread
+    virtual juce::String describe (const juce::String& name, const juce::var& args) = 0;
 };
 
 class Session final : private juce::Thread
@@ -65,6 +67,7 @@ public:
         enum class Decision { pending, allowed, denied };
         Decision decision = Decision::pending; // confirm
         bool stopped = false;          // user: not answered (Stop or an error before the reply)
+        juce::String details;          // confirm: the call's raw arguments (behind the card's Details)
     };
 
     // message thread. False + why when it can't start (busy, no key, offline, limit)
@@ -99,10 +102,11 @@ private:
     void appendToAssistant (const juce::String& piece);
     void setEntry (int id, const std::function<void (Entry&)>& change);
     template <typename T> std::optional<T> onMessageThread (std::function<T()> fn);
-    bool askPermission (const juce::String& question);
+    bool askPermission (const juce::String& question, const juce::String& details);
     void newConversation (const juce::String& why);
     void account (const std::vector<Usage>& usage);
     juce::var undoTarget (int entryId, const juce::var& current) const;
+    juce::String describeCall (const ToolsBridge::Tool& tool, const ToolCall& call);
 
     std::unique_ptr<ToolsBridge> bridge;
     ProviderFactory factory;

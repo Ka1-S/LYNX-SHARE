@@ -256,11 +256,27 @@ std::optional<T> Session::onMessageThread (std::function<T()> fn)
     return shared->value;
 }
 
-bool Session::askPermission (const juce::String& question)
+juce::String Session::describeCall (const ToolsBridge::Tool& tool, const ToolCall& call)
+{
+    if (call.name == "undo_change")
+    {
+        const std::lock_guard<std::mutex> g (lock);
+        for (const auto& e : list)
+            if (e.kind == Entry::Kind::action && ! e.revision.isVoid() && e.revision == call.input["revision"])
+                return tr ("undo \"{0}\"", { e.text });
+    }
+    const auto name = call.name;
+    const auto input = call.input;
+    const auto words = onMessageThread<juce::String> ([this, name, input] { return bridge->describe (name, input); });
+    return words && words->isNotEmpty() ? *words : tool.title;
+}
+
+bool Session::askPermission (const juce::String& question, const juce::String& details)
 {
     if (allowAllDestructive.load())
         return true;
     const auto id = add (Entry::Kind::confirm, question);
+    setEntry (id, [&details] (Entry& e) { e.details = details; });
     for (;;)
     {
         decided.wait (100);
@@ -489,8 +505,7 @@ void Session::turnLoop (const juce::String& text)
                 out.content = "{\"INVALID_JSON\": " + juce::JSON::toString (call.rawInput) + "}";
                 out.isError = true;
             }
-            else if (tool->destructive
-                     && ! askPermission (tr ("The assistant wants to: {0}", { tool->title }) + "\n" + summary (call.input)))
+            else if (tool->destructive && ! askPermission (tr ("The assistant wants to: {0}", { describeCall (*tool, call) }), summary (call.input)))
             {
                 out.content = cancel.load() ? "Not run: the person pressed Stop." : "The person declined this action. Do not try it another way.";
                 out.isError = true;

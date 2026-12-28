@@ -108,10 +108,11 @@ one() { # <who> <app>
     send "$who" edit "Add a short melody to the first pattern and set the tempo to 128"
     "${rows[@]}" wait "$LOG" "entry \d+ assistant .*Done:" 90 > /dev/null; wait_idle; shot "$who-edit-done"
     # the panel at its smallest size (360 x 420): the whole disclosure line must show (a picture for the review)
-    local pw; pw="$(xdotool search --onlyvisible --pid "$pid" --name '^AI assistant$' 2> /dev/null | head -n 1)"
+    local pw ixy; ixy="$("${rows[@]}" place "$LOG" input 5)" # (the panel's window: the one under its input box)
+    if [[ -n "$ixy" ]]; then xdotool mousemove $ixy; sleep 0.3; pw="$(xdotool getmouselocation --shell 2> /dev/null | sed -n 's/^WINDOW=//p')"; fi
     if [[ -n "$pw" ]]; then
         xdotool windowsize "$pw" 360 420; sleep 1.5; shot "$who-panel-smallest"
-        xwininfo -id "$pw" 2> /dev/null | grep -E 'Width|Height' | tr -s ' ' | tr '\n' ' ' > "$OUT/$who-panel-smallest.txt"
+        xwininfo -id "$pw" > "$OUT/$who-panel-smallest.txt" 2>&1
         xdotool windowsize "$pw" 460 640; sleep 1
     fi
     save
@@ -128,7 +129,12 @@ one() { # <who> <app>
     # --- deny / refusal / fallback / stop -------------------------------------------------------------------------------
     send "$who" deny "[remove] remove the first note"
     local ask; ask="$("${rows[@]}" wait "$LOG" "^deny \d+" 40)"
-    if [[ -n "$ask" ]]; then click "${ask% * * * *}"; fi
+    if [[ -n "$ask" ]]; then
+        shot "$who-deny-card"
+        local cid="${ask#deny }"; cid="${cid%% *}"
+        click "details $cid" 5 && { sleep 1; shot "$who-deny-card-details"; }
+        click "deny $cid"
+    fi
     "${rows[@]}" wait "$LOG" "entry \d+ assistant .*left the notes" 40 > /dev/null; wait_idle; save
     local nd; read -r nd _ <<< "$("${rows[@]}" notes "$T/song.lynx" 0)"
     note "$who" deny "$([[ -n "$ask" && "$nd" == "$notes0" ]] && echo PASS || echo FAIL) asked: ${ask:-no}; notes $nd (want $notes0)"

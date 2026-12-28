@@ -14,6 +14,7 @@
 #include "ui/ToolWindow.h"
 
 #include <map>
+#include <set>
 #include <thread>
 
 namespace lynx::aiui
@@ -54,31 +55,36 @@ class Row final : public juce::Component
 public:
     Row (int id, std::function<void (int, int)> onButton) : entryId (id), clicked (std::move (onButton))
     {
-        for (auto* b : { &first, &second })
+        for (auto* b : { &first, &second, &more })
         {
             addChildComponent (*b);
-            b->onClick = [this, b] { clicked (entryId, b == &first ? 0 : 1); };
+            b->onClick = [this, b] { clicked (entryId, b == &first ? 0 : b == &second ? 1 : 2); };
         }
+        more.setButtonText (tr ("Details"));
         addChildComponent (forSession);
     }
 
-    void set (const Entry& e, bool undoable)
+    void set (const Entry& e, bool undoable, bool expanded)
     {
         kind = e.kind;
         text = e.text;
+        if (e.kind == Entry::Kind::confirm && expanded && e.details.isNotEmpty())
+            text << "\n" << e.details;
         if (e.kind == Entry::Kind::user && e.stopped)
             text << "  " << tr ("(not sent)");
         if (e.kind == Entry::Kind::action && e.undone)
             text = tr ("Undone: {0}", { e.text });
         first.setVisible (false);
         second.setVisible (false);
+        more.setVisible (false);
         forSession.setVisible (false);
         if (e.kind == Entry::Kind::action && ! e.undone && ! e.revision.isVoid())
         {
             first.setButtonText (tr ("Undo"));
             first.setVisible (true);
             first.setEnabled (undoable);
-            first.setTooltip (undoable ? tr ("Takes back this change (one undo step)") : tr ("Other changes came after it: use Edit > Undo"));
+            first.setTooltip (undoable ? tr ("Takes back this change (one undo step)")
+                                       : tr ("Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo"));
         }
         if (e.kind == Entry::Kind::confirm)
         {
@@ -91,8 +97,11 @@ public:
             first.setVisible (pending);
             second.setVisible (pending);
             forSession.setVisible (pending);
+            more.setVisible (pending && e.details.isNotEmpty());
+            more.setButtonText (expanded ? tr ("Hide details") : tr ("Details"));
             ui::dialog::styleButton (first, true);
         }
+        resized();
     }
 
     int heightFor (int width)
@@ -146,7 +155,8 @@ public:
             row.removeFromLeft (8);
             second.setBounds (row.removeFromLeft (90));
             row.removeFromLeft (12);
-            forSession.setBounds (row.removeFromLeft (220));
+            more.setBounds (row.removeFromRight (juce::jmin (110, juce::jmax (0, row.getWidth() / 3))));
+            forSession.setBounds (row);
         }
     }
 
@@ -158,6 +168,8 @@ public:
             logPlace ("deny " + juce::String (entryId), second);
         if (forSession.isVisible())
             logPlace ("forsession " + juce::String (entryId), forSession);
+        if (more.isVisible())
+            logPlace ("details " + juce::String (entryId), more);
     }
 
     bool allowForSession() const { return forSession.getToggleState(); }
@@ -205,7 +217,7 @@ private:
     juce::String text, laidText;
     int laidWidth = -1;
     juce::TextLayout layout;
-    juce::TextButton first, second;
+    juce::TextButton first, second, more;
     juce::ToggleButton forSession;
     std::function<void (int, int)> clicked;
 };
@@ -280,7 +292,7 @@ public:
         title.setBounds (top);
         modelLabel.setBounds (b.removeFromTop (18)); // (the model on a line of its own: "Claude Opus 5.6" never wraps)
         b.removeFromTop (4);
-        counter.setBounds (b.removeFromBottom (18));
+        counter.setBounds (b.removeFromBottom (32)); // (two lines when the window is narrow)
         sentLine.setBounds (b.removeFromBottom (disclosureHeight (b.getWidth()))); // (all of it at every width, the smallest too)
         auto bottom = b.removeFromBottom (64);
         sendStop.setBounds (bottom.removeFromRight (80).withSizeKeepingCentre (80, 30));
@@ -416,7 +428,7 @@ private:
                 row = std::make_unique<Row> (e.id, [this] (int id, int which) { rowButton (id, which); });
                 content.addAndMakeVisible (*row);
             }
-            row->set (e, e.kind == Entry::Kind::action && session->canUndo (e.id));
+            row->set (e, e.kind == Entry::Kind::action && session->canUndo (e.id), expanded.count (e.id) > 0);
             next.push_back (std::move (row));
             if (platform::testMode()) // (what the panel shows, for the user-like tests)
             {
@@ -455,6 +467,15 @@ private:
     {
         if (session == nullptr)
             return;
+        if (which == 2) // (a card's Details: its raw arguments shown or hidden)
+        {
+            if (expanded.count (id) > 0)
+                expanded.erase (id);
+            else
+                expanded.insert (id);
+            refresh (true);
+            return;
+        }
         for (const auto& e : session->entries())
             if (e.id == id)
             {
@@ -503,6 +524,7 @@ private:
     juce::TextEditor input;
     std::vector<std::unique_ptr<Row>> rows;
     std::map<int, juce::String> loggedEntries;
+    std::set<int> expanded;
     std::uint64_t seen = ~0ull;
     bool lastKeyed = false, lastBusy = false, lastThinking = false, placesLogged = false;
     juce::String statusText;

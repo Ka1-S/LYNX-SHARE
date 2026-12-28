@@ -7,6 +7,7 @@
 #include "engine/McpServer.h"
 #include "engine/RemoteControl.h"
 #include "engine/SafeJson.h"
+#include "ui/I18n.h"
 
 namespace lynx::ai
 {
@@ -69,6 +70,64 @@ public:
             r.revision = result["structuredContent"]["revision"];
         r.actions = local->takeActions();
         return r;
+    }
+
+    juce::String describe (const juce::String& name, const juce::var& a) override
+    {
+        const auto env = local->call ("session.inspect", object ({}));
+        const auto s = (bool) env["ok"] ? env["result"] : juce::var();
+        const auto nameIn = [&s] (const char* list, const juce::var& index, const juce::String& fallback) {
+            const auto i = index.isVoid() ? -1 : (int) index;
+            if (const auto* items = s[list].getArray())
+                for (const auto& item : *items)
+                    if ((int) item["index"] == i && item["name"].toString().isNotEmpty())
+                        return item["name"].toString();
+            return fallback;
+        };
+        const auto number = [] (const juce::var& v) { return juce::String ((double) v, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
+        if (name == "remove_notes")
+        {
+            const auto pattern = nameIn ("patterns", a["pattern"], tr ("Pattern {0}", { juce::String ((int) a["pattern"] + 1) }));
+            juce::StringArray limits;
+            int count = -1;
+            if (const auto* indices = a["indices"].getArray())
+            {
+                count = indices->size();
+                juce::StringArray shown;
+                for (int i = 0; i < indices->size() && i < 8; ++i)
+                    shown.add (juce::String ((int) (*indices)[i] + 1));
+                limits.add ((count == 1 ? tr ("note {0}", { shown.joinIntoString (", ") }) : tr ("notes {0}", { shown.joinIntoString (", ") }))
+                            + (count > 8 ? ", ..." : ""));
+            }
+            if (a.hasProperty ("fromBeat") || a.hasProperty ("toBeat"))
+                limits.add (tr ("from beat {0} to beat {1}", { a.hasProperty ("fromBeat") ? number (a["fromBeat"]) : juce::String ("0"),
+                                                                 a.hasProperty ("toBeat") ? number (a["toBeat"]) : tr ("the end") }));
+            if (a.hasProperty ("key"))
+                limits.add (tr ("key {0}", { juce::String ((int) a["key"]) }));
+            if (a.hasProperty ("channel"))
+                limits.add (tr ("channel {0}", { nameIn ("channels", a["channel"], juce::String ((int) a["channel"] + 1)) }));
+            const auto what = count == 1 ? tr ("Remove 1 note from pattern {0}", { pattern })
+                              : count > 1 ? tr ("Remove {0} notes from pattern {1}", { juce::String (count), pattern })
+                              : limits.isEmpty() ? tr ("Remove all notes from pattern {0}", { pattern })
+                                                 : tr ("Remove notes from pattern {0}", { pattern });
+            return limits.isEmpty() ? what : what + " (" + limits.joinIntoString ("; ") + ")";
+        }
+        if (name == "remove_effect")
+            return tr ("Remove the effect in slot {0} of mixer track {1}",
+                       { juce::String ((int) a["slot"] + 1), nameIn ("mixer", a["mixerTrack"], juce::String ((int) a["mixerTrack"])) });
+        if (name == "replace_instrument")
+        {
+            auto instrument = a["name"].toString();
+            if (instrument.isEmpty())
+                instrument = a["instrumentId"].toString().fromFirstOccurrenceOf ("plugin:", false, false);
+            if (instrument.isEmpty())
+                instrument = a["instrumentId"].toString();
+            return tr ("Replace the instrument of channel {0} with {1}",
+                       { nameIn ("channels", a["channel"], juce::String ((int) a["channel"] + 1)), instrument.substring (0, 80) });
+        }
+        if (name == "undo_change")
+            return tr ("Undo one of its changes (revision {0})", { a["revision"].toString() });
+        return {};
     }
 
     juce::var currentRevision() override
