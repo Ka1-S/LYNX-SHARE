@@ -636,6 +636,27 @@
                 check ("realtime: its window says which plugin it waits for", waited.named && ! after.named && AudioEngine::renderWaitsFor().isEmpty());
                 check ("realtime: nothing holds LYNX's window up meanwhile", waited.longestTurn < 600.0, ms (waited.longestTurn)); // (the start itself waits for silence)
             });
+            // the sound card goes while the export still waits, or another one with another rate takes its place: it ends with a word and no
+            // file (it would have been written at the old one's rate, too high or too low)
+            for (const auto rate : { 0.0, 44100.0 })
+                with (20000, [&] (AudioEngine& e) {
+                    auto gone = 0.0;
+                    const auto x = exported (e, [&] (double now) {
+                        if (gone == 0.0 && now > 1000.0)
+                        {
+                            gone = now;
+                            e.closeStandInDevice();
+                            if (rate > 0.0)
+                                std::ignore = e.openStandInDevice (rate, 512);
+                        }
+                        return false;
+                    });
+                    check (juce::String ("realtime: the device ") + (rate > 0.0 ? "gives way to another one" : "goes") + " while the export waits: it ends at once, says so, and leaves no file",
+                           gone > 0.0 && ! x.ok && x.error == tr ("The audio device stopped during the real-time export, so the export was stopped and no file was written.") && ! x.played
+                               && x.tookMs - gone < 1500.0 && ! file.existsAsFile() && ! e.isBouncing(),
+                           "after " + ms (x.tookMs - gone) + ", " + x.error);
+                    check ("realtime: ... and nothing holds LYNX's window up meanwhile", x.longestTurn < 600.0, ms (x.longestTurn));
+                });
             with (20000, [&] (AudioEngine& e) {
                 auto asked = 0.0;
                 const auto x = exported (e, [&asked] (double now) { asked = now; return now > 1000.0; });
