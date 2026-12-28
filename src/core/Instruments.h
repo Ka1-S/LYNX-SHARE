@@ -55,6 +55,8 @@ public:
     // Starts the note already `startSeconds` in (only meaningful for samples; others ignore it).
     virtual void noteOnAt (int key, float velocity, double /*startSeconds*/) noexcept { noteOn (key, velocity); }
     virtual void noteOff (int key) noexcept = 0;
+    // Round 192a: stands for a generator that is not there yet (engine/PluginLoads.h): what comes after it takes its channel's held notes
+    virtual bool stillLoads() const noexcept { return false; }
     // Issue #446 (round 190wc): whether a Playlist audio clip's voice (its key, audioClipKey) still sounds here, not fading
     // out. The rack asks it when Playlist mutes change while playing: a clip un-muted under the song position starts again
     // mid-way only where it does not sound. Instruments that never play clips answer true (nothing to start).

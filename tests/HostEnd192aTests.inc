@@ -492,3 +492,107 @@ TEST (loadaside192a_the_interface_brings_no_plugin_in_with_the_plain_edit)
     }
     CHECK (files > 100 && edits > 500);
 }
+
+// Round 192a (Q88; FL Studio 2026.1.7, measured 12-28): a generator replaced while its note is held is cut at once, and the new one
+// takes the note over without another press; one that still loads takes it when it is there. A rebuild of the same generator does not.
+namespace heldnotes192a
+{
+struct Recorder : lynx::Instrument
+{
+    std::vector<std::pair<int, float>> ons;
+    std::vector<int> offs;
+    void prepare (double) noexcept override {}
+    void noteOn (int key, float velocity) noexcept override { ons.push_back ({ key, velocity }); }
+    void noteOff (int key) noexcept override { offs.push_back (key); }
+    void allNotesOff() noexcept override {}
+    void render (float*, float*, int, float, float) noexcept override {}
+};
+struct Loader final : Recorder
+{
+    bool stillLoads() const noexcept override { return true; }
+};
+} // namespace heldnotes192a
+
+TEST (heldnotes192a_a_replaced_generator_hands_its_held_notes_over)
+{
+    using namespace lynx;
+    using heldnotes192a::Recorder;
+    auto song = Song::makeDefault();
+    song.playlist.clear();
+    song.mode = PlayMode::pattern;
+    song.channels.clear();
+    ChannelDef c;
+    c.instrument = InstrumentKind::plugin;
+    c.plugin.id = "old";
+    song.channels.push_back (c);
+    for (auto& p : song.patterns)
+        p.notes.clear();
+    Note held, over;
+    held.length = 64 * ticksPerStep;
+    held.key = 60;
+    held.velocity = 0.6f;
+    held.pan = 0.25f;
+    over.length = ticksPerStep / 2; // (ended before the swap)
+    over.key = 67;
+    song.patterns[0].notes.push_back (held);
+    song.patterns[0].notes.push_back (over);
+
+    std::shared_ptr<Recorder> now; // the last instrument made
+    RackState::Factories factories;
+    factories.pluginInstruments = [&now] (const PluginRef&, double) { return now = std::make_shared<Recorder>(); };
+    constexpr double rate = 48000.0;
+    constexpr int frames = 256;
+    RackRenderer renderer;
+    renderer.prepare (rate, frames);
+    std::vector<float> l (frames), r (frames);
+    auto tick = 0.0;
+    const auto play = [&] (const RackState& state, int blocks) {
+        for (int i = 0; i < blocks; ++i, tick += frames * state.song.bpm / 60.0 * ppq / rate)
+            renderer.process (&state, true, tick, frames, l.data(), r.data());
+    };
+    const auto first = RackState::build (song, nullptr, rate, factories);
+    const auto old = now;
+    play (*first, 40);
+    CHECK (old->ons.size() == 2 && old->offs.size() == 1 && old->offs[0] == 67);
+
+    // another one that is there at once
+    song.channels[0].plugin.id = "new";
+    const auto second = RackState::build (song, first.get(), rate, factories);
+    const auto fresh = now;
+    CHECK (fresh != old);
+    play (*second, 2);
+    CHECK (fresh->ons.size() == 1);
+    if (! fresh->ons.empty())
+        CHECK (fresh->ons[0].first == 60 && std::abs (fresh->ons[0].second - old->ons[0].second) < 1.0e-6f);
+    play (*second, 20);
+    CHECK (fresh->ons.size() == 1); // (once)
+    CHECK (old->ons.size() == 2);   // (the old one hears nothing more)
+
+    // one that loads first: it gets the note when it is there
+    song.channels[0].plugin.id = "slow";
+    factories.loadingInstruments = [] (const PluginRef&, double) { return std::make_shared<heldnotes192a::Loader>(); };
+    const auto loading = RackState::build (song, second.get(), rate, factories);
+    play (*loading, 20);
+    factories.loadingInstruments = nullptr;
+    factories.rebuildPlugin = [] (const PluginRef&) { return true; };
+    const auto third = RackState::build (song, loading.get(), rate, factories);
+    const auto there = now;
+    CHECK (there != fresh);
+    play (*third, 4);
+    CHECK (there->ons.size() == 1 && there->ons[0].first == 60);
+
+    // the same generator built again (its wrapper's settings, say) starts nothing
+    const auto again = RackState::build (song, third.get(), rate, factories);
+    const auto same = now;
+    CHECK (same != there);
+    play (*again, 20);
+    CHECK (same->ons.empty());
+
+    // ... nor does one whose channel is muted, or that comes after the note's end
+    factories.rebuildPlugin = nullptr;
+    song.channels[0].muted = true;
+    song.channels[0].plugin.id = "muted";
+    const auto quiet = RackState::build (song, again.get(), rate, factories);
+    play (*quiet, 4);
+    CHECK (now->ons.empty());
+}
