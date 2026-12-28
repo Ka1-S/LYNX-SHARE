@@ -20,6 +20,7 @@
             return "FAILED (no listening socket)";
         const auto port = listener.getBoundPort();
         std::atomic<int> accepted { 0 };
+        std::atomic<juce::uint32> acceptedAt { 0 }, closedAt { 0 };
         std::atomic<bool> serving { true };
         std::vector<std::unique_ptr<juce::StreamingSocket>> clients;
         std::mutex clientsLock;
@@ -31,7 +32,8 @@
                 std::unique_ptr<juce::StreamingSocket> c (listener.waitForNextConnection());
                 if (c == nullptr)
                     continue;
-                ++accepted;
+                if (++accepted == 1)
+                    acceptedAt = juce::Time::getMillisecondCounter();
                 const std::lock_guard<std::mutex> l (clientsLock);
                 clients.push_back (std::move (c));
             }
@@ -43,8 +45,12 @@
                 {
                     const std::lock_guard<std::mutex> l (clientsLock);
                     for (auto& c : clients)
-                        if (c->waitUntilReady (true, 0) == 1)
-                            c->read (buffer, (int) sizeof buffer, false);
+                        if (c->isConnected() && c->waitUntilReady (true, 0) == 1 && c->read (buffer, (int) sizeof buffer, false) <= 0)
+                        {
+                            c->close(); // (the client cut it: the upload was given up)
+                            if (closedAt.load() == 0)
+                                closedAt = juce::Time::getMillisecondCounter();
+                        }
                 }
                 juce::Thread::sleep (20);
             }
@@ -93,8 +99,12 @@
         const auto testLog = profile.getChildFile ("LYNX/test-mode.log").loadFileAsString();
         const auto line = testLog.fromFirstOccurrenceOf ("cloud copies: the quit waited ", false, false).upToFirstOccurrenceOf ("\n", false, false);
         const auto waited = line.getIntValue();
-        say (line.isNotEmpty() && line.contains ("left to the process's end"), "the quit took the 'still under way after 2 s' path and said so");
-        say (line.isNotEmpty() && waited <= 2300, "the quit waited at most ~2 s for the cloud copy (" + juce::String (waited) + " ms)");
+        say (line.isNotEmpty() && line.contains ("left to the process's end") && line.contains ("windows gone"),
+             "the quit took the 'still under way' path after the windows were gone, and said so (" + line.upToFirstOccurrenceOf (";", false, false) + ")");
+        say (line.isNotEmpty() && waited <= 1100, "the quit waited at most ~1 s for the cloud copy, late in the quit (" + juce::String (waited) + " ms)");
+        // the child is asked to quit 2.5 s after its upload starts; the upload must be cut then, not waited for
+        const auto cutAfter = closedAt.load() != 0 && acceptedAt.load() != 0 ? (int) (closedAt.load() - acceptedAt.load()) : -1;
+        say (cutAfter >= 0 && cutAfter <= 3500, "the upload's connection was cut by the quit (" + juce::String (cutAfter) + " ms after it opened; the quit came at ~2500)");
         juce::StringArray crashes;
         for (const auto& f : profile.findChildFiles (juce::File::findFiles, true))
         {

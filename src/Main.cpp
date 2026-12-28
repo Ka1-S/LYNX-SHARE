@@ -11177,7 +11177,7 @@ public:
 
         lynx::crashguard::note ("closing");
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
-        lynx::cloud::shutdown(); // (round 197c: an upload under way is given up; at most ~3 s)
+        lynx::cloud::beginShutdown(); // (round 197c: every cloud request is cut now; nothing waits with a window on the screen)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) {
             if (startupTrace.eachStep)
@@ -11201,6 +11201,7 @@ public:
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
         quitMark ("quit: window state saved, remote control closed");
         mainWindow = nullptr; // the UI goes before the engine
+        lynx::cloud::windowsGone(); // (round 197c: the cloud copies' quit line says when)
         quitCheckAfterUi();
         // round 190wv: the drawing caches' pictures (some drawn without readback, ui/ImageReadback.h) go while the graphics
         // device is still there, not at exit with the statics that hold them
@@ -11221,6 +11222,7 @@ public:
         lynx::crashreporter::shutdown(); // (an upload in flight gets a moment, never long)
         lynx::sessioncounter::endFinish(); // (round 190xv: at most 2 s after the quit began, never longer)
         lynx::crashguard::stopHangWatch();
+        lynx::cloud::shutdown(); // (round 197c: after the windows and the hang watch; at most 1 s, then left to exitNow)
         lynx::crashguard::stopMainProfiler();
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind
         quitMark ("quit: done");

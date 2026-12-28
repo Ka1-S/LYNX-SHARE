@@ -387,16 +387,32 @@ def rows(app, out):
         lx = None
         # 8. quit while an upload hangs (a server that takes the request and never answers): no longer than 0.1.35.1's
         # quit + 2 s, no crash file, and the next start sends the copy
+        def visible(pid):
+            r = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(pid)], capture_output=True, text=True, timeout=10)
+            return bool(r.stdout.strip())
+
         def timed_quit(l):
+            """(exit code, seconds to exit, seconds until no window of it shows, start time)"""
+            if not visible(l.proc.pid):
+                check("its window is found by pid before the quit (so its going can be timed)", False)
             t0 = time.time()
             l.call("app.quit", discard=True, _tries=2)
+            gone = None
+            while time.time() - t0 < 90:
+                if gone is None and not visible(l.proc.pid):
+                    gone = time.time() - t0
+                if l.proc.poll() is not None:
+                    break
+                time.sleep(0.02)
+            if gone is None:
+                gone = time.time() - t0
             try:
-                rc_ = l.proc.wait(90)
+                rc_ = l.proc.wait(max(1, 90 - (time.time() - t0)))
             except subprocess.TimeoutExpired:
                 l.proc.kill()
                 rc_ = "still running after 90 s"
             l.log.close()
-            return rc_, time.time() - t0, t0
+            return rc_, time.time() - t0, gone, t0
 
         base = os.environ.get("BASE_APP", "")
         base_took = None
@@ -407,8 +423,8 @@ def rows(app, out):
             time.sleep(3)
             key("ctrl+s")
             time.sleep(4)
-            rc_, base_took, _ = timed_quit(bl)
-            print(f"info 0.1.35.1 quits in {base_took:.1f} s (exit {rc_})", flush=True)
+            rc_, base_took, base_gone, _ = timed_quit(bl)
+            print(f"info 0.1.35.1 quits in {base_took:.2f} s, its window gone after {base_gone:.2f} s (exit {rc_})", flush=True)
         stall = Stall()
         os.environ["LYNX_CLOUD_TEST_STUCK_MS"] = "5000"  # (the uploader stays in "the request" 5 s after the stop)
         lx = Lynx(app, work / "pc1", stall.port, out, "pc1-stall")
@@ -421,17 +437,24 @@ def rows(app, out):
             time.sleep(0.3)
         check("the upload reached the hanging server", stall.accepted > 0)
         time.sleep(2)
-        rc_, took, t0 = timed_quit(lx)
+        rc_, took, gone, t0 = timed_quit(lx)
         lx = None
         crashes = [str(p.relative_to(work / "pc1")) for p in (work / "pc1").rglob("*")
                    if p.is_file() and (p.name.lower().startswith(("crash ", "hang ")) or (p.name.startswith("session-") and p.parent.name == "sessions"))]
         said = [l for l in (work / "pc1/LYNX/test-mode.log").read_text(errors="replace").splitlines() if "cloud copies: the quit waited" in l] \
             if (work / "pc1/LYNX/test-mode.log").exists() else []
-        check("the quit took the 'still under way after 2 s' path and said so", bool(said) and "left to the process's end" in said[-1],
+        check("the quit took the 'still under way' path after the windows were gone, and said so",
+              bool(said) and "left to the process's end" in said[-1] and "windows gone" in said[-1],
               said[-1].split("skipped: ")[-1][:90] if said else "no line")
         limit = (base_took + 2.0) if base_took is not None else 6.0
-        check("quit during a hanging upload: exit 0, no crash file, within 0.1.35.1's quit + 2 s", rc_ == 0 and took <= limit and not crashes,
-              f"exit {rc_}, this build {took:.1f} s, 0.1.35.1 {'%.1f s' % base_took if base_took is not None else 'not measured'}, limit {limit:.1f} s, crash files {crashes or 'none'}")
+        check("quit during a hanging upload: exit 0, no crash or hang file, within 0.1.35.1's quit + 2 s", rc_ == 0 and took <= limit and not crashes,
+              f"exit {rc_}, this build {took:.2f} s, 0.1.35.1 {'%.2f s' % base_took if base_took is not None else 'not measured'}, limit {limit:.2f} s, crash/hang files {crashes or 'none'}")
+        if base_gone is not None:
+            check("quit during a hanging upload: the window is gone as fast as 0.1.35.1's without an upload (+0.1 s at most)", gone <= base_gone + 0.1,
+                  f"this build {gone:.2f} s, 0.1.35.1 {base_gone:.2f} s")
+        closed = [c - t0 for c in stall.closed if c >= t0]
+        check("quit during a hanging upload: the upload is cut at once, not waited for (its connection closed within 0.5 s)",
+              bool(closed) and min(closed) <= 0.5, f"closed {min(closed):.2f} s after the quit" if closed else "never closed")
         secret = (work / "pc1/LYNX/cloud-copies-secret.txt").read_text()
         check("the unsent copy is kept as pending for the next start", f"pending={project}" in secret)
         stall.stop()
@@ -464,6 +487,7 @@ class Stall:
         self.sock.listen(8)
         self.port = self.sock.getsockname()[1]
         self.accepted = 0
+        self.closed = []
         self.open = True
         threading.Thread(target=self.loop, daemon=True).start()
 
@@ -477,13 +501,13 @@ class Stall:
             self.accepted += 1
             threading.Thread(target=self.drain, args=(c,), daemon=True).start()
 
-    @staticmethod
-    def drain(c):
+    def drain(self, c):
         try:
             while c.recv(65536):
                 pass
         except OSError:
             pass
+        self.closed.append(time.time())
 
     def stop(self):
         self.open = False

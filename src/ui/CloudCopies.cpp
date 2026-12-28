@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 
 #include "core/CloudCrypto.h"
 #include "core/CloudPending.h"
@@ -43,6 +44,10 @@ juce::File secretFile() { return platform::settingsFile ("cloud-copies-secret.tx
 std::atomic<bool> quitting { false };
 std::atomic<int> windowJobs { 0 };
 std::atomic<bool> leftRunning { false }; // a request still under way after the quit's wait (Main.cpp ends through exitNow)
+std::atomic<juce::uint32> quitShutdownStart { 0 }, windowsGoneAt { 0 }; // (the quit's timing, for its log line)
+// the request open on Windows / macOS, so the quit can cancel it from the message thread
+std::mutex streamLock;
+std::set<juce::WebInputStream*> openStreams;
 
 // ---- the switch and the code --------------------------------------------------------------------------------------
 
@@ -242,31 +247,45 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
     auto u = juce::URL (url);
     if (body != nullptr)
         u = u.withPOSTData (*body);
-    auto options = juce::URL::InputStreamOptions (body != nullptr ? juce::URL::ParameterHandling::inPostData : juce::URL::ParameterHandling::inAddress)
-                       .withHttpRequestCmd (method)
-                       .withExtraHeaders (headers.joinIntoString ("\r\n") + (body != nullptr ? "\r\nContent-Type: application/octet-stream" : ""))
-                       .withConnectionTimeoutMs (15000) // (each wait at most 15 s: the quit's bounded wait, shutdown())
-                       .withNumRedirectsToFollow (0)
-                       .withStatusCode (&r.status)
-                       .withProgressCallback ([stop] (int, int) { return stop == nullptr || ! stop->load(); });
+    juce::WebInputStream stream (u, body != nullptr);
+    stream.withExtraHeaders (headers.joinIntoString ("\r\n") + (body != nullptr ? "\r\nContent-Type: application/octet-stream" : ""))
+        .withCustomRequestCommand (method)
+        .withConnectionTimeout (15000) // (each wait at most 15 s; the quit cancels it at once: beginShutdown)
+        .withNumRedirectsToFollow (0);
     juce::ignoreUnused (timeoutSeconds);
-    if (auto stream = u.createInputStream (options))
     {
-        char buffer[65536];
-        while ((stop == nullptr || ! stop->load()) && ! stream->isExhausted())
+        const std::lock_guard<std::mutex> l (streamLock);
+        if (stop->load())
+            return r;
+        openStreams.insert (&stream);
+    }
+    struct Clear
+    {
+        juce::WebInputStream* stream;
+        ~Clear()
         {
-            const auto n = stream->read (buffer, (int) sizeof buffer);
+            const std::lock_guard<std::mutex> l (streamLock);
+            openStreams.erase (stream);
+        }
+    } clear { &stream };
+    if (stream.connect (nullptr))
+    {
+        r.status = stream.getStatusCode();
+        char buffer[65536];
+        while (! stop->load() && ! stream.isExhausted())
+        {
+            const auto n = stream.read (buffer, (int) sizeof buffer);
             if (n <= 0)
                 break;
             r.data.append (buffer, (size_t) n);
         }
     }
-    if (stop != nullptr && stop->load())
+    if (stop->load())
     {
         r.status = 0; // (192d: the quit has begun; nothing translated or shared is touched any more)
         return r;
     }
-    if (r.status == 0 && r.data.isEmpty())
+    if (r.status == 0)
         r.error = tr ("no answer from the server");
    #endif
     return r;
@@ -321,6 +340,14 @@ public:
         }
         if (! isThreadRunning())
             startThread (juce::Thread::Priority::low);
+        notify();
+    }
+
+    // the quit's first step: nothing waits here
+    void requestStop()
+    {
+        stopping = true;
+        signalThreadShouldExit();
         notify();
     }
 
@@ -711,39 +738,68 @@ void begin()
 
 bool leftBehind() { return leftRunning.load(); }
 
+void beginShutdown()
+{
+    // (coordinator, 0.1.36: the quit never waits for a cloud copy with a window on the screen. Here, at the quit's first
+    // step: every request is cut at once — curl killed, an open juce::WebInputStream cancelled — and nothing waits)
+    if (quitShutdownStart.load() == 0)
+        quitShutdownStart = juce::Time::getMillisecondCounter();
+    quitting = true;
+    {
+        const std::lock_guard<std::mutex> l (streamLock);
+        for (auto* stream : openStreams)
+            stream->cancel();
+    }
+    const std::lock_guard<std::mutex> l (uploaderLock);
+    if (auto& u = uploader(); u != nullptr)
+        u->requestStop();
+}
+
+void windowsGone()
+{
+    windowsGoneAt = juce::Time::getMillisecondCounter();
+}
+
 void shutdown()
 {
-    // (coordinator, 0.1.36 must: the quit waits about 2 s at most for the cloud copies on every OS. A thread still in a
-    // request after that is left to the process's end: LYNX then leaves through crashguard::exitNow (Main.cpp), so no
-    // static object is torn down under it; it touches nothing shared once `quitting` / its stop flag is set. Its copy
-    // stays "pending" and goes at the next start)
-    quitting = true;
-    const auto until = juce::Time::getMillisecondCounter() + 1800; // (1.8 s: the whole quit stays within 2 s of 0.1.35.1's)
+    // Late in the quit, after the windows are gone and the hang watch has stopped (no "not responding" file can come of
+    // it): at most 1 s for what beginShutdown cut to end. A thread still in a request after that (one stuck in the
+    // system's network code) is left to the process's end: LYNX then leaves through crashguard::exitNow (Main.cpp), so no
+    // static object is torn down under it; it touches nothing shared once its stop flag is set. Its copy stays
+    // "pending" and goes at the next start.
+    beginShutdown(); // (in case the first step did not run)
+    const auto started = juce::Time::getMillisecondCounter();
+    const auto until = started + 1000;
     while (windowJobs.load() > 0 && juce::Time::getMillisecondCounter() < until)
-        juce::Thread::sleep (10);
+        juce::Thread::sleep (5);
     if (windowJobs.load() > 0)
         leftRunning = true;
-    const std::lock_guard<std::mutex> l (uploaderLock);
-    const auto started = until - 1800;
-    if (auto& u = uploader(); u != nullptr)
+    bool hadUploader = false;
     {
-        const auto now = juce::Time::getMillisecondCounter();
-        if (u->stopFor ((int) juce::jmax (50u, until > now ? until - now : 0u)))
-            u.reset();
-        else
+        const std::lock_guard<std::mutex> l (uploaderLock);
+        if (auto& u = uploader(); u != nullptr)
         {
-            leftRunning = true;
-            u.release(); // (never destroyed: the process ends through exitNow)
+            hadUploader = true;
+            const auto now = juce::Time::getMillisecondCounter();
+            if (u->stopFor ((int) juce::jmax (20u, until > now ? until - now : 0u)))
+                u.reset();
+            else
+            {
+                leftRunning = true;
+                u.release(); // (never destroyed: the process ends through exitNow)
+            }
         }
     }
+    const auto waited = (int) (juce::Time::getMillisecondCounter() - started);
+    const auto gone = windowsGoneAt.load() != 0 ? (int) (windowsGoneAt.load() - quitShutdownStart.load()) : -1;
+    juce::String line;
+    line << "cloud copies: the quit waited " << waited << " ms (windows gone " << gone << " ms after the quit began, before this wait)";
     if (leftRunning)
-    {
-        const auto line = "cloud copies: the quit waited " + juce::String ((int) (juce::Time::getMillisecondCounter() - started))
-                        + " ms; a request is still under way: left to the process's end (exitNow), its copy stays pending";
+        line << "; a request is still under way: left to the process's end (exitNow), its copy stays pending";
+    if (leftRunning)
         std::fprintf (stderr, "%s\n", line.toRawUTF8());
-        if (platform::testMode())
-            platform::testModeLog (line);
-    }
+    if (platform::testMode() && (hadUploader || leftRunning || env ("LYNX_CLOUD_ENDPOINT").isNotEmpty()))
+        platform::testModeLog (line);
 }
 
 juce::String statusLine (const juce::File& file)
