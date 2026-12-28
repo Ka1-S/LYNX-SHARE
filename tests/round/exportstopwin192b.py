@@ -2,12 +2,13 @@
 """Round 192b: Cancel and the main window's close button while LYNX exports, on Windows, with real mouse and keyboard input (SendInput); any build, the released ones too.
 The Linux rows are in tests/round/exportfreeze192b.py.
 
-  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--report-only]
+  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--report-only]
 
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 Each round: the demo song at 10 BPM (a render of about half a minute), Ctrl+R, Export..., a typed file name, Return, and 1.5 s after the export's
-window is up a click on its Cancel, on the main window's close button, or Alt+F4. After a Cancel that LYNX survives, a second export runs to its end
-("whole"). Measured: when the
+window is up a click on its Cancel, on the main window's close button, or Alt+F4. --middle and --last: Cancel in the middle of the export and in its last second.
+After a Cancel that LYNX survives, a second export runs to its end ("whole") and its sound is compared, sample by sample, with an export nobody
+interrupted, made by a fresh LYNX at the start; a second such export by another LYNX says how much two of them differ anyway. Measured: when the
 window is gone, the longest time LYNX gave no answer, whether JUCE killed the export's thread by force (it says so in the debug output, which is
 recorded here), whether LYNX lives and exports again, the files left behind. Right: gone within 3 s, no kill, LYNX alive and the next export whole;
 for the close button: it does nothing while the export's window is there (as in every version), so the export has to end whole, and the same button and
@@ -28,6 +29,7 @@ def option(name, default):
 
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
+middle, last = option("--middle", 0), option("--last", 0)
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
@@ -303,28 +305,104 @@ def start_export(x, name):
     return target
 
 
+def samples(path):
+    """a WAV file's samples as whole numbers and what one of them is of full scale"""
+    import numpy as np
+    b = path.read_bytes()
+    at, bits, channels, data = 12, 0, 0, b""
+    while at + 8 <= len(b):
+        name, size = b[at:at + 4], int.from_bytes(b[at + 4:at + 8], "little")
+        if name == b"fmt ":
+            channels, bits = int.from_bytes(b[at + 10:at + 12], "little"), int.from_bytes(b[at + 22:at + 24], "little")
+        if name == b"data":
+            data = b[at + 8:at + 8 + size]
+        at += 8 + size + (size & 1)
+    if bits != 24:
+        raise ValueError(f"{path.name}: {bits} bits")
+    v = np.frombuffer(data[:len(data) // 3 * 3], np.uint8).reshape(-1, 3).astype(np.int32)
+    return ((v[:, 0] << 8 | v[:, 1] << 16 | v[:, 2] << 24) >> 8).reshape(-1, channels)
+
+
+def compared(path, other):
+    """how far two exports differ: frames, and the largest difference in dB of full scale (None: the same samples)"""
+    import numpy as np
+    a, b = samples(path), samples(other)
+    n = min(len(a), len(b))
+    d = int(np.abs(a[:n] - b[:n]).max()) if n else 0
+    loud = int(np.abs(a).max()) if len(a) else 0
+    dB = lambda v: round(float(20 * np.log10(v / 8388608)), 1) if v else None
+    return {"frames": len(a), "frames more than the reference": len(a) - len(b), "loudest dB": dB(loud), "largest difference dB": dB(d)}
+
+
+reference = {}  # the uninterrupted exports: file, control (how much a second one differs), seconds
+
+
+def references():
+    for i in (1, 2):
+        x = Lynx()
+        r = round_of("reference", x, i)
+        r["right"] = r.get("file", 0) > 1000000
+        x.end()
+        if not r["right"]:
+            print(f"{label} {json.dumps(r)}", flush=True)
+            sys.exit("exportstopwin192b: no uninterrupted export to compare with")
+        if i == 1:
+            reference.update(file=x.out / "reference1.wav", bytes=r["file"], seconds=r["took s"])
+        else:
+            r["sound"] = reference["control"] = compared(x.out / "reference2.wav", reference["file"])
+        print(f"{label} {json.dumps(r)}", flush=True)
+
+
+def same_sound(q):
+    """as near to the reference as a second uninterrupted export (6 dB more at most; never looser than -60 dB)"""
+    control = reference["control"]["largest difference dB"]
+    limit = -90.0 if control is None else min(-60.0, max(-90.0, control + 6))
+    more = abs(q["frames more than the reference"]) <= (abs(reference["control"]["frames more than the reference"]) + 48 if realtime else 0)
+    return more and q["loudest dB"] is not None and q["loudest dB"] > -40 and (q["largest difference dB"] is None or q["largest difference dB"] <= limit)
+
+
 def round_of(kind, x, n):
     r = {"row": kind, "round": n}
-    if kind == "whole" and realtime:  # (in real time the song at 10 BPM takes six minutes)
-        x.edit("tempo.set", {"bpm": 240})
+    fast = realtime and kind in ("whole", "reference", "cancel-middle", "cancel-last")  # (in real time the song at 10 BPM takes six minutes)
+    if realtime:
+        x.edit("tempo.set", {"bpm": 240 if fast else 10})
     target = start_export(x, f"{kind}{n}.wav")
     if isinstance(target, str):
         return {**r, "problem": target}
-    if kind == "whole":
-        until(lambda: target.exists() and not x.named("Exporting"), 240, 0.5)
-        time.sleep(2)
-        if realtime:
-            x.edit("tempo.set", {"bpm": 10})
-        return {**r, "file": target.stat().st_size if target.exists() else 0, "answers": time.time() - x.last < 1}
     box = until(lambda: x.named("Exporting"), 20)
     if not box:
         return {**r, "problem": f"no export window; {[text(h) for h in x.windows()]}"}
-    time.sleep(1.5)
-    picture(x, f"{kind}{n}")
+    began = time.time()
+    if kind in ("whole", "reference"):
+        until(lambda: x.proc.poll() is not None or not x.named("Exporting"), 240, 0.02)
+        r["took s"] = round(time.time() - began, 2)
+        until(target.exists, 5)
+        time.sleep(1)
+        r.update({"file": target.stat().st_size if target.exists() else 0, "answers": time.time() - x.last < 1})
+        if kind == "whole" and r["file"]:
+            r["sound"] = compared(target, reference["file"])
+            target.unlink()
+        return r
+    if kind in ("cancel-middle", "cancel-last"):
+        left = 1.0 if kind == "cancel-last" else reference["seconds"] / 2
+        if realtime:
+            arrived = lambda: time.time() - began >= reference["seconds"] - left
+        else:  # (the file grows with the render)
+            want = reference["bytes"] * (1 - left / reference["seconds"])
+            arrived = lambda: any(p.stat().st_size >= want for p in x.out.glob(f"{kind}{n}_temp*"))
+        until(lambda: arrived() or not x.named("Exporting"), 240, 0.01)
+        r["pressed after s"] = round(time.time() - began, 2)
+        if not x.named("Exporting"):
+            return {**r, "problem": "the export was over before Cancel"}
+    else:
+        time.sleep(1.5)
+    if kind not in ("cancel-middle", "cancel-last"):  # (a picture takes its time)
+        picture(x, f"{kind}{n}")
     q, t, worst = rect(box), time.time(), 0.0
     end = lambda: [f"{p.name} {p.stat().st_size}" for p in x.out.glob(f"{kind}{n}*")]
-    if kind in ("cancel", "altf4"):
-        if kind == "cancel":
+    before = x.m.call("session.inspect")["revision"] if kind in ("cancel-middle", "cancel-last") else None
+    if kind.startswith("cancel") or kind == "altf4":
+        if kind.startswith("cancel"):
             click((q[0] + q[2]) // 2, q[3] - 23)
         else:
             r["to"] = text(u.GetForegroundWindow())
@@ -338,6 +416,8 @@ def round_of(kind, x, n):
         time.sleep(4)  # (what a killed thread breaks shows a moment later)
         r.update({"window gone after s": gone and round(gone, 1), "longest without an answer s": round(worst, 1), "LYNX ended": x.proc.poll(),
                   "answers": time.time() - x.last < 1})
+        if before is not None and x.proc.poll() is None and x.m.call("session.inspect")["revision"] != before:
+            return {**r, "problem": "the export was over just before the click, which went into the project"}
     else:
         a = rect(x.main())
         corner = min(a[2], driver.w) - 24, max(a[1], 0) + 12
@@ -425,13 +505,15 @@ def right(r):
     if "problem" in r:
         return False
     if r["row"] == "whole":
-        return r["file"] > 1000000
+        return r["file"] > 1000000 and r["answers"] and same_sound(r["sound"])
     if r["thread killed by force"] or r["crash files"]:
         return False
     if r["row"].startswith("stuck"):
         ok = r["code"] == 0 and "Never Returns" in " ".join(r["log"]) and r.get("files left after the next start") == []
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
-    if r["row"] in ("cancel", "altf4"):
+    if r["row"] == "cancel-last" and len(r["files left"]) == 1 and "_temp" not in r["files left"][0]:  # (the export was through: its file is whole)
+        return r["LYNX ended"] is None and r["answers"] and (r["window gone after s"] or 99) <= 3 and abs(int(r["files left"][0].split()[-1]) - reference["bytes"]) < 100000
+    if r["row"].startswith("cancel") or r["row"] == "altf4":
         if r["row"] == "altf4" and r["LYNX ended"] is None and r["window gone after s"] is None:  # (nothing happened: the export goes on)
             return r["answers"] and r["longest without an answer s"] < 3
         if r["row"] == "altf4" and (r["LYNX ended"] == 0 or r["window gone after s"] and r["window gone after s"] > 3 and r["answers"]):
@@ -443,7 +525,9 @@ def right(r):
 debug, results = DebugOutput(), []
 driver = wininput.Driver("Default")
 x = None
-for kind, n in [("cancel", i + 1) for i in range(cancels)] + [("altf4", i + 1) for i in range(altf4)] + [("quit", i + 1) for i in range(quits)]:
+if cancels or middle or last:
+    references()
+for kind, n in [(k, i + 1) for k, times in (("cancel", cancels), ("cancel-middle", middle), ("cancel-last", last)) for i in range(times)] + [("altf4", i + 1) for i in range(altf4)] + [("quit", i + 1) for i in range(quits)]:
     if x is None or x.proc.poll() is not None:
         if x:
             x.end()
@@ -452,7 +536,7 @@ for kind, n in [("cancel", i + 1) for i in range(cancels)] + [("altf4", i + 1) f
     r["right"] = right(r)
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
-    if kind == "cancel" and x.proc.poll() is None:
+    if kind.startswith("cancel") and x.proc.poll() is None and "problem" not in r:
         again = round_of("whole", x, n)
         again["right"] = right(again)
         results.append(again)
@@ -470,7 +554,7 @@ for n in range(1, stuck + 1):
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("cancel", "whole", "altf4", "quit", "stuck-cancel"):
+for row in ("cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "
