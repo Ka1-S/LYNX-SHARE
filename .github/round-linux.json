@@ -1,0 +1,12 @@
+{
+ "checks": [
+  "tests/round/194t-group-claims.sh",
+  "tests/round/194t-group-discord.sh",
+  "tests/round/194t-group-batch2.sh",
+  "tests/round/194t-cosmic.sh"
+ ],
+ "suite": "",
+ "base": "dc81d413c29b9be5406e4006a7bb44d46912dc97",
+ "targets": "",
+ "minutes": 150
+}
