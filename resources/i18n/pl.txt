@@ -16278,3 +16278,12 @@ countries: pl
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Możesz czekać dalej albo zapisać kopię projektu i zakończyć. Kopia zawiera ustawienia pluginów odczytane ostatnio przez LYNX SHARE; przy następnym uruchomieniu pojawi się propozycja jej otwarcia."
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE zamknięto, ponieważ {2} nie odpowiadał. Wcześniej zapisano kopię projektu. Otworzyć ją?\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE zamknięto, ponieważ nie można było zatrzymać eksportu lub innego zadania. Wcześniej zapisano kopię projektu. Otworzyć ją?\n{0}  ({1})"
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "Pluginy ARA zawsze działają w procesie samego LYNX SHARE"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "Okno {0} było wtedy otwarte, poprzednim razem również."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "Możesz to później zmienić w Menedżerze pluginów, w kolumnie „Osobny proces”."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE rysuje teraz okna bez GPU; renderowanie GPU można włączyć ponownie w Opcje > Ustawienia ogólne (na przykład po aktualizacji sterownika)."

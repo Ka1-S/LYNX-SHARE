@@ -16452,3 +16452,12 @@ countries: br
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Você pode continuar esperando, ou salvar uma cópia do projeto e sair. A cópia tem as últimas configurações dos plugins lidas pelo LYNX SHARE; a próxima abertura oferece abri-la."
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "O LYNX SHARE foi fechado porque {2} não estava respondendo. Antes disso, uma cópia do seu projeto foi salva. Abrir a cópia?\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "O LYNX SHARE foi fechado porque não foi possível parar uma exportação ou outra tarefa. Antes disso, uma cópia do seu projeto foi salva. Abrir a cópia?\n{0}  ({1})"
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "Plugins ARA sempre rodam dentro do processo do próprio LYNX SHARE"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "A janela de {0} estava aberta nesse momento, e na vez anterior também."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "Você pode mudar isso depois no Gerenciador de plugins, na coluna “Processo separado”."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "Agora o LYNX SHARE desenha as janelas sem a GPU; você pode religar a renderização pela GPU em Opções > Configurações gerais (depois de atualizar o driver, por exemplo)."

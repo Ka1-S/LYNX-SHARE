@@ -2727,6 +2727,8 @@ bool finishPluginLoads (int timeoutMs)
         if (juce::Time::getMillisecondCounterHiRes() >= until)
             return false;
     }
+}
+
 void hideSandboxedEditors()
 {
     for (auto* editor : RemoteEditor::all())

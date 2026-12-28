@@ -16279,3 +16279,12 @@ countries: ru by kz
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Можно ждать дальше или сохранить копию проекта и выйти. В копии будут настройки плагинов, прочитанные LYNX SHARE последними; при следующем запуске будет предложено открыть её."
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE был закрыт, потому что {2} не отвечал. Перед этим была сохранена копия проекта. Открыть её?\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE был закрыт, потому что не удалось остановить экспорт или другую задачу. Перед этим была сохранена копия проекта. Открыть её?\n{0}  ({1})"
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "Плагины ARA всегда работают внутри процесса самого LYNX SHARE"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "В этот момент было открыто окно {0}, в прошлый раз тоже."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "Это можно изменить позже в Менеджере плагинов, в столбце «Отдельный процесс»."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "Теперь LYNX SHARE рисует окна без GPU; GPU-рендеринг можно снова включить в Параметры > Общие настройки (например, после обновления драйвера)."

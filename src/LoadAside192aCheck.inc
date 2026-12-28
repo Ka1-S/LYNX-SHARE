@@ -823,7 +823,8 @@
             const auto at = [&box, rowHeight] (int row) { return juce::Point<int> (box.getX() + box.getWidth() / 2, box.getY() + row * rowHeight + rowHeight / 2); };
             juce::Rectangle<int> target;
             const auto wanted = tr ("Loading {0}...", { "Vital" });
-            check (where + ": the hint and the pointer's tip say that it loads", strips.hintAt (at (0)).text == wanted && strips.quickTipAt (at (0), target) == wanted
+            check (where + ": the hint and the pointer's tip say that it loads", strips.hintAt (at (0)).text.startsWith (wanted) && strips.quickTipAt (at (0), target).startsWith (wanted) // (and which one it waits for: Q84)
+                  
                    && target.contains (at (0)) && ! target.contains (at (1)), strips.hintAt (at (0)).text);
             check (where + ": ... not for one that does not", ! strips.hintAt (at (3)).text.contains (tr ("Loading {0}...", { "" }).upToFirstOccurrenceOf (" ", false, false))
                    && strips.quickTipAt (at (3), target).isEmpty(), strips.hintAt (at (3)).text.substring (0, 40));

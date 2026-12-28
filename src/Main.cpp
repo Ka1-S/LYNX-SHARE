@@ -816,7 +816,7 @@ void onCrash (void* exceptionPointers)
                                + lynx::utf8text::toJuce (lynx::crashguard::exceptionBacktrace (exceptionPointers))
                                + (libraryMessage.isNotEmpty() ? "\n--- C library: " + libraryMessage + " (not a heap corruption: the emergency save is attempted)\n"
                                                               : juce::String()));
-    lynx::crashguard::note (("crashed: backtrace in autosave\\crash " + stamp + ".txt").toStdString());
+    lynx::crashguard::note ("crashed: backtrace in " + lynx::crashreport::inAutosave (crashFile.getFileName().toStdString()));
     lynx::crashguard::finishSessionFile (3000);
     if (lynx::crashguard::hangInCrashHandlerForTest()) // (--faulttest hang: a handler that never returns; the watchdog ends it)
         for (;;)
@@ -886,6 +886,9 @@ struct UncleanCause
     juce::String crashedPlugin; // issue #507 (round 190yr): the plugin module the crash file's top frames are in
 };
 
+// Round 192a (issue #556): the plugin whose window was open, and nothing worse, when the last session ended without closing
+juce::File openAtTheEndFile() { return lynx::PluginHost::settingsFolder().getChildFile ("open-at-the-end.txt"); }
+
 std::vector<std::string> uncleanStepList()
 {
     std::vector<std::string> steps;
@@ -942,12 +945,13 @@ UncleanCause uncleanCause()
                                         "d3d11.dll", "d3d10warp", "dxgi.dll", "d2d1.dll", "opengl32.dll", "dcomp.dll" })
                 if (module.startsWith (driver))
                 {
-                    cause.gpuDriver = true;
                     cause.driverModule = module;
                     cause.driverPart = lynx::uncleansession::driverPart (text.toStdString(), module.toStdString());
+                    // (round 192a: the crash was in it, or the last call went there; not when it only stands further down, as the caller)
+                    cause.gpuDriver = cause.driverPart != lynx::uncleansession::DriverPart::none;
                     break;
                 }
-            if (cause.gpuDriver)
+            if (cause.driverModule.isNotEmpty())
                 break;
         }
     }
@@ -10227,7 +10231,8 @@ public:
             ("LYNX session\nversion=" + getApplicationVersion() + "\npid=" + juce::String (lynx::crashguard::processId())
              + "\nstart=" + juce::String ((juce::int64) lynx::crashguard::processStartTime())
              + "\nstarted=" + juce::Time::getCurrentTime().toISO8601 (true) + "\n"
-             + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n").toStdString());
+             + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n"
+             + juce::String (lynx::startupguard::lineHeader.data(), lynx::startupguard::lineHeader.size()) + "\n").toStdString());
         lynx::crashguard::watchExit(); // (round 192a, #572: a library that calls exit() is named)
         if (lynx::startupguard::active())
             lynx::crashguard::note (std::string (lynx::startupguard::safeStartStep));
@@ -10605,7 +10610,11 @@ public:
     // the session file a moment later, so that a hang or crash in the first seconds still counts as an unfinished start
     static void noteStartFinished()
     {
-        juce::Timer::callAfterDelay (2000, [] { lynx::crashguard::note (std::string (lynx::startupguard::finishedStep)); });
+        juce::Timer::callAfterDelay (2000, [] {
+            // (round 192a, #572: the step goes with the 60th after it, the line stays; one write for both)
+            lynx::crashguard::setSessionInfo (std::string (lynx::startupguard::finishedInfo), "1", true);
+            lynx::crashguard::note (std::string (lynx::startupguard::finishedStep));
+        });
     }
 
     // Issue #433 (round 190vu): what a safe start skipped, for the notices (English source, translated)
@@ -10889,7 +10898,18 @@ public:
         const auto cause = uncleanCause();
         // round 157a: a plugin's editor was opening — it crashed (often in the graphics driver, inside the plugin's own
         // OpenGL window): offer to keep that plugin in its own process, where a crash takes only the plugin down
-        if (cause.editorPlugin.isNotEmpty()) // round 190wx (C11): a crash-prone plugin from now on (the LYNX extra)
+        // round 190wx (C11): a crash-prone plugin from now on (the LYNX extra). Round 192a (issue #556): not one whose window was
+        // merely open, unless it was open at the last such end too; and one that is offered below only by the user's answer
+        const bool onlyOpen = cause.editor == UncleanCause::Editor::open;
+        const auto openBefore = openAtTheEndFile().loadFileAsString().trim();
+        const bool openLastTime = onlyOpen && openBefore.isNotEmpty() && openBefore.equalsIgnoreCase (cause.editorPlugin.trim());
+        if (onlyOpen)
+            lynx::safewrite::replaceWithText (openAtTheEndFile(), cause.editorPlugin.trim() + "\n");
+        else
+            openAtTheEndFile().deleteFile();
+        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
+        const auto offer = lynx::crashreporter::separateOfferAfterCrash (session, cause.editorPlugin, cause.crashedPlugin, onlyOpen, openLastTime);
+        if (cause.editorPlugin.isNotEmpty() && ! offer.offerPlugin && (! onlyOpen || openLastTime || cause.crashedPlugin.equalsIgnoreCase (cause.editorPlugin)))
             lynx::rememberPluginCrash (cause.editorPlugin);
         // Issue #507 (round 190yr): the crash happened inside a plugin's own code (its module holds the crash's top
         // frames, e.g. a plugin that crashes while it or another one is removed): that plugin is crash-prone from now on,
@@ -10906,8 +10926,6 @@ public:
         }
         // round 190zb_b (audit H-sandbox fbd1aa, H-vst3 bd1ba2, H-vst2 750417): the plugin in a separate process, and once
         // per profile every plugin (core/SandboxOffer.h); a VST2 gets a line of its own
-        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
-        const auto offer = lynx::crashreporter::separateOfferAfterCrash (session, cause.editorPlugin, cause.crashedPlugin);
         if (const auto note = lynx::crashreporter::separateOfferNote (offer); note.isNotEmpty())
             message << "\n\n" << note;
         const bool editorOffered = cause.editorPlugin.isNotEmpty() && offer.offerPlugin;
@@ -10915,10 +10933,15 @@ public:
         if (! editorOffered && cause.gpuDriver && lynx::gpuRenderingEnabled())
         {
             lynx::setGpuRenderingEnabled (false);
-            message << "\n\n"
-                    << lynx::tr ("The crash was in the graphics driver ({0}). LYNX SHARE now draws its windows without the GPU; you can turn GPU "
-                                 "rendering back on in Options > General settings (after a driver update, for example).",
-                                 { cause.driverModule });
+            if (cause.driverPart == lynx::uncleansession::DriverPart::lastCall) // (round 192a: not known to be in it)
+                message << "\n\n" << lynx::tr ("The last call was into the graphics driver ({0}).", { cause.driverModule }) << " "
+                        << lynx::tr ("LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General "
+                                     "settings (after a driver update, for example).");
+            else
+                message << "\n\n"
+                        << lynx::tr ("The crash was in the graphics driver ({0}). LYNX SHARE now draws its windows without the GPU; you can turn GPU "
+                                     "rendering back on in Options > General settings (after a driver update, for example).",
+                                     { cause.driverModule });
         }
 
         // round 165e: the Visualizer's GPU view was drawing when the session ended (a driver crash, a hang, the machine
@@ -10962,9 +10985,12 @@ public:
             if (cause.driverPart == DriverPart::address)
                 message << "\n\n" << lynx::tr ("The crash was in the graphics driver ({0}).", { cause.driverModule });
             message << (explained ? "\n\n" : " ")
-                    << (cause.editor == Editor::open ? lynx::tr ("The window of {0} was open at the time. That needn't be the cause.", { offer.plugin })
+                    << (openLastTime                 ? lynx::tr ("The window of {0} was open at the time, and the last time too.", { offer.plugin })
+                        : cause.editor == Editor::open ? lynx::tr ("The window of {0} was open at the time. That needn't be the cause.", { offer.plugin })
                                                      : lynx::tr ("The window of {0} had crashed earlier in that session. That needn't be the cause.", { offer.plugin }));
         }
+        if (offer.offerPlugin) // (round 192a)
+            message << "\n\n" << lynx::tr ("You can change this later in the Plugin manager, in the column \"Separate process\".");
         if (action == lynx::crashreport::Action::askUser)
         {
             lynx::crashreporter::showStartupDialog (session, message, offer, devices);
@@ -11247,6 +11273,7 @@ public:
         lynx::crashguard::stopHangWatch();
         lynx::crashguard::stopMainProfiler();
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind
+        openAtTheEndFile().deleteFile(); // (round 192a: "the last time too" means two bad ends in a row)
         quitMark ("quit: done");
 
         // round 192b: the small settings files are written by a thread of their own (safewrite::saveSetting): all of them are on

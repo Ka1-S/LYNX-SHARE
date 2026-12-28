@@ -85,15 +85,16 @@ Session parseSession (const juce::String& text)
         else if (line.startsWith ("version="))
             s.version = line.fromFirstOccurrenceOf ("=", false, false);
     }
-    // the crash / hang file the steps name ("crashed: backtrace in autosave\crash ….txt", "UI not responding: stack in
-    // autosave\hang ….txt"); the newest counts
+    // the crash / hang file the steps name ("crashed: backtrace in autosave/crash ….txt", "UI not responding: stack in
+    // autosave/hang ….txt"); the newest counts
     for (const auto& step : s.steps)
     {
         const auto body = step.fromFirstOccurrenceOf (" ", false, false);
-        for (const auto* marker : { "backtrace in autosave\\", "stack in autosave\\" })
-            if (body.contains (marker))
+        const auto text = utf8 (body);
+        for (const auto* marker : { "backtrace in ", "stack in " })
+            if (const auto [at, length] = crashreport::findInAutosave (text, marker); at != std::string::npos)
             {
-                const auto file = autosave.getChildFile (body.fromFirstOccurrenceOf (marker, false, false).trim());
+                const auto file = autosave.getChildFile (fromUtf8 (text.substr (at + length)).trim());
                 (juce::String (marker).startsWith ("backtrace") ? s.crashFile : s.hangFile) = file;
             }
         if (const auto editor = crashreport::parseEditorCrashStep (utf8 (body)); ! editor.plugin.empty())
@@ -930,6 +931,9 @@ public:
         }
     }
 
+    // round 192a (issue #556): the plugin's window was only open: the choice is there, not ticked
+    void untickPlugin() { separate.setToggleState (false, juce::dontSendNotification); }
+
     // round 190zb_b: the one-time "every plugin in a separate process" choice (not ticked)
     void offerEvery (std::function<void()> apply)
     {
@@ -1134,7 +1138,7 @@ namespace
 juce::File offerMadeFile() { return PluginHost::settingsFolder().getChildFile (sandboxoffer::offerMadeFile); }
 } // namespace
 
-SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin)
+SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin, bool onlyOpen, bool openLastTime)
 {
     sandboxoffer::Facts facts;
     facts.editorPlugin = utf8 (editorPlugin.trim());
@@ -1148,10 +1152,13 @@ SeparateOffer separateOfferAfterCrash (const Session& session, const juce::Strin
     facts.crashProneOn = crashProneSeparate();
     facts.alwaysSeparate = pluginAlwaysSeparate (name);
     facts.everyOfferMade = offerMadeFile().exists();
+    facts.onlyOpen = onlyOpen;
+    facts.openLastTime = openLastTime;
     const auto decided = sandboxoffer::decide (facts);
     SeparateOffer offer;
     offer.plugin = fromUtf8 (decided.plugin);
     offer.offerPlugin = decided.offerPlugin;
+    offer.ticked = decided.ticked;
     offer.offerEvery = decided.offerEvery;
     offer.vst2 = decided.vst2;
     offer.separateAnyway = decided.separateAnyway;
@@ -1181,6 +1188,8 @@ void showStartupDialog (const Session& session, const juce::String& notice, cons
 {
     auto panel = std::make_unique<ReportPanel> (session, notice, offer.offerPlugin ? offer.plugin : juce::String(),
                                                 [offer] { applySeparateOffer (offer, true, false); }, devices, false);
+    if (! offer.ticked)
+        panel->untickPlugin();
     if (offer.offerEvery)
         panel->offerEvery ([offer] { applySeparateOffer (offer, false, true); });
     launch (std::move (panel), tr ("LYNX SHARE closed unexpectedly"));
@@ -1226,7 +1235,7 @@ std::unique_ptr<juce::Component> makeSeparateOfferDialogForSnapshot()
 {
     Session s;
     s.version = JUCE_APPLICATION_VERSION_STRING;
-    s.steps = { "00:05:37 loaded plugin Example", "00:08:00 crashed: backtrace in autosave\\crash example.txt" };
+    s.steps = { "00:05:37 loaded plugin Example", fromUtf8 ("00:08:00 crashed: backtrace in " + crashreport::inAutosave ("crash example.txt")) };
     s.plugins = { "Example|Example Audio|VST|1.0" };
     SeparateOffer offer;
     offer.plugin = "Example";
@@ -1249,7 +1258,7 @@ std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual, int updateO
 {
     Session s;
     s.version = JUCE_APPLICATION_VERSION_STRING;
-    s.steps = { "00:05:37 loaded plugin Example", "00:07:59 opening the editor of Example", "00:08:00 crashed: backtrace in autosave\\crash example.txt" };
+    s.steps = { "00:05:37 loaded plugin Example", "00:07:59 opening the editor of Example", fromUtf8 ("00:08:00 crashed: backtrace in " + crashreport::inAutosave ("crash example.txt")) };
     if (manual)
         return std::make_unique<ReportPanel> (s, juce::String(), juce::String(), nullptr, nullptr, true);
     return std::make_unique<ReportPanel> (s, tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "

@@ -73,7 +73,7 @@ inline bool exportable (std::string_view name, bool isFolder)
     // this computer's state, caches and indexes, logs' companions, history
     for (const auto* local : { "plugins.xml", "plugin-bits.txt", "plugin-names.txt", "fl-plugin-database-cache.txt", "update-cache.json", "updates.txt",
                                "settings-index.txt", "soundfont-index.txt", "browser-index.txt", "browser-index-roots.txt", "audio-device.xml",
-                               "crashed-plugins.txt", "session-name.txt", "recordings-in-progress.txt", "whats-new-shown.txt", "appimage-update.txt",
+                               "crashed-plugins.txt", "open-at-the-end.txt", "session-name.txt", "recordings-in-progress.txt", "whats-new-shown.txt", "appimage-update.txt",
                                "recentes.txt", "plugin-recent.txt", "command-palette-recent.txt", "export-last.txt", "latency-offered.txt",
                                "remote-control.txt", "startup.log", "test-mode.log", "sandbox-offer.txt" })
         if (n == local)

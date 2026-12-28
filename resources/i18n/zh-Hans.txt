@@ -16279,3 +16279,12 @@ countries: cn sg
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "您可以继续等待，或保存工程副本并退出。副本包含 LYNX SHARE 最后读取的插件设置；下次启动时会提示打开它。"
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "由于 {2} 没有响应，LYNX SHARE 已关闭。关闭前已保存工程副本。要打开副本吗？\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "由于无法停止导出或其他任务，LYNX SHARE 已关闭。关闭前已保存工程副本。要打开副本吗？\n{0}  ({1})"
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "ARA 插件始终在 LYNX SHARE 自己的进程中运行"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "当时 {0} 的窗口处于打开状态，上一次也是如此。"
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "以后可以在插件管理器的“独立进程”一栏中更改。"
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE现在不使用GPU绘制窗口；你可以在“选项 > 常规设置”中重新开启GPU渲染（例如在更新驱动之后）。"

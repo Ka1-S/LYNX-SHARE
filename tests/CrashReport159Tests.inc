@@ -95,6 +95,8 @@ TEST (report159_anonymise_steps)
            == "00:05:38 loading plugin H-Delay Stereo (VST3, WaveShell1-VST3 16.0_x64.vst3)");
     CHECK (a.apply ("00:08:00 crashed: backtrace in autosave\\crash 2026-10-25 00-07-59.txt")
            == "00:08:00 crashed: backtrace in autosave\\crash 2026-10-25 00-07-59.txt");
+    CHECK (a.apply ("00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt")
+           == "00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt"); // (Linux and macOS since round 192a)
     CHECK (a.apply ("Last step: RODEIOS.mp3") == "Last step: <file>.mp3");
     CHECK (lynx::crashreport::isContentExtension ("flp") && lynx::crashreport::isContentExtension ("wav") && ! lynx::crashreport::isContentExtension ("dll")
            && ! lynx::crashreport::isContentExtension ("txt"));
@@ -274,6 +276,9 @@ TEST (report174a_editor_crash_step)
     const auto parsed = parseEditorCrashStep (step);
     CHECK (parsed.plugin == "Synth (x64)");                       // a name with parentheses of its own
     CHECK (parsed.traceFile == "editor-crash 2026-11-06 04-42-18.txt");
+    // round 192a: the path has the system's own separator; a session of an older LYNX has Windows' on every system
+    const auto slash = parseEditorCrashStep (std::string (editorCrashStepPrefix) + "Synth (x64) (signal 11 at Synth.so+0x4be460), trace in autosave/editor-crash 2026-11-06 04-42-18.txt");
+    CHECK (slash.plugin == "Synth (x64)" && slash.traceFile == "editor-crash 2026-11-06 04-42-18.txt");
     const auto noTime = parseEditorCrashStep (std::string (editorCrashStepPrefix) + "Meter (C++ exception at Meter.vst3+0x10)");
     CHECK (noTime.plugin == "Meter" && noTime.traceFile.empty());
     CHECK (parseEditorCrashStep ("04:42:18 editor shown: Synth").plugin.empty());

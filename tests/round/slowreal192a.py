@@ -2,20 +2,29 @@
 from realuser192a import *
 import socket, struct
 
+def save_button(im): # the middle of the question's red "Save" (about 74 x 26 px) in this picture of the window's middle; None: it is not there
+    red = lambda p: p[0] > 200 and p[1] < 80 and p[2] < 80; runs = []
+    for j in range(im.height):
+        c = [i for i in range(0, im.width, 2) if red(im.getpixel((i, j)))]
+        if len(c) >= 15 and 60 <= c[-1] - c[0] <= 90: # (not the box's red line on top, which is longer)
+            if runs and j - runs[-1][-1][0] <= 2 and abs(runs[-1][-1][1] - c[0]) <= 6: runs[-1].append((j, c[0], c[-1]))
+            else: runs.append([(j, c[0], c[-1])])
+    for r in runs:
+        if r[-1][0] - r[0][0] >= 15: return (r[len(r) // 2][1] + r[len(r) // 2][2]) // 2, (r[0][0] + r[-1][0]) // 2
 def discard(L, limit=45): # "Save changes to ...?" on LYNX's window: "Discard" by the mouse, again while it is still there; seconds until it was asked, None: it was not
     t = time.time(); asked = None
     while L.alive() and time.time() - t < limit:
         m = L.main()
         if m is None: break
-        x, y = m['x'] + m['w'] // 2, m['y'] + m['h'] // 2; red = lambda p: p[0] > 200 and p[1] < 80 and p[2] < 80
-        im = SC.shot((x - 75, y + 35, x + 90, y + 80)) # (its red "Save" button, and "Discard" beside it, which is not)
-        if sum(red(im.getpixel((i, j))) for i in range(5, 75, 5) for j in range(0, 45, 5)) >= 20 and not red(im.getpixel((110, 22))):
-            asked = since(t) if asked is None else asked; SC.click(x + 54, y + 55); L.answered = time.time(); time.sleep(.4); continue
+        x, y = m['x'] + m['w'] // 2, m['y'] + m['h'] // 2
+        b = save_button(SC.shot((x - 300, y - 150, x + 300, y + 200)))
+        if b: # ("Discard" is beside it: 84 px from middle to middle)
+            asked = since(t) if asked is None else asked; SC.click(x - 300 + b[0] + 84, y - 150 + b[1]); L.answered = time.time(); time.sleep(.4); continue
         if asked is not None: break
         time.sleep(.05)
     return asked
 def close(L): # the window's close button; a changed project is not saved
-    m = L.main(); ask(m['id'], '_NET_CLOSE_WINDOW') if m else None; asked = discard(L); return dict(L.ended(), asked_s=asked)
+    m = L.main(); ask(m['id'], '_NET_CLOSE_WINDOW') if m else None; asked = discard(L); return dict(L.ended(), unsaved_s=asked)
 
 def song(name, fx=[], notes=[], *more): # (realuser192a's project() has one plug-in, this one notes too)
     ins = [dict(name='Master' if i == 0 else 'Insert %d' % i, volume=.8, pan=0.0, muted=False, solo=False, effects=fx if i == 1 else []) for i in range(5)]
