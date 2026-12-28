@@ -38,6 +38,9 @@ juce::File keyMapFile();
 keys::ShortcutSet savedShortcutSet();
 void saveShortcutSet (keys::ShortcutSet set);
 
-// JUCE key event -> LYNX key map chord.
+// JUCE key event -> LYNX key map chord, as the key map looks it up (a numeric keypad * + - / with KeyMap::numpadFallback:
+// a key the user recorded on the plain character on Windows before 0.1.36 keeps working)
 keys::Chord chordFromKeyPress (const juce::KeyPress& key);
+// ... the key itself, as the Shortcut manager records it (no fallback)
+keys::Chord recordedChordFromKeyPress (const juce::KeyPress& key);
 } // namespace lynx

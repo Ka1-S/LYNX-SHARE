@@ -188,6 +188,12 @@ public:
     // A key of the user's own (not a default) on any action, in any place: macOS's reserved keys go to the system unless
     // the user gave one to an action himself
     bool userBinds (const Chord& chord) const;
+    // Round 193c (JUCE fix 723): on Windows the numeric keypad's * + - / came as the plain characters until 0.1.36, so a
+    // key the user recorded on them there was saved as '*' '+' '-' '/'. A numpad chord is looked up as: the user's own key
+    // on it; else the user's own key on its plain character (that old recording keeps working); else a default on it
+    // (FL's: next / previous pattern, the song markers); else anything on the plain character; else itself.
+    Chord numpadFallback (const Chord& chord) const;
+    static int plainOfNumpad (int key) noexcept; // '+' '-' '*' '/' for numpadPlus / Minus / Multiply / Divide, else 0
 
     // Action triggered by `chord` with `focus` focused; "" for none. `typingPiano`: the piano is on.
     std::string find (const Chord& chord, Context focus, bool typingPiano) const;

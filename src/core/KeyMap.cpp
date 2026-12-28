@@ -1560,6 +1560,29 @@ void KeyMap::refreshMoved()
             chords[i] = defaultChords (i);
 }
 
+int KeyMap::plainOfNumpad (int key) noexcept
+{
+    return key == numpadPlus ? '+' : key == numpadMinus ? '-' : key == numpadMultiply ? '*' : key == numpadDivide ? '/' : 0;
+}
+
+Chord KeyMap::numpadFallback (const Chord& c) const
+{
+    const auto plainKey = plainOfNumpad (c.key);
+    if (plainKey == 0 || userBinds (c))
+        return c;
+    auto plain = c;
+    plain.key = plainKey;
+    if (userBinds (plain))
+        return plain;
+    const auto boundAnywhere = [this] (const Chord& chord) {
+        for (std::size_t i = 0; i < chords.size(); ++i)
+            if (isShown (actions()[i]) && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
+                return true;
+        return false;
+    };
+    return boundAnywhere (c) || ! boundAnywhere (plain) ? c : plain;
+}
+
 bool KeyMap::userBinds (const Chord& c) const
 {
     if (! c.isValid())
