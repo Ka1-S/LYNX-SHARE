@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""Round 192a (#556): an export in real time that starts while plug-ins still load in their own processes, in the real LYNX on Windows, with real mouse
+and keyboard input (SendInput) and a sound card (VB-CABLE); any build, the released ones too.
+
+  python realtimeload192a.py <repo> <LYNX.exe> <out folder> <label> <folder of the slow test plug-ins> [--times N]
+
+Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
+The project: a kick through "LYNX Test Slow FX" (a quarter as loud behind it), then a note of "LYNX Test Slow", both always in a separate process, and a
+hardware insert on an insert nothing plays through, which makes LYNX offer "Render through the hardware in real time". LYNX's own scan has found both before.
+Each row opens the project, each plug-in then needs LOAD_S to load; meanwhile File > Export, the switch, Export..., a typed file name, Return.
+  whole   the file has both plug-ins' sound, as loud as in a second export made once they are there
+  cancel  the export's Cancel while it waits: gone within 3 s, no file, LYNX goes on; an export after the load is whole
+  lost    the plug-ins' processes end while it waits: no file, or a whole one, never one without them; a message is on the screen (its picture)
+In every row: the window answers Windows (WM_NULL) all the time; the sound has arrived at the far end of the cable during an export that was made (so it
+is that device LYNX plays through, not a guess from its settings); LYNX closes with code 0. An export that began after the load, or did not begin at all,
+is "not tried", neither right nor wrong. Exit code: 0 all right, 1 one wrong, 3 one not tried."""
+import ctypes as c, ctypes.wintypes as w, json, re, shutil, subprocess, sys, threading, time
+from pathlib import Path
+
+repo, app, out, label, plugs = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4], Path(sys.argv[5]).resolve()
+times = int(sys.argv[sys.argv.index("--times") + 1]) if "--times" in sys.argv else 2
+LOAD_S, NAMES = 60, ("LYNX Test Slow", "LYNX Test Slow FX")
+sys.path.insert(0, str(repo / "tools"))
+import numpy, psutil, sounddevice  # noqa: E402,E401
+import ui_monkey, wininput  # noqa: E402,E401
+
+out.mkdir(parents=True, exist_ok=True)
+u = c.WinDLL("user32", use_last_error=True)
+u.SetProcessDpiAwarenessContext.argtypes = [c.c_void_p]
+u.SetProcessDpiAwarenessContext(c.c_void_p(-4))
+Enum = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+for f, args, res in (("EnumWindows", [Enum, w.LPARAM], w.BOOL), ("GetForegroundWindow", [], w.HWND), ("GetWindowTextW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
+                     ("GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int), ("GetWindowRect", [w.HWND, c.POINTER(w.RECT)], w.BOOL), ("IsWindowVisible", [w.HWND], w.BOOL),
+                     ("SetForegroundWindow", [w.HWND], w.BOOL), ("GetWindowThreadProcessId", [w.HWND, c.POINTER(w.DWORD)], w.DWORD),
+                     ("PostMessageW", [w.HWND, w.UINT, w.WPARAM, w.LPARAM], w.BOOL),
+                     ("SendMessageTimeoutW", [w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, c.POINTER(c.c_size_t)], w.LPARAM)):
+    getattr(u, f).argtypes, getattr(u, f).restype = args, res
+
+
+def text(h, f=None):
+    t = c.create_unicode_buffer(300)
+    (f or u.GetWindowTextW)(h, t, 300)
+    return t.value
+
+
+def rect(h):
+    r = w.RECT()
+    u.GetWindowRect(h, c.byref(r))
+    return [r.left, r.top, r.right, r.bottom]
+
+
+def until(f, seconds, step=0.05):
+    end = time.time() + seconds
+    while time.time() < end:
+        v = f()
+        if v:
+            return v
+        time.sleep(step)
+    return None
+
+
+class Cable(threading.Thread):
+    """the far end of the virtual cable: the loudest sample of every tenth of a second, with its time"""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.heard = []
+        n = next((i for i, d in enumerate(sounddevice.query_devices()) if d["name"].startswith("CABLE Output") and d["max_input_channels"] > 0), None)
+        if n is None:
+            sys.exit(f"realtimeload192a: no cable among {[d['name'] for d in sounddevice.query_devices()]}")
+        rate = int(sounddevice.query_devices(n)["default_samplerate"])
+        self.stream = sounddevice.InputStream(device=n, samplerate=rate, channels=1, blocksize=rate // 10,
+                                              callback=lambda d, *_: self.heard.append((time.time(), float(numpy.abs(d).max()))))
+        self.stream.start()
+
+    def loudest(self, a, b):
+        return round(max((v for t, v in list(self.heard) if a <= t <= b), default=0.0), 3)
+
+
+def level(f):  # the loudest sample of a WAV file, 0..1, in 0..0.5 s (the kick through the effect) and 1.2..1.8 s (the synth); None: no file
+    try:
+        b = f.read_bytes()
+    except OSError:
+        return None
+    at, i = {}, 12
+    while i + 8 <= len(b):
+        at[b[i:i + 4]] = i
+        i += 8 + int.from_bytes(b[i + 4:i + 8], "little") + (b[i + 4] & 1)
+    if b"data" not in at or b"fmt " not in at:
+        return "no sound in it"
+    i, h = at[b"data"], at[b"fmt "] + 8
+    n, rate, bits = int.from_bytes(b[h + 2:h + 4], "little"), int.from_bytes(b[h + 4:h + 8], "little"), int.from_bytes(b[h + 14:h + 16], "little")
+    if bits != 24:
+        return f"{bits} bit"
+    d = b[i + 8:i + 8 + int.from_bytes(b[i + 4:i + 8], "little")]
+    top = lambda a, z: round(max((abs(int.from_bytes(d[j:j + 3], "little", signed=True)) for j in range(int(a * rate) * n * 3, min(int(z * rate) * n * 3, len(d) - 3), 3)), default=0) / 2 ** 23, 3)
+    return [top(0, .5), top(1.2, 1.8)]
+
+
+class Lynx:
+    runs = 0
+
+    def __init__(self, load_s):
+        Lynx.runs += 1
+        self.out = out / f"run{Lynx.runs}"
+        args, sys.argv = sys.argv, ["ui_monkey.py", "--app", app, "--out", str(self.out), "--windows"]
+        self.m = ui_monkey.Monkey(ui_monkey.parse())
+        sys.argv = args
+        p = self.m.profile / "LYNX"
+        if (out / "seed").exists():
+            shutil.copytree(out / "seed", p, dirs_exist_ok=True)
+        p.mkdir(parents=True, exist_ok=True)
+        ends = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-PnpDevice -Class AudioEndpoint -Status OK | ForEach-Object FriendlyName"], capture_output=True, text=True).stdout.splitlines()
+        (p / "audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="Windows Audio" audioOutputDeviceName="%s" audioInputDeviceName=""'
+                                            ' audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n' % next((n.strip() for n in ends if n.startswith("CABLE Input")), ""))
+        (p / "plugin-folders.txt").write_text(str(plugs) + "\n")
+        (p / "separate-process.txt").write_text("".join(n + "\n" for n in NAMES))
+        self.slow = self.out / "slow.log"
+        env = {**self.m.env(), "LYNX_TEST_SLOW_CREATE": str(load_s * 1000), "LYNX_TEST_SLOW_LOG": str(self.slow), "LYNX_TEST_SLOW_GAIN": "0.25"}
+        self.log = open(self.out / "lynx.out", "ab")
+        disc = self.m.profile / "control/connection.json"
+        self.proc = subprocess.Popen([app, "--demo"], env=env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, cwd=str(self.out))
+
+        def up():
+            try:
+                self.m.client = ui_monkey.Client(disc)
+                self.m.call("ui.window", timeout_ok=True)
+                return True
+            except Exception:
+                return False
+        if not until(lambda: disc.exists() and up(), 120, 0.5):
+            sys.exit(f"realtimeload192a: LYNX did not start (exit {self.proc.poll()})")
+        self.m.call("ui.welcome", {"choice": "skip"})
+        time.sleep(3)
+        self.silent, self.watching = [], True  # (from, to) of the times the main window did not answer
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        since = None
+        while self.watching and self.proc.poll() is None:
+            h = self.main()
+            ok = h is None or u.SendMessageTimeoutW(h, 0, 0, 0, 0, 100, c.byref(c.c_size_t()))
+            now = time.time()
+            if ok and since is not None:
+                self.silent.append((since, now))
+                since = None
+            elif not ok and since is None:
+                since = now - 0.1
+            time.sleep(0.02)
+        if since is not None:
+            self.silent.append((since, time.time()))
+
+    def longest(self, a, b):
+        return round(max((min(e, b) - max(s, a) for s, e in self.silent if e > a and s < b), default=0.0), 1)
+
+    def windows(self, untitled=False):
+        found = []
+
+        def one(h, _):
+            pid = w.DWORD()
+            u.GetWindowThreadProcessId(h, c.byref(pid))
+            if pid.value == self.proc.pid and u.IsWindowVisible(h) and (untitled or text(h) not in ("", "tooltip")):
+                found.append(h)
+            return True
+        u.EnumWindows(Enum(one), 0)
+        return found
+
+    def named(self, start):
+        return next((h for h in self.windows() if text(h).startswith(start)), None)
+
+    def main(self):
+        return next((h for h in self.windows() if "LYNX SHARE" in text(h)), None)
+
+    def front(self, h):
+        for _ in range(8):
+            if u.GetForegroundWindow() == h:
+                return
+            u.SetForegroundWindow(h)
+            time.sleep(0.25)
+
+    def made(self):  # how many plug-ins have finished loading (their own log)
+        return sum(" made " in line for line in self.slow.read_text(errors="replace").splitlines()) if self.slow.exists() else 0
+
+    def hosts(self):  # the plug-ins' processes: only children of the LYNX this check started
+        try:
+            return [p for p in psutil.Process(self.proc.pid).children(recursive=True) if any("lynx-plugin-host" in a for a in p.cmdline())]
+        except psutil.Error:
+            return []
+
+    def close(self):  # its own close button, as Windows sends it
+        t = time.time()
+        for _ in range(4):
+            if self.windows() and len(self.windows()) > 1:
+                chord("escape")
+        if self.main():
+            u.PostMessageW(self.main(), 0x10, 0, 0)
+        until(lambda: self.proc.poll() is not None or found(self, "text:Discard"), 20)
+        asked = self.proc.poll() is None and press(self, "text:Discard")
+        until(lambda: self.proc.poll() is not None, 60)
+        r = {"code": self.proc.poll(), "closed after s": round(time.time() - t, 1), "asked": bool(asked), "crash files": [p.name for p in (self.m.profile / "LYNX/autosave").glob("crash 2*.txt")]}
+        self.end()
+        return r
+
+    def end(self):
+        self.watching = False
+        if self.proc.poll() is None:
+            for p in self.hosts():
+                p.kill()
+            self.proc.kill()
+            self.proc.wait(20)
+        self.log.close()
+
+
+def click(x, y):
+    driver.move(int(x), int(y))
+    time.sleep(0.1)
+    driver.button(1, True, False)
+    time.sleep(0.08)
+    driver.button(1, False, True)
+    time.sleep(0.3)
+
+
+def chord(*names):
+    driver.keys(list(names), True, False)
+    time.sleep(0.08)
+    driver.keys(list(reversed(names)), False, True)
+    time.sleep(0.3)
+
+
+def type_text(s):
+    for ch in s:
+        for up in (0, 2):
+            i = wininput.INPUT()
+            i.type = 1
+            i.u.ki = wininput.KEYBDINPUT(0, ord(ch), 4 | up, 0, 0)
+            driver._send(i)
+        time.sleep(0.005)
+
+
+def found(x, target):
+    a = x.m.call("ui.find", {"target": target})
+    return a if isinstance(a, dict) and a.get("found") else None
+
+
+def press(x, target):  # a real click in the middle of what LYNX says is there
+    f = found(x, target)
+    if not f:
+        return False
+    s, scale = f["control"]["screen"], (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+    click((s["x"] + s["width"] / 2) * scale, (s["y"] + s["height"] / 2) * scale)
+    return True
+
+
+def menu_click(x, name):  # a real click on the menu entry of that name (its place: Windows' UI Automation)
+    import uiautomation as auto
+
+    def look():
+        for h in x.windows(untitled=True):
+            for e, _ in auto.WalkControl(auto.ControlFromHandle(h), maxDepth=8):
+                if e.ControlTypeName == "MenuItemControl" and e.Name.startswith(name) and e.BoundingRectangle.width() > 0:
+                    q = e.BoundingRectangle
+                    return (q.left + q.right) // 2, (q.top + q.bottom) // 2
+        return None
+    try:
+        at = until(look, 8, 0.3)
+    except Exception as e:
+        return f"{name}: {e}"
+    if at:
+        click(*at)
+        time.sleep(0.7)
+    return bool(at)
+
+
+def picture(x, name):
+    try:
+        from PIL import ImageGrab
+        ImageGrab.grab().save(out / f"{label}-{name}.png")
+    except Exception as e:
+        print(f"  no picture: {e}", flush=True)
+
+
+def start_export(x, name):
+    """the export's file, once Return was pressed in the file box; or what went wrong"""
+    x.front(x.main())
+    chord("ctrl", "r")
+    if not until(lambda: found(x, "text:Export..."), 5, 0.3):
+        chord("escape")
+        tried = [menu_click(x, n) for n in ("File", "Export", "Wave file")]
+        if not until(lambda: found(x, "text:Export..."), 10, 0.3):
+            picture(x, f"{name}-no-export-window")
+            return f"no Export window; File, Export, Wave file: {tried}"
+    time.sleep(0.5)
+    if not press(x, "text:Render through the hardware in real time"):
+        picture(x, f"{name}-no-switch")
+        return "no real-time switch"
+    time.sleep(0.4)
+    picture(x, f"{name}-window")
+    before = set(x.windows())
+    if not press(x, "text:Export..."):
+        return "no Export... button"
+    box = until(lambda: next((h for h in x.windows() if h not in before and text(h, u.GetClassNameW) == "#32770"), None), 20, 0.1)
+    if not box:
+        picture(x, f"{name}-no-box")
+        return f"no file box; {[text(h) for h in x.windows()]}"
+    time.sleep(1)
+    target = x.out / f"{name}.wav"
+    chord("alt", "n")
+    chord("ctrl", "a")
+    type_text(str(target))
+    time.sleep(0.3)
+    picture(x, f"{name}-typed")
+    chord("return")
+    return target
+
+
+def export(x, name, meanwhile=None, limit=240):
+    """one export: seconds, loudness of the file, what the cable heard, how long the window gave no answer, the windows at its end"""
+    r = {"loaded before": x.made()}
+    target = start_export(x, name)
+    if isinstance(target, str):
+        return {**r, "problem": target}
+    t = time.time()
+    r["loaded at the start"] = x.made()
+    bar = until(lambda: x.named("Exporting"), 10)
+    if meanwhile:
+        time.sleep(3)
+        picture(x, f"{name}-waits")
+        r["waited then"] = bool(bar and x.named("Exporting") and x.made() == 0 and not target.exists())
+        r.update(meanwhile(x, bar))
+    elif bar and r["loaded at the start"] < 2:
+        time.sleep(3)
+        picture(x, f"{name}-waits")
+    until(lambda: x.proc.poll() is not None or not x.named("Exporting"), limit, 0.1)
+    end = time.time()
+    time.sleep(2)
+    picture(x, f"{name}-end")
+    r.update({"seconds": round(end - t, 1), "bar": bool(bar), "level": level(target), "cable": cable.loudest(t, end), "no answer for s": x.longest(t, end),
+              "windows": [text(h) for h in x.windows() if h != x.main()], "files": [f"{p.name} {p.stat().st_size}" for p in x.out.glob(f"{name}*")]})
+    for _ in range(4):
+        if len(x.windows()) > 1:
+            x.front(next(h for h in x.windows() if h != x.main()))
+            chord("escape")
+    return r
+
+
+def cancel(x, bar):
+    q, t = rect(bar) if bar else [0, 0, 0, 0], time.time()
+    click((q[0] + q[2]) // 2, q[3] - 23)
+    gone = until(lambda: not x.named("Exporting"), 30)
+    return {"gone after s": round(time.time() - t, 1) if gone else None}
+
+
+def lose(x, bar):
+    mine = x.hosts()
+    for p in mine:
+        p.kill()
+    return {"ended": len(mine)}
+
+
+def seed():  # LYNX's own scan finds both plug-ins, and the project names them as that scan does
+    x = Lynx(0)
+    xml = x.m.profile / "LYNX/plugins.xml"
+    both = lambda: xml.exists() and all(f'name="{n}"' in xml.read_text(errors="replace") for n in NAMES)
+    for _ in range(6):
+        x.m.call("plugin.scan", {"folders": [str(plugs)]})
+        if until(both, 25, 0.5):
+            break
+    else:
+        picture(x, "seed")
+        sys.exit("realtimeload192a: the scan did not find both plug-ins")
+    time.sleep(2)
+    print("seed closed:", x.close(), flush=True)
+    refs = []
+    for name in NAMES:
+        a = dict(re.findall(r'(\w+)="([^"]*)"', re.search(r'<PLUGIN\b[^>]*name="%s"[^>]*>' % name, xml.read_text(errors="replace"))[0]))
+        h = 0
+        for ch in a["file"]:
+            h = (h * 31 + ord(ch)) & 0xffffffff
+        refs.append(dict(id="%s-%s-%x-%s" % (a["format"], a["name"], h, a["uniqueId"]), name=a["name"], state="", separateProcess=True))
+    synth, fx = refs
+    hardware = dict(kind="hardwareInsert", on=True, params=[.5, .5, 1, 0, 0, 0, 0, 0, 0, 0])
+    effects = {1: [dict(kind="plugin", on=True, params=[], plugin=fx)], 3: [hardware]}
+    song = dict(format="lynx-project", version=1, bpm=120.0, beatsPerBar=4, channelGroups=[], currentPattern=0, mode="song", automations=[], playlistTrackColours=[], playlistTrackGroups=[],
+                channels=[dict(name="Kick", instrument="kick", volume=.8, pan=0.0, muted=False, mixer=1), dict(name="Synth", instrument="plugin", volume=.8, pan=0.0, muted=False, mixer=2, plugin=synth)],
+                patterns=[dict(name="Pattern 1", notes=[[0, 480, 0, 60, .8], [1920, 1800, 1, 60, .8]])], playlist=[[0, 0, 0, 3840, 0, 0, 0]],
+                mixer=[dict(name="Master" if i == 0 else "Insert %d" % i, volume=.8, pan=0.0, muted=False, solo=False, effects=effects.get(i, [])) for i in range(5)])
+    (out / "load.lynx").write_text(json.dumps(song, indent=1))
+    (out / "seed").mkdir()
+    for f in ("plugins.xml", "setup-done.txt", "language.txt", "whats-new-shown.txt", "onboarding.txt", "support-note.txt"):
+        if (xml.parent / f).exists():
+            shutil.copy(xml.parent / f, out / "seed" / f)
+
+
+def row(kind, n):
+    x, name = Lynx(LOAD_S), f"{kind}{n}"
+    r = {"row": kind, "round": n}
+    t = time.time()
+    opener = ui_monkey.Client(x.m.profile / "control/connection.json")  # (a connection of its own: this answer may take as long as the load)
+    threading.Thread(target=lambda: opener.call("ui.open", {"file": str(out / "load.lynx")}), daemon=True).start()
+    until(lambda: x.main() and "load" in text(x.main()), 200)
+    time.sleep(2)
+    r["opened after s"] = round(time.time() - t - 2, 1)
+    r["first"] = export(x, name, {"cancel": cancel, "lost": lose}.get(kind))
+    if kind != "lost":
+        until(lambda: x.made() >= 2, 180)
+        time.sleep(3)
+        r["after"] = export(x, name + "-after")
+    r["no answer for s"] = x.longest(t, time.time())
+    r["close"] = x.close()
+    return r
+
+
+def judge(r):
+    first, after = r["first"], r.get("after", {})
+    whole = lambda e: isinstance(e.get("level"), list) and min(e["level"]) > 0.01 and e.get("cable", 0) > 0.01
+    if "problem" in first or "problem" in after:
+        return "not tried"
+    if r["row"] != "whole" and not first.get("waited then") or r["row"] == "lost" and not first.get("ended"):
+        return "not tried" if r["no answer for s"] < 2 else "WRONG"  # (it did not wait because LYNX stood still until the plug-ins were there)
+    ok = r["no answer for s"] < 2 and r["close"]["code"] == 0 and not r["close"]["crash files"]
+    if r["row"] == "whole":
+        if first["loaded at the start"] >= 2 and r["no answer for s"] < 2:
+            return "not tried"
+        ok = ok and whole(first) and whole(after) and all(abs(a - b) < 0.02 for a, b in zip(first["level"], after["level"]))
+    elif r["row"] == "cancel":
+        ok = ok and first["gone after s"] is not None and first["gone after s"] <= 3 and not first["files"] and whole(after)
+    else:
+        ok = ok and bool(first["windows"]) and (first["level"] is None and not first["files"] or whole(first))
+    return "right" if ok else "WRONG"
+
+
+driver, cable = wininput.Driver("Default"), Cable()
+seed()
+results = []
+for n in range(1, times + 1):
+    for kind in ("whole", "cancel", "lost"):
+        r = row(kind, n)
+        r["is"] = judge(r)
+        results.append(r)
+        print(f"{label} {json.dumps(r)}", flush=True)
+(out / f"realtimeload-{label}.json").write_text(json.dumps(results, indent=1))
+for kind in ("whole", "cancel", "lost"):
+    print(f"{label}: {kind}: " + ", ".join(r["is"] for r in results if r["row"] == kind), flush=True)
+said = {r["is"] for r in results}
+sys.exit(1 if "WRONG" in said else 3 if "not tried" in said else 0)
