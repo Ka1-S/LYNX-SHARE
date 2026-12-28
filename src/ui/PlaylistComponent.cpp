@@ -4931,10 +4931,10 @@ void PlaylistComponent::paintFolderDrop (juce::Graphics& g)
     const auto y = headerMoveBefore < count ? trackToY (headerMoveBefore) : trackToY (count - 1) + heightOf (count - 1);
     const juce::Graphics::ScopedSaveState keep (g);
     g.reduceClipRegion (juce::Rectangle<int> (0, tracksTop(), getWidth(), gridArea().getBottom() - tracksTop()));
-    const auto x = (float) (headerMoveDepth > 0 ? groupIndent * headerMoveDepth : 2);
     g.setColour (theme::colour::accent);
-    g.fillRect (juce::Rectangle<float> (x, (float) y - 1.0f, (float) getWidth() - x, 2.0f));
-    g.fillEllipse (juce::Rectangle<float> (x - 3.0f, (float) y - 3.0f, 6.0f, 6.0f));
+    // issue #593 (round 193c): one sign at a time, so the release does what the picture says. Joining a group: only the frame
+    // round the group the track goes into (it reaches down over the place it lands); a move: only the line where it lands.
+    // (The frame and the line together read as two different drops.)
     if (headerMoveDepth > 0)
     {
         // the folder: the nearest row above the place one level up
@@ -4945,9 +4945,12 @@ void PlaylistComponent::paintFolderDrop (juce::Graphics& g)
                 const auto end = juce::jmax (noteedit::folderEnd (song, t), headerMoveBefore - 1);
                 const auto bottom = juce::jmax (y, trackToY (end) + heightOf (end));
                 g.drawRect (juce::Rectangle<float> ((float) headerIndent (song, t), (float) top, (float) (headerWidth - headerIndent (song, t)), (float) (bottom - top)), 1.5f);
-                break;
+                return;
             }
     }
+    const auto x = (float) (headerMoveDepth > 0 ? groupIndent * headerMoveDepth : 2);
+    g.fillRect (juce::Rectangle<float> (x, (float) y - 1.0f, (float) getWidth() - x, 2.0f));
+    g.fillEllipse (juce::Rectangle<float> (x - 3.0f, (float) y - 3.0f, 6.0f, 6.0f));
 }
 
 void PlaylistComponent::fadeOut (const std::vector<int>& clips)
