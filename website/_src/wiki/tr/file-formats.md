@@ -30,7 +30,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.mid`, `.midi` | `Dosya › Aç...` yeni bir proje oluşturur. `Dosya › İçe aktar › MIDI dosyası...` ve Piano Roll mevcut projeye içe aktarır | `Dosya › Dışa aktar › MIDI dosyası...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Dosya › Aç...` | Hayır | Tracker modülleri (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Enstrümanlar sample'larıyla birlikte Sampler kanallarına, şarkı tempo değişiklikleriyle birlikte pattern kliplerine dönüşür ve `Görünüm › Tracker` notaları düzenler. Kısmen: slide, vibrato ve arpej gibi efektler, zarflar ve çalan bir notadaki ses değişiklikleri içe aktarma raporunda listelenir |
 | `.wav` | Sample veya ses klibi olarak. Cue noktaları ve bölgeleri klipte bayrak olarak görünür; klip menüsündeki `Dosya işaretçilerini Playlist'e kopyala` bunlardan şarkı işaretçileri oluşturur | `Dosya › Dışa aktar › Wave dosyası...`, 16 bit, 24 bit veya 32 bit float | İsteğe bağlı dither, tempo bilgisi, döngü işaretçileri ve Playlist işaretçileri |
-| `.mp3` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › MP3 dosyası...` | Sabit bit hızı |
+| `.mp3` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › MP3 dosyası...` | Sabit bit hızı veya değişken bit hızı (VBR, kalite 0-9) |
 | `.ogg` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › OGG dosyası...` | |
 | `.flac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › FLAC dosyası...`, sıkıştırma 0 ile 8 arası | Her düzeyde kayıpsız |
 | `.aif`, `.aiff` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › AIFF dosyası...`, 16 bit veya 24 bit | |
@@ -38,9 +38,12 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.wv` | Sample olarak | Hayır | FL Studio'nun paketlerinde gelen WavPack sample'ları |
 | `.opus`, `.webm`, `.weba`, `.mka` | Sample veya ses klibi olarak | Hayır | Opus (Ogg Opus, `.ogg` içinde de) ve Opus veya Vorbis içeren WebM / Matroska ses; LYNX SHARE bunları her sistemde kendisi okur (ffmpeg gerekmez). Video izi olan bir `.webm` veya `.mkv` bunun yerine video olarak açılır |
 | `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya `Seçili DirectWave'e gönder` ya da DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
+| `.sfz` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | Hayır | Dosyanın adını verdiği sample'larla SFZ enstrümanları (LYNX Soundfont çalar) |
 | `.dwp`, `.dwb` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | DirectWave'in program ve banka kaydı | DirectWave programları ve bankaları. Sample'lar DirectWave'in aradığı yerlerde aranır |
 | `.gig` | Bir DirectWave kanalı olarak | Hayır | GigaStudio enstrümanları: velocity katmanları, round robin, release-trigger sample'ları, keyswitch'ler, loop'lar, akort, amp zarfı ve sıkıştırılmış sample'lar. Filtreler, LFO'lar ve crossfade'ler içe aktarma raporunda listelenir |
 | `.nki` | Bir DirectWave kanalı olarak veya DirectWave'in `Program / bank aç...` komutuyla | Hayır | Korumasız Kontakt enstrümanları (Kontakt 1 ile 8 arası): bölgeler, loop'lar, akort, round robin, release-trigger ve keyswitch grupları. Script içeren bir enstrüman, sample'larını ve eşlemesini getirir. Korumalı kütüphaneler reddedilir ve şifreleri asla çözülmez: bunlar için Kontakt'ı plugin olarak yükleyin |
+| `.exs` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | Hayır | Logic'in EXS24 / Sampler enstrümanları |
+| `.dspreset` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | Hayır | Decent Sampler preset'leri |
 | `.ncw` | Sample veya ses klibi olarak | Hayır | Kontakt'ın sıkıştırılmış sample'ları |
 | `.fst` | Browser'dan | Hayır | Bir FL Studio yerel plugin'inin preset'i. Yalnızca LYNX SHARE'in motoru olan plugin'ler için |
 | `.fsc` | Piano Roll ve Olay editörü | Piano Roll ve Olay editörü | FL Studio skor ve otomasyon dosyası |

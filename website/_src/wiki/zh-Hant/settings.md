@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![設定視窗的一般頁面，頂部有各頁面的分頁](/assets/img/wiki/settings-general.webp)
 
-設定視窗有八個頁面：音訊、MIDI、一般、主題、檔案、LYNX 額外功能、專案和資訊。前六個屬於程式本身。專案和資訊屬於目前開啟的專案，會隨專案一起儲存。每個頁面在 `選項` 選單的頂部都有自己的項目。
+設定視窗有九個頁面：依 FL Studio 的順序為 MIDI、音訊、一般、檔案、主題、專案和資訊，之後是 LYNX SHARE 自己的 Ableton Link 和 LYNX 額外功能。含 Downloader 的版本還會多一個 Downloader 頁面。專案和資訊屬於目前開啟的專案，會隨專案一起儲存；其餘頁面屬於程式本身。每個頁面在 `選項` 選單的頂部都有自己的項目。
 
 ## 變更設定
 

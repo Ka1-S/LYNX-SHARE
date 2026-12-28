@@ -87,7 +87,7 @@ Een step is de hoofdsnap van de werkbalk, zoals in FL Studio. Kies `1/16` en elk
 
 ### Wat er nog niet is
 
-- Je kunt geen rust invoeren. De numpadtoetsen van FL Studio die een step overslaan of er een teruggaan, zitten nog niet in LYNX SHARE. Om een gat te laten zet je step edit uit, klik je op de liniaal om de positie te verplaatsen en zet je het weer aan.
+- Voer een rust in met `Numpad *`: die slaat een step over. `Numpad /` gaat een step terug. Net als in FL Studio werken beide terwijl het transport stilstaat.
 - Er zijn geen toetsen voor nootlengte of bindbogen. Pas de lengte van een noot achteraf aan in de Piano Roll.
 
 Zie ook [Noten opnemen](/wiki/recording/#recording-notes).

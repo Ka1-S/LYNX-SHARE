@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Settings penceresinin General sayfası, üstte sayfa sekmeleri](/assets/img/wiki/settings-general.webp)
 
-Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files, LYNX extras, Project ve Info. İlk altısı programa aittir. Project ve Info açık projeye aittir ve onunla birlikte kaydedilir. Her sayfanın `Seçenekler` menüsünün en üstünde kendi girişi vardır.
+Ayarlar penceresinin dokuz sayfası vardır: FL Studio sırasıyla MIDI, Audio, General, Files, Theme, Project ve Info, ardından LYNX SHARE'in kendi sayfaları Ableton Link ve LYNX extras. Downloader içeren sürümde ayrıca Downloader sayfası vardır. Project ve Info açık projeye aittir ve onunla birlikte kaydedilir; diğer sayfalar programa aittir. Her sayfanın `Seçenekler` menüsünün en üstünde kendi girişi vardır.
 
 ## Bir ayarı değiştirmek
 

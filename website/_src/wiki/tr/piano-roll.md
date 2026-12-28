@@ -87,7 +87,7 @@ Bir step, FL Studio'daki gibi araç çubuğunun ana snap'idir. `1/16` seçerseni
 
 ### Henüz olmayanlar
 
-- Es giremezsiniz. FL Studio'nun bir step atlayan veya bir geri giden numpad tuşları LYNX SHARE'de henüz yok. Bir boşluk bırakmak için step edit'i kapatın, konumu taşımak için cetvele tıklayın ve yeniden açın.
+- Es girmek için `Numpad *` tuşuna basın: bir step atlar. `Numpad /` bir step geri gider. FL Studio'daki gibi ikisi de transport dururken çalışır.
 - Nota uzunluğu veya bağlar için tuşlar yok. Bir notanın uzunluğunu sonradan Piano roll'da değiştirin.
 
 Ayrıca bkz. [Notaları kaydetmek](/wiki/recording/#recording-notes).

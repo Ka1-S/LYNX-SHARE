@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman General di jendela Settings, dengan tab halaman di bagian atas](/assets/img/wiki/settings-general.webp)
 
-Jendela Settings memiliki delapan halaman: Audio, MIDI, General, Theme, Files, LYNX extras, Project, dan Info. Enam yang pertama milik program. Project dan Info milik proyek yang terbuka dan disimpan bersamanya. Setiap halaman memiliki entrinya sendiri di bagian atas menu `Opsi`.
+Jendela Settings memiliki sembilan halaman: MIDI, Audio, General, Files, Theme, Project, dan Info dengan urutan FL Studio, lalu halaman milik LYNX SHARE sendiri, Ableton Link dan LYNX extras. Versi dengan Downloader menambahkan halaman Downloader. Project dan Info milik proyek yang terbuka dan disimpan bersamanya; halaman lainnya milik program. Setiap halaman memiliki entrinya sendiri di bagian atas menu `Opsi`.
 
 ## Mengubah pengaturan
 

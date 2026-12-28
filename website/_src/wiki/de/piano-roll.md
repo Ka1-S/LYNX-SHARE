@@ -87,7 +87,7 @@ Ein Step ist das Haupt-Raster der Werkzeugleiste, wie in FL Studio. Wähle `1/16
 
 ### Was es noch nicht gibt
 
-- Du kannst keine Pause eingeben. Die Numpad-Tasten von FL Studio, die einen Step überspringen oder einen zurückgehen, gibt es in LYNX SHARE noch nicht. Für eine Lücke schalte Step Edit aus, klicke aufs Lineal, um die Position zu verschieben, und schalte es wieder ein.
+- Für eine Pause drücke `Numpad *`: Es überspringt einen Step. `Numpad /` geht einen Step zurück. Wie in FL Studio funktionieren beide, während das Transport angehalten ist.
 - Es gibt keine Tasten für Notenlänge oder Bindebögen. Ändere die Länge einer Note danach im Piano Roll.
 
 Siehe auch [Noten aufnehmen](/wiki/recording/#recording-notes).

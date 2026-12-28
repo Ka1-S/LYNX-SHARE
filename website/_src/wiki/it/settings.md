@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina Generale della finestra Impostazioni, con le schede delle pagine in alto](/assets/img/wiki/settings-general.webp)
 
-La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX extras, Progetto e Info. Le prime sei appartengono al programma. Progetto e Info appartengono al progetto aperto e vengono salvate con esso. Ogni pagina ha una propria voce in cima al menu `Opzioni`.
+La finestra Impostazioni ha nove pagine: MIDI, Audio, Generale, File, Tema, Progetto e Info nell'ordine di FL Studio, poi le pagine proprie Ableton Link e LYNX extras. Una versione con il Downloader aggiunge la pagina Downloader. Progetto e Info appartengono al progetto aperto e vengono salvate con esso; le altre pagine appartengono al programma. Ogni pagina ha una propria voce in cima al menu `Opzioni`.
 
 ## Cambiare un'impostazione
 

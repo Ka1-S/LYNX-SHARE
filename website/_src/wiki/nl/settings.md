@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina General van het venster Settings, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
 
-Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Bestanden, LYNX extras, Project en Info. De eerste zes horen bij het programma. Project en Info horen bij het geopende project en worden ermee opgeslagen. Elke pagina heeft een eigen item bovenaan het menu `Opties`.
+Het venster Instellingen heeft negen pagina's: MIDI, Audio, Algemeen, Bestanden, Thema, Project en Info in de volgorde van FL Studio, daarna de eigen pagina's Ableton Link en LYNX extras. Een versie met de Downloader heeft ook de pagina Downloader. Project en Info horen bij het geopende project en worden ermee opgeslagen; de andere pagina's horen bij het programma. Elke pagina heeft een eigen item bovenaan het menu `Opties`.
 
 ## Een instelling wijzigen
 
