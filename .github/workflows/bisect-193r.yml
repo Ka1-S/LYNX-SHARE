@@ -1,0 +1,115 @@
+# Job branch of round 193r only (rule 3 musts of 27 Dec: R5 19e67b28e5 is slower than v0.1.35.1-beta on Windows in the
+# "stream" scenario (+2.3..5.5 %) and in inserts50's import (+6 %)). One bisect round: each listed commit's perfbench against
+# v0.1.35.1-beta's, both built with the Windows release toolchain (Zig 0.14.1 cross, as perf-xos.yml), measured on ONE Windows
+# runner per commit with scripts/perf-gate.sh ab (5 rounds alternating; stream@128, stream@256, inserts50@256 incl. import) and
+# the offline render of stream (3 runs a side). Runs on a push to extra/193r-bisect**; nothing else runs on extra/**.
+name: Bisect stream and import against 0.1.35.1 (Windows, 193r)
+
+on:
+  push:
+    branches: ['extra/193r-bisect**']
+
+permissions:
+  contents: read
+
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+
+jobs:
+  build:
+    name: perfbench.exe of ${{ matrix.ref }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [v0.1.35.1-beta, a1c2fd397f6c89ba46c60d9998f6dbf0823f1a20, 09513459bd51c6642496c3cef45c81cc5e948bc0, c1e95a118b0c92b3a05ed409e613e1f7e026f0ba, 1dfb62a6bd63eef45dcc5aa78ca3f7ad13aab84b]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zig (checksum verified) and Ninja
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ninja-build && break; [ $i = 6 ] && exit 1; sleep 30; done
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zig" && tar xJf zig.tar.xz -C "$RUNNER_TEMP/zig" --strip-components 1 && rm zig.tar.xz
+      - name: Build (CMake, Zig c++ -target x86_64-windows-gnu)
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          case "$REF" in v*) git fetch -q --depth=1 origin tag "$REF" ;; *) git fetch -q --depth=1 origin "$REF" ;; esac
+          git worktree add -q "$RUNNER_TEMP/src" "$REF" 2> /dev/null || git worktree add -q "$RUNNER_TEMP/src" FETCH_HEAD
+          git -C "$RUNNER_TEMP/src" log -1 --format='%H %s'
+          Z="$RUNNER_TEMP/zig/zig"; W="$RUNNER_TEMP/zigwrap"; mkdir -p "$W"
+          printf '#!/bin/sh\nexec "%s" cc -target x86_64-windows-gnu "$@"\n' "$Z" > "$W/zcc"
+          printf '#!/bin/sh\nexec "%s" c++ -target x86_64-windows-gnu "$@"\n' "$Z" > "$W/zcxx"
+          printf '#!/bin/sh\nexec "%s" ar "$@"\n' "$Z" > "$W/zar"
+          printf '#!/bin/sh\nexec "%s" ranlib "$@"\n' "$Z" > "$W/zranlib"
+          chmod +x "$W"/*
+          cat > "$W/toolchain.cmake" << EOF
+          set(CMAKE_SYSTEM_NAME Windows)
+          set(CMAKE_SYSTEM_PROCESSOR x86_64)
+          set(CMAKE_C_COMPILER "$W/zcc")
+          set(CMAKE_CXX_COMPILER "$W/zcxx")
+          set(CMAKE_AR "$W/zar")
+          set(CMAKE_RANLIB "$W/zranlib")
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          EOF
+          cmake -S "$RUNNER_TEMP/src" -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$W/toolchain.cmake" \
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON "-DCMAKE_EXE_LINKER_FLAGS=-lwinmm"
+          cmake --build build-win --target perfbench -- -k 0 -j 3
+          mkdir -p out && cp build-win/perfbench.exe "out/perfbench-$REF.exe" && ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pb-${{ matrix.ref }}
+          retention-days: 7
+          if-no-files-found: error
+          path: out/
+
+  measure:
+    name: ${{ matrix.ref }} against v0.1.35.1-beta (windows-latest)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [a1c2fd397f6c89ba46c60d9998f6dbf0823f1a20, 09513459bd51c6642496c3cef45c81cc5e948bc0, c1e95a118b0c92b3a05ed409e613e1f7e026f0ba, 1dfb62a6bd63eef45dcc5aa78ca3f7ad13aab84b]
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: pb-v0.1.35.1-beta
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: pb-${{ matrix.ref }}
+          path: bin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: ab and offline render
+        shell: bash
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          NEW="bin/perfbench-$REF.exe"; BASE=bin/perfbench-v0.1.35.1-beta.exe; ls -la bin
+          SCENARIOS="stream inserts50" BLOCKS="128 256" PROFILE=ci-windows APP=0 PERFBENCH="$NEW" BASE_PERFBENCH="$BASE" ROUNDS=5 scripts/perf-gate.sh ab "$PWD/ab" || true
+          for n in 1 2 3; do
+            order="base new"; [ $((n % 2)) = 1 ] || order="new base"
+            for who in $order; do
+              pb="$NEW"; [ $who = new ] || pb="$BASE"
+              "$pb" stream --offline --block 512 --seconds 8 --reps 3 --gate > "ab/render-$who-stream-$n.txt" 2>&1 || echo "render $who $n exit $?"
+              "$pb" calibrate > "ab/render-calib-$who-$n.txt" 2>&1
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bisect-${{ matrix.ref }}
+          retention-days: 14
+          path: ab/
