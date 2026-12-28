@@ -1,0 +1,102 @@
+# LYNX SHARE for Flathub: compiled from source, offline, with pinned sources (round 197a, item #25).
+# LYNX SHARE is NOT on Flathub yet: this is the package for a later submission (docs/FLATHUB.md).
+# Unlike ../com.lynx_share.LYNX.flatpak.yml (which repacks the released GitHub tarball for the release's .flatpak files),
+# this build carries no prebuilt binary and no downloader (-DLYNX_DOWNLOADER=OFF, as the Microsoft Store package):
+#  - JUCE 8.0.4 comes from its release archive (sha256 as in .github/workflows/release-linux.yml) and is handed to
+#    CMake as the FetchContent source dir, so nothing is fetched at build time; cmake/LynxPatchJuce.cmake patches it.
+#  - ONNX Runtime (a prebuilt Microsoft library that LYNX loads at run time for "Extract stems from sample" and "Convert
+#    to MIDI") is left out: those two tools say that ONNX Runtime is missing; everything else works without it.
+# Each permission below has its reason; docs/FLATHUB.md lists them again.
+id: com.lynx_share.LYNX
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: LYNX
+finish-args:
+  # --- portals: no permission needed ---
+  # The Realtime portal (org.freedesktop.portal.Realtime) gives the audio threads their real-time priority inside the
+  # sandbox (src/platform/LinuxRealtime.cpp), and the Flatpak portal's update monitor shows "Install update" when
+  # Flatpak has one (src/platform/FlatpakPortal.cpp); LYNX's own updater is off inside Flatpak (src/ui/Updater.cpp).
+  # --- display ---
+  # JUCE draws LYNX's windows through X11 (it has no Wayland backend); on a Wayland desktop LYNX runs under XWayland.
+  - --socket=x11
+  # X11 shared memory (MIT-SHM) for drawing the windows.
+  - --share=ipc
+  # OpenGL for the Visualizer's GPU path (src/ui/VisualGl.cpp); without it Mesa draws in software.
+  - --device=dri
+  # --- audio and MIDI ---
+  # Sound through PulseAudio / pipewire-pulse. Flatpak also gives this permission ALSA's devices (/dev/snd): LYNX's ALSA
+  # driver, the ALSA sequencer that lists MIDI devices, and raw MIDI ports (/dev/snd/midiC*D*). No --device=all.
+  - --socket=pulseaudio
+  # LYNX's own PipeWire driver and PipeWire's JACK client in the runtime talk to the PipeWire socket; PipeWire has no
+  # --socket option, its socket is shared by path.
+  - --filesystem=xdg-run/pipewire-0
+  # --- network ---
+  # Live sessions (the relay.lynx-share.com relay), Ableton Link (UDP on the local network), and only when the user
+  # asks: crash reports, the opt-in session counter, Tools > Analyze sample's "Get" from a web link, and the stem model
+  # download. No update check: Flatpak updates the app.
+  - --share=network
+  # --- files ---
+  # LYNX's file dialogs are not the FileChooser portal: JUCE runs zenity or kdialog, which the runtime does not have, so
+  # LYNX uses JUCE's own file browser (src/ui/FileChoosers.h), which only sees what the sandbox can see. Projects,
+  # samples, FL Studio / Ableton Live projects and the sample paths inside them, recordings, exports and the user's
+  # plugin folders (~/.vst3, ~/.clap, ~/.lv2, ~/.vst) are all in the home folder.
+  - --filesystem=home
+add-extensions:
+  # Plugins packaged as org.freedesktop.LinuxAudio.Plugins.* extensions, merged at /app/extensions/Plugins; LYNX scans
+  # its vst3, clap, lv2 and vst folders inside Flatpak (src/core/FlatpakPlugins.h). Same entry as the tarball manifest.
+  org.freedesktop.LinuxAudio.Plugins:
+    directory: extensions/Plugins
+    version: '26.08'
+    subdirectories: true
+    no-autodownload: true
+    add-ld-path: lib
+    merge-dirs: clap;lv2;vst;vst3
+modules:
+  - name: lynx
+    buildsystem: simple
+    build-commands:
+      - install -d /app/extensions/Plugins
+      # Release build of the app alone (no tests, no developer tools), JUCE from the archive below, no downloader.
+      - >-
+        cmake -S . -B build -G Ninja
+        -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_INSTALL_PREFIX=/app
+        -DFETCHCONTENT_SOURCE_DIR_JUCE="$PWD/_juce"
+        -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+        -DLYNX_DOWNLOADER=OFF
+        -DLYNX_BUILD_TESTS=OFF
+        -DLYNX_BUILD_TOOLS=OFF
+      - cmake --build build --target LYNX -j"${FLATPAK_BUILDER_N_JOBS}"
+      - install -Dm755 build/LYNX_artefacts/Release/LYNX /app/bin/LYNX
+      # Exported files must start with the app ID; the upstream files keep their names in the source.
+      - install -Dm644 resources/linux/lynx.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - sed -i "s/^Icon=lynx$/Icon=${FLATPAK_ID}/" /app/share/applications/${FLATPAK_ID}.desktop
+      - |
+        for icon in resources/linux/icons/hicolor/*/apps/lynx.png; do
+          size="$(basename "$(dirname "$(dirname "$icon")")")"
+          install -Dm644 "$icon" "/app/share/icons/hicolor/$size/apps/${FLATPAK_ID}.png"
+        done
+      - install -Dm644 resources/linux/lynx-mime.xml /app/share/mime/packages/${FLATPAK_ID}.xml
+      - sed -i "s|<icon name=\"lynx\"/>|<icon name=\"${FLATPAK_ID}\"/>|" /app/share/mime/packages/${FLATPAK_ID}.xml
+      - install -Dm644 ${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      # LYNX's licence (AGPL-3.0, also JUCE's licence as LYNX uses it), the third-party list and every third-party
+      # licence text (scripts/collect-licenses.sh, as the release packages carry them), plus JUCE's own licence file.
+      # (PRIVACY.md without the downloader's rows, which this build does not have, as scripts/make-msix-layout.py does)
+      - install -Dm644 -t /app/share/licenses/${FLATPAK_ID} LICENSE THIRD_PARTY.md
+      - sed '/<!-- downloader:start -->/,/<!-- downloader:end -->/d' PRIVACY.md > /app/share/licenses/${FLATPAK_ID}/PRIVACY.md
+      - bash scripts/collect-licenses.sh /app/share/licenses/${FLATPAK_ID}/licenses
+      - install -Dm644 _juce/LICENSE.md /app/share/licenses/${FLATPAK_ID}/licenses/juce-LICENSE.md
+    sources:
+      # LYNX SHARE itself, at a release tag. Move tag and commit to the release being submitted.
+      - type: git
+        url: https://github.com/Ka1-S/LYNX-SHARE.git
+        tag: v0.1.35.1-beta
+        commit: dc81d413c29b9be5406e4006a7bb44d46912dc97
+      # JUCE 8.0.4, the version CMakeLists.txt asks for (FetchContent GIT_TAG 8.0.4)
+      - type: archive
+        url: https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.4.tar.gz
+        sha256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+        dest: _juce
+      - type: file
+        path: com.lynx_share.LYNX.metainfo.xml
