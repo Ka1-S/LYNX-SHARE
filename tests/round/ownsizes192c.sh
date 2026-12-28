@@ -11,7 +11,7 @@ DISPLAY=:122 SCALES="${SCALES:-100 150}" RUNS=2 "$here/scripts/window-gate.sh" "
 kill "$wm" "$x" 2> /dev/null
 grep -v '^| ' "$OUT/gate.log"
 for md in "$OUT"/gate/window-gate-*.md; do
-    grep -E "^- (FAIL|LOOK) effect .*(size |missing|opens nothing|alone in a fresh)" "$md" && rc=1
+    grep -E "^- (FAIL|LOOK) effect .*(size |missing|opens nothing|alone in a fresh)" "$md" | grep -vE "^- LOOK effect .*, expected: " && rc=1 # (a change with its line and reason is none)
     grep -qE "effects at their own size ([1-9][0-9]*) of \1$" "$md" || { echo "FAIL $(basename "$md"): not every effect at its own size"; rc=1; }
 done
 exit $rc
