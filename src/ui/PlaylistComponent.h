@@ -48,6 +48,8 @@
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
 
+namespace juce { bool lynxSwitchedOff (const char* name); } // (a fix's LYNX_FIX<n>=0, in a test only; cmake/LynxPatchJuce.cmake)
+
 namespace lynx
 {
 int clipGridWantedWidth (juce::Component& grid); // (ui/ClipGridComponent.h; round 190yv's "Both" split)
@@ -140,7 +142,7 @@ public:
     // the worst differing frame (<dumpName>-first-cache.png, ...-exact.png). --selftest "round191ac"
     juce::String scrollFramesCheck (const juce::File& stripFile = {}, const juce::File& dumpFolder = {}, const juce::String& dumpName = "scrollframe");
     // the switch of #542's fix (LYNX_FIX542=0: the "before", A/B; the check turns it off for a while to prove it bites)
-    static inline bool fix542 = [] { const auto* v = std::getenv ("LYNX_FIX542"); return v == nullptr || v[0] != '0'; }();
+    static inline bool fix542 = ! juce::lynxSwitchedOff ("LYNX_FIX542");
     ~PlaylistComponent() override;
     void visibilityChanged() override;
 
@@ -1130,7 +1132,7 @@ public:
     double anchorForCheck (int y) const;
     int rowHeightForCheck() const { return defaultRowHeight(); }
     // the switch of round 191ad's Alt+wheel (LYNX_FIX191AD=0: 0.1.34's way, A/B)
-    static inline bool fix191adWheel = [] { const auto* v = std::getenv ("LYNX_FIX191AD"); return v == nullptr || v[0] != '0'; }();
+    static inline bool fix191adWheel = ! juce::lynxSwitchedOff ("LYNX_FIX191AD");
     void stepFlZoomLevelForCheck (int levels) { stepFlZoomLevel (levels, 0); }
     double trackZoomForCheck() const noexcept { return trackZoom; }
 private:

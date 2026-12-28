@@ -2080,7 +2080,7 @@ namespace
 {
 bool fix191On()
 {
-    static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX191", {}).trim() != "0";
+    static const bool on = ! juce::lynxSwitchedOff ("LYNX_FIX191");
     return on;
 }
 

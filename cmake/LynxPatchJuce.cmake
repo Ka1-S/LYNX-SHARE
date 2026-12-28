@@ -792,7 +792,7 @@
 #    LYNX_FIX711=0 turns it off (A/B). Guarded by the self-test (round192cbuttons).
 
 # The switches above (LYNX_FIX540, 541, 610, 640, 662, 663, 680 and 711 =0) count only with LYNX_TEST_MODE=1 (round 192b,
-# lynxSwitchedOff in juce_SystemStats.cpp): one left on somebody's computer changes nothing. LYNX_FIX661 is read as it is: the
+# lynxSwitchedOff in juce_SystemStats.cpp): one left on somebody's computer changes nothing. So do LYNX's own (LYNX_FIX191, 191AD, 193, 218, 542). LYNX_FIX661 is read as it is: the
 # separate process of a plugin sets it itself (src/engine/SandboxWorker.cpp).
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
