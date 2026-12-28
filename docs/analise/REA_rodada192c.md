@@ -18,8 +18,15 @@ project has changed. Clean-room: behaviour described in our own words.
 - The Scaling is not. The project had been saved before the change to 125 %, and 3x Osc still came back at 125 %. FL keeps
   it outside the project, for the plug-in; where exactly was not looked up.
 
-Not tried yet: a window closed and opened again; a drawn size after saving, closing FL and starting it again; the Scaling of
-an effect's window.
+- Closing a plug-in's window and opening it again does not ask either. 3x Osc, closed with its X and opened from its Channel rack
+  button, came back at another place.
+- After Ctrl+S, closing FL and starting it again: Patcher's window was open at its place, and 3x Osc, closed before saving, stayed
+  closed. The 125 % of 3x Osc, never saved in a project, was still in force.
+- Patcher had been drawn from about 600 x 525 to about 900 x 545 before that save, and it came back at the old size. The picture was
+  taken while FL's box "Problems loading the project" (a plug-in missing on that PC) was still open, so the size after that box is
+  not known: open question.
+
+Not tried: the Scaling of an effect's window.
 
 ## LYNX, and one difference kept on purpose
 
