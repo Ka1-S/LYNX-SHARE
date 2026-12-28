@@ -11230,7 +11230,9 @@ public:
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
         // process whose static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
+        // (round 197a: nor while a Linux system check still reads PipeWire after the quit's wait: it would run in a process whose
+        // static data is gone)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 

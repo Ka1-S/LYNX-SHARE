@@ -4,6 +4,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/PipeWireDevice.h"
 #include "platform/LinuxRealtime.h"
+#include "platform/Paths.h"
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -116,6 +117,11 @@ void readSystemPart (syscheck::Facts& f)
     f.pwMaxQuantum = graph.maxQuantum;
     f.pwForceQuantum = graph.forceQuantum;
     f.pwForceRate = graph.forceRate;
+    // test only (with LYNX_TEST_MODE=1): a reader that hangs this long after its reading, as one stuck inside libpipewire would
+    // (tests/round/syscheck197a.sh: the quit must still end cleanly)
+    if (platform::testMode())
+        if (const auto hang = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SYSCHECK_HANG_MS", {}).getIntValue(); hang > 0)
+            juce::Thread::sleep (juce::jmin (hang, 60000));
 #else
     juce::ignoreUnused (f);
 #endif
@@ -283,15 +289,34 @@ private:
         // (detached: closing the window or Check again never waits for a slow PipeWire; the facts are the thread's own, and
         // the result reaches only a window that is still there)
         ++checksReading;
-        std::thread ([facts, flag, safe] {
-            readSystemPart (*facts);
+        try
+        {
+            std::thread ([facts, flag, safe] {
+                // (192d: the count drops however the reading ends, an exception included; a failed reading shows what it got.
+                // The answer is posted before it drops, so the quit's wait covers that call too)
+                struct Done
+                {
+                    ~Done() { --checksReading; }
+                } done;
+                try
+                {
+                    readSystemPart (*facts);
+                }
+                catch (...)
+                {
+                }
+                if (flag->load())
+                    juce::MessageManager::callAsync ([facts, safe] {
+                        if (safe != nullptr)
+                            safe->show (*facts);
+                    });
+            }).detach();
+        }
+        catch (...) // (no thread to be had: nothing reads)
+        {
             --checksReading;
-            if (flag->load())
-                juce::MessageManager::callAsync ([facts, safe] {
-                    if (safe != nullptr)
-                        safe->show (*facts);
-                });
-        }).detach();
+            again.setEnabled (true);
+        }
     }
 
     void show (const syscheck::Facts& facts)
@@ -368,6 +393,8 @@ syscheck::Facts readLinuxSystemFacts (juce::AudioDeviceManager& devices)
     readSystemPart (f);
     return f;
 }
+
+int linuxSystemChecksLeft() { return checksReading.load(); }
 
 void waitForLinuxSystemChecks (int maxMs)
 {

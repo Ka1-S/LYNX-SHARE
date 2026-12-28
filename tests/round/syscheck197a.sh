@@ -72,6 +72,26 @@ while read -r who app; do
         [[ -n "$waited" ]] || { echo "FAIL head slowquit: the quit did not meet a check still reading (the row proved nothing)"; bad=1; }
     fi
 done < <(apps197a)
+# A reader that hangs past the quit's 3.5 s wait (LYNX_TEST_SYSCHECK_HANG_MS, test mode only: as one stuck inside libpipewire):
+# the quit must end through the clean early exit within about 4 s of Alt+F4 (6 s allowed), exit 0, no session marker left.
+for who in head; do
+    start197a "$who-hangquit" "$APP" LYNX_TEST_MODE=1 XDG_RUNTIME_DIR="$rt" LYNX_TEST_SYSCHECK_HANG_MS=20000 || { echo "$who hangquit: no main window"; bad=1; continue; }
+    xdotool windowactivate --sync "$MAIN" 2> /dev/null; sleep 0.5
+    xdotool key --clearmodifiers ctrl+shift+y; sleep 1.5; xdotool type --delay 60 "Check this Linux system"; sleep 2
+    xdotool key Return; sleep 0.5
+    xdotool windowactivate --sync "$MAIN" 2> /dev/null; t0=$(date +%s%N); xdotool key --clearmodifiers alt+F4
+    rc=x; for i in {1..60}; do kill -0 "$PID" 2> /dev/null || break; sleep 0.25; done
+    ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+    if kill -0 "$PID" 2> /dev/null; then rc=hung; kill -9 "$PID"; wait "$PID" 2> /dev/null; else wait "$PID"; rc=$?; fi
+    PID=""
+    waited="$(grep -a 'the quit waited' "$OUT/$who-hangquit-app.log" | tail -n 1)"
+    left="$(find "$HOME197A/profile" -path '*/sessions/*' -type f 2> /dev/null | head -n 3 | paste -sd' ')"
+    echo "$who hangquit: exit $rc after $ms ms; ${waited:-no wait line}; session markers left: ${left:-none}"
+    [[ "$rc" == 0 ]] || { echo "FAIL $who hangquit: exit $rc"; bad=1; }
+    ((ms <= 6000)) || { echo "FAIL $who hangquit: the quit took $ms ms"; bad=1; }
+    [[ "$waited" == *"still reading"* ]] || { echo "FAIL $who hangquit: the quit did not meet a reader still at work (the row proved nothing)"; bad=1; }
+    [[ -z "$left" ]] || { echo "FAIL $who hangquit: an unclean session was left: $left"; bad=1; }
+done
 kill "$slow" 2> /dev/null
 echo "RESULT $([[ $bad == 0 ]] && echo GREEN || echo RED)"
 exit "$bad"
