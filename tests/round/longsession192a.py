@@ -67,13 +67,14 @@ def row(b, name, windows, sig, first=None, wanted='normal'):
 
 ROWS = [('long-killed', 15, signal.SIGKILL, None, 'normal'), ('long-crashed', 15, signal.SIGSEGV, None, 'normal'), ('short-killed', 2, signal.SIGKILL, None, 'normal'),
         ('early-killed', 1, 0, None, 'safe'), ('early-twice', 1, 0, None, 'clean'), ('upgrade', 15, signal.SIGKILL, 'rel', 'normal')]
-PLUGIN = seed()
-if not PLUGIN: print('FAIL the scan did not find the test plug-in'); sys.exit(2)
-bad = {b: [] for b in BUILDS}; only = os.environ.get('ROWS', '').split()
-for name, windows_, sig, first, wanted in ROWS:
-    if only and name not in only: continue
-    for b in BUILDS:
-        if first and (b == first or first not in BUILDS): continue
-        r = row(b, name, windows_, sig, first, wanted); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', b, name, json.dumps(r), flush=True)
-        if not r['ok']: bad[b].append(name)
-print('red rows:', bad); sys.exit(1 if bad.get('head') else 0)
+if __name__ == '__main__':
+    PLUGIN = seed()
+    if not PLUGIN: print('FAIL the scan did not find the test plug-in'); sys.exit(2)
+    bad = {b: [] for b in BUILDS}; only = os.environ.get('ROWS', '').split()
+    for name, windows_, sig, first, wanted in ROWS:
+        if only and name not in only: continue
+        for b in BUILDS:
+            if first and (b == first or first not in BUILDS): continue
+            r = row(b, name, windows_, sig, first, wanted); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', b, name, json.dumps(r), flush=True)
+            if not r['ok']: bad[b].append(name)
+    print('red rows:', bad); sys.exit(1 if bad.get('head') else 0)
