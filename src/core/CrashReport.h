@@ -115,19 +115,25 @@ bool validId (std::string_view id);                 // lower-case UUID v4 (what 
 // crash handler), so the report says "crash".
 bool hangIsFatalReport (std::string_view hangText);
 // Issue #32 (round 174a): a fault inside a plugin's own editor window that LYNX caught (the editor was closed, LYNX went
-// on) is a session step "plugin editor crashed: <name> (<what> at <module+offset>), trace in autosave/<file>". A later
+// on) is a session step "plugin editor crashed: <name> (<what> at <module+offset>), trace in autosave\<file>". A later
 // report of the session carries that trace when it has no crash file of its own, and the start-up dialog offers that
 // plugin a separate process.
 constexpr const char* editorCrashStepPrefix = "plugin editor crashed: ";
-// Round 192a (#517, #556): a file of the autosave folder as the steps name it, which the user reads in the start-up box and in
-// crash-history.log: with the system's own separator (it was Windows' everywhere)
+// Round 192a (#517, #556): a file of the autosave folder as the steps name it. Windows' separator on every system: 0.1.35.1 finds the crash
+// file of a session by it, also one of this LYNX after a downgrade (192d's reading)
 inline std::string inAutosave (std::string_view file)
 {
-#if defined(_WIN32)
     return "autosave\\" + std::string (file);
-#else
-    return "autosave/" + std::string (file);
+}
+// ... and as the user reads steps, in the start-up box, a report's preview and crash-history.log: with the system's own separator
+inline std::string shownStep (std::string steps)
+{
+#if ! defined(_WIN32)
+    constexpr std::string_view stored = "autosave\\";
+    for (auto at = steps.find (stored); at != std::string::npos; at = steps.find (stored, at + stored.size()))
+        steps[at + stored.size() - 1] = '/';
 #endif
+    return steps;
 }
 // Where `before` + "autosave" and a separator of either kind (an older LYNX's step) come last in `text`: the place and the length
 // up to the file's name; npos: nowhere

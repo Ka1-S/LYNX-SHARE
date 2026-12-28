@@ -85,8 +85,8 @@ Session parseSession (const juce::String& text)
         else if (line.startsWith ("version="))
             s.version = line.fromFirstOccurrenceOf ("=", false, false);
     }
-    // the crash / hang file the steps name ("crashed: backtrace in autosave/crash ….txt", "UI not responding: stack in
-    // autosave/hang ….txt"); the newest counts
+    // the crash / hang file the steps name ("crashed: backtrace in autosave\crash ….txt", "UI not responding: stack in
+    // autosave\hang ….txt"); the newest counts
     for (const auto& step : s.steps)
     {
         const auto body = step.fromFirstOccurrenceOf (" ", false, false);
@@ -275,7 +275,7 @@ cr::ReportInput makeInput (const Session& session, const juce::String& kind, juc
     }
     for (const auto& step : session.steps)
         if (! reportfacts::leaveOut (utf8 (step))) // (round 192a: core/ReportFacts.h)
-            in.steps.push_back (utf8 (step));
+            in.steps.push_back (crashreport::shownStep (utf8 (step)));
     for (const auto& p : session.plugins)
     {
         const auto f = juce::StringArray::fromTokens (p, "|", "");
@@ -1197,28 +1197,29 @@ void showStartupDialog (const Session& session, const juce::String& notice, cons
 
 void showSeparateOfferBox (const juce::String& notice, const SeparateOffer& offer)
 {
-    auto options = juce::MessageBoxOptions()
-                       .withIconType (juce::MessageBoxIconType::WarningIcon)
-                       .withTitle (tr ("LYNX SHARE closed unexpectedly"))
-                       .withMessage (notice + "\n\n"
+    auto* box = new ui::dialog::Dialog (tr ("LYNX SHARE closed unexpectedly"), 480, juce::MessageBoxIconType::WarningIcon);
+    box->setSentence (notice + "\n\n"
                                      + (offer.offerPlugin ? tr ("Run {0} in a separate process from now on? If it crashes again, only the plugin "
                                                                 "stops and LYNX SHARE keeps running.",
                                                                 { offer.plugin })
                                                           : tr ("Run every plugin in a separate process from now on? A crash then stops only "
                                                                 "the plugin; it uses more memory.")));
-    // (JUCE: the first button is 1, the last one 0)
+    enum { closed = 0, separately, everyOne, no };
+    const auto expected = offer.offerPlugin && offer.ticked; // (something speaks against the plugin)
     if (offer.offerPlugin)
-        options = options.withButton (tr ("Run separately"));
+        box->addDialogButton (tr ("Run separately"), separately, expected);
     if (offer.offerEvery)
-        options = options.withButton (tr ("Every plugin separately"));
-    options = options.withButton (tr ("No"));
-    juce::AlertWindow::showAsync (options, [offer] (int result) {
-        if (result == 0)
-            return;
-        const bool plugin = offer.offerPlugin && result == 1;
-        const bool every = offer.offerEvery && result == (offer.offerPlugin ? 2 : 1);
-        applySeparateOffer (offer, plugin, every);
-    });
+        box->addDialogButton (tr ("Every plugin separately"), everyOne);
+    box->addDialogButton (tr ("No"), no, ! expected);
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([offer, expected] (int result) {
+                              // Round 192a (192d's reading): closed without an answer is no "No": a plugin that is suspected goes on the list of
+                              // crash-prone ones as in 0.1.35.1 (one whose window was merely open does not)
+                              if (result == separately || result == everyOne)
+                                  applySeparateOffer (offer, result == separately, result == everyOne);
+                              else if (result == closed && expected)
+                                  rememberPluginCrash (offer.plugin);
+                          }),
+                          true);
 }
 
 juce::String separateChoicesOf (juce::Component& dialog)

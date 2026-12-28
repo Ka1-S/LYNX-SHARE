@@ -36,8 +36,6 @@ inline constexpr std::string_view finishedStep = "start-up finished";
 // The same as a line that stays (round 192a), and the header line of a LYNX that writes it
 inline constexpr std::string_view lineHeader = "startupLine=1";
 inline constexpr std::string_view finishedInfo = "startFinished";
-// How many steps a session file keeps (platform/CrashGuard.cpp): with that many, an older LYNX's file has lost its first ones
-inline constexpr std::size_t keptSteps = 60;
 // The breadcrumb a safe start notes first (the next start knows a safe start did not finish either)
 inline constexpr std::string_view safeStartStep = "safe start";
 
@@ -80,8 +78,9 @@ inline bool startFinished (std::string_view text, const std::vector<std::string>
     for (const auto& step : steps)
         if (step == finishedStep)
             return true;
-    // 0.1.34 to 0.1.35.1 have the step alone: when the file is full it may be gone, and it takes more than a start to fill it
-    return ! hasLine (text, lineHeader) && steps.size() >= keptSteps;
+    // (0.1.34 to 0.1.35.1 have the step alone. A full file of theirs may have lost it, after an hour of work; but a start that loads 30 plug-ins
+    // fills it too, two steps for each, before that step comes: judged as they did it, so one start after the upgrade may be a safe one)
+    return false;
 }
 
 // True when the session file `text` (a whole sessions/session-<pid>.txt) is one that notes its start, and it never got

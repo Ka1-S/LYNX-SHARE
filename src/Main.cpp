@@ -989,6 +989,8 @@ juce::String uncleanDeviceOpen()
     return {};
 }
 
+juce::String shownSteps (const juce::String& steps) { return lynx::utf8text::toJuce (lynx::crashreport::shownStep (steps.toStdString())); } // (round 192a)
+
 juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder())
 {
     juce::String lastStep;
@@ -1024,7 +1026,7 @@ juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder()
         }
 
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log")
-            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + (text.isEmpty() ? juce::String ("(no step of it is on file)\n") : text) + "\n");
+            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + (text.isEmpty() ? juce::String ("(no step of it is on file)\n") : shownSteps (text)) + "\n");
         // round 190xv: how it ended, for the opt-in session counter (sent only for sessions it counted, and only when on)
         lynx::sessioncounter::noteUncleanSession (pid, lynx::crashreporter::parseSession (text).kind(), file.getLastModificationTime().toMilliseconds());
         file.deleteFile();
@@ -10858,7 +10860,7 @@ public:
                                        "autosave folder; details in crash-history.log.")
                            : lynx::tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
                                        "LYNX SHARE's autosave folder; details in crash-history.log.",
-                                       { uncleanLastStep });
+                                       { shownSteps (uncleanLastStep) });
         uncleanLastStep.clear();
         bool explained = lynx::startupguard::active() || uncleanDevice.isNotEmpty() || lynx::uncleansession::toldByLastStep (uncleanStepList());
         if (lynx::startupguard::active()) // issue #433 (round 190vu): it stopped before its start finished

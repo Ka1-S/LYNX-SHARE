@@ -33,7 +33,7 @@
         const auto lastStep = [] (const juce::String& step) {
             return tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in LYNX SHARE's autosave "
                        "folder; details in crash-history.log.",
-                       { step.fromFirstOccurrenceOf (" ", false, false) });
+                       { utf8text::toJuce (crashreport::shownStep (step.fromFirstOccurrenceOf (" ", false, false).toStdString())) }); // (with the system's separator)
         };
         struct Case
         {
