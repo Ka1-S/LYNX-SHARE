@@ -13094,7 +13094,7 @@ bool MainComponent::saveCopyForNextStart (juce::String& error, juce::File* writt
     const auto offer = sessionMarker.getSiblingFile (askedCloseFile);
     if (! offer.replaceWithText (file.getFileName()) || offer.loadFileAsString() != file.getFileName())
     {
-        error = tr ("The disk is full");
+        error = safewrite::reasonOfShortWrite (offer);
         crashguard::note ("backup before closing: written, but the next start could not be told of it");
         return false; // (the session's marker stays: the next start then offers the newest backup there is, which is this one)
     }

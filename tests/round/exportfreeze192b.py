@@ -37,6 +37,7 @@ def option(name, default=None):
 
 plugins, plugin, rounds, project, detached, patience, then, after, every, allow, turn, realtime = option("--plugins"), option("--plugin"), int(option("--rounds", "20")), option("--project", ""), "--detached" in sys.argv, float(option("--patience", "10")), option("--then"), float(option("--after", "1.5")), int(option("--every", "1")), float(option("--allow", "3")), int(option("--turn", "1")), "--realtime" in sys.argv
 saves, slow_from = "--save" in sys.argv, option("--slow-from")
+pictures = Path(os.environ.get("PICTURES") or out)  # (the full disk's rows: not on that disk)
 sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
 import ui_monkey  # noqa: E402
@@ -229,19 +230,19 @@ def full_disk(r, watch):
     r["asked"] = bool(until(lambda: there("text:Discard"), 15))
     r["Save clicked"], t = r["asked"] and press("text:Save"), time.time()
     time.sleep(5)
-    sh("import", "-window", "root", out / f"{label}-save-failed.png")
+    sh("import", "-window", "root", pictures / f"{label}-save-failed.png")
     r["windows after it"] = [x["title"] for x in windows()]
     until(lambda: m.proc.poll() is not None, 85)
     r.update({"ended after s": round(time.time() - t, 1) if m.proc.poll() is not None else None, "code": m.proc.poll(), "the project is as it was": Path(project).read_text() == whole})
     if then == "full-all":
-        sh("import", "-window", "root", out / f"{label}-stays.png")
+        sh("import", "-window", "root", pictures / f"{label}-stays.png")
         r["stays"], r["windows then"] = m.proc.poll() is None and time.time() - watch.last < 1, [x["title"] for x in windows()]
         fill.unlink()
         for _ in range(4):  # (the messages about the save first)
             if r["stays"] and not press("text:Save a copy and quit"):
                 key("Escape")
             until(lambda: m.proc.poll() is not None, 5)
-        sh("import", "-window", "root", out / f"{label}-room-again.png")
+        sh("import", "-window", "root", pictures / f"{label}-room-again.png")
         until(lambda: m.proc.poll() is not None, 60)
         r["code"] = m.proc.poll()
     r.update({"thread killed by force": forced() - kills, "crash files": [x.name for x in (m.profile / "LYNX/autosave").glob("crash 2*.txt")], "full": then})
@@ -254,7 +255,7 @@ def full_disk(r, watch):
         r["next start"] = "did not start"
         return
     r["next start"] = "offers the copy" if until(lambda: there("text:Open backup"), 20) else "offers nothing"
-    sh("import", "-window", "root", out / f"{label}-next-start.png")
+    sh("import", "-window", "root", pictures / f"{label}-next-start.png")
     if press("text:Open backup"):
         time.sleep(6)
         r["the copy"] = (m.call("session.inspect") or {}).get("project", {}).get("bpm")
