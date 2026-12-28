@@ -19,6 +19,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "core/DiskPatience.h"
 #include "engine/SafeText.h"
 
 namespace lynx::ui
@@ -151,7 +152,7 @@ void look (const std::shared_ptr<Waiting<Answer>>& w)
         start (*w);
     std::optional<Answer> answer;
     const auto last = w->alive != nullptr ? w->alive->load() : (std::int64_t) 0;
-    const auto silent = now() - juce::jmax (last, w->since) >= (last != 0 ? 3 : 1) * (std::int64_t) w->timeoutMs;
+    const auto silent = diskpatience::silent (now(), w->since, last, w->timeoutMs);
     if (w->question != nullptr)
     {
         const std::lock_guard<std::mutex> l (w->question->lock);
