@@ -1483,8 +1483,10 @@ private:
 public:
     juce::Rectangle<float> headerArea() const { return { 0.0f, 0.0f, (float) getWidth(), headerHeight }; }
     // round 190in (design190ia FW-9): the header's slots come from the one grid every native editor shares
-    pluginheader::HeaderSlots slots() const { return pluginheader::headerSlots (headerArea(), titleWant()); }
-    // round 192c: in a narrow window the preset box leaves the name, the "Sidechain from" picker and the place their room
+    pluginheader::HeaderSlots slots() const { return pluginheader::headerSlots (headerArea(), titleRoom); }
+    // round 192c: in a narrow window the preset box leaves the name, the "Sidechain from" picker and the place their room.
+    // Measured when the header is painted (a new size is painted too), not at each mouse move, which asks for slots() as well
+    float titleRoom = 0.0f;
     float titleWant() const
     {
         if (headerArea().getWidth() >= pluginheader::compactBelow)
@@ -1502,6 +1504,7 @@ public:
     void paintHeaderStart (juce::Graphics& g, const EffectSlot& fx)
     {
         using namespace theme;
+        titleRoom = titleWant();
         const auto grid = slots();
         skin::headerBar (g, headerArea(), accent);
         // options menu (FL's arrow at the left of the plugin's title)
@@ -1516,13 +1519,14 @@ public:
     {
         using namespace theme;
         const auto area = headerArea();
+        titleRoom = titleWant();
         const auto grid = slots();
         if (! headerBarInBase) // (round 190zy-A: else the base picture has these four, drawn right after the canvas as here)
             paintHeaderStart (g, fx);
         const auto name = headerName();
         auto text = grid.title;
         if (usesBar())
-            bar.placeInGrid (area, true, titleWant());
+            bar.placeInGrid (area, true, titleRoom);
         const auto nameWidth = skin::titleText (g, text.withHeight (area.getHeight()), name, accent);
         text.removeFromLeft (nameWidth);
         // round 177b: the "Sidechain from" picker at the right end of the title space (when it fits; round 190in: the

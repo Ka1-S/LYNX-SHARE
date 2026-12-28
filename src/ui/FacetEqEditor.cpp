@@ -1220,7 +1220,8 @@ public:
         skin::headerBar (g, h, colour::accent);
         // round 190in (design190ia FW-9): the slot grid every native editor shares
         const auto where = trackName() + "  -  " + tr ("slot {0}", { juce::String (slot + 1) });
-        const auto want = skin::titleFullWidth ("Facet EQ", h.getHeight()) + 24.0f + lynx::textcache::stringWidth (font (type::small), where); // (round 192c)
+        const auto want = h.getWidth() >= pluginheader::compactBelow ? 0.0f // (round 192c)
+                                                                     : skin::titleFullWidth ("Facet EQ", h.getHeight()) + 24.0f + lynx::textcache::stringWidth (font (type::small), where);
         const auto grid = pluginheader::headerSlots (h, want);
         {
             juce::Path arrow; // FL's ▸ (the editor's menu)
