@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Round 193c (JUCE fix 724): a plug-in that crashes while LYNX's scan child loads it. On Linux and macOS the child's crash read
-# as exit code 0 (a clean end), so the plug-in was neither found nor said to have crashed, and every start scanned it again.
+# as exit code 0 (a clean end): the plug-in was blacklisted as "ended without an answer", its crash and code never said.
 # LYNX's test CLAP "LYNX Test Crash" with LYNX_TEST_CRASH=load writes to a null pointer in clap_entry.init. A profile whose only
 # plug-in folder holds it; LYNX started as a user starts it (its background scan at the start), ended with Alt+F4, twice.
 # Read (only): the profile's scan-failures.log and plugins.xml (the known list with its blacklist).
