@@ -25,9 +25,9 @@ start_x "$H"; [[ "$mode" == calib ]] && start_x "$G"
 host_up() {
     if [[ -n "${PLUGIN:-}" ]]; then # a first start without a project: the background scan finds the plug-in in ~/.vst3
         local p; p="$(start_lynx "$H" "$hh")"; wait_window "$H" 'LYNX' 60 > /dev/null; sleep 8; dismiss "$H"; sleep 30; shot "$H" host-first >/dev/null
-        DISPLAY="$H" xdotool windowactivate --sync "$(main_window "$H")" 2> /dev/null; key "$H" alt+F4; sleep 6
-        kill -0 "$p" 2> /dev/null && { shot "$H" host-first-quit > /dev/null; key "$H" Return; sleep 4; }
-        kill -0 "$p" 2> /dev/null && { log "host: first start did not quit"; kill "$p"; sleep 3; }
+        DISPLAY="$H" xdotool windowactivate --sync "$(main_window "$H")" 2> /dev/null; local tq; tq="$(now)"; key "$H" alt+F4; sleep 2; shot "$H" host-first-quit > /dev/null
+        for i in $(seq 120); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
+        if kill -0 "$p" 2> /dev/null; then row first_quit "still running 60 s after the window was closed"; kill "$p"; sleep 3; else row first_quit_s "$(since "$tq")"; fi
         { ls -laR "$hh/profile" | head -80; grep -rl "Test Synth" "$hh/profile" "$hh/.config"; } > "$OUT/host-profile.txt" 2>&1
         grep -o '<PLUGIN [^>]*Test Synth[^>]*>' "$hh/profile/LYNX/plugins.xml" >> "$OUT/host-profile.txt" 2>&1
         proj="$(PLUGINS_XML="$hh/profile/LYNX/plugins.xml" python3 -I "$here/live195o_project.py" "$WORK/project" --plugin)"
@@ -35,7 +35,7 @@ host_up() {
     fi
     hp="$(start_lynx "$H" "$hh" "$proj")"; pids+=" $hp"
     wait_window "$H" 'LYNX' 60 > /dev/null || log "FAIL host: no window"
-    sleep 10; dismiss "$H"; rack "$H"; shot "$H" host-start > /dev/null; windows "$H" > "$OUT/windows-host-start.txt"
+    sleep 10; dismiss "$H"; shot "$H" host-start > /dev/null; windows "$H" > "$OUT/windows-host-start.txt"
     log "host title: $(title "$H")"
 }
 guest_up() {
@@ -58,7 +58,8 @@ host_start_session() {
     menu "$H" File "Online session" "Start live session" || { log "FAIL host: no Start live session"; return 1; }
     wait_window "$H" '^Start live session$' 10 > /dev/null || { log "FAIL host: no start dialog"; shot "$H" host-nostart > /dev/null; return 1; }
     shot "$H" host-startdialog > /dev/null
-    key "$H" ctrl+a; type_text "$H" Hosty; shot "$H" host-startdialog-named > /dev/null; key "$H" Return
+    key "$H" ctrl+a; type_text "$H" Hosty; key "$H" Tab; sleep 0.3; key "$H" Down; sleep 0.5   # (Guests may edit: Everything)
+    shot "$H" host-startdialog-named > /dev/null; key "$H" Return
     local t0; t0="$(now)"
     wait_window "$H" '^Invite code$' 60 > /dev/null || { log "FAIL host: no invite code"; shot "$H" host-noinvite > /dev/null; return 1; }
     row host_room_open_s "$(since "$t0")"
@@ -89,21 +90,24 @@ guest_arrive() {
     done
     if ((n >= 4)); then row samples_all_s "$(since "$tjoin")"; else log "FAIL guest: $n of 4 samples after 240 s"; fi
     find "$gh/profile" -path '*Live sessions*' -type f -printf '%s %P\n' > "$OUT/guest-media.txt" 2> /dev/null
-    sleep 3; dismiss "$G"; shot "$G" guest-media-0 > /dev/null; rack "$G"; shot "$G" guest-media > /dev/null; shot "$H" host-after-join > /dev/null
+    sleep 3; dismiss "$G"; shot "$G" guest-media > /dev/null; shot "$H" host-after-join > /dev/null
 }
 
-steps_of() { # <display> <who>: the step buttons of the four sampler rows -> $OUT/cells-<who>.json
-    local d="$1" who="$2" p name json="{" sep=""
-    p="$(shot "$d" "rack-$who")"
-    for name in Kick Loop Noise Take; do
-        local at; at="$(ocr find "$p" "$name")" || { log "steps: no '$name' on $who"; continue; }
-        read -r cx cy x0 y0 w0 h0 <<< "$at"
-        local cells; cells="$(python3 -I "$here/live195o_steps.py" find "$p" "$cy" $((x0 + w0 + 6)))" || { log "steps: no buttons on $name ($who)"; continue; }
-        json+="$sep\"$name\": $cells"; sep=", "
-    done
-    echo "$json}" > "$OUT/cells-$who.json"
+steps_of() { # <display> <who>: Playlist cells (one bar each) of Tracks 2-9 -> $OUT/cells-<who>.json (name kept from the rack try)
+    local d="$1" who="$2" p at
+    park "$d"; sleep 0.5; p="$(shot "$d" "grid-$who")"
+    at="$(ocr find "$p" "Track 1")" || { log "grid: no 'Track 1' on $who"; return 1; }
+    local cx cy x0 y0 w0 h0 cy2; read -r cx cy x0 y0 w0 h0 <<< "$at"
+    at="$(ocr find "$p" "Track 2")" || { log "grid: no 'Track 2' on $who"; return 1; }
+    read -r _ cy2 _ <<< "$at"
+    python3 -I - "$x0" "$cy" "$((cy2 - cy))" > "$OUT/cells-$who.json" <<'PY'
+import json, sys
+x0, y1, pitch = map(int, sys.argv[1:4])
+# the grid starts 98 px right of the track name's text and a bar is 16 px wide (default zoom; pictures of round 195o)
+print(json.dumps({f"T{t}": [[x0 + 98 + 16 * (k - 1) + 4, y1 + (t - 1) * pitch - pitch // 4, 8, pitch // 2] for k in range(1, 49)] for t in range(2, 10)}))
+PY
     python3 -I "$here/live195o_steps.py" mark "$p" "$OUT/cells-$who.json" "$OUT/shots/cells-$who.png" 2> /dev/null
-    python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1])); sys.exit(0 if len(c) == 4 else 1)' "$OUT/cells-$who.json"
+    log "grid $who: Track 1 at $x0,$cy, row pitch $((cy2 - cy))"
 }
 cell() { python3 -I -c 'import json,sys; x,y,w,h=json.load(open(sys.argv[1]))[sys.argv[2]][int(sys.argv[3])]; print(x+w//2, y+h//2, x, y, w, h)' "$OUT/cells-$1.json" "$2" "$3"; }
 
@@ -135,19 +139,19 @@ pair_host() {
     : > "$WORK/stop"; rm -f "$WORK/stop"
     python3 -I "$here/live195o_steps.py" log "$OUT/cells-host.json" "$WORK/stop" "$OUT/steps-host.tsv" & helpers+=($!) # (DISPLAY: the host's)
     # the guest says it is ready by switching Take's last step
-    local s; s="$(python3 -I -c 'import json,sys; x,y,w,h=json.load(open(sys.argv[1]))["Take"][15]; print(x+w//4, y+h//3, w//2, h//3)' "$OUT/cells-host.json")"
+    local s; s="$(python3 -I -c 'import json,sys; x,y,w,h=json.load(open(sys.argv[1]))["T9"][30]; print(x+w//4, y+h//3, w//2, h//3)' "$OUT/cells-host.json")"
     DISPLAY="$H" python3 -I "$here/live195o_watch.py" $s 900 > "$WORK/ready.txt" || { log "FAIL host: the guest never said ready"; return 1; }
     read -r base _ < "$WORK/ready.txt"; row host_ready_seen "$base"
     titles "$H" 300 "$OUT/titles-host.tsv" & helpers+=($!)
-    for k in 1 2 3 5 6 7 9 10 11 13; do at $((5 + 3 * k)); clicklog "$H" host Kick "$k"; done   # P1: the guest echoes on Loop
+    for k in 1 2 3 4 5 6 7 8 9 10; do at $((5 + 3 * k)); clicklog "$H" host T2 $((10 + 2 * k)); done   # P1: the guest echoes on Track 3
     at 64; menu "$H" File "Online session" "Session chat" && wait_window "$H" '^Session chat$' 5 > /dev/null && sleep 1 && shot "$H" host-chat > /dev/null
     at 68; echo "$(now) chat sent" >> "$OUT/clicks-host.tsv"; type_text "$H" "hello from host"; key "$H" Return; sleep 1; shot "$H" host-chat-sent > /dev/null
     at 72; key "$H" alt+F4; sleep 0.5
     hintwatch "$H" host 20 & sleep 1                                                                       # P3: the guest's line
     at 96; shot "$H" host-chat-in > /dev/null; ocr text "$OUT/shots/host-chat-in.png" > "$OUT/host-chat-in.txt"
-    at 100; clicklog "$H" host Kick 12                                                                  # P4: undo per user
+    at 100; clicklog "$H" host T5 20                                                                  # P4: undo per user
     at 115; DISPLAY="$H" python3 -I "$here/live195o_steps.py" state "$OUT/cells-host.json" > "$OUT/state-host-undo.txt"; shot "$H" host-undo > /dev/null
-    at 135; clicklog "$H" host Kick 14                                                                  # P5: while the guest is cut off
+    at 135; clicklog "$H" host T7 20                                                                  # P5: while the guest is cut off
     at 150; shot "$H" host-guest-away > /dev/null
     at 265; journals "$hh"; shot "$H" host-before-end > /dev/null
     DISPLAY="$H" python3 -I "$here/live195o_steps.py" state "$OUT/cells-host.json" > "$OUT/state-host-end.txt"
@@ -165,21 +169,21 @@ pair_guest() {
     guest_arrive; sleep 2
     steps_of "$G" guest || { log "FAIL guest: step buttons"; return 1; }
     python3 -I "$here/live195o_steps.py" log "$OUT/cells-guest.json" "$WORK/stop" "$OUT/steps-guest.tsv" & helpers+=($!)
-    sleep 1; base="$(now)"; clicklog "$G" guest Take 15; row guest_ready_clicked "$base"
+    sleep 1; base="$(now)"; clicklog "$G" guest T9 30; row guest_ready_clicked "$base"
     titles "$G" 300 "$OUT/titles-guest.tsv" & helpers+=($!)
-    python3 -I "$here/live195o_steps.py" echo "$OUT/cells-guest.json" Kick Loop "$(python3 -c "print($base + 50)")" "$OUT/echo-guest.tsv"
-    for k in 1 2 3 4 5; do at $((50 + 2 * k)); clicklog "$G" guest Noise "$k"; done                     # P2: guest -> host
+    python3 -I "$here/live195o_steps.py" echo "$OUT/cells-guest.json" T2 T3 "$(python3 -c "print($base + 50)")" "$OUT/echo-guest.tsv"
+    for k in 1 2 3 4 5; do at $((50 + 2 * k)); clicklog "$G" guest T4 $((10 + 2 * k)); done                     # P2: guest -> host
     hintwatch "$G" guest 15 &                                                                             # P3: the host's line
     at 78; shot "$G" guest-chat-in > /dev/null; ocr text "$OUT/shots/guest-chat-in.png" > "$OUT/guest-chat-in.txt"
     at 80; menu "$G" File "Online session" "Session chat" && wait_window "$G" '^Session chat$' 5 > /dev/null && sleep 1
     at 84; echo "$(now) chat sent" >> "$OUT/clicks-guest.tsv"; type_text "$G" "hello from guest"; key "$G" Return; sleep 1; shot "$G" guest-chat-sent > /dev/null
     at 88; key "$G" alt+F4
-    at 103; clicklog "$G" guest Noise 13                                                                  # P4: undo per user
+    at 103; clicklog "$G" guest T6 20                                                                  # P4: undo per user
     at 107; DISPLAY="$G" xdotool windowactivate --sync "$(main_window "$G")" 2> /dev/null; echo "$(now) ctrl+z" >> "$OUT/clicks-guest.tsv"; key "$G" ctrl+z
     at 115; DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-undo.txt"; shot "$G" guest-undo > /dev/null
     local ip; ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
     at 120; $SUDO iptables -I OUTPUT -d "$ip" -j DROP && $SUDO iptables -I INPUT -s "$ip" -j DROP && echo "$(now) cut" >> "$OUT/clicks-guest.tsv"   # P5
-    at 140; clicklog "$G" guest Noise 14
+    at 140; clicklog "$G" guest T8 20
     at 160; shot "$G" guest-cut > /dev/null
     at 170; $SUDO iptables -D OUTPUT -d "$ip" -j DROP; $SUDO iptables -D INPUT -s "$ip" -j DROP; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
     at 265; journals "$gh"; shot "$G" guest-before-end > /dev/null
@@ -211,14 +215,14 @@ calib)
     steps_of "$G" guest || log "FAIL guest: step buttons"
     if [[ -s "$OUT/cells-guest.json" && -s "$OUT/cells-host.json" ]]; then
         for k in 4 5 6; do # host -> guest: one click, the guest's button changes
-            read -r hx hy _ <<< "$(cell host Kick $k)"; read -r _ _ gx gy gw gh <<< "$(cell guest Kick $k)"
-            DISPLAY="$G" python3 -I "$here/live195o_watch.py" $((gx + gw / 4)) $((gy + gh / 3)) $((gw / 2)) $((gh / 3)) 15 > "$WORK/w.txt" & wp=$!
+            read -r hx hy _ <<< "$(cell host T2 $((10 + 2 * k)))"; read -r _ _ gx gy gw gh <<< "$(cell guest T2 $((10 + 2 * k)))"
+            DISPLAY="$G" python3 -I "$here/live195o_watch.py" "$gx" "$gy" "$gw" "$gh" 15 > "$WORK/w.txt" & wp=$!
             sleep 0.3; t0="$(now)"; click_at "$H" "$hx" "$hy"; park "$H"; wait "$wp"
             read -r t1 _ < "$WORK/w.txt"; [[ "$t1" == timeout ]] && log "FAIL host->guest edit $k: no change" || row "edit_host_to_guest_s_$k" "$(since "$t0" "$t1")"
             sleep 1
         done
-        read -r gx gy _ <<< "$(cell guest Noise 7)"; read -r _ _ hx hy hw hh <<< "$(cell host Noise 7)"
-        DISPLAY="$H" python3 -I "$here/live195o_watch.py" $((hx + hw / 4)) $((hy + hh / 3)) $((hw / 2)) $((hh / 3)) 15 > "$WORK/w.txt" & wp=$!
+        read -r gx gy _ <<< "$(cell guest T4 20)"; read -r _ _ hx hy hw hh <<< "$(cell host T4 20)"
+        DISPLAY="$H" python3 -I "$here/live195o_watch.py" "$hx" "$hy" "$hw" "$hh" 15 > "$WORK/w.txt" & wp=$!
         sleep 0.3; t0="$(now)"; click_at "$G" "$gx" "$gy"; park "$G"; wait "$wp"
         read -r t1 _ < "$WORK/w.txt"; [[ "$t1" == timeout ]] && log "FAIL guest->host edit: no change" || row edit_guest_to_host_s "$(since "$t0" "$t1")"
         sleep 1; shot "$G" guest-edits > /dev/null; shot "$H" host-edits > /dev/null

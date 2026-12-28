@@ -30,6 +30,7 @@ jobs:
       build: ${{ steps.p.outputs.build }}
       app_run: ${{ steps.p.outputs.app_run }}
       versions: ${{ steps.p.outputs.versions }}
+      stock: ${{ steps.p.outputs.stock }}
     steps:
       - uses: actions/checkout@v5
       - id: p
@@ -38,10 +39,10 @@ jobs:
           import json
           r = json.load(open(".github/live-real.json"))
           mode, versions, app_run = r["mode"], r["versions"], str(r.get("app_run", "") or "")
-          assert mode in ("calib", "pair") and versions and all(v == "head" or v.startswith("v0.") for v in versions)
-          roles = ["calib"] if mode == "calib" else ["host", "guest"]
+          assert mode in ("calib", "pair", "both") and versions and all(v == "head" or v.startswith("v0.") for v in versions)
+          roles = {"calib": ["calib"], "pair": ["host", "guest"], "both": ["calib", "host", "guest"]}[mode]
           jobs = [{"version": v, "role": x} for v in versions for x in roles]
-          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions))
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false"))
           print("build=" + ("true" if "head" in versions and not app_run else "false"))
           PY
 
@@ -83,7 +84,7 @@ jobs:
   stock:
     name: stock Ubuntu 24.04 (${{ matrix.version }})
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.stock == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
