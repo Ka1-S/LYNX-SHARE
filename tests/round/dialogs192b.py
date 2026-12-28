@@ -13,7 +13,8 @@ escape (LYNX's own dialog: Escape with its path list, its New Folder box, its na
 Escape 20 times each, held for 80 ms and only tapped, from the name field and from the file list),
 typed (not by default: the Export dialog comes up and a name is typed at once, without a click into it, then Return: the file has to
 be there under that name, five times; and Escape right after the dialog came up, five times),
-path (not by default: LYNX's Save as window of a project never saved: whole paths typed as the name, one that can't be, "AC/DC"),
+path (not by default: LYNX's Save as window of a project never saved: whole paths typed as the name, one that can't be, "AC/DC", and one without a folder of its own),
+places (not by default: the file dialogs of "Save as..." and "Save a copy for an older LYNX...": whole paths, and "Song" typed next to a Song.lynx),
 keys (not by default: which shortcuts work in a LYNX that has just started),
 several (not by default: the dialog that opens several files: names, paths and folders typed, and two files chosen in the list),
 monitor (not by default: two screens of 1920 side by side, the window is on the right one).
@@ -1212,6 +1213,7 @@ def case_path():
         str(there) + os.sep: there,
         str(a_file / "Track 4"): None,
         "AC/DC": Path("AC_DC/AC_DC.lynx"),
+        str(place / "Track 3.lynx"): place / "Track 3.lynx",  # (last: "Create new project folder" unticked, so exactly there)
     }
     r = {"tries": len(tries), "right": 0, "seen": []}
     for i, (typed, wanted) in enumerate(tries.items()):
@@ -1240,7 +1242,15 @@ def case_path():
         time.sleep(0.5)
         picture(f"path-{i}-1-typed")
         with_box = {x["id"] for x in windows()}
-        key("Return")
+        if wanted == place / "Track 3.lynx":
+            if why := press_text("ownFolder"):
+                return {**r, "problem": why}
+            time.sleep(0.5)
+            picture(f"path-{i}-1-unticked")
+            if why := press_text("save"):
+                return {**r, "problem": why}
+        else:
+            key("Return")
         end, new = time.time() + (8 if wanted is None else 25), set()
         while time.time() < end and not new:
             time.sleep(0.5)
@@ -1261,6 +1271,106 @@ def case_path():
         close_window(box)
     return {**r, "ok": r["right"] == r["tries"]}
 
+
+
+def case_places():
+    """a whole path typed into a file dialog that writes a project ("Save as..." of an opened project, "Save a copy for an older LYNX..."): the file is
+    exactly there. "Song" typed for a copy next to a Song.lynx: a question first, the file untouched until "Replace" """
+    place = Path(out).resolve() / "Places"
+    place.mkdir(parents=True, exist_ok=True)
+    song = place / "Opened.lynx"
+    song.write_bytes((repo / "resources/demos/LYNX Demo - Late Bus.lynx").read_bytes())
+    m.call("ui.open", {"file": str(song)})
+    time.sleep(6)
+    r = {"tries": 0, "right": 0, "seen": []}
+
+    def copy_dialog():
+        before = {x["id"] for x in windows()}
+        why = press_text("menu:File") or press_text("menu:Save a copy for an older LYNX...")
+        box = None if why else new_window(before)
+        if box is None:
+            return None, why or "no window for the copy"
+        before = {x["id"] for x in windows()}
+        why = press_text("text:Save copy...")
+        d = None if why else new_dialog(before)
+        return d, why or ("" if d else "no file dialog for the copy")
+
+    def save_as_dialog():
+        before = {x["id"] for x in windows()}
+        keys_to_lynx()
+        key("ctrl+shift+s")
+        d = new_dialog(before)
+        return d, "" if d else "no file dialog for Save as"
+
+    def typed(d, text):
+        name_field(d)
+        type_text(text)
+        time.sleep(0.5)
+        key("Return")
+        time.sleep(1.5)
+        if built_in(d) and get(d) is not None and len(windows()) == there_were + 1:  # (the first Return went to the folder)
+            key("Return")
+            time.sleep(1.0)
+
+    for what, dialog, name, wanted in (("Save as", save_as_dialog, "Exactly here.lynx", "Exactly here.lynx"), ("Save as", save_as_dialog, "Without the ending", "Without the ending.lynx"),
+                                       ("copy", copy_dialog, "A copy.lynx", "A copy.lynx"), ("copy", copy_dialog, "Another copy", "Another copy.lynx")):
+        old, there_were = saved_projects(), len(windows())
+        d, why = dialog()
+        if d is None:
+            picture(f"places-{r['tries']}-no-dialog")
+            return {**r, "problem": why}
+        typed(d, str(place / name))
+        end, new = time.time() + 25, set()
+        while time.time() < end and not new:
+            time.sleep(0.5)
+            new = saved_projects() - old
+        time.sleep(1.0)
+        new = saved_projects() - old
+        picture(f"places-{r['tries']}-after")
+        good = new == {str(place / wanted)}
+        r["tries"] += 1
+        r["right"] += good
+        r["seen"].append({"what": what, "typed": name, "written": sorted(new), "ok": good})
+        close_dialog(d)
+
+    kept = place / "Song.lynx"
+    kept.write_bytes(b"not to be replaced")
+    for answer in ("no", "yes"):
+        there_were = len(windows())
+        d, why = copy_dialog()
+        if d is None:
+            return {**r, "problem": why}
+        with_dialog = {x["id"] for x in windows()}
+        typed(d, str(place / "Song"))
+        ours = lambda: (m.call("ui.find", {"target": "text:Replace"}, timeout_ok=True) or {}).get("found")  # noqa: E731
+        end, asked = time.time() + 8, None
+        while time.time() < end and not asked:
+            asked = "LYNX" if ours() else next(("the dialog" for x in windows() if x["id"] not in with_dialog and x["title"]), None)
+            time.sleep(0.3)
+        untouched = kept.read_bytes() == b"not to be replaced"
+        picture(f"places-{r['tries']}-{answer}")
+        if answer == "no":
+            if asked:
+                key("Escape")
+                time.sleep(2.0)
+            close_dialog(d)
+            good = bool(asked) and untouched and kept.read_bytes() == b"not to be replaced"
+        else:
+            if asked == "LYNX":
+                press_text("text:Replace")
+            elif asked:
+                key("alt+y")
+            end = time.time() + 15
+            while time.time() < end and kept.read_bytes()[:1] != b"{":
+                time.sleep(0.5)
+            good = bool(asked) and untouched and kept.read_bytes()[:1] == b"{"
+        r["tries"] += 1
+        r["right"] += good
+        r["seen"].append({"what": "copy next to Song.lynx", "typed": "Song", "asked by": asked, "untouched until the answer": untouched, "answer": answer, "ok": good})
+        if answer == "no" and not untouched:
+            kept.write_bytes(b"not to be replaced")
+        close_dialog(d)
+    return {**r, "ok": r["right"] == r["tries"] == 6}
 
 
 def case_several():
@@ -1329,7 +1439,7 @@ def case_several():
     return {**r, "ok": r["right"] == 5 and r.get("not there: said", False)}
 
 
-EXTRA = {"sending": case_sending, "keys": case_keys, "several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+EXTRA = {"sending": case_sending, "keys": case_keys, "several": case_several, "path": case_path, "places": case_places, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
