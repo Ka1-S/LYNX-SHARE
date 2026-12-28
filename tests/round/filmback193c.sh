@@ -41,6 +41,7 @@ json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "mode": "song",
 EOF
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$O/project.lynx" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
+    op ui.open "{\"file\":\"$O/project.lynx\"}" > /dev/null; sleep 3 # (opened as File > Open does: a project after --demo on the command line was not opened)
     sleep 12
     read -r x y w h <<< "$(rect "$(op ui.find '{"target":"playlist"}')")"
     xdotool mousemove 2 2; sleep 1; import -window root "$O/missing.png"
