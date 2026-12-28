@@ -1136,6 +1136,8 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         s.mixer[1].effects.push_back (echo);
         s.mixer[1].effects.push_back (makeEffectSlot (EffectKind::reverb));
         check (s, "a song with a tail, exported offline and in real time", true);
+        s.mixer[1].effects.push_back (makeEffectSlot (EffectKind::limiter)); // (it reports a latency: both files are trimmed by it)
+        check (s, "the same with a latency, exported offline and in real time", true);
     }
     if (! everyUnit)
         check (together, "all of LYNX's own instruments through eight moving effects");

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Round 192b: what the audio callback does and costs during a real-time export, one version of LYNX against another; from the recordings of the probe
+tests/round/rtcallback192b.c.
+
+  python rtcallback192b.py <old> <new> <recording>...      a recording: <version>=<probe's file>=<exportfreeze192b.py --realtime's output, a time in seconds before each line>[=<LYNX>]
+  python rtcallback192b.py --proved <probe's file>         recorded with RTCB_PROVE=1: the probe saw its own memory and lock in every 100th callback
+
+An export lasts from its row's time less its "seconds" to its row's time; "in the middle" leaves out its first 3 s and its last 2 s. Right (else exit 1): <new> asks for memory,
+gives some back and waits no more often in a callback than <old>, over the whole export and in the middle; takes no more locks per callback; and the CPU time of
+its callbacks, middle and 95th percentile (the median over the exports), is at most 5 % over <old>'s. With <LYNX> the calls that asked for memory or waited are named."""
+import json, re, struct, subprocess, sys
+from collections import defaultdict
+from statistics import median
+
+KINDS = ("asked for memory", "gave memory back", "locks taken", "locks waited for", "other waits")
+STACKS, DEPTH, HEAD = 256, 24, 24
+
+
+def recording(path):
+    b = open(path, "rb").read()
+    if b[:8] != b"rtcb192b":
+        sys.exit(f"rtcallback192b: {path} is no recording")
+    calls = struct.unpack_from("<Q", b, 8)[0]
+    seen = [struct.unpack_from(f"<QII{DEPTH}Q", b, HEAD + i * (16 + 8 * DEPTH)) for i in range(STACKS)]
+    at = HEAD + STACKS * (16 + 8 * DEPTH)
+    return [struct.unpack_from("<dff6H", b, at + 32 * i) for i in range(calls)], [s for s in seen if s[0]]
+
+
+def named(app, offsets):
+    good = [o for o in offsets if 0 < o < 1 << 32]
+    if not app or not good:
+        return [hex(o) for o in good]
+    lines = subprocess.run(["addr2line", "-Cfe", app, *map(hex, good)], capture_output=True, text=True, errors="replace").stdout.splitlines()
+    return [re.sub(r"\(.*", "", x)[:90] for x in lines[::2] if x != "??"]
+
+
+def percentile(v, p):
+    v = sorted(v)
+    return v[min(len(v) - 1, int(p * len(v)))]
+
+
+if sys.argv[1] == "--proved":
+    calls, seen = recording(sys.argv[2])
+    ones = calls[::100]
+    ok = len(ones) > 5 and all(min(c[3:6]) >= 7 for c in ones) and any(s[1] == 0 for s in seen)
+    print(f"the probe's own memory and lock: seen in {sum(min(c[3:6]) >= 7 for c in ones)} of {len(ones)} callbacks that did it, {len(calls)} callbacks in all")
+    sys.exit(0 if ok else 1)
+
+old, new = sys.argv[1:3]
+exports, stacks = defaultdict(list), defaultdict(list)
+for argument in sys.argv[3:]:
+    version, probe, rows, *app = argument.split("=")
+    calls, seen = recording(probe)
+    for s in seen:
+        stacks[version].append((KINDS[s[1]], s[2], named(app[0] if app else None, s[3:])))
+    for line in open(rows, errors="replace"):
+        m = re.match(r"([\d.]+) \S+ (\{.*\})\s*$", line)
+        r = json.loads(m[2]) if m else {}
+        if not r.get("seconds") or not r.get("file"):
+            continue
+        end = float(m[1])
+        whole = [c for c in calls if end - r["seconds"] <= c[0] <= end]
+        middle = [c for c in whole if end - r["seconds"] + 3 <= c[0] <= end - 2]
+        if len(middle) < 200:
+            print(f"{version}: only {len(middle)} callbacks in the middle of an export")
+            continue
+        e = {"callbacks": len(whole), "middle us": percentile([c[2] for c in middle], 0.5), "95 % us": percentile([c[2] for c in middle], 0.95),
+             "longest us": max(c[2] for c in middle), "95 % us, by the clock": percentile([c[1] for c in middle], 0.95)}
+        for i, k in enumerate(KINDS):
+            e[k], e[k + ", in the middle"] = sum(c[3 + i] for c in whole), sum(c[3 + i] for c in middle)
+        e["locks per callback"] = e["locks taken, in the middle"] / len(middle)
+        exports[version].append(e)
+        print(f"{version} {json.dumps({k: round(v, 2) for k, v in e.items()})}")
+for version, them in stacks.items():
+    for kind, times, names in sorted(them, key=lambda s: -s[1])[:12]:
+        print(f"{version}: {kind}, {times} times since the start: {' < '.join(names[:12])}")
+if not exports[old] or not exports[new]:
+    sys.exit("rtcallback192b: no exports to compare")
+bad = []
+for k in exports[old][0]:
+    a, b = median(e[k] for e in exports[old]), median(e[k] for e in exports[new])
+    more = sum(e[k] for e in exports[new]) / len(exports[new]) - sum(e[k] for e in exports[old]) / len(exports[old])
+    wrong = b > a * 1.05 if k in ("middle us", "95 % us") else b > a + 0.01 if k == "locks per callback" else more > 0 if k.startswith((KINDS[0], KINDS[1], KINDS[4])) else False
+    bad += [k] if wrong else []
+    others = "".join(f", {v} {median(e[k] for e in exports[v]):.2f}" for v in exports if v not in (old, new))
+    print(f"{'MORE ' if wrong else 'ok   '}{k}: {old} {a:.2f} ({min(e[k] for e in exports[old]):.2f} to {max(e[k] for e in exports[old]):.2f}), "
+          f"{new} {b:.2f} ({min(e[k] for e in exports[new]):.2f} to {max(e[k] for e in exports[new]):.2f}){others}")
+print(f"{len(exports[old])} exports of {old}, {len(exports[new])} of {new}: {'more than before: ' + ', '.join(bad) if bad else 'nothing more than before'}")
+sys.exit(1 if bad else 0)
