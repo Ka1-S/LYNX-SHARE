@@ -7412,7 +7412,13 @@ void RackRenderer::process (const RackState* state,
             if (s->from == lastSerial)
                 break;
         }
+        reshapeCount = 0;
         if (steps > 0 && path[(std::size_t) steps - 1]->from == lastSerial)
+        {
+            // (the newest step's carried clips: their indices are this snapshot's)
+            for (const auto n : path[0]->match.carried)
+                if (reshapeCount < (int) reshapeClips.size())
+                    reshapeClips[(std::size_t) reshapeCount++] = n;
             for (int k = steps - 1; k >= 0; --k)
                 if (const auto& m = path[(std::size_t) k]->match; m.moved)
                 {
@@ -7421,6 +7427,7 @@ void RackRenderer::process (const RackState* state,
                         if (! foreignChannel ((int) c) && state->instruments[c] != nullptr)
                             state->instruments[c]->moveClipKeys (m.to.data(), clips);
                 }
+        }
         // Every new snapshot looks once at the clips in progress, also one whose audio clips are as they were: a channel built
         // again (a clip pitched, another sample, keep pitch off, a precomputed effect, its file read late or again) has a new
         // instrument, and the old one's voices went with it; a channel switched on, or Song after Pattern, never had one.
@@ -8330,6 +8337,23 @@ void RackRenderer::publishSoundingKeys (int channels) noexcept
 
 void RackRenderer::followClipsNow (const RackState& state, double startTick, double tps) noexcept
 {
+    // Round 192e (#493): a voice a gone piece handed on to its whole clip (an Undo of Split at silence) takes the clip's
+    // end and fades, as the clip's own note-on would have given them: its fade-out comes at the clip's end
+    const auto& playlist = state.song.playlist.vec();
+    const auto reshapes = std::exchange (reshapeCount, 0);
+    for (int r = 0; r < reshapes; ++r)
+        if (const auto n = (std::size_t) reshapeClips[(std::size_t) r]; n < playlist.size() && tps > 0.0)
+        {
+            const auto& clip = playlist[n];
+            if (clip.kind != ClipKind::audio || clip.channel < 0 || (std::size_t) clip.channel >= state.instruments.size()
+                || state.instruments[(std::size_t) clip.channel] == nullptr || foreignChannel (clip.channel)
+                || ! ((double) clip.start <= startTick && startTick < (double) clip.end()))
+                continue;
+            const auto e = audioClipNote (state.song, clip, n, tps);
+            state.instruments[(std::size_t) clip.channel]->reshapeClipKey (audioClipKey (n), (float) ((startTick - (double) clip.start) / tps),
+                                                                           (float) (((double) clip.end() - startTick) / tps), e.fadeIn, e.fadeOut,
+                                                                           e.fadeShape, e.fadeInTension, e.fadeOutTension);
+        }
     struct Context
     {
         const RackRenderer* self;

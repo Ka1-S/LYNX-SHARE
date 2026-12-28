@@ -62,6 +62,9 @@ struct Match
     // Carried from snapshot to snapshot while the drag goes on; the first one after it ends those voices, and
     // followClipsAt starts them at the clip's place. Empty = none.
     std::vector<std::pair<std::uint64_t, std::int64_t>> behind;
+    // Round 192e: the clips (index now) whose voice a gone piece of theirs handed on (an Undo of Split at silence): that
+    // voice still has the piece's end and fades; the renderer gives it the clip's (Instrument::reshapeClipKey). Empty = none.
+    std::vector<std::int32_t> carried;
 };
 
 // One snapshot's step from the snapshot it was built from (`from`, its serial). The steps chain back (`before`) so a
@@ -377,8 +380,8 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
     // (an Undo of Split at silence brings the whole clip back while the voice plays one of its pieces): the voice goes on as
     // that clip's instead of ending under a new one started at the same place. Found by channel and file time (start −
     // offset), so a split into many pieces is followed wherever the song position is. Not when the clip there kept its own
-    // voice (one of the same clip twice on one spot was deleted: the other sounds on alone), nor when that clip ends later
-    // with a fade-out or crossfade there: the voice keeps the fades of the piece it began as, so it starts again from there.
+    // voice (one of the same clip twice on one spot was deleted: the other sounds on alone). The voice still has the end
+    // and fades of the piece it began as: `carried` names the clip, and the renderer gives the voice the clip's own.
     {
         using Key = std::pair<std::int64_t, std::int64_t>; // (channel, start − offset)
         std::vector<std::pair<Key, std::size_t>> goneAt;
@@ -407,7 +410,7 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                     auto a = before[o];
                     a.channel = channelOf (a);
                     if (m.to[o] == gone && b.start <= a.start && a.end() <= b.end() && (a.start > b.start || b.fadeIn <= 0)
-                        && (b.end() == a.end() || (b.fadeOut <= 0 && b.crossfadeOut <= 0)) && sameBetweenEdges (a, b))
+                        && sameBetweenEdges (a, b))
                     {
                         // (one piece for each stretch of time: of two clips the same stacked and both split, each clip
                         // back takes the pieces of one; an overlapping piece stays for the next clip like it, 192d's case)
@@ -416,6 +419,8 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
                         });
                         if (overlaps)
                             continue;
+                        if (given.empty())
+                            m.carried.push_back ((std::int32_t) n);
                         given.push_back ({ a.start, a.end() });
                         m.to[o] = (std::int32_t) n;
                         m.moved = true;

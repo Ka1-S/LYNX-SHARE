@@ -1720,6 +1720,9 @@ private:
     bool followClips = false;
     void followClipsNow (const RackState& state, double startTick, double tps) noexcept;
     std::array<ClipVoice, 512> clipVoices {}; // (round 192e: followClipsNow's list of the sounding clip voices)
+    // (round 192e: the newest step's Match::carried, for followClipsNow to give those voices their clip's edges)
+    std::array<std::int32_t, 64> reshapeClips {};
+    int reshapeCount = 0;
     std::atomic<int> voicesNow { 0 };
     int publishedTop = 0;                                   // channels past it have nothing published
     void publishSoundingKeys (int channels) noexcept;

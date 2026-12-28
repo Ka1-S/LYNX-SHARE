@@ -290,6 +290,11 @@ public:
     // `toKey` (a Slice behind the play head: the right piece reads on from where the left one stopped, so the voice goes
     // on, as in FL, instead of ending and the right piece starting again). Audio thread, no allocation.
     virtual void handOverClipKey (int /*fromKey*/, int /*toKey*/) noexcept {}
+    // Round 192e (#493): the voices that play Playlist clip key `key` take that clip's edges from here on, as a note-on
+    // gives them (setNextClipFades): a voice that a piece of the clip started goes on as the whole clip's after an Undo
+    // of Split at silence, and ends with the clip's own fade-out. Audio thread, no allocation.
+    virtual void reshapeClipKey (int /*key*/, float /*elapsed*/, float /*remaining*/, float /*fadeIn*/, float /*fadeOut*/,
+                                 std::uint16_t /*shape*/, float /*inTension*/, float /*outTension*/) noexcept {}
     // Round 190ts: as Effect::setStoppedSleep (a generator Patcher's graph may sleep; asleep, idle() says so)
     virtual void setStoppedSleep (bool /*on*/) noexcept {}
     // Issue #502 (round 190yt, ChannelDef::engineRev 17 on): the Misc tab's Levels adjustment Mod X / Mod Y offsets as an

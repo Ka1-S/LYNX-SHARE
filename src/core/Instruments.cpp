@@ -4835,6 +4835,24 @@ public:
             if (v.active && ! v.stolen && v.key == fromKey)
                 v.key = toKey;
     }
+    void reshapeClipKey (int key, float elapsed, float remaining, float in, float out, std::uint16_t shape, float inTension,
+                         float outTension) noexcept override // (round 192e, #493: as a note-on sets them, startClipEdges' end)
+    {
+        const auto mode = std::clamp (declickMode.load (std::memory_order_relaxed), 0, 5);
+        for (auto& v : voices)
+            if (v.active && ! v.stolen && v.key == key)
+            {
+                v.clipElapsed = elapsed;
+                v.clipRemaining = remaining;
+                v.fadeIn = in;
+                v.fadeOut = out;
+                v.fadeShape = (std::uint8_t) (shape & (3 | 8 | 16));
+                v.fadeInTension = inTension;
+                v.fadeOutTension = outTension;
+                if (clipMode)
+                    v.clipEndHard = (shape & (64 | 256)) != 0 || out > 0.0f || mode < 2;
+            }
+    }
 
 public:
     float playPosition() const noexcept override { return shownPosition.load (std::memory_order_relaxed); }
