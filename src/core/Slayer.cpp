@@ -1,4 +1,5 @@
 // FL Slayer's engine (REA_rodada68). Clean-room: our own code from the documented behaviour; field names are ours.
+#include "core/RateOption.h"
 #include "core/StateWords.h"
 #include "core/Slayer.h"
 #include "core/FileMemo.h"
@@ -2149,13 +2150,19 @@ void Engine::effects (float* l, float* r, int n) noexcept
             const float cutF = F (cut * (ld) 44100.0f / (ld) rate);
             const int dl = ftol ((ld) taps * (ld) rate * (ld) 2.2675736545352265e-05f);
             const float om = F ((ld) 1.0f - (ld) mix);
+            // the amp's DC low cut: FL's coefficients per sample (corner 35 Hz at 44.1 kHz, 153 Hz at 192). Round 192f (Q72,
+            // core/RateOption.h): with "Same sound at every sample rate" on, the 44.1 kHz corner at any rate; off or at
+            // 44.1 kHz, FL's two constants themselves
+            float dcIn = 0.004999999888241291f, dcKeep = 0.9950000047683716f;
+            if (rate != 44100.0f && rateopt::sameSound().load (std::memory_order_relaxed))
+                dcKeep = (float) std::pow ((double) dcKeep, 44100.0 / (double) rate), dcIn = 1.0f - dcKeep;
             for (int i = 0; i < n; ++i)
             {
                 const float x = l[i];
                 ld a;
                 if (ampType == 0)
                 {
-                    const ld dc = (ld) x * (ld) 0.004999999888241291f + (ld) M (0x23c) * (ld) 0.9950000047683716f;
+                    const ld dc = (ld) x * (ld) dcIn + (ld) M (0x23c) * (ld) dcKeep;
                     M (0x23c) = F (dc);
                     const ld r0 = SLAYER_EQ3 (F (((ld) x - dc) + tiny));
                     a = eqGain (*this) * r0 * (ld) 0.5f * (ld) drv * (ld) 3.0f;
@@ -2164,7 +2171,7 @@ void Engine::effects (float* l, float* r, int n) noexcept
                     a = ampFuzz (x, P (14), drv, rate) * (ld) 0.5f;
                 else
                 {
-                    const ld dc = (ld) x * (ld) 0.004999999888241291f + (ld) M (0x23c) * (ld) 0.9950000047683716f;
+                    const ld dc = (ld) x * (ld) dcIn + (ld) M (0x23c) * (ld) dcKeep;
                     M (0x23c) = F (dc);
                     const float xx = F ((ld) x - dc);
                     a = (ampType == 1 ? ampClean (xx, P (14), drv, rate) : ampDrive (xx, P (14), drv, rate)) * (ld) 0.5f;
