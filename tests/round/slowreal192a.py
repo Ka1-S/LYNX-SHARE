@@ -192,7 +192,7 @@ def savewait(b): # "All plug-ins in one process": the project's effect runs, an 
     finally:
         if L: L.stop()
         os.remove(P0 + 'sandbox.txt'); open(P0 + 'separate-process.txt', 'w').write(own)
-    good = lambda q: q['open'] and q['processes'] == 1 and q['still_loading'] and q['asked_s'] is not None and q['asked_s'] < 1.5 and q['unwritten'] and q['made_first'] and not q['others'] and q['exit'] == 0
+    good = lambda q: q['open'] and q['processes'] == 1 and q['still_loading'] and q['asked_s'] is not None and q['asked_s'] < 1.5 and q['unwritten'] and q['made_first'] and all(o.startswith('LYNX Test Slow') for o in q['others']) and q['exit'] == 0 # (the added plug-in's own window, and no message)
     r['ok'] = good(r['wait']) and r['wait']['written'] == 1 and r['wait']['channels'] == 3 and good(r['cancel']) and r['cancel']['gone'] and r['cancel']['written'] == 0
     return r
 
