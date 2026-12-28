@@ -271,6 +271,34 @@
             check ("no question was left open", juce::Component::getCurrentlyModalComponent() == nullptr);
         }
 
+        // ---- 3b. round 192b: a whole path typed as the name is the place and the name (it became "_tmp_..._Track" in the projects folder)
+        {
+            Ui u;
+            makeUi (u);
+            u.main->saveForCheck (false);
+            settle (150);
+            const auto there = root.getChildFile ("Elsewhere");
+            const auto shown = [&] (const juce::String& t) { type ("name", t); return text ("location"); };
+            const auto own = there.getChildFile ("Track").getFullPathName() + sep;
+            const auto place = there.getFullPathName();
+            check ("typed path: the folder and the name are taken from it", shown (place + sep + "Track") == own, text ("location"));
+            check ("typed path: the project's extension is not part of the name", shown (place + sep + "Track.lynx") == own, text ("location"));
+            check ("typed path: a file in a folder of its name gets no second one", shown (place + sep + "Track" + sep + "Track.lynx") == own, text ("location"));
+            check ("typed path: a separator at the end means the place, with a free name",
+                   shown (place + sep) == there.getChildFile ("Project_1").getFullPathName() + sep, text ("location"));
+            check ("typed path: a folder that is there means the place too",
+                   shown (projects.getFullPathName()).startsWith (projects.getFullPathName() + sep + "Project_"), text ("location"));
+            check ("a name with a slash in it stays a name", shown ("AC/DC") == projects.getChildFile ("AC_DC").getFullPathName() + sep, text ("location"));
+            type ("name", place + sep + "Track");
+            press ("name", juce::KeyPress::returnKey);
+            u.main->finishPendingSave();
+            settle (80);
+            const auto file = there.getChildFile ("Track/Track.lynx");
+            check ("typed path: the project is saved there", window() == nullptr && file.existsAsFile() && u.main->currentFileForCheck() == file,
+                   u.main->currentFileForCheck().getFullPathName());
+            closeModals();
+        }
+
         // ---- 4. a folder that is not empty: FL's question, Yes uses it (its files stay)
         {
             Ui u;
