@@ -2218,8 +2218,15 @@ void MainComponent::resized()
 
     // panel widths
     auto& lf = getLookAndFeel();
+    // issue #322 (round 193d, the reporter's later comment): where the hint bar sits UNDER the menus (the Pattern and Simple
+    // toolbars on two rows) their column keeps the menus' width with the menus in macOS's menu bar too, so the hint bar is as
+    // wide as on Windows and Linux (it had only 320 px, or a few px in a narrow window); the menus' place stays empty for the
+    // project's name. Where the hint follows the menus on their row (Clip-launch, a single line, Ctrl+F11) their room goes
+    // to the hint as before.
+    const bool menuInColumn = toolbarLayout.visible && (toolbarLook == toolbarlayout::Look::simple
+                                                        || (toolbarLook == toolbarlayout::Look::fl && ! toolbarLayout.oneRow));
     auto measureMenu = [&] {
-        if (menuRowHidden) // issue #322 (round 190sw): the menus are in macOS's menu bar; the row's room goes to the toolbar
+        if (menuRowHidden && ! menuInColumn) // issue #322 (round 190sw): the menus are in macOS's menu bar; the row's room goes to the toolbar
             return -8;
         int w = 0;
         for (const auto& name : getMenuBarNames())
@@ -2798,9 +2805,9 @@ void MainComponent::resized()
     {
         laidOutHint = hintWidth; // (round 190ss: the edit mode's grip starts from it)
         auto column = take (hintWidth);
-        const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
+        const auto menu = column.withY (row1).withHeight (h).removeFromLeft (menuRowHidden ? 0 : juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
-        titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menu.getWidth() + 12).withTrimmedRight (4);
+        titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menuRowHidden ? 0 : menu.getWidth() + 12).withTrimmedRight (4);
         const auto switchUp = placeLayoutSwitch (titleArea, 0); // round 191u (c3): beside the menus when they leave room
         if (titleArea.getWidth() < 60)
             titleArea = {};

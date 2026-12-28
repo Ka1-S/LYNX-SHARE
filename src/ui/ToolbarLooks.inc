@@ -674,9 +674,11 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
     // 1. the menu over the hint bar, as in the FL layout
     {
         auto column = toolbar.removeFromLeft (hintWidth);
-        const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
+        // (issue #322: with the menus in macOS's menu bar the column keeps their width, MainComponent::resized; their place
+        // goes to the project's name)
+        const auto menu = column.withY (row1).withHeight (h).removeFromLeft (menuRowHidden ? 0 : juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
-        titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menu.getWidth() + 12).withTrimmedRight (4);
+        titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menuRowHidden ? 0 : menu.getWidth() + 12).withTrimmedRight (4);
         const auto switchUp = placeLayoutSwitch (titleArea, 0); // round 191u (c3)
         if (titleArea.getWidth() < 60)
             titleArea = {};
