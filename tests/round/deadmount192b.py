@@ -11,8 +11,8 @@ back: Return again saves the project there.
 "write": the copy hangs in the middle of its file): Ctrl+S writes the project in four seconds, and LYNX ends by itself within five, exit code 0.
 "dialog" (--cases dialog; JUCE's own file dialog, LYNX_FILE_DIALOG=builtin): Ctrl+O, a click into the name field, a path on the dead drive typed: the window's
 thread answers within a second all the time; Cancel closes the dialog within two.
-"listing" (--cases listing): the dialog shows a folder of the drive with 3000 files when the drive dies (its list is read again: New Folder's
-neighbour, the path box, Return). Cancel closes it within two seconds, LYNX goes on answering, and ends within five."""
+"listing" (--cases listing): the dialog shows a folder of the drive with 3000 files when the drive dies, and the folder above it is typed and
+asked for with Return. Cancel closes it within two seconds, LYNX goes on answering, and ends within five."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
