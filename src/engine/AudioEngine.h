@@ -1496,7 +1496,16 @@ public:
     // (round 192a: a start waiting for the Ableton Link session's phase has not stopped. While that wait begins or ends,
     // both values can be off for a part of one block: a caller takes several answers in a row for a stop)
     bool bounceStillPlaying() const noexcept { return transport.playing.load() || transport.linkWaiting.load(); }
+    bool isInDeviceBlock() const noexcept { return callbackBusy.load (std::memory_order_seq_cst); }
+    bool bounceWaitsForLink() const noexcept { return transport.linkWaiting.load(); } // (round 192b: nothing recorded yet is no fault then)
     int bounceLatency() const noexcept { return bounceStartLatency; }
+    // Round 192b: a real-time export plays every unit of LYNX's own anew. They are made here ahead of it, a few milliseconds at a time on
+    // the message thread, while the Export window is open with "in real time" on, so that the start itself makes none. An edit starts
+    // it over. `dropBounceUnits`: the window is gone; what was made is let go ten seconds later, unless the export has taken it
+    void prepareBounceUnits();
+    void dropBounceUnits();
+    bool bounceUnitsReady() const noexcept;
+    void finishBounceUnits(); // (a test: the rest of them now)
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
     void finishRealtimeBounce();
@@ -2457,6 +2466,13 @@ private:
     juce::String remoteHistoryError;
     std::string remoteHistoryCode = "changed";
     std::unordered_set<std::uint64_t> remoteFreshInstances;
+    struct BounceAhead; // (round 192b: prepareBounceUnits)
+    std::shared_ptr<BounceAhead> bounceAhead;
+    std::array<float, 64> lastOut {}; // (audio thread: each output's last sample, for the fade of a sound cut by such a start)
+    RackState::MadeAhead* aheadNow = nullptr; // (for the publish that takes them)
+    bool startBounceFresh (double until);
+    void markUnitsFresh();
+    void letKeysGo();
     std::function<bool()> remoteHistoryCancelled;
     void closeSessionStep();
     void sessionStep (bool redo);

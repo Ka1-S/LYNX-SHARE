@@ -595,6 +595,8 @@ exportopts::Options clipRenderOptions (bool pattern)
 class ExportPanel final : public juce::Component
 {
 public:
+    ~ExportPanel() override { engine.dropBounceUnits(); } // (the export that starts now still takes them)
+
     // initialFormat: −1 = the formats of the last export (FL's "Last exported format(s)"), else that one format only
     // onlyTracks (FL's "Render armed / selected tracks to wave file(s)", REA round 165f-mixer): one file per insert of the
     // list, the stem choice locked (and not remembered); the Master in the list = also the full mix
@@ -2073,6 +2075,10 @@ private:
                 options.resampling = resamplingBox.getSelectedId();
         }
         realtime = realtimeToggle.isVisible() && realtimeToggle.getToggleState();
+        if (realtime) // (round 192b: made while the window is open, so that the export starts at once)
+            engine.prepareBounceUnits();
+        else
+            engine.dropBounceUnits();
         if (videoShown) // (a project without a video leaves the choice as it was)
             options.withVideo = alsoVideo.getToggleState();
         options.moreFormats = 0;

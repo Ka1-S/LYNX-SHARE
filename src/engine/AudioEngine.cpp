@@ -2663,6 +2663,11 @@ void AudioEngine::panic()
     e.type = NoteEvent::Type::choke;
     e.channel = -1; // every channel
     liveEvents.push (e);
+    letKeysGo();
+}
+
+void AudioEngine::letKeysGo()
+{
     midiSync.requestPortNotesOff(); // (round 190jl: the hardware MIDI outputs' notes end too)
     for (auto& channel : heldKeyCount)
         for (auto& c : channel)
@@ -7700,6 +7705,7 @@ void AudioEngine::publishSong()
         return plugins.makeEffect (ref, sr);
     };
     factories.freshInstances = std::exchange (remoteFreshInstances, {});
+    factories.ahead = std::exchange (aheadNow, nullptr); // (round 192b)
     factories.liveInstrument = liveInstrumentSource; // (round 190jb: an export engine renders with the live plugins)
     factories.liveEffect = liveEffectSource;
     if (rebuildPlugins) // round 190ap: a plugin switched back on (switchPluginOn)
@@ -9841,14 +9847,7 @@ bool AudioEngine::startFromSilence (double until, bool playsNext)
     // so a second export differed from the first (-8 dB apart above 1 kHz in the demo project, in 0.1.35.1 too). Every unit of
     // LYNX's own starts anew, as in an offline export, and with `playsNext` none runs before the song does (finishRealtimeBounce
     // ends that too)
-    const Song& now = song;
-    for (std::size_t c = 0; c < now.channels.size(); ++c)
-        if (now.channels[c].instance.id != 0 && RackRenderer::renewable (now.channels[c]))
-            remoteFreshInstances.insert (now.channels[c].instance.id);
-    for (std::size_t t = 0; t < now.mixer.size(); ++t)
-        for (const auto& slot : now.mixer[t].effects)
-            if (slot.instance.id != 0 && RackRenderer::renewable (slot))
-                remoteFreshInstances.insert (slot.instance.id);
+    markUnitsFresh();
     if (remoteFreshInstances.empty())
         return true;
     rack.waitForStart (playsNext);
@@ -9858,6 +9857,149 @@ bool AudioEngine::startFromSilence (double until, bool playsNext)
     if (ask (RackRenderer::cleanStartAsk))
         return true;
     rack.waitForStart (false);
+    return false;
+}
+
+void AudioEngine::markUnitsFresh()
+{
+    const Song& now = song;
+    for (std::size_t c = 0; c < now.channels.size(); ++c)
+        if (now.channels[c].instance.id != 0 && RackRenderer::renewable (now.channels[c]))
+            remoteFreshInstances.insert (now.channels[c].instance.id);
+    for (std::size_t t = 0; t < now.mixer.size(); ++t)
+        for (const auto& slot : now.mixer[t].effects)
+            if (slot.instance.id != 0 && RackRenderer::renewable (slot))
+                remoteFreshInstances.insert (slot.instance.id);
+}
+
+// Round 192b: the units a real-time export plays, made while its window is open (prepareBounceUnits)
+struct AudioEngine::BounceAhead final : juce::Timer
+{
+    explicit BounceAhead (AudioEngine& e) : engine (e) { begin(); }
+    ~BounceAhead() override { stopTimer(); }
+
+    // (they are for the song as it was then, at that rate; an instrument takes its channel's settings again when it is used, an
+    // effect with every block)
+    bool good() const noexcept { return stamp == engine.songStamp && units.sampleRate == engine.transport.sampleRate.load(); }
+    bool ready() const noexcept { return good() && next >= todo.size(); }
+
+    void begin()
+    {
+        stamp = engine.songStamp;
+        units = {};
+        units.sampleRate = engine.transport.sampleRate.load();
+        units.bpm = std::as_const (engine.song).bpm;
+        factories = engine.rackFactories();
+        todo.clear();
+        next = 0;
+        const Song& now = engine.song;
+        for (std::size_t c = 0; c < now.channels.size(); ++c)
+            if (now.channels[c].instance.id != 0 && RackRenderer::renewable (now.channels[c]))
+                todo.emplace_back (-1, (int) c);
+        for (std::size_t t = 0; t < now.mixer.size(); ++t)
+            for (std::size_t s = 0; s < now.mixer[t].effects.size(); ++s)
+                if (now.mixer[t].effects[s].instance.id != 0 && RackRenderer::renewable (now.mixer[t].effects[s]))
+                    todo.emplace_back ((int) t, (int) s);
+        startTimer (2);
+    }
+
+    void timerCallback() override
+    {
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        if (letGoAt > 0.0 && now >= letGoAt && ! engine.bouncing)
+        {
+            const auto self = std::exchange (engine.bounceAhead, nullptr); // (gone when this returns)
+            stopTimer();
+            return;
+        }
+        if (! good())
+        {
+            // (edits come in rows: once there was none for a moment)
+            if (std::exchange (seen, engine.songStamp) != engine.songStamp)
+                changedAt = now;
+            if (now - changedAt > 300.0 && units.sampleRate > 0.0 && letGoAt == 0.0)
+                begin();
+            return;
+        }
+        const Song& song = engine.song;
+        while (next < todo.size() && juce::Time::getMillisecondCounterHiRes() - now < 8.0) // (the window goes on answering)
+        {
+            const auto [track, index] = todo[next++];
+            if (track < 0)
+                RackState::makeAhead (units, song.channels[(std::size_t) index], factories);
+            else
+                RackState::makeAhead (units, song.mixer[(std::size_t) track].effects[(std::size_t) index], factories);
+        }
+        if (next >= todo.size() && getTimerInterval() < 100)
+            startTimer (100); // (an edit, or the end of the window)
+    }
+
+    AudioEngine& engine;
+    RackState::MadeAhead units;
+    RackState::Factories factories;
+    std::vector<std::pair<int, int>> todo; // (insert, slot) or (-1, channel)
+    std::size_t next = 0;
+    std::uint64_t stamp = 0, seen = 0;
+    double changedAt = 0.0, letGoAt = 0.0;
+};
+
+void AudioEngine::prepareBounceUnits()
+{
+    if (bouncing || transport.sampleRate.load() <= 0.0)
+        return;
+    if (bounceAhead == nullptr)
+        bounceAhead = std::make_shared<BounceAhead> (*this);
+    bounceAhead->letGoAt = 0.0;
+}
+
+void AudioEngine::dropBounceUnits()
+{
+    if (bounceAhead != nullptr)
+        bounceAhead->letGoAt = juce::Time::getMillisecondCounterHiRes() + 10000.0;
+}
+
+void AudioEngine::finishBounceUnits()
+{
+    while (bounceAhead != nullptr && bounceAhead->good() && ! bounceAhead->ready())
+        bounceAhead->timerCallback();
+}
+
+bool AudioEngine::bounceUnitsReady() const noexcept { return bounceAhead != nullptr && bounceAhead->ready(); }
+
+// Round 192b: a real-time export's start, playback stopped and no block running. Every unit of LYNX's own is a new one, so nothing of them
+// has to die away first: the new rack, the end of what is not made anew (hosted plugins, delay lines) and the start itself reach the
+// audio thread with one block. False: a plugin's own message loop runs inside a build, or the audio thread's queue is full
+bool AudioEngine::startBounceFresh (double until)
+{
+    if (rackProcessor == nullptr)
+        return true;
+    if (publishing)
+        return false;
+    auto& rack = rackProcessor->getRenderer();
+    letKeysGo();
+    midiSync.requestTransportNotesOff();
+    markUnitsFresh();
+    if (bounceAhead != nullptr && bounceAhead->good())
+        aheadNow = &bounceAhead->units;
+    rack.waitForStart (true);
+    if (bounceRestoreMode)
+        editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
+    else
+        publishSong();
+    aheadNow = nullptr;
+    remoteFreshInstances.clear();
+    bounceAhead.reset();
+    NoteEvent e;
+    e.type = NoteEvent::Type::choke;
+    e.channel = RackRenderer::cleanStartChannel;
+    e.key = ++cleanStarts;
+    e.velocity = RackRenderer::cleanStartFresh;
+    // (a block that runs now may have looked at its events already: the next one has this one, and is the first that can play)
+    if (liveEvents.push (e) && waitForBlockEnd (juce::jmax (until, juce::Time::getMillisecondCounterHiRes() + 1000.0)))
+        return true;
+    rack.waitForStart (false);
+    if (bounceRestoreMode)
+        editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
     return false;
 }
 
@@ -11537,12 +11679,24 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             }
         }
 
+        // Round 192b: a real-time export started into a sound that still rang: it ends at once (it is not in the file); what the device was at
+        // fades from there, a cut would click
+        if (rackProcessor != nullptr && rackProcessor->getRenderer().takeJustCut())
+            for (int ch = 0; ch < juce::jmin (numOutputChannels, (int) lastOut.size()); ++ch)
+                if (auto* out = outputs[(std::size_t) ch]; out != nullptr && lastOut[(std::size_t) ch] != 0.0f)
+                    for (int i = 0, fade = juce::jmin (n, 256); i < fade; ++i)
+                        out[i] += lastOut[(std::size_t) ch] * (float) (fade - 1 - i) / (float) fade;
+
         // issue #468 (round 190wm, LYNX extra on by default): the output guard mutes a signal that turned invalid or runs
         // away, before the protection below would turn it into full-scale noise (core/OutputGuard.h; reads only otherwise)
         outputGuard.process (outputs.data(), numOutputChannels, n, transport.sampleRate.load (std::memory_order_relaxed));
         for (int ch = 0; ch < numOutputChannels; ++ch)
             if (outputs[(std::size_t) ch] != nullptr)
+            {
                 clipOvers (outputs[(std::size_t) ch], n);
+                if (n > 0 && ch < (int) lastOut.size())
+                    lastOut[(std::size_t) ch] = outputs[(std::size_t) ch][n - 1];
+            }
         // issue #468 (round 191m): the input loop guard keeps what went out and what the monitored inputs brought in (only
         // while an insert monitors a device input; core/LoopGuard.h). The message thread compares them (loopGuardTick)
         if (const auto monitored = liveInput.monitoredMask.exchange (0, std::memory_order_relaxed); monitored != 0 || loopGuardFed)
@@ -12265,14 +12419,15 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
             return notStarted();
     } while (transport.playing.load()); // (a start waiting for a Link session can land in that very block)
     // ... and what still rings (echoes, reverbs, released notes) ends too: the file starts as an offline export's does
-    if (! startFromSilence (until, true))
+    bounceRestoreMode = song.mode != PlayMode::song;
+    if (! startBounceFresh (until))
+    {
+        bounceRestoreMode = false;
         return notStarted();
+    }
     if (beforeBounceStarts) // (a test)
         beforeBounceStarts();
     bounceReturnTick = transport.positionTicks.load();
-    bounceRestoreMode = song.mode != PlayMode::song;
-    if (bounceRestoreMode)
-        editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
     bouncing = true;
     bouncePlugins = runningHostedPlugins();
     livedeadline::patient().store (true); // (round 192a: a late plugin leaves no gap in the file)

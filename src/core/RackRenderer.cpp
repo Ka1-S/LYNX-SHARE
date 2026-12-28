@@ -596,6 +596,24 @@ patcher::Factories patcherFactories (double sampleRate, double bpm, const RackSt
     return f;
 }
 
+// round 192b (RackState::MadeAhead): a unit that is to be new in this build and was made before it; none: it is made now
+RackState::MadeAhead::Channel takeAhead (const RackState::Factories& factories, const ChannelDef& channel, double sampleRate, double bpm)
+{
+    auto* ahead = factories.ahead;
+    if (ahead == nullptr || ahead->sampleRate != sampleRate || ahead->bpm != bpm || ! factories.freshInstances.contains (channel.instance.id))
+        return {};
+    const auto it = ahead->channels.find (channel.instance.id);
+    return it != ahead->channels.end() ? std::exchange (it->second, {}) : RackState::MadeAhead::Channel {};
+}
+std::shared_ptr<Effect> takeAhead (const RackState::Factories& factories, const EffectSlot& slot, double sampleRate, double bpm)
+{
+    auto* ahead = factories.ahead;
+    if (ahead == nullptr || ahead->sampleRate != sampleRate || ahead->bpm != bpm || ! factories.freshInstances.contains (slot.instance.id))
+        return {};
+    const auto it = ahead->effects.find (slot.instance.id);
+    return it != ahead->effects.end() ? std::exchange (it->second, {}) : nullptr;
+}
+
 // an audio clip channel that resamples but has a clip of its own pitch (FL 2026's keys 7/8): it needs the shifters
 bool clipShiftWanted (const Song& song, std::size_t channel)
 {
@@ -1055,6 +1073,33 @@ bool forgetHostedPlugin (RackState& shape, int track, int slot)
     return true;
 }
 
+void RackState::makeAhead (MadeAhead& into, const ChannelDef& channel, const Factories& factories)
+{
+    MadeAhead::Channel made;
+    if (channel.instrument == InstrumentKind::patcher)
+        made.unit = patcher::makeInstrument (channel, into.sampleRate, patcherFactories (into.sampleRate, into.bpm, factories), nullptr);
+    else
+    {
+        std::vector<Instrument*> shifts;
+        made.unit = buildInstrument (channel, into.sampleRate, into.bpm, factories, &shifts);
+        made.keyShift = ! shifts.empty();
+    }
+    into.channels.insert_or_assign (channel.instance.id, std::move (made));
+}
+
+void RackState::makeAhead (MadeAhead& into, const EffectSlot& slot, const Factories& factories)
+{
+    std::shared_ptr<Effect> made;
+    if (slot.kind == EffectKind::patcher)
+    {
+        made = patcher::makeEffect (slot, into.sampleRate, patcherFactories (into.sampleRate, into.bpm, factories), nullptr);
+        made->prepare (into.sampleRate);
+    }
+    else
+        made = buildEffect (slot, into.sampleRate, factories);
+    into.effects.insert_or_assign (slot.instance.id, std::move (made));
+}
+
 std::unique_ptr<const RackState> RackState::build (Song songIn,
                                                    const RackState* previous,
                                                    double sampleRate,
@@ -1248,6 +1293,12 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         // FL's Patcher as a generator (REA_rodada141): same structure keeps the running graph (it takes the values)
         if (kind == InstrumentKind::patcher)
         {
+            if (auto made = takeAhead (factories, channel, sampleRate, song.bpm); made.unit != nullptr) // (round 192b)
+            {
+                state->instruments.push_back (std::move (made.unit));
+                state->instruments.back()->configure (channel, song.bpm);
+                continue;
+            }
             const auto* old = previous != nullptr && p < previous->instruments.size() ? previous->instruments[p].get() : nullptr;
             if (old != nullptr && previous->song.channels[p].instrument == kind && previous->sampleRate == sampleRate
                 && patcher::sameStructure (previous->song.channels[p].patcher, channel.patcher) && ! rebuildsInside (factories, channel.patcher)
@@ -1267,7 +1318,15 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             continue;
         }
 
-        state->instruments.push_back (buildInstrument (channel, sampleRate, song.bpm, factories, &keyShiftLater));
+        if (auto made = takeAhead (factories, channel, sampleRate, song.bpm); made.unit != nullptr) // (round 192b)
+        {
+            state->instruments.push_back (std::move (made.unit));
+            state->instruments.back()->configure (channel, song.bpm);
+            if (made.keyShift)
+                keyShiftLater.push_back (state->instruments.back().get());
+        }
+        else
+            state->instruments.push_back (buildInstrument (channel, sampleRate, song.bpm, factories, &keyShiftLater));
         // round 190un (issue #381): built anew where the previous build played another stretch of the same file (a new
         // tempo, other markers): its clips in progress start again in it (RackRenderer: the old one's voices go with it)
         if (previous != nullptr && p < previous->song.channels.size() && p < previous->instruments.size()
@@ -1421,6 +1480,12 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                     state->effects[t].push_back (std::move (lent));
                     continue;
                 }
+
+            if (auto made = takeAhead (factories, slots[i], sampleRate, song.bpm); made != nullptr) // (round 192b)
+            {
+                state->effects[t].push_back (std::move (made));
+                continue;
+            }
 
             // FL's Patcher (REA_rodada141): same structure keeps the running graph (it takes the values)
             if (kind == EffectKind::patcher)
@@ -3661,17 +3726,12 @@ void RackRenderer::resetUnitTimes() noexcept
 
 void RackRenderer::prepare (double sr, int maxBlockSize)
 {
-    lastPreGain.fill (std::numeric_limits<float>::quiet_NaN());
     lowLatencySkipped.assign ((std::size_t) maxMixerTracks * maxEffectSlots, 0);
-    goalGlideAmount.assign ((std::size_t) maxMixerTracks * maxEffectSlots, std::numeric_limits<float>::quiet_NaN());
-    goalGlideEffect.assign ((std::size_t) maxMixerTracks * maxEffectSlots, nullptr);
-    for (auto& slot : automationValues.v) // (round 190kz: every piece's slot)
-        slot.fill (std::numeric_limits<float>::quiet_NaN());
-    lastTrackGain.fill ({ std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f });
-    lastTapGain.fill ({ std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f });
-    lastMeterGain.fill ({ std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f });
-    smartDisable.assign ((std::size_t) maxMixerTracks * maxEffectSlots, {});
-    slotFades.assign ((std::size_t) maxMixerTracks * maxEffectSlots, {}); // (round 190qh)
+    goalGlideAmount.resize ((std::size_t) maxMixerTracks * maxEffectSlots);
+    goalGlideEffect.resize ((std::size_t) maxMixerTracks * maxEffectSlots);
+    smartDisable.resize ((std::size_t) maxMixerTracks * maxEffectSlots);
+    slotFades.resize ((std::size_t) maxMixerTracks * maxEffectSlots); // (round 190qh)
+    forgetLevels();
     switchFade = switchFadeSamples (sr);
     trackEqs.assign ((std::size_t) maxMixerTracks, {});
     { // (round 190zk: moveTracks' copies)
@@ -7606,7 +7666,9 @@ void RackRenderer::process (const RackState* state,
             }
             if (e.type == NoteEvent::Type::choke && e.channel == cleanStartChannel) // (round 192a)
             {
-                if (e.velocity != cleanStartAsk)
+                if (e.velocity == cleanStartFresh)
+                    cleanStartOfFresh (*state);
+                else if (e.velocity != cleanStartAsk)
                     cleanStart (*state, e.velocity == cleanStartEmpty);
                 cleanKey = e.key;
                 continue;
@@ -7807,6 +7869,7 @@ void RackRenderer::process (const RackState* state,
 
     if (startWaits.load (std::memory_order_acquire)) [[unlikely]] // (round 192b: waitForStart)
     {
+        justCut = justCut || ! std::exchange (waitSeen, true);
         if (! playing)
         {
             if (cleanKey != 0)
@@ -7817,7 +7880,10 @@ void RackRenderer::process (const RackState* state,
             return;
         }
         startWaits.store (false, std::memory_order_release);
+        waitSeen = false;
     }
+    else if (waitSeen) [[unlikely]] // (a start that did not come about)
+        waitSeen = false;
 
     // round 190zu-A (RackState::unitSplit): while playing a song of that law, the block is cut as one without automation
     // is, and the moving values change inside their units (planSubPoints) on the same grid the pieces below follow
@@ -8289,10 +8355,17 @@ void RackRenderer::cleanStart (const RackState& state, bool empty) noexcept
         for (std::size_t s = 0; s < state.effects[t].size(); ++s)
             if (auto& effect = state.effects[t][s]; effect != nullptr && (s >= slots.size() || slots[s].kind != EffectKind::plugin))
                 effect->transportReset();
-        if (t < trackEqs.size())
+    }
+    emptyLines (state);
+}
+
+// the inserts' own equalizers and every delay line of the rack
+void RackRenderer::emptyLines (const RackState& state) noexcept
+{
+    for (std::size_t t = 0; t < state.effects.size() && t < trackEqs.size(); ++t)
+        if (! foreignTrack ((int) t))
             for (auto& band : trackEqs[t].bands)
                 band.reset();
-    }
     const auto clear = [] (const std::shared_ptr<DelayLine>& line) {
         if (line != nullptr)
             line->clear();
@@ -8317,6 +8390,52 @@ void RackRenderer::cleanStart (const RackState& state, bool empty) noexcept
             clear (stage->delay);
     for (const auto& line : state.bedDelays)
         clear (line);
+}
+
+void RackRenderer::cleanStartOfFresh (const RackState& state) noexcept
+{
+    const auto& song = state.song;
+    for (std::size_t c = 0; c < state.instruments.size() && c < song.channels.size() && c < (std::size_t) maxChannels; ++c)
+    {
+        if (foreignChannel ((int) c))
+            continue;
+        if (state.instruments[c] != nullptr && ! renewable (song.channels[c]))
+            state.instruments[c]->panic();
+        if (c < state.arpeggiators.size() && state.arpeggiators[c] != nullptr)
+            state.arpeggiators[c]->reset();
+        if (c < state.echoes.size() && state.echoes[c] != nullptr)
+            state.echoes[c]->reset();
+        heldNotes[c] = {};
+        voiceOrders[c].clear();
+    }
+    clearPolyLayers();
+    for (std::size_t t = 0; t < state.effects.size() && t < song.mixer.size(); ++t)
+    {
+        if (foreignTrack ((int) t))
+            continue;
+        const auto& slots = song.mixer[t].effects;
+        for (std::size_t s = 0; s < state.effects[t].size(); ++s)
+            if (auto& effect = state.effects[t][s]; effect != nullptr && (s >= slots.size() || ! renewable (slots[s])))
+                effect->transportReset();
+    }
+    emptyLines (state);
+    forgetLevels();
+}
+
+void RackRenderer::forgetLevels() noexcept
+{
+    constexpr auto none = std::numeric_limits<float>::quiet_NaN();
+    lastPreGain.fill (none);
+    lastTrackGain.fill ({ none, 0.0f, 0.0f, 0.0f });
+    lastTapGain.fill ({ none, 0.0f, 0.0f, 0.0f });
+    lastMeterGain.fill ({ none, 0.0f, 0.0f, 0.0f });
+    for (auto& slot : automationValues.v) // (round 190kz: every piece's slot)
+        slot.fill (none);
+    std::fill (goalGlideAmount.begin(), goalGlideAmount.end(), none);
+    std::fill (goalGlideEffect.begin(), goalGlideEffect.end(), nullptr);
+    std::fill (smartDisable.begin(), smartDisable.end(), SmartDisableState {});
+    std::fill (slotFades.begin(), slotFades.end(), SlotFade {});
+    bedGainSet = false;
 }
 
 void RackRenderer::publishOwnSounding (const RackState& state) noexcept

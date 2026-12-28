@@ -557,6 +557,8 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     std::int64_t done = 0; // (recorded frames the stream has taken; `recorded...` holds only what comes after them)
     auto cancelled = false, stopped = false;
     auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
+    auto firstBlockBy = juce::Time::getMillisecondCounterHiRes() + 3000.0; // (round 192b: the start waits for no block: a device that sends none is found here)
+    auto silentDevice = false;
     juce::String lost;   // (round 192a: a plugin whose process went down on the way: silence in the file)
     auto deaths = pluginSandboxDeathCount();
     const auto look = [&] {
@@ -585,6 +587,13 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
         recordedRight.erase (recordedRight.begin(), recordedRight.begin() + (std::ptrdiff_t) used);
         if (look() || stream.hasEnded())
             break;
+        if (frames > 0 || live->bounceWaitsForLink() || live->isInDeviceBlock())
+            firstBlockBy = frames > 0 ? std::numeric_limits<double>::max() : juce::Time::getMillisecondCounterHiRes() + 3000.0;
+        else if (juce::Time::getMillisecondCounterHiRes() > firstBlockBy)
+        {
+            silentDevice = true;
+            break;
+        }
         if (progress && ! progress (juce::jlimit (0.0, 1.0, (double) frames / (double) juce::jmax<std::int64_t> (1, expected))))
         {
             cancelled = true;
@@ -603,6 +612,11 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     if (lost.isNotEmpty())
     {
         error = tr ("{0} did not get ready, so the export was stopped.", { lost });
+        return false;
+    }
+    if (silentDevice)
+    {
+        error = tr ("The real-time export could not start: the audio device did not answer. Check it in the audio settings and try again.");
         return false;
     }
     if (cancelled)

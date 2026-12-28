@@ -941,8 +941,13 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
             }
         };
         wait (12);
-        const auto record = [&] {
+        const auto record = [&] (bool ahead = false) {
             Audio a;
+            if (ahead) // (as with the Export window open for a while)
+            {
+                live.prepareBounceUnits();
+                live.finishBounceUnits();
+            }
             const auto start = juce::Time::getMillisecondCounterHiRes();
             if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
             {
@@ -950,19 +955,23 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
                 return std::pair { a, 0.0 };
             }
             const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+            auto firstMs = 0.0; // (until the first sound is recorded: what a user waits for)
             const auto wanted = (std::size_t) (live.bounceLatency() + 2.5 * ppq / live.transport.ticksPerSample());
             const auto since = juce::Time::getMillisecondCounter();
             while (a.l.size() < wanted && juce::Time::getMillisecondCounter() - since < 20000)
             {
-                juce::Thread::sleep (5);
+                juce::Thread::sleep (firstMs == 0.0 ? 1 : 5);
                 live.pullRealtimeBounce (a.l, a.r);
+                if (firstMs == 0.0 && ! a.l.empty())
+                    firstMs = juce::Time::getMillisecondCounterHiRes() - start;
             }
             live.finishRealtimeBounce();
             if (a.l.size() < wanted)
                 a.error = juce::String ((int) a.l.size()) + " frames recorded of " + juce::String ((int) wanted);
             a.l.resize (wanted);
             a.r.resize (wanted);
-            return std::pair { a, took };
+            juce::ignoreUnused (took);
+            return std::pair { a, firstMs };
         };
         // the export itself, as the Export window runs it: in real time twice, and offline with the same settings. All three files are equally long;
         // the two real-time ones are the same, and against the offline one nothing is left above -90 dBFS (the same limit as in the export against playback)
@@ -1012,10 +1021,9 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         const auto first = record().first;
         auto problem = first.error;
         auto loud = 0.0f, worst = 0.0f;
-        auto longest = 0.0;
         for (std::size_t i = 0; i < first.l.size(); ++i)
             loud = juce::jmax (loud, std::abs (first.l[i]), std::abs (first.r[i]));
-        juce::StringArray each;
+        juce::StringArray each, starts;
         for (int n = 1; n < 5 && problem.isEmpty(); ++n)
         {
             wait (n * 3 - 2);
@@ -1025,11 +1033,11 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
                 live.play();
                 wait (9);
             }
-            const auto [again, took] = record();
+            const auto [again, took] = record (n % 2 == 0);
+            starts.add (juce::String (took, 1) + (n % 2 == 0 ? " ahead" : ""));
             problem = again.error;
             const auto d = again.error.isNotEmpty() || again.l.size() != first.l.size() ? 1.0f : maxDiff (first, again, first.l.size());
             worst = juce::jmax (worst, d);
-            longest = juce::jmax (longest, took);
             each.add (d == 0.0f ? juce::String ("same") : db (d));
         }
         live.stop();
@@ -1037,8 +1045,8 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         live.deviceManager.closeAudioDevice();
         ++seen;
         silent += loud < 1.0e-4f ? 1 : 0;
-        say ((problem.isNotEmpty() || worst > 0.0f ? "FAIL " : "ok   ") + what + ": the first " + db (loud) + ", the others " + each.joinIntoString (", ") + "; started in "
-             + juce::String (longest, 0) + " ms at most" + files + (problem.isNotEmpty() ? "; " + problem : juce::String()));
+        say ((problem.isNotEmpty() || worst > 0.0f ? "FAIL " : "ok   ") + what + ": the first " + db (loud) + ", the others " + each.joinIntoString (", ") + "; first sound after "
+             + starts.joinIntoString (", ") + " ms" + files + (problem.isNotEmpty() ? "; " + problem : juce::String()));
         if (problem.isNotEmpty())
             errors.add (what + ": " + problem);
         else if (worst > 0.0f)
@@ -1138,6 +1146,26 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         check (s, "a song with a tail, exported offline and in real time", true);
         s.mixer[1].effects.push_back (makeEffectSlot (EffectKind::limiter)); // (it reports a latency: both files are trimmed by it)
         check (s, "the same with a latency, exported offline and in real time", true);
+    }
+    {
+        // levels and pans that move by automation: the first block began at the value of wherever playback had stopped before (round 192b)
+        auto s = empty;
+        addChannel (s, sampler);
+        Automation a;
+        a.points = { { 0, 0.2f, 0.0f }, { 4 * ppq, 0.9f, 0.0f } };
+        for (const auto kind : { AutomationTargetKind::mixerVolume, AutomationTargetKind::mixerPan, AutomationTargetKind::channelPan })
+        {
+            a.name = "Moves " + std::to_string (s.automations.size());
+            a.target = { kind, kind == AutomationTargetKind::channelPan ? 0 : 1, 0, 0 };
+            s.automations.push_back (a);
+            Clip lane;
+            lane.kind = ClipKind::automation;
+            lane.automation = (int) s.automations.size() - 1;
+            lane.track = 1 + lane.automation;
+            lane.length = 4 * ppq;
+            s.playlist.push_back (lane);
+        }
+        check (s, "a sample whose insert's level and pan and whose own pan move by automation");
     }
     if (! everyUnit)
         check (together, "all of LYNX's own instruments through eight moving effects");
