@@ -12,11 +12,11 @@ trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh/lynx.log" "$OUT/host-
 SUDO=""; [[ "$(id -u)" == 0 ]] || SUDO=sudo
 unset LYNX_OFFLINE
 pids=""
-H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog ]] || G=:99
+H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog || "$mode" == proxy ]] || G=:99
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit || "$mode" == proxy ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
@@ -206,6 +206,28 @@ pair_guest() {
 }
 
 case "$mode" in
+proxy) # host and guest on this machine reach the real relay only through an HTTP proxy (tinyproxy, CONNECT): the
+       # session must open, the guest join and the samples arrive (192d, coordinator, round 195o)
+    ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
+    printf 'User tinyproxy\nGroup tinyproxy\nPort 18888\nListen 127.0.0.1\nTimeout 600\nLogFile "%s"\nLogLevel Connect\nMaxClients 50\nAllow 127.0.0.1\nConnectPort 443\n' "$OUT/tinyproxy.log" > "$WORK/tinyproxy.conf"
+    touch "$OUT/tinyproxy.log"; chmod 666 "$OUT/tinyproxy.log"
+    $SUDO tinyproxy -d -c "$WORK/tinyproxy.conf" > "$OUT/tinyproxy.out" 2>&1 & helpers+=($!)
+    sleep 2
+    # nothing reaches the relay but the proxy
+    $SUDO iptables -I OUTPUT -d "$ip" -m owner ! --uid-owner tinyproxy -j REJECT && log "proxy: direct connections to the relay refused"
+    curl -s -m 10 -o /dev/null -w 'direct: %{http_code}\n' https://relay.lynx-share.com/health >> "$OUT/proxy-check.txt" 2>&1
+    https_proxy=http://127.0.0.1:18888 curl -s -m 20 -o /dev/null -w 'through the proxy: %{http_code}\n' https://relay.lynx-share.com/health >> "$OUT/proxy-check.txt" 2>&1
+    cat "$OUT/proxy-check.txt" >> "$OUT/steps.txt"
+    export LYNX_ENV="https_proxy=http://127.0.0.1:18888 HTTPS_PROXY=http://127.0.0.1:18888 http_proxy=http://127.0.0.1:18888"
+    host_up; guest_up
+    if host_start_session && guest_join "$code" && host_let_in; then
+        guest_arrive
+        row proxy "session through the proxy: joined, $(grep -c 'CONNECT' "$OUT/tinyproxy.log") CONNECTs in the proxy's log"
+    else
+        log "FAIL proxy: no session through the proxy"
+    fi
+    $SUDO iptables -D OUTPUT -d "$ip" -m owner ! --uid-owner tinyproxy -j REJECT
+    ;;
 firstquit) # only: a first start with a plug-in to scan, its window closed while the scan runs (what keeps it alive)
     host_up
     ;;

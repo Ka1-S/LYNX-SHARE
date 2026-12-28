@@ -33,6 +33,7 @@ jobs:
       stock: ${{ steps.p.outputs.stock }}
       mac: ${{ steps.p.outputs.mac }}
       machead: ${{ steps.p.outputs.machead }}
+      winflood: ${{ steps.p.outputs.winflood }}
     steps:
       - uses: actions/checkout@v5
       - id: p
@@ -41,7 +42,7 @@ jobs:
           import json
           r = json.load(open(".github/live-real.json"))
           mode, versions, app_run = r["mode"], r["versions"], str(r.get("app_run", "") or "")
-          every = versions + r.get("flood", []) + r.get("backlog", []) + r.get("firstquit", [])
+          every = versions + r.get("flood", []) + r.get("backlog", []) + r.get("firstquit", []) + r.get("proxy", [])
           assert mode in ("calib", "pair", "both") and all(v.split("@")[0] == "head" or v.startswith("v0.") for v in every)
           roles = {"calib": ["calib"], "pair": ["host", "guest"], "both": ["calib", "host", "guest"]}[mode]
           # "<version>@stock": the same on a stock Ubuntu 24.04 machine (its libcurl 8.5 has no WebSockets), no container
@@ -53,8 +54,10 @@ jobs:
                    for v in r.get("backlog", [])]
           jobs += [{"version": v.split("@")[0], "role": "firstquit", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("firstquit", [])]
+          jobs += [{"version": v.split("@")[0], "role": "proxy", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("proxy", [])]
           versions = sorted({v.split("@")[0] for v in every})
-          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false"))
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false")); print("winflood=" + ("true" if r.get("win_flood", False) else "false"))
           print("build=" + ("true" if any(v.startswith("head") for v in every) and not app_run else "false"))
           PY
 
@@ -169,6 +172,93 @@ jobs:
           retention-days: 5
           path: out/
 
+  build-win:
+    name: Build the head for Windows (zig, as round-build.yml)
+    needs: plan
+    if: needs.plan.outputs.winflood == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ZIG_VERSION: 0.14.1
+      ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zig and JUCE (checksums verified)
+        run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          ulimit -s 1048576 || true
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-win
+          retention-days: 3
+          compression-level: 6
+          path: |
+            build-win/*.exe
+            build-win/*.dll
+
+  win-flood:
+    name: Windows (WinHTTP), a relay that floods, 0.1.35.1 and the head (--livepeer host, no window)
+    needs: [plan, build-win]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-win
+          path: head
+      - name: 0.1.35.1
+        shell: bash
+        run: |
+          gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' -D dl
+          mkdir -p old && unzip -q dl/*.zip -d old
+      - name: Floods
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $old = (Get-ChildItem old -Recurse -Filter LYNX.exe | Select-Object -First 1).FullName
+          $head = (Resolve-Path head/LYNX.exe).Path
+          foreach ($v in @(@{n='old'; app=$old}, @{n='head'; app=$head})) {
+            foreach ($kind in @('giant', 'fragments', 'pings')) {
+              $log = "$PWD/out/flood-$($v.n)-$kind.log"
+              $relay = Start-Process python -ArgumentList "tests/round/live195o_floodrelay.py", "18195", $kind, $log -PassThru -WindowStyle Hidden
+              Start-Sleep 2
+              $dir = "$PWD/peer-$($v.n)-$kind"; New-Item -ItemType Directory -Force $dir | Out-Null
+              $env:LYNX_PROFILE_DIR = "$dir/profile"
+              $p = Start-Process $v.app -ArgumentList "--livepeer", "host", $dir, "--relay", "http://127.0.0.1:18195" -PassThru
+              Start-Sleep 3; $p.Refresh(); $start = $p.WorkingSet64; $peak = $start
+              for ($i = 0; $i -lt 90; $i++) {
+                Start-Sleep -Milliseconds 500; $p.Refresh()
+                if ($p.HasExited) { break }
+                if ($p.WorkingSet64 -gt $peak) { $peak = $p.WorkingSet64 }
+              }
+              $ended = if ($p.HasExited) { "LYNX ended" } else { "running" }
+              if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+              Stop-Process -Id $relay.Id -Force -ErrorAction SilentlyContinue
+              $grow = [int](($peak - $start) / 1MB)
+              $line = "$($v.n) $kind start $([int]($start / 1MB)) MiB peak $([int]($peak / 1MB)) MiB (+$grow MiB), $ended; relay: " + ((Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 2) -join ' | ')
+              Write-Output $line; Add-Content out/rows.txt $line
+              Get-Content "$dir/host.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'LYNX-[A-Z0-9]{4}-' } | Add-Content "out/host-$($v.n)-$kind.txt"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-win-flood
+          retention-days: 5
+          path: out/
+
   mac-head:
     name: macOS, the head and 0.1.35.1, host and guest on the real relay (--livepeer, no window)
     needs: plan
@@ -248,7 +338,7 @@ jobs:
         run: |
           S=""; [[ "$(id -u)" == 0 ]] || S=sudo
           for i in 1 2 3 4 5 6; do $S apt-get update -q && $S apt-get install -y -q --no-install-recommends git ca-certificates curl unzip python3 xvfb openbox xdotool imagemagick xclip tesseract-ocr tesseract-ocr-eng \
-            iptables iproute2 procps python3-aiohttp gdb g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
+            iptables iproute2 procps python3-aiohttp gdb tinyproxy g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
             && break; [ $i = 6 ] && exit 1; sleep 30; done
           (. /etc/os-release; echo "$PRETTY_NAME"; curl --version | head -n 3)
       - uses: actions/checkout@v5
@@ -288,6 +378,10 @@ jobs:
         if: matrix.job.role == 'backlog'
         shell: bash
         run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh backlog
+      - name: A session through an HTTP proxy (tinyproxy; the relay only reachable through it)
+        if: matrix.job.role == 'proxy'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh proxy
       - name: A first start closed during its plug-in scan (thread stacks when it stays)
         if: matrix.job.role == 'firstquit'
         shell: bash

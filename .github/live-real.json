@@ -1,1 +1,1 @@
-{"mode": "pair", "versions": [], "app_run": "", "stock": true, "flood": ["v0.1.35.1-beta", "head", "head@stock"], "firstquit": ["v0.1.35.1-beta", "head"], "mac_head": true}
+{"mode": "pair", "versions": ["v0.1.35.1-beta", "head", "head@stock"], "app_run": "", "stock": true, "flood": ["v0.1.35.1-beta", "head", "head@stock"], "backlog": ["v0.1.35.1-beta", "head", "head@stock"], "firstquit": ["v0.1.35.1-beta", "head"], "proxy": ["v0.1.35.1-beta", "head", "head@stock"], "mac_head": true, "win_flood": true}
