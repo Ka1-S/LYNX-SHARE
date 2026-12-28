@@ -48,7 +48,7 @@ void save()
     root->setProperty ("version", 1);
     root->setProperty ("actions", list);
     file().getParentDirectory().createDirectory();
-    safewrite::saveWithoutSync (file(), juce::JSON::toString (juce::var (root), true));
+    safewrite::saveSetting (file(), juce::JSON::toString (juce::var (root), true));
 }
 
 juce::String nameOf (int slot)

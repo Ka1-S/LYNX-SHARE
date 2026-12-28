@@ -476,7 +476,7 @@ inline void saveSetting (const juce::File& target, const juce::String& text, boo
 }
 
 // Round 192b: as saveSetting, for a file that 0.1.35.1 wrote without waiting for the disk (a log, the main window's place, the
-// browser's open folders ...): each wait is one more that LYNX's end has to sit out on a slow disk (startup.log: 42.2 s instead of
+// browser's open folders; not what the user made by hand): each wait is one more that LYNX's end has to sit out on a slow disk (startup.log: 42.2 s instead of
 // 36.2 s with 3 s for each). A killed LYNX still leaves the old file or the new one, whole.
 inline void saveWithoutSync (const juce::File& target, const juce::String& text)
 {

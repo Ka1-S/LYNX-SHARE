@@ -628,7 +628,7 @@ void saveSettings (const Settings& s)
 {
     const auto file = settingsPath ("downloader.txt");
     file.getParentDirectory().createDirectory();
-    safewrite::saveWithoutSync (file, fromUtf8 (formatSettings (s)));
+    safewrite::saveSetting (file, fromUtf8 (formatSettings (s)));
 }
 
 Tool currentTool()
