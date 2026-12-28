@@ -67,14 +67,14 @@ TEST (ws195o_frames_both_ways)
         std::vector<std::uint8_t> data (size);
         for (std::size_t i = 0; i < size; ++i)
             data[i] = (std::uint8_t) (i * 7 + 3);
-        const auto f = clientFrame (binary, data.data(), data.size(), mask);
+        const auto f = clientFrame (Opcode::binary, data.data(), data.size(), mask);
         CHECK (f[0] == 0x82 && (f[1] & 0x80) != 0); // FIN, binary, masked
         CHECK (f.size() == size + 4 + (size < 126 ? 2 : size <= 65535 ? 4 : 10));
         Decoder d;
         for (std::size_t at = 0; at < f.size(); at += 7777) // (in pieces, as the network gives it)
             d.feed (f.data() + at, std::min<std::size_t> (7777, f.size() - at));
         const auto got = d.next();
-        CHECK (got && got->op == binary && got->fin && got->payload == data && ! d.next());
+        CHECK (got && got->op == Opcode::binary && got->fin && got->payload == data && ! d.next());
     }
     // the server's own frames (unmasked): a fragmented text, a ping between its pieces, then a close
     std::vector<std::uint8_t> s = { 0x01, 0x03, 'a', 'b', 'c', 0x89, 0x01, 'p', 0x80, 0x02, 'd', 'e', 0x88, 0x02, 0x0F, 0xA1 };
@@ -82,10 +82,10 @@ TEST (ws195o_frames_both_ways)
     for (auto b : s)
         d.feed (&b, 1);
     auto f1 = d.next(), f2 = d.next(), f3 = d.next(), f4 = d.next();
-    CHECK (f1 && f1->op == text && ! f1->fin && f1->payload.size() == 3);
-    CHECK (f2 && f2->op == ping && f2->payload.size() == 1);
-    CHECK (f3 && f3->op == continuation && f3->fin && f3->payload.size() == 2);
-    CHECK (f4 && f4->op == close && f4->payload.size() == 2 && (f4->payload[0] << 8 | f4->payload[1]) == 4001);
+    CHECK (f1 && f1->op == Opcode::text && ! f1->fin && f1->payload.size() == 3);
+    CHECK (f2 && f2->op == Opcode::ping && f2->payload.size() == 1);
+    CHECK (f3 && f3->op == Opcode::continuation && f3->fin && f3->payload.size() == 2);
+    CHECK (f4 && f4->op == Opcode::close && f4->payload.size() == 2 && (f4->payload[0] << 8 | f4->payload[1]) == 4001);
     CHECK (! d.next() && ! d.broken());
 }
 
@@ -121,7 +121,7 @@ TEST (ws195o_broken_streams_are_refused)
         std::size_t taken = 0;
         for (int i = 0; i < 2000; ++i)
         {
-            auto f = clientFrame (binary, data.data(), data.size(), m);
+            auto f = clientFrame (Opcode::binary, data.data(), data.size(), m);
             f[1] &= 0x7F;
             f.erase (f.begin() + 4, f.begin() + 8);
             for (std::size_t k = 4; k < f.size(); ++k)
