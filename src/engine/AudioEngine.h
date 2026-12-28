@@ -1124,8 +1124,13 @@ public:
     // with it; onAudioDeviceLost gets the device's name and whether a recording was stopped (the notice). When the
     // device is listed again and nothing else was chosen meanwhile it is opened again with its settings, and
     // onAudioDeviceBack gets its name. Checked twice a second from the engine's timer. UI thread.
-    std::function<void (const juce::String& device, bool recordingStopped)> onAudioDeviceLost;
+    // (round 192e, issue #493: `playingOn` names the device JUCE opened in its place, "" for none: the notice says LYNX
+    // plays there while the chosen one is away)
+    std::function<void (const juce::String& device, bool recordingStopped, const juce::String& playingOn)> onAudioDeviceLost;
     std::function<void (const juce::String& device)> onAudioDeviceBack;
+    // Round 192e (issue #493): the audio device stopped and started again and again (8 starts within 10 s, or 3 stops by
+    // itself within a minute): LYNX closed it and opens nothing more by itself (Settings › Audio). The device's name.
+    std::function<void (const juce::String& device)> onAudioDeviceRestless;
     // Round 190xr (audit F-pipewire, row 633): the PipeWire device opened but asked for no audio in 1.5 s (no session
     // manager linked its streams: nothing plays and nothing records). Once per opening, with the device's name. UI thread.
     std::function<void (const juce::String& device)> onAudioDeviceNoCallbacks;
@@ -2172,6 +2177,13 @@ private:
     juce::String hungDeviceSetup; // (round 190rp: the saved setup whose open hung, for retryHungAudioDevice)
     int deviceWatchTicks = 0, deviceReopenTries = 0;
     juce::uint32 deviceReopenMs = 0;
+    // round 192e (issue #493): the device's starts (audioDeviceAboutToStart, any thread) and the count at each of the last
+    // 20 watches (10 s); the stops by itself in the last minute; restless: LYNX closed the device and reopens nothing
+    std::atomic<int> deviceStarts { 0 };
+    std::array<int, 20> deviceStartsSeen {};
+    int deviceStartsAt = 0;
+    std::array<juce::uint32, 3> deviceClosedAt {};
+    bool deviceRestless = false;
     std::atomic<std::uint32_t> midiActivity { 0 }, midiPlayed { 0 };
     std::uint32_t midiProjectLinked = 0, midiGlobalLinked = 0; // (message thread, round 190ld)
     std::atomic<float> listenGain { 1.0f };

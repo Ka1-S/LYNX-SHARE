@@ -45,6 +45,7 @@ struct StandInState
     juce::CriticalSection lock;
     juce::StringArray plugged;
     juce::String refuses; // a device whose open() fails
+    juce::String stopsItself; // round 192e: a device that stops by itself 200 blocks after each start (an endpoint invalidated)
     // what the device threads saw since the last reset
     std::atomic<std::int64_t> blocks { 0 }, frames { 0 }, nonFinite { 0 };
     std::atomic<float> peak { 0.0f };
@@ -144,8 +145,17 @@ private:
     {
         auto& state = standInState();
         juce::Random random (juce::String (spec.name).hashCode());
+        int sinceStart = 0;
         while (! threadShouldExit())
         {
+            // (round 192e: as JUCE's WASAPI device with fix 735 when its endpoint is invalidated: the callback stops, the
+            // device closes itself and is no longer open)
+            if (state.stopsItself == spec.name && callback != nullptr && ++sinceStart > 200)
+            {
+                stop();
+                opened = false;
+                return;
+            }
             {
                 const juce::ScopedLock sl (callbackLock);
                 if (callback != nullptr)
@@ -179,7 +189,7 @@ private:
     juce::CriticalSection callbackLock;
     juce::AudioIODeviceCallback* callback = nullptr;
     juce::String lastError;
-    bool opened = false;
+    std::atomic<bool> opened { false };
 };
 
 struct StandInType final : juce::AudioIODeviceType
@@ -603,7 +613,7 @@ juce::String AudioEngine::deviceLostSelfTest()
 
     juce::StringArray lost, back;
     bool stoppedRecording = false;
-    engine.onAudioDeviceLost = [&] (const juce::String& d, bool rec) {
+    engine.onAudioDeviceLost = [&] (const juce::String& d, bool rec, const juce::String&) {
         lost.add (d);
         stoppedRecording = rec;
     };
@@ -679,11 +689,59 @@ juce::String AudioEngine::deviceLostSelfTest()
     type->setPlugged ("Interface", true);
     expect (run (6000, [&] { return ! back.isEmpty(); }) && name() == "Interface", "not reopened with no device left (device " + name() + ")");
 
+    // 4. (round 192e, issue #493) the device stops by itself while it is still listed (Windows Audio after its service
+    // restarted): it is opened again, once; one that keeps stopping is closed after its third stop within a minute, with
+    // a word, and nothing more is opened by itself (0.1.35.1: it stayed closed, silent, with no word)
+    juce::StringArray restless;
+    engine.onAudioDeviceRestless = [&] (const juce::String& d) { restless.add (d); };
+    lost.clear();
+    back.clear();
+    type->setPlugged ("Speakers", true);
+    expect (choose ("Interface").isEmpty(), "Interface did not open (4)");
+    run (700, {});
+    engine.play();
+    run (500, {});
+    state.stopsItself = "Interface";
+    expect (run (4000, [&] { return ! back.isEmpty(); }) && name() == "Interface", "stopped by itself, not opened again (device " + name()
+                                                                                  + ", lost: " + lost.joinIntoString (",") + ", back: " + back.joinIntoString (",") + ")");
+    const auto startsBefore = engine.deviceStarts.load();
+    expect (run (15000, [&] { return ! restless.isEmpty(); }), "a device that keeps stopping by itself was opened again and again (back " + juce::String (back.size())
+                                                                + " times, " + juce::String (engine.deviceStarts.load() - startsBefore) + " starts)");
+    expect (back.size() <= 3 && engine.deviceStarts.load() - startsBefore <= 3, "too many reopens: back " + juce::String (back.size()) + " times, "
+                                                                                + juce::String (engine.deviceStarts.load() - startsBefore) + " starts");
+    const auto startsRestless = engine.deviceStarts.load();
+    run (5000, {});
+    expect (engine.deviceStarts.load() == startsRestless && name() == "none", "after it gave up: " + juce::String (engine.deviceStarts.load() - startsRestless)
+                                                                                 + " more starts, device " + name());
+    state.stopsItself = {};
+    expect (choose ("Interface").isEmpty(), "Interface did not open by hand after it gave up");
+    run (1500, {});
+    expect (name() == "Interface" && devices.getCurrentAudioDevice() != nullptr && devices.getCurrentAudioDevice()->isOpen(), "not open after it was chosen again");
+    engine.stop();
+
+    // 5. (round 192e) unplugged while playing with Speakers left: the notice names the device playing in its place
+    juce::String playingOn;
+    engine.onAudioDeviceLost = [&] (const juce::String& d, bool, const juce::String& instead) {
+        lost.add (d);
+        playingOn = instead;
+    };
+    lost.clear();
+    back.clear();
+    engine.play();
+    run (500, {});
+    type->setPlugged ("Interface", false);
+    expect (run (3000, [&] { return ! lost.isEmpty(); }) && playingOn == "Speakers", "the notice did not name the device playing instead: \"" + playingOn + "\"");
+    type->setPlugged ("Interface", true);
+    expect (run (6000, [&] { return ! back.isEmpty(); }) && name() == "Interface", "not back on Interface (device " + name() + ")");
+
     engine.onAudioDeviceLost = nullptr;
     engine.onAudioDeviceBack = nullptr;
+    engine.onAudioDeviceRestless = nullptr;
     engine.stop();
     devices.closeAudioDevice();
     engine.rackDisposer.flush();
-    return problems.isEmpty() ? juce::String ("OK (3 losses, 2 reopened, 1 kept the chosen device)") : "ERROR " + problems.joinIntoString ("; ");
+    return problems.isEmpty() ? juce::String ("OK (4 losses, 3 reopened, 1 kept the chosen device, a restless device closed after "
+                                              + juce::String (back.size()) + " reopens)")
+                              : "ERROR " + problems.joinIntoString ("; ");
 }
 } // namespace lynx

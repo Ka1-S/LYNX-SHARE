@@ -16260,3 +16260,6 @@ countries: ru by kz
 "The crash was in the graphics driver ({0})." = "Сбой произошел в графическом драйвере ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Окно {0} уже давало сбой раньше в этом сеансе. Причина не обязательно в нём."
 "The last call was into the graphics driver ({0})." = "Последний вызов был обращён к графическому драйверу ({0})."
+"Playing on {0} while {1} is away" = "Воспроизведение через {0}, пока {1} недоступно"
+"The audio device {0} kept stopping and starting" = "Аудиоустройство {0} снова и снова останавливалось и запускалось"
+"LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio." = "LYNX SHARE закрыл его и больше не пытается. Выберите устройство в Настройки > Аудио."

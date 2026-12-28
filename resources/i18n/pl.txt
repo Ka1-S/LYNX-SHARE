@@ -16259,3 +16259,6 @@ countries: pl
 "The crash was in the graphics driver ({0})." = "Awaria wystąpiła w sterowniku grafiki ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Okno {0} uległo awarii już wcześniej w tej sesji. To nie musi być przyczyna."
 "The last call was into the graphics driver ({0})." = "Ostatnie wywołanie trafiło do sterownika grafiki ({0})."
+"Playing on {0} while {1} is away" = "Odtwarzanie na {0}, dopóki {1} jest niedostępne"
+"The audio device {0} kept stopping and starting" = "Urządzenie audio {0} wciąż zatrzymywało się i uruchamiało ponownie"
+"LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio." = "LYNX SHARE zamknął je i przestał próbować. Wybierz urządzenie w Ustawienia > Audio."
