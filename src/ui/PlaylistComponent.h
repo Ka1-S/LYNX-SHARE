@@ -664,6 +664,7 @@ public:
     // round 190im (R15): what the frame step saw of the view (a change it did not make = a scroll by hand), and the
     // song's publish count at the last mouse press (a gesture that changed it = an edit)
     double followSeenScroll = 0.0, followSeenZoom = 0.0;
+    double continuousLead = 1.0 / 3.0;
     std::uint64_t followEditStamp = 0;
     static constexpr int playheadTrail = 14; // (FL: ≈14 px of fading glow behind the line, shots/fl-playhead-glow-zoom.png)
     bool playheadTrailOn() const;

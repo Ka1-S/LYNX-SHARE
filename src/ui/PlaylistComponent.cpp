@@ -7595,6 +7595,10 @@ void PlaylistComponent::seekTo (int x, bool snapOn)
     const auto waits = engine.getTransport().playing.load() && engine.quantizeSongJumps.load() > 0;
     engine.jumpTo (tick);
     EditorGlobals::get().markSeek ((std::int64_t) tick, true); // FL: Stop goes back here (issue #169)
+    // continuous scrolling holds the playhead where it was dropped, and a drop resumes a paused follow
+    if (const auto width = gridArea().getWidth(); width > 0)
+        continuousLead = juce::jlimit (0.0, 0.98, ((double) tick - scrollTicks) * pixelsPerTick / width);
+    EditorGlobals::get().resumeFollow (EditorGlobals::FollowView::playlist);
     if (! waits)
         playheadTick = tick;
     repaint();
@@ -19971,7 +19975,7 @@ bool PlaylistComponent::liveFrame (double nowMs)
     // Follow; a play or a stop lifts the pause
     auto& globals = EditorGlobals::get();
     globals.noteTransport (playing);
-    if (playing && scrollTicks != followSeenScroll && pixelsPerTick == followSeenZoom)
+    if (playing && drag != Drag::seek && scrollTicks != followSeenScroll && pixelsPerTick == followSeenZoom)
         globals.pauseFollowForScroll (EditorGlobals::FollowView::playlist);
     followSeenScroll = scrollTicks;
     followSeenZoom = pixelsPerTick;
@@ -20024,11 +20028,13 @@ bool PlaylistComponent::liveFrame (double nowMs)
         // 150 %), so the cached picture is shifted and only the uncovered strip is painted (repaintScrolled)
         const auto continuous = EditorGlobals::get().isContinuousScroll() && tick >= 0.0;
         const auto quantum = continuous ? (double) edgescroll::wholeQuantum (screenPixelScale (*this)) : 1.0;
-        const auto newStart = continuous ? transportedit::followViewStartContinuous (tick, grid.getWidth() / 3.0 / pixelsPerTick, pixelsPerTick / quantum)
+        const auto newStart = continuous ? transportedit::followViewStartContinuous (tick, grid.getWidth() * continuousLead / pixelsPerTick, pixelsPerTick / quantum)
                                          : transportedit::followViewStart (scrollTicks, grid.getWidth() / pixelsPerTick, tick, 20.0 / pixelsPerTick,
                                                                            20.0 / pixelsPerTick);
 
-        if (EditorGlobals::get().followsNow (EditorGlobals::FollowView::playlist) && playing && newStart != scrollTicks)
+        // the view holds still while the playhead is dragged, and until the audio engine has taken the seek                                                                   
+        if (EditorGlobals::get().followsNow (EditorGlobals::FollowView::playlist) && playing && newStart != scrollTicks
+            && drag != Drag::seek && transport.seekRequest.load() < 0.0)
         {
             scrollTicks = newStart;
             followSeenScroll = scrollTicks; // (round 190im: not a scroll by hand)
