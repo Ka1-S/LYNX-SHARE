@@ -396,10 +396,10 @@ class AaNoiseFloorTests(unittest.TestCase):
         # (the user-like check 52210740458 on Windows: paint_norm takes 0 or one 15.6 ms clock step (0.987 after the
         # calibration), so base / base2 read 0.987 / 0 and the run ended inconclusive although the machine was steady)
         top = tempfile.mkdtemp()
-        for name, ms in (("base", [15.625, 0, 15.625]), ("base2", [0, 0, 15.625]), ("new", [15.625, 15.625, 0])):
+        for name, ms, calib in (("base", [15.625, 0, 15.625], 15.83), ("base2", [0, 0, 15.625], 15.82), ("new", [15.625, 15.625, 0], 15.85)):
             d = os.path.join(top, name)
             os.makedirs(d)
-            write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=15.830\n")
+            write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=%.3f\n" % calib)
             for i, v in enumerate(ms, 1):
                 write(d, "paint-big200-%d.txt" % i, paint_report(v))
         rc = perf_gate.ab(top)

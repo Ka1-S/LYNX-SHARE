@@ -450,6 +450,12 @@ EXACT = ("instr_per_sample", "edit_instr", "paint_instr")
 COUNTS = ("save_syncs", "save_writes")
 
 
+def timer_steps(values):
+    """Only 0 and one other value (within 2 %: each side divides by its own calibration): a clock's step, not a time."""
+    nonzero = [v for v in values if v > 0]
+    return len(nonzero) < len(values) and bool(nonzero) and max(nonzero) <= 1.02 * min(nonzero)
+
+
 def ab_noise_floor(d, show=False):
     b, a, n = (collect(os.path.join(d, side), pick=median) for side in ("base", "base2", "new"))
     thresholds = dict(DEFAULT_THRESHOLDS)
@@ -477,6 +483,10 @@ def ab_noise_floor(d, show=False):
                 verdict = "regression (not lower)" if nv >= bv else "lower by %s" % fmt(bv - nv)
             else:
                 verdict = "regression" if nv - bv > 1.0 else ("improvement" if bv - nv > 1.0 else "within noise")
+        elif not name.endswith("rss_mb") and name not in COUNTS and timer_steps(pool + new_runs):
+            # (a time that takes only 0 and one other value: the clock's step, e.g. Windows' 15.6 ms tick for paintbench's
+            # per-frame CPU time; such a cell can show neither noise nor a change, so it is neither judged nor inconclusive)
+            verdict = "not measurable here (only 0 and one timer step)"
         elif abs(aa_rel) > rel and abs(aa) > floor:
             verdict = "INCONCLUSIVE (A/A %+.1f%% past the limit %.0f%%: the machine was not steady)" % (100 * aa_rel, 100 * rel)
             unsteady.append(key)
@@ -509,6 +519,9 @@ def ab_noise_floor(d, show=False):
     out += ["| %s |" % " | ".join(r) for r in rows]
     if regressed:
         out += ["", "**Regressed (outside the A/A noise):** " + ", ".join(regressed)]
+    coarse = [r[0] for r in rows if r[-1].startswith("not measurable")]
+    if coarse:
+        out += ["", "**Not measurable on this machine (timer steps), not judged:** " + ", ".join(coarse)]
     if unsteady:
         out += ["", "**Inconclusive (A/A past its limit, or counted instructions unequal):** " + ", ".join(unsteady)]
         if os.environ.get("GITHUB_ACTIONS") == "true":
