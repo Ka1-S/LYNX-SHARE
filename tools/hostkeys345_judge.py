@@ -62,8 +62,6 @@ def rules(case):
         "box open: Space plays": lambda v: v is False,
         "main window, held Space: playback changes": lambda v: v == 1,  # (one start per held Space)
     }
-    # a tooltip of the plug-in shown: Space as without it (a plug-in that leaves it plays; one that uses it, or a text field, keeps it)
-    must["tooltip shown: Space plays"] = (lambda v: v is True) if kind == "Leaves" and not boxoff else (lambda v: v is False)
     if boxoff:  # only the plug-in gets the keys, Esc still closes the window
         must["Space plays"] = lambda v: v is False
         must["F9 changed the mixer"] = lambda v: v is False
@@ -80,6 +78,9 @@ def rules(case):
         must["held Space: playback changes"] = lambda v: v == 0
     if kind == "Field":
         must["typed a, Space, b: plays"] = lambda v: v is False
+    # a tooltip of the plug-in shown (the test plug-in's TooltipWindow is a child of its editor, as JUCE plug-ins usually make
+    # it): Space does what it does without one
+    must["tooltip shown: Space plays"] = must["Space plays"]
     return must
 
 
