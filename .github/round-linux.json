@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "selftest"
+ ],
+ "suite": "round193c_numpad",
+ "base": "",
+ "targets": "",
+ "minutes": 60
+}
