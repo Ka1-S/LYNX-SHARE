@@ -3750,6 +3750,12 @@ void RackRenderer::prepare (double sr, int maxBlockSize)
                 for (auto& effect : lastState->effects[t])
                     effect->prepare (sr);
     }
+    // Round 192e (issue #493): prepared again while the song plays (the audio device came back after it was lost, or was
+    // opened again with other settings): the instruments' prepare ended every voice, and an audio clip in progress
+    // stayed silent until the next Stop / Play, jump or edit (0.1.35.1 on Windows: the endpoint hidden for 3 s and shown
+    // again, LYNX said it was back and played on silent). The clips in progress start again where the song is, as
+    // after an edit of the clips.
+    followClips = true;
 }
 
 float* RackRenderer::rawTrackBuffer (int track, int channel) noexcept
