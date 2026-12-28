@@ -197,7 +197,9 @@ try:
         if text is None:
             continue
         # the hint's words as read, against the hint; the two names are words that are not in the hint
-        row["hintRatio"] = ratio(HINT, text[:len(HINT) + 12])
+        # (the hint's own letters against as many letters read from the start: what follows it, "Hear on hover", is not the hint)
+        want = norm(HINT)
+        row["hintRatio"] = round(difflib.SequenceMatcher(None, want, norm(text)[:len(want)]).ratio(), 3)
         words = set(re.findall(r"[A-Za-z]+", text))
         row["keyOrModeSeen"] = sorted(w_ for w_ in words if w_ in ("Key", "Mode"))
         row["whole"] = row["hintRatio"] >= 0.93 and not row["keyOrModeSeen"]
@@ -217,8 +219,14 @@ try:
         client.call("ui.layout", {"style": "pattern"})
         say("chord project:", client.call("ui.open", {"file": str(chord)}))
         time.sleep(3)
+        for w in xdo("search", "--onlyvisible", "--name", "LYNX SHARE").split()[:1]:
+            xdo("windowactivate", "--sync", w)  # (the main window has the keyboard, as after a click on its title)
+        time.sleep(0.5)
         xdo("key", "F7")
         time.sleep(2)
+        roll = client.call("ui.find", {"target": "panelmenu:pianoRoll"})
+        row["pianoRollShown"] = bool(roll.get("found", True) and roll.get("control"))
+        say("Piano roll after F7:", row["pianoRollShown"])
         xdo("key", "ctrl+a")
         time.sleep(1)
         shot(folder / "chord-0-roll.png")
