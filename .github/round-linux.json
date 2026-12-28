@@ -1,0 +1,7 @@
+{
+ "checks": ["tests/round/welcomefile193d.sh"],
+ "suite": "",
+ "base": "dc81d413c29b9be5406e4006a7bb44d46912dc97",
+ "targets": "",
+ "minutes": 90
+}
