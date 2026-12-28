@@ -195,7 +195,8 @@ try:
         say('%-20s %s: %.0f ms: %s' % (name, what, (b - a) * 1000, ' '.join(str(out).split())[-300:]))
         time.sleep(after)
     def run(cmd):
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        except subprocess.TimeoutExpired: return 'TIMEOUT after 90 s'
         return 'exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip())
     def pnp(name, verb, instance, after):
         change(name, 'pnputil /%s-device %s' % (verb, instance), lambda: run(['pnputil', '/%s-device' % verb, instance]), after)
@@ -217,10 +218,15 @@ try:
     if other:
         pnp('other-off-2', 'disable', other, 4)
         pnp('other-on-2', 'enable', other, 4)
-        if other.upper().startswith('ROOT\\MEDIA') and dev.get('devcon'):
-            # removed and added again (DBT_DEVICEREMOVECOMPLETE / ARRIVAL; the new one gets a new instance id)
+        if other.upper().startswith('ROOT\\MEDIA') and dev.get('devcon') and dev.get('other_inf'):
+            # removed and added again (DBT_DEVICEREMOVECOMPLETE / ARRIVAL; the new one gets a new instance id); clicker.ps1
+            # answers the publisher prompt again, if it comes
             pnp('other-remove', 'remove', other, 4)
-            change('other-add', 'devcon install %s VBAudioVACWDM' % dev['vb_inf'], lambda: run([dev['devcon'], 'install', dev['vb_inf'], 'VBAudioVACWDM']), 5)
+            def add():
+                ck = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', dev['clicker'], '60', os.path.join(OUT, 'clicker.log')])
+                try: return run([dev['devcon'], 'install', dev['other_inf'], dev['other_hwid']])
+                finally: ck.kill()
+            change('other-add', 'devcon install %s %s' % (dev['other_inf'], dev['other_hwid']), add, 6)
     # every device lost at once and back: the Windows Audio service restarted (the recorder loses its stream too)
     change('audiosrv-restart', 'Restart-Service Audiosrv -Force', lambda: run(['powershell', '-NoProfile', '-Command', 'Restart-Service Audiosrv -Force; (Get-Service Audiosrv).Status']), 10)
     shot('after-audiosrv')

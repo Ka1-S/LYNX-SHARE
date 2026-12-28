@@ -2,12 +2,12 @@
 # runner. #493's reporter had a 2.1 s freeze of the window thread: JUCE 8.0.4's DSoundDeviceList::scan
 # (DirectSoundEnumerateW) in DSoundAudioIODeviceType::systemDeviceChanged(), on the message thread 500 ms after a
 # WM_DEVICECHANGE. This row is the red/green check for the JUCE patch that moves or skips that rescan.
-#   VB-CABLE (LYNX plays on "CABLE Input", Windows Audio) + a second VB-CABLE instance;
+#   VB-CABLE (LYNX plays on "CABLE Input", Windows Audio) + Scream (its publisher prompt answered by clicker.ps1);
 #   LYNX plays a tone (Space by SendInput); the second card is disabled/enabled and removed/added (pnputil, devcon), LYNX's
 #   own endpoint is lost for 3 s and back (SetEndpointVisibility), Audiosrv restarts. .github/devchange/probe.py measures the message thread (WM_NULL every 5 ms), record.py
 #   records "CABLE Output"; devchange.py prints per case the longest stall and the longest output gap.
 #   Run 1 (52211859510): Scream stopped at an unverified-publisher prompt, pnputil on the card needs a reboot, pnputil on the
-#   endpoint did not stop the sound; so: a second VB-CABLE, SetEndpointVisibility, an Audiosrv restart.
+#   endpoint did not stop the sound; so: SetEndpointVisibility, an Audiosrv restart. Run 2: a second VB-CABLE instance ends in Error.
 # Matrix: the released 0.1.35.1; a built LYNX.exe (an artifact of another run) is the commented entry.
 name: Device change probe (192e, throw-away)
 
@@ -64,7 +64,7 @@ jobs:
           Get-ChildItem $exe.DirectoryName | Format-Table -AutoSize Length, Name | Out-String | Write-Host
           (Get-FileHash $exe.FullName).Hash
           "LYNX_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-      - name: Virtual sound cards (VB-CABLE twice)
+      - name: Virtual sound cards (VB-CABLE, Scream)
         shell: pwsh
         run: .github\devchange\install-audio.ps1 -Work "$env:RUNNER_TEMP\audio" -Devices "$env:GITHUB_WORKSPACE\devchange-out\devices.json"
       - name: Device changes while LYNX plays
