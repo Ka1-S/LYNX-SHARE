@@ -5,8 +5,17 @@
 # Close, or does not open its project again. The release and the base do not speak NSM (their red is shown, expected).
 set -uo pipefail
 . tests/round/lib197a.sh
-install197a new-session-manager
+install197a liblo-dev meson ninja-build pkg-config git
 release197a
+# nsmd from New Session Manager's own source (Ubuntu 24.04 has no package of it): tag v1.6.1, its commit checked
+if ! command -v nsmd > /dev/null; then
+    { git clone -q --branch v1.6.1 https://github.com/jackaudio/new-session-manager "$TMPDIR/nsm-src" \
+        && [[ "$(git -C "$TMPDIR/nsm-src" rev-parse HEAD)" == 4e304b1075e97c48394811d60d9f0649bb13ec7c ]] \
+        && meson setup "$TMPDIR/nsm-build" "$TMPDIR/nsm-src" -Dnsm-legacy-gui=false -Djackpatch=false -Dnsm-proxy=false \
+        && ninja -C "$TMPDIR/nsm-build"; } > "$OUT/nsm-build.log" 2>&1 || tail -n 15 "$OUT/nsm-build.log"
+    nsmd_bin="$(find "$TMPDIR/nsm-build" -name nsmd -type f -perm -u+x 2> /dev/null | head -n 1)"
+    [[ -n "$nsmd_bin" ]] && export PATH="$(dirname "$nsmd_bin"):$PATH"
+fi
 command -v nsmd > /dev/null || { echo "no nsmd: nothing is known (not green)"; exit 2; }
 here="$PWD/tests/round"
 osc() { python3 -I "$here/nsm197a.py" "$port" "$@"; }

@@ -16506,3 +16506,4 @@ countries: br
 "It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)." = "Ele prepara para o Linux os plugins de Windows nas pastas do yabridge (o próprio programa do yabridge faz o trabalho)."
 "Sync finished. Press Find new plugins to list what it added." = "Sincronização concluída. Clique em Buscar plugins novos para listar o que ela adicionou."
 "yabridgectl sync ended with exit code {0}: see its words above." = "O yabridgectl sync terminou com o código {0}: veja a mensagem dele acima."
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again." = "O stream do LYNX SHARE ainda não tocou, então não se sabe o que o PipeWire roda para ele. Toque um pouco e verifique de novo."

@@ -305,6 +305,9 @@ inline std::vector<Row> evaluate (const Facts& f)
             add (L::info, "pipewire", TR_NOOP ("PipeWire"), graph,
                  TR_NOOP ("PipeWire runs {0} frames while LYNX SHARE asks for {1}: another program asks for a different size, and PipeWire runs the "
                           "smallest one asked. LYNX SHARE works in its own block size either way."), { std::to_string (f.pwRunningQuantum), b });
+        else if (f.pwRunningQuantum <= 0) // (the stream has not had a cycle yet: nothing to say about what it runs)
+            add (L::info, "pipewire", TR_NOOP ("PipeWire"), graph,
+                 TR_NOOP ("LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again."));
         else
             add (L::ok, "pipewire", TR_NOOP ("PipeWire"), graph, TR_NOOP ("Runs the buffer LYNX SHARE asks for ({0} frames)."), { b });
 

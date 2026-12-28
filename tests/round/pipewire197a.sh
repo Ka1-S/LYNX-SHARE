@@ -7,15 +7,16 @@
 # Then Help › Check this Linux system... (palette) must show the graph's quantum and what LYNX's stream runs.
 set -uo pipefail
 . tests/round/lib197a.sh
-install197a pipewire pipewire-bin wireplumber
+install197a pipewire pipewire-bin wireplumber dbus-x11
 release197a
 export XDG_RUNTIME_DIR="$TMPDIR/xdg-run"; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+eval "$(dbus-launch --sh-syntax)" # (WirePlumber, which links LYNX's stream to the sink, needs a session bus)
 pipewire > "$OUT/pipewire.log" 2>&1 & pw=$!
 sleep 2; wireplumber > "$OUT/wireplumber.log" 2>&1 & wp=$!
 sleep 3
 pw-cli create-node adapter '{ factory.name=support.null-audio-sink node.name=lynx-test-sink media.class=Audio/Sink object.linger=true audio.position=[FL FR] node.driver=true }' > "$OUT/sink.log" 2>&1
 sleep 2; wpctl status > "$OUT/wpctl.txt" 2>&1
-trap 'kill $wp $pw 2> /dev/null' EXIT
+trap 'kill $wp $pw ${DBUS_SESSION_BUS_PID:-} 2> /dev/null' EXIT
 names() { # <tag>: LYNX's stream nodes as "name|description|media.name|class"
     pw-dump 2> /dev/null | python3 -I -c '
 import json, sys
@@ -35,11 +36,14 @@ while read -r who app; do
     sleep 3; names "$who-plain" > /dev/null
     stop197a
     # 2. a project opened from the file manager, then another one handed to the running LYNX
-    start197a "$who" "$app" LYNX_TEST_MODE=1 -- "$TMPDIR/projects/My song.lynx" || { echo "$who: no main window"; bad=1; continue; }
+    start197a "$who" "$app" LYNX_TEST_MODE=1 LYNX_WINDOWS=1 -- "$TMPDIR/projects/My song.lynx" || { echo "$who: no main window"; bad=1; continue; }
     sleep 3; names "$who-first" > /dev/null
-    env HOME="$HOME197A" XDG_CONFIG_HOME="$HOME197A/.config" LYNX_PROFILE_DIR="$HOME197A/profile" LYNX_OFFLINE=1 LYNX_NO_FL=1 LYNX_TEST_MODE=1 \
+    env HOME="$HOME197A" XDG_CONFIG_HOME="$HOME197A/.config" LYNX_PROFILE_DIR="$HOME197A/profile" LYNX_OFFLINE=1 LYNX_NO_FL=1 LYNX_TEST_MODE=1 LYNX_WINDOWS=1 \
         timeout 60 "$app" "$TMPDIR/projects/Second take.lynx" > "$OUT/$who-handoff.log" 2>&1
-    sleep 8; names "$who-second" > /dev/null
+    sleep 3
+    # (the running window may ask "Save changes to My song?" first: Discard, as a user switching songs would)
+    ask="$(window197a '^Confirm$' 3)"; [[ -n "$ask" ]] && { echo "$who: Save changes? -> Discard"; xdotool windowactivate --sync "$ask"; xdotool key n; }
+    sleep 6; names "$who-second" > /dev/null
     report="$OUT/$who-report.txt"; : > "$report"
     if [[ "$who" == head ]]; then
         palette197a "Check this Linux system"

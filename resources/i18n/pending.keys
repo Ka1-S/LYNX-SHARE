@@ -72,3 +72,4 @@
 "It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)."
 "Sync finished. Press Find new plugins to list what it added."
 "yabridgectl sync ended with exit code {0}: see its words above."
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again."

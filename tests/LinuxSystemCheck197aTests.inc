@@ -148,6 +148,10 @@ TEST (syscheck197a_each_problem_gives_advice_and_a_fix)
         r = syscheck197a::find (rows, "pipewire");
         CHECK (r != nullptr && r->level == Row::Level::info && r->value.find ("runs 128") != std::string::npos);
         f = syscheck197a::good();
+        f.pwRunningQuantum = 0; // (the stream has not run: never "runs the buffer asked")
+        r = syscheck197a::find (evaluate (f), "pipewire");
+        CHECK (r != nullptr && r->level == Row::Level::info && fillArgs (r->text, r->args).find ("not played yet") != std::string::npos);
+        f = syscheck197a::good();
         f.pwRate = 44100;
         r = syscheck197a::find (evaluate (f), "pwrate");
         CHECK (r != nullptr && r->level == Row::Level::info && r->commands.find ("clock.force-rate 48000") != std::string::npos);

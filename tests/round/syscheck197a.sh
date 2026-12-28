@@ -5,7 +5,7 @@
 # The release 0.1.35.1 and the base have no such item: their red is expected and shown (this proves the check can be red).
 set -uo pipefail
 . tests/round/lib197a.sh
-install197a
+install197a pipewire # (libpipewire for the slow-daemon row: without it LYNX never connects)
 release197a
 hard_rt="$(ulimit -Hr)"; soft_ml="$(ulimit -Sl)"
 gov="$(cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2> /dev/null | sort -u | paste -sd, | sed 's/,/, /g')"
@@ -43,7 +43,7 @@ while read -r who app; do
     grep -q "Locked-memory limit: $want_ml" "$report" || { echo "FAIL head: locked memory is not '$want_ml'"; bad=1; }
     grep -q "CPU frequency governor: ${gov:--}" "$report" || { echo "FAIL head: governor is not '${gov:--}'"; bad=1; }
     [[ -z "$swp" ]] || grep -q "Swappiness: vm.swappiness $swp" "$report" || { echo "FAIL head: swappiness is not $swp"; bad=1; }
-    grep -q '^\[.*\] Kernel: ' "$report" || { echo "FAIL head: no kernel row"; bad=1; }
+    grep -q '^\[[a-z]*\] *Kernel: ' "$report" || { echo "FAIL head: no kernel row"; bad=1; }
 done < <(apps197a)
 # Quit right after a check started, while PipeWire's settings are still being read from a daemon that never answers (the reader
 # waits up to 3 s): the exit must be clean (exit code 0, no crash note at the next start). 192d / coordinator: a reader still
@@ -54,8 +54,10 @@ sleep 1
 while read -r who app; do
     [[ "$who" == release ]] && continue
     start197a "$who-slowquit" "$app" LYNX_TEST_MODE=1 XDG_RUNTIME_DIR="$rt" || { echo "$who slowquit: no main window"; [[ $who == head ]] && bad=1; continue; }
-    palette197a "Check this Linux system"
-    sleep 0.3
+    # (the palette by hand: Enter, and the quit half a second later, while the reader waits for the daemon)
+    xdotool windowactivate --sync "$MAIN" 2> /dev/null; sleep 0.5
+    xdotool key --clearmodifiers ctrl+shift+y; sleep 1.5; xdotool type --delay 60 "Check this Linux system"; sleep 2
+    xdotool key Return; sleep 0.5
     xdotool windowactivate --sync "$MAIN" 2> /dev/null; xdotool key --clearmodifiers alt+F4
     rc=x; for i in {1..40}; do kill -0 "$PID" 2> /dev/null || break; sleep 0.5; done
     if kill -0 "$PID" 2> /dev/null; then rc=hung; kill -9 "$PID"; wait "$PID" 2> /dev/null; else wait "$PID"; rc=$?; fi
@@ -67,6 +69,7 @@ while read -r who app; do
     if [[ "$who" == head ]]; then
         [[ "$rc" == 0 ]] || { echo "FAIL head slowquit: the quit was not clean (exit $rc)"; bad=1; }
         [[ -z "$crash" ]] || { echo "FAIL head slowquit: an unclean session was left: $crash"; bad=1; }
+        [[ -n "$waited" ]] || { echo "FAIL head slowquit: the quit did not meet a check still reading (the row proved nothing)"; bad=1; }
     fi
 done < <(apps197a)
 kill "$slow" 2> /dev/null
