@@ -1132,6 +1132,48 @@ def case_keys():
     return {**r, "ok": all(x["opened"] not in ("nothing",) for x in r["seen"])}
 
 
+def case_sending():
+    """Windows: the same shortcut sent in five ways, each three times: which of them does LYNX take? (0.1.35.1's Ctrl+O came through in one batch, not held)"""
+    if not WIN:
+        return {"ok": True, "note": "Windows only"}
+    u.MapVirtualKeyW.argtypes, u.MapVirtualKeyW.restype = [w.UINT, w.UINT], w.UINT
+    code = {"ctrl": 0x11, "lctrl": 0xA2, "o": 0x4F, "s": 0x53}
+
+    def one(name, up, scan):
+        i = wininput.INPUT(type=1)
+        i.u.ki = wininput.KEYBDINPUT(code[name], u.MapVirtualKeyW(code[name], 0) if scan else 0, 2 if up else 0, 0, 0)
+        return i
+
+    def batch(k, scan=False):
+        m.input._send(one("ctrl", 0, scan), one(k, 0, scan), one(k, 1, scan), one("ctrl", 1, scan))
+
+    def held(k, scan=False, ctrl="ctrl", before=0.12, after=0.25):
+        m.input._send(one(ctrl, 0, scan))
+        time.sleep(before)
+        m.input._send(one(k, 0, scan))
+        time.sleep(0.08)
+        m.input._send(one(k, 1, scan))
+        time.sleep(after)
+        m.input._send(one(ctrl, 1, scan))
+    ways = {"batch": batch, "batch, scan codes": lambda k: batch(k, True), "held": held, "held, scan codes": lambda k: held(k, True),
+            "left Ctrl held, scan codes": lambda k: held(k, True, "lctrl"), "held for 0.02 s": lambda k: held(k, False, "ctrl", 0.02, 0.0)}
+    r = {"opened": {}}
+    for turn in range(3):
+        for name, send in ways.items():
+            for k in ("o", "s"):
+                keys_to_lynx()
+                before = {x["id"] for x in windows()}
+                front_was = front() == main_window()["id"]
+                send(k)
+                x = new_window(before, 4)
+                r["opened"].setdefault(f"{name}, Ctrl+{k.upper()}", []).append(x["title"] if x else "nothing" if front_was else "nothing, LYNX was not in front")
+                for _ in range(3):
+                    if any(y["id"] not in before for y in windows()):
+                        m.xdo("key", "Escape")
+                        time.sleep(0.8)
+    return {**r, "ok": True}
+
+
 def saved_projects():
     """every .lynx in the user's folder, the profile and this test's folder"""
     found = set()
@@ -1272,7 +1314,7 @@ def case_several():
     return {**r, "ok": r["right"] == 5 and r.get("not there: said", False)}
 
 
-EXTRA = {"keys": case_keys, "several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+EXTRA = {"sending": case_sending, "keys": case_keys, "several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
