@@ -101,7 +101,7 @@ namespace
 // "@context: text" key
 juce::String shownRaw (const char* label)
 {
-    const auto text = juce::String::fromUTF8 (label);
+    const auto text = lynx::utf8text::toJuce (label); // (bounded: Robust190wx)
     return text.startsWithChar ('@') && text.contains (": ") ? text.fromFirstOccurrenceOf (": ", false, false) : text;
 }
 

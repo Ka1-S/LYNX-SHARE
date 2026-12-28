@@ -4420,7 +4420,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("transport.pause")) playPause();
     else if (is ("transport.playFromStart")) playFromStart();
     else if (is ("transport.toStart") || is ("playlist.toStart") || is ("pianoRoll.toStart")) moveToStart(); // (issue #195)
-    else if (is ("transport.toggleMode")) toggleMode();
+    else if (is ("transport.toggleMode") || is ("playlist.toggleMode")) toggleMode(); // (issue #573: FL's Ctrl+L in the Playlist)
     else if (is ("transport.nextMarker")) engine.jumpToNextMarker (true);
     else if (id.rfind ("playlist.jumpMarker", 0) == 0 && id.size() == 20) // round 190so (issue #312): "Jump to time marker N"
     {
