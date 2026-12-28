@@ -16,7 +16,7 @@ H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog || "$mode" == proxy || "
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit || "$mode" == proxy || "$mode" == pair1 ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit || "$mode" == proxy || "$mode" == pair1 || "$mode" == openjoin ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
@@ -228,7 +228,63 @@ pair_guest() {
     at 300; touch "$WORK/stop"; shot "$G" guest-ended > /dev/null; windows "$G" > "$OUT/windows-guest-end.txt"
 }
 
+proxy_up() { # tinyproxy on 127.0.0.1:18888; every direct connection to the relay refused but the proxy's
+    ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
+    printf 'User tinyproxy\nGroup tinyproxy\nPort 18888\nListen 127.0.0.1\nTimeout 600\nLogFile "%s"\nLogLevel Connect\nMaxClients 50\nAllow 127.0.0.1\nConnectPort 443\n' "$OUT/tinyproxy.log" > "$WORK/tinyproxy.conf"
+    touch "$OUT/tinyproxy.log"; chmod 666 "$OUT/tinyproxy.log"
+    $SUDO tinyproxy -d -c "$WORK/tinyproxy.conf" > "$OUT/tinyproxy.out" 2>&1 & helpers+=($!)
+    sleep 2
+    # nothing reaches the relay but the proxy
+    $SUDO iptables -I OUTPUT -d "$ip" -m owner ! --uid-owner tinyproxy -j REJECT && log "proxy: direct connections to the relay refused"
+    curl -s -m 10 -o /dev/null -w 'direct: %{http_code}\n' https://relay.lynx-share.com/health >> "$OUT/proxy-check.txt" 2>&1
+    https_proxy=http://127.0.0.1:18888 curl -s -m 20 -o /dev/null -w 'through the proxy: %{http_code}\n' https://relay.lynx-share.com/health >> "$OUT/proxy-check.txt" 2>&1
+    cat "$OUT/proxy-check.txt" >> "$OUT/steps.txt"
+}
+
 case "$mode" in
+openjoin) # opening a session and joining it, 0.1.35.1 against the head, on this one machine, rounds interleaved (A/A spread
+          # within each build); PROXY=1: through tinyproxy. Variants: old (0.1.35.1), head, and in test mode head on its own
+          # WebSocket against head on curl's (LYNX_WS_CURL=1), the same code otherwise (coordinator, round 195o)
+    [[ -n "${PROXY:-}" ]] && { proxy_up; PX="https_proxy=http://127.0.0.1:18888 HTTPS_PROXY=http://127.0.0.1:18888"; } || PX=""
+    : "${OLD_APP:?}"; rounds="${ROUNDS:-8}"; export KEEP_DEFAULT_PERMS=1
+    variants=(old head headtm headcurl); n=0
+    declare -A hd gd envs apps hpid
+    for v in "${variants[@]}"; do
+        hd[$v]=":$((90 + 2 * n))"; gd[$v]=":$((91 + 2 * n))"; n=$((n + 1)); start_x "${hd[$v]}"; start_x "${gd[$v]}"
+        apps[$v]="$APP"; [[ "$v" == old ]] && apps[$v]="$OLD_APP"
+        envs[$v]="$PX"; [[ "$v" == headtm ]] && envs[$v]="$PX LYNX_TEST_MODE=1"; [[ "$v" == headcurl ]] && envs[$v]="$PX LYNX_TEST_MODE=1 LYNX_WS_CURL=1"
+        H="${hd[$v]}"; hh="$WORK/h-$v"; hpid[$v]="$(APP="${apps[$v]}" LYNX_ENV="${envs[$v]}" start_lynx "$H" "$hh" "$proj")"; pids+=" ${hpid[$v]}"
+    done
+    sleep 15; for v in "${variants[@]}"; do dismiss "${hd[$v]}"; done
+    for r in $(seq "$rounds"); do
+        for v in "${variants[@]}"; do
+            H="${hd[$v]}"; G="${gd[$v]}"; hh="$WORK/h-$v"; gh="$WORK/g-$v-$r"; export ROWPREFIX="$v r$r "
+            APP="${apps[$v]}"; export LYNX_ENV="${envs[$v]}"
+            host_start_session || { log "FAIL $v r$r: no session"; continue; }
+            gpid="$(start_lynx "$G" "$gh")"; wait_window "$G" 'LYNX' 60 > /dev/null; sleep 8; dismiss "$G"
+            if guest_join "$code"; then
+                host_let_in && if wait_title "$G" "[LIVE]" 60; then row join_live_s "$(since "$tjoin")"; else log "FAIL $v r$r: guest never [LIVE]"; fi
+            fi
+            menu "$H" File "Online session" "End live session" && sleep 0.8 && key "$H" Return
+            wait_window "$G" '^Live session$' 15 > /dev/null && key "$G" Return
+            sleep 1; kill "$gpid" 2> /dev/null; sleep 2; kill -9 "$gpid" 2> /dev/null
+            wait_window "$H" '^Live session$' 2 > /dev/null && key "$H" Return # (an end notice on the host)
+            sleep 2
+        done
+    done
+    unset ROWPREFIX
+    python3 -I - "$OUT/rows.tsv" <<'PY' | tee "$OUT/openjoin.md"
+import statistics, sys, collections
+v = collections.defaultdict(list)
+for l in open(sys.argv[1]):
+    f = l.split()
+    if len(f) >= 4 and f[1].startswith("r") and f[2] in ("host_room_open_s", "knock_s", "join_live_s"):
+        v[(f[0], f[2])].append(float(f[3]))
+print("| build | step | n | median | min | max |\n|---|---|---|---|---|---|")
+for (b, step), xs in sorted(v.items()):
+    print(f"| {b} | {step} | {len(xs)} | {statistics.median(xs):.3f} | {min(xs):.3f} | {max(xs):.3f} |")
+PY
+    ;;
 pair1) # host and guest on this machine, both over the real relay, the guest as its own user (round 195o: two GitHub
        # machines in one run started up to 70 min apart; on one machine the schedule holds and one clock measures both ends)
     id lynxguest > /dev/null 2>&1 || $SUDO useradd -m lynxguest
@@ -240,16 +296,7 @@ pair1) # host and guest on this machine, both over the real relay, the guest as 
     ;;
 proxy) # host and guest on this machine reach the real relay only through an HTTP proxy (tinyproxy, CONNECT): the
        # session must open, the guest join and the samples arrive (192d, coordinator, round 195o)
-    ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
-    printf 'User tinyproxy\nGroup tinyproxy\nPort 18888\nListen 127.0.0.1\nTimeout 600\nLogFile "%s"\nLogLevel Connect\nMaxClients 50\nAllow 127.0.0.1\nConnectPort 443\n' "$OUT/tinyproxy.log" > "$WORK/tinyproxy.conf"
-    touch "$OUT/tinyproxy.log"; chmod 666 "$OUT/tinyproxy.log"
-    $SUDO tinyproxy -d -c "$WORK/tinyproxy.conf" > "$OUT/tinyproxy.out" 2>&1 & helpers+=($!)
-    sleep 2
-    # nothing reaches the relay but the proxy
-    $SUDO iptables -I OUTPUT -d "$ip" -m owner ! --uid-owner tinyproxy -j REJECT && log "proxy: direct connections to the relay refused"
-    curl -s -m 10 -o /dev/null -w 'direct: %{http_code}\n' https://relay.lynx-share.com/health >> "$OUT/proxy-check.txt" 2>&1
-    https_proxy=http://127.0.0.1:18888 curl -s -m 20 -o /dev/null -w 'through the proxy: %{http_code}\n' https://relay.lynx-share.com/health >> "$OUT/proxy-check.txt" 2>&1
-    cat "$OUT/proxy-check.txt" >> "$OUT/steps.txt"
+    proxy_up
     export LYNX_ENV="https_proxy=http://127.0.0.1:18888 HTTPS_PROXY=http://127.0.0.1:18888 http_proxy=http://127.0.0.1:18888"
     host_up; guest_up
     if host_start_session && guest_join "$code" && host_let_in; then

@@ -43,7 +43,7 @@ jobs:
           import json
           r = json.load(open(".github/live-real.json"))
           mode, versions, app_run = r["mode"], r["versions"], str(r.get("app_run", "") or "")
-          every = versions + r.get("flood", []) + r.get("backlog", []) + r.get("firstquit", []) + r.get("proxy", []) + r.get("pair1", [])
+          every = versions + r.get("flood", []) + r.get("backlog", []) + r.get("firstquit", []) + r.get("proxy", []) + r.get("pair1", []) + r.get("openjoin", [])
           assert mode in ("calib", "pair", "both") and all(v.split("@")[0] == "head" or v.startswith("v0.") for v in every)
           roles = {"calib": ["calib"], "pair": ["host", "guest"], "both": ["calib", "host", "guest"]}[mode]
           # "<version>@stock": the same on a stock Ubuntu 24.04 machine (its libcurl 8.5 has no WebSockets), no container
@@ -55,6 +55,8 @@ jobs:
                    for v in r.get("backlog", [])]
           jobs += [{"version": v.split("@")[0], "role": "firstquit", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("firstquit", [])]
+          jobs += [{"version": "head", "role": x, "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("openjoin", []) for x in ("openjoin", "openjoinproxy")]
           jobs += [{"version": v.split("@")[0], "role": "pair1", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("pair1", [])]
           jobs += [{"version": v.split("@")[0], "role": "proxy", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
@@ -387,6 +389,15 @@ jobs:
         if: matrix.job.role == 'backlog'
         shell: bash
         run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh backlog
+      - name: Opening and joining, 0.1.35.1 against the head on this machine, rounds interleaved
+        if: matrix.job.role == 'openjoin' || matrix.job.role == 'openjoinproxy'
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/old.tar.gz" "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.35.1-beta/LYNX-0.1.35.1-beta-linux-x86_64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/old" && tar -C "$RUNNER_TEMP/old" -xzf "$RUNNER_TEMP/old.tar.gz"
+          export OLD_APP="$(find "$RUNNER_TEMP/old" -name LYNX -type f -perm -u+x | head -n 1)"
+          [[ "$ROLE" == openjoinproxy ]] && export PROXY=1
+          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" ROUNDS=8 tests/round/live195o.sh openjoin
       - name: Host and guest on this machine over the real relay (the guest as its own user)
         if: matrix.job.role == 'pair1'
         shell: bash

@@ -4,7 +4,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${OUT:?}"; mkdir -p "$OUT/shots"
 helpers=()
 log() { echo "$(date -u +%T.%3N) $*" | tee -a "$OUT/steps.txt" >&2; }
-row() { echo "$*" | tee -a "$OUT/rows.tsv" >&2; } # <name> <value> [note]: one measured row
+row() { echo "${ROWPREFIX:-}$*" | tee -a "$OUT/rows.tsv" >&2; } # <name> <value> [note]: one measured row
 now() { date +%s.%N; }
 since() { python3 -c "import sys; print(f'{float(sys.argv[2]) - float(sys.argv[1]):.3f}')" "$1" "${2:-$(now)}"; }
 ocr() { python3 -I "$here/live195o_ocr.py" "$@"; }
