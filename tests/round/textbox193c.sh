@@ -59,6 +59,12 @@ measure() { # <place> <shown text> [left logical px not read: an icon at the box
     xdotool key ctrl+a; xdotool type --delay 40 "HAMBURG"; sleep 0.3
     xdotool mousemove 2 2; sleep 0.8; shots "$f-typed"
     echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png,$f-typed-b.png,$f-typed-c.png,$f-typed-d.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
+    # (the smallest box the repair moves: its descenders, "gjpqy", must keep their whole height; the Browser's search was
+    # not moved, run 52361832816)
+    if [[ "$place" == renameName ]]; then
+        xdotool key ctrl+a; xdotool type --delay 40 "gjpqy"; sleep 0.3; xdotool mousemove 2 2; sleep 0.8; shots "$f-descenders"
+        echo "$who $pct% descenders in $place \"gjpqy\": $(python3 -I "$here/textbox193c.py" "$f-descenders.png,$f-descenders-b.png,$f-descenders-c.png,$f-descenders-d.png" "$px" "$py" "$pw" "$ph" "$s" "$left" extent)" | tee -a "$OUT/table.txt"
+    fi
     xdotool key ctrl+a BackSpace Escape; sleep 0.3
 }
 one() { # <who> <app> <percent>
