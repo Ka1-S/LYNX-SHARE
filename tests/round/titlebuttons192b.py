@@ -486,7 +486,7 @@ def double(where):
     return do
 
 
-def drag_from_plugin(stale=None):
+def drag_from_plugin(stale=None, by_hand=False):
     """a press LYNX never sees, let go on the main window's X; before it, with `stale`, that X pressed and let go elsewhere"""
     def do():
         x = fresh()
@@ -504,6 +504,8 @@ def drag_from_plugin(stale=None):
             if (owner == x.main) == (stale == "outside"):
                 raise Problem(f"{to} belongs to '{title(owner)}'")
             press(q), glide(q, to, 12), time.sleep(0.05), release(), time.sleep(0.3)
+            if by_hand:  # (the pointer goes to the plugin over LYNX's windows, as a hand moves it; without it the pointer is there at once, as a finger or a pen is)
+                glide(to, view, 30)
             if not x.alive() or h not in x.windows():
                 return False, {**more, "after the first press": x.state()}
         ok, end = nothing(lambda: (press(view), glide(view, q, 12), time.sleep(0.05), release()))
@@ -622,7 +624,8 @@ if plugins:
         print(f"{label}: {e}", flush=True)
     attempt("plugin's editor > main's X", 3, drag_from_plugin())
     attempt("stale, main's X let go over the content; plugin's editor > main's X", 5, drag_from_plugin("content"))
-    attempt("stale, main's X let go outside LYNX; plugin's editor > main's X", 3, drag_from_plugin("outside"))
+    attempt("stale, main's X let go outside LYNX, moved by hand; plugin's editor > main's X", 5, drag_from_plugin("outside", True))
+    attempt("stale, main's X let go outside LYNX; plugin's editor > main's X", 5, drag_from_plugin("outside"))
     for a, b in ((CAPTION, CLOSE), (CAPTION, MAXIMISE), (CLOSE, CLOSE)):
         attempt(f"across: plugin window's {NAME[a]} > main's {NAME[b]}", 2, across_plugin("plugin", a, "main", b))
     attempt("across: main's X > plugin window's X", 2, across_plugin("main", CLOSE, "plugin", CLOSE))
