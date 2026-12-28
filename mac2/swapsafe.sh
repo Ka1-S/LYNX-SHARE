@@ -12,6 +12,7 @@ wheel() { # <name> <app>
   stop; rm -rf "$S" "$A"*; mkdir -p "$S"; ditto "$2" "$A"; cp mac2/profile/* "$S/"
   /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
   "$W/box" list; screencapture -x "$d/0-start.png"
+  "$W/box" key 53; sleep 2; screencapture -x "$d/0-no-start-page.png" # (Esc: the Start page keeps the current project, as it says)
   for how in line pixel; do n=-5; [ $how = pixel ] && n=-120
     # (the Playlist's track names and grid, left of the "small screen" tip; the mouse is put there first, with no turn, so a
     # hover look is in both pictures)
@@ -46,6 +47,8 @@ stop; rm -rf "/Applications/Töne ü"; A=$keepA
 # 2b two windows of the same app: "Restart now" in one of them swaps nothing under the other (192d's reading); once it is closed, it does
 echo; echo "== two"; good=1; bad() { echo "  FAIL $*"; good=0; }
 stop; rm -rf "$S" "$HOME/Library/Caches/LYNX" "$A"*; mkdir -p "$S" "$out/two"; ditto "$N" "$A"; cp mac2/profile/* "$S/"; cp mac2/song.lynx "$P"
+# (a window of its own, not full screen: two full-screen LYNXes are two desktops (Spaces), and run 52204784735 clicked on the empty one)
+printf '0 25 1024 700\n' > "$S/main-window.txt"
 /usr/bin/open -n "$A"; sleep 12; first=$(procs | awk '{print $1}' | head -1); echo "  the first window: process $first"
 /usr/bin/open -n --env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json" "$A" --args "$P" --demo; sleep 8; procs
 BOX="$W/box" python3 mac2/drive.py "$out/two" || bad "drive.py"
