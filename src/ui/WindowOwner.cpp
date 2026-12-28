@@ -1061,12 +1061,40 @@ void hostKeyRepeats (WPARAM vk)
 
 HostKeyGate keyGate;
 
+LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data);
+
+// Discussion #345 (round 196h; GitHub's Windows, LYNX's own trace): a plugin made with JUCE 7 / 8 hooks the same thread's
+// messages itself (juce_WindowsHooks_windows.cpp) and takes the keys its focused view uses before any older hook sees them, so
+// "LYNX first" never got Space from such a plugin. The newest hook is called first: LYNX's is made again after a click into a
+// window that is not LYNX's (a plugin's view, how its keyboard focus begins) and when a plugin's editor opens.
+bool hookRenewQueued = false;
+void renewPluginKeyHook()
+{
+    hookRenewQueued = false;
+    if (pluginKeyHook == nullptr)
+        return;
+    UnhookWindowsHookEx (pluginKeyHook);
+    pluginKeyHook = SetWindowsHookExW (WH_GETMESSAGE, pluginKeyProc, nullptr, GetCurrentThreadId());
+}
+
+void queueHookRenewal()
+{
+    if (hookRenewQueued || pluginKeyHook == nullptr)
+        return;
+    hookRenewQueued = true;
+    juce::MessageManager::callAsync (renewPluginKeyHook); // (not from inside the hook's own call)
+}
+
 // A thread WH_GETMESSAGE hook (it was WH_KEYBOARD): it sees every keyboard message the thread takes from its queue,
 // real keys and posted ones alike, so --plugwintest checks the same path without injected input. Only a message for
 // the focused window counts: a key a plugin passes back up to its parent window is the plugin's answer, not a new press.
 LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 {
     auto* msg = reinterpret_cast<MSG*> (data);
+    if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr && msg->hwnd != nullptr
+        && (msg->message == WM_LBUTTONDOWN || msg->message == WM_RBUTTONDOWN || msg->message == WM_MBUTTONDOWN)
+        && ! pluginkeys::ownJuceWindow (msg->hwnd))
+        queueHookRenewal();
     if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr && msg->message == WM_KEYDOWN && msg->wParam == VK_SPACE && (msg->lParam & (1 << 30)) == 0)
         pluginkeys::trace ("own hook: Space to " + pluginkeys::windowText (msg->hwnd) + ", focus " + pluginkeys::windowText (GetFocus()));
     if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr
@@ -1208,6 +1236,11 @@ void listenForKeysPluginLeaves (juce::Component& pluginEditor)
         return runSecondaryWindowKey (key);
     } };
     listener.listenTo (pluginEditor);
+   #if JUCE_WINDOWS
+    // (its view, and with it the plugin's own hook, may come a moment later: once the window is on the screen)
+    queueHookRenewal();
+    juce::Timer::callAfterDelay (600, [] { queueHookRenewal(); });
+   #endif
 }
 
 namespace

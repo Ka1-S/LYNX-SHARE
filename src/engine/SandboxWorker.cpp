@@ -205,9 +205,33 @@ private:
 
     // A thread WH_GETMESSAGE hook, as LYNX's own (ui/WindowOwner.cpp pluginKeyProc): a press LYNX took is all LYNX's, its
     // repeats (a held Space starts once) and its release too; the plugin gets none of it, not even the character.
+public:
+    // Discussion #345 (round 196h): a plugin made with JUCE 7 / 8 hooks this thread's messages too and takes the keys its view
+    // uses before older hooks see them; the newest hook is called first, so this one is made again after a click into the
+    // plugin's view and once its editor is on the screen (never from inside the hook's own call)
+    static void queueHookRenewal()
+    {
+        static bool queued = false;
+        if (queued || hook == nullptr)
+            return;
+        queued = true;
+        juce::MessageManager::callAsync ([] {
+            queued = false;
+            if (hook == nullptr)
+                return;
+            UnhookWindowsHookEx (hook);
+            hook = SetWindowsHookExW (WH_GETMESSAGE, keyHook, nullptr, GetCurrentThreadId());
+        });
+    }
+
+private:
     static LRESULT CALLBACK keyHook (int code, WPARAM removal, LPARAM data)
     {
         auto* msg = reinterpret_cast<MSG*> (data);
+        if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr && msg->hwnd != nullptr
+            && (msg->message == WM_LBUTTONDOWN || msg->message == WM_RBUTTONDOWN || msg->message == WM_MBUTTONDOWN)
+            && ! pluginkeys::ownJuceWindow (msg->hwnd))
+            queueHookRenewal();
         if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr && msg->wParam == VK_SPACE
             && (msg->message == WM_KEYDOWN || msg->message == WM_KEYUP || msg->message == WM_SYSKEYDOWN || msg->message == WM_SYSKEYUP)
             && msg->hwnd != nullptr && msg->hwnd == GetFocus())
@@ -878,6 +902,10 @@ void SandboxSlot::handle (const juce::ValueTree& message)
             window->setName (title);
         window->setVisible (true);
         window->toFront (true);
+       #if JUCE_WINDOWS
+        SandboxWindow::queueHookRenewal(); // (the plugin's view, and its own hook, are there now or a moment later)
+        juce::Timer::callAfterDelay (600, [] { SandboxWindow::queueHookRenewal(); });
+       #endif
         // round 190zs (#521): the title written again once the window is shown (a window manager that read it before it
         // was there gets a property change)
         if (auto* peer = window->getPeer())
