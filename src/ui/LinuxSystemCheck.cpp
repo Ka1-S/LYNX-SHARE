@@ -11,6 +11,7 @@
 #include "ui/WindowOwner.h"
 
 #include <atomic>
+#include <cstdio>
 #include <memory>
 #include <thread>
 
@@ -370,8 +371,11 @@ syscheck::Facts readLinuxSystemFacts (juce::AudioDeviceManager& devices)
 
 void waitForLinuxSystemChecks (int maxMs)
 {
-    for (int waited = 0; checksReading.load() > 0 && waited < maxMs; waited += 20)
+    int waited = 0;
+    for (; checksReading.load() > 0 && waited < maxMs; waited += 20)
         juce::Thread::sleep (20);
+    if (waited > 0) // (the round's quit row reads this line)
+        std::fprintf (stderr, "LYNX: the quit waited %d ms for a Linux system check (%s)\n", waited, checksReading.load() > 0 ? "still reading" : "done");
 }
 
 void showLinuxSystemCheck (AudioEngine& engine)

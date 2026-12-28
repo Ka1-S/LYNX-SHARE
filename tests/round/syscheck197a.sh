@@ -45,5 +45,30 @@ while read -r who app; do
     [[ -z "$swp" ]] || grep -q "Swappiness: vm.swappiness $swp" "$report" || { echo "FAIL head: swappiness is not $swp"; bad=1; }
     grep -q '^\[.*\] Kernel: ' "$report" || { echo "FAIL head: no kernel row"; bad=1; }
 done < <(apps197a)
+# Quit right after a check started, while PipeWire's settings are still being read from a daemon that never answers (the reader
+# waits up to 3 s): the exit must be clean (exit code 0, no crash note at the next start). 192d / coordinator: a reader still
+# inside libpipewire while the process ends could crash at quit. The head says how long its quit waited.
+rt="$TMPDIR/slow-run"; mkdir -p "$rt"; chmod 700 "$rt"
+python3 -I tests/round/slowpw197a.py "$rt/pipewire-0" > "$OUT/slowpw.log" 2>&1 & slow=$!
+sleep 1
+while read -r who app; do
+    [[ "$who" == release ]] && continue
+    start197a "$who-slowquit" "$app" LYNX_TEST_MODE=1 XDG_RUNTIME_DIR="$rt" || { echo "$who slowquit: no main window"; [[ $who == head ]] && bad=1; continue; }
+    palette197a "Check this Linux system"
+    sleep 0.3
+    xdotool windowactivate --sync "$MAIN" 2> /dev/null; xdotool key --clearmodifiers alt+F4
+    rc=x; for i in {1..40}; do kill -0 "$PID" 2> /dev/null || break; sleep 0.5; done
+    if kill -0 "$PID" 2> /dev/null; then rc=hung; kill -9 "$PID"; wait "$PID" 2> /dev/null; else wait "$PID"; rc=$?; fi
+    PID=""
+    waited="$(grep -a 'the quit waited' "$OUT/$who-slowquit-app.log" | tail -n 1)"
+    # (a session's marker file stays in the profile's sessions folder unless LYNX ended cleanly)
+    crash="$(find "$HOME197A/profile" -path '*/sessions/*' -type f 2> /dev/null | head -n 3 | paste -sd' ')"
+    echo "$who slowquit: exit $rc; ${waited:-no wait line}; session markers left: ${crash:-none}"
+    if [[ "$who" == head ]]; then
+        [[ "$rc" == 0 ]] || { echo "FAIL head slowquit: the quit was not clean (exit $rc)"; bad=1; }
+        [[ -z "$crash" ]] || { echo "FAIL head slowquit: an unclean session was left: $crash"; bad=1; }
+    fi
+done < <(apps197a)
+kill "$slow" 2> /dev/null
 echo "RESULT $([[ $bad == 0 ]] && echo GREEN || echo RED)"
 exit "$bad"
