@@ -19,7 +19,8 @@ real() { # <language> <name> <steps...>: LYNX's own start after such a session, 
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$p" timeout -k 5 60 "$APP" --lang "$l" > /dev/null 2>&1 & s=$!
   for i in $(seq 40); do [ -n "$(session "$p")" ] && break; sleep 1; done; sleep 5
   f="$(session "$p")"; [ -n "$f" ] || { echo "WRONG: real start, $l, $n: LYNX wrote no session"; kill "$s"; wait "$s"; ok=1; return; }
-  kill -9 "$(basename "$f" .txt | cut -d- -f2)"; wait $s 2> /dev/null
+  local pid; pid="$(basename "$f" .txt | cut -d- -f2)"; [ "$(ps -o ppid= -p "$pid" | tr -d ' ')" = "$s" ] || { echo "WRONG: process $pid is not the LYNX started here"; ok=1; return; }
+  kill -9 "$pid"; wait $s 2> /dev/null
   rm -f "$f"; f="$(dirname "$f")/session-999999999.txt"; : > "$f"
   [ $# = 0 ] || { printf 'LYNX session\nversion=0.1.36\npid=999999999\nstart=1\n'; printf 'step=%s\n' "$@"; } > "$f"
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$p" timeout -k 5 60 "$APP" --lang "$l" > /dev/null 2>&1 & s=$!
