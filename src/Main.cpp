@@ -761,7 +761,7 @@ struct StartupTrace
         if (eachStep)
             file.replaceWithText (text); // (on file at once: a start that hangs leaves its last step)
         else
-            lynx::safewrite::replaceWithTextLater (file, text, false, false, "\r\n"); // (round 192b: off the message thread)
+            lynx::safewrite::saveWithoutSync (file, text); // (round 192b: off the message thread)
     }
 };
 StartupTrace startupTrace;
@@ -50855,7 +50855,7 @@ private:
         }
 
         // The window's place and maximized state for the next start (main-window.txt in the settings folder).
-        void saveState() { lynx::safewrite::saveSetting (stateFile(), getWindowStateAsString()); } // (round 192a: off the message thread)
+        void saveState() { lynx::safewrite::saveWithoutSync (stateFile(), getWindowStateAsString()); } // (round 192a: off the message thread)
         static juce::File stateFile() { return lynx::PluginHost::settingsFolder().getChildFile ("main-window.txt"); }
 
         void openFile (const juce::File& file) { content->openFile (file); }

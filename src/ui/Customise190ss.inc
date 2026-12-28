@@ -251,7 +251,7 @@ void MainComponent::writeUserPresets()
 {
     if (! persistent)
         return;
-    safewrite::saveSetting (userPresetsFile(), lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
+    safewrite::saveWithoutSync (userPresetsFile(), lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
 }
 
 void MainComponent::addPresetItems (juce::PopupMenu& presets)

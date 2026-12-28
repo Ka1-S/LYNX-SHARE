@@ -877,7 +877,7 @@ touchpads::Settings& touchState()
 void saveTouchState()
 {
     touchFile().getParentDirectory().createDirectory();
-    safewrite::saveSetting (touchFile(), juce::JSON::toString (touchToVar (touchState(), true), true));
+    safewrite::saveWithoutSync (touchFile(), juce::JSON::toString (touchToVar (touchState(), true), true));
 }
 
 // FL's TVectorDigiWheel (the rows / columns boxes): a number dragged up and down, one step per wheel notch

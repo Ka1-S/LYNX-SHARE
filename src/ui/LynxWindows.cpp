@@ -422,7 +422,7 @@ void setHandOffEnabled (bool on)
     if (on)
         safewrite::removeSetting (f); // (the default)
     else
-        safewrite::saveSetting (f, "0\n");
+        safewrite::saveWithoutSync (f, "0\n");
 }
 
 bool handOff (const juce::File& file)

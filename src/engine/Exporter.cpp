@@ -669,7 +669,7 @@ struct UnfinishedFile
         juce::StringArray paths;
         for (const auto& f : all().files)
             paths.add (f.getFullPathName());
-        safewrite::replaceWithTextLater (list, paths.joinIntoString ("\n"));
+        safewrite::saveWithoutSync (list, paths.joinIntoString ("\n")); // (it has to outlive LYNX only, not the computer)
     }
     static constexpr const char* listName = "unfinished-exports-";
     UnfinishedFile (const UnfinishedFile&) = delete;

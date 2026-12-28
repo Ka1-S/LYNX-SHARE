@@ -28,7 +28,7 @@ keys::ShortcutSet savedShortcutSet()
 
 void saveShortcutSet (keys::ShortcutSet set)
 {
-    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("keys-set.txt"), keys::shortcutSetId (set));
+    safewrite::saveWithoutSync (PluginHost::settingsFolder().getChildFile ("keys-set.txt"), keys::shortcutSetId (set));
 }
 
 keys::Chord chordFromKeyPress (const juce::KeyPress& key)
