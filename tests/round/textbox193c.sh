@@ -2,8 +2,8 @@
 # Round 193c, issue #584 (a measuring run before the repair): where the text of LYNX's one-line text boxes sits in their
 # height, at the interface sizes 100, 150 and 200 % (ui-options.txt uiScale). LYNX starts with --demo so that its control API
 # can open the places and say where each box is (ui.find by the text it shows); the pictures are of the real screen. Each box
-# twice: as it opens (its hint or its text), and after a real click into it and typing "Hamburg" with xdotool (caps, a
-# descender, the caret). tests/round/textbox193c.py reads the offset of the caps' middle from the box's middle.
+# twice: as it opens (its hint or its text), and after a real click into it and typing "HAMBURG" with xdotool (capitals only:
+# a descender pulled the reader's baseline down once the caret was taken out; the descenders have their own row). tests/round/textbox193c.py reads the offset of the caps' middle from the box's middle.
 # The places of the issue's pictures: Simple layout's Instrument "Search sounds", the start page's recent projects, the
 # Browser, Project info (Genre, Web link), the Plugin manager, the Plugin picker, the Quick-add palette, Rename and colour
 # (Name), Settings > Theme (Hex), the Lyrics panel. Exit 0 when it ran (it measures, it does not judge yet).
@@ -56,7 +56,7 @@ measure() { # <place> <shown text> [left logical px not read: an icon at the box
         echo "$who $pct% $place shown \"$text\": $(python3 -I "$here/textbox193c.py" "$f-shown.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
     fi
     xdotool mousemove "$((px + pw * 3 / 4))" "$((py + ph / 2))" click 1; sleep 0.4
-    xdotool key ctrl+a; xdotool type --delay 40 "Hamburg"; sleep 0.3
+    xdotool key ctrl+a; xdotool type --delay 40 "HAMBURG"; sleep 0.3
     xdotool mousemove 2 2; sleep 0.8; shots "$f-typed"
     echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png,$f-typed-b.png,$f-typed-c.png,$f-typed-d.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
     xdotool key ctrl+a BackSpace Escape; sleep 0.3
