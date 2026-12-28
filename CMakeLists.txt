@@ -69,6 +69,7 @@ endif()
 
 add_library(lynx_core STATIC
     src/flp/Flp.cpp
+    src/core/MeterGrid.cpp
     src/core/Song.cpp
     src/core/Scheduler.cpp
     src/core/MarkerPlan.cpp
@@ -258,6 +259,7 @@ add_library(lynx_core STATIC
     src/core/VideoPlayer.cpp
     src/core/VideoTime.cpp
     src/core/VideoTrack.cpp
+    src/core/VideoExport.cpp
     src/core/Adr.cpp
     src/core/DialogueAlign.cpp
     src/core/FruityDance.cpp
@@ -431,6 +433,8 @@ target_sources(lynx_core PRIVATE
     src/core/ExportOptions.cpp
     src/core/Mp3Encoder.cpp
     src/core/Mp3Decoder.cpp
+    src/core/AudioTags.cpp
+    src/core/SoundStreams.cpp
     src/core/PluginMonitor.cpp
     src/core/ProjectContents.cpp
     src/core/PlaylistOps.cpp
@@ -457,6 +461,7 @@ target_sources(lynx_core PRIVATE
 # in-app update check: versions, release list, build flavours, checksums, release notes (round 166b)
 target_sources(lynx_core PRIVATE
     src/core/UpdateCheck.cpp
+    src/core/PortableUpdate.cpp
     src/core/Minisign.cpp) # (round 190zt: the signed SHA256SUMS.txt check)
 # the first-start audio check: verdict and the devices to try (round 190gh, B23)
 target_sources(lynx_core PRIVATE
@@ -486,12 +491,15 @@ set_target_properties(pocketpy PROPERTIES C_STANDARD 11)
 target_compile_options(pocketpy PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-w>)
 target_link_libraries(lynx_core PUBLIC pocketpy)
 
-# ysfx 0.0.47 (Apache-2.0; third_party/ysfx at JoepVanlier/ysfx 5c3452fe, trimmed: no @gfx, no plugin; LYNX's changes
-# marked "LYNX"), with WDL's EEL2 (zlib-style; y.tab.c GPL-2+ with the Bison exception) and dr_libs (Unlicense / MIT-0):
-# the JSFX runtime behind engine/JsfxFormat.h (issue #241, round 190pj). Flags as ysfx's cmake.wdl.txt / cmake.ysfx.txt.
+# ysfx 0.0.47 (Apache-2.0; third_party/ysfx at JoepVanlier/ysfx 5c3452fe, trimmed: no plugin; LYNX's changes marked
+# "LYNX"), with WDL's EEL2 (zlib-style; y.tab.c GPL-2+ with the Bison exception), dr_libs (Unlicense / MIT-0), and for the
+# scripts' own displays (@gfx, issue #568, round 193a) WDL's LICE (zlib-style) and stb_image (MIT / Unlicense): the JSFX
+# runtime behind engine/JsfxFormat.h (issue #241, round 190pj). Flags as ysfx's cmake.wdl.txt / cmake.ysfx.txt.
+# LICE draws into memory only; its text comes from LYNX (LYNX_LICE_HOST_FONT), so SWELL is there as a header for its types
+# and nothing of GDI, Cocoa, GTK, fontconfig or FreeType is needed: the same code on every system.
 set(YSFX_DIR third_party/ysfx)
 set(YSFX_WDL ${YSFX_DIR}/thirdparty/WDL/source/WDL)
-file(GLOB YSFX_SOURCES ${YSFX_DIR}/sources/ysfx*.cpp)
+file(GLOB YSFX_SOURCES ${YSFX_DIR}/sources/ysfx*.cpp ${YSFX_DIR}/sources/lice_stb/*.cpp ${YSFX_WDL}/lice/*.cpp)
 add_library(lynx_ysfx STATIC ${YSFX_SOURCES} ${YSFX_WDL}/fft.c
     ${YSFX_WDL}/eel2/nseel-caltab.c ${YSFX_WDL}/eel2/nseel-cfunc.c ${YSFX_WDL}/eel2/nseel-compiler.c ${YSFX_WDL}/eel2/nseel-eval.c
     ${YSFX_WDL}/eel2/nseel-lextab.c ${YSFX_WDL}/eel2/nseel-ram.c ${YSFX_WDL}/eel2/nseel-yylex.c)
@@ -503,12 +511,24 @@ if(NOT MSVC)
     target_sources(lynx_ysfx PRIVATE ${YSFX_DIR}/sources/eel2-gas/sources/asm-nseel-x64-sse.S)
     enable_language(ASM)
 endif()
-target_include_directories(lynx_ysfx PUBLIC ${YSFX_DIR}/include PRIVATE ${YSFX_DIR}/sources ${YSFX_DIR}/thirdparty/WDL/source ${YSFX_DIR}/thirdparty/dr_libs)
-target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE YSFX_NO_GFX WDL_FFT_REALSIZE=8 WDL_LINEPARSE_ATOF=ysfx_wdl_atof NSEEL_ATOF=ysfx_wdl_atof
+target_include_directories(lynx_ysfx PUBLIC ${YSFX_DIR}/include PRIVATE ${YSFX_DIR}/sources ${YSFX_DIR}/thirdparty/WDL/source ${YSFX_DIR}/thirdparty/dr_libs
+    ${YSFX_DIR}/thirdparty/stb)
+target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE LYNX_LICE_HOST_FONT LICE_TEXT_NONATIVE _LICE_NO_SYSBITMAPS_ SWELL_FORCE_GENERIC WDL_FFT_REALSIZE=8 WDL_LINEPARSE_ATOF=ysfx_wdl_atof NSEEL_ATOF=ysfx_wdl_atof
     $<$<BOOL:${WIN32}>:NOMINMAX YSFX_NO_FTS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS> $<$<NOT:$<BOOL:${WIN32}>>:_FILE_OFFSET_BITS=64>)
 set_target_properties(lynx_ysfx PROPERTIES CXX_STANDARD 17 C_STANDARD 11 POSITION_INDEPENDENT_CODE ON
     C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
 target_compile_options(lynx_ysfx PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-fsigned-char -w>)
+if(NOT MSVC)
+    # A script's display may pass any number: LICE's fixed point counts wrap around instead of being undefined (it checks each
+    # pixel after that). Only the drawing files: the sound's code keeps its flags.
+    set(YSFX_DRAWING ${YSFX_SOURCES})
+    list(FILTER YSFX_DRAWING INCLUDE REGEX "/lice/|/ysfx_api_gfx\\.cpp$")
+    set_source_files_properties(${YSFX_DRAWING} PROPERTIES COMPILE_OPTIONS -fwrapv)
+endif()
+if(LYNX_SANITIZE MATCHES "undefined" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # EEL2 writes machine code at odd addresses and copies nothing from a null pointer by design; LICE turns floats into ints
+    target_compile_options(lynx_ysfx PRIVATE -fno-sanitize=alignment,nonnull-attribute,pointer-overflow,shift,float-cast-overflow)
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(lynx_ysfx PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 target_link_libraries(lynx_core PUBLIC lynx_ysfx)
@@ -646,7 +666,9 @@ endif()
 # normal builds); the readers that go through JUCE (MIDI files, .lynx projects, JUCE's audio formats) are with the app below.
 option(LYNX_BUILD_FUZZERS "Build the libFuzzer harnesses of the file readers (Clang; scripts/fuzz-readers.sh)" OFF)
 if(LYNX_BUILD_FUZZERS)
-    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio)
+    target_compile_definitions(lynx_core PUBLIC LYNX_XML_LOOKUPS=1) # (fuzz_seeds learns the names in a Live set from the reader)
+    target_compile_definitions(lynx_ysfx PRIVATE LYNX_FUZZING) # (small pictures: 64 million pixels take 15 s under ASan)
+    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage jsfxdraw)
         add_executable(fuzz_${reader} tests/fuzz/fuzz_${reader}.cpp)
         target_include_directories(fuzz_${reader} PRIVATE src)
         target_link_libraries(fuzz_${reader} PRIVATE lynx_core)
@@ -744,6 +766,7 @@ if(LYNX_BUILD_APP)
         src/engine/SamplerPitch190udTest.cpp
         src/engine/TempoStretch190unTest.cpp
         src/engine/Export397Test.cpp
+        src/engine/RealtimeRates192fTest.cpp
         src/engine/Morphine399Test.cpp
         src/engine/UnicodePath190viTest.cpp
         src/engine/DeviceGuard.cpp
@@ -775,6 +798,7 @@ if(LYNX_BUILD_APP)
         src/engine/AuditW6L.cpp
         src/engine/Modulators190oxTest.cpp
         src/engine/Exporter.cpp
+        src/engine/VideoWriter.cpp
         # M4A export through the system's AAC encoder (owner decision D5): each file compiles on its own platform only
         # (Windows: Media Foundation, linked below; macOS: AudioToolbox; elsewhere: not available)
         src/engine/AacEncoder.cpp
@@ -789,6 +813,9 @@ if(LYNX_BUILD_APP)
         src/engine/Vst2Format.cpp
         src/engine/JsfxFormat.cpp
         src/ui/JsfxPanel.cpp
+        src/ui/JsfxDisplay.cpp
+        src/ui/JsfxDisplayTest.cpp
+        src/ui/JsfxFonts.cpp
         src/engine/MidiFileIo.cpp
         src/engine/AudioLogger.cpp
         src/engine/MidiSyncIo.cpp
@@ -808,13 +835,16 @@ if(LYNX_BUILD_APP)
         src/ui/MixerComponent.cpp
         src/ui/SlotCopyDrag.cpp
         src/ui/QuickPick.cpp
+        src/ui/EditorCloseStorm.cpp
         src/ui/PluginWindow.cpp
+        src/ui/CloseRescue.cpp
         src/ui/PluginPresetMenu.cpp
         src/ui/GeneratorPresetMenu.cpp
         src/ui/ProjectLoading.cpp
         src/ui/WindowOwner.cpp
         src/ui/PluginKeysTest.cpp
         src/ui/ZOrder191Test.cpp
+        src/ui/Lv2WindowTest.cpp
         src/ui/ParametricEqEditor.cpp
         src/ui/FacetEqEditor.cpp
         src/ui/ProEditors.cpp
@@ -887,6 +917,7 @@ if(LYNX_BUILD_APP)
         src/ui/ExternalDragX11.cpp
         src/ui/WindowHints.cpp # issues #487 / #499 (round 190xm): secondary windows on X11
         src/ui/WindowHintsX11.cpp
+        src/ui/WaitClick.cpp
         src/platform/OsClipboardFiles.cpp # issue #366 (round 190tp): files copied in the file manager, for Ctrl+V
         src/ui/ValueControl.cpp
         src/ui/Dialogs.cpp
@@ -932,10 +963,13 @@ if(LYNX_BUILD_APP)
         src/ui/SmartJob.cpp
         src/ui/SlicePreview.cpp
         src/ui/ClipToolsDialog.cpp
+        src/ui/VocalAlignDialog.cpp
         src/ui/LoopStarterWindow.cpp
         src/ui/SimpleWorkflow.cpp
         src/ui/LoopInfo.cpp
         src/ui/AnalyseSample.cpp
+        src/engine/AudioConvert.cpp
+        src/ui/ConvertWindow.cpp
         src/ui/RecentDownloads.cpp
         src/ui/FinishDock.cpp
         src/ui/SimpleDock.cpp
@@ -992,6 +1026,7 @@ if(LYNX_BUILD_APP)
         src/ui/SessionCounter.cpp
         src/ui/Updater.cpp
         src/ui/MacUpdateInstall.cpp
+        src/ui/PortableUpdateInstall.cpp
         src/ui/AudioCheck.cpp
         src/ui/StemExtract.cpp
         src/ui/AudioToMidi.cpp
@@ -1031,6 +1066,15 @@ if(LYNX_BUILD_APP)
         endif()
         message(WARNING "LYNX_UPDATER_TEST_KEY=ON: a CI test build that trusts a second update key in test mode; never ship it")
         set_source_files_properties(src/ui/Updater.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_UPDATER_TEST_KEY=1)
+    endif()
+    # Round 193a (#568): test builds only. ON lets the JSFX display test hold the watch-dog between its decision to stop a frame and
+    # the stop (tests/round/193a-moment.sh, 193a-tsan.sh). Never in a release: refused for a tag; marker "LYNX-JSFX-TEST-HOOKS".
+    option(LYNX_JSFX_TEST_HOOKS "Test builds only: a hook in the JSFX displays' watch-dog" OFF)
+    if(LYNX_JSFX_TEST_HOOKS)
+        if("$ENV{GITHUB_REF}" MATCHES "^refs/tags/")
+            message(FATAL_ERROR "LYNX_JSFX_TEST_HOOKS is for test builds, never for a release (GITHUB_REF $ENV{GITHUB_REF})")
+        endif()
+        set_source_files_properties(src/ui/JsfxDisplay.cpp src/ui/JsfxDisplayTest.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_JSFX_TEST_HOOKS=1)
     endif()
     # Ableton Link 4.1.1 (GPL-2.0-or-later, used under the GPLv3; third_party/link, round 190gl) with its bundled Asio
     # (Boost licence): header-only, used by src/engine/AbletonLink.cpp alone (it sets Link's and Asio's macros itself)
@@ -1173,6 +1217,15 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_named_pipe_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_named_pipe_tests COMMAND lynx_named_pipe_tests)
+        # round 192f (JUCE fix 670): text on several threads while typefaces are opened, closed and emptied from the cache
+        if(UNIX AND NOT APPLE)
+            add_executable(lynx_font_thread_tests tests/FontThreadsJuceTests.cpp)
+            target_compile_definitions(lynx_font_thread_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+                JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+            target_link_libraries(lynx_font_thread_tests PRIVATE juce::juce_graphics)
+            add_test(NAME lynx_font_thread_tests COMMAND lynx_font_thread_tests
+                ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf 5)
+        endif()
         # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
         add_executable(lynx_crossclipboard_tests
             tests/CrossClipboardTests.cpp

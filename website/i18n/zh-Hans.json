@@ -139,6 +139,8 @@
 "wk.recording.s": "录制输入的音频、键盘弹奏的音符，以及你拧动的控件。",
 "wk.exporting.t": "导出",
 "wk.exporting.s": "把歌曲渲染为音频、分轨或 MIDI，或保存为供其他 DAW 使用的格式。",
+"wk.connect-a-controller.t": "连接控制器",
+"wk.connect-a-controller.s": "从插上设备到播放片段，适用于任何键盘或打击垫控制器。",
 "wk.midi-controllers.t": "MIDI 控制器",
 "wk.midi-controllers.s": "用键盘弹奏音符，并把硬件旋钮与控件关联。",
 "wk.undo-history.t": "撤销和历史",

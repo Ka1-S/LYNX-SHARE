@@ -3,6 +3,7 @@
 // core/AlsDevices.h: [DATA] read in saved sets (Core Library presets and 190hs's render set), [MEASURED] Live renders.
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -125,7 +126,7 @@ bool operatorToTetraImpl (const Element& device, ChannelDef& channel, Notes& not
         const auto on = manualBool (device, s + "IsOn", k == 0);
         if (on && nonZero (device, s + "Tune/VelCoarseScale"))
             notes.dropped.push_back (std::string ("operator ") + "ABCD"[k] + ": Osc < Vel (frequency by velocity)");
-        if (on && (int) manual (device, s + "WaveForm", 0) == fm::waveUser && ! device.boolean (s + "UserHarmonics/Normalize", true))
+        if (on && wholeOf (manual (device, s + "WaveForm", 0)) == fm::waveUser && ! device.boolean (s + "UserHarmonics/Normalize", true))
             notes.approximated.push_back (std::string ("operator ") + "ABCD"[k] + ": user wave normalised (Live's Normalize is off)");
     }
     // global [DATA: Globals/…]
@@ -192,10 +193,10 @@ bool operatorToTetraImpl (const Element& device, ChannelDef& channel, Notes& not
             notes.dropped.push_back ("LFO rate by key");
         if (nonZero (device, "Lfo/LfoAmountVelScale"))
             notes.dropped.push_back ("LFO amount by velocity");
-        if (nonZero (device, "Lfo/ModDst/Amount") && (int) manual (device, "Lfo/ModDst/Connection", 0) != 0)
+        if (nonZero (device, "Lfo/ModDst/Amount") && wholeOf (manual (device, "Lfo/ModDst/Connection", 0)) != 0)
             notes.dropped.push_back ("LFO destination B");
     }
-    if (manualBool (device, "PitchEnv/PitchEnvOn", false) && nonZero (device, "PitchEnv/ModDst/Amount") && (int) manual (device, "PitchEnv/ModDst/Connection", 0) != 0)
+    if (manualBool (device, "PitchEnv/PitchEnvOn", false) && nonZero (device, "PitchEnv/ModDst/Amount") && wholeOf (manual (device, "PitchEnv/ModDst/Connection", 0)) != 0)
         notes.dropped.push_back ("pitch envelope destination B");
     bool midiMod = false;
     for (const auto* dst : { "MidiCtrl/KeyDst", "MidiCtrl/VelDst", "MidiCtrl/MidiCtrl.0", "MidiCtrl/MidiCtrl.1", "MidiCtrl/MidiCtrl.2" })

@@ -41,7 +41,15 @@ struct BackupFile
 };
 
 // The backups of `stem` that go when only the `keep` newest are kept (by time, then name; oldest first).
-std::vector<std::string> backupsToRemove (const std::vector<BackupFile>& files, const std::string& stem, int keep);
+// `justWritten` (round 192b) counts as the newest whatever its time (a clock set back). A rescue copy (isRescueCopy) neither
+// counts nor goes, also when it was opened and `stem` is its own name.
+std::vector<std::string> backupsToRemove (const std::vector<BackupFile>& files, const std::string& stem, int keep, const std::string& justWritten = {});
+// Round 192b: the files with those dated over two hours ahead of `nowMs` (saved while the clock was wrong) as older than all
+// others, in their own order: they go first and are not the "last backup". As the newest, they had each new copy deleted by
+// the one after it. (Two hours: a server's clock, or a drive that keeps local time, may be a little ahead.)
+std::vector<BackupFile> datedAheadIsOld (std::vector<BackupFile> files, std::int64_t nowMs);
+// "recovered 2026-10-20 10-05-00": the project as LYNX saved it while it crashed
+bool isRescueCopy (const std::string& name);
 // The newest backup of `stem` ("" if none); `includeOverwritten` false skips the "overwritten" ones.
 std::string newestBackup (const std::vector<BackupFile>& files, const std::string& stem, bool includeOverwritten = true);
 

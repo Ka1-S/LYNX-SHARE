@@ -58,7 +58,12 @@ for spec in ${PROJECTS:-thief latebus:-87}; do
         sleep 1
     done
     kill $pid 2>/dev/null
-    wait $pid 2>/dev/null
+    wait $pid 2>/dev/null; rc=$?
+    if [ $rc -ge 128 ] && [ $rc != 143 ]; then # (143: ended by the line above)
+        echo "FAIL $p: LYNX crashed, exit code $rc (see $OUT/$name.out)"
+        failed=1
+        continue
+    fi
     if [ -z "$line" ]; then
         echo "FAIL $p: no null line (see $OUT/$name.out)"
         failed=1

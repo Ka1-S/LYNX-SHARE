@@ -185,18 +185,18 @@
                 ScriptPanel panel (out.form, [] (const scriptform::Form&) {}, [] (const scriptform::Form&) {}, nullptr, options);
                 const auto many = out.form.controls.size() > 5;
                 juce::Component* cancel = nullptr;
-                juce::Label* title = nullptr;
+                bool ownTitle = false;
                 for (auto* c : panel.getChildren())
                 {
                     if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == tr ("Cancel"))
                         cancel = b;
-                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && title == nullptr)
-                        title = l;
+                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && l->getText() == lynx::utf8text::toJuce (out.form.title))
+                        ownTitle = true;
                 }
                 if (shotsTaken == 0)
                 {
                     check ("script form: no Cancel button shown (FL's × closes)", cancel != nullptr && ! cancel->isVisible());
-                    check ("script form: the title at the left", title != nullptr && title->getJustificationType().testFlags (juce::Justification::left));
+                    check ("script form: the name is in the window's title bar only (#562)", ! ownTitle);
                 }
                 if (many || shotsTaken == 0)
                 {
@@ -374,6 +374,54 @@
                         missing << juce::String::charToString (c);
                 check ("CJK: every character of the CJK tables has a glyph (" + juce::String ((int) chars.size()) + " characters)", chars.size() > 2000 && missing.isEmpty(),
                        missing.substring (0, 40));
+            }
+            // round 192f: whatever is installed here, the font LYNX picks for each of them has its characters (GitHub's Linux has
+            // Droid Sans Fallback, which knows next to no Korean)
+            for (const auto* lang : { "ja", "ko", "zh-Hans", "zh-Hant" })
+            {
+                const auto began = juce::Time::getMillisecondCounterHiRes();
+                const auto family = theme::uiFontForLanguage (lang);
+                const auto asked = juce::Time::getMillisecondCounterHiRes();
+                theme::uiFontForLanguage (lang);
+                log << "     asking for " << lang << ": " << juce::String (asked - began, 2) << " ms, again " << juce::String (juce::Time::getMillisecondCounterHiRes() - asked, 3) << " ms\n";
+                const auto picked = family.isEmpty() ? face : juce::Font (juce::FontOptions (family, 16.0f, juce::Font::plain)).getTypefacePtr();
+                std::set<juce::juce_wchar> chars, missing;
+                const auto table = i18n::tableText (lang);
+                for (auto p = table.getCharPointer(); ! p.isEmpty();)
+                    if (const auto c = p.getAndAdvance(); c >= 0x2e80)
+                    {
+                        chars.insert (c);
+                        if (picked == nullptr || ! picked->getNominalGlyphForCodepoint (c).has_value())
+                            missing.insert (c);
+                    }
+                std::set<juce::juce_wchar> listed; // (src/ui/I18nCharacters.h, what the font is asked for at start-up)
+                for (const auto& list : i18n::data::characters)
+                    if (juce::String (lang) == list.id)
+                        for (const auto* c = list.text; *c != 0; ++c)
+                            listed.insert ((juce::juce_wchar) *c);
+                chars.erase (chars.lower_bound (0x10000), chars.end());
+                check ("CJK: the list of " + juce::String (lang) + "'s characters is its table's (else: python3 tools/make_i18n.py)", listed == chars);
+                check ("CJK: the font LYNX picks for " + juce::String (lang) + " has its characters (" + (family.isEmpty() ? juce::String ("LYNX's own") : family) + ")",
+                       chars.size() > 500 && missing.size() * 50 < chars.size(), juce::String ((int) missing.size()) + " of " + juce::String ((int) chars.size()) + " missing");
+            }
+            // names in these scripts (files, tracks, presets), whatever language LYNX runs in: no character stays blank. The Korean
+            // ones here are everyday ones LYNX's own texts don't use
+            {
+                const auto names = juce::String (juce::CharPointer_UTF8 ("Lead 쨍한 꿩 뜻밖의 빛 ・ 音楽を録音 ・ 播放音乐 ・ 錄音軌道"));
+                const auto font = theme::font (theme::type::title);
+                juce::String blank;
+                for (auto p = names.getCharPointer(); ! p.isEmpty();)
+                {
+                    const auto c = p.getAndAdvance();
+                    if (const auto face = font.findSuitableFontForText (juce::String::charToString (c)).getTypefacePtr(); face == nullptr || ! face->getNominalGlyphForCodepoint (c).has_value())
+                        blank << juce::String::charToString (c);
+                }
+                check ("CJK: a name in Korean, Japanese or Chinese has every character, also in a LYNX in " + i18n::current(), blank.isEmpty(), blank);
+                juce::Label sample ({}, names);
+                sample.setFont (font);
+                sample.setColour (juce::Label::backgroundColourId, theme::colour::bg2);
+                sample.setSize (720, 40);
+                zpaSnap (sample, "cjk-names");
             }
             if (needsCjkShot (i18n::current()))
             {

@@ -279,8 +279,12 @@ inline constexpr Item items[] = {
       "ui-options.txt:zoomKeysLynx" },
     // round 190qr (issue #274): FL draws the clip gain handle in the clip's middle, off screen when zoomed in on a long clip
     { "playlist.gainHandleFollowsView", TR_NOOP ("Playlist"), TR_NOOP ("The clip gain handle stays in view"),
-      TR_NOOP ("An audio clip's gain handle (the half circle on its bottom edge) moves to the middle of the part of the clip that shows when the clip's own middle is scrolled out of view, so it can be reached at any zoom. Off, as in FL Studio: it stays in the clip's middle. Also in the gain handle's right-click menu."),
+      TR_NOOP ("An audio clip's gain handle (the half circle on its bottom edge) sits in the middle of the part of the clip that shows, so it can be reached at any zoom. Off, as in FL Studio: it stays in the clip's middle. Also in the gain handle's right-click menu."),
       "ui-options.txt:gainHandleFollowsView" },
+    // round 192e (issue #274's other option): REAPER keeps an item's volume in its title bar; a press there moves the clip in FL
+    { "playlist.clipGainInTitle", TR_NOOP ("Playlist"), TR_NOOP ("The clip's gain in its title bar (LYNX)"),
+      TR_NOOP ("With the mouse over an audio clip, its gain shows as a number at the right end of its title bar, in view at any zoom. Drag the number up or down to change the gain; right-click it for the gain menu, as on the gain handle. Off, as in FL Studio: a drag on that part of the title bar moves the clip. Also in the gain handle's right-click menu."),
+      "ui-options.txt:clipGainInTitle" },
     // round 190qr (issue #280): FL 2026 closes its render window and says nothing (the hint bar shows the result in LYNX)
     { "export.doneSound", TR_NOOP ("Export"), TR_NOOP ("Play a sound when an export finishes"),
       TR_NOOP ("A short chime plays when Export audio, stems or sections are written, so a long render can run while you do something else. FL Studio plays nothing. Also in File › Export."),
@@ -380,6 +384,10 @@ inline constexpr Item items[] = {
     { "playlist.markerNumberKeys", TR_NOOP ("Playlist"), TR_NOOP ("Number keys 1-9 jump to time markers (REAPER)"),
       TR_NOOP ("With the Playlist focused and the typing keyboard off, 1 to 9 move the song position to the first to ninth time marker, as in REAPER. Off, as in FL Studio, where those keys zoom (1-5) and pitch or reverse the selected clips (7-9). \"Jump to time marker 1...9\" can also get keys of their own in Manage shortcuts. Its only switch is here."),
       "ui-options.txt:markerNumberKeys" },
+    // Discussion #486 (round 193d): the Tracker is LYNX's own window; someone who doesn't use it can have it out of the way
+    { "general.tracker", TR_NOOP ("Windows"), TR_NOOP ("Show the Tracker (LYNX)"),
+      TR_NOOP ("The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here."),
+      "ui-options.txt:trackerShown" },
     // #305: FL 2026 does nothing on a double-click on its empty workspace (live check 190so, w2-w4)
     { "general.emptyDoubleClick", TR_NOOP ("Windows"), TR_NOOP ("Double-click the empty workspace to show the Playlist (LYNX)"),
       TR_NOOP ("A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here."),
@@ -469,6 +477,14 @@ inline constexpr Item items[] = {
     { "playlist.stretchGripOther", TR_NOOP ("Playlist"), TR_NOOP ("Stretch grip under audio clip titles (Clip-launch and Simple layouts, LYNX)"),
       TR_NOOP ("The same stretch grip in the Clip-launch and Simple layouts, where no FL gesture uses that band. Its only switch is here."),
       "ui-options.txt:stretchGripOther" },
+    // #291 (round 192e): around the song position instead of from the clip's start
+    { "playlist.stretchFromPosition", TR_NOOP ("Playlist"), TR_NOOP ("Stretch from the song position (LYNX)"),
+      TR_NOOP ("With the song position inside an audio clip, the stretch grip, its wheel and the stretch shortcuts keep the audio at the song position where it is, and the clip stretches on both sides of it. A pin on the grip shows the place. Off: the clip stretches from its start. Also in the right-click menu of the Playlist's STRETCH button."),
+      "ui-options.txt:stretchFromPosition" },
+    // #277 (round 192e): FL draws the line at every zoom in the waveform's own color
+    { "playlist.softMiddleLine", TR_NOOP ("Playlist"), TR_NOOP ("Softer middle line over audio clips zoomed in to the samples (LYNX)"),
+      TR_NOOP ("Zoomed in until an audio clip shows its samples, the line through the clip's middle steps back and the samples' own line is a little thicker, so the two read apart. Zoomed out the clips look as in FL Studio. Off, as in FL Studio: the line is as strong as the waveform at every zoom. Also in Playlist › View › Middle line over audio clips."),
+      "ui-options.txt:softMiddleLine" },
     // issue #356 (round 190te, core/LatencyTransport.h): FL tells every slot the mixer's position; REAPER and Bitwig the
     // position of the slot's own audio. An FL project can sound different with it on: off in the Pattern layout
     // round 190ug (owner decision; Live's "Auto-Warp Long Samples"): core/ClipWarp.h dropAutoWarps
@@ -573,6 +589,10 @@ inline constexpr Item items[] = {
     { "toolbar.layoutSwitch", TR_NOOP ("Toolbar"), TR_NOOP ("Layout switch beside the menus (LYNX)"),
       TR_NOOP ("A small button right of the menus names the layout in use (Pattern, Clip-launch or Simple); a click offers the three layouts and Work like. It hides when the window is too narrow for it. Also in View, the first row."),
       "ui-options.txt:toolbarLayoutSwitch" },
+    // issue #566 (round 193b, core/WindowTitle.h): off by default
+    { "general.titleVersion", TR_NOOP ("Windows"), TR_NOOP ("The version in the window's title (LYNX)"),
+      TR_NOOP ("The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here."),
+      "ui-options.txt:titleVersion" },
     // round 191u (round 3, items c4 and f1): notices, on by default, off in FL-exact
     { "tips.layoutSuggest", TR_NOOP ("Windows"), TR_NOOP ("Suggest the Clip-launch layout to Ableton Live users (LYNX)"),
       TR_NOOP ("When a Live set is opened, or Live's keys are pressed, in the Pattern or Simple layout, a notice offers the Clip-launch layout; at most twice, a week apart, never while playing. Also its own Don't suggest again, and Help › Show tips and hints."),
@@ -603,10 +623,14 @@ inline constexpr Item items[] = {
     { "files.workTimeActive", TR_NOOP ("Files"), TR_NOOP ("Working time counts only while you work (LYNX)"),
       TR_NOOP ("Project info's working time stops while LYNX is in the background and after 5 minutes without a click, a key or playback. Off, as in FL Studio: it counts all the time the project is open. Its only switch is here."),
       "ui-options.txt:workTimeActive" },
-    // round 190yw (audit F-midiLearn:6.0:814d4a, core/InputExtras.h): off by default (mapped keys take plain keys)
-    { "midi.mapModesPattern", TR_NOOP ("Controllers"), TR_NOOP ("MIDI Map Mode and Key Map Mode in the Pattern layout (LYNX)"),
-      TR_NOOP ("Options › MIDI Map Mode and Key Map Mode map MIDI controls and computer keys to buttons and controls, as in the Clip-launch layout. Its only switch is here."),
+    // round 190yw (audit F-midiLearn:6.0:814d4a, core/InputExtras.h); round 193a (issue #497): the MIDI one on by default,
+    // the key one its own switch and off (a mapped key takes a plain key from FL's)
+    { "midi.mapModesPattern", TR_NOOP ("Controllers"), TR_NOOP ("MIDI Map Mode in the Pattern layout (LYNX)"),
+      TR_NOOP ("Options › MIDI Map Mode maps MIDI controls to buttons and controls, as in the Clip-launch layout. No key of FL Studio's changes. Its only switch is here."),
       "ui-options.txt:mapModesPattern" },
+    { "midi.keyMapPattern", TR_NOOP ("Controllers"), TR_NOOP ("Key Map Mode in the Pattern layout (LYNX)"),
+      TR_NOOP ("Options › Key Map Mode maps computer keys to buttons and controls, as in the Clip-launch layout. A key you map no longer does what it does in FL Studio. Its only switch is here."),
+      "ui-options.txt:keyMapPattern" },
     // round 190yw (audit F-typingKeyboard:3.0:b5a415): off by default (C and V are notes of FL's typing keyboard)
     { "typing.velocityKeys", TR_NOOP ("Controllers"), TR_NOOP ("C and V set the typing keyboard's velocity (LYNX)"),
       TR_NOOP ("While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here."),
@@ -672,7 +696,7 @@ inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixe
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
-                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "appearance.areaTones",
+                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "playlist.softMiddleLine", "appearance.areaTones",
                                                   "appearance.smoothView" };
 
 constexpr bool isVisual (std::string_view id) noexcept

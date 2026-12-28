@@ -511,7 +511,7 @@ juce::int64 SampleLibrary::framesFileCanHold (const juce::File& file, const juce
     return std::min<juce::int64> (bound, (juce::int64) saferead::maxStreamFrames);
 }
 
-std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file, bool gaplessMp3)
+std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file, bool gaplessMp3, bool downmix)
 {
     // a video file: its sound track, decoded by the system into a cached WAV (round als190ka, issue #193); a WebM /
     // Matroska file with only Opus or Vorbis audio in it is read by LYNX itself (round 190xc)
@@ -525,13 +525,13 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
 
     // round 190wx: the length and rate a file claims, checked against what it can hold (see framesFileCanHold); a rate
     // outside 1 kHz … 768 kHz is not audio (a 200 MHz header scaled the in-memory cap to a 4.3 GB buffer, L-9)
-    auto checked = [&file] (std::unique_ptr<juce::AudioFormatReader> reader) -> std::unique_ptr<juce::AudioFormatReader> {
+    auto checked = [&file, downmix] (std::unique_ptr<juce::AudioFormatReader> reader) -> std::unique_ptr<juce::AudioFormatReader> {
         if (reader == nullptr)
             return nullptr;
         if (! (reader->sampleRate >= saferead::minFileRate && reader->sampleRate <= saferead::maxFileRate) || reader->numChannels > 64)
             return nullptr;
         reader->lengthInSamples = std::min (reader->lengthInSamples, framesFileCanHold (file, *reader));
-        if (reader->numChannels > 2) // (round 190yh: the stereo downmix, above)
+        if (reader->numChannels > 2 && downmix) // (round 190yh: the stereo downmix, above)
             return std::make_unique<StereoDownmixReader> (std::move (reader));
         return reader;
     };
@@ -1769,6 +1769,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
     // the end of LYNX: std::bad_alloc from a decoder went uncaught (L-6, L-9)
     std::shared_ptr<const SampleData> data;
     budgetMappedNow = false;
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        ++messageThreadDecodesForTest;
     try
     {
         data = decode (path, mapped);

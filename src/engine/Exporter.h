@@ -130,6 +130,7 @@ public:
     // The frozen channels this render plays live because their audio is out of date (sessionpack::freshForExport)
     const std::vector<int>& channelsRenderedLive() const noexcept { return thawedForExport; }
     bool run (const std::function<bool (double)>& progress, juce::String& error);
+    static bool anyRunning() noexcept; // a job of any window is inside run() (round 193d: an update waits for it)
 
     double getMusicSeconds() const noexcept { return musicSeconds; }
     float getPeak() const noexcept { return peak; }
@@ -145,6 +146,8 @@ public:
     // Round 190gh (B7): the file gets exactly `frames` samples (music, then the tail, padded with silence when it
     // ends sooner): every stem of one export as long as the mix. 0 = the tail ends at its silence (as before).
     void setExactFrames (std::int64_t frames) noexcept { exactFrames = frames; }
+    // round 192a: run() ended because a plugin in a separate process did not get ready (its error names it)
+    bool pluginNotReady() const;
     // the frames the last run() wrote (after the PDC trim and the tail)
     std::int64_t getWrittenFrames() const noexcept { return writtenFrames; }
     // Round 190jb: the live engine's plugins its hold has lent so far, when this job renders with them (0: its own
@@ -250,6 +253,9 @@ private:
     std::int64_t mixLength = -1;
 };
 
+// Round 193c (#579): the files one render whose first file is `main` writes, one per format (nothing is made)
+std::vector<juce::File> filesOfExport (const exportopts::Options& options, const juce::File& main);
+
 // The files of an export with stems or sections (the Export window, the Mixer's "Render armed tracks", --stemexport),
 // in the order they are written. A set is one song with its options (the song, or one of its marker sections).
 struct StemPlan
@@ -286,6 +292,7 @@ struct StemRunStats
     int passes = 0, inPass = 0, alone = 0; // renders shared, files made by them, files rendered alone
     double makeMs = 0.0, renderMs = 0.0;     // making the engines (plugins), and rendering + writing
     juce::StringArray why;                  // why files were rendered alone
+    juce::String stopped;                   // round 192a: what ended the export before its time (a plugin that did not get ready)
 };
 int runStemExport (const StemPlan& plan, std::function<void (std::function<void()>)> post, std::function<bool()> stop,
                    const std::function<void (double)>& progress, const std::function<void (const juce::String&)>& status,

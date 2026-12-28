@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![La finestra di esportazione con WAV selezionato: intervallo, coda e file a sinistra, formato a destra, opzioni del mix sotto](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Quando il brano ha delle sezioni nella corsia delle sezioni, `Un file per sezion
 
 `File › Esporta › Tutte le tracce della Playlist` e `Tutti i gruppi di tracce della Playlist` scrivono un file per ogni traccia della Playlist o per ogni gruppo. Nel menu del Mixer, `Registrazione su disco › Renderizza le tracce armate in file WAV...` (`Alt+R`) apre la finestra di esportazione solo per gli insert armati.
 
+## Convertire molti file in una volta
+
+`Strumenti › Converti file audio...` trasforma file audio o intere cartelle in WAV, AIFF, FLAC, MP3, OGG o M4A, senza un progetto. M4A c'è solo su Windows e macOS.
+
+1. Trascina file o cartelle sulla finestra, oppure usa `Aggiungi file...`.
+2. Scegli il formato in `Converti in`, e se i nuovi file vanno `Accanto a ogni file sorgente` o `In una sola cartella`.
+3. Fai clic su `Converti`.
+
+I file di origine non vengono mai modificati, e nessun file esistente viene sostituito: in `Se il nome esiste` scegli tra `Aggiungi un numero` e `Salta il file`. `Mantieni tag, marker e loop` li porta con sé quando il nuovo formato può contenerli. `Livello`, `Silenzio agli estremi` e `Fade in e fade out` non cambiano nulla finché non li imposti.
+
+Se un file non può essere convertito, l'elenco dice perché. Nel Browser, fai clic destro su un file o una cartella e scegli `Converti...`.
+
 ## Altre voci del menu Esporta
 
 | Comando | Tasto | Cosa fa |
@@ -141,7 +154,7 @@ Il `.dawproject` contiene tracce, cartelle, clip, note, audio con i suoi marker 
 - `Dither` è disattivato per MP3, OGG, M4A e WAV a 32 bit, e le opzioni di tempo e marker sono disattivate per ogni formato tranne WAV.
 - Con `Selezione della Playlist` e nessuna selezione nella Playlist, viene renderizzato tutto il brano. La finestra ti avvisa.
 - Se l'insert Master è in mute, la finestra avvisa che il file sarà silenzioso.
-- `Scrivi anche un video con questo mix` compare solo quando il progetto ha una traccia video, e richiede FFmpeg.
+- `Video (MP4)` sotto `Salva anche` compare solo quando il progetto ha un video su una traccia attiva, e richiede FFmpeg. Scrive le tue tracce video come le mostra la finestra video, con il mix come audio: prima la traccia in alto, nero dove non c'è una clip. L'audio del video mantiene la frequenza di campionamento del mix fino a 96 kHz; con un mix a frequenza più alta diventa a 96 kHz. L'audio dei file video stessi resta fuori, come quando LYNX SHARE riproduce. Per usarlo, fai clic destro sulla clip e scegli `Estrai il suono in una clip audio`. Con `Brano (Playlist)` il video continua fino alla fine della sua ultima clip, in silenzio quando la musica è finita. Non viene scritto per un singolo pattern, per gli stem, con un file per sezione o in un'esportazione in tempo reale; la finestra lo dice accanto alla casella.
 - `Renderizza attraverso l'hardware in tempo reale` compare solo quando il progetto ha un insert hardware attivo. Quell'esportazione dura quanto il brano.
 - Sforamenti: i file a 16 e 24 bit e MP3, OGG e M4A tagliano al fondo scala (0 dBFS) ogni campione che lo supera, e può suonare aspro. Un WAV a 32 bit float conserva gli sforamenti, così si può abbassare in seguito senza danni. Vedi [Headroom e sforamenti](/wiki/mixer/#headroom-and-overs).
 - Test di nullità: due esportazioni dello stesso progetto sono identiche, campione per campione. Fruity Reeverb 2 aggiunge una costante di 10⁻²⁰ (circa −400 dB) dentro la sua vasca perché la coda non rallenti la CPU (numeri denormali), quindi in una parte silenziosa un test di nullità contro un altro rendering può mostrare un residuo così piccolo. È molto al di sotto di qualsiasi cosa un file possa contenere.

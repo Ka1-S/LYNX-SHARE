@@ -22,7 +22,7 @@ browserlabels::State& BrowserComponent::liveState()
 {
     static browserlabels::State state = [] {
         const auto file = liveStateFile();
-        return readPrefs && file.existsAsFile() ? browserlabels::fromText (file.loadFileAsString().toStdString()) : browserlabels::State {};
+        return readPrefs && safewrite::existsLatest (file) ? browserlabels::fromText (safewrite::loadTextLatest (file).toStdString()) : browserlabels::State {};
     }();
     return state;
 }
@@ -32,7 +32,7 @@ void BrowserComponent::saveLiveState()
     if (! readPrefs) // (--shots / checks: the profile's file is not written either)
         return;
     liveStateFile().getParentDirectory().createDirectory();
-    liveStateFile().replaceWithText (lynx::utf8text::toJuce (browserlabels::toText (liveState())));
+    safewrite::saveSetting (liveStateFile(), lynx::utf8text::toJuce (browserlabels::toText (liveState())));
 }
 
 void BrowserComponent::liveStateChanged()

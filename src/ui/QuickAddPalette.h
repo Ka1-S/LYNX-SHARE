@@ -23,6 +23,7 @@ struct QuickAddTargets
     // under `effectsTitle` (e.g. "Effects: into slot 3"); the search box has the keyboard focus as always
     bool effectsOnly = false;
     juce::String effectsTitle;
+    bool replaces = false; // issue #572 (round 193b2): the pick takes the place of the effect `effectsTitle` names
 };
 
 std::unique_ptr<juce::Component> makeQuickAddPalette (AudioEngine& engine, QuickAddTargets targets);

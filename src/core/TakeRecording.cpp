@@ -74,6 +74,22 @@ Placement place (double firstTick, double takeTicks, double ticksPerSample, int 
     return p;
 }
 
+Unplaced whyUnplaced (const std::vector<Part>& played, const std::vector<PunchRange>& ranges)
+{
+    if (played.empty())
+        return Unplaced::tooShort;
+    if (ranges.empty())
+        return Unplaced::unknown;
+    auto from = ranges.front().in, to = ranges.front().out;
+    for (const auto& r : ranges)
+        from = std::min (from, r.in), to = std::max (to, r.out);
+    if (std::all_of (played.begin(), played.end(), [&] (const Part& p) { return p.start + p.length <= from; }))
+        return Unplaced::before;
+    if (std::all_of (played.begin(), played.end(), [&] (const Part& p) { return p.start >= to; }))
+        return Unplaced::after;
+    return Unplaced::outside;
+}
+
 std::vector<Part> punch (const Placement& p, const std::vector<PunchRange>& ranges)
 {
     if (! p.valid())
@@ -128,6 +144,40 @@ std::vector<Part> loopPasses (const Placement& p, std::int64_t loopStart, std::i
 
     if (out.size() > 1 && minimum > 0)
         out.erase (std::remove_if (out.begin(), out.end(), [minimum] (const Part& x) { return x.length < minimum; }), out.end());
+    return out;
+}
+
+std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>& wraps, const std::vector<double>& landed, std::int64_t minimum)
+{
+    std::vector<Part> out;
+    if (! (p.ticks > 0.0))
+        return out;
+    const auto firstTick = p.exactStart + p.latencyTicks, end = p.exactStart + p.ticks; // (loopPasses' tick axis)
+    const auto count = std::min (wraps.size(), landed.size());
+    auto from = p.exactStart, songFrom = p.exactStart;
+    for (std::size_t k = 0; k <= count; ++k)
+    {
+        const auto to = std::min (end, k < count ? firstTick + wraps[k] : end);
+        Part part;
+        if (to > from && makePart (p, from, to, songFrom, part))
+            out.push_back (part);
+        if (k < count)
+            from = std::max (from, to), songFrom = landed[k];
+    }
+    if (out.size() > 1 && minimum > 0)
+        out.erase (std::remove_if (out.begin(), out.end(), [minimum] (const Part& x) { return x.length < minimum; }), out.end());
+    return out;
+}
+
+std::vector<Part> within (const std::vector<Part>& parts, const PunchRange& range)
+{
+    std::vector<Part> out;
+    for (const auto& p : parts)
+    {
+        const auto from = std::max (p.start, range.in), to = std::min (p.start + p.length, range.out);
+        if (to > from)
+            out.push_back ({ from, to - from, p.offset + (from - p.start), p.offsetFraction });
+    }
     return out;
 }
 
@@ -917,6 +967,8 @@ bool WavTakeWriter::open (const std::string& path, double sampleRate, int channe
     durableFrames = std::max (syncFrames, (std::int64_t) (durableSeconds * rate));
     sinceDurable = (std::int64_t) (std::clamp (durablePhase, 0.0, 1.0) * (double) (durableFrames - 1));
     systemError = {};
+    name = path;
+    broken = false;
     writeblock::clearLastError(); // (round 191s: the code read below is this open's)
     file = openFile (path, "wb");
     if (file == nullptr)
@@ -1015,6 +1067,7 @@ bool WavTakeWriter::write (const float* const* data, int n)
         if (! systemError.failed())
             systemError = { errno, false }; // (round 191s; fwrite sets errno)
         problem = "the disk is full or the file could not be written";
+        broken = true;
         return false;
     }
     written += n;
@@ -1024,15 +1077,21 @@ bool WavTakeWriter::write (const float* const* data, int n)
     {
         sinceDurable = sinceSync = 0;
         if (! writeHeader())
+        {
+            broken = true;
             return false;
+        }
         syncToDisk (file);
     }
     else if (sinceSync >= syncFrames) // (a crash of LYNX: the system has it)
     {
         sinceSync = 0;
         if (! writeHeader())
+        {
+            broken = true;
             return false;
-        std::fflush (file);
+        }
+        broken = std::fflush (file) != 0 || broken;
     }
     return true;
 }
@@ -1042,9 +1101,12 @@ bool WavTakeWriter::close()
     if (file == nullptr)
         return true;
     auto ok = writeHeader();
+    ok = std::fflush (file) == 0 && ok;
     syncToDisk (file);
     ok = std::fclose (file) == 0 && ok;
     file = nullptr;
+    if (broken || ! ok) // (round 192e: the header counted samples that never reached the full disk; its bytes are there already, no room needed)
+        repairWav (name, &written);
     return ok;
 }
 

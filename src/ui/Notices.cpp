@@ -5,6 +5,7 @@
 #include "ui/OpenLink.h"
 #include "ui/Onboarding.h"
 #include "ui/Theme.h"
+#include "ui/WaitClick.h"
 
 #include <algorithm>
 #include <memory>
@@ -25,7 +26,12 @@ public:
         setComponentID ("notice");
         closeButton.setComponentID ("notice.close");
         closeButton.setTooltip (tr ("Close"));
-        closeButton.onClick = [this] { close(); };
+        closeButton.onClick = [this] {
+            const auto fn = notice.dismissed;
+            close();
+            if (fn)
+                fn();
+        };
         closeButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
         closeButton.setColour (juce::TextButton::textColourOffId, theme::colour::textSecondary);
         addAndMakeVisible (closeButton);
@@ -84,7 +90,7 @@ public:
         if (notice.detail.isNotEmpty())
             h += 3 + textHeight (notice.detail, theme::font (theme::type::small));
         if (actionButton.isVisible() || helpButton.isVisible() || secondButton.isVisible())
-            h += 8 + 24;
+            h += 8 + 24 + (secondRow() ? 28 : 0);
         return juce::jmax (44, h + 12);
     }
 
@@ -134,6 +140,11 @@ public:
             const auto x = actionButton.isVisible() ? actionButton.getRight() + 6 : textArea().getX();
             const auto w = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (secondButton, 24), secondButton.getButtonText())) + 16;
             secondButton.setBounds (x, getHeight() - 12 - 24, juce::jmax (0, juce::jmin (w, getWidth() - 16 - (helpW > 0 ? helpW + 8 : 0) - x)), 24);
+            if (secondRow()) // (round 192e: the action has the row above for itself)
+            {
+                actionButton.setTopLeftPosition (actionButton.getX(), getHeight() - 12 - 24 - 28);
+                secondButton.setBounds (textArea().getX(), getHeight() - 12 - 24, juce::jmin (w, getWidth() - 40 - (helpW > 0 ? helpW + 8 : 0)), 24);
+            }
         }
     }
 
@@ -144,7 +155,15 @@ public:
             restart();
     }
 
-    void restart() { startTimer (notice.holdMs > 0 ? notice.holdMs : notice.kind == Notice::Kind::problem ? 10000 : 6000); }
+    juce::Rectangle<int> actionArea() const { return actionButton.isVisible() ? actionButton.getScreenBounds() : juce::Rectangle<int>(); } // (round 192a)
+    bool actionWasClicked() { return actionButton.isVisible() && (takeClickOn (actionButton) || takeEscape()); }
+
+    bool stays() const noexcept { return notice.holdMs < 0; } // (round 192e)
+    void restart()
+    {
+        if (! stays())
+            startTimer (notice.holdMs > 0 ? notice.holdMs : notice.kind == Notice::Kind::problem ? 10000 : 6000);
+    }
 
 private:
     juce::Colour stripe() const
@@ -156,6 +175,18 @@ private:
             case Notice::Kind::info: break;
         }
         return theme::colour::accent;
+    }
+
+    // round 192e: whether the buttons need two rows (long words, as in French: the second one was cut)
+    bool secondRow() const
+    {
+        if (! actionButton.isVisible() || ! secondButton.isVisible())
+            return false;
+        auto& look = getLookAndFeel();
+        const auto wide = [&look] (const juce::TextButton& b, int extra) {
+            return (int) std::ceil (juce::GlyphArrangement::getStringWidth (look.getTextButtonFont (const_cast<juce::TextButton&> (b), 24), b.getButtonText())) + extra;
+        };
+        return wide (actionButton, 24) + 6 + wide (secondButton, 16) + (helpButton.isVisible() ? 8 + wide (helpButton, 16) : 0) > width - 36;
     }
 
     juce::Rectangle<int> textArea() const { return getLocalBounds().reduced (20, 12).withTrimmedRight (20); }
@@ -221,6 +252,20 @@ struct Notices
         }
     }
 
+    void clear (const std::function<bool (const NoticeCard&)>& which)
+    {
+        for (auto it = cards.begin(); it != cards.end();)
+        {
+            if (! which (**it))
+            {
+                ++it;
+                continue;
+            }
+            onboardui::removeHosted (**it);
+            it = cards.erase (it);
+        }
+    }
+
     void remove (NoticeCard& card)
     {
         // (later: the card's own button is still on the stack)
@@ -256,7 +301,10 @@ void notify (Notice notice)
         return;
     if (n.hostShown != window)
     {
-        clearNotices();
+        // (round 192e: one that waits for an answer goes along)
+        n.clear ([] (const NoticeCard& c) { return ! c.stays(); });
+        for (auto& card : n.cards)
+            onboardui::removeHosted (*card);
         n.hostShown = window;
     }
     if (notice.id.isNotEmpty())
@@ -267,8 +315,12 @@ void notify (Notice notice)
         }
     while (n.cards.size() >= 3)
     {
-        onboardui::removeHosted (*n.cards.front());
-        n.cards.erase (n.cards.begin());
+        // (the oldest; one that waits for an answer only when all of them do)
+        auto oldest = std::find_if (n.cards.begin(), n.cards.end(), [] (const auto& c) { return ! c->stays(); });
+        if (oldest == n.cards.end())
+            oldest = n.cards.begin();
+        onboardui::removeHosted (**oldest);
+        n.cards.erase (oldest);
     }
     auto card = std::make_unique<NoticeCard> (std::move (notice));
     card->closed = [] (NoticeCard& c) { notices().remove (c); };
@@ -303,6 +355,34 @@ void paintNoticesNow()
     // (what was drawn waits in Xlib's buffer until the program asks the X server something)
     juce::ignoreUnused (juce::Desktop::getMousePosition());
    #endif
+}
+
+bool noticeActionClicked (const juce::String& id)
+{
+    for (const auto& card : notices().cards)
+        if (card->getNotice().id == id)
+            return card->actionWasClicked();
+    return false;
+}
+
+juce::Rectangle<int> noticeActionArea (const juce::String& id)
+{
+    for (const auto& card : notices().cards)
+        if (card->getNotice().id == id)
+            return card->actionArea();
+    return {};
+}
+
+int noticeDetailLines (const juce::String& text)
+{
+    juce::GlyphArrangement glyphs;
+    glyphs.addJustifiedText (theme::font (theme::type::small), text, 0.0f, 0.0f, (float) (NoticeCard::width - 60), juce::Justification::topLeft);
+    auto lines = 0;
+    auto last = -1000.0f; // (the first line's baseline is 0)
+    for (int i = 0; i < glyphs.getNumGlyphs(); ++i)
+        if (const auto y = glyphs.getGlyph (i).getBaselineY(); y > last + 1.0f)
+            ++lines, last = y;
+    return lines;
 }
 
 void addNoticeHost (juce::Component* window)

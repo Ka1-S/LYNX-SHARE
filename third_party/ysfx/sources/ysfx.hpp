@@ -175,6 +175,7 @@ struct ysfx_s {
         volatile bool ready = false;
         volatile bool wants_retina = false;
         std::atomic<bool> must_init{false};
+        std::atomic<bool> lynx_reads_keys{false}; // LYNX
     } gfx;
 #endif
 

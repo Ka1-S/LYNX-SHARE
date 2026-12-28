@@ -9,20 +9,21 @@ LYNX SHARE is updated often. It can tell you when a new version is out, install 
 
 The first time you start LYNX SHARE, the welcome card shows `Check for updates automatically`, ticked. Nothing is asked before you answer the card. After that, a few seconds after each start, LYNX SHARE reads the list of releases and compares the newest number with its own. The list is kept for three hours, so the check asks at most once in that time.
 
-When a newer version exists, a bar under the toolbar says `LYNX SHARE <version> is available`. It has `What's new`, an `Update` button (or `Download...`, see below) and a close button that skips that version. `Help › What's new in this version...` opens the release notes on the website.
+When a newer version exists, a bar under the toolbar says `LYNX SHARE <version> is available`. It has `What's new`, an `Update` button (or `Download...`, see below), `Skip this version`, and a close button that hides the bar until the next start. `Help › What's new in this version...` opens the release notes on the website.
 
 To turn the automatic check off, open `Options › General settings...` and clear `Check for updates automatically` in the `Updates` section. `Check now` there and `Help › Check for updates...` ask at any time. If a check fails, only a manual check tells you; the automatic one stays quiet.
 
 ## Channels
 
-There is no channel to choose. LYNX SHARE always offers the newest release that has a higher version number than yours, and the stage in its name (`alpha`, `beta`) does not decide anything. A build and its own release are the same version, so 0.1.34 is not offered 0.1.34-beta.
+`Options › General settings...` has two channels under `Updates`. `Stable (final versions only)` offers only final versions. `Beta (test versions too)` also offers test versions, which come sooner and may have more bugs. Until you choose, a test version follows Beta and a final version follows Stable. LYNX SHARE only offers a version with a higher number than yours. A build and its own release are the same version, so 0.1.34 is not offered 0.1.34-beta.
 
 ## What `Update` does
 
 | Your build | What happens |
 |---|---|
 | Windows installer | Downloads the new installer, asks to save your project, installs it and starts again |
-| Windows portable zip, macOS | Downloads the new file into your Downloads folder and shows it |
+| Windows portable zip | From 0.1.36 on: downloads the new version, asks to save your project, replaces the program's files and starts again. Your own files in the folder stay. If the folder can't be written, the zip goes into your Downloads folder |
+| macOS | Downloads the new version, asks to save your project, replaces the app and starts again. If the app's folder can't be written, the `.dmg` goes into your Downloads folder |
 | Linux AppImage | Updates the AppImage file in place, downloading only what changed when it can |
 | Linux `.tar.gz` | `Download...` opens the release page in your browser |
 | Microsoft Store | The Store updates it. This build has no check and no update bar |

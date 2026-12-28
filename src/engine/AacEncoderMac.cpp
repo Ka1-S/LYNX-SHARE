@@ -30,6 +30,46 @@ bool findEncoder()
     UInt32 format = kAudioFormatMPEG4AAC, size = 0;
     return AudioFormatGetPropertyInfo (kAudioFormatProperty_Encoders, sizeof (format), &format, &size) == noErr && size > 0;
 }
+
+class FileWriter final : public Writer
+{
+public:
+    FileWriter (ExtAudioFileRef f, int c) : file (f), channels (c) {}
+    ~FileWriter() override
+    {
+        if (file != nullptr)
+            ExtAudioFileDispose (file);
+    }
+    bool write (const float* left, const float* right, int frames, std::string& error) override
+    {
+        interleaved.resize ((std::size_t) frames * (std::size_t) channels);
+        for (int i = 0; i < frames; ++i)
+            for (int c = 0; c < channels; ++c)
+                interleaved[(std::size_t) i * (std::size_t) channels + (std::size_t) c] = std::clamp ((c == 0 ? left : right)[i], -1.0f, 1.0f);
+        AudioBufferList list;
+        list.mNumberBuffers = 1;
+        list.mBuffers[0].mNumberChannels = (UInt32) channels;
+        list.mBuffers[0].mDataByteSize = (UInt32) (interleaved.size() * sizeof (float));
+        list.mBuffers[0].mData = interleaved.data();
+        const auto status = ExtAudioFileWrite (file, (UInt32) frames, &list);
+        if (status != noErr)
+            error = failed ("encoding (ExtAudioFileWrite)", status);
+        return status == noErr;
+    }
+    bool finish (std::string& error) override
+    {
+        const auto status = ExtAudioFileDispose (file);
+        file = nullptr;
+        if (status != noErr)
+            error = failed ("finishing the file", status);
+        return status == noErr;
+    }
+
+private:
+    ExtAudioFileRef file;
+    int channels;
+    std::vector<float> interleaved;
+};
 } // namespace
 
 bool available()
@@ -43,28 +83,20 @@ std::string unavailableReason()
     return available() ? std::string() : std::string ("M4A (AAC) export needs macOS' AAC encoder, which was not found");
 }
 
-bool encode (const std::string& utf8Path, const float* left, const float* right, long long frames, int channels, int sampleRate,
-             int kbps, std::string& error)
+std::unique_ptr<Writer> openWriter (const std::string& utf8Path, int channels, int sampleRate, int kbps, std::string& error)
 {
     if (channels != 1 && channels != 2)
         channels = 2;
-    if (right == nullptr)
-        right = left;
     if (sampleRate != 44100 && sampleRate != 48000)
     {
         error = "M4A export: the AAC encoder takes 44100 or 48000 Hz";
-        return false;
+        return nullptr;
     }
     kbps = kbps <= 112 ? 96 : kbps <= 144 ? 128 : kbps <= 176 ? 160 : 192;
-    if (frames <= 0 || left == nullptr)
-    {
-        error = "M4A export: nothing to write";
-        return false;
-    }
     if (! available())
     {
         error = unavailableReason();
-        return false;
+        return nullptr;
     }
 
     CFURLRef url = CFURLCreateFromFileSystemRepresentation (kCFAllocatorDefault, reinterpret_cast<const UInt8*> (utf8Path.c_str()),
@@ -72,7 +104,7 @@ bool encode (const std::string& utf8Path, const float* left, const float* right,
     if (url == nullptr)
     {
         error = "M4A export: bad file name";
-        return false;
+        return nullptr;
     }
 
     AudioStreamBasicDescription fileFormat {};
@@ -87,7 +119,7 @@ bool encode (const std::string& utf8Path, const float* left, const float* right,
     if (status != noErr || file == nullptr)
     {
         error = failed ("creating the file", status);
-        return false;
+        return nullptr;
     }
 
     // what LYNX hands over: interleaved 32-bit float (the converter makes AAC of it)
@@ -118,31 +150,30 @@ bool encode (const std::string& utf8Path, const float* left, const float* right,
     {
         ExtAudioFileDispose (file);
         error = failed ("the encoder's input format", status);
-        return false;
+        return nullptr;
     }
 
-    constexpr long long block = 8192;
-    std::vector<float> interleaved ((std::size_t) (block * channels));
-    for (long long done = 0; done < frames && status == noErr; done += block)
+    return std::make_unique<FileWriter> (file, channels);
+}
+
+bool encode (const std::string& utf8Path, const float* left, const float* right, long long frames, int channels, int sampleRate,
+             int kbps, std::string& error)
+{
+    if (right == nullptr)
+        right = left;
+    if (frames <= 0 || left == nullptr)
     {
-        const auto n = (UInt32) std::min (block, frames - done);
-        for (UInt32 i = 0; i < n; ++i)
-            for (int c = 0; c < channels; ++c)
-                interleaved[(std::size_t) i * (std::size_t) channels + (std::size_t) c] = std::clamp ((c == 0 ? left : right)[done + i], -1.0f, 1.0f);
-        AudioBufferList list;
-        list.mNumberBuffers = 1;
-        list.mBuffers[0].mNumberChannels = (UInt32) channels;
-        list.mBuffers[0].mDataByteSize = n * client.mBytesPerFrame;
-        list.mBuffers[0].mData = interleaved.data();
-        status = ExtAudioFileWrite (file, n, &list);
-    }
-    const auto closed = ExtAudioFileDispose (file);
-    if (status != noErr || closed != noErr)
-    {
-        error = failed (status != noErr ? "encoding (ExtAudioFileWrite)" : "finishing the file", status != noErr ? status : closed);
+        error = "M4A export: nothing to write";
         return false;
     }
-    return true;
+    const auto writer = openWriter (utf8Path, channels, sampleRate, kbps, error);
+    if (writer == nullptr)
+        return false;
+    constexpr long long block = 8192;
+    for (long long done = 0; done < frames; done += block)
+        if (! writer->write (left + done, right + done, (int) std::min (block, frames - done), error))
+            return false;
+    return writer->finish (error);
 }
 } // namespace lynx::aac
 

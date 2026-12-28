@@ -82,6 +82,7 @@ public:
         title = file.existsAsFile() ? file.getFileName() : juce::String();
         return file.existsAsFile() ? buildFileMenu (file) : juce::PopupMenu();
     }
+    juce::PopupMenu fileMenuForSnapshot (const juce::File& file) { return buildFileMenu (file); } // (round 193c's check)
     static bool listsFile (const juce::File& file); // whether the Browser lists a file of this type (round 190vh)
     static juce::String nothingFoundText (const juce::String& query, const juce::String& onlyIn = {}); // (round 190td: Live's "No Results" in Clip-launch)
     juce::String narrowedTo (const juce::Array<juce::File>& scope) const; // (round 190ye)
@@ -155,6 +156,7 @@ public:
     // round 190vj: a sample's "Analyse sample..." and Recent downloads' Analyse button; "Get audio from a link..."
     std::function<void (const juce::File&)> onAnalyseSample;
     std::function<void()> onGetFromLink;
+    std::function<void (const juce::Array<juce::File>&)> onConvert; // round 193c (issue #548): "Convert..." on audio files and folders
     // round 190vj: the LYNX extra "browser.recentDownloads" was switched (the tree shows or drops the entry)
     void recentDownloadsSwitched();
     static void recentDownloadsSwitchedEverywhere();
@@ -251,6 +253,7 @@ public:
     juce::StringArray loopRowTextsForCheck() const;   // round 190kx: "name: 4 bars · 102 BPM · D minor" per row that has one
     std::size_t loopInfoQueuedForCheck();             // round 190kx: files the loop analysis still has to do
     juce::StringArray resultLabelsForCheck() const;
+    void openFileForCheck (const juce::File& file) { openFile (file); } // (round 192b: a double-click that adds a channel)
     void showPluginDatabaseForSnapshot();
     void showJsfxForSnapshot(); // round 190pj: the Plugin database's JSFX categories (Generators and Effects) open
     // round 191k-B (191h D3): the Plugin database with these folders open ("Plugin database", "Plugin database/Generators",

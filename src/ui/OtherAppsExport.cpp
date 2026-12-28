@@ -541,10 +541,6 @@ public:
     {
         const auto& song = engine.getSong();
         plan = exportbundle::plan (exportbundle::prepared (song), projectName.toStdString());
-        title.setText (tr ("Export for other apps"), juce::dontSendNotification);
-        title.setFont (theme::font (theme::type::body, true));
-        title.setColour (juce::Label::textColourId, theme::colour::textPrimary);
-        addAndMakeVisible (title);
         intro.setText (tr ("One folder that Ableton Live, FL Studio and other music apps can open."), juce::dontSendNotification);
         facts.setText (fromUtf8 (exportbundle::tempoText (song)) + "  ·  " + juce::String (juce::jmax (1, song.beatsPerBar)) + "/" + juce::String (meterUnit (song.beatUnit)) + "  ·  "
                            + tr ("Key: {0}", { projectkey::get (song) ? fromUtf8 (exportbundle::keyText (song)) : tr ("none") }),
@@ -573,7 +569,7 @@ public:
         addAndMakeVisible (exportButton);
         addAndMakeVisible (cancelButton);
         update();
-        setSize (540, 352);
+        setSize (540, 330);
     }
 
     void paint (juce::Graphics& g) override
@@ -587,7 +583,6 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (14);
-        title.setBounds (r.removeFromTop (22));
         intro.setBounds (r.removeFromTop (20));
         facts.setBounds (r.removeFromTop (20));
         r.removeFromTop (8);
@@ -660,7 +655,7 @@ private:
     bool canExport;
     exportbundle::Plan plan;
     juce::Rectangle<int> card;
-    juce::Label title, intro, facts, heading, contents;
+    juce::Label intro, facts, heading, contents;
     juce::ToggleButton mixdownButton { tr ("Include the mixdown") }, zipButton { tr ("Zip the folder") };
     juce::TextButton exportButton { tr ("Export...") }, cancelButton { tr ("Cancel") };
     std::unique_ptr<juce::FileChooser> chooser;

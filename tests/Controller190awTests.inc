@@ -20,6 +20,8 @@ struct FakeSurface final : Surface
     std::vector<bool> stepsOn = std::vector<bool> (16, false);
     int selectedTrack = 1, selected = 0;
     bool playing = false, recording = false, patternMode = true, click = false;
+    // the clip grid (round 193a): 20 tracks, 10 scenes; what is not set is empty
+    std::map<std::pair<int, int>, ClipState> clips;
     std::set<std::pair<int, int>> links; // (cc, channel) linked by hand
     mutable std::vector<std::string> log;
 
@@ -64,6 +66,8 @@ struct FakeSurface final : Surface
             default: return false;
         }
     }
+    bool busy() const override { return playing; }
+    void locate (double seconds) override { log.push_back ("locate " + f ((float) seconds)); }
     void jog (int steps) override { log.push_back ("jog " + std::to_string (steps)); }
 
     int mixerTracks() const override { return (int) tracks.size(); }
@@ -111,6 +115,17 @@ struct FakeSurface final : Surface
     int steps() const override { return (int) stepsOn.size(); }
     bool step (int i) const override { return stepsOn[(std::size_t) i]; }
     void setStep (int i, bool on) override { stepsOn[(std::size_t) i] = on; log.push_back ("step " + std::to_string (i) + (on ? " on" : " off")); }
+
+    int clipTracks() const override { return 20; }
+    int clipScenes() const override { return 10; }
+    ClipState clipState (int t, int s) const override { const auto it = clips.find ({ t, s }); return it != clips.end() ? it->second : ClipState::empty; }
+    bool clipTrackPlays (int t) const override
+    {
+        return std::any_of (clips.begin(), clips.end(), [t] (const auto& c) { return c.first.first == t && c.second == ClipState::playing; });
+    }
+    void launchClip (int t, int s, bool pressed) override { log.push_back ((pressed ? "clip " : "clip up ") + std::to_string (t) + " " + std::to_string (s)); }
+    void stopClipTrack (int t) override { log.push_back ("stop clips " + std::to_string (t)); }
+    void launchScene (int s) override { log.push_back ("scene " + std::to_string (s)); }
 
     bool linkedByHand (int cc, int channel) const override { return links.count ({ cc, channel }) != 0 || links.count ({ cc, -1 }) != 0; }
 };

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/Meters.h"
+#include "core/PatternRange.h"
 #include "core/Song.h"
 
 namespace lynx
@@ -156,6 +157,43 @@ struct LiveInput
     // Pattern mode, a note take with Loop record off (round 170e5): the transport tick the pattern plays once from
     // (no repeats; FL's "never" play end), < 0: off, the pattern loops
     std::atomic<double> patternOrigin { -1.0 };
+    // Pattern mode: the Piano roll's time selection, which playback loops (round 192e, core/PatternRange.h: both ends packed;
+    // 0 = none). Not while a take plays the pattern once (patternOrigin) or a bounce runs through (noLoopRegion)
+    std::atomic<std::uint64_t> patternRange { 0 };
+    patternrange::Range playedRange() const noexcept
+    {
+        if (patternOrigin.load (std::memory_order_relaxed) >= 0.0 || noLoopRegion.load (std::memory_order_relaxed))
+            return {};
+        return patternrange::unpack (patternRange.load (std::memory_order_relaxed));
+    }
+
+    // Round 192a: the flags above, and the range (round 192e), as one block plays with them, from its first sample to its last. The UI changes them while
+    // blocks run; a block that read one of them twice, before and after a stop, played a piece of the song's start (the
+    // position past the song's end folded back into it). So the device callback reads them once for each part of a block
+    // (`block`: audio thread, valid during that part), and the rack and render-ahead play with what it read.
+    struct PlayFlags
+    {
+        bool linear = false;        // linearSong
+        bool throughRegion = false; // noLoopRegion
+        double patternOrigin = -1.0;
+        std::uint64_t patternRange = 0; // playedRange(), packed
+        bool operator== (const PlayFlags& o) const noexcept
+        {
+            return linear == o.linear && throughRegion == o.throughRegion && patternOrigin == o.patternOrigin && patternRange == o.patternRange;
+        }
+        bool operator!= (const PlayFlags& o) const noexcept { return ! (*this == o); }
+    };
+    PlayFlags block;
+    // as they are now (acquire: a reader that sees a stop's change of them sees the stop too, see AudioEngine's callback)
+    PlayFlags playFlags() const noexcept
+    {
+        PlayFlags f;
+        f.linear = linearSong.load (std::memory_order_acquire);
+        f.throughRegion = noLoopRegion.load (std::memory_order_acquire);
+        f.patternOrigin = patternOrigin.load (std::memory_order_acquire);
+        f.patternRange = f.throughRegion || f.patternOrigin >= 0.0 ? 0 : patternRange.load (std::memory_order_acquire); // (as playedRange())
+        return f;
+    }
 
     // audio -> UI: peak of each insert's input source, monitored or not
     MeterBank meters;

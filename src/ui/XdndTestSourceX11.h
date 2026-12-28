@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 
 // Round 190sk (issues #332 / #333, JUCE fix 57): an XDND drag source on its own X connection, for the self-test of LYNX
 // as a drop target on Linux. It drags one file (a text/uri-list) over a window as Qt's and GTK's file managers do: Qt's
@@ -112,4 +113,64 @@ bool waitViewable (void* display, unsigned long window, int ms);
 
 // Round 190yh: true when a window manager runs on `display`'s default screen (_NET_SUPPORTING_WM_CHECK on the root).
 bool windowManagerRunning (void* display);
+
+// Round 193b2 (issue #415): what the screen itself shows in a small square, read by a thread on a connection of its own the
+// whole time (a few thousand looks a second), so nothing LYNX's message thread does is missed.
+class ScreenWatch
+{
+public:
+    ScreenWatch (int x, int y, int w, int h); // screen pixels
+    ~ScreenWatch();
+    struct Look
+    {
+        double atMs = 0;  // since the start
+        long colour = -1; // 0xRRGGBB when the whole square has it, else -1
+    };
+    std::vector<Look> stop(); // every change of what was shown, first to last
+    int looks() const;        // after stop()
+    long now() const;         // the last look's colour
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+// Round 192a (issue #567): the whole screen as the X server shows it now (0xRRGGBB, row by row), over a connection of its
+// own: what every program has on it, not only this one. Empty when it can't be read.
+struct Screen
+{
+    int width = 0, height = 0;
+    std::vector<unsigned int> pixels;
+};
+Screen readScreen();
+
+// Round 192a (issue #567): the windows that change size on the whole screen, over a connection of its own.
+class SizeWatch
+{
+public:
+    SizeWatch();
+    ~SizeWatch();
+    SizeWatch (const SizeWatch&) = delete;
+    SizeWatch& operator= (const SizeWatch&) = delete;
+    // how many sizes the server has reported since the count began, and the most of one window (-1: it can't be read)
+    struct Changes
+    {
+        int all = -1, most = -1;
+    };
+    Changes changes (bool countAgain);
+
+    // the test plugins' view, by its name (tools/testplugin/lynx_test_view.h), and the program window it is in
+    struct View
+    {
+        unsigned long window = 0, holder = 0;
+        int width = 0, height = 0, holderWidth = 0, holderHeight = 0;
+    };
+    View find (const std::string& name);
+    void rename (unsigned long window, const std::string& name);
+    void resize (unsigned long window, int width, int height);
+
+private:
+    struct Impl;
+    Impl* impl = nullptr;
+};
 } // namespace lynx::xdndtest

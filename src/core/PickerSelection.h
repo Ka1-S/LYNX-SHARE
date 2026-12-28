@@ -13,6 +13,7 @@
 //   picked, else "Empty patterns were ignored.".
 
 #include <algorithm>
+#include <cstdint>
 #include <vector>
 
 namespace lynx::pickersel
@@ -64,6 +65,62 @@ inline void leftUp (Selection& s, int item, bool ctrl, bool shift, bool deselect
             s.add (i);
     }
     s.add (item);
+}
+
+// A selection of entries listed in `order` (the picker's audio / automation row order): the range is the list order,
+// not the item ids (audio channels are not consecutive).
+inline void leftUpOrdered (Selection& s, const std::vector<int>& order, int item, bool ctrl, bool shift, bool deselect)
+{
+    if (! ctrl && ! shift)
+        s.clear();
+    if (ctrl && deselect)
+    {
+        s.remove (item);
+        return;
+    }
+    if (shift && ! s.items.empty())
+    {
+        const auto anchor = std::find (order.begin(), order.end(), s.items.front());
+        const auto clicked = std::find (order.begin(), order.end(), item);
+        if (anchor != order.end() && clicked != order.end())
+        {
+            auto first = (int) (anchor - order.begin());
+            auto last = (int) (clicked - order.begin());
+            if (first > last)
+                std::swap (first, last);
+            for (auto i = first; i <= last; ++i)
+                s.add (order[(std::size_t) i]);
+        }
+    }
+    s.add (item);
+}
+
+// Drops entries that are no longer in the current list (an audio clip or automation deleted since).
+inline void clampTo (Selection& s, const std::vector<int>& order)
+{
+    s.items.erase (std::remove_if (s.items.begin(), s.items.end(),
+                                   [&order] (int i) { return std::find (order.begin(), order.end(), i) == order.end(); }),
+                   s.items.end());
+}
+
+// Picks that stay with what was picked (round 193d, on PR #583): a channel or automation added, deleted, moved or brought back
+// by an undo shifts the numbers, and "Delete (3)" must not take the neighbours. `now`: the stable id of every channel /
+// automation by its number (0: not one of this list).
+inline std::vector<std::uint64_t> idsOf (const Selection& s, const std::vector<std::uint64_t>& now)
+{
+    std::vector<std::uint64_t> ids;
+    for (const auto i : s.items)
+        ids.push_back (i >= 0 && i < (int) now.size() ? now[(std::size_t) i] : 0);
+    return ids;
+}
+// The numbers these ids have now, in the same order; an id that is gone drops out.
+inline std::vector<int> withIds (const std::vector<std::uint64_t>& ids, const std::vector<std::uint64_t>& now)
+{
+    std::vector<int> out;
+    for (const auto id : ids)
+        if (const auto at = std::find (now.begin(), now.end(), id); id != 0 && at != now.end())
+            out.push_back ((int) (at - now.begin()));
+    return out;
 }
 
 // Drops entries that no longer exist (patterns deleted since).

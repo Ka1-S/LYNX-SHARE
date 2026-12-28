@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
+#include "core/TrackerShown.h" // (#486)
 #include "core/SelectionRename.h"
 #include "engine/SafeWrite.h"
 #include "core/FlSettings.h"
@@ -3433,7 +3434,8 @@ int ChannelRackComponent::addChannel (ChannelDef c, bool openEditor, int insert)
     if (c.instrument == InstrumentKind::plugin && flsettings::options().smartDisableNewPlugins.load())
         c.setSmartDisable (true);
     // (round 190rs D-3: no insert asked for = where a channel added to the rack goes in this layout, the Master in Pattern)
-    engine.editSong ([&] (Song& s) { index = addChannelRouted (s, c, insert >= 0 ? insert : newChannelInsert (s, layoutstyle::current())); });
+    if (! engine.editSongOrCancel ([&] (Song& s) { index = addChannelRouted (s, c, insert >= 0 ? insert : newChannelInsert (s, layoutstyle::current())); }))
+        return -1; // (round 192a: the user did not want to wait for the plugin)
     selectionAnchor = index;
     selectRows ({ index }, index);
 
@@ -3495,9 +3497,6 @@ public:
         setup (pulses, pulsesLabel, tr ("Pulses"), 0, 32, 5);
         setup (length, lengthLabel, tr ("Length (steps)"), 1, 32, 16);
         setup (rotation, rotationLabel, tr ("Rotation"), -16, 16, 0);
-        title.setText (tr ("Euclidean fill: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), juce::dontSendNotification);
-        ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
-        addAndMakeVisible (title);
 
         for (auto* b : { &accept, &cancel })
             addAndMakeVisible (b);
@@ -3522,7 +3521,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window); // (round 190oo, WG-6)
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds()); // (round 190oo, WG-6; issue #562: named by its title bar)
         // the rhythm as a ring of steps, the first step at the top
         const auto rhythm = current();
         const auto ring = juce::Rectangle<float> (0, (float) (150 + titleGrowth), (float) getWidth(), 120).withSizeKeepingCentre (110, 110);
@@ -3545,8 +3544,7 @@ public:
 
     void resized() override
     {
-        title.setBounds (ui::dialog::titleRow (getLocalBounds()));
-        auto area = ui::dialog::bodyOf (getLocalBounds()).reduced (12, 10);
+        auto area = ui::dialog::bodyUnderBar (getLocalBounds()).reduced (12, 10);
         for (auto [s, l] : { std::pair { &pulses, &pulsesLabel }, std::pair { &length, &lengthLabel }, std::pair { &rotation, &rotationLabel } })
         {
             auto row = area.removeFromTop (30);
@@ -3583,14 +3581,14 @@ private:
         repaint();
     }
 
-    // the title row (WG-6): the rows start 15 px lower than under the old 24 px title line
-    static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 + 10 - 40;
+    // the head: the strip alone (issue #562), against the 40 px the panel's numbers count
+    static constexpr int titleGrowth = ui::dialog::underBarTop + 10 - 40;
 
     AudioEngine& engine;
     int channel, patternIndex = 0, steps = 16, unit = ticksPerStep;
     std::vector<Note> originals;
     bool done = false;
-    juce::Label title, pulsesLabel, lengthLabel, rotationLabel;
+    juce::Label pulsesLabel, lengthLabel, rotationLabel;
     juce::Slider pulses, length, rotation;
     juce::TextButton accept { tr ("Accept") }, cancel { tr ("Cancel") };
 };
@@ -3604,7 +3602,8 @@ std::unique_ptr<juce::Component> ChannelRackComponent::makeEuclideanPanel (int c
 void ChannelRackComponent::showEuclideanFill (int channel)
 {
     if (channel >= 0 && channel < (int) engine.getSong().channels.size())
-        openToolWindow (makeEuclideanPanel (channel), tr ("Euclidean fill"), "euclidean");
+        openToolWindow (makeEuclideanPanel (channel), // (the channel's name in the title bar, issue #562)
+                        tr ("Euclidean fill: {0}", { lynx::utf8text::toJuce (engine.getSong().channels[(std::size_t) channel].name) }), "euclidean");
 }
 
 // --- mouse -------------------------------------------------------------------------------------
@@ -4210,7 +4209,14 @@ void ChannelRackComponent::mouseUp (const juce::MouseEvent& e)
     selectDragBase.clear();
     ui::hideValueTip();
     ui::clearPostedHint();
-    paintMode = PaintMode::none;
+    // round 192b: the step under the mouse lights up again when the drawing ends (it does not while drawing)
+    if (std::exchange (paintMode, PaintMode::none) != PaintMode::none && hoverRow >= 0)
+    {
+        if (hoverArea == Area::grid)
+            repaint (rowBounds (hoverRow));
+        else if (hoverArea == Area::autoStep)
+            repaint (automationRowBounds (hoverRow));
+    }
     laneDownStep = -1;
     if (laneScaleBase >= 0.0f && graphLevel == notetools::graphShift) // (rollup step 11: a Ctrl-scaled Shift moved notes in their
         engine.editSong ([] (Song& s) { s.activePattern().sortNotes(); }); //  steps; sorted once the drag ends, as round 190ma's lane does)
@@ -4572,7 +4578,8 @@ juce::PopupMenu ChannelRackComponent::replaceMenu (int channel)
             return;
         closeEditor (channel);
         const auto kind = generator.instrument;
-        engine.editSong ([channel, &generator] (Song& s) { replaceGenerator (s, channel, std::move (generator)); });
+        if (! engine.editSongOrCancel ([channel, &generator] (Song& s) { replaceGenerator (s, channel, std::move (generator)); }))
+            return; // (round 192a: the user did not want to wait: the channel keeps its instrument)
         selectionAnchor = channel;
         selectRows ({ channel }, channel);
         openNewGenerator (channel, kind);
@@ -4599,18 +4606,19 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     });
     // round 190ob (LYNX's own, beside FL's Piano roll: the other view of the same notes): the Tracker on this channel's
     // track (the channel is selected first when it is not, so it has a track even without notes)
-    menu.addItem (tr ("Edit in tracker") + (actionKeyText ? actionKeyText ("view.tracker") : juce::String()), [this, channel] {
-        if (channel >= (int) engine.getSong().channels.size())
-            return;
-        const auto& selected = engine.getSelectedChannels();
-        if (std::find (selected.begin(), selected.end(), channel) == selected.end())
-        {
-            selectionAnchor = channel;
-            selectRows ({ channel }, channel);
-        }
-        if (onOpenTracker)
-            onOpenTracker (channel);
-    });
+    if (trackerview::shown) // (#486)
+        menu.addItem (tr ("Edit in tracker") + (actionKeyText ? actionKeyText ("view.tracker") : juce::String()), [this, channel] {
+            if (channel >= (int) engine.getSong().channels.size())
+                return;
+            const auto& selected = engine.getSelectedChannels();
+            if (std::find (selected.begin(), selected.end(), channel) == selected.end())
+            {
+                selectionAnchor = channel;
+                selectRows ({ channel }, channel);
+            }
+            if (onOpenTracker)
+                onOpenTracker (channel);
+        });
     menu.addItem (tr ("Graph editor") + menuKey ("rack.graphEditor", "Ctrl+K"), true, graphLanes, [this] { toggleGraphLanes(); });
     menu.addSeparator();
     menu.addItem (theme::mnemonic (tr ("Rename, color and icon..."), 'R') + menuKey ("rack.rename", "F2"), [this, channel] { rename (channel); }); // (FL's text, round 190ng)
@@ -5079,10 +5087,11 @@ void ChannelRackComponent::addGeneratorChannel (ChannelDef c, int insertAt)
     if (filterGroup >= 0 && c.group < 0)
         c.group = filterGroup;
     const auto kind = c.instrument;
-    engine.editSong ([&] (Song& s) {
+    if (! engine.editSongOrCancel ([&] (Song& s) {
         c.mixerTrack = newChannelInsert (s, layoutstyle::current()); // (round 190rs D-3: the Master in the Pattern layout, as FL)
         index = insertAt < 0 ? (s.channels.push_back (c), (int) s.channels.size() - 1) : insertChannel (s, insertAt, c);
-    });
+    }))
+        return; // (round 192a: the user did not want to wait for the plugin)
     selectionAnchor = index;
     selectRows ({ index }, index);
     openNewGenerator (index, kind);
@@ -5826,7 +5835,8 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
     {
         const auto& song = engine.getSong();
         // (between two audio blocks it moves on at the song's tempo, round 174e: the step lights when it is heard)
-        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks());
+        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks(),
+                                                          -1.0, engine.patternPassTicks());
         if (tick >= 0.0)
             step = (int) (tick / ticksPerStep);
         playheadTicks = tick;
@@ -5914,7 +5924,8 @@ void ChannelRackComponent::itemDropped (const SourceDetails& details)
             {
                 closeEditor (row);
                 const auto kind = c->instrument;
-                engine.editSong ([row, &c] (Song& s) { replaceGenerator (s, row, std::move (*c)); });
+                if (! engine.editSongOrCancel ([row, &c] (Song& s) { replaceGenerator (s, row, std::move (*c)); }))
+                    return; // (round 192a: the user did not want to wait: the channel keeps its instrument)
                 selectionAnchor = row;
                 selectRows ({ row }, row);
                 if (kind == InstrumentKind::plugin)

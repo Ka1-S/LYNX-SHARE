@@ -14,10 +14,13 @@
 //  - Live's own devices → the closest LYNX instrument (Simpler / Sampler / Drum rack / Instrument rack); the rest is
 //    listed in the report (unsupported / notReproduced / droppedEffects), as for an .flp.
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/FlPluginDb.h"
@@ -53,6 +56,20 @@ bool isAlsData (const std::uint8_t* data, std::size_t size);
 // The set as a LYNX song, or nullopt with `error` (not a Live set, corrupt, unsupported version).
 std::optional<Song> importAls (const std::vector<std::uint8_t>& fileBytes, const AlsImportOptions& options = {}, std::string* error = nullptr);
 std::optional<Song> importAlsXml (const xml::Document& document, const AlsImportOptions& options = {}, std::string* error = nullptr);
+
+// Clip envelopes (round 192f): a time in beats as LYNX's ticks, and the ticks the points (clip beats, value) of an envelope lie
+// on in a pass of the clip that plays its content from beat `from` at tick `t0`, in order. The import asks this at every
+// 1/32 beat of the pass; it went through all the points each time (a quarter of the import of Live's demo set "Patience").
+inline std::int64_t alsTicks (double beats) noexcept { return (std::int64_t) std::llround (std::clamp (std::isfinite (beats) ? beats : 0.0, -1e9, 1e9) * ppq); }
+inline std::vector<std::int64_t> alsPointTicks (const std::vector<std::pair<double, float>>& points, double from, std::int64_t t0)
+{
+    std::vector<std::int64_t> ticks;
+    ticks.reserve (points.size());
+    for (const auto& p : points)
+        ticks.push_back (alsTicks (p.first - from) + t0);
+    std::sort (ticks.begin(), ticks.end());
+    return ticks;
+}
 
 // (round 190fm, docs/analise/ALS_FORMAT.md §20) A Live device preset the user owns — .adv (AbletonDevicePreset: one device)
 // or .adg (GroupDevicePreset: an Audio Effect Rack) — as one insert effect, through the same translators as a set's

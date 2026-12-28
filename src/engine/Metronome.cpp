@@ -83,9 +83,8 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     const Meter meter (beatsPerBar, meterUnit (transport.beatUnit.load (std::memory_order_relaxed)));
     const auto songMode = transport.songMode.load (std::memory_order_relaxed);
 
-    // in song mode, bars follow the Playlist time-signature changes (consistent copy
-    // of the table; if the UI is writing, the previous block's copy is kept)
-    if (songMode)
+    // in song mode, bars follow the Playlist time-signature changes, in Pattern mode the pattern's own (issue #504, round
+    // 193d) (consistent copy of the table; if the UI is writing, the previous block's copy is kept)
     {
         const auto before = transport.signatureVersion.load (std::memory_order_acquire);
 
@@ -99,8 +98,11 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
                                           transport.signatureLength[(std::size_t) s].load (std::memory_order_relaxed),
                                           transport.signatureBeat[(std::size_t) s].load (std::memory_order_relaxed) };
 
+            const auto ofPattern = transport.signaturesOfPattern.load (std::memory_order_relaxed);
+
             if (transport.signatureVersion.load (std::memory_order_acquire) == before)
             {
+                signaturesOfPattern = ofPattern;
                 signatures = copy;
                 signatureCount = count;
                 signatureVersion = before;
@@ -110,9 +112,23 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
 
     // the song's meter from 0; in song mode the Playlist's signatures (their own beats); a count-in's ticks are
     // negative and run on the grid of the first one
-    const metronome::Span base { 0, meter.bar(), meter.beat() };
+    metronome::Span base { 0, meter.bar(), meter.beat() };
+    auto spans = songMode != signaturesOfPattern ? signatureCount : 0;
+    // (a pattern with signatures starts them again with each pass; without any the clicks run on over the passes, as before)
+    const auto pass = ! songMode && spans > 0 ? (double) transport.patternPassNow.load (std::memory_order_relaxed) : 0.0;
     // during the count-in the clicks run on a position before the start (whole bars, so the beats line up)
     const auto startTick = transport.positionTicks.load (std::memory_order_relaxed) - (counting ? countIn : 0.0);
+    if (counting && spans > 0) // (a count-in is in the signature it leads into, not the one before it: FL)
+    {
+        const auto position = transport.positionTicks.load (std::memory_order_relaxed);
+        const auto passStart = pass > 0.0 ? std::floor (position / pass) * pass : 0.0;
+        base = signatures[0];
+        for (int s = 1; s < spans; ++s)
+            if ((double) signatures[(std::size_t) s].tick <= position - passStart)
+                base = signatures[(std::size_t) s];
+        base.tick += (std::int64_t) passStart;
+        spans = 0;
+    }
     const auto tps = transport.ticksPerSample();
     auto offsetSamples = transport.metronomeOffsetSamples.load (std::memory_order_relaxed);
     if (transport.metronomeOffsetBypassWhenRecording.load (std::memory_order_relaxed)
@@ -124,11 +140,20 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     const auto subdivisions = extras ? metronome::subdivisionSetting.load (std::memory_order_relaxed) : 1;
     const auto accents = extras ? metronome::accentSetting.load (std::memory_order_relaxed) : 0u;
 
+    const auto clickAt = [&] (double tick) {
+        if (pass <= 0.0 || spans == 0)
+            return metronome::clickAt (tick, signatures.data(), spans, base, subdivisions, accents);
+        const auto passStart = std::floor (tick / pass) * pass;
+        auto click = metronome::clickAt (tick - passStart, signatures.data(), spans, base, subdivisions, accents);
+        click.start += (std::int64_t) passStart; // (its own in every pass: a one-beat pattern clicks each time)
+        return click;
+    };
+
     // With a PDC shift the first sample belongs to the beat before the one the transport starts in; do not click there,
     // let the next beat crossing trigger. Without a shift (or when it stays in the same beat) the first click is immediate.
     // (integration 190zi: with 190zb's subdivisions, the click (beat or subdivision) the first sample falls in)
-    const auto startBeat = metronome::clickAt (startTick, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
-    const auto firstBeat = metronome::clickAt (startTick - offsetTicks, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
+    const auto startBeat = clickAt (startTick);
+    const auto firstBeat = clickAt (startTick - offsetTicks);
     // (round 190zd: a count-in too: its first sample would otherwise click the bar before the count-in, then its downbeat)
     const auto skipFirst = offsetTicks > 0.0 && firstBeat.start != startBeat.start;
     const auto level = controls::metronomeGain (transport.metronomeVolume.load (std::memory_order_relaxed));
@@ -136,7 +161,7 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
 
     for (int i = 0; i < numSamples; ++i)
     {
-        const auto click = metronome::clickAt (startTick + i * tps - offsetTicks, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
+        const auto click = clickAt (startTick + i * tps - offsetTicks);
 
         if (! hasLastBeat || click.start != lastBeat)
         {

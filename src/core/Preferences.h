@@ -269,6 +269,9 @@ struct MidiPrefs
     // FL's "Foot pedal controls note off" (KbHoldSupportBox, on; round 187a): LYNX holds the notes on CC 64 (sustain)
     // and CC 66 (sostenuto); off, the pedal goes to the plugins as a controller
     bool footPedalNoteOff = true;
+    // Round 193a (issue #497): play, stop, record, rewind, forward and locate by MIDI Machine Control, from every input that is
+    // on (core/ControllerSession.h). On by default; written only when off
+    bool machineControl = true;
     // FL's Options › "Enable MIDI remote control" (round 190zp-a, audit C-toolbar row mainmenu_toolbar-0157; built by
     // round 190zx): FL's manual: "If unchecked, you will not be able to use MIDI remote control in FL Studio, but the
     // device you use for remote control will be released for use in other applications": off, every MIDI input of the
@@ -387,6 +390,8 @@ struct PluginRow
     bool favourite = false;
     std::string bits = {}; // FL's Bits column (Windows, round 176a): "64", "32" or "32+64"
     bool separate = false; // round 190gg (LYNX-own): on the "always run in a separate process" list
+    bool crashedBefore = false; // round 192a: in a separate process because it crashed or stopped responding here before
+    bool knownToCrash = false;  // round 192a: in a separate process because it is on LYNX's own list of crash-prone plugins
     bool hidden = false;   // round 190qi (LYNX-own): left out of the plugin lists (core/PluginPicks.h)
 };
 

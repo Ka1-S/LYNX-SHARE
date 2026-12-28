@@ -130,6 +130,14 @@ void slider (juce::Graphics&, juce::Rectangle<float> trackArea, float value01, b
              bool enabled, float thumbLength, float thumbThickness);
 // a push button / option button; lit = on (glows in the accent)
 void button (juce::Graphics&, juce::Rectangle<float> area, bool lit, bool hover, juce::Colour accent, float corner = theme::radius::md);
+// The colour of a text or sign on a lit button() of the current style and art: of white and a dark tone the one with the higher
+// contrast on the button as it is drawn, at its gradient's worst end (round 192b: white on the bright accents read 1.3 to 3:1)
+juce::Colour litText (juce::Colour accent);
+// Round 192b, for checks: while set, button() fills its whole area with a flat colour of its own (255, n & 127, 254 - n / 128 for
+// the n-th: far from white, black and grey) and notes here its size and whether it was lit: what a page writes on its buttons
+// can then be found in the picture, whoever draws it
+struct ButtonKey { float width = 0.0f, height = 0.0f; bool lit = false; };
+void setButtonKeysForCheck (std::vector<ButtonKey>*);
 // a pill switch
 void switchPill (juce::Graphics&, juce::Rectangle<float> box, bool on, juce::Colour accent, bool enabled);
 // a menu / selector face (the value is drawn by the caller)

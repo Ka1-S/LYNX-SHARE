@@ -3,6 +3,7 @@
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/Exporter.h" // (round 193d: ExportJob::anyRunning)
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
 #include "core/Discover.h" // round 191u: the discoverability package
@@ -40,6 +41,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/NoteChance.h" // round 190pm: Fill
 #include "core/EscClose.h"
 #include "core/DetailChain.h"
+#include "core/MeterGrid.h" // round 193d (#504)
 #include "core/MeterScale.h"
 #include "core/FactoryContent.h"
 #include "core/SoundLibrary.h"
@@ -70,6 +72,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/OneClickRec.h"
 #include "core/CountIn.h"
 #include "core/GrossBeatLocator.h"
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "core/MixerOps.h"
 #include "core/NoteNames.h"
 #include "core/LiveNote.h"
@@ -202,6 +205,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/HowTo.h" // round 190qx
 #include "ui/ToolsGuide.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj
+#include "ui/ConvertWindow.h" // round 193c
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: the downloader's once-a-day update (GitHub and site builds only)
 #endif
@@ -239,8 +243,11 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/TrackClips.h"
 #include "core/TrackStates.h"
 #include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
+#include "core/WindowTitle.h" // round 193b (#566)
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
+#include "ui/VocalAlignDialog.h" // round 192f (#550)
 #include "ui/WindowClipboard.h"
+#include "ui/WindowClosers.h"
 #include "core/SafeNumbers.h"
 #include "ui/ProjectFilesWindow.h" // round 191k-B (191h D4): File › Project files...
 
@@ -330,6 +337,22 @@ juce::String panelName (Panel p)
 }
 } // namespace
 
+struct MainComponent::TemplatesListener final : juce::ChangeListener
+{
+    explicit TemplatesListener (MainComponent& m) : owner (m) { templatesChanged().addChangeListener (this); }
+    ~TemplatesListener() override { templatesChanged().removeChangeListener (this); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        owner.menuItemsChanged(); // (macOS builds its menu bar from this)
+        if (owner.isStartPageShowing())
+        {
+            owner.closeStartPage();
+            owner.showStartPage();
+        }
+    }
+    MainComponent& owner;
+};
+
 MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     : persistent (restoreUserSettings),
       engine (e),
@@ -388,22 +411,34 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     if (restoreUserSettings)
         downloader::startAutomaticUpdate ([&e = engine] { return e.getTransport().playing.load() || e.isRecording(); });
    #endif
+    // round 192b: the templates' folders are read on a thread of their own; the menus list what was read last
+    startTemplates (restoreUserSettings);
+    templatesListener = std::make_unique<TemplatesListener> (*this);
     if (restoreUserSettings) // (issue #104: the Plugin database folder on disk; changes made in LYNX are written to it)
     {
         quickpick::installPluginDatabase (engine);
         // round 190bf: and a change made to it in the file manager shows in the Browser by itself, about a second
         // later, as in FL (fl190be Q2); the menus and the picker read it when they next open
-        const auto root = quickpick::pluginDatabaseFolder();
         auto safe = juce::Component::SafePointer<MainComponent> (this);
-        pluginDatabaseWatcher = std::make_unique<folderwatch::Watcher> (
-            std::vector<std::string> { root.getChildFile ("Effects").getFullPathName().toStdString(), root.getChildFile ("Generators").getFullPathName().toStdString() },
-            [safe] {
-                juce::MessageManager::callAsync ([safe] {
-                    if (safe != nullptr)
-                        safe->readPluginDatabaseAgain();
+        engine.getPluginHost().onDatabaseRead = [safe] {
+            if (safe != nullptr)
+                safe->browser.pluginDatabaseChanged();
+        };
+        // (round 192b: once the first read, on its own thread, has made the folders on a first start)
+        quickpick::whenPluginDatabaseRead ([safe] {
+            if (safe == nullptr)
+                return;
+            const auto root = quickpick::pluginDatabaseFolder();
+            safe->pluginDatabaseWatcher = std::make_unique<folderwatch::Watcher> (
+                std::vector<std::string> { root.getChildFile ("Effects").getFullPathName().toStdString(), root.getChildFile ("Generators").getFullPathName().toStdString() },
+                [safe] {
+                    juce::MessageManager::callAsync ([safe] {
+                        if (safe != nullptr)
+                            safe->readPluginDatabaseAgain();
+                    });
                 });
-            });
-        quickpick::setPluginDatabaseWatched (true); // (round 190mf: the menus read it again only after a change)
+            quickpick::setPluginDatabaseWatched (true); // (round 190mf: the menus read it again only after a change)
+        });
     }
     addChildComponent (updateBar);
     addChildComponent (remoteControlBar);
@@ -493,6 +528,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                            },
                             [safe = juce::Component::SafePointer<MainComponent> (this)] {
                                 return safe != nullptr ? safe->currentFile : juce::File();
+                            },
+                            [safe = juce::Component::SafePointer<MainComponent> (this)] { // (round 193d)
+                                return safe != nullptr && (safe->engine.isRecording() || safe->engine.isRecordingAudioTakes() || safe->engine.isLiveRecording() || ExportJob::anyRunning());
                             } });
     mixeroptions::changed = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
@@ -506,11 +544,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
         {
             safe->saveUiSettings();
+            safe->updateTitle(); // (round 193b, issue #566: the version in it)
             safe->playlist.refreshViewOptions(); // (round 190jq: header width, pointer click, automation clip lanes)
             safe->applyRoutingCables();          // (round 190sw, issue #292)
             safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
             safe->output.repaint();              // (round 190so: the meter's numbers)
             safe->workspace.repaint();           // (round 190so: the empty workspace card's second line)
+            safe->applyTrackerShown();           // (#486)
             safe->refreshKeyPanel(); // (round 190oo, O-5: Live's three-part scale control on / off)
             safe->keyPanel.repaint();
             safe->setToolbarLayout (safe->toolbarLayout, false); // (round 190ss: the pinned actions' switch: their row in or out)
@@ -567,6 +607,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     {
         engine.getRollingLog().setEnabled (true); // on by default, as in FL (Tools › Audio logger)
         loadUiSettings();
+        trackerWasShown = trackerview::shown; // (#486)
         autolookui::load(); // issue #239 (round 190od): the user's automatic colour / icon rules
         loadOnboarding(); // round 190np: the welcome card's answer, the Next-3 ticks, the tips seen
         onboardingOn = true;
@@ -1227,7 +1268,39 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             ui::paintNoticesNow();
         };
         auto shown = std::make_shared<bool> (false);
-        watch->begin = [show, shown] (const juce::String& name, bool slow) {
+        // round 192a: a plugin that waits for its turn in its group's process: after 3 s the note says which plugin it waits
+        // for, and takes a Cancel where nothing would be left behind (AudioEngine::editSongOrCancel). `line`: what it says now
+        struct InLine
+        {
+            bool shown = false;
+            juce::String detail;
+        };
+        auto line = std::make_shared<InLine>();
+        watch->line = [shown, line, safe = juce::Component::SafePointer<MainComponent> (this)] (const PluginCreationWatch::Line& now) {
+            if (safe == nullptr || (! line->shown && (now.begun || now.seconds < 3.0)))
+                return true;
+            auto detail = now.begun ? juce::String() : now.busy.isNotEmpty() ? tr ("Waiting for {0} to get ready...", { now.busy }) : line->detail;
+            if (! std::exchange (line->shown, true) || detail != line->detail)
+            {
+                line->detail = detail;
+                *shown = true;
+                ui::Notice n;
+                n.id = "plugin.loading";
+                n.text = tr ("Loading {0}...", { now.name });
+                n.detail = detail;
+                n.holdMs = 600000; // (`end` closes it)
+                if (now.canCancel)
+                {
+                    n.actionText = tr ("Cancel");
+                    n.action = [] {}; // (nothing is dispatched while it shows: its click is looked for below)
+                }
+                ui::notify (std::move (n));
+                ui::paintNoticesNow();
+            }
+            return ! (now.canCancel && ui::noticeActionClicked ("plugin.loading"));
+        };
+        watch->begin = [show, shown, line] (const juce::String& name, bool slow) {
+            *line = {};
             *shown = slow;
             if (slow)
                 show (name);
@@ -1283,6 +1356,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             browser.leaveSearchBox();
     };
     workspace.onKeyInDetachedWindow = [this] (const juce::KeyPress& key) { return keyPressed (key); };
+    closerescue::setSource (closerescue::Source { [this] { return engine.isModified() ? &engine.getSong() : nullptr; }, autosaveFolder() }); // (round 192a, #556)
     PluginWindows::setDockWorkspace (&workspace); // FL's docked plugin windows float there (issue #116, developer switch)
     // round 190xt (audit UX-pluginWrapper-C02): the wrapper menu's key captions from this key map, not literals
     wrappermenu::keyCaptionLookup() = [this] (const char* actionId) {
@@ -1530,7 +1604,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     controllerBridge = std::make_unique<ControllerBridge> (engine, ControllerBridge::Window {
         [this] (const std::string& action) { return runAction (action); },
         [this] { return mixer.getSelectedTrack(); },
-        [this] (int track) { mixer.selectTrack (track); } });
+        [this] (int track) { mixer.selectTrack (track); },
+        [this] { return clipGridView != nullptr ? clipGridSelection (*clipGridView).second : 0; } });
     engine.setControllerSurface (controllerBridge.get());
     // "Omni" links of mixer-slot controls follow the selected mixer track (round 190bt)
     engine.selectedMixerTrackForLinks = [this] { return mixer.getSelectedTrack(); };
@@ -1555,7 +1630,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             return known;
         if (kind == "touch-keyboard" && ! isTouchKeyboardOpen()) toggleTouchKeyboard (engine);
         else if (kind == "history") showHistory();
-        else if (kind == "tracker" && ! isTrackerOpen()) openTracker (engine);
+        else if (kind == "tracker" && trackerview::shown && ! isTrackerOpen()) openTracker (engine);
         else if (kind == "tempo-tapper") openTempoTapper (engine);
         else if (kind == "plugin-monitor") showPluginMonitor (engine);
         return true;
@@ -1859,6 +1934,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    templatesListener.reset();
     // round 190zu-C: the recent list's write in flight reaches the disk before the window goes
     if (const std::lock_guard<std::mutex> lock (recentWriter->mutex); recentWriter->running)
         recentWriter->idle.reset();
@@ -1895,6 +1971,11 @@ MainComponent::~MainComponent()
     windowAudio.reset();
     ui::keyfocus::uninstall (*this); // (round 190ng)
     EffectsPanel::onHotSwapSlot = nullptr; // (round 190ce: it calls this window)
+    if (persistent) // (round 192b: a folder or a name changed a moment ago reaches the disk)
+    {
+        engine.getPluginHost().onDatabaseRead = nullptr;
+        quickpick::finishPluginDatabase();
+    }
     if (pluginDatabaseWatcher != nullptr) // (round 190mf: nobody watches the folder any more)
         quickpick::setPluginDatabaseWatched (false);
     workflowextras::bind (nullptr); // (round 190iu)
@@ -1986,6 +2067,7 @@ MainComponent::~MainComponent()
    #endif
     removeDialogTextFocus();
     engine.nameAutomation = nullptr;
+    closerescue::setSource (std::nullopt); // (round 192a: LYNX quits, and the user was asked about unsaved changes)
     PluginWindows::closeAll(); // plugin UIs before the engine
     PluginWindows::setDockWorkspace (nullptr); // (issue #116: the docked ones were in the workspace)
     wrappermenu::keyCaptionLookup() = nullptr; // (round 190xt)
@@ -1994,6 +2076,7 @@ MainComponent::~MainComponent()
     closeAutomationEditors();
     closeChannelSettings();
     closeAllToolWindows(); // note tools, history, quick-add (they edit the song)
+    ui::closeRegisteredWindows(); // (round 193d: videos, the mapping curve, missing and project files)
     engine.removeChangeListener (this);
     stopTimer();
 }
@@ -2094,7 +2177,7 @@ void MainComponent::paint (juce::Graphics& g)
         g.setFont (font (type::small, true));
         g.setColour (colour::textSecondary);
         if (const auto rest = titleArea.withTrimmedLeft (people > 0 ? people + 10 : 0); rest.getWidth() >= 50)
-            g.drawFittedText ((engine.isModified() ? juce::String ("* ") : juce::String()) + name
+            g.drawFittedText ((showsUnsaved() ? juce::String ("* ") : juce::String()) + name
                                   + (engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String()), // round 190ap
                               rest, juce::Justification::centredRight, 1, 1.0f);
     }
@@ -3327,16 +3410,8 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
         return place;
     };
     host.renamePin = [safe] (int i) {
-        if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
-            return;
-        askText (*safe, tr ("Rename the pinned action"), lynx::utf8text::toJuce (safe->toolbarLayout.pins[(std::size_t) i].name), [safe, i] (const juce::String& name) {
-            if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
-                return;
-            auto layout = safe->toolbarLayout;
-            layout.pins[(std::size_t) i].name = name.toStdString();
-            layout.pins[(std::size_t) i].renamed = true;
-            safe->setToolbarLayout (layout);
-        });
+        if (safe != nullptr)
+            safe->askPinTexts (i);
     };
     host.headerChanged = [safe] {
         if (safe == nullptr)
@@ -3445,6 +3520,7 @@ std::function<void()> MainComponent::exitForCheck;
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
     workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
+    pressedKey = key.getKeyCode(); // (issue #296)
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
         keySeenForCheck (key);
     // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h: Windows' Alt+Space, GNOME's Alt+F7, macOS's ⌘H...)
@@ -4219,9 +4295,12 @@ bool MainComponent::runAction (const std::string& id)
 
     // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
     // palette and a key the main window gets run them on the editor that has the focus, else the one used last)
-    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::audioEditor)
+    const auto* own = keys::findAction (id);
+    if (own != nullptr && ! keys::isShown (*own)) // (#486: a custom action or a pin may still name a hidden Tracker's action)
+        return false;
+    if (own != nullptr && own->context == keys::Context::audioEditor)
         return audioEditorKeyAction (id);
-    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::tracker)
+    if (own != nullptr && own->context == keys::Context::tracker)
         return trackerKeyAction (id);
 
     if (id == "simple.touchMode") // round 190pm (P23, LYNX extra): View › Touch mode (Simple layout)
@@ -4360,7 +4439,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("pattern.next")) selectPattern (stepPattern (engine.getSong(), 1));
     else if (is ("pattern.previous")) selectPattern (stepPattern (engine.getSong(), -1));
     else if (is ("pattern.nextEmpty")) nextEmptyPattern();
-    else if (is ("pattern.firstEmpty")) { engine.editSong ([] (Song& s) { gotoFirstEmptyPattern (s); }); showRenamePattern (engine.getSong().currentPattern); }
+    else if (is ("pattern.firstEmpty")) { engine.editSong ([] (Song& s) { gotoFirstEmptyPattern (s); }); showRenamePattern (engine.getSong().currentPattern, tr ("First empty pattern (and name it)")); }
     else if (is ("pattern.nextEmptyNoName")) engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
     else if (is ("pattern.delete")) deleteCurrentPattern();
     else if (is ("pattern.rename")) showRenamePattern (engine.getSong().currentPattern);
@@ -4711,6 +4790,8 @@ bool MainComponent::runAction (const std::string& id)
         stepPinPage (is ("view.pinPageNext") ? 1 : -1);
     else if (is ("tools.analyseSample")) // round 190vj
         openAnalyseSample ({});
+    else if (is ("tools.convertAudio")) // round 193c (issue #548)
+        convertui::open (engine);
     else if (is ("tools.detectKey")) // round 190wr: Analyse sample on the selected audio clip's file
     {
         const auto& song = engine.getSong();
@@ -4724,6 +4805,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (id.rfind ("tools.", 0) == 0 && playlist.runClipTool (id)) // round 190wr: the audio clip menu's smart tools
     {
     }
+    else if (is ("help.fullHint")) // issue #296 (round 192e)
+        startHeldHint();
     else if (is ("help.shortcuts"))
     {
         if (helpWindow != nullptr) // F1 again closes the sheet (issue #23)
@@ -4757,6 +4840,55 @@ bool MainComponent::runAction (const std::string& id)
 
     return true;
 }
+
+// --- issue #296 (round 192e): the full hint while a shortcut is held ----------------------------------------------------
+ui::Hint MainComponent::hintUnderMouse()
+{
+    if (hoveredHintForCheck)
+        return hoveredHintForCheck();
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    auto* under = source.getComponentUnderMouse();
+    if (under == nullptr)
+        return {};
+    return under == &hintBar ? hintBar.hintToKeep() : ui::hintFor (under, under->getLocalPoint (nullptr, source.getScreenPosition()).roundToInt());
+}
+
+void MainComponent::startHeldHint()
+{
+    if (hintHeld && (hintKey != 0)) // (the key repeats)
+        return;
+    // run from a pin, a menu or the action search: no key to let go, so it stays a moment
+    const auto down = pressedKey != 0 && (keyDownForCheck ? keyDownForCheck (pressedKey) : keyDownNow (pressedKey));
+    hintKey = down ? pressedKey : 0;
+    hintUntilMs = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+    hintHeld = true;
+    updateHeldHint();
+}
+
+// each tick of the timer while it is held: the text follows the pointer; the key let go, or LYNX left, ends it
+void MainComponent::updateHeldHint()
+{
+    if (! hintHeld || quickTips == nullptr)
+        return;
+    const auto stays = hintKey == 0 ? juce::Time::getMillisecondCounterHiRes() < hintUntilMs
+                                    : keyDownForCheck ? keyDownForCheck (hintKey) : ! appLeftFront() && keyDownNow (hintKey);
+    if (! stays)
+    {
+        hintHeld = false;
+        quickTips->showHeld ({});
+        return;
+    }
+    const auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+    if (! hoveredHintForCheck && under != nullptr && (under == quickTips.get() || quickTips->isParentOf (under)))
+        return; // (X11: the pointer on the bubble itself)
+    const auto hint = hintUnderMouse();
+    auto text = ui::plainHint (ui::withMarkup (hint.text)).trim();
+    if (hint.value.isNotEmpty())
+        text = text.isEmpty() ? hint.value : text + "  " + hint.value;
+    quickTips->showHeld (text);
+}
+
+juce::String MainComponent::heldHintForCheck() const { return quickTips != nullptr ? quickTips->heldText() : juce::String(); }
 
 bool MainComponent::keyStateChanged (bool)
 {
@@ -4792,7 +4924,8 @@ bool MainComponent::keyStateChanged (bool)
 void MainComponent::setMapMode (remotemap::Mode mode)
 {
     // (round 190yw, LYNX extra "midi.mapModesPattern": the Pattern layout too)
-    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern,
+                                        mode == remotemap::Mode::key ? inputextras::keyMapInPattern : inputextras::mapModesInPattern))
         mode = remotemap::Mode::off;
     if (mode != remotemap::Mode::off && mapOverlay == nullptr)
     {
@@ -4846,7 +4979,9 @@ void MainComponent::layoutMapMode()
 bool MainComponent::mapKeyPressed (const juce::KeyPress& key)
 {
     const auto clipLaunch = layoutStyle == layoutstyle::Style::clipLaunch;
-    if (! inputextras::mapModesAllowed (clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    const auto patternLayout = layoutStyle == layoutstyle::Style::pattern;
+    const auto keysAct = inputextras::mapModesAllowed (clipLaunch, patternLayout, inputextras::keyMapInPattern); // (round 193a)
+    if (getMapMode() == remotemap::Mode::midi ? ! inputextras::mapModesAllowed (clipLaunch, patternLayout, inputextras::mapModesInPattern) : ! keysAct)
     {
         if (getMapMode() != remotemap::Mode::off) // (the extra was switched off while a map mode was on)
             setMapMode (remotemap::Mode::off);
@@ -4927,15 +5062,15 @@ void MainComponent::fireRemote (const remotemap::Fire& f)
                 engine.launcherCommand ({ launcher::Command::Type::stopAll });
             break;
         case RemoteAction::play:
-            if (press && ! engine.getTransport().playing.load())
+            if (press && engine.getControllers().firstPress (controller::Command::play, ! engine.getTransport().playing.load())) // (round 193a: not once more by Machine Control)
                 playStop();
             break;
         case RemoteAction::stop:
-            if (press && engine.getTransport().playing.load())
+            if (press && engine.getControllers().firstPress (controller::Command::stop, engine.getTransport().playing.load()))
                 playStop();
             break;
         case RemoteAction::record:
-            if (press)
+            if (press && engine.getControllers().firstPress (controller::Command::record))
                 runAction ("transport.record");
             break;
         case RemoteAction::sessionRecord:
@@ -5218,6 +5353,7 @@ void MainComponent::connectBrowser (BrowserComponent& b)
     };
     b.onAnalyseSample = [this] (const juce::File& file) { openAnalyseSample (file); }; // round 190vj
     b.onGetFromLink = [this] { analysesample::openForLink (engine); };
+    b.onConvert = [this] (const juce::Array<juce::File>& files) { convertui::open (engine, files); }; // round 193c (issue #548)
     b.onToggleSampleBrowser = [this] { toggleSampleBrowser(); };
 }
 
@@ -5269,9 +5405,8 @@ juce::File MainComponent::uiSettingsFile() const
 
 void MainComponent::loadUiSettings()
 {
-    safewrite::flushPendingWrites(); // (round 191a: saveUiSettings writes off the message thread; a save on its way lands first)
     juce::StringArray lines;
-    lines.addLines (uiSettingsFile().loadFileAsString());
+    lines.addLines (safewrite::loadTextLatest (uiSettingsFile())); // (round 191a: saveUiSettings writes off the message thread; a save on its way counts)
     {
         // round 190qk (core/ExtrasDefaults.h): each LYNX extra the user never set takes the default of this version
         std::vector<std::string> raw;
@@ -5290,9 +5425,9 @@ void MainComponent::loadUiSettings()
     {
         const auto saved = std::find_if (lines.begin(), lines.end(), [] (const juce::String& l) { return l.trim().startsWith ("recordBlend="); });
         auto o = engine.getRecordOptions();
-        o.mode = startingRecordMode (uiSettingsFile().existsAsFile(), saved != lines.end(),
+        o.mode = startingRecordMode (safewrite::existsLatest (uiSettingsFile()), saved != lines.end(),
                                      saved != lines.end() && saved->fromFirstOccurrenceOf ("=", false, false).trim() == "1");
-        o.countInBars = countin::startingBars (uiSettingsFile().existsAsFile()); // (issue #152; saved keys below win)
+        o.countInBars = countin::startingBars (safewrite::existsLatest (uiSettingsFile())); // (issue #152; saved keys below win)
         engine.setRecordOptions (o);
     }
 
@@ -6266,7 +6401,9 @@ void MainComponent::playFromStart()
     engine.stop();
     transportPaused = false;
     const auto& song = engine.getSong();
-    const auto target = transportedit::shiftSpaceStopTarget (song.mode == PlayMode::song, song.hasLoop(), song.loopStart);
+    const auto range = engine.patternRange(); // (Pattern mode: the Piano roll's time selection plays, round 192e)
+    const auto target = song.mode == PlayMode::pattern && range.active() ? range.from
+                                                                         : transportedit::shiftSpaceStopTarget (song.mode == PlayMode::song, song.hasLoop(), song.loopStart);
     if (target > 0)
         engine.seek ((double) target);
     else
@@ -7033,6 +7170,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                 safe->suggestTouchMode();
         });
     const bool meterLawChanged = layoutstyle::current() != style && ! meterscale::alternate();
+    if (style != from)
+        pianoRoll.setTimeSelection (-1, -1); // (round 192e: what plays is not left to a range of the other layout)
     layoutstyle::setCurrent (style); // (round 190cm: the clip grid's and the audio editor's Ableton-style keys follow it)
     playlist.updateToolSet(); // (round 190xw: the tool set and "Snap" / FL's "Main" follow the style now in effect)
     // round 190xw (B8, K-layoutClipLaunch / C-clipGrid B01: a first step for a new song): an untouched new song switched to
@@ -7044,7 +7183,11 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                                                                      || linked.mixer.size() != engine.getSong().mixer.size() // (round 190y2: the returns)
                                                                      || ! std::equal (linked.playlistTracks.begin(), linked.playlistTracks.end(), engine.getSong().playlistTracks.begin(),
                                                                                       [] (const PlaylistTrack& a, const PlaylistTrack& b) { return a.mode == b.mode; }))
-            engine.setSong (std::move (linked));
+        {
+            // (round 192a: the same project once more, and setSong starts its plugins anew: with what they hold now)
+            engine.capturePluginStates();
+            engine.setSong (withClipLaunchStrips (engine.getSong()));
+        }
     engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();
@@ -7052,7 +7195,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
     // (round 190ef: the map modes belong to the Clip-launch layout; round 190yw: and to the Pattern layout with the extra)
     if (getMapMode() != remotemap::Mode::off
-        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern, inputextras::mapModesInPattern))
+        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern,
+                                           getMapMode() == remotemap::Mode::key ? inputextras::keyMapInPattern : inputextras::mapModesInPattern))
         setMapMode (remotemap::Mode::off);
     browser.setLiveItemMenus (clipLaunch); // (round 190cy: Live's flat collection labels in the rows' menus)
     browser.setLiveLayout (clipLaunch);    // (round 190iz: Live's sidebar + list; the other layouts keep FL's tabs and tree)
@@ -7342,6 +7486,17 @@ juce::Component* MainComponent::dockPianoRoll (int pattern)
     return &pianoRoll;
 }
 
+// Is the Piano roll open: its panel (also under other panels, or in a window of its own), or its place in a dock that shows it?
+bool MainComponent::pianoRollOpen() const
+{
+    if (! pianoRollDocked)
+        return workspace.isPanelVisible (Panel::pianoRoll);
+    for (const juce::Component* c = &pianoRoll; c->getParentComponent() != nullptr; c = c->getParentComponent())
+        if (! c->isVisible())
+            return false;
+    return true;
+}
+
 void MainComponent::undockPianoRoll()
 {
     if (! pianoRollDocked)
@@ -7614,7 +7769,8 @@ void MainComponent::appendNewPattern()
 void MainComponent::nextEmptyPattern()
 {
     engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
-    showRenamePattern (engine.getSong().currentPattern);
+    // (issue #557: F4 on a selected Playlist track looked like the track's rename: the box says what it names)
+    showRenamePattern (engine.getSong().currentPattern, tr ("Next empty pattern (and name it)"));
 }
 
 void MainComponent::deleteCurrentPattern()
@@ -7790,6 +7946,8 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 workspace.toggleMaximised (Panel::playlist);
                 refreshPanelButtons();
             });
+            if (playlist.toolbarLeftOut()) // (round 193d: no room for the toolbar's own "More tools")
+                menu.addSubMenu (tr ("More tools"), playlist.moreToolsMenu());
             menu.addSeparator();
             // FL's Playlist menu › Edit and › Select (round 189e: FL's items and order; the clip items below moved there)
             menu.addSubMenu (tr ("Edit"), playlist.editMenu());
@@ -7911,6 +8069,22 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                     waves.addItem (tr ("Zoom out"), PlaylistComponent::waveZoom > 1.0f, false, [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom / 1.5f); });
                     waves.addItem (tr ("Reset (100 %)"), PlaylistComponent::waveZoom != 1.0f, false, [this] { playlist.setWaveZoom (1.0f); });
                     view.addSubMenu (tr ("Waveform zoom (LYNX)"), waves);
+                }
+                // issue #277 (round 192e): the line through the clips' middle (core/MiddleLine.h); the Simple layout draws none
+                {
+                    juce::PopupMenu line;
+                    const auto choice = [this, &line] (const juce::String& text, middleline::Law law) {
+                        line.addItem (text, true, middleline::law() == law, [this, law] {
+                            workflowextras::setExtra ("playlist.softMiddleLine", law == middleline::Law::soft);
+                            middleline::set (law);
+                            playlist.headerOptionsChanged();
+                            saveUiSettings();
+                        });
+                    };
+                    choice (tr ("As in FL Studio"), middleline::Law::asInFl);
+                    choice (tr ("Soft at sample zoom (LYNX)"), middleline::Law::soft);
+                    choice (tr ("Off"), middleline::Law::off);
+                    view.addSubMenu (tr ("Middle line over audio clips"), line, layoutstyle::current() != layoutstyle::Style::simple);
                 }
                 view.addSectionHeader (tr ("Track headers"));
                 option (tr ("Show controls on audio tracks"), PlaylistComponent::showAudioTrackControls);
@@ -8087,9 +8261,10 @@ void MainComponent::togglePluginPicker()
     targets.addEffect = [safe] (EffectSlot slot) {
         if (safe == nullptr)
             return;
-        if (! safe->mixer.addEffectToSelected (std::move (slot)))
+        auto cancelled = false; // (round 192a)
+        if (! safe->mixer.addEffectToSelected (std::move (slot), &cancelled))
             ui::notify ({ ui::Notice::Kind::problem, tr ("The selected insert has no free effect slot"), tr ("Remove an effect from it, or select another insert in the Mixer."), {}, {}, 0, "mixer.noFreeSlot" }); // (round 190qx: a notice)
-        else
+        else if (! cancelled)
         {
             safe->showPanel (Panel::mixer);
             // FL opens the new effect's window (round 171c, its "insert effect plugin")
@@ -8677,19 +8852,26 @@ void MainComponent::showHistory()
 
 // --- recording options ---------------------------------------------------------------------------
 
+// The toolbar's snap in ticks, 0 for "none" and the zoom-dependent ones. Under the time signature at the playhead, in Pattern
+// mode the pattern's own: the grid the editors draw there (issue #504, round 193d)
+std::int64_t MainComponent::mainSnapTicks() const
+{
+    const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
+    if (option.kind != grid::Kind::ticks && option.kind != grid::Kind::bar)
+        return 0;
+    const auto& song = engine.getSong();
+    const auto position = (std::int64_t) juce::jmax (0.0, engine.getTransport().positionTicks.load());
+    const auto here = song.mode == PlayMode::pattern && ! song.patterns.empty()
+                          ? metergrid::sectionAt (song, song.activePattern(), position % juce::jmax<std::int64_t> (1, engine.patternPassTicks()))
+                          : metergrid::sectionAt (song, position);
+    return option.kind == grid::Kind::bar ? here.bar() : grid::fixedStep (option, here.beat());
+}
+
 void MainComponent::updateRecordQuantise()
 {
     // the global grid sets the record quantise; "none" and the zoom-dependent grids record as played
-    std::int64_t ticks = 0;
-
     // (the grid is kept even with "Note start time" off: "Note end time" uses it too)
-    {
-        const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-        if (option.kind == grid::Kind::ticks)
-            ticks = option.ticks;
-        else if (option.kind == grid::Kind::bar)
-            ticks = engine.getSong().barTicks();
-    }
+    const auto ticks = mainSnapTicks();
 
     if (engine.getRecordOptions().quantise != ticks || engine.getRecordOptions().quantiseStarts != recordQuantiseOn)
     {
@@ -9525,13 +9707,13 @@ void MainComponent::splitPatternByChannelNow()
                                                                                                : tr ("This pattern plays one channel only: there is nothing to split."));
 }
 
-void MainComponent::showRenamePattern (int index)
+void MainComponent::showRenamePattern (int index, const juce::String& title)
 {
     if (index < 0 || index >= (int) engine.getSong().patterns.size())
         return;
 
     const auto& p = engine.getSong().patterns[(std::size_t) index];
-    showNameAndColourDialog (tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
+    showNameAndColourDialog (title.isNotEmpty() ? title : tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
                              [this, index] (const juce::String& name, std::uint32_t colour) {
                                  if (index < (int) engine.getSong().patterns.size())
                                      engine.editSong ([index, n = name.toStdString(), colour] (Song& s) {
@@ -9922,7 +10104,8 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
 
     menu.addSubMenu (tr ("Song time signature"), signatures);
     // round 190nw (LYNX's own, after FL's items): the pattern's notes in the tracker
-    menu.addItem (tr ("Edit in tracker") + shortcutText ("view.tracker"), [this] { openTracker (engine); });
+    if (trackerview::shown) // (#486)
+        menu.addItem (tr ("Edit in tracker") + shortcutText ("view.tracker"), [this] { openTracker (engine); });
     menu.addSeparator();
     menu.addItem (tr ("Delete pattern") + shortcutText ("pattern.delete"), song.patterns.size() > 1, false,
                   [this, index] { engine.editSong ([index] (Song& s) { s.removePattern (index); }); });
@@ -10054,6 +10237,8 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     if (const auto notice = engine.takeRecordingNotice(); notice.issue != AudioEngine::InputIssue::none && persistent)
         if (! explainRecordingFailure (notice)) // (round 191s: a take the system did not let LYNX write says why)
             mixerinput::explain (notice);
+    if (const auto kept = engine.takeKeptTakes(); (! kept.empty() && persistent) || (! keptTakes.empty() && keptTakesProject != engine.getProjectCount()))
+        offerKeptTakes (kept);
     // issue #538 (round 191n): the Clip-launch and Simple layouts' note take says which track's new clip has it
     if (const auto take = engine.takeEndedTrackTake(); take.track >= 0 && take.pattern >= 0 && persistent)
         ui::postHint ({ tr ("Notes recorded into a new clip on {0}", { utf8text::toJuce (trackclips::trackLabel (engine.getSong(), take.track)) }), {}, false, false },
@@ -10643,7 +10828,7 @@ void MainComponent::syncStepWriter()
     if (now != stepSeekTick && now != stepPrevTick)
     {
         const auto& song = engine.getSong();
-        const auto at = transportedit::patternPlayhead (song, song.currentPattern, now);
+        const auto at = transportedit::patternPlayhead (song, song.currentPattern, now, -1.0, engine.patternPassTicks());
         stepWriter.reset (at >= 0.0 ? (std::int64_t) std::llround (at) : 0);
         stepSeekTick = stepPrevTick = now;
     }
@@ -10652,11 +10837,7 @@ void MainComponent::syncStepWriter()
 std::int64_t MainComponent::stepEditStep() const
 {
     // the toolbar (main) snap is FL's step-edit step (round 170e5)
-    const auto& mainSnap = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-    const auto mainTicks = mainSnap.kind == grid::Kind::ticks ? (std::int64_t) mainSnap.ticks
-                           : mainSnap.kind == grid::Kind::bar ? engine.getSong().barTicks()
-                                                              : 0;
-    return stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+    return stepedit::stepLength (mainSnapTicks(), pianoRoll.gridForSnapshot());
 }
 
 void MainComponent::seekToStepWriter()
@@ -10866,6 +11047,18 @@ juce::String scaleModeLabel (int flScale)
 }
 } // namespace
 
+// Discussion #486 (round 193d): with "Show the Tracker (LYNX)" off its window closes; the Simple dock lays its tabs out again
+void MainComponent::applyTrackerShown()
+{
+    if (std::exchange (trackerWasShown, trackerview::shown) == trackerview::shown)
+        return;
+    chordOfShortcutText.clear(); // (the Mac menus' keys: a hidden Tracker's are gone from the list)
+    if (! trackerview::shown)
+        closeTracker();
+    if (simpleWorkflow != nullptr)
+        simpleWorkflow->songChanged();
+}
+
 void MainComponent::refreshKeyPanel()
 {
     const auto key = projectkey::get (engine.getSong());
@@ -11074,17 +11267,11 @@ void MainComponent::dumpAudioLog()
 
 void MainComponent::readPluginDatabaseAgain()
 {
-    // the Plugin database folder as it is on disk now (issue #104): the Browser is built again when it changed; open
-    // menus and an open Plugin picker stay as they are (FL, fl190be Q2 / Q4), the next ones read the new state
-    auto& host = engine.getPluginHost();
-    const auto folders = host.databaseFolders();
-    const auto names = host.pluginNames();
+    // the Plugin database folder as it is on disk now (issue #104): the Browser is built again when it changed
+    // (PluginHost::onDatabaseRead, once it is read: round 192b); open menus and an open Plugin picker stay as they are (FL,
+    // fl190be Q2 / Q4), the next ones show the new state
     quickpick::markPluginDatabaseChanged();
     quickpick::refreshPluginDatabase (engine, true);
-    const auto& now = host.databaseFolders();
-    if (now.of != folders.of || now.effects != folders.effects || now.generators != folders.generators || now.hidden != folders.hidden
-        || now.top != folders.top || host.pluginNames() != names)
-        browser.pluginDatabaseChanged();
 }
 
 // FL's Settings › Audio › "Auto close" (round 190bx, core/FlSettings.h): the audio device is free for other programs
@@ -11163,6 +11350,10 @@ void MainComponent::workClockTick()
 
 void MainComponent::timerCallback()
 {
+    // round 192e: the Piano roll's time selection plays in a loop; with the Piano roll closed it is gone (FL): nothing on
+    // screen would show why
+    if (layoutStyle != layoutstyle::Style::clipLaunch && pianoRoll.timeSelectionFrom() >= 0 && ! pianoRollOpen())
+        pianoRoll.setTimeSelection (-1, -1);
     // round 190zp (audit C-nativeEditorKit 59e176): the Themed plugin art moves while the song plays (or under the pointer)
     skin::setArtSongPlaying (engine.getTransport().playing.load (std::memory_order_relaxed));
     {
@@ -11261,10 +11452,11 @@ void MainComponent::timerCallback()
         metronomeButton.setToggleState (engine.getTransport().metronome.load(), juce::dontSendNotification);
     }
 
-    if (engine.isModified() != lastModified)
+    if (engine.isModified() != lastModified || showsUnsaved() != lastUnsaved)
     {
         const uitrace::Scope part ("timer: title", false);
         lastModified = engine.isModified();
+        lastUnsaved = showsUnsaved();
         updateTitle();
     }
 
@@ -11278,15 +11470,18 @@ void MainComponent::timerCallback()
     // a backup copy every few minutes (Settings › General) when there are changes
     // (not in the middle of a recording: FL also postpones the timed backup until the transport is free; round 177d:
     // with "Wait with backups..." on, also while playing and for a few seconds after MIDI input, so writing the plugin
-    // states never stutters the sound, up to the longest wait set there)
+    // states never stutters the sound, up to the longest wait set there; round 192e: Record lit and nothing playing is no
+    // recording: many leave it on for hours, and no backup was made)
     if (const auto midi = engine.getMidiPlayed(); midi != backupMidiSeen)
     {
         backupMidiSeen = midi;
         backupMidiMs = juce::Time::getMillisecondCounterHiRes();
     }
     const auto backupDueTicks = 30 * 60 * autosaveMinutes;
+    if (! engine.heldForExport() && takeBackupAfterSetUp()) // (round 192a: the last one has a plugin's settings from before)
+        autosaveTicks = juce::jmax (autosaveTicks, backupDueTicks);
     if (autosaveMinutes > 0 && ++autosaveTicks >= backupDueTicks
-        && prefs::backupMayRun (engine.isRecording(), engine.getTransport().playing.load(),
+        && prefs::backupMayRun (engine.isTakeRunning(), engine.getTransport().playing.load(),
                                 juce::Time::getMillisecondCounterHiRes() - backupMidiMs, backupWaitsForQuiet,
                                 autosaveTicks * 1000.0 / 30.0, backupLongestWaitMinutes * 60000.0))
     {
@@ -11376,9 +11571,26 @@ void MainComponent::timerCallback()
         }
     }
 
+    // round 192a: a plugin whose save gave nothing: the project keeps the settings known before. Said once per plugin, however
+    // often the project is saved: some plugins never manage it
+    if (const auto notices = pluginStateKeptNotices(); notices != stateKeptSeen)
+    {
+        stateKeptSeen = notices;
+        if (const auto names = takePluginStatesKept(); ! names.isEmpty())
+        {
+            ui::Notice n;
+            n.kind = ui::Notice::Kind::problem;
+            n.id = "plugin.stateKept";
+            n.text = tr ("Could not read the settings of: {0}", { names.joinIntoString (", ") });
+            n.detail = tr ("LYNX SHARE used the last settings it knew. Save the project again in a moment.");
+            n.holdMs = 60000;
+            ui::notify (std::move (n));
+        }
+    }
+
     // round 176a: a plugin in a separate process (Make bridged, or a 32-bit plugin in the 32-bit bridge) crashed or hung:
     // only that process went; the plugin is muted. Round 174a's prompt, logged like the other plugin crashes.
-    if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen)
+    if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen && ! bringBackCutOffPlugins (deaths))
     {
         const auto fresh = juce::jmax (1, deaths - sandboxDeathsSeen);
         sandboxDeathsSeen = deaths;
@@ -11395,11 +11607,12 @@ void MainComponent::timerCallback()
                 else if (! d.alone && all[(std::size_t) i].group == d.group)
                     ++instances;
             PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
-                juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.crashed ? "crashed" : "stopped responding")
+                juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.cutOff ? "connection lost" : d.crashed ? "crashed" : "stopped responding")
                 + (d.bits32 ? " (32-bit bridge)" : d.group.isNotEmpty() ? " (process group " + d.group + ")" : " (separate process)")
                 + (withIt.isEmpty() ? juce::String() : ", with " + withIt.joinIntoString (", ")) + "\n");
-            rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
-            announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt, instances);
+            if (! d.cutOff) // (round 192a: nothing is wrong with that one)
+                rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
+            announceSeparateProcessCrash (d.plugin, d.crashed && ! d.cutOff, d.bits32, withIt, instances);
         }
     }
 
@@ -11455,6 +11668,8 @@ void MainComponent::timerCallback()
         else // keys released while another window (a detached panel, a dialog) had the focus
             keyStateChanged (false);
     }
+
+    updateHeldHint(); // (issue #296: nothing unless its shortcut is held)
 
     // hint bar: a gesture's own posted hint, else the control under the mouse (while it is dragged, the
     // control that was pressed, at the point it was pressed, so its value updates live); MIDI learn and
@@ -11551,6 +11766,10 @@ void MainComponent::timerCallback()
     // round 190yw (ledger F-abletonLink): Link on and no other Link app seen for 20 s: the network or a firewall (UDP 20808)
     if (linkAlone.update (engine.getLink().isEnabled(), engine.getLink().peers(), juce::Time::getMillisecondCounterHiRes() / 1000.0))
         ui::postNotice ({ tr ("Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks."), {} }, 12000);
+
+    // round 192a (#572, Linux): the audio threads worked up to the system's limit and run at normal priority for a while
+    if (lynx::rt::takeOverload())
+        ui::postNotice ({ tr ("Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help."), {} }, 12000);
 
     // (lit while the start waits for Link; FL shows its Pause glyph through the count-in too, live check 190iw Q7)
     const auto playing = transport.playing.load() || engine.isLinkWaiting() || (engine.isCountingIn() && layoutStyle == layoutstyle::Style::pattern);
@@ -11665,8 +11884,17 @@ juce::String MainComponent::swingSilentReason (const Song& song)
 
 bool MainComponent::shouldReclaimKeyboardFocus()
 {
+    if (hasKeyboardFocus (true))
+        return false;
+    // (round 192b) text is typed in a part of the window beside this view (FL's in-place type-in box: a slot's "Plugin name",
+    // "Transpose..."), or in a panel docked as a native window of its own (on Linux the main window counts as focused when one
+    // of those is): the keys stay there. Taken back, the box saw a click elsewhere and closed by itself within a tick.
+    // Only for text: a button beside this view gives the keys back, so that Space plays.
+    if (auto* focused = juce::Component::getCurrentlyFocusedComponent(); dynamic_cast<juce::TextInputTarget*> (focused) != nullptr && focused->isShowing())
+        if (auto* top = focused->getTopLevelComponent(); top != this && (top == getTopLevelComponent() || nativechild::isAttached (*top)))
+            return false;
     auto* peer = getPeer();
-    return ! hasKeyboardFocus (true) && isShowing() && peer != nullptr && peer->isFocused() && juce::Process::isForegroundProcess()
+    return isShowing() && peer != nullptr && peer->isFocused() && juce::Process::isForegroundProcess()
            && juce::Component::getCurrentlyModalComponent() == nullptr && ! workspace.isDetachedWindowActive();
 }
 
@@ -11699,8 +11927,13 @@ void MainComponent::updateTitle()
         const auto pluginsOff = engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String();
         // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
         const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
-        window->setName ((engine.isModified() ? "* " : "")
-                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff
+        window->setName ((showsUnsaved() ? "* " : "")
+                         + lynx::utf8text::toJuce (windowtitle::compose (projectName.toStdString(), // (issue #566: the version, a LYNX extra)
+                                                                         juce::JUCEApplicationBase::getInstance() != nullptr
+                                                                             ? juce::JUCEApplicationBase::getInstance()->getApplicationVersion().toStdString()
+                                                                             : std::string(),
+                                                                         windowtitle::versionShown))
+                         + importedSuffix + pluginsOff
                          + offlineTag + liveState);
     }
 }
@@ -11977,13 +12210,77 @@ std::vector<safety::BackupFile> backupFiles (const juce::File& folder)
     return files;
 }
 
-// "Song (autosaved on 2026-10-20 at 14h19)" in `folder`, "_2"... when that minute is taken (FL's naming, REA round 118)
-juce::File newBackupFile (const juce::File& folder, const juce::String& stem, safety::BackupKind kind)
+// A backup's name while its file is not there yet (rollup 0.1.36). Two guards: a lock for other LYNX windows, and a list for this
+// one, whose threads JUCE's lock does not tell apart on Linux and macOS (fcntl: the locks belong to the process, a second one
+// always succeeds and gives the first one up when it goes). Nothing here waits.
+class HeldBackupName
 {
+public:
+    HeldBackupName() = default;
+    ~HeldBackupName() { release(); }
+    HeldBackupName (const HeldBackupName&) = delete;
+    HeldBackupName& operator= (const HeldBackupName&) = delete;
+
+    enum class Take { taken, inUseHere, noLock };
+    Take take (const juce::File& file, const juce::String& lockName)
+    {
+        release();
+        {
+            const std::scoped_lock guard (names().mutex);
+            for (const auto& [path, lockOfIt] : names().held)
+                if (path == file.getFullPathName() || lockOfIt == lockName) // (the same lock: a second one would give up the first)
+                    return Take::inUseHere;
+            names().held.emplace_back (file.getFullPathName(), lockName);
+        }
+        name = lockName;
+        lock = std::make_unique<juce::InterProcessLock> (lockName);
+        return lock->enter (0) ? Take::taken : Take::noLock;
+    }
+    void release()
+    {
+        lock.reset(); // (the lock first: while the name is listed no other thread here opens the same one)
+        if (name.isEmpty())
+            return;
+        const std::scoped_lock guard (names().mutex);
+        std::erase_if (names().held, [this] (const auto& entry) { return entry.second == name; });
+        name.clear();
+    }
+    static bool inUse (const juce::File& file)
+    {
+        const std::scoped_lock guard (names().mutex);
+        return std::any_of (names().held.begin(), names().held.end(), [&file] (const auto& entry) { return entry.first == file.getFullPathName(); });
+    }
+
+private:
+    struct Names
+    {
+        std::mutex mutex;
+        std::vector<std::pair<juce::String, juce::String>> held; // (the file, its lock's name)
+    };
+    static Names& names()
+    {
+        static auto* const all = new Names(); // (never freed: a backup's thread may outlive the window at the exit)
+        return *all;
+    }
+    std::unique_ptr<juce::InterProcessLock> lock;
+    juce::String name;
+};
+
+// "Song (autosaved on 2026-10-20 at 14h19)" in `folder`, "_2"... when that minute is taken (FL's naming, REA round 118)
+// `held` (round 192b): the name stays this backup's until `held` goes: another window, or another thread of this one, that backs
+// up the same project's name in the same minute takes the next one, though the file is not there yet. (64 locks at most for a
+// folder and kind; a system that gives none: the name is only looked for, as before.)
+juce::File newBackupFile (const juce::File& folder, const juce::String& stem, safety::BackupKind kind, HeldBackupName& held)
+{
+    folder.createDirectory(); // (that it failed is the write's to say: two windows may make the folder at once)
     const auto now = juce::Time::getCurrentTime();
     const auto name = safety::backupName (stem.toStdString(), kind, now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(), now.getMinutes());
-    const auto unique = safety::uniqueName (name, [&folder] (const std::string& n) {
-        return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
+    int refused = 0;
+    const auto unique = safety::uniqueName (name, [&] (const std::string& n) {
+        const auto file = folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension);
+        const auto took = held.take (file, "LYNX-backup-" + juce::String::toHexString (folder.getFullPathName().hashCode())
+                                               + "-" + juce::String ((file.getFileName().hashCode() & 63) + 64 * (int) kind));
+        return took == HeldBackupName::Take::inUseHere || (took == HeldBackupName::Take::noLock && ++refused < 64) || file.exists();
     });
     return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
@@ -11999,8 +12296,6 @@ void MainComponent::autosave()
     // (round 151: 180 ms every two minutes on a project with 71 plugins). One at a time.
     if (autosaveRunning->load())
         return;
-    const auto folder = autosaveFolder();
-    folder.createDirectory();
     const auto stem = projectStem (projectName);
     {
         const uitrace::Scope trace ("autosave: plugin states", false);
@@ -12009,13 +12304,24 @@ void MainComponent::autosave()
     }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
-    const auto file = newBackupFile (folder, stem, safety::BackupKind::autosaved);
     autosaveRunning->store (true);
-    juce::Thread::launch ([copy, layout = std::move (layout), file, running = autosaveRunning, safe = juce::Component::SafePointer<MainComponent> (this), stem] {
+    // (round 192b: the name, the file and the deletion of the oldest copies on that thread: on a busy disk one deletion held
+    // the window for 2 s. What it needs is fixed here: another project may be open before it is done)
+    juce::Thread::launch ([copy, layout = std::move (layout), folder = autosaveFolder(), stem, keep = autosaveKeep, running = autosaveRunning,
+                           beforeWrite = backupWriteForTest, safe = juce::Component::SafePointer<MainComponent> (this)] {
         juce::String error;
-        const auto ok = ProjectFile::save (*copy, file, error, layout);
+        bool ok = false;
+        {
+            HeldBackupName held; // (until the file is there)
+            const auto file = newBackupFile (folder, stem, safety::BackupKind::autosaved, held);
+            if (beforeWrite)
+                beforeWrite();
+            ok = ProjectFile::save (*copy, file, error, layout); // (makes the folder)
+            if (ok) // (only after a good copy; LYNX ended before this: one copy too many until the next one)
+                rotateBackupsIn (folder, stem, keep, file.getFileNameWithoutExtension());
+        }
         running->store (false);
-        juce::MessageManager::callAsync ([safe, ok, error, stem] {
+        juce::MessageManager::callAsync ([safe, ok, error, project = copy->projectId] {
             if (safe == nullptr)
                 return;
             if (! ok)
@@ -12031,9 +12337,8 @@ void MainComponent::autosave()
             }
             else
             {
-                safe->rotateBackups (stem);
                 safe->lastBackupMs = juce::Time::currentTimeMillis(); // (the Simple workflow's "Backed up ... ago")
-                safe->lastBackupProject = safe->engine.getSong().projectId;
+                safe->lastBackupProject = project;
                 // round 190xv (pro audit DET:82 / UX:37): the hint bar says it once, for 2.5 s ("Backup saved 14:19"), then
                 // the hover hints come back
                 ui::Hint saved;
@@ -12050,7 +12355,7 @@ void MainComponent::autosave()
 // thread, so it reaches the disk even if the export never comes back. A LYNX extra: FL only backs up on its timer.
 void MainComponent::backupBeforeExport()
 {
-    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isRecording())
+    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isTakeRunning()) // (round 192e: Record lit alone is no recording)
         return;
     autosaveTicks = 0;
     autosave();
@@ -12079,7 +12384,7 @@ void MainComponent::backupBeforeEdit (bool riskyEdit)
 // backs it up by itself. Empty when there is nothing to say (a new project with nothing in it yet).
 juce::String MainComponent::simpleSaveStatus() const
 {
-    return simpleSaveStatusText (engine.isModified(), currentFile.existsAsFile(),
+    return simpleSaveStatusText (showsUnsaved(), currentFile.existsAsFile(),
                                  lastBackupProject == engine.getSong().projectId ? lastBackupMs : 0, juce::Time::currentTimeMillis(), importedFileName);
 }
 
@@ -12110,7 +12415,8 @@ int MainComponent::sweepSaveTemps (const juce::File& folder, const juce::String&
     int removed = 0;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, ".*_temp*" + juce::String (ProjectFile::extension)))
         if (safety::isStaleSaveTemp (f.getFileName().toStdString(), stem.toStdString())
-            && f.getLastModificationTime().toMilliseconds() < sessionStartMs && f.deleteFile())
+            && f.getLastModificationTime().toMilliseconds() < sessionStartMs - 60 * 60 * 1000 // (round 192b: an hour, a write in another window may have waited on the disk since before this start)
+            && f.deleteFile())
             ++removed;
     if (removed > 0)
         juce::Logger::writeToLog ("removed " + juce::String (removed) + " temporary file(s) of interrupted saves in " + folder.getFullPathName());
@@ -12122,15 +12428,17 @@ void MainComponent::rotateBackups (const juce::String& stem)
     rotateBackupsIn (autosaveFolder(), stem, autosaveKeep);
 }
 
-void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep)
+void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten)
 {
     sweepSaveTemps (folder, {}); // (round 190xd: interrupted autosaves' temporary files, any project's)
     // (round 190ap: a backup the user labelled in the Versions panel is one to find again: it is left alone and does
     // not count toward the number kept; without labels the rotation is exactly as before)
-    const auto files = safety::versions::withoutLabelled (backupFiles (folder), backupLabels (folder, stem));
-    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep))
+    const auto files = safety::versions::withoutLabelled (safety::datedAheadIsOld (backupFiles (folder), juce::Time::currentTimeMillis()), backupLabels (folder, stem));
+    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep, justWritten.toStdString()))
     {
         const auto f = folder.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension);
+        if (HeldBackupName::inUse (f)) // (being written, or the copy of a close the system asked for: one too many until the next time)
+            continue;
         f.setReadOnly (false); // (FL clears the read-only flag before deleting an old backup too)
         f.deleteFile();
     }
@@ -12245,7 +12553,7 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
 void MainComponent::revertToLastBackup()
 {
     const auto stem = projectStem (projectName);
-    const auto name = safety::newestBackup (backupFiles (autosaveFolder()), stem.toStdString());
+    const auto name = safety::newestBackup (safety::datedAheadIsOld (backupFiles (autosaveFolder()), juce::Time::currentTimeMillis()), stem.toStdString());
     if (name.empty())
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Revert to last backup"),
@@ -12691,6 +12999,88 @@ void MainComponent::saveToNewProjectFolder()
     });
 }
 
+namespace
+{
+constexpr const char* askedCloseFile = "closed-by-system.txt"; // beside the session markers: the backup's file name
+}
+
+// Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can
+// be asked here and there is little time. The project as LYNX knows it goes into a backup at once, then again with what the plugins
+// answer (one that hangs costs only that); the user's own file is not touched. A take being recorded stays, as after a crash.
+// The caller quits in the usual way after this.
+void MainComponent::closeAskedBySystem()
+{
+    if (! engine.isModified())
+    {
+        sessionMarker.deleteFile(); // (nothing to offer, however far the close gets)
+        return;
+    }
+    commitSongNotes();
+    const auto folder = autosaveFolder();
+    folder.createDirectory();
+    // (a timed backup of the same minute may still be writing: this copy takes a name of its own and does not wait for it. The
+    // name is held until the process ends: that backup's rotation, which comes later, leaves this copy alone)
+    static auto* const held = new HeldBackupName();
+    const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved, *held);
+    const auto layout = currentWindowLayout();
+    juce::String error;
+    if (! ProjectFile::save (engine.getSong(), file, error, layout))
+    {
+        crashguard::note ("backup before closing: not written");
+        return; // (the marker stays: the next start offers the newest backup there is)
+    }
+    sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
+    sessionMarker.deleteFile();
+    const ScopedStatePatience patience (StatePatience::background);
+    engine.capturePluginStates();
+    ProjectFile::save (engine.getSong(), file, error, layout); // (written beside it and put in its place: the first copy stays until then)
+}
+
+void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
+{
+    if (juce::Component::getCurrentlyModalComponent() != nullptr) // (another dialog: ask later)
+    {
+        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+            if (safe != nullptr)
+                safe->offerBackupOfAskedClose (backup);
+        });
+        return;
+    }
+    platform::testModeLog ("backup of the last close offered: " + backup.getFileName());
+    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"),
+                                     tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
+                                         "Open the backup with them?\n{0}  ({1})",
+                                         { backup.getFileName(), backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M") }),
+                                     juce::MessageBoxIconType::InfoIcon);
+    w->addButton (tr ("Open backup"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (tr ("Open backup folder"), 2);
+    w->addButton (tr ("Ignore"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), backup] (int result) {
+                            if (safe == nullptr)
+                                return;
+                            if (result == 1)
+                                safe->confirmDiscard ([safe, backup] {
+                                    if (safe != nullptr)
+                                        safe->openLynxProject (backup, false);
+                                });
+                            else if (result == 2)
+                                lynx::openWithSystem (backup.getParentDirectory());
+                        }),
+                        true);
+}
+
+// The backup a close asked for by the system left for this start, once (none: no file); `folder` has the session markers
+juce::File MainComponent::takeBackupOfAskedClose (const juce::File& folder)
+{
+    const auto asked = folder.getChildFile (askedCloseFile);
+    if (! asked.existsAsFile())
+        return {};
+    const auto name = asked.loadFileAsString().trim();
+    asked.deleteFile();
+    const auto backup = autosaveFolder().getChildFile (name);
+    return name.isNotEmpty() && juce::File::createLegalFileName (name) == name && backup.existsAsFile() ? backup : juce::File();
+}
+
 void MainComponent::startSession()
 {
     // Like FL's backup on crash: a marker exists while LYNX runs; finding one at start means the last session
@@ -12700,6 +13090,12 @@ void MainComponent::startSession()
     // windows run (safety::newestEndedSession). The markers of ended sessions are removed once read.
     const auto folder = lynx::platform::settingsFile ("session-running.txt").getParentDirectory();
     folder.createDirectory();
+    // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
+    if (const auto backup = takeBackupOfAskedClose (folder); backup != juce::File())
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+            if (safe != nullptr)
+                safe->offerBackupOfAskedClose (backup);
+        });
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
     {
@@ -12749,6 +13145,7 @@ void MainComponent::checkInterruptedTakes()
     juce::StringArray names;
     for (const auto& j : takes)
         names.add (juce::File (lynx::utf8text::toJuce (j.wav)).getFileName());
+    platform::testModeLog ("interrupted takes offered: " + names.joinIntoString (", "));
     const auto folder = juce::File (lynx::utf8text::toJuce (takes.front().wav)).getParentDirectory();
     auto* w = new juce::AlertWindow (tr ("Recordings recovered"),
                                      tr ("LYNX SHARE was recording when it stopped. These takes were saved and repaired:\n{0}\n\nPut them on the Playlist "
@@ -12775,6 +13172,84 @@ void MainComponent::checkInterruptedTakes()
                         true);
 }
 
+// Round 192e: recordings that ended with nothing on the Playlist (AudioEngine::takeKeptTakes): their files are there. One message
+// for all of them, there until it is answered or closed: whoever records often stands away from the screen.
+void MainComponent::offerKeptTakes (const std::vector<takes::Journal>& kept)
+{
+    if (std::exchange (keptTakesProject, engine.getProjectCount()) != engine.getProjectCount())
+        keptTakes.clear(); // (another project was opened)
+    keptTakes.insert (keptTakes.end(), kept.begin(), kept.end());
+    // (deleted meanwhile, or answered with Keep or Delete when the project was to be closed)
+    const auto& mine = engine.getSessionRecordings();
+    keptTakes.erase (std::remove_if (keptTakes.begin(), keptTakes.end(), [&mine] (const takes::Journal& j) {
+                         const juce::File file (utf8text::toJuce (j.wav));
+                         return ! file.existsAsFile() || std::find (mine.begin(), mine.end(), file) == mine.end();
+                     }), keptTakes.end());
+    if (keptTakes.empty())
+    {
+        ui::dismiss ("recording.kept");
+        return;
+    }
+    juce::StringArray names;
+    for (std::size_t i = 0; i < keptTakes.size() && i < 3; ++i)
+        names.add (juce::File (utf8text::toJuce (keptTakes[i].wav)).getFileName());
+    if (keptTakes.size() > 3)
+        names.add (tr ("...and {0} more", { juce::String ((int) keptTakes.size() - 3) }));
+    const auto one = keptTakes.size() == 1;
+    // why, when all of them have the same reason ("" else)
+    const auto why = [this] (const juce::String& which) -> juce::String {
+        const auto reason = keptTakes.front().unplaced;
+        if (std::any_of (keptTakes.begin(), keptTakes.end(), [reason] (const takes::Journal& j) { return j.unplaced != reason; }))
+            return {};
+        switch (reason)
+        {
+            case takes::Unplaced::before: return tr ("Recording stopped before playback reached the part set for it: {0}", { which });
+            case takes::Unplaced::after: return tr ("Recording started after the part set for it: {0}", { which });
+            case takes::Unplaced::outside: return tr ("Playback didn't pass through the part set for recording: {0}", { which });
+            case takes::Unplaced::tooShort: return tr ("Too short to line up with the song: {0}", { which });
+            case takes::Unplaced::unknown: break;
+        }
+        return {};
+    };
+    const auto all = names.joinIntoString (", ");
+    auto detail = why (all);
+    if (detail.isEmpty() || (! one && ui::noticeDetailLines (detail) > 3)) // (several: the names matter more)
+        detail = all;
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    ui::Notice notice;
+    notice.kind = ui::Notice::Kind::problem;
+    notice.id = "recording.kept";
+    notice.holdMs = -1;
+    notice.text = one ? tr ("The recording is kept, but it isn't on the Playlist") : tr ("Recordings kept, but not on the Playlist: {0}", { juce::String ((int) keptTakes.size()) });
+    notice.detail = detail;
+    notice.actionText = one ? tr ("Put it on the Playlist") : tr ("Put them on the Playlist");
+    notice.action = [safe] {
+        if (safe != nullptr)
+            if (const auto takes = std::exchange (safe->keptTakes, {}); safe->keptTakesProject == safe->engine.getProjectCount())
+                safe->engine.placeRecoveredTakes (takes);
+    };
+    notice.secondText = tr ("Show in folder");
+    notice.second = [safe, file = juce::File (utf8text::toJuce (keptTakes.back().wav))] {
+        file.revealToUser();
+        if (safe != nullptr) // (that was not the answer yet)
+            safe->offerKeptTakes ({});
+    };
+    notice.dismissed = [safe] {
+        if (safe != nullptr)
+            safe->keptTakes.clear();
+    };
+    ui::notify (std::move (notice));
+}
+
+// round 192a (#556): the copy kept while a window did not close is the last state there was, whatever its file's time: a timed
+// backup that began before it may have been written after it
+std::string MainComponent::recoveryCandidate (const juce::File& folder, juce::Time sessionStart) const
+{
+    if (recoveryClosing.file.isNotEmpty() && folder.getChildFile (recoveryClosing.file).existsAsFile())
+        return recoveryClosing.file.upToLastOccurrenceOf (ProjectFile::extension, false, false).toStdString();
+    return safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
+}
+
 void MainComponent::checkPreviousSession (juce::Time sessionStart)
 {
     if (juce::Component::getCurrentlyModalComponent() != nullptr) // the setup wizard or another dialog: ask later
@@ -12786,7 +13261,7 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
         return;
     }
     const auto folder = autosaveFolder();
-    const auto name = safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
+    const auto name = recoveryCandidate (folder, sessionStart);
     if (name.empty())
     {
         offerPluginFreeStart(); // (round 190zb_b: no backup to offer without plugins; the project opened may have them)
@@ -12801,7 +13276,7 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
     // settings kept (the title and the "Third-party plugins" window say so); its "Switch all on" turns them back on.
     juce::StringArray buttons;
     const auto message = recoveryBoxForTest (backup, buttons);
-    const auto pluginNamed = recoveryPlugin.isNotEmpty();
+    const auto pluginNamed = recoveryPlugin.isNotEmpty() && ! keptWhileClosing (backup);
     platform::testModeLog ("recovery box: " + backup.getFileName() + (pluginNamed ? " (plugin " + recoveryPlugin + ")" : juce::String()));
     auto* w = new juce::AlertWindow (tr ("LYNX SHARE did not close properly"), message, juce::MessageBoxIconType::WarningIcon);
     if (pluginNamed)
@@ -12862,6 +13337,13 @@ juce::String MainComponent::recoveryBoxForTest (const juce::File& backup, juce::
 {
     const auto when = backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M");
     buttons.clear();
+    if (keptWhileClosing (backup)) // (round 192a, #556: ui/CloseRescue.h)
+    {
+        buttons.addArray ({ tr ("Open backup"), tr ("Open backup without third-party plugins"), tr ("Open backup folder"), tr ("Ignore") });
+        return tr ("LYNX SHARE stopped responding in the last session while the window of {0} was closing. Open the project as it was right "
+                   "before that window was closed? Settings changed inside plugins since the last backup may be missing.\n{1}  ({2})",
+                   { recoveryClosing.plugin, backup.getFileName(), when });
+    }
     if (recoveryPlugin.isNotEmpty())
     {
         buttons.addArray ({ tr ("Open backup without third-party plugins"), tr ("Open backup"), tr ("Open backup folder"), tr ("Ignore") });
@@ -13058,6 +13540,43 @@ void MainComponent::announceEditorCrash (const juce::String& plugin)
         else if (result == 2 && offerSeparate)
             PluginWindows::alwaysRunSeparately (safe->engine, plugin); // (round 190gg: the same as the crash prompt's)
     });
+}
+
+// Round 192a: the plugins in separate processes that nothing is wrong with (only the connection to them broke) come back by
+// themselves, once, with the settings LYNX knows; a notice names them. True: there is nothing to ask the user, or not yet.
+bool MainComponent::bringBackCutOffPlugins (int deaths)
+{
+    const auto all = pluginSandboxDeaths();
+    const auto fresh = juce::jmin ((int) all.size(), juce::jmax (1, deaths - sandboxDeathsSeen));
+    if (! std::all_of (all.end() - fresh, all.end(), [] (const SandboxDeath& d) { return d.cutOff; }))
+        return false;
+    auto waits = false;
+    const auto which = engine.cutOffHostedPlugins (waits);
+    if (waits)
+        return true; // (an export stops for it and says so; asked again at the next look)
+    if ((int) which.size() < fresh)
+        return false; // (one that came back before, or is inside a Patcher: the user decides)
+    sandboxDeathsSeen = deaths;
+    juce::StringArray names;
+    for (auto it = all.end() - fresh; it != all.end(); ++it)
+        names.addIfNotAlreadyThere (it->plugin);
+    PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
+        juce::Time::getCurrentTime().toISO8601 (true) + "  " + names.joinIntoString (", ") + "  connection lost (separate process), started again\n");
+    if (PluginWindows::reload (engine, which) == (int) which.size()) // (else it said which one did not start)
+        ui::notify (broughtBackNotice (names.joinIntoString (", ")));
+    engine.noteBroughtBack (which);
+    return true;
+}
+
+ui::Notice MainComponent::broughtBackNotice (const juce::String& plugins)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = "plugin.broughtBack";
+    n.text = tr ("The connection to {0} was lost. LYNX SHARE started it again.", { plugins });
+    n.detail = tr ("It has the settings from the last save or backup.");
+    n.holdMs = 60000;
+    return n;
 }
 
 // Round 190ao: "Reload" of a crash prompt: the plugins of that name that are down (the prompt only knows the name the
@@ -13552,6 +14071,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     }
     withoutPlugins = withoutPlugins || std::exchange (nextOpenWithoutPlugins, false);
     // issue #235 (round 190ns): with "Link Playlist tracks to mixer tracks" on, a linked track and insert show one colour
+    trackmodes::fillLinkedIcons (*song); // issue #557 (round 193b): and one icon, where only one of the two has one
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
         platform::testModeLog ("linked track colours matched on open: " + juce::String (matched));
 
@@ -14305,9 +14825,9 @@ void MainComponent::showSmartDisableTip (int off, int total, bool firstTimeNotic
         return;
     // once: the first project that needs it (the CPU meter's hint keeps it for every such project)
     const auto shown = PluginHost::settingsFolder().getChildFile ("smart-disable-tip.txt");
-    if (shown.existsAsFile())
+    if (safewrite::existsLatest (shown))
         return;
-    safewrite::replaceWithText (shown, "1");
+    safewrite::saveSetting (shown, "1");
     ui::postNotice ({ text }, 20000);
 }
 
@@ -14608,23 +15128,20 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     job->onSaved = std::move (onSaved);
     const auto folder = autosaveFolder();
     // round 190zu-C (M-saveLoad 00d385): whether the file is there to be copied is asked on the worker (a stat of the
-    // project's own drive here could wait behind that drive's writes while the song plays); the copy's name in the
-    // backup folder (LYNX's profile) is made here, and dropped on the worker when there is nothing to copy
+    // project's own drive here could wait behind that drive's writes while the song plays); round 192b: the copy's name in
+    // the backup folder as well (no stem: no copy wanted)
     if (keepReplacedCopy && ! file.isAChildOf (folder))
-    {
-        folder.createDirectory();
         job->stem = projectStem (file.getFileNameWithoutExtension());
-        job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten);
-    }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
+    job->hadChanges = engine.isModified();
     engine.markSaved();
     pendingSave = job;
     juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
-        if (job->backup != juce::File() && ! job->file.existsAsFile()) // (round 190zu-C: asked here; nothing to copy)
-            job->backup = juce::File();
-        if (job->backup != juce::File())
+        if (job->stem.isNotEmpty() && job->file.existsAsFile()) // (round 190zu-C: asked here; else nothing to copy)
         {
+            HeldBackupName held; // (until the copy is there)
+            job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten, held);
             // (a copy that fails keeps the older backups: no rotation, as before; finishSave says so, round 190xu)
             job->backupOk = safewrite::copyFile (job->file, job->backup, job->backupError);
         }
@@ -14632,7 +15149,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
         job->bytes = job->ok ? (std::int64_t) job->file.getSize() : -1; // (round 190zu-C: the size, read on the worker)
         if (job->backupOk) // (round 190zu-C: the rotation here, not on the message thread)
         {
-            rotateBackupsIn (folder, job->stem, keep);
+            rotateBackupsIn (folder, job->stem, keep, job->backup.getFileNameWithoutExtension());
             job->rotated = true;
         }
         copy.reset(); // (the song's copy is freed here, not on the message thread)
@@ -15508,6 +16025,10 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
             to.addItem (tr ("Analyze sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
             to.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
+            // round 192f (#550): the clips selected in the Playlist onto a lead vocal
+            to.addItem (tr ("Align to a lead vocal..."), ui::vocalaligndlg::canUse (engine, playlist.getSelectedClips()), false,
+                        [this] { ui::vocalaligndlg::open (engine, playlist.getSelectedClips(), [this] { playlist.repaint(); }); });
+            to.addItem (tr ("Convert audio files...") + shortcutText ("tools.convertAudio"), [this] { convertui::open (engine); }); // round 193c (issue #548)
         };
         if (discover::flExactMenus())
             addLynxTools (menu);
@@ -15933,7 +16454,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         rare.addItem (tr ("Project picker") + shortcutText ("view.projectPicker"), [this] { toggleProjectPicker(); }); // (round 190my, FL's View menu; Windows and tools in Clip-launch / Simple)
         menu.addItem (tr ("Audio editor") + shortcutText ("view.audioEditor"), [this] { openAudioEditorForSelection(); });
         // round 190nw: the tracker editor (LYNX's own; FL has none): Windows and tools in Clip-launch / Simple
-        rare.addItem (tr ("Tracker") + shortcutText ("view.tracker"), true, isTrackerOpen(), [this] { runAction ("view.tracker"); });
+        if (trackerview::shown) // (#486)
+            rare.addItem (tr ("Tracker") + shortcutText ("view.tracker"), true, isTrackerOpen(), [this] { runAction ("view.tracker"); });
         rare.addItem (tr ("Tempo tapper") + shortcutText ("view.tempoTapper"), [this] { openTempoTapper (engine); });
         rare.addItem (tr ("Sample browser (separate window)") + shortcutText ("view.sampleBrowser"), true, findToolWindow ("sampleBrowser") != nullptr,
                       [this] { toggleSampleBrowser(); });
@@ -15992,12 +16514,11 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // round 190yw (LYNX extra "midi.mapModesPattern", audit F-midiLearn): Live's map modes in the Pattern layout, here
         // (their Ctrl+M / Ctrl+K are the Clip-launch layout's)
         if (layoutStyle == layoutstyle::Style::pattern && inputextras::mapModesInPattern)
-        {
             menu.addItem (tr ("MIDI Map Mode"), true, getMapMode() == remotemap::Mode::midi,
                           [this] { setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi); });
+        if (layoutStyle == layoutstyle::Style::pattern && inputextras::keyMapInPattern)
             menu.addItem (tr ("Key Map Mode"), true, getMapMode() == remotemap::Mode::key,
                           [this] { setMapMode (getMapMode() == remotemap::Mode::key ? remotemap::Mode::off : remotemap::Mode::key); });
-        }
         // round 190gl: Ableton Link (LYNX's own in FL's menu: FL has no Link), the switch and its settings page
         menu.addItem (tr ("Ableton Link"), true, engine.getLink().isEnabled(), [this] { engine.setLinkEnabled (! engine.getLink().isEnabled()); });
         menu.addItem (tr ("Ableton Link settings..."), [this] { openSettings ((int) SettingsPage::link); });
@@ -16152,7 +16673,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         {
             juce::PopupMenu guides;
             for (int w = 0; w < howto::windowCount; ++w)
-                guides.addItem (tr (howto::title ((howto::Window) w)), [this, w] { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); });
+                if (trackerview::shown || (howto::Window) w != howto::Window::tracker) // (#486)
+                    guides.addItem (tr (howto::title ((howto::Window) w)), [this, w] { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); });
             menu.addSubMenu (tr ("How to use..."), guides);
         }
         if (layoutStyle == layoutstyle::Style::simple && simpleWorkflow != nullptr)

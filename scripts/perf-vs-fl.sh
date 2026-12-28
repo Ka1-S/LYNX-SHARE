@@ -16,8 +16,14 @@
 # flushed (no elevation): "cold" is first-launch-of-profile, not cold disk.
 # Safety (tp-brief): the GUI lock is held for each run only, FL runs also hold the FL lock (GUI first), user-idle
 # gate before every launch, no injected input; processes are stopped by their own PID only.
+# Folders: LYNX_WORK = the machine's work folder (results in $LYNX_WORK/perfwin190gd unless H is set; USERIDLE and, for APPS with
+# live, FINISH are its watch/useridle.ps1 and ableton/tools/finish.ps1 unless set).
 set -u
-H=${H:-/mnt/e/lynx-work/perfwin190gd}
+need () { [ -n "$2" ] && [ -e "$2" ] || { echo "perf-vs-fl: no $1 (${2:-not set}): set LYNX_WORK to the work folder, or $1" >&2; exit 2; }; }
+H=${H:-${LYNX_WORK:+$LYNX_WORK/perfwin190gd}}
+[ -n "$H" ] || { echo "perf-vs-fl: set LYNX_WORK to the work folder, or H to the folder for the results" >&2; exit 2; }
+USERIDLE=${USERIDLE:-${LYNX_WORK:+$LYNX_WORK/watch/useridle.ps1}}
+FINISH=${FINISH:-${LYNX_WORK:+$LYNX_WORK/ableton/tools/finish.ps1}}
 W=${W:-'C:\Users\kauan\lynx-test\perfwin190gd'}
 WL=${WL:-/mnt/c/Users/kauan/lynx-test/perfwin190gd}
 PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
@@ -31,6 +37,8 @@ PROJS=${PROJS:-"thief shine neverout delay3"}
 GATE=${GATE:-12}; WINGATE=${WINGATE:-45}; GATEWAIT=${GATEWAIT:-1800}
 BENCH="$W\\perf-vs-fl.ps1"; DUP="$W\\tools\\dupmon.exe"
 phase=$1; reps=${2:-5}
+need USERIDLE "$USERIDLE"; case " $APPS " in *" live "*) need FINISH "$FINISH" ;; esac
+mkdir -p "$H"; USERIDLE=$(wslpath -w "$USERIDLE"); [ -e "$FINISH" ] && FINISH=$(wslpath -w "$FINISH")
 out=${OUT:-$H/res-$phase.jsonl}
 cp "$(dirname "$0")/perf-vs-fl.ps1" "$WL/perf-vs-fl.ps1"
 mkdir -p "$WL/prof" "$WL/shots"
@@ -38,7 +46,7 @@ mkdir -p "$WL/prof" "$WL/shots"
 wincpu () { $PS -NoProfile -Command "\$v=@(1..2|%{(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter \"Name='_Total'\").PercentProcessorTime; Start-Sleep -m 500}); [int](\$v|Measure-Object -Average).Average" 2>/dev/null | tr -d '\r'; }
 # wait (up to GATEWAIT s) until the WSL load average is under GATE and Windows' CPU under WINGATE %; prints the load
 gate () { local i=0 c; while [ $i -lt $((GATEWAIT / 10)) ]; do l=$(cut -d' ' -f1 /proc/loadavg); c=$(wincpu); awk "BEGIN{exit !($l < $GATE && ${c:-100} < $WINGATE)}" && break; sleep 8; i=$((i+1)); done; cut -d' ' -f1 /proc/loadavg; }
-idle () { local i; for i in $(seq 1 18); do $PS -NoProfile -ExecutionPolicy Bypass -File 'E:\lynx-work\watch\useridle.ps1' -Min 60 >/dev/null 2>&1 && return 0; sleep 10; done; return 5; }
+idle () { local i; for i in $(seq 1 18); do $PS -NoProfile -ExecutionPolicy Bypass -File "$USERIDLE" -Min 60 >/dev/null 2>&1 && return 0; sleep 10; done; return 5; }
 # one guarded run: GUI lock (+ FL lock for FL), idle gate, then the harness
 run () { # app args...
   local app=$1; shift
@@ -51,7 +59,7 @@ run () { # app args...
     j=$($PS -NoProfile -ExecutionPolicy Bypass -File "$BENCH" -dupmon "$DUP" "$@" </dev/null 2>&1 | tr -d '\r' | grep '^{' | tail -1)
     if [ "$app" = live ]; then # Live: a graceful close (a forced stop makes its next start ask to recover); own PID
       pid=$(echo "$j" | sed -n 's/.*"pid":\([0-9]*\).*/\1/p')
-      [ -n "$pid" ] && $PS -NoProfile -ExecutionPolicy Bypass -File 'E:\lynx-work\ableton\tools\finish.ps1' -procId "$pid" -outdir "$W\\shots" -name "live-close" -seconds 45 </dev/null 2>&1 | tr -d '\r' | sed 's/^/# live close: /' >&2
+      [ -n "$pid" ] && $PS -NoProfile -ExecutionPolicy Bypass -File "$FINISH" -procId "$pid" -outdir "$W\\shots" -name "live-close" -seconds 45 </dev/null 2>&1 | tr -d '\r' | sed 's/^/# live close: /' >&2
       [ -n "$pid" ] && $PS -NoProfile -Command "if (Get-Process -Id $pid -ea 0) { Stop-Process -Id $pid -Force; 'forced own pid $pid' }" </dev/null 2>&1 | tr -d '\r' | sed 's/^/# live close: /' >&2
     fi
     echo "$j"

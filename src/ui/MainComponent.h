@@ -21,6 +21,7 @@
 #include "core/LayoutStyle.h"
 #include "core/Performance.h"
 #include "ui/UiTrace.h"
+#include "ui/CloseRescue.h"
 #include "core/ToolbarLayout.h"
 #include "core/ValueMath.h"
 #include "engine/AudioEngine.h"
@@ -59,6 +60,10 @@
 namespace lynx
 {
 class GamepadInput;
+namespace ui
+{
+struct Notice; // (ui/Notices.h)
+}
 struct SaveProjectRequest; // ui/SaveProjectDialog.h (round 190ue)
 struct SettingsHooks; // (ui/SettingsPages.h)
 namespace folderwatch
@@ -162,7 +167,15 @@ public:
     // round 190hq (B20): the "Save a copy for an older LYNX" window for project text `json` (its list goes into `list`,
     // which must outlive the window); --tempomarkershot paints it
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
+    void closeAskedBySystem(); // round 192a: a signal asks LYNX to close: unsaved work goes into a backup first
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
+    // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
+    void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }
+    bool backupRunningForTest() const { return autosaveRunning->load(); }
+    // (rollup 0.1.36) runs on the timed backup's thread once its name is taken, before the write; the session marker's place
+    void setBackupWriteForTest (std::function<void()> beforeWrite) { backupWriteForTest = std::move (beforeWrite); }
+    void setSessionMarkerForTest (const juce::File& marker) { sessionMarker = marker; }
+    static juce::File takeBackupOfAskedClose (const juce::File& folder);
     // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
     // `done` runs on the message thread once the file is written
     void saveNowForTest (const juce::File& file, std::function<void()> done) { writeProjectFile (file, std::move (done), false); }
@@ -284,6 +297,12 @@ public:
     // The Clip-launch workflow's detail view (round 183a), made with the grid; nullptr until then.
     DetailView* getDetailViewForSnapshot() const noexcept { return detailView.get(); }
     bool runActionForSnapshot (const std::string& id) { return runAction (id); }
+    // (round 192e, issue #296) the held full hint: the control the pointer would be on, whether a key is still down, one
+    // look of the timer, and the bubble's text now ("" when none shows)
+    std::function<ui::Hint()> hoveredHintForCheck;
+    std::function<bool (int)> keyDownForCheck;
+    void updateHeldHint();
+    juce::String heldHintForCheck() const;
     // round 190vt (QW-F2): FL's Patterns › Select in playlist (`zoom`: Shift held); the Patterns menu as built (--round190vttest)
     int selectPatternsInPlaylist (const std::vector<int>& patterns, bool zoom);
     juce::PopupMenu patternMenuForSnapshot (std::vector<int> picked = {}) { return makePatternMenu (std::move (picked)); }
@@ -439,6 +458,7 @@ public:
     liveui::Context getLiveContextForSnapshot() { return liveContext(); } // (rollup 0.1.31 step 3: --rollup031s3shot)
     // issue #232 stage 2 (round 190nz, --tabs2shot190nz): the Window menu and the audio device bar without other windows
     juce::PopupMenu windowMenuForSnapshot() { return windowMenu(); }
+    void refreshWindowTitle() { updateTitle(); } // (once the window holds this; issue #566)
     void setProjectNameForSnapshot (const juce::String& name) { projectName = name; updateTitle(); }
     void saveForSnapshot (bool askForFile) { save (askForFile); } // (PR #373: the Save as window without a menu click)
     void showWindowMenuForSnapshot (bool on) { windowMenuShown = on; menuItemsChanged(); resized(); }
@@ -583,6 +603,16 @@ public:
     // round 190vl (#408): the "save changes?" question's ways in, as the toolbar and the File menu run them
     void chooseFileToOpenForCheck() { chooseFileToOpen(); }
     void newProjectForCheck() { newProject (false); }
+    // round 192e (src/FullDisk192eCheck.inc): the timer's next tick with the last timed backup `minutes` ago
+    void backupTickForCheck (int minutes)
+    {
+        autosaveMinutes = 2;
+        autosaveTicks = 30 * 60 * minutes;
+        timerCallback();
+        autosaveTicks = 0; // (else its own timer goes on from there)
+    }
+    bool backupWritingForCheck() const { return autosaveRunning->load(); }
+    juce::String savedShownForCheck(); // (what the toolbar shows of it: the project name's star as a picture, Simple's status)
     juce::Button& openButtonForCheck() { return openButton; }
     juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
     // round 191s: a recording the system refused (the notice the engine sends), the folder recordings go to now
@@ -681,6 +711,7 @@ private:
     int scansSeen = 0; // background plugin scans already announced in the hint bar
     int pluginCrashesSeen = 0; // hosted plugins that crashed (engine/PluginHost.h) and were already announced
     int editorCrashesSeen = 0; // faults in plugin editor windows (ui/PluginWindow.h, issue #32) already announced
+    int stateKeptSeen = 0;     // round 192a: plugins whose save gave nothing (engine/PluginSandbox.h)
     int stateNoticesSeen = 0;  // round 191p: plugins whose settings could not be read in time (engine/PluginSandbox.h)
     juce::StringArray capturePluginStatesForSave();
     void tellStatesNotSaved (const juce::StringArray& plugins, std::function<void()> afterSaved);
@@ -688,6 +719,10 @@ private:
     void announceEditorCrash (const juce::String& plugin);
     void announceSeparateProcessCrash (const juce::String& plugin, bool crashed, bool bits32, const juce::StringArray& withIt = {}, int instances = 1);
     void reloadCrashedPlugins (const juce::String& plugin); // round 190ao: a crash prompt's "Reload"
+    bool bringBackCutOffPlugins (int deaths);               // round 192a
+public:
+    static ui::Notice broughtBackNotice (const juce::String& plugins); // (its notice; and for --stabilityshot)
+private:
     void showHelp();
     void closeUnfocusedWindows();
     void closeHelp();
@@ -804,7 +839,7 @@ private:
     void addRecordQuantizeItems (juce::PopupMenu& menu); // FL's Quantize items: start, end, duration, step sequencer
     void updateRecordQuantise(); // record quantise follows the global grid
     bool recordQuantiseOn = true;
-    void showRenamePattern (int index);
+    void showRenamePattern (int index, const juce::String& title = {});
 
     // user settings (UI options)
     juce::File uiSettingsFile() const;
@@ -963,6 +998,9 @@ public:
     // and --demo's file.save (scripts expect the file on disk) call it.
     void finishPendingSave();
     bool isSaveWriting() const noexcept { return pendingSave != nullptr; }
+    // round 192e: what the title's star says. It went out as a save began: on a busy or full disk the project looked saved for
+    // seconds before it was, or before the save failed
+    bool showsUnsaved() const noexcept { return engine.isModified() || (pendingSave != nullptr && pendingSave->hadChanges); }
 private:
     struct SaveJob
     {
@@ -972,6 +1010,7 @@ private:
         bool ok = false, backupOk = false, finished = false;
         juce::String error, backupError; // (backupError: why the copy failed; round 190xu, audit J-saveSafety row 1336)
         std::int64_t bytes = -1; // round 190zu-C: the written file's size, known on the worker (-1: not written)
+        bool hadChanges = false; // round 192e: the project had changes when the save began
         bool rotated = false;    // round 190zu-C: the worker rotated the backups after a good copy
         juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
     };
@@ -1041,11 +1080,12 @@ private:
     void rotateBackups (const juce::String& stem);
     // round 190zu-C: the same for any thread (a save's worker rotates after its copy: the deletions waited on the disk's
     // journal behind the project's write when they ran on the message thread)
-    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep);
+    // `justWritten` (round 192b): the copy it follows, the newest whatever its time says
+    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten = {});
 public:
     // Round 190xd (audit W6 J-saveSafety): deletes the hidden ".<stem>_temp<hex>.lynx" files a save cut short left in
-    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are older than this session's start (a save running
-    // now, here or in another LYNX window, is newer). On open (beside the project) and in the backup rotation (the backup
+    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are over an hour older than this session's start (not
+    // a save that runs now, here or in another LYNX window). On open (beside the project) and in the backup rotation (the backup
     // folder). Returns how many went.
     static int sweepSaveTemps (const juce::File& folder, const juce::String& stem);
 private:
@@ -1067,6 +1107,7 @@ private:
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
+    void offerBackupOfAskedClose (const juce::File& backup); // (round 192a)
     // round 190zb_b (audit J-safeStart 3d44a7): the last session crashed after its start finished and left no newer
     // backup: once, a notice offers to open the project again without third-party plugins
     void offerPluginFreeStart();
@@ -1075,15 +1116,25 @@ public:
     // uncleanCause), set before the recovery box shows: the box then names it and opens the backup without third-party
     // plugins by default. Empty: no plugin named ("Open backup" stays the default)
     void setRecoveryPlugin (const juce::String& plugin) { recoveryPlugin = plugin; }
+    // round 192a (#556): the copy that session kept when a plugin's window never finished closing; the box says so for that file
+    void setRecoveryClosing (const closerescue::Kept& kept) { recoveryClosing = kept; }
+    std::string recoveryCandidate (const juce::File& folder, juce::Time sessionStart) const; // the backup the box offers (no extension; "" none)
     // --selftest / --recoverytest: the recovery box for `backup` as checkPreviousSession builds it (not shown), its
     // message and buttons (the default one first)
     juce::String recoveryBoxForTest (const juce::File& backup, juce::StringArray& buttons) const;
     void checkPreviousSessionForTest (juce::Time sessionStart) { checkPreviousSession (sessionStart); }
+    // round 192e: recordings that ended with nothing on the Playlist: one message for all of them
+    void offerKeptTakes (const std::vector<takes::Journal>& kept);
 private:
     juce::String recoveryPlugin;
+    closerescue::Kept recoveryClosing;
+    bool keptWhileClosing (const juce::File& backup) const { return recoveryClosing.file.isNotEmpty() && backup.getFileName() == recoveryClosing.file; }
     void checkInterruptedTakes(); // round 163: takes left by a crash while recording
+    std::vector<takes::Journal> keptTakes; // round 192e: the ones offerKeptTakes offers now
+    int keptTakesProject = 0;
     void quickRecordAudio();      // round 163: one key from "record" to a clip
     juce::File sessionMarker;
+    std::function<void()> backupWriteForTest;
     int autosaveTicks = 0;
     std::shared_ptr<std::atomic<bool>> autosaveRunning = std::make_shared<std::atomic<bool>> (false); // the backup file is being written
     int autosaveMinutes = 2, autosaveKeep = 10; // Settings › General › Backup
@@ -1126,7 +1177,7 @@ private:
     juce::Point<int> hoverTipAt;
     std::uint32_t backupMidiSeen = 0;
     double backupMidiMs = -1.0e9;
-    bool lastModified = false;
+    bool lastModified = false, lastUnsaved = false;
     void updateTransportStates (bool playing); // round 190ih: Play → Pause, Record blink (Pattern layout)
     void updateSimpleTransport (bool playing, bool recording, bool countingIn); // round 190jj: BandLab's capsule states
     bool shownPause = false, recordBlinkDark = false;
@@ -1230,6 +1281,7 @@ private:
     bool stepEditKey (bool forward);
     void stepEditSkip (std::int64_t step);
     void syncStepWriter();
+    std::int64_t mainSnapTicks() const;
     std::int64_t stepEditStep() const;
     void seekToStepWriter();
     void refreshRecordOptionButtons();
@@ -1436,6 +1488,12 @@ private:
     juce::String simpleNameFor, simpleNameFitted;
     int simpleNameFitWidth = -1;
     std::unique_ptr<ui::QuickTipWindow> quickTips; // the tool names under the mouse (ui/HintBar.h)
+    // issue #296 (round 192e): the held full hint: the key that holds it (0: not started by a key), and until when it stays then
+    ui::Hint hintUnderMouse();
+    void startHeldHint();
+    bool hintHeld = false;
+    int pressedKey = 0, hintKey = 0;
+    double hintUntilMs = 0.0;
     void setQuickTips();
     void showLanguageChoice (const juce::String& id);
 
@@ -1497,6 +1555,7 @@ private:
     toolbar::WorkTimePanel workTimePanel;
     toolbar::PinnedBar pinnedBar;
     void initCustomise();
+    void askPinTexts (int index); // (round 193b, #553: a pin's name and its note)
     static void askText (juce::Component& owner, const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done);
     void showCustomize (int tab);                           // Customize: 0 Toolbar, 1 Pinned actions, 2 Track header
     toolbar::CustomizePanel::Host customizeHost();
@@ -1518,6 +1577,7 @@ private:
     bool isPinned (const std::string& id) const { return toolbarLayout.indexOfPin (id) >= 0; }
     void runPin (int index);
     void showPinMenu (int index);
+    juce::PopupMenu::Options pinMenuOptions (int index) const; // (round 192e, issue #552) where that menu opens
     juce::PopupMenu pinnedActionsMenu();                    // every pin as a menu item (the » and "⋯" menus)
     void refreshPinStates();
     void migratePins();                                      // (round 190ss: translated menu paths -> English, once)
@@ -1563,6 +1623,7 @@ public:
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
     int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }
     void showPinMenuForCheck (int index) { showPinMenu (index); } // (round 190xm)
+    juce::PopupMenu::Options pinMenuOptionsForCheck (int index) const { return pinMenuOptions (index); } // (round 192e)
     juce::PopupMenu pinPagesMenuForCheck() { juce::PopupMenu m; addPinPageItems (m); return m; }
     void runPinForCheck (int index) { runPin (index); }
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
@@ -1644,6 +1705,8 @@ private:
     void showKeyMenu();
     juce::PopupMenu makeKeyMenu();
     void refreshKeyPanel();
+    bool trackerWasShown = true;
+    void applyTrackerShown(); // Discussion #486 (round 193d): "Show the Tracker (LYNX)" switched
     void setProjectKey (std::optional<projectkey::Key> key);
     // Round 190oo (O-5, core/LiveScaleControl.h): Live's scale switch / root / mode in the Clip-launch control bar. The key
     // the choosers show while the switch is off (the last one set; Major on C at first), not saved, as Live keeps them.
@@ -1749,6 +1812,7 @@ private:
     juce::Component* dockPianoRoll (int pattern);
     void pianoRollPanelWillShow (Panel panel);
     void undockPianoRoll();
+    bool pianoRollOpen() const; // (round 192e)
     bool pianoRollKeysHere() const; // the docked Piano roll was clicked last: the keys are its own
     struct DockClickWatcher final : juce::MouseListener
     {
@@ -1814,6 +1878,8 @@ private:
     bool popupsFrontSeen = false, popupsClosedForLeave = false;
     // round 190bf: the Plugin database folder's watcher (core/FolderWatcher.h); its thread only posts to this one
     std::unique_ptr<folderwatch::Watcher> pluginDatabaseWatcher;
+    struct TemplatesListener; // (round 192b: a templates folder said something else than the last known list)
+    std::unique_ptr<TemplatesListener> templatesListener;
     void readPluginDatabaseAgain();
     // Online Sessions P2 (round 169b): the live session (last: it ends, and tells the others, before anything goes)
     std::unique_ptr<LiveSessionManager> live;

@@ -41,6 +41,8 @@ std::vector<actionsearch::Entry> actionSearchEntries (const keys::KeyMap& map)
     std::vector<actionsearch::Entry> out;
     for (const auto& a : keys::actions())
     {
+        if (! keys::isShown (a)) // (#486)
+            continue;
         actionsearch::Entry e;
         e.id = a.id;
         e.text = tr (a.description).toStdString();
@@ -147,7 +149,7 @@ std::vector<std::string>& ActionSearchOverlay::recentIds()
     static std::vector<std::string> ids = [] {
         std::vector<std::string> v;
         juce::StringArray lines;
-        lines.addLines (recentFile().loadFileAsString());
+        lines.addLines (safewrite::loadTextLatest (recentFile()));
         for (const auto& l : lines)
             if (l.trim().isNotEmpty() && v.size() < 20)
                 v.push_back (l.trim().toStdString());
@@ -681,7 +683,7 @@ bool ActionSearchOverlay::runSelected()
     for (const auto& r : recentIds())
         lines.add (lynx::utf8text::toJuce (r));
     if (! platform::testMode())
-        safewrite::replaceWithText (recentFile(), lines.joinIntoString ("\n"));
+        safewrite::saveSetting (recentFile(), lines.joinIntoString ("\n"));
     if (close)
         close();
     return true;

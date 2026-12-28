@@ -93,6 +93,7 @@
                 s.channels[0] = c;
             }, false);
             offline.dispatchPendingMessages();
+            const auto newPage = helixcards::useNewPage (false); // (round 192c: this strip is the page before the new one)
             auto page = makeHelixEditor (offline, [] (Song& s) -> ChannelDef* { return s.channels.empty() ? nullptr : &s.channels[0]; }, 0);
             page->setSize (std::max (page->getWidth(), 1000), std::max (page->getHeight(), 600));
             offline.dispatchPendingMessages();
@@ -150,6 +151,53 @@
                 check ("a damaged WAV as a metronome sound: LYNX's own click", written && ! Metronome::loadSounds (folder)[0].fromFl);
                 folder.deleteRecursively();
             }
+            // Round 192d (JUCE fix 692): two WAVs that JUCE's reader never finished. One is cut off in its list of cue labels
+            // (a copy that broke off): it plays, as it plays with the whole list. The other's loops claim 1.7 GB. Both have to
+            // come back (before the fix this check never ends), and the files stay as they are.
+            {
+                juce::MemoryOutputStream wav;
+                const auto start = [&wav] {
+                    wav.reset();
+                    wav.write ("RIFF", 4);
+                    wav.writeInt (0x7ffffff0);
+                    wav.write ("WAVEfmt ", 8);
+                    wav.writeInt (16);
+                    wav.writeShort (1); // whole numbers
+                    wav.writeShort (1); // channels
+                    wav.writeInt (44100);
+                    wav.writeInt (88200);
+                    wav.writeShort (2);
+                    wav.writeShort (16);
+                    wav.write ("data", 4);
+                    wav.writeInt (8000);
+                    for (int i = 0; i < 4000; ++i)
+                        wav.writeShort ((short) (i * 7 % 20000 - 10000));
+                };
+                const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-cut-wav", {}, false);
+                const auto plays = [&] (const char* name) {
+                    const auto file = folder.getChildFile (name);
+                    if (! file.create().wasOk() || ! file.replaceWithData (wav.getData(), wav.getDataSize()))
+                        return false;
+                    SampleLibrary library;
+                    const auto sample = library.load (file.getFullPathName());
+                    juce::MemoryBlock after;
+                    return sample != nullptr && sample->frames() == 4000 && file.loadFileAsData (after) && after == wav.getMemoryBlock();
+                };
+                start();
+                wav.write ("LIST", 4);
+                wav.writeInt (400); // (more than the file holds)
+                wav.write ("adtllabl", 8);
+                wav.writeInt (10);
+                wav.writeInt (1);
+                wav.write ("Ver", 3);
+                check ("a WAV cut off in its list of cue labels plays", plays ("cut.wav"));
+                start();
+                wav.write ("smpl", 4);
+                wav.writeInt (0x6666733c);
+                wav.writeRepeatedByte (0x53, 400);
+                check ("a WAV whose loops claim 1.7 GB plays", plays ("loops.wav"));
+                folder.deleteRecursively();
+            }
             int handles = 0, inside = 0;
             std::set<juce::String> places;
             if (strip != nullptr)
@@ -164,6 +212,7 @@
             check ("#396: 8 macro handles and 2 chaos handles, each laid out once inside the strip",
                    handles == wt::macroCount + wt::chaosCount && inside == handles && (int) places.size() == handles,
                    juce::String (handles) + " handles, " + juce::String (inside) + " inside, " + juce::String ((int) places.size()) + " places");
+            helixcards::useNewPage (newPage);
         }
         return result;
     }

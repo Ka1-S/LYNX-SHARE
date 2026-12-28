@@ -118,6 +118,8 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
 // Issue #302 (round 190sr): whether the wheel may turn a knob or fader now (Settings › General › "Mouse wheel on knobs and
 // faders", core/KnobWheel.h); when not, wheelValue gives nothing and the panels scroll instead.
 bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept;
+// Issue #457: with "Only with Ctrl held" the plain wheel turns this slider all the same ("Never" stays never)
+void setWheelWithoutCtrl (juce::Slider& slider, bool on);
 // One wheel notch's deltaY on this platform (what wheelValue counts as one step); offscreen checks send it.
 double wheelNotchSize() noexcept;
 
@@ -132,14 +134,16 @@ bool wheelScrolling() noexcept;
 bool wheelGestureTakes (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
 // Checks only: a wheel event at `position` (the component's own coordinates) at time `ms`, delivered as the Desktop does
 // (the global listeners, then the component's handler, which bubbles up the parents).
-void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel);
+void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel, juce::ModifierKeys mods = {});
 // Issue #519 (round 190zp-c): the same in JUCE's order — the enter when `entered` (the pointer stood still while the page
 // scrolled a control under it), the component's own handler, then the Desktop's listeners — without a mouse move first
 void sendWheelAsJuceDoes (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel, bool entered);
 
 // The right-click menu. `set` receives the new value (typed or reset). `engine` may be null when the
 // control cannot be automated.
-void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set);
+// `extra` (round 192c): the control's own items, below
+void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set,
+                    const std::function<void (juce::PopupMenu&)>& extra = {});
 // Round 190yl (audit C-controlMenu 846138, Live capture 190yl L4): in the Clip-launch layout the menu is Live 12's device
 // parameter menu — Show Automation, Show Automation In New Lane / Return to Default / Edit MIDI Map Ctrl+M, Edit Key Map
 // Ctrl+K / Copy Parameter Name — with FL's whole menu under "More". The map modes are the main window's: it sets this

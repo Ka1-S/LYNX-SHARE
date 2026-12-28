@@ -62,7 +62,7 @@ std::optional<Params> parseState (const std::vector<std::uint8_t>& d)
         return std::nullopt;
     Params P;
     for (int i = 0; i < paramCount; ++i)
-        P.raw[(std::size_t) i] = i32At (d, 4 + 4 * (std::size_t) i);
+        P.raw[(std::size_t) i] = keptWithin (i32At (d, 4 + 4 * (std::size_t) i), i == 21 ? -3 : 0, i == 21 ? 3 : 65536); // (Params::p's ranges)
     return P;
 }
 
@@ -595,12 +595,12 @@ public:
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents);
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents);
         for (int i = 0; i < engine.count; ++i)
         {
             auto& v = engine.voices[(std::size_t) engine.order[(std::size_t) i]];
             if (! v.released)
-                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples);
+                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples, v.key);
         }
     }
 

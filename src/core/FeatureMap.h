@@ -26,6 +26,8 @@
 //
 // No JUCE: tests/Discover191uTests.inc.
 
+#include "core/TrackerShown.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <string>
@@ -105,6 +107,9 @@ inline const std::vector<Feature>& features()
         { "analyse", TR_NOOP ("Analyze sample"),
           TR_NOOP ("Find a loop's tempo and key, fit it to the project, or get audio from a link."), every, "", "action:tools.analyseSample", 2,
           true, "bpm key detect download link" },
+        { "convertAudio", TR_NOOP ("Convert audio files"),
+          TR_NOOP ("Turn many files or a whole folder into one format at once: drop them on the window."), every, "", "action:tools.convertAudio", 2,
+          true, "batch converter wav mp3 flac ogg resample" },
         { "similar", TR_NOOP ("Similar samples"), TR_NOOP ("Right-click a sample in the Browser to find others that sound like it."),
           pattern | clipLaunch, "", "panel:browser", 2, true, "find similar sounds" },
         { "tracker", TR_NOOP ("Tracker"), TR_NOOP ("Type a pattern's notes row by row, as in a tracker."), pattern, "", "action:view.tracker", 2, true,
@@ -161,6 +166,9 @@ inline const std::vector<Feature>& features()
     return list;
 }
 
+// Discussion #486 (round 193d): false for the Tracker's entry while "Show the Tracker (LYNX)" is off
+inline bool available (const Feature& f) noexcept { return trackerview::shown || std::string_view (f.id) != "tracker"; }
+
 inline const Feature* find (std::string_view id)
 {
     for (const auto& f : features())
@@ -202,7 +210,7 @@ inline std::vector<const Feature*> newSince (std::string_view lastSeen, std::str
     for (const auto& f : features())
     {
         const auto v = versionNumber (f.since);
-        if (v < 0 || v > now)
+        if (v < 0 || v > now || ! available (f))
             continue;
         if (seen >= 0 ? v > seen : v == now)
             out.push_back (&f);
@@ -332,7 +340,7 @@ inline std::vector<const Feature*> pickCards (const CardState& s, unsigned layou
     std::vector<const Feature*> fresh, old;
     for (const auto& f : features())
     {
-        if (! f.own || ! fits (f, layoutBit) || *f.tryIt == 0)
+        if (! f.own || ! fits (f, layoutBit) || *f.tryIt == 0 || ! available (f))
             continue;
         if (std::find (s.closed.begin(), s.closed.end(), f.id) != s.closed.end())
             continue;

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/Denormals.h"
+#include "core/LiveDeadline.h"
 #include "core/Patcher.h"
 #include "core/Rack.h"
 #include "core/WorkerPool.h"
@@ -64,7 +65,7 @@ bool TransportModel::operator== (const TransportModel& o) const noexcept
 {
     // (offset is where the current sub-block starts: it moves every sub-block and changes no prediction)
     return sampleRate == o.sampleRate && deviceBlock == o.deviceBlock && songMode == o.songMode && loopStart == o.loopStart && loopEnd == o.loopEnd
-           && songEnd == o.songEnd && songStart == o.songStart && linear == o.linear && throughRegion == o.throughRegion
+           && range == o.range && patternPass == o.patternPass && songEnd == o.songEnd && songStart == o.songStart && linear == o.linear && throughRegion == o.throughRegion
            && pendingAt == o.pendingAt && predictable == o.predictable
            && (markers == nullptr) == (o.markers == nullptr)
            && (markers == nullptr || (markers->count == o.markers->count && markers->wrapTo == o.markers->wrapTo && markers->start == o.markers->start
@@ -79,12 +80,20 @@ SubBlock planSubBlock (const TransportModel& m, double position, int done, doubl
     // values in the same order, so the positions come out bit for bit as the callback's
     SubBlock s;
     auto n = m.deviceBlock - done;
-    const auto loop = playbackLoop (m.songMode, m.throughRegion ? 0.0 : m.loopStart, m.throughRegion ? 0.0 : m.loopEnd, m.linear ? 0.0 : m.songEnd,
+    auto loop = playbackLoop (m.songMode, m.throughRegion ? 0.0 : m.loopStart, m.throughRegion ? 0.0 : m.loopEnd, m.linear ? 0.0 : m.songEnd,
                                     m.songStart);
+    auto passLoop = m.songMode ? patternrange::Loop {} : patternrange::loopAt (m.range, m.patternPass, position); // (round 192e)
+    if (passLoop.active() && tps > 0.0 && transportReached (position, passLoop.end))
+    {
+        position = passLoop.wrap;
+        passLoop = patternrange::loopAt (m.range, m.patternPass, position);
+    }
+    if (passLoop.active())
+        loop = { passLoop.start, passLoop.end };
     const auto looping = loop.active() && tps > 0.0;
     const auto regionOn = ! m.throughRegion && m.loopEnd > m.loopStart;
     const auto wrapTo = m.markers != nullptr ? (double) m.markers->wrapTo : 0.0;
-    const auto songWrap = regionOn ? loop.start : std::clamp (wrapTo, loop.start, std::max (loop.start, loop.end - 1.0));
+    const auto songWrap = passLoop.active() ? passLoop.wrap : regionOn ? loop.start : std::clamp (wrapTo, loop.start, std::max (loop.start, loop.end - 1.0));
     if (looping)
     {
         if (transportReached (position, loop.end))
@@ -703,8 +712,7 @@ bool RenderAhead::engage (const RackState& state, const Block& b) noexcept
     aheadAck.store (&state, std::memory_order_release);
     jobBlock = b;
     jobRecording = liveInput != nullptr && liveInput->recording.load (std::memory_order_relaxed);
-    jobLinear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
-    jobPatternOrigin = liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0;
+    jobFlags = b.flags;
     model = *b.model;
     if (b.model->markers != nullptr)
     {
@@ -848,7 +856,13 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
        #endif
         const auto jobStart = ProcessTimes::now();
         const auto jobCpu = WorkerPool::threadCpuNs();
-        renderJob (entry, *aheadState, sb.start, sb.samples, true, useWorkers);
+        // (round 192a: a late plugin may be waited for as long as the ring lasts)
+        auto ready = 0;
+        for (auto k = w - fill; k != w; ++k)
+            ready += entries[(std::size_t) (k % entryCount.load (std::memory_order_relaxed))]->samples;
+        const auto msOf = [this] (int samples) { return model.sampleRate > 0.0 ? 1000.0 * samples / model.sampleRate : 0.0; };
+        const auto due = livedeadline::after (livedeadline::nowNs(), livedeadline::aheadMs (msOf (ready), msOf (model.deviceBlock)));
+        renderJob (entry, *aheadState, sb.start, sb.samples, true, useWorkers, due);
         const auto jobNs = ProcessTimes::now() - jobStart;
         aheadCpuNs.fetch_add (WorkerPool::threadCpuNs() - jobCpu, std::memory_order_relaxed);
         aheadBusyNs.fetch_add (jobNs, std::memory_order_relaxed);
@@ -888,12 +902,12 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
     }
 }
 
-void RenderAhead::renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers) noexcept
+void RenderAhead::renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers, std::int64_t dueNs) noexcept
 {
+    aheadTimeline->dueNs.store (dueNs, std::memory_order_relaxed);
     ahead->setWorkerPool (useWorkers ? pool : nullptr);
     aheadInput->recording.store (jobRecording, std::memory_order_relaxed);
-    aheadInput->linearSong.store (jobLinear, std::memory_order_relaxed);
-    aheadInput->patternOrigin.store (jobPatternOrigin, std::memory_order_relaxed);
+    ahead->setPlayFlags (jobFlags);
     ahead->setTransportOptions (jobBlock.playTruncated, jobBlock.resetPlugins, jobBlock.userJumps);
     ahead->setTempoOverride (0.0);
     entry.block.chunks = 0;
@@ -1344,6 +1358,7 @@ void RenderAhead::account (double wallNs, double cpuNs, int samples, bool playin
 void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Block& b, float* left, float* right, LiveEventQueue* liveQueue,
                                 MeterBank* meters, LiveEventQueue* moreLive) noexcept
 {
+    live.setPlayFlags (b.flags); // (round 192a: every live part of this block)
 
     counters.blocks.fetch_add (1, std::memory_order_relaxed);
     if (targets != nullptr)
@@ -1459,7 +1474,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
             held = previous;
             const auto& s1 = *liveState;
             auto compatible = s2->song.channels.size() == s1.song.channels.size() && s2->song.mixer.size() == s1.song.mixer.size()
-                              && ! s2->channelsMoved && s2->sampleRate == s1.sampleRate && ! s2->launchers && s2->song.bpm == s1.song.bpm
+                              && s2->project == s1.project && ! s2->channelsMoved && s2->sampleRate == s1.sampleRate && ! s2->launchers && s2->song.bpm == s1.song.bpm
                               && s2->song.mode == s1.song.mode && s2->song.currentPattern == s1.song.currentPattern && s2->tempoMap == s1.tempoMap
                               && s2->tempoAutomation == s1.tempoAutomation && s2->song.beatsPerBar == s1.song.beatsPerBar
                               && s2->schedule.songLength == s1.schedule.songLength;
@@ -1515,9 +1530,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
     // the transport options and the input's flags the ahead part renders with: a change waits for a sync
     {
         const auto recording = liveInput != nullptr && liveInput->recording.load (std::memory_order_relaxed);
-        const auto linear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
-        const auto origin = liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0;
-        if (recording != jobRecording || linear != jobLinear || origin != jobPatternOrigin || b.playTruncated != jobBlock.playTruncated
+        if (recording != jobRecording || b.flags != jobFlags || b.playTruncated != jobBlock.playTruncated
             || b.resetPlugins != jobBlock.resetPlugins || (m != nullptr && ! (*m == lastModel)))
             drain.store (true, std::memory_order_release);
     }
@@ -1597,7 +1610,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         }
         auto& slot = *entries[(std::size_t) (writeIndex.load (std::memory_order_relaxed) % entryCount.load (std::memory_order_relaxed))];
         jobBlock = b; // (the transport options as they are now: a user's jump chases in both parts)
-        renderJob (slot, *aheadState, b.startTick, b.samples, b.playing, pool != nullptr);
+        renderJob (slot, *aheadState, b.startTick, b.samples, b.playing, pool != nullptr, hostTimeline().dueNs.load (std::memory_order_relaxed));
         entry = &slot;
         counters.inline_.fetch_add (1, std::memory_order_relaxed);
         if (tweakHoldSamples.load (std::memory_order_relaxed) == 0)

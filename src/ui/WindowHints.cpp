@@ -1,6 +1,7 @@
 // Round 190xm (issues #487, #499): see ui/WindowHints.h.
 #include "ui/WindowHints.h"
 
+#include "core/WindowSizeLimits.h"
 #include "ui/NativeChild.h"
 #include "ui/WindowHintsX11.h"
 #include "ui/WindowOwner.h"
@@ -12,6 +13,103 @@
 
 namespace lynx::windowhints
 {
+// COSMIC by name, because its compositor (Smithay) doesn't report its frames; once it sets _NET_FRAME_EXTENTS, namedBySystem
+// covers it and this can go.
+bool wantsSystemBar (const juce::String& windowManagerName) { return windowManagerName.containsIgnoreCase ("smithay"); }
+
+bool systemBarOnDialogs()
+{
+    if (systemBarForTest >= 0)
+        return systemBarForTest != 0;
+   #if JUCE_LINUX || JUCE_BSD
+    return wantsSystemBar (x11::windowManagerName());
+   #else
+    return false;
+   #endif
+}
+
+namespace
+{
+const juce::Identifier frameTitle ("lynxFrameTitle");
+#if JUCE_LINUX || JUCE_BSD
+// what the window manager did with the last window that asked for no title bar (a new window manager: unknown again)
+struct FramesSeen
+{
+    juce::String manager;
+    bool titled = false, silent = false; // (silent: it reported nothing for one, so no window waits for it again)
+};
+FramesSeen& framesSeen()
+{
+    static FramesSeen seen;
+    if (const auto name = x11::windowManagerName(); name != seen.manager)
+        seen = { name, false, false };
+    return seen;
+}
+
+void applyFrameTitle (juce::Component& window, bool titled)
+{
+    if ((bool) window.getProperties()[frameTitle] == titled)
+        return;
+    window.getProperties().set (frameTitle, titled);
+    window.lookAndFeelChanged(); // (the dialogs lay themselves out again there)
+}
+
+// true: the window manager has said what frame the window has
+bool readFrameTitle (juce::Component& window, int waitMs)
+{
+    auto* peer = window.getPeer();
+    int top = 0, bottom = 0;
+    if (peer == nullptr || ! x11::frameReported (peer->getNativeHandle(), waitMs, top, bottom))
+        return false;
+    const auto titled = isTitleBar (top, bottom);
+    framesSeen().titled = titled;
+    applyFrameTitle (window, titled);
+    return true;
+}
+
+void lookAgain (juce::Component::SafePointer<juce::Component> window, int looks)
+{
+    juce::Timer::callAfterDelay (100, [window, looks] {
+        if (window != nullptr && window->isShowing() && ! readFrameTitle (*window, 0) && looks > 1)
+            lookAgain (window, looks - 1);
+    });
+}
+#endif
+} // namespace
+
+bool namedBySystem (const juce::Component& window)
+{
+    if (const auto* top = dynamic_cast<const juce::TopLevelWindow*> (&window); top != nullptr && top->isUsingNativeTitleBar())
+        return true;
+   #if JUCE_LINUX || JUCE_BSD
+    if (! x11::available())
+        return false;
+    auto& props = const_cast<juce::Component&> (window).getProperties();
+    if (! props.contains (frameTitle))
+        props.set (frameTitle, framesSeen().titled);
+    return (bool) props[frameTitle];
+   #else
+    return false;
+   #endif
+}
+
+void checkFrame (juce::Component& window, int waitMs)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    auto* top = dynamic_cast<juce::TopLevelWindow*> (&window);
+    if (top == nullptr || top->isUsingNativeTitleBar() || ! x11::available() || ! top->isOnDesktop() || ! top->isVisible())
+        return;
+    auto& seen = framesSeen();
+    if (readFrameTitle (window, seen.silent ? 0 : waitMs))
+        return;
+    seen.silent = true;
+    if (x11::reportsFrames())
+        lookAgain (&window, 10); // (1 s)
+   #else
+    juce::ignoreUnused (window, waitMs);
+   #endif
+}
+
 #if JUCE_LINUX || JUCE_BSD
 namespace
 {
@@ -49,18 +147,16 @@ Limits limitsOf (juce::Component& window, juce::ComponentPeer& peer)
         l.min = l.max = { l.bounds.getWidth(), l.bounds.getHeight() };
         return l;
     }
-    l.min = { 1, 1 };
-    l.max = { 32767, 32767 };
     auto* c = resizable != nullptr && resizable->getConstrainer() != nullptr ? resizable->getConstrainer() : peer.getConstrainer();
-    if (c != nullptr)
-    {
-        const auto frame = peer.getFrameSize();
-        const auto factor = peer.getPlatformScaleFactor();
-        l.min = { std::max (1, (int) (factor * c->getMinimumWidth()) - frame.getLeftAndRight()),
-                  std::max (1, (int) (factor * c->getMinimumHeight()) - frame.getTopAndBottom()) };
-        l.max = { std::max (l.min.x, (int) (factor * c->getMaximumWidth()) - frame.getLeftAndRight()),
-                  std::max (l.min.y, (int) (factor * c->getMaximumHeight()) - frame.getTopAndBottom()) };
-    }
+    const juce::ComponentBoundsConstrainer noLimits;
+    const auto& limits = c != nullptr ? *c : noLimits;
+    const auto frame = peer.getFrameSize();
+    const auto factor = peer.getPlatformScaleFactor();
+    // (issue #581: never above X11's largest window, the frame included)
+    const auto width = windowlimits::forWindow (limits.getMinimumWidth(), limits.getMaximumWidth(), factor, frame.getLeftAndRight());
+    const auto height = windowlimits::forWindow (limits.getMinimumHeight(), limits.getMaximumHeight(), factor, frame.getTopAndBottom());
+    l.min = { width.least, height.least };
+    l.max = { width.most, height.most };
     return l;
 }
 
@@ -75,13 +171,18 @@ void applySizeHints (juce::Component& window)
 
 // JUCE writes WM_NORMAL_HINTS again (position and size only) on every move or resize it asks for, and once more after
 // the window's first paint (LinuxRepaintManager's forceSetBounds when it makes its image, no move message then): the
-// limits follow the moves, and are checked a while after the window is shown
+// limits follow the moves, and are checked a while after the window is shown or resized
 class SizeHintFollower final : public juce::ComponentListener,
                                private juce::Timer
 {
 public:
     explicit SizeHintFollower (juce::Component& w) : window (w) {}
-    void componentMovedOrResized (juce::Component& c, bool, bool) override { applySizeHints (c); }
+    void componentMovedOrResized (juce::Component& c, bool, bool resized) override
+    {
+        applySizeHints (c);
+        if (resized && c.isVisible())
+            watchAWhile(); // (round 192a: a paint after the resize could send the place again, without the limits; since JUCE fix 663 only the first one)
+    }
     void componentVisibilityChanged (juce::Component& c) override
     {
         if (c.isVisible())
@@ -167,6 +268,12 @@ void markSecondaryWindow (juce::Component& window)
     followSize (window);
 }
 
+void resizableChanged (juce::Component& window)
+{
+    if (x11::available())
+        applySizeHints (window);
+}
+
 void prepare (juce::Component& window, const juce::String& placeKey)
 {
     if (! x11::available())
@@ -204,6 +311,8 @@ Seen seenForTest (juce::Component& window)
     seen.fixedSize = r.fixedSize;
     const auto l = limitsOf (window, *peer);
     seen.sizeHintsMatch = r.minMax && r.minW == l.min.x && r.minH == l.min.y && r.maxW == l.max.x && r.maxH == l.max.y;
+    if (r.minMax)
+        seen.largest = juce::jmax ((juce::int64) r.maxW + (r.hasFrame ? r.frameLeft + r.frameRight : 0), (juce::int64) r.maxH + (r.hasFrame ? r.frameTop + r.frameBottom : 0));
     seen.detail << "hints " << (r.minMax ? "" : "(no min/max) ") << r.minW << "x" << r.minH << " .. " << r.maxW << "x" << r.maxH << ", wanted "
                 << l.min.x << "x" << l.min.y << " .. " << l.max.x << "x" << l.max.y;
     seen.frameKnown = frameKnown (*peer);
@@ -224,6 +333,7 @@ std::vector<MapSeen> stopMapSpyForTest()
 bool startMapSpyForTest() { return false; }
 std::vector<MapSeen> stopMapSpyForTest() { return {}; }
 void markSecondaryWindow (juce::Component&) {}
+void resizableChanged (juce::Component&) {}
 void prepare (juce::Component&, const juce::String&) {}
 Seen seenForTest (juce::Component&) { return {}; }
 #endif
@@ -253,6 +363,17 @@ juce::String titleSeenForTest (juce::Component& window)
     juce::ignoreUnused (window);
    #endif
     return {};
+}
+
+int motifItemsForTest (juce::Component& window)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* peer = window.getPeer(); peer != nullptr && x11::available())
+        return x11::motifItems (peer->getNativeHandle());
+   #else
+    juce::ignoreUnused (window);
+   #endif
+    return 0;
 }
 
 void show (juce::Component& window, const juce::String& placeKey)

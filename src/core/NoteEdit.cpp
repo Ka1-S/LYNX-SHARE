@@ -1,4 +1,5 @@
 #include "core/NoteEdit.h"
+#include "core/NoLength.h"
 
 #include <algorithm>
 #include <cmath>
@@ -97,6 +98,61 @@ std::vector<int> duplicate (Pattern& pattern, const std::vector<int>& indices, s
 std::vector<int> duplicateBars (Pattern& pattern, const std::vector<int>& indices, Meter meter)
 {
     return duplicate (pattern, indices, meter.bar());
+}
+
+namespace
+{
+std::int64_t soundEnd (const Note& n) { return n.start + (nolength::is (n) ? (std::int64_t) ticksPerStep : n.length); }
+} // namespace
+
+std::vector<int> duplicateBy (Pattern& pattern, const std::vector<int>& indices, std::int64_t offset)
+{
+    const auto notes = copy (pattern, indices);
+    if (offset <= 0 || notes.empty())
+        return {};
+    const auto ticks = [] (const Note& n) { return nolength::is (n) ? (std::int64_t) 1 : std::max<std::int64_t> (1, n.length); };
+    const auto hidden = std::all_of (notes.begin(), notes.end(), [&] (const Note& n) {
+        const auto start = n.start + offset;
+        return std::any_of (pattern.notes.begin(), pattern.notes.end(), [&] (const Note& there) {
+            return there.key == n.key && there.channel == n.channel && start < there.start + ticks (there) && there.start < start + ticks (n);
+        });
+    });
+    return paste (pattern, notes, offset + (hidden ? (std::int64_t) ticksPerStep : 0));
+}
+
+std::vector<int> duplicateAfter (Pattern& pattern, const std::vector<int>& indices)
+{
+    std::int64_t from = INT64_MAX, to = 0;
+    for (auto i : indices)
+        if (valid (pattern, i))
+        {
+            const auto& n = pattern.notes[(std::size_t) i];
+            from = std::min (from, n.start);
+            to = std::max (to, soundEnd (n));
+        }
+    return to > from ? duplicateBy (pattern, indices, to - from) : std::vector<int> {};
+}
+
+std::vector<int> duplicateAfter (std::vector<Clip>& clips, const std::vector<int>& indices)
+{
+    std::int64_t from = INT64_MAX, to = 0;
+    for (auto i : indices)
+        if (i >= 0 && i < (int) clips.size())
+        {
+            from = std::min (from, clips[(std::size_t) i].start);
+            to = std::max (to, clips[(std::size_t) i].end());
+        }
+    return to > from ? repeatTime (clips, from, to, indices) : std::vector<int> {};
+}
+
+std::vector<int> notesInTime (const std::vector<Note>& notes, const std::vector<int>& indices, std::int64_t from, std::int64_t to)
+{
+    std::vector<int> out;
+    for (auto i : indices)
+        if (i >= 0 && i < (int) notes.size())
+            if (const auto& n = notes[(std::size_t) i]; n.start < to && n.start + (nolength::is (n) ? 1 : std::max<std::int64_t> (1, n.length)) > from)
+                out.push_back (i);
+    return out;
 }
 
 void quantize (Pattern& pattern, const std::vector<int>& indices, std::int64_t grid)
@@ -387,28 +443,30 @@ bool paintWouldStack (const std::vector<Clip>& playlist, const Clip& c)
     return false;
 }
 
-std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidates, double maxDistance, std::int64_t fallbackStep)
+std::optional<std::int64_t> nearestOf (double tick, const std::vector<std::int64_t>& candidates, double maxDistance)
 {
-    auto best = -1.0;
-    std::int64_t bestTick = 0;
-
-    for (auto c : candidates)
-    {
-        const auto d = std::abs ((double) c - tick);
-
-        if (d <= maxDistance && (best < 0.0 || d < best))
-        {
-            best = d;
-            bestTick = c;
-        }
-    }
-
-    return best >= 0.0 ? bestTick : snapDown (tick, fallbackStep);
+    std::optional<std::int64_t> best;
+    auto distance = maxDistance;
+    for (const auto c : candidates)
+        if (const auto d = std::abs ((double) c - tick); best.has_value() ? d < distance : d <= distance)
+            best = c, distance = d;
+    return best;
 }
 
-std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels)
+std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidates, double maxDistance, std::int64_t fallbackStep)
 {
-    for (const std::int64_t step : { (std::int64_t) ticksPerStep / 4, (std::int64_t) ticksPerStep / 2, (std::int64_t) ticksPerStep, (std::int64_t) ppq })
+    return nearestOf (tick, candidates, maxDistance).value_or (snapDown (tick, fallbackStep));
+}
+
+std::int64_t rangeEdge (double tick, std::int64_t step, const std::vector<std::int64_t>& edges, double maxDistance)
+{
+    tick = std::max (0.0, tick);
+    return nearestOf (tick, edges, maxDistance).value_or (snapRound (tick, step));
+}
+
+std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels, std::int64_t beat)
+{
+    for (const std::int64_t step : { (std::int64_t) ticksPerStep / 4, (std::int64_t) ticksPerStep / 2, (std::int64_t) ticksPerStep, beat })
         if (step * pixelsPerTick >= minPixels && step < bar)
             return step;
 
@@ -1569,6 +1627,7 @@ void addPatternSignatureChange (Pattern& pattern, std::int64_t from, std::int64_
     denominator = std::clamp (denominator, 1, 32);
     from = std::max<std::int64_t> (0, from / ppq * ppq); // (floored to a beat, like the Playlist's)
     const auto before = patternSignatureAt (pattern, from, meter);
+    pattern.projectBars = false; // (issue #504, round 193d: from here on its length is in its own bars)
     auto add = [&pattern] (std::int64_t tick, int n, int d) {
         pattern.markers.erase (std::remove_if (pattern.markers.begin(), pattern.markers.end(),
                                                [tick] (const Marker& m) { return m.isSignature() && m.tick == tick; }),

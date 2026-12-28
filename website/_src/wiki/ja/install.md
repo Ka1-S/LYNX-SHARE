@@ -1,5 +1,5 @@
 ---
-source: 7c7bc6f2e3
+source: bafb44841f
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 各リリースには、Windows、macOS、Linux向けのビルドが[リリースページ](https://github.com/Ka1-S/LYNX-SHARE/releases)に用意されています。ファイルは、タグ付けされたソースからGitHub Actionsでビルドされ、SHA-256が `SHA256SUMS.txt` に載っています。[ダウンロード](/download/)ページから、最新のファイルにリンクしています。
@@ -72,7 +72,8 @@ libfuse2をインストールしたくない場合は、`LYNX-<version>-linux-x8
 | ビルド | 更新の方法 |
 |---|---|
 | Windowsのインストーラー | `アップデート` が新しいインストーラーをダウンロードし、未保存の変更について尋ねたあと、インストールして再起動する |
-| Windowsのポータブルzip、macOS | `アップデート` が新しいファイルをダウンロードし、そのフォルダーを表示する |
+| Windowsのポータブルzip | 0.1.36から、`アップデート` が新しいバージョンをダウンロードし、未保存の変更を確認し、フォルダー内のプログラムのファイルを置き換えて再起動する |
+| macOS | `アップデート` が新しいバージョンをダウンロードし、未保存の変更を確認し、アプリを置き換えて再起動する |
 | Linux AppImage | `アップデート` がAppImageファイルをその場で更新する。Gear LeverやAppImageUpdateでも、外部から同じことができる |
 | Linux `.tar.gz` | `ダウンロード...` でダウンロードページを開く |
 | Microsoft Store | Storeが更新する。このビルドには独自の更新確認がない |

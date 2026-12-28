@@ -2,6 +2,7 @@
 // engine's operation order (including MSVC's reassociated products), doubles where the engine computes in double, the
 // engine's own CRT powf/sincosf algorithms where their last bits matter, and long double for FL's x87 pan law.
 
+#include "core/StateWords.h"
 #include "core/BassDrum.h"
 #include "core/FileMemo.h"
 #include "core/Utf8Path.h"
@@ -295,6 +296,8 @@ bool parse (const std::vector<std::uint8_t>& state, Patch& p)
     if (tag != 0x4b696b31 && tag != 0x4b696b32) // "1kiK", "2kiK"
         return false;
     std::memcpy (p.P, state.data() + 0x50C, sizeof (p.P));
+    for (auto& v : p.P)
+        v = keptWithin (v, 0.0f, 1.0f); // (as param() reads them; a damaged state's NaN went through it and crashed)
     std::string path;
     for (std::size_t i = 12 + 256; i < 12 + 256 + 1024 && state[i] != 0; ++i)
         path.push_back ((char) state[i]);
@@ -807,7 +810,7 @@ public:
     {
         for (int i = 0; i < 128; ++i)
             if (held[i].on && held[i].down)
-                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples);
+                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples, i);
     }
     void followPitch (float now) noexcept
     {
@@ -958,7 +961,7 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
-            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
     void setChannelPitchNow (float knob, float rest) noexcept override
     {

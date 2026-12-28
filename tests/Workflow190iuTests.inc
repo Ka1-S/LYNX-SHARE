@@ -3,6 +3,7 @@
 #include "core/LaneView.h"
 #include "core/MidiDrop.h"
 #include "core/TrackOnly.h"
+#include "core/PickerSelection.h"
 #include "core/TakeCleanup.h"
 #include "core/TempTool.h"
 #include "core/WheelZones.h"
@@ -315,4 +316,53 @@ TEST (workflow190iu_automation_clips_move_into_their_tracks_lanes)
     // the lane plays the clip's curve where the clip was
     CHECK (std::abs (s.automations[(std::size_t) lane].valueAt (10.0 * ppq) - valueMid) < 0.02f);
     CHECK (laneview::movableClips (s).empty());
+}
+
+// Several picked audio clip sources / automations deleted in one song edit (the picker's bulk Delete).
+TEST (workflow190iu_delete_picked_audio_and_automations_in_bulk)
+{
+    using namespace lynx;
+    Song s;
+    s.channels.clear();
+    for (const char* name : { "A0", "A1", "A2", "A3" })
+    {
+        ChannelDef c;
+        c.name = name;
+        c.instrument = InstrumentKind::audioClip;
+        s.channels.push_back (c);
+    }
+    s.automations.clear();
+    for (const char* name : { "E0", "E1", "E2", "E3" })
+    {
+        Automation a;
+        a.name = name;
+        s.automations.push_back (a);
+    }
+    CHECK (takecleanup::deleteAudioClips (s, { 0, 2 }) == 2);
+    CHECK (s.channels.size() == 2 && s.channels[0].name == "A1" && s.channels[1].name == "A3");
+    CHECK (takecleanup::deleteAutomations (s, { 0, 2 }) == 2);
+    CHECK (s.automations.size() == 2 && s.automations[0].name == "E1" && s.automations[1].name == "E3");
+    // (round 193d) picks follow what was picked: E1 and E3 are 0 and 1 here; an undo that brings E0 back makes them 1 and 2
+    {
+        for (std::size_t i = 0; i < s.automations.size(); ++i)
+            s.automations[i].uid = 100 + i;
+        s.channels[0].uid = 7;
+        s.channels[1].uid = 8;
+        s.channels[0].instrument = InstrumentKind::synth;
+        CHECK (takecleanup::sourceIds (s, false) == std::vector<std::uint64_t> ({ 0, 8 })); // (only audio clip channels count)
+        s.channels[0].instrument = InstrumentKind::audioClip;
+        const auto ids = pickersel::idsOf ({ { 1, 0, 9 } }, takecleanup::sourceIds (s, true));
+        CHECK (ids == std::vector<std::uint64_t> ({ 101, 100, 0 }));
+        auto back = s;
+        back.automations.insert (back.automations.begin(), Automation {});
+        back.automations[0].uid = 50;
+        CHECK (pickersel::withIds (ids, takecleanup::sourceIds (back, true)) == std::vector<int> ({ 2, 1 })); // (their order stays)
+        back.automations.erase (back.automations.begin() + 1);
+        CHECK (pickersel::withIds (ids, takecleanup::sourceIds (back, true)) == std::vector<int> ({ 1 })); // (one is gone)
+        back.automations[1].uid = 0;
+        CHECK (pickersel::withIds (ids, takecleanup::sourceIds (back, true)).empty()); // (no id is nobody's)
+    }
+    // duplicates and invalid selections are ignored
+    CHECK (takecleanup::deleteAudioClips (s, { 1, 1, 99 }) == 1);
+    CHECK (takecleanup::deleteAutomations (s, { 1, 1, -1 }) == 1);
 }

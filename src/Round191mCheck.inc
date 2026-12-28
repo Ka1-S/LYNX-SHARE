@@ -160,8 +160,13 @@
             AudioEngine engine { false };
             auto panel = makeSettingsPanel (engine, SettingsPage::project);
             panel->setSize (900, 540);
+            // On top, whoever has the foreground: Windows gives the wheel to the window that lies under the pointer, and a check
+            // before this one that closed its last window leaves the foreground to another program (wip/193b's run 52009001842:
+            // the runner's console lay over this window and got the wheel).
+            panel->setAlwaysOnTop (true);
             panel->addToDesktop (juce::ComponentPeer::windowIsTemporary);
             panel->setVisible (true);
+            panel->toFront (false);
             settle (120);
             juce::TabbedComponent* tabs = nullptr;
             std::function<void (juce::Component&)> findTabs = [&] (juce::Component& c) {
@@ -218,7 +223,8 @@
                     bars += isBar ? 1 : 0;
                     const auto before = s->getValue();
                     const auto up = before < s->getMaximum();
-                    const auto at = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat();
+                    // (round 192b: a peer takes its points unscaled: times the global scale, LYNX's own UI scale)
+                    const auto at = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat() * panel->getDesktopScaleFactor();
                     const auto viewBefore = view != nullptr ? view->getViewPosition() : juce::Point<int>();
                     t += 2000; // (a pause: a new wheel gesture, started on the slider)
                     peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, {}, 0.0f, 0.0f, t);
@@ -232,13 +238,17 @@
                     if (view != nullptr && view->getViewPosition() != viewBefore)
                         moved.add (name + " (" + viewBefore.toString() + " -> " + view->getViewPosition().toString() + ")");
                     if (s->getValue() == before && ! s->getProperties().contains ("lynxOwnContract"))
+                    {
                         unturned.add (name);
+                        if (unturned.size() == 1 && ! peer->contains (at.roundToInt(), true))
+                            log << "  not turned: another window lies over the Settings window\n";
+                    }
                     s->setValue (before, juce::sendNotificationSync); // (the setting as it was)
                     // the Project page's Tempo bar: a page scroll that started on the page and reaches it goes on as far as
                     // over the page itself (the bar's value box drops the wheel: the slider contract passes it up, JUCE fix 490)
                     if (isBar && view != nullptr && ! scrollOverBarChecked && view->canScrollVertically())
                     {
-                        const auto blank = panel->getLocalPoint (view, juce::Point<int> (view->getViewWidth() - 6, 4)).toFloat();
+                        const auto blank = panel->getLocalPoint (view, juce::Point<int> (view->getViewWidth() - 6, 4)).toFloat() * panel->getDesktopScaleFactor();
                         view->setViewPosition (0, 0);
                         settle (10);
                         t += 2000;
@@ -249,7 +259,7 @@
                         if (s != nullptr && s->isShowing() && view->getScreenBounds().reduced (2).contains (s->getScreenBounds().getCentre()))
                         {
                             scrollOverBarChecked = true;
-                            const auto barAt = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat();
+                            const auto barAt = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat() * panel->getDesktopScaleFactor();
                             const auto value = s->getValue();
                             peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, barAt, t + 540, { 0.0f, -0.02f, false, false, false });
                             settle (350);

@@ -82,7 +82,7 @@ AGPL-3.0, and is now in **beta**.
   the same project. Switch any time with the layout button beside the menus.
 - **Your projects, both ways.** Open and save FL Studio (`.flp`), Ableton Live (`.als`), FL Studio Mobile (`.flm`) and
   DAWproject files, with a report of what came across.
-- **Built-in instruments of its own.** Helix, a wavetable synth with the Helix+ strip; Tetra, an FM synth; LYNX Model,
+- **Built-in instruments of its own.** Helix, a wavetable synth; Tetra, an FM synth; LYNX Model,
   with physical models of mallets and bells.
 - **Pro effects included.** LYNX Tune (pitch correction), Facet EQ, Apex Limiter, Crest Compressor, Echoform, Epoch Verb
   and more. A project that used a third-party plugin you don't have gets one of these instead, with its settings.
@@ -252,11 +252,12 @@ Piano Roll's scale as hints, and suggests related keys and borrowed chords, with
 
 </td>
 <td width="50%" valign="top">
-<img src="docs/img/helix-plus.png" alt="Helix with the Helix+ strip">
+<img src="docs/img/helix-plus.png" alt="Helix, LYNX's wavetable synth">
 
-**Helix and Helix+.** Helix, the wavetable synth, gets a Helix+ strip in its channel window: a third oscillator,
-sample, granular and spectral layers, your own wavetables (drawn, or made from audio), more warp modes, unison and
-filter types, eight macros, drawn LFOs, chaos sources and a rack of effects.
+**Helix.** LYNX's wavetable synth starts simple: choose a preset, a sound source and a filter, and turn the macros. *More...*
+and *Show all controls* bring the rest: three oscillators, sample, granular and spectral layers, your own wavetables (drawn, or
+made from audio), warp modes, unison, drawn LFOs, chaos sources, eight macros and a rack of effects. Drag an LFO, an envelope or
+a macro onto a knob and set its amount right there.
 
 </td>
 </tr>
@@ -425,9 +426,9 @@ for guests who don't have the host's plugins. The host can let a guest only list
 
 - **Hosts** VST3 and CLAP on every system, plus Audio Units on macOS, LV2 on Linux and VST2 on Windows and Linux;
   32-bit plugins on Windows run through a bridge.
-- **JSFX scripts**, REAPER's effect and instrument format, run on every system, in slots and as instruments, with their
-  sliders in LYNX SHARE's own panel; 31 free scripts (MIT) come with it, and your own folders or REAPER's Effects folder
-  are found too.
+- **JSFX scripts**, REAPER's effect and instrument format, run on every system, in slots and as instruments, with the
+  display a script draws itself or its sliders in LYNX SHARE's own panel; 31 free scripts (MIT) come with it, and your own
+  folders or REAPER's Effects folder are found too.
 - **Crash-safe:** plugin scanning always runs in separate processes, and a plugin can run in its own process too, so
   one that crashes goes silent instead of taking your project down. A performance monitor shows what each plugin costs.
 - **The plugin pack:** 39 of LYNX SHARE's own effects and instruments, from Facet EQ to LYNX Model, also work in other

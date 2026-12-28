@@ -6,7 +6,7 @@
 //
 // Typing piano: while it is on, the unmodified keys of the piano layout play notes and win over any
 // shortcut bound to them; other plain printable keys only work for actions marked `whilePiano`.
-// Modified chords (Ctrl/Alt), F-keys and the non-printable keys (Space, Enter, arrows, Delete...)
+// Modified chords (Ctrl/Alt, and Shift: issue #551), F-keys and the non-printable keys (Space, Enter, arrows, Delete...)
 // always work.
 
 #include "core/ModifierMap.h"
@@ -74,7 +74,7 @@ struct Action
     const char* description; // English, translated by the UI
     Context context;
     std::vector<Chord> defaults;
-    bool whilePiano = false; // a plain printable key that keeps working while the typing piano is on
+    bool whilePiano = false; // a plain printable key that keeps working while the typing piano is on (with Shift it always does)
     // the focused panel takes the key before the typing piano plays it (FL 2026's Playlist 7 / 8 / 9: its KeyDown pitches or
     // reverses the selected clips and consumes the key, with the typing keyboard on too; live check and REA round 190so)
     bool beforePiano = false;
@@ -83,6 +83,9 @@ struct Action
 // The built-in actions with LYNX's default chords.
 const std::vector<Action>& actions();
 const Action* findAction (const std::string& id);
+// Discussion #486 (round 193d): false for the Tracker's actions while "Show the Tracker (LYNX)" is off (core/TrackerShown.h). A hidden
+// action has no keys (its own stay in the map and its file, and come back with it) and no list shows it.
+bool isShown (const Action& action) noexcept;
 
 // PC keyboard as a piano: MIDI note of a key (upper-case code), or -1. Two rows, Z S X D C V G B H N J M and
 // Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P, the upper one an octave above. As FL 2026 (round 168t2, measured in FL:

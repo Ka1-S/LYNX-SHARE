@@ -7,8 +7,8 @@
 # Linux: three groups at once, each on a bare Xvfb of its own and in settings, temp and profile folders of its own; macOS: one
 # process (why: tests.yml). No LYNX_TEST_MODE, not offline (round190xa and round190xc download from a server they start on this
 # machine), FL Studio's folder as LYNX finds it: what the caller's shell set of these is taken away.
-# Reports: <output folder>/selftest-<k>/selftest.txt. Exit: 0 every group says result=OK, 1 not, 77 it could not run here (last
-# line "skipped, because ...").
+# Reports: <output folder>/selftest-<k>/selftest.txt. Exit: 0 every group says result=OK and ended without a crash, 1 not, 77 it
+# could not run here (last line "skipped, because ...").
 set -uo pipefail
 bin="$1"; mkdir -p "$2" || exit 2; out="$(cd "$2" && pwd)"
 [[ -x "$bin" ]] || { echo "selftest-ci: no LYNX at $bin" >&2; exit 2; }
@@ -30,13 +30,22 @@ for k in $(seq 0 $((n - 1))); do
         --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
     pids+=($!)
 done
-for p in "${pids[@]}"; do wait "$p" || true; done
+codes=()
+for p in "${pids[@]}"; do rc=0; wait "$p" || rc=$?; codes+=("$rc"); done
 ok=0
 for k in $(seq 0 $((n - 1))); do
     r="$out/selftest-$k/selftest.txt"
     echo "::group::selftest group $k/$n"; cat "$r" || tail -n 50 "$out/selftest-$k/run.out"; echo "::endgroup::"
-    grep -aE '^(selftest_group=|result=)' "$r" || true
+    grep -aE '^(selftest_group=|selftest_layout_left_by=|result=)' "$r" || true
     grep -aE '^[A-Za-z0-9_]+=(ERROR|FAIL)' "$r" | cut -c1-600
-    grep -q '^result=OK' "$r" && ok=$((ok + 1))
+    # (a group that crashed after it wrote its report is red too)
+    scripts/ended.sh "${codes[$k]}" "selftest group $k/$n" && grep -q '^result=OK' "$r" && ok=$((ok + 1))
 done
+# Korean, Japanese and Chinese where Linux has no good font for them (round 192f)
+if [[ -n "$linux" ]]; then
+    d="$out/selftest-fonts"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
+    HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" APP="$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")" OUT="$d" \
+        xvfb-run -n 95 tests/round/koreanfont192f.sh
+    case $? in 0) ;; 77) echo "::warning::koreanfont192f could not run" ;; *) echo "koreanfont192f=FAILED"; ok=0 ;; esac
+fi
 if [[ $ok == "$n" ]]; then echo "selftest-ci: OK"; else echo "selftest-ci: FAILED ($ok of $n groups OK)"; exit 1; fi

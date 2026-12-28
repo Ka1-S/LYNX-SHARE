@@ -929,7 +929,7 @@ protected:
                 if (c.bare)
                     break;
                 skin::button (g, c.r, c.lit, hover, ac);
-                g.setColour (c.lit || hover ? colour::textPrimary : colour::textSecondary);
+                g.setColour (c.lit ? skin::litText (ac) : hover ? colour::textPrimary : colour::textSecondary);
                 g.setFont (font (type::small, c.lit));
                 drawTextFitting (g, c.caption, c.r.reduced (4.0f, 0.0f), juce::Justification::centred);
                 break;
@@ -1039,7 +1039,7 @@ protected:
                         g.setColour (colour::bg4);
                         g.fillRoundedRectangle (cell, radius::sm);
                     }
-                    g.setColour (sel1 ? colour::textPrimary : colour::textSecondary);
+                    g.setColour (sel1 ? skin::litText (ac) : colour::textSecondary);
                     g.setFont (font (type::small, sel1));
                     drawTextFitting (g, caps (tr (c.options[i])), cell, juce::Justification::centred);
                 }

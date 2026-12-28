@@ -5,9 +5,11 @@
 #include "core/CrashReport.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdio>
 #include <csignal>
 #include <cstdlib>
@@ -36,7 +38,14 @@
  #include <setjmp.h>
  #include <unistd.h>
  #include <pthread.h>
+ #include <sched.h>
  #include <dlfcn.h>
+ #if defined(__linux__)
+  #include <sys/syscall.h>
+ #elif defined(__APPLE__)
+  #include <mach/mach.h>
+  #include <mach/thread_policy.h>
+ #endif
  #include <unwind.h>
  #if defined(__APPLE__)
   #include <sys/ucontext.h>
@@ -597,10 +606,267 @@ const std::tm* localTime (std::time_t now, std::tm& parts) noexcept
 
 std::FILE* openUtf8 (const std::string& path, const char* mode) { return upath::openFile (path, mode); }
 
-void writeSession() // sessionLock held
+// Round 192b: making a file again waits for the disk's journal, even without a sync: on a busy disk each step held the message
+// thread for up to 9 s. One thread writes the newest text; whoever notes a step waits for it, but no longer than this. The
+// file then still has the step when the process dies right after, except on a disk that is slower than that.
+constexpr std::chrono::milliseconds sessionWait { 50 };
+
+// `from` takes the place of `to` in one step: whoever opens `to`, also after the process was killed here, finds the old file or
+// the new one, each of them whole. Windows: with POSIX semantics also while a reader has `to` open (one that shares it for
+// deleting, as LYNX's own do); where the system or the volume has none (FAT, before Windows 10 1709), the plain replace.
+bool replaceSessionFile (const std::string& from, const std::string& to) noexcept
+{
+#if defined(_WIN32)
+    try
+    {
+        const auto source = upath::wide (from), target = upath::wide (to);
+        struct Rename // (FILE_RENAME_INFO; older headers have no Flags)
+        {
+            DWORD flags;
+            HANDLE root;
+            DWORD bytes;
+            WCHAR name[1];
+        };
+        const auto handle = CreateFileW (source.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (handle != INVALID_HANDLE_VALUE)
+        {
+            const auto bytes = target.size() * sizeof (WCHAR);
+            std::vector<std::uint64_t> room ((sizeof (Rename) + bytes) / sizeof (std::uint64_t) + 1);
+            auto& info = *reinterpret_cast<Rename*> (room.data());
+            info.flags = 0x1 | 0x2; // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS
+            info.root = nullptr;
+            info.bytes = (DWORD) bytes;
+            std::memcpy (reinterpret_cast<char*> (room.data()) + offsetof (Rename, name), target.data(), bytes);
+            const auto ok = SetFileInformationByHandle (handle, (FILE_INFO_BY_HANDLE_CLASS) 22 /* FileRenameInfoEx */, room.data(), (DWORD) (room.size() * sizeof (std::uint64_t))) != 0;
+            CloseHandle (handle);
+            if (ok)
+                return true;
+        }
+        return MoveFileExW (source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    }
+    catch (...)
+    {
+        return false;
+    }
+#else
+    return std::rename (from.c_str(), to.c_str()) == 0;
+#endif
+}
+
+void removeSessionFile (const std::string& file) noexcept
+{
+#if defined(_WIN32)
+    try
+    {
+        DeleteFileW (upath::wide (file).c_str());
+    }
+    catch (...) {}
+#else
+    std::remove (file.c_str());
+#endif
+}
+
+// A fault in this very code reaches the crash handler on the same thread: it must not wait for a lock or a write of its own.
+// Who holds what is kept in atomics (this file is in the exported plugins too: no thread-local storage, round 190gg)
+std::atomic<std::thread::id> sessionHolder {};  // the thread that holds sessionLock
+std::atomic<std::thread::id> sessionWriterId {}; // the thread that writes the file
+std::atomic<bool> writerLocked { false };       // ... while it holds the writer's lock
+
+struct SessionHold // sessionLock, and who has it
+{
+    SessionHold() : lock (sessionLock) { sessionHolder = std::this_thread::get_id(); }
+    ~SessionHold() { unlock(); }
+    void unlock()
+    {
+        if (! lock.owns_lock())
+            return;
+        sessionHolder = std::thread::id();
+        lock.unlock();
+    }
+    std::unique_lock<std::mutex> lock;
+};
+
+bool onSessionWriter() noexcept { return sessionWriterId.load() == std::this_thread::get_id(); }
+bool insideSession() noexcept { return sessionHolder.load() == std::this_thread::get_id() || (writerLocked.load() && onSessionWriter()); }
+std::atomic<int> sessionFaultForTest { 0 }; // 1 = in the writer's thread, 2 = while a step holds the lock
+std::atomic<int> sessionDeathForTest { 0 }; // the process ends in the write: 1 = the file is open, 2 = half written, 3 = closed
+
+struct SessionWriter
+{
+    std::mutex lock;
+    std::condition_variable wake, done;
+    std::string file, text;
+    std::atomic<bool> ended { false };                     // endSession: see write()
+    std::atomic<std::uint64_t> asked { 0 }, written { 0 }; // (atomic for the crash handler, which takes no lock)
+    std::atomic<bool> blocked { false };                   // the newest text waits beside the file: another program keeps it open
+    std::atomic<int> delayForTest { 0 };                   // ms before each write: a slow disk
+    bool writing = false, running = false;
+    std::chrono::steady_clock::time_point began; // the write under way
+
+    enum class Result { written, failed, blocked };
+
+    // The new text beside the file, then in its place: emptying the file itself lost every step when the process was killed
+    // before the text was in it (seen in a self-test on a busy PC). No fsync: a power cut is not what this file is for.
+    // `beside`: the ending of the new file's name; the crash handler has its own, the writer may still have the other one open.
+    Result write (const std::string& target, const std::string& text, const char* beside = ".new")
+    {
+        const auto file = target + beside;
+        bool ok = false;
+        if (auto* f = openUtf8 (file, "wb"))
+        {
+            const auto death = sessionDeathForTest.load();
+            if (death == 1)
+                dieForTest();
+            if (death == 2)
+            {
+                std::fwrite (text.data(), 1, text.size() / 2, f);
+                std::fflush (f);
+                dieForTest();
+            }
+            ok = std::fwrite (text.data(), 1, text.size(), f) == text.size();
+            ok = std::fclose (f) == 0 && ok;
+            if (death == 3)
+                dieForTest();
+        }
+        if (! ok) // (a full disk: the steps so far stay)
+        {
+            removeSessionFile (file);
+            return Result::failed;
+        }
+        if (ended.load()) // (a write that outlasted the end of the session must not bring its file back)
+        {
+            removeSessionFile (file);
+            return Result::written;
+        }
+        return replaceSessionFile (file, target) ? Result::written : Result::blocked;
+    }
+
+    void run()
+    {
+        sessionWriterId = std::this_thread::get_id();
+        std::unique_lock<std::mutex> l (lock);
+        int again = 0; // (how often a blocked text is tried once more: 3 s in all, then with the next step)
+        for (;;)
+        {
+            writerLocked = false;
+            if (blocked && again > 0)
+                cvwait::waitFor (wake, l, std::chrono::milliseconds (100), [this] { return asked != written || ! blocked; });
+            else
+            {
+                blocked = false;
+                wake.wait (l, [this] { return asked != written; });
+            }
+            writerLocked = true;
+            if (asked != written)
+                again = 30;
+            else if (! blocked) // (the session ended meanwhile)
+                continue;
+            --again;
+            const std::uint64_t number = asked;
+            const auto f = file, t = text;
+            writing = true;
+            began = std::chrono::steady_clock::now();
+            writerLocked = false;
+            l.unlock();
+            if (sessionFaultForTest.load() == 1)
+            {
+                sessionFaultForTest = 0;
+                faultForTest (false);
+            }
+            if (const auto ms = delayForTest.load(); ms > 0)
+                std::this_thread::sleep_for (std::chrono::milliseconds (ms));
+            const auto result = f.empty() ? Result::written : write (f, t);
+            l.lock();
+            writerLocked = true;
+            writing = false;
+            blocked = result == Result::blocked && ! file.empty();
+            written = number;
+            done.notify_all();
+        }
+    }
+
+    // the text to write next (an older one still waiting is dropped); its number
+    std::uint64_t ask (std::string f, std::string t)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        if (! running)
+        {
+            try
+            {
+                std::thread ([this] { run(); }).detach();
+                running = true;
+            }
+            catch (...) // (no thread to be had: as before)
+            {
+                write (f, t);
+                return written;
+            }
+        }
+        file = std::move (f);
+        text = std::move (t);
+        ended = false;
+        ++asked;
+        wake.notify_one();
+        return asked;
+    }
+
+    // the crash handler on the writer's own thread: nobody else writes any more
+    void writeHere()
+    {
+        for (int i = 0; i < 50; ++i)
+        {
+            if (lock.try_lock())
+            {
+                const auto number = asked.load();
+                for (int again = 0; ! file.empty() && write (file, text, ".end") == Result::blocked && again < 10; ++again)
+                    std::this_thread::sleep_for (std::chrono::milliseconds (100));
+                blocked = false;
+                written = number;
+                lock.unlock();
+                return;
+            }
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        }
+    }
+
+    void waitFor (std::uint64_t number)
+    {
+        if (onSessionWriter()) // (the crash handler: it writes itself, see finishSessionFile)
+            return;
+        std::unique_lock<std::mutex> l (lock);
+        auto most = std::chrono::steady_clock::duration (sessionWait);
+        if (writing) // (many steps during one slow write wait for it once, not each)
+            most -= std::min (most, std::chrono::steady_clock::now() - began);
+        cvwait::waitFor (done, l, most, [&] { return written >= number; });
+    }
+
+    // nothing more is written after this (a write under way is waited for)
+    void drop()
+    {
+        std::unique_lock<std::mutex> l (lock);
+        ended = true;
+        blocked = false;
+        file.clear();
+        if (! writing)
+            written = asked.load();
+        cvwait::waitFor (done, l, std::chrono::seconds (10), [&] { return ! writing; });
+    }
+};
+
+std::atomic<SessionWriter*> sessionWriterMade { nullptr };
+SessionWriter& sessionWriter()
+{
+    static auto* writer = new SessionWriter(); // (never destroyed: its thread runs until the process ends)
+    sessionWriterMade = writer;
+    return *writer;
+}
+
+std::uint64_t writeSession() // sessionLock held; the caller gives the number to sessionWriter().waitFor after unlocking
 {
     if (sessionFile.empty())
-        return;
+        return 0;
+    if (sessionFaultForTest.load() == 2)
+        faultForTest (false);
     std::string text = sessionHeader;
     for (const auto& [key, value] : sessionInfo)
         text += "info." + key + "=" + value + "\n";
@@ -608,11 +874,7 @@ void writeSession() // sessionLock held
         text += "plugin=" + p + "\n";
     for (const auto& s : sessionSteps)
         text += "step=" + s + "\n";
-    if (auto* f = openUtf8 (sessionFile, "wb"))
-    {
-        std::fwrite (text.data(), 1, text.size(), f);
-        std::fclose (f);
-    }
+    return sessionWriter().ask (sessionFile, std::move (text));
 }
 } // namespace
 
@@ -620,22 +882,26 @@ void beginSession (const std::string& fileUtf8, const std::string& header) noexc
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        SessionHold lock;
         sessionFile = fileUtf8;
         sessionHeader = header;
         sessionSteps.clear();
         sessionInfo.clear();
         sessionPlugins.clear();
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
 }
 
 void note (const std::string& step) noexcept
 {
+    if (insideSession()) // (the crash handler after a fault in this code: the lock is this thread's own)
+        return;
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        SessionHold lock;
         if (sessionFile.empty())
             return;
         char stamp[32] = {};
@@ -649,7 +915,9 @@ void note (const std::string& step) noexcept
         sessionSteps.push_back (std::move (line));
         while (sessionSteps.size() > maxSteps)
             sessionSteps.pop_front();
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
 }
@@ -669,7 +937,7 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        SessionHold lock;
         if (sessionFile.empty())
             return;
         const auto line = oneLine (value);
@@ -679,12 +947,16 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
                 if (v != line)
                 {
                     v = line;
-                    writeSession();
+                    const auto number = writeSession();
+                    lock.unlock();
+                    sessionWriter().waitFor (number);
                 }
                 return;
             }
         sessionInfo.emplace_back (oneLine (key), line);
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
 }
@@ -693,31 +965,91 @@ void notePlugin (const std::string& description) noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        SessionHold lock;
         const auto line = oneLine (description);
         if (sessionFile.empty() || sessionPlugins.size() >= 300 || std::find (sessionPlugins.begin(), sessionPlugins.end(), line) != sessionPlugins.end())
             return;
         sessionPlugins.push_back (line);
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
+}
+
+bool finishSessionFile (int mostMs) noexcept
+{
+    auto* writer = sessionWriterMade.load();
+    if (writer == nullptr || insideSession()) // (a fault in this code: its own lock is held, nothing to wait for)
+        return writer == nullptr;
+    if (onSessionWriter()) // (nobody else writes: nothing to wait for after it)
+    {
+        writer->writeHere();
+        return writer->written.load() == writer->asked.load();
+    }
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (mostMs);
+    const auto onFile = [writer] { return writer->written.load() == writer->asked.load() && ! writer->blocked.load(); };
+    while (! onFile() && std::chrono::steady_clock::now() < end)
+        std::this_thread::sleep_for (std::chrono::milliseconds (2));
+    return onFile();
+}
+
+void delaySessionFileForTest (int ms) noexcept
+{
+    sessionWriter().delayForTest = ms;
+}
+
+void faultInSessionForTest (int where) noexcept { sessionFaultForTest = where; }
+void dieInSessionWriteForTest (int where) noexcept { sessionDeathForTest = where; }
+
+void* holdFileForTest (const std::string& fileUtf8) noexcept
+{
+#if defined(_WIN32)
+    try
+    {
+        const auto h = CreateFileW (upath::wide (fileUtf8).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        return h != INVALID_HANDLE_VALUE ? h : nullptr;
+    }
+    catch (...) {}
+#else
+    (void) fileUtf8;
+#endif
+    return nullptr;
+}
+
+void releaseFileForTest (void* held) noexcept
+{
+#if defined(_WIN32)
+    if (held != nullptr)
+        CloseHandle (held);
+#else
+    (void) held;
+#endif
+}
+
+void dieForTest() noexcept
+{
+#if defined(_WIN32)
+    TerminateProcess (GetCurrentProcess(), 9);
+#else
+    kill (getpid(), SIGKILL);
+    for (;;) // (never back to the caller: on macOS the thread ran on for a moment and wrote what the "killed" process must not have)
+        pause();
+#endif
 }
 
 void endSession() noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        const SessionHold lock;
         if (sessionFile.empty())
             return;
-#if defined(_WIN32)
-        const auto n = MultiByteToWideChar (CP_UTF8, 0, sessionFile.c_str(), -1, nullptr, 0);
-        std::wstring wide ((std::size_t) (n > 0 ? n : 1), L'\0');
-        MultiByteToWideChar (CP_UTF8, 0, sessionFile.c_str(), -1, wide.data(), n);
-        DeleteFileW (wide.c_str());
-#else
-        std::remove (sessionFile.c_str());
-#endif
+        sessionWriter().drop();
+        // (the file itself last: a write that hung longer than drop() waits may still move ".new" into its place meanwhile, and a
+        // clean end would be told as a crash)
+        for (const auto* ending : { ".new", ".end", "" })
+            removeSessionFile (sessionFile + ending);
         sessionFile.clear();
     }
     catch (...) {}
@@ -1757,9 +2089,62 @@ std::string pluginInFrames (const std::vector<std::uintptr_t>& frames)
     return {};
 }
 
+#if defined(__linux__)
+std::int64_t procValue (const char* path, const char* key) // "key  <number>" of a /proc file; -1: not there
+{
+    std::int64_t value = -1;
+    if (auto* f = openUtf8 (path, "rb"))
+    {
+        char line[256];
+        const auto length = std::strlen (key);
+        while (value < 0 && std::fgets (line, sizeof (line), f) != nullptr)
+            if (std::strncmp (line, key, length) == 0)
+                value = std::atoll (line + length);
+        std::fclose (f);
+    }
+    return value;
+}
+
+std::int64_t asleepMs() // how long the computer has slept since it was started
+{
+    timespec all {}, awake {};
+    ::clock_gettime (CLOCK_BOOTTIME, &all);
+    ::clock_gettime (CLOCK_MONOTONIC, &awake);
+    return ((std::int64_t) all.tv_sec - awake.tv_sec) * 1000 + (all.tv_nsec - awake.tv_nsec) / 1000000;
+}
+#endif
+
+// Once a minute, on the watch's thread: the session's sign of life (core/SessionLife.h)
+class SignsOfLife
+{
+public:
+    void tick()
+    {
+#if defined(__linux__)
+        const auto now = nowMs();
+        const auto asleep = asleepMs();
+        if (asleep - sleptBefore > 2000)
+            ++sleeps;
+        else if (last != 0 && now - last < 60000)
+            return;
+        sleptBefore = asleep;
+        last = now;
+        auto facts = lifeFacts();
+        facts.sleeps = sleeps;
+        setSessionInfo ("life", sessionlife::toText (facts));
+#endif
+    }
+
+private:
+#if defined(__linux__)
+    std::int64_t last = 0, sleptBefore = asleepMs(), sleeps = 0;
+#endif
+};
+
 void watchLoop()
 {
     auto& w = hangWatch();
+    SignsOfLife life;
     std::int64_t reportedStallStart = -1;
     int samples = 0;
     std::string file;
@@ -1771,6 +2156,7 @@ void watchLoop()
             if (w.quit)
                 return;
         }
+        life.tick();
         const auto beat = w.lastBeat.load();
         const auto stalled = nowMs() - beat;
         if (stalled < w.stallMs)
@@ -1829,6 +2215,10 @@ namespace
 {
 int endSignalPipe[2] = { -1, -1 };
 
+std::atomic<void (*)()> endHook { nullptr };
+std::atomic<bool> endCame { false }, endIsAnswered { false };
+std::atomic<std::int64_t> firstEndSignal { 0 };
+
 void onEndSignal (int sig)
 {
     if (inForkedCopy())
@@ -1837,6 +2227,16 @@ void onEndSignal (int sig)
         return;
     }
     // async-signal-safe: only write(); the thread below notes it (the note takes a lock and allocates)
+    timespec t {};
+    ::clock_gettime (CLOCK_MONOTONIC, &t);
+    const auto now = (std::int64_t) t.tv_sec * 1000 + t.tv_nsec / 1000000 + 1;
+    std::int64_t first = 0;
+    if (! firstEndSignal.compare_exchange_strong (first, now) && now - first > 1000)
+    {
+        ::signal (sig, SIG_DFL); // (asked again: at once)
+        ::raise (sig);
+        return;
+    }
     const auto byte = (unsigned char) sig;
     if (endSignalPipe[1] >= 0)
         (void) ::write (endSignalPipe[1], &byte, 1);
@@ -1855,7 +2255,7 @@ void resetHandlersInForkedChild()
     // jack_client_open blocks SIGPIPE; DeviceGuard puts the message thread's back, this covers every other thread)
     if (startMaskKept)
         sigprocmask (SIG_SETMASK, &startMask, nullptr);
-    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGPIPE })
+    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGINT, SIGQUIT, SIGPIPE })
     {
         struct sigaction current {};
         // (rollup 0.1.33 step 30) SIGPIPE also when it is ignored: a library may set SIG_IGN after LYNX's start (CI's step
@@ -1876,10 +2276,52 @@ std::string endSignalStep (int sig)
 {
     return sig == SIGTERM ? "ended by SIGTERM (the system or another program asked LYNX to close)"
          : sig == SIGHUP  ? "ended by SIGHUP (the terminal or session that started LYNX closed)"
+         : sig == SIGINT  ? "ended by SIGINT (Ctrl+C in the terminal that started LYNX)"
+         : sig == SIGQUIT ? "ended by SIGQUIT (Ctrl+\\ in the terminal that started LYNX)"
                           : "ended by signal " + std::to_string (sig);
 }
 } // namespace
 #endif
+
+sessionlife::Facts lifeFacts()
+{
+    sessionlife::Facts f;
+    f.time = (std::int64_t) std::time (nullptr);
+#if defined(__linux__)
+    const auto firstWord = [] (const char* path) {
+        char text[80] = {};
+        if (auto* file = openUtf8 (path, "rb"))
+        {
+            if (std::fscanf (file, "%79s", text) != 1)
+                text[0] = 0;
+            std::fclose (file);
+        }
+        return std::string (text);
+    };
+    f.boot = firstWord ("/proc/sys/kernel/random/boot_id");
+    if (const auto* id = std::getenv ("XDG_SESSION_ID"))
+        f.desktopSession = id;
+    f.ownMb = std::max ((std::int64_t) 0, procValue ("/proc/self/status", "VmRSS:")) / 1024;
+    f.freeMb = procValue ("/proc/meminfo", "MemAvailable:") / 1024;
+    f.totalMb = procValue ("/proc/meminfo", "MemTotal:") / 1024;
+    f.swapUsedMb = (procValue ("/proc/meminfo", "SwapTotal:") - procValue ("/proc/meminfo", "SwapFree:")) / 1024;
+    f.oomKills = procValue ("/proc/vmstat", "oom_kill ");
+#endif
+    return f;
+}
+
+std::string lifeSince (const std::string& life, const std::string& closing)
+{
+    sessionlife::Facts last;
+    if (! sessionlife::fromText (life, last))
+        return {};
+#if defined(__linux__)
+    const auto bootedAt = std::max ((std::int64_t) 0, procValue ("/proc/stat", "btime "));
+#else
+    const std::int64_t bootedAt = 0;
+#endif
+    return sessionlife::describe (last, lifeFacts(), bootedAt, closing);
+}
 
 void hardenSignals() noexcept
 {
@@ -1936,10 +2378,20 @@ void hardenSignals() noexcept
                         return;
                 const int sig = byte;
                 note (endSignalStep (sig)); // (the session file is written and closed here)
+                if (const auto ask = endHook.load(); ask != nullptr && nowMs() - hangWatch().lastBeat.load() < hangWatch().stallMs)
+                {
+                    endCame = true;
+                    ask();
+                    // (the process ends in the usual way meanwhile; this is the limit)
+                    for (int i = 0; i < 100; ++i)
+                        ::usleep (100000);
+                    if (endIsAnswered)
+                        ::_exit (128 + sig);
+                }
                 ::signal (sig, SIG_DFL);
                 ::raise (sig); // ends as before
             }).detach();
-            for (const auto sig : { SIGTERM, SIGHUP })
+            for (const auto sig : { SIGTERM, SIGHUP, SIGINT, SIGQUIT })
             {
                 struct sigaction action {};
                 if (sigaction (sig, nullptr, &action) == 0 && action.sa_handler == SIG_IGN)
@@ -1953,6 +2405,32 @@ void hardenSignals() noexcept
         }
     }
     catch (...) {}
+#endif
+}
+
+void watchEndSignals (void (*ask)()) noexcept
+{
+#if defined(_WIN32)
+    (void) ask;
+#else
+    endHook = ask;
+#endif
+}
+
+void endAnswered() noexcept
+{
+#if ! defined(_WIN32)
+    endIsAnswered = true;
+    setSessionInfo ("end", "asked");
+#endif
+}
+
+bool endSignalCame() noexcept
+{
+#if defined(_WIN32)
+    return false;
+#else
+    return endCame;
 #endif
 }
 
@@ -2028,16 +2506,221 @@ void heartbeat() noexcept
     hangWatch().lastBeat.store (nowMs());
 }
 
-#if defined(__linux__) || defined(__FreeBSD__)
+#if ! defined(_WIN32)
 namespace
 {
 void (*displayLostHook)() = nullptr;
 
+// Round 192a (issue #572): exit() called by a library. No signal and no exception: the crash handler never saw it, and
+// the next start could only say "closed". Xlib's own error handler does it, as do some plugins.
+std::atomic<pid_t> exitWatched { 0 };
+std::atomic<bool> exitSeen { false };
+
+#if defined(__linux__) || defined(__FreeBSD__)
+// Xlib's XErrorEvent (Xlib.h), as far as it is read here
+struct DisplayError
+{
+    int type;
+    void* display;
+    unsigned long resource, serial;
+    unsigned char error, request, minor;
+};
+std::atomic<unsigned> lastDisplayError { 0 }; // 1 << 24 | error << 16 | request << 8 | minor
+std::atomic<std::int64_t> lastDisplayErrorAt { 0 };
+
+int onDisplayError (void*, DisplayError* e)
+{
+    if (e != nullptr)
+    {
+        lastDisplayError.store (1u << 24 | (unsigned) e->error << 16 | (unsigned) e->request << 8 | e->minor);
+        lastDisplayErrorAt.store (nowMs());
+    }
+    return 0; // (as JUCE's: LYNX goes on)
+}
+
+using DisplayErrorHandler = int (*) (void*, DisplayError*);
+using SetDisplayErrorHandler = DisplayErrorHandler (*) (DisplayErrorHandler);
+
+SetDisplayErrorHandler setDisplayErrorHandler() noexcept
+{
+    // (libX11 as JUCE loaded it: nothing happens in a process that never opened a display)
+    auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD);
+    return xlib != nullptr ? (SetDisplayErrorHandler) dlsym (xlib, "XSetErrorHandler") : nullptr;
+}
+
+std::string displayErrorState()
+{
+    std::string text;
+    if (const auto last = lastDisplayError.load(); last != 0)
+        text = "; last X error " + std::to_string (last >> 16 & 255) + " (request " + std::to_string (last >> 8 & 255) + "." + std::to_string (last & 255)
+             + "), " + std::to_string (nowMs() - lastDisplayErrorAt.load()) + " ms before";
+    if (const auto set = setDisplayErrorHandler())
+        if (const auto current = set (onDisplayError); current != onDisplayError)
+            text += "; X errors were no longer LYNX's to handle but " + describeAddress (reinterpret_cast<void*> (current)) + "'s";
+    return text;
+}
+#else
+std::string displayErrorState() { return {}; }
+#endif
+
+// A step without waiting for the session's lock longer than a moment (its holder may be the thread that is ending, or stuck)
+enum class Noted { yes, noSession, locked };
+Noted noteWithoutWaiting (const std::string& step, bool insteadOfTheLast)
+{
+    std::unique_lock<std::mutex> lock (sessionLock, std::defer_lock);
+    for (int i = 0; ! lock.try_lock(); ++i)
+    {
+        if (i == 50)
+            return Noted::locked;
+        ::usleep (10000);
+    }
+    if (sessionFile.empty())
+        return Noted::noSession;
+    char stamp[32] = {};
+    const auto now = std::time (nullptr);
+    if (std::tm parts {}; const auto* t = localTime (now, parts))
+        std::strftime (stamp, sizeof (stamp), "%H:%M:%S ", t);
+    if (insteadOfTheLast && ! sessionSteps.empty())
+        sessionSteps.back() = stamp + step;
+    else
+        sessionSteps.push_back (stamp + step);
+    while (sessionSteps.size() > maxSteps)
+        sessionSteps.pop_front();
+    writeSession();
+    return Noted::yes;
+}
+
+std::atomic<int> exitWaited { -1 }; // (test)
+
+#if defined(__linux__)
+std::array<std::atomic<long>, 64> audioThreads {}; // (thread ids, the newest 64)
+std::atomic<unsigned> audioThreadCount { 0 };
+#endif
+
+bool onAudioThread() noexcept
+{
+   #if defined(__APPLE__)
+    thread_time_constraint_policy_data_t policy {};
+    mach_msg_type_number_t count = THREAD_TIME_CONSTRAINT_POLICY_COUNT;
+    boolean_t byDefault = FALSE;
+    return thread_policy_get (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, reinterpret_cast<thread_policy_t> (&policy), &count, &byDefault) == KERN_SUCCESS
+           && ! byDefault;
+   #else
+    int policy = SCHED_OTHER;
+    sched_param param {};
+    if (pthread_getschedparam (pthread_self(), &policy, &param) == 0 && (policy == SCHED_FIFO || policy == SCHED_RR))
+        return true;
+    #if defined(__linux__)
+    const auto id = ::syscall (SYS_gettid);
+    for (const auto& t : audioThreads)
+        if (t.load() == id)
+            return true;
+    #endif
+    return false;
+   #endif
+}
+
+// Any thread. Once endSession ran there is nothing to tell: LYNX's own ways to end all go through it, its command-line modes and
+// a plugin's own process never begin a session
+void onProcessExit (int code, const char* codeText)
+{
+    if (::getpid() != exitWatched.load()) // (a plugin's forked child ends: not LYNX)
+        return;
+    static std::atomic<pthread_t> first {};
+    if (exitSeen.exchange (true))
+    {
+        if (pthread_equal (first.load(), pthread_self())) // (what runs below called exit() itself)
+            exitNow (code);
+        for (;;) // (a second thread: the first one ends the process, at the latest at its time limit)
+            ::pause();
+    }
+    first = pthread_self();
+    // The time limit: whatever holds a lock that is needed below, the process ends
+    ::signal (SIGALRM, SIG_DFL);
+    sigset_t alarmOnly;
+    sigemptyset (&alarmOnly);
+    sigaddset (&alarmOnly, SIGALRM);
+    pthread_sigmask (SIG_UNBLOCK, &alarmOnly, nullptr);
+    ::alarm (10);
+    bool open = true;
+    try
+    {
+        open = noteWithoutWaiting ("exit called (" + std::string (codeText) + ")", false) != Noted::noSession; // (first what needs no loader lock)
+        if (open)
+        {
+            // the caller: the first frames after the C library's
+            std::string by;
+            int named = 0;
+           #if defined(LYNX_EXECINFO)
+            void* raw[64] = {};
+            const auto n = backtrace (raw, 64);
+            bool inLibrary = false;
+            for (int i = 0; i < n && named < 5; ++i)
+            {
+                Dl_info info {};
+                const auto system = dladdr (raw[i], &info) != 0 && info.dli_fname != nullptr && runtimeLibrary (info.dli_fname);
+                inLibrary = inLibrary || system;
+                if (inLibrary && (! system || named > 0))
+                    by += (named++ == 0 ? "" : " < ") + describeAddress (raw[i]);
+            }
+           #endif
+            noteWithoutWaiting ("exit called (" + std::string (codeText) + ") by " + (by.empty() ? "?" : by) + displayErrorState(), true);
+            // The session's file is written on a thread of its own (round 192b), which ends with the process: it gets a tenth of a
+            // second for this step, whatever the disk does. An audio thread waits for no disk
+            if (! onAudioThread())
+            {
+                const auto began = nowMs();
+                finishSessionFile (100);
+                exitWaited = (int) (nowMs() - began);
+            }
+            if (displayLostHook != nullptr)
+                displayLostHook();
+        }
+    }
+    catch (...) {}
+    if (open)
+        exitNow (code); // (LYNX's threads still run: no static destructor, as when the display is lost)
+    ::alarm (0);
+    exitSeen = false; // (watchExit is called more than once: the next of its handlers does nothing either)
+}
+
+void registerExitWatch() noexcept
+{
+   #if defined(__GLIBC__)
+    ::on_exit ([] (int code, void*) { onProcessExit (code, ("code " + std::to_string (code)).c_str()); }, nullptr);
+   #else
+    std::atexit ([] { onProcessExit (1, "code not known"); });
+   #endif
+}
+} // namespace
+
+void watchExit() noexcept
+{
+    exitWatched.store (::getpid());
+    registerExitWatch();
+}
+int exitWaitForTest() noexcept { return exitWaited.load(); }
+void noteAudioThread() noexcept
+{
+   #if defined(__linux__)
+    audioThreads[audioThreadCount.fetch_add (1) % audioThreads.size()] = ::syscall (SYS_gettid);
+   #endif
+}
+#else
+void watchExit() noexcept {}
+int exitWaitForTest() noexcept { return -1; }
+void noteAudioThread() noexcept {}
+#endif
+
+#if defined(__linux__) || defined(__FreeBSD__)
+namespace
+{
 int onDisplayIoError (void*)
 {
     static std::atomic<bool> once { false };
     if (! once.exchange (true))
     {
+        exitSeen.store (true);
         note ("the display connection was lost (the X server went away): LYNX ends");
         if (displayLostHook != nullptr)
             displayLostHook();
@@ -2055,9 +2738,18 @@ void watchDisplayConnection (void (*lost)()) noexcept
     if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD))
         if (auto set = (SetHandler) dlsym (xlib, "XSetIOErrorHandler"))
             set (onDisplayIoError);
+    if (const auto set = setDisplayErrorHandler())
+        set (onDisplayError);
 }
 #else
-void watchDisplayConnection (void (*)()) noexcept {}
+void watchDisplayConnection (void (*lost)()) noexcept
+{
+   #if ! defined(_WIN32)
+    displayLostHook = lost;
+   #else
+    (void) lost;
+   #endif
+}
 #endif
 
 void stopHangWatch() noexcept

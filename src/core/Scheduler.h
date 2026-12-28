@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/PatternRange.h"
 #include "core/Song.h"
 
 namespace lynx
@@ -252,6 +253,7 @@ PlaybackLoop playbackLoop (bool songMode, double loopStart, double loopEnd, doub
 struct HostRun
 {
     bool live = false, runsOn = false, noLoopRegion = false;
+    patternrange::Range range {}; // Pattern mode, live: the Piano roll's time selection plays (round 192e)
 };
 // The position hosted plugins see (their play head): within the pattern in Pattern mode, within the song in Song
 // mode, so plugins synced to the host follow the loop like in FL instead of counting on forever (round 190us: on past

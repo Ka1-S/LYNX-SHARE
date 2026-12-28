@@ -17818,6 +17818,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlTrans165Tests.inc"
 #include "VideoPlayer165Tests.inc"
 #include "Video174dTests.inc"
+#include "VideoExport193cTests.inc"
 #include "Dash165Tests.inc"
 #include "LinuxMouse165Tests.inc"
 #include "Fl165Tests.inc"
@@ -18029,6 +18030,8 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Helix190mtTests.inc" // round 190mt
 #include "Helix190ocTests.inc" // round 190oc: Helix round 4 (grain / spectral unison, reverse grains)
 #include "Helix190yzTests.inc" // round 190yz: helixfuzz findings (backwards grains on a shorter sample, a NaN sample rate, the take hand-over)
+#include "Helix192cTests.inc" // round 192c: the filter picture's law against the engine
+#include "Braid192cTests.inc" // round 192c: Braid's page has every parameter
 #include "Dspfix190yzTests.inc" // round 190yz: Lattice Mod's bounded tap glide, Utility's Live controls, Pitch shift's reported delay
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
@@ -18152,6 +18155,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Similar190asTests.inc"
 #include "Controller190awTests.inc"
 #include "ControllerProfiles190awTests.inc"
+#include "ControllerClips193aTests.inc"
 #include "Bugs190axInsert6Tests.inc"
 #include "Snap190axTests.inc"
 #include "PluginState190azTests.inc"
@@ -18162,6 +18166,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Mpe190hyTests.inc"
 #include "Mpe190hyAlsTests.inc"
 #include "PluginDb190baTests.inc"
+#include "PluginDb192bTests.inc" // round 192b
 #include "PerfWin190gdTests.inc"
 #include "Ram190gnTests.inc"
 #include "Startup190goTests.inc"
@@ -18291,6 +18296,8 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190ftTests.inc"
 #include "FlFacts190gwTests.inc"
 #include "Flvsti190fwTests.inc"
+#include "HostEnd192aTests.inc"
+#include "UncleanSession192aTests.inc"
 #include "Stability190ggTests.inc"
 #include "StemPass190gjTests.inc"
 #include "Small190ghTests.inc"
@@ -18546,6 +18553,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "ToolsGuide190vgTests.inc" // round 190vg (0.1.34 block D): the Tools guide (core/ToolsGuide.h, core/ToolsGuideCatalog.h)
 #include "ToolsGuide190zcDTests.inc" // round 190zc-D (0.1.35 B5): plugin when / where lines, search-only words, toolbar and chord rows
 #include "AnalyseSample190vjTests.inc" // round 190vj (0.1.34 block C): the Analyse sample panel's logic, Recent downloads' watcher, links
+#include "Convert193cTests.inc" // round 193c: issue #548, the batch converter
 #include "Downloader190xaTests.inc" // round 190xa (0.1.35 "Get from a link" part C): the user's downloader, its logic and translation tables
 #include "Opus190xcTests.inc" // round 190xc: LYNX's Opus / WebM reader (damaged files too), the downloader's JavaScript runtime
 #include "Lmms190txTests.inc" // round 190tx (issue #362, queue 0.1.34 item 9): LMMS .mmp / .mmpz import (core/LmmsImport.h)
@@ -18636,6 +18644,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions
 #include "Update190ztTests.inc" // round 190zt (audit J-updater 7bb084, I-updateCheck a271b0): signed update metadata (minisign over SHA256SUMS.txt)
 #include "Update191hcTests.inc" // round 191h-C (audit J-updater bbb0dc): the Windows helper keeps the installed version aside (ownedInstallNames)
+#include "Portable193dTests.inc" // round 193d (issue #441): the Windows portable zip updates in place (core/PortableUpdate.h)
 #include "Engine190zuTests.inc" // round 190zu (0.1.35 engine part 10, lead): item 4, solo renders of stretched audio clips repeat
 #include "Engine190zuATests.inc" // round 190zu-A (190zq decision 1): automated values move inside their units (RackState::unitSplit, revision 23 LYNX songs); old law kept for rev 22 / FL
 #include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws
@@ -18665,6 +18674,21 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Follow191kBTests.inc" // round 191k-B (191h D3 fast scan kinds, D4 File › Project files... list)
 #include "Follow191kCTests.inc" // round 191k-C (0.1.35 follow-up): Facet EQ per-band dynamics (Pro-Q 4), the channel Velocity slot played live, the 0.1.26 copy target
 #include "Issues191zTests.inc" // round 191z (issues #539 Sytrus / Ogun / Autogun noise, #540 FL note fine pitch)
+#include "CleanStart192aTests.inc" // round 192a: what Instrument::cut() ends (a real-time export starts from silence)
 #include "Reuse191oTests.inc" // round 191o: a project opened over another plays its own engine revision (RackState::build)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
+#include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
+#include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
+#include "Rates192fTests.inc" // round 192f (#577): 352.8 / 384 kHz exports for lossless files
+#include "Delay192fTests.inc" // round 192f: the Delay above 192 kHz (discussion #577)
 #include "Tweaks193dTests.inc" // round 193d (PR #549): the last tweaked parameters follow a moved channel, slot or track
+#include "Sawer192fTests.inc" // round 192f (#577): Sawer leaves nothing behind after its notes at 176.4 and 384 kHz
+#include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes
+#include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
+#include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place
+#include "WindowSizeLimits193bTests.inc" // round 193b (issue #581): the size limits LYNX tells an X11 window manager fit X11's own at every scale
+#include "DamagedFiles192dTests.inc" // round 192d: a damaged file for each repair of the readers
+#include "DamagedPlay192dTests.inc" // round 192d: the damaged plug-in states play without a crash or a hang
+#include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note
+#include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
+#include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did

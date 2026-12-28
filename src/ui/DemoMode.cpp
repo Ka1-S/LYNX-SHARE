@@ -52,7 +52,7 @@ juce::File takeExportTarget() { return std::exchange (exportTarget(), juce::File
 
 juce::StringArray operations()
 {
-    return { "ui.window", "ui.find", "ui.click", "ui.hover", "ui.list", "ui.layout", "ui.select_track", "ui.show", "ui.welcome", "ui.clipmenu", "ui.polyeditor",
+    return { "ui.window", "ui.find", "ui.click", "ui.hover", "ui.menus", "ui.list", "ui.layout", "ui.select_track", "ui.show", "ui.welcome", "ui.clipmenu", "ui.polyeditor",
              "ui.open", "ui.action", "ui.editor", "ui.place", "ui.polynotes", "session.start", "session.status",
              // round 190pl (tutorial batch 2)
              "ui.export", "file.export", "file.save", "midi.input", "plugin.scan", "ui.drag", "ui.controlmenu", "mixer.route", "ui.repaint", "ui.type",
@@ -398,17 +398,10 @@ private:
         }
         const auto button = right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier;
         const auto& s = steps[next];
-        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (s.at), s.down ? keys.withFlags (button) : keys,
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (s.at * juce::Desktop::getInstance().getGlobalScaleFactor()), s.down ? keys.withFlags (button) : keys,
                                 s.down ? 1.0f : 0.0f, 0.0f, juce::Time::currentTimeMillis());
-        // a drag's picture is a window of its own that moves over LYNX's: on an X server without a compositor what it
-        // leaves behind is only painted over by a repaint, so every LYNX window is painted again as it moves and at the end
-        if (steps.size() > 4)
-        {
-            auto& desktop = juce::Desktop::getInstance();
-            for (int i = 0; i < desktop.getNumComponents(); ++i)
-                if (auto* top = desktop.getComponent (i); top != nullptr && top->isShowing())
-                    top->repaint();
-        }
+        // (round 192b: nothing is repainted here. Every LYNX window was, at each step, so a knob that only follows the mouse
+        // when it is let go looked right in every check and recording: what a drag shows is what LYNX itself painted)
         if (++next >= steps.size())
             done = true;
     }
@@ -601,15 +594,9 @@ juce::var MainComponent::handleDemoOp (const juce::String& op, const juce::var& 
                     if (auto* other = desktop.getComponent (k); other != nullptr && other->getComponentID() == "editor")
                         other->setComponentID ({});
                 top->setComponentID ("editor");
-                // a window taller than the screen is moved up into it (Helix's editor is ~1000 px tall), and painted again
-                // once it is mapped (a private X server without a compositor otherwise shows stale pixels in it for a while)
+                // a window taller than the screen is moved up into it (Helix's editor is ~1000 px tall)
                 if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
                     top->setBounds (top->getBounds().constrainedWithin (display->userArea));
-                for (const int ms : { 150, 600, 1500 })
-                    juce::Timer::callAfterDelay (ms, [sp = juce::Component::SafePointer<juce::Component> (top)] {
-                        if (sp != nullptr)
-                            sp->repaint();
-                    });
                 return top;
             }
         return nullptr;
@@ -820,15 +807,6 @@ juce::var MainComponent::handleDemoOp (const juce::String& op, const juce::var& 
             h->getActions().invoke (juce::AccessibilityActionType::focus);
             if (! h->getActions().invoke (juce::AccessibilityActionType::showMenu) && ! h->getActions().invoke (juce::AccessibilityActionType::press))
                 fail ("That menu item is disabled");
-            // (round 190pl: a private X server without a compositor keeps a closed menu's pixels on the windows below it
-            // until they are painted again)
-            for (const int ms : { 120, 450 })
-                juce::Timer::callAfterDelay (ms, [] {
-                    auto& desktop = juce::Desktop::getInstance();
-                    for (int i = 0; i < desktop.getNumComponents(); ++i)
-                        if (auto* top = desktop.getComponent (i); top != nullptr && top->isShowing())
-                            top->repaint();
-                });
             return object ({ { "clicked", true }, { "control", described } });
         }
         // round 190pl: "peer": the press and the release go through the window, as the system's mouse would deliver them
@@ -870,6 +848,21 @@ juce::var MainComponent::handleDemoOp (const juce::String& op, const juce::var& 
             if (auto* h = c.getAccessibilityHandler())
                 h->getActions().invoke (juce::AccessibilityActionType::focus);
         return object ({ { "hovered", true }, { "control", described } });
+    }
+    // round 192d: the open menus; "close" ends them, as a real click outside them does. (A press of ui.click goes to the control
+    // itself and leaves an open menu open, which a pointer cannot do.)
+    if (op == "ui.menus")
+    {
+        int menus = 0;
+        const auto* modal = juce::ModalComponentManager::getInstance();
+        const auto all = modal->getNumModalComponents();
+        for (int i = 0; i < all; ++i)
+            if (auto* c = modal->getModalComponent (i))
+                if (auto* h = c->getAccessibilityHandler(); h != nullptr && h->getRole() == juce::AccessibilityRole::popupMenu)
+                    ++menus;
+        if (args["close"].isBool() && (bool) args["close"] && menus > 0)
+            juce::PopupMenu::dismissAllActiveMenus();
+        return object ({ { "menus", menus }, { "modal", all } });
     }
     // round 190pg: opens a project or a file LYNX imports (.lynx, .flp, .als, .flm, .dawproject, BandLab .band/.blx...),
     // as File › Open does after its file dialog; the open project is not asked about (a demo take)
@@ -920,7 +913,6 @@ juce::var MainComponent::handleDemoOp (const juce::String& op, const juce::var& 
         if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
             r = r.constrainedWithin (display->userArea);
         top->setBounds (r);
-        top->repaint();
         return object ({ { "screen", rect (top->getScreenBounds()) } });
     }
     // round 190pg: one of the key map's actions by its id (what its shortcut runs), e.g. view.commandPalette

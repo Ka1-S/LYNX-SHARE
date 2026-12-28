@@ -3775,6 +3775,23 @@ void dumpOpcodeTree(compileContext *ctx, FILE *fp, opcodeRec *op, int indent_amt
 #define CHECK_SIZE_FORJMP(x,y)
 #define RET_MINUS1_FAIL_FALLBACK(err,j) RET_MINUS1_FAIL(err)
 #endif
+// LYNX: a loop's body for NSEEL_CODE_COMPILE_FLAG_LYNX_STOPPABLE: "lynx_loops_run && body" (a while() ends, a loop() passes
+// over its body for the turns it has left, once the switch is off). ops: two records that live as long as the call needs them.
+static opcodeRec *nseel_lynx_stoppable(compileContext *ctx, opcodeRec *ops, opcodeRec *body)
+{
+  if (!(ctx->current_compile_flags & NSEEL_CODE_COMPILE_FLAG_LYNX_STOPPABLE)) return body;
+  memset(ops,0,2*sizeof(*ops));
+  ops[0].opcodeType = OPCODETYPE_VARPTR;
+  ops[0].parms.dv.valuePtr = (EEL_F *)&ctx->lynx_loops_run;
+  ops[0].relname = "";
+  ops[1].opcodeType = OPCODETYPE_FUNC2;
+  ops[1].fntype = FN_LOGICAL_AND;
+  ops[1].parms.parms[0] = ops;
+  ops[1].parms.parms[1] = body;
+  ops[1].relname = "";
+  return ops+1;
+}
+
 static int compileOpcodesInternal(compileContext *ctx, opcodeRec *op, unsigned char *bufOut, int bufOut_len, int *computTableSize, const namespaceInformation *namespacePathToThis, int *calledRvType, int preferredReturnValues, int *fpStackUse, int *canHaveDenormalOutput)
 {
   int rv_offset=0, denormal_force=-1;
@@ -4000,6 +4017,8 @@ doNonInlineIf_:
     // special case: while
     if (op->opcodeType == OPCODETYPE_FUNC1 && op->fntype == FN_WHILE)
     {
+      opcodeRec lynx_ops[2]; // LYNX
+      opcodeRec * const lynx_body = nseel_lynx_stoppable(ctx,lynx_ops,op->parms.parms[0]); // LYNX
       *calledRvType = RETURNVALUE_BOOL;
 
 #ifndef GLUE_INLINE_LOOPS
@@ -4014,7 +4033,7 @@ doNonInlineIf_:
         if (bufOut)
         {
           int fUse1 = 0;
-          newblock2=compileCodeBlockWithRet(ctx,op->parms.parms[0],computTableSize,namespacePathToThis, RETURNVALUE_BOOL, NULL, &fUse1, NULL);
+          newblock2=compileCodeBlockWithRet(ctx,lynx_body,computTableSize,namespacePathToThis, RETURNVALUE_BOOL, NULL, &fUse1, NULL);
           if (!newblock2) RET_MINUS1_FAIL("repeatwhile ccbwr fail")
       
           if (fUse1 > *fpStackUse) *fpStackUse = fUse1;
@@ -4040,7 +4059,7 @@ doNonInlineIf_:
         if (bufOut) memcpy(bufOut + parm_size,GLUE_WHILE_BEGIN,sizeof(GLUE_WHILE_BEGIN));
         parm_size+=sizeof(GLUE_WHILE_BEGIN);
 
-        subsz = compileOpcodes(ctx,op->parms.parms[0],bufOut ? (bufOut + parm_size) : NULL,bufOut_len - parm_size, computTableSize, namespacePathToThis, RETURNVALUE_BOOL, NULL,&fUse1, NULL);
+        subsz = compileOpcodes(ctx,lynx_body,bufOut ? (bufOut + parm_size) : NULL,bufOut_len - parm_size, computTableSize, namespacePathToThis, RETURNVALUE_BOOL, NULL,&fUse1, NULL);
         if (fUse1 > *fpStackUse) *fpStackUse = fUse1;
         if (subsz<0) RET_MINUS1_FAIL("while coc fail")
 
@@ -4072,6 +4091,8 @@ doNonInlineIf_:
     if (op->opcodeType == OPCODETYPE_FUNC2 && op->fntype == FN_LOOP)
     {
       int fUse1;
+      opcodeRec lynx_ops[2]; // LYNX
+      opcodeRec * const lynx_body = nseel_lynx_stoppable(ctx,lynx_ops,op->parms.parms[1]); // LYNX
       int parm_size = compileOpcodes(ctx,op->parms.parms[0],bufOut,bufOut_len, computTableSize, namespacePathToThis, RETURNVALUE_FPSTACK, NULL,&fUse1, NULL);
       if (parm_size < 0) RET_MINUS1_FAIL("loop coc fail")
       
@@ -4088,7 +4109,7 @@ doNonInlineIf_:
         if (bufOut_len < parm_size + stubsize) RET_MINUS1_FAIL("loop size fail")
         if (bufOut)
         {
-          newblock2 = compileCodeBlockWithRet(ctx,op->parms.parms[1],computTableSize,namespacePathToThis, RETURNVALUE_IGNORE, NULL,fpStackUse, NULL);
+          newblock2 = compileCodeBlockWithRet(ctx,lynx_body,computTableSize,namespacePathToThis, RETURNVALUE_IGNORE, NULL,fpStackUse, NULL);
       
           p = bufOut + parm_size;
           memcpy(p, stub, stubsize);
@@ -4123,7 +4144,7 @@ doNonInlineIf_:
         if (bufOut) memcpy(bufOut+parm_size,GLUE_LOOP_BEGIN,GLUE_LOOP_BEGIN_SIZE);
         parm_size += GLUE_LOOP_BEGIN_SIZE;
 
-        subsz = compileOpcodes(ctx,op->parms.parms[1],bufOut ? (bufOut + parm_size) : NULL,bufOut_len - parm_size, computTableSize, namespacePathToThis, RETURNVALUE_IGNORE, NULL, &fUse2, NULL);
+        subsz = compileOpcodes(ctx,lynx_body,bufOut ? (bufOut + parm_size) : NULL,bufOut_len - parm_size, computTableSize, namespacePathToThis, RETURNVALUE_IGNORE, NULL, &fUse2, NULL);
         if (subsz<0) RET_MINUS1_FAIL("loop coc fail")
         if (fUse2 > *fpStackUse) *fpStackUse=fUse2;
 
@@ -5265,6 +5286,13 @@ void NSEEL_code_free(NSEEL_CODEHANDLE code)
 
 //------------------------------------------------------------------------------
 
+// LYNX
+void NSEEL_VM_lynx_set_loops_run(NSEEL_VMCTX _ctx, int run)
+{
+  compileContext *ctx=(compileContext *)_ctx;
+  if (ctx) ctx->lynx_loops_run = run ? 1.0 : 0.0;
+}
+
 NSEEL_VMCTX NSEEL_VM_alloc() // return a handle
 {
   compileContext *ctx=calloc(1,sizeof(compileContext));
@@ -5287,6 +5315,7 @@ NSEEL_VMCTX NSEEL_VM_alloc() // return a handle
 
   if (ctx) 
   {
+    ctx->lynx_loops_run = 1.0; // LYNX
     ctx->ram_state = __newBlock_align(&ctx->ctx_pblocks,sizeof(*ctx->ram_state),16,0);
     memset(ctx->ram_state,0,sizeof(*ctx->ram_state));
     ctx->ram_state->sign_mask[0] = ctx->ram_state->sign_mask[1] = WDL_UINT64_CONST(0x8000000000000000);

@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A Playlist com clipes nas faixas](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ As letras funcionam enquanto o piano do teclado de digitação (`Ctrl+T`) está 
 - Mantenha `Alt` pressionado ao arrastar para ignorar a grade.
 - Clipes de áudio têm alças de fade e um ganho de clipe que você arrasta para cima ou para baixo. Clique com o botão direito em uma alça de fade para abrir o menu dela, com `Criar crossfade`. Clique com o botão direito na alça de ganho para `Zerar ganho` e `Normalizar`.
 - `Shift+M` liga o Stretch: redimensionar um clipe de áudio passa a esticar o áudio em vez de cortá-lo.
+- Para manter um ponto do áudio no lugar enquanto você estica, clique com o botão direito no botão STRETCH e ligue `Esticar a partir da posição da música (LYNX)`. Coloque a posição da música dentro do clipe: um alfinete mostra o ponto na faixa estreita abaixo do título do clipe. Arraste uma batida dessa faixa até a linha da grade que você quer, de qualquer lado do alfinete, ou gire a roda do mouse sobre ela.
+- Com zoom suficiente para um clipe de áudio mostrar suas amostras, a linha no meio dele fica mais fraca, para a onda ser lida sozinha. `Playlist › Exibir › Linha do meio nos clipes de áudio` também tem a linha do FL Studio e nenhuma linha.
 - `Shift+Left` e `Shift+Right` movem os clipes selecionados um passo de grade, `Shift+Up` e `Shift+Down` uma faixa. `Alt+Left` e `Alt+Right` movem os clipes um pixel de tela no zoom atual, sem grade. Sem nenhum clipe selecionado, todos os clipes se movem.
 - `Tornar único como amostra` no menu de um clipe de áudio dá ao clipe um arquivo novo com o que ele tocava, com o pitch, o stretch e o reverso já gravados no áudio.
 - Um clipe de áudio com warp markers os mostra como pequenas bandeiras na borda de cima. Arraste uma bandeira para o lado para mover o marcador.

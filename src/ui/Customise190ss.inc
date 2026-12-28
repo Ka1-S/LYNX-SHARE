@@ -24,7 +24,7 @@ namespace lynx
 namespace
 {
 // Issue #459 (round 190wc): a pin as a menu item (the » chip's menu, the toolbar's "⋯" and overflow submenus). A click or
-// Enter runs it; a right-click opens the pin's own menu (Run, Rename..., Move, Unpin), as a right-click on its chip does.
+// Enter runs it; a right-click opens the pin's own menu (Run, Name and info..., Move, Unpin), as a right-click on its chip does.
 // JUCE runs a menu item on the release of any button, so the item notes which button pressed it (`rightClick`, read by
 // the item's action). A greyed pin is never run by the menu: its right-click opens the pin's menu from here.
 class PinMenuItem final : public juce::PopupMenu::CustomComponent
@@ -75,6 +75,67 @@ void MainComponent::askText (juce::Component& owner, const juce::String& title, 
         if (result != 1 || text.isEmpty() || safe == nullptr || ! done)
             return;
         done (text);
+    }), true);
+}
+
+// Round 193b (#553): a pin's name and the note its tooltip ends with, from its menu's and Customize's "Name and info..."
+void MainComponent::askPinTexts (int index)
+{
+    if (! juce::isPositiveAndBelow (index, (int) toolbarLayout.pins.size()))
+        return;
+    struct InfoField final : public juce::Component
+    {
+        InfoField()
+        {
+            label.setText (tr ("Info (the last line of its tooltip)"), juce::dontSendNotification);
+            label.setFont (theme::font (theme::type::small));
+            label.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+            label.setBorderSize ({});
+            text.setComponentID ("pin.info");
+            text.setMultiLine (true, true);
+            text.setReturnKeyStartsNewLine (false); // (Return is OK, as in the name's field)
+            text.setInputRestrictions (toolbarlayout::maxPinInfo);
+            text.setTitle (label.getText());
+            text.setFont (theme::font (theme::type::body)); // (as the name's field)
+            addAndMakeVisible (label);
+            addAndMakeVisible (text);
+            setSize (412, 92);
+        }
+        void resized() override
+        {
+            auto r = getLocalBounds();
+            label.setBounds (r.removeFromTop (20));
+            text.setBounds (r);
+        }
+        juce::Label label;
+        juce::TextEditor text;
+    };
+    const auto pin = toolbarLayout.pins[(std::size_t) index];
+    auto info = std::make_shared<InfoField>();
+    info->text.setText (lynx::utf8text::toJuce (pin.info), false);
+    auto* window = new ui::dialog::Alert (tr ("Name and info of the pinned action"), {}, juce::MessageBoxIconType::NoIcon, this);
+    window->addTextEditor ("name", lynx::utf8text::toJuce (pin.name), tr ("Name"));
+    window->addCustomComponent (info.get());
+    window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    info->text.onReturnKey = [window] { window->exitModalState (1); };
+    info->text.onEscapeKey = [window] { window->exitModalState (0); };
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([window, info, safe, pin] (int result) {
+        if (result != 1 || safe == nullptr)
+            return;
+        auto layout = safe->toolbarLayout;
+        const auto at = layout.indexOfPin (pin.id); // (it may have moved meanwhile)
+        if (at < 0)
+            return;
+        auto& changed = layout.pins[(std::size_t) at];
+        if (const auto name = window->getTextEditorContents ("name").trim().toStdString(); ! name.empty() && name != pin.name)
+        {
+            changed.name = name;
+            changed.renamed = true;
+        }
+        changed.info = info->text.getText().replaceCharacters ("\r\n\t", "   ").trim().toStdString();
+        safe->setToolbarLayout (layout);
     }), true);
 }
 
@@ -183,14 +244,14 @@ void MainComponent::readUserPresets()
 {
     if (std::exchange (userPresetsRead, true) || ! persistent)
         return; // (an off-screen window, --selftest and the shots: in memory only)
-    userPresets = toolbarlayout::presetsFromText (userPresetsFile().loadFileAsString().toStdString(), toolbarLayout.uiScale);
+    userPresets = toolbarlayout::presetsFromText (safewrite::loadTextLatest (userPresetsFile()).toStdString(), toolbarLayout.uiScale);
 }
 
 void MainComponent::writeUserPresets()
 {
     if (! persistent)
         return;
-    userPresetsFile().replaceWithText (lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
+    safewrite::saveSetting (userPresetsFile(), lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
 }
 
 void MainComponent::addPresetItems (juce::PopupMenu& presets)
@@ -443,7 +504,8 @@ void MainComponent::refreshPinStates()
         toolbar::PinnedBar::State st;
         st.enabled = item.run != nullptr && item.entry.enabled;
         st.lit = item.entry.state == tr ("on").toStdString();
-        st.keys = lynx::utf8text::toJuce (item.entry.keys).upToFirstOccurrenceOf ("   ", false, false).trim(); // (the first one)
+        st.keys = lynx::utf8text::toJuce (item.entry.keys).trim(); // (every one, round 193b, #561)
+        st.function = lynx::utf8text::toJuce (item.entry.text); // (#553)
         if (item.run == nullptr)
             st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off");
         else if (! item.entry.enabled)
@@ -510,16 +572,9 @@ void MainComponent::showPinMenu (int index)
         if (safe != nullptr)
             safe->runPin (index);
     });
-    menu.addItem (tr ("Rename..."), [safe, index, edit] {
-        if (safe == nullptr)
-            return;
-        askText (*safe, tr ("Rename the pinned action"), lynx::utf8text::toJuce (safe->toolbarLayout.pins[(std::size_t) index].name),
-                 [edit, index] (const juce::String& name) {
-                     edit ([index, name] (toolbarlayout::Layout& l) {
-                         l.pins[(std::size_t) index].name = name.toStdString();
-                         l.pins[(std::size_t) index].renamed = true;
-                     });
-                 });
+    menu.addItem (tr ("Name and info..."), [safe, index] { // (#553)
+        if (safe != nullptr)
+            safe->askPinTexts (index);
     });
     // (round 190xm, #458: beside it on its page)
     const auto left = toolbarLayout.pinNeighbour (index, -1), right = toolbarLayout.pinNeighbour (index, 1);
@@ -538,12 +593,24 @@ void MainComponent::showPinMenu (int index)
         if (safe != nullptr)
             safe->showCustomize (1);
     });
-    // (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse only)
-    auto options = juce::PopupMenu::Options().withMousePosition();
-    if (pinnedBar.isShowing())
-        options = options.withTargetComponent (&pinnedBar);
     lastPinMenu190wc = index;
-    menu.showMenuAsync (options);
+    menu.showMenuAsync (pinMenuOptions (index));
+}
+
+// where a pin's menu opens (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse
+// only): at the mouse, as every right-click menu, or under its button when the mouse is not on it (issue #552: the target
+// component, set after the mouse position, sent it to the row's left end)
+juce::PopupMenu::Options MainComponent::pinMenuOptions (int index) const
+{
+    auto options = juce::PopupMenu::Options();
+    if (! pinnedBar.isShowing())
+        return options.withMousePosition();
+    options = options.withTargetComponent (const_cast<toolbar::PinnedBar*> (&pinnedBar)).withMousePosition();
+    for (int chip = 0; pinnedBar.pinIndexOf (chip) >= 0; ++chip)
+        if (const auto r = pinnedBar.chipBounds (chip); pinnedBar.pinIndexOf (chip) == index && ! r.isEmpty())
+            if (const auto onScreen = pinnedBar.localAreaToGlobal (r); ! onScreen.contains (juce::Desktop::getMousePosition()))
+                return options.withTargetScreenArea (onScreen);
+    return options;
 }
 
 void MainComponent::placePinnedRow()

@@ -59,13 +59,11 @@ void setOverlay (Overlay overlay);
 
 // Export with video: whether the song has a video clip to put the exported mix under
 bool hasVideo (const Song& song);
-// Writes `out` = the picture of the first unmuted video track's first clip, from song time `origin` (where the
-// exported audio starts) for the audio's length, with `audio` as its sound (AAC). Needs the user's ffmpeg. The picture
-// is copied as it is when the clip starts at `origin` from its file's start; otherwise it is re-encoded (black before
-// the clip). Blocking (call it off the message thread). Empty result = done, else the error for the user.
-juce::String muxWithVideo (const Song& song, double origin, const juce::File& audio, const juce::File& out);
-// The file name of the video next to an exported audio file (the video's own container when stream copy keeps it)
+// The file name of the video next to an exported audio file (the first video's own kind of file when that
+// can hold a copied picture, else .mp4). Never the audio file itself or a video the project uses. engine/VideoWriter writes it
 juce::File videoFileFor (const Song& song, const juce::File& audio);
+// Without ffmpeg: the box that says how to install it, with "Locate ffmpeg..."; `again` runs once a program was chosen
+void offerFfmpeg (std::function<void()> again);
 } // namespace videotracks
 
 class VideoLanesView final : public juce::Component,

@@ -84,6 +84,12 @@ private:
     std::vector<std::string_view> texts;
 };
 
+#ifdef LYNX_XML_LOOKUPS
+// The fuzzers' build only (round 192d): called for each element a reader looks for below `where` and doesn't find. tests/fuzz/
+// fuzz_seeds.cpp grows a Live set from the answers, so a new device or a name put together at run time needs no list.
+extern void (*lookedFor) (const Element& where, std::string_view name);
+#endif
+
 // Writing: escapes text for an attribute value or element text.
 std::string escape (std::string_view text);
 } // namespace lynx::xml

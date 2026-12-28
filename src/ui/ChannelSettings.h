@@ -44,6 +44,12 @@ juce::String samplerPageQuery (juce::Component& root, const juce::String& what);
 std::optional<juce::PopupMenu> channelPresetMenu (juce::Component& root);
 bool channelPresetSave (juce::Component& root, const juce::String& name);
 juce::String channelPresetName (juce::Component& root);
+// Round 192c: the same box for an instrument's own page (Helix): the list, the preset and the clicks are the window's bar's
+// (in a page without such a window it works by itself; then it calls `onLoaded` after a preset was loaded)
+std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded = {});
+// the window around the page `inPage` has that box itself, with the name in it, in the strip above the page (a window of its
+// own; a docked one has the name and small arrows in its title bar)
+bool channelPresetBoxAbove (const juce::Component& inPage);
 void closeChannelSettings();
 // FL's View › Align all channel editors (Shift+F12): every open channel editor moves to the focused one's place (else the
 // selected channel's), and channel editors opened later come up there too (round 169k).
@@ -70,6 +76,24 @@ std::unique_ptr<juce::Component> makeChannelPrecomputePanel (AudioEngine& engine
 // The whole channel window (REA round 143b): FL's header strip (tabs; On, Pan, Vol, Track) over the instrument page,
 // the "Envelope / instrument settings" tab (synth, sampler) and the "Miscellaneous functions" tab. `tab` < 0 = that tab.
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab = 0);
+// Round 192c (checks): what the designed page `page` (the component with demo::ParamSource) paints again when the value of
+// `param` changes, besides the parameter's own knob; none: all of it
+std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param);
+// (checks) the items that a designed page shows now, each with its own area; its pages (0: it has none), and one of them
+// shown; the parameters that make items come and go, each with a value (0..1) inside every such range
+struct ChannelPageItem
+{
+    int index = 0; // in the page's layout
+    juce::String name;
+    juce::Rectangle<int> area;
+};
+std::vector<ChannelPageItem> channelPageItems (juce::Component& page);
+int channelPageItemCount (juce::Component& page);
+int channelPageTabs (juce::Component& page);
+void showChannelPageTab (juce::Component& page, int tab);
+std::vector<std::pair<juce::String, float>> channelPageStates (juce::Component& page);
+// (checks) true: a partial repaint skips the items that others take their font from, as it did before round 192c
+bool& channelPageSkipsFonts() noexcept;
 // the height of that window's channel header (tabs, pan / volume / pitch...) above the instrument's pages
 int channelFrameHeaderHeight() noexcept;
 // Round 190in (design190ia FW-7): FL's ON / PAN / VOL / PITCH / RANGE / TRACK strip of channel `channel` (the right part
@@ -100,6 +124,7 @@ std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& 
 // Round 190in (shots): the channel window as it shows docked (LYNX's title bar with FL's ▸, the two-tone title and the
 // presets), off the desktop, on tab `tab` (< 0 = Misc); and FL's ▸ wrapper menu of the channel window inside `root`.
 std::unique_ptr<juce::Component> makeChannelWindowForShot (AudioEngine& engine, int channel, int tab);
+int channelWindowTabs (juce::Component& root); // (tests: how many tabs the channel window `root` has; 0: no channel window)
 // Round 190zv-C1 (selftest pocketui190yz "supersaw"): FL Studio Mobile's SuperSaw page on its own 59 values (LYNX's order),
 // whether `root` holds one (a Pocket SuperSaw channel window does), the parameters it holds, the controls tab `tab` shows in
 // `state` (bit 0 = SuperSync on, bit 1 = the LFO in Tmp Sync), the text it shows for a parameter, a value set (made pages)
@@ -143,5 +168,22 @@ std::unique_ptr<juce::Component> makeNodeChannelFrame (AudioEngine& engine, std:
 // round 190zy-A: the designed plugin pages' static base picture (background, canvas, sections) on / off (off: drawn as
 // before; the editor shots' base check), and how many pages inside `c` drew from it in their last paint
 void setChannelPanelBasePicture (bool on);
+int runChannelPanelBaseChecks (juce::Component& c); // (round 192b, checks: the deferred check of each page's base picture, now)
 int channelPanelsUsingBasePicture (juce::Component& c);
+// (checks, round 192b) what has become of the base picture of the designed page inside `c`, and why; none: `c` has no such page
+struct ChannelBasePicture
+{
+    enum State { notAsked, waiting, used, differs, noGain }; // (noGain: elements drawn in their turn, and no cheaper with it)
+    State state = notAsked;                // now (a page that isn't showing drops its picture at its next timer tick)
+    State verdict = notAsked;              // what the last finished check decided
+    int decisions = 0;                     // checks finished so far
+    int elements = 0, inTurn = 0;          // the sections and wells that it could take; those of them drawn in their turn
+    long long without = 0, with = 0;       // what the last check's two paints cost
+    bool instructions = false;             // counted (else the clock's ticks)
+};
+std::optional<ChannelBasePicture> channelBasePicture (juce::Component& c);
+// (checks) how many times any page has asked for its base picture since LYNX started, and how many checks have finished
+std::pair<int, int> channelBasePictureTotals() noexcept;
+// (checks) true: a page keeps its base picture whatever it costs, if its pixels are right
+bool& channelBasePictureAlways() noexcept;
 } // namespace lynx

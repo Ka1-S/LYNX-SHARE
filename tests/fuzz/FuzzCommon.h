@@ -37,13 +37,32 @@ inline FlpImportOptions noFiles (FlpImportReport* report = nullptr)
     return o;
 }
 
+// As noFiles, but every sample a project names is there (its bytes stay unread) and an embedded one can be kept: the samplers whose
+// readers stop where their sample is missing
+inline FlpImportOptions samplesExist (FlpImportReport* report = nullptr)
+{
+    auto o = noFiles (report);
+    o.fileExists = [] (const std::string&) { return true; };
+    o.sampleFrames = [] (const std::string&) -> std::int64_t { return 44100; };
+    o.sampleSeconds = [] (const std::string&) { return 1.0; };
+    o.saveEmbedded = [] (const std::vector<std::uint8_t>&, const std::string&) { return std::string ("/nonexistent-fuzz/a.wav"); };
+    return o;
+}
+
+inline bool isSampler (const std::string& plugin)
+{
+    return plugin == "DirectWave" || plugin == "FPC" || plugin == "Fruity Slicer" || plugin == "Fruity Slicer 2" || plugin == "Slicex";
+}
+
 // Keeps a harness away from the user's FL Studio, settings and profile (the readers fall back to their built-in data).
 inline void isolate()
 {
+#ifndef _WIN32 // (the fuzzers are Clang on Linux; the core suite takes this header's readers on Windows too)
     ::setenv ("LYNX_NO_FL", "1", 1);
     ::setenv ("LYNX_TEST_MODE", "1", 1);
     ::setenv ("HOME", "/nonexistent-fuzz-home", 1);
     ::setenv ("XDG_CONFIG_HOME", "/nonexistent-fuzz-home/.config", 1);
+#endif
 }
 } // namespace lynx::fuzz
 

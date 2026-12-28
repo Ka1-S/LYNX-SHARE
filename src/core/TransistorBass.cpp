@@ -2,6 +2,7 @@
 // layouts and formulas described in that document. Section numbers (§) below refer to it.
 
 #include "core/TransistorBass.h"
+#include "core/StateWords.h"
 #include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/ModelParams.h"
@@ -2758,7 +2759,7 @@ private:
         if (heldIndex >= (int) held.size())
             heldIndex = 0;
         const auto& h = held[(std::size_t) heldIndex];
-        const auto note = std::clamp (s.note + octave * 12 + h.note, 0, 127);
+        const auto note = std::clamp (plusWithin (plusWithin (s.note, octave * 12), h.note), 0, 127);
         auto vel = (1.0f - velocityMix) * s.velocity;
         vel = vel + velocityMix * h.velocity;
         targetNoteOn (note, vel, s.accent);
@@ -3092,7 +3093,7 @@ public:
         if (plugin == nullptr || slideKey < 0 || ! sounding[(std::size_t) slideKey])
             return;
         const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + channelCents.load() + cents;
-        slide.start (to - ((float) (100 * (slideKey - 60)) + noteCents[(std::size_t) slideKey]), samples);
+        slide.start (to - ((float) (100 * (slideKey - 60)) + noteCents[(std::size_t) slideKey]), samples, slideKey);
     }
 
     void allNotesOff() noexcept override
@@ -3532,7 +3533,7 @@ std::vector<Note> transistorBassSequenceNotes (const std::vector<std::uint8_t>& 
             continue;
         Note n;
         n.channel = 0;
-        n.key = std::clamp (s.note + pr.transpose, 0, 127);
+        n.key = std::clamp (plusWithin (s.note, pr.transpose), 0, 127);
         n.start = ticks (startOf (i));
         auto end = startOf (i) + q.gateLength;
         if (s.slide)

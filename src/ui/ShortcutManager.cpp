@@ -4,6 +4,7 @@
 #include <cstring>
 #include "engine/SafeWrite.h"
 
+#include "core/TrackerShown.h"
 #include "core/SearchQuery.h"
 #include "engine/PluginHost.h"
 #include "ui/FileChoosers.h" // (round 190zc-W: Export... / Import...)
@@ -22,12 +23,12 @@ juce::File keyMapFile()
 keys::ShortcutSet savedShortcutSet()
 {
     const auto f = PluginHost::settingsFolder().getChildFile ("keys-set.txt");
-    return f.existsAsFile() ? keys::shortcutSetFromId (f.loadFileAsString().trim().toStdString()) : keys::ShortcutSet::fl;
+    return safewrite::existsLatest (f) ? keys::shortcutSetFromId (safewrite::loadTextLatest (f).trim().toStdString()) : keys::ShortcutSet::fl;
 }
 
 void saveShortcutSet (keys::ShortcutSet set)
 {
-    PluginHost::settingsFolder().getChildFile ("keys-set.txt").replaceWithText (keys::shortcutSetId (set));
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("keys-set.txt"), keys::shortcutSetId (set));
 }
 
 keys::Chord chordFromKeyPress (const juce::KeyPress& key)
@@ -172,8 +173,8 @@ class ShortcutPanel final : public juce::Component,
 public:
     ShortcutPanel (bool keep, std::function<void()> changed, bool flFileKeys = false) : persistent (keep), onChanged (std::move (changed))
     {
-        if (persistent && keyMapFile().existsAsFile())
-            map.loadJson (keyMapFile().loadFileAsString().toStdString());
+        if (persistent && safewrite::existsLatest (keyMapFile()))
+            map.loadJson (safewrite::loadTextLatest (keyMapFile()).toStdString());
         else if (! persistent)
             map.setChords ("pattern.next", { { keys::f9, keys::ctrl | keys::shift } }); // a changed one for the snapshot
         map.setFlFileKeys (flFileKeys); // round 190rs (D-4): the Pattern layout's FL Ctrl+N, as the main window has it
@@ -194,7 +195,7 @@ public:
         // round 190zc-W (C-shortcuts 0dcb4c, UX-shortcuts-D02): "All places" read like the rows' "Everywhere" (the global
         // actions, the next item); the no-filter item now says what it shows
         where.addItem (tr ("All actions"), 1);
-        for (int c = 0; c <= (int) keys::Context::tracker; ++c) // (round 190zg-b: Audio editor, Tracker)
+        for (int c = 0; c <= (int) (trackerview::shown ? keys::Context::tracker : keys::Context::audioEditor); ++c) // (round 190zg-b: Audio editor, Tracker; #486)
             where.addItem (contextName ((keys::Context) c), c + 2);
         where.setSelectedId (1, juce::dontSendNotification);
         where.onChange = [this] { refilter(); };
@@ -239,6 +240,7 @@ public:
         openFile.onClick = [this] {
             save();
             if (persistent)
+                safewrite::flushPendingWrites(); // (another program reads it now)
                 lynx::openWithSystem (keyMapFile());
         };
         // round 190zc-W (C-shortcuts 256138): a key map to another computer and back (the keys.json overrides, as Open keys.json
@@ -443,7 +445,7 @@ private:
         for (int i = 0; i < (int) all.size(); ++i)
         {
             const auto& a = all[(std::size_t) i];
-            if (context >= 0 && (int) a.context != context)
+            if ((context >= 0 && (int) a.context != context) || ! keys::isShown (a)) // (#486: a hidden Tracker's)
                 continue;
             if (changedOnly.getToggleState() && map.isDefault (a.id))
                 continue;
@@ -826,7 +828,7 @@ private:
     {
         if (! persistent)
             return;
-        safewrite::replaceWithText (keyMapFile(), juce::String (map.overridesJson()));
+        safewrite::saveSetting (keyMapFile(), juce::String (map.overridesJson()));
         if (onChanged)
             onChanged();
     }

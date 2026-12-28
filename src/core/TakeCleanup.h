@@ -24,6 +24,33 @@ inline bool deleteAudioClip (Song& song, int channel)
     return true;
 }
 
+// Several audio clips at once (one undo step in the editor): descending so the earlier removals do not move the
+// channels still to be removed. Returns how many were removed.
+inline int deleteAudioClips (Song& song, std::vector<int> channels)
+{
+    std::sort (channels.begin(), channels.end());
+    channels.erase (std::unique (channels.begin(), channels.end()), channels.end());
+    int removed = 0;
+    for (auto it = channels.rbegin(); it != channels.rend(); ++it)
+        if (deleteAudioClip (song, *it))
+            ++removed;
+    return removed;
+}
+
+// The stable ids (uids::normalize) of the audio clip channels / of the automations by their number; 0 for another channel
+// (round 193d: what is picked is followed and deleted by these, core/PickerSelection.h idsOf / withIds)
+inline std::vector<std::uint64_t> sourceIds (const Song& song, bool automations)
+{
+    std::vector<std::uint64_t> ids;
+    if (automations)
+        for (const auto& a : song.automations)
+            ids.push_back (a.uid);
+    else
+        for (const auto& c : song.channels)
+            ids.push_back (c.instrument == InstrumentKind::audioClip ? c.uid : 0);
+    return ids;
+}
+
 // An automation (a recorded envelope) with its clips and its lane.
 inline bool deleteAutomation (Song& song, int index)
 {
@@ -31,6 +58,18 @@ inline bool deleteAutomation (Song& song, int index)
         return false;
     song.removeAutomation (index);
     return true;
+}
+
+// Several automations at once, in descending order for the same reason.
+inline int deleteAutomations (Song& song, std::vector<int> indices)
+{
+    std::sort (indices.begin(), indices.end());
+    indices.erase (std::unique (indices.begin(), indices.end()), indices.end());
+    int removed = 0;
+    for (auto it = indices.rbegin(); it != indices.rend(); ++it)
+        if (deleteAutomation (song, *it))
+            ++removed;
+    return removed;
 }
 
 // How many clips (every arrangement and the clip grid) and lanes play automation `index`.

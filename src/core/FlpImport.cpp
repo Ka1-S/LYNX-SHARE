@@ -3433,7 +3433,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     if (! source.generator)
                         continue;
                     if (source.channel.instrument == InstrumentKind::vfx)
-                        w.fromPort = std::max (0, src->index - 1);
+                        w.fromPort = std::max (1, src->index) - 1;
                     else if (source.channel.instrument == InstrumentKind::midiOut)
                         w.fromPort = 0;
                     else
@@ -3553,7 +3553,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             }
             else
                 continue;
-            p.name = patcher::nodeName (target) + " " + std::to_string (port->index + 1);
+            p.name = patcher::nodeName (target) + " " + std::to_string (plusWithin (port->index, 1));
             if ((int) doc.published.size() <= k)
                 doc.published.resize ((std::size_t) k + 1);
             doc.published[(std::size_t) k] = std::move (p);

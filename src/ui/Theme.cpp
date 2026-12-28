@@ -8,6 +8,7 @@
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
 #endif
+namespace juce { extern bool (*lynxNamedBySystem) (const Component&); } // (JUCE fix 722, issue #562; every platform)
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
@@ -51,6 +52,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "ui/CondensedFontData.h"
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
+#include "ui/I18nCharacters.h" // round 192f
 #include "ui/LabelFont.h"
 #include "ui/Icons.h"
 #include "ui/ImageCaches.h"
@@ -62,6 +64,11 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 namespace juce
 {
 extern int (*lynxTallMenuBreakHook) (const int* heights, const int* kinds, int count, int screenHeight);
+}
+
+namespace juce
+{
+extern Typeface::Ptr (*lynxLastFallbackTypeface) (bool bold); // LYNX patch 671 (cmake/LynxPatchJuce.cmake, juce_Font.cpp)
 }
 
 namespace lynx::theme
@@ -207,14 +214,14 @@ void setCondensedLabels (bool on)
 }
 
 bool condensedLabels() { return condensedOn; }
-bool savedCondensedLabels() { return condensedFile().loadFileAsString().trim() == "1"; }
+bool savedCondensedLabels() { return safewrite::loadTextLatest (condensedFile()).trim() == "1"; }
 
 void saveCondensedLabels (bool on)
 {
     if (on)
-        safewrite::replaceWithText (condensedFile(), "1");
+        safewrite::saveSetting (condensedFile(), "1");
     else
-        condensedFile().deleteFile();
+        safewrite::removeSetting (condensedFile());
 }
 
 void clearFontCache()
@@ -544,6 +551,39 @@ juce::Colour liveMarkOn (juce::Colour fill, float k, float ratio, juce::Colour l
     const auto chosen = contrast (dark, opaque) >= ratio ? dark : light;
     e = { argb, lightArgb, chosen.getARGB(), kKey, ratioKey };
     return chosen;
+}
+
+juce::Colour partOn (juce::Colour c, juce::Colour background)
+{
+    struct Entry
+    {
+        juce::uint32 c = 0, background = 0, chosen = 0;
+    };
+    static std::array<Entry, 64> cache;
+    const auto argb = c.getARGB(), under = background.getARGB();
+    auto& e = cache[(argb ^ (argb >> 9) ^ (under >> 3) ^ (under >> 13)) & 63u];
+    if (e.c != argb || e.background != under)
+        e = { argb, under, themes::withContrast (argb, under, themes::partContrastFloor) };
+    return juce::Colour (e.chosen);
+}
+
+const RouteColours& routeColours()
+{
+    static RouteColours colours;
+    static auto stamp = ~paletteStampNow();
+    if (stamp != paletteStampNow())
+    {
+        stamp = paletteStampNow();
+        colours = { colour::info, colour::accent, colour::textDisabled, themes::relativeLuminance (colour::bg1.getARGB()) > 0.18 };
+        if (colours.light)
+        {
+            // the I/O column (bg1 at 70 % over the header) on a black track: the darkest it gets
+            const auto darkest = colour::bg1.overlaidWith (juce::Colours::black.withAlpha (0.16f));
+            for (auto* c : { &colours.in, &colours.out, &colours.none })
+                *c = partOn (*c, darkest);
+        }
+    }
+    return colours;
 }
 
 float contrast (juce::Colour a, juce::Colour b)
@@ -1067,6 +1107,15 @@ void drawKnobDirect (juce::Graphics& g, juce::Rectangle<float> bounds, float val
 // (Direct2D) at most nativeTolerance / nativeKnobTolerance.
 juce::String paintCacheSelfTest()
 {
+    // (round 192f) in the shipped colours, which the limits below were measured with, whatever look an earlier check left:
+    // a knob's stacked fills round one level further apart in some others, and which checks run before this one depends
+    // on --selftest-group
+    const struct ShippedPalette
+    {
+        themes::Palette before = currentPalette();
+        ShippedPalette() { setPalette (themes::adjustedPalette (themes::Spec {})); }
+        ~ShippedPalette() { setPalette (before); }
+    } shipped;
     {
         const auto a = font (type::body), b = font (type::body), bold = font (type::body, true);
         if (lynx::ui::paintCache() && (! (a == b) || a.getTypefacePtr() != b.getTypefacePtr()))
@@ -1550,6 +1599,7 @@ juce::StringArray fontFoldersToScan (const juce::StringArray& fontconfigFolders,
 LookAndFeel::LookAndFeel()
     : juce::LookAndFeel_V4 (juce::LookAndFeel_V4::ColourScheme { bg1, bg2, bg3, borderStrong, textPrimary, bg4, onAccent, accent, textPrimary })
 {
+    juce::lynxNamedBySystem = windowhints::namedBySystem; // (issue #562: a message box whose title the system shows)
     // Segoe UI on Windows (the JUCE default there is Verdana, wider and dated)
    #if JUCE_WINDOWS
     setDefaultSansSerifTypefaceName ("Segoe UI");
@@ -1659,6 +1709,34 @@ juce::String fontSelfTest()
     return "OK";
 }
 
+// Whether an installed family really has a CJK language's characters (round 192f): 99 in 100 of those LYNX's table of that
+// language uses; the per-character fallback below brings the rest. A Linux with Ghostscript or ImageMagick has "Droid Sans
+// Fallback" (fonts-droid-fallback), which knows Chinese and Japanese but 3 of the 908 Korean ones: chosen by its name, it
+// left Korean almost blank. Asked once per family and language; only LYNX in one of these languages asks at start-up.
+// Elsewhere the families are the system's own for that language.
+static bool coversLanguage (const juce::String& family, const juce::String& languageId)
+{
+   #if LYNX_BUNDLED_FONT
+    static std::map<std::pair<juce::String, juce::String>, bool> known; // (the message thread's)
+    const auto key = std::pair { family, languageId };
+    if (const auto it = known.find (key); it != known.end())
+        return it->second;
+    const auto face = juce::Font (juce::FontOptions (family, 16.0f, juce::Font::plain)).getTypefacePtr();
+    auto wanted = 0, there = 0;
+    for (const auto& list : i18n::data::characters) // (made from the table by tools/make_i18n.py: unpacking it here took 17 ms)
+        if (face != nullptr && languageId == list.id)
+            for (const auto* c = list.text; *c != 0; ++c)
+            {
+                ++wanted;
+                there += face->getNominalGlyphForCodepoint ((juce::juce_wchar) *c).has_value() ? 1 : 0;
+            }
+    return known[key] = face != nullptr && there * 100 >= wanted * 99;
+   #else
+    juce::ignoreUnused (family, languageId);
+    return true;
+   #endif
+}
+
 juce::String uiFontForLanguage (const juce::String& languageId)
 {
     // first installed family wins (Windows 10/11 and macOS ship these; Linux: Noto CJK / Source Han / WenQuanYi...)
@@ -1682,13 +1760,13 @@ juce::String uiFontForLanguage (const juce::String& languageId)
 
     static const auto installed = juce::Font::findAllTypefaceNames();
     for (const auto* family : families)
-        if (installed.contains (family))
+        if (installed.contains (family) && coversLanguage (family, languageId))
             return family;
     // Linux lists only the first face of a font collection (NotoSansCJK.ttc -> "Noto Sans CJK JP"): any of
-    // them covers Chinese, Japanese and Korean
+    // them covers Chinese, Japanese and Korean (Droid Sans Fallback not always)
     for (const auto& family : installed)
         for (const auto* prefix : { "Noto Sans CJK", "Noto Sans Mono CJK", "Source Han Sans", "WenQuanYi", "Droid Sans Fallback" })
-            if (family.startsWith (prefix))
+            if (family.startsWith (prefix) && coversLanguage (family, languageId))
                 return family;
     return {};
 }
@@ -1845,14 +1923,14 @@ int textSize() { return textSizeInUse; }
 
 float px (float size) noexcept { return textSizeInUse == textsize::standard ? size : textsize::scaledLiteral (size, textSizeInUse); }
 
-int savedTextSize() { return textsize::parse (textSizeFile().loadFileAsString().toStdString()); }
+int savedTextSize() { return textsize::parse (safewrite::loadTextLatest (textSizeFile()).toStdString()); }
 
 void saveTextSize (int percent)
 {
     if (textsize::clamp (percent) == textsize::standard)
-        textSizeFile().deleteFile();
+        safewrite::removeSetting (textSizeFile());
     else
-        safewrite::replaceWithText (textSizeFile(), juce::String (textsize::clamp (percent)));
+        safewrite::saveSetting (textSizeFile(), juce::String (textsize::clamp (percent)));
 }
 
 // --- Settings › General › Bold text (round 190jp) ------------------------------------------------------------
@@ -1869,28 +1947,33 @@ void setBoldText (int setting)
 
 int boldText() { return boldTextInUse; }
 
-int savedBoldText() { return textsize::parseBold (boldTextFile().loadFileAsString().toStdString()); }
+int savedBoldText() { return textsize::parseBold (safewrite::loadTextLatest (boldTextFile()).toStdString()); }
 
 void saveBoldText (int setting)
 {
     if (juce::jlimit (0, 2, setting) == 0)
-        boldTextFile().deleteFile();
+        safewrite::removeSetting (boldTextFile());
     else
-        safewrite::replaceWithText (boldTextFile(), juce::String (juce::jlimit (0, 2, setting)));
+        safewrite::saveSetting (boldTextFile(), juce::String (juce::jlimit (0, 2, setting)));
 }
 
-juce::String savedUiFont() { return uiFontFile().loadFileAsString().trim(); }
+juce::String savedUiFont() { return safewrite::loadTextLatest (uiFontFile()).trim(); }
 
 void saveUiFont (const juce::String& family)
 {
     if (family.isEmpty())
-        uiFontFile().deleteFile();
+        safewrite::removeSetting (uiFontFile());
     else
-        safewrite::replaceWithText (uiFontFile(), family);
+        safewrite::saveSetting (uiFontFile(), family);
 }
 
 juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, const juce::String& runOverride)
 {
+   #if LYNX_BUNDLED_FONT
+    // names in Korean, Chinese or Japanese, whatever language LYNX runs in
+    if (juce::SystemStats::getEnvironmentVariable ("LYNX_NO_BUNDLED_CJK", {}) != "1")
+        juce::lynxLastFallbackTypeface = &bundledCjkFace;
+   #endif
     const auto saved = runOverride.isNotEmpty() ? runOverride : savedUiFont();
     if (saved.isNotEmpty())
     {
@@ -1898,7 +1981,9 @@ juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, co
         const auto family = chooseUiFont (saved.toStdString(), [&installed] (const std::string& name) {
             return installed.contains (lynx::utf8text::toJuce (name));
         });
-        if (! family.empty())
+        // (round 192f: unless nothing installed has that language's characters: then LYNX's own face, in readable text)
+        const auto readable = ! needsOwnFont (languageId) || coversLanguage (lynx::utf8text::toJuce (family), languageId) || uiFontForLanguage (languageId).isNotEmpty();
+        if (! family.empty() && readable)
         {
             // the user's font also in Chinese, Japanese and Korean: what it lacks comes from JUCE's per-glyph fallback
             setDefaultSansSerifTypefaceName (lynx::utf8text::toJuce (family));
@@ -3098,6 +3183,11 @@ void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int 
 juce::Font LookAndFeel::getAlertWindowTitleFont() { return uiFont (type::title, true); }
 juce::Font LookAndFeel::getAlertWindowMessageFont() { return uiFont (type::body); }
 juce::Font LookAndFeel::getAlertWindowFont() { return uiFont (type::body); }
+
+int LookAndFeel::getAlertBoxWindowFlags()
+{
+    return juce::LookAndFeel_V4::getAlertBoxWindowFlags() | (windowhints::systemBarOnDialogs() ? (int) juce::ComponentPeer::windowHasTitleBar : 0);
+}
 
 juce::AlertWindow* LookAndFeel::createAlertWindow (const juce::String& title, const juce::String& message, const juce::String& button1,
                                                    const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType iconType,

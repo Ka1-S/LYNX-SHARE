@@ -207,18 +207,18 @@ inline std::string substitute (std::string_view text, const Context& c, int take
 }
 
 // A name every file system takes: no < > : " / \ | ? * or control characters (each becomes "_"), no spaces or dots at
-// the end, no Windows device name (CON, NUL, COM1...: "_" before it), at most 180 bytes (cut on a UTF-8 boundary), and
+// the end, no Windows device name (CON, NUL, COM1...: "_" before it), at most `maxBytes` (cut on a UTF-8 boundary), and
 // never empty ("Untitled"). A "$" stays (the stems' "$track" goes through the file dialog).
-inline std::string sanitise (std::string name)
+inline std::string sanitise (std::string name, std::size_t maxBytes = 180)
 {
     std::string clean;
     for (const auto ch : name)
         clean += std::string_view ("<>:\"/\\|?*").find (ch) != std::string_view::npos || (unsigned char) ch < 32 || ch == 127 ? '_' : ch;
     while (! clean.empty() && (clean.front() == ' '))
         clean.erase (clean.begin());
-    if (clean.size() > 180)
+    if (clean.size() > maxBytes)
     {
-        auto cut = (std::size_t) 180;
+        auto cut = maxBytes;
         while (cut > 0 && ((unsigned char) clean[cut] & 0xC0) == 0x80) // (not inside a UTF-8 sequence)
             --cut;
         clean.resize (cut);

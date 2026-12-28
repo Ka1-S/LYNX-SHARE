@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![A janela de exportação com WAV selecionado: intervalo, cauda e arquivos à esquerda, formato à direita, opções de mixagem embaixo](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Quando a música tem seções na faixa Sections, `Um arquivo por seção` a cort
 
 `Arquivo › Exportar › Todas as faixas da Playlist` e `Todos os grupos de faixas da Playlist` gravam um arquivo por faixa da Playlist ou por grupo. No menu do Mixer, `Gravação em disco › Renderizar as faixas armadas em arquivo(s) WAV...` (`Alt+R`) abre a janela de exportação só para os inserts armados.
 
+## Converter muitos arquivos de uma vez
+
+`Ferramentas › Converter arquivos de áudio...` transforma arquivos de áudio ou pastas inteiras em WAV, AIFF, FLAC, MP3, OGG ou M4A, sem um projeto. O M4A só existe no Windows e no macOS.
+
+1. Solte arquivos ou pastas na janela, ou use `Adicionar arquivos...`.
+2. Escolha o formato em `Converter para` e se os arquivos novos vão `Ao lado de cada arquivo de origem` ou `Em uma pasta só`.
+3. Clique em `Converter`.
+
+Os arquivos de origem nunca são alterados, e nenhum arquivo existente é substituído: em `Se já existir`, você escolhe entre `Adicionar um número` e `Pular o arquivo`. `Manter tags, marcadores e loops` leva tudo isso junto quando o formato novo consegue guardar. `Nível`, `Silêncio nas pontas` e `Fade in e fade out` não mudam nada até você ajustá-los.
+
+Se um arquivo não puder ser convertido, a lista diz por quê. No Browser, clique com o botão direito em um arquivo ou uma pasta e escolha `Converter...`.
+
 ## Outras entradas do menu Exportar
 
 | Comando | Tecla | O que faz |
@@ -141,7 +154,7 @@ O `.dawproject` contém faixas, pastas, clipes, notas, áudio com seus marcadore
 - `Dither` fica esmaecido no MP3, no OGG, no M4A e no WAV de 32 bits, e as opções de tempo e marcadores ficam esmaecidas em todos os formatos menos o WAV.
 - Com `Seleção da Playlist` e nenhuma seleção na Playlist, a música inteira é renderizada. A janela avisa.
 - Se o insert Master estiver mudo, a janela avisa que o arquivo ficará silencioso.
-- `Gravar também um vídeo com esta mixagem` só aparece quando o projeto tem uma faixa de vídeo, e precisa do FFmpeg.
+- `Vídeo (MP4)` em `Salvar também` só aparece quando o projeto tem um vídeo em uma faixa ligada, e precisa do FFmpeg. Ele grava as suas faixas de vídeo como a janela de vídeo as mostra, com a mixagem como som: a faixa de cima primeiro, preto onde não há clipe. O som do vídeo mantém a taxa de amostragem da mixagem até 96 kHz; com uma mixagem de taxa maior, ele fica em 96 kHz. O som dos próprios arquivos de vídeo fica de fora, como quando o LYNX SHARE toca. Para usá-lo, clique com o botão direito no clipe e escolha `Extrair o som para um clipe de áudio`. Com `Song (Playlist)`, o vídeo continua até o fim do seu último clipe, em silêncio depois que a música acaba. Ele não é gravado para um único pattern, stems, um arquivo por seção ou uma exportação em tempo real; a janela avisa ao lado da caixa.
 - `Renderizar pelo hardware em tempo real` só aparece quando o projeto tem um insert de hardware ativo. Essa exportação leva o tempo da música.
 - Excessos: arquivos de 16 e 24 bits e MP3, OGG e M4A cortam no fundo de escala (0 dBFS) qualquer amostra acima dele, o que pode soar áspero. Um WAV de 32 bits float mantém os excessos, então dá para abaixá-lo depois sem estrago. Veja [Headroom e excessos](/wiki/mixer/#headroom-and-overs).
 - Testes de nulidade: duas exportações do mesmo projeto são idênticas, amostra por amostra. O Fruity Reeverb 2 soma uma constante de 10⁻²⁰ (cerca de −400 dB) dentro do seu tanque para que a cauda não deixe a CPU lenta (números denormais), então, num trecho silencioso, um teste de nulidade contra outra renderização pode mostrar um resíduo desse tamanho. Ele fica muito abaixo de tudo o que um arquivo consegue guardar.

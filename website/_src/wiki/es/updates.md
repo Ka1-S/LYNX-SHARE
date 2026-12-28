@@ -1,5 +1,5 @@
 ---
-source: f1e2d4304c
+source: 81cb31fc74
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE se actualiza a menudo. Puede avisarte cuando sale una versión nueva, instalarla y devolver la anterior si la nueva no te convence. No hay cuenta ni servidor de LYNX en esto: la lista de versiones viene de la página pública de releases del proyecto en GitHub.
@@ -8,20 +8,21 @@ LYNX SHARE se actualiza a menudo. Puede avisarte cuando sale una versión nueva,
 
 La primera vez que arrancas LYNX SHARE, la tarjeta de bienvenida muestra `Buscar actualizaciones automáticamente`, marcada. No se pregunta nada antes de que respondas a la tarjeta. Después, unos segundos tras cada arranque, LYNX SHARE lee la lista de versiones y compara el número más reciente con el suyo. La lista se guarda tres horas, así que la comprobación pregunta como mucho una vez en ese tiempo.
 
-Cuando existe una versión más nueva, una barra bajo la barra de herramientas dice `LYNX SHARE <version> está disponible`. Tiene `Novedades`, un botón `Actualizar` (o `Descargar...`, ver abajo) y un botón de cierre que omite esa versión. `Ayuda › Novedades de esta versión...` abre las notas de la versión en el sitio web.
+Cuando existe una versión más nueva, una barra bajo la barra de herramientas dice `LYNX SHARE <version> está disponible`. Tiene `Novedades`, un botón `Actualizar` (o `Descargar...`, ver abajo), `Omitir esta versión` y un botón de cierre que oculta la barra hasta el próximo arranque. `Ayuda › Novedades de esta versión...` abre las notas de la versión en el sitio web.
 
 Para desactivar la comprobación automática, abre `Opciones › Configuración general...` y desmarca `Buscar actualizaciones automáticamente` en la sección `Actualizaciones`. `Buscar ahora` allí y `Ayuda › Buscar actualizaciones...` comprueban en cualquier momento. Si una comprobación falla, solo una comprobación manual te lo dice; la automática permanece callada.
 
 ## Canales
 
-No hay canal que elegir. LYNX SHARE siempre ofrece la versión más reciente con un número de versión superior al tuyo, y la etapa de su nombre (`alpha`, `beta`) no decide nada. Una compilación y su propia release son la misma versión, así que a la 0.1.34 no se le ofrece la 0.1.34-beta.
+`Opciones › Configuración general...` tiene dos canales en `Actualizaciones`. `Estable (solo versiones finales)` ofrece solo versiones finales. `Beta (también versiones de prueba)` ofrece también versiones de prueba, que llegan antes y pueden tener más errores. Hasta que elijas, una versión de prueba sigue el canal Beta y una versión final el canal Estable. LYNX SHARE solo ofrece una versión con un número superior al tuyo. Una compilación y su propia release son la misma versión, así que a la 0.1.34 no se le ofrece la 0.1.34-beta.
 
 ## Qué hace `Actualizar`
 
 | Tu compilación | Qué ocurre |
 |---|---|
 | Instalador de Windows | Descarga el instalador nuevo, pide guardar tu proyecto, lo instala y arranca de nuevo |
-| Zip portátil de Windows, macOS | Descarga el archivo nuevo en tu carpeta Descargas y lo muestra |
+| Zip portátil de Windows | Desde la 0.1.36: descarga la versión nueva, pide guardar tu proyecto, sustituye los archivos del programa y arranca de nuevo. Tus propios archivos de la carpeta se quedan. Si no se puede escribir en la carpeta, el zip va a tu carpeta Descargas |
+| macOS | Descarga la versión nueva, pide guardar tu proyecto, sustituye la app y arranca de nuevo. Si no se puede escribir en la carpeta de la app, el `.dmg` va a tu carpeta Descargas |
 | AppImage de Linux | Actualiza el archivo AppImage en su sitio, descargando solo lo que cambió cuando puede |
 | Linux `.tar.gz` | `Descargar...` abre la página de la release en tu navegador |
 | Microsoft Store | La Store lo actualiza. Esta compilación no tiene comprobación ni barra de actualización |

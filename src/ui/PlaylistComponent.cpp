@@ -26,6 +26,7 @@
 #include "ui/AraMenu.h"
 #include "ui/TempoDetectionDialog.h"
 #include "ui/ClipToolsDialog.h"
+#include "ui/VocalAlignDialog.h"
 #include "ui/ClipGridComponent.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/FlMods.h"
@@ -39,7 +40,9 @@
 #include "core/PlaylistViewOptions.h"
 #include "core/RulerGestures.h"
 #include "core/ZoomAnchor.h"
+#include "core/IoMarks.h" // round 193b (#559)
 #include "core/ClipHandle.h"
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "ui/ColourPicker.h"
 #include "ui/TrackIcons.h"
 #include "core/TrackIcons.h"
@@ -826,8 +829,7 @@ public:
         // and only the columns / rows it uncovered are painted (FL scrolls at ~120 fps). A step of a zoom gesture
         // (Ctrl+wheel, round 174f): the lanes are scaled to the new zoom around the same ticks and only the columns a
         // zoom out uncovers are painted (a whole repaint of the lanes costs 15-30 ms on a large project); exact once
-        // the gesture is over. Anything else (a track resize, both directions at once, the corner tags): everything
-        // is painted again.
+        // the gesture is over. Anything else (a track resize, both directions at once): everything is painted again.
         const auto view = owner.cacheView();
         CacheShift shift;
         Zoom zoom;
@@ -983,7 +985,10 @@ public:
         owner.paintTrackSelectionDim (g); // (over the picture: the selection changes without the lanes being painted again)
         owner.paintMutedTracks (g); // (over the picture: a mute changes without the lanes being painted again)
         owner.paintStemProgress (g); // (round 191d, B6: over the picture too)
+        owner.paintHoveredClipButton (g);
         owner.paintStickyTitles (g);
+        owner.paintHoveredClipGain (g);
+        owner.paintCornerTags (g); // (issue #570: never in the picture, which is shifted and stretched)
         if (! owner.gpuPlayhead.isShowing()) // (round 190ip: the GPU moves it while playing)
             owner.paintPlayhead (g);
         if (ui::pictureLostMeanwhile (lossesSeen, lossRetries))
@@ -1038,7 +1043,7 @@ private:
     {
         Zoom z;
         if (! owner.zoomGesture || owner.blocksShown || image.isNull() || from.pixelsPerTick <= 0.0 || (scaledSteps >= maxScaledSteps && ! fromBase)
-            || from.scrollY != to.scrollY || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks || from.overlays || to.overlays
+            || from.scrollY != to.scrollY || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks
             || from.width != to.width || from.height != to.height || lanes.isEmpty())
             return z;
         z.a = to.pixelsPerTick / from.pixelsPerTick;
@@ -1111,16 +1116,16 @@ private:
 PlaylistComponent::CacheView PlaylistComponent::cacheView() const
 {
     return { scrollTicks, scrollY + bandScroll * 1000003 + pinnedRows * 7919, pixelsPerTick, trackTops.empty() ? 0 : trackTops.back(), (int) trackTops.size(),
-             ripple || engine.getSong().performanceMode, getWidth(), getHeight() };
+             getWidth(), getHeight() };
 }
 
 // The picture of view `from` shown as `to` by shifting it: the area that moves and by how much (whole physical pixels).
 // Horizontal: the ruler and the lanes (the headers stay); vertical: the headers and the lanes (the ruler stays).
-// Empty area: not a plain scroll (zoom, resize, track heights, both directions at once, the corner tags).
+// Empty area: not a plain scroll (zoom, resize, track heights, both directions at once).
 PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& from, const CacheView& to, float scale) const
 {
     if (from.pixelsPerTick != to.pixelsPerTick || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks
-        || from.overlays || to.overlays || from.width != to.width || from.height != to.height)
+        || from.width != to.width || from.height != to.height)
         return {};
     const auto grid = gridArea();
     const auto dxExact = (from.scrollTicks - to.scrollTicks) * to.pixelsPerTick;
@@ -1787,6 +1792,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     stretchButton.setTooltip (trKeys ("Stretch: resizing an audio clip stretches its audio instead of cutting it ({0})", { ui::keytext::action ("playlist.stretchMode") }));
     ui::setQuickTip (stretchButton, tr ("Stretch audio when resizing audio clips"));
     stretchButton.onClick = [this] { runAction ("playlist.stretchMode"); };
+    stretchButton.onRightClick = [this] { showStretchMenu(); }; // (round 192e, issue #291)
     stretchButton.setWantsKeyboardFocus (false);
     stretchButton.setMouseClickGrabsKeyboardFocus (false);
     addAndMakeVisible (stretchButton);
@@ -1820,7 +1826,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
         addAndMakeVisible (*addTrackButton);
     }
 
-    arrangementBox.setTooltip (tr ("Arrangement (as in FL, a project can have several)"));
+    refreshArrangementTip();
     arrangementBox.setWantsKeyboardFocus (false);
     arrangementBox.setMouseClickGrabsKeyboardFocus (false);
     arrangementBox.onChange = [this] { arrangementChosen(); };
@@ -1829,6 +1835,8 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     refreshTrackLayout();
 
     engine.addChangeListener (this);
+    engine.getLevelsBroadcaster().addChangeListener (this); // (round 192b, see followLevels)
+    followLevels (false);
     EditorGlobals::get().addChangeListener (this);
     ui::WaveformCache::getInstance()->addChangeListener (this); // a waveform became ready, or the settings changed
 }
@@ -1877,8 +1885,19 @@ void PlaylistComponent::refreshArrangementBox()
 
     const auto shownBefore = arrangementBox.getText();
     arrangementBox.setSelectedId (song.currentArrangement + 1, juce::dontSendNotification);
-    if (toolbarFitsNarrow && arrangementBox.getText() != shownBefore) // (round 190sc: the box's width follows its name there)
-        resized();
+    if (arrangementBox.getText() != shownBefore)
+    {
+        refreshArrangementTip();
+        if (toolbarFitsNarrow) // (round 190sc: the box's width follows its name there)
+            resized();
+    }
+}
+
+// a box too narrow for its text (layoutToolbar) says the arrangement's name first
+void PlaylistComponent::refreshArrangementTip()
+{
+    const auto what = tr ("Arrangement (as in FL, a project can have several)");
+    arrangementBox.setTooltip (arrangementBox.isTextShown() ? what : arrangementBox.getText() + "\n" + what);
 }
 
 void PlaylistComponent::arrangementChosen()
@@ -1943,6 +1962,7 @@ PlaylistComponent::~PlaylistComponent()
 {
     stemprogress::removeListener (this); // (round 191d, B6)
     EditorGlobals::get().removeChangeListener (this);
+    engine.getLevelsBroadcaster().removeChangeListener (this);
     engine.removeChangeListener (this);
     if (auto* cache = ui::WaveformCache::getInstanceWithoutCreating())
         cache->removeChangeListener (this);
@@ -2643,23 +2663,35 @@ int PlaylistComponent::numTracks() const
     return juce::jlimit (least, 500, highest + 1 + juce::jlimit (1, 7, least / 2));
 }
 
-std::int64_t PlaylistComponent::gridTicks() const
+std::int64_t PlaylistComponent::gridTicks() const { return gridTicksIn (sectionAt (juce::jmax (0.0, scrollTicks))); }
+
+metergrid::Section PlaylistComponent::sectionAt (double tick) const { return metergrid::sectionAt (engine.getSong(), (std::int64_t) std::floor (tick)); }
+
+double PlaylistComponent::halfOn (double tick, bool snapOn) const
 {
-    const auto bar = engine.getSong().barTicks();
+    if (! snapOn)
+        return tick;
+    const auto s = sectionAt (tick);
+    const auto on = tick + (double) gridTicksIn (s) / 2.0;
+    return s.end == metergrid::forever ? on : juce::jmin (on, (double) s.end); // (a new signature starts on a line)
+}
+
+std::int64_t PlaylistComponent::gridTicksIn (const metergrid::Section& s) const
+{
     const auto& option = grid::resolve (snapBox);
 
     switch (option.kind)
     {
         case grid::Kind::none: return 1;
-        case grid::Kind::ticks: return option.ticks;
-        case grid::Kind::bar: return bar;
+        case grid::Kind::ticks: return grid::fixedStep (option, s.beat());
+        case grid::Kind::bar: return s.bar();
         case grid::Kind::screen:
         case grid::Kind::nearest: break;
     }
 
     // FL's Line step at this zoom (round 190ax; it was noteedit::screenStep's: a beat where FL steps half a beat, and
     // quarter steps zoomed in where FL stays on steps)
-    return noteedit::flLineStep (pixelsPerTick, engine.getSong().beatsPerBar, meterUnit (engine.getSong().beatUnit));
+    return noteedit::flLineStep (pixelsPerTick, s.beats, s.unit);
 }
 
 std::vector<std::int64_t> PlaylistComponent::snapCandidates() const
@@ -2684,16 +2716,14 @@ std::int64_t PlaylistComponent::snap (double tick, bool enabled) const
         return (std::int64_t) std::floor (tick);
 
     const auto& option = grid::resolve (snapBox);
-    const auto step = gridTicks();
-
     if (option.kind == grid::Kind::nearest)
-        return noteedit::snapNearest (tick, snapCandidates(), 10.0 / pixelsPerTick, step);
+        if (const auto edge = noteedit::nearestOf (tick, snapCandidates(), 10.0 / pixelsPerTick))
+            return *edge;
 
-    // whole bars respect time signature changes
-    if (step == engine.getSong().barTicks())
-        return engine.getSong().barAt ((std::int64_t) std::max (0.0, std::floor (tick))).tick;
-
-    return noteedit::snapDown (tick, step);
+    // (issue #504, round 193d: every step is counted from where the signature starts, as whole bars were)
+    const auto s = sectionAt (tick);
+    const auto step = gridTicksIn (s);
+    return metergrid::lineBefore (s, option.kind != grid::Kind::nearest && step == s.bar() ? std::max (0.0, std::floor (tick)) : tick, step);
 }
 
 void PlaylistComponent::updateScrollBars()
@@ -2727,56 +2757,158 @@ void PlaylistComponent::setTitleBarInsets (int left, int right)
     }
 }
 
+// The toolbar in the title row, from the title to the window's buttons. With room for everything it is as it always was;
+// round 192e (0.1.36 item 12): in every layout nothing runs under the buttons. First the Arrangement box gives way, then the
+// items at the right end, then tools, then the snap box; what goes is in the tools' "More tools" menu.
+void PlaylistComponent::layoutToolbar (int h)
+{
+    // round 190ig (FM-26): the Pattern layout's toolbar in FL's order — the snap (magnet) before the tools, and the tools'
+    // own FL order and glyphs; the other layouts keep LYNX's order
+    const auto fl = flClipLook() && ! simpleHeaders;
+    tools.setFlPlaylistLook (fl);
+    // (the inset keeps 4 px of air before the buttons; without buttons beside it the bar ends with the window)
+    const auto end = titleInsetRight > 0 || toolbarFitsNarrow ? getWidth() - titleInsetRight + 4 : getWidth();
+    const auto pointerOffered = pointerclick::buttonShown && ! simpleHeaders;
+    struct Shown
+    {
+        int box = 0, tools = 0;
+        bool snap = true, follow = true, stretch = true, pointer = true;
+        int gap = 8; // after the box
+    };
+    // places what is shown, one after the other; the right edge of the last item
+    const auto place = [&] (const Shown& w) {
+        auto right = 4 + titleInsetLeft;
+        const auto put = [&right, h] (juce::Component& c, int gap, int width, bool show) {
+            if (show)
+            {
+                c.setBounds (right + gap, 3, width, h);
+                right = c.getRight();
+            }
+            c.setVisible (show);
+        };
+        const auto first = w.box > 0 ? w.gap : 0;
+        put (arrangementBox, 0, w.box, w.box > 0);
+        if (fl)
+        {
+            put (snapBox, first, grid::editorBoxWidth (snapBox), w.snap);
+            put (tools, w.snap ? 8 : first, w.tools, w.tools > 0);
+        }
+        else
+        {
+            put (tools, first, w.tools, w.tools > 0);
+            put (snapBox, w.tools > 0 ? 8 : first, grid::editorBoxWidth (snapBox), w.snap);
+        }
+        put (followButton, 6, h, w.follow);
+        put (stretchButton, 2, h, w.stretch);
+        put (pointerButton, 2, h, w.pointer); // round 190jq (issue #191)
+        return right;
+    };
+
+    tools.setOverflow (false);
+    const auto boxWidth = juce::jmin (150, getWidth() / 5);
+    Shown w { boxWidth, tools.getIdealWidth (h), true, true, true, pointerOffered };
+    auto right = place (w);
+    if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
+        right = place (w);
+    // The box shows the arrangement's name where three letters of it fit (its icon, arrow and margins take 58 px); narrower
+    // it is the icon and the arrow alone, 46 px, with the name in its tooltip (0.1.36: "..." and nothing else in Clip-launch
+    // "Both" 1000 px wide, the icon on the arrow in the smallest window at 150 %)
+    constexpr auto iconBox = 46;
+    const auto font = getLookAndFeel().getComboBoxFont (arrangementBox);
+    const auto boxName = arrangementBox.getText();
+    const auto lettersBox = 58 + (int) std::ceil (std::min (textcache::stringWidth (font, boxName), textcache::stringWidth (font, boxName.substring (0, 3) + "...")));
+    if (boxWidth < lettersBox)
+    {
+        w.box = iconBox;
+        right = place (w);
+    }
+    if (right > end)
+    {
+        const auto fits = [&] { return (right = place (w)) <= end; };
+        // the box, down to an icon and a few letters
+        if (w.box > iconBox)
+            w.box = juce::jlimit (juce::jmin (juce::jmax (84, lettersBox), boxWidth), boxWidth, boxWidth - (right - end));
+        if (! fits())
+        {
+            tools.setOverflow (true, [this] (juce::PopupMenu& menu) { addToolbarOverflow (menu); });
+            w.tools = tools.getIdealWidth (h);
+            const auto shrinkTools = [&] (int count) {
+                if (! fits() && w.tools > tools.widthOfButtons (count, h))
+                {
+                    w.tools = juce::jmax (tools.widthOfButtons (count, h), w.tools - (right - end));
+                    place (w);
+                    w.tools = juce::jmax (tools.widthOfButtons (0, h), tools.usedWidth());
+                }
+            };
+            for (auto* item : { &w.pointer, &w.stretch, &w.follow })
+                if (! fits())
+                    *item = false;
+            shrinkTools (3);
+            if (! fits())
+                w.snap = false;
+            shrinkTools (0);
+            if (! fits())
+                w.box = juce::jmin (w.box, iconBox);
+            if (! fits())
+                w.gap = 4;
+            if (! fits())
+                w.box = 0;
+            if (! fits()) // (not even "More tools": the panel's own menu has the tools' keys and the snap)
+                w.tools = 0, place (w);
+        }
+    }
+    // what is left goes to the box again, up to its width. Round 190sc: beside the clip grid (at 125 % it read
+    // "Arrangeme...") up to what its name needs, so nothing that showed goes; anywhere else nothing changes
+    auto wanted = boxWidth;
+    if (toolbarFitsNarrow)
+        wanted = juce::jmax (boxWidth, juce::jmin (150, juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (arrangementBox), arrangementBox.getText())) + 56));
+    wanted = juce::jmax (wanted, juce::jmin (150, lettersBox)); // (a short name beside its icon)
+    if (const auto grow = juce::jlimit (0, juce::jmax (0, end - 4 - right), wanted - w.box); w.box > 0 && grow > 0 && w.box + grow >= juce::jmin (150, lettersBox))
+    {
+        w.box += grow;
+        place (w);
+    }
+    arrangementBox.setTextShown (w.box > iconBox);
+    refreshArrangementTip();
+}
+
+// "More tools" of a toolbar without room for everything (round 192e): the items it left out
+void PlaylistComponent::addToolbarOverflow (juce::PopupMenu& menu)
+{
+    const auto choices = [&menu] (juce::ComboBox& box, const juce::String& name) {
+        juce::PopupMenu list;
+        for (int i = 0; i < box.getNumItems(); ++i)
+            list.addItem (box.getItemText (i), box.isItemEnabled (box.getItemId (i)), box.getItemId (i) == box.getSelectedId(),
+                          [safe = juce::Component::SafePointer<juce::ComboBox> (&box), id = box.getItemId (i)] {
+                              if (safe != nullptr)
+                                  safe->setSelectedId (id, juce::sendNotificationSync);
+                          });
+        menu.addSubMenu (name, list);
+    };
+    const auto button = [&menu] (IconButton& b, const juce::String& text) { // (the tick says on or off)
+        if (! b.isVisible())
+            menu.addItem (text, true, b.getToggleState(), [safe = juce::Component::SafePointer<IconButton> (&b)] {
+                if (safe != nullptr && safe->onClick != nullptr)
+                    safe->onClick();
+            });
+    };
+    if (! arrangementBox.isVisible())
+        choices (arrangementBox, tr ("Arrangement"));
+    if (! snapBox.isVisible())
+        choices (snapBox, tr ("Snap"));
+    button (followButton, tr ("Follow the playhead (auto scrolling)"));
+    button (stretchButton, tr ("Stretch audio when resizing audio clips"));
+    if (pointerclick::buttonShown && ! simpleHeaders)
+        button (pointerButton, tr ("Click on an empty spot selects and moves the song position (pointer click)"));
+}
+
 void PlaylistComponent::resized()
 {
     syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateHeaderWidth(); // (round 190ig: the header width follows the layout style)
     updateDropLaneProbe();
     const auto h = toolbarHeight - 6;
-    const auto layoutToolbar = [this, h] (int boxWidth) {
-        arrangementBox.setBounds (4 + titleInsetLeft, 3, boxWidth, h);
-        // round 190ig (FM-26): the Pattern layout's toolbar in FL's order — the snap (magnet) before the tools, and the tools'
-        // own FL order and glyphs; the other layouts keep LYNX's order
-        tools.setFlPlaylistLook (flClipLook() && ! simpleHeaders);
-        if (flClipLook() && ! simpleHeaders)
-        {
-            snapBox.setBounds (arrangementBox.getRight() + 8, 3, grid::editorBoxWidth (snapBox), h);
-            tools.setBounds (snapBox.getRight() + 8, 3, tools.getIdealWidth (h), h);
-            followButton.setBounds (tools.getRight() + 6, 3, h, h);
-        }
-        else
-        {
-            tools.setBounds (arrangementBox.getRight() + 8, 3, tools.getIdealWidth (h), h);
-            snapBox.setBounds (tools.getRight() + 8, 3, grid::editorBoxWidth (snapBox), h);
-            followButton.setBounds (snapBox.getRight() + 6, 3, h, h);
-        }
-        stretchButton.setBounds (followButton.getRight() + 2, 3, h, h);
-        pointerButton.setBounds (stretchButton.getRight() + 2, 3, h, h); // round 190jq (issue #191)
-        // beside the clip grid the Playlist is narrow: what would run under the panel's title buttons goes (the inset keeps
-        // 4 px of air before them). Anywhere else the toolbar stays exactly as it was.
-        const auto toolbarEnd = getWidth() - titleInsetRight + 4;
-        if (toolbarFitsNarrow && tools.getRight() > toolbarEnd)
-            tools.setSize (juce::jmax (0, toolbarEnd - tools.getX()), h);
-        for (auto* c : std::initializer_list<juce::Component*> { &snapBox, &followButton, &stretchButton })
-            c->setVisible (! toolbarFitsNarrow || c->getRight() <= toolbarEnd);
-        pointerButton.setVisible (pointerclick::buttonShown && ! simpleHeaders && (! toolbarFitsNarrow || pointerButton.getRight() <= toolbarEnd));
-    };
-    auto boxWidth = juce::jmin (150, getWidth() / 5);
-    layoutToolbar (boxWidth);
-    if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
-        layoutToolbar (boxWidth);
-    // round 190sc: beside the clip grid (at 125 % the box read "Arrangeme..."), the box takes the width its name needs
-    // from the room left after the last item shown, so nothing that showed goes; anywhere else nothing changes
-    if (toolbarFitsNarrow)
-    {
-        auto right = tools.getRight();
-        for (auto* c : std::initializer_list<juce::Component*> { &snapBox, &followButton, &stretchButton, &pointerButton })
-            if (c->isVisible())
-                right = juce::jmax (right, c->getRight());
-        const auto need = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (arrangementBox), arrangementBox.getText())) + 56;
-        if (const auto grow = juce::jlimit (0, juce::jmax (0, getWidth() - titleInsetRight - right), juce::jmin (150, need) - boxWidth); grow > 0)
-            layoutToolbar (boxWidth + grow);
-    }
+    layoutToolbar (h);
     overview.setBounds (headerWidth, toolbarHeight, getWidth() - headerWidth - scrollBarSize, overviewHeight - overviewGap);
     overviewGapBlock.setBounds (overview.getX(), overview.getBottom(), overview.getWidth(), overviewGap);
     // FL's "+" (21 x 18 at 7 px from the left of the header panel), on the ruler's row; FL's headers only
@@ -3052,18 +3184,18 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 const auto from = grid.getIntersection (paintedRows);
                 const auto tickFrom = juce::jmax ((std::int64_t) 0, (std::int64_t) xToTick (from.getX()) - bar);
                 const auto tickTo = (std::int64_t) xToTick (from.getRight()) + 1;
-                const auto groupDark = [] (int number) { return number >= 1 && ((number - 1) / 4) % 2 == 1; };
                 auto at = grid.getX();
                 std::optional<bool> dark; // (the shade left of the first bar line: that of the bar before it)
                 for (const auto& b : song.barsBetween (tickFrom, tickTo))
                 {
                     const auto x = juce::jlimit (grid.getX(), grid.getRight(), (int) std::lround (tickToX ((double) b.tick)));
+                    const auto shade = b.group % 2 == 1; // (four bars, started again at a time signature: issue #504)
                     if (! dark.has_value())
-                        dark = groupDark (b.number - 1);
+                        dark = shade;
                     if (x > at)
                         spans.push_back ({ at, x, *dark });
                     at = juce::jmax (at, x);
-                    dark = groupDark (b.number);
+                    dark = shade;
                 }
                 if (at < grid.getRight())
                     spans.push_back ({ at, grid.getRight(), dark.value_or (false) });
@@ -3141,34 +3273,38 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             const auto lineScale = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
             const auto lineWidth = juce::jmax (1.0f, std::round (lineScale)) / lineScale;
             const auto vline = [&g, &grid, fl, lineScale, lineWidth] (double x) {
+                // (round 192e: a line whose place is a whole pixel stays on it: 1e-13 below, it was a column further left than in
+                // the picture a scroll step shifts)
                 if (fl)
-                    g.fillRect (juce::Rectangle<float> ((float) std::floor (x * lineScale) / lineScale, (float) grid.getY(), lineWidth, (float) grid.getHeight()));
+                    g.fillRect (juce::Rectangle<float> ((float) std::floor (x * lineScale + 0.001) / lineScale, (float) grid.getY(), lineWidth, (float) grid.getHeight()));
                 else
-                    g.drawVerticalLine ((int) x, (float) grid.getY(), (float) grid.getBottom());
+                    g.drawVerticalLine ((int) (x + 0.001), (float) grid.getY(), (float) grid.getBottom());
             };
-            const auto barEvery = fl && bar * pixelsPerTick < 12.0 ? 4 : 1;
             if (! live) // (Live's grid: paintLiveGrid)
             for (const auto& b : song.barsBetween (juce::jmax ((std::int64_t) std::max (0.0, scrollTicks), (std::int64_t) xToTick (paintedX.getX()) - bar),
                                                    juce::jmin ((std::int64_t) xToTick (grid.getRight()), (std::int64_t) xToTick (paintedX.getRight())) + 1))
             {
-                if (barEvery > 1 && (b.number - 1) % barEvery != 0)
+                if (fl && (double) b.whole * pixelsPerTick < 12.0 && b.index % 4 != 0)
                     continue;
                 g.setColour (ink (colour::gridBar));
-                vline (fl ? tickToX ((double) b.tick) : (double) (int) tickToX ((double) b.tick));
+                vline (tickToX ((double) b.tick));
 
                 // zoomed far out: bar lines only (FL: no beat lines yet at 10 px a beat, fl-playlist-zoom-audioclips.png)
-                if (beatPixels < (fl ? flBeatLinesFrom : 8.0))
+                // (issue #504, round 193d: the beats of the bar's time signature, eighths in 6/8)
+                if ((double) b.beat * pixelsPerTick < (fl ? flBeatLinesFrom : 8.0))
                     continue;
 
                 g.setColour (ink (colour::gridBeat));
-                for (auto tick = b.tick + ppq; tick < b.tick + b.length; tick += ppq)
-                    vline (fl ? tickToX ((double) tick) : (double) (int) tickToX ((double) tick));
+                for (auto tick = b.tick + b.beat; tick < b.tick + b.length; tick += b.beat)
+                    vline (tickToX ((double) tick));
 
-                if (fl && beatPixels >= flHalfBeatLinesFrom && ppq >= 2)
+                // (two steps, or half a beat where that is less: half a beat in x/4, a step in x/8, none in x/16)
+                if (const auto half = juce::jmin ((std::int64_t) ticksPerStep * 2, b.beat / 2); fl && half >= ticksPerStep && (double) half * pixelsPerTick >= flHalfBeatLinesFrom / 2.0)
                 {
                     g.setColour (colour::gridBeat.withMultipliedAlpha (flHalfBeatAlpha));
-                    for (auto tick = b.tick + ppq / 2; tick < b.tick + b.length; tick += ppq)
-                        vline (tickToX ((double) tick));
+                    for (auto tick = b.tick + half; tick < b.tick + b.length; tick += half)
+                        if ((tick - b.tick) % b.beat != 0)
+                            vline (tickToX ((double) tick));
                 }
             }
 
@@ -3457,14 +3593,6 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 g.setColour (colour::textPrimary);
                 g.fillRoundedRectangle (x, r.getY() + clipTitleHeight + 3.0f, 3.0f, juce::jmax (4.0f, r.getHeight() - clipTitleHeight - 6.0f), 1.5f);
             }
-
-            if (const auto button = clipMenuButton (hover.clip); ! button.isEmpty())
-            {
-                const auto b = button.toFloat();
-                g.setColour (hover.target == gesture::Target::clipMenu ? colour::bg0.withAlpha (0.75f) : colour::bg0.withAlpha (0.45f));
-                g.fillRoundedRectangle (b, 2.0f);
-                icons::draw (g, Icon::chevronDown, b.reduced (1.0f), colour::textPrimary);
-            }
         }
 
         // round 190jz (issue #194): FL 2026's fade handles and tension circles: the hovered audio clip's, and the one whose
@@ -3473,20 +3601,6 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                                   : drag == Drag::none ? hover.clip : -1;
             fadeClip >= 0 && fadeClip < (int) song.playlist.size() && song.playlist[(std::size_t) fadeClip].kind == ClipKind::audio)
             paintFadeHandles (g, fadeClip);
-
-        // FL 2026's gain handle (round 166e): the hovered audio clip's, and the one being dragged
-        if (const auto gainClip = drag == Drag::clipGain ? dragClip : drag == Drag::none ? hover.clip : -1; gainClip >= 0 && gainClip < (int) song.playlist.size())
-            if (const auto handle = gainHandle (gainClip); ! handle.isEmpty())
-            {
-                const auto active = drag == Drag::clipGain || hover.target == gesture::Target::gainHandle;
-                juce::Path half;
-                half.addPieSegment (handle.getX(), handle.getY(), handle.getWidth(), handle.getWidth(), -juce::MathConstants<float>::halfPi,
-                                    juce::MathConstants<float>::halfPi, 0.0f);
-                g.setColour (active ? colour::textPrimary : colour::textPrimary.withAlpha (0.7f));
-                g.fillPath (half);
-                g.setColour (colour::bg0.withAlpha (0.8f));
-                g.strokePath (half, juce::PathStrokeType (1.0f));
-            }
 
         paintPointSelection (g); // issue #207 (round 190lw): selected points and their rubber band
 
@@ -3506,14 +3620,19 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
         else if (sliceHoverX >= 0 && sliceextras::hoverLine && currentTool() == EditTool::knife)
             paintSliceLine (g, sliceHoverX, getHeight(), sliceextras::hoverAlpha);
 
-        if (! cachePainting) // (the cached picture gets it from PlayheadCache::paint)
+        if (! cachePainting) // (the cached picture gets them from PlayheadCache::paint)
+        {
             paintTrackSelectionDim (g);
-            paintMutedTracks (g);
-        if (! cachePainting) // (round 191d, B6: as over the cached picture)
-            paintStemProgress (g);
+            paintMutedTracks (g); // (round 193b2: into the picture too until now, so a switched-off track was darkened twice)
+            paintStemProgress (g); // (round 191d, B6)
+        }
 
         if (! cachePainting) // round 190ig: FL's held clip titles, last before the playhead (as over the cached picture)
+        {
+            paintHoveredClipButton (g); // (round 192e: these two as well)
             paintStickyTitles (g);
+            paintHoveredClipGain (g);
+        }
 
         if (playheadTick >= 0.0 && ! cachePainting && ! gpuPlayhead.isShowing())
         {
@@ -3522,6 +3641,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 paintPlayheadTrail (g, (float) tickToX (playheadTick), grid); // (round 190im: as over the cached picture)
             g.setColour (colour::playhead);
             g.fillRect (juce::Rectangle<float> ((float) tickToX (playheadTick) - 0.5f, (float) grid.getY(), 1.5f, (float) grid.getHeight()));
+            paintStretchPins (g, (float) tickToX (playheadTick)); // (round 192e, as over the cached picture)
         }
     }
 
@@ -3575,11 +3695,11 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
         for (const auto& b : song.barsBetween (juce::jmax ((std::int64_t) std::max (0.0, scrollTicks), (std::int64_t) xToTick (rulerClip.getX() - 44) - bar),
                                                juce::jmin ((std::int64_t) xToTick (grid.getRight()), (std::int64_t) xToTick (rulerClip.getRight())) + 1))
         {
-            if ((b.number - 1) % every != 0)
+            if (b.index % every != 0) // (counted from the time signature, whose first bar always has its number: issue #504)
                 continue;
 
             const auto x = (int) tickToX ((double) b.tick);
-            const auto major = flRuler && (b.number - 1) % juce::jmax (4, every * 2) == 0; // (FL: 1, 5, 9… at 1 and 2-bar steps)
+            const auto major = flRuler && b.index % juce::jmax (4, every * 2) == 0; // (FL: 1, 5, 9… at 1 and 2-bar steps)
             g.setColour (colour::textDisabled);
             g.drawVerticalLine (x, 12.0f, (float) timelineHeight);
             g.setColour (major ? colour::textPrimary : colour::textSecondary);
@@ -4056,6 +4176,8 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 const auto iconInk = [&] (juce::Colour idle, bool hot) {
                     return lightHeader ? headerInk.withAlpha (hot ? 1.0f : 0.75f) : idle;
                 };
+                // round 193b (#559): the arm and input buttons of LYNX's own headers read on any track colour (3:1)
+                const auto onPlate = [&, own = ! fl && ! live] (juce::Colour c) { return own ? theme::partOn (plate.overlaidWith (c), plate) : c; };
 
                 // a take lane's audition button (round 177c): a small speaker, lit while this lane plays instead of the comp
                 if (const auto box = trackAudition (t); ! box.isEmpty())
@@ -4092,10 +4214,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     }
                     else
                     {
-                        g.setColour (iconInk (lit ? colour::textPrimary : colour::textSecondary, lit).withMultipliedAlpha (muted ? 0.5f : 1.0f));
+                        g.setColour (onPlate (iconInk (lit ? colour::textPrimary : colour::textSecondary, lit)).withMultipliedAlpha (muted ? 0.5f : 1.0f));
                         g.fillEllipse (b.withSizeKeepingCentre (4.0f, 4.0f));
                     }
-                    g.setColour (armed ? colour::record.brighter (lit ? 0.4f : 0.0f) : iconInk (lit ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f), lit));
+                    g.setColour (onPlate (armed ? colour::record.brighter (lit ? 0.4f : 0.0f) : iconInk (lit ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f), lit)));
                     g.drawEllipse (b.withSizeKeepingCentre (10.0f, 10.0f), 1.2f);
                     textRight = juce::jmin (textRight, b.getX() - 2.0f); // (round 190ss: the linked header's knobs may sit left of it)
 
@@ -4104,7 +4226,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                         // "Audio input source": an arrow into a bar, lit when the mixer track has an input
                         const auto r = inBox.toFloat().reduced (1.5f);
                         const auto hasInput = song.mixer[(std::size_t) insert].inputChannel >= 0;
-                        g.setColour (hovered && hover.input ? iconInk (colour::textPrimary, true) : (hasInput ? colour::accent : iconInk (colour::textSecondary, false)));
+                        g.setColour (onPlate (hovered && hover.input ? iconInk (colour::textPrimary, true) : (hasInput ? colour::accent : iconInk (colour::textSecondary, false))));
                         juce::Path in;
                         const auto cy = r.getCentreY();
                         in.startNewSubPath (r.getX(), cy);
@@ -4429,8 +4551,15 @@ void PlaylistComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float>
 
     const auto every = bar * scale < 3.0 ? 16 : bar * scale < 6.0 ? 4 : 1;
     g.setColour (colour::gridBar.withAlpha (0.5f));
-    for (int b = every; b * bar < total; b += every)
-        g.fillRect ((float) (area.getX() + b * bar * scale), area.getY(), 1.0f, area.getHeight());
+    if (metergrid::changes (song.markers())) // (issue #504)
+    {
+        for (const auto& b : song.barsBetween (1, (std::int64_t) std::ceil (total)))
+            if (b.tick > 0 && b.index % every == 0)
+                g.fillRect ((float) (area.getX() + (double) b.tick * scale), area.getY(), 1.0f, area.getHeight());
+    }
+    else
+        for (int b = every; b * bar < total; b += every)
+            g.fillRect ((float) (area.getX() + b * bar * scale), area.getY(), 1.0f, area.getHeight());
 
     int rows = 1;
     for (const auto& c : song.playlist)
@@ -4716,6 +4845,7 @@ void PlaylistComponent::paintPlayheadAt (juce::Graphics& g, float x)
             g.fillRect (juce::Rectangle<float> (x - 0.5f, (float) grid.getY(), 1.5f, (float) grid.getHeight()));
         }
     }
+    paintStretchPins (g, x); // (round 192e)
     juce::Graphics::ScopedSaveState state (g);
     if (g.reduceClipRegion (juce::Rectangle<int> (headerWidth, rulerTop, grid.getWidth(), timelineHeight)))
     {
@@ -4739,6 +4869,8 @@ ui::MotionOverlay::Mark PlaylistComponent::playheadMark() const
              ^ ((std::uint64_t) (std::uint32_t) rulerTop << 24) ^ ((std::uint64_t) (std::uint32_t) timelineHeight << 16)
              ^ ((std::uint64_t) (std::uint32_t) grid.getY() * 65537u) ^ (std::uint64_t) (std::uint32_t) grid.getHeight()
              ^ ((std::uint64_t) (std::uint32_t) headerWidth << 40) ^ (trailShown ? (std::uint64_t) 1 << 63 : 0);
+    for (const auto& pin : stretchPins()) // (round 192e: the picture has the pins of the clips it crosses now)
+        m.look = m.look * 1099511628211ull + (std::uint64_t) (std::uint32_t) juce::roundToInt (pin.getCentreY() * 4.0f) + 1u;
     return m;
 }
 
@@ -4842,10 +4974,22 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
     if (drag == Drag::range || drag == Drag::rangeMove || ! engine.getSong().trackRange.empty()) // round 190pa (P14)
         paintTrackRange (g);
 
+    if (! cachePainting) // (the cached picture gets them from PlayheadCache::paint)
+        paintCornerTags (g);
+}
+
+// Issue #570 (round 193b2): the tags in the grid's top-right corner ("Solo in the Mixer", Performance, Ripple) and the
+// Performance tracks' progress. They stay where they are while the lanes move, so they are painted over the cached picture,
+// never into it: a zoom step stretches the picture and a scroll shifts it, and the "Solo in the Mixer" tag went along and
+// left a copy behind (the other two made every scroll and zoom frame paint the whole Playlist again instead)
+void PlaylistComponent::paintCornerTags (juce::Graphics& g)
+{
     const auto& song = engine.getSong();
+    const auto corner = gridArea();
+    const auto tagsDue = g.clipRegionIntersects ({ corner.getRight() - 450, corner.getY(), 450, 26 }); // (not for the playhead elsewhere)
     // issue #377 (round 190xm, LYNX extra core/ClipCues.h): an insert soloed in the Mixer that no Playlist track shows, as a
     // tag in the grid's top-right corner (left of the Performance and Ripple tags)
-    if (clipcues::insertSolo)
+    if (tagsDue && clipcues::insertSolo)
         if (const auto solos = clipcues::unshownSolos (song); ! solos.empty())
         {
             using namespace theme;
@@ -4864,7 +5008,7 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
             g.setColour (colour::warning);
             g.drawRoundedRectangle (tag.reduced (0.5f), radius::sm, 1.0f);
             g.setFont (tagFont);
-            g.drawText (text, tag.toNearestInt().reduced (6, 0), juce::Justification::centred, true);
+            textcache::drawText (g, text, tag.toNearestInt().reduced (6, 0), juce::Justification::centred);
         }
     if (song.performanceMode)
     {
@@ -4902,7 +5046,7 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
         }
     }
 
-    if (! ripple)
+    if (! ripple || ! tagsDue)
         return;
 
     // ripple editing is on: a small tag in the grid's top-right corner
@@ -5192,12 +5336,17 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
         if (! style.spectral && c.gain > 1.0f) // louder clip gain: the shape may hit the top, which is honest
             style.gain = juce::jmin (style.gain, 8.0f);
         style.gain *= waveZoom; // (round 190y1: the waveform zoom, 1 = as before)
-        if (fl || liveLook)
-            style.silenceLine = style.classic; // FL's 1 px silence line, in the waveform's colour (Live draws one too: audiolane y 476)
         // issue #277 (round 190qr): zoomed in under ui::sampleDetailFrames frames a pixel (FL's deeper zoom), the samples
         // themselves (the file the summary was made of; WaveformView checks it is the same length)
         if (std::abs (perTick / pixelsPerTick) < ui::sampleDetailFrames)
             style.samples = engine.getSampleLibrary().findLoaded (path);
+        if (fl || liveLook) // FL's 1 px silence line, in the waveform's colour (Live draws one too: audiolane y 476)
+        {
+            // issue #277 (round 192e): over the samples it steps back, or as chosen in Playlist > View
+            const auto look = middleline::look (middleline::law(), style.samples != nullptr);
+            style.silenceLine = style.classic.withMultipliedAlpha (look.line);
+            style.sampleLine = look.wave;
+        }
         // #230 (round 190nq): FL's View › "Show fade previews" (on by default): the waveform with the clip's fades applied
         if (showFadePreviews && (c.effectiveFadeIn() > 0 || c.effectiveFadeOut() > 0))
             style.envelope = [&c, left = r.getX(), ppt = pixelsPerTick] (float x) { return clipops::fadePreviewGain (c, (double) (x - left) / ppt); };
@@ -6327,7 +6476,7 @@ void PlaylistComponent::regionLoopDragTo (int x)
     const auto run = regionloop::runOf (song, region);
     const auto cap = regionloop::nextStart (song, run);
     const auto first = song.playlist[(std::size_t) region].end();
-    const auto end = juce::jmax (first, juce::jmin (cap, snap (xToTick (x) + (snapOn ? gridTicks() / 2.0 : 0.0), snapOn)));
+    const auto end = juce::jmax (first, juce::jmin (cap, snap (halfOn (xToTick (x), snapOn), snapOn)));
     if (end == run.end)
         return;
     engine.editSong ([region, end] (Song& s) { regionloop::loopTo (s, region, end); });
@@ -7041,9 +7190,9 @@ juce::Rectangle<float> PlaylistComponent::gainHandle (int index) const
     // FL 2026: a semicircle sitting on the clip's bottom edge, in the middle
     constexpr float radius = 5.0f;
     auto centreX = r.getCentreX();
-    // issue #274 (round 190qr, the LYNX extra "The clip gain handle stays in view", off by default): when the clip's middle
-    // is scrolled out of view, the handle sits in the middle of the part that shows, so it can always be reached
-    if (const auto grid = gridArea().toFloat(); cliphandle::gainFollowsView() && (centreX < grid.getX() || centreX > grid.getRight()))
+    // issue #274 (round 190qr, the LYNX extra "The clip gain handle stays in view"; round 192e: at every scroll position, not
+    // only once the clip's middle is out of view): in the middle of the part that shows, so it can always be reached
+    if (const auto grid = gridArea().toFloat(); cliphandle::gainFollowsView() && (r.getX() < grid.getX() || r.getRight() > grid.getRight()))
     {
         const auto shown = r.getHorizontalRange().getIntersectionWith (grid.getHorizontalRange());
         if (shown.getLength() < 30.0f)
@@ -7051,6 +7200,84 @@ juce::Rectangle<float> PlaylistComponent::gainHandle (int index) const
         centreX = shown.getStart() + shown.getLength() * 0.5f;
     }
     return { centreX - radius, r.getBottom() - radius - 1.0f, radius * 2.0f, radius + 1.0f };
+}
+
+// Issue #274 (round 192e, LYNX extra "The clip's gain in its title bar"): the number's place, at the right end of the part of
+// the title bar that shows. The clip's right edge keeps its resize grip, the title keeps at least its first letters.
+juce::Rectangle<float> PlaylistComponent::gainReadout (int index) const
+{
+    const auto& song = engine.getSong();
+    if (! cliphandle::gainInTitle() || index < 0 || index >= (int) song.playlist.size() || song.playlist[(std::size_t) index].kind != ClipKind::audio)
+        return {};
+    const auto r = clipBounds (index).toFloat();
+    const auto shown = r.getIntersection (gridArea().toFloat());
+    constexpr float width = 52.0f, edge = 8.0f;
+    if (shown.getWidth() < width + edge + 50.0f || r.getHeight() < clipTitleHeight + 8.0f || shown.getY() > r.getY())
+        return {};
+    auto right = shown.getRight() - edge;
+    if (const auto loop = regionLoopHandle (index); ! loop.isEmpty()) // (the Simple layout's loop arrow is there)
+        right = juce::jmin (right, loop.getX() - 4.0f);
+    return { right - width, r.getY() + 1.0f, width, clipTitleHeight - 2.0f };
+}
+
+bool PlaylistComponent::onGainControl (int index, juce::Point<float> p) const
+{
+    return gainHandle (index).expanded (2.0f).contains (p) || gainReadout (index).contains (p);
+}
+
+// What is drawn over the clip under the mouse at a place of the view, not of the clip: its menu button (at the view's left
+// edge while the title is held there) and its gain. Over the cached picture, which a scroll shifts (round 192e: in it they
+// went along with the clip, away from where a press finds them).
+void PlaylistComponent::paintHoveredClipButton (juce::Graphics& g)
+{
+    if (drag != Drag::none || hover.clip < 0 || hover.clip >= (int) engine.getSong().playlist.size())
+        return;
+    const auto button = clipMenuButton (hover.clip);
+    if (button.isEmpty() || ! g.getClipBounds().intersects (button))
+        return;
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (gridArea()))
+        return;
+    using namespace theme;
+    const auto b = button.toFloat();
+    g.setColour (hover.target == gesture::Target::clipMenu ? colour::bg0.withAlpha (0.75f) : colour::bg0.withAlpha (0.45f));
+    g.fillRoundedRectangle (b, 2.0f);
+    icons::draw (g, Icon::chevronDown, b.reduced (1.0f), colour::textPrimary);
+}
+
+void PlaylistComponent::paintHoveredClipGain (juce::Graphics& g)
+{
+    // FL 2026's gain handle (round 166e): the hovered audio clip's, and the one being dragged
+    const auto& song = engine.getSong();
+    const auto index = drag == Drag::clipGain ? dragClip : drag == Drag::none ? hover.clip : -1;
+    if (index < 0 || index >= (int) song.playlist.size())
+        return;
+    const auto handle = gainHandle (index), readout = gainReadout (index);
+    if (handle.isEmpty() && readout.isEmpty())
+        return;
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (gridArea()))
+        return;
+    using namespace theme;
+    const auto active = drag == Drag::clipGain || hover.target == gesture::Target::gainHandle;
+    if (! handle.isEmpty())
+    {
+        juce::Path half;
+        half.addPieSegment (handle.getX(), handle.getY(), handle.getWidth(), handle.getWidth(), -juce::MathConstants<float>::halfPi,
+                            juce::MathConstants<float>::halfPi, 0.0f);
+        g.setColour (active ? colour::textPrimary : colour::textPrimary.withAlpha (0.7f));
+        g.fillPath (half);
+        g.setColour (colour::bg0.withAlpha (0.8f));
+        g.strokePath (half, juce::PathStrokeType (1.0f));
+    }
+    if (! readout.isEmpty())
+    {
+        g.setColour (colour::bg0.withAlpha (active ? 0.9f : 0.75f));
+        g.fillRoundedRectangle (readout, 2.0f);
+        g.setColour (active ? colour::textPrimary : colour::textPrimary.withAlpha (0.85f));
+        g.setFont (font (type::caption));
+        g.drawText (gainText (song.playlist[(std::size_t) index].gain), readout.toNearestInt(), juce::Justification::centred, false);
+    }
 }
 
 void PlaylistComponent::showGainMenu (int index)
@@ -7099,6 +7326,8 @@ juce::PopupMenu PlaylistComponent::gainMenu (int index)
     menu.addSeparator();
     menu.addItem (tr ("The clip gain handle stays in view") + " (LYNX)", true, cliphandle::gainFollowsView(),
                   [] { workflowextras::setExtra ("playlist.gainHandleFollowsView", ! cliphandle::gainFollowsView()); });
+    menu.addItem (tr ("The clip's gain in its title bar (LYNX)"), true, cliphandle::gainInTitle(), // (round 192e)
+                  [] { workflowextras::setExtra ("playlist.clipGainInTitle", ! cliphandle::gainInTitle()); });
     return menu;
 }
 
@@ -7370,18 +7599,27 @@ std::int64_t PlaylistComponent::snapLine (double tick) const
     const auto& option = grid::resolve (snapBox);
     if (option.kind == grid::Kind::nearest)
         return snap (tick, true);
-    const auto step = gridTicks();
-    if (step == engine.getSong().barTicks()) // (whole bars: time signatures)
+    tick = juce::jmax (0.0, tick);
+    const auto s = sectionAt (tick);
+    return metergrid::lineNearest (s, tick, gridTicksIn (s));
+}
+
+std::int64_t PlaylistComponent::rulerTick (double tick, bool snapOn) const
+{
+    if (! snapOn)
+        return noteedit::rangeEdge (tick, 1);
+    if (grid::resolve (snapBox).kind == grid::Kind::nearest)
     {
-        const auto b = engine.getSong().barAt ((std::int64_t) std::max (0.0, std::floor (tick)));
-        return tick - (double) b.tick >= (double) b.length * 0.5 ? b.tick + b.length : b.tick;
+        tick = juce::jmax (0.0, tick);
+        const auto s = sectionAt (tick);
+        return noteedit::nearestOf (tick, snapCandidates(), 10.0 / pixelsPerTick).value_or (metergrid::lineNearest (s, tick, gridTicksIn (s)));
     }
-    return noteedit::snapRound (tick, step);
+    return snapLine (juce::jmax (0.0, tick)); // (whole bars: time signatures)
 }
 
 void PlaylistComponent::seekTo (int x, bool snapOn)
 {
-    const auto tick = juce::jmax (0.0, snapOn ? (double) snapLine (xToTick (x)) : xToTick (x));
+    const auto tick = (double) rulerTick (xToTick (x), snapOn);
     insertMarkTrack = -1; // (round 190mk: the ruler and the tools move the position elsewhere: Live's marker goes)
 
     if (engine.getSong().mode != PlayMode::song)
@@ -7540,15 +7778,40 @@ Clip PlaylistComponent::makeSourceClip (ClipKind kind, int index, int track, std
     return c;
 }
 
-void PlaylistComponent::setTimeSelection (std::int64_t from, std::int64_t to)
+void PlaylistComponent::setTimeSelection (std::int64_t from, std::int64_t to, bool songMode)
 {
-    engine.editSong ([from, to] (Song& s) {
+    // (songMode false: drawn with the right button, which leaves Pattern mode on, FL's FUN_00e56bf0; round 192e)
+    engine.editSong ([from, to, songMode] (Song& s) {
         s.loopStart = from;
         s.loopEnd = to;
-        s.mode = PlayMode::song;
+        if (songMode)
+            s.mode = PlayMode::song;
     }, false);
 
     setSelection (to > from ? noteedit::clipsInTime (engine.getSong().playlist, from, to) : std::vector<int> {});
+}
+
+// Round 192e (FL 2026 live and in its code, REA_rodada192e.md): with a time selection playback starts at its start, so the
+// song position goes there, playing or stopped, and Stop comes back there. `always`: also from a place inside it. Live's
+// loop brace leaves the position alone: the Clip-launch layout does too. A recording (its count-in and its wait too) is not moved by it either: the region
+// alone counts there, as in 0.1.35.1 (behind the position it loops at once, ahead of it when playback gets there).
+void PlaylistComponent::positionToTimeSelection (bool always)
+{
+    const auto& song = engine.getSong();
+    if (layoutstyle::current() == layoutstyle::Style::clipLaunch || ! song.hasLoop() || song.mode != PlayMode::song)
+        return;
+    if (engine.isRecording() && (engine.getTransport().playing.load() || engine.isCountingIn() || engine.isWaitingForInput() || engine.isLinkWaiting()))
+        return;
+    const auto asked = engine.getTransport().seekRequest.load();
+    const auto at = asked >= 0.0 ? asked : engine.songPlayheadTicks();
+    if (! always && at >= (double) song.loopStart && at < (double) song.loopEnd)
+        return;
+    EditorGlobals::get().markSeek (song.loopStart, true);
+    const auto waits = engine.getTransport().playing.load() && engine.quantizeSongJumps.load() > 0;
+    engine.jumpTo ((double) song.loopStart);
+    if (! waits)
+        playheadTick = (double) song.loopStart;
+    repaint();
 }
 
 void PlaylistComponent::setTimeSelectionForSnapshot (int fromBar, int toBar)
@@ -7972,6 +8235,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     const auto v = juce::jlimit (0.0f, 1.0f, (float) (p.x - bar.getX()) / (float) juce::jmax (1, bar.getWidth()));
                     levelStart = v;
                     engine.editLevels ([insert, v] (Song& s) { s.mixer[(std::size_t) insert].volume = v; });
+                    repaint (bar.expanded (2, 4)); // (round 192b: only the drag's moves painted it)
                 }
                 return;
             }
@@ -7984,15 +8248,16 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         // an audio track's buttons (FL 2026): [LMB] on the record button arms / disarms its mixer track, on the input
-        // button opens the input source menu; a right-click on them does nothing in FL (no track menu either)
+        // button opens the input source menu. A right-click does nothing in FL; in LYNX it opens the input menu on the
+        // record button too (issue #564, round 193b: a small header has no input button)
         const auto onArm = trackArm (track).expanded (2).contains (e.getPosition());
         const auto onInput = trackInput (track).expanded (2).contains (e.getPosition());
         if (onArm || onInput)
         {
             const auto insert = trackmodes::armableInsert (engine.getSong(), track);
-            if (! flmods::popup (e.mods) && insert > 0)
+            if (insert > 0)
             {
-                if (onArm)
+                if (onArm && ! flmods::popup (e.mods))
                     mixerinput::toggleArm (engine, insert, this);
                 else
                     mixerinput::showMenu (engine, insert, this);
@@ -8127,7 +8392,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         press.part = song.hasLoop() ? (int) ruler::selectionPartAt (e.x, tickToX ((double) song.loopStart), tickToX ((double) song.loopEnd)) : 0;
         const auto extraEdge = press.selectionDrag && (press.part == (int) ruler::SelectionPart::startEdge || press.part == (int) ruler::SelectionPart::endEdge);
 
-        loopAnchor = tick;
+        // issue #565: a range starts at the grid line nearest to the press, as it ends (FL); the Clip-launch layout: in its cell
+        const auto edge = layoutstyle::current() == layoutstyle::Style::clipLaunch ? tick : rulerTick (xToTick (e.x), snapOn);
+        loopAnchor = edge;
         rulerDoubleDrag = false;
         rulerMenuOnClick = false;
         selectionExtraPress = press.selectionDrag && press.part != 0 && ! fl.right && ! fl.ctrl && ! fl.shift && press.clicks < 2;
@@ -8150,9 +8417,15 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     loopAnchor = press.part == (int) ruler::SelectionPart::startEdge ? song.loopEnd : song.loopStart;
                     return;
                 }
-                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, tick);
-                setTimeSelection (juce::jmin (loopAnchor, tick), juce::jmax (loopAnchor, tick));
+            {
+                // the nearer edge goes to the line nearest to the pointer, as the drag then moves it. Which edge is nearer: by
+                // that line, as in FL (FUN_00e56bf0); the Clip-launch layout: by the pointer itself, its cells can be wide
+                const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+                const auto here = rulerTick (xToTick (e.x), snapOn);
+                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, live ? (std::int64_t) std::llround (xToTick (e.x)) : here);
+                setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! fl.right);
                 return;
+            }
 
             case ruler::Action::select:
                 drag = Drag::loop;
@@ -8177,9 +8450,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 
             case ruler::Action::moveSelection:
                 drag = Drag::timeShift;
-                timeMoveFrom = song.loopStart;
-                timeMoveTo = song.loopEnd;
-                timeMoveAnchor = tick;
+                timeMoveAnchor = (std::int64_t) std::llround (xToTick (e.x)); // (the pointer itself: the distance snaps)
                 return;
 
             case ruler::Action::moveWithClips:
@@ -8205,7 +8476,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         drag = Drag::seek;
-        rulerMark = tick; // (issue #211: FL's paste anchor, kept until the ruler's double click clears it)
+        rulerMark = rulerTick (xToTick (e.x), snapOn); // (issue #211: FL's paste anchor, where the position goes, kept until the ruler's double click clears it)
         seekTo (e.x, snapOn); // (it remembers the position for Stop: "Remember seek time")
         return;
     }
@@ -8282,7 +8553,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (e.mods.isRightButtonDown() && hit >= 0 && gainHandle (hit).expanded (2.0f).contains (e.position))
+    if (e.mods.isRightButtonDown() && hit >= 0 && onGainControl (hit, e.position))
     {
         showGainMenu (hit);
         return;
@@ -8622,7 +8893,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
     // FL 2026's gain handle (round 166e): drag up / down; on a selected clip, every selected audio clip follows
-    if (hit >= 0 && gainHandle (hit).expanded (2.0f).contains (e.position))
+    if (hit >= 0 && onGainControl (hit, e.position))
     {
         const auto& song = engine.getSong();
         dragClip = hit;
@@ -8703,7 +8974,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
             setSelection ({});
             drag = Drag::swipe;
             swipeLane = c.track;
-            swipeAnchor = swipeEnd = snap (xToTick (e.x) + (snapOn ? gridTicks() / 2.0 : 0.0), snapOn);
+            swipeAnchor = swipeEnd = snap (halfOn (xToTick (e.x), snapOn), snapOn);
             postDragHint();
             return;
         }
@@ -9027,7 +9298,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
     if (drag == Drag::swipe)
     {
         const auto snapOn = ! e.mods.isAltDown();
-        swipeEnd = juce::jmax<std::int64_t> (0, snap (xToTick (e.x) + (snapOn ? gridTicks() / 2.0 : 0.0), snapOn));
+        swipeEnd = juce::jmax<std::int64_t> (0, snap (halfOn (xToTick (e.x), snapOn), snapOn));
         postDragHint();
         repaint (0, trackToY (swipeLane), getWidth(), heightOf (swipeLane));
         return;
@@ -9334,8 +9605,9 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::timeShift: // FL: Shift+drag on the ruler moves the time selection (its length kept)
         {
-            const auto here = juce::jmax<std::int64_t> (0, snap (xToTick (e.x), snapOn));
-            const auto r = ruler::moved (timeMoveFrom, timeMoveTo, here - timeMoveAnchor);
+            const auto from = engine.getSong().loopStart, to = engine.getSong().loopEnd;
+            const auto delta = ruler::dragBy (from, timeMoveAnchor, (std::int64_t) std::llround (xToTick (e.x)), snapOn ? gridTicksIn (sectionAt ((double) timeMoveAnchor)) : 1);
+            const auto r = ruler::moved (from, to, delta);
             setTimeSelection (r.from, r.to);
             return;
         }
@@ -9344,7 +9616,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         case Drag::listen:
             seekTo (e.x, snapOn);
             if (drag == Drag::seek)
-                rulerMark = juce::jmax<std::int64_t> (0, snap (xToTick (e.x), snapOn));
+                rulerMark = rulerTick (xToTick (e.x), snapOn);
             return;
 
         case Drag::marker: // (round 190ri: the tag follows the mouse once it has moved 3 px; the marker moves on release)
@@ -9362,8 +9634,8 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::loop:
         {
-            const auto here = juce::jmax<std::int64_t> (0, snap (xToTick (e.x) + (snapOn ? gridTicks() / 2.0 : 0.0), snapOn));
-            setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here));
+            const auto here = rulerTick (xToTick (e.x), snapOn);
+            setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! flmods::of (e.mods).right);
             return;
         }
 
@@ -9408,7 +9680,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                 repaint();
                 return;
             }
-            const auto tick = snapOn ? (double) snap (xToTick (e.x) + gridTicks() / 2.0, true) : xToTick (e.x);
+            const auto tick = snapOn ? (double) snap (halfOn (xToTick (e.x), true), true) : xToTick (e.x);
             const auto beats = (tick - warpedit::clipTickOfBeat (clip, 0.0)) / (ppq * std::clamp (clip.stretch, 0.01, 100.0));
             const auto lo = markers[(std::size_t) warpIndex - 1].beats + warpedit::minBeatGap;
             const auto hi = warpIndex + 1 < (int) markers.size() ? markers[(std::size_t) warpIndex + 1].beats - warpedit::minBeatGap : 1.0e6;
@@ -9425,7 +9697,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             // FL's Edit › "Snap fade handles" (off by default, EESnapFadeHandles): off, the handles move freely and Alt snaps
             // them (FL 2026's hint "Hold Alt to snap", round 190jz); on, Alt lets them move freely
             const auto snapFade = snapOn && (EditorGlobals::get().snapFadeHandles != e.mods.isAltDown());
-            const auto tick = snapFade ? snap (xToTick (e.x) + gridTicks() / 2.0, true) : (std::int64_t) xToTick (e.x);
+            const auto tick = snapFade ? snap (halfOn (xToTick (e.x), true), true) : (std::int64_t) xToTick (e.x);
             if (crossfadeDragOver (tick)) // round 190mr (DL-68): Live's crossfade by dragging over the neighbour's edge
             {
                 postDragHint();
@@ -9696,8 +9968,8 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         {
             const auto grabbedAt = (std::size_t) (std::find (dragIndices.begin(), dragIndices.end(), dragClip) - dragIndices.begin());
             const auto& grabbed = dragOriginals[grabbedAt];
-            const auto minimum = snapOn ? juce::jmax<std::int64_t> (10, gridTicks()) : (std::int64_t) 10;
-            const auto end = snapOn ? snap (xToTick (e.x) + gridTicks() / 2.0, true) : (std::int64_t) xToTick (e.x);
+            const auto minimum = snapOn ? juce::jmax<std::int64_t> (10, gridTicksIn (sectionAt (xToTick (e.x)))) : (std::int64_t) 10;
+            const auto end = snapOn ? snap (halfOn (xToTick (e.x), true), true) : (std::int64_t) xToTick (e.x);
             const auto delta = juce::jmax (minimum, end - grabbed.start) - grabbed.length;
 
             if (engine.getSong().playlist[(std::size_t) dragClip].length == grabbed.length + delta)
@@ -9742,8 +10014,8 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             // the start moves, the content stays where it is (the offset follows)
             const auto grabbedAt = (std::size_t) (std::find (dragIndices.begin(), dragIndices.end(), dragClip) - dragIndices.begin());
             const auto& grabbed = dragOriginals[grabbedAt];
-            const auto minimum = snapOn ? juce::jmax<std::int64_t> (10, gridTicks()) : (std::int64_t) 10;
-            const auto start = snapOn ? snap (xToTick (e.x) + gridTicks() / 2.0, true) : (std::int64_t) xToTick (e.x);
+            const auto minimum = snapOn ? juce::jmax<std::int64_t> (10, gridTicksIn (sectionAt (xToTick (e.x)))) : (std::int64_t) 10;
+            const auto start = snapOn ? snap (halfOn (xToTick (e.x), true), true) : (std::int64_t) xToTick (e.x);
             const auto delta = start - grabbed.start;
             auto probe = grabbed;
             noteedit::trimStart (probe, grabbed.start + delta, minimum);
@@ -9788,7 +10060,7 @@ bool PlaylistComponent::makeDragHint (ui::Hint& hint)
     const auto count = juce::String ((int) std::max<std::size_t> (1, dragIndices.size()));
     auto position = [&song] (std::int64_t tick) {
         const auto bar = song.barAt (juce::jmax<std::int64_t> (0, tick));
-        const auto beat = (tick - bar.tick) / ppq + 1;
+        const auto beat = (tick - bar.tick) / bar.beat + 1;
         return juce::String (bar.number) + ":" + juce::String (beat);
     };
     const auto clip = dragClip >= 0 && dragClip < (int) song.playlist.size() ? &song.playlist[(std::size_t) dragClip] : nullptr;
@@ -10274,6 +10546,9 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         if (! waits)
             playheadTick = start;
     }
+    // round 192e: let go, a time selection takes a position outside it to its start (FL, FUN_00e58d10)
+    if ((drag == Drag::loop || drag == Drag::timeShift || drag == Drag::timeMove) && ! (selectionExtraPress && e.getDistanceFromDragStart() < 3))
+        positionToTimeSelection (false);
     rulerDoubleDrag = false;
     rulerMenuOnClick = false;
     selectionExtraPress = false;
@@ -10769,7 +11044,6 @@ void PlaylistComponent::forEachLiveGridLine (double x0, double x1, Line&& line) 
     int every = 1; // bars between two lines
     while ((double) every * barPx < 8.0 && every < (1 << 16))
         every *= 2;
-    const auto beats = ppq * pixelsPerTick >= 6.0 && every == 1;
     const auto from = juce::jmax ((std::int64_t) 0, (std::int64_t) xToTick ((int) std::floor (x0)) - song.barTicks());
     const auto to = (std::int64_t) xToTick ((int) std::ceil (x1)) + 1;
     for (const auto& b : song.barsBetween (from, to))
@@ -10778,8 +11052,8 @@ void PlaylistComponent::forEachLiveGridLine (double x0, double x1, Line&& line) 
         const auto odd = ((index / group) & 1) != 0;
         if (index % every == 0)
             line (tickToX ((double) b.tick), every > 1 || index % group == 0 ? 0 : 1, odd, b);
-        if (beats)
-            for (auto tick = b.tick + ppq; tick < b.tick + b.length; tick += ppq)
+        if (every == 1 && (double) b.beat * pixelsPerTick >= 6.0) // (the beats of its time signature: issue #504)
+            for (auto tick = b.tick + b.beat; tick < b.tick + b.length; tick += b.beat)
                 line (tickToX ((double) tick), 2, odd, b);
     }
 }
@@ -10855,8 +11129,8 @@ bool PlaylistComponent::paintLiveLanesCached (juce::Graphics& g, juce::Rectangle
     const auto& song = engine.getSong();
     const auto from = juce::jmax ((std::int64_t) 0, (std::int64_t) xToTick (grid.getX()) - song.barTicks());
     const auto to = (std::int64_t) xToTick (grid.getRight()) + 1;
-    for (const auto& b : song.barsBetween (from, to)) // (the bars' places and lengths: a time signature change moves the grid)
-        key = mix (mix (key, (std::uint64_t) b.tick), (std::uint64_t) b.length);
+    for (const auto& b : song.barsBetween (from, to)) // (the bars' places, lengths and beats: a time signature change moves the grid)
+        key = mix (mix (mix (key, (std::uint64_t) b.tick), (std::uint64_t) b.length), (std::uint64_t) b.beat);
     for (int t = 0; t < rows; ++t)
         if (const auto y = trackToY (t), h = heightOf (t); y <= grid.getBottom() && y + h >= grid.getY())
             key = mix (mix (key, (std::uint64_t) (std::int64_t) y), (std::uint64_t) h);
@@ -11058,7 +11332,8 @@ void PlaylistComponent::trimTimeSelection()
 void PlaylistComponent::selectAllWithTime()
 {
     // FL's EESelAllAction (FUN_00eb1960): in the Playlist the time selection also covers the whole song, from 0 to the
-    // end of the last clip rounded up to a whole bar (FUN_00e43d30), then every clip is selected (FUN_00e5a850)
+    // end of the last clip (FUN_00e43d30; not rounded up to a bar, whatever the snap: FL 2026 live, issue #558, round 192e; the
+    // Clip-launch layout keeps the whole bar), then every clip is selected (FUN_00e5a850)
     const auto& song = engine.getSong();
     std::vector<int> all ((std::size_t) song.playlist.size());
     std::int64_t end = 0;
@@ -11070,7 +11345,7 @@ void PlaylistComponent::selectAllWithTime()
     if (end > 0)
     {
         const auto bar = song.barAt (end - 1);
-        engine.editSong ([to = bar.tick + bar.length] (Song& s) {
+        engine.editSong ([to = layoutstyle::current() == layoutstyle::Style::clipLaunch ? bar.tick + bar.length : end] (Song& s) {
             s.loopStart = 0;
             s.loopEnd = to;
             s.mode = PlayMode::song;
@@ -11794,6 +12069,24 @@ juce::Rectangle<int> PlaylistComponent::trackIo (int track) const
     return { b.ioX, y, b.ioWidth, juce::jmax (13, trackToY (track) + heightOf (track) - 3 - y) };
 }
 
+namespace
+{
+// Issue #559 (round 193b): the mark before a line of the I/O column (core/IoMarks.h), `area` as high as the line
+constexpr int ioMarkWidth = 8;
+
+void paintIoMark (juce::Graphics& g, juce::Rectangle<float> area, iomarks::Mark mark)
+{
+    using M = iomarks::Mark;
+    const auto& route = theme::routeColours();
+    g.setColour (mark == M::nothing ? route.none : mark == M::input ? route.in : route.out);
+    const auto pill = juce::Rectangle<float> (4.0f, 9.0f).withCentre ({ area.getX() + 2.0f, area.getCentreY() });
+    if (mark == M::nothing || mark == M::sidechain)
+        g.drawRoundedRectangle (pill.reduced (0.5f), 1.5f, 1.0f);
+    else
+        g.fillRoundedRectangle (pill, 2.0f);
+}
+} // namespace
+
 // Round 190ss (#300): the I/O column: the input (an audio track's mixer track), the output, the sends with their levels
 void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
 {
@@ -11819,8 +12112,11 @@ void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
     const auto rows = trackheader::ioRows (box.getHeight() / rowH, hasInput, (int) m.sends.size());
     auto r = box.reduced (5, 0);
     g.setFont (font (type::caption));
-    const auto line = [&] (const juce::String& caption, const juce::String& value) {
+    const auto line = [&] (const juce::String& caption, const juce::String& value, std::optional<iomarks::Mark> mark) {
         auto row = r.removeFromTop (rowH);
+        const auto markArea = row.removeFromLeft (ioMarkWidth); // (issue #559: every line's text starts after the marks)
+        if (mark)
+            paintIoMark (g, markArea.toFloat(), *mark);
         g.setColour (colour::textSecondary);
         const auto w = juce::roundToInt (textcache::stringWidth (g.getCurrentFont(), caption)) + 4;
         g.drawText (caption, row.removeFromLeft (w), juce::Justification::centredLeft, false);
@@ -11829,16 +12125,18 @@ void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
     };
     if (rows.input)
         line (tr ("In:"), m.inputChannel >= 0 ? tr ("Input {0}", { juce::String (m.inputChannel + 1) + (m.inputStereo ? "-" + juce::String (m.inputChannel + 2) : juce::String()) })
-                                              : tr ("none"));
-    line (tr ("Out:"), m.toMaster ? tr ("Master") : tr ("none"));
+                                              : tr ("none"),
+              iomarks::ofInput (m.inputChannel));
+    line (tr ("Out:"), m.toMaster ? tr ("Master") : tr ("none"), iomarks::ofOutput (m.toMaster));
     for (int i = 0; i < rows.sends; ++i)
     {
         const auto& send = m.sends[(std::size_t) i];
         const auto db = widemeter::gainToDb (send.level);
-        line (tr ("Send:"), nameOf (send.target) + "  " + (std::isfinite (db) ? juce::String (db, 1) + " dB" : juce::String ("-inf")));
+        line (tr ("Send:"), nameOf (send.target) + "  " + (std::isfinite (db) ? juce::String (db, 1) + " dB" : juce::String ("-inf")),
+              iomarks::ofSend (send.level));
     }
     if (rows.more)
-        line ({}, tr ("+{0} more", { juce::String ((int) m.sends.size() - rows.sends) }));
+        line ({}, tr ("+{0} more", { juce::String ((int) m.sends.size() - rows.sends) }), std::nullopt);
 }
 
 void PlaylistComponent::trackHeaderLayoutChanged()
@@ -12988,6 +13286,9 @@ juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
         modes.addSeparator();
         modes.addItem (tr ("Link Playlist tracks to mixer tracks (current project)"), true, song.linkTracksToMixer,
                        [this] { runAction ("playlist.linkTracks"); });
+        // (issue #573, round 193b2)
+        modes.addItem (tr ("Give the selected empty tracks their mixer tracks") + (shortcutText != nullptr ? shortcutText ("playlist.linkEmptyTracks") : juce::String()),
+                       song.linkTracksToMixer, false, [this, tracks = tracksForMenu (track)] { linkEmptyTracks (tracks); });
         menu.addSubMenu (theme::mnemonic (tr ("Track mode"), 'T'), modes);
     }
     {
@@ -13323,6 +13624,15 @@ juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
             updateScrollBars();
             repaint();
         });
+    }
+    // issue #294 (round 192e): the Master and return rows' switch, the way back after "Hide the mixer rows" (as in the
+    // Playlist menu › View)
+    if (! simpleHeaders)
+    {
+        if (! pinned::enabled || liveStyle)
+            menu.addSeparator();
+        menu.addItem (tr ("Master and return rows at the bottom of the Playlist (LYNX)"), true, mixerrows::shown,
+                      [] { workflowextras::setExtra ("playlist.mixerRows", ! mixerrows::shown); });
     }
     // round 190ss (#300): a linked header's elements (Customize › Track header), last, after FL's items
     if (linkedHeaders() && simpleInsert (track) > 0 && onCustomizeHeader)
@@ -13661,11 +13971,16 @@ void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> also
     const auto oldIcon = track < (int) tracks.size() ? tracks[(std::size_t) track].icon : 0;
     // issue #201 (round 190ll, core/SelectionRename.h): a new colour goes to every selected track (the name to this one)
     // issue #220 (round 190ng): FL's "Rename, color and icon": the icon in the same window, for every selected track too
-    showNameColourIconDialog (tr ("Rename track"), current.isNotEmpty() ? current : tr ("Track {0}", { juce::String (track + 1) }), colour, oldIcon,
-                             [this, track, colour, oldIcon, targets = tracksForMenu (track), alsoEdit] (const juce::String& newName, std::uint32_t newColour, int icon) {
+    const auto suggested = current.isNotEmpty() ? current : tr ("Track {0}", { juce::String (track + 1) }); // (as the header)
+    showNameColourIconDialog (tr ("Rename track"), suggested, colour, oldIcon,
+                             [this, track, colour, oldIcon, suggested, targets = tracksForMenu (track), alsoEdit] (const juce::String& newName, std::uint32_t newColour, int icon) {
                                  const auto name = newName.trim().toStdString();
+                                 // issue #557 (round 192e): the suggestion left as it is renames nothing (Auto name clips asks for a name: it takes it)
+                                 const auto keep = alsoEdit == nullptr && name == suggested.trim().toStdString();
+                                 if (keep && newColour == colour && (icon < 0 || icon == oldIcon))
+                                     return;
                                  const auto together = simpleHeaders && simpletracks::kindOf (engine.getSong(), track).has_value();
-                                 engine.editSong ([track, name, newColour, together, colour, targets, alsoEdit, icon, oldIcon] (Song& s) {
+                                 engine.editSong ([track, name, keep, newColour, together, colour, targets, alsoEdit, icon, oldIcon] (Song& s) {
                                      if (icon >= 0 && icon != oldIcon)
                                          for (const auto t : targets)
                                          {
@@ -13677,7 +13992,8 @@ void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> also
                                          s.playlistTracks.resize ((std::size_t) track + 1);
                                      if (together) // (the Simple workflow: the track, its insert and its channel, round 184a)
                                      {
-                                         simpletracks::rename (s, track, name);
+                                         if (! keep)
+                                             simpletracks::rename (s, track, name);
                                          simpletracks::recolour (s, track, newColour);
                                          if (newColour != colour)
                                              for (const auto t : targets)
@@ -13685,7 +14001,7 @@ void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> also
                                                      recolourTrack (s, t, newColour, true);
                                      }
                                      else
-                                         selrename::applyToPlaylistTracks (s, track, targets, { {}, name, colour, newColour });
+                                         selrename::applyToPlaylistTracks (s, track, targets, { {}, keep ? s.playlistTracks[(std::size_t) track].name : name, colour, newColour });
                                      // (round 190mp: FL's Auto name clips asks for a name first, then names the clips)
                                      if (alsoEdit != nullptr && ! name.empty())
                                          alsoEdit (s);
@@ -14237,6 +14553,19 @@ void PlaylistComponent::showFollowMenu()
         EditorGlobals::get().setContinuousScroll (! EditorGlobals::get().isContinuousScroll());
     });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&followButton));
+}
+
+void PlaylistComponent::showStretchMenu()
+{
+    const auto grip = layoutstyle::current() == layoutstyle::Style::pattern ? "playlist.stretchGrip" : "playlist.stretchGripOther";
+    const auto gripOn = workflowextras::extraOn (grip).value_or (false);
+    const auto key = [] (const char* id) { return ui::keytext::action (id).isEmpty() ? juce::String() : "\t" + ui::keytext::action (id); };
+    juce::PopupMenu menu;
+    menu.addItem (tr ("Stretch audio when resizing audio clips") + key ("playlist.stretchMode"), true, EditorGlobals::get().stretchOnResize, [this] { runAction ("playlist.stretchMode"); });
+    menu.addSeparator();
+    menu.addItem (tr ("Stretch grip under audio clip titles (LYNX)"), true, gripOn, [grip, gripOn] { workflowextras::setExtra (grip, ! gripOn); });
+    menu.addItem (tr ("Stretch from the song position (LYNX)") + key ("playlist.stretchFromPosition"), true, stretchgrip::fromSongPosition, [this] { runAction ("playlist.stretchFromPosition"); });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&stretchButton));
 }
 
 void PlaylistComponent::showRulerMenu (int x, int y)
@@ -14947,7 +15276,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
     menu.addSeparator();
 
     // --- cutting and joining -------------------------------------------------------------------------
-    const auto splitAt = snap (xToTick (mouseX) + gridTicks() / 2.0, true);
+    const auto splitAt = snap (halfOn (xToTick (mouseX), true), true);
     menu.addItem (tr ("Split here"), splitAt > clip.start && splitAt < clip.end(), false, [this, index, splitAt] {
         setSelection ({});
         const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
@@ -15422,7 +15751,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
         });
     }
     menu.addSubMenu (tr ("Color palette"), ui::colourMenu (channel.colour, setColour, mouse));
-    const auto splitAt = snap (xToTick (mouseX) + gridTicks() / 2.0, true);
+    const auto splitAt = snap (halfOn (xToTick (mouseX), true), true);
     menu.addItem (tr ("Split here"), splitAt > clip.start && splitAt < clip.end(), false, [this, index, splitAt] {
         setSelection ({});
         const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
@@ -15550,6 +15879,9 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
                   [this, index] { ui::cliptoolsdlg::open (engine, index, ui::cliptoolsdlg::Tool::sibilance, [this] { repaint(); }); });
     menu.addItem (tr ("Level the clip..."), ui::cliptoolsdlg::canUse (engine, index), false,
                   [this, index] { ui::cliptoolsdlg::open (engine, index, ui::cliptoolsdlg::Tool::level, [this] { repaint(); }); });
+    // round 192f (#550, ui/VocalAlignDialog): the selected clips' timing onto a lead vocal on another track
+    menu.addItem (tr ("Align to a lead vocal..."), ui::vocalaligndlg::canUse (engine, targets), false,
+                  [this, targets] { ui::vocalaligndlg::open (engine, targets, [this] { repaint(); }); });
     // round 190kc: Live's Extract Groove on an Arrangement audio clip (its attacks' timing and levels; Clip-launch layout)
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch && sample != nullptr)
         menu.addItem (tr ("Extract Groove(s)"), [this, index, sample, name = juce::File (path).getFileNameWithoutExtension().toStdString()] {
@@ -16082,6 +16414,30 @@ juce::PopupMenu PlaylistComponent::buildAddTrackMenu()
     return menu;
 }
 
+// issue #573 (round 193b2, LYNX extra): Ctrl+L, with "Link Playlist tracks to mixer tracks" on: each selected track without
+// a clip gets its insert now. Without the switch FL's rules hold (a Playlist track has no insert): a note says where it is
+void PlaylistComponent::linkEmptyTracks (const std::vector<int>& tracks)
+{
+    if (! engine.getSong().linkTracksToMixer)
+    {
+        ui::postHint ({ tr ("Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)"), {}, false, false }, 3000);
+        return;
+    }
+    if (tracks.empty())
+    {
+        ui::postHint ({ tr ("Select the tracks first (click their headers)"), {}, false, false }, 3000);
+        return;
+    }
+    auto copy = engine.getSong(); // (nothing to do: no empty undo step)
+    if (autolink::linkEmptyTracks (copy, tracks) == 0)
+    {
+        ui::postHint ({ tr ("None of the selected tracks needs a mixer track"), {}, false, false }, 3000);
+        return;
+    }
+    engine.editSong ([&tracks] (Song& s) { autolink::linkEmptyTracks (s, tracks); });
+    repaint();
+}
+
 int PlaylistComponent::addAudioTrackNow()
 {
     int track = -1;
@@ -16108,8 +16464,8 @@ void PlaylistComponent::instrumentForTrack (int track, ChannelDef generator)
     {
         channel = song.playlistTracks[(std::size_t) track].channel;
         bool ok = false;
-        engine.editSong ([channel, &generator, &ok] (Song& s) { ok = replaceGenerator (s, channel, std::move (generator)); });
-        if (! ok)
+        const auto kept = engine.editSongOrCancel ([channel, &generator, &ok] (Song& s) { ok = replaceGenerator (s, channel, std::move (generator)); });
+        if (! ok || ! kept) // (kept, round 192a: the user did not want to wait for the plugin)
             return;
     }
     else
@@ -16121,7 +16477,8 @@ void PlaylistComponent::instrumentForTrack (int track, ChannelDef generator)
                                                     tr ("This generator can't be used as an instrument track."));
             return;
         }
-        engine.editSong ([&] (Song& s) { channel = trackmodes::addInstrumentTrack (s, std::move (generator), track); });
+        if (! engine.editSongOrCancel ([&] (Song& s) { channel = trackmodes::addInstrumentTrack (s, std::move (generator), track); }))
+            return; // (round 192a: the user did not want to wait for the plugin)
         if (channel < 0)
         {
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Can't create new instrument track"),
@@ -16672,6 +17029,27 @@ bool PlaylistComponent::runAction (const std::string& id)
         return true;
     }
 
+    if (is ("playlist.renameTrack")) // issue #563 (round 193b): the track menu's "Rename, color and icon...", for a key
+    {
+        auto targets = sortedTrackSelection();
+        if (targets.empty()) // (else the first track of the selected clips, as F3 below)
+            for (const auto i : selection)
+                if (i >= 0 && i < (int) engine.getSong().playlist.size())
+                {
+                    const auto t = engine.getSong().playlist[(std::size_t) i].track;
+                    targets = { targets.empty() ? t : juce::jmin (targets.front(), t) };
+                }
+        if (targets.empty())
+            ui::postHint ({ tr ("Select a track first (click its header) to rename it"), {}, false, false }, 3000);
+        else
+            renameTrack (std::find (targets.begin(), targets.end(), currentTrack) != targets.end() ? currentTrack : targets.front());
+        return true;
+    }
+    if (is ("playlist.linkEmptyTracks")) // issue #573 (round 193b2)
+    {
+        linkEmptyTracks (sortedTrackSelection());
+        return true;
+    }
     if (is ("playlist.changeIcon")) // issue #220 (round 190ng): F3, the icon picker (search box first) of the selected tracks
     {
         auto targets = sortedTrackSelection();
@@ -17734,16 +18112,25 @@ void PlaylistComponent::duplicateSelection (bool linked)
 {
     const auto& song = engine.getSong();
 
-    // with a time selection: repeats it right after itself (the selected clips that start inside it, or
-    // all the clips that do), and the time selection moves on so the next Ctrl+B continues
+    // FL's Ctrl+B (issue #558, round 192e, REA_rodada192e.md): with a time selection every selected clip, inside it or
+    // not, moves by its length (nothing selected: the clips in it), and it moves on so the next Ctrl+B continues; without
+    // one the copy starts where the last clip ends. The Clip-launch layout keeps its own: only the selected clips that start
+    // inside the time selection, and whole bars without one.
+    const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
     if (song.hasLoop())
     {
         const auto from = song.loopStart, to = song.loopEnd;
         std::vector<int> sources;
 
         for (auto i : selection)
-            if (song.playlist[(std::size_t) i].start >= from && song.playlist[(std::size_t) i].start < to)
+            if (! live || (song.playlist[(std::size_t) i].start >= from && song.playlist[(std::size_t) i].start < to))
                 sources.push_back (i);
+        if (! live && sources.empty())
+        {
+            sources = noteedit::clipsInTime (song.playlist, from, to);
+            if (sources.empty())
+                return; // (FL: an empty time selection with nothing selected stays where it is)
+        }
 
         std::vector<int> added;
         engine.editSong ([&] (Song& s) {
@@ -17753,6 +18140,7 @@ void PlaylistComponent::duplicateSelection (bool linked)
             s.loopStart = to;
             s.loopEnd = to + (to - from);
         });
+        positionToTimeSelection (true); // (FL's Ctrl+B moves it on with FUN_00e43ea0, as Ctrl+Right does)
         setSelection (added);
         sortClips (added);
         return;
@@ -17770,7 +18158,7 @@ void PlaylistComponent::duplicateSelection (bool linked)
         to = juce::jmax (to, song.playlist[(std::size_t) i].end());
     }
 
-    const auto offset = juce::jmax (bar, (to - from + bar - 1) / bar * bar); // like FL's Ctrl+B
+    const auto offset = live ? juce::jmax (bar, (to - from + bar - 1) / bar * bar) : juce::jmax ((std::int64_t) 1, to - from);
     const auto source = selection;
     std::vector<int> added;
 
@@ -18102,7 +18490,7 @@ PlaylistComponent::Hover PlaylistComponent::hoverAt (juce::Point<int> p) const
         h.target = gesture::Target::fadeTension;
         h.fade = circle + 2;
     }
-    else if (gainHandle (h.clip).expanded (2.0f).contains (p.toFloat()))
+    else if (onGainControl (h.clip, p.toFloat()))
         h.target = gesture::Target::gainHandle;
     else if ((c.kind == ClipKind::automation || c.kind == ClipKind::audio) && automationPointAt (h.clip, p) >= 0) // (190gi: envelopes)
         h.target = gesture::Target::autoPoint;
@@ -18389,7 +18777,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
 
     if (h.header)
     {
-        hint.text = h.arm     ? tr ("Audio track: [LMB] arm / disarm recording (its mixer track)")
+        hint.text = h.arm     ? tr ("Audio track: [LMB] arm / disarm recording (its mixer track)  [RMB] audio input source and monitoring")
                     : h.input ? tr ("Audio track: [LMB] audio input source and monitoring (its mixer track)")
                     : h.led && ! noteedit::groupMuteSet (song, h.track).empty() // round 190jf: FL's group mute / solo
                         ? tr ("Track: [LMB] mute / unmute  [Ctrl][LMB] or [RMB] solo  [Shift][LMB] lock its state  [Alt][LMB] mute the group  [Alt][RMB] solo the group")
@@ -18522,7 +18910,15 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         }
         else if (h.target == gesture::Target::item && ! m.ctrl && gripActive (h.clip) && gripBand (h.clip).contains (p.toFloat())
                  && warpMarkerAt (h.clip, p) <= 0) // issue #291 (round 190st)
-            hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
+        {
+            // (round 192e: with a pin, what it holds; on the pin itself, what it is)
+            if (const auto anchor = stretchAnchor (song.playlist[(std::size_t) h.clip]); anchor < 0.0)
+                hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
+            else if (std::abs (tickToX (anchor) - (double) p.x) <= 6.0)
+                hint.text = tr ("Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin");
+            else
+                hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
+        }
         else if (h.target == gesture::Target::item && ! m.ctrl && warpStripSeconds (h.clip, p) > 0.0) // round 190gi
             hint.text << "  " << (stretch190st::warpWords()
                                       ? tr ("Warp flags: drag one to move it, double-click here adds one  [Alt]+drag moves a marker's line anywhere on the clip")
@@ -19013,7 +19409,13 @@ void PlaylistComponent::placeFiles (const juce::StringArray& files, const FilesP
             // a video dropped on the clip tracks: a video clip on a video track, where it was dropped (round 174d)
             videotracks::importVideo (engine, juce::File (f), engine.getSong().secondsForTicks (start));
         else if (addAudioClip (engine, juce::File (f), start, track, false, simpleHeaders)) // (Simple: a loop keeps time)
+        {
             ++track; // multiple files: one below the other
+            // issue #554 (FL 2026, REA_rodada192e §2): the dropped sample is the clip the next click places, untrimmed; of
+            // several files the last one
+            if (! simpleHeaders && layoutstyle::current() == layoutstyle::Style::pattern)
+                paintSource (ClipKind::audio, (int) engine.getSong().channels.size() - 1);
+        }
 }
 
 void PlaylistComponent::addAudioClipAtPlayhead (const juce::File& file)
@@ -19473,8 +19875,45 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
     repaintScrolled();
 }
 
+// Round 192b: a fader or pan knob dragged elsewhere (the Mixer) changes only levels (AudioEngine::editLevels) and sends no
+// change of the song until the mouse is released: the track headers and mixer rows that show that insert's volume and pan
+// stood still until then. Only the rows whose insert moved are painted again.
+void PlaylistComponent::followLevels (bool paint)
+{
+    // (the Channel rack's MIN / MAX knobs move an automation clip's line)
+    const auto& automations = engine.getSong().automations;
+    const auto rangesKnown = rangesShown.size() == automations.size();
+    rangesShown.resize (automations.size());
+    for (std::size_t i = 0; i < automations.size(); ++i)
+        if (const std::array<float, 2> now { automations[i].rangeMin, automations[i].rangeMax }; std::exchange (rangesShown[i], now) != now && paint && rangesKnown)
+            for (int c = 0; c < (int) engine.getSong().playlist.size(); ++c)
+                if (const auto& clip = engine.getSong().playlist[(std::size_t) c]; clip.kind == ClipKind::automation && clip.automation == (int) i)
+                    repaint (clipBounds (c).getIntersection (gridArea()));
+
+    const auto& mixer = engine.getSong().mixer;
+    const auto known = levelsShown.size() == mixer.size();
+    levelsShown.resize (mixer.size());
+    std::vector<int> moved;
+    for (std::size_t i = 0; i < mixer.size(); ++i)
+        if (const std::array<float, 2> now { mixer[i].volume, mixer[i].pan }; std::exchange (levelsShown[i], now) != now)
+            moved.push_back ((int) i);
+    if (! paint || ! known || moved.empty())
+        return; // (another mixer: the change of the song that made it paints everything)
+    const auto isMoved = [&moved] (int insert) { return std::find (moved.begin(), moved.end(), insert) != moved.end(); };
+    const juce::Rectangle<int> headers (0, tracksTop(), headerWidth, getHeight() - tracksTop());
+    if (simpleHeaders || linkedHeaders())
+        for (int t = 0, n = numTracks(); t < n; ++t)
+            if (isMoved (simpleInsert (t)))
+                repaint (juce::Rectangle<int> (0, trackToY (t), headerWidth, heightOf (t)).getIntersection (headers));
+    if (mixerRows != nullptr && mixerRows->isVisible())
+        mixerRows->repaintInserts (moved);
+}
+
 void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    followLevels (source == &engine.getLevelsBroadcaster());
+    if (source == &engine.getLevelsBroadcaster())
+        return;
     syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateDropLaneProbe();
     if (routecables::on && onCablesStale) // round 190sw (#292): a route changed in the Mixer
@@ -20828,10 +21267,33 @@ void PatternPicker::changeListenerCallback (juce::ChangeBroadcaster*)
     if (playlist.brush.kind != seenBrush)
     {
         seenBrush = playlist.brush.kind;
-        view = seenBrush == ClipKind::audio ? 1 : seenBrush == ClipKind::automation ? 2 : 0;
+        const auto kindView = seenBrush == ClipKind::audio ? 1 : seenBrush == ClipKind::automation ? 2 : 0;
+        if (kindView != view)
+            pickedOther.clear(); // (round 193d: as setView)
+        view = kindView;
         scroll = 0;
     }
+    followPickedOther();
     repaint();
+}
+
+// The picked takes / automations keep being the ones that were picked when the song changed (an undo, a delete, a move in the
+// rack); another project has none of them
+void PatternPicker::followPickedOther()
+{
+    if (pickedOther.items.empty())
+        return;
+    if (engine.getOpenCount() != pickedOtherProject)
+        pickedOther.clear();
+    else
+        pickedOther.items = pickersel::withIds (pickedOtherIds, takecleanup::sourceIds (engine.getSong(), pickedOtherKind == ClipKind::automation));
+    rememberPickedOther();
+}
+
+void PatternPicker::rememberPickedOther()
+{
+    pickedOtherIds = pickersel::idsOf (pickedOther, takecleanup::sourceIds (engine.getSong(), pickedOtherKind == ClipKind::automation));
+    pickedOtherProject = engine.getOpenCount();
 }
 
 void PatternPicker::setView (int newView)
@@ -20929,6 +21391,15 @@ juce::Rectangle<int> PatternPicker::groupSwitchBounds (int listRow) const
     // the group row's "shown" switch, at its right end
     const auto y = headerHeight + (listRow - scroll) * rowHeight;
     return { getWidth() - 4 - 46, y + 6, 42, rowHeight - 12 };
+}
+
+std::vector<int> PatternPicker::pickerOrder (ClipKind kind) const
+{
+    std::vector<int> out;
+    for (const auto& row : rows())
+        if (row.kind == kind)
+            out.push_back (row.index);
+    return out;
 }
 
 int PatternPicker::rowAt (int y) const
@@ -21052,7 +21523,7 @@ void PatternPicker::paint (juce::Graphics& g)
 
             if ((row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
                 || (row.kind != ClipKind::pattern && row.kind == pickedOtherKind // (round 190zp-c: Select unused › Audio / Automations)
-                    && std::find (pickedOther.begin(), pickedOther.end(), row.index) != pickedOther.end()))
+                    && (pickedOther.items.size() > 1 || pickedOtherUnused) && pickedOther.contains (row.index)))
             {
                 g.setColour (colour::accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.2f);
@@ -21098,11 +21569,6 @@ void PatternPicker::paint (juce::Graphics& g)
 
 void PatternPicker::mouseDown (const juce::MouseEvent& e)
 {
-    if (! pickedOther.empty()) // (round 190zp-c: a click ends Select unused's audio / automation selection)
-    {
-        pickedOther.clear();
-        repaint();
-    }
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::begin); // (round 190jv: one undo step per gesture)
     for (int t = 0; t < 3; ++t)
         if (tabBounds (t).contains (e.getPosition()))
@@ -21196,17 +21662,42 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
             pressedRow = i;
         }
     }
+    else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
+    {
+        followPickedOther();
+        if (pickedOtherKind != row.kind)
+        {
+            pickedOther.clear();
+            pickedOtherKind = row.kind;
+        }
+        const auto order = pickerOrder (row.kind);
+        pickersel::clampTo (pickedOther, order);
+        if (flmods::popup (e.mods))
+        {
+            pickedOtherUnused = pickedOtherUnused && pickedOther.contains (row.index);
+            pickersel::rightDown (pickedOther, row.index, flmods::ctrl (e.mods));
+            rememberPickedOther();
+        }
+        else
+        {
+            deselectOnUp = pickersel::leftDownDeselects (pickedOther, row.index, flmods::ctrl (e.mods));
+            pressedRow = i;
+        }
+    }
 
     if (flmods::popup (e.mods) && row.kind == ClipKind::pattern && onPatternMenu)
         onPatternMenu();
     else if (flmods::popup (e.mods)) // round 190iu (issue #191.6): a take / a recorded envelope can be deleted from here
         workflowextras::showPickerItemMenu (engine, row.kind, row.index, [safe = juce::Component::SafePointer<PatternPicker> (this)] {
             if (safe != nullptr)
+            {
+                safe->pickedOther.clear();
                 safe->repaint();
+            }
         }, [safe = juce::Component::SafePointer<PlaylistComponent> (&playlist)] (int channel, bool zoom) {
             if (safe != nullptr)
                 safe->selectChannelClips (channel, zoom);
-        });
+        }, &pickedOther.items);
 
     repaint();
 }
@@ -21258,7 +21749,9 @@ juce::PopupMenu PatternPicker::pickerMenu()
             return;
         safe->setView (1);
         safe->pickedOtherKind = ClipKind::audio;
-        safe->pickedOther = unusedAudio;
+        safe->pickedOther.items = unusedAudio;
+        safe->pickedOtherUnused = true;
+        safe->rememberPickedOther();
         safe->repaint();
     });
     select.addItem (tr ("Automations ({0})", { juce::String ((int) unusedAuto.size()) }), ! unusedAuto.empty(), false, [safe, unusedAuto] {
@@ -21266,7 +21759,9 @@ juce::PopupMenu PatternPicker::pickerMenu()
             return;
         safe->setView (2);
         safe->pickedOtherKind = ClipKind::automation;
-        safe->pickedOther = unusedAuto;
+        safe->pickedOther.items = unusedAuto;
+        safe->pickedOtherUnused = true;
+        safe->rememberPickedOther();
         safe->repaint();
     });
     menu.addSubMenu (tr ("Select unused"), select);
@@ -21346,6 +21841,25 @@ void PatternPicker::mouseDrag (const juce::MouseEvent& e)
         }
         entries = pickerdrop::draggedEntries (picked.items, row.index);
     }
+    else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
+    {
+        followPickedOther();
+        if (pickedOtherKind != row.kind)
+        {
+            pickedOther.clear();
+            pickedOtherKind = row.kind;
+        }
+        const auto order = pickerOrder (row.kind);
+        pickersel::clampTo (pickedOther, order);
+        if (! pickedOther.contains (row.index))
+        {
+            pickedOther.clear();
+            pickedOther.add (row.index);
+            pickedOtherUnused = false;
+        }
+        rememberPickedOther();
+        entries = pickerdrop::draggedEntries (pickedOther.items, row.index);
+    }
     dragging = true;
     pressedRow = -1; // (no selection change on the release)
     deselectOnUp = false;
@@ -21414,9 +21928,27 @@ void PatternPicker::mouseUp (const juce::MouseEvent& e)
     }
     pressedRow = -1;
     const auto list = rows();
-    if (i >= (int) list.size() || list[(std::size_t) i].kind != ClipKind::pattern || list[(std::size_t) i].group)
+    if (i >= (int) list.size() || list[(std::size_t) i].group)
         return;
-    pickersel::leftUp (picked, list[(std::size_t) i].index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+    const auto& row = list[(std::size_t) i];
+    if (row.kind == ClipKind::pattern)
+    {
+        pickersel::leftUp (picked, row.index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+    }
+    else if (row.kind == ClipKind::audio || row.kind == ClipKind::automation)
+    {
+        followPickedOther();
+        if (pickedOtherKind != row.kind)
+        {
+            pickedOther.clear();
+            pickedOtherKind = row.kind;
+        }
+        const auto order = pickerOrder (row.kind);
+        pickersel::clampTo (pickedOther, order);
+        pickersel::leftUpOrdered (pickedOther, order, row.index, flmods::ctrl (e.mods), e.mods.isShiftDown(), deselectOnUp);
+        pickedOtherUnused = false;
+        rememberPickedOther();
+    }
     deselectOnUp = false;
     repaint();
 }

@@ -25,6 +25,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 #if ! defined(_WIN32)
@@ -251,12 +252,15 @@ public:
         return writer;
     }
 
-    void request (const juce::File& target, const juce::String& text, bool asUnicode, bool writeHeaderBytes, const char* lineFeed)
+    // `now`: written as soon as the writer is free, not 0.3 s after the last request. `remove`: the file is deleted instead
+    // (in its turn, so a write that still waits can't bring it back)
+    void request (const juce::File& target, const juce::String& text, bool asUnicode, bool writeHeaderBytes, const char* lineFeed, bool now = false, bool remove = false)
     {
         {
             const std::lock_guard<std::mutex> lock (mutex);
-            pending[target.getFullPathName().toStdString()] = Job { target, text, asUnicode, writeHeaderBytes, lineFeed };
-            latest[target.getFullPathName().toStdString()] = text; // (round 190zs-B: readers see it before it is on disk)
+            pending[target.getFullPathName().toStdString()] = Job { target, text, asUnicode, writeHeaderBytes, lineFeed, remove };
+            latest[target.getFullPathName().toStdString()] = Latest { text, remove }; // (round 190zs-B: readers see it before it is on disk)
+            urgent = urgent || now;
             ++requested;
             if (! worker.joinable())
                 worker = std::thread ([this] { run(); });
@@ -297,19 +301,38 @@ public:
         const std::lock_guard<std::mutex> lock (mutex);
         if (const auto it = latest.find (target.getFullPathName().toStdString()); it != latest.end())
         {
-            text = it->second;
+            text = it->second.text;
             return true;
         }
         return false;
     }
 
+    // whether `target` will exist once what waits is done; nullopt: nothing waits for it
+    std::optional<bool> waitingExists (const juce::File& target)
+    {
+        const std::lock_guard<std::mutex> lock (mutex);
+        if (const auto it = latest.find (target.getFullPathName().toStdString()); it != latest.end())
+            return ! it->second.removed;
+        return {};
+    }
+
+    // (tests, round 192b: each write takes this much longer, as on a busy disk)
+    static inline std::atomic<int> delayMsForTest { 0 };
+
 private:
+    struct Latest
+    {
+        juce::String text;
+        bool removed = false;
+    };
+
     struct Job
     {
         juce::File target;
         juce::String text;
         bool asUnicode = false, writeHeaderBytes = false;
         const char* lineFeed = "\r\n";
+        bool remove = false;
     };
 
     void run()
@@ -321,17 +344,23 @@ private:
             if (pending.empty())
                 return; // (quit, nothing left)
             // a burst of requests is one write: wait until none came for debounceMs (unless someone waits or we quit)
-            for (auto seen = requested; ! quit && ! hurry; seen = requested)
-                if (! wake.wait_for (lock, std::chrono::milliseconds (debounceMs), [this, seen] { return quit || hurry || requested != seen; }))
+            for (auto seen = requested; ! quit && ! hurry && ! urgent; seen = requested)
+                if (! wake.wait_for (lock, std::chrono::milliseconds (debounceMs), [this, seen] { return quit || hurry || urgent || requested != seen; }))
                     break;
             auto jobs = std::move (pending);
             pending.clear();
+            urgent = false;
             const auto upTo = requested;
             lock.unlock();
             for (auto& [path, job] : jobs)
             {
+                if (const auto ms = delayMsForTest.load(); ms > 0)
+                    std::this_thread::sleep_for (std::chrono::milliseconds (ms));
                 juce::String error;
-                writeText (job.target, job.text, error, job.asUnicode, job.writeHeaderBytes, job.lineFeed);
+                if (job.remove)
+                    job.target.deleteFile();
+                else
+                    writeText (job.target, job.text, error, job.asUnicode, job.writeHeaderBytes, job.lineFeed);
             }
             lock.lock();
             for (auto& [path, job] : jobs) // (on the disk now, unless a newer text for it waits)
@@ -345,9 +374,9 @@ private:
     std::mutex mutex;
     std::condition_variable wake, done;
     std::map<std::string, Job> pending;
-    std::map<std::string, juce::String> latest; // (round 190zs-B: asked for, not yet on the disk)
+    std::map<std::string, Latest> latest; // (round 190zs-B: asked for, not yet on the disk)
     std::uint64_t requested = 0, written = 0;
-    bool quit = false, hurry = false;
+    bool quit = false, hurry = false, urgent = false;
     std::thread worker;
 };
 
@@ -369,5 +398,26 @@ inline juce::String loadTextLatest (const juce::File& file)
 {
     juce::String text;
     return LaterWriter::get().waitingText (file, text) ? text : file.loadFileAsString();
+}
+
+// Round 192b: the way to write a small settings file from the message thread (File::replaceWithText's bytes). The checked
+// write above syncs the file and its folder: on a busy disk the switch to the Simple layout stood still 1 to 5 s for the few
+// bytes of simple-tour.txt. The newest text wins, readers use loadTextLatest / existsLatest, and the app's shutdown waits for
+// what is left (flushPendingWrites). Not for a file the user saves or exports: its result must be told. `now`: a choice
+// that must not be lost in a crash a moment later (consent, offline mode).
+inline void saveSetting (const juce::File& target, const juce::String& text, bool now = false)
+{
+    LaterWriter::get().request (target, text, false, false, "\r\n", now);
+}
+
+inline void removeSetting (const juce::File& target)
+{
+    LaterWriter::get().request (target, {}, false, false, "\r\n", false, true);
+}
+
+inline bool existsLatest (const juce::File& file)
+{
+    const auto waiting = LaterWriter::get().waitingExists (file);
+    return waiting.has_value() ? *waiting : file.existsAsFile();
 }
 } // namespace lynx::safewrite

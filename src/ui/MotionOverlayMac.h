@@ -26,6 +26,8 @@ double backingScale (void* nsView);
 // a visible subview of `nsView` (a plugin's editor, a native control) over `r` (device pixels): the layer would be drawn
 // over it (the caller lets the view paint the mark, which goes under it)
 bool subviewOver (void* nsView, Rect r);
+// the system says nothing of the view's window reaches the screen: wholly covered, minimised, on another Space
+bool windowCovered (void* nsView);
 
 class Sprite
 {

@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![Het exportvenster met WAV gekozen: bereik, staart en bestanden links, formaat rechts, mixopties eronder](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Als het nummer secties in de sectiebaan heeft, knipt `Eén bestand per sectie` h
 
 `Bestand › Exporteren › Alle Playlist-tracks` en `Alle Playlist-trackgroepen` schrijven één bestand per Playlist-track of per groep. In het menu van de Mixer opent `Opnemen naar schijf › Gearmde tracks renderen naar wave-bestand(en)...` (`Alt+R`) het exportvenster alleen voor de gearmde inserts.
 
+## Veel bestanden in één keer omzetten
+
+`Extra › Audiobestanden omzetten...` maakt van audiobestanden of hele mappen WAV, AIFF, FLAC, MP3, OGG of M4A, zonder project. M4A is er alleen op Windows en macOS.
+
+1. Sleep bestanden of mappen naar het venster, of gebruik `Bestanden toevoegen...`.
+2. Kies het formaat onder `Omzetten naar`, en of de nieuwe bestanden `Naast elk bronbestand` of `In één map` komen.
+3. Klik op `Omzetten`.
+
+De bronbestanden worden nooit gewijzigd, en geen bestaand bestand wordt vervangen: onder `Als naam bestaat` kies je tussen `Nummer toevoegen` en `Bestand overslaan`. `Tags, markers en loops behouden` neemt ze mee als het nieuwe formaat ze kan bevatten. `Niveau`, `Stilte aan de uiteinden` en `Fade-in en fade-out` veranderen niets tot je ze instelt.
+
+Bij een bestand dat niet omgezet kan worden, staat de reden in de lijst. Klik in de Browser met rechts op een bestand of map en kies `Omzetten...`.
+
 ## Andere items van het menu Exporteren
 
 | Opdracht | Toets | Wat het doet |
@@ -141,7 +154,7 @@ De `.dawproject` bevat tracks, mappen, clips, noten, audio met zijn warpmarkers,
 - `Dither` is grijs bij MP3, OGG, M4A en 32-bit WAV, en de opties voor tempo en markers zijn grijs bij elk formaat behalve WAV.
 - Bij `Playlist-selectie` zonder selectie in de Playlist wordt het hele nummer gerenderd. Het venster waarschuwt je.
 - Als de Master-insert gemute is, waarschuwt het venster dat het bestand stil zal zijn.
-- `Ook een video met deze mix schrijven` verschijnt alleen als het project een videotrack heeft, en het heeft FFmpeg nodig.
+- `Video (MP4)` onder `Ook opslaan` verschijnt alleen als het project een video heeft op een track die aan staat, en het heeft FFmpeg nodig. Het schrijft je videotracks zoals het videovenster ze toont, met de mix als geluid: de bovenste track eerst, zwart waar geen clip staat. Het geluid van de video houdt de samplefrequentie van de mix aan tot 96 kHz; bij een mix met een hogere frequentie wordt het 96 kHz. Het geluid van de videobestanden zelf blijft weg, net als wanneer LYNX SHARE afspeelt. Wil je het gebruiken, klik dan met rechts op de clip en kies `Geluid naar een audioclip extraheren`. Met `Song (Playlist)` loopt de video door tot het einde van zijn laatste clip, in stilte zodra de muziek voorbij is. Bij één pattern, stems, één bestand per sectie of een export in realtime wordt hij niet geschreven; het venster zegt dat naast het vinkje.
 - `Realtime via de hardware renderen` verschijnt alleen als het project een actieve hardware-insert heeft. Die export duurt zo lang als het nummer.
 - Overs: 16-bit- en 24-bit-bestanden en MP3, OGG en M4A knippen elke sample boven volle schaal (0 dBFS) af op volle schaal, wat hard kan klinken. Een 32-bit float WAV houdt de overs, zodat je hem later zonder schade zachter kunt maken. Zie [Headroom en overs](/wiki/mixer/#headroom-and-overs).
 - Nultests: twee exports van hetzelfde project zijn sample voor sample identiek. Fruity Reeverb 2 telt in zijn tank een constante van 10⁻²⁰ (ongeveer −400 dB) op, zodat zijn uitsterven de CPU niet afremt (denormale getallen); in een stil deel kan een nultest tegen een andere render daarom zo'n klein restje tonen. Het ligt ver onder alles wat een bestand kan opslaan.

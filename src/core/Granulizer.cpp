@@ -1,4 +1,5 @@
 #include "core/FlVoiceSettings.h"
+#include "core/StateWords.h"
 #include "core/Granulizer.h"
 #include "core/Vfx.h"
 #include "core/HostSlide.h"
@@ -99,7 +100,11 @@ bool parse (const std::vector<std::uint8_t>& d, Params& out, std::vector<std::ui
     p.P[11] = 0xf8;
     const auto body = std::min<std::size_t> (48, d.size() - 4);
     for (std::size_t k = 0; k < body / 4; ++k)
-        p.P[k] = i32At (d.data() + 4 + 4 * k);
+    {
+        // (round 192d: a whole knob's travel past either end; a damaged state's went past int and to infinity)
+        const auto [low, high] = ranges[k];
+        p.P[k] = keptWithin (i32At (d.data() + 4 + 4 * k), 2 * low - high, 2 * high - low);
+    }
     std::size_t o = 52;
     if (ver >= 4)
     {
@@ -1174,12 +1179,12 @@ public:
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents);
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents);
         for (int i = 0; i < engine.count; ++i)
         {
             auto& v = engine.voices[(std::size_t) engine.order[(std::size_t) i]];
             if (! v.proc.released)
-                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples);
+                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples, v.key);
         }
     }
 

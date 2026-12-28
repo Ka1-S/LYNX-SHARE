@@ -326,13 +326,16 @@ bool save (juce::AudioPluginInstance& plugin, const juce::File& file, const juce
     else
     {
         juce::MemoryBlock state;
+        auto read = PluginStateRead::ok;
         {
             const ScopedClapStateContext forPreset (ClapStateContext::preset); // (round 190jg: clap.state-context)
-            plugin.getStateInformation (state);
+            read = readPluginStateFromUi (plugin, "saving a preset", state);
         }
-        if (pluginStateNotRead (plugin)) // (round 191p: never a preset of older settings)
+        if (read != PluginStateRead::ok) // (rounds 191p, 192a: never a preset of older settings, or of none)
         {
-            error = tr ("{0} did not answer in time, so its settings could not be read. Try again in a moment.", { plugin.getName() });
+            error = read == PluginStateRead::down        ? tr ("{0} crashed and was switched off.", { plugin.getName() })
+                    : read == PluginStateRead::notInTime ? tr ("{0} did not answer in time, so its settings could not be read. Try again in a moment.", { plugin.getName() })
+                                                         : tr ("Could not read the settings of: {0}", { plugin.getName() });
             return false;
         }
         pp::Preset p;
@@ -492,14 +495,14 @@ int& auditionCache()
 bool auditionOnLoad()
 {
     if (auditionCache() < 0)
-        auditionCache() = PluginHost::settingsFolder().getChildFile ("preset-audition.txt").loadFileAsString().trim() == "1" ? 1 : 0;
+        auditionCache() = safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("preset-audition.txt")).trim() == "1" ? 1 : 0;
     return auditionCache() == 1;
 }
 
 void setAuditionOnLoad (bool on)
 {
     auditionCache() = on ? 1 : 0;
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("preset-audition.txt"), on ? "1" : "0");
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("preset-audition.txt"), on ? "1" : "0");
 }
 
 // --- the bar ---------------------------------------------------------------------------------------------------------

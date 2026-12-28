@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![La fenêtre d'export avec WAV sélectionné : étendue, queue et fichiers à gauche, format à droite, options de mixage en dessous](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Quand le morceau a des sections dans la piste des sections, `Un fichier par sect
 
 `Fichier › Exporter › Toutes les pistes de la Playlist` et `Tous les groupes de pistes de la Playlist` écrivent un fichier par piste ou par groupe de la Playlist. Dans le menu du Mixer, `Enregistrement sur disque › Rendre les pistes armées en fichier(s) WAV...` (`Alt+R`) ouvre la fenêtre d'export pour les seuls inserts armés.
 
+## Convertir beaucoup de fichiers à la fois
+
+`Outils › Convertir des fichiers audio...` convertit des fichiers audio ou des dossiers entiers en WAV, AIFF, FLAC, MP3, OGG ou M4A, sans projet. M4A n'est disponible que sous Windows et macOS.
+
+1. Déposez des fichiers ou des dossiers sur la fenêtre, ou utilisez `Ajouter des fichiers...`.
+2. Choisissez le format sous `Convertir en`, puis si les nouveaux fichiers vont `À côté de chaque fichier source` ou `Dans un seul dossier`.
+3. Cliquez sur `Convertir`.
+
+Les fichiers source ne sont jamais modifiés, et aucun fichier existant n'est remplacé : sous `Si le nom est pris`, vous choisissez entre `Ajouter un numéro` et `Sauter le fichier`. `Garder tags, marqueurs et boucles` les emporte quand le nouveau format peut les contenir. `Niveau`, `Silence aux extrémités` et `Fondus entrée/sortie` ne changent rien tant que vous ne les réglez pas.
+
+Si un fichier ne peut pas être converti, la liste dit pourquoi. Dans le Browser, faites un clic droit sur un fichier ou un dossier et choisissez `Convertir...`.
+
 ## Autres entrées du menu Export
 
 | Commande | Touche | Ce qu'elle fait |
@@ -141,7 +154,7 @@ Le `.dawproject` contient les pistes, les dossiers, les clips, les notes, l'audi
 - `Dither` est grisé pour le MP3, l'OGG, le M4A et le WAV 32 bits, et les options de tempo et de marqueurs sont grisées pour tous les formats sauf WAV.
 - Avec `Sélection de la Playlist` et aucune sélection dans la Playlist, tout le morceau est rendu. La fenêtre vous prévient.
 - Si l'insert Master est muet, la fenêtre prévient que le fichier sera silencieux.
-- `Écrire aussi une vidéo avec ce mixage` n'apparaît que si le projet a une piste vidéo, et il faut FFmpeg.
+- `Vidéo (MP4)` sous `Enregistrer aussi` n'apparaît que si le projet a une vidéo sur une piste activée, et il faut FFmpeg. Les pistes vidéo sont écrites comme la fenêtre vidéo les montre, avec le mix pour son : la piste du haut d'abord, du noir là où il n'y a pas de clip. Le son de la vidéo garde la fréquence d'échantillonnage du mix jusqu'à 96 kHz ; avec un mix à une fréquence plus élevée, il est à 96 kHz. Le son des fichiers vidéo eux-mêmes n'y est pas, comme pendant la lecture dans LYNX SHARE. Pour l'utiliser, faites un clic droit sur le clip et choisissez `Extraire le son vers un clip audio`. Avec `Morceau (Playlist)`, la vidéo continue jusqu'à la fin de son dernier clip, en silence une fois la musique terminée. Elle n'est pas écrite pour un seul pattern, des stems, un fichier par section ou un export en temps réel ; la fenêtre le dit à côté de la case.
 - `Rendre via le matériel en temps réel` n'apparaît que si le projet a un insert matériel actif. Cet export dure aussi longtemps que le morceau.
 - Dépassements : les fichiers 16 et 24 bits et les MP3, OGG et M4A ramènent à la pleine échelle (0 dBFS) tout échantillon qui la dépasse, ce qui peut sonner dur. Un WAV 32 bits flottant garde les dépassements, on peut donc le baisser plus tard sans dommage. Voir [Marge et dépassements](/wiki/mixer/#headroom-and-overs).
 - Tests de nullité : deux exports du même projet sont identiques, échantillon par échantillon. Fruity Reeverb 2 ajoute une constante de 10⁻²⁰ (environ −400 dB) dans son réservoir pour que sa queue ne ralentisse pas le CPU (nombres dénormalisés), donc dans une partie silencieuse un test de nullité contre un autre rendu peut montrer un résidu aussi faible. C'est bien en dessous de ce qu'un fichier peut contenir.

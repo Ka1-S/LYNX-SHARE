@@ -139,6 +139,8 @@
 "wk.recording.s": "Rekam audio dari input, nada dari keyboard, dan kontrol yang kamu gerakkan.",
 "wk.exporting.t": "Ekspor",
 "wk.exporting.s": "Render lagu ke audio, stem, atau MIDI, atau simpan untuk DAW lain.",
+"wk.connect-a-controller.t": "Menghubungkan kontroler",
+"wk.connect-a-controller.s": "Dari mencolokkan sampai memainkan clip, dengan keyboard atau kontroler pad apa pun.",
 "wk.midi-controllers.t": "Controller MIDI",
 "wk.midi-controllers.s": "Mainkan nada dari keyboard dan hubungkan knob hardware ke kontrol.",
 "wk.undo-history.t": "Urungkan dan riwayat",

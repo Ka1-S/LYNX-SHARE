@@ -1,5 +1,5 @@
 ---
-source: 7c7bc6f2e3
+source: bafb44841f
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 모든 릴리스에는 [릴리스 페이지](https://github.com/Ka1-S/LYNX-SHARE/releases)에 Windows, macOS, Linux용 빌드가 있습니다. 파일은 태그가 붙은 소스에서 GitHub Actions로 빌드되며, SHA-256 값과 함께 `SHA256SUMS.txt`에 나열됩니다. [다운로드](/download/) 페이지에서 최신 파일로 연결됩니다.
@@ -72,7 +72,8 @@ LYNX SHARE는 시작할 때 GitHub에 최신 버전 번호를 묻습니다. 사�
 | 빌드 | 업데이트 방법 |
 |---|---|
 | Windows 설치 프로그램 | `업데이트` 버튼이 새 설치 프로그램을 다운로드하고, 저장하지 않은 변경 사항을 묻고, 설치한 뒤 다시 시작합니다 |
-| Windows 포터블 zip, macOS | `업데이트` 버튼이 새 파일을 다운로드하고 그 폴더에서 보여 줍니다 |
+| Windows 포터블 zip | 0.1.36부터 `업데이트` 버튼이 새 버전을 다운로드하고, 저장하지 않은 변경 사항을 묻고, 폴더의 프로그램 파일을 바꾼 뒤 다시 시작합니다 |
+| macOS | `업데이트` 버튼이 새 버전을 다운로드하고, 저장하지 않은 변경 사항을 묻고, 앱을 바꾼 뒤 다시 시작합니다 |
 | Linux AppImage | `업데이트` 버튼이 AppImage 파일을 제자리에서 업데이트합니다. Gear Lever와 AppImageUpdate로 밖에서 같은 일을 할 수도 있습니다 |
 | Linux `.tar.gz` | `다운로드...` 버튼이 다운로드 페이지를 엽니다 |
 | Microsoft Store | Store가 업데이트합니다. 이 빌드에는 자체 업데이트 확인이 없습니다 |

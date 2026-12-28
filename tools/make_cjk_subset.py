@@ -4,7 +4,8 @@
 Linux has no CJK font by default: with none installed, ja / ko / zh-Hans / zh-Hant showed boxes (ui/Theme.cpp's
 uiFontForLanguage finds nothing). LYNX now carries Noto Sans CJK SC (SIL OFL 1.1, notofonts/noto-cjk) cut down to the
 characters its four CJK tables use, plus Latin, punctuation and the symbols the interface draws; ui/Theme.cpp uses it
-only when no CJK font is installed. One regional shape set (SC) serves all four languages.
+when no installed font has a language's characters, and per character for names in any language of LYNX (round 192f: so also
+the 2350 everyday Korean syllables of KS X 1001, for 0.15 MB a weight). One regional shape set (SC) serves all four languages.
 
 usage: make_cjk_subset.py <NotoSansCJKsc-Regular.otf> <NotoSansCJKsc-Bold.otf>
   (pip install fonttools; the fonts: https://github.com/notofonts/noto-cjk Sans/OTF/SimplifiedChinese)
@@ -30,6 +31,9 @@ def wanted():
         with open(os.path.join(ROOT, "resources", "i18n", t + ".txt"), encoding="utf-8") as f:
             for line in f:
                 chars.update(ord(c) for c in line if ord(c) >= 0x20)
+    for lead in range(0xB0, 0xC9):  # KS X 1001's syllables
+        for trail in range(0xA1, 0xFF):
+            chars.add(ord(bytes([lead, trail]).decode("euc_kr")))
     return sorted(chars)
 
 

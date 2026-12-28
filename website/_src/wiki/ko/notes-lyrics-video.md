@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE는 곡과 함께 텍스트와 영상도 보관합니다. 여러분의 메모, 곡의 가사, 그리고 작업에 쓸 비디오입니다. 모두 프로젝트에 저장됩니다.
 
@@ -23,7 +23,7 @@ LYNX SHARE는 곡과 함께 텍스트와 영상도 보관합니다. 여러분의
 
 비디오 창을 우클릭하면 `가로세로 비율 유지`, `항상 위에`, `전체 화면`, `타임코드 번인`가 있습니다. 프로젝트를 다시 열면 창이 같은 크기로 같은 자리에 돌아옵니다.
 
-가져오기는 Windows와 macOS에서는 시스템 디코더를 쓰고, Linux에서는 FFmpeg가 필요합니다. 믹스와 함께 비디오를 다시 쓰려면 내보내기 창에서 `이 믹스로 비디오도 쓰기`를 체크하세요. 이 기능은 모든 시스템에서 FFmpeg가 필요합니다. [내보내기](/wiki/exporting/)과 [문제 해결](/wiki/troubleshooting/)을 참고하세요.
+가져오기는 Windows와 macOS에서는 시스템 디코더를 쓰고, Linux에서는 FFmpeg가 필요합니다. 믹스와 함께 비디오를 다시 쓰려면 내보내기 창에서 `함께 저장` 아래의 `비디오 (MP4)`를 체크하세요. 이 기능은 모든 시스템에서 FFmpeg가 필요합니다. [내보내기](/wiki/exporting/)과 [문제 해결](/wiki/troubleshooting/)을 참고하세요.
 
 ## 관련
 

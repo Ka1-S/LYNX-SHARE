@@ -1,4 +1,5 @@
 // FL Slayer's engine (REA_rodada68). Clean-room: our own code from the documented behaviour; field names are ours.
+#include "core/StateWords.h"
 #include "core/Slayer.h"
 #include "core/FileMemo.h"
 #include "core/Utf8Path.h"
@@ -2492,7 +2493,10 @@ bool parseState (const std::vector<std::uint8_t>& st, std::array<int, 29>& out)
         return false;
     out.fill (0);
     for (std::size_t i = 0; i < count; ++i)
+    {
         std::memcpy (&out[i], st.data() + 4 + 4 * i, 4);
+        out[i] = keptWithin (out[i], 0, paramMax[i]); // (round 192d: a damaged state's knob read outside the pick tables and crashed)
+    }
     return true;
 }
 
@@ -2609,7 +2613,7 @@ public:
     {
         if (lastKey < 0 || std::none_of (sounding.begin(), sounding.end(), [] (int k) { return k >= 0; }))
             return;
-        slide.start (100.0f * (float) (key - lastKey) + cents - lastCents, samples);
+        slide.start (100.0f * (float) (key - lastKey) + cents - lastCents, samples, lastKey);
     }
 
     // automation of a plugin parameter (0…1): ProcessParam with REC_FromMIDI → min + Round(value·(max − min))

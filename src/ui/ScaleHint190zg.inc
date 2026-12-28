@@ -9,7 +9,7 @@ namespace lynx
 void MainComponent::offerInterfaceSize (bool force)
 {
     const auto flag = platform::settingsFile ("ui-scale-hint.txt");
-    if (! force && (! persistent || platform::testMode() || flag.existsAsFile()))
+    if (! force && (! persistent || platform::testMode() || safewrite::existsLatest (flag)))
         return;
     const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
     if (display == nullptr)
@@ -21,7 +21,7 @@ void MainComponent::offerInterfaceSize (bool force)
     const auto physicalWidth = juce::roundToInt (display->totalArea.getWidth() * display->scale);
     const auto percent = scaleadvice::suggested (physicalWidth, systemScale, toolbarLayout.uiScale);
     if (! force)
-        flag.replaceWithText ("1");
+        safewrite::saveSetting (flag, "1");
     if (percent == 0)
         return;
     auto safe = juce::Component::SafePointer<MainComponent> (this);

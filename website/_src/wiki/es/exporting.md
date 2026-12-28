@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![La ventana de exportación con WAV seleccionado: rango, cola y archivos a la izquierda, formato a la derecha, opciones de mezcla debajo](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Cuando la canción tiene secciones en el carril de secciones, `Un archivo por se
 
 `Archivo › Exportar › Todas las pistas de la Playlist` y `Todos los grupos de pistas de la Playlist` escriben un archivo por pista de la Playlist o por grupo. En el menú del Mixer, `Grabación en disco › Renderizar las pistas armadas a archivo(s) WAV...` (`Alt+R`) abre la ventana de exportación solo para los inserts armados.
 
+## Convertir muchos archivos a la vez
+
+`Herram. › Convertir archivos de audio...` convierte archivos de audio o carpetas enteras a WAV, AIFF, FLAC, MP3, OGG o M4A, sin un proyecto. M4A solo está en Windows y macOS.
+
+1. Suelta archivos o carpetas en la ventana, o usa `Añadir archivos...`.
+2. Elige el formato en `Convertir a` y si los archivos nuevos van `Junto a cada archivo de origen` o `En una sola carpeta`.
+3. Haz clic en `Convertir`.
+
+Los archivos de origen nunca se modifican, y ningún archivo existente se reemplaza: en `Si ya existe` eliges entre `Añadir un número` y `Saltar el archivo`. `Conservar etiquetas, marcadores y loops` los lleva consigo cuando el formato nuevo puede guardarlos. `Nivel`, `Silencio en los extremos` y `Fundido entrada/salida` no cambian nada hasta que los ajustas.
+
+Si un archivo no se puede convertir, la lista dice por qué. En el Browser, haz clic derecho en un archivo o una carpeta y elige `Convertir...`.
+
 ## Otras entradas del menú Exportar
 
 | Comando | Tecla | Qué hace |
@@ -141,7 +154,7 @@ El `.dawproject` contiene pistas, carpetas, clips, notas, audio con sus marcador
 - `Dither` aparece atenuado en MP3, OGG, M4A y WAV de 32 bits, y las opciones de tempo y marcadores aparecen atenuadas en todos los formatos salvo WAV.
 - Con `Selección de la Playlist` y sin selección en la Playlist, se renderiza toda la canción. La ventana te avisa.
 - Si el insert Master está silenciado, la ventana avisa de que el archivo quedará en silencio.
-- `Escribir también un video con esta mezcla` aparece solo cuando el proyecto tiene una pista de video, y necesita FFmpeg.
+- `Video (MP4)` bajo `Guardar también` aparece solo cuando el proyecto tiene un video en una pista activada, y necesita FFmpeg. Escribe tus pistas de video tal como las muestra la ventana de video, con la mezcla como sonido: primero la pista de arriba, en negro donde no hay clip. El sonido del video conserva la frecuencia de muestreo de la mezcla hasta 96 kHz; si la mezcla tiene una frecuencia mayor, queda en 96 kHz. El sonido de los propios archivos de video queda fuera, igual que cuando LYNX SHARE reproduce. Para usarlo, haz clic derecho en el clip y elige `Extraer el sonido a un clip de audio`. Con `Canción (Playlist)` el video sigue hasta el final de su último clip, en silencio cuando la música ya ha terminado. No se escribe con un solo patrón, con stems, con un archivo por sección ni en una exportación en tiempo real; la ventana lo dice junto a la casilla.
 - `Renderizar a través del hardware en tiempo real` aparece solo cuando el proyecto tiene un insert de hardware activo. Esa exportación dura tanto como la canción.
 - Excesos: los archivos de 16 y 24 bits y MP3, OGG y M4A recortan a escala completa cualquier muestra por encima de ella (0 dBFS), lo que puede sonar áspero. Un WAV de 32 bits en coma flotante conserva los excesos, así que se puede bajar después sin daño. Mira [Margen y excesos](/wiki/mixer/#headroom-and-overs).
 - Pruebas de nulo: dos exportaciones del mismo proyecto son idénticas, muestra a muestra. Fruity Reeverb 2 añade una constante de 10⁻²⁰ (unos −400 dB) dentro de su tanque para que su cola no ralentice la CPU (números desnormalizados), así que en una parte en silencio un nulo contra otro render puede mostrar un residuo así de pequeño. Está muy por debajo de lo que un archivo puede guardar.

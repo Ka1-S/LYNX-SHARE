@@ -3,10 +3,15 @@
 #include "core/Effects.h"
 #include "core/FlEffects.h"
 #include "core/FlpExport.h"
+#include "core/FlpImport.h"
+#include "flp/Flp.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 namespace
 {
@@ -69,11 +74,54 @@ std::vector<std::uint8_t> words (std::initializer_list<int> head, int count, int
     d.resize (size);
     return d;
 }
-} // namespace
 
-int main()
+// a file of the fuzz seeds (fuzz_seeds flpstate: the channel type, the plug-in's name, a 0, the state): as an effect, and as a
+// channel of an .flp: every setting the import gives the channel
+void showSeed (const std::string& path)
 {
     using namespace lynx;
+    std::ifstream in (path, std::ios::binary);
+    const std::vector<std::uint8_t> file ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const auto zero = file.size() < 2 ? file.end() : std::find (file.begin() + 1, file.end(), 0);
+    if (zero == file.end())
+        return;
+    const std::string name (file.begin() + 1, zero);
+    const std::vector<std::uint8_t> state (zero + 1, file.end());
+    show (name, state);
+    flp::Project project;
+    project.version = "25.2.0.5000";
+    project.versionNumber = 25'002'000u;
+    flp::Channel channel;
+    channel.type = flp::ChannelType::instrument;
+    channel.name = channel.pluginName = name;
+    channel.pluginState = state;
+    project.channels.push_back (channel);
+    const auto song = importFlp (project);
+    auto h = 1469598103934665603ull;
+    for (const auto& c : song.channels)
+    {
+        const int kind = (int) c.instrument;
+        h = mix (h, &kind, sizeof kind);
+        h = mix (h, c.modelParams.data(), c.modelParams.size() * sizeof (float));
+        h = mix (h, c.pluginState.data(), c.pluginState.size());
+        h = mix (h, c.controllerState.data(), c.controllerState.size());
+        for (const float v : { c.volume, c.pan, c.sampler.pitch, c.sampler.attack, c.sampler.release, c.synth.osc[0].level, c.synth.osc[1].level, c.synth.osc[2].level,
+                               c.synth.osc[0].detune, c.synth.osc[1].detune, c.synth.osc[2].detune })
+            h = mix (h, &v, sizeof v);
+        h = mix (h, c.synth.spectrum.data(), c.synth.spectrum.size() * sizeof (float));
+        for (const int v : { c.synth.osc[0].semitones, c.synth.osc[1].semitones, c.synth.osc[2].semitones, c.synth.osc[0].octave, c.synth.osc[1].octave, c.synth.osc[2].octave,
+                             (int) c.zones.size(), (int) c.patcher.nodes.size(), (int) c.patcher.surface.size() })
+            h = mix (h, &v, sizeof v);
+    }
+    std::printf ("%s\tchannel\t%016llx\n", name.c_str(), (unsigned long long) h);
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    using namespace lynx;
+    for (int i = 1; i < argc; ++i)
+        showSeed (argv[i]);
     // every native effect with a writer: 24 states each, the settings anywhere in their range
     for (const auto kind : flpexport::freshNativeKinds())
         for (int pass = 0; pass < 24; ++pass)

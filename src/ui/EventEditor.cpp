@@ -16,6 +16,7 @@
 #include <optional>
 
 #include "core/EventEdit.h"
+#include "core/MeterGrid.h"
 #include "core/MidiImport.h"
 #include "engine/FlStudio.h"
 #include "engine/MidiFileIo.h"
@@ -210,7 +211,6 @@ public:
         const auto& pattern = currentPattern();
         const auto area = plotArea();
         const auto length = patternLength();
-        const auto bar = song.barTicks();
 
         g.setColour (colour::bg0);
         g.fillRect (area.withTop (area.getY() - rulerHeight));
@@ -225,13 +225,11 @@ public:
 
         // grid: steps, beats, bars (with numbers on the ruler)
         const auto lastTick = (std::int64_t) xToTick (area.getRight());
-        for (auto tick = (std::int64_t) std::floor (scroll / ticksPerStep) * ticksPerStep; tick <= lastTick; tick += ticksPerStep)
-        {
+        // (issue #504, round 193d: the beats and bars of the pattern's own time signatures, else the project's)
+        const auto stepOf = [this] (const metergrid::Section& s) { return ticksPerStep * pixelsPerTick < 5.0 ? s.beat() : (std::int64_t) ticksPerStep; };
+        metergrid::forEachLine (pattern.markers, song.meter(), (std::int64_t) std::floor (scroll), lastTick, stepOf, [&] (std::int64_t tick, int level) {
             const auto x = (float) tickToX ((double) tick);
-            const auto isBar = tick % bar == 0, isBeat = tick % ppq == 0;
-
-            if (! isBeat && ticksPerStep * pixelsPerTick < 5.0)
-                continue;
+            const auto isBar = level == 0, isBeat = level == 1;
 
             g.setColour (isBar ? colour::gridBar : isBeat ? colour::gridBeat : colour::gridStep);
             g.drawVerticalLine ((int) x, (float) area.getY(), (float) area.getBottom());
@@ -240,9 +238,9 @@ public:
             {
                 g.setColour (colour::textSecondary);
                 g.setFont (font (type::caption));
-                g.drawText (juce::String (tick / bar + 1), (int) x + 3, area.getY() - rulerHeight, 40, rulerHeight, juce::Justification::centredLeft);
+                g.drawText (juce::String (metergrid::barAt (pattern.markers, song.meter(), tick).number), (int) x + 3, area.getY() - rulerHeight, 40, rulerHeight, juce::Justification::centredLeft);
             }
-        }
+        });
 
         // (a zoomed lane has values above its top: nothing of them may reach the toolbar)
         g.saveState();
@@ -668,17 +666,17 @@ private:
         return juce::jmax<std::int64_t> (ticksPerStep, currentPattern().effectiveLength (engine.getSong().meter()));
     }
 
-    std::int64_t gridTicks() const
+    std::int64_t gridTicks (double at = 0.0) const // (under the time signature there: issue #504)
     {
-        static const std::int64_t steps[] = { ticksPerStep / 2, ticksPerStep, ppq / 2, ppq, -1 };
-        const auto i = juce::jlimit (0, 4, gridBox.getSelectedItemIndex());
-        return steps[i] > 0 ? steps[i] : engine.getSong().barTicks();
+        const auto s = metergrid::sectionAt (engine.getSong(), currentPattern(), (std::int64_t) at);
+        const std::int64_t steps[] = { ticksPerStep / 2, ticksPerStep, juce::jmax<std::int64_t> (1, s.beat() / 2), s.beat(), s.bar() };
+        return steps[juce::jlimit (0, 4, gridBox.getSelectedItemIndex())];
     }
 
     std::int64_t snap (double tick) const
     {
-        const auto g = gridTicks();
-        return juce::jmax<std::int64_t> (0, (std::int64_t) std::floor (tick / (double) g) * g);
+        tick = juce::jmax (0.0, tick);
+        return metergrid::lineBefore (metergrid::sectionAt (engine.getSong(), currentPattern(), (std::int64_t) tick), tick, gridTicks (tick));
     }
 
     void rebuildTargets()

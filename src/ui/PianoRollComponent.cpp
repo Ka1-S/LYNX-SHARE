@@ -68,6 +68,7 @@
 #include "engine/Text.h"
 
 #include <optional>
+#include <tuple>
 #include "ui/AutomationUi.h"
 #include "ui/EventEditor.h"
 #include "ui/HintBar.h"
@@ -307,6 +308,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     : engine (e)
 {
     gpuPlayhead.onHidden = [this] { repaint (playheadColumn (playheadTick)); }; // (round 190ip: painted again)
+    knownMode = (int) engine.getSong().mode; // (round 192e)
+    knownOpenCount = engine.getOpenCount();
     auto sender = [this] (int channel, int key, float velocity, bool on) { engine.sendLiveNote (channel, key, velocity, on); };
     previewNotes.setSender (sender);
     listenNotes.setSender (sender);
@@ -424,7 +427,10 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
 
     playButton.setFlat (true);
     playButton.setClickingTogglesState (false);
-    playButton.setIconColourWhenOn (theme::colour::accent); // FL: stays a play icon, in the theme colour while playing
+    // issue #560 (round 193b): while playing it is the main play button's pause (a click then pauses), green on its
+    // neighbours' pressed fill (the icon had the accent on the default fill, the accent too, and could not be seen)
+    playButton.setIconColourWhenOn (theme::colour::ledOn);
+    playButton.setOnColour (theme::colour::bg6);
     playButton.setTooltip (tr ("Play / pause the pattern  [RMB] stop and go back to where playback started (again: to the pattern start)"));
     playButton.onClick = [this] { if (onPlayPause) onPlayPause(); };
     playButton.onRightClick = [this] { if (onPlayRightClick) onPlayRightClick(); };
@@ -941,13 +947,13 @@ juce::File eventPaneFile() { return platform::settingsFile ("piano-roll-event-pa
 
 evpane::State& PianoRollComponent::eventPaneState()
 {
-    static evpane::State state = evpane::fromText (eventPaneFile().loadFileAsString().toStdString());
+    static evpane::State state = evpane::fromText (safewrite::loadTextLatest (eventPaneFile()).toStdString());
     return state;
 }
 
 void PianoRollComponent::saveEventPaneState()
 {
-    safewrite::replaceWithText (eventPaneFile(), juce::String (evpane::toText (eventPaneState())));
+    safewrite::saveSetting (eventPaneFile(), juce::String (evpane::toText (eventPaneState())));
 }
 
 juce::Rectangle<int> PianoRollComponent::eventPaneBarArea() const
@@ -1097,23 +1103,39 @@ int PianoRollComponent::keyboardKeyAt (int x, int y) const
     return juce::isPositiveAndBelow (next, 128) && rows.shown (next) ? next : key;
 }
 
-std::int64_t PianoRollComponent::gridTicks() const
+std::int64_t PianoRollComponent::gridTicks() const { return gridTicksIn (sectionAt (juce::jmax (0.0, scrollTicks))); }
+
+metergrid::Section PianoRollComponent::sectionAt (double tick) const
+{
+    const auto& song = engine.getSong();
+    return metergrid::sectionAt (song, currentPattern (song), (std::int64_t) std::floor (tick));
+}
+
+double PianoRollComponent::halfOn (double tick, bool snapOn) const
+{
+    if (! snapOn)
+        return tick;
+    const auto s = sectionAt (tick);
+    const auto on = tick + (double) gridTicksIn (s) / 2.0;
+    return s.end == metergrid::forever ? on : juce::jmin (on, (double) s.end); // (a new signature starts on a line)
+}
+
+std::int64_t PianoRollComponent::gridTicksIn (const metergrid::Section& s) const
 {
     if (liveGridOn()) // round 190hr: the reference's grid while docked in the Clip-launch detail view
         return liveGrid.snap ? std::max<std::int64_t> (1, livegrid::stepTicks (liveGrid, pixelsPerTick)) : 1;
-    const auto bar = engine.getSong().barTicks();
     const auto& option = grid::resolve (snapBox);
 
     switch (option.kind)
     {
         case grid::Kind::none: return 1;
-        case grid::Kind::ticks: return option.ticks;
-        case grid::Kind::bar: return bar;
+        case grid::Kind::ticks: return grid::fixedStep (option, s.beat());
+        case grid::Kind::bar: return s.bar();
         case grid::Kind::screen:
         case grid::Kind::nearest: break;
     }
 
-    return noteedit::screenStep (pixelsPerTick, bar);
+    return noteedit::screenStep (pixelsPerTick, s.bar(), 16.0, s.beat());
 }
 
 std::vector<std::int64_t> PianoRollComponent::snapCandidates() const
@@ -1142,9 +1164,21 @@ std::int64_t PianoRollComponent::snap (double tick, bool enabled) const
         return (std::int64_t) std::floor (tick);
 
     if (! liveGridOn() && grid::resolve (snapBox).kind == grid::Kind::nearest)
-        return noteedit::snapNearest (tick, snapCandidates(), 10.0 / pixelsPerTick, gridTicks());
+        if (const auto edge = noteedit::nearestOf (tick, snapCandidates(), 10.0 / pixelsPerTick))
+            return *edge;
 
-    return noteedit::snapDown (tick, gridTicks());
+    const auto s = sectionAt (tick); // (counted from the signature's start, issue #504)
+    return metergrid::lineBefore (s, tick, gridTicksIn (s));
+}
+
+std::int64_t PianoRollComponent::rulerTick (double tick, bool snapOn) const
+{
+    tick = juce::jmax (0.0, tick);
+    if (snapOn && ! liveGridOn() && grid::resolve (snapBox).kind == grid::Kind::nearest)
+        if (const auto edge = noteedit::nearestOf (tick, snapCandidates(), 10.0 / pixelsPerTick))
+            return *edge;
+    const auto s = sectionAt (tick); // (counted from the signature's start, issue #504)
+    return metergrid::lineNearest (s, tick, snapOn ? gridTicksIn (s) : 1);
 }
 
 std::int64_t PianoRollComponent::newNoteLength() const
@@ -1559,6 +1593,18 @@ void PianoRollComponent::selectAll()
     setSelection (channelNotes());
 }
 
+void PianoRollComponent::selectAllWithTime()
+{
+    // FL's Select all (issue #558, round 192e): every note, and the time selection over the whole pattern (it ends on a bar
+    // line): Ctrl+A, Ctrl+B repeats it on the beat. The Clip-launch layout selects the notes only, as before.
+    selectAll();
+    if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+        return;
+    const auto& song = engine.getSong();
+    setTimeSelection (0, currentPattern (song).effectiveLength (song.meter()));
+    timeFromAll = true;
+}
+
 bool PianoRollComponent::refuseFrozenEdit()
 {
     const auto& song = engine.getSong();
@@ -1640,7 +1686,7 @@ juce::Rectangle<float> PianoRollComponent::stretchHandle() const
 void PianoRollComponent::drumPaintAt (juce::Point<int> p, bool snapOn)
 {
     // one short hit per grid cell and key, on whatever key is under the mouse (FL's drum painting)
-    const auto cell = juce::jmax<std::int64_t> (1, snapOn ? gridTicks() : ticksPerStep);
+    const auto cell = juce::jmax<std::int64_t> (1, snapOn ? gridTicksIn (sectionAt (xToTick (p.x))) : ticksPerStep);
     const auto start = juce::jmax<std::int64_t> (0, snapOn ? snap (xToTick (p.x), true) : noteedit::snapDown (xToTick (p.x), cell));
     const auto key = snapKey (yToKey (p.y));
 
@@ -1686,8 +1732,25 @@ void PianoRollComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float
 
     const auto every = bar * scale < 6.0 ? 4 : 1;
     g.setColour (gridBar.withAlpha (0.6f));
-    for (int b = every; b * bar < total; b += every)
-        g.fillRect ((float) (area.getX() + b * bar * scale), area.getY(), 1.0f, area.getHeight());
+    if (metergrid::changes (pattern.markers)) // (issue #504: the pattern's own signatures)
+    {
+        for (const auto& b : metergrid::barsBetween (pattern.markers, song.meter(), 1, (std::int64_t) std::ceil (total)))
+            if (b.tick > 0 && b.index % every == 0)
+                g.fillRect ((float) (area.getX() + (double) b.tick * scale), area.getY(), 1.0f, area.getHeight());
+    }
+    else
+        for (int b = every; b * bar < total; b += every)
+            g.fillRect ((float) (area.getX() + b * bar * scale), area.getY(), 1.0f, area.getHeight());
+
+    // round 192e: the time selection, also while the ruler shows another part: in Pattern mode only it plays
+    if (timeFrom >= 0 && timeTo > timeFrom)
+    {
+        const auto x0 = (float) (area.getX() + (double) timeFrom * scale), x1 = (float) (area.getX() + juce::jmin (total, (double) timeTo) * scale);
+        g.setColour (accent.withAlpha (theme::alpha::fill));
+        g.fillRect (juce::Rectangle<float> (x0, area.getY(), juce::jmax (2.0f, x1 - x0), area.getHeight()));
+        g.setColour (accent);
+        g.fillRect (juce::Rectangle<float> (x0, area.getY(), juce::jmax (2.0f, x1 - x0), 1.5f));
+    }
 
     int low = 128, high = -1;
     for (const auto& n : pattern.notes)
@@ -1742,7 +1805,6 @@ void PianoRollComponent::paint (juce::Graphics& g)
     const auto grid = gridArea();
     const auto patternLength = pattern.effectiveLength (song.meter());
     const auto bar = song.barTicks();
-    const auto snapGrid = gridTicks();
     updateAutoKey(); // (round 190jv: View › Scale highlighting › Automatic)
 
     // the overview follows the notes (edits, undo, another channel or pattern) and the view
@@ -1807,16 +1869,19 @@ void PianoRollComponent::paint (juce::Graphics& g)
 
     auto drawVerticalGrid = [&] (juce::Rectangle<int> area, bool shaded = false) {
         // grid lines: bar > beat > snap (unless too dense)
-        const auto step = snapGrid * pixelsPerTick >= 6.0 ? snapGrid : (std::int64_t) ppq;
-        const auto first = (std::int64_t) std::floor (scrollTicks / (double) step);
-        const auto last = (std::int64_t) std::ceil (xToTick (area.getRight()) / (double) step);
+        // (issue #504, round 193d: the beats of the time signature, each signature's lines from its own start; beats closer
+        // than a quarter note's go when they are too dense too)
+        const auto stepOf = [this] (const metergrid::Section& s) {
+            const auto step = gridTicksIn (s);
+            if ((double) step * pixelsPerTick >= 6.0)
+                return step;
+            return s.beat() >= ppq || (double) s.beat() * pixelsPerTick >= 6.0 ? s.beat() : s.bar();
+        };
         std::size_t span = 0; // (the lines go left to right, as the shaded spans)
 
-        for (auto i = first; i <= last; ++i)
-        {
-            const auto tick = i * step;
+        metergrid::forEachLine (pattern.markers, song.meter(), (std::int64_t) std::floor (scrollTicks), (std::int64_t) std::ceil (xToTick (area.getRight())), stepOf,
+                                [&] (std::int64_t tick, int kind) {
             const auto x = (float) tickToX ((double) tick);
-            const auto kind = tick % bar == 0 ? 0 : tick % ppq == 0 ? 1 : 2;
             auto inShade = false;
             if (shaded && solidShade)
             {
@@ -1829,7 +1894,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
             else
                 g.setColour (kind == 0 ? prBar : kind == 1 ? prBeat : prStep);
             g.drawVerticalLine ((int) x, (float) area.getY(), (float) area.getBottom());
-        }
+        });
     };
 
     // round 190ge: what this paint may change. A moving playhead repaints a 14-pixel column many times a second, and
@@ -1889,11 +1954,9 @@ void PianoRollComponent::paint (juce::Graphics& g)
             }
             else
             {
-                const auto unit = timeSegments == 1 ? (std::int64_t) ppq : timeSegments == 2 ? (std::int64_t) bar : (std::int64_t) bar * 4;
-                if (unit > 0)
-                    for (auto i = (std::int64_t) std::floor ((double) fromTick / (double) unit); i * unit <= toTick; ++i)
-                        if ((i & 1) != 0)
-                            add (i * unit, (i + 1) * unit);
+                // (issue #504: beats and bars of the signature in force, started again where it changes)
+                metergrid::forEachDarkSegment (pattern.markers, song.meter(), fromTick, toTick,
+                                               [] (const metergrid::Section& s) { return timeSegments == 1 ? s.beat() : timeSegments == 2 ? s.bar() : s.bar() * 4; }, add);
             }
         }
         const auto shadePixel = segmentShade.getPixelARGB();
@@ -2420,6 +2483,13 @@ void PianoRollComponent::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState state (g);
             g.reduceClipRegion (lane);
             drawVerticalGrid (lane);
+            // the time selection goes on through the lanes, behind their values, as in FL (round 192e). Clip-launch: as before
+            if (timeFrom >= 0 && timeTo > timeFrom && layoutstyle::current() != layoutstyle::Style::clipLaunch)
+            {
+                g.setColour (selectionFill.withMultipliedAlpha (0.45f));
+                g.fillRect (juce::Rectangle<float> ((float) tickToX ((double) timeFrom), (float) lane.getY(),
+                                                    (float) ((double) (timeTo - timeFrom) * pixelsPerTick), (float) lane.getHeight()));
+            }
             g.setColour (border);
             g.drawHorizontalLine (lane.getY(), (float) lane.getX(), (float) lane.getRight());
 
@@ -2584,9 +2654,6 @@ void PianoRollComponent::paint (juce::Graphics& g)
         g.reduceClipRegion (ruler);
         g.setFont (theme::font (theme::type::caption));
 
-        const auto firstBar = (std::int64_t) std::floor (scrollTicks / (double) bar);
-        const auto lastBar = (std::int64_t) std::ceil (xToTick (grid.getRight()) / (double) bar);
-
         if (timeFrom >= 0 && timeTo > timeFrom) // the time selection on the ruler
         {
             const auto x0 = (float) tickToX ((double) timeFrom), x1 = (float) tickToX ((double) timeTo);
@@ -2599,12 +2666,16 @@ void PianoRollComponent::paint (juce::Graphics& g)
         // View › "Ruler: song bars" (round 177d, LYNX's own; off = FL's pattern bars): the bar numbers the Playlist shows
         // where the pattern's first clip plays
         const auto songOrigin = songBarsRuler ? polish::patternSongOrigin (song, song.currentPattern) : std::nullopt;
-        for (auto b = firstBar; b <= lastBar; ++b)
+        // (issue #504: the bars of the pattern's own signatures)
+        const auto ownBars = metergrid::changes (pattern.markers);
+        for (const auto& b : metergrid::barsBetween (pattern.markers, song.meter(), (std::int64_t) std::floor (juce::jmax (0.0, scrollTicks)), (std::int64_t) std::ceil (xToTick (grid.getRight())) + 1))
         {
-            const auto x = (int) tickToX ((double) (b * bar));
+            const auto x = (int) tickToX ((double) b.tick);
             g.setColour (textSecondary);
             g.drawVerticalLine (x, (float) rulerTop + 10.0f, (float) headerHeight);
-            const std::int64_t number = songOrigin.has_value() ? polish::songBarNumber (*songOrigin, b, bar) : (std::int64_t) b + 1;
+            const std::int64_t number = ! songOrigin.has_value() ? (std::int64_t) b.number
+                                        : ownBars ? (std::int64_t) (*songOrigin + b.tick < 0 ? 0 : song.barAt (*songOrigin + b.tick).number)
+                                                  : polish::songBarNumber (*songOrigin, b.number - 1, bar);
             if (number > 0) // (round 190oj: in the ruler's top row, as FL draws them: centred in the whole ruler, "1" sat under the 4/4 flag)
                 textcache::drawText (g, juce::String (number), x + 3, rulerTop, 40, 11, juce::Justification::centredLeft);
         }
@@ -3499,15 +3570,41 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
             return;
         }
 
+    // ruler: Shift+drag moves the time range, as in the Playlist (FL has one handler for both: FUN_00e56bf0, its mode 2;
+    // ruler::press). Ctrl+Shift+drag goes on adding a range's notes to the selected ones
+    const auto rangeKeys = tools.getTool() != EditTool::zoom || ruler::seekWithAnyTool();
+    const auto shiftOnRuler = e.y >= rulerTop && e.y < headerHeight && e.x >= keyboardWidth && e.mods.isLeftButtonDown() && e.mods.isShiftDown() && ! flmods::ctrl (e.mods) && rangeKeys;
+    const auto hasRange = timeFrom >= 0 && timeTo > timeFrom;
+
     // ruler: a time-range drag selects the notes in it. FL 2026 (one ruler handler for the Piano roll and the Playlist,
     // TimePanelMouseDown 0xe56bf0, REA_rodada168t.md): Ctrl+drag, a double click held and dragged, the Select tool, or
     // a right-drag (on a Mac Cmd or Control: core/ModifierMap.h)
     if (e.y >= rulerTop && e.y < headerHeight && e.x >= keyboardWidth
-        && ((e.mods.isLeftButtonDown() && (flmods::ctrl (e.mods) || e.getNumberOfClicks() >= 2 || (tools.getTool() == EditTool::lasso && ! ruler::seekWithAnyTool()))) // (#227: LYNX extra)
+        && ((e.mods.isLeftButtonDown() && (flmods::ctrl (e.mods) || e.getNumberOfClicks() >= 2 || (tools.getTool() == EditTool::lasso && ! ruler::seekWithAnyTool()) || shiftOnRuler)) // (#227: LYNX extra)
             || (e.mods.isRightButtonDown() && ! flmods::ctrl (e.mods))))
     {
+        if (shiftOnRuler && hasRange)
+        {
+            drag = Drag::rulerMove;
+            rulerAnchor = (std::int64_t) std::llround (xToTick (e.x)); // (the pointer itself: the distance snaps)
+            return;
+        }
         drag = Drag::rulerSelect;
-        selectionBefore = e.mods.isShiftDown() ? selection : std::vector<int> {};
+        rulerAnchor = rulerTick (xToTick (e.x), ! e.mods.isAltDown());
+        selectionBefore = e.mods.isShiftDown() && ! shiftOnRuler ? selection : std::vector<int> {};
+        // the right button on a range: its nearer edge goes to the pointer at once and follows it (FL's mode 3, as the
+        // Playlist's ruler::Action::adjust)
+        rulerAdjust = e.mods.isRightButtonDown() && hasRange && rangeKeys;
+        if (rulerAdjust)
+        {
+            const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+            const auto here = rulerAnchor;
+            selectionBefore.clear();
+            // (nearer: by the line the press goes to, as in FL; the Clip-launch layout: by the pointer itself, as its Playlist)
+            rulerAnchor = ruler::adjustAnchor (timeFrom, timeTo, live ? (std::int64_t) std::llround (xToTick (e.x)) : here);
+            drawTimeRange (juce::jmin (rulerAnchor, here), juce::jmax (rulerAnchor, here), live);
+            repaint();
+        }
         return;
     }
 
@@ -3515,7 +3612,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     if (e.y >= rulerTop && e.y < headerHeight && e.x >= keyboardWidth && e.mods.isLeftButtonDown() && ! e.mods.isShiftDown())
     {
         drag = Drag::seek;
-        rulerMark = juce::jmax<std::int64_t> (0, e.mods.isAltDown() ? (std::int64_t) xToTick (e.x) : snap (xToTick (e.x), true)); // (FL's paste anchor, issue #211)
+        rulerMark = rulerTick (xToTick (e.x), ! e.mods.isAltDown()); // (FL's paste anchor, issue #211: where the position goes)
         seekAt (e.x, ! e.mods.isAltDown());
         return;
     }
@@ -4016,7 +4113,7 @@ bool PianoRollComponent::dragSurvivesSwap()
     {
         // nothing of the song held: the view, a box, the song position, the keyboard's preview
         case Drag::none: case Drag::keyboard: case Drag::select: case Drag::zoomRange: case Drag::listen: case Drag::pan:
-        case Drag::keyZoom: case Drag::timeZoom: case Drag::keySelect: case Drag::rulerSelect: case Drag::seek:
+        case Drag::keyZoom: case Drag::timeZoom: case Drag::keySelect: case Drag::rulerSelect: case Drag::rulerMove: case Drag::seek:
         case Drag::eventPaneBar: case Drag::eventPaneAlternate:
             break;
         default:
@@ -4189,17 +4286,29 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::rulerSelect:
         {
-            const auto t0 = (double) snap (xToTick (juce::jmin (e.getMouseDownX(), e.x)), snapOn);
-            const auto t1 = (double) snap (xToTick (juce::jmax (e.getMouseDownX(), e.x)) + (snapOn ? (double) gridTicks() : 0.0), snapOn);
-            const auto& notes = currentPattern (engine.getSong()).notes;
-            auto s = selectionBefore;
-            for (auto i : channelNotes())
-                if (const auto& n = notes[(std::size_t) i]; (double) n.start >= t0 && (double) n.start < t1)
-                    s.push_back (i);
+            // issue #565: past the left end it stops at the start, and both edges go to the grid line nearest to the pointer,
+            // as in FL (the Clip-launch layout: the cells the drag touches)
+            const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch, cells = live && ! rulerAdjust;
+            const auto here = rulerTick (xToTick (e.x), snapOn);
+            const auto t0 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmin (e.getMouseDownX(), e.x))), snapOn)
+                                  : (double) juce::jmin (rulerAnchor, here);
+            const auto t1 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmax (e.getMouseDownX(), e.x))) + (snapOn ? (double) gridTicksIn (sectionAt (xToTick (juce::jmax (e.getMouseDownX(), e.x)))) : 0.0), snapOn)
+                                  : (double) juce::jmax (rulerAnchor, here);
             rubberBand = juce::Rectangle<int>::leftTopRightBottom ((int) tickToX (t0), gridArea().getY(), (int) tickToX (t1), gridArea().getBottom());
-            timeFrom = (std::int64_t) t0; // (round 168g: the range stays as the time selection)
-            timeTo = (std::int64_t) t1;
-            setSelection (s);
+            drawTimeRange ((std::int64_t) t0, (std::int64_t) t1, live);
+            return;
+        }
+
+        case Drag::rulerMove:
+        {
+            const auto delta = ruler::dragBy (timeFrom, rulerAnchor, (std::int64_t) std::llround (xToTick (e.x)), snapOn ? gridTicksIn (sectionAt ((double) rulerAnchor)) : 1);
+            if (delta != 0)
+            {
+                selectionBefore.clear();
+                const auto r = ruler::moved (timeFrom, timeTo, delta);
+                drawTimeRange (r.from, r.to, layoutstyle::current() == layoutstyle::Style::clipLaunch);
+                repaint();
+            }
             return;
         }
 
@@ -4356,7 +4465,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::seek:
             seekAt (e.x, snapOn);
-            rulerMark = juce::jmax<std::int64_t> (0, snapOn ? snap (xToTick (e.x), true) : (std::int64_t) xToTick (e.x));
+            rulerMark = rulerTick (xToTick (e.x), snapOn);
             return;
 
         case Drag::drumPaint:
@@ -4369,8 +4478,8 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
                 return;
 
             // the new end of the selection: on the grid (the nearest line), or free with Alt
-            const auto minimum = snapOn ? juce::jmax<std::int64_t> (1, gridTicks()) : (std::int64_t) 10;
-            auto end = snapOn ? snap (xToTick (e.x) + (double) gridTicks() / 2.0, true) : (std::int64_t) xToTick (e.x);
+            const auto minimum = snapOn ? juce::jmax<std::int64_t> (1, gridTicksIn (sectionAt (xToTick (e.x)))) : (std::int64_t) 10;
+            auto end = snapOn ? snap (halfOn (xToTick (e.x), true), true) : (std::int64_t) xToTick (e.x);
             end = juce::jmax (stretchAnchor + minimum, end);
             const auto stretched = polish::stretchNotes (dragOriginals, stretchAnchor, stretchEnd, end);
 
@@ -4462,8 +4571,8 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
         case Drag::resize:
         {
             const auto& grabbed = dragOriginals[(std::size_t) (std::find (dragIndices.begin(), dragIndices.end(), dragNote) - dragIndices.begin())];
-            const auto minimum = snapOn ? gridTicks() : (std::int64_t) 10;
-            const auto end = snapOn ? snap (xToTick (e.x) + (double) gridTicks() / 2.0, true) : (std::int64_t) xToTick (e.x);
+            const auto minimum = snapOn ? gridTicksIn (sectionAt (xToTick (e.x))) : (std::int64_t) 10;
+            const auto end = snapOn ? snap (halfOn (xToTick (e.x), true), true) : (std::int64_t) xToTick (e.x);
             const auto delta = juce::jmax (minimum, end - grabbed.start) - grabbed.length;
 
             if (currentPattern (engine.getSong()).notes[(std::size_t) dragNote].length == grabbed.length + delta)
@@ -4481,8 +4590,8 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
         {
             // the start moves, the end stays (selected notes together)
             const auto& grabbed = dragOriginals[(std::size_t) (std::find (dragIndices.begin(), dragIndices.end(), dragNote) - dragIndices.begin())];
-            const auto minimum = snapOn ? gridTicks() : (std::int64_t) 10;
-            auto delta = juce::jmax<std::int64_t> (0, snap (xToTick (e.x) + (snapOn ? (double) gridTicks() / 2.0 : 0.0), snapOn)) - grabbed.start;
+            const auto minimum = snapOn ? gridTicksIn (sectionAt (xToTick (e.x))) : (std::int64_t) 10;
+            auto delta = juce::jmax<std::int64_t> (0, snap (halfOn (xToTick (e.x), snapOn), snapOn)) - grabbed.start;
 
             for (const auto& o : dragOriginals)
                 delta = juce::jlimit (-o.start, o.length - juce::jmin (minimum, o.length), delta);
@@ -4511,6 +4620,10 @@ void PianoRollComponent::postDragHint (const juce::MouseEvent& e)
     auto steps = [] (std::int64_t ticks) {
         const auto value = (double) ticks / ticksPerStep;
         return (value > 0 ? "+" : "") + juce::String (value, std::abs (value - std::round (value)) < 1e-9 ? 0 : 2);
+    };
+    const auto rangeText = [this] {
+        const auto& song = engine.getSong();
+        return timeFrom < 0 ? juce::String() : juce::String (readout::position (song, (double) timeFrom, false)) + " - " + juce::String (readout::position (song, (double) timeTo, false));
     };
     ui::Hint hint;
 
@@ -4603,10 +4716,20 @@ void PianoRollComponent::postDragHint (const juce::MouseEvent& e)
         case Drag::select:
         case Drag::keySelect:
         case Drag::rulerSelect:
+            if (drag == Drag::rulerSelect && rulerAdjust)
+            {
+                hint.text = tr ("Time selection  [Alt] no snap"); // (as in the Playlist)
+                hint.value = rangeText();
+                break;
+            }
             // round 190up: FL's Shift box adds or takes out, as its first note was (the LYNX extra shiftSelectsInDraw only adds)
             hint.text = drag == Drag::select && ! shiftSelectsInDraw ? tr ("Selecting  [Shift] adds notes or takes them out (the first one decides)")
                                                                      : tr ("Selecting  [Shift] adds to the selection");
             hint.value = tr ("{0} selected", { juce::String ((int) selection.size()) });
+            break;
+        case Drag::rulerMove:
+            hint.text = tr ("Moving the time selection  [Alt] no snap"); // (as in the Playlist)
+            hint.value = rangeText();
             break;
         case Drag::erase: hint.text = tr ("Deleting what the mouse crosses"); break;
         case Drag::muting: hint.text = tr ("Muting / unmuting what the mouse crosses"); break;
@@ -4723,6 +4846,9 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
         if (! downMods.isShiftDown())
             setSelection ({});
     }
+
+    if (drag == Drag::rulerSelect || drag == Drag::rulerMove)
+        playTimeSelection (true);
 
     if (drag == Drag::listen)
         stopListening();
@@ -4980,10 +5106,10 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
     // the grid (the position under the mouse, the key and its number); LYNX keeps the note's velocity after them
     auto noteReadout = [&] (int i) {
         const auto& n = notes[(std::size_t) i];
-        return tr ("{0} for {1}", { juce::String (readout::position (song, (double) n.start, false)), juce::String (readout::length (song, (double) n.length)) })
+        return tr ("{0} for {1}", { juce::String (readout::position (song, (double) n.start, false, &currentPattern (song).markers)), juce::String (readout::length (song, (double) n.length)) })
                + "  " + juce::String (readout::key (keyName (n.key).toStdString(), n.key)) + "  " + juce::String (juce::roundToInt (n.velocity * 100.0f)) + "%";
     };
-    const auto at = juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), false));
+    const auto at = juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), false, &currentPattern (song).markers));
 
     if (p.x < keyboardWidth && p.y >= headerHeight && p.y < gridArea().getBottom())
     {
@@ -5040,7 +5166,7 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
 
     if (p.y >= rulerTop && p.y < headerHeight && p.x >= keyboardWidth)
     {
-        hint.text = tr ("Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll");
+        hint.text = tr ("Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll");
         // round 190tb (capture B1): "2:10:19  0'03''" (the time from the pattern's start at the song's tempo)
         hint.value = at + "  " + juce::String (readout::clock (juce::jmax (0.0, xToTick (p.x)) * 60.0 / (juce::jmax (1.0, song.bpm) * ppq)));
         return hint;
@@ -5177,7 +5303,7 @@ void PianoRollComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> t
         // a click: cuts the note under the cursor
         bool edge = false;
         if (const auto hit = noteAt (from.x, from.y, edge); hit >= 0)
-            cuts.push_back ({ hit, snap (xToTick (from.x) + (snapOn ? (double) gridTicks() / 2.0 : 0.0), snapOn) });
+            cuts.push_back ({ hit, snap (halfOn (xToTick (from.x), snapOn), snapOn) });
     }
     else
     {
@@ -5198,7 +5324,7 @@ void PianoRollComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> t
 
             const auto y = juce::jlimit (top, bottom, rowY);
             const auto x = from.y == to.y ? (double) from.x : from.x + (double) (y - from.y) * (to.x - from.x) / (double) (to.y - from.y);
-            const auto tick = snap (xToTick ((int) std::round (x)) + (snapOn ? (double) gridTicks() / 2.0 : 0.0), snapOn);
+            const auto tick = snap (halfOn (xToTick ((int) std::round (x)), snapOn), snapOn);
 
             if (tick > n.start && tick < n.start + n.length)
                 cuts.push_back ({ i, tick });
@@ -5250,12 +5376,13 @@ void PianoRollComponent::zoomOut (int anchorX)
 void PianoRollComponent::seekAt (int x, bool snapOn)
 {
     const auto& song = engine.getSong();
-    const auto tick = snapOn ? (double) snap (xToTick (x), true) : xToTick (x);
+    const auto tick = (double) rulerTick (xToTick (x), snapOn); // (the nearest line, as in the Playlist: FL has one rule for both)
     const auto target = transportedit::patternSeekTarget (song, song.currentPattern, tick, engine.getTransport().positionTicks.load());
     if (target < 0.0)
     {
         // Song mode and no clip of this pattern: play the pattern on its own from there
         engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
+        knownMode = (int) PlayMode::pattern; // (a time selection does not take this position to its start)
         engine.seek (juce::jmax (0.0, tick));
         EditorGlobals::get().markSeek ((std::int64_t) juce::jmax (0.0, tick), false); // FL: Stop goes back here (issue #169)
         return;
@@ -5419,14 +5546,15 @@ void PianoRollComponent::runOperation (const std::function<std::vector<int> (Pat
     sortNotes();
 }
 
-// FL's "Discard lengths" (Shift+D, round 190tc, live check raw/d1 / d5): the selected notes — every note of the channel when
-// none is selected — become notes of no length (FL's pills, core/NoLength.h); one undo step, the selection kept
+// FL's "Discard lengths" (Shift+D, round 190tc, live check raw/d1 / d5; issue #551): the selected notes — every note of the
+// channel when none is selected — get the snap's length, or none (FL's pills, core/NoLength.h) with the snap off; one undo
+// step, the selection kept
 void PianoRollComponent::discardLengths()
 {
-    runOperation ([] (Pattern& p, const std::vector<int>& t) {
+    runOperation ([snap = gridTicks()] (Pattern& p, const std::vector<int>& t) {
         for (const auto i : t)
             if (i >= 0 && i < (int) p.notes.size())
-                nolength::make (p.notes[(std::size_t) i]);
+                nolength::discard (p.notes[(std::size_t) i], snap);
         return t;
     });
 }
@@ -5709,8 +5837,7 @@ void PianoRollComponent::openMidiTools()
                 t.pattern = safe->engine.getSong().currentPattern;
                 t.indices = safe->midiToolNotes (t.selected);
                 t.grid = safe->midiToolGrid();
-                t.from = safe->timeSelectionFrom(); // round 190fm: Generate writes into the time selection
-                t.to = safe->timeSelectionTo();
+                std::tie (t.from, t.to) = safe->drawnTimeSelection(); // round 190fm: Generate writes into the time selection
                 t.channel = safe->engine.getSelectedChannel();
             }
             return t;
@@ -5932,9 +6059,8 @@ void PianoRollComponent::zoomAroundCentre (double factor)
 
 void PianoRollComponent::zoomToBars (int bars)
 {
-    const auto bar = (double) engine.getSong().barTicks();
-    const auto from = std::floor (scrollTicks / bar) * bar;
-    zoomToTicks (from, from + bars * bar);
+    const auto bar = metergrid::barAt (currentPattern (engine.getSong()).markers, engine.getSong().meter(), (std::int64_t) juce::jmax (0.0, scrollTicks));
+    zoomToTicks ((double) bar.tick, (double) (bar.tick + bars * bar.whole));
 }
 
 void PianoRollComponent::zoomAll()
@@ -6123,7 +6249,7 @@ double PianoRollComponent::keyZoomAnchorPx() const
     const auto playing = engine.getTransport().playing.load();
     std::optional<double> playhead, selected;
     if (playing)
-        if (const auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load()); tick >= 0.0)
+        if (const auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load(), -1.0, engine.patternPassTicks()); tick >= 0.0)
             playhead = tickToX (tick) - grid.getX();
     if (! selection.empty())
     {
@@ -6186,7 +6312,7 @@ void PianoRollComponent::centreOnPlayhead()
 {
     const auto& song = engine.getSong();
     const auto length = (double) juce::jmax<std::int64_t> (1, currentPattern (song).effectiveLength (song.meter()));
-    auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load());
+    auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load(), -1.0, engine.patternPassTicks());
     if (tick < 0.0)
         tick = std::fmod (engine.getTransport().positionTicks.load(), length);
     scrollTicks = juce::jmax (0.0, tick - gridArea().getWidth() / pixelsPerTick / 2.0);
@@ -6274,7 +6400,7 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     auto choose = [this] (std::function<std::vector<int> (const Pattern&, const std::vector<int>&)> pick) {
         setSelection (pick (currentPattern (engine.getSong()), channelNotes()));
     };
-    menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAll(); });
+    menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAllWithTime(); });
     menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + keyText ("pianoRoll.invertSelection"), [this] { runAction ("pianoRoll.invertSelection"); });
     // round 190ta: FL's next three Select items (pianoroll-0227..0229), as the Playlist's
     // (FL 2026 live, raw/fl-pr-select.png: enabled with nothing selected too; then the view's span, as the Playlist's)
@@ -7273,26 +7399,45 @@ std::int64_t PianoRollComponent::pasteOffset() const
     const auto& song = engine.getSong();
     const auto position = playheadTick >= 0.0 ? playheadTick
                                               : transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load(),
-                                                                                engine.patternLinearOrigin());
+                                                                                engine.patternLinearOrigin(), engine.patternPassTicks());
     if (position >= 0.0)
         w.position = snap (position, true);
     const auto rule = pasteplace::ruleFor (layoutstyle::current());
-    return pasteplace::start (rule, w, pasteplace::UniformBars { song.barTicks() }) - w.first;
+    const auto barAt = [&song, &markers = currentPattern (song).markers] (std::int64_t tick) { // (issue #504: its own signatures' bars)
+        const auto b = metergrid::barAt (markers, song.meter(), tick);
+        return pasteplace::Bar { b.tick, b.length };
+    };
+    return pasteplace::start (rule, w, barAt) - w.first;
 }
 
 void PianoRollComponent::duplicateSelection()
 {
-    const auto source = selectionOrAll();
-
-    if (source.empty())
+    // Issue #558 (round 192e, REA_rodada192e.md): FL's Ctrl+B. The copy starts where the last note ends, to the tick; with
+    // a time selection every selected note moves by its length (nothing selected: the notes in it) and it moves on, so the
+    // next Ctrl+B goes on from there. A copy that would hide on the notes already there goes one step further. The
+    // Clip-launch layout keeps the whole bars it had.
+    const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+    const auto next = live ? std::pair<std::int64_t, std::int64_t> { -1, -1 } : noteedit::movedTimeSelection (timeFrom, timeTo, 1);
+    const auto source = next.first >= 0 && selection.empty() ? noteedit::notesInTime (currentPattern (engine.getSong()).notes, channelNotes(), timeFrom, timeTo)
+                                                             : selectionOrAll();
+    if (source.empty() || refuseFrozenEdit())
         return;
 
     std::vector<int> added;
     const auto meter = engine.getSong().meter();
-    editNotes ([&added, &source, meter] (Pattern& p) {
-        added = noteedit::duplicateBars (p, source, meter); // FL: whole bars later (round 170h)
+    editNotes ([&] (Pattern& p) {
+        added = live ? noteedit::duplicateBars (p, source, meter)
+              : next.first >= 0 ? noteedit::duplicateBy (p, source, timeTo - timeFrom)
+                                : noteedit::duplicateAfter (p, source);
         notetools::regroup (p, added);
     });
+    if (next.first >= 0)
+    {
+        const auto fromAll = timeFromAll;
+        setTimeSelection (next.first, next.second);
+        timeFromAll = fromAll;
+        playTimeSelection (true, true); // (always from its start: FL's FUN_00e43ea0)
+    }
     setSelection (added);
     sortNotes();
 }
@@ -7444,7 +7589,7 @@ bool PianoRollComponent::editKeyAction (const std::string& id)
         EditorGlobals::get().pauseFollowIfEdited (EditorGlobals::FollowView::pianoRoll, before, engine.getPublishCount());
     } };
     auto is = [&id] (const char* name) { return id == name; };
-    if (is ("pianoRoll.selectAll")) selectAll();
+    if (is ("pianoRoll.selectAll")) selectAllWithTime();
     else if (is ("pianoRoll.copy")) copySelection();
     else if (is ("pianoRoll.cut"))
     {
@@ -7629,6 +7774,12 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
         knownKeysStamp = engine.getSongStamp();
     }
 
+    // round 192e: a range that plays ends with its project; Song mode left: playback goes on at the range's start (FL)
+    if (const auto open = engine.getOpenCount(); std::exchange (knownOpenCount, open) != open)
+        setTimeSelection (-1, -1);
+    if (const auto mode = (int) song.mode; std::exchange (knownMode, mode) != mode && song.mode == PlayMode::pattern && timeFrom >= 0)
+        playTimeSelection (true, true);
+
     if (song.currentPattern != knownPattern || engine.getSelectedChannel() != knownChannel || count != knownNoteCount)
     {
         if (engine.getSelectedChannel() != knownChannel)
@@ -7640,7 +7791,9 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 
         if (song.currentPattern != knownPattern)
         {
-            timeFrom = timeTo = -1; // (the time selection belongs to the pattern it was made in)
+            // FL keeps the time selection for the next pattern (tried live, round 192e); the Clip-launch layout does not
+            if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+                timeFrom = timeTo = -1;
             rulerMark = -1;
         }
         knownPattern = song.currentPattern;
@@ -7789,7 +7942,10 @@ void PianoRollComponent::timerCallback()
     }
 
     if (const bool playing = engine.getTransport().playing.load(); playButton.getToggleState() != playing)
+    {
+        playButton.setIcon (playing ? Icon::pause : Icon::play); // (issue #560)
         playButton.setToggleState (playing, juce::dontSendNotification);
+    }
 }
 
 // round 190ip: the playhead as paint() draws it (the line in the grid, the triangle in the ruler), for the GPU overlay
@@ -7850,7 +8006,7 @@ bool PianoRollComponent::playheadFrame (double nowMs)
         const auto& song = engine.getSong();
         // (between two audio blocks it moves on at the song's tempo: smooth at 144 Hz, round 174e)
         tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks(),
-                                               engine.patternLinearOrigin());
+                                               engine.patternLinearOrigin(), engine.patternPassTicks());
         // round 190im (R13, DL-74): docked in the Clip View for a clip of the grid, the clip's own position while it is
         // launched (Live's manual 8.7) wins over the Playlist's
         if (launchedPlayhead != nullptr)
@@ -7964,15 +8120,59 @@ void PianoRollComponent::moveTimeSelection (int direction)
         setTimeSelection (moved.first, moved.second);
 }
 
+void PianoRollComponent::drawTimeRange (std::int64_t from, std::int64_t to, bool startingIn)
+{
+    const auto& notes = currentPattern (engine.getSong()).notes;
+    auto s = selectionBefore;
+    // (the notes the range touches, as the Playlist's and FL's: issue #558; the Clip-launch layout: those that start in it)
+    if (startingIn)
+    {
+        for (auto i : channelNotes())
+            if (const auto& n = notes[(std::size_t) i]; n.start >= from && n.start < to)
+                s.push_back (i);
+    }
+    else if (to > from)
+        for (auto i : noteedit::notesInTime (notes, channelNotes(), from, to))
+            s.push_back (i);
+    timeFrom = to > from ? from : -1; // (round 168g: the range stays as the time selection)
+    timeTo = to > from ? to : -1;     // (both edges on one line: none, as in FL)
+    timeFromAll = false;
+    playTimeSelection (false);
+    setSelection (s);
+}
+
 void PianoRollComponent::setTimeSelection (std::int64_t from, std::int64_t to)
 {
     if (from < 0 || to <= from)
         from = to = -1;
+    timeFromAll = false;
     if (from == timeFrom && to == timeTo)
         return;
     timeFrom = from;
     timeTo = to;
+    playTimeSelection (true);
     repaint();
+}
+
+// Round 192e (FL, tried live after issue #558; REA_rodada192e.md): in Pattern mode the time selection is what plays, in a
+// loop, in every channel. It counts while it is being drawn; once it stands (`settled`), a position outside it goes to its
+// start, playing or stopped, and Stop comes back there. Song mode takes no notice of it. The Clip-launch layout: as before.
+void PianoRollComponent::playTimeSelection (bool settled, bool fromStart)
+{
+    const auto plays = layoutstyle::current() != layoutstyle::Style::clipLaunch;
+    const auto range = plays ? patternrange::Range { timeFrom, timeTo } : patternrange::Range {};
+    overview.repaint();
+    engine.setPatternRange (range);
+    const auto& song = engine.getSong();
+    if (! settled || ! range.active() || song.mode != PlayMode::pattern)
+        return;
+    const auto& transport = engine.getTransport();
+    const auto asked = transport.seekRequest.load();
+    const auto at = asked >= 0.0 ? asked : transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load(), -1.0, engine.patternPassTicks());
+    if (! fromStart && at >= (double) range.from && at < (double) range.to)
+        return;
+    engine.seek ((double) range.from);
+    EditorGlobals::get().markSeek (range.from, false);
 }
 
 void PianoRollComponent::spaceOperation (int kind)
@@ -8729,15 +8929,16 @@ std::int64_t PianoRollComponent::markerKeyTick() const
 {
     // like the Playlist's (FL FUN_0122b0d0 / FUN_01229d20): the time selection's start; else the playhead when it is
     // in view; else the bar line nearest the view's left edge
-    if (timeFrom >= 0 && timeTo > timeFrom)
+    // (one from the very start does not count, as for paste: after Ctrl+A the marker goes to the playhead; FL 2026 live, issue #558)
+    if (timeFrom > 0 && timeTo > timeFrom)
         return timeFrom;
     const auto left = std::max (0.0, scrollTicks);
     const auto right = xToTick (gridArea().getRight());
     if (playheadTick >= left && playheadTick <= right)
         return (std::int64_t) playheadTick;
-    const auto bar = engine.getSong().barTicks();
     const auto at = (std::int64_t) left;
-    return at % bar > bar / 2 ? (at / bar + 1) * bar : at / bar * bar;
+    const auto bar = metergrid::barAt (currentPattern (engine.getSong()).markers, engine.getSong().meter(), at);
+    return at - bar.tick > bar.length / 2 ? bar.tick + bar.length : bar.tick;
 }
 
 void PianoRollComponent::askMarkerPair (std::int64_t from, std::int64_t to)

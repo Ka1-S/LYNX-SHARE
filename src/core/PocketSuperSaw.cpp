@@ -818,7 +818,7 @@ struct Engine::Impl
     {
         for (auto& v : voices)
             if (v.active() && v.amp.stage != release)
-                v.slide.start (100.0f * (float) (key - v.key) + cents - v.notePitch * 100.0f, samples);
+                v.slide.start (100.0f * (float) (key - v.key) + cents - v.notePitch * 100.0f, samples, v.key);
     }
 
     void noteOff (int key) noexcept

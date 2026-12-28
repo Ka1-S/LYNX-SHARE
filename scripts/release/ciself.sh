@@ -6,9 +6,9 @@
 #   scripts/release/ciself.sh <LYNX binary> <output folder> [display number, default 183]
 #
 # Writes <out>/selftest.txt and <out>/run.out; prints the result line and the =FAIL / =ERROR checks. Starts its own Xvfb
-# when the display is free (XVFB=<Xvfb binary>, default from PATH) and stops it again. Exit 0 = result=OK.
+# when the display is free (XVFB=<Xvfb binary>, default from PATH) and stops it again. Exit 0 = result=OK, and no crash at the end.
 # env: APP_LD_LIBRARY_PATH (LYNX's libraries on a machine without them installed), TMO (s, default 1800), QUIETWAIT
-# (a script to wait on first, e.g. /mnt/e/lynx-work/coord-scripts/quietwait.sh).
+# (a script to wait on first, e.g. $LYNX_WORK/coord-scripts/quietwait.sh).
 set -u
 app="$(realpath "$1")"; out="$(mkdir -p "$2" && realpath "$2")"; dn="${3:-183}"
 [ -x "$app" ] || { echo "ciself: no LYNX binary at $1" >&2; exit 2; }
@@ -28,4 +28,4 @@ h="$(mktemp -d "$out/home.XXXXXX")"; mkdir -p "$h/cfg" "$h/prof"
 rc=$?
 echo "ciself: exit $rc, $(grep -m1 '^result=' "$out/selftest.txt" 2>/dev/null || echo 'no result line'), $(grep -c '=OK$' "$out/selftest.txt" 2>/dev/null || echo 0) =OK"
 grep -E '^[A-Za-z0-9_]+=(FAIL|ERROR)' "$out/selftest.txt" 2>/dev/null | cut -c1-300
-grep -q '^result=OK' "$out/selftest.txt" 2>/dev/null
+"$(dirname "$(readlink -f "$0")")/../ended.sh" "$rc" "the self-test" && grep -q '^result=OK' "$out/selftest.txt" 2>/dev/null

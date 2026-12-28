@@ -314,7 +314,7 @@ public:
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         skin::button (g, getLocalBounds().toFloat().reduced (1.0f), getToggleState(), over || down, accent);
-        g.setColour (getToggleState() ? theme::colour::textPrimary : theme::colour::textSecondary);
+        g.setColour (getToggleState() ? skin::litText (accent) : theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small, getToggleState()));
         g.drawFittedText (getButtonText(), getLocalBounds().reduced (4, 0), juce::Justification::centred, 1);
     }

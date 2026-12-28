@@ -12,6 +12,9 @@
                 result = "ERROR " + what;
         };
 
+        if (const auto dead = deadSessions192b (log); dead != "OK") // round 192b: src/Dead192bCheck.inc
+            result = dead;
+
         // the message loop's part (the box's button, its callback, the open that follows: async messages)
         const auto pump = [] (int ms, const std::function<bool()>& done) {
             const auto start = juce::Time::getMillisecondCounter();
@@ -77,6 +80,28 @@
             while (auto* modal = juce::Component::getCurrentlyModalComponent())
                 modal->exitModalState (0);
             pump (200, {});
+            // round 192a (#556): the copy a session kept when a plugin's window never finished closing (ui/CloseRescue.h)
+            const closerescue::Kept kept { "Crashy Synth 190rp", backup.getFileName() };
+            const juce::StringArray steps { "closing the editor of Crashy Synth 190rp", "UI not responding: stack in autosave\\hang.txt", closerescue::step (kept), "crashed: x" };
+            const auto read = closerescue::keptIn (steps);
+            check ("a copy kept while a window closed is read from the session's steps", read.plugin == kept.plugin && read.file == kept.file);
+            mainUi.setRecoveryClosing (read);
+            const auto closingText = mainUi.recoveryBoxForTest (backup, buttons);
+            check ("... and the box says so, with the plugins by default", closingText != text && closingText.contains (kept.plugin) && closingText.contains (kept.file) && buttons[0] == lynx::tr ("Open backup"));
+            check ("... for that file only", mainUi.recoveryBoxForTest (folder.getChildFile ("Song (autosaved on 2026-10-20 at 14h19).lynx"), buttons) .contains (kept.file) == false);
+            const auto late = folder.getChildFile ("Song 192a (autosaved on 2026-11-26 at 07h01)" + juce::String (ProjectFile::extension));
+            ProjectFile::save (song, late, error);
+            late.setLastModificationTime (juce::Time::getCurrentTime() + juce::RelativeTime::seconds (30));
+            const auto since = juce::Time::getCurrentTime() - juce::RelativeTime::minutes (5);
+            const auto offered = mainUi.recoveryCandidate (folder, since);
+            mainUi.setRecoveryClosing ({});
+            const auto otherwise = mainUi.recoveryCandidate (folder, since);
+            late.deleteFile();
+            check ("... and it is offered before a timed backup that was written after it (" + juce::String (offered) + ")",
+                   offered == backup.getFileNameWithoutExtension().toStdString() && otherwise == late.getFileNameWithoutExtension().toStdString());
+            auto closedAfterAll = steps;
+            closedAfterAll.add ("the window of Crashy Synth 190rp closed after all; its copy of the project is gone");
+            check ("... not when the window closed after all", closerescue::keptIn (closedAfterAll).file.isEmpty());
             backup.deleteFile();
         }
 
@@ -221,5 +246,7 @@
             const auto r = AudioEngine::sampleZeroSelfTest ([&log] (const juce::String& line) { log << "     " << line << "\n"; });
             check ("sample 0: " + r, r.startsWith ("OK"));
         }
+        if (const auto backups = backup192bCheck (log); backups != "OK" && result == "OK") // round 192b: src/Backup192b.inc
+            result = backups;
         return result;
     }

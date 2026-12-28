@@ -33,6 +33,7 @@
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/NoteToolDialogs.h"
 #include "ui/ValueControl.h"
+#include "core/MeterGrid.h"
 #include "core/NoteEdit.h"
 #include "core/MidiImport.h"
 #include "core/ScriptDialog.h"
@@ -190,6 +191,7 @@ public:
 
     // For tests/snapshots: selects all of the channel's notes.
     void selectAll();
+    void selectAllWithTime(); // Ctrl+A: the notes and the whole pattern as time selection (issue #558)
 
     // --- round 168g (FL's Piano roll menu, docs/analise/REA_rodada168g.md) ---------------------------------------------
     // View › Note grid highlights (Alt+B; FL's ini "BlackKeys", on by default): the rows of the black keys (or of the keys
@@ -297,8 +299,15 @@ public:
     std::function<void()> onPlayPause, onPlayRightClick;
     // The time selection (Ctrl+drag on the ruler; -1 = none) that Insert / Delete space and Trim use.
     void setTimeSelection (std::int64_t from, std::int64_t to);
+    void playTimeSelection (bool settled, bool fromStart = false); // Pattern mode plays it (round 192e)
     std::int64_t timeSelectionFrom() const noexcept { return timeFrom; }
     std::int64_t timeSelectionTo() const noexcept { return timeTo; }
+    // The time selection made by hand; { -1, -1 } for the one Select all makes (also after Ctrl+B moved it on): what LYNX's own
+    // tools use (MIDI Tools' Generate), which work on the whole pattern unless a part was drawn (issue #558).
+    std::pair<std::int64_t, std::int64_t> drawnTimeSelection() const noexcept
+    {
+        return timeFromAll ? std::pair<std::int64_t, std::int64_t> { -1, -1 } : std::pair { timeFrom, timeTo };
+    }
     std::vector<int> selectionForTests() const { return selection; }
     // round 190uq: of the current pattern's notes this roll edits (the selected channel's), how many have their row and start
     // in the view, and how many there are
@@ -505,7 +514,7 @@ public:
 
 private:
     enum class Drag { none, move, resize, resizeLeft, erase, keyboard, select, velocity, velocityLine, velocitySet, paint, muting, knife,
-                      zoomRange, listen, pan, keyZoom, timeZoom, keySelect, rulerSelect, seek, drumPaint, stretch, eventDraw, eventErase,
+                      zoomRange, listen, pan, keyZoom, timeZoom, keySelect, rulerSelect, rulerMove, seek, drumPaint, stretch, eventDraw, eventErase,
                       eventPaneBar, eventPaneAlternate, // (round 190fz: dragging the divider; a right-click on it, swapped on release)
                       mpePoint, mpeDraw, mpeErase, // (round 190hy: a curve point moved, drawn, erased in an MPE lane)
                       mpeBend, mpeValue }; // (round 190jd: a pitch point on a note dragged; a Velocity / Release Velocity lane set)
@@ -560,7 +569,14 @@ private:
     bool ghostShown (int channel) const noexcept;
     void setGhostChannels (const std::function<bool (int channel, bool shown)>& show);
     std::int64_t gridTicks() const;        // the grid step in use (resolving Screen / Nearest note)
+    std::int64_t gridTicksIn (const metergrid::Section& s) const; // ...under that time signature (issue #504, round 193d)
+    metergrid::Section sectionAt (double tick) const;             // the pattern's own signature there, else the project's
+    double halfOn (double tick, bool snapOn) const;               // half a grid step on: snap() then rounds to the nearest line
     std::int64_t snap (double tick, bool enabled) const;
+    std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)
+    std::int64_t rulerAnchor = 0;                            // ...where the press put its first one (rulerMove: the pointer)
+    bool rulerAdjust = false; // ...it moves the nearer edge of the range that was there (the right button)
+    void drawTimeRange (std::int64_t from, std::int64_t to, bool startingIn); // the ruler's drag: the range and the notes in it
     std::int64_t viewLengthTicks() const;
     std::int64_t newNoteLength() const;
     // round 190jo (FM-15): a note's box, FL's anatomy: the whole row but the 1 px line under it, from its start to 1 px
@@ -1164,6 +1180,8 @@ private:
     void layoutEventPane(); // the grid / bar / lane heights from the remembered place and the window's height
     void eventPaneChanged(); // after a change: lay out, repaint, show the percentage, remember it
     int knownPattern = -1, knownChannel = -1;
+    int knownMode = -1;                                 // (round 192e: the play mode and the opened project last seen)
+    std::uint64_t knownOpenCount = 0;
     std::size_t knownNoteCount = 0;
     // round 190rs (G-31): the current pattern's note keys in index order as last seen, and the song stamp they belong to
     // (an undo / redo re-finds the selection by them, core/SelectionKeep.h)
@@ -1175,6 +1193,7 @@ private:
 
     // round 168g
     std::int64_t timeFrom = -1, timeTo = -1;   // the time selection (ticks; -1 = none)
+    bool timeFromAll = false;                  // Select all made it (issue #558)
     void selectTimeAroundSelection();          // round 190ta: FL's Ctrl+Enter
     void askMarkerPair (std::int64_t from, std::int64_t to); // round 190ta: FL's Time markers › Add two...
     void moveTimeSelection (int direction);    // round 190ta: FL's Ctrl+Left / Ctrl+Right

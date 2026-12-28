@@ -1,4 +1,5 @@
 #include "engine/Exporter.h"
+#include <atomic> // (round 193d)
 #include "engine/SafeText.h"
 #include "core/ExportNaming.h"
 #include "engine/SafeWrite.h"
@@ -16,6 +17,7 @@
 #include "core/Patcher.h"
 #include "core/Surround.h"
 #include "engine/PluginHost.h"
+#include "engine/PluginSandbox.h"
 #include "engine/PowerHints.h"
 #include "engine/SessionPack.h"
 #include "engine/Text.h"
@@ -59,7 +61,8 @@ namespace
 // The file of format `f` in an export whose first file is `main`: the same name with f's extension, and, issue #483
 // (round 191m), the wildcards that depend on the format ($bitdepth, $format...) filled for f (Options::formatRenames,
 // from the Export window)
-juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f)
+// (`make`: the folder a wildcard names is made; the list of an export's files only asks)
+juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f, bool make = true)
 {
     if (f == o.format)
         return main;
@@ -73,7 +76,7 @@ juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::F
     if (renamed == path)
         return file;
     const auto result = juce::File (lynx::utf8text::toJuce (renamed).replace ("/", sep));
-    return result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
+    return ! make || result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
 }
 
 // M4A without a system AAC encoder (Linux; a Windows N edition without the Media Feature Pack): said before the render
@@ -349,6 +352,7 @@ LiveExportHold::~LiveExportHold()
     // start values moved its parameters), reset as FL resets a plugin ("Reset plugin when FL Studio resets"), and the
     // live engine plays again. Message thread (the jobs and their holders are deleted there).
     auto restore = [units = std::move (units), engine = &live]() mutable {
+        const auto patientUntil = juce::Time::getMillisecondCounterHiRes() + 1000.0; // (for all of them)
         for (auto& u : units)
         {
             auto* in = u.instrument;
@@ -359,7 +363,17 @@ LiveExportHold::~LiveExportHold()
                 in != nullptr ? (void) in->changeRate (u.rate) : (void) fx->changeRate (u.rate);
             if (u.plugin->isNonRealtime())
                 in != nullptr ? in->setRenderMode (false) : fx->setRenderMode (false);
-            if (u.state.has_value())
+            // (round 192a: a plugin in a separate process is on its way back to real time; it takes a few ms. One that takes
+            // long, as after Cancel, is not read, which would hold this thread for 10 s: its state is only sent, in its order)
+            auto setUp = pluginSetUp (*u.plugin);
+            for (; setUp == PluginSetUp::waiting && juce::Time::getMillisecondCounterHiRes() < patientUntil; setUp = pluginSetUp (*u.plugin))
+                juce::Thread::sleep (1);
+            if (u.state.has_value() && setUp == PluginSetUp::waiting)
+            {
+                const ScopedStatePatience patience (StatePatience::background);
+                in != nullptr ? (void) in->restoreState (*u.state) : (void) fx->restoreState (*u.state);
+            }
+            else if (u.state.has_value())
                 if (const auto now = in != nullptr ? in->captureState() : fx->captureState(); ! now.has_value() || *now != *u.state) // (round 191p: not read: put back)
                     in != nullptr ? (void) in->restoreState (*u.state) : (void) fx->restoreState (*u.state);
             in != nullptr ? in->resetForExport() : fx->resetForExport();
@@ -372,6 +386,11 @@ LiveExportHold::~LiveExportHold()
         restore();
     else
         juce::MessageManager::callAsync (std::move (restore));
+}
+
+bool ExportJob::pluginNotReady() const
+{
+    return engine != nullptr && engine->getLastRenderStats().notReady.isNotEmpty();
 }
 
 int ExportJob::livePlugins() const noexcept
@@ -455,6 +474,10 @@ ExportJob::ExportJob (AudioEngine& liveEngine, const Options& o, const juce::Fil
       artist (liveEngine.getSong().info.author)
 {
     live = &liveEngine;
+    // round 192f (discussion #577): the sound comes at the device's own rate, whatever the window's list has. clamped()
+    // took the nearest of the list, so at 384 kHz the file said 192 kHz and played at half speed
+    if (const auto rate = liveEngine.getTransport().sampleRate.load(); rate > 0.0)
+        options.sampleRate = rate;
     const auto& song = liveEngine.getSong();
     std::int64_t musicTicks = 0, loopTicks = 0;
     const auto copy = makeRenderSong (song, options, 0, musicTicks, loopTicks);
@@ -521,6 +544,17 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     constexpr float silence = 3.0e-5f; // ~ -90 dB, as the offline render's tail
     std::int64_t quiet = 0, checked = 0;
     auto cancelled = false, stopped = false;
+    auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
+    juce::String lost;   // (round 192a: a plugin whose process went down on the way: silence in the file)
+    auto deaths = pluginSandboxDeathCount();
+    const auto look = [&] {
+        if (const auto n = pluginSandboxDeathCount(); n != deaths)
+        {
+            deaths = n;
+            onMessageThread ([this, &lost] { lost = live->bounceLostPlugin(); });
+        }
+        return lost.isNotEmpty();
+    };
     for (;;)
     {
         juce::Thread::sleep (40);
@@ -531,14 +565,15 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
             if (checked >= latency + music)
                 quiet = std::abs (left[(std::size_t) checked]) < silence && std::abs (right[(std::size_t) checked]) < silence ? quiet + 1 : 0;
         const auto tailDone = frames >= latency + music && (maxTail == 0 || quiet > (std::int64_t) (rate * 0.5) || frames >= expected);
-        if (tailDone)
+        if (look() || tailDone)
             break;
         if (progress && ! progress (juce::jlimit (0.0, 1.0, (double) frames / (double) juce::jmax<std::int64_t> (1, expected))))
         {
             cancelled = true;
             break;
         }
-        if (! live->bounceStillPlaying())
+        notPlaying = live->bounceStillPlaying() ? 0 : notPlaying + 1;
+        if (notPlaying >= 3)
         {
             stopped = true;
             break;
@@ -547,6 +582,11 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     const auto dropouts = live->bounceDropouts();
     onMessageThread ([this] { live->finishRealtimeBounce(); });
 
+    if (lost.isNotEmpty())
+    {
+        error = tr ("{0} did not get ready, so the export was stopped.", { lost });
+        return false;
+    }
     if (cancelled)
     {
         error = "cancelled";
@@ -580,6 +620,16 @@ ExportJob::~ExportJob()
         hold->unclaim();
 }
 
+namespace
+{
+// why a render gave nothing: the user cancelled it, or (round 192a) a plugin did not get ready
+juce::String noRenderReason (const AudioEngine& engine)
+{
+    const auto name = engine.getLastRenderStats().notReady;
+    return name.isEmpty() ? juce::String ("cancelled") : tr ("{0} did not get ready, so the export was stopped.", { name });
+}
+} // namespace
+
 struct ExportJob::Sink
 {
     AudioEngine::RenderOptions render;
@@ -592,8 +642,17 @@ struct ExportJob::Sink
     std::shared_ptr<safewrite::StreamState> state = std::make_shared<safewrite::StreamState>();
 };
 
+static std::atomic<int> jobsRunning { 0 };
+bool ExportJob::anyRunning() noexcept { return jobsRunning.load() > 0; }
+
 bool ExportJob::run (const std::function<bool (double)>& progress, juce::String& error)
 {
+    struct Running
+    {
+        Running() noexcept { ++jobsRunning; }
+        ~Running() { --jobsRunning; }
+    };
+    const Running running;
     // rollup 0.1.28 (REA 190hb action 3, FL's rule): the PC does not sleep during an export, and an offline render's
     // thread runs below normal priority so the desktop stays usable (its workers do too: AudioEngine's offline pool)
     const powerhints::KeepAwake awake;
@@ -610,7 +669,10 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
         return false;
     sink.render.progress = progress;
     const auto rendered = engine->renderOffline (sink.render);
-    return closeSink (sink, rendered, error);
+    const auto ok = closeSink (sink, rendered, error);
+    if (rendered < 0.0f)
+        error = noRenderReason (*engine);
+    return ok;
 }
 
 // Issue #289 (round 190sw): the hardware outputs as one file. One render, as the mix's (the same length, tail and PDC trim);
@@ -671,7 +733,7 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
     const auto rendered = engine->renderOffline (render);
     if (rendered < 0.0f)
     {
-        error = "cancelled";
+        error = noRenderReason (*engine);
         return false;
     }
 
@@ -826,7 +888,7 @@ bool ExportJob::runMasterChannels (const std::function<bool (double)>& progress,
     const auto rendered = engine->renderOffline (render);
     if (rendered < 0.0f)
     {
-        error = "cancelled";
+        error = noRenderReason (*engine);
         return false;
     }
     juce::AudioChannelSet layout;
@@ -1065,6 +1127,17 @@ bool ExportJob::writeBuffered (std::vector<float>& left, std::vector<float>& rig
 
 bool ExportJob::writeFile (const Options& o, const juce::File& file, float* left, float* right, int frames, int channels, juce::String& error)
 {
+    // round 192f (discussion #577): MP3, Ogg and M4A have no rate above 192 kHz. Only a real-time bounce of a device at such
+    // a rate comes here with one: halved until it fits
+    if (! carriesRate (o.format, o.sampleRate))
+    {
+        auto half = o;
+        half.sampleRate = o.sampleRate * 0.5;
+        auto l = decimate (std::vector<float> (left, left + frames), o.sampleRate, 2);
+        auto r = channels == 2 ? decimate (std::vector<float> (right, right + frames), o.sampleRate, 2) : l;
+        return writeFile (half, file, l.data(), r.data(), (int) l.size(), channels, error);
+    }
+
     juce::TemporaryFile temp (file);
 
     if (o.format == exportopts::Format::mp3)
@@ -1489,7 +1562,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
         for (auto& o : outs)
             if (o->inPass)
                 o->leave ({});
-        error = "cancelled";
+        error = noRenderReason (engine);
         return false;
     }
 
@@ -1569,6 +1642,14 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
                                     set, t, makeBounceSong (from, t), o });
 }
 } // namespace
+
+std::vector<juce::File> filesOfExport (const Options& options, const juce::File& main)
+{
+    std::vector<juce::File> files;
+    for (const auto f : formatsOf (options))
+        files.push_back (fileOfFormat (options, main, f, false));
+    return files;
+}
 
 StemPlan planStemExport (const Song& song, const Options& options, const juce::File& base, const std::vector<int>& onlyTracks)
 {
@@ -1704,8 +1785,10 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
             }
             if (! ok)
             {
+                if (stats != nullptr && pass->getEngine().getLastRenderStats().notReady.isNotEmpty())
+                    stats->stopped = error;
                 slot.release();
-                return written; // (cancelled)
+                return written; // (cancelled, or a plugin did not get ready: the other files would miss it too)
             }
             if (set.sameLength && pass->getMixLength() >= 0)
                 lengths[s] = pass->getMixLength();
@@ -1781,7 +1864,14 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
         }
         if (done)
             done (i, ok, job->getPeak());
+        const auto stopped = ! ok && job->pluginNotReady();
         slot.release();
+        if (stopped)
+        {
+            if (stats != nullptr)
+                stats->stopped = error;
+            break;
+        }
     }
     return written;
 }

@@ -50,6 +50,7 @@ public:
     virtual ~Instrument() = default;
 
     virtual void prepare (double sampleRate) noexcept = 0;
+    virtual void prepareInPlace (double sampleRate) noexcept { prepare (sampleRate); } // (from the audio thread: Effect::prepareInPlace)
     virtual void noteOn (int key, float velocity) noexcept = 0;
     // Starts the note already `startSeconds` in (only meaningful for samples; others ignore it).
     virtual void noteOnAt (int key, float velocity, double /*startSeconds*/) noexcept { noteOn (key, velocity); }
@@ -526,6 +527,7 @@ struct HostTimeline
     // Issue #356 (round 190te): the position went back (a wrap) since playback started. tickLate reads it: the audio of a
     // slot that is late by more than the time since the wrap is still from before it.
     std::atomic<bool> passedWrap { false };
+    std::atomic<std::int64_t> dueNs { 0 }; // round 192a: when a live block's sound is needed (core/LiveDeadline.h); 0 = not said
     double tickAt (int sampleOffset) const noexcept
     {
         const auto start = tick.load (std::memory_order_relaxed);

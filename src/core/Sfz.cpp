@@ -1,4 +1,5 @@
 #include "core/Sfz.h"
+#include "core/StateWords.h"
 #include "core/Utf8Path.h"
 #include "core/SafeLimits.h"
 
@@ -534,12 +535,12 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
         if (const auto k = note ("key", -1); k >= 0)
             lokey = hikey = k, center = note ("pitch_keycenter", k);
         r.loKey = (std::uint8_t) std::clamp (lokey, 0, 127), r.hiKey = (std::uint8_t) std::clamp (hikey, 0, 127);
-        r.loVel = (std::uint8_t) std::clamp ((int) num ("lovel", 1), 0, 127), r.hiVel = (std::uint8_t) std::clamp ((int) num ("hivel", 127), 0, 127);
+        r.loVel = (std::uint8_t) std::clamp (wholeOf (num ("lovel", 1)), 0, 127), r.hiVel = (std::uint8_t) std::clamp (wholeOf (num ("hivel", 127)), 0, 127);
         if (r.loKey > r.hiKey || r.loVel > r.hiVel)
             continue;
         r.rootKey = std::clamp (center, 0, 127);
-        r.keyTrack = (int) num ("pitch_keytrack", 100);
-        r.transpose = (int) num ("transpose", 0);
+        r.keyTrack = wholeOf (num ("pitch_keytrack", 100));
+        r.transpose = wholeOf (num ("transpose", 0));
         r.tune = (int) std::lround (num ("tune", num ("pitch", 0)));
         auto db = num ("volume", 0) + num ("gain", 0);
         if (const auto a = num ("amplitude", 100); a > 0 && a != 100)
@@ -549,16 +550,16 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
 
         // sample points, in frames of the file
         const auto frames = sample.frames;
-        const auto offset = std::clamp<std::int64_t> ((std::int64_t) num ("offset", 0), 0, frames - 1);
+        const auto offset = std::clamp<std::int64_t> (wholeOf<std::int64_t> (num ("offset", 0)), 0, frames - 1);
         auto endFrame = frames;
         if (const auto e = pr.get ("end"); ! e.empty())
             endFrame = std::clamp<std::int64_t> ((std::int64_t) toFloat (e, (float) frames) + 1, 0, frames); // (inclusive in SFZ)
         if (endFrame <= offset)
             continue;
         auto mode = lower (pr.get ("loop_mode", pr.get ("loopmode")));
-        auto loopStart = (std::int64_t) num ("loop_start", num ("loopstart", (float) sample.loopStart));
+        auto loopStart = wholeOf<std::int64_t> (num ("loop_start", num ("loopstart", (float) sample.loopStart)));
         auto loopEnd = pr.get ("loop_end").empty() && pr.get ("loopend").empty() ? sample.loopEnd
-                                                                                  : (std::int64_t) num ("loop_end", num ("loopend", 0)) + 1;
+                                                                                  : wholeOf<std::int64_t> (num ("loop_end", num ("loopend", 0))) + 1;
         if (mode.empty())
             mode = sample.loopStart >= 0 && sample.loopEnd > sample.loopStart ? "loop_continuous" : "no_loop";
         if ((mode == "loop_continuous" || mode == "loop_sustain") && (loopStart < 0 || loopEnd <= loopStart))
@@ -595,9 +596,9 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             return e;
         };
         if (! pr.get ("fileg_depth").empty())
-            r.modEnv = envOf ("fileg"), r.modEnvToFilterFc = (int) num ("fileg_depth", 0);
+            r.modEnv = envOf ("fileg"), r.modEnvToFilterFc = wholeOf (num ("fileg_depth", 0));
         else if (! pr.get ("pitcheg_depth").empty())
-            r.modEnv = envOf ("pitcheg"), r.modEnvToPitch = (int) num ("pitcheg_depth", 0);
+            r.modEnv = envOf ("pitcheg"), r.modEnvToPitch = wholeOf (num ("pitcheg_depth", 0));
         // LFOs: amplitude and filter share the modulation LFO, pitch has the vibrato LFO
         if (! pr.get ("amplfo_freq").empty() || ! pr.get ("fillfo_freq").empty())
         {
@@ -605,17 +606,17 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             r.freqModLfo = absCents (num (amp ? "amplfo_freq" : "fillfo_freq", 5));
             r.delayModLfo = num (amp ? "amplfo_delay" : "fillfo_delay", 0);
             r.modLfoToVolume = (int) std::lround (-10.0f * num ("amplfo_depth", 0));
-            r.modLfoToFilterFc = (int) num ("fillfo_depth", 0);
+            r.modLfoToFilterFc = wholeOf (num ("fillfo_depth", 0));
         }
         if (! pr.get ("pitchlfo_freq").empty())
-            r.freqVibLfo = absCents (num ("pitchlfo_freq", 5)), r.delayVibLfo = num ("pitchlfo_delay", 0), r.vibLfoToPitch = (int) num ("pitchlfo_depth", 0);
+            r.freqVibLfo = absCents (num ("pitchlfo_freq", 5)), r.delayVibLfo = num ("pitchlfo_delay", 0), r.vibLfoToPitch = wholeOf (num ("pitchlfo_depth", 0));
 
         // groups, round robin, random, triggers, key switches
-        r.group = (int) num ("group", 0);
-        r.offBy = (int) num ("off_by", 0);
+        r.group = wholeOf (num ("group", 0));
+        r.offBy = wholeOf (num ("off_by", 0));
         r.offFast = lower (pr.get ("off_mode", "fast")) != "normal";
-        r.seqLength = std::max (1, (int) num ("seq_length", 1));
-        r.seqPosition = std::clamp ((int) num ("seq_position", 1), 1, r.seqLength);
+        r.seqLength = std::max (1, wholeOf (num ("seq_length", 1)));
+        r.seqPosition = std::clamp (wholeOf (num ("seq_position", 1)), 1, r.seqLength);
         r.loRand = num ("lorand", 0), r.hiRand = num ("hirand", 1);
         r.releaseTrigger = lower (pr.get ("trigger", "attack")) == "release";
         r.switchLast = note ("sw_last", -1);

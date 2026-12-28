@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![WAV seçili dışa aktarma penceresi: solda aralık, kuyruk ve dosyalar, sağda format, altta miks seçenekleri](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Stem'lerin yanında miksi de almak için `Tam mix de` kutusunu işaretleyin. Alt
 
 `Dosya › Dışa aktar › Tüm Playlist izleri` ve `Tüm Playlist iz grupları`, her Playlist izi ya da her grup için bir dosya yazar. Mixer'ın menüsündeki `Diske kayıt › Kayda hazır kanalları WAV dosya(lar)ına render al...` (`Alt+R`), dışa aktarma penceresini yalnızca kayda hazır insert'ler için açar.
 
+## Çok sayıda dosyayı bir kerede dönüştürme
+
+`Araçlar › Ses dosyalarını dönüştür...`, ses dosyalarını veya klasörlerin tamamını proje olmadan WAV, AIFF, FLAC, MP3, OGG veya M4A'ya dönüştürür. M4A yalnızca Windows ve macOS'ta vardır.
+
+1. Dosyaları veya klasörleri pencereye bırakın ya da `Dosya ekle...` kullanın.
+2. `Dönüştürme` altında formatı, yeni dosyaların nereye gideceğini de `Her kaynak dosyanın yanına` veya `Tek bir klasöre` olarak seçin.
+3. `Dönüştür` düğmesine tıklayın.
+
+Kaynak dosyalar asla değiştirilmez ve var olan hiçbir dosyanın yerine yazılmaz: `Ad doluysa` altında `Numara ekle` ile `Dosyayı atla` arasında seçim yaparsınız. `Etiket, işaretçi ve loop'ları koru`, yeni format bunları tutabiliyorsa onları da taşır. `Seviye`, `Uçlardaki sessizlik` ve `Fade-in ve fade-out` siz ayarlayana kadar hiçbir şeyi değiştirmez.
+
+Dönüştürülemeyen bir dosyanın nedeni listede yazar. Browser'da bir dosyaya veya klasöre sağ tıklayın ve `Dönüştür...` seçin.
+
 ## Export menüsünün diğer girişleri
 
 | Komut | Tuş | Ne yapar |
@@ -141,7 +154,7 @@ Stem'lerin yanında miksi de almak için `Tam mix de` kutusunu işaretleyin. Alt
 - MP3, OGG, M4A ve 32 bit WAV için `Dither` soluktur; WAV dışındaki her format için tempo ve işaretçi seçenekleri de soluktur.
 - `Playlist seçimi` seçiliyken Playlist'te seçim yoksa şarkının tamamı render edilir. Pencere sizi uyarır.
 - Master insert'i sessizse pencere, dosyanın sessiz olacağı konusunda uyarır.
-- `Bu miksle bir video da yaz` yalnızca projede bir video izi varsa görünür ve FFmpeg gerektirir.
+- `Ayrıca kaydet` altındaki `Video (MP4)` yalnızca projede açık olan bir izde video varsa görünür ve FFmpeg gerektirir. Video izlerinizi video penceresinin gösterdiği gibi, sesi miks olacak şekilde yazar: önce üstteki iz, klip olmayan yerde siyah. Videonun sesi 96 kHz'e kadar miksin örnekleme hızını korur; daha yüksek hızlı bir mikste 96 kHz olur. Video dosyalarının kendi sesi, LYNX SHARE çalarken olduğu gibi, dışarıda kalır. Onu kullanmak için klibe sağ tıklayın ve `Sesi bir ses klibine çıkar` seçin. `Şarkı (Playlist)` ile video son klibinin sonuna kadar sürer, müzik bittikten sonra sessizdir. Tek bir pattern, stem'ler, bölüm başına bir dosya veya gerçek zamanlı dışa aktarma için yazılmaz; pencere bunu kutunun yanında söyler.
 - `Donanım üzerinden gerçek zamanlı render al` yalnızca projede etkin bir donanım insert'i varsa görünür. Bu dışa aktarma şarkı kadar sürer.
 - Taşmalar: 16 bit ve 24 bit dosyalar ile MP3, OGG ve M4A, tam ölçeğin (0 dBFS) üzerindeki her sample'ı tam ölçeğe keser; bu sert duyulabilir. 32 bit float WAV taşmaları korur, böylece sonradan zarar görmeden kısılabilir. [Headroom ve taşmalar](/wiki/mixer/#headroom-and-overs) bölümüne bakın.
 - Null testleri: aynı projenin iki dışa aktarması sample sample birebir aynıdır. Fruity Reeverb 2, kuyruğunun CPU'yu yavaşlatmasını önlemek için (denormal sayılar) tankının içine 10⁻²⁰ (yaklaşık −400 dB) bir sabit ekler; bu yüzden sessiz bir bölümde başka bir render'a karşı yapılan null testi o kadar küçük bir kalıntı gösterebilir. Bu, bir dosyanın tutabileceği her şeyin çok altındadır.

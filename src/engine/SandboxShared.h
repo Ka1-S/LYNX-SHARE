@@ -56,11 +56,32 @@ inline void trace (const juce::String& what)
 }
 
 #if JUCE_WINDOWS || LYNX_POSIX_SANDBOX
+// Round 192a: the version of what LYNX and the child share: SharedBlock's layout and the messages. ONE MORE with every change of
+// either: the two may come from different versions (LYNX-bridge32.exe left behind by an older installation; LYNX's own file
+// replaced while it runs), and one must never read the other's block with its own layout. The child looks at the block's first
+// number and refuses one it does not know (SandboxChannel::open); LYNX sees its answer to "open" without this version.
+// 1: LYNX SHARE 0.1.35 and before (said in no message). 2: 0.1.36 (mode and rate no longer in the block; "setUp", "begin"...)
+constexpr int sandboxFormat = 2;
+// The connection's time to connect and to write, in ms. Below 0 (JUCE fix 660, cmake/LynxPatchJuce.cmake): patient, so no ping
+// or no message for that long is not a lost connection. JUCE's pings go out on a thread of low priority: on a PC whose every
+// core was busy for 10 s Windows never ran it, and a healthy plugin was cut off (its process quit, LYNX called it crashed).
+constexpr int patientConnectionMs = -10000;
+// The plugin's process gives a write longer: LYNX may be stopped (a debugger), and a state it was sending would be cut in two.
+constexpr int patientWorkerConnectionMs = -60000;
+// What a pipe takes whole or not at all. A longer message whose write timed out may be half in it: nothing can follow.
+constexpr std::size_t wholeMessageBytes = 4000;
+constexpr std::uint32_t sandboxMagic (int format) noexcept { return format <= 1 ? 0x4C594E58u : 0x4C590000u + (std::uint32_t) format; }
+// (--slowhost191ptest, case M: LYNX_TEST_HOST_FORMAT / LYNX_TEST_LYNX_FORMAT=1 make the child / LYNX an older one)
+inline int sandboxFormatOf (const char* variable)
+{
+    const auto n = juce::SystemStats::getEnvironmentVariable (variable, {}).getIntValue();
+    return n > 0 ? n : sandboxFormat;
+}
+
 // Block shared between LYNX and the child. The parent writes the input and signals `request`; the child
 // processes in place and signals `response`.
 struct SharedBlock
 {
-    static constexpr std::uint32_t magicValue = 0x4C594E58; // "LYNX"
     // (blockChannels, SandboxBuses.h: 128 since issue #478; 2 MB of audio)
     static constexpr int maxChannels = blockChannels, maxFrames = 4096 /* PluginHost::maxBlockSize */, maxMidi = 1024, maxParams = 512, maxTimed = 512;
 
@@ -75,11 +96,11 @@ struct SharedBlock
         float value;
     };
 
-    std::uint32_t magic;
+    std::uint32_t magic; // (sandboxMagic; stays the first field for good)
     std::int32_t frames, channels, midiCount, paramCount, paramOutCount, latency;
-    // round 168s (issue #32): before this block, the worker switches the plugin to `mode` (1 real time, 2 offline: an
-    // export renders; 0 = unchanged; it is prepared again so a VST3 takes it) and resets it when `resetFirst` is set
-    std::int32_t mode, resetFirst;
+    // round 168s (issue #32): the worker resets the plugin before this block when it is set. (The mode and the sample rate
+    // came with the block too; since round 192a they are a message, "setUp": they belong to the child's message thread)
+    std::int32_t resetFirst;
     // round 176a: the host's position for this block (the plugin's play head in the child: a bridged plugin had none,
     // so a tempo-synced delay ran at 120 BPM and an arpeggiator never saw the transport)
     struct alignas (8) Transport
@@ -104,10 +125,6 @@ struct SharedBlock
     // still held what went in.
     std::int32_t midiOutCount;
     Midi midiOut[maxMidi];
-    // round 190yb (Discord: "the VST's key changes on export"): the rate the parent prepared the plugin at. The child
-    // prepares it again when this differs from its own; before, it kept the rate it opened at, so an export at another
-    // rate than the device's (with the playing instance, round 190jb) played it out of tune
-    alignas (8) double sampleRate;
     // round 190zx (audit H-bridge32 18abbc): how long the plugin's processBlock took in the child (ms; the child writes
     // it). The parent's whole round trip minus this is what running it in a separate process / the 32-bit bridge costs
     // per block (shown in the Plugin performance monitor)
@@ -119,8 +136,9 @@ struct SharedBlock
 };
 static_assert (std::atomic<std::uint32_t>::is_always_lock_free && sizeof (std::atomic<std::uint32_t>) == 4, "SharedBlock layout");
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
-static_assert (offsetof (SharedBlock, transport) == 40 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
-static_assert (offsetof (SharedBlock, midi) == 104 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
+static_assert (offsetof (SharedBlock, magic) == 0, "SharedBlock: every version finds the other's number");
+static_assert (offsetof (SharedBlock, transport) == 32 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
+static_assert (offsetof (SharedBlock, midi) == 96 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
 
 // SharedBlock::Transport from a play head's position, and back (the parent writes it, the child's play head reads it)
 inline void writeTransport (SharedBlock::Transport& t, const juce::Optional<juce::AudioPlayHead::PositionInfo>& position) noexcept
@@ -214,13 +232,14 @@ public:
        #endif
         shared = &posix->block;
        #endif
-        shared->magic = SharedBlock::magicValue;
+        shared->magic = sandboxMagic (sandboxFormatOf ("LYNX_TEST_LYNX_FORMAT"));
         return true;
     }
 
-    // child: opens the parent's objects
-    bool open (const juce::String& base)
+    // child: opens the parent's objects; `otherVersion`: they are there, but not of this version (nothing in them was read)
+    bool open (const juce::String& base, bool& otherVersion)
     {
+        otherVersion = false;
         name = base;
        #if JUCE_WINDOWS
         mapping = OpenFileMappingW (FILE_MAP_ALL_ACCESS, FALSE, wide (objectName ("-mem")).c_str());
@@ -245,7 +264,8 @@ public:
             return false;
        #endif
        #endif
-        return shared != nullptr && shared->magic == SharedBlock::magicValue;
+        otherVersion = shared != nullptr && shared->magic != sandboxMagic (sandboxFormatOf ("LYNX_TEST_HOST_FORMAT"));
+        return shared != nullptr && ! otherVersion;
     }
 
     // parent, once the child has mapped the block: the name is no longer needed (nothing left in /dev/shm if LYNX dies)
@@ -423,6 +443,12 @@ public:
         std::memmove (items.data(), items.data() + n, sizeof (SharedBlock::Param) * (std::size_t) (count - n));
         count -= n;
         return n;
+    }
+
+    void clear() noexcept
+    {
+        const juce::SpinLock::ScopedLockType lock (spin);
+        count = 0;
     }
 
 private:

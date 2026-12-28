@@ -6,6 +6,9 @@
 #include <random>
 
 #include "core/OverloadGuard.h"
+#include "core/RealtimePause.h"
+#include "core/SessionLife.h"
+#include "core/ReportFacts.h"
 #include "core/TakeRecording.h"
 
 TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
@@ -31,6 +34,66 @@ TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
     r.g.setRecordingAudio (false);
     r.run (600.0, 2.0 * GuardRun::budget, true);
     CHECK (r.g.engaged() && r.g.timesEngaged() == 2 && r.g.yieldedMs() > yielded);
+}
+
+// Round 192a: the new facts about a session's end stay on this computer until the owner has decided
+TEST (reportfacts192a_new_facts_are_not_in_a_report)
+{
+    using lynx::reportfacts::leaveOut;
+    CHECK (! lynx::reportfacts::sendNewFacts);
+    for (const auto* step : { "18:27:48 exit called (code 1) by libX11.so.6+0x1", "18:27:48 seen by the next start: last sign of life 2 min before this start",
+                              "18:27:48 the audio threads worked without a pause up to Linux's limit: normal priority for 10 s", "18:27:48 ended by SIGINT (Ctrl+C)",
+                              "ended by SIGQUIT" })
+        CHECK (leaveOut (step) && ! leaveOut (step, true));
+    for (const auto* step : { "18:27:48 closing the editor of X", "18:27:48 ended by SIGTERM (the system or another program asked LYNX to close)", "", "closing" })
+        CHECK (! leaveOut (step));
+}
+
+// Round 192a: what the next start says about a session that ended without closing
+TEST (sessionlife192a_the_next_start_says_what_it_can_tell)
+{
+    using namespace lynx::sessionlife;
+    Facts last;
+    last.boot = "aaa"; last.desktopSession = "3"; last.time = 100000; last.ownMb = 900; last.freeMb = 50; last.totalMb = 3700; last.swapUsedMb = 2000; last.oomKills = 1;
+    Facts read;
+    CHECK (fromText (toText (last), read) && toText (read) == toText (last) && ! fromText ("", read) && ! fromText ("1 2 3", read));
+    auto now = last;
+    now.time += 600;
+    const auto same = describe (last, now, 5000, "");
+    CHECK (same == "last sign of life 10 min before this start, LYNX used 900 MB, 50 of 3700 MB free, swap used 2000 MB");
+    now.oomKills = 3;
+    now.desktopSession = "5";
+    const auto more = describe (last, now, 5000, "engine deleted");
+    CHECK (more.find ("reached: engine deleted") != std::string::npos && more.find ("ended 2 program(s) for lack of memory") != std::string::npos
+           && more.find ("another desktop session") != std::string::npos);
+    now.boot = "bbb"; // (another start of the computer: its counters say nothing about the ended session)
+    const auto restarted = describe (last, now, 100120, "");
+    CHECK (restarted.find ("started again, 2 min after it") != std::string::npos && restarted.find ("lack of memory") == std::string::npos);
+    CHECK (restarted.find ("aaa") == std::string::npos && restarted.find ("bbb") == std::string::npos);
+    CHECK (toText (Facts {}).find ("  ") == std::string::npos && fromText (toText (Facts {}), read) && read.boot.empty());
+}
+
+// Round 192a (issue #572): the pause after Linux's limit for real-time threads
+TEST (realtime192a_the_pause_grows_when_it_happens_again_soon)
+{
+    lynx::rtlimit::Pause p; // (10 s, twice as long each time, at most 10 minutes; 5 quiet minutes and it starts over)
+    CHECK (! p.active (0.0) && ! p.takeEnd (0.0));
+    CHECK (p.gaveWay (1000.0) == 10000.0);
+    CHECK (p.active (10999.0) && ! p.takeEnd (10999.0));
+    CHECK (! p.active (11000.0) && p.takeEnd (11000.0) && ! p.takeEnd (11001.0));
+    double now = 11000.0, last = 10000.0;
+    for (int i = 0; i < 10; ++i)
+    {
+        now += 200.0;
+        const auto next = p.gaveWay (now);
+        CHECK (next == std::min (600000.0, last * 2.0));
+        last = next;
+        now += next;
+        CHECK (p.takeEnd (now));
+    }
+    CHECK (p.gaveWay (now + 299999.0) == 600000.0);
+    CHECK (p.takeEnd (now + 899999.0));
+    CHECK (p.gaveWay (now + 899999.0 + 300000.0) == 10000.0);
 }
 
 namespace nativeperf190pz

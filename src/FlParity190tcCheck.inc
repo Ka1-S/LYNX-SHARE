@@ -78,6 +78,9 @@
 
         // ---- 1. notes of no length --------------------------------------------------------------------------------------
         {
+            const auto gridWas = EditorGlobals::get().getGridOption();
+            const juce::ScopeGuard gridBack { [gridWas] { EditorGlobals::get().setGridOption (gridWas); } };
+            EditorGlobals::get().setGridOption (grid::noneOption); // (Discard lengths: none with the snap off, issue #551)
             AudioEngine offline (false);
             offline.setSong (Song::makeDefault());
             offline.editSong ([] (Song& song) {
@@ -136,7 +139,7 @@
                 const auto n = notes();
                 const auto it = std::find_if (n.begin(), n.end(), [] (const Note& x) { return x.key == 62; });
                 roll.setSelectionForSnapshot ({ (int) (it - n.begin()) });
-                check ("Shift+D runs Discard lengths", roll.keyForTests (juce::KeyPress ('D', juce::ModifierKeys::shiftModifier, 0)) || roll.runAction ("pianoRoll.discardLengths"));
+                check ("Shift+D runs Discard lengths", roll.keyForTests (juce::KeyPress ('D', juce::ModifierKeys::shiftModifier, 0))); // (in the window: src/Issues192eCheck.inc)
                 offline.dispatchPendingMessages();
                 check ("the selected note has no length", nolength::is (find (62)) && find (62).start == 8 * ticksPerStep, juce::String (find (62).length));
                 check ("the others as they were", ! nolength::is (Note {}) && find (55).channel == 1 && nolength::is (find (60)));
@@ -320,6 +323,9 @@
             pressTargetLinksButton (0, 4, 0); // Animate
             check ("Animate moves the control", targetLinksState (0).animating);
             pump (offline, 600);
+            // (0.4 s by the clock, but its last step needs a timer tick: a busy Mac on GitHub was still on the way at 600 ms)
+            for (int i = 0; i < 100 && targetLinksState (0).animating; ++i)
+                pump (offline, 50);
             const auto after = offline.currentTargetValue ({ AutomationTargetKind::mixerVolume, 1, 0, 0 });
             check ("...and back", ! targetLinksState (0).animating && std::abs (after - before) < 1.0e-3f, juce::String (before) + " " + juce::String (after));
             check ("Locate: the Mixer on the target's insert", main.getMixerForSnapshot().getStripsForSnapshot().getSelectedTrack() == 1);

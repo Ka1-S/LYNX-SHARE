@@ -224,9 +224,6 @@ public:
         if (tool == NoteTool::chordProgression)
             initChordTool();
 
-        title.setText (tr (noteToolTitle (tool)), juce::dontSendNotification);
-        ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
-        addAndMakeVisible (title);
         info.setFont (theme::font (theme::type::small));
         info.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (info);
@@ -296,7 +293,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window); // (round 190oo, WG-6)
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds()); // (round 190oo, WG-6; issue #562: named by its title bar)
 
         // section lines under the headers
         g.setColour (theme::colour::border);
@@ -307,8 +304,7 @@ public:
 
     void resized() override
     {
-        title.setBounds (ui::dialog::titleRow (getLocalBounds()));
-        auto area = ui::dialog::bodyOf (getLocalBounds()).reduced (14, 10);
+        auto area = ui::dialog::bodyUnderBar (getLocalBounds()).reduced (14, 10);
         info.setBounds (area.removeFromTop (36));
         area.removeFromTop (6);
         if (stripView != nullptr)
@@ -385,8 +381,8 @@ public:
 private:
     static constexpr int rowHeight = 30, headerHeight = 26, knobRowHeight = 58;
     juce::Label knobRowLabel; // (round 190vq) the name of a row of knobs (FL's chopper: "Levels")
-    // the title row (WG-6) is 21 px taller than the old 24 px title line under a 10 px margin
-    static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 - 24;
+    // the head: the strip alone (issue #562), against the 24 px title line the panel's numbers count
+    static constexpr int titleGrowth = ui::dialog::underBarTop - 24;
     int labelColumn = 150; // (round 190oo WG-13: wider for long translations, see the constructor)
 
     bool hasExtraButton() const noexcept
@@ -1716,7 +1712,7 @@ private:
     std::vector<Control> controls;
     std::vector<std::unique_ptr<juce::Label>> labels;
     std::vector<std::unique_ptr<juce::Component>> editors;
-    juce::Label title, info;
+    juce::Label info;
     juce::TextButton acceptButton { tr ("Accept") }, resetButton { tr ("Reset") }, cancelButton { tr ("Cancel") };
     juce::TextButton extraButton;
 };

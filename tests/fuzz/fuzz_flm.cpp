@@ -9,7 +9,7 @@ extern "C" int LLVMFuzzerTestOneInput (const std::uint8_t* data, std::size_t siz
 {
     using namespace lynx;
     FlmImportOptions options;
-    options.common = fuzz::noFiles();
+    options.common = (size & 1) != 0 ? fuzz::samplesExist() : fuzz::noFiles(); // (a drum kit stops where its samples are missing)
     try
     {
         std::string error;

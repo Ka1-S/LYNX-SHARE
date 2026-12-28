@@ -1,4 +1,5 @@
 #include "core/KeyMap.h"
+#include "core/TrackerShown.h"
 #include "core/KeyText.h"
 #include "core/ModifierMap.h"
 
@@ -220,6 +221,9 @@ std::vector<Action> makeActions()
         { "edit.history", TR_NOOP ("Undo history"), Context::global, { chord ('H', ctrl | alt) } },
         { "tools.stopSound", TR_NOOP ("Stop sound (all notes off)"), Context::global, { chord ('H', ctrl) } },
         { "help.shortcuts", TR_NOOP ("Shortcut sheet (press again to close)"), Context::global, { chord (f1) } },
+        // issue #296 (round 192e, LYNX extra): while it is held, the whole hint of the control under the mouse. Not a lone Alt or
+        // Shift (they change drags and snapping, and Windows' menus take Alt); FL has no Shift+F1 (F1 and Alt+F1 only)
+        { "help.fullHint", TR_NOOP ("Hold to read the full hint of the control under the mouse"), Context::global, { chord (f1, shift) } },
         // #228 (round 190nq, LYNX extra): the action search. "?" opens it wherever the Clip-launch Info View (Live's "?")
         // doesn't use the key (MainComponent::keyPressed); no other key until the user gives it one
         { "help.searchActions", TR_NOOP ("Search every LYNX action and run it"), Context::global, {} },
@@ -227,6 +231,8 @@ std::vector<Action> makeActions()
         { "help.toolsGuide", TR_NOOP ("Tools guide: every window, tool, instrument and effect, with Show me"), Context::global, {} },
         // round 190vj (LYNX's own): Tools › Analyse sample... (tempo, key, Camelot, length, loudness; Use in project); no key
         { "tools.analyseSample", TR_NOOP ("Analyze sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
+        // round 193c (issue #548, LYNX's own): Tools › Convert audio files...; no key
+        { "tools.convertAudio", TR_NOOP ("Convert audio files: many at once into one format, without a project"), Context::global, {} },
         // round 190wr (audit W2 X5: the audio clip menu's smart tools were found only there): the same on the selected
         // audio clip, for the command palette and the Tools guide; no keys of their own
         { "tools.extractStems", TR_NOOP ("Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks"), Context::global, {} },
@@ -493,6 +499,7 @@ std::vector<Action> makeActions()
         { "playlist.stretchShorter", TR_NOOP ("Stretch the selected audio clips one grid step shorter"), Context::playlist, {} },
         { "playlist.stretchLongerFine", TR_NOOP ("Stretch the selected audio clips a tenth of a grid step longer"), Context::playlist, {} },
         { "playlist.stretchShorterFine", TR_NOOP ("Stretch the selected audio clips a tenth of a grid step shorter"), Context::playlist, {} },
+        { "playlist.stretchFromPosition", TR_NOOP ("Stretch from the song position on/off"), Context::playlist, {} }, // (round 192e, #291)
         { "editing.tempTools", TR_NOOP ("Hold a tool key for a temporary tool on/off"), Context::playlist, {} },
         // LYNX extras (round 190jq: issues #191, #191.3, #164)
         { "playlist.pointerClick", TR_NOOP ("Pointer click (a click on an empty spot selects and moves the song position) on/off"), Context::playlist, {} },
@@ -658,6 +665,8 @@ std::vector<Action> makeActions()
         // map; "snap.toggle" is the same from any window, without a key until one is given (e.g. Alt+S)
         { "playlist.snapToggle", TR_NOOP ("Snap on/off (the main snap)"), Context::playlist, { chord (backspace) } },
         { "playlist.changeIcon", TR_NOOP ("Change the selected tracks' icon"), Context::playlist, { chord (f3) } },
+        // issue #563 (round 193b): FL has it in the track's menu only (F2 there renames the pattern), so no key of its own
+        { "playlist.renameTrack", TR_NOOP ("Rename, color and icon of the selected Playlist track"), Context::playlist, {} },
         { "pianoRoll.snapToggle", TR_NOOP ("Snap on/off (the main snap)"), Context::pianoRoll, { chord (backspace) } },
         { "snap.toggle", TR_NOOP ("Snap on/off, from any window (the main snap)"), Context::global, {} },
         // FL's Performance mode (round 165m; Ctrl+P on FL's Playlist menu [DFM])
@@ -672,6 +681,9 @@ std::vector<Action> makeActions()
         { "playlist.mergeSimilarClips", TR_NOOP ("Merge similar pattern clips"), Context::playlist, { chord ('G', ctrl | shift) } },
         { "playlist.mergeAutomationClips", TR_NOOP ("Merge automation clips"), Context::playlist, { chord ('G', ctrl | alt) } },
         { "playlist.cloneTracks", TR_NOOP ("Clone selected playlist track(s)"), Context::playlist, { chord ('B', ctrl | shift) } },
+        // issue #573 (round 193b2, LYNX extra): Ctrl+L does nothing in FL's Playlist (its Channel rack, Mixer and Piano roll have
+        // their own; [DFM ShortcutsModule] EEQuickLegatoAction is in the Piano roll's list of tools, not in the Playlist's)
+        { "playlist.linkEmptyTracks", TR_NOOP ("Give the selected empty tracks their mixer tracks"), Context::playlist, { chord ('L', ctrl) } },
         // issue #249 (round 190qo): no key in FL (a track is muted with its LED, soloed with a right-click or Ctrl+click on it);
         // free for the user to bind in the Shortcut manager
         { "playlist.muteTracks", TR_NOOP ("Mute / unmute the selected playlist track(s)"), Context::playlist, {} },
@@ -1011,6 +1023,11 @@ const std::vector<Action>& actions()
 {
     static const auto list = makeActions();
     return list;
+}
+
+bool isShown (const Action& a) noexcept
+{
+    return trackerview::shown || (a.context != Context::tracker && std::string_view (a.id) != "view.tracker");
 }
 
 const Action* findAction (const std::string& id)
@@ -1561,7 +1578,7 @@ bool KeyMap::userBinds (const Chord& c) const
     if (! c.isValid())
         return false;
     for (std::size_t i = 0; i < chords.size(); ++i)
-        if (userSet[i] && std::find (chords[i].begin(), chords[i].end(), c) != chords[i].end())
+        if (userSet[i] && isShown (actions()[i]) && std::find (chords[i].begin(), chords[i].end(), c) != chords[i].end())
         {
             const auto defaults = defaultChords (i);
             if (std::find (defaults.begin(), defaults.end(), c) == defaults.end())
@@ -1720,13 +1737,15 @@ std::string KeyMap::findUserBound (const Chord& c, Context focus, bool typingPia
     if (playsNote (c, typingPiano))
         return {};
 
-    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
+    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt | shift)) == 0; // (issue #551: Shift + a letter plays no note)
     const auto& list = actions();
     const Action* globalMatch = nullptr;
 
     for (std::size_t i = 0; i < list.size(); ++i)
     {
         const auto& a = list[i];
+        if (! isShown (a))
+            continue;
 
         const auto defaults = defaultChords (i);
         if ((a.context != Context::global && a.context != focus) || chords[i] == defaults)
@@ -1756,7 +1775,7 @@ std::vector<std::string> KeyMap::shadowedBy (const Chord& c, const std::string& 
     for (std::size_t i = 0; i < list.size(); ++i)
     {
         const auto& a = list[i];
-        if (actionId == a.id || a.context == owner->context)
+        if (actionId == a.id || a.context == owner->context || ! isShown (a))
             continue;
         if (owner->context != Context::global && a.context != Context::global)
             continue; // two different panels never meet
@@ -1776,7 +1795,7 @@ std::string KeyMap::find (const Chord& c, Context focus, bool typingPiano) const
     if (playsNote (c, typingPiano))
         return {};
 
-    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
+    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt | shift)) == 0; // (issue #551: Shift + a letter plays no note)
     const auto& list = actions();
     const Action* globalMatch = nullptr;
 
@@ -1784,7 +1803,7 @@ std::string KeyMap::find (const Chord& c, Context focus, bool typingPiano) const
     {
         const auto& a = list[i];
 
-        if (a.context != Context::global && a.context != focus)
+        if ((a.context != Context::global && a.context != focus) || ! isShown (a))
             continue;
 
         if (std::find (chords[i].begin(), chords[i].end(), c) == chords[i].end())
@@ -1820,7 +1839,7 @@ const std::vector<Chord>& KeyMap::chordsFor (const std::string& actionId) const
 
     for (std::size_t i = 0; i < list.size(); ++i)
         if (actionId == list[i].id)
-            return chords[i];
+            return isShown (list[i]) ? chords[i] : empty; // (#486: a hidden action's keys run nothing, so nothing names them)
 
     return empty;
 }
@@ -1950,7 +1969,7 @@ std::vector<KeyMap::Binding> KeyMap::functionKeyBindings() const
     const auto& list = actions();
     for (std::size_t i = 0; i < list.size(); ++i)
         for (const auto& c : chords[i])
-            if (c.key >= f1 && c.key <= f12)
+            if (c.key >= f1 && c.key <= f12 && isShown (list[i]))
                 out.push_back ({ c, list[i].id, list[i].context });
     // plain, Shift, Ctrl, Alt, then the combinations; global before a panel's own
     auto modRank = [] (std::uint8_t m) {
@@ -1981,7 +2000,7 @@ std::vector<std::pair<std::string, std::string>> KeyMap::conflicts() const
     for (std::size_t a = 0; a < list.size(); ++a)
         for (std::size_t b = a + 1; b < list.size(); ++b)
         {
-            if (! contextsOverlap (list[a].context, list[b].context))
+            if (! contextsOverlap (list[a].context, list[b].context) || ! isShown (list[a]) || ! isShown (list[b]))
                 continue;
 
             for (const auto& c : chords[a])
@@ -2000,7 +2019,7 @@ std::vector<std::string> KeyMap::actionsWith (const Chord& chord, Context contex
     const auto& list = actions();
 
     for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].context == context && except != list[i].id
+        if (list[i].context == context && except != list[i].id && isShown (list[i])
             && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
             out.push_back (list[i].id);
 

@@ -207,6 +207,11 @@ class eel_string_context_state
         }
         return m_user_strings[idx]?m_user_strings[idx]->Get():"";
       }
+      if (idx < 0) // LYNX: no string has a negative number, and the bases taken from one close to INT_MIN overflow
+      {
+        if (stringContainerOut) *stringContainerOut = NULL;
+        return NULL;
+      }
       EEL_STRING_STORAGECLASS *s;
       s = m_unnamed_strings.Get(idx - EEL_STRING_UNNAMED_BASE);
       if (!s) s= m_named_strings.Get(idx - EEL_STRING_NAMED_BASE);

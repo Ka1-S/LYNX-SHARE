@@ -369,6 +369,7 @@ public:
     // round 190pl (--demo cells of mixer.strips): the fader's cap where it is now, the pan knob, the solo switch
     juce::Rectangle<int> faderCapForSnapshot (int track) const { return tipArea (Part::fader, track); }
     juce::Rectangle<int> panAreaForSnapshot (int track) const { return panArea (track); }
+    juce::Rectangle<int> stereoAreaForSnapshot (int track) const { return stereoArea (track); } // (round 192b)
     juce::Rectangle<int> soloAreaForSnapshot (int track) const { return soloArea (track); }
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
     juce::String nameShownForSnapshot (int track) const; // (round 190ye: the strip name as drawn, middle ellipsis included)
@@ -585,7 +586,7 @@ private:
     std::vector<int> sendAutomatedStrips;           // strips whose route knob shows an automated send
     std::uint32_t shownAutomation = 0;
     double lastFrameMs = 0.0;
-    std::vector<std::array<float, 2>> automatedShown; // the volume and pan drawn per strip while automated (round 174e)
+    std::vector<std::array<float, 3>> automatedShown; // the volume, pan and separation drawn per strip while automated (rounds 174e, 192b)
     std::uint64_t seenPublish = 0;                     // AudioEngine::getPublishCount at the last full refresh
     std::vector<std::array<float, 3>> shownLevels;   // volume, pan, separation per strip then (round 171c)
     std::vector<int> automatedStrips;
@@ -829,13 +830,15 @@ public:
     // Issue #206 (round 190lw, a LYNX extra): a double-click on an empty slot opens the effect search (the Quick-add
     // palette with the effects alone, its search box focused); the chosen effect lands in that slot. FL's single click
     // (the plugin menu at once) stays: the menu is closed when the second click comes.
-    void showSlotSearch (int row);
+    // Issue #572 (round 193b2, a LYNX extra): `replace` for a filled slot (Ctrl+middle-click): the pick takes its effect's place
+    void showSlotSearch (int row, bool replace = false);
+    void replaceSlot (int slot, EffectSlot fx); // the slot's menu › Replace, and a pick of the search on a filled slot (issue #572)
     // FL 2026's middle-click on a filled slot (round 190tc): its in-place "Plugin name" box over the slot
     void renameSlotInPlace (int slot);
     // issue #206 follow-up (round 190qb): the Playlist header's "+ Add" (its insert effects column) opens this insert's
     // add menu on a click; a second press on that menu soon after is a double-click: the effect search for `row`
     void armSlotSearchOnSecondClick (const juce::MouseEvent& e, int row) { armSecondClick (e, row); }
-    std::unique_ptr<juce::Component> makeSlotSearch (int row); // (the shot route shows it in a window of its own)
+    std::unique_ptr<juce::Component> makeSlotSearch (int row, bool replace = false); // (the shot route shows it in a window of its own)
     std::function<void (juce::PopupMenu&, int slot)> extendSlotMenu; // items put first in a slot's menu (nullptr: none)
     // round 190qh (D2-MX12): the Mixer's selected inserts (a slot LED then acts on all of them); nullptr: this insert only
     std::function<std::vector<int>()> selectedInserts;
@@ -844,6 +847,7 @@ public:
     // Round 191u (round 2, item a1): `fx` into the insert's first empty slot, its window opened as a menu pick opens it;
     // the slot's index, -1 when the insert is full
     int addEffectToFreeSlot (EffectSlot fx);
+    static constexpr int cancelledAdd = -2; // (round 192a: the user did not want to wait for the plugin's turn: nothing was added)
     // Round 190ce: the slot menu's "Hot-swap in the Browser" (set once by the main window; nullptr: no such item)
     static inline std::function<void (int track, int slot)> onHotSwapSlot;
     // the knob of parameter `param` of effect `slot` (param -1: the slot's Mix), as the Mixer shows and sets it
@@ -1124,7 +1128,8 @@ public:
     bool runAction (const std::string& id);
 
     // Adds an effect to the first free slot of the selected insert (quick-add palette). False when full.
-    bool addEffectToSelected (EffectSlot slot);
+    // `cancelled` (round 192a): the user did not want to wait for the plugin's turn in its group's process: nothing was added
+    bool addEffectToSelected (EffectSlot slot, bool* cancelled = nullptr);
     // A mixer preset opened from the Browser (FL: onto the selected tracks)
     bool loadPresetOnSelection (const juce::File& file);
     // A generator dragged from the Browser onto a strip (the owner has the Channel Rack that adds the channel).

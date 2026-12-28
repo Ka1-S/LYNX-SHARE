@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![管理快捷键窗口：可搜索的动作列表及每个动作的按键](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ LYNX SHARE 把 macOS、GNOME 和 KDE Plasma 的按键留给系统。当系统占
 | `Alt+F7` | 触摸键盘 |
 | `Ctrl+F5` | 速度敲击器 |
 | `F1` | 快捷键一览 |
+| `Shift+F1` | 按住以阅读鼠标下控件的完整提示。松开不会改变任何内容 |
 
 ## Clip View 和 Device View
 

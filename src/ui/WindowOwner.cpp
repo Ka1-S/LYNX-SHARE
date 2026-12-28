@@ -301,6 +301,7 @@ struct DialogTextFocus final : juce::FocusChangeListener
         if (props.contains (done)) // only the dialog's first focus: Tab and clicks move it freely afterwards
             return;
         props.set (done, true);
+        windowhints::checkFrame (*dialog, 0); // (issue #562: JUCE's own message boxes; LYNX's dialogs have looked already)
         if (dynamic_cast<juce::TextEditor*> (focused) != nullptr)
             return;
         if (auto* field = firstTextField (*dialog))
@@ -764,14 +765,14 @@ struct RenderingWatch final : juce::Timer
 bool gpuRenderingEnabled()
 {
     if (gpuSetting < 0)
-        gpuSetting = platform::settingsFile ("gpu-rendering.txt").loadFileAsString().trim() == "0" ? 0 : 1;
+        gpuSetting = safewrite::loadTextLatest (platform::settingsFile ("gpu-rendering.txt")).trim() == "0" ? 0 : 1;
     return gpuSetting != 0;
 }
 
 void setGpuRenderingEnabled (bool on)
 {
     gpuSetting = on ? 1 : 0;
-    safewrite::replaceWithText (platform::settingsFile ("gpu-rendering.txt"), on ? "1" : "0");
+    safewrite::saveSetting (platform::settingsFile ("gpu-rendering.txt"), on ? "1" : "0");
     for (int i = juce::ComponentPeer::getNumPeers(); --i >= 0;)
         if (auto* peer = juce::ComponentPeer::getPeer (i))
         {
@@ -1444,6 +1445,11 @@ private:
     bool stretching = false;
 };
 } // namespace
+
+int contentHeightOnScreen()
+{
+    return usableScreen().getHeight() - windowFrame (nullptr).getTopAndBottom();
+}
 
 std::unique_ptr<juce::Component> fitContentToScreen (std::unique_ptr<juce::Component> content)
 {

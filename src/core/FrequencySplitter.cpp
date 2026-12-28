@@ -348,6 +348,8 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& d)
     p[4] = (float) w[4];
     p[5] = (float) w[5];
     p[6] = (float) (w[6] / 5.0);
+    for (int i = 2; i < 7; ++i)
+        p[(std::size_t) i] = keptWithin (p[(std::size_t) i], -1000.0f, 1000.0f); // (round 192d: 0 to 1, as they are; a damaged state's went past int)
     p[7] = unit (w[7] * (1.0 / 65536.0));
     for (int i = 0; i < 6; ++i)
         p[(std::size_t) (8 + i)] = unit ((double) aboveLow (w[(std::size_t) (8 + i)], -1800) * (1.0 / 3600.0));

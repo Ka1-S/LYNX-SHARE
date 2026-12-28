@@ -139,6 +139,8 @@
 "wk.recording.s": "入力からのオーディオ、キーボードからのノート、動かしたコントロールを録音します。",
 "wk.exporting.t": "エクスポート",
 "wk.exporting.s": "曲をオーディオ、ステム、MIDIに書き出すか、他のDAW向けに保存します。",
+"wk.connect-a-controller.t": "コントローラーをつなぐ",
+"wk.connect-a-controller.s": "接続からクリップの再生まで、どのキーボードやパッドコントローラーでも。",
 "wk.midi-controllers.t": "MIDIコントローラー",
 "wk.midi-controllers.s": "キーボードでノートを弾き、ハードウェアのノブをコントロールに割り当てます。",
 "wk.undo-history.t": "元に戻すと履歴",

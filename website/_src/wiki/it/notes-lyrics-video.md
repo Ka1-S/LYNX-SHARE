@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE conserva testo e immagini insieme al brano: le tue note, il testo del brano e un video su cui lavorare. Tutto viene salvato nel progetto.
 
@@ -23,7 +23,7 @@ Apri la finestra delle note dal menu `Vista`. La casella in alto sceglie a cosa 
 
 Fai clic destro nella finestra video per `Mantieni le proporzioni`, `Sempre in primo piano`, `Schermo intero` e `Timecode sovrimpresso`. La finestra torna con le sue dimensioni e al suo posto quando riapri il progetto.
 
-L'importazione usa i decoder del sistema su Windows e macOS, e richiede FFmpeg su Linux. Per riscrivere il video con il tuo mix, spunta `Scrivi anche un video con questo mix` nella finestra di esportazione. Serve FFmpeg su ogni sistema. Vedi [Esportazione](/wiki/exporting/) e [Risoluzione dei problemi](/wiki/troubleshooting/).
+L'importazione usa i decoder del sistema su Windows e macOS, e richiede FFmpeg su Linux. Per riscrivere il video con il tuo mix, spunta `Video (MP4)` sotto `Salva anche` nella finestra di esportazione. Serve FFmpeg su ogni sistema. Vedi [Esportazione](/wiki/exporting/) e [Risoluzione dei problemi](/wiki/troubleshooting/).
 
 ## Correlati
 

@@ -1,5 +1,5 @@
 ---
-source: f1e2d4304c
+source: 81cb31fc74
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE sering diperbarui. Ia bisa memberi tahu saat versi baru keluar, memasangnya, dan mengembalikan versi sebelumnya kalau yang baru tidak cocok untukmu. Tidak ada akun dan tidak ada server LYNX di sini: daftar versi datang dari halaman rilis publik proyek di GitHub.
@@ -8,20 +8,21 @@ LYNX SHARE sering diperbarui. Ia bisa memberi tahu saat versi baru keluar, memas
 
 Saat pertama kali kamu menjalankan LYNX SHARE, kartu selamat datang menampilkan `Periksa pembaruan secara otomatis`, dalam keadaan tercentang. Tidak ada yang ditanyakan sebelum kamu menjawab kartu itu. Sesudahnya, beberapa detik setelah setiap start, LYNX SHARE membaca daftar rilis dan membandingkan nomor terbaru dengan miliknya. Daftar disimpan selama tiga jam, jadi pemeriksaan bertanya paling banyak sekali dalam waktu itu.
 
-Kalau ada versi yang lebih baru, sebuah bar di bawah toolbar berbunyi `LYNX SHARE <version> sudah tersedia`. Bar itu punya `Yang baru`, tombol `Perbarui` (atau `Unduh...`, lihat di bawah), dan tombol tutup yang melewati versi itu. `Bantuan › Yang baru di versi ini...` membuka catatan rilis di situs web.
+Kalau ada versi yang lebih baru, sebuah bar di bawah toolbar berbunyi `LYNX SHARE <version> sudah tersedia`. Bar itu punya `Yang baru`, tombol `Perbarui` (atau `Unduh...`, lihat di bawah), `Lewati versi ini`, dan tombol tutup yang menyembunyikan bar sampai program dimulai lagi. `Bantuan › Yang baru di versi ini...` membuka catatan rilis di situs web.
 
 Untuk mematikan pemeriksaan otomatis, buka `Opsi › Pengaturan umum...` dan hapus centang `Periksa pembaruan secara otomatis` di bagian `Pembaruan`. `Periksa sekarang` di sana dan `Bantuan › Periksa pembaruan...` memeriksa kapan saja. Kalau pemeriksaan gagal, hanya pemeriksaan manual yang memberitahumu; yang otomatis tetap diam.
 
 ## Channel
 
-Tidak ada channel yang perlu dipilih. LYNX SHARE selalu menawarkan rilis terbaru yang nomor versinya lebih tinggi dari milikmu, dan tahap pada namanya (`alpha`, `beta`) tidak menentukan apa-apa. Sebuah build dan rilisnya sendiri adalah versi yang sama, jadi 0.1.34 tidak ditawari 0.1.34-beta.
+`Opsi › Pengaturan umum...` punya dua channel di bawah `Pembaruan`. `Stabil (hanya rilis final)` hanya menawarkan versi final. `Beta (termasuk versi uji)` juga menawarkan versi uji, yang datang lebih cepat dan bisa punya lebih banyak bug. Sampai kamu memilih, versi uji mengikuti Beta dan versi final mengikuti Stabil. LYNX SHARE hanya menawarkan versi yang nomornya lebih tinggi dari milikmu. Sebuah build dan rilisnya sendiri adalah versi yang sama, jadi 0.1.34 tidak ditawari 0.1.34-beta.
 
 ## Yang dilakukan `Perbarui`
 
 | Build-mu | Yang terjadi |
 |---|---|
 | Installer Windows | Mengunduh installer baru, meminta menyimpan proyekmu, memasangnya, dan mulai lagi |
-| Zip portable Windows, macOS | Mengunduh file baru ke folder Downloads-mu dan menampilkannya |
+| Zip portable Windows | Mulai 0.1.36: mengunduh versi baru, meminta menyimpan proyekmu, mengganti file programnya, dan mulai lagi. File milikmu di folder itu tetap ada. Kalau foldernya tidak bisa ditulisi, zip masuk ke folder Downloads-mu |
+| macOS | Mengunduh versi baru, meminta menyimpan proyekmu, mengganti aplikasinya, dan mulai lagi. Kalau folder aplikasinya tidak bisa ditulisi, `.dmg` masuk ke folder Downloads-mu |
 | AppImage Linux | Memperbarui file AppImage di tempat, mengunduh hanya yang berubah kalau bisa |
 | `.tar.gz` Linux | `Unduh...` membuka halaman rilis di browsermu |
 | Microsoft Store | Store yang memperbaruinya. Build ini tidak punya pemeriksaan dan tidak punya bar pembaruan |

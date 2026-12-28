@@ -1069,10 +1069,10 @@ public:
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents);
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents);
         for (auto& v : engine.voices)
             if (v.active && ! v.released)
-                v.slide.start (to - (v.finalPitch - v.slide.cents), samples);
+                v.slide.start (to - (v.finalPitch - v.slide.cents), samples, v.key);
     }
 
     // FL's PITCH knob and main pitch move the sounding notes too (round 167a)

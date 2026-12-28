@@ -39,6 +39,7 @@ public:
     int contentOffset() const noexcept { return offset; }
 
     void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
@@ -49,6 +50,7 @@ public:
 
     void refresh();                 // the song or the rows changed
     bool step (double playheadTick); // a display frame: meters and playhead; true while a meter moves
+    void repaintInserts (const std::vector<int>& inserts); // (round 192b: their volume moved elsewhere)
     const std::vector<int>& insertsShown() const noexcept { return rows; }
     std::function<void (int insert)> onSelectInsert;   // (the main window: the Mixer's selection)
     std::function<void (int insert)> onOpenMixer;

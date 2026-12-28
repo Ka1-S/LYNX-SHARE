@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "core/MarkerPlan.h"
+#include "core/PatternRange.h"
 #include "core/Song.h"
 
 namespace lynx
@@ -68,6 +69,11 @@ struct Transport
     static constexpr int maxSignatures = 64;
     std::array<std::atomic<std::int64_t>, maxSignatures> signatureTick {}, signatureLength {}, signatureBeat {};
     std::atomic<int> signatureCount { 0 };
+    // Issue #504 (round 193d): in Pattern mode the table holds the pattern's own signatures and the position is folded into
+    // the pass that plays (`patternPassNow`, written by the audio callback). A pattern without any clicks as before: the
+    // project's meter on the running position.
+    std::atomic<bool> signaturesOfPattern { false };
+    std::atomic<std::int64_t> patternPassNow { 0 };
     std::atomic<std::uint32_t> signatureVersion { 0 };
     std::atomic<double> sampleRate { 44100.0 };
     std::atomic<double> positionTicks { 0.0 };
@@ -76,6 +82,15 @@ struct Transport
     std::atomic<double> countIn { 0.0 };
     std::atomic<bool> rewindRequested { false };
     std::atomic<double> seekRequest { -1.0 }; // < 0 = none; the audio thread applies it on the next block
+
+    // The current pattern's length and the bar after its end (ticks; `barsFrom`: its last time signature, round 193d), for the Piano roll's time selection in Pattern mode
+    // (LiveInput::patternRange, core/PatternRange.h, round 192e)
+    std::atomic<std::int64_t> patternLength { ppq * 4 }, barLength { ppq * 4 }, barsFrom { 0 };
+    std::int64_t patternPass (patternrange::Range range) const noexcept
+    {
+        return patternrange::period (range, patternLength.load (std::memory_order_relaxed), barLength.load (std::memory_order_relaxed),
+                                     barsFrom.load (std::memory_order_relaxed));
+    }
 
     // Playlist loop region (song mode only). end <= start = disabled.
     std::atomic<bool> songMode { false };

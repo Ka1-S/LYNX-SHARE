@@ -191,3 +191,31 @@ TEST (extras190ti_darken_switched_off_tracks_off)
     CHECK (chosen[0] == "darkenMutedTracks=1");
     extras::userSet() = kept;
 }
+
+// Round 193d (Discussion #486): "Show the Tracker" is new in 0.1.36 and on. A profile the page's FL-exact button set in 0.1.35
+// (every extra in the user-set list, no line for this one) keeps the Tracker; the button pressed from now on hides it, for good.
+TEST (extras193d_tracker_stays_for_an_fl_exact_profile)
+{
+    using namespace lynx;
+    const auto kept = extras::userSet();
+    CHECK (extras::defaultOn ("general.tracker") && ! extras::flExactOn ("general.tracker") && extras::gestureDefault ("general.tracker"));
+    std::vector<std::string> before;
+    std::string set;
+    for (const auto& item : extras::items)
+        if (const auto key = extras::uiKeyOf (item); ! key.empty() && item.id != "general.tracker")
+        {
+            before.push_back (std::string (key) + "=" + (extras::flExactOn (item.id) ? "1" : "0"));
+            set += (set.empty() ? "" : ",") + std::string (item.id);
+        }
+    before.push_back ("extrasUserSet=" + set);
+    auto after = before;
+    extras::followDefaults (after);
+    CHECK (after == before); // (every choice stays, and nothing switches the Tracker off)
+    CHECK (extras::userSet().count ("general.tracker") == 0);
+    // FL-exact pressed in this version: written as a choice, and kept
+    CHECK (extras::noteUserChoices ("\ntrackerShown=0").find ("general.tracker") != std::string::npos);
+    std::vector<std::string> now { "trackerShown=0", "extrasUserSet=general.tracker" };
+    extras::followDefaults (now);
+    CHECK (now[0] == "trackerShown=0");
+    extras::userSet() = kept;
+}

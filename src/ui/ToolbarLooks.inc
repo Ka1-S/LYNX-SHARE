@@ -1009,7 +1009,7 @@ void MainComponent::paintLookToolbar (juce::Graphics& g)
         g.setFont (font (type::small, true));
         g.setColour (toolbarLook == Look::live ? juce::Colour (0xffb5b5b5) : colour::textSecondary);
         if (const auto rest = titleArea.withTrimmedLeft (people > 0 ? people + 10 : 0); rest.getWidth() >= 50)
-            g.drawFittedText ((engine.isModified() ? juce::String ("* ") : juce::String()) + name
+            g.drawFittedText ((showsUnsaved() ? juce::String ("* ") : juce::String()) + name
                                   + (engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String()),
                               rest, juce::Justification::centredRight, 1, 1.0f);
     }
@@ -1069,12 +1069,30 @@ void MainComponent::refreshSaveStatus()
     if (saveStatusFrozen || toolbarLook != Look::simple)
         return;
     const auto backedUp = lastBackupProject == engine.getSong().projectId && lastBackupMs > 0;
-    auto state = toolbarlayout::saveState (engine.isModified(), currentFile.existsAsFile(), backedUp);
+    auto state = toolbarlayout::saveState (showsUnsaved(), currentFile.existsAsFile(), backedUp);
     // round 190xw (B8): an imported song is not "fresh": it is not in a LYNX song file yet (the "not saved" look)
     if (state == toolbarlayout::SaveState::fresh && importedFileName.isNotEmpty())
         state = toolbarlayout::SaveState::unsaved;
     const auto text = state == toolbarlayout::SaveState::fresh ? tr ("Nothing to save yet") : simpleSaveStatus();
     saveStatus.set (state, text);
+}
+
+juce::String MainComponent::savedShownForCheck()
+{
+    if (toolbarLook == Look::simple)
+    {
+        refreshSaveStatus(); // (its own turn comes every 2 s)
+        return juce::String ((int) saveStatus.getState()) + " " + saveStatus.getText();
+    }
+    if (titleArea.isEmpty())
+        return {};
+    const auto picture = createComponentSnapshot (titleArea);
+    const juce::Image::BitmapData data (picture, juce::Image::BitmapData::readOnly);
+    juce::uint64 sum = 0;
+    for (int y = 0; y < data.height; ++y)
+        for (int x = 0; x < data.width; ++x)
+            sum = sum * 31 + data.getPixelColour (x, y).getARGB();
+    return juce::String::toHexString ((juce::int64) sum);
 }
 
 void MainComponent::setSaveStatusForSnapshot (toolbarlayout::SaveState state)

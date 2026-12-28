@@ -76,6 +76,7 @@
         log << "skipped on this platform (the check pumps the message queue)\n";
         return kit.result;
 #else
+        const SelfTestPatternLayout patternLayout; // (round 193r: it left the Simple layout to the checks after it)
         Xm190Kit::closeModals();
         const auto run = [&] (const char* name, auto fn) {
             if (part.isNotEmpty() && part != name)

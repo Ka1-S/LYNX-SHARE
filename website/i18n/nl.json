@@ -139,6 +139,8 @@
 "wk.recording.s": "Neem audio op van een ingang, noten van een keyboard en de regelaars die je beweegt.",
 "wk.exporting.t": "Exporteren",
 "wk.exporting.s": "Render het nummer naar audio, stems of MIDI, of sla het op voor een andere DAW.",
+"wk.connect-a-controller.t": "Een controller aansluiten",
+"wk.connect-a-controller.s": "Van aansluiten tot clips spelen, met elk keyboard of elke padcontroller.",
 "wk.midi-controllers.t": "MIDI-controllers",
 "wk.midi-controllers.s": "Speel noten vanaf een keyboard en koppel hardwareknoppen aan regelaars.",
 "wk.undo-history.t": "Ongedaan maken en geschiedenis",

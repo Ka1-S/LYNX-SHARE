@@ -37,7 +37,8 @@ TEST (issue23_fl_function_keys_and_the_sheet_list)
     // a key the user chose shows up in place of the default
     map.setChords ("help.shortcuts", { { f3 } });
     const auto changed = map.functionKeyBindings();
-    CHECK (changed.front().chord == (Chord { f2 }));
+    CHECK (changed.front().chord == (Chord { f1, shift }) && changed.front().actionId == "help.fullHint"); // (round 192e; F1 itself is free)
+    CHECK (std::none_of (changed.begin(), changed.end(), [] (const auto& b) { return b.chord == Chord { f1 }; }));
     bool hasF3 = false;
     for (const auto& b : changed)
         hasF3 = hasF3 || (b.chord == Chord { f3 } && b.actionId == "help.shortcuts");

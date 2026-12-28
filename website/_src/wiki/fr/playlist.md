@@ -1,5 +1,5 @@
 ---
-source: 26a1c34449
+source: a78af7eb3d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist avec des clips sur des pistes](/assets/img/playlist.webp)
@@ -49,6 +49,8 @@ Les lettres fonctionnent tant que le piano du clavier de saisie (`Ctrl+T`) est d
 - Maintenez `Alt` en glissant pour ignorer le magnétisme.
 - Les clips audio ont des poignées de fondu et un gain de clip que vous glissez vers le haut ou le bas. Faites un clic droit sur une poignée de fondu pour son menu, avec `Créer un fondu enchaîné`. Faites un clic droit sur la poignée de gain pour `Réinitialiser le gain` et `Normaliser`.
 - `Shift+M` active l'étirement : redimensionner un clip audio étire alors l'audio au lieu de le couper.
+- Pour garder un point de l'audio en place pendant l'étirement, faites un clic droit sur le bouton STRETCH et activez `Étirer depuis la position du morceau (LYNX)`. Placez la position du morceau dans le clip : une épingle la montre sur la bande sous le titre du clip. Faites glisser un temps de cette bande jusqu'à la ligne de grille voulue, d'un côté ou de l'autre de l'épingle, ou tournez la molette au-dessus.
+- Quand le zoom montre les échantillons d'un clip audio, la ligne en son milieu s'estompe pour que l'onde se lise seule. `Playlist › Vue › Ligne médiane sur les clips audio` propose aussi la ligne de FL Studio, ou aucune ligne.
 - `Shift+Left` et `Shift+Right` déplacent les clips sélectionnés d'un pas de magnétisme, `Shift+Up` et `Shift+Down` d'une piste. `Alt+Left` et `Alt+Right` les déplacent d'un pixel d'écran au zoom actuel, sans magnétisme. Sans clip sélectionné, tous les clips bougent.
 - `Rendre unique comme échantillon` dans le menu d'un clip audio donne au clip un nouveau fichier qui contient ce qu'il jouait, avec sa hauteur, son étirement et son inversion déjà dans l'audio.
 - Un clip audio qui a des marqueurs de warp les affiche sous forme de petits drapeaux sur son bord supérieur. Glissez un drapeau sur le côté pour déplacer le marqueur.

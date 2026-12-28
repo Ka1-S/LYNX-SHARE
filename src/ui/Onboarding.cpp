@@ -313,9 +313,21 @@ public:
 
     void refreshStatus()
     {
-        deviceLabel.setText (host.deviceName ? host.deviceName() : tr ("Speakers (system default)"), juce::dontSendNotification);
-        scanLabel.setText (host.scanStatus ? host.scanStatus() : tr ("Plugins: scanning in the background"), juce::dontSendNotification);
+        const auto device = host.deviceName ? host.deviceName() : tr ("Speakers (system default)");
+        const auto scan = host.scanStatus ? host.scanStatus() : tr ("Plugins: scanning in the background");
+        if (device == deviceLabel.getText() && scan == scanLabel.getText())
+            return;
+        deviceLabel.setText (device, juce::dontSendNotification);
+        scanLabel.setText (scan, juce::dontSendNotification);
+        if (tiles[0]->getHeight() > 0) // (another length: the row may need another line)
+        {
+            if (fitAgain)
+                fitAgain();
+            resized();
+            repaint();
+        }
     }
+    std::function<void()> fitAgain; // the overlay: the card's height for its texts as they are now
 
     // the card's height for `width`, with the tiles squeezed into `maxHeight` when the window is small
     int idealHeight (int width, int maxHeight) const
@@ -353,7 +365,6 @@ public:
         closeButton.setBounds (w - 14 - 30, ui::dialog::accentStrip + 7, 30, 30);
         auto r = getLocalBounds().withTrimmedTop (titleRow + 1).reduced (pad, 0);
         r.removeFromTop (14 + headingHeight + subtitleHeight (w) + 14);
-        const auto textWidth = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 30; };
         if (host.keep) // (round 191u c5, owner decision O3: the card asked again offers Keep my setup first, the choices below it)
         {
             auto keepRow = r.removeFromTop (keepRowHeight);
@@ -368,28 +379,29 @@ public:
         r.removeFromTop (4);
         dividerY = r.getY();
         r.removeFromTop (12);
-        auto row = r.removeFromTop (28);
-        const auto fit = [] (juce::Label& l) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (l.getFont(), l.getText())) + 10; };
-        languageLabel.setBounds (row.removeFromLeft (fit (languageLabel)));
-        languageBox.setBounds (row.removeFromLeft (150).reduced (0, 1));
-        row.removeFromLeft (18);
-        soundLabel.setBounds (row.removeFromLeft (fit (soundLabel)));
-        deviceLabel.setBounds (row.removeFromLeft (juce::jmin (fit (deviceLabel), juce::jmax (80, row.getWidth() - 300))));
-        testButton.setBounds (row.removeFromLeft (56).reduced (0, 1));
-        row.removeFromLeft (14);
-        scanLabel.setBounds (row);
+        // (round 193b2: "Language" and "Sound:" ended in "...": a label exactly as wide as its rounded text. Each caption gets its
+        // whole width now, and a group that has no room left starts another line)
+        const auto rows = r.removeFromTop (setupRowsHeight (w));
+        placeSetupRows (w, rows.getTopLeft());
         r.removeFromTop (12);
-        auto buttons = r.removeFromTop (30);
-        moreButton.setBounds (buttons.removeFromLeft (juce::jmin (buttons.getWidth() / 2 - 6, textWidth (moreButton))));
+        auto buttons = r.removeFromTop (buttonsHeight (w));
+        moreButton.setBounds (buttons.getX(), buttons.getY(), juce::jmin (buttons.getWidth(), textWidth (moreButton)), 30);
         if (! host.keep)
-            skipButton.setBounds (buttons.removeFromRight (juce::jmin (buttons.getWidth() - 12, textWidth (skipButton))));
-        if (host.updatesShown) // the bottom row (issue #233): the toggle, its note beside it (two lines where it is long)
+        {
+            const auto skipWidth = juce::jmin (buttons.getWidth(), textWidth (skipButton));
+            skipButton.setBounds (buttons.getRight() - skipWidth, buttons.getBottom() - 30, skipWidth, 30);
+        }
+        if (host.updatesShown) // the bottom row (issue #233): the toggle, its note beside it, or under it where that is long
         {
             r.removeFromTop (updatesGap);
-            auto row2 = r.removeFromTop (updatesRow);
-            const auto toggleWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), updatesToggle.getButtonText())) + 34;
-            updatesToggle.setBounds (row2.removeFromLeft (juce::jmin (toggleWidth, row2.getWidth() / 2)));
-            row2.removeFromLeft (10);
+            auto row2 = r.removeFromTop (updatesHeight (w));
+            if (noteBeside (w))
+            {
+                updatesToggle.setBounds (row2.removeFromLeft (toggleWidth()));
+                row2.removeFromLeft (10);
+            }
+            else
+                updatesToggle.setBounds (row2.removeFromTop (updatesRow));
             updatesNote.setBounds (row2);
         }
     }
@@ -437,11 +449,55 @@ private:
         return wrappedHeight (trademarkLine(), theme::font (theme::type::caption), width - 2 * pad, juce::Justification::centredTop) + 2;
     }
 
+    // --- the rows under the choices, as wide as their texts are in the language shown (round 193b2) ---
+    static int textWidthOf (const juce::Font& font, const juce::String& text) { return (int) std::ceil (juce::GlyphArrangement::getStringWidth (font, text)); }
+    static int labelWidth (const juce::Label& l) { return textWidthOf (l.getFont(), l.getText()) + l.getBorderSize().getLeftAndRight() + 4; }
+    static int textWidth (const juce::Button& b) { return textWidthOf (theme::font (theme::type::body), b.getButtonText()) + 30; }
+    static int room (int width) { return width - 2 * pad; }
+    int toggleWidth() const { return textWidthOf (theme::font (theme::type::body), updatesToggle.getButtonText()) + 34; }
+    int noteWidth() const { return textWidthOf (updatesNote.getFont(), updatesNote.getText()) + 4; }
+    bool noteBeside (int width) const { return toggleWidth() + 10 + noteWidth() <= room (width); }
+    int updatesHeight (int width) const { return noteBeside (width) ? updatesRow : updatesRow + (noteWidth() <= room (width) ? 16 : 30); }
+    int buttonsHeight (int width) const { return host.keep || textWidth (moreButton) + 12 + textWidth (skipButton) <= room (width) ? 30 : 30 + 8 + 30; }
+
+    // Language, the sound output and the plugin scan: one line when they fit, else what doesn't goes to the next. Returns the
+    // height; `place` puts the parts there
+    int setupRows (int width, juce::Point<int> at, bool place)
+    {
+        const auto avail = room (width);
+        int x = 0, y = 0;
+        const auto group = [&] (int needed, int gapBefore) {
+            if (x > 0 && x + gapBefore + needed > avail)
+                x = 0, y += 28 + 6;
+            else if (x > 0)
+                x += gapBefore;
+        };
+        const auto put = [&] (juce::Component& c, int w, int inset) {
+            if (place)
+                c.setBounds (at.x + x, at.y + y + inset, w, 28 - 2 * inset);
+            x += w;
+        };
+        const auto language = labelWidth (languageLabel), sound = labelWidth (soundLabel), device = labelWidth (deviceLabel), scan = labelWidth (scanLabel);
+        const auto test = juce::jmax (56, textWidth (testButton));
+        group (language + 150, 0);
+        put (languageLabel, language, 0);
+        put (languageBox, 150, 1);
+        group (sound + device + test, 18);
+        put (soundLabel, sound, 0);
+        put (deviceLabel, juce::jmin (device, avail - sound - test), 0); // (a sound card's name longer than the line is cut, nothing else)
+        put (testButton, test, 1);
+        group (scan, 14);
+        put (scanLabel, juce::jmin (scan, avail), 0);
+        return y + 28;
+    }
+    int setupRowsHeight (int width) const { return const_cast<WelcomeCard*> (this)->setupRows (width, {}, false); }
+    void placeSetupRows (int width, juce::Point<int> at) { setupRows (width, at, true); }
+
     int fixedHeight (int width) const
     {
         // title row, heading, subtitle, (tiles), divider + setup row + buttons, trademark line
-        return titleRow + 1 + 14 + headingHeight + subtitleHeight (width) + 14 + (host.keep ? keepRowHeight + keepRowGap : 0) + 4 + 12 + 28 + 12 + 30
-               + (host.updatesShown ? updatesGap + updatesRow : 0) + 14
+        return titleRow + 1 + 14 + headingHeight + subtitleHeight (width) + 14 + (host.keep ? keepRowHeight + keepRowGap : 0) + 4 + 12 + setupRowsHeight (width) + 12
+               + buttonsHeight (width) + (host.updatesShown ? updatesGap + updatesHeight (width) : 0) + 14
                + footerTextHeight (width) + 10;
     }
 
@@ -490,6 +546,7 @@ public:
         setComponentID ("welcome.overlay");
         setWantsKeyboardFocus (true);
         addAndMakeVisible (card);
+        card.fitAgain = [this] { resized(); };
     }
 
     void paint (juce::Graphics& g) override { ui::dialog::paintDim (g, getLocalBounds()); }
@@ -849,10 +906,48 @@ void EmptyHintCard::watch (juce::Component* view)
     }
 }
 
-int EmptyHintCard::idealHeight() const
+static int hintButtonWidth (const juce::Button& b)
 {
-    return 24 + 56 + 14 + 22 + 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), width - 64, juce::Justification::centredTop) + 18
-         + (buttons.isEmpty() ? 0 : 30) + 22;
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 28;
+}
+
+std::vector<std::vector<juce::TextButton*>> EmptyHintCard::buttonRows (int cardWidth) const
+{
+    std::vector<std::vector<juce::TextButton*>> rows;
+    int used = 0;
+    for (auto* b : buttons)
+    {
+        const auto w = hintButtonWidth (*b);
+        if (rows.empty() || used + 8 + w > cardWidth - 24)
+            rows.push_back ({}), used = -8;
+        rows.back().push_back (b);
+        used += 8 + w;
+    }
+    return rows;
+}
+
+int EmptyHintCard::idealHeight (int cardWidth) const { return heightWith (cardWidth, {}); }
+
+int EmptyHintCard::heightWith (int cardWidth, Parts parts) const
+{
+    const auto rows = (int) buttonRows (cardWidth).size();
+    return 24 + (parts.picture ? 56 + 14 : 0) + 22
+         + (parts.text ? 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), cardWidth - 64, juce::Justification::centredTop) : 0) + 18
+         + (rows == 0 ? 0 : rows * 30 + (rows - 1) * 8) + 22;
+}
+
+EmptyHintCard::Parts EmptyHintCard::partsFor (int cardWidth, int cardHeight) const
+{
+    for (const auto parts : { Parts {}, Parts { false, true } })
+        if (heightWith (cardWidth, parts) <= cardHeight)
+            return parts;
+    return { false, false };
+}
+
+int EmptyHintCard::textBottom() const
+{
+    const auto parts = partsFor (getWidth(), getHeight());
+    return heightWith (getWidth(), parts) - heightWith (getWidth(), { false, false }) + 24 + 22;
 }
 
 // Issue #313 (round 190rs): the card is an overlay ABOVE its view, a sibling of it in the view's parent, never a child of the
@@ -922,8 +1017,9 @@ void EmptyHintCard::place (bool force)
     placedFor = viewBounds;
     auto area = where ? where() : view->getLocalBounds();
     area = area.getIntersection (view->getLocalBounds()).reduced (12);
-    const auto w = juce::jmin (width, area.getWidth()), h = juce::jmin (idealHeight(), area.getHeight());
-    placedFits = w >= 260 && h >= 120; // (a tiny view: no hint)
+    const auto w = juce::jmin (width, area.getWidth());
+    const auto h = heightWith (w, partsFor (w, area.getHeight()));
+    placedFits = w >= 260 && h <= area.getHeight(); // (a tiny view: no hint)
     setBounds (area.withSizeKeepingCentre (w, h) + viewBounds.getPosition());
     show (placedFits);
     placed = getBounds();
@@ -939,19 +1035,25 @@ void EmptyHintCard::paint (juce::Graphics& g)
     g.setColour (borderStrong);
     g.drawRoundedRectangle (box, 8.0f, 1.0f);
     auto r = getLocalBounds().reduced (32, 0).withTrimmedTop (24);
-    const auto icon = r.removeFromTop (56).withSizeKeepingCentre (56, 56).toFloat();
-    if (kind == onboarding::EmptyHint::playlist)
+    const auto parts = partsFor (getWidth(), getHeight());
+    if (parts.picture)
     {
-        g.setColour (bg5);
-        g.fillRoundedRectangle (icon, 8.0f);
-        playlistGlyph (g, icon, textPrimary);
+        const auto icon = r.removeFromTop (56).withSizeKeepingCentre (56, 56).toFloat();
+        if (kind == onboarding::EmptyHint::playlist)
+        {
+            g.setColour (bg5);
+            g.fillRoundedRectangle (icon, 8.0f);
+            playlistGlyph (g, icon, textPrimary);
+        }
+        else
+            paintChoiceIcon (g, icon, kind == onboarding::EmptyHint::clipGrid ? Choice::live : Choice::mobile);
+        r.removeFromTop (14);
     }
-    else
-        paintChoiceIcon (g, icon, kind == onboarding::EmptyHint::clipGrid ? Choice::live : Choice::mobile);
-    r.removeFromTop (14);
     g.setFont (theme::font (theme::type::title + 1.0f, true));
     g.setColour (textPrimary);
     g.drawText (tr (onboarding::emptyTitle (kind)), r.removeFromTop (22), juce::Justification::centred);
+    if (! parts.text)
+        return;
     r.removeFromTop (6);
     drawWrapped (g, tr (onboarding::emptyText (kind)), theme::font (theme::type::body), textSecondary,
                  r.removeFromTop (wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), r.getWidth(), juce::Justification::centredTop) + 2),
@@ -962,15 +1064,21 @@ void EmptyHintCard::resized()
 {
     if (buttons.isEmpty())
         return;
-    const auto w = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 28; };
-    int total = (buttons.size() - 1) * 8;
-    for (auto* b : buttons)
-        total += w (*b);
-    auto row = juce::Rectangle<int> (0, getHeight() - 22 - 30, getWidth(), 30).withSizeKeepingCentre (juce::jmin (total, getWidth() - 24), 30);
-    for (auto* b : buttons)
+    // (round 192e: a narrow card cut the last button to "O...": it goes to a row of its own)
+    const auto rows = buttonRows (getWidth());
+    auto y = getHeight() - 22 - (int) rows.size() * 30 - ((int) rows.size() - 1) * 8;
+    for (const auto& list : rows)
     {
-        b->setBounds (row.removeFromLeft (w (*b)));
-        row.removeFromLeft (8);
+        int total = ((int) list.size() - 1) * 8;
+        for (auto* b : list)
+            total += hintButtonWidth (*b);
+        auto row = juce::Rectangle<int> (0, y, getWidth(), 30).withSizeKeepingCentre (juce::jmin (total, getWidth() - 24), 30);
+        for (auto* b : list)
+        {
+            b->setBounds (row.removeFromLeft (hintButtonWidth (*b)));
+            row.removeFromLeft (8);
+        }
+        y += 38;
     }
 }
 

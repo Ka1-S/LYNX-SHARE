@@ -115,6 +115,18 @@ When the song has sections in the Sections lane, `One file per section` cuts it 
 
 `File › Export › All playlist tracks` and `All playlist track groups` write one file per Playlist track or per group. In the Mixer's menu, `Disk recording › Render armed tracks to wave file(s)...` (`Alt+R`) opens the export window for the armed inserts only.
 
+## Convert many files at once
+
+`Tools › Convert audio files...` turns audio files or whole folders into WAV, AIFF, FLAC, MP3, OGG or M4A, without a project. M4A is there on Windows and macOS only.
+
+1. Drop files or folders on the window, or use `Add files...`.
+2. Choose the format under `Convert to`, and whether the new files go `Next to each source file` or `Into one folder`.
+3. Click `Convert`.
+
+The source files are never changed, and no existing file is replaced: under `Name taken` you choose between `Add a number` and `Skip the file`. `Keep tags, markers and loops` takes them along where the new format can hold them. `Level`, `Silence at the ends` and `Fade in and out` change nothing until you set them.
+
+A file that can't be converted says why in the list. In the Browser, right-click a file or folder and choose `Convert...`.
+
 ## Other entries of the Export menu
 
 | Command | Key | What it does |
@@ -144,7 +156,7 @@ The `.dawproject` holds tracks, folders, clips, notes, audio with its warp marke
 - `Dither` is grayed out for MP3, OGG, M4A and 32-bit WAV, and the tempo and marker options are grayed out for every format but WAV.
 - With `Playlist selection` and no selection in the Playlist, the whole song is rendered. The window warns you.
 - If the Master insert is muted, the window warns that the file will be silent.
-- `Also write a video with this mix` appears only when the project has a video track, and it needs FFmpeg.
+- `Video (MP4)` under `Also save` appears only when the project has a video on a track that is on, and it needs FFmpeg. It writes your video tracks as the video window shows them, with the mix as their sound: the upper track first, black where there is no clip. The video's sound keeps the mix's sample rate up to 96 kHz; from a mix with a higher rate it gets 96 kHz. The sound of the video files themselves is left out, as when LYNX SHARE plays. To use it, right-click the clip and choose `Extract the sound to an audio clip`. With `Song (Playlist)` the video goes on to the end of its last clip, in silence once the music is over. It is not written for a single pattern, stems, one file per section or a real-time export; the window says so beside the tick.
 - `Render through the hardware in real time` appears only when the project has an active hardware insert. That export takes as long as the song.
 - Overs: 16-bit and 24-bit files and MP3, OGG and M4A cut any sample above full scale (0 dBFS) to full scale, which can sound harsh. A 32-bit float WAV keeps the overs, so it can be turned down later without damage. See [Headroom and overs](/wiki/mixer/#headroom-and-overs).
 - Null tests: two exports of the same project are identical, sample for sample. Fruity Reeverb 2 adds a constant of 10⁻²⁰ (about −400 dB) inside its tank to keep its tail from slowing the CPU (denormal numbers), so in a silent part a null against another render can show a residue that small. It is far below anything a file can hold.

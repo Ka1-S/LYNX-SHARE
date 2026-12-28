@@ -1,5 +1,6 @@
 ---
-source: caf3b50c7b
+source: 43432f5ff9
+review: export with video, sections, converter: machine-translated in round 193c (the video's sample rate: round 192f), native review due in 0.1.36
 ---
 ![Okno eksportu z wybranym WAV: zakres, ogon i pliki po lewej, format po prawej, opcje miksu poniżej](/assets/img/wiki/export.webp)
 
@@ -112,6 +113,18 @@ Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sek
 
 `Plik › Eksportuj › Wszystkie ścieżki Playlisty` i `Wszystkie grupy ścieżek Playlisty` zapisują po jednym pliku na ścieżkę Playlisty albo na grupę. W menu Mixera `Nagrywanie na dysk › Renderuj uzbrojone ścieżki do pliku(-ów) WAV...` (`Alt+R`) otwiera okno eksportu tylko dla uzbrojonych insertów.
 
+## Konwersja wielu plików naraz
+
+`Narzędzia › Konwersja plików audio...` zamienia pliki audio albo całe foldery na WAV, AIFF, FLAC, MP3, OGG lub M4A, bez projektu. M4A jest dostępne tylko w Windows i macOS.
+
+1. Upuść pliki lub foldery na okno albo użyj `Dodaj pliki...`.
+2. Wybierz format w `Konwertuj na` oraz to, czy nowe pliki trafią `Obok każdego pliku źródłowego`, czy `Do jednego folderu`.
+3. Kliknij `Konwertuj`.
+
+Pliki źródłowe nigdy nie są zmieniane i żaden istniejący plik nie jest zastępowany: w `Gdy nazwa zajęta` wybierasz między `Dodaj numer` a `Pomiń plik`. `Zachowaj tagi, znaczniki i pętle` zabiera je ze sobą, jeśli nowy format może je przechować. `Poziom`, `Cisza na końcach` i `Fade in i fade out` niczego nie zmieniają, dopóki ich nie ustawisz.
+
+Przy pliku, którego nie da się przekonwertować, lista podaje powód. W Browserze kliknij prawym przyciskiem plik lub folder i wybierz `Konwertuj...`.
+
 ## Pozostałe pozycje menu Eksportuj
 
 | Polecenie | Klawisz | Co robi |
@@ -141,7 +154,7 @@ Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sek
 - `Dithering` jest wyszarzony dla MP3, OGG, M4A i 32-bitowego WAV, a opcje tempa i znaczników są wyszarzone dla każdego formatu poza WAV.
 - Przy `Zaznaczenie w Playliście` i braku zaznaczenia w Playliście renderowany jest cały utwór. Okno ostrzega o tym.
 - Jeśli insert Master jest wyciszony, okno ostrzega, że plik będzie cichy.
-- `Zapisz też wideo z tym miksem` pojawia się tylko wtedy, gdy projekt ma ścieżkę wideo, i wymaga FFmpeg.
+- `Wideo (MP4)` pod `Też zapisz` pojawia się tylko wtedy, gdy projekt ma wideo na włączonej ścieżce, i wymaga FFmpeg. Zapisuje twoje ścieżki wideo tak, jak pokazuje je okno wideo, z miksem jako dźwiękiem: najpierw górna ścieżka, czerń tam, gdzie nie ma klipu. Dźwięk wideo zachowuje częstotliwość próbkowania miksu do 96 kHz; przy miksie o wyższej częstotliwości ma 96 kHz. Dźwięk samych plików wideo jest pomijany, tak jak podczas odtwarzania w LYNX SHARE. Aby go użyć, kliknij klip prawym przyciskiem i wybierz `Wyodrębnij dźwięk do klipu audio`. Przy `Utwór (Playlist)` wideo trwa do końca swojego ostatniego klipu, w ciszy po zakończeniu muzyki. Nie jest zapisywane dla pojedynczego patternu, stemów, jednego pliku na sekcję ani przy eksporcie w czasie rzeczywistym; okno informuje o tym obok pola wyboru.
 - `Renderuj przez sprzęt w czasie rzeczywistym` pojawia się tylko wtedy, gdy projekt ma aktywny insert sprzętowy. Taki eksport trwa tyle, co utwór.
 - Przesterowania: pliki 16- i 24-bitowe oraz MP3, OGG i M4A obcinają każdą próbkę powyżej pełnej skali (0 dBFS) do pełnej skali, co może brzmieć ostro. WAV 32-bit float zachowuje przesterowania, więc można go później ściszyć bez szkody. Zobacz [Zapas głośności i przesterowania](/wiki/mixer/#headroom-and-overs).
 - Testy zerowe: dwa eksporty tego samego projektu są identyczne, próbka w próbkę. Fruity Reeverb 2 dodaje wewnątrz swojego zbiornika stałą 10⁻²⁰ (około −400 dB), żeby jego ogon nie spowalniał procesora (liczby zdenormalizowane), więc w cichym fragmencie test zerowy względem innego renderu może pokazać tak mały ślad. To dużo poniżej wszystkiego, co plik może zapisać.

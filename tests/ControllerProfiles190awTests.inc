@@ -30,7 +30,7 @@ TEST (controller190aw_builtin_profiles_parse_and_match_their_files)
         CHECK (files.count (f->id) == 1);
         CHECK (files[f->id] == f->text);
     }
-    CHECK (embedded == (int) files.size() && (int) lib.profiles.size() == embedded && embedded == 6);
+    CHECK (embedded == (int) files.size() && (int) lib.profiles.size() == embedded && embedded == 7);
 
     // every profile names its maker and where its map comes from, and no profile is a user profile
     for (const auto& p : lib.profiles)
@@ -60,7 +60,7 @@ TEST (controller190aw_builtin_profiles_parse_and_match_their_files)
     // the Mackie Control relatives carry the whole map, in groups of their own
     const auto mcu = lib.find ("mackie-control");
     CHECK (mcu != nullptr && mcu->group == "mackie" && mcu->layers.size() == 3 && mcu->display.cells == 8 && mcu->display.width == 7);
-    for (const char* relative : { "mackie-control-xt", "arturia-keylab-essential-mk3", "korg-nanokontrol2" })
+    for (const char* relative : { "mackie-control-xt", "arturia-keylab-essential-mk3", "arturia-minilab-3", "korg-nanokontrol2" })
     {
         const auto p = lib.find (relative);
         CHECK (p != nullptr && p->bindings.size() == mcu->bindings.size() && p->feedback.size() == mcu->feedback.size()
@@ -191,8 +191,8 @@ TEST (controller190aw_launchkey_mk3_daw_mode_profile)
     Wire wire;
     s.open (lynx, shared, wire.send());
 
-    // DAW mode on first, then the display (16 characters a row) and the selected fader button's light
-    CHECK (wire.messages.size() >= 3 && wire.messages[0] == "9F 0C 7F");
+    // (the question who it is: round 193a) DAW mode on first, then the display (16 characters a row) and the selected fader button's light
+    CHECK (wire.messages.size() >= 4 && wire.messages[0] == "F0 7E 7F 06 01 F7" && wire.messages[1] == "9F 0C 7F");
     CHECK (wire.has ("F0 00 20 29 02 0F 04 00 4B 69 63 6B 20 20 20 20 20 20 20 20 20 20 20 20 F7")); // "Kick"
     CHECK (wire.has ("F0 00 20 29 02 0F 04 01 50 61 6E 20 20 20 20 20 20 20 20 20 20 20 20 20 F7")); // "Pan"
     CHECK (wire.has ("BF 25 7F") && wire.has ("BF 26 00") && wire.has ("90 60 00"));
@@ -256,8 +256,8 @@ TEST (controller190aw_apc_key_25_mk2_profile)
     Wire wire;
     s.open (lynx, shared, wire.send());
 
-    // the Introduction message first; the Volume layer's light and the selected track's
-    CHECK (! wire.messages.empty() && wire.messages[0] == "F0 47 7F 4E 60 00 04 00 01 00 00 F7");
+    // the Device Enquiry (round 193a), then the Introduction message; the Volume layer's light and the selected track's
+    CHECK (wire.messages.size() > 1 && wire.messages[0] == "F0 7E 7F 06 01 F7" && wire.messages[1] == "F0 47 7F 4E 60 00 04 00 01 00 00 F7");
     CHECK (wire.has ("90 52 01") && wire.has ("90 53 00") && wire.has ("90 40 01") && wire.has ("90 41 00") && wire.has ("96 20 00"));
 
     // knobs are relative (1… up, 127… down): volume, then pan, then the focused plugin's parameters

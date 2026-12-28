@@ -22,6 +22,8 @@
 #include "engine/PluginHost.h"
 #include "engine/ProjectDowngrade.h"
 #include "platform/Paths.h"
+#include "ui/JsfxDisplayTest.h"
+#include "ui/JsfxFonts.h"
 #include "ui/JsfxPanel.h"
 
 namespace lynx
@@ -42,6 +44,12 @@ juce::String fromUtf8 (const char* s) { return s != nullptr ? lynx::utf8text::to
 struct Log
 {
     juce::StringArray errors, warnings;
+    // the files of this instance (issue #568): the ones dropped on its display, which it may read until it closes (never
+    // saved with the project), and the last one it asked for and may not open. Any thread, under fileLock
+    std::mutex fileLock;
+    std::vector<std::string> dropped; // canonical
+    juce::String refused;
+    juce::String unreadable; // the first audio file it opened in a format scripts cannot read here
 };
 void report (intptr_t userdata, ysfx_log_level level, const char* message)
 {
@@ -114,16 +122,38 @@ void refreshPolicy()
     allowedFolders() = std::move (folders);
 }
 
-bool policyAllows (const char* path)
+bool policyAllows (intptr_t userdata, const char* path)
 {
     if (path == nullptr)
         return false;
-    const auto file = canonical (juce::File (fromUtf8 (path)));
-    const std::scoped_lock lock (policyLock());
-    for (const auto& folder : allowedFolders())
-        if (jsfx::isInside (file, folder, caseInsensitivePaths))
-            return true;
-    return false;
+    if (const auto& hook = jsfx::fileHookForTest())
+        hook();
+    const auto asked = juce::File (fromUtf8 (path));
+    // (a pipe or a device can keep who opens it waiting for ever)
+    std::error_code ec;
+    if (const auto kind = std::filesystem::status (upath::fromUtf8 (path), ec); std::filesystem::exists (kind) && ! std::filesystem::is_regular_file (kind) && ! std::filesystem::is_directory (kind))
+        return false;
+    const auto file = canonical (asked);
+    auto* const log = reinterpret_cast<Log*> (userdata);
+    auto allowed = false;
+    {
+        const std::scoped_lock lock (policyLock());
+        const auto& folders = allowedFolders();
+        allowed = std::any_of (folders.begin(), folders.end(), [&file] (const auto& folder) { return jsfx::isInside (file, folder, caseInsensitivePaths); });
+    }
+    if (log == nullptr)
+        return allowed;
+    // (ysfx opens these as raw numbers, and the script only sees that there is no sound in them)
+    const auto foreign = asked.hasFileExtension ("opus;ogg;mp3;m4a;aac;aif;aiff;wv;wma;caf");
+    if (allowed && ! foreign)
+        return true;
+    const std::scoped_lock lock (log->fileLock);
+    allowed = allowed || std::find (log->dropped.begin(), log->dropped.end(), file) != log->dropped.end();
+    if (! allowed)
+        log->refused = asked.getFullPathName();
+    else if (foreign && log->unreadable.isEmpty())
+        log->unreadable = asked.getFullPathName();
+    return allowed;
 }
 
 void installPolicyOnce()
@@ -132,6 +162,7 @@ void installPolicyOnce()
     std::call_once (once, [] {
         refreshPolicy();
         ysfx_lynx_set_path_filter (&policyAllows);
+        ysfx_lynx_set_font_host (jsfx::fontHost());
     });
 }
 
@@ -207,7 +238,12 @@ std::uint64_t hashOfFile (const juce::File& f)
 bool extensionless (const juce::File& f)
 {
     const auto name = f.getFileName();
-    return ! name.containsChar ('.') && ! name.startsWithChar ('.');
+    if (name.startsWithChar ('.'))
+        return false;
+    // ("EQ 1.1 (Tukan)", "Gate v1.0.12": what follows the last dot is no extension; #568)
+    const auto last = name.containsChar ('.') ? name.fromLastOccurrenceOf (".", false, false) : juce::String();
+    return ! (juce::CharacterFunctions::isLetter (last[0]) && last.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"))
+           && ! name.endsWithChar ('.');
 }
 
 bool headLooksLikeJsfx (const juce::File& f)
@@ -244,7 +280,7 @@ juce::File packFolder() { return platform::settingsFolder().getChildFile (packFo
 juce::StringArray userFolders()
 {
     juce::StringArray lines;
-    lines.addLines (settingsList().loadFileAsString());
+    lines.addLines (safewrite::loadTextLatest (settingsList()));
     juce::StringArray out;
     for (const auto& l : lines)
         if (juce::File::isAbsolutePath (l.trim()))
@@ -254,7 +290,7 @@ juce::StringArray userFolders()
 
 void setUserFolders (const juce::StringArray& folders)
 {
-    safewrite::replaceWithText (settingsList(), folders.joinIntoString ("\n") + (folders.isEmpty() ? "" : "\n"));
+    safewrite::saveSetting (settingsList(), folders.joinIntoString ("\n") + (folders.isEmpty() ? "" : "\n"));
     refreshPolicy();
 }
 
@@ -314,10 +350,16 @@ void setProjectFolder (const juce::File& folder)
     refreshPolicy();
 }
 
+juce::File projectFolder()
+{
+    const std::scoped_lock lock (policyLock());
+    return projectFolderNow();
+}
+
 bool mayRead (const juce::File& path)
 {
     installPolicyOnce();
-    return policyAllows (path.getFullPathName().toRawUTF8());
+    return policyAllows (0, path.getFullPathName().toRawUTF8());
 }
 
 juce::String relativeIdOf (const juce::PluginDescription& d)
@@ -356,16 +398,18 @@ class SliderParameter;
 class Instance final : public juce::AudioPluginInstance, private juce::AsyncUpdater
 {
 public:
-    Instance (const juce::PluginDescription& d, std::unique_ptr<Log> l, ConfigPtr c, FxPtr f, std::uint64_t source, juce::String relative)
+    Instance (const juce::PluginDescription& d, std::unique_ptr<Log> l, ConfigPtr c, FxPtr f, std::uint64_t source, juce::String relative,
+              juce::String displayError)
         : AudioPluginInstance (busesFor (d)),
           description (d),
           log (std::move (l)),
           config (std::move (c)),
           fx (std::move (f)),
           sourceHash (source),
-          relativeId (std::move (relative))
+          relativeId (std::move (relative)),
+          displayProblem (std::move (displayError))
     {
-        gfx = ysfx_has_section (fx.get(), ysfx_section_gfx);
+        gfx = ysfx_has_section (fx.get(), ysfx_section_gfx) && displayProblem.isEmpty();
         midiOnly = ysfx_get_num_outputs (fx.get()) == 0; // (round 190zp: out_pin:none, a MIDI tool such as Droplets / MIDI Harmony)
         ysfx_set_midi_capacity (fx.get(), 4096, false); // (fixed: no allocation on the audio thread)
         makeParameters();
@@ -513,11 +557,12 @@ public:
 
     // --- what the panel and the tests read ---------------------------------------------------------------------------
     const juce::PluginDescription description;
-    std::unique_ptr<Log> log;
+    std::shared_ptr<Log> log; // (shared with keepAlive())
     ConfigPtr config;
     FxPtr fx;
     const std::uint64_t sourceHash;
     const juce::String relativeId;
+    const juce::String displayProblem; // why its @gfx does not run (it did not compile); empty: it does, or it has none
     bool gfx = false;
     bool midiOnly = false;
     std::atomic<bool> changed { false };
@@ -536,7 +581,41 @@ public:
         pending[(std::size_t) index / 64].fetch_or (std::uint64_t (1) << (index % 64), std::memory_order_release);
     }
 
+    // --- its display (ui/JsfxDisplay.h; issue #568) ------------------------------------------------------------------
+    // after each @gfx, on the display's thread: the sliders it moved, without waiting for a block of sound
+    void displayFrameDone (bool buttonDown) noexcept
+    {
+        auto any = false;
+        for (std::uint8_t g = 0; g < ysfx_max_slider_groups; ++g)
+        {
+            const auto moved = ysfx_fetch_slider_automations (fx.get(), g);
+            auto bits = moved | ysfx_fetch_slider_changes (fx.get(), g);
+            while (bits != 0)
+            {
+                const auto index = (std::size_t) (g * 64 + lowestBit (bits));
+                bits &= bits - 1;
+                if (((pending[g].load (std::memory_order_acquire) >> (index % 64)) & 1) == 0) // (an edit still on its way wins)
+                    values[index].store (ysfx_slider_get_value (fx.get(), (std::uint32_t) index), std::memory_order_relaxed);
+            }
+            if (moved != 0)
+                automated[g].fetch_or (moved, std::memory_order_relaxed);
+            any = any || moved != 0;
+        }
+        const auto let = displayButton.exchange (buttonDown) && ! buttonDown;
+        if (any || let)
+            triggerAsyncUpdate();
+    }
+    // (message thread) the display goes: a drag it was in ends
+    void displayClosed()
+    {
+        displayButton.store (false);
+        endDisplayGestures();
+    }
+
 private:
+    std::atomic<bool> displayButton { false }; // a mouse button is held on the display: its slider moves are one gesture
+    std::array<std::uint64_t, ysfx_max_slider_groups> inGesture {}; // (message thread)
+    void endDisplayGestures();
     std::array<std::atomic<std::uint64_t>, ysfx_max_slider_groups> pending {}, automated {};
     std::array<std::atomic<double>, ysfx_max_sliders> queued {};
     BankPtr bank;
@@ -750,9 +829,26 @@ void Instance::handleAsyncUpdate()
             const auto bit = lowestBit (bits);
             bits &= bits - 1;
             if (auto* p = bySlider[(std::size_t) (g * 64 + bit)])
+            {
+                if (const auto mask = std::uint64_t (1) << bit; displayButton.load() && (inGesture[(std::size_t) g] & mask) == 0)
+                {
+                    inGesture[(std::size_t) g] |= mask; // (a drag on its display: one step to undo)
+                    p->beginChangeGesture();
+                }
                 p->sendValueChangedMessageToListeners (p->getValue()); // (slider_automate: it records as an automation move)
+            }
         }
     }
+    if (! displayButton.load())
+        endDisplayGestures();
+}
+
+void Instance::endDisplayGestures()
+{
+    for (std::size_t g = 0; g < inGesture.size(); ++g)
+        for (auto bits = std::exchange (inGesture[g], 0); bits != 0; bits &= bits - 1)
+            if (auto* p = bySlider[g * 64 + (std::size_t) lowestBit (bits)])
+                p->endChangeGesture();
 }
 
 // --- the panel's view of an instance ---------------------------------------------------------------------------------
@@ -778,6 +874,50 @@ juce::String scriptAuthor (Instance& i) { return fromUtf8 (ysfx_get_author (i.fx
 juce::String scriptFile (Instance& i) { return i.description.fileOrIdentifier; }
 juce::String relativeId (Instance& i) { return i.relativeId; }
 bool hasGfx (Instance& i) { return i.gfx; }
+juce::String displayProblem (Instance& i) { return i.displayProblem; }
+juce::Point<int> displaySize (Instance& i)
+{
+    std::uint32_t dim[2] = { 0, 0 };
+    ysfx_get_gfx_dim (i.fx.get(), dim);
+    return { (int) juce::jmin (8192u, dim[0]), (int) juce::jmin (8192u, dim[1]) };
+}
+ysfx_s* effect (Instance& i) { return i.fx.get(); }
+void displayFrameDone (Instance& i, bool buttonDown) { i.displayFrameDone (buttonDown); }
+void displayClosed (Instance& i) { i.displayClosed(); }
+std::shared_ptr<void> keepAlive (Instance& i)
+{
+    struct Kept
+    {
+        std::shared_ptr<Log> log; // (goes after the script: its config names it)
+        FxPtr fx;
+    };
+    ysfx_add_ref (i.fx.get());
+    return std::make_shared<Kept> (Kept { i.log, FxPtr (i.fx.get()) });
+}
+std::function<void()>& fileHookForTest()
+{
+    static std::function<void()> hook;
+    return hook;
+}
+void allowDroppedFile (Instance& i, const juce::File& file)
+{
+    const auto path = canonical (file);
+    const std::scoped_lock lock (i.log->fileLock);
+    if (std::find (i.log->dropped.begin(), i.log->dropped.end(), path) == i.log->dropped.end())
+        i.log->dropped.push_back (path);
+    if (canonical (juce::File (i.log->refused)) == path)
+        i.log->refused.clear();
+}
+juce::String refusedFile (Instance& i)
+{
+    const std::scoped_lock lock (i.log->fileLock);
+    return i.log->refused;
+}
+juce::String unreadableFile (Instance& i)
+{
+    const std::scoped_lock lock (i.log->fileLock);
+    return i.log->unreadable;
+}
 bool scriptChanged (Instance& i) { return i.changed.load(); }
 int latency (Instance& i) { return i.latencyNow.load(); }
 } // namespace jsfx
@@ -891,7 +1031,20 @@ void JsfxPluginFormat::createPluginInstance (const juce::PluginDescription& d, d
         ysfx_set_data_root (config.get(), root.getChildFile ("Data").getFullPathName().toRawUTF8());
     }
     FxPtr fx (ysfx_new (config.get()));
-    if (! ysfx_load_file (fx.get(), file.getFullPathName().toRawUTF8(), 0) || ! ysfx_compile (fx.get(), ysfx_compile_no_gfx))
+    const auto loaded = ysfx_load_file (fx.get(), file.getFullPathName().toRawUTF8(), 0);
+    static const auto displaysOff = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_NO_DISPLAY", {}) == "1"; // (comparisons)
+    auto compiled = loaded && ysfx_compile (fx.get(), displaysOff ? ysfx_compile_no_gfx : 0);
+    juce::String displayError;
+    if (loaded && ! compiled && ysfx_has_section (fx.get(), ysfx_section_gfx))
+    {
+        // a display that does not compile costs the script its display, not its sound
+        displayError = log->errors.isEmpty() ? juce::String ("@gfx") : log->errors[0];
+        log->errors.clear();
+        compiled = ysfx_compile (fx.get(), ysfx_compile_no_gfx);
+    }
+    else if (displaysOff && loaded && ysfx_has_section (fx.get(), ysfx_section_gfx))
+        displayError = "LYNX_JSFX_NO_DISPLAY";
+    if (! compiled)
     {
         const auto why = log->errors.isEmpty() ? juce::String ("the script did not compile") : log->errors[0];
         callback (nullptr, "JSFX " + d.name + ": " + why);
@@ -899,7 +1052,7 @@ void JsfxPluginFormat::createPluginInstance (const juce::PluginDescription& d, d
     }
     const auto source = hashOfFile (file);
     auto instance = std::make_unique<jsfx::Instance> (d, std::move (log), std::move (config), std::move (fx), source,
-                                                      fromUtf8 (located.relative.c_str()));
+                                                      fromUtf8 (located.relative.c_str()), displayError);
     instance->setRateAndBufferSizeDetails (sampleRate, blockSize);
     callback (std::move (instance), {});
 }
@@ -1022,6 +1175,19 @@ s = sin(phase) * env * vol;
 phase += 2*$pi*freq/srate; phase > 2*$pi ? phase -= 2*$pi;
 spl0 = s; spl1 = s;
 )";
+// all its sliders hidden, as scripts with their own display have them (issue #568)
+const char* hiddenScript = R"(desc:LYNX test - hidden sliders
+slider1:a=1<0,2,0.1>-First
+slider2:b=0<0,1,1{Off,On}>-Second
+slider3:c=5<0,10,1>-Third
+in_pin:left input
+out_pin:left output
+@block
+slider_show(a, c > 5); // (Third above 5 brings First out, and puts it away again)
+slider_show(4, c > 7); // (a mask: Third itself, above 7)
+@sample
+spl0 *= a;
+)";
 // reads one file (the path is put in below) and says whether it could
 const char* readerScript = R"(desc:LYNX test - file policy
 in_pin:left input
@@ -1064,6 +1230,12 @@ juce::String selfTest (const juce::File& reportFolder)
         const auto plain = temp.getChildFile ("volume");
         safewrite::replaceWithText (plain, "// a REAPER effect without an extension\ndesc:Plain volume\nslider1:v=0<-12,12,1>Volume\n@sample\nspl0=spl0;\n");
         require (format.fileMightContainThisPluginType (plain.getFullPathName()), "an extensionless JSFX was not recognised");
+        for (const auto* name : { "EQ 1.1 (Tester)", "Gate-v1.0.12", "volume.txt", "volume.jsfx-inc" }) // (#568: a dot in the name is no extension)
+        {
+            const auto dotted = temp.getChildFile (name);
+            plain.copyFileTo (dotted);
+            require (format.fileMightContainThisPluginType (dotted.getFullPathName()) == ! juce::String (name).startsWith ("volume"), "listed or not by its name: " + dotted.getFileName());
+        }
         safewrite::replaceWithText (temp.getChildFile ("README"), "not a script\n");
         require (! format.fileMightContainThisPluginType (temp.getChildFile ("README").getFullPathName()), "a text file was taken for a JSFX");
         const auto fx = describe (clipper, false);
@@ -1185,6 +1357,30 @@ juce::String selfTest (const juce::File& reportFolder)
             const auto hz = sliderValue (*asJsfx (gain.get()), 1);
             require (hz > 600.0 && hz < 660.0, "a log slider's middle (" + juce::String (hz) + " Hz)");
         }
+        // the panel lists the sliders a script shows; one that hides them all gets them all (issue #568: the window was empty)
+        {
+            const std::unique_ptr<juce::AudioProcessorEditor> panel (gain->createEditor());
+            require (panel != nullptr && jsfxPanelRowsShown (*panel) == 3, "the panel lists a script's visible sliders only");
+            const auto hiddenFile = temp.getChildFile ("lynx_test_hidden.jsfx");
+            safewrite::replaceWithText (hiddenFile, hiddenScript);
+            auto hidden = make (describe (hiddenFile, false), 48000.0, 512, error);
+            require (hidden != nullptr, "the hidden sliders test script: " + error);
+            const std::unique_ptr<juce::AudioProcessorEditor> all (hidden->createEditor());
+            const auto shown = all != nullptr ? jsfxPanelRowsShown (*all) : -1;
+            require (shown == 3, "a script that hides all its sliders shows " + juce::String (shown) + " of 3 (an empty window)");
+            // slider_show while it runs (a slider, a mask): only the sliders it shows are listed; all hidden again, all three are
+            const auto listedAt = [&] (double third) {
+                setSliderValue (*asJsfx (hidden.get()), 2, third);
+                juce::AudioBuffer<float> block (2, 512);
+                juce::MidiBuffer none;
+                block.clear();
+                hidden->processBlock (block, none);
+                return jsfxPanelRowsShown (*all, true);
+            };
+            for (const auto& [third, expected] : { std::pair (9.0, 2), std::pair (2.0, 3), std::pair (6.0, 1) })
+                if (const auto listed = listedAt (third); listed != expected)
+                    require (false, "slider_show with slider3 at " + juce::String (third) + ": " + juce::String (listed) + " listed, not " + juce::String (expected));
+        }
         PluginEffect gainSlot (std::move (gain), PluginHost::maxBlockSize);
         require (gainSlot.latencySamples() == 32, "the slot's latency");
         {
@@ -1267,6 +1463,11 @@ juce::String selfTest (const juce::File& reportFolder)
             auto none = make (describe (broken, false), 48000.0, 512, error);
             require (none == nullptr && error.startsWith ("JSFX"), "a broken script: " + error);
         }
+
+        // the scripts' own displays (@gfx; issue #568)
+        const auto displays = jsfxDisplayTest (reportFolder != juce::File() ? reportFolder : temp);
+        require (displays.startsWith ("OK"), displays);
+        notes.add ("displays: " + displays);
 
         // Save a copy for 0.1.30 / 0.1.28: the JSFX slots become empty, with one line
         {

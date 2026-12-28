@@ -1,6 +1,6 @@
 ---
-source: eb844c2e35
-review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+source: 393f37cab6
+review: machine-translated, native review due in 0.1.36 (round 190zc-D); export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE garde du texte et de l'image avec le morceau : vos notes, les paroles du morceau et une vidéo sur laquelle travailler. Tout est enregistré dans le projet.
 
@@ -23,7 +23,7 @@ Ouvrez la fenêtre des notes depuis le menu `Vue`. La case en haut choisit à qu
 
 Faites un clic droit dans la fenêtre vidéo pour `Conserver les proportions`, `Toujours au premier plan`, `Plein écran` et `Timecode incrusté`. La fenêtre revient à sa taille et à sa place quand vous rouvrez le projet.
 
-L'import utilise les décodeurs du système sous Windows et macOS, et a besoin de FFmpeg sous Linux. Pour réécrire la vidéo avec votre mix, cochez `Écrire aussi une vidéo avec ce mixage` dans la fenêtre d'export. Cela demande FFmpeg sur tous les systèmes. Voir [Export](/wiki/exporting/) et [Dépannage](/wiki/troubleshooting/).
+L'import utilise les décodeurs du système sous Windows et macOS, et a besoin de FFmpeg sous Linux. Pour réécrire la vidéo avec votre mix, cochez `Vidéo (MP4)` sous `Enregistrer aussi` dans la fenêtre d'export. Cela demande FFmpeg sur tous les systèmes. Voir [Export](/wiki/exporting/) et [Dépannage](/wiki/troubleshooting/).
 
 ## Voir aussi
 

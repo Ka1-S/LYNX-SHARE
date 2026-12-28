@@ -1,6 +1,7 @@
 #include "core/Recorder.h"
 #include "core/AutomationModes.h"
 #include "core/LayoutStyle.h"
+#include "core/MeterGrid.h"
 #include "core/MidiControls.h"
 #include "core/PlaylistOps.h"
 
@@ -322,6 +323,11 @@ void commitNoteBatch (Song& song, const NoteRecorder& recorder, std::vector<Note
         for (auto& n : notes)
             if (n.start == recorder.foldLoop())
                 n.start = 0;
+    // the same with the Piano roll's time selection in Pattern mode (round 192e): it plays from its start again
+    if (const auto range = recorder.playedRange(); song.mode == PlayMode::pattern && range.active())
+        for (auto& n : notes)
+            if (n.start == range.to)
+                n.start = range.from;
     commitTake (song.patterns[(std::size_t) pattern], notes, mode, 0, clearedChannels);
 
     if (song.mode != PlayMode::song || recorder.songOrigin() < 0)
@@ -389,7 +395,14 @@ bool catchEarlyNote (RecordedEvent& e, CountInCatch& c)
 
 std::int64_t countInLength (const Song& song, int bars, std::int64_t tick)
 {
-    return std::max (0, bars) * std::max<std::int64_t> (1, song.barAt (std::max<std::int64_t> (0, tick)).length);
+    // (issue #504, round 193d: the whole bar of the signature there, the pattern's own in Pattern mode)
+    tick = std::max<std::int64_t> (0, tick);
+    if (song.mode == PlayMode::pattern && ! song.patterns.empty())
+    {
+        const auto& p = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
+        return std::max (0, bars) * metergrid::sectionAt (song, p, tick % std::max<std::int64_t> (1, p.effectiveLength (song.meter()))).bar();
+    }
+    return std::max (0, bars) * metergrid::sectionAt (song, tick).bar();
 }
 
 // --- automation recording (REA round 143) ---------------------------------------------------------------
@@ -789,6 +802,7 @@ void NoteRecorder::begin (std::int64_t loopLength)
     active = true;
     linear = false;
     patternOrigin = -1.0;
+    ranges.reset ({});
     loop = std::max<std::int64_t> (1, loopLength);
     origin = -1;
     reach = -1;
@@ -902,10 +916,12 @@ Note NoteRecorder::makeNote (const Song& song, int channel, int key, const Held&
     else
     {
         n.start = patternOrigin >= 0.0 ? (std::int64_t) std::floor (std::max (0.0, h.tick - patternOrigin))
-                                       : patternPositionForTick (song, h.tick, loop);
+                                       : patternPositionForTick (song, ranges.heard (loop, h.tick), loop);
     }
     // Song mode loops (the loop region, or the whole song): a note held across the loop's end ends after the wrap
-    auto played = endTick - h.tick;
+    auto played = song.mode == PlayMode::pattern
+                      ? ranges.held (loop, ranges.heard (loop, h.tick), ranges.heard (loop, endTick))
+                      : endTick - h.tick;
     if (played < 0.0 && song.mode == PlayMode::song)
         played += (double) (song.hasLoop() ? song.loopEnd - song.loopStart : std::max<std::int64_t> (1, song.songLength()));
     n.length = std::max<std::int64_t> (ticksPerStep / 8, (std::int64_t) std::llround (played));

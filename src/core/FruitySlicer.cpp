@@ -1,4 +1,5 @@
 #include "core/FruitySlicer.h"
+#include "core/StateWords.h"
 
 #include "core/FlVoiceProcessor.h"
 #include "core/Instruments.h"
@@ -96,7 +97,7 @@ std::optional<State> parse (const std::vector<std::uint8_t>& bytes)
     s.stretch = in.read<std::int32_t>();
     s.method = in.read<std::int32_t>();
     if (s.version < 15 && s.method > 1) // FL renumbered the engine's modes in version 15
-        s.method += 2;
+        s.method = plusWithin (s.method, 2);
     s.fadeInMs = in.read<std::int32_t>();
     s.fadeOutMs = in.read<std::int32_t>();
     s.path = in.str8();

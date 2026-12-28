@@ -600,6 +600,77 @@
                 check ("Display connection lost: exit code 1, the session names it (" + juce::String (displayCode) + ")",
                        displayCode == 1 && session.contains ("the display connection was lost"));
             }
+            // round 192a (issue #572): a library that calls exit() is named in the session; a clean end and a forked child are not
+            const auto sessionFile = folder.getChildFile ("session.txt");
+            const auto noted = [&sessionFile] { // (what the session says about it, to tell a missing note from a wrong one)
+                const auto step = sessionFile.loadFileAsString().fromFirstOccurrenceOf ("exit called", true, false).upToFirstOccurrenceOf ("\n", false, false);
+                return " [" + (step.isEmpty() ? juce::String ("no note") : step.substring (0, 160)) + "]";
+            };
+            const auto watched = runChild ("watched");
+            auto session = sessionFile.loadFileAsString();
+            check ("exit() called: the session says so, with its code (" + juce::String (watched) + ")" + noted(), watched == 3 && session.contains ("exit called (code 3) by "));
+            const auto onThread = runChild ("thread");
+            session = sessionFile.loadFileAsString();
+            check ("exit() on another thread: the same (" + juce::String (onThread) + ")" + noted(), onThread == 3 && session.contains ("exit called (code 3) by "));
+            // The session's file is written on a thread of its own (round 192b), which ends with the process: exit() waits for it, 100 ms at
+            // most and never on an audio thread
+            const auto waitedFile = folder.getChildFile ("waited.txt");
+            const auto slowDisk = runChild ("slowdisk");
+            check ("exit() on a slow disk: the session still says so (" + juce::String (slowDisk) + ")" + noted(), slowDisk == 3 && sessionFile.loadFileAsString().contains ("exit called (code 3) by "));
+            const auto hungAt = juce::Time::getMillisecondCounter();
+            const auto hungDisk = runChild ("hungdisk");
+            const auto hungFor = (int) (juce::Time::getMillisecondCounter() - hungAt);
+            const auto hungWait = waitedFile.loadFileAsString().getIntValue();
+            check ("exit() while the disk hangs: the process ends after a tenth of a second's wait (" + juce::String (hungDisk) + ", waited " + juce::String (hungWait) + " ms, the whole process "
+                       + juce::String (hungFor) + " ms)", hungDisk == 3 && hungWait >= 95 && hungWait < 1000 && hungFor < 9000);
+           #if JUCE_LINUX
+            const auto audio = runChild ("audio");
+            check ("exit() on an audio thread while the disk hangs: no wait (" + juce::String (audio) + ", " + waitedFile.loadFileAsString() + ")", audio == 3 && waitedFile.loadFileAsString() == "-1");
+           #endif
+            const auto began = juce::Time::getMillisecondCounter();
+            const auto stuck = runChild ("stuck");
+            const auto took = (int) (juce::Time::getMillisecondCounter() - began);
+            check ("exit() and a save that never ends: the process ends within its time limit (" + juce::String (stuck) + ", " + juce::String (took) + " ms)",
+                   took > 8000 && took < 20000 && sessionFile.loadFileAsString().contains ("exit called (code 3) by "));
+            if (! lynx::reportfacts::sendNewFacts) // (round 192a: until the owner has decided, a report holds none of the new lines)
+            {
+                const auto withThem = lynx::crashreporter::parseSession (
+                    "LYNX session\nversion=0.1.36\ninfo.life=1 111 222 333 444 5 6 boot-id-of-test session-id-of-test\ninfo.closing=stage-of-test\ninfo.end=asked\n"
+                    "step=18:27:40 closing the editor of Kept Step\nstep=18:27:41 the audio threads worked without a pause up to Linux's limit: normal priority for 10 s\n"
+                    "step=18:27:42 exit called (code 1) by libX11.so.6+0x1 < plugin.so+0x2; last X error 3 (request 12.0), 4 ms before\n"
+                    "step=18:27:43 ended by SIGINT (Ctrl+C in the terminal that started LYNX)\nstep=18:27:44 ended by SIGQUIT (Ctrl+\\ in the terminal that started LYNX)\n"
+                    "step=18:27:45 seen by the next start: last sign of life 3 min before this start, LYNX used 1830 MB, 120 of 3734 MB free, swap used 900 MB, the computer "
+                    "had slept 1 x; it was closing, reached: main window deleted; since then the kernel ended 1 program(s) for lack of memory; another desktop session now\n"
+                    "step=18:27:45 seen by the next start: last sign of life 9 min before this start; since then the computer was started again, 2 min after it\nstep=18:27:46 Last Kept Step\n");
+                juce::StringArray found;
+                auto keeps = withThem.steps.size() == 8;
+                for (const auto* kind : { "unclean", "crash", "hang", "manual" })
+                {
+                    const auto input = lynx::crashreporter::makeInput (withThem, kind, nullptr);
+                    const auto sent = lynx::crashreporter::buildJson (input, true) + "\n" + juce::URL::removeEscapeChars (lynx::crashreporter::githubUrl (input));
+                    keeps = keeps && sent.contains ("closing the editor of Kept Step") && sent.contains ("Last Kept Step");
+                    for (const auto* text : { "exit called", "X error", "without a pause", "SIGINT", "SIGQUIT", "next start", "sign of life", "MB free", "swap used", "had slept",
+                                              "lack of memory", "started again", "desktop session", "reached:", "boot-id-of-test", "session-id-of-test", "stage-of-test", "plugin.so" })
+                        if (sent.containsIgnoreCase (text))
+                            found.addIfNotAlreadyThere (text);
+                }
+                check ("a report holds the usual steps and none of round 192a's new facts" + (found.isEmpty() ? juce::String() : ": " + found.joinIntoString (", ")),
+                       keeps && found.isEmpty());
+            }
+            const auto closed = runChild ("closed");
+            check ("exit() after a clean end: no session is left (" + juce::String (closed) + ")", (closed == 3 || closed == 23) && ! sessionFile.exists());
+            const auto forked = runChild ("forked");
+            session = sessionFile.loadFileAsString();
+            check ("exit() in a forked child: not LYNX's (" + juce::String (forked) + ")", (forked == 3 || forked == 23) && ! session.contains ("exit called"));
+            if (juce::SystemStats::getEnvironmentVariable ("DISPLAY", {}).isNotEmpty())
+            {
+                const auto code = runChild ("xerror");
+                session = sessionFile.loadFileAsString();
+                const auto step = session.fromFirstOccurrenceOf ("exit called", true, false).upToFirstOccurrenceOf ("\n", false, false);
+                check ("Xlib ends the process on an X error: the session says who and which error (" + juce::String (code) + ", " + step + ")",
+                       code == 1 && step.contains ("by libX11.so") && step.contains ("last X error 3 (request 10.0)")
+                           && step.contains ("X errors were no longer LYNX's to handle but libX11.so"));
+            }
             folder.deleteRecursively();
         }
        #endif

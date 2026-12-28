@@ -1,4 +1,5 @@
 #include "core/FlmNoteFx.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -214,7 +215,7 @@ namespace lynx::flmnotefx
 {
 namespace
 {
-int roundAway (double x) noexcept { return (int) (x >= 0.0 ? std::floor (x + 0.5) : -std::floor (-x + 0.5)); }
+int roundAway (double x) noexcept { return wholeOf (x >= 0.0 ? std::floor (x + 0.5) : -std::floor (-x + 0.5)); }
 // a stored value → one of n steps (round half away from zero)
 int steps (float v, int n) noexcept { return std::clamp (roundAway ((double) (n - 1) * std::clamp ((double) v, 0.0, 1.0)), 0, n - 1); }
 int cmod (int a, int b) noexcept { return b == 0 ? 0 : a % b; } // (C's remainder)
@@ -767,7 +768,7 @@ std::vector<TimedNote> echo (std::span<const float> params, const std::vector<Ti
                 nextGap = std::max (0.0, nextGap * (1.0 + rho * (2.0 * u (rng) - 1.0)));
             if (length == -1)
                 length = (long long) gap;
-            auto ln = (long long) ((double) length * lengthDrift + 0.5);
+            auto ln = wholeOf<long long> ((double) length * lengthDrift + 0.5);
             ln = std::max (0LL, std::min (ln, (long long) gap));
             if (r > 0)
                 ln = std::max (0LL, std::min (ln, std::max (0LL, (long long) nextGap - 1)));

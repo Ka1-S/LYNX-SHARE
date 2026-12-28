@@ -245,6 +245,8 @@ typedef struct _compileContext
   void *gram_blocks;
 
   void *caller_this;
+
+  volatile EEL_F lynx_loops_run; // LYNX: 1, or 0 to end the loops of code compiled with NSEEL_CODE_COMPILE_FLAG_LYNX_STOPPABLE
 }
 compileContext;
 

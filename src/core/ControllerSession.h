@@ -40,6 +40,8 @@ public:
     virtual void command (Command c) = 0;
     virtual bool lit (Command c) const = 0; // play: playing, stop: stopped, record, loop: pattern mode, metronome
     virtual void jog (int steps) = 0;       // the song position, in beats
+    virtual bool busy() const = 0;          // playing, counting in or waiting for the first note: there is something to stop
+    virtual void locate (double seconds) = 0; // the song position, in seconds from the start
 
     // mixer
     virtual int mixerTracks() const = 0;
@@ -74,6 +76,16 @@ public:
     virtual bool step (int index) const = 0;
     virtual void setStep (int index, bool on) = 0;
 
+    // the clip grid (round 193a): its tracks and scenes from 0. A press does what a click on the slot's button does (plays the
+    // clip; an armed track's empty slot records; an empty slot stops the track), and is followed by its release.
+    virtual int clipTracks() const = 0;
+    virtual int clipScenes() const = 0;
+    virtual ClipState clipState (int track, int scene) const = 0;
+    virtual bool clipTrackPlays (int track) const = 0;
+    virtual void launchClip (int track, int scene, bool pressed) = 0;
+    virtual void stopClipTrack (int track) = 0;
+    virtual void launchScene (int scene) = 0;
+
     // a controller the user linked by hand (project or global link): the profile leaves it alone
     virtual bool linkedByHand (int cc, int channel) const = 0;
 
@@ -90,6 +102,16 @@ struct Shared
     int page = 0;        // the plugin parameter page
     int layer = 0;
     int strips = 8;      // all units together
+    int clipTrack = 0, clipScene = 0; // the clip grid's bank (round 193a)
+    int sceneRows = 1;
+    int pads = 0;        // what the pads do (Profile::pads)
+    bool shift = false;  // held
+
+    // the same controls behind the device's knobs, faders and pads?
+    bool sameTargets (const Shared& o) const noexcept
+    {
+        return mixerBank == o.mixerBank && channelBank == o.channelBank && page == o.page && layer == o.layer;
+    }
 };
 
 // The messages a profile takes, for a quick test on the MIDI thread (every layer's lines).
@@ -127,11 +149,18 @@ public:
     bool input (const std::uint8_t* bytes, std::size_t size, Surface& surface, Shared& shared);
     // Sends what changed since the last call.
     void refresh (const Surface& surface, const Shared& shared, const Send& send);
+    // The device's answer to the Universal Device Inquiry (the whole message F0 7E ... F7). Returns false for another message.
+    bool identityReply (const std::uint8_t* bytes, std::size_t size, const Surface& surface, const Shared& shared, const Send& send);
+    // The device goes: what it holds down (notes, a clip, Shift) is let go.
+    void releaseHeld (Surface& surface, Shared& shared);
     // The bank, page or layer moved: absolute controls have to reach their new targets' values again.
     void targetsMoved() noexcept;
 
 private:
     struct Target;
+    struct Held { int key = -1, track = -1, scene = -1; }; // a pad's note, or its clip
+    void begin (const Surface& surface, const Shared& shared, const Send& send);
+    static void letGo (const Held& h, Surface& surface);
     int mixerTrack (int strip, const Surface& surface, const Shared& shared) const noexcept;
     int channelIndex (int strip, const Surface& surface, const Shared& shared) const noexcept;
     int paramIndex (int strip, const Surface& surface, const Shared& shared) const noexcept;
@@ -139,6 +168,7 @@ private:
     int feedbackValue (const FeedbackLine& f, int element, const Surface& surface, const Shared& shared) const;
     std::string displayText (const DisplayRow& row, int cell, const Surface& surface, const Shared& shared) const;
     void sendValue (const FeedbackLine& f, int element, int value, const Send& send) const;
+    bool shownByAnother (const FeedbackLine& f, int element, const Shared& shared) const noexcept;
     void invalidateMotor (Feedback what, int strip) noexcept;
 
     std::shared_ptr<const Profile> prof;
@@ -148,7 +178,11 @@ private:
     std::map<std::pair<int, int>, std::string> shown;     // (row, cell) -> the text on the display
     std::bitset<64> touched;                              // mixer strips whose fader is held
     bool masterTouched = false;
-    bool opened = false;
+    bool opened = false; // (it gets lights and text)
+    enum class Answer : std::uint8_t { none, waiting, right, wrong };
+    Answer answer = Answer::none;
+    int asked = 0, ticks = 0;
+    std::map<int, Held> held; // (kind, channel, number) -> what the press began
 };
 
 // Every connected device with a profile.
@@ -166,8 +200,10 @@ public:
     // their strips in this order. Devices without a profile are left out. `send` gets the closing messages of the
     // sessions that go and the opening ones of the new.
     using DeviceSend = std::function<void (const std::string& input, const std::uint8_t* bytes, std::size_t size)>;
-    void configure (const std::vector<Device>& devices, const Surface& surface, const DeviceSend& send);
-    void closeAll (const DeviceSend& send);
+    void configure (const std::vector<Device>& devices, Surface& surface, const DeviceSend& send);
+    // (`surface` null: nothing to let go)
+    void closeAll (const DeviceSend& send, Surface* surface = nullptr);
+    void identityReply (const std::string& device, const std::uint8_t* bytes, std::size_t size, const Surface& surface, const DeviceSend& send);
 
     bool has (const std::string& input) const noexcept;
     const Session* session (const std::string& input) const noexcept;
@@ -184,6 +220,43 @@ private:
     std::vector<Entry> entries;
     std::map<std::string, Shared> groups; // (a device without a group: its own, keyed by the input name)
 };
+
+// MIDI Machine Control (round 193a, issue #497: transport buttons of keyboards that send neither notes nor controllers).
+struct MmcCommand
+{
+    std::uint8_t code = 0;
+    double seconds = 0.0; // Locate (44h)
+};
+constexpr int maxMmcCommands = 8;
+// LYNX follows what is addressed to every device (127) and to device 0, its own number.
+constexpr std::uint8_t mmcAll = 0x7F, mmcNumber = 0x00;
+// The commands LYNX follows in F0 7F <device> 06 <command>... F7, in their order; 0 for any other message.
+int mmcCommands (const std::uint8_t* bytes, std::size_t size, MmcCommand (&out)[maxMmcCommands]) noexcept;
+
+// A keyboard may send Machine Control AND a note or controller for one press of one button; when that is mapped too, the press
+// arrives twice and a Play switch would start and pause. What comes by the OTHER way within this time is that press again and
+// does nothing, once per press; presses by the same way all count, however quick.
+class PressGuard
+{
+public:
+    static constexpr double window = 300.0; // milliseconds
+    // `source`: 0 = a mapped note, controller or profile button; others: Machine Control, by its device
+    // Whether this press acts. `wanted`: it would do something now (Play while playing by Machine Control does not); one that
+    // does nothing is not remembered as a press.
+    bool acts (Command c, int source, double nowMs, bool wanted = true);
+
+private:
+    struct Last
+    {
+        double at = -1.0e9;
+        int source = 0, presses = 0;
+        std::map<int, int> again; // by other ways: how many of the presses arrived once more
+    };
+    std::array<Last, (std::size_t) Command::count> last;
+};
+// Play never pauses, Record never switches off and Stop never goes on to the start (they are orders there, not switches: a device
+// that repeats them, or answers LYNX's own clock with them, changes nothing). Record is a press of the Record button, no more.
+void runMmc (const MmcCommand& command, Surface& surface, PressGuard& guard, int source, double nowMs);
 
 // Display helpers (also used by tests): a value as a controller's small display shows it.
 std::string volumeText (float value01);    // "80%"

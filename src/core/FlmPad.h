@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/StateWords.h"
+
 namespace lynx::flmpad
 {
 constexpr double referenceRate = 44100.0;
@@ -32,7 +34,7 @@ inline float levelGain (float v) noexcept
 }
 
 // Speed: whole semitones, (int) (48·v − 24) — truncated towards zero, ±24
-inline int speedSemitones (float v) noexcept { return std::clamp ((int) (v * 48.0f - 24.0f), -24, 24); }
+inline int speedSemitones (float v) noexcept { return std::clamp (wholeOf (v * 48.0f - 24.0f), -24, 24); }
 
 // Sample Start: ±0.5·(2v − 1)² seconds. Positive = that far into the sample; negative = silence first (the read
 // position starts before the sample and moves at the voice's speed)

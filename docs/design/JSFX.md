@@ -379,7 +379,7 @@ Branch `jsfx_190pj` (off `wip/rollup031`). What the design above asked for stage
   listeners); the engine reads the plugin's latency as for any other.
 - Buses: stereo in / stereo out for an effect, stereo out for a generator. Scripts with more pins get silence on their
   extra inputs (side-chain pins: a later stage).
-- Not in stages 1–2: @gfx (stage 3), the pack's @gfx scripts and Saike's set (stage 4), per-channel PDC.
+- Not in stages 1–2: @gfx (stage 3, see §11), the pack's @gfx scripts and Saike's set (stage 4), per-channel PDC.
 
 ### Measured (Linux, Ryzen 5 3600, round 190pj)
 
@@ -394,3 +394,49 @@ Branch `jsfx_190pj` (off `wip/rollup031`). What the design above asked for stage
 - **Gates:** 14 gold renders (renderwav, 11 FL demos' busiest patterns and 3 whole songs) byte-identical to the base;
   `--paintbench` on Thief: every view's instructions within ±0.5 % of the base (noise), pixels identical except the
   desktop frame, whose Browser now lists the bundled JSFX scripts.
+
+## 11. Stage 3 as built: the scripts' own displays (round 193a, 0.1.36, issue #568)
+
+| Part | Where |
+|---|---|
+| ysfx with LICE and stb_image; nothing of SWELL is compiled | `third_party/ysfx` (`README-LYNX.md` lists LYNX's changes) |
+| The display: drawing thread, input, menus, cursor, dropped files, the stop | `src/ui/JsfxDisplay.h/.cpp` |
+| Its text: JUCE's fonts behind `gfx_setfont` | `src/ui/JsfxFonts.h/.cpp` |
+| "Display" and "Sliders" in the plugin window, the line under the header | `src/ui/JsfxPanel.cpp` |
+| Compiling @gfx, sliders moved from the display, the file policy per instance | `src/engine/JsfxFormat.cpp` |
+| Tests: LYNX's own scripts, pixel by pixel; the pictures' readers | `src/ui/JsfxDisplayTest.cpp` (in `--selftest` and `--jsfxtest <folder>`), `tests/fuzz/fuzz_jsfximage.cpp`; drawing calls with any numbers: `tests/fuzz/fuzz_jsfxdraw.cpp` |
+
+This replaces §5.6, which planned a timer on the message thread and SWELL.
+
+- **No SWELL.** LICE needs it for one thing here, text, and draws it through one static bitmap ("not threadsafe"). The text comes
+  from LYNX instead: one path on Linux, Windows and macOS, no Cocoa, GDI, GTK, fontconfig or FreeType of its own, and two
+  displays may draw at once. A font that is not installed is replaced by one of about the same width (`families()`).
+- **A thread of its own for each open display.** The heaviest scripts take 20 to 50 ms a frame. The thread draws at the rate the
+  script asks for (`gfx_hz`, 30 by default as in REAPER, 60 or the screen's rate at most) and pauses for at least half of what a frame cost. It compares the
+  picture with the last one row by row; only changed rows are copied and painted, none when nothing moved. While the display is
+  not on the screen (closed, minimised, "Sliders" chosen, on Windows and macOS also wholly covered) it sleeps.
+- **Many displays.** Their threads run below normal priority (Linux: nice 10, JUCE's low priority does nothing there), and only a
+  few frames are computed at once (a third of the cores, 1 to 3), in turns: more windows lower the frame rate, not the room the
+  sound has. A frame at it for over half a second no longer counts. The sound and the display share one lock, the script's
+  strings; `gfx_drawstr` copies the text and draws it without the lock.
+- **Input** arrives in order. The wheel over the display is always the script's, whatever Settings › "Mouse wheel on knobs and
+  faders" says; on the slider list it needs no Ctrl while the whole list is in the window ("Never" stays never, #457).
+  Mouse moves replace each other, a button going down or up is a frame of its own, so a click shorter
+  than a frame is a click. Keys go to the script and, unless it reads keys (`gfx_getchar`), on to LYNX; Esc, Space and the Ctrl /
+  Cmd combinations always do.
+- **The stop.** EEL2 ends one loop after a million turns, but loops inside each other can run for hours. @gfx is compiled with a
+  switch around every loop body, the other sections as before (`README-LYNX.md`). A frame that takes more than 2 s of its
+  thread's processor time (the first one, which loads pictures: 20 s) is cut short, the display says so and offers "Try again";
+  waiting for a slow disk or an open menu does not count. Closing the window waits a quarter of a
+  second for the frame at most. One that goes on (pictures being loaded, an endless loop, a file on a network drive that is gone)
+  ends by itself on its thread, with the script it needs and the same limits; the window, the plugin and LYNX close without it,
+  and a new window of the same plugin draws after it. LYNX's quit ends the process while such a thread is left (as with loaded
+  plugins). A single built-in function is not cut: those are finite.
+- **Sliders moved on the display** (`slider_automate`, `sliderchange`) reach the parameters after each frame, also with no sound
+  running; while a mouse button is down they are one gesture (one step to undo, one automation move).
+- **Files.** @gfx follows the same policy (§10, decision 1). A file the user drops on the display may be read by that one instance
+  until it closes; the project does not keep that. Asked for again later it is refused, and the panel names it. Sound files are WAV and FLAC;
+  the panel names another one a script opens (Opus, MP3 ...).
+- **Limits:** pictures 512 MB together and 64 million pixels a file, the picture 8192 pixels a side.
+- **Size:** what the script asks for (`@gfx 640 400`), at most the screen; the window can be resized. `gfx_ext_retina` scripts
+  draw the display's own pixels, others are scaled.

@@ -1,4 +1,5 @@
 #include "core/EscClose.h"
+#include "engine/SafeWrite.h"
 #include "ui/ToolWindow.h"
 
 #include "platform/Paths.h"
@@ -24,7 +25,7 @@ std::map<juce::String, juce::Rectangle<int>>& places()
     {
         read = true;
         juce::StringArray lines;
-        lines.addLines (placesFile().loadFileAsString());
+        lines.addLines (safewrite::loadTextLatest (placesFile()));
         for (const auto& line : lines)
         {
             juce::StringArray parts;
@@ -41,9 +42,9 @@ void writePlaces()
     for (const auto& [kind, r] : places())
         lines.add (kind + "\t" + juce::String (r.getX()) + "\t" + juce::String (r.getY()) + "\t" + juce::String (r.getWidth()) + "\t" + juce::String (r.getHeight()));
     if (lines.isEmpty())
-        placesFile().deleteFile();
+        safewrite::removeSetting (placesFile());
     else
-        placesFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+        safewrite::saveSetting (placesFile(), lines.joinIntoString ("\n") + "\n");
 }
 // round 190zp-c (K-layoutPattern 3ef80d): the places of the project open now, in the layout style shown now (kept per user in
 // project-views.json, section "toolWindows.<style>"); they come before the app-wide ones
@@ -158,6 +159,67 @@ public:
         return juce::DocumentWindow::keyPressed (k);
     }
 
+   #if JUCE_LINUX || JUCE_BSD
+    // #244 reopened (round 193b): a tool window that opens while the mouse button is still down (the Mixer slot's middle
+    // click) lost the keyboard again. COSMIC's compositor gives the focus to the clicked window when the button comes UP
+    // (cosmic-comp 4e0995f "focus on release", December 2026), by then the search was open and active, so the Mixer window
+    // took it back. The window therefore watches the click that opened it: once the button is up, and for a moment after,
+    // it asks for the activation again when another of LYNX's windows has it. A new press ends the watch, and
+    // another program in front is left alone.
+    class ActivationWatch final : private juce::Timer
+    {
+    public:
+        explicit ActivationWatch (ToolWindow& w) : window (w) {}
+        void start()
+        {
+            if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+                return; // (opened by a key, a menu or a released button: nothing comes after it)
+            presses = juce::Desktop::getInstance().getMouseButtonClickCounter();
+            openedAt = juce::Time::getMillisecondCounter();
+            releasedAt = 0;
+            asked = 0;
+            startTimer (30);
+        }
+
+    private:
+        void timerCallback() override
+        {
+            const auto now = juce::Time::getMillisecondCounter();
+            auto& desktop = juce::Desktop::getInstance();
+            if (! window.isShowing() || desktop.getMouseButtonClickCounter() != presses || now - openedAt > 10000)
+            {
+                stopTimer();
+                return;
+            }
+            if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+                return;
+            if (releasedAt == 0)
+                releasedAt = now;
+            if (now - releasedAt > 700 || asked >= 3)
+            {
+                stopTimer();
+                return;
+            }
+            auto* own = window.getPeer();
+            if (own == nullptr || own->isFocused())
+                return;
+            for (int i = 0; i < desktop.getNumComponents(); ++i)
+                if (auto* peer = desktop.getComponent (i)->getPeer(); peer != nullptr && peer != own && peer->isFocused())
+                {
+                    ++asked;
+                    window.toFront (true);
+                    window.focusMarkedSoon();
+                    return;
+                }
+        }
+
+        ToolWindow& window;
+        int presses = 0, asked = 0;
+        juce::uint32 openedAt = 0, releasedAt = 0;
+    };
+    ActivationWatch activation { *this };
+   #endif
+
     void closeSoon()
     {
         // round 170h: hiding the active window let Windows activate another program (seen: the terminal), so after
@@ -245,6 +307,9 @@ juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, 
         window->setVisible (true);
         keepAboveMainWindow (*window);
         window->toFront (true);
+       #if JUCE_LINUX || JUCE_BSD
+        window->activation.start(); // (#244 reopened)
+       #endif
     }
     // issue #244: a window with a search box opens with the caret in it (the "Find an effect" and "Manage shortcuts"
     // windows did not: the content was added before the window showed, so its own focus request found it hidden)

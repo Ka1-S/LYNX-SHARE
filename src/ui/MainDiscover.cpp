@@ -224,7 +224,10 @@ bool MainComponent::addEffectFromPalette (EffectSlot fx, const juce::String& nam
     if (layoutStyle != layoutstyle::Style::simple)
         showPanel (Panel::mixer);
     const auto track = mixer.getSelectedTrack();
-    if (mixer.addEffectToSelectedTrack (std::move (fx)) < 0)
+    const auto slot = mixer.addEffectToSelectedTrack (std::move (fx));
+    if (slot == EffectsPanel::cancelledAdd)
+        return true; // (round 192a: the user's own Cancel says enough)
+    if (slot < 0)
     {
         ui::postHint ({ tr ("This insert has no free slot: delete an effect or pick another insert first.") }, 4000);
         return false;
@@ -238,7 +241,7 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
 {
     auto& host = engine.getPluginHost();
     const auto stamp = juce::String ((int) layoutStyle) + "/" + juce::String (host.getKnownPlugins().getNumTypes()) + "/" + i18n::current()
-                       + "/" + juce::String ((int) discover::lynxCategory);
+                       + "/" + juce::String ((int) discover::lynxCategory) + "/" + juce::String ((int) trackerview::shown); // (#486: the guides' rows)
     if (stamp != discoverPaletteStamp || discoverPaletteCache.empty())
     {
         discoverPaletteStamp = stamp;
@@ -359,8 +362,8 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
 namespace
 {
 juce::File didYouKnowFile() { return platform::settingsFile ("did-you-know.txt"); }
-featuremap::CardState loadCardState() { return featuremap::parseCardState (didYouKnowFile().loadFileAsString().toStdString()); }
-void saveCardState (const featuremap::CardState& s) { safewrite::replaceWithText (didYouKnowFile(), str (featuremap::cardStateText (s))); }
+featuremap::CardState loadCardState() { return featuremap::parseCardState (safewrite::loadTextLatest (didYouKnowFile()).toStdString()); }
+void saveCardState (const featuremap::CardState& s) { safewrite::saveSetting (didYouKnowFile(), str (featuremap::cardStateText (s))); }
 } // namespace
 
 unsigned MainComponent::featureLayoutBit() const

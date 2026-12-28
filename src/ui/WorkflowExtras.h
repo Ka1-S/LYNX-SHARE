@@ -40,6 +40,8 @@ std::optional<bool> extraOn (std::string_view id);
 bool setExtra (std::string_view id, bool on);
 // The main window's hook: runs after any of these switches changes (save the UI options, repaint).
 inline std::function<void()> onChanged;
+// ... and what else shows these switches (issue #294, round 192e: an open Settings › LYNX extras page), a moment later.
+juce::ChangeBroadcaster& changes();
 // The key map actions of these switches ("playlist.wheelZones"...): toggles one; false when `id` is not one of them.
 bool runAction (const std::string& id);
 // The Playlist menu's items of these switches and commands, after "Automation lanes": add (action id, text, enabled, ticked).
@@ -105,7 +107,8 @@ bool dropMidiOnSlot (AudioEngine& engine, const juce::StringArray& files, int tr
 // after a delete (the picker clears its selection).
 // (round 190zg: `selectInPlaylist` (channel, Shift held): FL's "Select in playlist" for an audio clip's channel)
 void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::function<void()> edited,
-                         std::function<void (int channel, bool zoom)> selectInPlaylist = {});
+                         std::function<void (int channel, bool zoom)> selectInPlaylist = {},
+                         const std::vector<int>* picked = nullptr);
 // The picker's Tools menu (Playlist menu › Picker panel, under FL's Enable): "Purge unused audio clips" (FL's, also in the
 // Playlist's Tools) and "Delete unused automation clips", with their counts.
 void addPickerCleanupItems (juce::PopupMenu& menu, AudioEngine& engine, std::function<void()> edited);

@@ -1654,11 +1654,11 @@ private:
                                      if (fc.getResult() == juce::File())
                                          return;
                                      // (the same list the LYNX Soundfont editor's "SoundFont folders" menu keeps)
-                                     auto lines = juce::StringArray::fromLines (soundFontFoldersFile().loadFileAsString());
+                                     auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (soundFontFoldersFile()));
                                      lines.removeEmptyStrings();
                                      lines.addIfNotAlreadyThere (fc.getResult().getFullPathName());
                                      soundFontFoldersFile().getParentDirectory().createDirectory();
-                                     safewrite::replaceWithText (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
+                                     safewrite::saveSetting (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
                                      ensureSoundFontIndex (true);
                                      if (safe != nullptr)
                                          safe->refilter();
@@ -3473,12 +3473,12 @@ void SimpleDock::refresh()
     instrumentButton.setVisible (instrumentTab);
     keyboardButton.setVisible (playTabs);
     editorButton.setVisible (playTabs);
-    trackerButton.setVisible (playTabs && simpletracks::trackerTab); // (round 190yl: a LYNX extra, off by default)
+    trackerButton.setVisible (playTabs && simpletracks::showsTrackerTab()); // (round 190yl: a LYNX extra, off by default)
     padsButton.setVisible (padsTab);
     stepsButton.setVisible (stepsTab);
     controlsTab = track >= 0 && insert > 0 && insert < (int) song.mixer.size();
     controlsButton.setVisible (controlsTab);
-    if ((tab == Tab::instrument && ! instrumentTab) || ((tab == Tab::keyboard || tab == Tab::editor || tab == Tab::tracker) && ! playTabs) || (tab == Tab::tracker && ! simpletracks::trackerTab) || (tab == Tab::pads && ! padsTab)
+    if ((tab == Tab::instrument && ! instrumentTab) || ((tab == Tab::keyboard || tab == Tab::editor || tab == Tab::tracker) && ! playTabs) || (tab == Tab::tracker && ! simpletracks::showsTrackerTab()) || (tab == Tab::pads && ! padsTab)
         || (tab == Tab::controls && ! controlsTab) || (tab == Tab::steps && ! stepsTab))
         tab = Tab::effects;
     if (! tabChosen && (instrumentTab || playTabs))
@@ -3505,7 +3505,7 @@ void SimpleDock::refresh()
 void SimpleDock::setTab (Tab t)
 {
     tabChosen = true; // (a refresh keeps a tab that was asked for)
-    if ((t == Tab::instrument && ! instrumentTab) || ((t == Tab::keyboard || t == Tab::editor || t == Tab::tracker) && ! playTabs) || (t == Tab::tracker && ! simpletracks::trackerTab) || (t == Tab::pads && ! padsTab)
+    if ((t == Tab::instrument && ! instrumentTab) || ((t == Tab::keyboard || t == Tab::editor || t == Tab::tracker) && ! playTabs) || (t == Tab::tracker && ! simpletracks::showsTrackerTab()) || (t == Tab::pads && ! padsTab)
         || (t == Tab::controls && ! controlsTab) || (t == Tab::steps && ! stepsTab))
         t = Tab::effects;
     const auto padsBefore = tab == Tab::pads;
@@ -3525,7 +3525,7 @@ void SimpleDock::cycleTab()
     if (playTabs)
     {
         shown.push_back (Tab::keyboard), shown.push_back (Tab::editor);
-        if (simpletracks::trackerTab)
+        if (simpletracks::showsTrackerTab())
             shown.push_back (Tab::tracker);
     }
     if (padsTab)
@@ -4017,7 +4017,7 @@ void SimpleDock::resized()
     if (playTabs)
     {
         shown.push_back (&keyboardButton), shown.push_back (&editorButton);
-        if (simpletracks::trackerTab)
+        if (simpletracks::showsTrackerTab())
             shown.push_back (&trackerButton);
     }
     if (padsTab)

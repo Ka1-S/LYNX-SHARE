@@ -3,6 +3,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -29,6 +30,10 @@ namespace lynx::ui::dialog
 {
 inline constexpr int titleRowHeight = 44; // the strip, the title, the divider
 inline constexpr int accentStrip = 3;
+// Issue #562 (round 193b): a window with the system's title bar is named there, so its content has no title row: only the
+// strip at the top, then the body. (Dialog and Alert below ask for no title bar; where the window manager
+// gives them one all the same, windowhints::namedBySystem, they leave their title row out too.)
+inline constexpr int underBarTop = accentStrip;
 inline constexpr int padding = 24;
 inline constexpr int buttonHeight = 28, minButtonWidth = 76, buttonGap = 8;
 
@@ -103,6 +108,9 @@ inline void paintFrame (juce::Graphics& g, juce::Rectangle<float> card, Kind kin
 // The title row of a card (below the strip, above the divider) and the area under it.
 inline juce::Rectangle<int> titleRow (juce::Rectangle<int> card) { return card.withHeight (titleRowHeight).withTrimmedTop (accentStrip); }
 inline juce::Rectangle<int> bodyOf (juce::Rectangle<int> card) { return card.withTrimmedTop (titleRowHeight + 1); }
+// ... of a window with the system's title bar (issue #562)
+inline void paintFrameUnderBar (juce::Graphics& g, juce::Rectangle<int> card) { paintFrame (g, card.toFloat(), Kind::window, false); }
+inline juce::Rectangle<int> bodyUnderBar (juce::Rectangle<int> card) { return card.withTrimmedTop (underBarTop); }
 
 inline juce::Font titleFont() { return theme::font (theme::type::title, true); }
 
@@ -464,7 +472,7 @@ public:
         const auto width = juce::jmax (dialogWidth, buttons.isEmpty() ? 0 : rowWidth + 2 * padding);
         const auto textWidth = (float) (width - 2 * padding - (hasIcon() ? 46 : 0));
         textLayout.createLayout (message, textWidth);
-        auto h = titleRowHeight + 1 + 20;
+        auto h = headHeight() + 20;
         if (message.getNumAttributes() > 0)
             h += juce::jmax (hasIcon() ? 32 : 0, (int) std::ceil (textLayout.getHeight())) + 16;
         for (auto* c : contents)
@@ -485,7 +493,7 @@ public:
     void resized() override
     {
         scroll.restore (*this); // (issue #402: the full-height layout first)
-        auto r = bodyOf (getLocalBounds()).reduced (padding, 0);
+        auto r = getLocalBounds().withTrimmedTop (headHeight()).reduced (padding, 0);
         r.removeFromTop (20);
         textArea = {};
         if (message.getNumAttributes() > 0)
@@ -514,18 +522,21 @@ public:
             x += b->getWidth() + buttonGap;
         }
         // issue #402 (round 190vl): shorter than its parts, the sentence and the parts scroll above the button row
-        const auto top = titleRowHeight + 1;
+        const auto top = headHeight();
         const auto limit = buttons.isEmpty() ? getHeight() - 20 : row.getY() - 8;
         scroll.fit (*this, contents, top, r.getY(), limit, [this] (juce::Graphics& g) { paintSentence (g, textArea, textLayout, icon); });
     }
 
     void paint (juce::Graphics& g) override
     {
-        paintFrame (g, getLocalBounds().toFloat(), Kind::window);
-        paintTitle (g, getLocalBounds(), getName());
+        paintFrame (g, getLocalBounds().toFloat(), Kind::window, ! windowhints::namedBySystem (*this));
+        if (! windowhints::namedBySystem (*this)) // (issue #562: the system's title bar has the name then)
+            paintTitle (g, getLocalBounds(), getName());
         if (! scroll.scrolling())
             paintSentence (g, textArea, textLayout, icon);
     }
+    // what is above the body: the title row and its divider; only the strip under a system title bar (issue #562)
+    int headHeight() const { return windowhints::namedBySystem (*this) ? underBarTop : titleRowHeight + 1; }
     bool contentScrolls() const noexcept { return scroll.scrolling(); } // (issue #402: the parts are in the scrolling area)
     juce::Viewport& contentScroller() noexcept { return scroll.scroller(); }
 
@@ -580,7 +591,10 @@ public:
     {
         if (shouldBeVisible && ! isVisible() && isOnDesktop())
             windowhints::prepare (*this);
+        const auto shown = shouldBeVisible && ! isVisible();
         juce::AlertWindow::setVisible (shouldBeVisible);
+        if (shown) // (issue #562: a title bar the window manager put there all the same; before the first paint)
+            windowhints::checkFrame (*this);
     }
 
     void lookAndFeelChanged() override
@@ -679,22 +693,23 @@ public:
     }
     void addTextEditor (const juce::String& name, const juce::String& initialContents, const juce::String& onScreenLabel = {}, bool isPasswordBox = false)
     {
-        juce::AlertWindow::addTextEditor (name, initialContents, {}, isPasswordBox); // (the frame draws the label)
-        if (auto* e = getTextEditor (name))
-            fields.push_back ({ e, onScreenLabel });
-        relayout();
+        adding ([&] {
+            juce::AlertWindow::addTextEditor (name, initialContents, {}, isPasswordBox); // (the frame draws the label)
+            if (auto* e = getTextEditor (name))
+                fields.push_back ({ e, onScreenLabel });
+        });
     }
     void addComboBox (const juce::String& name, const juce::StringArray& items, const juce::String& onScreenLabel = {})
     {
-        juce::AlertWindow::addComboBox (name, items, {});
-        if (auto* c = getComboBoxComponent (name))
-            fields.push_back ({ c, onScreenLabel });
-        relayout();
+        adding ([&] {
+            juce::AlertWindow::addComboBox (name, items, {});
+            if (auto* c = getComboBoxComponent (name))
+                fields.push_back ({ c, onScreenLabel });
+        });
     }
     void addCustomComponent (juce::Component* component)
     {
-        juce::AlertWindow::addCustomComponent (component);
-        relayout();
+        adding ([&] { juce::AlertWindow::addCustomComponent (component); });
     }
     // Round 190zg-c (audit K-errors 992535): a "Help" link at the left of the button row that opens `url` (a wiki page
     // about this message) and leaves the box open; `open` opens the link (ui/OpenLink.h's openWebLink, given by the caller
@@ -785,7 +800,7 @@ public:
 
         // top to bottom: the title row, the sentence, the parts, the buttons
         const auto inner = width - 2 * padding;
-        auto y = titleRowHeight + 1 + 20;
+        auto y = headHeight() + 20;
         textArea = {};
         if (sentenceText.getNumAttributes() > 0)
         {
@@ -838,13 +853,16 @@ public:
         if (ready && laidOut)
             placeButtonsAndScroll();
     }
+    // what is above the body: the title row and its divider; only the strip under a system title bar (issue #562)
+    int headHeight() const { return windowhints::namedBySystem (*this) ? underBarTop : titleRowHeight + 1; }
     bool contentScrolls() const noexcept { return scroll.scrolling(); }
     juce::Viewport& contentScroller() noexcept { return scroll.scroller(); }
 
     void paint (juce::Graphics& g) override
     {
-        paintFrame (g, getLocalBounds().toFloat(), Kind::window);
-        paintTitle (g, getLocalBounds(), getName());
+        paintFrame (g, getLocalBounds().toFloat(), Kind::window, ! windowhints::namedBySystem (*this));
+        if (! windowhints::namedBySystem (*this)) // (issue #562: the system's title bar has the name then)
+            paintTitle (g, getLocalBounds(), getName());
         if (! scroll.scrolling())
             paintContent (g, {});
     }
@@ -870,7 +888,10 @@ public:
     {
         if (shouldBeVisible && ! isVisible() && isOnDesktop())
             windowhints::prepare (*this);
+        const auto shown = shouldBeVisible && ! isVisible();
         juce::AlertWindow::setVisible (shouldBeVisible);
+        if (shown) // (issue #562: a title bar the window manager put there all the same; before the first paint)
+            windowhints::checkFrame (*this);
     }
 
     void lookAndFeelChanged() override
@@ -922,6 +943,19 @@ private:
         juce::String label;
     };
 
+    // Round 193b: the parts stay in the order they were added. JUCE's add* sizes the window for its own layout, which is
+    // shorter than this one: resized() then moved the parts known so far to the scrolling area and back behind the new one
+    // (the rename windows' hint about the colours stood above the name)
+    template <typename Add>
+    void adding (Add&& add)
+    {
+        scroll.restore (*this);
+        const auto was = std::exchange (ready, false);
+        add();
+        ready = was;
+        relayout();
+    }
+
     void placeButtonsAndScroll()
     {
         const auto height = getHeight();
@@ -935,8 +969,8 @@ private:
         if (helpLink != nullptr)
             helpLink->setTopLeftPosition (padding - 8, height - 20 - buttonHeight);
         const auto limit = buttonRow.empty() && helpLink == nullptr ? height - 20 : height - 20 - buttonHeight - 8;
-        scroll.fit (*this, scrollParts, titleRowHeight + 1, contentBottom, limit, [this] (juce::Graphics& g) {
-            paintContent (g, { 1, titleRowHeight + 1 }); // (the parts are in the scrolling area's content: x 1, y under the title row)
+        scroll.fit (*this, scrollParts, headHeight(), contentBottom, limit, [this] (juce::Graphics& g) {
+            paintContent (g, { 1, headHeight() }); // (the parts are in the scrolling area's content: x 1, y under the title row)
         });
     }
 

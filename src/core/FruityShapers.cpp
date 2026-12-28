@@ -790,6 +790,8 @@ std::optional<WaveShaperState> parseWaveShaper (const std::vector<std::uint8_t>&
             p.y = prev;
         prev = p.y;
         p.tension = f32At (d, o + (mapVersion >= 2 ? 16 : 8));
+        // (round 192d: held far outside the editor's 0 to 1 and -1 to 1; a damaged state's 1e30 gave a table of NaN)
+        p.dt = keptWithin (p.dt, -1.0e6f, 1.0e6f), p.y = keptWithin (p.y, -1.0e3f, 1.0e3f), p.tension = keptWithin (p.tension, -2.0f, 2.0f);
         p.mode = mapVersion >= 2 ? d[o + 20] : mapVersion == 1 ? d[o + 12] : 0;
         s.points.push_back (p);
     }

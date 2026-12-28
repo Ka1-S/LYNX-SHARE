@@ -32,6 +32,8 @@
 // A caught crash leaves the plugin in an unknown state: the caller must never call that instance again (PluginEffect /
 // PluginInstrument switch to bypass / silence and report it, engine/PluginHost.h).
 
+#include "core/SessionLife.h"
+
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -129,14 +131,27 @@ void quietCrashReports() noexcept;
 // the process without running any crash handler, so nothing tells what happened. While the UI runs, a small file
 // (%APPDATA%\LYNX\sessions\session-<pid>.txt) holds a header and the last few steps (plugin being loaded, editor being
 // opened, project being opened...). A clean exit removes it; the next start finds the file of a session whose process
-// is gone and reports it (Main.cpp). Steps are written synchronously (the file survives the process dying right after);
-// never call note() from the audio thread.
+// is gone and reports it (Main.cpp). A step is on file when note() returns (the file survives the process dying right after),
+// unless the disk needs more than 50 ms for it (round 192b: then it follows, and the crash handler waits for it: only a
+// process that ends without any handler within that moment loses the step, never the ones before it: the new text is
+// written beside the file, "<file>.new", and takes its place in one step); never call note() from the audio thread.
 void beginSession (const std::string& fileUtf8, const std::string& header) noexcept;
 void note (const std::string& step) noexcept; // no-op without a session
 void endSession() noexcept;                   // removes the file
+bool finishSessionFile (int mostMs) noexcept; // the crash handler: waits until the last step is on file (false: it is not); on the thread that writes it, writes it
+void delaySessionFileForTest (int ms) noexcept; // (each write that much later: a slow disk)
+void faultInSessionForTest (int where) noexcept; // (the next step: 1 = a fault in the thread that writes it, 2 = while its lock is held)
+void* holdFileForTest (const std::string& fileUtf8) noexcept; // (Windows: the file is read as by a program that lets nobody replace it, until release)
+void releaseFileForTest (void* held) noexcept;
+void dieInSessionWriteForTest (int where) noexcept; // (in the next write of that file: 1 = it is open, 2 = half written, 3 = closed)
+void dieForTest() noexcept;                     // (the process ends at once, no handler runs)
 // Round 159 (crash reports): facts of the session kept in its file as "info.<key>=value" (e.g. the audio device, set
 // again when it changes) and the third-party plugins it loaded as "plugin=name|vendor|format|version" (each once).
 void setSessionInfo (const std::string& key, const std::string& value) noexcept;
+// Round 192a: the computer as it is now (Linux; elsewhere only the time), and what a start can tell from an ended session's
+// "info.life" and "info.closing" ("" without them): core/SessionLife.h
+sessionlife::Facts lifeFacts();
+std::string lifeSince (const std::string& life, const std::string& closing);
 void notePlugin (const std::string& nameVendorFormatVersion) noexcept;
 std::uint32_t processId() noexcept;
 std::uint64_t processStartTime() noexcept; // Windows: creation FILETIME; 0 elsewhere
@@ -261,7 +276,27 @@ void stopHangWatch() noexcept;
 // "terminate called without an active exception", three crash reports). Call once the display is open (after the main
 // window is made, JUCE's handler installed): the session gets the step "the display connection was lost", `lost` runs
 // (the emergency save; may be null), and the process ends at once with exit code 1, no static destructor run.
+// Round 192a: the hook also runs when a library calls exit() (watchExit), on Linux and macOS; X errors are noted from here on.
 void watchDisplayConnection (void (*lost)()) noexcept;
+// Round 192a (Linux / macOS; nothing on Windows): SIGTERM, SIGHUP, SIGINT or SIGQUIT asks LYNX to close (a log-out, a shutdown,
+// Ctrl+C). `ask` runs on a thread of its own and hands the close to the message thread, which calls endAnswered() first, saves a
+// backup and quits as usual. The session is then a normal one ("info.end=asked"), however far the close got. LYNX ends after 10 s in
+// any case, and at once when a second signal comes more than a second after the first (a log-out sends SIGTERM and SIGHUP together).
+// A window that did not respond when the signal came, or never answers it, ends as before: that is a freeze, and is reported.
+void watchEndSignals (void (*ask)()) noexcept;
+void endAnswered() noexcept;
+bool endSignalCame() noexcept; // (and the window responded)
+// Round 192a (issue #572; Linux / macOS, nothing on Windows): a library that calls exit() ends LYNX without a signal, so no
+// crash file is written. The session gets the step "exit called (code 1) by libX11.so.6+0x... < ..." with the last X error
+// (numbers only), the hook of watchDisplayConnection runs, and the process ends at once. Nothing happens once endSession
+// ran or in a forked child. Call after beginSession, and again after a plugin's library was loaded: the newest exit
+// handler runs first, before the library's own destructors.
+void watchExit() noexcept;
+// Linux: the calling thread plays audio, whatever its priority (rt::noteAudioThread, once per thread): exit() there waits for no
+// disk. macOS tells its audio threads by their real-time policy.
+void noteAudioThread() noexcept;
+// Test: how long the thread that called exit() waited for the session's file, ms; -1: it did not wait
+int exitWaitForTest() noexcept;
 // --symbolize: the "LYNX.exe+0x…" frames of a crash / hang file named with this very build's symbols (LYNX.pdb of
 // the same build next to LYNX.exe; CI keeps it as the "LYNX-symbols" artifact). Other lines unchanged.
 std::string symbolizeOwnFrames (const std::string& text);

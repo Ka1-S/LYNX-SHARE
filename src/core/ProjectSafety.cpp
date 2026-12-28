@@ -94,9 +94,30 @@ BackupKind backupKind (const std::string& name)
     return name.find (" (overwritten on ") != std::string::npos ? BackupKind::overwritten : BackupKind::autosaved;
 }
 
-std::vector<std::string> backupsToRemove (const std::vector<BackupFile>& files, const std::string& stem, int keep)
+std::vector<BackupFile> datedAheadIsOld (std::vector<BackupFile> files, std::int64_t nowMs)
 {
-    const auto mine = backupsOf (files, stem);
+    for (auto& f : files)
+        if (f.time > nowMs + 2 * 60 * 60 * 1000)
+            f.time -= std::int64_t (1) << 62;
+    return files;
+}
+
+bool isRescueCopy (const std::string& name)
+{
+    const std::string word = "recovered ", stamp = "dddd-dd-dd dd-dd-dd";
+    if (name.size() != word.size() + stamp.size() || name.compare (0, word.size(), word) != 0)
+        return false;
+    for (std::size_t i = 0; i < stamp.size(); ++i)
+        if (const auto c = name[word.size() + i]; stamp[i] == 'd' ? std::isdigit ((unsigned char) c) == 0 : c != stamp[i])
+            return false;
+    return true;
+}
+
+std::vector<std::string> backupsToRemove (const std::vector<BackupFile>& files, const std::string& stem, int keep, const std::string& justWritten)
+{
+    auto mine = backupsOf (files, stem);
+    mine.erase (std::remove_if (mine.begin(), mine.end(), [] (const BackupFile& f) { return isRescueCopy (f.name); }), mine.end());
+    std::stable_partition (mine.begin(), mine.end(), [&] (const BackupFile& f) { return f.name != justWritten; }); // (the last = the newest)
     const auto k = (std::size_t) std::max (1, keep);
     std::vector<std::string> gone;
     for (std::size_t i = 0; i + k < mine.size(); ++i)

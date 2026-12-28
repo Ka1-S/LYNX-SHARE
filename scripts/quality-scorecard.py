@@ -15,7 +15,7 @@ Usage:
   (b3-cells.tsv, b4-dims.tsv, b5-areas.tsv, b6-parts.tsv, b7-parts.tsv, b2-manual.tsv): edit a row when a round
   re-measures it, with its source. The method of every block is in docs/analise/AUDIT_quality_190we.md.
 
-Inputs (defaults are the work-folder paths of 0.1.35; pass newer ones as the ledgers move):
+Inputs (defaults are 0.1.35's paths below $LYNX_WORK, the machine's work folder; pass newer ones as the ledgers move):
   --ledger     the REA obligation ledger JSON (rows with group / area / value / item / <status column>)
   --status     the ledger column to judge (default: ta, the newest judgement of 190ta)
   --overrides  JSON {"covered": [keys], "partial": [keys], "missing": [keys], "excluded": [keys]} for rows judged after
@@ -37,7 +37,7 @@ import re
 import subprocess
 import sys
 
-WORK = '/mnt/e/lynx-work'
+WORK = os.environ.get('LYNX_WORK', '$LYNX_WORK')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEF_LEDGER = f'{WORK}/rea033_190ta/ledger-rows-190ta.json'
 DEF_OVR = f'{WORK}/audit035_190we/overrides-v034.json'
@@ -313,6 +313,11 @@ def main():
     if a.cmd == 'thirdparty':
         print(json.dumps(block_3p(a.repo), indent=1))
         return 0
+    for what, path in [('ledger', a.ledger)] + ([('tools', a.tools)] if a.cmd == 'all' else []):
+        if not os.path.exists(path):
+            ap.error(f'no {path}: set LYNX_WORK to the work folder, or give --{what}')
+    if a.overrides and not os.path.exists(a.overrides):
+        ap.error(f"no {a.overrides}: set LYNX_WORK to the work folder, or give --overrides ('' = none)")
     if a.cmd == 'parity':
         res = parity(a.ledger, a.status, a.overrides)
         print(json.dumps(res, indent=1) if a.json else parity_md(res))

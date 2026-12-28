@@ -1,5 +1,5 @@
 ---
-source: a2c56e07c9
+source: 3ad8dcecb3
 ---
 ![La finestra Gestisci scorciatoie: un elenco di azioni con ricerca e i tasti di ciascuna](/assets/img/wiki/shortcuts.webp)
 
@@ -88,6 +88,7 @@ Alcuni di questi tasti fanno altro dentro un editor che ha il focus. Nel Piano R
 | `Alt+F7` | Tastiera touch |
 | `Ctrl+F5` | Tempo tapper |
 | `F1` | Elenco delle scorciatoie |
+| `Shift+F1` | Tieni premuto per leggere il suggerimento completo del controllo sotto il mouse. Al rilascio non cambia nulla |
 
 ## Clip View e Device View
 

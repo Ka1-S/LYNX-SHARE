@@ -486,6 +486,8 @@ std::string MidiPrefs::toText() const
         out += "gamepad=1\n";
     if (! remoteControl) // (round 190zp-a)
         out += "remoteControl=0\n";
+    if (! machineControl) // (round 193a)
+        out += "machineControl=0\n";
     // round 190zb (LYNX extras; written only when on)
     if (valueScaling)
         out += "valueScaling=1\n";
@@ -607,6 +609,8 @@ MidiPrefs MidiPrefs::fromText (const std::string& text)
             p.footPedalNoteOff = trim (value) != "0";
         else if (key == "remoteControl")
             p.remoteControl = trim (value) != "0";
+        else if (key == "machineControl")
+            p.machineControl = trim (value) != "0";
         else if (key == "songMarkerJump")
             p.songMarkerJumpChannel = std::clamp (std::atoi (trim (value).c_str()), 0, 16);
         else if (key == "performanceChannel")

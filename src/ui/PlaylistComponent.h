@@ -22,6 +22,7 @@
 #include "core/FileMarkers.h" // round 190st (#316)
 #include "core/FlClipMenu.h" // round 190vt (regionWindowsOf)
 #include "core/ArrangeOps.h"
+#include "core/MeterGrid.h"
 #include "core/RangeEdit.h"
 #include "core/AutoPointEdit.h"
 #include "core/InsertMark.h"
@@ -163,6 +164,7 @@ public:
     juce::Component* getAddTrackButtonForSnapshot() const noexcept { return addTrackButton.get(); }
     juce::PopupMenu addTrackMenuForCheck() { return buildAddTrackMenu(); } // (round 190vm, issue #415)
     int addAudioTrackNow(); // FL's Add audio track: the new track (selected, in view), −1 when none could be made
+    void linkEmptyTracks (const std::vector<int>& tracks); // issue #573 (round 193b2): Ctrl+L, their inserts before a clip is there
 
     // Double-click on a pattern clip opens it in: 0 = the Piano Roll when it has piano-roll notes, else the
     // Channel Rack; 1 = always the Channel Rack; 2 = always the Piano Roll. Alt+double-click opens the other one.
@@ -234,6 +236,25 @@ public:
     void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     void setTitleBarInsets (int left, int right) override;
+    // Round 193d: the toolbar has no room even for its "More tools" (the smallest window beside the clip grid); the panel's
+    // menu offers it then
+    bool toolbarLeftOut() const { return isVisible() && ! tools.isVisible(); }
+    juce::PopupMenu moreToolsMenu() { return tools.moreToolsMenu(); }
+
+    // (round 192e, item 12) what shows on the toolbar now, for the check that nothing runs under the window's buttons
+    std::vector<const juce::Component*> toolbarItemsForCheck() const
+    {
+        std::vector<const juce::Component*> shown;
+        if (! isVisible()) // (Clip-launch's Session view)
+            return shown;
+        for (const juce::Component* c : std::initializer_list<const juce::Component*> { &arrangementBox, &snapBox, &followButton, &stretchButton, &pointerButton })
+            if (c->isVisible() && c->getWidth() > 0)
+                shown.push_back (c);
+        for (const auto* c : tools.getChildren())
+            if (tools.isVisible() && c->isVisible() && c->getWidth() > 0)
+                shown.push_back (c);
+        return shown;
+    }
     void setToolbarFitsNarrow (bool on)
     {
         if (on != toolbarFitsNarrow)
@@ -469,6 +490,8 @@ public:
     int hoverTrackForCheck (juce::Point<int> p) { return hoverAt (p).track; }
     int dropLaneTrackForCheck() const { return dropLaneTrack(); }
     juce::Rectangle<int> trackIoForCheck (int track) const { return trackIo (track); }
+    juce::Rectangle<int> trackInputForCheck (int track) const { return trackInput (track); }
+    juce::Rectangle<int> trackArmForCheck (int track) const { return trackArm (track); }
     bool simpleNameHitForCheck (int track, juce::Point<int> p) const { return simpleNameHit (track, p); }
     // (round 190wm, #470 checks: the header's own controls under `p`, "" when none)
     juce::String headerPartsAtForCheck (int track, juce::Point<int> p) const
@@ -581,6 +604,7 @@ public:
     void setPlayheadForSnapshot (double tick) { engine.jumpTo (tick); playheadTick = tick; } // (round 190on: as a ruler click, stopped)
     juce::Rectangle<int> trackLaneArrowForSnapshot (int track) const { return trackLaneArrow (track); }
     double xOfTickForSnapshot (double tick) const { return tickToX (tick); }
+    juce::Rectangle<float> gainReadoutForCheck (int clip) const { return gainReadout (clip); } // (round 192e)
     juce::Rectangle<int> clipBoundsForSnapshot (int clip) const { return clipBounds (clip); } // (round 190gi)
     // round 190xm (part pl): #485 the edge grip the hovered edge shows, #477 a clip's menu icon
     bool edgeGripForCheck() const
@@ -982,6 +1006,9 @@ private:
     bool liveTakeLane (int track) const;
     bool showClipProgress = true, showTrackProgress = true; // FL's View › Performance clip / track progress
 
+    void followLevels (bool paint); // (round 192b)
+    std::vector<std::array<float, 2>> levelsShown; // (each insert's volume and pan, as last seen by followLevels)
+    std::vector<std::array<float, 2>> rangesShown; // (each automation's MIN and MAX, the same)
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     // the playhead and Performance mode's live clips, at the display's refresh (round 174e; was a 30 Hz timer)
     bool liveFrame (double nowMs);
@@ -1000,7 +1027,6 @@ private:
         int scrollY = -1;
         double pixelsPerTick = 0.0;
         int tracksHeight = 0, tracks = 0;
-        bool overlays = false; // the Ripple / Performance tags in the grid's corner (they do not scroll)
         int width = 0, height = 0;
         bool operator== (const CacheView&) const = default;
     };
@@ -1029,6 +1055,8 @@ private:
     double zoomEndMs = -1.0e9;
     juce::TimedCallback zoomSettle { [this] { settleZoom(); } };
     void paintStickyTitles (juce::Graphics& g);
+    void paintHoveredClipButton (juce::Graphics& g); // round 192e (issue #274): over the picture, at the view's place
+    void paintHoveredClipGain (juce::Graphics& g);
     // FL (Pattern layout): with tracks selected, the other tracks' rows step back under a dark veil, so the selection is
     // where the eye goes; drawn over the cached picture (the selection changes without a lane repaint)
     void paintTrackSelectionDim (juce::Graphics& g);
@@ -1049,6 +1077,7 @@ private:
     } heldTitlesKey;
     std::vector<int> heldTitles;
     void paintPlayhead (juce::Graphics& g);
+    void paintCornerTags (juce::Graphics& g); // issue #570 (round 193b2): the tags in the grid's corner, over the picture
     void paintPlayheadAt (juce::Graphics& g, float x);
     // round 190ip: while the song plays, the playhead is moved by the GPU over the view (ui/MotionOverlay.h) instead of
     // repainting its column every frame; stopped (or when the overlay cannot show it) it is painted as before
@@ -1150,8 +1179,12 @@ private:
     int previewPatternBefore = -1;
     double previewPositionBefore = 0.0;
     std::int64_t gridTicks() const; // the grid step in use (resolving Screen / Nearest note)
+    std::int64_t gridTicksIn (const metergrid::Section& s) const; // ...under that time signature (issue #504, round 193d)
+    metergrid::Section sectionAt (double tick) const;             // the signature in force there
+    double halfOn (double tick, bool snapOn) const;               // half a grid step on: snap() then rounds to the nearest line
     std::int64_t snap (double tick, bool enabled) const;
     std::int64_t snapLine (double tick) const; // the nearest grid line (the ruler, round 169d)
+    std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)
     std::vector<std::int64_t> snapCandidates() const;
     int clipAt (int x, int y, bool& onRightEdge) const;
     int clipAt (int x, int y, bool& onRightEdge, bool& onLeftEdge) const;
@@ -1167,7 +1200,8 @@ private:
     void zoomToTicks (double from, double to);
     void zoomIn (int anchorX);
     void zoomOut (int anchorX);
-    void setTimeSelection (std::int64_t from, std::int64_t to); // also selects the clips it touches
+    void setTimeSelection (std::int64_t from, std::int64_t to, bool songMode = true); // also selects the clips it touches
+    void positionToTimeSelection (bool always);                 // the song position goes to its start (round 192e)
     void insertTimeSelection();
     void deleteTimeSelection();
     void sliceInsertTimeSelection(); // round 189e: FL's Slice & insert space / Trim selection
@@ -1245,6 +1279,12 @@ private:
     juce::String gripText (const Clip& c) const;
     int gripClip = -1;
     double gripDownTick = 0.0, gripGrab = 0.0, gripStretch0 = 1.0;
+    // (round 192e: "Stretch from the song position" and its pins)
+    double stretchAnchor (const Clip& c) const;
+    std::vector<juce::Rectangle<float>> stretchPins() const;
+    void paintStretchPins (juce::Graphics& g, float x) const;
+    void showStretchMenu(); // the STRETCH button's right-click
+    double gripAnchor = -1.0;
     std::int64_t gripLength0 = 0;
     std::vector<Clip> gripOriginals;
     void updateScrollBars();
@@ -1392,6 +1432,7 @@ private:
     void forEachLiveGridLine (double x0, double x1, Line&& line) const;
 
     void refreshArrangementBox();
+    void refreshArrangementTip();
     void arrangementChosen();
     void renameArrangement();
     // `alsoEdit` (round 190mp): run in the same edit (one undo step) after a non-empty name was given
@@ -1603,6 +1644,8 @@ private:
     void pitchSelectedAudioClips (int semitones, bool incremental = false);
     void reverseSelectedAudioClips();
     int titleInsetLeft = 0, titleInsetRight = 0; // the window's title and buttons share the toolbar row
+    void layoutToolbar (int h);
+    void addToolbarOverflow (juce::PopupMenu& menu); // (round 192e)
     bool toolbarFitsNarrow = false; // (round 181a; beside the clip grid only)
 
     double pixelsPerTick = 96.0 / (4 * ppq); // 96 px per 4-beat bar
@@ -1770,6 +1813,8 @@ private:
     // FL 2026's audio clip gain handle (round 166e): a semicircle at the bottom centre of the clip; a vertical drag
     // changes the gain of the clip (or of every selected audio clip, each from its own value) by 0.05 dB per pixel
     juce::Rectangle<float> gainHandle (int clip) const; // empty: the clip has none (not audio, too small)
+    juce::Rectangle<float> gainReadout (int clip) const; // round 192e (#274, LYNX extra): the gain in the title bar
+    bool onGainControl (int clip, juce::Point<float> p) const;
     // round 190jr (BUILD-LIST 13): the Simple layout's region loop handle — BandLab's circular arrow at the right end of a
     // region's title strip; a drag right repeats the region (core/RegionLoop.h). Empty: none (not Simple, not loopable,
     // too narrow, or a repeat that another repeat follows).
@@ -2112,6 +2157,7 @@ private:
     mutable int rowCacheKey = -1;
     bool trackClipsOpen = false; // round 190ne: the group is unfolded
     juce::Rectangle<int> groupSwitchBounds (int listRow) const; // round 190ne: the group row's "shown" switch
+    std::vector<int> pickerOrder (ClipKind kind) const; // listed ids of a kind, in list order
     int rowAt (int y) const;
     juce::Rectangle<int> tabBounds (int tab) const;
     juce::Rectangle<int> addBounds() const; // the "+" (pattern view only)
@@ -2124,11 +2170,17 @@ private:
     int scroll = 0; // in rows
     pickersel::Selection picked; // pattern indices (pattern view)
     // round 190zp-c (C-patterns 6d1565): FL's Select unused › Audio / Automations: the audio clip channels or automation
-    // clips selected in their own view (outlined as picked patterns are); cleared by a click or another view
-    std::vector<int> pickedOther;
+    // clips selected in their own view (outlined as picked patterns are; Ctrl / Shift pick several); another view clears them
+    pickersel::Selection pickedOther;
     ClipKind pickedOtherKind = ClipKind::audio;
+    // (round 193d) the picks' stable ids and the project they are of: they follow their takes when the numbers move
+    std::vector<std::uint64_t> pickedOtherIds;
+    std::uint64_t pickedOtherProject = 0;
+    bool pickedOtherUnused = false; // by Select unused: outlined even when it is only one
+    void followPickedOther();
+    void rememberPickedOther();
 public:
-    const std::vector<int>& pickedOtherForCheck() const noexcept { return pickedOther; }
+    const std::vector<int>& pickedOtherForCheck() const noexcept { return pickedOther.items; }
 private:
     bool deselectOnUp = false;   // a Ctrl+click on a picked pattern takes it out on release (FL)
     // FL's Alt+right-hold preview (round 190mp, DE-134; capture 190mp A6): while held the pattern plays in pattern mode;
@@ -2163,11 +2215,10 @@ public:
         applyTitleInsets();
         resized();
     }
-    // the Playlist's toolbar starts after the window title; the pattern picker column (when shown) sits under the title
-    void applyTitleInsets()
-    {
-        playlist.setTitleBarInsets (juce::jmax (0, titleLeft - (pickerHidden ? 0 : PatternPicker::width) - cablesWidth()), titleRight);
-    }
+    // the Playlist's toolbar starts after the window title; what is left of the Playlist (the pattern picker, the cables, the
+    // clip grid) sits under the title. Round 192e: from where the Playlist really starts: beside the clip grid it kept the
+    // title's whole width free once more and had no room for its tools in windows under some 1600 px
+    void applyTitleInsets() { playlist.setTitleBarInsets (juce::jmax (0, titleLeft - playlist.getX()), titleRight); }
 
     // Issue #292 (round 190sw): the routing cables' gutter, left of the Playlist while it shows (not owned; nullptr = none).
     // Hidden, it takes no width.
@@ -2311,6 +2362,7 @@ public:
             cables->setBounds (gutter.withTrimmedTop (PlaylistComponent::toolbarHeight));
         }
         playlist.setBounds (area);
+        applyTitleInsets();
     }
 
     void layoutChildren()

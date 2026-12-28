@@ -278,6 +278,9 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     env:
+      # (round 193c, #579) this machine installs ffmpeg below: a self-test that does not find it fails instead of leaving the
+      # video's part out (src/Round193cvCheck.inc)
+      LYNX_NEEDS_FFMPEG: ${{ matrix.os == 'ubuntu-24.04' && '1' || '' }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
       CCACHE_COMPILERCHECK: content
@@ -290,7 +293,7 @@ jobs:
         run: |
           for i in 1 2 3 4 5 6; do
             sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
-              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xsettingsd && break
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xsettingsd ffmpeg && break
             [ $i = 6 ] && exit 1; sleep 30
           done
 
@@ -334,7 +337,7 @@ jobs:
           # (round 192d) src/Main.cpp first and alone: clang takes 3.0 GB for it (all its checks are one unit) and 1.7 GB for MainComponent.cpp;
           # side by side they made the 7 GB Mac swap for 75 of 82 minutes (run 51925374291). Every round changes Main.cpp.
           if [[ "$RUNNER_OS" == macOS ]]; then cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2 || true; fi # (the next line reports its errors)
-          cmake --build build --target LYNX lynx_remote_project_tests lynx_utf8_text_tests lynx_named_pipe_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
+          cmake --build build --target LYNX lynx_remote_project_tests lynx_utf8_text_tests lynx_named_pipe_tests ${{ runner.os == 'Linux' && 'lynx_font_thread_tests' || '' }} perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
           ccache --show-stats || true
 
       # (round 192d) the Linux app of every push, so that nobody has to build it again for pictures or a check by hand
@@ -356,7 +359,7 @@ jobs:
       - name: Remote project document and outside-UTF-8 regressions
         id: remote-project-document-and-outside-utf
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests)$'
+        run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests|lynx_font_thread_tests)$'
 
       - name: Only this build's objects stay in the cache
         id: only-this-build-s-objects-stay-in-the-ca
@@ -461,6 +464,7 @@ jobs:
       # Round 190xd (audit W6 gap 6), blocking since round 190yh: the second Linux self-test leg: openbox as the window
       # manager, the interface at 200 % (Gdk/WindowScalingFactor 2 through xsettingsd, GDK_SCALE=2), then two screens
       # (Xinerama) for the window-order, layout cycle, quit-after-Clip-launch and menu-sweep checks (scripts/selftest-wm.sh).
+      # Round 192b: LYNX's own UI scale (125, 150, 200 %, no xsettingsd) is a leg of its own.
       # Its first run (9 Dec) found three checks that clicked, typed or read a window before the window manager had shown
       # and focused it (issues330sk 337, round190te 357, round190ur #387); round 190yh made them wait for that.
       - name: Self-test (window manager, 200 %, two screens)
@@ -606,6 +610,28 @@ jobs:
           cat lv2scan.txt
           grep -q '^result=OK' lv2scan.txt
 
+      # Round 192a (issue #567): an LV2 plugin's view is really on the screen in every way its window opens, counted in pixels
+      # (0.1.35 showed every LV2 plugin black, and the checks only asked whether the window was open)
+      - name: LV2 plugin windows (pixels on the screen)
+        id: lv2-windows
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        shell: bash
+        timeout-minutes: 25
+        run: scripts/lv2-window-gate.sh build/LYNX_artefacts/Release/LYNX lv2-windows
+
+      - name: Upload the LV2 window pictures
+        continue-on-error: true # (an upload is no check: round 192d)
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lv2-windows
+          path: |
+            lv2-windows/*.txt
+            lv2-windows/*.log
+            lv2-windows/*-pictures
+          retention-days: 14
+          if-no-files-found: ignore
+
       # Round 190zz (ledger F-jackAlsa 8d0c9e): the JACK device type opened for real in CI. jackd2's dummy backend needs no
       # sound card, kernel module or real-time rights: LYNX --devicetest opens "system" through JACK, output and input, and
       # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
@@ -700,6 +726,28 @@ jobs:
           cat sc.txt
           grep -q '^result=OK' sc.txt && grep -q '^plugin_crashes=0' sc.txt
 
+      # Issue #556 (round 192e): "Edit in ARA" with a bridged Windows plugin froze LYNX: the plugin's GUI thread waited for
+      # LYNX's message thread (its editor's size) while LYNX's ARA heartbeat waited for that thread. The test plugin does
+      # the same with a GUI thread of its own: size changes while its editor opens, and one long after.
+      - name: ARA plugin that waits for the message thread (VST3)
+        id: arawait
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
+          B="ara-plugin/LYNX Test ARA.vst3/Contents/x86_64-linux"
+          mkdir -p "$B"
+          c++ -shared -fPIC -O2 -std=c++17 -I"$V" -Ithird_party/ara tools/testplugin/lynx_test_ara_vst3.cpp \
+            third_party/ara/ARA_Library/Dispatch/ARAPlugInDispatch.cpp "$V/pluginterfaces/base/funknown.cpp" -lpthread -o "$B/LYNX Test ARA.so"
+          status=0
+          for mode in opening late; do
+            LYNX_TEST_ARA_MODE=$mode LYNX_PROFILE_DIR="$PWD/ara-profile-$mode" timeout -s KILL 120 xvfb-run -a build/LYNX_artefacts/Release/LYNX \
+              --arawaittest "$PWD/ara-plugin/LYNX Test ARA.vst3" "$PWD/arawait-$mode.txt" || true
+            echo "--- $mode"; cat "arawait-$mode.txt" "arawait-$mode-plugin.log" || true
+            grep -q '^result=OK' "arawait-$mode.txt" || status=1
+          done
+          exit $status
+
       # Issue #138 (round 190hn): a hosted synth that drops notes while it boots (1.5 s of audio, as a hardware emulator
       # booting its firmware) must still play a short note at tick 0 of an export (the plugin warm-up)
       - name: Short export of a booting synth (VST3)
@@ -783,7 +831,7 @@ jobs:
           status=0
           for i in "${!plugins[@]}"; do
             report="$PWD/crashguard-$i.txt"
-            LYNX_PROFILE_DIR="$PWD/cg-profile-$i" perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --crashguardtest "$PWD/cg-plugins/${plugins[$i]}" "$report" "${modes[$i]}" || true
+            LYNX_PROFILE_DIR="$PWD/cg-profile-$i" perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --crashguardtest "$PWD/cg-plugins/${plugins[$i]}" "$report" "${modes[$i]}" || scripts/ended.sh $? "the crash guard test, ${modes[$i]}" || status=1
             echo "--- ${plugins[$i]} (${modes[$i]})"; cat "$report" || true
             grep -q '^result=OK' "$report" || status=1
           done
@@ -804,7 +852,7 @@ jobs:
                     "AudioUnit:Effects/aufx,dcmp,appl" "AudioUnit:Synths/aumu,dls ,appl"; do
             k=$((k + 1)); out="$PWD/hosting-au-$k.json"
             LYNX_PROFILE_DIR="$PWD/au-profile-$k" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
-              --cases scan,load,process,state,params,latency,midi,reload || true
+              --cases scan,load,process,state,params,latency,midi,reload || scripts/ended.sh $? "$id" || status=1
             echo "--- $id"; cat "$out" 2>/dev/null || { echo "(no report)"; cat "$out.progress" 2>/dev/null; }
             echo
             grep -q '"fail":0' "$out" 2>/dev/null && grep -q '"scan":{"status":"pass"' "$out" || status=1
@@ -838,11 +886,13 @@ jobs:
           [ -n "$id" ] || id="AudioUnit:Synths/aumu,SgXT,VmbA"
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
           out="$PWD/hosting-au-surge.json"
+          rc=0
           LYNX_PROFILE_DIR="$PWD/au-profile-surge" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
-            --cases scan,load,process,state,params,latency,midi,reload || true
+            --cases scan,load,process,state,params,latency,midi,reload || rc=$?
           echo "--- $id"; cat "$out" 2> /dev/null || { echo "(no report)"; cat "$out.progress" 2> /dev/null; }
           # (params reported, not gated: an AU read-back asks the plugin, and Surge XT snaps its choice parameters)
           python3 scripts/lifecycle_verdict.py "$out" --report params
+          scripts/ended.sh "$rc" "$id"
 
       - name: Upload the Audio Unit hosting reports
         continue-on-error: true # (an upload is no check: round 192d)

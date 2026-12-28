@@ -5,6 +5,7 @@
 // (round 190ei): [MEASURED] = read off those renders, [FITTED] = LYNX's stages fitted to them, [ASSUMED] = still a guess.
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -207,7 +208,7 @@ bool drumBussToRack (const Element& device, Translated& out)
     // pass, −3 dB at 1020 / 6662 Hz for 1 / 6 kHz], no level compensation
     auto ember = makeEffectSlot (EffectKind::ember);
     auto& e = ember.params;
-    const auto type = std::clamp ((int) manual (device, "DriveType", 0), 0, 2);
+    const auto type = std::clamp (wholeOf (manual (device, "DriveType", 0)), 0, 2);
     const auto driveAmount = std::clamp (manual (device, "DriveAmount", 0.2), 0.0, 1.0);
     const auto stage = drumBussDriveStage (type, driveAmount);
     const auto stageAt = [type] (double d) { return drumBussDriveStage (type, d); };
@@ -305,7 +306,7 @@ bool drumBussToRack (const Element& device, Translated& out)
         return false;
     const auto dryWet = std::clamp (manual (device, "DryWet", 1.0), 0.0, 1.0);
     // (a macro on Dry/Wet: KeyMidi on channel 16 [DATA]; an envelope on it without a dry chain stays listed)
-    const auto wetMoves = (int) device.number ("DryWet/KeyMidi/Channel", -1) == 16;
+    const auto wetMoves = wholeOf (device.number ("DryWet/KeyMidi/Channel", -1)) == 16;
     int dry = -1;
     if (dryWet < 0.9999 || wetMoves)
     {
@@ -456,7 +457,7 @@ bool drumBussToEngine (const Element& device, Translated& out)
         return false;
     out.slot = makeEffectSlot (EffectKind::anvilBus);
     auto& p = out.slot.params;
-    const auto type = std::clamp ((int) manual (device, "DriveType", 0), 0, 2);
+    const auto type = std::clamp (wholeOf (manual (device, "DriveType", 0)), 0, 2);
     p[an::drive] = unit (manual (device, "DriveAmount", 0.2));
     p[an::driveType] = an::typeValue ((an::Type) type);
     p[an::crunch] = unit (manual (device, "CrunchAmount", 0.0));
@@ -610,7 +611,7 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
     // triangle (from the bottom), 3 saw up, 4 saw down, 5 and 6 random steps four per cycle; DATA new 0 … 7: ASSUMED the
     // same first six] → the controller's sine 0, triangle 1 (it starts at its top: half a cycle later), square 2, saw 3
     // (rising), random 4
-    const auto type = (int) manual (device, newer ? "Lfo_Waveform" : "Lfo/Type", 0);
+    const auto type = wholeOf (manual (device, newer ? "Lfo_Waveform" : "Lfo/Type", 0));
     const auto random = type == 5 || (type == 6 && ! newer);
     // a falling saw alone (no envelope) is the rising one with the curve turned over
     const auto fallingSaw = lfoOn && ! envOn && type == 4;
@@ -631,7 +632,7 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
     p[11] = 0.0f;                                        // Ramp off
     // round 190zv-A: the controller plays Live's Auto Filter law (hidden; core/LiveAutoFilter.h, EffectSlot::engineRev 24 on):
     // the follower's attack / release as the device's own, the LFO on the legacy device's grid (its lead set by Hz or synced)
-    const auto lfoSynced = newer || (int) manual (device, "Lfo/RateType", 0) == 1;
+    const auto lfoSynced = newer || wholeOf (manual (device, "Lfo/RateType", 0)) == 1;
     p[liveaf::lawParam] = liveaf::lawValue (newer ? liveaf::autoFilter2 : lfoSynced ? liveaf::legacySynced : liveaf::legacyFree);
     mod.param = 1;
     mod.curve = m.curve;
@@ -661,12 +662,12 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
         double beats = 1.0;
         bool synced = false;
         if (newer)
-            beats = autoFilter2LfoBeats ((int) manual (device, "Lfo_TimeMode", 0), manual (device, "Lfo_Frequency", 1.0), manual (device, "Lfo_Time", 1.0),
-                                         (int) manual (device, "Lfo_SyncedRate", 9), manual (device, "Lfo_Sixteenth", 4.0), context.bpm, &synced);
+            beats = autoFilter2LfoBeats (wholeOf (manual (device, "Lfo_TimeMode", 0)), manual (device, "Lfo_Frequency", 1.0), manual (device, "Lfo_Time", 1.0),
+                                         wholeOf (manual (device, "Lfo_SyncedRate", 9)), manual (device, "Lfo_Sixteenth", 4.0), context.bpm, &synced);
         else
         {
-            synced = (int) manual (device, "Lfo/RateType", 0) == 1;
-            beats = synced ? liveBeatRateBeats ((int) manual (device, "Lfo/BeatRate", 4)) : context.bpm / 60.0 / std::max (manual (device, "Lfo/Frequency", 1.0), 0.01);
+            synced = wholeOf (manual (device, "Lfo/RateType", 0)) == 1;
+            beats = synced ? liveBeatRateBeats (wholeOf (manual (device, "Lfo/BeatRate", 4))) : context.bpm / 60.0 / std::max (manual (device, "Lfo/Frequency", 1.0), 0.01);
         }
         // random steps: four per cycle of the rate [MEASURED 190ei at 1 Hz: a new value every 0.25 s] = one per period
         // of the controller's random
@@ -700,7 +701,7 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
 void setOscillatorPitch (SynthOscillator& osc, double semitones) noexcept
 {
     const auto whole = std::round (semitones);
-    auto st = (int) whole;
+    auto st = wholeOf (whole);
     osc.detune = (float) std::clamp ((semitones - whole) * 100.0, -100.0, 100.0);
     osc.octave = std::clamp (st / 12, -3, 3); // (toward zero: ±11 semitones stay in the octave)
     osc.semitones = std::clamp (st - 12 * osc.octave, -11, 11);
@@ -768,8 +769,8 @@ bool driftToSynth (const Element& device, ChannelDef& channel, double bpm, Notes
     // saw, 2.4 as the triangle])
     static constexpr Waveform waves1[7] { Waveform::sine, Waveform::triangle, Waveform::triangle, Waveform::sine, Waveform::saw, Waveform::square, Waveform::square };
     static constexpr Waveform waves2[5] { Waveform::sine, Waveform::triangle, Waveform::sine, Waveform::saw, Waveform::square };
-    const auto t1 = std::clamp ((int) manual (device, "Oscillator1_Type", 0), 0, 6);
-    const auto t2 = std::clamp ((int) manual (device, "Oscillator2_Type", 0), 0, 4);
+    const auto t1 = std::clamp (wholeOf (manual (device, "Oscillator1_Type", 0)), 0, 6);
+    const auto t2 = std::clamp (wholeOf (manual (device, "Oscillator2_Type", 0)), 0, 4);
     const auto transpose = manual (device, "Global_Transpose", 0.0);
     s.osc[0].wave = waves1[t1];
     setOscillatorPitch (s.osc[0], 12.0 * manual (device, "Oscillator1_Transpose", 0.0) + transpose);
@@ -802,7 +803,7 @@ bool driftToSynth (const Element& device, ChannelDef& channel, double bpm, Notes
         notes.dropped.push_back ("oscillator 1 shape");
     // the filter: low pass [DOC: type I 12 dB/oct, II 24 dB/oct ladder; DATA Filter_Type 0 … 1], key tracking, the high pass
     s.filterType = 0;
-    s.ladder = (int) manual (device, "Filter_Type", 0) == 1;
+    s.ladder = wholeOf (manual (device, "Filter_Type", 0)) == 1;
     s.cutoff = (float) std::clamp (manual (device, "Filter_Frequency", 20000.0), 20.0, 20000.0);
     s.resonance = (float) std::clamp (manual (device, "Filter_Resonance", 0.0), 0.0, 1.0);
     s.keyTrack = (float) std::clamp (manual (device, "Filter_Tracking", 0.0), 0.0, 1.0);
@@ -814,7 +815,7 @@ bool driftToSynth (const Element& device, ChannelDef& channel, double bpm, Notes
     s.sustain = (float) std::clamp (manual (device, "Envelope1_Sustain", 1.0), 0.0, 1.0);
     s.release = (float) manual (device, "Envelope1_Release", 0.6);
     // voice mode [MEASURED 190ei, the menu: 0 Poly, 1 Mono, 2 Stereo, 3 Unison] and glide (s) at the set's tempo
-    const auto voiceMode = (int) manual (device, "Global_VoiceMode", 0);
+    const auto voiceMode = wholeOf (manual (device, "Global_VoiceMode", 0));
     s.mono = voiceMode == 1;
     if (voiceMode == 2)
         notes.dropped.push_back ("stereo voices");

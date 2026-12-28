@@ -310,15 +310,21 @@ inline bool satisfied (Item i, const Song& song, const Context& ctx)
 }
 
 // --- empty states -------------------------------------------------------------------------------------------------------
-// No clip in any arrangement (the clip grid's own clips don't count: the Playlist shows arrangements)
-inline bool playlistEmpty (const Song& song)
+// A clip in any arrangement (the clip grid's own clips don't count: the Playlist shows arrangements)
+inline bool arrangementHasClip (const Song& song)
 {
     if (! song.playlist.empty())
-        return false;
+        return true;
     for (std::size_t i = 0; i < song.arrangements.size(); ++i)
         if ((int) i != song.currentArrangement && ! song.arrangements[i].clips.empty())
-            return false;
-    return true;
+            return true;
+    return false;
+}
+
+// Nothing in the Playlist: a clip on a video track is content too (issue #578)
+inline bool playlistEmpty (const Song& song)
+{
+    return ! arrangementHasClip (song) && std::none_of (song.videoTracks.begin(), song.videoTracks.end(), [] (const VideoTrack& t) { return ! t.clips.empty(); });
 }
 
 inline bool clipGridEmpty (const Song& song) { return ! gridHasClip (song); }

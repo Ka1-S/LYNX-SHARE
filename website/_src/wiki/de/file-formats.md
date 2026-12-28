@@ -1,6 +1,6 @@
 ---
-source: a41bc0cfe2
-review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
+source: d9c02627e2
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36; export with video, sections, converter: machine-translated in round 193c, native review due in 0.1.36
 ---
 LYNX SHARE speichert Projekte als `.lynx`-Dateien. Es öffnet auch Projekte anderer Programme, lädt die gängigen Audiodateien und exportiert Audio, MIDI und Projekte für andere Programme. Die Tabelle listet jedes Format von 0.1.33 alpha.
 
@@ -47,7 +47,7 @@ Ein Projekt, das aus dem Format eines anderen Programms geöffnet wurde, ist ein
 | `.agr` | `Groove-Datei importieren...` im Groove Pool | Nein | Groove-Datei von Ableton Live: Notentimings und Akzente der Vorlage, Base, Quantize, Timing, Random und Velocity. Der eigene Groove Pool eines Live-Sets kommt mit der `.als` |
 | `.scr` | Unter `Layout` im Menü der Schreibtastatur, aus dem Ordner `Typing to piano` von FL Studio und dem eigenen von LYNX SHARE | Nein | Layout der Schreibtastatur von FL Studio. Teilweise: Die Noten der Tasten und gesperrte Tasten werden gelesen |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Preset-Datei laden...` im Preset-Menü eines gehosteten Plugins | `Preset speichern...` und `Preset-Datei exportieren...` | Presets von Plugins von Drittanbietern. `.fxp` und `.fxb` gelten für VST2-Plugins und `.vstpreset` für VST3-Plugins, und nur solange das Plugin in LYNX SHARE läuft |
-| Videodatei | `Datei › Importieren › Videodatei...` legt ein Video in die Playlist | `Auch ein Video mit diesem Mix schreiben` im Export-Fenster | Der Import nutzt unter Windows und macOS die Decoder des Systems und braucht unter Linux FFmpeg. Der Export braucht FFmpeg |
+| Videodatei | `Datei › Importieren › Videodatei...` legt ein Video in die Playlist | `Video (MP4)` unter `Auch speichern` im Export-Fenster | Der Import nutzt unter Windows und macOS die Decoder des Systems und braucht unter Linux FFmpeg. Der Export braucht FFmpeg |
 
 ## Weitere Exporte
 

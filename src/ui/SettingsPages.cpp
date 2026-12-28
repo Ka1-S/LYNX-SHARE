@@ -11,6 +11,7 @@
 #include "ui/NumBox.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/SettingsPages.h"
+#include "ui/CjkFace.h"
 #include "ui/SettingsDialog.h" // round 190yv (647559): restartForSettings
 #include "ui/LabelFont.h"
 #include "core/TextSize.h"
@@ -413,38 +414,7 @@ public:
 
         // FL's Options › General › Miscellaneous › "Default template" (REA_rodada186a; issue #123)
         styleLabel (templateLabel, tr ("Default template"));
-        templateChoices = availableTemplates (true);
-        // round 190yw (J-templates): FL's combo shows "the same template menu as a popup" (REA_rodada186a): the user's
-        // templates in their folders' submenus, then FL Studio's installed templates when FL is on this computer
-        for (int i = 0; i < (int) templateChoices.size(); ++i)
-        {
-            if (i == 1)
-                templateBox.addSeparator();
-            if (templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::lynxDefault || templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::builtIn)
-                templateBox.addItem (i == 0 ? tr ("Default (LYNX SHARE)") : templateChoiceName (templateChoices[(std::size_t) i]), i + 1);
-        }
-        for (const auto kind : { TemplateChoice::Kind::user, TemplateChoice::Kind::flStudio })
-        {
-            if (std::none_of (templateChoices.begin(), templateChoices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
-                continue;
-            templateBox.addSeparator();
-            if (kind == TemplateChoice::Kind::flStudio)
-                templateBox.addSectionHeading (tr ("FL Studio"));
-            addTemplateTree (*templateBox.getRootMenu(), templateChoices, kind, [this] (juce::PopupMenu& to, std::size_t index) {
-                to.addItem ((int) index + 1, templateChoiceName (templateChoices[index]));
-            });
-        }
-        {
-            const auto current = TemplateChoice::parse (options.defaultTemplate.toStdString());
-            auto at = std::find (templateChoices.begin(), templateChoices.end(), current);
-            if (at == templateChoices.end()) // a user template whose file is gone: shown, so it can be changed
-            {
-                templateChoices.push_back (current);
-                templateBox.addItem (tr ("{0} (not found)", { templateChoiceName (current) }), (int) templateChoices.size());
-                at = templateChoices.end() - 1;
-            }
-            templateBox.setSelectedId ((int) (at - templateChoices.begin()) + 1, juce::dontSendNotification);
-        }
+        fillTemplates();
         templateBox.setTooltip (tr ("Select default project template"));
         templateBox.onChange = [this] {
             const auto index = templateBox.getSelectedId() - 1;
@@ -825,7 +795,7 @@ public:
             const auto on = offlineMode.getToggleState();
             offline::setFromSettings (on);
             if (persistent)
-                safewrite::replaceWithText (platform::settingsFile ("offline-mode.txt"), on ? "1\n" : "0\n");
+                safewrite::saveSetting (platform::settingsFile ("offline-mode.txt"), on ? "1\n" : "0\n", true);
             if (hooks.offlineChanged)
                 hooks.offlineChanged();
         };
@@ -1128,9 +1098,49 @@ private:
         return r.bottom();
     }
 
+    void fillTemplates()
+    {
+        templatesListed = templatesVersion();
+        templateBox.clear (juce::dontSendNotification);
+        templateChoices = availableTemplates (true);
+        // round 190yw (J-templates): FL's combo shows "the same template menu as a popup" (REA_rodada186a): the user's
+        // templates in their folders' submenus, then FL Studio's installed templates when FL is on this computer
+        for (int i = 0; i < (int) templateChoices.size(); ++i)
+        {
+            if (i == 1)
+                templateBox.addSeparator();
+            if (templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::lynxDefault || templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::builtIn)
+                templateBox.addItem (i == 0 ? tr ("Default (LYNX SHARE)") : templateChoiceName (templateChoices[(std::size_t) i]), i + 1);
+        }
+        for (const auto kind : { TemplateChoice::Kind::user, TemplateChoice::Kind::flStudio })
+        {
+            if (std::none_of (templateChoices.begin(), templateChoices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
+                continue;
+            templateBox.addSeparator();
+            if (kind == TemplateChoice::Kind::flStudio)
+                templateBox.addSectionHeading (tr ("FL Studio"));
+            addTemplateTree (*templateBox.getRootMenu(), templateChoices, kind, [this] (juce::PopupMenu& to, std::size_t index) {
+                to.addItem ((int) index + 1, templateChoiceName (templateChoices[index]));
+            });
+        }
+        {
+            const auto current = TemplateChoice::parse (options.defaultTemplate.toStdString());
+            auto at = std::find (templateChoices.begin(), templateChoices.end(), current);
+            if (at == templateChoices.end()) // a user template whose file is gone: shown, so it can be changed
+            {
+                templateChoices.push_back (current);
+                templateBox.addItem (tr ("{0} (not found)", { templateChoiceName (current) }), (int) templateChoices.size());
+                at = templateChoices.end() - 1;
+            }
+            templateBox.setSelectedId ((int) (at - templateChoices.begin()) + 1, juce::dontSendNotification);
+        }
+    }
+
     void timerCallback() override
     {
         followLayoutStyle();
+        if (templatesListed != templatesVersion() && ! templateBox.isPopupActive()) // (round 192b: the folders were read)
+            fillTemplates();
         remoteControl.setToggleState (remoteui::enabled(), juce::dontSendNotification);
         const auto historyError = engine.getRemoteHistoryError();
         remoteStatus.setText (historyError.isNotEmpty() ? historyError : tr (remoteui::status()), juce::dontSendNotification);
@@ -1320,8 +1330,8 @@ private:
         // shown in the language just picked when it is already running, else in the current one
         const auto id = options.language;
         translationLink.setVisible (i18n::isNewTranslation (id));
-        // Linux without Noto CJK & co.: the language would show empty boxes
-        const auto noFont = theme::needsOwnFont (id) && theme::uiFontForLanguage (id).isEmpty();
+        // without a font for it and without LYNX's own (CjkFace.h) the language would show empty boxes
+        const auto noFont = theme::needsOwnFont (id) && theme::uiFontForLanguage (id).isEmpty() && theme::bundledCjkFace (false) == nullptr;
         languageNote.setText (noFont ? tr ("This language needs a Chinese / Japanese / Korean font: install the Noto Sans CJK fonts "
                                            "(fonts-noto-cjk or google-noto-sans-cjk-fonts), then restart LYNX SHARE.")
                                      : tr ("A new language is applied when LYNX SHARE restarts."),
@@ -1358,6 +1368,7 @@ private:
     juce::Label templateLabel, templateNote, startupProjectLabel, newTrackSlotsLabel;
     juce::ComboBox templateBox, startupProjectBox, newTrackSlotsBox;
     std::vector<TemplateChoice> templateChoices; // templateBox's item id - 1
+    int templatesListed = 0;                     // templatesVersion() when it was filled
     juce::TextButton fontReset { tr ("Reset to default") };
     juce::TextButton restartNow { tr ("Restart now") }, restartLater { tr ("Later") }; // round 190yv (647559)
     bool restartDismissed = false;
@@ -2603,7 +2614,17 @@ public:
         bottom.removeFromLeft (8);
         type.setBounds (bottom.removeFromLeft (190));
         bottom.removeFromLeft (12);
-        offsetLabel.setBounds (bottom.removeFromLeft (76));
+        {
+            // (round 193a) as wide as its text where the row has room; else the unit goes on a line of its own, not half its bracket
+            const auto text = tr ("Offset (ms)");
+            offsetLabel.setText (text, juce::dontSendNotification);
+            const auto needed = theme::labelColumnWidth ({ &offsetLabel }, 0, 2000);
+            const auto w = juce::jlimit (76, juce::jmax (76, bottom.getWidth() - (110 + 10 + 48 + 44)), needed);
+            const auto unit = text.lastIndexOfChar ('(');
+            if (needed > w && unit > 0)
+                offsetLabel.setText (text.substring (0, unit).trimEnd() + "\n" + text.substring (unit), juce::dontSendNotification);
+            offsetLabel.setBounds (bottom.removeFromLeft (w));
+        }
         offset.setBounds (bottom.removeFromLeft (110));
         bottom.removeFromLeft (10);
         port->setBounds (bottom.removeFromRight (48).reduced (0, 2)); // (where the input rows have theirs)
@@ -2648,7 +2669,7 @@ public:
                                                                  &pickupNote, &linksLabel, &links, &removeLink, &removeAll, &outputsTitle,
                                                                  &outputsNote, &noOutputs, &syncTitle, &clockLabel, &clockBox, &clockOffsetLabel,
                                                                  &clockOffset, &clockStatusLabel, &clockStatus, &clockNote, &jumpLabel, &jumpBox,
-                                                                 &jumpNote, &gamepadToggle, &gamepadNote })
+                                                                 &jumpNote, &mmcToggle, &mmcNote, &gamepadToggle, &gamepadNote })
             add (*c);
         styleNote (outputsNote, tr ("Give a device a port number and the MIDI Out channels on that port play it: their notes, controllers, "
                                     "program and bank changes and pitch bend. Send master sync drives drum machines, synths and other "
@@ -2710,6 +2731,9 @@ public:
             folder.revealToUser();
         };
         add (profilesFolder);
+        controllerGuide.setTooltip (tr ("Opens the web link in your browser")); // (round 193a, issue #447)
+        controllerGuide.onClick = [] { openWebLink (ui::wikiUrl ("connect-a-controller")); };
+        add (controllerGuide);
         buildRawSection();
 
         styleLabel (velocityLabel, tr ("Velocity"));
@@ -2790,6 +2814,14 @@ public:
             set (p);
         };
         styleNote (pickupNote, tr ("A controller moves a parameter only after reaching its current value, so nothing jumps."));
+        // round 193a (issue #497): MIDI Machine Control (core/ControllerSession.h)
+        styleToggle (mmcToggle, tr ("Play, stop and record from MMC buttons (LYNX)"));
+        mmcToggle.onClick = [this] {
+            auto p = engine.getMidiPrefs();
+            p.machineControl = mmcToggle.getToggleState();
+            set (p);
+        };
+        styleNote (mmcNote, tr ("Follows MIDI Machine Control from every input device that is on. Set the keyboard's MMC device number to 127 (all) or 0. Record presses the Record button, nothing more."));
         // round 184a, S16: a game controller as one more controller (core/GamepadMap.h)
         styleToggle (gamepadToggle, tr ("Use a game controller"));
         gamepadToggle.onClick = [this] {
@@ -2831,6 +2863,7 @@ public:
         perfBox.setTooltip (perfNote.getText());
         jumpBox.setTooltip (jumpNote.getText());
         pickup.setTooltip (pickupNote.getText());
+        mmcToggle.setTooltip (mmcNote.getText());
         gamepadToggle.setTooltip (gamepadNote.getText());
         // round 190qx: one-line tooltips where a control had neither a tooltip nor a note, and Settings' search words
         refresh.setTooltip (tr ("Looks for MIDI devices again and reads your controller profiles again"));
@@ -2899,9 +2932,18 @@ private:
             row->setBounds (r.full (66).translated (0, -4));
         {
             auto buttons = r.full();
-            refresh.setBounds (buttons.removeFromLeft (150));
-            buttons.removeFromLeft (8);
-            profilesFolder.setBounds (buttons.removeFromLeft (210));
+            // (round 193a) each as wide as its text; all three narrower by the same share when the row is full
+            juce::TextButton* const three[] { &refresh, &profilesFolder, &controllerGuide };
+            auto wanted = 0;
+            for (auto* b : three)
+                wanted += b->getBestWidthForHeight (buttons.getHeight());
+            const auto room = buttons.getWidth() - 2 * 8;
+            for (auto* b : three)
+            {
+                const auto best = b->getBestWidthForHeight (buttons.getHeight());
+                b->setBounds (buttons.removeFromLeft (wanted <= room ? best : best * room / wanted));
+                buttons.removeFromLeft (8);
+            }
         }
         if (rawShown) // issue #474: raw MIDI ports (Linux)
         {
@@ -2954,6 +2996,8 @@ private:
         pickup.setBounds (r.full (24));
         pickupNote.setBounds (r.note (pickupNote, 16));
         footPedal.setBounds (r.full (24)); // (FL: right under Pickup, round 187a [UI shots/fl d07c])
+        mmcToggle.setBounds (r.full (24));
+        mmcNote.setBounds (r.note (mmcNote, 32));
         gamepadToggle.setBounds (r.full (24));
         gamepadNote.setBounds (r.note (gamepadNote, 32));
         {
@@ -2992,6 +3036,7 @@ private:
         velocityBox.setSelectedId ((int) p.velocity + 1, juce::dontSendNotification);
         pickup.setToggleState (p.pickup, juce::dontSendNotification);
         footPedal.setToggleState (p.footPedalNoteOff, juce::dontSendNotification);
+        mmcToggle.setToggleState (p.machineControl, juce::dontSendNotification);
         gamepadToggle.setToggleState (p.gamepad, juce::dontSendNotification);
         jumpBox.setSelectedId (p.songMarkerJumpChannel + 1, juce::dontSendNotification);
         perfBox.setSelectedId (p.performanceChannel + 1, juce::dontSendNotification);
@@ -3382,6 +3427,7 @@ private:
     juce::Label inputsNote, noDevices, velocityLabel, velocityNote, perfLabel, perfNote, typeLabel, typeValue, pickupNote, linksLabel, jumpLabel, jumpNote;
     juce::TextButton refresh { tr ("Refresh device list") }, removeLink { tr ("Remove link") }, removeAll { tr ("Remove all") };
     juce::TextButton profilesFolder { tr ("Controller profiles folder") };
+    juce::TextButton controllerGuide { tr ("How to connect a controller") };
     juce::ComboBox velocityBox, perfBox, jumpBox;
     // round 190zb: FL's "Edit mapping curve" button (a small picture of the curve; lit while it is not the straight line)
     struct CurveButton final : public juce::Button
@@ -3411,8 +3457,8 @@ private:
             g.strokePath (p, juce::PathStrokeType (1.4f));
         }
     } velocityCurve { engine };
-    juce::ToggleButton pickup, footPedal, gamepadToggle;
-    juce::Label gamepadNote;
+    juce::ToggleButton pickup, footPedal, mmcToggle, gamepadToggle;
+    juce::Label mmcNote, gamepadNote;
     juce::ListBox links;
 
     // ---- issue #474 (round 190xm): raw MIDI ports on Linux (engine/RawMidiInput.h). When ALSA's sequencer is missing
@@ -3798,9 +3844,11 @@ private:
     bool on = false;
 };
 
-class ExtrasPage final : public ScrollingPage
+class ExtrasPage final : public ScrollingPage,
+                         private juce::ChangeListener
 {
 public:
+    ~ExtrasPage() override { workflowextras::changes().removeChangeListener (this); }
     ExtrasPage (AudioEngine& e, SettingsHooks h, bool keep) : engine (e), hooks (std::move (h)), persistent (keep)
     {
         // (round 190qx, OPTIONS.md: since 190qk most visual extras stay off for their CPU, so the intro says "some")
@@ -3884,6 +3932,7 @@ public:
         autoLook->onHeightChange = [this] { resized(); };
         add (*autoLook);
         refresh();
+        workflowextras::changes().addChangeListener (this);
     }
 
     // another page or a menu may have switched one meanwhile
@@ -3949,6 +3998,13 @@ public:
     }
 
 private:
+    // issue #294 (round 192e): a switch changed by a menu while the page is open
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        if (isVisible())
+            refresh();
+    }
+
     struct Row
     {
         std::string id;

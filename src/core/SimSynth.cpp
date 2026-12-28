@@ -3,6 +3,7 @@
 // Image-Line code or data). Section numbers (§) refer to that document.
 
 #include "core/SimSynth.h"
+#include "core/StateWords.h"
 #include "core/HostSlide.h"
 #include "core/FlCalls.h"
 
@@ -1655,9 +1656,12 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& b)
     std::memcpy (st.p, b.data(), sizeof st.p);
     std::memcpy (st.s, b.data() + 0x168 + 19 * 4, sizeof st.s);
     std::memcpy (&st.version, b.data() + 0x168 + 19 * 4 + 0x4c + 12 * 4, 4);
-    for (auto x : st.p)
+    for (auto& x : st.p)
+    {
         if (! std::isfinite (x))
             return std::nullopt;
+        x = keptWithin (x, -10.0, 10.0); // (round 192d: a knob is 0 to 1; a damaged file's 1e300 ran past int in the engine's times and tables)
+    }
     return st;
 }
 
@@ -1833,10 +1837,10 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + pitchCents.load() + cents;
-        for (const auto h : held)
-            if (h >= 0 && eng->slots[h].used)
-                eng->slots[h].slide.start (to - (float) eng->slots[h].notePitch, samples);
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + live.knobNow (pitchCents.load()) + cents;
+        for (int k = 0; k < 128; ++k)
+            if (const auto h = held[k]; h >= 0 && eng->slots[h].used)
+                eng->slots[h].slide.start (to - (float) eng->slots[h].notePitch, samples, k);
     }
 
     void noteOff (int key) noexcept override
@@ -2039,7 +2043,7 @@ std::vector<int> simSynthHostParams (const std::vector<std::uint8_t>& state)
     for (const auto& h : hostParams)
     {
         if (h.kind == 1)
-            out.push_back ((int) std::floor ((double) h.scale * e->P[h.index]));
+            out.push_back (wholeOf (std::floor ((double) h.scale * e->P[h.index])));
         else if (h.kind == 0)
             out.push_back (e->S[h.index]);
         else

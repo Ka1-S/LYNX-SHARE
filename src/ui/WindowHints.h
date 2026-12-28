@@ -53,6 +53,10 @@ juce::DialogWindow* launchAsync (juce::DialogWindow::LaunchOptions& options);
 // them at the time of mapping need prepare). Once per native window; the size hints follow the window from then on.
 void markSecondaryWindow (juce::Component& window);
 
+// Round 192a, Linux: the size limits again, for a window on the screen that can be resized now and could not before, or the other
+// way round (they follow its moves and sizes, and this is neither). Elsewhere: nothing.
+void resizableChanged (juce::Component& window);
+
 // Round 190zs (issue #521: a plugin window's title bar sometimes stayed empty on Linux until the window was used again):
 // names the window (JUCE writes the X11 WM_NAME) and, on Linux, writes EWMH's _NET_WM_NAME too, which window managers
 // read first. `again`: written even when the name is the same, so the window manager gets a property change for it (a
@@ -60,6 +64,27 @@ void markSecondaryWindow (juce::Component& window);
 void setTitle (juce::Component& window, const juce::String& title, bool again = false);
 // (checks) "WM_NAME=...|_NET_WM_NAME=..." as the X server has them for the window (Linux; empty elsewhere)
 juce::String titleSeenForTest (juce::Component& window);
+// (checks, Linux) how many items of _MOTIF_WM_HINTS the window carries (0: none; round 193b, issue #562)
+int motifItemsForTest (juce::Component& window);
+
+// Issue #562 (round 193b; COSMIC): whether LYNX's dialogs take the system's title bar instead of their own title row. LYNX's
+// dialogs draw their own title and ask for no title bar (Motif's "no decorations"); COSMIC's compositor (Smithay) read that
+// hint only in its full length and drew a title bar as well, so the name was there twice. There the title bar stays, since a
+// window without one can't be moved with the mouse, and the dialog leaves its own title out. False everywhere else.
+bool systemBarOnDialogs();
+bool wantsSystemBar (const juce::String& windowManagerName); // (the name rule alone, for the checks)
+inline int systemBarForTest = -1;                            // (checks) 0 / 1: the answer, -1: as the window manager says
+
+// The rule for every desktop: a dialog leaves its own title out when the window has one above it, whether it asked for the
+// system's title bar or the window manager put one there although it asked for none (its _NET_FRAME_EXTENTS; COSMIC and
+// wlroots don't report a frame, hence systemBarOnDialogs above). The answer stays for the window until checkFrame changes
+// it, so its layout and its painting agree.
+bool namedBySystem (const juce::Component& window);
+// Reads the frame the window really got, right after it is shown: `waitMs` for a window manager that reports frames (it
+// answers before the window's first paint, so nothing jumps), then a few looks more for a late one. The window lays itself
+// out again (lookAndFeelChanged) when its title comes or goes; the next windows start with what was seen.
+void checkFrame (juce::Component& window, int waitMs = 120);
+constexpr bool isTitleBar (int top, int bottom) noexcept { return top >= 12 && top > bottom; } // (a thin border is none)
 
 // tests: the hints a window's native window carries (Linux; empty elsewhere)
 struct Seen
@@ -67,6 +92,7 @@ struct Seen
     bool transientForMain = false, dialogType = false, fixedSize = false, sizeHintsMatch = false, frameKnown = false;
     juce::Rectangle<int> frame; // left, top, right, bottom in x, y, width, height
     juce::String detail;        // the size limits read and wanted
+    juce::int64 largest = 0;    // the larger of the two maximum sizes, each with the frame at its two sides (issue #581)
 };
 Seen seenForTest (juce::Component& window);
 // (checks, Linux) the maps of top-level windows the X server saw between start and stop, in order: the native window

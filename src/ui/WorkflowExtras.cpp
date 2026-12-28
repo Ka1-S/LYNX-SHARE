@@ -31,6 +31,7 @@
 #include "core/LoopAnalysis.h" // round 190kx
 #include "core/PlaylistViewOptions.h"
 #include "core/PlaylistTrackOps.h"
+#include "core/PickerSelection.h"
 #include "core/TakeCleanup.h"
 #include "core/TransportEdit.h"
 #include "core/MuteKeys.h"
@@ -43,7 +44,9 @@
 #include "core/ZoomAnchor.h" // round 190qr (#276)
 #include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
 #include "core/ExportDone.h" // round 190qr (#280)
+#include "core/WindowTitle.h" // round 193b (#566)
 #include "core/ClipHandle.h" // round 190qr (#274)
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "core/PluginPicks.h" // round 190qi (rollup 0.1.32 step 3: the extras' switches)
 #include "core/MidiPreview.h"
 #include "core/BrowserTags.h"
@@ -81,6 +84,7 @@
 #include "core/Pdc.h" // round 190zk: automatedSlotFade (LYNX extra "mixer.automatedSlotFade")
 #include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
+#include "core/TrackerShown.h" // Discussion #486 (round 193d)
 #include "core/StepPreview.h" // issue #536 (round 191k-B)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
@@ -188,6 +192,8 @@ bool readUiOption (const juce::String& key, bool on)
         loopanalysis::dropDetects() = on;
     else if (key == "escClosesWindows") // issue #217 (round 190ng): FL's Esc closes the focused window
         escclose::enabled() = on;
+    else if (key == "titleVersion") // round 193b (issue #566)
+        windowtitle::versionShown = on;
     else if (key == "escClearsSelection") // round 190td (D1): the first Esc clears the selection
         escclose::clearsSelectionFirst() = on;
     else if (key == "trackClipsShown") // round 190ne: track clips listed in the pattern selector too (the Picker group's switch)
@@ -202,6 +208,8 @@ bool readUiOption (const juce::String& key, bool on)
         exportdone::sound() = on;
     else if (key == "exportDoneWindow")
         exportdone::window() = on;
+    else if (key == "clipGainInTitle") // issue #274 (round 192e, LYNX extra)
+        cliphandle::gainInTitle() = on;
     else if (key == "gainHandleFollowsView") // issue #274 (round 190qr, LYNX extra)
         cliphandle::gainFollowsView() = on;
     else if (key == "sectionsLane") // round 190ol (P1): the Pattern layout's Sections lane
@@ -236,6 +244,8 @@ bool readUiOption (const juce::String& key, bool on)
         simpletracks::dropStripAlways = on;
     else if (key == "crashProneSeparate") // round 190wx (C11): crash-prone plugins in a separate process
         setCrashProneSeparate (on);
+    else if (key == "trackerShown") // Discussion #486 (round 193d)
+        trackerview::shown = on;
     else if (key == "simpleTrackerTab") // round 190yl (C-simpleDock 18b4fd)
         simpletracks::trackerTab = on;
     else if (key == "pluginRecent") // round 190qi's lists (rollup 0.1.32 step 3: switches on the extras page)
@@ -288,7 +298,13 @@ bool readUiOption (const juce::String& key, bool on)
     else if (key == "workTimeActive") // issue #498 (round 190xm)
         workclock::activeOnly = on;
     else if (key == "mapModesPattern") // round 190yw (F-midiLearn)
+    {
+        // (until 0.1.35 one switch for both, written only when on; since round 193a written only when off)
         inputextras::mapModesInPattern = on;
+        inputextras::keyMapInPattern = on;
+    }
+    else if (key == "keyMapPattern") // round 193a
+        inputextras::keyMapInPattern = on;
     else if (key == "typingVelocityKeys") // round 190yw (F-typingKeyboard)
         inputextras::velocityKeys = on;
     else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
@@ -321,6 +337,12 @@ bool readUiOption (const juce::String& key, bool on)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (key == "stretchFromPosition") // round 192e (#291)
+        stretchgrip::fromSongPosition = on;
+    else if (key == "softMiddleLine") // round 192e (#277)
+        middleline::softOn = on;
+    else if (key == "hideMiddleLine")
+        middleline::hidden = on;
     else if (key == "autoWarpDrop") // round 190ug
         clipwarp::dropAutoWarpPattern = on;
     else if (key == "autoWarpDropClipLaunch")
@@ -461,6 +483,7 @@ juce::String uiOptionsText()
            + "\nwToStart=" + juce::String (transportedit::wGoesToStart() ? 1 : 0) // (round 190jz, issue #195)
            + "\nsimpleLoopDetect=" + juce::String (loopanalysis::dropDetects().load() ? 1 : 0) // (round 190kx)
            + "\nescClosesWindows=" + juce::String (escclose::enabled() ? 1 : 0) // (round 190ng, issue #217)
+           + "\ntitleVersion=" + juce::String (windowtitle::versionShown ? 1 : 0) // (round 193b, issue #566)
            + "\nescClearsSelection=" + juce::String (escclose::clearsSelectionFirst() ? 1 : 0) // (round 190td, D1)
            + "\ntrackClipsShown=" + juce::String (trackclips::shownInSelector() ? 1 : 0) // (round 190ne)
            + "\nrulerSeeksAnyTool=" + juce::String (ruler::seekWithAnyTool() ? 1 : 0) // (round 190nq, issue #227)
@@ -468,6 +491,7 @@ juce::String uiOptionsText()
            + "\nzoomKeysLynx=" + juce::String (zoomanchor::lynxKeys() ? 1 : 0) // (round 190ro, D-2)
            + "\nexportDoneSound=" + juce::String (exportdone::sound() ? 1 : 0) + "\nexportDoneWindow=" + juce::String (exportdone::window() ? 1 : 0) // (#280)
            + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
+           + "\nclipGainInTitle=" + juce::String (cliphandle::gainInTitle() ? 1 : 0) // (round 192e, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
            + "\nchordLane=" + juce::String (chordlane::laneOn() ? 1 : 0) // (round 190pf, P13)
            + "\nprChordHighlight=" + juce::String (chordlane::pianoRollHighlight() ? 1 : 0) // (round 190pf, P13)
@@ -484,6 +508,7 @@ juce::String uiOptionsText()
            + "\nsaveWindowAlways=" + juce::String (saveextras::saveWindowAlways() ? 1 : 0) // (round 190ue, PR #373)
            + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0) // (round 190qu)
            + "\nsimpleTrackerTab=" + juce::String (simpletracks::trackerTab ? 1 : 0) // (round 190yl)
+           + "\ntrackerShown=" + juce::String (trackerview::shown ? 1 : 0) // (#486, round 193d)
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\ncrashProneSeparate=" + juce::String (crashProneSeparate() ? 1 : 0) // (round 190wx)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
@@ -532,6 +557,8 @@ juce::String uiOptionsText()
            + "\ntempoBeatPreview=" + juce::String (ui::tempopreview::shown ? 1 : 0) // (round 190zk-C)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
+           + "\nstretchFromPosition=" + juce::String (stretchgrip::fromSongPosition ? 1 : 0) // (round 192e, #291)
+           + "\nsoftMiddleLine=" + juce::String (middleline::softOn ? 1 : 0) + "\nhideMiddleLine=" + juce::String (middleline::hidden ? 1 : 0) // (round 192e, #277)
            + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
            + "\nautoWarpDropClipLaunch=" + juce::String (clipwarp::dropAutoWarpClipLaunch ? 1 : 0)
            + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
@@ -544,7 +571,8 @@ juce::String uiOptionsText()
            + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0)
            + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0) // (round 190xw, B8)
            // (round 190yw: written only when on)
-           + (inputextras::mapModesInPattern ? juce::String ("\nmapModesPattern=1") : juce::String())
+           + (inputextras::mapModesInPattern ? juce::String() : juce::String ("\nmapModesPattern=0")) // (round 193a: only when off; the key one after it)
+           + (inputextras::keyMapInPattern ? juce::String ("\nkeyMapPattern=1") : juce::String())
            + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
            + (gaplessmp3::newSamples ? juce::String ("\nmp3GaplessNew=1") : juce::String()) // (round 190zb_c: written only when on)
            + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0) // (round 190yw, J-undo: on by default)
@@ -629,6 +657,8 @@ std::optional<bool> extraOn (std::string_view id)
         return loopanalysis::dropDetects().load();
     if (id == "general.escCloses") // round 190ng (issue #217)
         return escclose::enabled();
+    if (id == "general.titleVersion") // round 193b (issue #566)
+        return windowtitle::versionShown;
     if (id == "general.escClearsSelection") // round 190td (D1)
         return escclose::clearsSelectionFirst();
     if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
@@ -643,6 +673,8 @@ std::optional<bool> extraOn (std::string_view id)
         return exportdone::window();
     if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         return cliphandle::gainFollowsView();
+    if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        return cliphandle::gainInTitle();
     if (id == "playlist.sectionsLane") // round 190ol (P1)
         return sections::patternLaneOn();
     if (id == "playlist.chordLane") // round 190pf (P13)
@@ -675,6 +707,8 @@ std::optional<bool> extraOn (std::string_view id)
         return simpletracks::dropStripAlways;
     if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         return crashProneSeparate();
+    if (id == "general.tracker") // Discussion #486 (round 193d)
+        return trackerview::shown;
     if (id == "simple.trackerTab") // round 190yl
         return simpletracks::trackerTab;
     if (id == "plugins.recent") // round 190qi (rollup 0.1.32 step 3)
@@ -742,6 +776,8 @@ std::optional<bool> extraOn (std::string_view id)
         return workclock::activeOnly;
     if (id == "midi.mapModesPattern") // round 190yw
         return inputextras::mapModesInPattern;
+    if (id == "midi.keyMapPattern") // round 193a
+        return inputextras::keyMapInPattern;
     if (id == "metronome.accents") // round 190zb
         return metronome::extrasOn.load();
     if (id == "record.captureReady") // round 190zb
@@ -796,6 +832,10 @@ std::optional<bool> extraOn (std::string_view id)
         return ospaste::enabled;
     if (id == "playlist.stretchGrip") // round 190st (#291)
         return stretchgrip::patternOn;
+    if (id == "playlist.stretchFromPosition") // round 192e (#291)
+        return stretchgrip::fromSongPosition;
+    if (id == "playlist.softMiddleLine") // round 192e (#277)
+        return middleline::law() == middleline::Law::soft;
     if (id == "playlist.stretchGripOther")
         return stretchgrip::otherOn;
     if (id == "audio.autoWarpDrop") // round 190ug
@@ -847,6 +887,12 @@ std::optional<bool> extraOn (std::string_view id)
     return std::nullopt;
 }
 
+juce::ChangeBroadcaster& changes()
+{
+    static juce::ChangeBroadcaster broadcaster;
+    return broadcaster;
+}
+
 bool setExtra (std::string_view id, bool on)
 {
     if (id == "playlist.wheelZones")
@@ -873,6 +919,8 @@ bool setExtra (std::string_view id, bool on)
         loopanalysis::dropDetects() = on;
     else if (id == "general.escCloses") // round 190ng (issue #217)
         escclose::enabled() = on;
+    else if (id == "general.titleVersion") // round 193b (issue #566)
+        windowtitle::versionShown = on;
     else if (id == "general.escClearsSelection") // round 190td (D1)
         escclose::clearsSelectionFirst() = on;
     else if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
@@ -887,6 +935,8 @@ bool setExtra (std::string_view id, bool on)
         exportdone::window() = on;
     else if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         cliphandle::gainFollowsView() = on;
+    else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        cliphandle::gainInTitle() = on;
     else if (id == "playlist.sectionsLane") // round 190ol (P1)
         sections::patternLaneOn() = on;
     else if (id == "playlist.chordLane") // round 190pf (P13)
@@ -919,6 +969,8 @@ bool setExtra (std::string_view id, bool on)
         simpletracks::dropStripAlways = on;
     else if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         setCrashProneSeparate (on);
+    else if (id == "general.tracker") // Discussion #486 (round 193d; onChanged closes the window and lays the dock out)
+        trackerview::shown = on;
     else if (id == "simple.trackerTab") // round 190yl (the dock lays its tabs out again when it next shows a track)
         simpletracks::trackerTab = on;
     else if (id == "plugins.recent") // round 190qi's lists (rollup 0.1.32 step 3; the lists read them when they open)
@@ -994,6 +1046,8 @@ bool setExtra (std::string_view id, bool on)
         workclock::activeOnly = on;
     else if (id == "midi.mapModesPattern") // round 190yw (MainComponent turns a map mode off at its next layout check)
         inputextras::mapModesInPattern = on;
+    else if (id == "midi.keyMapPattern") // round 193a
+        inputextras::keyMapInPattern = on;
     else if (id == "metronome.accents") // round 190zb
         metronome::extrasOn.store (on);
     else if (id == "record.captureReady") // round 190zb (the main window's timer redraws the dot)
@@ -1056,6 +1110,10 @@ bool setExtra (std::string_view id, bool on)
         ospaste::enabled = on;
     else if (id == "playlist.stretchGrip") // round 190st (#291)
         stretchgrip::patternOn = on;
+    else if (id == "playlist.stretchFromPosition") // round 192e (#291)
+        stretchgrip::fromSongPosition = on;
+    else if (id == "playlist.softMiddleLine") // round 192e (#277: off is FL's line, the menu has "no line" too)
+        middleline::set (on ? middleline::Law::soft : middleline::Law::asInFl);
     else if (id == "playlist.stretchGripOther")
         stretchgrip::otherOn = on;
     else if (id == "audio.autoWarpDrop") // round 190ug
@@ -1110,6 +1168,7 @@ bool setExtra (std::string_view id, bool on)
         return false;
     if (onChanged)
         onChanged();
+    changes().sendChangeMessage();
     if (id == "layout.trackOnly" && on)
         offerTracksForEveryInstrument();
     return true;
@@ -1339,14 +1398,44 @@ bool dropMidiOnSlot (AudioEngine& engine, const juce::StringArray& files, int tr
 
 // --- #191.6 takes and recorded envelopes -----------------------------------------------------------------------------
 void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::function<void()> edited,
-                         std::function<void (int channel, bool zoom)> selectInPlaylist)
+                         std::function<void (int channel, bool zoom)> selectInPlaylist, const std::vector<int>* picked)
 {
     const auto& song = engine.getSong();
     juce::PopupMenu menu;
+    std::vector<int> targets; // the picked entries, valid for this list
+    if (picked != nullptr)
+        for (const auto p : *picked)
+        {
+            const auto valid = kind == ClipKind::audio
+                                   ? p >= 0 && p < (int) song.channels.size() && song.channels[(std::size_t) p].instrument == InstrumentKind::audioClip
+                                   : kind == ClipKind::automation && p >= 0 && p < (int) song.automations.size();
+            if (valid && std::find (targets.begin(), targets.end(), p) == targets.end())
+                targets.push_back (p);
+        }
+    const auto addDeleteSelected = [&] {
+        if (targets.size() <= 1)
+            return;
+        // (round 193d: by their ids: the song may have changed while the menu was open, e.g. a guest's edit)
+        const auto ids = pickersel::idsOf ({ targets }, takecleanup::sourceIds (engine.getSong(), kind == ClipKind::automation));
+        menu.addItem (tr ("Delete") + " (" + juce::String ((int) targets.size()) + ")", [&engine, kind, ids, project = engine.getOpenCount(), edited] {
+            const auto now = pickersel::withIds (ids, takecleanup::sourceIds (engine.getSong(), kind == ClipKind::automation));
+            if (engine.getOpenCount() == project && ! now.empty())
+                engine.editSong ([kind, now] (Song& s) {
+                    if (kind == ClipKind::audio)
+                        takecleanup::deleteAudioClips (s, now);
+                    else
+                        takecleanup::deleteAutomations (s, now);
+                });
+            if (edited)
+                edited();
+        });
+        menu.addSeparator();
+    };
     if (kind == ClipKind::audio && index >= 0 && index < (int) song.channels.size())
     {
         const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) index].name);
         menu.addSectionHeader (name);
+        addDeleteSelected();
         // round 190zg (ledger rack-0004): FL's channel menu from the Playlist picker has "Select in playlist" (FLEngine_x64
         // channel-menu handler 0x123bdd0, hint "Hold shift to also zoom on selection"): the channel's clips selected, with
         // Shift held zoomed on too, as the Patterns version (round 190vt)
@@ -1364,6 +1453,7 @@ void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::fun
     {
         const auto name = lynx::utf8text::toJuce (song.automations[(std::size_t) index].name);
         menu.addSectionHeader (name);
+        addDeleteSelected();
         const auto uses = takecleanup::automationUses (song, index);
         menu.addItem (uses > 0 ? tr ("Delete (with its {0} clips)", { juce::String (uses) }) : tr ("Delete"), [&engine, index, edited] {
             engine.editSong ([index] (Song& s) { takecleanup::deleteAutomation (s, index); });

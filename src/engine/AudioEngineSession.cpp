@@ -119,6 +119,7 @@ bool AudioEngine::recordSlot (int track, int scene)
     {
         slotAudioWanted = true;
         slotAudioCapture.store (true);
+        tryFileErrorAgain(); // (round 192e)
     }
     else
         slotTaking.store (true);

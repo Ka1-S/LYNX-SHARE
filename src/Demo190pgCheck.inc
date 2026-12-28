@@ -1,7 +1,7 @@
     // --demo190pgcheck <prefix> <project.lynx> (round 190pg): the --demo view operations the tutorial videos added
     // (docs/DEMO_MODE.md), run against a real main window on the desktop: the editors' cells (a Channel rack step toggles,
     // a Piano roll click draws a note, a Playlist click places the pattern, a Mixer track and the clip grid's slots and
-    // scene buttons are found), menu items by their English text in any language (View › Layout style › Simple through
+    // scene buttons are found), menu items by their English text in any language (View › Layout: Pattern › Simple through
     // the menus themselves), ui.hover, ui.action and ui.open. <prefix>-checks.txt lists the checks; run it with --lang pt-BR
     // too. Included in the app class of Main.cpp.
     bool runDemoCheck190pg (const juce::String& prefix, const juce::File& project)
@@ -121,19 +121,19 @@
         r = op ("ui.click", json (R"({"target":"menu:View"})"));
         settle();
         check ("a click on View opens it", ok (r));
-        r = op ("ui.find", json (R"({"target":"menu:Layout style"})"));
-        check ("its item Layout style found: " + rectOf (r).toString(), (bool) r["found"] && ! rectOf (r).isEmpty());
-        r = op ("ui.hover", json (R"({"target":"menu:Layout style"})"));
+        r = op ("ui.find", json (R"({"target":"menu:Layout: Pattern"})"));
+        check ("its item Layout: Pattern found: " + rectOf (r).toString(), (bool) r["found"] && ! rectOf (r).isEmpty());
+        r = op ("ui.hover", json (R"({"target":"menu:Layout: Pattern"})"));
         check ("ui.hover lights it", ok (r));
-        r = op ("ui.click", json (R"({"target":"menu:Layout style"})"));
+        r = op ("ui.click", json (R"({"target":"menu:Layout: Pattern"})"));
         settle();
         check ("a click on it opens its submenu", ok (r));
-        r = op ("ui.find", json (R"({"target":"menu:Simple workflow"})")); // (the code's English; shown as "Simple layout")
+        r = op ("ui.find", json (R"x({"target":"menu:Simple (BandLab)"})x"));
         check ("the submenu's Simple layout found: " + rectOf (r).toString(), (bool) r["found"] && ! rectOf (r).isEmpty());
-        r = op ("ui.click", json (R"({"target":"menu:Simple workflow"})"));
+        r = op ("ui.click", json (R"x({"target":"menu:Simple (BandLab)"})x"));
         settle();
         check ("a click on Simple switches the layout", ok (r) && op ("ui.window", {})["layout"].toString() == "simple");
-        check ("no menu item is found once the menu closed", ! (bool) op ("ui.find", json (R"({"target":"menu:Layout style"})"))["found"]);
+        check ("no menu item is found once the menu closed", ! (bool) op ("ui.find", json (R"({"target":"menu:Layout: Pattern"})"))["found"]);
         check ("a missing menu item is an error", ! ok (op ("ui.click", json (R"({"target":"menu:No such item"})"))));
         // an item whose English text ends in "..." (its translation keeps the dots in the tables), two levels down
         op ("ui.click", json (R"({"target":"menu:File"})"));
@@ -144,8 +144,11 @@
         check ("File › Export › Wave file... found by its English text: " + rectOf (r).toString(), (bool) r["found"] && ! rectOf (r).isEmpty());
         r = op ("ui.find", json (R"({"target":"menu:Ableton Live set (.als)..."})"));
         check ("and Ableton Live set (.als)...", (bool) r["found"]);
-        juce::PopupMenu::dismissAllActiveMenus();
+        const auto open = (int) op ("ui.menus", {})["menus"]; // (round 192d)
+        op ("ui.menus", json (R"({"close":true})"));
         settle();
+        r = op ("ui.menus", {});
+        check ("ui.menus counts the open menus (" + juce::String (open) + ") and closes them", open > 0 && (int) r["menus"] == 0 && (int) r["modal"] == 0);
 
         // --- the clip grid ---------------------------------------------------------------------------------------------------------
         op ("ui.layout", json (R"({"style":"clipLaunch"})"));

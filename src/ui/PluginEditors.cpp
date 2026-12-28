@@ -2262,10 +2262,14 @@ public: // (the class stays public from here, as before)
                     break;
                 }
                 skin::valuePlate (g, r, radius::md);
+                // (round 192b: in a low row the 1 px above and below gives way to the text, and the text has at most 85 % of its
+                // button's height: the Vocoder's MIX stood out above and below)
+                const auto tabFont = font (juce::jmax (8.0f, 10.0f * s), true);
+                const auto gap = juce::jlimit (0.0f, 1.0f, (h - tabFont.getHeight() / 0.85f) * 0.5f);
                 for (int o = 0; o < (int) labels.size(); ++o)
                 {
                     const auto cell = (vertical ? juce::Rectangle<float> (r.getX(), r.getY() + h * (float) o, w, h)
-                                                : juce::Rectangle<float> (r.getX() + w * (float) o, r.getY(), w, h)).reduced (1.0f);
+                                                : juce::Rectangle<float> (r.getX() + w * (float) o, r.getY(), w, h)).reduced (1.0f, gap);
                     if (vertical) // a band selector (Maximus): the band's colour on the left edge
                     {
                         g.setColour (peqview::bandColour (o).withAlpha (o == chosen ? 1.0f : 0.45f));
@@ -2274,17 +2278,16 @@ public: // (the class stays public from here, as before)
                     const auto litFill = vertical ? peqview::bandColour (o) : (fx.enabled ? accent : colour::textSecondary);
                     if (o == chosen)
                         skin::button (g, vertical ? cell.withTrimmedLeft (juce::jmax (2.0f, 3.0f * s)) : cell, true, false, litFill, radius::sm);
-                    // (round 190oj WG-25: a skin with a light accent — Vintage Phaser's cream — read white-on-cream at 1.35:1;
-                    // the chosen tab's text is dark there)
                     g.setColour (o != chosen ? colour::textSecondary
-                                             : theme::contrast (colour::textPrimary, litFill) >= 3.0f ? colour::textPrimary : juce::Colour (0xff1b1d22));
+                                             : skin::litText (litFill));
                     // (round 190zp-a, text-fit gate: Horizon's "DOT…" / "TRIP…": the 7 px floor before any "…"; then the language's
                     // short form, "@knob caption: <English>", as for the captions: the Vocoder's "MODULATOR" in its third of 96)
                     auto tabText = caps (texts[(std::size_t) o]);
                     if (textcache::stringWidth (font (7.0f, true), tabText) > cell.getWidth())
                         if (const auto brief = ui::captionroom::shortForm (labels[(std::size_t) o].c_str()); brief.isNotEmpty())
                             tabText = caps (brief);
-                    ui::drawFittingText (g, tabText, cell, juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
+                    ui::drawFittingText (g, tabText, cell, juce::Justification::centred,
+                                         tabFont.withHeight (juce::jmin (tabFont.getHeight(), juce::jmax (7.0f, cell.getHeight() * 0.85f))), 7.0f);
                 }
                 break;
             }
@@ -3001,7 +3004,7 @@ public: // (the class stays public from here, as before)
             else if (b == tbRight) name = ">";
             else { lit = tuneLatch; name = tr ("Latch"); }
             skin::button (g, br, lit, br.contains (mouseAt), b == tbBypass ? juce::Colour (0xffe0a040) : accent, radius::sm * s);
-            g.setColour (lit ? colour::textPrimary : colour::textSecondary);
+            g.setColour (lit ? skin::litText (b == tbBypass ? juce::Colour (0xffe0a040) : accent) : colour::textSecondary);
             g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
             g.drawText (name, br, juce::Justification::centred);
         }
@@ -4731,7 +4734,7 @@ public: // (the class stays public from here, as before)
                 return;
             }
             skin::button (g, r, lit, false, accent, radius::sm * s);
-            g.setColour (lit ? colour::textPrimary : colour::textSecondary);
+            g.setColour (lit ? skin::litText (accent) : colour::textSecondary);
             g.setFont (font (juce::jmax (7.0f, 10.0f * s), true));
             g.drawText (tapBpm > 0.0 ? caps (tr ("Tap")) + "  " + juce::String (tapBpm, 1) : caps (tr ("Tap")), r, juce::Justification::centred, false);
             return;

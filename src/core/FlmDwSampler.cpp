@@ -1,4 +1,5 @@
 #include "core/FlmDwSampler.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <array>
@@ -420,7 +421,7 @@ public:
             return;
         for (int k = 0; k < paramCount; ++k)
             values[(std::size_t) k].store (value (c, k));
-        pbRange.store ((int) c.modelParams[1]);
+        pbRange.store (wholeOf (c.modelParams[1]));
         smooth.store (c.modelParams[2] != 0.0f);
         for (std::size_t z = 0; z < zones.size(); ++z)
         {

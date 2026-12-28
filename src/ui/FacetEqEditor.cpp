@@ -1270,7 +1270,7 @@ public:
             {
                 const auto on = capture != Capture::none;
                 skin::button (g, c.r, on, hover, colour::accent);
-                g.setColour (on || (refFrames > 0 && curFrames > 0) ? colour::textPrimary : colour::textSecondary);
+                g.setColour (on ? skin::litText (colour::accent) : refFrames > 0 && curFrames > 0 ? colour::textPrimary : colour::textSecondary);
                 g.setFont (font (type::small, on));
                 g.drawText (tr ("Match"), c.r, juce::Justification::centred);
             }
@@ -1283,7 +1283,7 @@ public:
                 g.setColour (colour::bg0.withAlpha (0.75f));
                 g.fillRoundedRectangle (c.r, radius::sm);
                 skin::button (g, c.r, on, hover, tint);
-                g.setColour (on ? colour::textPrimary : usable ? colour::textSecondary : colour::textDisabled);
+                g.setColour (on ? skin::litText (tint) : usable ? colour::textSecondary : colour::textDisabled);
                 g.setFont (font (type::small, on));
                 g.drawFittedText (tr (listenLabel (l)), c.r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
             }
@@ -1292,7 +1292,7 @@ public:
                 g.setColour (colour::bg0.withAlpha (0.75f));
                 g.fillRoundedRectangle (c.r, radius::sm);
                 skin::button (g, c.r, capture == Capture::both, hover, colour::info);
-                g.setColour (colour::textSecondary);
+                g.setColour (capture == Capture::both ? skin::litText (colour::info) : colour::textSecondary);
                 g.setFont (font (type::small));
                 g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), c.r, juce::Justification::centred);
             }
@@ -1333,7 +1333,7 @@ public:
             {
                 const auto on = param01 (autoGainParam) >= 0.5f;
                 skin::button (g, c.r, on, hover, colour::accent);
-                g.setColour (on ? colour::textPrimary : colour::textSecondary);
+                g.setColour (on ? skin::litText (colour::accent) : colour::textSecondary);
                 g.setFont (font (type::small, on));
                 g.drawText (tr ("Auto gain"), c.r, juce::Justification::centred);
             }
@@ -1749,7 +1749,7 @@ public:
 
         auto drawButton = [&] (juce::Rectangle<float> r, const juce::String& text, bool on, juce::Colour onColour) {
             skin::button (g, r, on, r.contains (mouse), onColour);
-            g.setColour (on ? colour::textPrimary : colour::textSecondary);
+            g.setColour (on ? skin::litText (onColour) : colour::textSecondary);
             g.setFont (font (type::small, on));
             g.drawText (text, r.reduced (6.0f, 0.0f), juce::Justification::centred, true);
         };

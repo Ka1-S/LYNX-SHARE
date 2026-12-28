@@ -1,4 +1,5 @@
 #include "core/Harmor.h"
+#include "core/StateWords.h"
 #include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
 #include "core/FlCalls.h" // round 190zu-A: FL's calls at ChannelDef::engineRev 23 (FL imports)
 #include "core/HarmorResynth.h"
@@ -379,7 +380,7 @@ std::optional<std::vector<std::uint8_t>> upgradeOldState (const std::vector<std:
                 const auto x = (double) (float) ((float) p[i] * 0.001f);
                 const auto t = dm::exp (x * dm::log (41.0));
                 const auto y = dm::log ((double) (float) (t - 1.0) * 37.5 * 0.0511 + 1.0);
-                p[i] = (std::int32_t) std::nearbyint (y * (1.0 / dm::log (2.0)) * 111.11111111111111);
+                p[i] = wholeOf (std::nearbyint (y * (1.0 / dm::log (2.0)) * 111.11111111111111));
             }
         const auto sizeAt = out.size();
         put (0);
@@ -4580,7 +4581,7 @@ public:
         {
             auto& v = records[(std::size_t) live[(std::size_t) i]];
             if (! v.released && v.dpos < 0)
-                v.slide.start ((float) (to - (v.fpitch - (double) v.slide.cents)), samples);
+                v.slide.start ((float) (to - (v.fpitch - (double) v.slide.cents)), samples, v.note >= 0 ? notes[(std::size_t) v.note].key : -1);
         }
     }
 
@@ -6876,7 +6877,7 @@ public:
     {
         const auto math = mathScope(); // round 190zq-A2
         take();
-        engine.slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) pitchCents.load() + (double) cents, samples);
+        engine.slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void noteOn (int key, float velocity) noexcept override

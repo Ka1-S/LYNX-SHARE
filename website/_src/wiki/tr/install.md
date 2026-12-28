@@ -1,5 +1,5 @@
 ---
-source: 7c7bc6f2e3
+source: bafb44841f
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Her sürümün Windows, macOS ve Linux için derlemeleri [sürümler sayfasında](https://github.com/Ka1-S/LYNX-SHARE/releases) bulunur. Dosyalar, etiketlenmiş kaynaktan GitHub Actions ile derlenir ve SHA-256 değerleriyle `SHA256SUMS.txt` içinde listelenir. [İndir](/download/) sayfası güncel olanlara bağlanır.
@@ -72,7 +72,8 @@ Açılışta LYNX SHARE, GitHub'dan en yeni sürüm numarasını sorar. Sizinle 
 | Derleme | Nasıl güncellenir |
 |---|---|
 | Windows kurulum programı | `Güncelle` yeni kurulum programını indirir, kaydedilmemiş değişiklikleri sorar, kurar ve yeniden başlatır |
-| Windows taşınabilir zip, macOS | `Güncelle` yeni dosyayı indirir ve klasöründe gösterir |
+| Windows taşınabilir zip | 0.1.36'dan itibaren `Güncelle` yeni sürümü indirir, kaydedilmemiş değişiklikleri sorar, programın dosyalarını klasöründe değiştirir ve yeniden başlatır |
+| macOS | `Güncelle` yeni sürümü indirir, kaydedilmemiş değişiklikleri sorar, uygulamayı değiştirir ve yeniden başlatır |
 | Linux AppImage | `Güncelle` AppImage dosyasını yerinde günceller. Gear Lever ve AppImageUpdate aynısını dışarıdan yapabilir |
 | Linux `.tar.gz` | `İndir...` indirme sayfasını açar |
 | Microsoft Store | Store günceller. Bu derlemenin kendi güncelleme denetimi yoktur |

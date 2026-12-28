@@ -624,9 +624,32 @@ static juce::TextLayout wrappedTip (const juce::String& text)
     return layout;
 }
 
+// Round 193b (#561, #553): a tip's parts, see quickTipNote
+static juce::String tipHead (const juce::String& tip) { return tip.upToFirstOccurrenceOf (juce::String::charToString (quickTipNote), false, false); }
+static juce::String tipNote (const juce::String& tip) { return tip.fromFirstOccurrenceOf (juce::String::charToString (quickTipNote), false, false).trim(); }
+static juce::StringArray tipKeys (const juce::String& head)
+{
+    auto keys = juce::StringArray::fromTokens (head.fromFirstOccurrenceOf ("\t", false, false), "\t", {});
+    keys.removeEmptyStrings();
+    return keys;
+}
+
+static constexpr float tipNoteWidth = 360.0f; // (a longer note wraps)
+
+static juce::TextLayout noteLayout (const juce::String& note)
+{
+    juce::AttributedString s (note);
+    s.setFont (theme::font (theme::type::small));
+    s.setColour (theme::colour::textSecondary);
+    s.setWordWrap (juce::AttributedString::byWord);
+    juce::TextLayout layout;
+    layout.createLayout (s, tipNoteWidth);
+    return layout;
+}
+
 static bool tipWraps (const juce::String& tip)
 {
-    return ! tip.containsChar ('\t') && textcache::stringWidth (tipNameFont(), tip) + 2.0f * tipPadX > tipWrapWidth;
+    return ! tip.containsChar ('\t') && ! tip.containsChar (quickTipNote) && textcache::stringWidth (tipNameFont(), tip) + 2.0f * tipPadX > tipWrapWidth;
 }
 
 juce::Rectangle<int> quickTipSize (const juce::String& tip)
@@ -636,17 +659,25 @@ juce::Rectangle<int> quickTipSize (const juce::String& tip)
         const auto layout = wrappedTip (tip);
         return { 0, 0, (int) std::ceil (tipWrapWidth) + 2, (int) std::ceil (layout.getHeight()) + 10 };
     }
-    const auto name = tip.upToFirstOccurrenceOf ("\t", false, false), key = tip.fromFirstOccurrenceOf ("\t", false, false);
-    auto w = textcache::stringWidth (tipNameFont(), name) + 2.0f * tipPadX;
-    if (key.isNotEmpty())
+    const auto head = tipHead (tip);
+    const auto name = head.upToFirstOccurrenceOf ("\t", false, false);
+    auto w = textcache::stringWidth (tipNameFont(), name);
+    for (const auto& key : tipKeys (head))
         w += tipGap + textcache::stringWidth (tipKeyFont(), key) + tipCapPad;
-    return { 0, 0, (int) std::ceil (w) + 2, tipHeight };
+    auto h = tipHeight;
+    if (const auto note = tipNote (tip); note.isNotEmpty())
+    {
+        const auto layout = noteLayout (note);
+        w = juce::jmax (w, layout.getWidth() + 1.0f);
+        h += (int) std::ceil (layout.getHeight()) + 5;
+    }
+    return { 0, 0, (int) std::ceil (w + 2.0f * tipPadX) + 2, h };
 }
 
 void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce::String& tip)
 {
     using namespace theme;
-    const auto name = tip.upToFirstOccurrenceOf ("\t", false, false), key = tip.fromFirstOccurrenceOf ("\t", false, false);
+    const auto head = tipHead (tip), name = head.upToFirstOccurrenceOf ("\t", false, false);
     g.setColour (colour::bg0.withAlpha (0.96f));
     g.fillRoundedRectangle (bubble, radius::sm);
     g.setColour (colour::borderStrong.withAlpha (0.9f));
@@ -658,12 +689,15 @@ void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce
         return;
     }
     auto text = bubble.reduced (tipPadX, 0.0f);
+    if (const auto note = tipNote (tip); note.isNotEmpty())
+        noteLayout (note).draw (g, text.withTrimmedTop ((float) tipHeight));
+    text = text.withHeight (juce::jmin (text.getHeight(), (float) tipHeight));
     g.setColour (colour::textPrimary); // (round 190je, SG-25: the full token, was × 0.92)
     g.setFont (tipNameFont());
     const auto nameWidth = textcache::stringWidth (tipNameFont(), name);
     g.drawText (name, text.removeFromLeft (nameWidth + 1.0f), juce::Justification::centredLeft, false);
 
-    if (key.isNotEmpty())
+    for (const auto& key : tipKeys (head))
     {
         // the shortcut as a key cap, the way the hint bar shows keys (round 190je, SG-25: the text read 4.6:1 at × 0.85)
         text.removeFromLeft (tipGap);
@@ -677,6 +711,7 @@ void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce
         g.setColour (colour::textPrimary);
         g.setFont (tipKeyFont());
         g.drawText (key, cap, juce::Justification::centred, false);
+        text.removeFromLeft (cap.getWidth());
     }
 }
 
@@ -740,14 +775,41 @@ QuickTipWindow::~QuickTipWindow()
     setLookAndFeel (nullptr);
 }
 
+void QuickTipWindow::showHeld (const juce::String& text)
+{
+    if (text == held)
+        return;
+    held = text;
+    if (held.isEmpty())
+    {
+        hideTip();
+        return;
+    }
+    look->target = {}; // (under the pointer, not under a control)
+    displayTip (juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt(), held);
+}
+
 juce::String QuickTipWindow::getTipFor (juce::Component& c)
 {
+    if (held.isNotEmpty())
+        return {};
     if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || c.isCurrentlyBlockedByAnotherModalComponent())
         return {};
     // issue #541 (round 191ab): no bubble once LYNX has left the front (it stayed over the other app while the pointer rested on
     // a control; JUCE's own tooltips ask the same)
     if (appLeftFront())
         return {};
+
+    // (issue #553) several controls drawn by one component: the one under the mouse
+    if (const auto* source = dynamic_cast<const QuickTipSource*> (&c); source != nullptr && c.isEnabled())
+    {
+        juce::Rectangle<int> area;
+        if (const auto tip = source->quickTipAt (c.getMouseXYRelative(), area); tip.isNotEmpty())
+        {
+            look->target = c.localAreaToGlobal (area);
+            return tip;
+        }
+    }
 
     // the control itself or the component it is drawn in (a button's inner parts)
     auto* owner = &c;
@@ -778,8 +840,7 @@ void TweakReadout::setContent (const juce::String& newName, const juce::String& 
         return;
     if (newName == name && newValue != value)
     {
-        changedMs = juce::Time::getMillisecondCounterHiRes();
-        startTimer (950);
+        startTimer (900); // (lit while it runs)
     }
     name = newName;
     value = newValue;
@@ -804,7 +865,7 @@ void TweakReadout::paint (juce::Graphics& g)
                  name.isNotEmpty() ? colour::automation : colour::textDisabled);
     r.removeFromLeft (6.0f);
 
-    const auto fresh = juce::Time::getMillisecondCounterHiRes() - changedMs < 900.0;
+    const auto fresh = isTimerRunning(); // (round 192b: a clock of its own said "over" 50 ms before the repaint came)
     if (name.isNotEmpty() && value.isNotEmpty())
     {
         const juce::Font valueFont (font (type::small, true));

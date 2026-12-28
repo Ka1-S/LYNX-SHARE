@@ -16,6 +16,7 @@
 #include "core/LayoutStyle.h"
 #include "core/LiveScaleControl.h" // (round 190oo, O-5)
 #include "core/MarkerPlan.h"
+#include "core/MeterGrid.h"
 #include "core/SignatureEdit.h"
 #include "core/Timecode.h"
 #include "core/TempoMap.h"
@@ -78,54 +79,37 @@ void paintCapsuleHover (juce::Graphics& g, juce::Rectangle<int> r, bool hover, b
 // Round 190jo (design190ia FM-6, details190if DF-18): FL's time panel in B:S:T, "1:01:00" = bar 1, step 01, tick 00. The
 // steps are the sixteenths of the bar (01-16 in 4/4, with the Playlist's time signatures in Song mode) and the ticks are
 // FL's at its default 96 PPQ: 24 per step (00-23).
-juce::String barStepTick (const Song& song, double ticks, Meter meter)
+// (issue #504, round 193d: in Pattern mode the pattern's own time signatures count, as FL; without any the project's)
+Bar barAtPosition (const Song& song, double ticks)
 {
-    int bar = 0;
-    double intoBar = 0.0;
-    if (song.mode == PlayMode::song)
-    {
-        const auto current = song.barAt ((std::int64_t) ticks);
-        bar = current.number;
-        intoBar = ticks - (double) current.tick;
-    }
-    else
-    {
-        const auto perBar = (double) meter.bar();
-        bar = (int) (ticks / perBar) + 1;
-        intoBar = std::fmod (ticks, perBar);
-    }
-    intoBar = juce::jmax (0.0, intoBar);
+    if (song.mode == PlayMode::song || song.patterns.empty())
+        return song.barAt ((std::int64_t) ticks);
+    return metergrid::barAt (song.activePattern().markers, song.meter(), (std::int64_t) ticks);
+}
+metergrid::Section sectionAtPosition (const Song& song, double ticks)
+{
+    if (song.mode == PlayMode::song || song.patterns.empty())
+        return metergrid::sectionAt (song, (std::int64_t) ticks);
+    return metergrid::sectionAt (song, song.activePattern(), (std::int64_t) ticks);
+}
+juce::String barStepTick (const Song& song, double ticks)
+{
+    const auto bar = barAtPosition (song, ticks);
+    const auto intoBar = juce::jmax (0.0, ticks - (double) bar.tick);
     const auto step = (int) (intoBar / ticksPerStep) + 1;
     constexpr int flTicksPerStep = 24; // (FL: 96 PPQ / 4 steps a beat)
     const auto tick = juce::jlimit (0, flTicksPerStep - 1, (int) (std::fmod (intoBar, (double) ticksPerStep) * flTicksPerStep / ticksPerStep));
-    return juce::String::formatted ("%d:%02d:%02d", bar, step, tick);
+    return juce::String::formatted ("%d:%02d:%02d", bar.number, step, tick);
 }
 
-juce::String barBeatStep (const Song& song, double ticks, Meter meter)
+juce::String barBeatStep (const Song& song, double ticks)
 {
     // (round 190fg: beats of the meter in force, eighths in 6/8; the steps are sixteenths into the beat)
-    int bar = 0;
-    double intoBar = 0.0;
-    auto beatLength = (double) meter.beat();
-
-    if (song.mode == PlayMode::song) // the Playlist ruler applies (with time signature changes)
-    {
-        const auto current = song.barAt ((std::int64_t) ticks);
-        bar = current.number;
-        intoBar = ticks - (double) current.tick;
-        const auto sig = markers::signatureAt (song, (std::int64_t) ticks);
-        beatLength = (double) ppq * 4.0 / (double) juce::jmax (1, sig.second);
-    }
-    else
-    {
-        const auto perBar = (double) meter.bar();
-        bar = (int) (ticks / perBar) + 1;
-        intoBar = std::fmod (ticks, perBar);
-    }
-
-    const auto beat = (int) (intoBar / beatLength) + 1;
-    const auto step = (int) (std::fmod (intoBar, beatLength) / ticksPerStep) + 1;
-    return juce::String::formatted ("%d : %d : %d", bar, beat, step);
+    const auto bar = barAtPosition (song, ticks);
+    const auto intoBar = juce::jmax (0.0, ticks - (double) bar.tick);
+    const auto beat = (int) (intoBar / (double) bar.beat) + 1;
+    const auto step = (int) (std::fmod (intoBar, (double) bar.beat) / ticksPerStep) + 1;
+    return juce::String::formatted ("%d : %d : %d", bar.number, beat, step);
 }
 
 double loopLength (const Song& song)
@@ -143,7 +127,7 @@ double playheadTicks (AudioEngine& engine)
 {
     if (engine.getSong().mode == PlayMode::song)
         return engine.songPlayheadTicks(); // (counts on past the song's end while a take records, like FL)
-    return std::fmod (juce::jmax (0.0, engine.getTransport().positionTicks.load()), loopLength (engine.getSong()));
+    return std::fmod (juce::jmax (0.0, engine.getTransport().positionTicks.load()), (double) engine.patternPassTicks()); // (round 192e: past the pattern's end under a longer range)
 }
 
 juce::String centsText (double cents)
@@ -182,6 +166,11 @@ void SongPositionBar::update()
 {
     const auto fraction = position() / length();
 
+    if (const auto range = patternrange::pack (engine.patternRange()); range != shownRange)
+    {
+        shownRange = range;
+        repaint();
+    }
     if (std::abs (fraction - shownFraction) * getWidth() >= 0.5)
     {
         shownFraction = fraction;
@@ -199,11 +188,12 @@ void SongPositionBar::paint (juce::Graphics& g)
     g.setColour (colour::bg0);
     g.fillRoundedRectangle (t.expanded (0.0f, 1.0f), 2.5f);
 
-    // the Playlist loop (Song mode)
-    if (song.mode == PlayMode::song && song.hasLoop())
+    // the Playlist loop (Song mode); Pattern mode: the Piano roll's time selection, which plays (round 192e)
+    const auto range = song.mode == PlayMode::song ? patternrange::Range { song.loopStart, song.loopEnd } : engine.patternRange();
+    if (song.mode == PlayMode::song ? song.hasLoop() : range.active())
     {
-        const auto x0 = t.getX() + t.getWidth() * (float) ((double) song.loopStart / length());
-        const auto x1 = t.getX() + t.getWidth() * (float) juce::jmin (1.0, (double) song.loopEnd / length());
+        const auto x0 = t.getX() + t.getWidth() * (float) juce::jmin (1.0, (double) range.from / length());
+        const auto x1 = t.getX() + t.getWidth() * (float) juce::jmin (1.0, (double) range.to / length());
         g.setColour (colour::info.withAlpha (0.35f));
         g.fillRect (juce::Rectangle<float> (x0, t.getY() - 1.0f, juce::jmax (1.0f, x1 - x0), t.getHeight() + 2.0f));
     }
@@ -272,8 +262,9 @@ ui::Hint SongPositionBar::hintAt (juce::Point<int>)
     ui::Hint h;
     h.text = (song.mode == PlayMode::song ? tr ("Song position") : tr ("Pattern position"))
              + ": " + tr ("[LMB] click or drag to move the playhead  [Wheel] one bar  [Alt] no snap");
-    const auto bars = juce::jmax (1, juce::roundToInt (length() / ((double) song.barTicks())));
-    h.value = tr ("Bar {0} of {1}", { barBeatStep (song, position(), song.meter()).upToFirstOccurrenceOf (" ", false, false), juce::String (bars) });
+    const auto ownBars = song.mode == PlayMode::pattern && ! song.patterns.empty() && metergrid::changes (song.activePattern().markers); // (issue #504)
+    const auto bars = ownBars ? barAtPosition (song, juce::jmax (0.0, length() - 1.0)).number : juce::jmax (1, juce::roundToInt (length() / ((double) song.barTicks())));
+    h.value = tr ("Bar {0} of {1}", { barBeatStep (song, position()).upToFirstOccurrenceOf (" ", false, false), juce::String (bars) });
     return h;
 }
 
@@ -329,14 +320,17 @@ juce::String TimeDisplay::textFor (Mode m) const
     // FL's count-in (round 190jd, live check 190iw Q7): "REC IN 4" ... "REC IN 1", one per beat, before the position
     // (the Pattern layout's FL look; the Clip-launch and Simple layouts keep showing the position)
     if (layoutstyle::current() == layoutstyle::Style::pattern)
-        if (const auto left = countin::beatsLeft (engine.getTransport().countIn.load(), song.beatUnit, ppq); left > 0)
+        if (const auto left = countin::beatsLeft (engine.getTransport().countIn.load(), sectionAtPosition (song, playheadTicks (engine)).unit, ppq); left > 0)
             return tr ("REC IN {0}", { juce::String (left) });
 
     // round 190kn (DL-44, Live 12 manual 19.6): Live's Arrangement Position field shows the count-in "in blue as
     // bars-beats-sixteenths", from -bars.1.1 up to 1.1.1 (the Clip-launch control bar)
     if (look == toolbarlayout::Look::live && engine.isCountingIn())
-        if (const auto p = countin::livePosition (engine.getTransport().countIn.load(), song.meter().beats, song.meter().unit, ppq); p.bar < 0)
+    {
+        const auto s = sectionAtPosition (song, playheadTicks (engine));
+        if (const auto p = countin::livePosition (engine.getTransport().countIn.load(), s.beats, s.unit, ppq); p.bar < 0)
             return juce::String (p.bar) + " : " + juce::String (p.beat) + " : " + juce::String (p.sixteenth);
+    }
 
     const auto ticks = playheadTicks (engine);
 
@@ -351,9 +345,9 @@ juce::String TimeDisplay::textFor (Mode m) const
 
     const auto fl = look == toolbarlayout::Look::fl;
     if (m == Mode::bars && fl)
-        return barStepTick (song, ticks, song.meter());
+        return barStepTick (song, ticks);
     if (m == Mode::bars || m == Mode::beats)
-        return barBeatStep (song, ticks, song.meter());
+        return barBeatStep (song, ticks);
 
     const auto seconds = secondsForTicksCached (song, engine.getSongStamp(), (std::int64_t) ticks);
     if (m == Mode::smpte)
@@ -2706,7 +2700,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         rebuild();
     };
     pinAddButton.setButtonText (tr ("Add..."));
-    pinRenameButton.setButtonText (tr ("Rename..."));
+    pinRenameButton.setButtonText (tr ("Name and info..."));
     pinUpButton.setButtonText (tr ("Move up"));
     pinDownButton.setButtonText (tr ("Move down"));
     pinRemoveButton.setButtonText (tr ("Unpin"));
@@ -2866,14 +2860,46 @@ juce::Rectangle<int> CustomizePanel::pageArea() const { return getLocalBounds().
 juce::Rectangle<int> CustomizePanel::listArea() const
 {
     auto r = pageArea().withTrimmedTop (2 * 30 + 12 + 20);
-    return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (130);
+    return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (150); // (issue #553: "Name and info..." in every language)
 }
 
+// Round 193b: this text had two lines and no more; with Windows' font its end was cut in nl, de, pl and pt-BR ("...")
+static juce::String pinNoteText()
+{
+    return tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them.");
+}
+void CustomizePanel::layoutPinNote (float stretch)
+{
+    pinNoteColour = theme::colour::textSecondary;
+    juce::AttributedString text;
+    text.setJustification (juce::Justification::topLeft);
+    text.setWordWrap (juce::AttributedString::byWord);
+    text.append (pinNoteText(), theme::font (theme::type::small, true).withHorizontalScale (stretch), pinNoteColour);
+    pinNote = {};
+    pinNoteWidth = pageArea().getWidth();
+    pinNote.createLayout (text, (float) juce::jmax (100, pinNoteWidth));
+}
+int CustomizePanel::pinNoteHeight() const { return juce::jmax (36, (int) std::ceil (pinNote.getHeight())); }
+CustomizePanel::PinNote CustomizePanel::pinNoteForCheck (float stretch)
+{
+    layoutPinNote (stretch);
+    resized();
+    PinNote n;
+    int drawn = 0;
+    for (const auto& line : pinNote)
+        for (const auto* run : line.runs)
+            drawn += run->glyphs.size();
+    n.lines = pinNote.getNumLines();
+    n.bottom = pageArea().getY() + (int) std::ceil (pinNote.getHeight());
+    n.next = pinPlaceBox.getY();
+    n.whole = drawn >= pinNoteText().removeCharacters (" ").length() && pinNote.getHeight() > 0.0f;
+    return n;
+}
 juce::Rectangle<int> CustomizePanel::pinListArea() const
 {
     // issue #460 (round 190wc): every row the page has room for (it was 12 at most, with more room below), whole rows
-    auto r = pageArea().withTrimmedTop (40 + 30 + 24);
-    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (130);
+    auto r = pageArea().withTrimmedTop (pinNoteHeight() + 4 + 30 + 24);
+    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (150); // (issue #553: "Name and info..." in every language)
 }
 
 int CustomizePanel::pinRowsShown() const { return juce::jmax (1, pinListArea().getHeight() / rowHeight); }
@@ -3079,8 +3105,10 @@ void CustomizePanel::resized()
         resetButton.setBounds (bottom.removeFromTop (28).removeFromLeft (180));
     }
     // Pinned actions
+    if (pinNote.getNumLines() == 0 || pinNoteWidth != page.getWidth())
+        layoutPinNote();
     {
-        auto r = page.withTrimmedTop (40);
+        auto r = page.withTrimmedTop (pinNoteHeight() + 4);
         auto row = r.removeFromTop (30).reduced (0, 2);
         row.removeFromLeft (130);
         pinPlaceBox.setBounds (row.withWidth (juce::jmin (row.getWidth(), 340)));
@@ -3154,9 +3182,11 @@ void CustomizePanel::paint (juce::Graphics& g)
     }
     else if (tab == 1)
     {
-        g.drawFittedText (tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them."),
-                          page.withHeight (36), juce::Justification::topLeft, 2, 1.0f);
-        g.drawText (tr ("Show them"), page.withTrimmedTop (40).withHeight (30), juce::Justification::centredLeft);
+        if (pinNoteColour != colour::textSecondary) // (another theme)
+            layoutPinNote();
+        pinNote.draw (g, page.withHeight (pinNoteHeight()).toFloat());
+        g.setColour (colour::textSecondary);
+        g.drawText (tr ("Show them"), page.withTrimmedTop (pinNoteHeight() + 4).withHeight (30), juce::Justification::centredLeft);
         auto list = pinListArea();
         g.setColour (colour::bg1);
         g.fillRoundedRectangle (list.toFloat(), radius::md);
@@ -4417,9 +4447,11 @@ void PinnedBar::setPins (const std::vector<toolbarlayout::Pin>& pins, std::vecto
 {
     juce::StringArray n, i;
     std::vector<juce::Colour> c;
+    notes.clearQuick(); // (#553: only the tooltip shows them)
     for (const auto& p : pins)
     {
         n.add (lynx::utf8text::toJuce (p.name));
+        notes.add (lynx::utf8text::toJuce (p.info));
         i.add (lynx::utf8text::toJuce (p.id));
         c.push_back (p.colour != 0 ? juce::Colour (p.colour) : juce::Colours::transparentBlack);
     }
@@ -4530,6 +4562,22 @@ static int pageControlWidthFor (int count, int rows)
 
 int PinnedBar::pageControlWidth() const { return pageControlWidthFor (pageCount, rows); }
 
+// round 193b (#561): the shortcuts a chip shows: all of them, or, where the row has no room for that, the first and "..."
+// (the tooltip has the whole list)
+static juce::String firstKeys (const juce::String& keys)
+{
+    const auto first = keys.upToFirstOccurrenceOf ("   ", false, false);
+    return first.length() == keys.length() ? keys : first + juce::String::fromUTF8 (" \xe2\x80\xa6");
+}
+
+juce::String PinnedBar::keysShown (int chip) const
+{
+    if (! juce::isPositiveAndBelow (chip, (int) states.size()))
+        return {};
+    const auto& keys = states[(std::size_t) chip].keys;
+    return everyKey ? keys : firstKeys (keys);
+}
+
 int PinnedBar::idealWidth (int) const
 {
     const auto lead = rows == 1 && caption ? captionLead() : 0; // (the row's "PINNED" caption)
@@ -4551,8 +4599,22 @@ int PinnedBar::idealWidth (int) const
 
 void PinnedBar::resized() { layoutChips(); }
 
+// Every shortcut where the chips have room for them; else the first of each (a pin never leaves the row, or loses its first
+// shortcut, for another one's second)
 void PinnedBar::layoutChips()
 {
+    layoutChips (true);
+    if (std::none_of (states.begin(), states.end(), [] (const State& s) { return s.keys.contains ("   "); }) || ! showKeys)
+        return;
+    const auto left = std::count (keyShown.begin(), keyShown.end(), false);
+    if (firstCut < 0 && left == std::count_if (states.begin(), states.end(), [] (const State& s) { return s.keys.isEmpty(); }))
+        return;
+    layoutChips (false);
+}
+
+void PinnedBar::layoutChips (bool allKeys)
+{
+    everyKey = allKeys;
     chips.clear();
     keyShown.clear();
     moreChip = {};
@@ -4591,7 +4653,7 @@ void PinnedBar::layoutChips()
     int x = lead, x2 = 0;
     for (int i = 0; i < names.size(); ++i)
     {
-        const auto keyW = showKeys && i < (int) states.size() ? chipKeyWidth (states[(std::size_t) i].keys) : 0;
+        const auto keyW = showKeys ? chipKeyWidth (keysShown (i)) : 0;
         const auto full = chipWidth (names[i]) + keyW;
         // (a chip is never wider than the panel: a long name is squeezed or cut, so a panel never shows only a » chip;
         // round 190xm: a squeezed chip leaves its shortcut out first)
@@ -4659,7 +4721,7 @@ bool PinnedBar::keyRoomForCheck (int chip) const
 {
     if (! keyShownForCheck (chip) || ! juce::isPositiveAndBelow (chip, (int) states.size()))
         return false;
-    const auto& keys = states[(std::size_t) chip].keys;
+    const auto keys = keysShown (chip);
     return (float) (chipKeyWidth (keys) - 8) >= textcache::stringWidth (chipKeyFont(), keys) + 1.0f
            && chips[(std::size_t) chip].getWidth() >= chipWidth (names[chip]) + chipKeyWidth (keys);
 }
@@ -4819,11 +4881,12 @@ void PinnedBar::paint (juce::Graphics& g)
         // #425: the shortcut after the name, dimmer (as the command palette's right column)
         if (i < keyShown.size() && keyShown[i])
         {
-            const auto keyArea = text.removeFromRight (chipKeyWidth (st.keys) - 8);
+            const auto keyText = keysShown ((int) i);
+            const auto keyArea = text.removeFromRight (chipKeyWidth (keyText) - 8);
             text.removeFromRight (8);
             g.setFont (chipKeyFont());
             g.setColour (light ? juce::Colours::black.withAlpha (0.6f) : (st.enabled ? colour::textSecondary : colour::textDisabled));
-            g.drawText (st.keys, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
+            g.drawText (keyText, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
             g.setFont (chipFont());
         }
         g.setColour (textColour);
@@ -4988,6 +5051,19 @@ ui::Hint PinnedBar::hintAt (juce::Point<int> p)
     // #425: its shortcut in the hint too (the chip may have no room for it)
     const auto value = st.keys.isNotEmpty() ? (st.lit ? tr ("on") + "   " : juce::String()) + st.keys : (st.lit ? tr ("on") : juce::String());
     return { tr ("Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin", { names[at] }), value, false, true };
+}
+
+juce::String PinnedBar::quickTipAt (juce::Point<int> p, juce::Rectangle<int>& target) const
+{
+    const auto at = chipAt (p);
+    if (at < 0 || dragging)
+        return {};
+    target = chips[(std::size_t) at];
+    const auto st = juce::isPositiveAndBelow (at, (int) states.size()) ? states[(std::size_t) at] : State {};
+    const auto name = names[at] + (st.function.isNotEmpty() && st.function != names[at] ? " (" + st.function + ")" : juce::String());
+    // (every shortcut, one key cap each, #561; the user's note on lines of its own, #553)
+    return name + (st.keys.isEmpty() ? juce::String() : "\t" + st.keys.replace ("   ", "\t"))
+           + (notes[at].isEmpty() ? juce::String() : juce::String::charToString (ui::quickTipNote) + notes[at]);
 }
 
 // --- Live's Loop Start / Loop Length boxes (round 190yl, audit C-liveArrangement 2c7ece) ------------------------------------

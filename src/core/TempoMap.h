@@ -153,19 +153,21 @@ inline std::vector<const Clip*> tempoClips (const Song& song)
     return clips;
 }
 
+// (passTicks: Pattern mode's ticks of one pass; 0 = the pattern's own length. Round 192e, core/PatternRange.h: longer while the
+// Piano roll's time selection plays on past the pattern's end, where the last event's tempo holds)
 template <typename Clips>
-double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept;
+double tempoAtIn (const Song& song, const Clips& playlist, double tick, double passTicks = 0.0) noexcept;
 
 // The tempo (BPM) at `tick`: a song position in song mode (inside the song's length), the pattern position (counting
 // its loops from 0) in pattern mode.
-inline double tempoAt (const Song& song, double tick) noexcept
+inline double tempoAt (const Song& song, double tick, double passTicks = 0.0) noexcept
 {
-    return tempoAtIn (song, song.playlist.vec(), tick); // (round 190sp: the std::vector itself: its loop reads no CowVector)
+    return tempoAtIn (song, song.playlist.vec(), tick, passTicks); // (round 190sp: the std::vector itself: its loop reads no CowVector)
 }
 
 // tempoAt over `playlist` (the song's playlist, or a part of it in its order that holds every clip tempoClips gives)
 template <typename Clips>
-double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
+double tempoAtIn (const Song& song, const Clips& playlist, double tick, double passTicks) noexcept
 {
     const auto base = song.bpm;
     if (song.mode != PlayMode::song)
@@ -176,7 +178,7 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
         const auto* lane = tempoLane (pattern);
         if (lane == nullptr)
             return base;
-        const auto length = (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
+        const auto length = passTicks > 0.0 ? passTicks : (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
         const auto pass = std::floor (std::max (0.0, tick) / length);
         const auto* e = lastEvent (*lane, std::max (0.0, tick) - pass * length);
         if (e == nullptr && pass > 0.0)
@@ -238,5 +240,86 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
     if (automation.any())
         return tempoOf (song, automation.value);
     return base;
+}
+
+// Round 192f: the fastest tempo of the song (song mode) at its ticks 0, step, 2 * step ... up to `length`, and `atLeast`:
+// max (atLeast, tempoAt of each of them), to the last bit. The shifter plan reads it at every edit (RackRenderer's voicePlan),
+// and one tempoAt per 16th of the song had become dearer with FL's rounding (tempoOf, round 190xg): Thief, whose tempo clip lasts
+// the whole song, +1.5 on 8.7 million instructions per edit. Which clip has the tempo only changes where a clip starts or ends,
+// so it is looked up once between two such ticks; there the value stands still, except inside a clip, which is read at each of
+// the same ticks; and a higher value is never a lower tempo, so only the highest one becomes a tempo.
+inline double fastestTempo (const Song& song, double atLeast, std::int64_t length, std::int64_t step)
+{
+    auto bpm = atLeast;
+    const auto clips = tempoClips (song);
+    if (song.mode != PlayMode::song || hasTempoEvents (song)) // (the patterns' Tempo events: a new value at any tick of a clip)
+    {
+        for (std::int64_t t = 0; t <= length; t += step)
+            bpm = std::max (bpm, tempoAtIn (song, clips, (double) t));
+        return bpm;
+    }
+
+    std::vector<const Clip*> playing; // (the ones tempoAtIn takes)
+    std::vector<std::int64_t> edges { 0 };
+    for (const auto* c : clips)
+        if (c->length > 0 && ! c->muted && ! song.isTrackMuted (c->track) && ! song.automations[(std::size_t) c->automation].isLive())
+        {
+            playing.push_back (c);
+            for (const auto edge : { c->start, c->end() })
+                if (edge > 0 && edge <= length)
+                    edges.push_back (edge);
+        }
+    if (playing.empty())
+        return length >= 0 ? std::max (bpm, song.bpm) : bpm;
+    std::sort (edges.begin(), edges.end());
+    edges.erase (std::unique (edges.begin(), edges.end()), edges.end());
+
+    const auto rate = clipTimeRate (song);
+    auto highest = -std::numeric_limits<float>::infinity();
+    auto any = false;
+    for (std::size_t i = 0; i < edges.size(); ++i)
+    {
+        // the ticks of this stretch: from the first multiple of `step` in it, before the next edge
+        const auto from = (edges[i] + step - 1) / step * step;
+        const auto to = i + 1 < edges.size() ? edges[i + 1] - 1 : length;
+        if (from > to)
+            continue;
+        const Clip* inside = nullptr;
+        const Clip* ended = nullptr;
+        const Clip* first = nullptr;
+        for (const auto* c : playing) // (the choice of tempoAtIn)
+        {
+            if (first == nullptr || c->start < first->start || (c->start == first->start && c->automation < first->automation))
+                first = c;
+            if (from < c->start)
+                continue;
+            if (from < c->end())
+            {
+                if (inside == nullptr || c->start > inside->start || (c->start == inside->start && c->automation < inside->automation))
+                    inside = c;
+            }
+            else if (ended == nullptr || c->end() > ended->end() || (c->end() == ended->end() && c->start > ended->start))
+                ended = c;
+        }
+        const auto take = [&] (float v) {
+            if (v >= highest) // (never a NaN)
+                highest = v, any = true;
+        };
+        if (inside != nullptr)
+        {
+            const auto& a = song.automations[(std::size_t) inside->automation];
+            for (auto t = from; t <= to; t += step)
+                take (a.playAt (((double) t - (double) inside->start) * rate + (double) inside->offset, (double) t));
+            continue;
+        }
+        const auto v = ended != nullptr
+                           ? song.automations[(std::size_t) ended->automation].playAt ((double) (ended->length + ended->offset), (double) ended->end())
+                           : song.automations[(std::size_t) first->automation].playAt ((double) first->offset, (double) first->start);
+        if (std::isnan (v)) // (as tempoAtIn: no value, the song's own tempo)
+            bpm = std::max (bpm, song.bpm);
+        else
+            take (v);
+    }
+    return any ? std::max (bpm, tempoOf (song, highest)) : bpm;
 }
 } // namespace lynx::tempomap

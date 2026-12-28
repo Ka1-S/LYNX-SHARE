@@ -5479,6 +5479,16 @@ std::size_t settingOffset (int index) noexcept
 {
     return index == kPortaByte ? (std::size_t) (962 + 4 + 3 + 1) : (std::size_t) (4 * index);
 }
+
+int settingIn (const std::vector<std::uint8_t>& body, int index)
+{
+    const auto at = settingOffset (index);
+    if (index == kPortaByte)
+        return body[at] != 0 ? 1 : 0;
+    std::int32_t v = 0;
+    std::memcpy (&v, body.data() + at, 4);
+    return (int) v;
+}
 } // namespace
 
 const std::vector<Setting>& settings()
@@ -5494,12 +5504,16 @@ std::optional<int> settingValue (const std::vector<std::uint8_t>& state, int set
     const auto body = settingsBody (state);
     if (! body)
         return std::nullopt;
-    const auto at = settingOffset (t[(std::size_t) setting].index);
-    if (t[(std::size_t) setting].index == kPortaByte)
-        return (*body)[at] != 0 ? 1 : 0;
-    std::int32_t v = 0;
-    std::memcpy (&v, body->data() + at, 4);
-    return (int) v;
+    return settingIn (*body, t[(std::size_t) setting].index);
+}
+
+std::vector<int> settingValues (const std::vector<std::uint8_t>& state)
+{
+    std::vector<int> values;
+    if (const auto body = settingsBody (state))
+        for (const auto& s : allSettings())
+            values.push_back (settingIn (*body, s.index));
+    return values;
 }
 
 bool setSetting (std::vector<std::uint8_t>& state, int setting, int value)
@@ -5770,9 +5784,9 @@ void Engine::slideTo (double toCents, float samples) noexcept
     for (auto* v : impl->act)
         if (v->state < 5)
         {
-            v->slide.start ((float) (toCents - v->noteFinal), samples);
+            v->slide.start ((float) (toCents - v->noteFinal), samples, v->key);
             for (int s = 0; s < v->nslaves; ++s)
-                v->slaves[s]->slide.start ((float) (toCents - v->slaves[s]->noteFinal), samples);
+                v->slaves[s]->slide.start ((float) (toCents - v->slaves[s]->noteFinal), samples, v->key);
         }
 }
 
@@ -6076,7 +6090,7 @@ public:
         // (round 190yp: the rack splits the renders on the slide's ticks until it ends, so none is skipped until then)
         slideLeft = std::max (slideLeft, (long long) std::max (0.0f, std::min (samples, 1.0e9f)) + 8192);
         if (engine != nullptr)
-            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) channelCents.load() + (double) cents, samples);
+            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (channelCents.load()) + (double) cents, samples);
     }
 
     // FL's automation clips on Sytrus' own parameters (round 190pi; Overcome's intro "Cut" / "Res" / "Vol" clips): the

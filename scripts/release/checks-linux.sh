@@ -28,7 +28,7 @@ step() { python3 scripts/release/gate_step.py "$@" || bad=1; }
 fresh() { mkdir -p "$work/$1/home" "$work/$1/profile" "$work/$1/tmp"; own=(env HOME="$work/$1/home" XDG_CONFIG_HOME="$work/$1/home/.config" LYNX_PROFILE_DIR="$work/$1/profile" TMPDIR="$work/$1/tmp"); }
 display() { # Xvfb with a window manager on :97
     Xvfb :97 -screen 0 1920x1080x24 -nolisten tcp > "$work/xvfb.log" 2>&1 & helpers+=($!)
-    sleep 2; DISPLAY=:97 openbox > "$work/openbox.log" 2>&1 & helpers+=($!)
+    sleep 2; DISPLAY=:97 openbox > "$work/openbox.log" 2>&1 & wm=$!; helpers+=("$wm")
     sleep 2; export DISPLAY=:97
     kill -0 "${helpers[@]}" 2> /dev/null || { echo "checks-linux: no X display or window manager"; cat "$work/xvfb.log" "$work/openbox.log"; exit 1; }
     # Ubuntu 24.04 keeps user namespaces from programs without a profile; the monkey's sandbox needs one (a throw-away runner)
@@ -57,14 +57,26 @@ case "$group" in
     monkey)
         display; seed="${SEED:?SEED: a new number each release}"
         step linux-monkey-free --limit $(( ${MINUTES:-15} * 60 + 900 )) --pass '^free monkey: passed' --note '^free monkey: ' -- bash -c '
-            scripts/ui-monkey.sh "$1/run" --app "$2" --display :97 --layout pattern --seed "$3" --minutes "$4"; rc=$?
+            scripts/ui-monkey.sh "$1/run" --app "$2" --display :97 --layout pattern --seed "$3" --minutes "$4" & run=$!
+            # without its window manager the rest of the run would prove nothing (openbox died once, unseen until the end): say when, and stop
+            there() { local state; state="$(ps -o stat= -p "$5")" && [[ "$state" != Z* ]]; }
+            on=1; while [[ $on = 1 ]]; do
+                kill -0 "$run" 2> /dev/null || on=0
+                if ! there "$@"; then
+                    echo "free monkey: FAILED, seed $3, the window manager ended at $(date -u +%T) UTC, $SECONDS s into the run; the last actions before:"
+                    tail -n 5 "$1/run/actions.jsonl"; tail -n 3 "$1/openbox.log"
+                    trap "" TERM; kill -TERM 0; exit 1 # (the monkey and LYNX are in this group)
+                fi
+                [[ $on = 0 ]] || sleep 1
+            done
+            wait "$run"; rc=$?
             python3 - "$1/run/result.json" "$3" "$rc" << "PY"
 import json, sys
 r = json.load(open(sys.argv[1]))
 good = sys.argv[3] == "0" and r.get("status") == "timeout" and not r.get("sanitizer_reports") and not r.get("ui_stalls")
 print("free monkey: %s, seed %s, status %s, %s actions" % ("passed" if good else "FAILED", sys.argv[2], r.get("status"), r.get("actions")))
 sys.exit(0 if good else 1)
-PY' monkey "$work" "$APP" "$seed" "${MINUTES:-15}" ;;
+PY' monkey "$work" "$APP" "$seed" "${MINUTES:-15}" "$wm" ;;
     windows-100 | windows-150)
         display; scale="${group#windows-}"
         step "linux-windows-$scale" --limit 7800 --pass '^window gate: passed' --forbid '^window-gate: .* run [0-9]+: exit [1-9]' --note '^windows: baseline' -- \
