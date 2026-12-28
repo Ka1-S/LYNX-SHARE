@@ -33,6 +33,7 @@ one() { # <who> <app> [ui-options.txt]: prints its lines, returns 0 all green, 1
     local who="$1" app="$2" O="$OUT/$1" prof pid px py pw ph cx cy cw ch x24 y8 x8 x16 ry rows=0 changed=0 seek move
     mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     printf '%b' "${3:-selectToolMoves=1\nrulerSeeksAnyTool=1\n}" > "$prof/LYNX/ui-options.txt"
+    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt" # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
     LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
@@ -64,7 +65,8 @@ one() { # <who> <app> [ui-options.txt]: prints its lines, returns 0 all green, 1
     [[ "$px" -ge 0 && "$x24" -gt 0 && "$x8" -gt 0 && "$x16" -gt 0 ]] || { echo "$who: the Piano roll was not found"; kill "$pid"; return 2; }
     ry=$((py + 59)) # the ruler's middle (PianoRollComponent: rulerTop 48 + timeline 22 / 2)
     import -window root "$O/start.png"
-    [[ $y8 -gt $((py + 80)) && $y8 -lt $((py + ph * 55 / 100)) ]] || { echo "$who: key 60 is not in the Piano roll's view (y $y8)"; kill "$pid"; return 2; }
+    # (the notes reach down to about 80 % of the window; the velocity lane is below: key 60 was at 62 % of it on the runner)
+    [[ $y8 -gt $((py + 80)) && $y8 -lt $((py + ph * 75 / 100)) ]] || { echo "$who: key 60 is not in the Piano roll's view (y $y8, window $py + $ph)"; kill "$pid"; return 2; }
     # the keys go to the Piano roll: a plain click on the ruler at step 4 (the Draw tool: the song position goes there)
     xdotool mousemove "$((x8 - (x16 - x8) / 2))" "$ry" click 1; sleep 0.5
     # --- seek: the Select tool, Ctrl+click on the ruler at step 24
