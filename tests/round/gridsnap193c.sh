@@ -32,7 +32,7 @@ print(runs)' "$1" "$2" "$3" "$4"
 one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     local who="$1" app="$2" O="$OUT/$1" prof pid bx by bw bh cx cy cw ch t a gx gy n0 n1 n2 shown=""
     mkdir -p "$O"; prof="$(mktemp -d)"
-    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt" # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
+    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window) # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
     LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }

@@ -54,7 +54,7 @@ one() { # <who> <app>
     who="$1"; local app="$2" prof pid
     O="$OUT/$who"; mkdir -p "$O"; prof="$(mktemp -d)"
     project "$O/named.lynx" 1; project "$O/plain.lynx" 0
-    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt" # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
+    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window) # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
     LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }

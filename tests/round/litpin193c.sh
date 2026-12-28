@@ -12,7 +12,7 @@ one() { # <who> <app> [extra ui-options line]: 0 green, 1 red, 2 could not tell
     local who="$1" app="$2" O="$OUT/$1" prof pid r
     mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     printf 'toolbarPins=menu%%3AOptions > Metronome:Metronome:1:FFF0A030,view.notes:Notes:1:FFF0A030\n%s\n' "${3:-}" > "$prof/LYNX/ui-options.txt"
-    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt" # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
+    mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window) # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
     LYNX_PROFILE_DIR="$prof" "$app" > "$O/lynx.log" 2>&1 & pid=$!
     sleep 25
     local win; win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"
