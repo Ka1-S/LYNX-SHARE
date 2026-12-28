@@ -246,11 +246,16 @@ try:
     # frame beside the page, 8 px that nobody sees on Windows, was counted for a while and moved it in by them)
     def to(x, y):
         w = window()
-        if windows:  # (by its title, as a hand does it)
-            told("mousemove", w[1] + 200, w[2] - 15); time.sleep(0.4); told("mousedown", 1); time.sleep(0.2)
-            for k in range(1, 21):
-                told("mousemove", w[1] + 200 + (x - w[1]) * k // 20, w[2] - 15 + (y - w[2]) * k // 20); time.sleep(0.04)
-            time.sleep(0.3); told("mouseup", 1)
+        if windows:  # (by its title, as a hand does it; the move begins with the mouse's first step, which the window does not go along with)
+            for _ in range(3):
+                w = window()
+                if w[1:3] == (x, y):
+                    break
+                a, b = w[1] + 200, w[2] - 15
+                told("mousemove", a, b); time.sleep(0.4); told("mousedown", 1); time.sleep(0.2); told("mousemove", a + 6, b); time.sleep(0.3)
+                for k in range(1, 21):
+                    told("mousemove", a + 6 + (x - w[1]) * k // 20, b + (y - w[2]) * k // 20); time.sleep(0.04)
+                time.sleep(0.3); told("mouseup", 1); time.sleep(1)
         else:
             told("windowmove", w[0], x - 1, y - 20)  # (openbox: the frame's corner)
         time.sleep(1.5); return window()[1:]
@@ -260,10 +265,12 @@ try:
         flush = there[0] == 0 if edge == "left" else there[1] + there[3] in (lower, lower - 1)
         if there[0] < 0 or there[1] + there[3] > lower:  # (a frame of another width: the page itself is not on the screen, it may be moved)
             print(f"{edge} edge: put at {there}, past the screen: nothing told", flush=True); continue
+        if not flush:  # (the rows below would be green without a word about the edge)
+            code = 1; print(f"FAIL the window could not be put at the {edge} edge: {there}", flush=True)
         for k in range(2):
             close_it(); time.sleep(0.8); open_it(); now = window()[1:]
             same = now == there
-            print(f"{edge} edge{'' if flush else ' (not quite)'}: closed at {there}, opened at {now} -", "same place" if same else "MOVED", flush=True)
+            print(f"{edge} edge: closed at {there}, opened at {now} -", "same place" if same else "MOVED", flush=True)
             code = code if same else 1
 finally:
     proc.terminate()
