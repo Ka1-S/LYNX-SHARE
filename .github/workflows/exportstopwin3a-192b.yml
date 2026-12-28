@@ -1,0 +1,61 @@
+# Throw-away (round 192b), never merge: Cancel, Alt+F4 and the close button while LYNX exports, offline and in real time, on Windows
+name: Cancel an export on Windows, released (192b)
+on:
+  push:
+    branches: ['wip/192b-export-stop-win3a']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  test:
+    name: ${{ matrix.version }}, ${{ matrix.mode }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { version: [0.1.34, 0.1.35.1], mode: [offline, realtime] }
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        run: |
+          mkdir -p app
+          gh release download "v${{ matrix.version }}-beta" -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+      - name: A sound card (the runner has none)
+        if: ${{ matrix.mode == 'realtime' }}
+        shell: pwsh
+        run: |
+          # VB-CABLE, from its maker's site, on this throw-away runner, with its own installer (-i install, -h no window); as round 193c does it
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile vbcable.zip
+          Expand-Archive vbcable.zip vbcable -Force
+          $setup = Get-ChildItem vbcable -Filter 'VBCABLE_Setup_x64.exe' -Recurse | Select-Object -First 1
+          if (-not $setup) { throw "no VBCABLE_Setup_x64.exe in the pack" }
+          $p = Start-Process $setup.FullName -ArgumentList '-i', '-h' -Wait -PassThru; "installer exit: $($p.ExitCode)"
+          foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') { Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+          Get-PnpDevice -Class AudioEndpoint -Status OK | Format-Table -AutoSize FriendlyName, Status | Out-String | Write-Host
+          if (-not (Get-CimInstance Win32_SoundDevice | ? { $_.Name -match 'CABLE|VB-Audio' })) { throw "no sound device after the install" }
+      - shell: bash
+        env: { V: "${{ matrix.version }}", MODE: "${{ matrix.mode }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          sha256sum tests/round/exportstopwin192b.py app/LYNX.exe; mkdir -p out; python -m pip install -q pillow uiautomation || true
+          r=--report-only; if [ "$V" = repair ]; then r=; fi
+          case "$MODE" in
+            offline) a="--cancels 10 --altf4 5 --quits 3" ;;
+            realtime) a="--cancels 10 --altf4 3 --quits 0 --realtime" ;;
+            stuck) n=3; if [ "$V" = repair ]; then n=10; fi; a="--cancels 0 --quits 0 --stuck $n --plugins plug" ;;
+          esac
+          python tests/round/exportstopwin192b.py . app/LYNX.exe "out/$V-$MODE" "$V-$MODE" $a $r
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'exportstop-${{ matrix.version }}-${{ matrix.mode }}'
+          retention-days: 14
+          path: |
+            out/**/*.png
+            out/**/*.json
+            out/**/lynx.out
+            out/**/crash*.txt
+            out/**/crash-history.log
