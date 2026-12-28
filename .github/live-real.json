@@ -1,1 +1,1 @@
-{"mode": "both", "versions": ["v0.1.35.1-beta", "head"], "app_run": "52210908070", "stock": false}
+{"mode": "pair", "versions": ["v0.1.35.1-beta", "head", "head@stock"], "app_run": "", "stock": true}
