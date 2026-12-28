@@ -230,6 +230,8 @@ public:
             l->setFont (theme::font (theme::type::body));
             l->setColour (juce::Label::textColourId, l == &deviceLabel ? cardText() : cardGrey());
             l->setMinimumHorizontalScale (1.0f);
+            l->setBorderSize (juce::BorderSize<int> (0));
+            l->setBorderSize (juce::BorderSize<int> (0));
             addAndMakeVisible (*l);
         }
         int id = 1;
@@ -369,15 +371,21 @@ public:
         dividerY = r.getY();
         r.removeFromTop (12);
         auto row = r.removeFromTop (28);
-        const auto fit = [] (juce::Label& l) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (l.getFont(), l.getText())) + 16; };
-        languageLabel.setBounds (row.removeFromLeft (fit (languageLabel) + 20));
-        languageBox.setBounds (row.removeFromLeft (150).reduced (0, 1));
-        row.removeFromLeft (18);
-        soundLabel.setBounds (row.removeFromLeft (fit (soundLabel)));
-        deviceLabel.setBounds (row.removeFromLeft (juce::jmin (fit (deviceLabel), juce::jmax (80, row.getWidth() - 300))));
-        testButton.setBounds (row.removeFromLeft (56).reduced (0, 1));
-        row.removeFromLeft (14);
+        const auto fit = [] (juce::Label& l) { return (int) std::ceil (juce::GlyphArrangement::getStringWidth (l.getFont(), l.getText())) + 2; };
+        constexpr int gap = 16, testWidth = 56;
+        const auto place = [&row] (juce::Component& c, int width) {
+            c.setBounds (row.removeFromLeft (width));
+            row.removeFromLeft (gap);
+        };
+        place (languageLabel, fit (languageLabel));
+        place (languageBox, 150);
+        place (soundLabel, fit (soundLabel));
+        const auto deviceRoom = row.getWidth() - (gap + testWidth + gap + fit (scanLabel));
+        place (deviceLabel, juce::jmin (fit (deviceLabel), juce::jmax (80, deviceRoom)));
+        place (testButton, testWidth);
         scanLabel.setBounds (row);
+        languageBox.setBounds (languageBox.getBounds().reduced (0, 1));
+        testButton.setBounds (testButton.getBounds().reduced (0, 1));
         r.removeFromTop (12);
         auto buttons = r.removeFromTop (30);
         moreButton.setBounds (buttons.removeFromLeft (juce::jmin (buttons.getWidth() / 2 - 6, textWidth (moreButton))));
