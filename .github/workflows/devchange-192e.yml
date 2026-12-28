@@ -39,7 +39,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: repair2, ref: '59c77a86149fc3edd995d840de987162d4cb3159' }
+          - { name: repair3, ref: '895c33171b603179442609cd392860c7e919ae37' }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -88,24 +88,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # (round 192e, 59c77a8614: the device played instead is named, a restless device is closed; built above)
-          - name: repair2
+          # (round 192e, 895c33171b: after a stop by itself the device JUCE opens is the fallback; built above)
+          - name: repair3-no-scream
             source: build
-            artifact: win-repair2
-            skip: ''
-            noscream: '0'
-          - name: repair2-no-scream
-            source: build
-            artifact: win-repair2
-            skip: ''
+            artifact: win-repair3
+            skip: default,readd
             noscream: '1'
-          # 0.1.35.1 with Scream, the base cases (it kept its runner in run 52292922386)
-          - name: release-0.1.35.1
+          - name: repair3
+            source: build
+            artifact: win-repair3
+            skip: default,readd
+            noscream: '0'
+          # (does removing and adding VB-CABLE itself take the runner down? 0.1.35.1, no Scream, that case only besides the base)
+          - name: release-readd-no-scream
             source: release
             tag: v0.1.35.1-beta
             asset: LYNX-0.1.35.1-beta-windows-x64.zip
-            skip: default,readd
-            noscream: '0'
+            skip: default
+            noscream: '1'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
