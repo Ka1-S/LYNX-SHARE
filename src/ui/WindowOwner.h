@@ -128,7 +128,7 @@ struct ProgressEnd
 void watchProgressWindows (ProgressEnd how);
 // Round 192b: a save that failed while such a box is up: the box says why, as a line of its own. A message window of its own blocked the
 // box and ended up behind it: its buttons did nothing. `later` runs once no box is up any more (the message, as at any other time).
-// False: no box is up, nothing was done.
+// False: no box is up, nothing was done. An empty text: the project is saved after all, the line goes.
 bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> later = {});
 
 // Keys a secondary window does not use (no component in it took them) go to the main window's global shortcuts, as in

@@ -1126,7 +1126,7 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
     const auto notSaved = box->getProperties()[unsaved].toString();
     if (stoppedForMs < (juce::uint32) askAfterMs)
     {
-        if (notSaved.isNotEmpty())
+        if (notSaved.isNotEmpty()) // (after the export's own line, which its thread may still write)
             window.setStatusMessage (notSaved);
         return;
     }
@@ -1198,7 +1198,14 @@ bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> la
 {
     if (progressBox == nullptr || ! progressBox->isVisible())
         return false;
-    progressBox->getProperties().set ("lynxUnsaved", whyNotSaved);
+    auto& state = progressBox->getProperties();
+    if (whyNotSaved.isEmpty())
+        return state.remove ("lynxUnsaved");
+    state.set ("lynxUnsaved", whyNotSaved);
+    for (auto* window : { mainWindow().getComponent(), (juce::Component*) progressBox.getComponent() }) // ("Render minimized": it has to be seen)
+        if (auto* peer = window != nullptr ? window->getPeer() : nullptr; peer != nullptr && peer->isMinimised())
+            peer->setMinimised (false);
+    progressBox->toFront (true);
     if (later)
     {
         struct Wait

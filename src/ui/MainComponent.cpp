@@ -13111,6 +13111,7 @@ bool MainComponent::saveCopyBesideStuck (juce::String& error, const juce::String
         return false;
     folder.getChildFile (stuckCloseFile).replaceWithText (plugin + "\n");
     saveFailed = false; // (round 192a: nothing is lost)
+    sayInProgressBox ({});
     return true;
 }
 
@@ -15322,6 +15323,7 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
             say();
         return;
     }
+    sayInProgressBox ({}); // (one that failed before it: the box has said so)
     // round 190xu (audit J-saveSafety row 1336): the copy of the version this save replaced could not be written. The
     // project itself is saved; say so once, as a failed autosave does, instead of losing the copy silently
     if (job->backup != juce::File() && ! job->backupOk)
