@@ -1,5 +1,6 @@
 #include "ui/CloudCopies.h"
 
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -37,6 +38,7 @@ juce::File secretFile() { return platform::settingsFile ("cloud-copies-secret.tx
 // The quit (shutdown()): every request ends at once, and the window's background jobs are waited for
 std::atomic<bool> quitting { false };
 std::atomic<int> windowJobs { 0 };
+std::atomic<bool> leftRunning { false }; // a request still under way after the quit's wait (Main.cpp ends through exitNow)
 
 // ---- the switch and the code --------------------------------------------------------------------------------------
 
@@ -45,6 +47,7 @@ struct Store
     std::mutex m;
     bool loaded = false, on = false;
     std::string code;
+    std::vector<juce::String> pending; // projects whose copy still waits (sent at the next start if the quit came first)
     std::shared_ptr<cc::Account> account; // derived from `code` once
 };
 
@@ -67,8 +70,12 @@ void loadLocked (Store& s)
         if (key == "on")
             s.on = value == "1";
         else if (key == "code")
+        {
             if (const auto parsed = cc::parseCode (value.toStdString()))
                 s.code = *parsed;
+        }
+        else if (key == "pending" && juce::File::isAbsolutePath (value) && s.pending.size() < 200)
+            s.pending.push_back (value);
     }
     if (s.code.empty())
         s.on = false;
@@ -82,6 +89,8 @@ void saveLocked (const Store& s)
     text << "on=" << (s.on ? "1" : "0") << "\n";
     if (! s.code.empty())
         text << "code=" << juce::String (s.code) << "\n";
+    for (const auto& p : s.pending)
+        text << "pending=" << p << "\n";
     file.getParentDirectory().createDirectory();
    #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
     // (192d: a temporary file made with the default umask, renamed and chmod-ed after, was readable by other users for a
@@ -122,6 +131,23 @@ std::shared_ptr<cc::Account> account()
     if (s.code == code && s.account == nullptr)
         s.account = a;
     return s.code == code ? a : nullptr;
+}
+
+// the projects whose copy waits, kept in the file so a quit before the upload loses nothing (sent at the next start)
+void setPending (const juce::File& f, bool waiting)
+{
+    auto& s = store();
+    const std::lock_guard<std::mutex> l (s.m);
+    loadLocked (s);
+    const auto path = f.getFullPathName();
+    const auto it = std::find (s.pending.begin(), s.pending.end(), path);
+    if (waiting == (it != s.pending.end()))
+        return;
+    if (waiting)
+        s.pending.push_back (path);
+    else
+        s.pending.erase (it);
+    saveLocked (s);
 }
 
 juce::String env (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}); }
@@ -309,6 +335,7 @@ private:
         juce::File file;
         std::int64_t due = 0;
         int attempts = 0;
+        bool kept = false; // written as "pending" in the settings file (by this thread, never the message thread)
     };
     std::mutex m;
     std::map<juce::String, Pending> pending;
@@ -328,6 +355,16 @@ private:
     {
         while (! threadShouldExit())
         {
+            // (kept until it is sent: a quit first leaves it for the next start)
+            std::vector<juce::File> toKeep;
+            {
+                const std::lock_guard<std::mutex> l (m);
+                for (auto& [path, p] : pending)
+                    if (! std::exchange (p.kept, true))
+                        toKeep.push_back (p.file);
+            }
+            for (const auto& f : toKeep)
+                setPending (f, true);
             Pending next;
             bool have = false;
             std::int64_t waitMs = 60000;
@@ -353,6 +390,17 @@ private:
             }
             process (next);
         }
+    }
+
+    // the copy of `f` was sent or given up: no longer "pending", unless a newer save queued it again meanwhile
+    void done (const juce::File& f)
+    {
+        {
+            const std::lock_guard<std::mutex> l (m);
+            if (pending.count (keyOf (f)) != 0)
+                return;
+        }
+        setPending (f, false);
     }
 
     void retryLater (Pending p, std::int64_t inMs)
@@ -384,6 +432,7 @@ private:
         if (! enabled())
         {
             setKnown (p.file, [] (Known& k) { k.waiting = false; });
+            done (p.file);
             return;
         }
         if (pausedReason().isNotEmpty())
@@ -393,11 +442,15 @@ private:
         }
         const auto a = account();
         if (a == nullptr)
+        {
+            done (p.file);
             return;
+        }
         juce::MemoryBlock plain;
         if (! p.file.existsAsFile() || p.file.getSize() > maxProjectBytes || ! p.file.loadFileAsData (plain))
         {
             setKnown (p.file, [] (Known& k) { k.waiting = false; });
+            done (p.file);
             return;
         }
         juce::MemoryOutputStream packed;
@@ -408,6 +461,7 @@ private:
         if ((std::int64_t) packed.getDataSize() + (std::int64_t) cc::overhead > maxSealedBytes)
         {
             setKnown (p.file, [] (Known& k) { k.waiting = false; k.problem = tr ("too big for cloud copies"); });
+            done (p.file);
             problem ("cloud.tooBig", tr ("This project is too big for cloud copies"),
                      tr ("{0}: at most 32 MB packed. It stays on this computer only.", { p.file.getFileName() }));
             return;
@@ -448,6 +502,7 @@ private:
                     if (k.copies >= 0)
                         k.copies += 1;
                 });
+                done (p.file);
                 juce::MessageManager::callAsync ([] { ui::dismiss ("cloud.failed"); });
                 return;
             }
@@ -455,6 +510,7 @@ private:
             if (r.status == 507 && code == "quota")
             {
                 setKnown (p.file, [] (Known& k) { k.waiting = false; k.problem = tr ("cloud copies full"); });
+                done (p.file);
                 problem ("cloud.full", tr ("Cloud copies are full"),
                          tr ("Delete older copies in File > Versions > Cloud copies. {0} was not sent.", { p.file.getFileName() }));
                 return;
@@ -469,6 +525,7 @@ private:
             if (r.status == 413)
             {
                 setKnown (p.file, [] (Known& k) { k.waiting = false; k.problem = tr ("too big for cloud copies"); });
+                done (p.file);
                 problem ("cloud.tooBig", tr ("This project is too big for cloud copies"),
                          tr ("{0}: at most 32 MB packed. It stays on this computer only.", { p.file.getFileName() }));
                 return;
@@ -476,6 +533,7 @@ private:
             if (r.status == 401)
             {
                 setKnown (p.file, [] (Known& k) { k.waiting = false; k.problem = tr ("the server refused this recovery code"); });
+                done (p.file);
                 problem ("cloud.refused", tr ("The server refused this recovery code"), tr ("Cloud copies are not being sent. Settings > General > Backup."));
                 return;
             }
@@ -602,23 +660,59 @@ void noteSaved (const juce::File& projectFile)
     if (! enabled() || projectFile == juce::File() || ! projectFile.hasFileExtension (".lynx"))
         return;
     const std::lock_guard<std::mutex> l (uploaderLock);
+    if (quitting)
+        return;
     if (uploader() == nullptr)
         uploader() = std::make_unique<Uploader>();
     uploader()->add (projectFile);
 }
 
+void begin()
+{
+    if (! enabled())
+        return;
+    std::vector<juce::String> waiting;
+    {
+        auto& s = store();
+        const std::lock_guard<std::mutex> l (s.m);
+        waiting = s.pending;
+    }
+    if (waiting.empty())
+        return;
+    juce::Timer::callAfterDelay (platform::testMode() ? 3000 : 30000, [waiting] { // (not in the start's way)
+        for (const auto& path : waiting)
+            if (const juce::File f (path); f.existsAsFile())
+                noteSaved (f);
+            else
+                setPending (f, false);
+    });
+}
+
+bool leftBehind() { return leftRunning.load(); }
+
 void shutdown()
 {
-    const std::lock_guard<std::mutex> l (uploaderLock);
-    // (192d / coordinator: joined, never left running into the static destructors. Linux: curl is killed at once; Windows and
-    // macOS: a request waits at most 15 s at a time, so this ends within about that, usually at once)
+    // (coordinator, 0.1.36 must: the quit waits about 2 s at most for the cloud copies on every OS. A thread still in a
+    // request after that is left to the process's end: LYNX then leaves through crashguard::exitNow (Main.cpp), so no
+    // static object is torn down under it; it touches nothing shared once `quitting` / its stop flag is set. Its copy
+    // stays "pending" and goes at the next start)
     quitting = true;
-    for (int i = 0; i < 1000 && windowJobs.load() > 0; ++i) // (the window's list / restore / delete: at most ~20 s)
-        juce::Thread::sleep (20);
+    const auto until = juce::Time::getMillisecondCounter() + 2000;
+    while (windowJobs.load() > 0 && juce::Time::getMillisecondCounter() < until)
+        juce::Thread::sleep (10);
+    if (windowJobs.load() > 0)
+        leftRunning = true;
+    const std::lock_guard<std::mutex> l (uploaderLock);
     if (auto& u = uploader(); u != nullptr)
     {
-        u->stopFor (20000);
-        u.reset(); // (waits for the end if it is not there yet)
+        const auto now = juce::Time::getMillisecondCounter();
+        if (u->stopFor ((int) juce::jmax (50u, until > now ? until - now : 0u)))
+            u.reset();
+        else
+        {
+            leftRunning = true;
+            u.release(); // (never destroyed: the process ends through exitNow)
+        }
     }
 }
 

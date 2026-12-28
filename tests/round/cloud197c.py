@@ -155,7 +155,7 @@ def make_project(folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     song = json.loads((ROOT / "resources/demos/LYNX Demo - Sunrise.lynx").read_text())
-    path = folder / "Cloud Test Song.lynx"
+    path = folder / "Cloud Test Song — Canção.lynx"  # (a name beyond ASCII, 193r)
     path.write_text(json.dumps(song, indent=1))
     return path
 
@@ -271,7 +271,8 @@ def rows(app, out):
         original = project.read_bytes()
         blobs = server.blobs()
         everything = b"".join(p.read_bytes() for p in (work / "srv/cloud").rglob("*") if p.is_file())
-        check("the server holds no project name, path or content", b"Cloud Test Song" not in everything and b"projects" not in everything
+        check("the server holds no project name, path or content", b"Cloud Test Song" not in everything and "Canção".encode() not in everything
+              and b"projects" not in everything
               and original[:200] not in everything and len(blobs) == 1)
 
         # 3. File > Versions shows it; the Cloud copies window lists it
@@ -382,7 +383,30 @@ def rows(app, out):
         check("offline mode: nothing new on the server", len(server.blobs()) == 1)
         lx.quit()
         lx = None
-        # 8. quit while an upload hangs (a server that takes the request and never answers): LYNX ends cleanly and soon
+        # 8. quit while an upload hangs (a server that takes the request and never answers): no longer than 0.1.35.1's
+        # quit + 2 s, no crash file, and the next start sends the copy
+        def timed_quit(l):
+            t0 = time.time()
+            l.call("app.quit", discard=True, _tries=2)
+            try:
+                rc_ = l.proc.wait(90)
+            except subprocess.TimeoutExpired:
+                l.proc.kill()
+                rc_ = "still running after 90 s"
+            l.log.close()
+            return rc_, time.time() - t0, t0
+
+        base = os.environ.get("BASE_APP", "")
+        base_took = None
+        if base and os.path.realpath(base) != os.path.realpath(app):
+            shutil.copy(project, work / "projects" / "Base Quit.lynx")
+            bl = Lynx(base, work / "pc-base-quit", port, out, "base-quit")
+            bl.call("ui.open", file=str(work / "projects" / "Base Quit.lynx"))
+            time.sleep(3)
+            key("ctrl+s")
+            time.sleep(4)
+            rc_, base_took, _ = timed_quit(bl)
+            print(f"info 0.1.35.1 quits in {base_took:.1f} s (exit {rc_})", flush=True)
         stall = Stall()
         lx = Lynx(app, work / "pc1", stall.port, out, "pc1-stall")
         lx.call("ui.open", file=str(project))
@@ -393,20 +417,30 @@ def rows(app, out):
             time.sleep(0.3)
         check("the upload reached the hanging server", stall.accepted > 0)
         time.sleep(2)
-        t0 = time.time()
-        lx.call("app.quit", discard=True, _tries=2)
-        try:
-            code_ = lx.proc.wait(60)
-        except subprocess.TimeoutExpired:
-            lx.proc.kill()
-            code_ = "still running after 60 s"
-        took = time.time() - t0
-        crashes = [str(p.relative_to(work / "pc1")) for p in (work / "pc1").rglob("*") if p.is_file() and "crash" in p.name.lower() and p.suffix in (".dmp", ".txt", ".json", ".log") and p.stat().st_mtime > t0 - 1]
-        check("quit during a hanging upload: LYNX ends cleanly within 25 s", code_ == 0 and took < 25 and not crashes,
-              f"exit {code_}, {took:.1f} s, crash files {crashes or 'none'}")
-        lx.log.close()
+        rc_, took, t0 = timed_quit(lx)
         lx = None
+        crashes = [str(p.relative_to(work / "pc1")) for p in (work / "pc1").rglob("*")
+                   if p.is_file() and ("crash" in str(p.relative_to(work / "pc1")).lower() or p.name.startswith("hang")) and p.stat().st_mtime > t0 - 1]
+        limit = (base_took + 2.0) if base_took is not None else 6.0
+        check("quit during a hanging upload: exit 0, no crash file, within 0.1.35.1's quit + 2 s", rc_ == 0 and took <= limit and not crashes,
+              f"exit {rc_}, this build {took:.1f} s, 0.1.35.1 {'%.1f s' % base_took if base_took is not None else 'not measured'}, limit {limit:.1f} s, crash files {crashes or 'none'}")
+        secret = (work / "pc1/LYNX/cloud-copies-secret.txt").read_text()
+        check("the unsent copy is kept as pending for the next start", f"pending={project}" in secret)
         stall.stop()
+        gone = work / "projects" / "Deleted Before Start.lynx"
+        with open(work / "pc1/LYNX/cloud-copies-secret.txt", "a", encoding="utf-8") as f:
+            f.write(f"pending={gone}\n")  # (a project deleted before the next start)
+        before = len(server.blobs())
+        lx = Lynx(app, work / "pc1", port, out, "pc1-next-start")
+        end = time.time() + 60
+        while time.time() < end and len(server.blobs()) <= before:
+            time.sleep(0.5)
+        check("the next start sends the copy the quit left", len(server.blobs()) > before, f"{before} -> {len(server.blobs())} copies")
+        time.sleep(2)
+        secret = (work / "pc1/LYNX/cloud-copies-secret.txt").read_text()
+        check("... and it is no longer pending, nor the project deleted before the start", "pending=" not in secret, secret.count("pending="))
+        lx.quit()
+        lx = None
     finally:
         if lx is not None:
             lx.quit()

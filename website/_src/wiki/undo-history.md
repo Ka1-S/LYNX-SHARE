@@ -72,7 +72,7 @@ If the last session ended unexpectedly, the next start offers to open the newest
 
 ### Cloud copies (off by default)
 
-`Cloud copies of projects (encrypted, kept 14 days)` in the same `Backup` section sends a copy of the project file to LYNX SHARE's server after each save, at most once every 5 minutes per project. Backups written by the timer are not sent, and neither are samples. The server keeps the 10 newest copies of each project for 14 days, up to 200 MB in all. A project is told apart by its file's place: after you rename or move the file, its copies start a new list.
+`Cloud copies of projects (encrypted, kept 14 days)` in the same `Backup` section sends a copy of the project file to LYNX SHARE's server after each save, at most once every 5 minutes per project. A copy that was not sent yet when you quit is sent at the next start. Backups written by the timer are not sent, and neither are samples. The server keeps the 10 newest copies of each project for 14 days, up to 200 MB in all. A project is told apart by its file's place: after you rename or move the file, its copies start a new list.
 
 When you switch it on, LYNX SHARE shows a recovery code (`LYNXC-` followed by 26 letters and digits). Write it down or store it away from this computer. The copies are encrypted on your computer with a key made from that code, so the server cannot read them. Without the code no one can open them, not even LYNX SHARE's maintainer. On another computer, switch it on, choose `I have a recovery code` and type the code.
 

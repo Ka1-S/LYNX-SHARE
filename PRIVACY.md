@@ -191,8 +191,8 @@ saved project file on LYNX SHARE's own server, to restore it on this or another 
 copies...*). It is **off** unless you switch it on.
 
 - **What is sent:** only the `.lynx` project file itself, packed and encrypted, after a save of yours (not autosaves, not
-  samples or other files), at most once every 5 minutes per project. Nothing is sent while the switch is off or in
-  offline mode.
+  samples or other files), at most once every 5 minutes per project. A copy not sent yet when you quit is sent at the
+  next start. Nothing is sent while the switch is off or in offline mode.
 - **Encrypted on your computer:** switching it on makes a **recovery code** (`LYNXC-` and 26 letters and digits) that you
   write down or store. Everything LYNX SHARE sends is locked with a key made from that code on your computer
   (XChaCha20-Poly1305 with a key derived by Argon2id and BLAKE2b, Monocypher). The code and the key are never sent. The
@@ -206,8 +206,9 @@ copies...*). It is **off** unless you switch it on.
   code together may use 200 MB. *Delete* and *Delete all my cloud copies...* in the Cloud copies window delete them from
   the server at once. An account with no copies is forgotten after 14 days.
 - **If you lose the recovery code, the copies cannot be read by anyone, including LYNX SHARE's maintainer.** It is kept
-  on this computer in `cloud-copies-secret.txt` in LYNX SHARE's settings folder (readable only by your user on Linux and
-  macOS; never part of *Settings › Export settings...*). Whoever can read that file, or has the code, can read and
+  on this computer in `cloud-copies-secret.txt` in LYNX SHARE's settings folder, with the paths of the projects whose
+  copy still waits to be sent (readable only by your user on Linux and macOS; never part of *Settings › Export
+  settings...*). Whoever can read that file, or has the code, can read and
   delete your cloud copies.
 
 The code: `src/core/CloudCrypto.cpp`, `src/ui/CloudCopies.cpp` and `server/app/lynx_cloud.py`.

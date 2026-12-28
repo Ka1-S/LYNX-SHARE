@@ -38,8 +38,12 @@ juce::String endpoint();
 
 // MainComponent::finishSave: a project file was saved (not an autosave). Queues its upload when the switch is on.
 void noteSaved (const juce::File& projectFile);
-// The quit: the worker stops (an upload under way is given up, it goes again next time the project is saved)
+// The start, once the window is up: the copies a quit left unsent are queued again (about 30 s later)
+void begin();
+// The quit: waits about 2 s at most. An upload still under way is left behind (sent again at the next start); then
+// leftBehind() is true and the process must end through crashguard::exitNow, before static destructors run
 void shutdown();
+bool leftBehind();
 
 // File › Versions... status line for the project at `file` ("" when the switch is off and never was used)
 juce::String statusLine (const juce::File& file);

@@ -10471,6 +10471,7 @@ public:
             startSupportNote(); // (round 190fq)
         }
         lynx::sessioncounter::begin(); // (round 190xv: opt-in, off by default; quiet in test mode, offline, --demo and CI)
+        lynx::cloud::begin(); // (round 197c: copies a quit left unsent go now; nothing when the switch is off)
         startupTrace.mark ("after the window: probes, update check scheduled");
         juce::MessageManager::callAsync ([] { startupTrace.mark ("first message loop turn"); });
         markSettled(); // (round 190gd)
@@ -11224,7 +11225,8 @@ public:
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
         // process whose static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
+        // (round 197c: nor while a cloud copy's request is still under way after the quit's 2 s)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::cloud::leftBehind())
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
