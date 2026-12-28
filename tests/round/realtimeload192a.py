@@ -348,7 +348,7 @@ def export(x, name, meanwhile=None, limit=240):
     target = start_export(x, name)
     if isinstance(target, str):
         return {**r, "problem": target}
-    t = time.time()
+    t = r["at"] = time.time()
     r["loaded at the start"] = x.made()
     bar = until(lambda: x.named("Exporting"), 10)
     if meanwhile:
@@ -434,15 +434,17 @@ def row(kind, n):
         r.update({"first": {"problem": f"the project did not open with both plug-ins: {[text(h) for h in x.windows()]}"}, "ended on its own": x.proc.poll(), "no answer for s": x.longest(t, time.time()), "close": x.close()})
         return r
     x.made_before = x.made()
-    r["Reload clicked"], t = 0, time.time()
+    r["Reload clicked"], t, clicked = 0, time.time(), None
     for p in x.hosts():  # (one after the other: LYNX asks about one plug-in at a time)
         p.kill()
-        if until(lambda: found(x, "text:Reload"), 15, 0.1):
+        if until(lambda: found(x, "text:Reload"), 60, 0.1):  # (0.1.35.1 asks about the second one once the first is loaded)
             picture(x, f"{name}-reload-{r['Reload clicked'] + 1}")
             r["Reload clicked"] += press(x, "text:Reload")
+            clicked = clicked or time.time()
             until(lambda: not found(x, "text:Reload"), 5, 0.1)
     r["processes after it"] = len(x.hosts())
     r["first"] = export(x, name, {"cancel": cancel, "lost": lose}.get(kind))
+    r["export started after the Reload, s"] = round(r["first"].get("at", 0) - clicked, 1) if clicked and r["first"].get("at") else None
     r["ended on its own"] = x.proc.poll()
     if kind != "lost" and r["ended on its own"] is None:
         until(lambda: x.made() >= 2, 180)
@@ -460,6 +462,8 @@ def judge(r):
         return "WRONG"  # (a crash is no try that did not happen)
     if "problem" in first or "problem" in after or r["processes after it"] != 2 and r["no answer for s"] < 2:
         return "not tried"
+    if first["loaded at the start"] >= 2 and (r["export started after the Reload, s"] or 0) > 1.5 * LOAD_S:
+        return "WRONG"  # (the mouse and keys did nothing until both were loaded, one after the other: no export can start meanwhile)
     if r["row"] != "whole" and not first.get("waited then") or r["row"] == "lost" and not first.get("ended"):
         return "not tried" if r["no answer for s"] < 2 else "WRONG"  # (it did not wait because LYNX stood still until the plug-ins were there)
     ok = r["no answer for s"] < 2 and r["close"]["code"] == 0 and not r["close"]["crash files"]
