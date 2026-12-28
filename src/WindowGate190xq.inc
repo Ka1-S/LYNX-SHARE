@@ -184,11 +184,20 @@
                 if (atBase) // (nobody's size: the next effect takes it, as from a project of 0.1.35.1)
                     if (const auto it = windowplaces::all().find (windowplaces::slotKey (1, 0)); it != windowplaces::all().end())
                         it->second.kind = {};
+                const auto beforeRow = shownWindows();
+                // (Edison's is a tool window, which closeAll leaves open: closed with its button, or it is no new window when opened alone)
+                const auto closeToolWindows = [&] {
+                    for (auto* c : shownWindows())
+                        if (auto* w = dynamic_cast<juce::DocumentWindow*> (c); w != nullptr && beforeRow.count (c) == 0)
+                            w->closeButtonPressed();
+                    pumpFor (30);
+                };
                 measure (name, [&engine] { NativeEffectWindows::open (engine, 1, 0); }, [] { NativeEffectWindows::closeAll(); }, atBase);
                 if (atBase)
                     continue;
                 // round 192c: the size it has alone, in a slot that never held another effect. The row above has it where the effect
                 // before had its window: every one opened at 525 x 341, and the job was green
+                closeToolWindows();
                 const auto places = windowplaces::all();
                 windowplaces::all().erase (windowplaces::slotKey (1, 0));
                 const auto before = shownWindows();
@@ -200,6 +209,7 @@
                 if (own != nullptr)
                     tsv << "# own\t" << name.replaceCharacters ("\t\n", "  ") << "\t" << own->getWidth() << "\t" << own->getHeight() << "\n";
                 NativeEffectWindows::closeAll();
+                closeToolWindows();
                 windowplaces::all() = places;
             }
             for (int k = 0; atBase && k <= (int) InstrumentKind::soundfont; ++k)
