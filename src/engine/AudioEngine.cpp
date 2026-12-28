@@ -1465,6 +1465,11 @@ juce::String AudioEngine::lostPlugin (const std::vector<juce::AudioPluginInstanc
 
 bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progress)
 {
+    if (neededPlugin.isNotEmpty())
+    {
+        lastRenderStats.notReady = neededPlugin;
+        return false;
+    }
     // (the progress window shows the name and has a Cancel. Without one, as in `LYNX --export`, nobody could stop the wait)
     const auto userSees = [] {
         auto& w = renderWait();
@@ -11036,6 +11041,22 @@ std::shared_ptr<const PluginLoad> AudioEngine::loadingPlugin (HostedSlot where) 
         return nullptr;
     const auto* unit = where.track < 0 ? lynx::loadingUnit (getChannelInstrument (where.channel).get()) : lynx::loadingUnit (getEffect (where.track, where.slot).get());
     return unit != nullptr ? unit->load : nullptr;
+}
+
+juce::StringArray AudioEngine::pluginsNotThere() const
+{
+    juce::StringArray names;
+    for (std::size_t c = 0; c < song.channels.size(); ++c)
+        if (const auto& channel = song.channels[c]; channel.instrument == InstrumentKind::plugin && ! channel.muted)
+            if (const auto unit = getChannelInstrument ((int) c); dynamic_cast<PluginInstrument*> (unit.get()) == nullptr && lynx::loadingUnit (unit.get()) == nullptr)
+                names.addIfNotAlreadyThere (lynx::utf8text::toJuce (channel.plugin.name));
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        for (std::size_t s = 0; s < song.mixer[t].effects.size(); ++s)
+            if (const auto& slot = song.mixer[t].effects[s]; slot.kind == EffectKind::plugin && slot.enabled)
+                if (const auto unit = getEffect ((int) t, (int) s); dynamic_cast<PluginEffect*> (unit.get()) == nullptr && lynx::loadingUnit (unit.get()) == nullptr)
+                    names.addIfNotAlreadyThere (lynx::utf8text::toJuce (slot.plugin.name));
+    names.removeEmptyStrings();
+    return names;
 }
 
 std::vector<AudioEngine::HostedSlot> AudioEngine::loadingPlugins() const

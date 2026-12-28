@@ -16434,3 +16434,6 @@ countries: br
 "The crash was in the graphics driver ({0})." = "A falha foi no driver de vídeo ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "A janela de {0} já tinha travado antes nessa sessão. Isso não quer dizer que ela seja a causa."
 "The last call was into the graphics driver ({0})." = "A última chamada foi para o driver de vídeo ({0})."
+
+# round 192a: the Export window names the plugins the file is made without
+"Not in this export: {0}" = "Fora desta exportação: {0}"

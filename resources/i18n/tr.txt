@@ -16260,3 +16260,6 @@ countries: tr
 "The crash was in the graphics driver ({0})." = "Çökme grafik sürücüsündeydi ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} penceresi o oturumda daha önce çökmüştü. Nedeni bu olmayabilir."
 "The last call was into the graphics driver ({0})." = "Son çağrı grafik sürücüsüne yapıldı ({0})."
+
+# round 192a: the Export window names the plugins the file is made without
+"Not in this export: {0}" = "Bu dışa aktarımda yok: {0}"

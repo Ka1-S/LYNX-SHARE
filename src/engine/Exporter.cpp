@@ -360,6 +360,56 @@ std::shared_ptr<Effect> LiveExportHold::lendEffect (const EffectSlot& slot, doub
     return unit;
 }
 
+juce::String LiveExportHold::notStartedAgain (AudioEngine& made) const
+{
+    using Inside = std::vector<std::pair<std::shared_ptr<void>, std::pair<PluginInstrument*, PluginEffect*>>>;
+    // every hosted plugin of a unit: itself, or the ones in a Patcher
+    const auto pluginsOf = [] (const auto& unit) {
+        Inside all;
+        if (auto* in = dynamic_cast<PluginInstrument*> (unit.get()))
+            all.push_back ({ unit, { in, nullptr } });
+        else if (auto* fx = dynamic_cast<PluginEffect*> (unit.get()))
+            all.push_back ({ unit, { nullptr, fx } });
+        else
+            hostedInGraph (patcher::graphOf (unit.get()), all);
+        return all;
+    };
+    // the name of the first one of a unit whose process ended, or that crashed
+    const auto endedIn = [] (const Inside& all) -> juce::String {
+        for (const auto& [keep, adapter] : all)
+        {
+            const auto& [in, fx] = adapter;
+            auto& plugin = in != nullptr ? in->getInstance() : fx->getInstance();
+            if ((in != nullptr ? in->hasCrashed() : fx->hasCrashed()) || isSandboxedPluginDead (plugin))
+                return plugin.getName();
+        }
+        return {};
+    };
+    const auto& song = live.getSong();
+    const auto& copy = made.getSong();
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+    {
+        const auto before = pluginsOf (live.getChannelInstrument ((int) i));
+        const auto name = endedIn (before);
+        for (std::size_t c = 0; c < copy.channels.size() && name.isNotEmpty(); ++c)
+            if (copy.channels[c].instance.id == song.channels[i].instance.id && ! copy.channels[c].muted
+                && pluginsOf (made.getChannelInstrument ((int) c)).size() < before.size())
+                return name;
+    }
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        for (std::size_t i = 0; i < song.mixer[t].effects.size(); ++i)
+        {
+            const auto before = pluginsOf (live.getEffect ((int) t, (int) i));
+            const auto name = endedIn (before);
+            for (std::size_t u = 0; u < copy.mixer.size() && name.isNotEmpty(); ++u)
+                for (std::size_t e = 0; e < copy.mixer[u].effects.size(); ++e)
+                    if (copy.mixer[u].effects[e].instance.id == song.mixer[t].effects[i].instance.id && copy.mixer[u].effects[e].enabled
+                        && pluginsOf (made.getEffect ((int) u, (int) e)).size() < before.size())
+                        return name;
+        }
+    return {};
+}
+
 LiveExportHold::~LiveExportHold()
 {
     // every plugin lent goes back as it was: its rate, its real-time mode, its state (the export's automation and its
@@ -462,6 +512,11 @@ ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& f
     if (mixerops::currentTrack (copy) > 0)
         engine->setCurrentTrackSource (0);
     engine->setSong (std::move (copy));
+    // round 192a: a plugin that ended while the project was open and does not start again is named, not missing in the file unsaid
+    // (one that was missing when the project was opened was named then)
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        if (const auto h = LiveExportHold::current(); h != nullptr)
+            engine->refuseRenderWithout (h->notStartedAgain (*engine));
 }
 
 ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& file, NoEngine)

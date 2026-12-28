@@ -2214,6 +2214,8 @@ private:
         }
         if (realtime)
             info << "  ·  " << tr ("{0} Hz (device)", { juce::String ((int) shown.sampleRate) });
+        if (const auto without = engine.pluginsNotThere(); ! without.isEmpty()) // (round 192a: said before, not found out by listening)
+            info << "\n" << tr ("Not in this export: {0}", { without.joinIntoString (", ") });
         infoLabel.setText (info, juce::dontSendNotification);
         reflowInfo(); // (round 190zg-c)
 

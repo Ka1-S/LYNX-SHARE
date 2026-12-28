@@ -16264,3 +16264,6 @@ countries: jp
 "The crash was in the graphics driver ({0})." = "クラッシュはグラフィックドライバー ({0}) で発生しました。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}のウィンドウは、そのセッション中にすでに一度クラッシュしていました。原因とは限りません。"
 "The last call was into the graphics driver ({0})." = "最後の呼び出しはグラフィックドライバー ({0}) に対するものでした。"
+
+# round 192a: the Export window names the plugins the file is made without
+"Not in this export: {0}" = "この書き出しに含まれないもの: {0}"

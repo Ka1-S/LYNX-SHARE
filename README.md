@@ -755,6 +755,7 @@ LYNX SHARE also runs without a window, to render and convert projects. On macOS 
 ```
 LYNX.exe project.lynx                          open a project (.lynx, .flp, .als, .flm, .dawproject, .zip, .mid...)
 LYNX.exe --export project.flp out.flac         render the song (wav/flac/ogg/mp3/aif; m4a on Windows and macOS)
+LYNX.exe --export project.flp out.flac --strict  the same; an error if a plugin of the song is not on this PC
 LYNX.exe --render project.flp out.wav 20       render 20 s of the current pattern (24-bit WAV)
 LYNX.exe --export-flp project.lynx out.flp     export an FL Studio project (.zip: with the samples)
 LYNX.exe --export-flm project.lynx out.flm     export an FL Studio Mobile project (samples in <name> Samples)

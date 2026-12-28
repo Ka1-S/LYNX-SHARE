@@ -78,6 +78,10 @@ public:
     std::shared_ptr<Instrument> lendInstrument (const ChannelDef& channel, double sampleRate);
     std::shared_ptr<Effect> lendEffect (const EffectSlot& slot, double sampleRate);
 
+    // round 192a: the first plugin that ended in the live engine (so it was not lent) and that `made`, the export's engine with its
+    // song set, could not start again either: a file without it helps nobody. Empty: none, or it is switched off there
+    juce::String notStartedAgain (AudioEngine& made) const;
+
     // tests: why a unit was not lent (the last refusal)
     juce::String lastRefusal() const { return refusal; }
 

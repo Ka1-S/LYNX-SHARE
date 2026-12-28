@@ -33082,6 +33082,16 @@ private:
                     lastPercent = (int) (p * 100.0);
                     return true;
                 }, error);
+                // round 192a: the plugins the file was made without; with --strict that is an error
+                if (const auto without = job.getEngine().pluginsNotThere(); ! without.isEmpty())
+                {
+                    report << "not_in_export=" << without.joinIntoString (", ") << "\n";
+                    if (ok && juce::JUCEApplication::getCommandLineParameterArray().contains ("--strict"))
+                    {
+                        ok = false;
+                        error = "plugins missing (--strict): " + without.joinIntoString (", ");
+                    }
+                }
                 auto joined = [] (const std::map<std::string, int>& items) {
                     juce::StringArray names;
                     for (const auto& [name, count] : items)

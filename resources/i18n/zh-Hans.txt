@@ -16261,3 +16261,6 @@ countries: cn sg
 "The crash was in the graphics driver ({0})." = "崩溃发生在显卡驱动中（{0}）。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}的窗口在那次会话中曾经崩溃过。这不一定是原因。"
 "The last call was into the graphics driver ({0})." = "最后一次调用进入了显卡驱动（{0}）。"
+
+# round 192a: the Export window names the plugins the file is made without
+"Not in this export: {0}" = "此次导出不包含：{0}"

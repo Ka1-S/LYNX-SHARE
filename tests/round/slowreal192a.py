@@ -104,17 +104,17 @@ def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for
     finally: L.stop()
     return r
 
-def edge(b): # undone at the moment its load ends, 30 times, 20 ms before to 20 ms after; and the plug-in then hangs while it closes
+def edge(b): # undone at the moment its load ends, 50 times, 20 ms before to 20 ms after; and the plug-in then hangs while it closes
     L = desk(b, 'edge', LYNX_TEST_SLOW_CREATE=1500, LYNX_TEST_SLOW_DESTROY=30000); r = dict(times=0, longest_s=0, left=0)
     try:
         t = drop(L); until(lambda: L.made() >= 1, 20, .002); takes = time.time() - t; time.sleep(.5); SC.keys('ctrl+z'); until(lambda: not hosts(), 45)
         n = L.made(); t = time.time(); SC.keys('ctrl+y'); until(lambda: L.made() > n, 20, .002); takes = time.time() - t; time.sleep(.5); SC.keys('ctrl+z'); until(lambda: not hosts(), 45); r['load_s'] = round(takes, 2)
-        for i in range(30):
+        for i in range(50):
             if not L.alive(): break
             t = time.time(); SC.keys('ctrl+y'); time.sleep(max(0, takes + (i % 9 - 4) * .005 - (time.time() - t))); t = time.time(); SC.keys('ctrl+z'); time.sleep(.3)
             gone = until(lambda: not hosts(), 12, .02); r['times'] = i + 1; r['longest_s'] = max(r['longest_s'], since(t)); r['left'] += not gone
             if not gone: until(lambda: not hosts(), 40)
-        r['alive'] = L.alive(); r.update(close(L)); r['ok'] = r['times'] == 30 and r['left'] == 0 and r['exit'] == 0 and r['outlived_s'] < 10
+        r['alive'] = L.alive(); r.update(close(L)); r['ok'] = r["times"] == 50 and r['left'] == 0 and r['exit'] == 0 and r['outlived_s'] < 10
     finally: L.stop()
     return r
 
@@ -147,7 +147,20 @@ def other(b): # another project double-clicked while it loads
     finally: L.stop()
     return r
 
-ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('loading', loading), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
+def missing(b): # a project whose effect is not on this PC: the Export window names it (picture <n>-one-window), the file is made; --export says it too, --strict makes it an error
+    song('gone', [dict(kind='plugin', on=True, params=[], plugin=dict(id='CLAP-LYNX Not Here-1-1', name='LYNX Not Here', state=''))], [[0, 480, 0, 60, .8]]); L = Lynx(b, 'missing', project='gone'); r = {}
+    try:
+        for i in range(3):
+            if L.others(): SC.keys('Escape'); time.sleep(.8)
+        r['made'] = export(L, 'one'); r.update(close(L)); r['rc'] = []
+        for extra in ([], ['--strict']):
+            out = L.home + '/line%d.wav' % len(extra); p = P.run([BUILDS[b], '--export', L.project, out] + extra, env=L.env, cwd=L.home, capture_output=True, timeout=120); r['rc'].append(p.returncode)
+            said = ''.join(open(f, errors='replace').read() for f in glob.glob(L.home + '/line*.txt')) + p.stdout.decode('utf8', 'replace'); r['said'] = 'not_in_export=LYNX Not Here' in said
+        r['ok'] = r['made']['file'] and r['exit'] == 0 and r['rc'][0] == 0 and r['rc'][1] != 0 and r['said']
+    finally: L.stop()
+    return r
+
+ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
     + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC

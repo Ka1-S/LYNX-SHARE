@@ -257,6 +257,9 @@ public:
     // timer; true: there were some). Message thread
     std::shared_ptr<const PluginLoad> loadingPlugin (HostedSlot where) const;
     std::vector<HostedSlot> loadingPlugins() const;
+    // round 192a: the hosted plugins of channels and slots that are on, but have no plugin (not on this PC, or it did not start): an
+    // export is made without them, and says so. Not the ones that still load, nor those inside a Patcher
+    juce::StringArray pluginsNotThere() const;
     bool takeLoadedPlugins();
     // Round 192a2: a plugin that gets its own process loads there while LYNX goes on. On for an engine with an audio device, as
     // deferStretches: an export and the tests' engines wait for their plugins (this one's test sets it)
@@ -332,6 +335,8 @@ public:
     using LiveInstrumentSource = std::function<std::shared_ptr<Instrument> (const ChannelDef&, double sampleRate)>;
     using LiveEffectSource = std::function<std::shared_ptr<Effect> (const EffectSlot&, double sampleRate)>;
     void setLiveUnits (LiveInstrumentSource instrument, LiveEffectSource effect);
+    // (round 192a) a plugin the song needs could not be started (its name): renderOffline renders nothing, lastRenderStats.notReady names it
+    void refuseRenderWithout (const juce::String& plugin) { neededPlugin = plugin; }
     // Every hosted plugin of the song that has not crashed (channels, inserts, inside Patchers); `notifyRender` is the
     // plugin's "Notify about rendering mode" option. Message thread or the render thread, while nothing else edits.
     void forEachHostedPlugin (const std::function<void (juce::AudioPluginInstance&, bool notifyRender)>& visit) const;
@@ -2435,6 +2440,7 @@ private:
     FlpImportReport importReport;
     std::vector<MissingPlugin> missingPluginDetails;
     RenderStats lastRenderStats;
+    juce::String neededPlugin; // (round 192a: refuseRenderWithout)
     class ChannelRackProcessor* rackProcessor = nullptr; // graph node (owner: the graph)
 
     Song song;

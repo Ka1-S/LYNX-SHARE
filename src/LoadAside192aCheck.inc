@@ -547,6 +547,20 @@
                 });
                 const auto z = exported (e, {});
                 check ("realtime: ... one that is switched off is not in the way", z.ok && file.existsAsFile(), z.error);
+                const auto before = e.pluginsNotThere();
+                std::ignore = e.editSongOrCancel ([] (Song& song) {
+                    EffectSlot gone;
+                    gone.kind = EffectKind::plugin;
+                    gone.plugin.id = "CLAP-LYNX not on this PC-1-1";
+                    gone.plugin.name = "LYNX not on this PC";
+                    while (song.mixer.size() < 4)
+                        song.mixer.emplace_back();
+                    song.mixer[3].effects.push_back (gone);
+                });
+                const auto on = e.pluginsNotThere();
+                std::ignore = e.editSongOrCancel ([] (Song& song) { song.mixer[3].effects.back().enabled = false; });
+                check ("an export's window names the plugins that are not on this PC, unless they are switched off",
+                       before.isEmpty() && on == juce::StringArray { "LYNX not on this PC" } && e.pluginsNotThere().isEmpty(), before.joinIntoString (", ") + " | " + on.joinIntoString (", "));
             });
            #endif
             folder.deleteRecursively();

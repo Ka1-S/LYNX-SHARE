@@ -16264,3 +16264,6 @@ countries: kr
 "The crash was in the graphics driver ({0})." = "충돌은 그래픽 드라이버({0})에서 발생했습니다."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} 창은 그 세션에서 이미 한 번 충돌했습니다. 그것이 원인이 아닐 수도 있습니다."
 "The last call was into the graphics driver ({0})." = "마지막 호출은 그래픽 드라이버({0})로 향했습니다."
+
+# round 192a: the Export window names the plugins the file is made without
+"Not in this export: {0}" = "이 내보내기에 포함되지 않음: {0}"
