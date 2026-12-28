@@ -1,10 +1,16 @@
 #include "engine/LiveLink.h"
 #include "core/Offline.h"
 #include "core/Utf8Text.h"
+#include "core/WsFrames.h"
 #include "platform/CvWait.h"
 
 #include <chrono>
 #include <cstring>
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <optional>
+#include <random>
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -333,6 +339,21 @@ constexpr int optUrl = 10002, optUserAgent = 10018, optHttpHeader = 10023, optCo
 constexpr int optWriteData = 10001, optWriteFunction = 20011, optPostFields = 10015, optPostFieldSize = 60, optCustomRequest = 10036, optTimeout = 13;
 constexpr int infoResponseCode = 0x200000 + 2, infoActiveSocket = 0x500000 + 44;
 constexpr int curlOk = 0, curlAgain = 81;
+constexpr int optHttpVersion = 84, httpVersion11 = 2; // (round 195o: the own WebSocket speaks HTTP/1.1 on the TLS stream)
+
+// the start of curl_version_info_data (curl/curl.h: the same since age 0): what the own WebSocket needs to know
+struct CurlVersionInfo
+{
+    int age;
+    const char* version;
+    unsigned int versionNum;
+    const char* host;
+    int features;
+    const char* sslVersion;
+    long sslVersionNum;
+    const char* libzVersion;
+    const char* const* protocols;
+};
 
 struct Curl
 {
@@ -347,7 +368,14 @@ struct Curl
     int (*wsRecv) (void*, void*, std::size_t, std::size_t*, const CurlWsFrame**) = nullptr;
     int (*wsSend) (void*, const void*, std::size_t, std::size_t*, long long, unsigned int) = nullptr;
     const char* (*strerror) (int) = nullptr;
+    int (*easySend) (void*, const void*, std::size_t, std::size_t*) = nullptr;
+    int (*easyRecv) (void*, void*, std::size_t, std::size_t*) = nullptr;
+    const CurlVersionInfo* (*versionInfo) (int) = nullptr;
     std::string why;
+    // round 195o: this libcurl has no WebSockets (Ubuntu 24.04's 8.5, Debian 12, Ubuntu 22.04): LYNX's own WebSocket runs
+    // over curl's TLS connection instead (core/WsFrames.h). Its symbols curl_ws_recv / curl_ws_send are there all the same,
+    // so only the list of protocols tells
+    bool own = false;
 
     Curl()
     {
@@ -370,10 +398,27 @@ struct Curl
         sym (wsRecv, "curl_ws_recv");
         sym (wsSend, "curl_ws_send");
         sym (strerror, "curl_easy_strerror");
-        if (wsRecv == nullptr || wsSend == nullptr)
-            why = "this system's libcurl is too old for WebSockets (7.86 or later is needed)";
+        sym (easySend, "curl_easy_send");
+        sym (easyRecv, "curl_easy_recv");
+        sym (versionInfo, "curl_version_info");
+        bool wss = false;
+        if (versionInfo != nullptr)
+            if (const auto* v = versionInfo (0); v != nullptr && v->protocols != nullptr)
+                for (auto* p = v->protocols; *p != nullptr; ++p)
+                    wss = wss || std::strcmp (*p, "wss") == 0;
+        // (a test switch, with LYNX_TEST_MODE=1 only: the own WebSocket also where curl has its own)
+        const auto* force = std::getenv ("LYNX_WS_OWN");
+        const auto* test = std::getenv ("LYNX_TEST_MODE");
+        const bool forced = force != nullptr && std::strcmp (force, "1") == 0 && test != nullptr && std::strcmp (test, "1") == 0;
+        own = ! wss || wsRecv == nullptr || wsSend == nullptr || forced;
+        if (own && (easySend == nullptr || easyRecv == nullptr))
+            why = "this system's libcurl is too old for live sessions (7.18.2 or later is needed)";
     }
-    bool ok() const { return lib != nullptr && easyInit != nullptr && wsRecv != nullptr && wsSend != nullptr && setopt != nullptr; }
+    bool ok() const
+    {
+        return lib != nullptr && easyInit != nullptr && setopt != nullptr && perform != nullptr && getinfo != nullptr
+            && (own ? easySend != nullptr && easyRecv != nullptr : wsRecv != nullptr && wsSend != nullptr);
+    }
 };
 
 Curl& curl()
@@ -415,6 +460,8 @@ void Connection::run (std::string url, std::string token, std::string userAgent)
     };
     if (! c.ok())
         return closedEvent (0, c.why);
+    if (c.own)
+        return runOwn (std::move (url), std::move (token), std::move (userAgent));
     void* h = c.easyInit();
     if (h == nullptr)
         return closedEvent (0, "curl_easy_init failed");
@@ -542,6 +589,229 @@ void Connection::run (std::string url, std::string token, std::string userAgent)
     }
     c.cleanup (h);
     c.slistFree (headers);
+    state = 3;
+    push (std::move (closed));
+}
+
+// Round 195o: the same link where libcurl has no WebSockets: curl opens the connection (TLS, the system's certificates,
+// proxies) and stops there (CONNECT_ONLY = 1); the upgrade and the frames are core/WsFrames.h over curl_easy_send /
+// curl_easy_recv. What the session sees is the same as with curl's WebSockets: opened, text, binary, closed (with the
+// relay's close code, or the HTTP status of a refused upgrade).
+void Connection::runOwn (std::string url, std::string token, std::string userAgent)
+{
+    auto& c = curl();
+    auto closedEvent = [this] (int code, const std::string& why) {
+        state = 3;
+        Event e;
+        e.type = Event::Type::closed;
+        e.code = code;
+        e.text = why;
+        push (std::move (e));
+    };
+    const auto parsed = wsframes::parseUrl (url);
+    if (! parsed)
+        return closedEvent (0, "not a WebSocket address");
+    void* h = c.easyInit();
+    if (h == nullptr)
+        return closedEvent (0, "curl_easy_init failed");
+    const auto connectUrl = parsed->scheme + "://" + parsed->host + parsed->target;
+    c.setopt (h, optUrl, connectUrl.c_str());
+    c.setopt (h, optConnectTimeout, 15L);
+    c.setopt (h, optNoSignal, 1L);
+    c.setopt (h, optHttpVersion, (long) httpVersion11); // (no HTTP/2 by ALPN: the upgrade is an HTTP/1.1 request)
+    c.setopt (h, optConnectOnly, 1L);
+    if (const auto rc = c.perform (h); rc != curlOk)
+    {
+        const std::string why = c.strerror != nullptr ? c.strerror (rc) : "error " + std::to_string (rc);
+        c.cleanup (h);
+        return closedEvent (0, why);
+    }
+    int fd = -1;
+    c.getinfo (h, infoActiveSocket, &fd);
+
+    // everything written goes through one queue of bytes: a frame is never interleaved with another one
+    std::vector<std::uint8_t> out;
+    std::size_t outAt = 0;
+    std::mt19937 random ((std::uint32_t) std::chrono::steady_clock::now().time_since_epoch().count() ^ (std::uint32_t) (std::uintptr_t) this);
+    auto mask = [&random] {
+        std::array<std::uint8_t, 4> m {};
+        const auto v = random();
+        for (int i = 0; i < 4; ++i)
+            m[(std::size_t) i] = (std::uint8_t) (v >> (8 * i));
+        return m;
+    };
+    auto queueFrame = [&] (wsframes::Opcode op, const std::uint8_t* data, std::size_t size) {
+        const auto f = wsframes::clientFrame (op, data, size, mask());
+        out.insert (out.end(), f.begin(), f.end());
+    };
+    // writes what is queued; false when the connection broke. Waits (50 ms at a time) while the socket is full
+    auto flush = [&] (bool wait, bool evenWhenStopping = false) {
+        while (outAt < out.size() && (evenWhenStopping || ! stopping.load()))
+        {
+            std::size_t sent = 0;
+            const auto r = c.easySend (h, out.data() + outAt, out.size() - outAt, &sent);
+            outAt += sent;
+            if (r == curlAgain || (r == curlOk && sent == 0))
+            {
+                if (! wait)
+                    break;
+                pollfd p { fd, POLLOUT, 0 };
+                ::poll (&p, 1, 50);
+                continue;
+            }
+            if (r != curlOk)
+                return false;
+        }
+        if (outAt == out.size())
+            out.clear(), outAt = 0;
+        return true;
+    };
+
+    // the upgrade
+    std::uint8_t nonce[16];
+    for (auto& b : nonce)
+        b = (std::uint8_t) random();
+    const auto key = wsframes::base64 (nonce, sizeof (nonce));
+    const auto request = wsframes::upgradeRequest (*parsed, key, { "Authorization: Bearer " + token, "Sec-WebSocket-Protocol: lynx-relay.v1" }, userAgent);
+    out.assign (request.begin(), request.end());
+    std::string answerBytes;
+    std::optional<wsframes::UpgradeAnswer> answer;
+    std::vector<std::uint8_t> buffer (65536);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds (20);
+    bool broken = ! flush (true);
+    while (! broken && ! answer && ! stopping.load() && std::chrono::steady_clock::now() < deadline)
+    {
+        pollfd p { fd, POLLIN, 0 };
+        ::poll (&p, 1, 10);
+        std::size_t got = 0;
+        const auto r = c.easyRecv (h, buffer.data(), buffer.size(), &got);
+        if (r == curlAgain)
+            continue;
+        if (r != curlOk || got == 0)
+            broken = true;
+        else
+        {
+            answerBytes.append ((const char*) buffer.data(), got);
+            answer = wsframes::readUpgradeAnswer (answerBytes, key);
+        }
+    }
+    if (! answer || ! answer->accepted)
+    {
+        const int status = answer && answer->status != 101 ? answer->status : 0;
+        c.cleanup (h);
+        return closedEvent (status, answer ? (status != 0 ? "the relay refused the connection" : "the relay's answer is not a WebSocket") : "no answer from the relay");
+    }
+    wsframes::Decoder decoder;
+    if (answerBytes.size() > answer->headerEnd) // (frames that came with the answer: the relay's welcome)
+        decoder.feed ((const std::uint8_t*) answerBytes.data() + answer->headerEnd, answerBytes.size() - answer->headerEnd);
+    state = 2;
+    push ({ Event::Type::opened, {}, {}, 0 });
+
+    std::vector<std::uint8_t> message;
+    bool messageBinary = false, inMessage = false;
+    Event closed;
+    closed.type = Event::Type::closed;
+    bool done = false;
+    auto closeWith = [&] (int code, const char* text) {
+        const std::uint8_t body[2] = { (std::uint8_t) (code >> 8), (std::uint8_t) (code & 0xff) };
+        queueFrame (wsframes::close, body, 2);
+        flush (true);
+        closed.code = code;
+        closed.text = text;
+        done = true;
+    };
+    while (! done && ! stopping.load())
+    {
+        // writes first (everything queued), then whatever arrived (as the curl WebSocket loop above)
+        std::pair<bool, std::vector<std::uint8_t>> m;
+        while (next (m, 0))
+            queueFrame (m.first ? wsframes::binary : wsframes::text, m.second.data(), m.second.size());
+        if (! flush (true))
+        {
+            closed.text = "send failed";
+            break;
+        }
+        pollfd p { fd, POLLIN, 0 };
+        ::poll (&p, 1, 10);
+        for (;;)
+        {
+            std::size_t got = 0;
+            const auto r = c.easyRecv (h, buffer.data(), buffer.size(), &got);
+            if (r == curlAgain)
+                break;
+            if (r != curlOk || got == 0)
+            {
+                closed.text = "connection lost";
+                done = true;
+                break;
+            }
+            decoder.feed (buffer.data(), got);
+        }
+        while (! done)
+        {
+            auto f = decoder.next();
+            if (! f)
+            {
+                if (decoder.broken())
+                    closeWith (1002, "protocol error");
+                break;
+            }
+            if (f->op == wsframes::ping)
+            {
+                queueFrame (wsframes::pong, f->payload.data(), f->payload.size());
+                continue;
+            }
+            if (f->op == wsframes::pong)
+                continue;
+            if (f->op == wsframes::close)
+            {
+                closed.code = f->payload.size() >= 2 ? (f->payload[0] << 8 | f->payload[1]) : 1000;
+                if (f->payload.size() > 2)
+                    closed.text.assign ((const char*) f->payload.data() + 2, f->payload.size() - 2);
+                queueFrame (wsframes::close, f->payload.data(), std::min<std::size_t> (2, f->payload.size()));
+                flush (true);
+                done = true;
+                break;
+            }
+            if ((f->op == wsframes::continuation) != inMessage) // (a continuation with no message, or a new message inside one)
+            {
+                closeWith (1002, "protocol error");
+                break;
+            }
+            if (f->op != wsframes::continuation)
+            {
+                messageBinary = f->op == wsframes::binary;
+                inMessage = true;
+            }
+            message.insert (message.end(), f->payload.begin(), f->payload.end());
+            if (message.size() > (64u << 20))
+            {
+                closeWith (1009, "message too big");
+                break;
+            }
+            if (! f->fin)
+                continue;
+            inMessage = false;
+            if (messageBinary)
+                push ({ Event::Type::binary, std::move (message), {}, 0 });
+            else if (! textIsUtf8 (message))
+            {
+                closeWith (invalidTextCode, invalidTextReason);
+                break;
+            }
+            else
+                push ({ Event::Type::text, {}, std::string (message.begin(), message.end()), 0 });
+            message.clear();
+        }
+    }
+    if (stopping.load())
+    {
+        const std::uint8_t normal[2] = { 0x03, 0xE8 }; // 1000
+        queueFrame (wsframes::close, normal, 2);
+        flush (false, true);
+        closed.text = "closed";
+    }
+    c.cleanup (h);
     state = 3;
     push (std::move (closed));
 }

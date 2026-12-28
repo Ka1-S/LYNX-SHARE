@@ -69,6 +69,7 @@ private:
     void push (Event e);
     bool next (std::pair<bool, std::vector<std::uint8_t>>& out, int waitMs);
     void run (std::string url, std::string token, std::string userAgent);
+    void runOwn (std::string url, std::string token, std::string userAgent); // (Linux: a libcurl without WebSockets, round 195o)
     friend struct Impl;
 };
 
