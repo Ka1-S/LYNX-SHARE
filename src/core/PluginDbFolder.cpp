@@ -563,6 +563,8 @@ void writeReadMe (const std::string& root)
                "- make folders and subfolders (up to 4 levels) and move the files into them;\r\n"
                "- rename a file to rename the plugin in the menus;\r\n"
                "- delete a file to take the plugin out of the menus (it is not uninstalled).\r\n"
+               "If you change what is in a file, keep its last line, end=: a file without it was cut off, and LYNX\r\n"
+               "writes it again.\r\n"
                "\r\n"
                "Installed holds an entry for every plugin LYNX has; LYNX writes that folder again by itself. To bring a\r\n"
                "plugin back, or to add a scanned VST / CLAP plugin to a folder, copy its file from Installed into a\r\n"
