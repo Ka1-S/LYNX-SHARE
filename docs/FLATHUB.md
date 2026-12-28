@@ -88,10 +88,11 @@ Not requested, and why:
 ### File dialogs
 
 On Linux, JUCE's native file dialog runs `zenity` or `kdialog` as a child process. It is not the XDG FileChooser
-portal. LYNX uses the native dialog only when one of those programs is on `PATH` and starts. Otherwise it uses JUCE's
-built-in file browser (`src/ui/FileChoosers.h`). The Freedesktop runtime does not include `zenity` or `kdialog`, so
-inside this Flatpak LYNX uses the built-in browser. That browser reads the file system directly, so it needs
-`--filesystem=home`. A portal file dialog would need a code change in LYNX or JUCE.
+portal. LYNX uses the native dialog only when one of those programs is on `PATH` and answers; otherwise it uses JUCE's
+built-in file browser (`src/ui/FileChoosers.h`). The Freedesktop 26.08 runtime has `zenity` (and no `kdialog`;
+checked by the workflow inside the sandbox), so LYNX can show zenity's dialog. That dialog runs inside the sandbox
+too and hands LYNX a plain path, which LYNX then opens itself. Both dialogs therefore show only what the sandbox
+can see, so the package needs `--filesystem=home`. Using the portal would need a code change in LYNX or JUCE.
 
 ## The plugin extension point
 
@@ -144,11 +145,11 @@ pushes to `wip/**` that change `resources/linux/flathub/**`. On `ubuntu-24.04` i
 
 1. runs `flatpak-builder-lint` from Flathub's `org.flatpak.Builder` on the old tarball manifest, which must fail so
    the check is known to work, and then on the Flathub manifest, which must pass
-2. builds the manifest with `flatpak-builder`, mirrors the screenshots as Flathub's builders do, and lints the built
-   repo
+2. builds the manifest with Flathub's own flatpak-builder (`org.flatpak.Builder`, with `--compose-url-policy=full`),
+   mirrors the screenshots as Flathub's builders do, and lints the built repo
 3. installs the build from the local repo, records the sandbox's permissions and contents, checks that ONNX Runtime
    and the downloader are absent, and runs `LYNX --selftest` inside Flatpak under Xvfb, which must end with
-   `result=OK`
+   `result=OK`. If it does not, the crash-handling items are run again alone with their console output
 
 Every output (lint reports, build log, permissions, sandbox listing, self-test report) is in the run's
 `flathub-check` artifact. The workflow publishes nothing.

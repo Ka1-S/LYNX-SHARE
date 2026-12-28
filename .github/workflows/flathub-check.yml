@@ -115,14 +115,23 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           set +e
+          # Flathub's own flatpak-builder (org.flatpak.Builder) composes the AppStream data with full media URLs
+          # (--compose-url-policy=full), as Flathub's builders do; Ubuntu's 1.4.2 has no such option. The host's
+          # flatpak-builder is only a fallback for a sandboxed builder that cannot start at all.
           # (ninja's progress lines stay in build.log only)
-          # (--compose-url-policy=full as Flathub's builders, where this flatpak-builder has it)
-          policy=; flatpak-builder --help | grep -q compose-url-policy && policy=--compose-url-policy=full
-          echo "compose url policy: ${policy:-not supported by this flatpak-builder}"
-          flatpak-builder --user --disable-rofiles-fuse --force-clean --ccache --default-branch=stable $policy \
-            --state-dir="$HOME/fb-state" --mirror-screenshots-url=https://dl.flathub.org/media/ \
-            --repo="$W/repo" "$W/build" "$W/manifest/$APP_ID.yml" 2>&1 | tee "$OUT/build.log" | grep --line-buffered -vE '^\[[0-9]+/[0-9]+\] '
+          args=(--user --disable-rofiles-fuse --force-clean --ccache --default-branch=stable
+                --state-dir="$HOME/fb-state" --mirror-screenshots-url=https://dl.flathub.org/media/
+                --repo="$W/repo" "$W/build" "$W/manifest/$APP_ID.yml")
+          dbus-run-session -- flatpak run --filesystem=home --filesystem="$RUNNER_TEMP" org.flatpak.Builder \
+            --compose-url-policy=full "${args[@]}" 2>&1 | tee "$OUT/build.log" | grep --line-buffered -vE '^\[[0-9]+/[0-9]+\] '
           rc=${PIPESTATUS[0]}
+          echo "builder: org.flatpak.Builder" > "$OUT/builder.txt"
+          if [ "$rc" != 0 ] && ! grep -q '^Building module' "$OUT/build.log"; then
+            echo "org.flatpak.Builder did not start a build (exit $rc): the host's flatpak-builder instead (no --compose-url-policy)"
+            echo "builder: host flatpak-builder $(flatpak-builder --version)" > "$OUT/builder.txt"
+            flatpak-builder "${args[@]}" 2>&1 | tee -a "$OUT/build.log" | grep --line-buffered -vE '^\[[0-9]+/[0-9]+\] '
+            rc=${PIPESTATUS[0]}
+          fi
           set -e
           echo "flatpak-builder exit code $rc"
           if [ "$rc" != 0 ]; then grep -nE 'error|Error|FAILED' "$OUT/build.log" | tail -60; exit 1; fi
@@ -196,6 +205,25 @@ jobs:
           scripts/ended.sh "$rc" "the self-test in Flatpak" "$OUT/selftest.txt"; ended=$?
           if [ "$ended" = 0 ] && grep -q '^result=OK' "$OUT/selftest.txt" 2>/dev/null; then echo "SELFTEST=OK" >> "$GITHUB_ENV"
           else echo "SELFTEST=FAILED" >> "$GITHUB_ENV"; echo "::error::the self-test in Flatpak did not end with result=OK"; fi
+
+      - name: 'Diagnostics: the crash-handling items alone, with their console output'
+        if: env.SELFTEST != 'OK'
+        run: |
+          set +e
+          mkdir -p "$HOME/lynx-ci/rf"
+          {
+            echo "== LYNX --qa190rfchild exit (qa190rb expects exit code 3)"
+            dbus-run-session -- timeout -k 10 120 xvfb-run -a flatpak run "$APP_ID" --qa190rfchild exit "$HOME/lynx-ci/rf" 2>&1 | tail -40
+            echo "exit code ${PIPESTATUS[0]}"
+            ls -la "$HOME/lynx-ci/rf"; cat "$HOME/lynx-ci/rf/session.txt" 2>/dev/null | tail -20
+            echo "== LYNX --recoverytest (stab190rp)"
+            dbus-run-session -- timeout -k 30 900 xvfb-run -a flatpak run "$APP_ID" --recoverytest "$HOME/lynx-ci/recovery.txt" 2>&1 | grep -v 'snd_seq_hw_open' | tail -60
+            echo "exit code ${PIPESTATUS[0]}"
+            tail -80 "$HOME/lynx-ci/recovery.txt"
+            echo "== settings and crash folders the sandbox wrote"
+            find "$HOME/.var/app/$APP_ID" -maxdepth 4 | head -80
+          } > "$OUT/diagnostics.txt" 2>&1
+          cat "$OUT/diagnostics.txt"
 
       - name: Upload the outputs
         if: always()

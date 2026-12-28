@@ -37,8 +37,8 @@ finish-args:
   # download. No update check: Flatpak updates the app.
   - --share=network
   # --- files ---
-  # LYNX's file dialogs are not the FileChooser portal: JUCE runs zenity or kdialog, which the runtime does not have, so
-  # LYNX uses JUCE's own file browser (src/ui/FileChoosers.h), which only sees what the sandbox can see. Projects,
+  # LYNX's file dialogs are not the FileChooser portal: JUCE runs the runtime's zenity inside the sandbox (or JUCE's own
+  # file browser, src/ui/FileChoosers.h) and LYNX opens the returned path itself, so it only sees what the sandbox can see. Projects,
   # samples, FL Studio / Ableton Live projects and the sample paths inside them, recordings, exports and the user's
   # plugin folders (~/.vst3, ~/.clap, ~/.lv2, ~/.vst) are all in the home folder.
   - --filesystem=home
