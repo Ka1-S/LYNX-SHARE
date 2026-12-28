@@ -106,7 +106,11 @@ TEST (gb195g_stutters_preset_stutters)
     std::vector<float> ramp (120000);
     for (int i = 0; i < (int) ramp.size(); ++i)
         ramp[(std::size_t) i] = (float) i / 120000.0f;
-    const auto out = renderGrossBeat (gb168Slot (bank.timeSlot, 0, preset->state), ramp, 48000.0, 120.0);
+    // (declick off for this check: on a ramp its offset decays over 35 ms and hides where the read lands; the shape is
+    // what is tested here)
+    auto quiet = lynx::grossbeat::editableState (preset->state);
+    quiet.options[8] = 0;
+    const auto out = renderGrossBeat (gb168Slot (bank.timeSlot, 0, lynx::grossbeat::withState (preset->state, quiet)), ramp, 48000.0, 120.0);
     int good = 0, tried = 0;
     for (int beat = 1; beat < 4; ++beat)
         for (int cell = 0; cell < 8; ++cell)

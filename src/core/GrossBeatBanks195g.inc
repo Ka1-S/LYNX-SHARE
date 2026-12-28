@@ -188,6 +188,33 @@ Shape loose (const double* d16)
 }
 
 // ---- volume families ------------------------------------------------------------------------------------------------
+// a gate: in every period the sound plays during `open` of it (from the period's start, or after `shift`). As the factory
+// bank's gate(), but the period starts are counted (i × bar / n), not summed: 1/6, 1/12 or 1/48 of a beat summed 24 to 192
+// times end a hair off the bar's end, which setPoints had to clamp (the shape check below)
+Shape gate (double period, double open, double shift = 0.0)
+{
+    const auto n = (int) std::lround (barBeats / period);
+    const auto len = barBeats / n;
+    Vol v (shift > 0.0 ? 0.0f : 1.0f);
+    for (int i = 0; i < n; ++i)
+    {
+        const auto start = i * len;
+        if (shift > 0.0)
+        {
+            v.at (start + shift, 1.0f);
+            if (shift + open < len - tiny)
+                v.at (start + shift + open, 0.0f);
+            v.at (i + 1 < n ? (i + 1) * len : barBeats, 0.0f);
+        }
+        else
+        {
+            v.at (start + open, 0.0f);
+            v.at (i + 1 < n ? (i + 1) * len : barBeats, 1.0f);
+        }
+    }
+    return v.s; // (ends at the bar's end with the starting level already)
+}
+
 // `n` equal steps over the bar, '1' open, '0' closed
 Shape steps (const char* bits)
 {
@@ -256,10 +283,12 @@ Shape pump (double period, float depth, double rel, float bend = 0.35f, double s
 // a volume swing between 1 and 1 − depth every period
 Shape tremolo (double period, float depth)
 {
+    const auto n = (int) std::lround (barBeats / period);
+    const auto len = barBeats / n;
     Vol v;
-    for (double p = 0.0; p < barBeats - tiny; p += period)
-        v.to (p + period * 0.5, 1.0f - depth, 0.4f).to (p + period, 1.0f, -0.4f);
-    return v.done();
+    for (int i = 0; i < n; ++i)
+        v.to (i * len + len * 0.5, 1.0f - depth, 0.4f).to (i + 1 < n ? (i + 1) * len : barBeats, 1.0f, -0.4f);
+    return v.s; // (the last point is the bar's end at full level)
 }
 
 // a rise from `floor` to full in every period (a reversed hit)
