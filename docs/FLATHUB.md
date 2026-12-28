@@ -6,7 +6,7 @@ that LYNX SHARE is on Flathub.
 
 The Flatpak bundles attached to the GitHub releases come from a different manifest,
 `resources/linux/com.lynx_share.LYNX.flatpak.yml`, which repacks the released tarball (see
-[LINUX.md](LINUX.md#flatpak)). That manifest stays as it is.
+[LINUX.md](LINUX.md#flatpak)). That manifest stays as it is: its `command: /app/bin/LYNX` is a full path, so it does not need the launcher described below.
 
 ## What the package is
 
@@ -75,7 +75,7 @@ The package requests these permissions:
 | `--device=dri` | Required for OpenGL in the Visualizer's GPU path (`src/ui/VisualGl.cpp`). Without it, Mesa draws in software. |
 | `--socket=pulseaudio` | Plays sound through PulseAudio or pipewire-pulse. Flatpak also maps ALSA's `/dev/snd` with this permission. That gives LYNX its ALSA driver, the ALSA sequencer that lists MIDI devices, and raw MIDI ports (`/dev/snd/midiC*D*`, issue #474). |
 | `--filesystem=xdg-run/pipewire-0` | LYNX's own PipeWire driver and the runtime's PipeWire JACK client connect to the PipeWire socket. PipeWire has no `--socket` option, so its socket is shared by path. |
-| `--share=network` | Needed for live sessions (the `relay.lynx-share.com` relay), Ableton Link (UDP on the local network) and the remote control (OSC and the phone page; off by default). It is also used, only when the user asks, for crash reports, the opt-in session counter, *Get* from a web link in *Tools › Analyze sample*, and the stem model download. LYNX does not check for updates inside Flatpak. [PRIVACY.md](../PRIVACY.md) lists every connection. |
+| `--share=network` | Needed for live sessions (the `relay.lynx-share.com` relay), Ableton Link (UDP on the local network) and the remote control (an OSC endpoint and a phone page on the local network; off by default, CHANGELOG 0.1.35). It is also used, only when the user asks, for crash reports, the opt-in session counter, *Get* from a web link in *Tools › Analyze sample*, and the stem model download. LYNX does not check for updates inside Flatpak. [PRIVACY.md](../PRIVACY.md) lists every connection. |
 | `--filesystem=home` | LYNX does not use the FileChooser portal (see below). Its file browser can only see what the sandbox can see. Projects, samples, imported FL Studio / Ableton Live projects and the sample paths inside them, recordings, exports and the user's plugin folders (`~/.vst3`, `~/.clap`, `~/.lv2`, `~/.vst`) are in the home folder. |
 
 Not requested, and why:
