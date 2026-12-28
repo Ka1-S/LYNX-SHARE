@@ -36,7 +36,9 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
     sleep 10
-    op ui.show '{"panel":"playlist"}' > /dev/null; sleep 2
+    # (F5 "shows, focuses or hides" the Playlist: pressed until its first lane is there; ui.find only reads)
+    local win; win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
+    for _ in 1 2 3; do read -r cx _ cw _ <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":0}}')")"; [[ "$cx" -ge 0 && "$cw" -gt 0 ]] && break; xdotool key F5; sleep 1.5; done
     bx=-1; for t in "Main: Line" "Snap: Line"; do read -r bx by bw bh <<< "$(rect "$(op ui.find "{\"target\":\"text:$t\"}")")"; [[ "$bx" -ge 0 ]] && break; done
     read -r cx cy cw ch <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":0}}')")"
     [[ "$bx" -ge 0 && "$cx" -ge 0 ]] || { echo "$who: the snap box or the lane was not found"; kill "$pid"; return 2; }

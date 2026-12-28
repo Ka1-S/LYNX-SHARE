@@ -829,6 +829,7 @@ void SnapBox::showPopup()
                        .withStandardItemHeight (getHeight());
     if (auto* label = dynamic_cast<juce::Label*> (getChildComponent (0)))
         options = getLookAndFeel().getOptionsForComboBoxPopupMenu (*this, *label);
+    menu.setLookAndFeel (&getLookAndFeel()); // (as JUCE's own ComboBox::showPopup)
     menu.showMenuAsync (options, juce::ModalCallbackFunction::forComponent (+[] (int result, SnapBox* box) {
         if (box == nullptr)
             return;
