@@ -544,7 +544,7 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     right.reserve ((std::size_t) expected + 65536);
 
     constexpr float silence = 3.0e-5f; // ~ -90 dB, as the offline render's tail
-    std::int64_t quiet = 0, checked = 0;
+    std::int64_t quiet = 0, checked = 0, tailEnd = -1; // (`tailEnd`: where the tail's half second of silence was full)
     auto cancelled = false, stopped = false;
     auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
     juce::String lost;   // (round 192a: a plugin whose process went down on the way: silence in the file)
@@ -563,10 +563,15 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
         live->pullRealtimeBounce (left, right);
         const auto frames = (std::int64_t) left.size();
         // the tail: half a second of silence after the music ends it (as the offline render)
-        for (; checked < frames; ++checked)
+        // (round 192b: it ends at that very sample. The file went on to wherever this look came, some blocks of silence more or less each time)
+        for (; checked < frames && tailEnd < 0; ++checked)
             if (checked >= latency + music)
+            {
                 quiet = std::abs (left[(std::size_t) checked]) < silence && std::abs (right[(std::size_t) checked]) < silence ? quiet + 1 : 0;
-        const auto tailDone = frames >= latency + music && (maxTail == 0 || quiet > (std::int64_t) (rate * 0.5) || frames >= expected);
+                if (quiet > (std::int64_t) (rate * 0.5))
+                    tailEnd = checked + 1;
+            }
+        const auto tailDone = frames >= latency + music && (maxTail == 0 || tailEnd >= 0 || frames >= expected);
         if (look() || tailDone)
             break;
         if (progress && ! progress (juce::jlimit (0.0, 1.0, (double) frames / (double) juce::jmax<std::int64_t> (1, expected))))
@@ -601,7 +606,7 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     }
 
     // keep: the latency's silence trimmed, the music, and the tail as far as it went
-    auto end = std::min<std::int64_t> ((std::int64_t) left.size(), maxTail == 0 ? latency + music : expected);
+    auto end = std::min<std::int64_t> ((std::int64_t) left.size(), maxTail == 0 ? latency + music : tailEnd >= 0 ? std::min (tailEnd, expected) : expected);
     left.resize ((std::size_t) end);
     right.resize ((std::size_t) end);
     left.erase (left.begin(), left.begin() + (std::ptrdiff_t) std::min<std::int64_t> (trim, end));
