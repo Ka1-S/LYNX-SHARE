@@ -1,4 +1,5 @@
 #include "core/GeneratorPresets.h"
+#include "core/WavetableSynth.h"
 #include "core/FlpExport.h"
 
 #include <algorithm>
@@ -564,6 +565,8 @@ std::optional<ChannelDef> withPreset (const ChannelDef& current, const Preset& p
         return std::nullopt;
     auto out = current;
     copySound (preset.sound, out);
+    if (out.instrument == InstrumentKind::helix) // (a preset file's -0.5 or NaN position: Helix's window crashed as it painted, 195r)
+        wt::safePositions (out.modelParams);
     if (! preset.name.empty())
         out.name = preset.name;
     return out;
@@ -574,6 +577,8 @@ ChannelDef newChannel (const Preset& preset)
     ChannelDef out;
     out.instrument = preset.kind;
     copySound (preset.sound, out);
+    if (out.instrument == InstrumentKind::helix) // (as withPreset)
+        wt::safePositions (out.modelParams);
     out.name = preset.name.empty() ? engineName (preset.kind) : preset.name;
     return out;
 }

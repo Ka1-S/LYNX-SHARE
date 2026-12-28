@@ -16,7 +16,9 @@
 // above Nyquist at the note played); the phase effects pick a lower mip by their stretch; sync is corrected at its
 // resets (polyBLEP) and fold is antiderivative anti-aliased. No allocation on the audio thread.
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <atomic>
 #include <complex>
 #include <cstdint>
@@ -207,6 +209,16 @@ constexpr int warpModeIndex (int k) noexcept { return k < 2 ? extBase + ext::war
 constexpr int warpAmountIndex (int k) noexcept { return k < 2 ? extBase + ext::warpAmount + k * ext::warpStride : ext2Base + ext2::osc3WarpAmount; }
 constexpr int macroIndex (int j) noexcept { return j < plusMacroCount ? extBase + ext::macro + j : ext2Base + ext2::macro5 + j - plusMacroCount; }
 constexpr int oscCount = 3;
+// An oscillator's position as it may be used: 0…1, and 0 for what is no number (a file or a Live set can hold -0.5 or NaN;
+// the wave display read frames below the first and crashed, 195r's reading of 0.1.35.1)
+inline double safePosition (double v) noexcept { return std::isfinite (v) ? std::clamp (v, 0.0, 1.0) : 0.0; }
+// The positions of the three oscillators in a state as it comes from a file, a Live set or a preset, made safe (the rest stays)
+inline void safePositions (std::vector<float>& state) noexcept
+{
+    for (int k = 0; k < oscCount; ++k)
+        if (const auto i = (std::size_t) oscIndex (k, osc::position); i < state.size())
+            state[i] = (float) safePosition (state[i]);
+}
 // the warp modes of Helix+'s second warp
 namespace warp
 {

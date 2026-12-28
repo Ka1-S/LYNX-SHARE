@@ -69,7 +69,7 @@ constexpr double pwFitSpan = 0.97;      // Classic PW: the wave takes 1 − 0.97
 constexpr double syncBars[22] { 8.0, 6.0, 4.0, 3.0, 2.0, 1.5, 1.0, 0.75, 0.5, 0.375, 1.0 / 3.0, 0.3125, 0.25, 0.1875, 1.0 / 6.0, 0.125,
                                 1.0 / 12.0, 0.0625, 1.0 / 24.0, 0.03125, 1.0 / 48.0, 0.015625 };
 
-inline float clamp01 (float v) noexcept { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+inline float clamp01 (float v) noexcept { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v == v ? v : 0.0f; } // (NaN: 0, else a frame far below the first)
 inline float clampBi (float v) noexcept { return v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v; }
 
 // round 190zk (A-Helix): the last call of a pure function (a libm call on one input): the input's bits and the result. A
