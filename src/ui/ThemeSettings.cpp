@@ -300,6 +300,11 @@ std::optional<themes::Spec> loadFlTheme (const juce::File& file)
     return spec;
 }
 
+bool savePicture (const juce::Image& picture, const juce::File& file)
+{
+    juce::MemoryOutputStream png; // (the old picture stays until the new one is on the disk)
+    return juce::PNGImageFormat().writeImageToStream (picture, png) && safewrite::replaceWithData (file, png.getData(), png.getDataSize());
+}
 juce::File userThemesFolder()
 {
     return platform::settingsFile ("Themes");
@@ -1417,13 +1422,7 @@ private:
         const auto picture = top->createComponentSnapshot (top->getLocalBounds(), true, 0.1f);
         if (! picture.isValid())
             return;
-        juce::FileOutputStream out (thumbnailFileFor (presetFile));
-        if (out.openedOk())
-        {
-            out.setPosition (0);
-            out.truncate();
-            juce::PNGImageFormat().writeImageToStream (picture, out);
-        }
+        savePicture (picture, thumbnailFileFor (presetFile));
     }
 
     void exportTheme (bool asPreset)
