@@ -58,12 +58,15 @@ def row(b, name, windows, sig, first=None, wanted='normal'):
                 r.update(closed=close(L)); r['early'] = early(L, b)
                 if name == 'early-twice': r['early2'] = early(L, b)
             else: end(L, sig)
-            r['next'] = start(L, b); r['path_in_history'] = sorted(set(re.findall(r'autosave.', history(L))))
+            r['next'] = start(L, b)
+            if name == 'upgrade': r['closed_after'] = close(L).get('exit'); r['after'] = start(L, b).get('kind')
+            r['path_in_history'] = sorted(set(re.findall(r'autosave.', history(L))))
         except Exception as e: r['error'] = repr(e)
         finally:
             if L: L.stop()
     n = r.get('next', {}); tried = r.get('opened') == windows and (not name.startswith(('long', 'upgrade')) or r.get('steps') == 60 and not r['start_still_in_steps']) and r.get('start_noted')
     r['ok'] = bool(tried and 'error' not in r and n.get('window') and n.get('kind') == wanted and (wanted != 'normal' or not n['set_aside'])); r['tried'] = bool(tried)
+    if name == 'upgrade': r['ok'] = r['ok'] and r.get('closed_after') == 0 and r.get('after') == 'normal'
     if name == 'long-crashed': r['ok'] = r['ok'] and r.get('path_in_history') == ['autosave/']
     return r
 
@@ -83,7 +86,7 @@ def writes(b): # in the first 12 s of a start by the icon, with nothing done (`o
     r['tried'] = bool(r.get('window') and r.get('finished') and r.get('written') and 'error' not in r); return r
 
 ROWS = [('long-killed', 15, signal.SIGKILL, None, 'normal'), ('long-crashed', 15, signal.SIGSEGV, None, 'normal'), ('short-killed', 2, signal.SIGKILL, None, 'normal'),
-        ('early-killed', 1, 0, None, 'safe'), ('early-twice', 1, 0, None, 'clean'), ('upgrade', 15, signal.SIGKILL, 'rel', 'normal')]
+        ('early-killed', 1, 0, None, 'safe'), ('early-twice', 1, 0, None, 'clean'), ('upgrade', 15, signal.SIGKILL, 'rel', 'safe')] # (0.1.35.1's own file can't tell an hour of work from a start with 30 plug-ins: judged as 0.1.35.1 does, once)
 if __name__ == '__main__':
     PLUGIN = seed()
     if not PLUGIN: print('FAIL the scan did not find the test plug-in'); sys.exit(2)

@@ -97,6 +97,14 @@ TEST (report159_anonymise_steps)
            == "00:08:00 crashed: backtrace in autosave\\crash 2026-10-25 00-07-59.txt");
     CHECK (a.apply ("00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt")
            == "00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt"); // (Linux and macOS since round 192a)
+    // round 192a: the step keeps the form every LYNX reads (0.1.35.1 finds its crash file by it after a downgrade); the user sees the system's separator
+    CHECK (inAutosave ("crash 1.txt") == "autosave\\crash 1.txt");
+#if defined(_WIN32)
+    CHECK (shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave\\crash 1.txt");
+#else
+    CHECK (shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave/crash 1.txt");
+    CHECK (shownStep ("a autosave\\b\nstep=c autosave\\d e\\f") == "a autosave/b\nstep=c autosave/d e\\f");
+#endif
     CHECK (a.apply ("Last step: RODEIOS.mp3") == "Last step: <file>.mp3");
     CHECK (lynx::crashreport::isContentExtension ("flp") && lynx::crashreport::isContentExtension ("wav") && ! lynx::crashreport::isContentExtension ("dll")
            && ! lynx::crashreport::isContentExtension ("txt"));

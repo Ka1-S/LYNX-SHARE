@@ -70,8 +70,10 @@ TEST (startup192a_a_long_session_that_ends_badly_is_no_unfinished_start)
     CHECK (! endedAfterStartFinished (knows + "info.startMode=normal\n", hour));
     CHECK (decide (false, knows + "info.startMode=safe\n", hour) == Why::unfinishedSafe);
     CHECK (decide (false, knows + "info.startMode=safe\ninfo.startFinished=1\n", hour) == Why::none);
-    // 0.1.34 to 0.1.35.1 wrote no such line: with its 60 steps full the file cannot tell, and an hour of work is what fills it
-    CHECK (decide (false, header + "info.startMode=normal\n", hour) == Why::none);
+    // 0.1.34 to 0.1.35.1 wrote no such line, and with its 60 steps full the file cannot tell: a start with 30 plug-ins fills it too (0.1.35.1 wrote 66
+    // steps before "start-up finished" with 30, 106 with 50). Judged as those versions did, so a crash in such a start is still followed by a safe one
+    CHECK (decide (false, header + "info.startMode=normal\n", hour) == Why::unfinishedStart);
+    CHECK (! endedAfterStartFinished (header + "info.startMode=normal\n", hour));
     hour.pop_back();
     CHECK (decide (false, header + "info.startMode=normal\n", hour) == Why::unfinishedStart);
     // (a step's text is no such line)
