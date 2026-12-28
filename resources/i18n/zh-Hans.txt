@@ -16279,7 +16279,7 @@ countries: cn sg
 
 # --- Round 193c: a drive that does not answer
 "waiting for the drive" = "正在等待驱动器"
-"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "此驱动器没有响应。你可以继续工作并保存；它一旦响应，其中的文件就能再次使用。"
+"This drive isn't answering. You can go on working, and save; its files work again as soon as it does." = "此驱动器没有响应。你可以继续工作并保存；它恢复响应后，其中的文件就能再次使用。"
 "{0} files were not copied: their drive isn't answering" = "{0} 个文件未复制：所在驱动器没有响应"
 "The project isn't saved: its drive isn't answering" = "工程未保存：所在驱动器没有响应"
 "Use Save as... and choose another drive. Nothing you did is lost while LYNX is open." = "请使用“另存为...”并选择其他驱动器。只要 LYNX 开着，你所做的一切都不会丢失。"
