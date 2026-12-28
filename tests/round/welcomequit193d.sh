@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Round 193d (197d's Windows pictures): with the first start's welcome card up, Alt+F4 and the window's close button quit LYNX,
+# and Esc skips the card, by real X input: tests/round/welcomequit193d.py, on the base (0.1.35.1) and the head. On Linux the
+# window manager (openbox) may close the window itself on Alt+F4, so the base may be green here; the Windows rows decide.
+set -uo pipefail
+here="$(cd "$(dirname "$0")/../.." && pwd)"
+[[ -n "${BASE_APP:-}" ]] || { echo "welcomequit193d: no base build (BASE_APP)"; exit 2; }
+python3 "$here/tests/round/welcomequit193d.py" base "$BASE_APP" "$OUT/base"
+python3 "$here/tests/round/welcomequit193d.py" head "$APP" "$OUT/head"
+python3 - "$OUT" << 'PY'
+import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+ok = True
+for b in ("base", "head"):
+    r = json.loads((out / b / "result.json").read_text())["cases"]
+    for case in ("altf4", "close", "esc"):
+        c = r.get(case, {})
+        if case == "esc":
+            good = c.get("cardShown") and c.get("running") and c.get("choice") == "skip"
+        else:
+            good = c.get("cardShown") and c.get("exit") == 0 and c.get("crashFiles") == 0
+        print(f"{b} {case}: {'ok' if good else 'NOT'} {c}")
+        if b == "head" and not good:
+            ok = False
+print("welcomequit193d=" + ("OK" if ok else "FAIL"))
+sys.exit(0 if ok else 1)
+PY
