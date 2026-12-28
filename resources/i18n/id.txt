@@ -12167,6 +12167,7 @@ countries: id
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "Pengaturan tampilan tracker (baris per beat, kolom, grup track) tidak disertakan; not tidak berubah"
 "(imported from a tracker module)" = "(diimpor dari modul tracker)"
 "(imported from LMMS)" = "(diimpor dari LMMS)"
+"(imported from Cakewalk Next)" = "(diimpor dari Cakewalk Next)"
 "The track's notes as rows: typed from the keyboard, tracker style" = "Not track sebagai baris: diketik dari keyboard, gaya tracker"
 "Ins" = "Ins"
 "Dly" = "Dly"

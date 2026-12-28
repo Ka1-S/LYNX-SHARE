@@ -12164,6 +12164,7 @@ countries: ru by kz
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "Настройки вида трекера (строк на долю, колонки, группы дорожек) не учитываются; ноты не меняются"
 "(imported from a tracker module)" = "(импортировано из модуля трекера)"
 "(imported from LMMS)" = "(импортировано из LMMS)"
+"(imported from Cakewalk Next)" = "(импортировано из Cakewalk Next)"
 "The track's notes as rows: typed from the keyboard, tracker style" = "Ноты дорожки в виде строк: ввод с клавиатуры, как в трекере"
 "Ins" = "Инс"
 "Dly" = "Зад"

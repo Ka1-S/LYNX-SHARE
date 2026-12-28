@@ -12166,6 +12166,7 @@ countries: de at ch li lu
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "Die Ansichtseinstellungen des Trackers (Zeilen pro Beat, Spalten, Spurgruppen) bleiben unberücksichtigt; die Noten bleiben unverändert"
 "(imported from a tracker module)" = "(aus einem Tracker-Modul importiert)"
 "(imported from LMMS)" = "(aus LMMS importiert)"
+"(imported from Cakewalk Next)" = "(aus Cakewalk Next importiert)"
 "The track's notes as rows: typed from the keyboard, tracker style" = "Die Noten der Spur als Zeilen: per Tastatur eingegeben, im Tracker-Stil"
 "Ins" = "Ins"
 "Dly" = "Dly"

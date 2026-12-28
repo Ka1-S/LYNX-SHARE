@@ -12166,6 +12166,7 @@ countries: kr
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "트래커의 보기 설정(박자당 행, 열, 트랙 그룹)은 제외되며 노트는 그대로입니다"
 "(imported from a tracker module)" = "(트래커 모듈에서 가져옴)"
 "(imported from LMMS)" = "(LMMS에서 가져옴)"
+"(imported from Cakewalk Next)" = "(Cakewalk Next에서 가져옴)"
 "The track's notes as rows: typed from the keyboard, tracker style" = "트랙의 노트를 행으로 표시: 키보드로 입력(트래커 방식)"
 "Ins" = "Ins"
 "Dly" = "Dly"

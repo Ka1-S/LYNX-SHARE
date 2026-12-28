@@ -12165,6 +12165,7 @@ countries: tr
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "Tracker'ın görünüm ayarları (vuruş başına satır, sütunlar, iz grupları) dışarıda bırakılır; notalar değişmez"
 "(imported from a tracker module)" = "(bir tracker modülünden içe aktarıldı)"
 "(imported from LMMS)" = "(LMMS'ten içe aktarıldı)"
+"(imported from Cakewalk Next)" = "(Cakewalk Next'ten içe aktarıldı)"
 "The track's notes as rows: typed from the keyboard, tracker style" = "İzin notaları satır olarak: klavyeden girilir, tracker tarzı"
 "Ins" = "Ins"
 "Dly" = "Gec"
