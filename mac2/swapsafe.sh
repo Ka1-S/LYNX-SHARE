@@ -52,7 +52,9 @@ grep -q 'try 2' "$S/update-swap.log" && echo "RESULT good-once: FAIL (opened mor
 
 # 1b a used profile, as a real 0.1.35 user has it (set up, its "what's new" seen): after the update, does 0.1.35.1 show the
 # Welcome / setup wizard again? (in "good" the profile is new, and only --demo had skipped it)
-cp mac2/song.lynx "$P"; PROFILE=0.1.35 route used "$N" "$P" "" back
+# (the start-up trace emptied just before "Restart now": a mark in it can only come from the start after the update (192d))
+printf ': > "%s/startup.log"\n' "$S" > "$W/empty-trace.sh"
+cp mac2/song.lynx "$P"; PROFILE=0.1.35 BEFORE="$W/empty-trace.sh" route used "$N" "$P" "" back
 sleep 6; screencapture -x "$out/used/after-20s.png"; ls "$S" | tr '\n' ' '; echo; cp "$S/startup.log" "$out/used/startup-after.log" 2>/dev/null
 # (0.1.35.1 marks it in its start-up trace: "after the window: setup wizard shown" / "welcome card shown" / "... asked again")
 w=$(grep -ao 'after the window: \(setup wizard shown\|welcome card shown\|welcome card asked again\)' "$S/startup.log" 2>/dev/null | tail -1)

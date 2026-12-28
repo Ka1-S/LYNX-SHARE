@@ -36,7 +36,7 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   sleep 3
   # (the watcher starts when the new app is staged: until then nothing is of interest)
   ( while [ ! -d "$A.update" ] && kill -0 "$pid" 2>/dev/null; do sleep 0.3; done; watch "$pid" "$out/$name/group.ps" ) & watcher=$!
-  BOX="$W/box" python3 "$here/drive.py" "$out/$name" $4; rc=$?; echo "drive.py: $rc"
+  if [ -n "${BEFORE:-}" ]; then BOX="$W/box" python3 "$here/drive.py" "$out/$name" "${4:-clean}" "$BEFORE"; else BOX="$W/box" python3 "$here/drive.py" "$out/$name" $4; fi; rc=$?; echo "drive.py: $rc" # (BEFORE: a script run just before "Restart now")
   for k in $(seq 300); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done; say "the old one ($pid) has ended"
   local t; t=$(date -v-4S '+%Y-%m-%d %H:%M:%S'); sleep 14; [ -n "${TRACE:-}" ] && untrace
   [ -n "${TRACE:-}" ] && sudo log show --start "$t" --end "$(date -v-9S '+%Y-%m-%d %H:%M:%S')" --info --debug --style compact 2>/dev/null | cut -c1-400 | gzip > "$out/$name/system.log.gz"
