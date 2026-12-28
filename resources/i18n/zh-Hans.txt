@@ -16265,3 +16265,5 @@ countries: cn sg
 "Automation clip added to the Playlist" = "自动化片段已添加到播放列表"
 "1 clip" = "1个片段"
 "Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "弯曲停止与启动的速度曲线：0% 为直线渐变；其他值让速度在开头或结尾变化得更快"
+"Renaming a pattern renames its Playlist track" = "重命名样式时一并重命名其播放列表轨道"
+"When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here." = "当一条播放列表轨道只包含某一个样式的片段时，重命名该样式也会重命名这条轨道，前提是轨道仍是默认名称或样式的旧名称。你为轨道输入的名称会保留。FL Studio 将这两个名称分开：关闭此项即为 FL 的做法。开关仅在此处。"

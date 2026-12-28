@@ -45,6 +45,7 @@
 #include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
 #include "core/ExportDone.h" // round 190qr (#280)
 #include "core/AutomationCreate.h" // round 194t (#594)
+#include "core/PatternRename.h" // round 194t (#563 / #557)
 #include "core/WindowTitle.h" // round 193b (#566)
 #include "core/ClipHandle.h" // round 190qr (#274)
 #include "core/MiddleLine.h" // round 192e (#277)
@@ -211,6 +212,8 @@ bool readUiOption (const juce::String& key, bool on)
         exportdone::window() = on;
     else if (key == "automationEditorOnCreate") // issue #594 (round 194t, LYNX extra)
         autocreate::opensEditor() = on;
+    else if (key == "patternRenamesTrack") // issues #563 / #557 (round 194t, LYNX extra)
+        patternrename::renamesTrack() = on;
     else if (key == "clipGainInTitle") // issue #274 (round 192e, LYNX extra)
         cliphandle::gainInTitle() = on;
     else if (key == "gainHandleFollowsView") // issue #274 (round 190qr, LYNX extra)
@@ -494,6 +497,7 @@ juce::String uiOptionsText()
            + "\nzoomKeysLynx=" + juce::String (zoomanchor::lynxKeys() ? 1 : 0) // (round 190ro, D-2)
            + "\nexportDoneSound=" + juce::String (exportdone::sound() ? 1 : 0) + "\nexportDoneWindow=" + juce::String (exportdone::window() ? 1 : 0) // (#280)
            + "\nautomationEditorOnCreate=" + juce::String (autocreate::opensEditor() ? 1 : 0) // (round 194t, issue #594)
+           + "\npatternRenamesTrack=" + juce::String (patternrename::renamesTrack() ? 1 : 0) // (round 194t, issues #563 / #557)
            + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
            + "\nclipGainInTitle=" + juce::String (cliphandle::gainInTitle() ? 1 : 0) // (round 192e, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
@@ -677,6 +681,8 @@ std::optional<bool> extraOn (std::string_view id)
         return exportdone::window();
     if (id == "windows.automationEditorOnCreate") // round 194t (issue #594)
         return autocreate::opensEditor();
+    if (id == "playlist.patternRenamesTrack") // round 194t (issues #563 / #557)
+        return patternrename::renamesTrack();
     if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         return cliphandle::gainFollowsView();
     if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
@@ -941,6 +947,8 @@ bool setExtra (std::string_view id, bool on)
         exportdone::window() = on;
     else if (id == "windows.automationEditorOnCreate") // round 194t (issue #594)
         autocreate::opensEditor() = on;
+    else if (id == "playlist.patternRenamesTrack") // round 194t (issues #563 / #557)
+        patternrename::renamesTrack() = on;
     else if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         cliphandle::gainFollowsView() = on;
     else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)

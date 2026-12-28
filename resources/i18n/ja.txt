@@ -16268,3 +16268,5 @@ countries: jp
 "Automation clip added to the Playlist" = "オートメーションクリップをプレイリストに追加しました"
 "1 clip" = "1個のクリップ"
 "Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "停止と開始の速度カーブを曲げます。0%は直線的な変化で、それ以外の値では速度が最初または最後に速く変化します"
+"Renaming a pattern renames its Playlist track" = "パターン名を変えるとそのプレイリストトラック名も変わる"
+"When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here." = "プレイリストトラックに1つのパターンのクリップしかない場合、パターン名を変えるとトラック名も変わります。トラックが既定の名前かパターンの元の名前のままのときだけです。トラックに自分で入力した名前はそのまま残ります。FL Studio は2つの名前を別々に扱います。FL と同じにするにはオフにします。スイッチはここだけです。"

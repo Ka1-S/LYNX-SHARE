@@ -32,6 +32,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/ExportDone.h" // round 190qr (#280)
 #include "core/AutomationCreate.h" // round 194t (#594)
+#include "core/PatternRename.h" // round 194t (#563 / #557)
 #include "core/Sections.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/ChordLane.h"
@@ -9734,7 +9735,7 @@ void MainComponent::showRenamePattern (int index, const juce::String& title)
                              [this, index] (const juce::String& name, std::uint32_t colour) {
                                  if (index < (int) engine.getSong().patterns.size())
                                      engine.editSong ([index, n = name.toStdString(), colour] (Song& s) {
-                                         s.patterns[(std::size_t) index].name = n;
+                                         patternrename::rename (s, index, n); // (#563 / #557: and its track, the extra on)
                                          s.patterns[(std::size_t) index].colour = colour;
                                      });
                              });

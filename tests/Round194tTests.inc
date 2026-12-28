@@ -1,0 +1,47 @@
+// Round 194t (0.1.36): the JUCE-free parts of the fixes the real-use sweep asked for.
+
+#include "core/PatternRename.h"
+
+// --- #563 / #557: renaming a pattern renames the track that holds only its clips, unless the user named that track
+TEST (round194t_pattern_rename_follows_to_its_track)
+{
+    using namespace lynx;
+    auto s = Song::makeDefault();
+    s.playlist.clear();
+    s.patterns.resize (2);
+    s.patterns[0].name = "Pattern 1";
+    s.patterns[1].name = "Pattern 2";
+    s.playlistTracks.assign (5, {});
+    const auto clip = [&s] (int pattern, int track) {
+        Clip c;
+        c.kind = ClipKind::pattern;
+        c.pattern = pattern;
+        c.track = track;
+        c.length = 4 * ppq;
+        s.playlist.push_back (c);
+    };
+    clip (0, 0);                              // track 1: only Pattern 1, no name (default)
+    clip (0, 1);                              // track 2: Pattern 1, named "Track 2" (the default spelled out)
+    clip (0, 2); clip (1, 2);                 // track 3: both patterns: not that pattern's track
+    clip (0, 3); s.playlistTracks[3].name = "Drums"; // track 4: a name the user typed
+    patternrename::renamesTrack() = true;
+    CHECK (patternrename::rename (s, 0, "Bass") == 2);
+    CHECK (s.patterns[0].name == "Bass");
+    CHECK (s.playlistTracks[0].name == "Bass");
+    CHECK (s.playlistTracks[1].name == "Bass");
+    CHECK (s.playlistTracks[2].name.empty());
+    CHECK (s.playlistTracks[3].name == "Drums");
+    // renamed again: the tracks carry the pattern's old name, so they follow
+    CHECK (patternrename::rename (s, 0, "Sub bass") == 2);
+    CHECK (s.playlistTracks[0].name == "Sub bass" && s.playlistTracks[1].name == "Sub bass");
+    // the same name, or an empty one: nothing else changes
+    CHECK (patternrename::rename (s, 0, "Sub bass") == 0);
+    // the extra off: FL's way, only the pattern
+    patternrename::renamesTrack() = false;
+    CHECK (patternrename::rename (s, 0, "Low") == 0);
+    CHECK (s.patterns[0].name == "Low" && s.playlistTracks[0].name == "Sub bass");
+    patternrename::renamesTrack() = true;
+    // a pattern no track holds alone
+    CHECK (patternrename::rename (s, 1, "Lead") == 0);
+    CHECK (patternrename::rename (s, 7, "Nothing") == 0);
+}

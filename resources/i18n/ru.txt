@@ -16265,3 +16265,5 @@ countries: ru by kz
 "Automation clip added to the Playlist" = "Клип автоматизации добавлен в Playlist"
 "1 clip" = "1 клип"
 "Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Изгибает кривую скорости остановки и запуска: 0% — прямой спад; другие значения меняют скорость быстрее в начале или в конце"
+"Renaming a pattern renames its Playlist track" = "Переименование паттерна переименовывает его дорожку в Playlist"
+"When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here." = "Если дорожка Playlist содержит клипы только одного паттерна, переименование паттерна переименовывает и дорожку, пока у неё имя по умолчанию или старое имя паттерна. Имя, которое вы ввели для дорожки, остаётся. FL Studio хранит эти два имени раздельно: выключите это, чтобы было как в FL. Единственный переключатель здесь."

@@ -16272,3 +16272,5 @@ countries: id
 "Automation clip added to the Playlist" = "Clip otomasi ditambahkan ke Playlist"
 "1 clip" = "1 clip"
 "Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Melengkungkan kurva kecepatan saat berhenti dan mulai: 0% adalah tanjakan lurus; nilai lain membuat kecepatan berubah lebih cepat di awal atau di akhir"
+"Renaming a pattern renames its Playlist track" = "Mengganti nama pattern juga mengganti nama track Playlist-nya"
+"When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here." = "Jika sebuah track Playlist hanya berisi clip dari satu pattern, mengganti nama pattern juga mengganti nama track itu, selama track masih memakai nama bawaan atau nama lama pattern. Nama yang kamu ketik untuk track tetap. FL Studio memisahkan kedua nama itu: matikan ini untuk cara FL. Satu-satunya sakelarnya ada di sini."

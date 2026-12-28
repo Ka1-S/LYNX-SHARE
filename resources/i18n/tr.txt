@@ -16264,3 +16264,5 @@ countries: tr
 "Automation clip added to the Playlist" = "Otomasyon klibi Playlist'e eklendi"
 "1 clip" = "1 klip"
 "Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Durma ve başlamanın hız eğrisini büker: %0 düz bir rampadır; diğer değerler hızın başta ya da sonda daha hızlı değişmesini sağlar"
+"Renaming a pattern renames its Playlist track" = "Bir pattern'i yeniden adlandırmak Playlist izini de yeniden adlandırır"
+"When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here." = "Bir Playlist izi yalnızca tek bir pattern'in kliplerini içeriyorsa, pattern'i yeniden adlandırmak izi de yeniden adlandırır; yeter ki iz hâlâ varsayılan adını ya da pattern'in eski adını taşısın. İz için yazdığınız ad kalır. FL Studio iki adı ayrı tutar: FL'nin yolu için bunu kapatın. Tek anahtarı burada."

@@ -389,6 +389,10 @@ inline constexpr Item items[] = {
       TR_NOOP ("The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here."),
       "ui-options.txt:trackerShown" },
     // #305: FL 2026 does nothing on a double-click on its empty workspace (live check 190so, w2-w4)
+    // round 194t (issues #563 / #557): FL keeps a pattern's and its track's names apart (checked 12-28); on by default
+    { "playlist.patternRenamesTrack", TR_NOOP ("Playlist"), TR_NOOP ("Renaming a pattern renames its Playlist track"),
+      TR_NOOP ("When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here."),
+      "ui-options.txt:patternRenamesTrack" },
     // round 194t (issue #594): FL 2026.1.7 opens no window on Create automation clip (checked 12-27); LYNX always did
     { "windows.automationEditorOnCreate", TR_NOOP ("Windows"), TR_NOOP ("Open the automation editor when creating automation"),
       TR_NOOP ("Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options."),

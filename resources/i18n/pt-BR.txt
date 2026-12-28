@@ -16438,3 +16438,5 @@ countries: br
 "Automation clip added to the Playlist" = "Clipe de automação adicionado à Playlist"
 "1 clip" = "1 clipe"
 "Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end" = "Curva a velocidade de uma parada e de uma partida: 0% é uma rampa reta; outros valores fazem a velocidade mudar mais rápido no começo ou no fim"
+"Renaming a pattern renames its Playlist track" = "Renomear um pattern renomeia sua faixa da Playlist"
+"When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here." = "Quando uma faixa da Playlist tem só clipes de um pattern, renomear o pattern renomeia a faixa também, desde que a faixa ainda tenha o nome padrão ou o nome antigo do pattern. Um nome que você digitou para a faixa fica. O FL Studio mantém os dois nomes separados: desligue isto para o jeito do FL. A única chave é esta."
