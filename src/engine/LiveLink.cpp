@@ -632,7 +632,8 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
     // everything written goes through one queue of bytes: a frame is never interleaved with another one
     std::vector<std::uint8_t> out;
     std::size_t outAt = 0;
-    std::mt19937 random ((std::uint32_t) std::chrono::steady_clock::now().time_since_epoch().count() ^ (std::uint32_t) (std::uintptr_t) this);
+    std::random_device seed;
+    std::mt19937 random (seed() ^ (std::uint32_t) std::chrono::steady_clock::now().time_since_epoch().count());
     auto mask = [&random] {
         std::array<std::uint8_t, 4> m {};
         const auto v = random();
@@ -806,9 +807,13 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
     }
     if (stopping.load())
     {
-        const std::uint8_t normal[2] = { 0x03, 0xE8 }; // 1000
-        queueFrame (wsframes::close, normal, 2);
-        flush (false, true);
+        // (only when no frame is half sent: a TLS write cut off by the stop must not be retried with other bytes)
+        if (outAt == out.size())
+        {
+            const std::uint8_t normal[2] = { 0x03, 0xE8 }; // 1000
+            queueFrame (wsframes::close, normal, 2);
+            flush (false, true);
+        }
         closed.text = "closed";
     }
     c.cleanup (h);
