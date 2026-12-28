@@ -12484,7 +12484,7 @@ void MainComponent::autosave()
     // (round 192b: the name, the file and the deletion of the oldest copies on that thread: on a busy disk one deletion held
     // the window for 2 s. What it needs is fixed here: another project may be open before it is done)
     juce::Thread::launch ([copy, layout = std::move (layout), folder = autosaveFolder(), second = secondBackupFolder, stem, keep = autosaveKeep, running = autosaveRunning,
-                           asOf = juce::Time::getCurrentTime(), beforeWrite = backupWriteForTest, safe = juce::Component::SafePointer<MainComponent> (this)] {
+                           beforeWrite = backupWriteForTest, safe = juce::Component::SafePointer<MainComponent> (this)] {
         juce::String error;
         bool ok = false;
         {
@@ -12493,8 +12493,6 @@ void MainComponent::autosave()
             if (beforeWrite)
                 beforeWrite();
             ok = ProjectFile::save (*copy, file, error, layout); // (makes the folder)
-            if (ok) // (dated when the project was copied, not when the disk was done: one that finishes after a newer copy, a close's, is not the last backup)
-                file.setLastModificationTime (asOf);
             if (ok) // (only after a good copy; LYNX ended before this: one copy too many until the next one)
             {
                 rotateBackupsIn (folder, stem, keep, file.getFileNameWithoutExtension());
@@ -12597,13 +12595,10 @@ int MainComponent::sweepSaveTemps (const juce::File& folder, const juce::String&
         return 0;
     int removed = 0;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, ".*_temp*" + juce::String (ProjectFile::extension)))
-    {
-        const auto written = f.getLastModificationTime().toMilliseconds(); // (0: gone since the folder was read, another window has put it in place)
-        if (written > 0 && safety::isStaleSaveTemp (f.getFileName().toStdString(), stem.toStdString())
-            && written < sessionStartMs - 60 * 60 * 1000 // (round 192b: an hour, a write in another window may have waited on the disk since before this start)
+        if (safety::isStaleSaveTemp (f.getFileName().toStdString(), stem.toStdString())
+            && f.getLastModificationTime().toMilliseconds() < sessionStartMs - 60 * 60 * 1000 // (round 192b: an hour, a write in another window may have waited on the disk since before this start)
             && f.deleteFile())
             ++removed;
-    }
     if (removed > 0)
         juce::Logger::writeToLog ("removed " + juce::String (removed) + " temporary file(s) of interrupted saves in " + folder.getFullPathName());
     return removed;
@@ -12619,14 +12614,11 @@ void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::Strin
     sweepSaveTemps (folder, {}); // (round 190xd: interrupted autosaves' temporary files, any project's)
     // (round 190ap: a backup the user labelled in the Versions panel is one to find again: it is left alone and does
     // not count toward the number kept; without labels the rotation is exactly as before)
-    // (round 192b: the copy of a session the system closed, which the next start offers: another window that goes on with a project of
-    // the same name leaves it alone)
-    const auto offeredNext = lynx::platform::settingsFile (askedCloseFile).loadFileAsString().trim();
     const auto files = safety::versions::withoutLabelled (safety::datedAheadIsOld (backupFiles (folder), juce::Time::currentTimeMillis()), backupLabels (folder, stem));
     for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep, justWritten.toStdString()))
     {
         const auto f = folder.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension);
-        if (f.getFileName() == offeredNext || HeldBackupName::inUse (f)) // (being written, or the copy of a close the system asked for: one too many until the next time)
+        if (HeldBackupName::inUse (f)) // (being written, or the copy of a close the system asked for: one too many until the next time)
             continue;
         f.setReadOnly (false); // (FL clears the read-only flag before deleting an old backup too)
         f.deleteFile();
@@ -13194,6 +13186,10 @@ void MainComponent::saveToNewProjectFolder()
         self.updateTitle();
         ui::savedFile (tr ("Saved in its own folder"), folder); // (round 190qx)
     });
+}
+
+namespace
+{
 }
 
 // Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can

@@ -119,17 +119,10 @@ void logLine (const std::string& line)
             std::ifstream in (path, std::ios::binary);
             text.assign (std::istreambuf_iterator<char> (in), {});
         }
-        // (a new file takes the old one's place: one emptied first is empty or cut when LYNX ends in between)
         const auto cut = text.find ('\n', text.size() / 2);
-        const auto shorter = u8path (logFile + ".new");
-        std::ofstream out (shorter, std::ios::binary | std::ios::trunc);
+        std::ofstream out (path, std::ios::binary | std::ios::trunc);
         if (cut != std::string::npos)
             out << text.substr (cut + 1);
-        out.close();
-        if (out)
-            fs::rename (shorter, path, ec);
-        if (! out || ec)
-            fs::remove (shorter, ec); // (the long log stays, the next line tries again)
     }
     std::ofstream out (path, std::ios::binary | std::ios::app);
     out << line << "\n";
