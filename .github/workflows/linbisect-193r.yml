@@ -1,0 +1,54 @@
+# Job branch of round 193r only (on wip/193r-perf-aa, so the gate has its A/A third side): Linux bisect of two engine rows that
+# R5 makes worse than v0.1.35.1-beta (gate check 52252918950): bench inserts50@256 import_norm +21.5 % and stream@256
+# build_norm +4.7 %. Each listed commit's perfbench (lynx_core only, no JUCE) against v0.1.35.1-beta's, built on its own
+# ubuntu runner, scripts/perf-gate.sh ab with SCENARIOS="inserts50 stream" BLOCKS=256 ROUNDS=7 (three sides).
+# Runs on a push to extra/193r-linbisect**; nothing else runs on extra/**.
+name: Linux bisect of import / build against 0.1.35.1 (193r)
+
+on:
+  push:
+    branches: ['extra/193r-linbisect**']
+
+permissions:
+  contents: read
+
+jobs:
+  ab:
+    name: perfbench of ${{ matrix.ref }} against v0.1.35.1-beta (ubuntu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [a1c2fd397f6c89ba46c60d9998f6dbf0823f1a20, 09513459bd51c6642496c3cef45c81cc5e948bc0, c1e95a118b0c92b3a05ed409e613e1f7e026f0ba, 1dfb62a6bd63eef45dcc5aa78ca3f7ad13aab84b]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ninja
+        run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ninja-build && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - name: Build both perfbenches (no JUCE)
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          for side in v0.1.35.1-beta "$REF"; do
+            case "$side" in v*) git fetch -q --depth=1 origin tag "$side" ;; *) git fetch -q --depth=1 origin "$side" ;; esac
+            dir="$RUNNER_TEMP/src-${side:0:12}"
+            git worktree add -q "$dir" "$side" 2> /dev/null || git worktree add -q "$dir" FETCH_HEAD
+            git -C "$dir" log -1 --format='%H %s'
+            cmake -S "$dir" -B "$RUNNER_TEMP/b-${side:0:12}" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON > /dev/null
+            cmake --build "$RUNNER_TEMP/b-${side:0:12}" --target perfbench -- -j 4 > "$RUNNER_TEMP/build-${side:0:12}.log" 2>&1 || { tail -30 "$RUNNER_TEMP/build-${side:0:12}.log"; exit 1; }
+          done
+          cp "$RUNNER_TEMP/b-v0.1.35.1-b/perfbench" pb-base; cp "$RUNNER_TEMP/b-${REF:0:12}/perfbench" pb-new; ls -la pb-base pb-new
+      - name: perf-gate.sh ab, three sides, 7 rounds
+        run: |
+          SCENARIOS="inserts50 stream" BLOCKS=256 ROUNDS=7 PROFILE=ci-ubuntu APP=0 PERFBENCH="$PWD/pb-new" BASE_PERFBENCH="$PWD/pb-base" \
+            scripts/perf-gate.sh ab "$PWD/ab" || true
+          grep -E 'inserts50@256/import_norm|stream@256/build_norm|^# ' ab/summary-ab.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linbisect-${{ matrix.ref }}
+          retention-days: 14
+          path: |
+            ab/summary-ab.md
+            ab/*/bench-*.txt
+            ab/*/calib-*.txt
