@@ -77,6 +77,8 @@ class Driver:
         u.SendInput.argtypes = [w.UINT, c.POINTER(INPUT), c.c_int]
         u.SendInput.restype = w.UINT
         u.GetSystemMetrics.argtypes = [c.c_int]
+        u.MapVirtualKeyW.argtypes = [w.UINT, w.UINT]
+        u.MapVirtualKeyW.restype = w.UINT
         self.desk = u.OpenDesktopW(desktop, 0, False, DESKTOP_ALL)
         if not self.desk:
             raise OSError(c.get_last_error(), "OpenDesktop " + desktop)
@@ -110,7 +112,8 @@ class Driver:
         if not vk:
             return None
         i = INPUT(type=INPUT_KEYBOARD)
-        i.u.ki = KEYBDINPUT(vk, 0, (KEYEVENTF_EXTENDEDKEY if ext else 0) | (KEYEVENTF_KEYUP if up else 0), 0, 0)
+        # (the scan code with it, as a keyboard sends it: round 193c's way, whose shortcuts reached LYNX)
+        i.u.ki = KEYBDINPUT(vk, self.user.MapVirtualKeyW(vk, 0), (KEYEVENTF_EXTENDEDKEY if ext else 0) | (KEYEVENTF_KEYUP if up else 0), 0, 0)
         return i
 
     def move(self, x, y):
@@ -140,6 +143,22 @@ class Driver:
             self.held.update(names)
         if up:
             self.held.difference_update(names)
+
+    def press(self, *names):
+        """One shortcut as round 193c sends it: each modifier down, 0.12 s, the key down and up, 0.25 s, the modifiers up; a key alone is down for 0.08 s."""
+        *mods, last = names
+        for n in mods:
+            self.keys([n], up=False)
+        if mods:
+            time.sleep(0.12)
+            self.keys([last])
+            time.sleep(0.25)
+        else:
+            self.keys([last], up=False)
+            time.sleep(0.08)
+            self.keys([last], down=False)
+        for n in reversed(mods):
+            self.keys([n], down=False)
 
     def run(self, args):
         """One xdotool command line (strings or numbers), as ui_monkey.py builds it."""
