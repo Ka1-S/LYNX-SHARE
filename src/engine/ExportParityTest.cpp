@@ -920,7 +920,7 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
     juce::StringArray errors;
     int seen = 0, silent = 0;
 
-    const auto check = [&] (const Song& song, const juce::String& what) {
+    const auto check = [&] (const Song& song, const juce::String& what, bool whole = false) {
         ParityDevice::beforeBlock = nullptr;
         ParityDevice::afterBlock = nullptr;
         AudioEngine live (false);
@@ -964,6 +964,51 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
             a.r.resize (wanted);
             return std::pair { a, took };
         };
+        // the export itself, as the Export window runs it: in real time twice, and offline with the same settings. All three files are equally long;
+        // the two real-time ones are the same, and against the offline one nothing is left above -90 dBFS (the same limit as in the export against playback)
+        const auto exported = [&] (const char* name, bool inRealTime) {
+            const auto file = folder.getChildFile (juce::String (name) + ".wav");
+            juce::String error;
+            auto ok = false;
+            if (inRealTime)
+            {
+                ExportJob job (live, parityOptions(), file);
+                ok = job.run ([&live] (double) { live.timerCallback(); return true; }, error);
+            }
+            else
+            {
+                ExportJob job (song, parityOptions(), file);
+                ok = job.run ([] (double) { return true; }, error);
+            }
+            auto a = ok ? readWav (file) : Audio {};
+            if (! ok && a.error.isEmpty())
+                a.error = juce::String (name) + ": " + error;
+            return a;
+        };
+        juce::String files;
+        if (whole)
+        {
+            const auto once = exported ("once", true), again = exported ("again", true), offline = exported ("offline", false);
+            files << once.error << again.error << offline.error;
+            if (files.isEmpty())
+            {
+                const auto n = juce::jmin (once.l.size(), offline.l.size());
+                files << "; the files: " << (int) once.l.size() << " and " << (int) again.l.size() << " frames in real time, " << (int) offline.l.size() << " offline, apart "
+                      << db (maxDiff (once, again, juce::jmin (once.l.size(), again.l.size()))) << " and " << db (maxDiff (once, offline, n));
+                // (the music, and all the tail there may be: a file that long was not ended by its silence)
+                std::int64_t musicTicks = 0, loopTicks = 0;
+                const auto played = exportopts::makeRenderSong (song, parityOptions(), 0, musicTicks, loopTicks);
+                const auto longestFile = (played.secondsForTicks (musicTicks) + parityOptions().maxTailSeconds) * ParityDevice::rate - AudioEngine::renderBlockSize;
+                if ((double) offline.l.size() >= longestFile)
+                    errors.add (what + ": the tail reached its limit, so the check can't tell" + files);
+                else if (once.l.empty() || once.l.size() != again.l.size() || once.l.size() != offline.l.size())
+                    errors.add (what + ": the files are not equally long" + files);
+                else if (maxDiff (once, again, n) > 0.0f || maxDiff (once, offline, n) >= 3.16e-5f)
+                    errors.add (what + ": not the same sound" + files);
+            }
+            else
+                errors.add (what + ": " + files);
+        }
         const auto first = record().first;
         auto problem = first.error;
         auto loud = 0.0f, worst = 0.0f;
@@ -993,7 +1038,7 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         ++seen;
         silent += loud < 1.0e-4f ? 1 : 0;
         say ((problem.isNotEmpty() || worst > 0.0f ? "FAIL " : "ok   ") + what + ": the first " + db (loud) + ", the others " + each.joinIntoString (", ") + "; started in "
-             + juce::String (longest, 0) + " ms at most" + (problem.isNotEmpty() ? "; " + problem : juce::String()));
+             + juce::String (longest, 0) + " ms at most" + files + (problem.isNotEmpty() ? "; " + problem : juce::String()));
         if (problem.isNotEmpty())
             errors.add (what + ": " + problem);
         else if (worst > 0.0f)
@@ -1021,7 +1066,7 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         const auto loaded = ProjectFile::load (juce::File (own), loadError);
         if (! loaded)
             return "ERROR " + own + ": " + loadError;
-        check (*loaded, juce::File (own).getFileName());
+        check (*loaded, juce::File (own).getFileName(), juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_FILES", {}) == "1");
         folder.deleteRecursively();
         return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");
     }
@@ -1081,6 +1126,16 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         else if (kind == EffectKind::fruityFlanger || kind == EffectKind::chorus || kind == EffectKind::lofi || kind == EffectKind::reeverb2 || kind == EffectKind::pocketTapeDelay
                  || kind == EffectKind::vintagePhaser || kind == EffectKind::orbit || kind == EffectKind::geminiDoubler)
             together.mixer[1].effects.push_back (*slot);
+    }
+    {
+        // a song with a tail: a decaying sample through an echo and a reverb (LYNX's own, which play the same offline and live)
+        auto s = empty;
+        addChannel (s, sampler);
+        auto echo = makeEffectSlot (EffectKind::delay);
+        echo.params[1] = 0.3f; // (the feedback: the tail is over long before its limit of 12 s)
+        s.mixer[1].effects.push_back (echo);
+        s.mixer[1].effects.push_back (makeEffectSlot (EffectKind::reverb));
+        check (s, "a song with a tail, exported offline and in real time", true);
     }
     if (! everyUnit)
         check (together, "all of LYNX's own instruments through eight moving effects");

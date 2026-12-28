@@ -2,7 +2,7 @@
 """Round 192b: Cancel and the main window's close button while LYNX exports, on Windows, with real mouse and keyboard input (SendInput); any build, the released ones too.
 The Linux rows are in tests/round/exportfreeze192b.py.
 
-  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--same-file] [--report-only]
+  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--same-file] [--offline-too] [--report-only]
 
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 Each round: the demo song at 10 BPM (a render of about half a minute), Ctrl+R, Export..., a typed file name, Return, and 1.5 s after the export's
@@ -14,6 +14,8 @@ recorded here), whether LYNX lives and exports again, the files left behind. Rig
 for the close button: it does nothing while the export's window is there (as in every version), so the export has to end whole, and the same button and
 "Discard" then end LYNX with code 0. For Alt+F4: as for Cancel, or the export unharmed, or LYNX ended with code 0 and no file left.
 --realtime: a hardware insert on insert 2 and "Render through the hardware in real time" clicked (needs a sound card: VB-CABLE); the whole export at 240 BPM.
+--offline-too (with --realtime): the same project also exported offline, at the device's rate and without "HQ for all plugins" (what the real-time export uses):
+the two files have to be equally long. How far their samples are apart is written down.
 --killed N: LYNX ended by force while it writes the file: the next start deletes the half-written one and nothing else.
 --stuck N: N rounds each with the plugin of stuckclap192b.c ("Never Returns", in <folder>) on insert 1. Cancel: half a minute later the box has to offer
 "Keep waiting" (clicked in every second round, then half a minute more) and "Save a copy and quit" (clicked): code 0, no crash file, the plugin's name in
@@ -260,7 +262,33 @@ def menu_click(x, name):
     return bool(at)
 
 
-def start_export(x, name):
+def set_offline(x):
+    """what the real-time export uses, clicked in the Export window: 48000 Hz (the sound card's rate here) and the playback quality"""
+    window = lambda: (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0  # noqa: E731
+    on = lambda name: ((found(x, f"text:{name}") or {}).get("control") or {}).get("on")  # noqa: E731
+    if not found(x, "text:48000 Hz"):
+        box = found(x, "text:44100 Hz")
+        if not box:
+            return "no sample rate box"
+        s, scale = box["control"]["screen"], window()
+        click((s["x"] + s["width"] / 2) * scale, (s["y"] + s["height"] / 2) * scale)
+        f = until(lambda: found(x, "menu:48000 Hz"), 5, 0.2)
+        if not f:
+            return "no 48000 Hz in the list"
+        s = f["control"]["screen"]
+        click((s["x"] + s["width"] / 2) * scale, (s["y"] + s["height"] / 2) * scale)
+        time.sleep(0.5)
+    if not found(x, "text:48000 Hz"):
+        return "48000 Hz was not chosen"
+    if on("HQ for all plugins"):
+        press(x, "text:HQ for all plugins")
+        time.sleep(0.4)
+    if on("HQ for all plugins") or on("Render through the hardware in real time"):
+        return "a switch stayed on"
+    return None
+
+
+def start_export(x, name, live=realtime):
     main = x.main()
     x.front(main)
     r = rect(main)
@@ -274,7 +302,12 @@ def start_export(x, name):
     if not f:
         return "no Export window"
     time.sleep(0.7)
-    if realtime:  # (LYNX does not remember the switch: each Export window starts without it)
+    if realtime and not live:
+        problem = set_offline(x)
+        picture(x, f"{name}-offline")
+        if problem:
+            return problem
+    if live:  # (LYNX does not remember the switch: each Export window starts without it)
         switch = lambda: ((found(x, "text:Render through the hardware in real time") or {}).get("control") or {}).get("on")
         if not switch():
             press(x, "text:Render through the hardware in real time")
@@ -405,24 +438,28 @@ def same_sound(q):
 
 def round_of(kind, x, n):
     r = {"row": kind, "round": n}
-    fast = realtime and kind in ("whole", "reference", "cancel-middle", "cancel-last")  # (in real time the song at 10 BPM takes six minutes)
+    live = realtime and kind != "offline"
+    fast = realtime and kind in ("whole", "reference", "offline", "cancel-middle", "cancel-last")  # (in real time the song at 10 BPM takes six minutes)
     if realtime:
         x.edit("tempo.set", {"bpm": 240 if fast else 10})
-    target = start_export(x, f"{kind}{n}.wav")
+    target = start_export(x, f"{kind}{n}.wav", live)
     if isinstance(target, str):
         return {**r, "problem": target}
     box = until(lambda: x.named("Exporting"), 20)
     if not box:
         return {**r, "problem": f"no export window; {[text(h) for h in x.windows()]}"}
     began = time.time()
-    if realtime and "real time" not in text(box):
-        return {**r, "problem": f"not in real time: '{text(box)}'"}
-    if kind in ("whole", "reference"):
+    if realtime and ("real time" in text(box)) != live:
+        return {**r, "problem": f"{'not ' if live else ''}in real time: '{text(box)}'"}
+    if kind in ("whole", "reference", "offline"):
         until(lambda: x.proc.poll() is not None or not x.named("Exporting"), 240, 0.02)
         r["took s"] = round(time.time() - began, 2)
         until(target.exists, 5)
         time.sleep(1)
         r.update({"file": target.stat().st_size if target.exists() else 0, "answers": time.time() - x.last < 1})
+        if kind == "offline" and r["file"]:
+            r["sound"] = compared(target, reference["file"])
+            target.replace(out / f"{label}-offline.wav")
         if kind == "whole" and r["file"]:
             r["sound"] = compared(target, reference["file"])
             if realtime and (repeat or n <= 3):
@@ -620,11 +657,18 @@ driver = wininput.Driver("Default")
 x = None
 if cancels or middle or last or repeat:
     references()
+if realtime and "--offline-too" in sys.argv:
+    y = Lynx()
+    r = round_of("offline", y, 1)
+    r["right"] = "problem" not in r and r.get("file", 0) > 1000000 and r["sound"]["frames more than the reference"] == 0
+    results.append(r)
+    print(f"{label} {json.dumps(r)}", flush=True)
+    y.end()
 if repeat:
     y = Lynx()
     for n in range(1, repeat + 1):
         r = round_of("whole", y, n)
-        r.update(row="repeated, no Cancel", right=r.get("file", 0) > 1000000)
+        r.update(row="repeated, no Cancel", right=r.get("file", 0) > 1000000 and ("--same-file" not in sys.argv or same_sound(r["sound"])))
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
     y.end()
@@ -660,7 +704,7 @@ for n in range(1, killed + 1):
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
+for row in ("offline", "repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "
