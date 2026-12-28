@@ -1187,11 +1187,28 @@ void VideoLanesView::timerCallback()
         lastPlayheadX = x;
     }
     bool pending = false;
+    juce::StringArray missing; // (round 193c, Q42: films whose thumbnails came out empty)
     {
         std::lock_guard<std::mutex> lock (stripLock);
         for (const auto& [path, s] : strips)
+        {
             if (! s->done && s->looked) // (not again and again while a drive does not answer)
                 pending = true;
+            if (s->done)
+            {
+                std::lock_guard<std::mutex> l (s->lock);
+                if (s->images.empty())
+                    missing.add (path);
+            }
+        }
+    }
+    // Round 193c (Q42): a film that was missing, or half there, and comes back: nothing else may be looking at it (its window
+    // closed, nothing playing or exported), so the lanes keep an eye on it themselves. watch() looks on a thread, at most once a
+    // second; when the film is there, its strip is dropped (dropThumbs) and made again from it
+    for (const auto& path : missing)
+    {
+        media::Watched seen;
+        media::watch (path, seen);
     }
     if (thumbsDropped.exchange (false) || pending || std::exchange (thumbsWerePending, pending))
         repaint();
