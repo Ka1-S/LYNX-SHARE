@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """grow192c.py <LYNX> <out folder> [rounds]: an instrument's window as a user has it, under the window manager that runs: opened with a click in the
-Channel rack, its corner drawn with the mouse, then closed (Alt+F4) and opened again `rounds` times. Prints each size the X server tells.
+Channel rack, its corner drawn with the mouse, its Envelope tab and back, saved and started again, then closed (Alt+F4) and opened again `rounds` times. Prints each size the X server tells.
 The end: "same" when every one is the drawn size to the pixel. Nothing in LYNX is asked: 0.1.35.1 and this build are used alike."""
 import ctypes, json, os, shutil, subprocess, sys, time
 from pathlib import Path
@@ -21,36 +21,20 @@ json.dump({"format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 
 env = dict(os.environ, LYNX_OFFLINE="1", LYNX_DOCKED_PLUGINS="0", LYNX_PROFILE_DIR=str(out / "profile"), XDG_CONFIG_HOME=str(out / "config"),
            XDG_DATA_HOME=str(out / "data"))
 env.pop("WAYLAND_DISPLAY", None)
+(out / "config").mkdir(); (out / "data").mkdir()
 
 
 def told(*a):
     return subprocess.run(["xdotool", *map(str, a)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
 
 
-def window():
-    """LYNX's own window (id, x, y, width, height), not the window manager's around it"""
-    return named("^" + name)
-
-
-def until(what, seconds=20):
-    end = time.time() + seconds
-    while time.time() < end:
-        r = what()
-        if r:
-            return r
-        time.sleep(0.2)
-    return None
-
-
-def shot(n):
-    subprocess.run(["import", "-window", "root", str(out / f"{n}.png")], check=False)
-
-
-X = ctypes.CDLL("libX11.so.6")
-X.XOpenDisplay.restype = ctypes.c_void_p
-display = X.XOpenDisplay(None)
-handler = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda *_: 0)  # (a window that closed meanwhile is no end)
-X.XSetErrorHandler(handler)
+windows = os.name == "nt"  # (the same steps there, with grow192c_win.py's functions)
+if not windows:
+    X = ctypes.CDLL("libX11.so.6")
+    X.XOpenDisplay.restype = ctypes.c_void_p
+    display = X.XOpenDisplay(None)
+    handler = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda *_: 0)  # (a window that closed meanwhile is no end)
+    X.XSetErrorHandler(handler)
 
 
 def place(w):
@@ -116,6 +100,14 @@ def shot(n):
     subprocess.run(["import", "-window", "root", str(out / f"{n}.png")], check=False)
 
 
+if windows:
+    import grow192c_win as win
+    told, named, place, hints, allow_resize = win.told, win.named, win.place, lambda w: "", lambda w: None
+
+    def shot(n):
+        win.shot(out / f"{n}.png")
+
+
 def open_it():
     m = main_window()
     told("windowactivate", "--sync", m[0]); told("mousemove", m[1] + 713, m[2] + 164); time.sleep(0.3); told("click", 1)  # (the rack's first channel)
@@ -139,8 +131,10 @@ proc = start()
 code = 2
 try:
     main_window = lambda: named("LYNX SHARE")
-    until(main_window, 90)
-    time.sleep(5); shot("start")
+    until(main_window, 90); time.sleep(5)
+    if windows:
+        win.main_size(main_window()[0])
+    shot("start")
     first = open_it()
     if not first:
         print("the window did not open; main window", main_window()); shot("not-open"); raise SystemExit(2)
@@ -167,6 +161,27 @@ try:
     if not grabbed:
         print("FAIL the mouse did not make the window larger:", window()); shot("not-drawn"); raise SystemExit(2)
     print("drawn", grabbed[3], "x", grabbed[4], flush=True); shot("drawn")
+    # its second tab and the first again, five times: clicked where a page not scaled has them (0.1.35.1; on a scaled one that is the first
+    # tab, or the second one already), then at the scale of the window's smaller side
+    def other_tab():
+        w = window()
+        for s in (1, min(w[3] / first[3], w[4] / first[4])):
+            told("mousemove", int(w[1] + 87 * s), int(w[2] + 22 * s)); time.sleep(0.4); told("click", 1); time.sleep(2)
+            t = window()
+            if t[3:] != w[3:]:
+                return t
+        print("FAIL the click on the second tab changed no page"); raise SystemExit(2)
+
+    def first_tab():
+        w = window()
+        told("mousemove", w[1] + 42, w[2] + 22); time.sleep(0.4); told("click", 1); time.sleep(2)
+        return window()
+
+    tabs = []
+    for k in range(5):
+        there = other_tab(); shot("other-tab"); back = first_tab(); tabs.append((there, back))
+        print("drawn at", *grabbed[1:3], "- another tab", there[3], "x", there[4], "at", *there[1:3], "- and back", back[3], "x", back[4], "at", *back[1:3], flush=True)
+    shot("tab-back")
     # the project saved with the window open, LYNX closed and started again
     m = main_window()
     told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s"); time.sleep(2)
@@ -174,7 +189,7 @@ try:
     try:
         proc.wait(90)  # (it waits for its last files to be on the disk: long on a busy one)
     except subprocess.TimeoutExpired:
-        ticks = lambda: sum(map(int, open(f"/proc/{proc.pid}/stat").read().split()[13:15]))
+        ticks = lambda: 0 if windows else sum(map(int, open(f"/proc/{proc.pid}/stat").read().split()[13:15]))
         before = ticks(); time.sleep(2)
         print("FAIL LYNX did not close: busy", (ticks() - before) / 2, "% of a core; active window", told("getactivewindow").strip(), "focus", told("getwindowfocus").strip(),
               "main window", main_window(), "instrument", window(), "all", [(w, told("getwindowname", w).strip()) for w in told("search", "--onlyvisible", "--name", ".").split()])
@@ -185,7 +200,10 @@ try:
         except subprocess.TimeoutExpired:
             print("a second one neither")
         raise SystemExit(2)
-    proc = start(); until(main_window, 90); w = until(window, 30); time.sleep(5); w = window()
+    proc = start(); until(main_window, 90); w = until(window, 30); time.sleep(5)
+    if windows:
+        win.main_size(main_window()[0])
+    w = window()
     print("project saved, LYNX started again:", f"{w[3]} x {w[4]}" if w else "no window", flush=True); shot("restarted")
     if not w:
         raise SystemExit(2)
@@ -199,8 +217,13 @@ try:
             print("it did not open again"); raise SystemExit(2)
         sizes.append(w[3:]); print("opened again", k + 1, ":", w[3], "x", w[4], "at", w[1], w[2], flush=True)
     shot("last")
-    code = 0 if all(s == grabbed[3:] for s in [restarted, *sizes]) else 1
-    print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "restarted", restarted, "then", sorted(set(sizes)))
+    moved = any(max(abs(b[1] - grabbed[1]), abs(b[2] - grabbed[2])) > 2 for _, b in tabs)
+    after = other_tab()[3:]; first_tab()
+    others = {t[3:] for t, _ in tabs} | {after}
+    print("the other tab's size, each time and after the new start:", *sorted(others))
+    code = 0 if not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
+    print("the window is", "NOT where it was" if moved else "where it was", "after the other tab")
+    print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "another tab and back", sorted({b[3:] for _, b in tabs}), "restarted", restarted, "then", sorted(set(sizes)))
 finally:
     proc.terminate()
     try:

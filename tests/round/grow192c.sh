@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# round 192c: an instrument's window drawn with the mouse keeps that size to the pixel: after saving and starting LYNX again and through ten
+# round 192c: an instrument's window drawn with the mouse keeps that size to the pixel: after another tab and back, after saving and starting LYNX again and through ten
 # openings, under openbox and KWin, and once more with every core busy. The build before it has to lose the size.
 # RESIZE_BIT: openbox obeys JUCE's missing "may be resized" (JUCE fix 731); it is set from outside until instrument windows have it
 set -uo pipefail
