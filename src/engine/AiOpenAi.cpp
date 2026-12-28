@@ -4,6 +4,7 @@
 // Anthropic (the MCP tool layer); only the wire format differs. Prices are not known here: tokens only.
 
 #include "engine/AiProvider.h"
+#include "engine/SafeText.h"
 
 #include "engine/AiHttp.h"
 #include "engine/SafeJson.h"
@@ -143,7 +144,7 @@ public:
                 r.errorText = tr ("No connection to the AI service ({0}).", { http.error.isNotEmpty() ? http.error : juce::String ("no answer") });
             }
             else
-                r.errorText = describeHttpError (http.status, juce::String::fromUTF8 (errorBody.data(), (int) errorBody.size()), r.errorType);
+                r.errorText = describeHttpError (http.status, lynx::utf8text::toJuce (errorBody), r.errorType);
             r.retryAfterSeconds = http.header ("retry-after").getDoubleValue();
             return r;
         }

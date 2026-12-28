@@ -1,4 +1,5 @@
 #include "engine/AiHttp.h"
+#include "engine/SafeText.h"
 
 #include "core/Offline.h"
 #include "engine/LiveLink.h"
@@ -35,9 +36,9 @@ HttpResult request (const juce::String& method, const juce::String& url, const j
     std::string error;
     result.status = livelink::httpStream (method.toStdString(), url.toStdString(), lines, body.toStdString(), userAgent().toStdString(),
                                           connectSeconds, idleSeconds, onData, [&cancel] { return cancel.load(); }, error, answerHeaders);
-    result.error = juce::String::fromUTF8 (error.c_str());
+    result.error = lynx::utf8text::toJuce (error);
     for (const auto& h : answerHeaders)
-        result.headers.add (juce::String::fromUTF8 (h.c_str()));
+        result.headers.add (lynx::utf8text::toJuce (h));
     result.cancelled = cancel.load();
     if (result.cancelled)
         result.status = 0;

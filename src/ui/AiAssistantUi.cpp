@@ -1,4 +1,5 @@
 #include "ui/AiAssistantUi.h"
+#include "engine/SafeText.h"
 
 #include "core/Offline.h"
 #include "engine/AiHttp.h"
@@ -738,7 +739,7 @@ private:
             else
             {
                 juce::String type;
-                text = ai::describeHttpError (r.status, juce::String::fromUTF8 (body.data(), (int) body.size()), type);
+                text = ai::describeHttpError (r.status, lynx::utf8text::toJuce (body), type);
             }
             juce::MessageManager::callAsync ([safe, text] {
                 if (safe == nullptr)

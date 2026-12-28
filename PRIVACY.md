@@ -123,7 +123,7 @@ key**: you pay the AI service directly, and LYNX SHARE runs no server in between
   Anthropic organization to keep 30-day data retention (Anthropic's rule for that model).
 - **Your key** stays on this computer in `control/ai-assistant-secret.bin` inside the settings folder (a folder only your
   user account can open; on Windows the key is also encrypted for your Windows account with DPAPI). It is never written
-  into projects, logs or crash reports, and *Settings › Export* leaves it out. *Remove key* deletes it.
+  into projects, logs or crash reports, and *Export settings...* (Settings › General › Backup) leaves it out. *Remove key* deletes it.
 - **The conversation** stays in memory while LYNX SHARE runs and is never saved; *New conversation* forgets it.
 - **Limits.** A token limit per session (2,000,000 by default, can be changed or switched off), at most 25 requests per
   message and 20 per minute, and *Stop* ends a request at once.

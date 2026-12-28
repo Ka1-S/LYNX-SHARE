@@ -1,4 +1,5 @@
 #include "engine/AiProvider.h"
+#include "engine/SafeText.h"
 
 #include "engine/SafeJson.h"
 #include "ui/I18n.h"
@@ -35,12 +36,12 @@ void SseParser::feed (const char* data, size_t size, const std::function<void (c
         if (! value.empty() && value[0] == ' ')
             value.erase (0, 1);
         if (field == "event")
-            event = juce::String::fromUTF8 (value.c_str(), (int) value.size());
+            event = lynx::utf8text::toJuce (value);
         else if (field == "data")
         {
             if (hasData)
                 dataLines << "\n";
-            dataLines << juce::String::fromUTF8 (value.c_str(), (int) value.size());
+            dataLines << lynx::utf8text::toJuce (value);
             hasData = true;
         }
     }

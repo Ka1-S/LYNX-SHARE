@@ -53,7 +53,7 @@ cannot open, save, export or delete files, change settings or reach anything out
 
 Nothing is sent until you send a message. What is sent: your messages and the project details the assistant reads
 (names, tempo, notes, mixer, plugin names); no audio, no files, no file paths. Your key stays on this computer (on
-Windows encrypted for your account) and never goes into projects, logs, crash reports or Settings › Export. Offline mode
+Windows encrypted for your account) and never goes into projects, logs, crash reports or *Export settings...* (Settings › General › Backup). Offline mode
 blocks the assistant. Details: [PRIVACY.md](../PRIVACY.md).
 
 ## OpenAI-compatible endpoints
