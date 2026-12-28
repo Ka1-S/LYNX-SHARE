@@ -4,7 +4,7 @@
   python3 hangfs192b.py <real folder> <mount point> <switch file>
 
 While the switch file says "all", no request is answered; "write": none that writes, flushes or renames;
-"slow": each takes 0.3 s longer. Anything else: as the real folder."""
+"slow": each takes 0.3 s longer, "slow 3": 3 s. Anything else: as the real folder."""
 import os, sys, time
 
 try:
@@ -22,8 +22,8 @@ def wait(op):
             now = open(switch).read().strip()
         except OSError:
             return
-        if now == "slow":
-            return time.sleep(0.3)
+        if now.startswith("slow"):
+            return time.sleep(float(now[4:] or 0.3))
         if now != "all" and not (now == "write" and op in WRITES):
             return
         time.sleep(0.1)

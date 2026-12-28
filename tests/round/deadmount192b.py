@@ -10,6 +10,8 @@ back: Return again saves the project there.
 "presses" (--cases presses): the path typed as the name in the New project window ("Create" pressed five times) and in the Save as window (Return five times): LYNX says
 each time that the drive does not answer, one thread waits for it and no more, and LYNX ends within five seconds with code 0 and without a crash file, also when the
 drive comes back at that moment.
+"far away" (--cases "far away"): the drive works and takes 3 s for each request; the path typed and Return or Create pressed at once: the project is saved there and LYNX
+does not say that the drive does not answer.
 "second": "Also copy backups to" is on the drive. One save with the drive alive is copied. Then the drive is dead ("all": nothing is answered;
 "write": the copy hangs in the middle of its file): Ctrl+S writes the project in four seconds, and LYNX ends by itself within five, exit code 0.
 "dialog" (--cases dialog; JUCE's own file dialog, LYNX_FILE_DIALOG=builtin): Ctrl+O, a click into the name field, a path on the dead drive typed: the window's
@@ -217,6 +219,31 @@ def typed(n):
     return {**r, "right": worst <= 1 and (r["said after, s"] or 99) <= 8 and r["saved there when it is back"]}
 
 
+def open_name(x, folder, how):
+    """the New project window ("Save it there now" on) or the Save as window, the keys in its name field; the window, or why it is not there"""
+    before = windows()
+    if how == "new project":
+        x.press("menu:File")
+        time.sleep(0.7)
+        x.press("menu:New project...")
+        c = until(lambda: x.shows("text:Name"), 10, 0.3)
+        if not c:
+            picture(folder, "no-window")
+            return {"problem": f"no New project window: {windows()}"}
+        x.press("text:Save it there now")
+        time.sleep(0.5)
+        q, k = c["screen"], (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        click(int((q["x"] + q["width"] + 80) * k), int((q["y"] + q["height"] / 2) * k))
+        sh("xdotool", "key", "ctrl+a")
+        return next((i for i, t in windows().items() if i not in before and t == "New project"), "0")
+    x.save_keys()
+    box = until(lambda: next((i for i, t in windows().items() if i not in before and t == "Save as"), None), 10, 0.3)
+    if not box:
+        picture(folder, "no-window")
+        return {"problem": f"Ctrl+S opened no Save as window: {windows()}"}
+    return box
+
+
 def presses(n, how):
     """a path on the dead drive typed as the name; "Create" (New project window) or Return (Save as window) five times, each time after LYNX has said that the
     drive does not answer: one thread waits for the drive, not five. LYNX ends with it: the drive still dead (odd rounds), or back just as LYNX ends (even rounds)"""
@@ -227,24 +254,9 @@ def presses(n, how):
     stuck = lambda: sum("fuse" in p.read_text(errors="replace") for p in Path(f"/proc/{x.p.pid}/task").glob("*/wchan"))  # noqa: E731
     title = "New project" if how == "new project" else "Could not save"
     try:
-        if how == "new project":
-            x.press("menu:File")
-            time.sleep(0.7)
-            x.press("menu:New project...")
-            c = until(lambda: x.shows("text:Name"), 10, 0.3)
-            if not c:
-                picture(folder, "no-window")
-                return {"problem": f"no New project window: {windows()}"}
-            q, k = c["screen"], (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
-            click(int((q["x"] + q["width"] + 80) * k), int((q["y"] + q["height"] / 2) * k))
-            sh("xdotool", "key", "ctrl+a")
-        else:
-            before = windows()
-            x.save_keys()
-            box = until(lambda: next((i for i, t in windows().items() if i not in before and t == "Save as"), None), 10, 0.3)
-            if not box:
-                picture(folder, "no-window")
-                return {"problem": f"Ctrl+S opened no Save as window: {windows()}"}
+        box = open_name(x, folder, how)
+        if isinstance(box, dict):
+            return box
         time.sleep(1)
         drive.dead("all")
         w, first, there = Watch(x), threads(), set(windows())
@@ -288,6 +300,46 @@ def presses(n, how):
         drive.end()
     return {**r, "right": r["said"] == 5 and max(r["threads in the drive"]) == 1 and r["threads in the drive"][-1] == 1 and r["longest without an answer, s"] <= 1
             and (r["ended after, s"] or 99) <= 5 and r["exit code"] == 0 and not r["crash files"]}
+
+
+def far_away(n, how):
+    """a drive that works but takes 3 s for each request: a path on it typed as the name, Return (Save as window) or Create (New project window) at once (odd
+    rounds) or a second later, when the Save as window's look for its Location line is still under way (even rounds): LYNX
+    saves the project there and never says that the drive does not answer"""
+    folder = out / f"far-{how}{n}"
+    drive = Drive(folder)
+    (drive.real / "Songs").mkdir()
+    x, r = Lynx(folder), {}
+    try:
+        there = open_name(x, folder, how)
+        if isinstance(there, dict):
+            return there
+        drive.dead("slow 3")
+        time.sleep(1)
+        before, w = set(windows()), Watch(x)
+        subprocess.run(["xdotool", "type", "--delay", "15", str(drive.mount / "Songs/Track")], timeout=120)
+        time.sleep(0 if n % 2 else 1)
+        t = time.time()
+        if how == "new project":
+            x.press("text:Create")
+        else:
+            sh("xdotool", "key", "Return")
+        saved, said = drive.real / "Songs/Track/Track.lynx", []
+
+        def over():
+            said.extend(t for i, t in windows().items() if i not in before and t and t not in said and "LYNX SHARE" not in t)
+            return saved.exists() or said
+        until(over, 240, 0.3)
+        r["saved after, s"], r["said"] = round(time.time() - t, 1) if saved.exists() else None, said
+        picture(folder, "after")
+        r["longest without an answer, s"] = w.longest()  # (written down: the save itself is as slow as the drive)
+        w.stop = True
+    finally:
+        drive.back()
+        time.sleep(1)
+        x.end()
+        drive.end()
+    return {**r, "right": r["saved after, s"] is not None and not r["said"]}
 
 
 def second(n, how):
@@ -536,7 +588,8 @@ def dialog(n, listing=False):
 
 
 results = []
-for name, case in (("dialog", dialog), ("listing", lambda n: dialog(n, True)), ("slowdrive", slowdrive), ("unanswered", unanswered), ("typed", typed), ("presses, new project", lambda n: presses(n, "new project")), ("presses, save as", lambda n: presses(n, "save as")), ("second, all", lambda n: second(n, "all")), ("second, write", lambda n: second(n, "write"))):
+for name, case in (("dialog", dialog), ("listing", lambda n: dialog(n, True)), ("slowdrive", slowdrive), ("unanswered", unanswered), ("typed", typed), ("presses, new project", lambda n: presses(n, "new project")), ("presses, save as", lambda n: presses(n, "save as")),
+                   ("far away, new project", lambda n: far_away(n, "new project")), ("far away, save as", lambda n: far_away(n, "save as")), ("second, all", lambda n: second(n, "all")), ("second, write", lambda n: second(n, "write"))):
     if name.split(",")[0] not in wanted:
         continue
     for n in range(1, rounds + 1):
