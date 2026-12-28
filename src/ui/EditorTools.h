@@ -242,6 +242,10 @@ public:
     // Issue #590: the wheel over the box steps through its options and never reaches the view behind it (the Playlist's
     // tracks, the Piano roll's keys), also for a notch that is less than a step, at the first or last option, or sideways
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    // Issue #591: the Playlist's box ends its list with the LYNX extra "Grid lines follow the snap value" (a tick item that
+    // switches it; the snap stays as it was)
+    bool offersGridLines = false;
+    void showPopup() override;
 
 private:
     struct Watch final : juce::ChangeListener

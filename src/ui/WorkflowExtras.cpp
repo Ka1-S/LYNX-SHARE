@@ -9,6 +9,7 @@
 #include "core/InputExtras.h" // round 190yw
 #include "core/WriteBlock.h" // round 191s
 #include "core/Discover.h" // round 191u
+#include "core/GridFollowsSnap.h" // issue #591
 #include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
@@ -265,6 +266,8 @@ bool readUiOption (const juce::String& key, bool on)
         pinned::enabled = on;
     else if (key == "trackSpacers") // issue #503 (round 190yr)
         spacers::enabled = on;
+    else if (key == "gridFollowsSnap") // issue #591 (round 193c)
+        gridsnap::followsSnap() = on;
     else if (key == "mixerSpacers") // issue #503 (round 190yv: the Mixer's)
         spacers::mixer::enabled = on;
     else if (key == "playlistMixerRows")
@@ -521,6 +524,7 @@ juce::String uiOptionsText()
            + "\nbrowserRecentDownloads=" + juce::String (recentdownloads::shown().load() ? 1 : 0) // (round 190vj)
            // (round 190so, 0.1.33 block A3)
            + "\ntrackSpacers=" + juce::String (spacers::enabled ? 1 : 0) // (issue #503, round 190yr)
+           + (gridsnap::followsSnap() ? juce::String ("\ngridFollowsSnap=1") : juce::String()) // (issue #591: written only when on)
            + "\nmixerSpacers=" + juce::String (spacers::mixer::enabled ? 1 : 0) // (issue #503, round 190yv)
            + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
            + "\nroutingCables=" + juce::String (routecables::on ? 1 : 0) // (round 190sw, issue #292)
@@ -734,6 +738,8 @@ std::optional<bool> extraOn (std::string_view id)
         return pinned::enabled;
     if (id == "playlist.trackSpacers") // issue #503 (round 190yr)
         return spacers::enabled;
+    if (id == "playlist.gridFollowsSnap") // issue #591 (round 193c)
+        return gridsnap::followsSnap();
     if (id == "mixer.trackSpacers") // issue #503 (round 190yv)
         return spacers::mixer::enabled;
     if (id == "playlist.mixerRows")
@@ -1002,6 +1008,8 @@ bool setExtra (std::string_view id, bool on)
         pinned::enabled = on;
     else if (id == "playlist.trackSpacers") // issue #503 (round 190yr)
         spacers::enabled = on;
+    else if (id == "playlist.gridFollowsSnap") // issue #591 (round 193c; the Playlist repaints from onChanged)
+        gridsnap::followsSnap() = on;
     else if (id == "mixer.trackSpacers") // issue #503 (round 190yv)
         spacers::mixer::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)

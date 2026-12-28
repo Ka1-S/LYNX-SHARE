@@ -3,6 +3,7 @@
 #include <mutex>
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/ClipCues.h" // (issues #376, #377)
+#include "core/GridFollowsSnap.h" // (issue #591)
 #include "core/PastePreview.h" // round 190yv (B-Q2)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
@@ -1745,6 +1746,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     ui::setQuickTip (snapBox, tr ("Playlist snap"));
     snapBox.setWantsKeyboardFocus (false);
     snapBox.setMouseClickGrabsKeyboardFocus (false);
+    snapBox.offersGridLines = true; // (issue #591: "Grid lines follow the snap value" at the end of its list)
     snapBox.onChange = [this] { resized(); repaint(); }; // (round 190wt: the box follows its text's width)
     addAndMakeVisible (snapBox);
     tools.onChange = [this] (EditTool) { updateCursor (juce::ModifierKeys::currentModifiers); };
@@ -3280,6 +3282,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 else
                     g.drawVerticalLine ((int) (x + 0.001), (float) grid.getY(), (float) grid.getBottom());
             };
+            // issue #591 (round 193c, LYNX extra, off by default): a fixed snap value's lines inside each bar, in place of
+            // the zoom's beats and half beats (core/GridFollowsSnap.h)
+            const auto snapKind = grid::resolve (snapBox).kind;
+            const auto snapLines = gridsnap::followsSnap() && (snapKind == grid::Kind::ticks || snapKind == grid::Kind::bar);
             if (! live) // (Live's grid: paintLiveGrid)
             for (const auto& b : song.barsBetween (juce::jmax ((std::int64_t) std::max (0.0, scrollTicks), (std::int64_t) xToTick (paintedX.getX()) - bar),
                                                    juce::jmin ((std::int64_t) xToTick (grid.getRight()), (std::int64_t) xToTick (paintedX.getRight())) + 1))
@@ -3288,6 +3294,18 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     continue;
                 g.setColour (ink (colour::gridBar));
                 vline (tickToX ((double) b.tick));
+
+                if (snapLines)
+                    if (const auto step = gridsnap::drawnStep (true, true, gridTicksIn (sectionAt ((double) b.tick)), pixelsPerTick, b.length); step > 0)
+                    {
+                        for (auto tick = b.tick + step; tick < b.tick + b.length; tick += step)
+                        {
+                            // (on a beat: the beat's colour; between beats: the half beat's)
+                            g.setColour ((tick - b.tick) % b.beat == 0 ? ink (colour::gridBeat) : colour::gridBeat.withMultipliedAlpha (flHalfBeatAlpha));
+                            vline (tickToX ((double) tick));
+                        }
+                        continue;
+                    }
 
                 // zoomed far out: bar lines only (FL: no beat lines yet at 10 px a beat, fl-playlist-zoom-audioclips.png)
                 // (issue #504, round 193d: the beats of the bar's time signature, eighths in 6/8)

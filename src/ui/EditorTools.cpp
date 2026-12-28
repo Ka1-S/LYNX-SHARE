@@ -4,6 +4,8 @@
 #include "ui/Motion.h"
 #include "ui/FlMods.h"
 #include "ui/EditorTools.h"
+#include "ui/WorkflowExtras.h" // (issue #591: the grid lines switch)
+#include "core/GridFollowsSnap.h"
 
 #include <algorithm>
 
@@ -808,6 +810,38 @@ void SnapBox::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelD
     // (JUCE's box hands every notch it doesn't use to its parent: issue #590 saw the Playlist's tracks scroll)
     if (isEnabled() && ! isPopupActive() && ! juce::approximatelyEqual (wheel.deltaY, 0.0f))
         juce::ComboBox::mouseWheelMove (e.getEventRelativeTo (this), wheel);
+}
+
+void SnapBox::showPopup()
+{
+    if (! offersGridLines)
+        return juce::ComboBox::showPopup();
+    // JUCE's own popup with one more item: the options as JUCE shows them (the shown one ticked), then the switch
+    auto menu = *getRootMenu();
+    const auto selected = getSelectedId();
+    for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+        if (auto& item = it.getItem(); item.itemID != 0 && item.itemID == selected)
+            item.isTicked = true;
+    constexpr int gridLinesId = 0x7f59100; // (no snap option has an id near it)
+    menu.addSeparator();
+    menu.addItem (juce::PopupMenu::Item (tr ("Grid lines follow the snap value (LYNX)")).setID (gridLinesId).setTicked (gridsnap::followsSnap()));
+    auto options = juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()).withMaximumNumColumns (1)
+                       .withStandardItemHeight (getHeight());
+    if (auto* label = dynamic_cast<juce::Label*> (getChildComponent (0)))
+        options = getLookAndFeel().getOptionsForComboBoxPopupMenu (*this, *label);
+    menu.showMenuAsync (options, juce::ModalCallbackFunction::forComponent (+[] (int result, SnapBox* box) {
+        if (box == nullptr)
+            return;
+        box->hidePopup();
+        if (result == gridLinesId)
+        {
+            workflowextras::setExtra ("playlist.gridFollowsSnap", ! gridsnap::followsSnap());
+            if (auto* parent = box->getParentComponent())
+                parent->repaint();
+        }
+        else if (result != 0)
+            box->setSelectedId (result);
+    }, this));
 }
 
 void SnapBox::refreshMainText()

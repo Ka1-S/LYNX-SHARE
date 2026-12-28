@@ -404,6 +404,10 @@ inline constexpr Item items[] = {
     { "editing.selectToolResizes", TR_NOOP ("Editing"), TR_NOOP ("The Select tool resizes clips and notes from their edges (LYNX)"),
       TR_NOOP ("With the Select tool, dragging the edge of a clip in the Playlist or of a note in the Piano roll resizes it, as the Pencil does; a press anywhere else still selects. Off, as in FL Studio: the Select tool only selects. Its only switch is here."),
       "ui-options.txt:selectToolResizes" },
+    // issue #591 (round 193c, core/GridFollowsSnap.h; FL's Playlist draws its grid by zoom): off by default
+    { "playlist.gridFollowsSnap", TR_NOOP ("Playlist"), TR_NOOP ("Grid lines follow the snap value (LYNX)"),
+      TR_NOOP ("With a fixed snap value (steps, beats, a bar), the Playlist draws its grid lines at that value instead of by zoom, as long as they are at least 6 px apart; closer, it draws the zoom's grid. The Piano roll already draws its finest lines at the snap value. Off, as in FL Studio: the grid follows the zoom. Also at the end of the Playlist snap box's list."),
+      "ui-options.txt:gridFollowsSnap" },
     // issue #592 (round 193c; FL's Select tool only selects): off by default
     { "pianoRoll.selectToolMoves", TR_NOOP ("Piano Roll"), TR_NOOP ("Move notes with the Select tool (LYNX)"),
       TR_NOOP ("With the Select tool, dragging a note in the Piano roll moves it and the other selected notes, as the Draw tool does; a press on empty space still draws a selection box, and a click selects the note. Off, as in FL Studio: the Select tool only selects. Also in the Piano roll's View menu."),
