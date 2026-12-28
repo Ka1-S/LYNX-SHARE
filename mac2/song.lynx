@@ -1,0 +1,64 @@
+{
+ "format": "lynx-project",
+ "version": 1,
+ "savedBy": "0.1.35",
+ "bpm": 120.0,
+ "beatsPerBar": 4,
+ "currentPattern": 0,
+ "channels": [
+  {
+   "name": "Synth",
+   "instrument": "synth",
+   "volume": 0.78,
+   "pan": 0.0,
+   "muted": false,
+   "mixer": 0
+  }
+ ],
+ "patterns": [
+  {
+   "name": "My song",
+   "notes": [
+    [
+     0,
+     240,
+     0,
+     60,
+     0.8
+    ],
+    [
+     960,
+     240,
+     0,
+     64,
+     0.8
+    ],
+    [
+     1920,
+     240,
+     0,
+     67,
+     0.8
+    ]
+   ]
+  }
+ ],
+ "playlist": [
+  [
+   0,
+   0,
+   0,
+   3840,
+   0,
+   0,
+   -1
+  ]
+ ],
+ "currentArrangement": 0,
+ "mode": "song",
+ "arrangements": [
+  {
+   "name": "Arrangement 1"
+  }
+ ]
+}

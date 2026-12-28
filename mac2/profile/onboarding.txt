@@ -1,0 +1,7 @@
+choice=skip
+pending=0
+next3Hidden=0
+ticked=0
+tipsOff=0
+tipsSeen=0
+hintsOff=0
