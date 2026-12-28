@@ -5,6 +5,8 @@
   live195o_steps.py log <cells.json> <stop file> <out.tsv> -> every change of a button: "<time> <cell> <brightness>" until the stop file
      (cells.json: {"row name": [[x, y, w, h] ...], ...}; time = time.time(); DISPLAY picks the screen)
   live195o_steps.py state <cells.json>                     -> one line per row: the brightness of each button now
+  live195o_steps.py echo <cells.json> <from row> <to row> <until> <out.tsv>
+     -> each time a button of <from row> changes, click the same button of <to row> (xdotool), until the time <until>
 A button is read as the mean brightness of its middle (the edges carry hover and focus rings)."""
 import ctypes, json, os, subprocess, sys, time
 def ppm(png):
@@ -86,6 +88,21 @@ else:
     if mode == "state":
         v = read()
         for name, row in cells.items(): print(name, " ".join(str(v[(name, i)]) for i in range(len(row))))
+        sys.exit(0)
+    if mode == "echo":
+        src, dst, until, out = sys.argv[3], sys.argv[4], float(sys.argv[5]), sys.argv[6]
+        last = read()
+        with open(out, "a") as f:
+            while time.time() < until:
+                v = read(); t = time.time()
+                if v is None: continue
+                for (name, i), b in v.items():
+                    if name == src and abs(b - last[(name, i)]) > 12:
+                        last[(name, i)] = b
+                        x, y, cw, ch = cells[dst][i]
+                        subprocess.run(["xdotool", "mousemove", str(x + cw // 2), str(y + ch // 2), "click", "1", "mousemove", "1910", "1070"])
+                        print(f"{t:.4f} saw {src}:{i} -> clicked {dst}:{i} at {time.time():.4f}", file=f, flush=True)
+                time.sleep(0.003)
         sys.exit(0)
     stop, out = sys.argv[3], sys.argv[4]
     last = read()

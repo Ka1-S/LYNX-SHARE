@@ -82,7 +82,7 @@ jobs:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -124,6 +124,39 @@ jobs:
       - name: Calibration (host and guest on this machine)
         if: matrix.job.role == 'calib'
         run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh calib
+      - name: Host (in the background; the invite code goes to the guest machine as an artifact)
+        if: matrix.job.role == 'host'
+        run: |
+          mkdir -p "$RUNNER_TEMP/invite"
+          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" CODE_OUT="$RUNNER_TEMP/invite/code.txt" setsid nohup tests/round/live195o.sh host > "$RUNNER_TEMP/host.out" 2>&1 &
+          echo $! > "$RUNNER_TEMP/host.pid"
+          for i in $(seq 600); do [[ -s "$RUNNER_TEMP/invite/code.txt" ]] && break; kill -0 "$(cat "$RUNNER_TEMP/host.pid")" 2> /dev/null || break; sleep 1; done
+          [[ -s "$RUNNER_TEMP/invite/code.txt" ]] || { cat "$RUNNER_TEMP/host.out"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: matrix.job.role == 'host'
+        with:
+          name: invite-${{ matrix.job.version }}
+          retention-days: 1
+          path: ${{ runner.temp }}/invite/code.txt
+      - name: Host goes on
+        if: matrix.job.role == 'host'
+        run: |
+          while kill -0 "$(cat "$RUNNER_TEMP/host.pid")" 2> /dev/null; do sleep 2; done
+          cat "$RUNNER_TEMP/host.out"; exit "$(cat "$RUNNER_TEMP/out/exit" 2> /dev/null || echo 1)"
+      - name: Invite code (from the host machine's artifact)
+        if: matrix.job.role == 'guest'
+        run: |
+          mkdir -p "$RUNNER_TEMP/invite"
+          for i in $(seq 150); do
+            id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"invite-$VERSION\") | .id" 2> /dev/null | head -n 1)"
+            [[ -n "$id" ]] && break; sleep 10
+          done
+          [[ -n "$id" ]] || { echo "::error::no invite code from the host machine"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/invite.zip" && unzip -q -o "$RUNNER_TEMP/invite.zip" -d "$RUNNER_TEMP/invite"
+          echo "code arrived at $(date -u +%T.%N)"
+      - name: Guest
+        if: matrix.job.role == 'guest'
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" CODE_IN="$RUNNER_TEMP/invite/code.txt" tests/round/live195o.sh guest
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
