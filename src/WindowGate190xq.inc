@@ -205,6 +205,7 @@
         builtIn (true);
 
         // 2. every "..." item of every menu but Help, through the real menu (MainComponent's items and their own actions)
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_GATE_NO_MENUS", {}).isEmpty()) // (throwaway, round 192c)
         {
             const auto setEnv = [] (const char* name, const juce::String& value) {
  #if JUCE_WINDOWS
