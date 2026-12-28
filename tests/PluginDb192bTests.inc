@@ -213,3 +213,109 @@ TEST (plugindb192b_killed_while_a_first_start_makes_the_entries)
     }
 }
 #endif
+
+// Round 192b: what is left of an entry whose writing was cut off is not always empty. Cut at each byte: the plugin stays where it was, under its name, and
+// the file is whole again; the rest of the tree is not touched.
+TEST (plugindb192b_an_entry_cut_at_any_byte_comes_back)
+{
+    using namespace plugindb192b;
+    const auto text = [] (const fs::path& p) {
+        std::ifstream in (p, std::ios::binary);
+        return std::string (std::istreambuf_iterator<char> (in), {});
+    };
+    TempRoot t;
+    const auto kept = mine (t); // (Maximus in "Mine" as "My Max")
+    const auto files = { t.fx ("Mine/My Max.lynxplugin"), t.fx ("LYNX SHARE/Facet EQ.lynxplugin"), t.gen ("Synth classic/Sytrus.lynxplugin") };
+    int wrong = 0, tried = 0;
+    for (const auto& file : files)
+    {
+        const auto whole = text (file);
+        CHECK (whole.size() > 60);
+        for (std::size_t n = 0; n + 1 < whole.size(); ++n)
+            for (const bool zeros : { false, true }) // (a power cut: the length is right, the rest is zeros)
+            {
+                if (zeros && n % 7 != 0)
+                    continue;
+                {
+                    std::ofstream out (file, std::ios::binary | std::ios::trunc);
+                    out << whole.substr (0, n) << std::string (zeros ? whole.size() - n : 0, '\0');
+                }
+                fs::last_write_time (file, fs::file_time_type::clock::now() - std::chrono::seconds (++tried)); // (not the tick it was read in)
+                lynx::plugindb::forgetSession (t.root);
+                auto state = kept;
+                lynx::plugindb::refresh (t.root, plugins(), state);
+                wrong += ! (state == kept) || text (file) != whole;
+            }
+    }
+    CHECK (tried > 200 && wrong == 0); // (only the very last line break may be missing: nothing is lost then)
+    // an entry an earlier LYNX wrote has no last line: it is read as it is, and stays as it is
+    const auto file = t.fx ("LYNX SHARE/Facet EQ.lynxplugin");
+    const std::string old = "LYNX plugin 1\nkey=lynx:fx:Facet EQ\nname=Facet EQ\nformat=LYNX\nkind=effect\nfile=Facet EQ\n";
+    const auto installed = u8 (t.root) / "Installed/Effects/LYNX/Facet EQ.lynxplugin";
+    for (const auto& f : { file, installed })
+        std::ofstream (f, std::ios::binary | std::ios::trunc) << old;
+    fs::remove (u8 (t.root) / "installed.index");
+    lynx::plugindb::forgetSession (t.root);
+    auto state = kept;
+    lynx::plugindb::refresh (t.root, plugins(), state);
+    CHECK (state == kept && text (file) == old && text (installed) == old);
+    // one of those cut off before its key comes back too; a file that is none of LYNX's own is left alone
+    for (const std::string& part : { old.substr (0, 5), old.substr (0, 14), old.substr (0, 17), std::string ("not an entry") })
+    {
+        std::ofstream (file, std::ios::binary | std::ios::trunc) << part;
+        lynx::plugindb::forgetSession (t.root);
+        state = kept;
+        lynx::plugindb::refresh (t.root, plugins(), state);
+        const auto ours = part[0] == 'L';
+        CHECK ((state == kept) == ours && (text (file) == part) == ! ours);
+    }
+}
+
+// Round 192b: LYNX ends while a project still opens: the entries do not wait for the open then
+TEST (plugindb192b_a_quit_does_not_wait_for_an_open)
+{
+    using namespace plugindb192b;
+    TempRoot t;
+    lynx::plugindb::State state;
+    const lynx::plugindb::HoldWrites opening;
+    std::thread writer ([&] { lynx::plugindb::refresh (t.root, plugins(), state); });
+    std::this_thread::sleep_for (std::chrono::milliseconds (200));
+    const auto quit = std::chrono::steady_clock::now();
+    lynx::plugindb::neverWait (true);
+    writer.join();
+    lynx::plugindb::neverWait (false);
+    CHECK (std::chrono::steady_clock::now() - quit < std::chrono::seconds (2)); // (else five seconds from the open's begin)
+}
+
+// Two LYNX windows make the same new entry at the same moment, and theirs is longer (another plugin of that name): one of the two, whole, no mixture
+TEST (plugindb192b_two_windows_make_the_same_entry)
+{
+    using namespace plugindb192b;
+    TempRoot t;
+    auto theirs = plugins();
+    for (auto& p : theirs)
+        p.key += " as another window has it, which is longer";
+    lynx::plugindb::State state, other;
+    fs::path file;
+    std::string ours, whole;
+    const auto text = [&file] {
+        std::ifstream in (file, std::ios::binary);
+        return std::string (std::istreambuf_iterator<char> (in), {});
+    };
+    bool inside = false;
+    lynx::plugindb::inWriteForTest() = [&] { // (the other window, while this one has the file open)
+        if (std::exchange (inside, true))
+            return;
+        for (const auto& f : fs::recursive_directory_iterator (u8 (t.root)))
+            if (f.path().extension() == ".lynxplugin")
+                file = f.path();
+        CHECK (! file.empty() && text().empty()); // (made, nothing in it yet)
+        lynx::plugindb::refresh (t.root, theirs, other);
+        whole = text();
+    };
+    lynx::plugindb::refresh (t.root, plugins(), state);
+    lynx::plugindb::inWriteForTest() = nullptr;
+    lynx::plugindb::Entry entry;
+    CHECK (whole.size() > 60 && lynx::plugindb::parseEntry (text(), entry));
+    CHECK (text() == lynx::plugindb::formatEntry (entry));
+}

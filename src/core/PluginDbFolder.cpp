@@ -17,6 +17,16 @@
 #include <set>
 #include <sstream>
 #include <thread>
+#include <utility>
+
+#if defined(_WIN32)
+ #include <fcntl.h>
+ #include <io.h>
+ #include <sys/stat.h>
+#else
+ #include <fcntl.h>
+ #include <unistd.h>
+#endif
 
 namespace lynx::plugindb
 {
@@ -52,11 +62,15 @@ std::string readFile (const fs::path& file)
     return out.str();
 }
 
+bool cutOff (const std::string& text);
+std::string asBefore (std::string text);
+
 struct WriteState
 {
     std::mutex lock;
     std::condition_variable freed;
     int holds = 0;
+    bool hurry = false; // (neverWait)
     std::chrono::steady_clock::time_point since; // (the first of the holds now)
     std::atomic<int> files { 0 };
     std::atomic<std::int64_t> micros { 0 };
@@ -71,8 +85,8 @@ void waitWhileHeld()
 {
     auto& s = writeState();
     std::unique_lock<std::mutex> l (s.lock);
-    if (s.holds > 0)
-        s.freed.wait_until (l, s.since + std::chrono::seconds (5), [&s] { return s.holds == 0; });
+    if (s.holds > 0 && ! s.hurry)
+        s.freed.wait_until (l, s.since + std::chrono::seconds (5), [&s] { return s.holds == 0 || s.hurry; });
 }
 struct TimedWrite
 {
@@ -84,6 +98,46 @@ struct TimedWrite
     std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
 };
 
+// a file that must not be there yet, handed over in one piece; nothing: it is there (or its folder can't be used)
+std::optional<bool> writeNew (const fs::path& file, const std::string& text)
+{
+   #if defined(_WIN32)
+    const auto handle = ::_wopen (file.c_str(), _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE);
+   #else
+    const auto handle = ::open (file.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0666);
+   #endif
+    if (handle < 0)
+        return {};
+    struct Close
+    {
+        ~Close()
+        {
+            if (handle >= 0)
+                now();
+        }
+        bool now()
+        {
+           #if defined(_WIN32)
+            return ::_close (std::exchange (handle, -1)) == 0;
+           #else
+            return ::close (std::exchange (handle, -1)) == 0;
+           #endif
+        }
+        int handle;
+    } open { handle };
+    if (const auto& test = inWriteForTest())
+        test();
+   #if defined(_WIN32)
+    const auto written = (long long) ::_write (handle, text.data(), (unsigned int) text.size());
+   #else
+    const auto written = (long long) ::write (handle, text.data(), text.size());
+   #endif
+    const auto whole = open.now() && written == (long long) text.size();
+    if (std::error_code ec; ! whole)
+        fs::remove (file, ec);
+    return whole;
+}
+
 // Round 192b: whole or not at all. The text goes beside the file and takes its place in one step: a file emptied and then
 // filled was left empty by a LYNX killed in between, or by a full disk (the failed write counted as done)
 constexpr const char* partExtension = ".lynxpart";
@@ -93,23 +147,11 @@ bool writeFile (const fs::path& file, const std::string& text)
     std::error_code ec;
     fs::create_directories (file.parent_path(), ec);
     // An entry that is not there yet has nothing to lose: written straight (a first start makes some hundred, and a second file and a rename for each took
-    // Windows twice as long). It is handed over in one piece; what is left when that is cut off is an empty file, and that comes back (fillEmptyEntries, or
-    // Installed's own list)
-    if (file.extension() == entryExtension && ! fs::exists (file, ec) && ! ec)
-    {
-        bool whole = false;
-        {
-            std::ofstream out (file, std::ios::binary | std::ios::trunc);
-            if (const auto& test = inWriteForTest())
-                test();
-            out.write (text.data(), (std::streamsize) text.size());
-            out.close();
-            whole = (bool) out;
-        }
-        if (! whole)
-            fs::remove (file, ec);
-        return whole;
-    }
+    // Windows twice as long). What is left when that is cut off is known by its missing last line and comes back (cutOff; fillEmptyEntries, or Installed's
+    // own list). Made only if it is not there: another LYNX window may write the same one, then this goes the other way
+    if (file.extension() == entryExtension)
+        if (const auto made = writeNew (file, text))
+            return *made;
     const auto part = file.parent_path() / ("." + std::to_string (std::random_device() ()) + partExtension); // (another LYNX window may write the same one)
     bool ok = false;
     {
@@ -250,8 +292,8 @@ Tree readKind (const std::string& root, bool instruments)
         f.folder = slash == std::string::npos ? std::string() : plugincatalog::cleanFolder (rel.substr (0, slash));
         if (! read)
         {
-            // (nothing, or zeros: what a power cut leaves of a file)
-            if (const auto text = readFile (path); text.find_first_not_of ('\0') == std::string::npos)
+            // (nothing, zeros, or a part: what a LYNX killed at that moment, a full disk or a power cut leaves of a file. Something else's file is left alone)
+            if (const auto text = readFile (path); text.find_first_not_of ('\0') == std::string::npos || cutOff (text) || text.rfind ("LYNX plugin", 0) == 0)
                 tree.empty.push_back (std::move (f));
         }
         else if (tree.entries.count (f.entry.key))
@@ -491,7 +533,8 @@ void writeInstalled (const std::string& root, const std::vector<Plugin>& plugins
     for (const auto& w : files)
     {
         waitWhileHeld();
-        if (! present.count (utf8 (w.file)) || readFile (w.file) != w.text)
+        const auto there = present.count (utf8 (w.file)) != 0 ? readFile (w.file) : std::string();
+        if (there != w.text && (there.empty() || there != asBefore (w.text))) // (as an earlier version wrote it: it stays)
             writeFile (w.file, w.text);
     }
     for (const auto& f : stale)
@@ -775,7 +818,7 @@ std::string formatEntry (const Entry& entry)
                 c = ' ';
         return value + "\n";
     };
-    std::string out = "LYNX plugin 1\n";
+    std::string out = "LYNX plugin 2\n";
     out += "key=" + line (entry.key);
     out += "name=" + line (entry.name);
     out += "format=" + line (entry.format);
@@ -783,12 +826,34 @@ std::string formatEntry (const Entry& entry)
     out += "file=" + line (entry.file);
     if (! entry.shown.empty())
         out += "shown=" + line (entry.shown);
-    return out;
+    return out + "end=\n"; // (round 192b: the last line: without it the file was cut off. Earlier versions read over it)
 }
+
+namespace
+{
+// Round 192b: what is left of an entry whose writing was cut off: its start, or as long as it should be with zeros at the end. Such a file must not be read:
+// half a key is another plugin's, without "kind" a generator is an effect. (A file of LYNX 0.1.35 and before, "LYNX plugin 1", has no last line to look for.)
+bool cutOff (const std::string& whole)
+{
+    static const std::string head = "LYNX plugin 2\n";
+    const auto text = whole.substr (0, whole.find_last_not_of ('\0') + 1);
+    if (text.size() < head.size())
+        return ! text.empty() && head.compare (0, text.size(), text) == 0;
+    return (text.rfind (head, 0) == 0 || text.rfind ("LYNX plugin 2\r\n", 0) == 0) && text.find ("\nend=") == std::string::npos;
+}
+std::string asBefore (std::string text) // an entry as LYNX 0.1.35 wrote it
+{
+    if (text.rfind ("LYNX plugin 2\n", 0) == 0 && text.size() > 5 && text.compare (text.size() - 5, 5, "end=\n") == 0)
+        text.replace (12, 1, "1").resize (text.size() - 5);
+    return text;
+}
+} // namespace
 
 bool parseEntry (const std::string& text, Entry& entry)
 {
     entry = {};
+    if (cutOff (text))
+        return false;
     std::istringstream in (text.rfind ("\xef\xbb\xbf", 0) == 0 ? text.substr (3) : text);
     std::string line;
     if (! std::getline (in, line) || line.rfind ("LYNX plugin", 0) != 0)
@@ -844,6 +909,15 @@ HoldWrites::~HoldWrites()
     }
     s.freed.notify_all();
 }
+void neverWait (bool on)
+{
+    auto& s = writeState();
+    {
+        const std::lock_guard<std::mutex> l (s.lock);
+        s.hurry = on;
+    }
+    s.freed.notify_all();
+}
 Written written() { return { writeState().files.load(), (double) writeState().micros.load() / 1000.0 }; }
 
 void finishInstalledWrites()
@@ -853,7 +927,7 @@ void finishInstalledWrites()
 
 namespace
 {
-// Round 192b: an entry file with nothing in it is not an entry the user deleted: an earlier LYNX was killed in the middle of
+// Round 192b: an entry file with nothing in it, or only its first part, is not an entry the user deleted: an earlier LYNX was killed in the middle of
 // writing it, or the disk was full. Read as deleted, it hid a built-in plugin for good and took one of the user's out of its
 // folder. Its file name says whose it is, by the name the user gave (LYNX keeps those in its settings) or the plugin's own;
 // among several of one name, the one that was in this folder. Unclear: left alone.
@@ -887,7 +961,10 @@ void fillEmptyEntries (const Tree& tree, const std::vector<Plugin>& plugins, con
                 return of == state.folders.of.end() || of->second != f.folder;
             });
         if (matches.size() == 1 && writeFile (f.path, formatEntry (entryOf (*matches[0].plugin, f.stem, matches[0].shown))))
+        {
             filled.insert (matches[0].plugin->key);
+            cache().erase (utf8 (f.path)); // (as long as before and in the same tick of the clock: it would not be read again)
+        }
     }
 }
 } // namespace

@@ -476,7 +476,9 @@ void finishPluginDatabase()
 {
     auto& r = reader();
     r.quitting = true; // (a read nobody will see is left out; an edit is written: the folder has the last word at the next start)
+    plugindb::neverWait (true); // (a project may still be opening)
     r.jobs.waitIdle();
+    plugindb::neverWait (false);
     r.quitting = false;
 }
 

@@ -17,11 +17,12 @@
 //                                            whose list and Installed file names match reads none of its files)
 //   Read me.txt
 // An entry is a small text file (UTF-8):
-//   LYNX plugin 1
+//   LYNX plugin 2                (1: before 0.1.36, the same without the last line)
 //   key=<the plugin's key: its identifier string, or lynx:fx:<name> / lynx:gen:<name>>
 //   name=<its own name>          format=<LYNX, FL engines, VST3, CLAP...>          kind=effect | generator
 //   file=<the file name LYNX gave it, without the extension>
 //   shown=<the name the user gave it in LYNX, when renamed there>
+//   end=                         (the last line: a file without it was cut off)
 // The plugin is found by `key` alone; a file renamed in the file manager (its name is no longer `file`) is a renamed
 // plugin, as in FL where the entry's file name is the plugin's name in the menus.
 //
@@ -31,7 +32,8 @@
 //   - A scanned plugin gets one only where the user files it (as before: unfiled ones are listed under Plugin ›).
 //   - Deleting an entry takes the plugin out of the menus' folders and the picker (FL does the same; it stays in
 //     Installed, in the Browser's lists and in the Plugin manager). Copying its Installed entry back restores it.
-//     An entry file with nothing in it is no deleted one (a write that was cut off): it is written again (round 192b).
+//     An entry file with nothing in it, or only its first part, is no deleted one (a write that was cut off): it is written
+//     again (round 192b).
 //   - Entries of plugins that are not installed any more are left alone (FL keeps them too); they come back with the plugin.
 //   - The same plugin in two folders: the first path (A-Z) counts (the model holds one folder per plugin).
 // No JUCE here (tests/PluginDb190baTests.inc). One thread at a time (round 192b: the app calls it on
@@ -107,6 +109,8 @@ struct HoldWrites
     HoldWrites (const HoldWrites&) = delete;
     HoldWrites& operator= (const HoldWrites&) = delete;
 };
+// LYNX ends while a project still opens: whoever waits for these threads must not wait for the open too
+void neverWait (bool on);
 // Diagnosis: the files written here since the start, and the time their writing took (ms)
 struct Written
 {
