@@ -503,12 +503,14 @@ public:
         }
         dragPoint = tensionPoint = -1;
         dragWatch.disarm();
+        engine.endDragEdits(); // (round 196n, PR #427: what the drag moved so far is heard)
         repaint();
         return true;
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        const AudioEngine::DragEdits dragEdits (engine); // (round 196n, PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
         if (heldPointsGone())
             return;
         const struct MarkWatch
@@ -562,6 +564,7 @@ public:
 
     void mouseUp (const juce::MouseEvent& e) override
     {
+        engine.endDragEdits(); // (round 196n, PR #427: the audio has the last move)
         dragPoint = tensionPoint = -1;
         panning = false;
         updateCursor (e.mods);
@@ -2407,9 +2410,11 @@ public:
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        const AudioEngine::DragEdits dragEdits (engine); // (round 196n, PR #427: at most one snapshot every 30 ms)
         if (const auto* m = mod(); m != nullptr && m->kind == ModKind::steps && scope.contains (e.getMouseDownPosition()))
             drawStep (e.position, false);
     }
+    void mouseUp (const juce::MouseEvent&) override { engine.endDragEdits(); } // (round 196n: the audio has the last step drawn)
 
 private:
     static constexpr int hostChannelBase = 100, hostInsertBase = 100000;

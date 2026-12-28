@@ -136,9 +136,16 @@ public:
         setupSlider (offsetSlider, -1.0, 1.0, 0.0, [] (double v) { return (v > 0 ? "+" : "") + juce::String (juce::roundToInt (v * 100.0)) + "%"; });
         setupSlider (amountSlider, 0.0, 0.5, 0.1, [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; });
 
-        scaleSlider.onValueChange = offsetSlider.onValueChange = [this] { previewScale(); };
+        scaleSlider.onValueChange = offsetSlider.onValueChange = [this] {
+            // (round 196n, PR #427: a slider's drag gives the audio at most one snapshot every 30 ms; its release commits)
+            std::optional<AudioEngine::DragEdits> dragEdits;
+            if (scaleSlider.isMouseButtonDown() || offsetSlider.isMouseButtonDown())
+                dragEdits.emplace (engine);
+            previewScale();
+        };
         scaleSlider.onDragStart = offsetSlider.onDragStart = [this] { beginGesture(); };
         scaleSlider.onDragEnd = offsetSlider.onDragEnd = [this] {
+            const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (round 196n: commitGesture publishes; nothing left waiting)
             commitGesture();
             const juce::ScopedValueSetter<bool> quiet (resettingSliders, true);
             scaleSlider.setValue (1.0, juce::dontSendNotification);
@@ -470,6 +477,7 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        const AudioEngine::DragEdits dragEdits (engine); // (round 196n, PR #427: at most one snapshot every 30 ms; edge-scroll frames come here too)
         if (strokeLostItsSong())
             return;
         // round 190qe (D2-PL1): a stroke, a line or a selection past the plot's left or right edge scrolls it (FL's event
@@ -508,6 +516,7 @@ public:
 
     void mouseUp (const juce::MouseEvent& e) override
     {
+        const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (round 196n, PR #427: the audio has the last move)
         edgeScroller.stop(); // (round 190qe: the release ends the edge scroll)
         edgeDragEvent.reset();
         if (selectButton.getToggleState())
@@ -806,6 +815,7 @@ private:
         edgeScroller.stop();
         edgeDragEvent.reset();
         dragWatch.disarm();
+        engine.endDragEdits(); // (round 196n, PR #427: what the stroke drew so far is heard)
         repaint();
         return true;
     }

@@ -3449,6 +3449,7 @@ void MixerStrips::stepRailOnce()
 
 void MixerStrips::mouseDrag (const juce::MouseEvent& e)
 {
+    const AudioEngine::DragEdits dragEdits (engine); // (round 196n, PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
     if (insertsMouseDrag (e)) // issue #154 part 2: an effect dragged in / between the strips' lists
         return;
     if (railStrip != railNone) // the cap goes on towards where the mouse is now
@@ -4088,6 +4089,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
 
 void MixerStrips::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (round 196n, PR #427: the audio has the last move)
     if (insertsMouseUp (e)) // issue #154 part 2
         return;
     railRepeat.stopTimer();
@@ -4238,11 +4240,16 @@ private:
         s.setTextValueSuffix (suffix);
         s.setValue (value, juce::dontSendNotification);
         s.onValueChange = [this] { apply(); };
+        s.onDragEnd = [this] { engine.endDragEdits(); }; // (round 196n, PR #427: the audio has the last move)
         addAndMakeVisible (s);
     }
 
     void apply()
     {
+        // (round 196n, PR #427: a knob's drag gives the audio at most one snapshot every 30 ms)
+        std::optional<AudioEngine::DragEdits> dragEdits;
+        if (isMouseButtonDown (true))
+            dragEdits.emplace (engine);
         TrackEq eq;
 
         for (std::size_t b = 0; b < 3; ++b)
@@ -9413,6 +9420,7 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
 
 void EffectsPanel::mouseDrag (const juce::MouseEvent& e)
 {
+    const AudioEngine::DragEdits dragEdits (engine); // (round 196n, PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
     if (slotScrollDrag)
     {
         const auto bar = slotScrollBounds();
@@ -9638,6 +9646,7 @@ bool EffectsPanel::eqGestureForSnapshot (int band, int dy, int notches)
 
 void EffectsPanel::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (round 196n, PR #427: the audio has the last move)
     if (std::exchange (eqLevelDrag, false)) // (round 190oa: the curve's own colour again)
         repaint (eqGraphBounds());
     if (std::exchange (slotScrollDrag, false))

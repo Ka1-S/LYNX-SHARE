@@ -4039,6 +4039,7 @@ bool ChannelRackComponent::dragSurvivesSwap()
 
 void ChannelRackComponent::mouseDrag (const juce::MouseEvent& e)
 {
+    const AudioEngine::DragEdits dragEdits (engine); // (round 196n, PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
     // round 190rw: the song changed under the drag (not by it): go on only with the same rows
     if (dragAbandoned || ! dragSurvivesSwap())
         return;
@@ -4174,6 +4175,7 @@ void ChannelRackComponent::mouseDrag (const juce::MouseEvent& e)
 
 void ChannelRackComponent::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard dragEnds { [this] { engine.endDragEdits(); } }; // (round 196n, PR #427: the audio has the last move)
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::end); // (closes when mouseUp returns)
     previews.releaseAll(); // the audition (Ctrl+click) and the steps' previews stop with the button
     // round 190rw: a drag the song changed under (see mouseDrag) ends here with no write

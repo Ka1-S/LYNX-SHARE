@@ -13,6 +13,8 @@
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
 
+#include <optional>
+
 namespace lynx::ctlui
 {
 // A small rotary control with LYNX's control contract (drag, Ctrl = fine, wheel, Alt / middle-click reset, right-click
@@ -90,6 +92,9 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        std::optional<AudioEngine::DragEdits> dragEdits; // (round 196n, PR #427: at most one snapshot every 30 ms, the last one from mouseUp)
+        if (engine != nullptr)
+            dragEdits.emplace (*engine);
         if (modring::depthDragging())
         {
             modring::dragDepth (depthAnchor - e.position.y, flmods::ctrl (e.mods) || e.mods.isShiftDown());
@@ -105,6 +110,8 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override
     {
+        if (engine != nullptr)
+            engine->endDragEdits(); // (round 196n, PR #427: the audio has the last move)
         if (modring::depthDragging())
             modring::endDepthDrag();
         drag.end();
