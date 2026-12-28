@@ -32,6 +32,7 @@ def answers(r):
     a["held Space: playback changes"] = toggles(get("space held", "more"))
     a["Ctrl+Space plays"] = get("ctrl space")
     a["F9 changed the mixer"] = r.get("f9 changed the mixer")
+    a["tooltip shown: Space plays"] = get("tooltip shown: space")
     a["menu open: Space plays"] = get("menu open: space")
     a["box open: Space plays"] = get("box open: space")
     a["typed a, Space, b: plays"] = get("typed: a, space, b")
@@ -61,6 +62,8 @@ def rules(case):
         "box open: Space plays": lambda v: v is False,
         "main window, held Space: playback changes": lambda v: v == 1,  # (one start per held Space)
     }
+    # a tooltip of the plug-in shown: Space as without it (a plug-in that leaves it plays; one that uses it, or a text field, keeps it)
+    must["tooltip shown: Space plays"] = (lambda v: v is True) if kind == "Leaves" and not boxoff else (lambda v: v is False)
     if boxoff:  # only the plug-in gets the keys, Esc still closes the window
         must["Space plays"] = lambda v: v is False
         must["F9 changed the mixer"] = lambda v: v is False

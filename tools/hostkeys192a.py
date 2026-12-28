@@ -335,6 +335,15 @@ def case(app, known, out, log, kind, sep, first, hands, boxoff=False):
         ask("f9", lambda: hands.tap("f9"))
         r["f9 changed the mixer"] = mixer() != was
         focus()
+        # round 196h: the mouse rests on the plug-in's Box button until its tooltip shows (a window of the plug-in's own), then Space
+        before_tip = {x[0] for x in windows("")}
+        hands.d.move(ox + 140, oy + 22)
+        time.sleep(1.8)
+        r["tooltip windows"] = [x[2:] for x in windows("") if x[0] not in before_tip]
+        shot(out / (name + "-tooltip.png"))
+        ask("tooltip shown: space", lambda: hands.tap("space"))
+        hands.d.move(ox + 180, oy + 150)
+        time.sleep(0.5)
         if kind == "Field":
             ask("typed: a, space, b", lambda: [hands.tap(k) for k in ("a", "space", "b")] and None)
         for what, x in (("menu", 50), ("box", 140)):

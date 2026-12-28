@@ -98,6 +98,7 @@ struct Editor final : juce::AudioProcessorEditor
     void resized() override
     {
         menu.setBounds (10, 10, 80, 24);
+        box.setTooltip ("A tooltip of the plug-in's own (round 196h)");
         box.setBounds (100, 10, 80, 24);
         popup.setBounds (190, 10, 80, 24);
         field.setBounds (10, 60, 340, 28);
@@ -129,6 +130,7 @@ struct Editor final : juce::AudioProcessorEditor
     }
 
     juce::TextButton menu { "Menu" }, box { "Box" }, popup { "Popup" };
+    juce::TooltipWindow tips { this, 300 }; // (round 196h: Box shows a tooltip after the mouse rests on it)
    #if JUCE_WINDOWS
     HWND faulty = nullptr;
    #endif
