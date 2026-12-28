@@ -219,15 +219,34 @@ try:
         client.call("ui.layout", {"style": "pattern"})
         say("chord project:", client.call("ui.open", {"file": str(chord)}))
         time.sleep(3)
-        for w in xdo("search", "--onlyvisible", "--name", "LYNX SHARE").split()[:1]:
-            xdo("windowactivate", "--sync", w)  # (the main window has the keyboard, as after a click on its title)
-        time.sleep(0.5)
+        # (coordinator) is F7 LYNX's or the check's? A real click on an empty place of the main window (the Browser's
+        # empty lower part: it selects nothing), then which X window has the keyboard and whose it is, then F7; then F9
+        # in the same state: if F9 opens the Mixer and F7 no Piano roll, LYNX got the keys and F7 did not work
+        win = client.call("ui.window").get("screen") or {}
+        xdo("mousemove", win.get("x", 0) + 150, win.get("y", 0) + win.get("height", 800) - 220)
+        time.sleep(0.3)
+        xdo("click", 1)
+        time.sleep(0.6)
+        fw = xdo("getwindowfocus")
+        row["focus"] = {"window": fw, "name": xdo("getwindowname", fw) if fw else "", "pid": xdo("getwindowpid", fw) if fw else "", "lynxPid": str(proc.pid)}
+        say("keyboard focus before F7:", row["focus"])
         xdo("key", "F7")
         time.sleep(2)
         roll = client.call("ui.find", {"target": "panelmenu:pianoRoll"})
         row["pianoRollShown"] = bool(roll.get("found", True) and roll.get("control"))
         say("Piano roll after F7:", row["pianoRollShown"])
+        row["f7OpenedPianoRoll"] = row["pianoRollShown"]
         if not row["pianoRollShown"]:
+            mix0 = client.call("ui.find", {"target": "panelmenu:mixer"})
+            xdo("key", "F9")
+            time.sleep(1.5)
+            mix = client.call("ui.find", {"target": "panelmenu:mixer"})
+            row["f9"] = {"mixerBefore": bool(mix0.get("found", True) and mix0.get("control")), "mixerAfter": bool(mix.get("found", True) and mix.get("control"))}
+            say("F9 in the same state, Mixer before/after:", row["f9"])
+            shot(folder / "chord-0a-after-f9.png")
+            if row["f9"]["mixerAfter"] != row["f9"]["mixerBefore"]:
+                xdo("key", "F9")  # (back as it was)
+                time.sleep(1)
             # (F7 did not reach it in runs 52276571711 / 52322673383: the channel's own note preview, right of its name button,
             # opens its Piano roll on a click, as FL's does)
             ch = client.call("ui.find", {"target": "text:Chord"})

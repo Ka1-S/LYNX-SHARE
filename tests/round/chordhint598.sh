@@ -46,6 +46,12 @@ for b in ("base", "head"):
     print(f"{b} with a chord: header {c['header']!r}; Key/Mode words {c['keyOrModeSeen']}")
     if not c["namesShown"]:
         ok = False; print("  <- WRONG: Key and Mode should be shown with a chord")
+# (coordinator) F7: whose window had the keyboard, did F7 open the Piano roll, did F9 open the Mixer in the same state
+for b in ("base", "head"):
+    c = r[b].get("chord") or {}
+    f = c.get("focus") or {}
+    print(f"{b} F7: keyboard focus on X window {f.get('window')} '{f.get('name')}' of pid {f.get('pid')} (LYNX is {f.get('lynxPid')});"
+          f" F7 opened the Piano roll: {c.get('f7OpenedPianoRoll')}; F9 then: {c.get('f9')}; opened by: {c.get('pianoRollBy', 'F7')}")
 print("the base is red, as it should be" if red else "the base is not red"); ok = ok and red
 print("chordhint598=" + ("OK" if ok else "FAIL"))
 sys.exit(0 if ok else 1)
