@@ -33,7 +33,7 @@ async def handle(r, w):
              "Sec-WebSocket-Protocol: lynx-relay.v1\r\n\r\n" % accept).encode())
     await w.drain()
     log("upgraded, flooding:", mode)
-    sent = 0; chunk = bytes(65536)
+    sent = 0; chunk = bytes(65535) # (fits the 16-bit length of a 126 header)
     got = [0]
     async def reader():
         try:

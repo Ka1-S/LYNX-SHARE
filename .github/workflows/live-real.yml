@@ -208,7 +208,8 @@ jobs:
             LYNX_PROFILE_DIR="$d/host-profile" "$app" --livepeer host "$d" > "out/$v-host-stdout.txt" 2>&1 & hp=$!
             for i in $(seq 60); do [[ -s "$d/code.txt" ]] && break; sleep 1; done
             if [[ -s "$d/code.txt" ]]; then
-              LYNX_PROFILE_DIR="$d/guest-profile" timeout 600 "$app" --livepeer guest "$d" --code "@$d/code.txt" > "out/$v-guest-stdout.txt" 2>&1 || true
+              LYNX_PROFILE_DIR="$d/guest-profile" "$app" --livepeer guest "$d" --code "@$d/code.txt" > "out/$v-guest-stdout.txt" 2>&1 & gp=$!
+              for i in $(seq 600); do kill -0 "$gp" 2> /dev/null || break; sleep 1; done; kill "$gp" 2> /dev/null || true
             fi
             for i in $(seq 120); do kill -0 "$hp" 2> /dev/null || break; sleep 1; done; kill "$hp" 2> /dev/null || true
             for f in host guest rejoin; do [[ -f "$d/$f.txt" ]] && { echo "== $v $f"; grep -v -i "LYNX-[A-Z0-9]\{4\}-" "$d/$f.txt"; }; done > "out/$v.txt"

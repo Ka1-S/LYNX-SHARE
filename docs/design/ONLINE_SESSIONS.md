@@ -871,10 +871,12 @@ system's libcurl is built without WebSockets: stock Ubuntu 24.04 (libcurl 8.5; 2
 failed at once ("The connection to the session was lost", 0.1.35.1 too). The tarball and the AppImage load the system's
 libcurl; the Flatpak gets the freedesktop runtime's.
 
-`engine/LiveLink` now reads curl's protocol list. Without `wss` it opens the connection with curl as before
-(`CONNECT_ONLY = 1`, HTTP/1.1: the system's TLS and certificates) and speaks WebSocket itself over `curl_easy_send` /
-`curl_easy_recv` (`core/WsFrames.h`: the upgrade and its accept key, masked client frames, a decoder of the server's
-frames). A libcurl with WebSockets keeps curl's own. On every path one message holds at most 4 MiB (the relay passes
+`engine/LiveLink` now opens the connection with curl as before (`CONNECT_ONLY = 1`, HTTP/1.1: the system's TLS and
+certificates) and speaks WebSocket itself over `curl_easy_send` / `curl_easy_recv` (`core/WsFrames.h`: the upgrade and
+its accept key, masked client frames, a decoder of the server's frames). This is used wherever curl can carry it, also
+where curl has WebSockets of its own: curl's own queues every pong it owes without a bound (a relay that pings without a
+pause grew 0.1.35.1 by 1.0 GB). Test switch `LYNX_WS_CURL=1` (with `LYNX_TEST_MODE=1`): curl's WebSockets, where there are
+any. On every path one message holds at most 4 MiB (the relay passes
 1 MiB frames, LYNX sends 512 KiB parts); a stop finishes or drops a half-sent frame and waits at most 1 s for the relay's
 close; a ping is answered right after the frame on its way (only the last of a burst), and a full socket is read while
 waiting, so the relay's heartbeat (25 s, closed after 12.5 s without the pong) holds under an upload. Rows: the stock

@@ -26,8 +26,9 @@ host_up() {
     if [[ -n "${PLUGIN:-}" ]]; then # a first start without a project: the background scan finds the plug-in in ~/.vst3
         local p; p="$(start_lynx "$H" "$hh")"; wait_window "$H" 'LYNX' 60 > /dev/null; sleep 8; dismiss "$H"; sleep 30; shot "$H" host-first >/dev/null
         DISPLAY="$H" xdotool windowactivate --sync "$(main_window "$H")" 2> /dev/null; local tq; tq="$(now)"; key "$H" alt+F4; sleep 2; shot "$H" host-first-quit > /dev/null
-        for i in $(seq 120); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
-        if kill -0 "$p" 2> /dev/null; then
+        alive() { [[ -e /proc/$1/stat ]] && [[ "$(awk '{ print $3 }' /proc/"$1"/stat 2> /dev/null)" != Z ]]; } # (a zombie has ended: in a container nobody reaps it)
+        for i in $(seq 120); do alive "$p" || break; sleep 0.5; done
+        if alive "$p"; then
             { echo "threads:"; cat /proc/"$p"/task/*/comm | sort | uniq -c; echo "children:"; ps --ppid "$p" -o pid,etime,cmd; echo "wchan:"; cat /proc/"$p"/task/*/wchan 2> /dev/null | tr '\0' '\n' | sort | uniq -c; } > "$OUT/first-quit-linger.txt" 2>&1
             # every thread's stack, twice 10 s apart (what it waits for, and whether that moves)
             for k in 1 2; do
@@ -35,8 +36,8 @@ host_up() {
                 for c in $(ps --ppid "$p" -o pid= 2> /dev/null); do { echo "== child $c $(cat /proc/"$c"/cmdline | tr '\0' ' ')"; $SUDO gdb -p "$c" -batch -ex "thread apply all bt 20"; } >> "$OUT/first-quit-stacks.txt" 2>&1; done
                 sleep 10
             done
-            for i in $(seq 240); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
-            if kill -0 "$p" 2> /dev/null; then row first_quit "still running 180 s after the window was closed"; kill "$p"; sleep 3; else row first_quit_s "$(since "$tq")"; fi
+            for i in $(seq 240); do alive "$p" || break; sleep 0.5; done
+            if alive "$p"; then row first_quit "still running 180 s after the window was closed"; kill "$p"; sleep 3; else row first_quit_s "$(since "$tq")"; fi
         else row first_quit_s "$(since "$tq")"; fi
         { ls -laR "$hh/profile" | head -80; grep -rl "Test Synth" "$hh/profile" "$hh/.config"; } > "$OUT/host-profile.txt" 2>&1
         grep -o '<PLUGIN [^>]*Test Synth[^>]*>' "$hh/profile/LYNX/plugins.xml" >> "$OUT/host-profile.txt" 2>&1
@@ -238,7 +239,7 @@ flood) # a relay that floods: LYNX must close the link and keep its memory (coor
         for i in $(seq 90); do
             r="$(awk '/VmRSS/ { print $2 }' /proc/"$hp"/status 2> /dev/null)"; [[ -n "$r" ]] || { ended="LYNX ended"; break; }
             ((r > peak)) && peak="$r"; echo "$(now) $r" >> "$OUT/flood-$kind-rss.tsv"
-            if [[ -z "$ended" ]] && grep -q "client closed\|client sent close" "$OUT/flood-$kind.log" 2> /dev/null; then ended="link closed by LYNX after $(since "$t0") s"; fi
+            if [[ -z "$ended" ]] && grep -q "client closed\|client sent close\|reset by peer\|Connection lost" "$OUT/flood-$kind.log" 2> /dev/null; then ended="link closed by LYNX after $(since "$t0") s"; fi
             sleep 0.5
         done
         shot "$H" "flood-$kind" > /dev/null

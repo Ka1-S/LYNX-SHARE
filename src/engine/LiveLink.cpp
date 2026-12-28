@@ -415,12 +415,18 @@ struct Curl
             if (const auto* v = versionInfo (0); v != nullptr && v->protocols != nullptr)
                 for (auto* p = v->protocols; *p != nullptr; ++p)
                     wss = wss || std::strcmp (*p, "wss") == 0;
-        // (a test switch, with LYNX_TEST_MODE=1 only: the own WebSocket also where curl has its own)
-        const auto* force = std::getenv ("LYNX_WS_OWN");
+        // round 195o: the own WebSocket is used wherever curl can carry it (curl_easy_send / curl_easy_recv, curl 7.18.2 on),
+        // also where curl has WebSockets of its own: curl's queues every pong it owes without a bound (a relay that pings
+        // without a pause grew LYNX by 1.0 GB on 0.1.35.1 and 1.5 GB on curl 8.18, run 52294411109), and one implementation
+        // is one set of limits (4 MiB a message, one pong due, the heartbeat answered under an upload). Test switch, with
+        // LYNX_TEST_MODE=1 only: LYNX_WS_CURL=1 uses curl's WebSockets where there are any (the comparison rows)
+        const auto* curlWs = std::getenv ("LYNX_WS_CURL");
         const auto* test = std::getenv ("LYNX_TEST_MODE");
-        const bool forced = force != nullptr && std::strcmp (force, "1") == 0 && test != nullptr && std::strcmp (test, "1") == 0;
-        own = ! wss || wsRecv == nullptr || wsSend == nullptr || forced;
-        if (own && (easySend == nullptr || easyRecv == nullptr))
+        const bool curlForced = curlWs != nullptr && std::strcmp (curlWs, "1") == 0 && test != nullptr && std::strcmp (test, "1") == 0;
+        const bool canOwn = easySend != nullptr && easyRecv != nullptr;
+        const bool canCurl = wss && wsRecv != nullptr && wsSend != nullptr;
+        own = canOwn && ! (curlForced && canCurl);
+        if (! canOwn && ! canCurl)
             why = "this system's libcurl is too old for live sessions (7.18.2 or later is needed)";
     }
     bool ok() const
