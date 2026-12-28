@@ -1,0 +1,56 @@
+# Round 196h, throwaway branch only (QUEUE-0.1.37 Q18): where a plug-in's window first appears and who has the front after it
+# closes: 0.1.35.1 and R5 on GitHub's Windows machines, Surge XT 1.3.4 (official release, checksum below) and LYNX's test plug-in.
+name: Window place 196h
+on:
+  push:
+    branches: ['ci-win/196h-place**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  place:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [old, r5]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Plug-ins
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52090132580 -R "$GITHUB_REPOSITORY" -n hostkeys-plugins -D plugins
+          curl -fsSL -o surge.zip https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-win64-1.3.4-portable-install.zip
+          sha256sum surge.zip
+          mkdir surge && cd surge && python -m zipfile -e ../surge.zip . && cd ..
+          find surge -maxdepth 4 | head -40
+          mv surge plugins/surge  # (whole: the plug-in finds its data beside it)
+          find plugins -maxdepth 4 -name '*.vst3' 
+      - name: The build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ matrix.build }}
+        run: |
+          mkdir app && cd app
+          case "$BUILD" in
+            old) gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" -p LYNX-0.1.35.1-beta-windows-x64.zip -p SHA256SUMS.txt
+                 grep "windows-x64.zip" SHA256SUMS.txt | sha256sum -c --ignore-missing -
+                 python -m zipfile -e LYNX-0.1.35.1-beta-windows-x64.zip . ;;
+            r5)  gh run download 52179948780 -R "$GITHUB_REPOSITORY" -n LYNX-selftest-bin -D . ;;
+          esac
+          find . -name 'LYNX.exe'
+      - name: Window places
+        shell: bash
+        run: python tools/winplace196h.py --app "$(find app -name LYNX.exe | head -1)" --plugins plugins --names "Surge XT,LYNX Keys Leaves" --out place-out --tag ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: place-${{ matrix.build }}
+          retention-days: 7
+          path: |
+            place-out/*.json
+            place-out/*/*.png
