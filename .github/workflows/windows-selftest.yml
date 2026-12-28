@@ -342,6 +342,32 @@ jobs:
           STEPS: ${{ toJSON(steps) }}
         run: python scripts/ci-all-ran.py .github/workflows/windows-selftest.yml selftest
 
+  grow192c:
+    name: Drawn windows, ${{ matrix.version }}, ${{ matrix.kind }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { version: [released, repair], kind: [kick, sawer] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-selftest-bin, path: bin }
+      - name: Drawn with the mouse
+        id: drawn
+        shell: bash
+        env: { V: "${{ matrix.version }}", KIND: "${{ matrix.kind }}", GH_TOKEN: "${{ github.token }}", PYTHONUTF8: 1 }
+        run: |
+          python -m pip install -q pillow || true
+          if [ "$V" = released ]; then rm bin/LYNX.exe; gh release download v0.1.35.1-beta -p LYNX.exe -D bin; fi
+          r=0; python tests/round/grow192c.py bin/LYNX.exe "out/$V-$KIND" 3 || r=$?
+          [ "$V" = released ] && [ $r = 1 ] && r=0 # (its sizes are for comparing)
+          exit $r
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'drawn-${{ matrix.version }}-${{ matrix.kind }}', retention-days: 14, path: "out/*/*.png" }
+
   # Round 190zt (audit 0.1.35 L-goldRenders ad32db: the gold renders had Linux hashes only): scripts/gold-gate.sh on this
   # build (release code generation) through Git Bash, on tests/gold/ci-list.tsv (no FL data: the repository's demos, the
   # DAWproject / FL Studio Mobile seeds, core/PerfProjects.h's synthetic songs), against tests/gold/baseline-ci-windows.txt.
