@@ -75,13 +75,27 @@ public static class U {
         if (wl >= 2 && wl <= 60 && bl >= wl && bl <= wl * 12) hits.Add (new Point (b0 + Math.Min (bl / 2, 6), y));
       }
     }
-    if (hits.Count < 6) return new Point (-1, -1);
+    if (hits.Count < 6) return Narrow (b);
     // the column with the most hits, and the middle of its rows
     var byX = new Dictionary<int, List<int>>(); foreach (var h in hits) { int k = h.X / 8; if (! byX.ContainsKey (k)) byX[k] = new List<int>(); byX[k].Add (h.Y); }
     int bestK = -1; foreach (var e in byX) if (bestK < 0 || e.Value.Count > byX[bestK].Count) bestK = e.Key;
-    var ys = byX[bestK]; ys.Sort(); if (ys.Count < 15) return new Point (-1, -1);
+    var ys = byX[bestK]; ys.Sort(); if (ys.Count < 15) return Narrow (b);
     int xs = 0, n = 0; foreach (var h in hits) if (h.X / 8 == bestK) { xs += h.X; ++n; }
     return new Point (xs / n, ys[ys.Count / 2]);
+  }
+  // Zoomed out, a short film is a narrow clip whose thumbnail shows only its first (white) stripe: a white run 4 to 60 px
+  // wide at the same place on at least 25 rows (every 2nd row: 50 px), as no text or button is
+  public static Point Narrow (Bitmap b) {
+    var byX = new Dictionary<int, List<Point>>();
+    for (int y = 0; y < b.Height; y += 2)
+      for (int x = 0; x < b.Width; ) {
+        if (Lum (b, x, y) <= 225) { ++x; continue; }
+        int w0 = x; while (x < b.Width && Lum (b, x, y) > 225) ++x; int wl = x - w0;
+        if (wl >= 4 && wl <= 60) { int k = w0 / 4; if (! byX.ContainsKey (k)) byX[k] = new List<Point>(); byX[k].Add (new Point (w0 + wl / 2, y)); }
+      }
+    int bestK = -1; foreach (var e in byX) if (bestK < 0 || e.Value.Count > byX[bestK].Count) bestK = e.Key;
+    if (bestK < 0 || byX[bestK].Count < 25) return new Point (-1, -1);
+    var pts = byX[bestK]; pts.Sort ((p, q) => p.Y.CompareTo (q.Y)); return pts[pts.Count / 2];
   }
 }
 '@
