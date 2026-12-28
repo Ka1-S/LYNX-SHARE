@@ -214,6 +214,8 @@ bool readUiOption (const juce::String& key, bool on)
         cliphandle::gainFollowsView() = on;
     else if (key == "sectionsLane") // round 190ol (P1): the Pattern layout's Sections lane
         sections::patternLaneOn() = on;
+    else if (key == "sectionsLaneSet") // round 193c (Q63): the user set it (else the lane follows the project's sections)
+        sections::patternLaneUserSet() = on;
     else if (key == "chordLane") // round 190pf (P13): the Chord lane, every layout
         chordlane::laneOn() = on;
     else if (key == "prChordHighlight") // round 190pf (P13): the Piano roll lights the Chord lane's chord
@@ -493,6 +495,7 @@ juce::String uiOptionsText()
            + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
            + "\nclipGainInTitle=" + juce::String (cliphandle::gainInTitle() ? 1 : 0) // (round 192e, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
+           + "\nsectionsLaneSet=" + juce::String (sections::patternLaneUserSet() ? 1 : 0) // (round 193c, Q63)
            + "\nchordLane=" + juce::String (chordlane::laneOn() ? 1 : 0) // (round 190pf, P13)
            + "\nprChordHighlight=" + juce::String (chordlane::pianoRollHighlight() ? 1 : 0) // (round 190pf, P13)
            + "\nclipLanesFoldedLive=" + juce::String (cliplanes::foldedOnOpen ? 1 : 0) // (round 190oo, CS O-3)
@@ -938,7 +941,10 @@ bool setExtra (std::string_view id, bool on)
     else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
         cliphandle::gainInTitle() = on;
     else if (id == "playlist.sectionsLane") // round 190ol (P1)
+    {
         sections::patternLaneOn() = on;
+        sections::patternLaneUserSet() = true; // (round 193c, Q63: from now on the switch decides)
+    }
     else if (id == "playlist.chordLane") // round 190pf (P13)
         chordlane::laneOn() = on;
     else if (id == "pianoRoll.chordHighlight") // round 190pf (P13)

@@ -8094,8 +8094,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 // round 190ol (research190oe P1, owner decision O-1): LYNX's Sections lane, off by default in this layout (the
                 // Simple layout has its title bar button, the Clip-launch layout none)
                 view.addSeparator();
-                view.addItem (tr ("Sections lane") + " (LYNX)", layoutStyle == layoutstyle::Style::pattern, sections::patternLaneOn(),
-                              [] { workflowextras::setExtra ("playlist.sectionsLane", ! sections::patternLaneOn()); });
+                // (round 193c, Q63: ticked as it is shown, also when it shows by itself for a project with sections)
+                view.addItem (tr ("Sections lane") + " (LYNX)", layoutStyle == layoutstyle::Style::pattern, playlist.sectionsLaneShown(),
+                              [shown = playlist.sectionsLaneShown()] { workflowextras::setExtra ("playlist.sectionsLane", ! shown); });
                 // round 190pf (research190oe P13): LYNX's Chord lane, off by default, in every layout
                 view.addItem (tr ("Chord lane") + " (LYNX)", true, chordlane::laneOn(),
                               [] { workflowextras::setExtra ("playlist.chordLane", ! chordlane::laneOn()); });

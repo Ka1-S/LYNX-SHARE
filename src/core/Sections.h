@@ -209,5 +209,16 @@ inline bool& patternLaneOn() noexcept
     static bool on = false;
     return on;
 }
+// Round 193c (Q63, coordinator's decision): until the user sets the switch (menu, Settings, ui-options.txt "sectionsLaneSet"),
+// the Pattern layout shows the lane by itself for a project that has sections, and not for one without
+inline bool& patternLaneUserSet() noexcept
+{
+    static bool set = false;
+    return set;
+}
+inline bool patternLaneShown (bool songHasSections) noexcept
+{
+    return patternLaneUserSet() ? patternLaneOn() : (patternLaneOn() || songHasSections);
+}
 } // namespace sections
 } // namespace lynx

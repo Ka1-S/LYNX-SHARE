@@ -19,6 +19,7 @@
         using namespace lynx;
         ui::motion::enabled() = false;
         sections::patternLaneOn() = false; // (a fresh profile)
+        sections::patternLaneUserSet() = false;
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
         AudioEngine engine (false);
         MainComponent ui (engine, false);
@@ -78,8 +79,13 @@
         if (lane == nullptr)
             return false;
 
-        // --- Pattern: off by default (FL's Playlist unchanged), on through the extra -------------------------------------
-        check ("pattern_off_by_default", ! pl.sectionsLaneShown() && ! lane->isVisible() && pl.tracksTop() == PlaylistComponent::headerHeight + pl.videoSectionHeight());
+        // --- Pattern: round 193c (Q63): a project with sections shows the lane by itself until the user sets the switch; set
+        // off it stays off (FL's Playlist unchanged), on through the extra -----------------------------------------------
+        check ("pattern_shown_by_itself_with_sections", pl.sectionsLaneShown() && ! sections::patternLaneUserSet());
+        workflowextras::setExtra ("playlist.sectionsLane", false);
+        pl.refreshViewOptions();
+        check ("pattern_off_once_set_off", ! pl.sectionsLaneShown() && ! lane->isVisible() && pl.tracksTop() == PlaylistComponent::headerHeight + pl.videoSectionHeight()
+                                               && workflowextras::uiOptionsText().contains ("sectionsLaneSet=1"));
         snap ("pattern-lane-off");
         workflowextras::setExtra ("playlist.sectionsLane", true);
         pl.refreshViewOptions();

@@ -22,6 +22,7 @@
         chordlane::laneOn() = false; // (a fresh profile)
         chordlane::pianoRollHighlight() = false;
         sections::patternLaneOn() = false;
+        sections::patternLaneUserSet() = true; // (round 193c, Q63: the switch set, as this check sets it itself)
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
         AudioEngine engine (false);
         MainComponent ui (engine, false);

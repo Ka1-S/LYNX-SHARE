@@ -8,7 +8,7 @@ bool PlaylistComponent::sectionsLaneShown() const
         return ! engine.getSong().sections().empty() && ! simpleSectionsHidden;
     if (liveStyle)
         return false; // (owner decision O-1: off in the Clip-launch layout)
-    return sections::patternLaneOn();
+    return sections::patternLaneShown (! engine.getSong().sections().empty()); // (round 193c, Q63)
 }
 
 int PlaylistComponent::sectionsLaneHeight() const
