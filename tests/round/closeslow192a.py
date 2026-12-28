@@ -4,6 +4,7 @@
 from realuser192a import *
 MOST = .5 # s
 LATER = 1 # s
+WAITS = 65 # s: at most 60 s for the settings files, then LYNX ends
 
 def settings(L):
     o = {}
@@ -208,15 +209,19 @@ def main():
     for r in done: ends.setdefault('first', {})[r['build']] = r.get('ended_s') if r.get('exit') is not None else None
     for r in done: ok = r['ok'] and r['after_next_start'] == full > 0; n += 1; bad[r['build']] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(r), flush=True)
     for b in BUILDS if 'cut' in rows else ():
-        r, now, old, fast = cut(b, plugins['CLAP']); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+        r, now, old, fast = cut(b, plugins['CLAP']); ends.setdefault('cut-slow', {})[b] = r.get('ended_s') if r.get('exit') is not None else None; n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
         for f in r['broken'][:4]: print('     ', f, repr(old.get(f, 'NONE')[:200]), '|', repr(now.get(f, 'NONE')[:200]), '|', repr(fast.get(f, 'NONE')[:200]))
     for name in ('hangs', 'pulled'):
         for b in BUILDS if 'dead-' + name in rows else (): r = dead(b, name); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     # and LYNX does not stay longer in the background than 0.1.35.1 did (its windows are gone long before; LATER s: less than one file sync of these rows).
-    # Not asked of `cut` and `dead`: there LYNX waits for its settings files up to 60 s, 0.1.35.1 gave them up after 30 s or stayed for good
+    # The one exception, decided by the coordinator (12-28): `cut`, a plug-in loaded and 25 s for each file sync. LYNX waits up to 60 s for its settings
+    # files there, 0.1.35.1 was gone after 30 s, all of them with its window frozen on the screen (run 52309928546: 60.0 s against 30.0 s, the window
+    # gone after 0.02 s against 30.04 s; no file with its old contents in either). `dead` has a limit of its own, 0.1.35.1 stayed for good
     for name, e in ends.items():
         if 'rel' not in e or 'head' not in e or name in ('save-twice', 'save-fails'): continue
-        ok = e['head'] is not None and (e['rel'] is None or e['head'] <= e['rel'] + LATER); n += 1; bad['head'] += not ok
+        stated = name == 'cut-slow' # (the exception: not longer than its own limit)
+        ok = e['head'] is not None and (e['head'] <= WAITS if stated else e['rel'] is None or e['head'] <= e['rel'] + LATER); n += 1; bad['head'] += not ok
+        if stated: print('ok  ' if ok else 'FAIL', 'stated exception, up to %d s in the background: %s, %s s against %s s in 0.1.35.1' % (WAITS, name, e['head'], e['rel']), flush=True); continue
         print('ok  ' if ok else 'FAIL', 'not longer in the background than 0.1.35.1: %s, %s s against %s s' % (name, e['head'], e['rel']), flush=True)
     print('rows %d; red: %s' % (n, bad)); return 1 if bad['head'] else 0
 sys.exit(main())
