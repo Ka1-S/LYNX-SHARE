@@ -157,6 +157,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/WindowOwner.h"
 
 #include "engine/PluginSandbox.h"
+#include "engine/StuckExport.h"
 #include "platform/FileTypes.h"
 #include "platform/CrashGuard.h"
 #include "platform/LinuxRealtime.h"
@@ -12821,6 +12822,7 @@ public:
 
     void run() override
     {
+        const BoxWorker works (*this);
         setProgress (-1.0); // (the copy has no steps to show: a moving bar)
         try
         {

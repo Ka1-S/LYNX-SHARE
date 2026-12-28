@@ -31,6 +31,10 @@
 #include "engine/JsfxFormat.h"
 #include "engine/Vst3NoteTuning.h"
 #include "engine/OwnActivity.h" // (round 191p)
+#include "engine/StuckExport.h" // (round 192b: BoxWorker)
+#if JUCE_MAC
+ #include <mach/mach.h>
+#endif
 #include "engine/PluginSandbox.h"
 #include "engine/TimedParameters.h"
 #include "engine/FlStudio.h"
@@ -384,6 +388,57 @@ bool takesState (const juce::AudioPluginInstance& plugin, const std::string& sta
     return false;
 }
 } // namespace
+
+namespace
+{
+struct BoxWorkers
+{
+    struct Clock
+    {
+       #if JUCE_MAC // (ThreadCpuClock says 0 there)
+        mach_port_t thread = pthread_mach_thread_np (pthread_self());
+        long long ms() const
+        {
+            thread_basic_info_data_t info {};
+            mach_msg_type_number_t count = THREAD_BASIC_INFO_COUNT;
+            if (thread_info (thread, THREAD_BASIC_INFO, (thread_info_t) &info, &count) != KERN_SUCCESS)
+                return 0;
+            return ((long long) info.user_time.seconds + info.system_time.seconds) * 1000 + (info.user_time.microseconds + info.system_time.microseconds) / 1000;
+        }
+       #else
+        ThreadCpuClock clock;
+        long long ms() const { return clock.ms(); }
+       #endif
+    };
+    std::mutex lock;
+    std::map<const juce::Thread*, std::unique_ptr<Clock>> clocks;
+    static BoxWorkers& get()
+    {
+        static auto* const all = new BoxWorkers(); // (never deleted: a worker may outlive the statics)
+        return *all;
+    }
+};
+} // namespace
+
+BoxWorker::BoxWorker (const juce::Thread& t) : thread (&t)
+{
+    auto clock = std::make_unique<BoxWorkers::Clock>();
+    const std::lock_guard<std::mutex> l (BoxWorkers::get().lock);
+    BoxWorkers::get().clocks[thread] = std::move (clock);
+}
+
+BoxWorker::~BoxWorker()
+{
+    const std::lock_guard<std::mutex> l (BoxWorkers::get().lock);
+    BoxWorkers::get().clocks.erase (thread);
+}
+
+long long BoxWorker::cpuMs (const juce::Thread& t)
+{
+    const std::lock_guard<std::mutex> l (BoxWorkers::get().lock); // (held while the clock is read: its thread is still there)
+    const auto it = BoxWorkers::get().clocks.find (&t);
+    return it != BoxWorkers::get().clocks.end() ? it->second->ms() : -1;
+}
 
 juce::String pluginStuckInBlock (double seconds)
 {

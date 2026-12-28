@@ -1131,7 +1131,7 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
     };
     const auto notSaved = box->getProperties()[unsaved].toString();
     // since when its bar and its line of text have stood still (a bar without steps always does; a line this function wrote is no sign of life)
-    static const juce::Identifier barSeen ("lynxBar"), textSeen ("lynxText"), shownSince ("lynxShownSince");
+    static const juce::Identifier barSeen ("lynxBar"), textSeen ("lynxText"), shownSince ("lynxShownSince"), cpuSeen ("lynxCpu");
     auto& seen = box->getProperties();
     const auto now = juce::Time::currentTimeMillis();
     const auto text = message == seen[ownText].toString() ? seen[textSeen].toString() : message;
@@ -1140,6 +1140,11 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         seen.set (shownSince, now);
         seen.set (barSeen, progress);
         seen.set (textSeen, text);
+    }
+    if (const auto cpu = BoxWorker::cpuMs (window); cpu >= 0 && cpu - (juce::int64) seen.getWithDefault (cpuSeen, -1000) >= 10) // (nothing new to show, but it works)
+    {
+        seen.set (shownSince, now);
+        seen.set (cpuSeen, (juce::int64) cpu);
     }
     const auto standsStill = now - (juce::int64) seen[shownSince] >= askAfterMs;
     static const juce::Identifier asked ("lynxAsked");
@@ -1173,7 +1178,9 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         auto* quit = box->getButton (0); // (it was Cancel, which has done all it can)
         quit->setButtonText (tr ("Save a copy and quit"));
         quit->clearShortcuts();
-        quit->onClick = [safe] {
+        quit->onClick = [safe, &window] { // (the box is the window's own: while it is there, so is the window)
+            if (safe == nullptr || ! window.isThreadRunning()) // (it has just ended after all: the box goes in a moment, nothing is lost)
+                return;
             juce::String error;
             if (progressEnd.saveCopy == nullptr || progressEnd.saveCopy (error, stuckExport (stuckSeconds).plugin))
                 progressEnd.end (stuckExport (stuckSeconds).plugin);

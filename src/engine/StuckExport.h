@@ -13,4 +13,19 @@ struct StuckExport
     juce::String plugin;      // the plugin that has not come back from its block for `seconds`, or the one the export waits for; may be empty
 };
 StuckExport stuckExport (double seconds); // message thread
+
+// Work behind a box that has no Cancel (a zipped loop package, a DAWproject file) makes one of these on its own thread for as long as it
+// runs: the box reads how much processor time it has used. An hour of audio being decoded on a slow computer has nothing to show for
+// a while, but it uses the processor; a disk that never answers does not (engine/PluginHost.cpp).
+class BoxWorker
+{
+public:
+    explicit BoxWorker (const juce::Thread& t);
+    ~BoxWorker();
+    static long long cpuMs (const juce::Thread& t); // any thread; -1: that thread has none
+
+private:
+    const juce::Thread* const thread;
+    JUCE_DECLARE_NON_COPYABLE (BoxWorker)
+};
 } // namespace lynx

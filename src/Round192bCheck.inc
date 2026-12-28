@@ -1082,8 +1082,13 @@
                 Work (const juce::String& name, int kindOfWork, bool canBeCancelled = true) : juce::ThreadWithProgressWindow (name, true, canBeCancelled), kind (kindOfWork) { setStatusMessage (name); }
                 void run() override
                 {
+                    std::optional<BoxWorker> works;
+                    if (kind >= 3)
+                        works.emplace (*this);
                     for (int i = 0; ! over.load(); ++i)
                     {
+                        if (kind == 4) // (busy with one long thing that has nothing to show)
+                            for (const auto until = juce::Time::getMillisecondCounter() + 25; juce::Time::getMillisecondCounter() < until;) {}
                         setProgress (kind == 0 ? juce::jmin (0.95, i * 0.002) : kind == 1 ? 0.4 : -1.0);
                         if (kind == 2)
                             setStatusMessage ("file " + juce::String (i / 10));
@@ -1098,7 +1103,8 @@
                 const int kind;
                 std::atomic<bool> over { false };
             };
-            watchProgressWindows ({ [] (juce::String&, const juce::String&) { return true; }, [] (const juce::String&) {} });
+            int quits = 0;
+            watchProgressWindows ({ [&quits] (juce::String&, const juce::String&) { ++quits; return true; }, [&quits] (const juce::String&) { ++quits; } });
             progressBoxWaitsForTest (1500, 7000);
             AudioEngine engine (false); // (its messages are dispatched while the boxes wait)
             Work bar ("the bar moves", 0), still ("nothing moves", 1), text ("the text moves", 2);
@@ -1111,20 +1117,29 @@
             pump (engine, 1000);
             check ("P not stopped: nobody offers to quit at once", ! bar.offers() && ! still.offers() && ! text.offers());
             // (two without a Cancel button, as a package being written: nobody can stop them)
-            Work packed ("nothing moves, no Cancel", 3, false), goesOn ("the text moves, no Cancel", 2, false);
-            for (auto* w : { &packed, &goesOn })
+            Work packed ("nothing moves, no Cancel", 3, false), goesOn ("the text moves, no Cancel", 2, false), decodes ("busy, nothing to show, no Cancel", 4, false);
+            for (auto* w : { &packed, &goesOn, &decodes })
                 w->launchThread();
             pump (engine, 700);
             check ("P no Cancel: nobody offers to quit at once", ! packed.offers() && ! goesOn.offers());
             pump (engine, 1800);
             check ("P no Cancel: one that stands still offers it, one that goes on does not", packed.offers() && ! goesOn.offers());
+            check ("P no Cancel: one that uses the processor with nothing to show does not offer it", ! decodes.offers());
             check ("P not stopped: work that stands still offers it after the short wait", still.offers());
             check ("P not stopped: work whose bar or text moves on does not yet", ! bar.offers() && ! text.offers());
             pump (engine, 5500);
             check ("P not stopped: ... but after the long one", bar.offers() && text.offers());
             check ("P no Cancel: work that goes on is still left alone", ! goesOn.offers());
-            for (auto* w : { &bar, &still, &text, &packed, &goesOn })
+            check ("P no Cancel: work that uses the processor is still left alone", ! decodes.offers());
+            for (auto* w : { &bar, &still, &text, &goesOn, &decodes })
                 w->over = true;
+            // (a click on "Save a copy and quit" between the work's end and the box's next look at it: nothing is saved, LYNX stays)
+            packed.over = true;
+            const auto ended = packed.waitForThreadToExit (3000);
+            const auto before = quits;
+            if (packed.offers() && packed.getAlertWindow()->getButton (0)->onClick)
+                packed.getAlertWindow()->getButton (0)->onClick();
+            check ("P no Cancel: a click that comes just after the work has ended does not quit LYNX", ended && packed.offers() && quits == before);
             pump (engine, 500);
             check ("P no Cancel: they end, their boxes go", ! packed.isThreadRunning() && ! goesOn.isThreadRunning() && ! packed.getAlertWindow()->isVisible() && ! goesOn.getAlertWindow()->isVisible());
             check ("P they end, their boxes go", ! bar.isThreadRunning() && ! still.isThreadRunning() && ! text.isThreadRunning() && ! still.getAlertWindow()->isVisible());

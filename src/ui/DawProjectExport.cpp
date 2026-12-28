@@ -1,6 +1,7 @@
 #include "ui/DawProjectExport.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
+#include "engine/StuckExport.h"
 
 #include <map>
 #include <thread>
@@ -63,7 +64,7 @@ PluginRecords collectPluginRecords (const Song& song, PluginHost& host)
 }
 
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64)>& read = {}); // (`read`: the samples' bytes so far)
+                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64, const juce::String&)>& read = {}); // (`read`: the samples' bytes so far, the sample at hand)
 } // namespace
 
 bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& target, juce::StringArray& notes, juce::String& error)
@@ -77,7 +78,7 @@ bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& 
 namespace
 {
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64)>& read)
+                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64, const juce::String&)>& read)
 {
     juce::AudioFormatManager formats;
     registerAudioFormats (formats);
@@ -101,25 +102,27 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         int rate = 0, channels = 0;
     };
     std::map<std::string, Decoded> decoded;
-    const auto decodedFor = [&decoded] (const std::string& path) -> Decoded& {
+    juce::int64 bytesRead = 0;
+    const auto decodedFor = [&decoded, &bytesRead, &read] (const std::string& path) -> Decoded& {
         auto it = decoded.find (path);
         if (it == decoded.end())
         {
             Decoded d;
             const juce::File file (fromUtf8 (path));
             d.needs = file.existsAsFile() && sampleNeedsWavForOtherApps (file);
+            if (d.needs && read) // (one long sample takes a while)
+                read (bytesRead, file.getFileName());
             if (d.needs)
                 d.wav = decodedWavForOtherApps (file, d.seconds, d.rate, d.channels, &d.flac);
             it = decoded.emplace (path, std::move (d)).first;
         }
         return it->second;
     };
-    juce::int64 bytesRead = 0;
     options.readFile = [decodedFor, &bytesRead, &read] (const std::string& path) {
         const auto tell = [&] (std::size_t n) {
             bytesRead += (juce::int64) n;
             if (read)
-                read (bytesRead);
+                read (bytesRead, juce::File (fromUtf8 (path)).getFileName());
         };
         const juce::File file (fromUtf8 (path));
         if (auto& d = decodedFor (path); d.needs)
@@ -210,13 +213,14 @@ public:
     }
     void run() override
     {
+        const BoxWorker works (*this);
         setProgress (-1.0); // (no steps to count: a moving bar)
         ok = writeWith (song, [this] (const PluginRef& ref, bool instrument) -> std::optional<ForeignPlugin> {
                             const auto it = records.find (recordKey (ref, instrument));
                             return it != records.end() ? it->second : std::nullopt;
                         },
-                        target, notes, error, [this] (juce::int64 bytes) {
-                            setStatusMessage (tr ("Writing {0}...", { target.getFileName() }) + " " + juce::String (bytes >> 20) + " MB"); // (round 192b: it goes on)
+                        target, notes, error, [this] (juce::int64 bytes, const juce::String& sample) {
+                            setStatusMessage (tr ("Writing {0}...", { target.getFileName() }) + " " + juce::String (bytes >> 20) + " MB, " + sample); // (round 192b: it goes on)
                         });
     }
     void threadComplete (bool) override

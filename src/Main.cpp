@@ -565,6 +565,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/DeleteFade.h"
 #include "ui/AraMenu.h"
 #include "ui/WaveformView.h"
+#include "engine/StuckExport.h" // (round 192b: BoxWorker, for the checks)
 #include "ui/WindowOwner.h"
 #include "engine/SandboxBuses.h" // (round 190wp: the selftest of #478's guard, src/Bugs190wpCheck.inc)
 #include "ui/PluginKeysTest.h"
