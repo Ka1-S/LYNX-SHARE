@@ -28,7 +28,7 @@ click() { local x y w h; read -r x y w h <<< "$(rect "$1")"; [[ "$x" -ge 0 ]] ||
 one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     local who="$1" app="$2" O prof pid out said cancel cancelled left row=ok
     O="$OUT/$who"; mkdir -p "$O/export"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
-    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 > "$prof/LYNX/ui-options.txt"
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 > "$prof/LYNX/ui-options.txt"; printf 'choice=keep\ntipsOff=1\n' > "$prof/LYNX/onboarding.txt" # (the welcome card answered once)
     out="$O/export/song.wav"
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$W/project.lynx" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
