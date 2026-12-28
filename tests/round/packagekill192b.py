@@ -18,6 +18,8 @@ sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
 import ui_monkey  # noqa: E402
 
+os.umask(0o077)  # (LYNX opens its control connection only in a folder that is this user's alone)
+
 os.environ["LYNX_FILE_DIALOG"] = "builtin"
 KINDS = {"package": ("menu:Zipped loop package...", ".zip"), "dawproject": ("menu:DAWproject (.dawproject)...", ".dawproject")}
 song = repo / "resources/demos/LYNX Demo - Late Bus.lynx"

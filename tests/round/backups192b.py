@@ -28,6 +28,8 @@ sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
 import ui_monkey  # noqa: E402
 
+os.umask(0o077)  # (LYNX opens its control connection only in a folder that is this user's alone)
+
 out.mkdir(parents=True, exist_ok=True)
 os.environ["LYNX_DOCKED_PLUGINS"] = "0"
 OPTIONS = "autosaveMinutes=1\nautosaveKeep={}\nbackupWaitsForQuiet=0\n"
