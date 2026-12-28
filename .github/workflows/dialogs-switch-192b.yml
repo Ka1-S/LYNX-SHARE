@@ -1,0 +1,95 @@
+# Throw-away (round 192b), never merge: file dialogs of 0.1.35.1 (red) and of this branch (green), real mouse and keys
+name: File dialogs, 0.1.35.1 and the repair (192b)
+on:
+  push:
+    branches: ['wip/192b-dialogs-switch1']
+permissions:
+  contents: read
+  actions: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      matrix: { what: [both] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 3 }
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  linux:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'Before, the variable alone (red)', label: before-stray, build: before, off: '0', test: '', want: 1 }
+          - { name: 'New, no variable (as users have it)', label: clean, build: new, off: '', test: '', want: 0 }
+          - { name: 'New, the variable alone', label: stray, build: new, off: '0', test: '', want: 0 }
+          - { name: 'New, the variable in test mode (red)', label: off, build: new, off: '0', test: '1', want: 1 }
+    steps:
+      - uses: actions/checkout@v5
+      - name: The test's commit and checksum
+        run: git log -1 --format='test from %H, on top of %P' && sha256sum tests/round/dialogs192b.py
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-both, path: new }
+      - name: Window manager and zenity
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox kwin-x11 zenity xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 dbus-daemon \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          zenity --version
+      - name: Dialogs
+        shell: bash -uo pipefail {0}
+        env: { L: "${{ matrix.label }}", B: "${{ matrix.build }}", OFF: "${{ matrix.off }}", T: "${{ matrix.test }}", WANT: "${{ matrix.want }}", LYNX_FILE_DIALOG: native }
+        run: |
+          mkdir -p out before; tar xzf new/LYNX-linux.tar.gz -C new
+          gh run download 52185905194 -n LYNX-linux-both -D before && tar xzf before/LYNX-linux.tar.gz -C before # (the dialog commits as they were)
+          bin=$(find "$B" -type f -name LYNX -perm -u+x | head -1); sha256sum "$bin"
+          [ -n "$OFF" ] && export LYNX_DIALOG_OWNER="$OFF"; [ -n "$T" ] && export LYNX_TEST_MODE="$T"
+          echo "LYNX variables: $(env | grep -oE '^LYNX_[A-Z0-9_]+=.*' | tr '\n' ' ')"
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2
+          DISPLAY=:91 GDK_BACKEND=x11 dbus-run-session -- bash -c 'openbox > out/wm.log 2>&1 & w=$!; sleep 4; timeout 2400 "$@"; r=$?; kill $w; exit $r' x \
+            python3 tests/round/dialogs192b.py . "$bin" "$RUNNER_TEMP/d" "$L" --cases export,main,settings,two; rc=$?
+          cp -r "$RUNNER_TEMP/d/pictures" "$RUNNER_TEMP/d"/*.json out/ || true
+          wrong=$(python3 -c "import json,glob;d=json.load(open(glob.glob('out/dialogs-*.json')[0]));print(len(d),sum('problem' in r for r in d))"); echo "cases and problems: $wrong"
+          echo "$L: exit $rc, expected $WANT"; ok=0; [ "$rc" = "$WANT" ] && [ "$wrong" = "4 0" ] || ok=1
+          if [ "$B-$L" = new-clean ]; then DISPLAY=:91 LYNX_PROFILE_DIR="$RUNNER_TEMP/p" timeout 1500 "$bin" --round192btest out/round192b.txt || true; grep -E "^(ok|FAIL) +O " out/round192b.txt; grep -qE "^ok +O " out/round192b.txt || ok=1; fi
+          exit $ok
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'dialogs-switch-${{ matrix.label }}', retention-days: 14, path: out/ }
