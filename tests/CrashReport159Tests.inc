@@ -201,6 +201,12 @@ TEST (report192a_the_steps_sent_are_the_same_from_every_system)
     CHECK (sent ("00:08:00 crashed: backtrace in autosave/crash 1.txt") == stored);
     CHECK (sent ("00:08:00 crashed: backtrace in " + inAutosave ("crash 1.txt")) == stored);
     CHECK (sent (shownStep ("00:08:00 crashed: backtrace in autosave\\crash 1.txt")) == stored);
+    // the preview of it
+#if defined(_WIN32)
+    CHECK (shownReport (stored) == stored);
+#else
+    CHECK (has (shownReport (stored), "backtrace in autosave/crash 1.txt\"") && ! has (shownReport (stored), "autosave\\"));
+#endif
 }
 
 TEST (report159_size_cap)

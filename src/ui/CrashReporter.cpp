@@ -275,7 +275,7 @@ cr::ReportInput makeInput (const Session& session, const juce::String& kind, juc
     }
     for (const auto& step : session.steps)
         if (! reportfacts::leaveOut (utf8 (step))) // (round 192a: core/ReportFacts.h)
-            in.steps.push_back (crashreport::shownStep (utf8 (step)));
+            in.steps.push_back (utf8 (step));
     for (const auto& p : session.plugins)
     {
         const auto f = juce::StringArray::fromTokens (p, "|", "");
@@ -321,13 +321,13 @@ juce::String githubUrl (const cr::ReportInput& in)
     if (! in.audioDriver.empty())
         f.audio = a (in.audioDriver + " / " + in.audioDevice + ", " + std::to_string ((int) in.sampleRate) + " Hz, " + std::to_string (in.bufferSize) + " samples");
     f.kind = cr::githubKindOption (in.kind);
-    const auto last = in.steps.empty() ? std::string() : a (in.steps.back().substr (std::min<std::size_t> (in.steps.back().find (' ') + 1, in.steps.back().size())));
+    const auto last = in.steps.empty() ? std::string() : cr::shownStep (a (in.steps.back().substr (std::min<std::size_t> (in.steps.back().find (' ') + 1, in.steps.back().size()))));
     f.title = cr::githubTitle (in.kind, last);
     if (! in.steps.empty())
     {
         std::string steps = "LYNX SHARE's last steps before it closed:\n";
         for (auto i = in.steps.size() > 15 ? in.steps.size() - 15 : 0; i < in.steps.size(); ++i)
-            steps += a (in.steps[i]) + "\n";
+            steps += cr::shownStep (a (in.steps[i])) + "\n"; // (the user sees it on the page)
         f.steps = steps;
     }
     for (const auto& p : in.plugins)
@@ -1045,7 +1045,7 @@ private:
     {
         json = buildJson (input, fileNames.getToggleState());
         if (previewShown)
-            preview.setText (json, false);
+            preview.setText (fromUtf8 (crashreport::shownReport (utf8 (json))), false); // (`json` is what is sent)
     }
 
     void reveal()

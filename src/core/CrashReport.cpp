@@ -595,7 +595,7 @@ std::string build (const ReportInput& in, const Anonymiser& an, const Budget& b,
     j += "  \"steps\": [";
     const auto firstStep = in.steps.size() > b.steps ? in.steps.size() - b.steps : 0;
     for (auto i = firstStep; i < in.steps.size(); ++i)
-        j += std::string (i > firstStep ? ",\n    " : "\n    ") + str (truncateUtf8 (in.steps[i], 400));
+        j += std::string (i > firstStep ? ",\n    " : "\n    ") + str (truncateUtf8 (storedStep (in.steps[i]), 400));
     j += in.steps.size() > firstStep ? "\n  ],\n" : "],\n";
 
     j += "  \"plugins\": [";

@@ -125,6 +125,14 @@ inline std::string inAutosave (std::string_view file)
 {
     return "autosave\\" + std::string (file);
 }
+// A step as it is stored and sent, whichever separator it came with: the server groups the reports of all systems by it
+inline std::string storedStep (std::string step)
+{
+    constexpr std::string_view shown = "autosave/";
+    for (auto at = step.find (shown); at != std::string::npos; at = step.find (shown, at + shown.size()))
+        step[at + shown.size() - 1] = '\\';
+    return step;
+}
 // ... and as the user reads steps, in the start-up box, a report's preview and crash-history.log: with the system's own separator
 inline std::string shownStep (std::string steps)
 {
@@ -134,6 +142,16 @@ inline std::string shownStep (std::string steps)
         steps[at + stored.size() - 1] = '/';
 #endif
     return steps;
+}
+// The report's text (JSON: a backslash is written twice) as its preview shows it
+inline std::string shownReport (std::string json)
+{
+#if ! defined(_WIN32)
+    constexpr std::string_view stored = "autosave\\\\";
+    for (auto at = json.find (stored); at != std::string::npos; at = json.find (stored, at + 1))
+        json.replace (at, stored.size(), "autosave/");
+#endif
+    return json;
 }
 // Where `before` + "autosave" and a separator of either kind (an older LYNX's step) come last in `text`: the place and the length
 // up to the file's name; npos: nowhere
