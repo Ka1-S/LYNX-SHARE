@@ -6,7 +6,7 @@ The picture is cut to the box, made grey, inverted (LYNX is dark), and doubled b
 import os, subprocess, sys, tempfile
 mode, png = sys.argv[1], sys.argv[2]
 rest = sys.argv[3:]
-phrase = rest.pop(0) if mode == "find" else None
+phrase = rest.pop(0) if mode in ("find", "all") else None
 box = list(map(int, rest[:4])) if len(rest) >= 4 else None
 tmp = tempfile.mkdtemp()
 src = os.path.join(tmp, "in.png")
@@ -36,6 +36,13 @@ for psm in ("11", "3"):
                     print((x0 + x1) // 2, (y0 + y1) // 2, x0, y0, x1 - x0, y1 - y0)
                     sys.exit(0)
 if mode == "find": sys.exit(1)
+if mode == "all": # every word starting with the phrase: "x y w h word", one per line (both reading modes, duplicates dropped)
+    seen = []
+    for key, words in lines.items():
+        for x, y, w, h, t in words:
+            if t.lower().startswith(phrase.lower()) and not any(abs(x - a) < 6 and abs(y - b) < 6 for a, b in seen):
+                seen.append((x, y)); print(x, y, w, h, t)
+    sys.exit(0 if seen else 1)
 seen = set()
 for key, words in sorted(lines.items(), key=lambda kv: (kv[1][0][1], kv[1][0][0])):
     t = " ".join(w[4] for w in words)

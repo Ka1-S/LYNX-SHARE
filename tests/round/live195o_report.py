@@ -60,13 +60,13 @@ t, lat, seen = chat(H, hc, G, "guest")
 print(f"| chat host -> guest: hint bar changed after | {ms(lat)}; text read on the guest's screen: {'yes' if seen else 'NO'} |")
 t, lat, seen = chat(G, gc, H, "host")
 print(f"| chat guest -> host: hint bar changed after | {ms(lat)}; text read on the host's screen: {'yes' if seen else 'NO'} |")
-# P4 undo per user: host added T5:20, guest added T6:20 and pressed Ctrl+Z
+# P4 undo per user: host added T5:44, guest added T6:44 and pressed Ctrl+Z
 def final_changed(chs, cell): return len([1 for _, c, _ in chs if c == cell])
 z = next((t for t, w in gc if w == "ctrl+z"), None)
-print(f"| undo per user: host's clip (T5) changes seen host/guest | {final_changed(hs, 'T5:20')}/{final_changed(gs, 'T5:20')} (1/1 = kept) |")
-print(f"| undo per user: guest's clip (T6) changes seen host/guest | {final_changed(hs, 'T6:20')}/{final_changed(gs, 'T6:20')} (2/2 = added and undone everywhere) |")
+print(f"| undo per user: host's clip (T5) changes seen host/guest | {final_changed(hs, 'T5:44')}/{final_changed(gs, 'T5:44')} (1/1 = kept) |")
+print(f"| undo per user: guest's clip (T6) changes seen host/guest | {final_changed(hs, 'T6:44')}/{final_changed(gs, 'T6:44')} (2/2 = added and undone everywhere) |")
 if z:
-    a = [t for t, c, _ in hs if c == "T6:20" and t > z]
+    a = [t for t, c, _ in hs if c == "T6:44" and t > z]
     print(f"| undo reached the host after | {ms(a[0] - z) if a else '-'} |")
 # P5 reconnect
 cut = next((t for t, w in gc if w == "cut"), None); back = next((t for t, w in gc if w == "back"), None)
@@ -76,7 +76,7 @@ if cut and back:
     live = next((t for t, x in ts if back < t and x.endswith("[LIVE]")), None)
     print(f"| guest cut off for {back - cut:.0f} s: 'Reconnecting...' shown after | {ms(None if rec is None else rec - cut)} |")
     print(f"| back on line -> [LIVE] again after | {ms(None if live is None else live - back)} |")
-    a = first(hs, "T8:20", cut); b = first(gs, "T7:20", cut)
+    a = first(hs, "T8:44", cut); b = first(gs, "T7:44", cut)
     print(f"| guest's offline edit reached the host | {ms(None if a is None else a - back)} after the line came back |")
     print(f"| host's edit made during the cut reached the guest | {ms(None if b is None else b - back)} after the line came back |")
     ht = [(float(l.split()[0]), " ".join(l.split()[1:])) for l in lines(H, "titles-host.tsv") if l.strip()]
