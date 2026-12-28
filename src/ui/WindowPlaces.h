@@ -52,6 +52,11 @@ struct Place
     juce::String kind {};
 };
 
+// Round 192c, LYNX extra "plugins.drawnSizes" (Settings › LYNX extras, on by default, off in FL-exact): a channel's window of its own opens at the
+// size it was drawn to. Off: where it was, at its page's own size at the channel's Scaling (FL 2026 keeps a plug-in window's place with the
+// project, not its drawn size: docs/analise/REA_rodada192c.md). While a window is open its size stays, also over its tabs
+inline bool rememberDrawnSizes = true; // ("rememberDrawnSizes" in ui-options.txt)
+
 namespace detail
 {
 // a window of its own now: where it is, with the size that was asked for
@@ -207,7 +212,7 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
         const juce::Point<int> had (r.getWidth(), r.getHeight());
         auto size = wantedSize (window);
         auto exact = false; // (the user's own size of this page: a strip they left beside it is theirs too)
-        if (page.size.x > 0 && page.size.y > 0)
+        if (rememberDrawnSizes && page.size.x > 0 && page.size.y > 0)
         {
             // (a project of 0.1.35.1 or older does not say whose size it is: the page's own then, as there)
             if (place.kind == page.kind && place.page == page.size)

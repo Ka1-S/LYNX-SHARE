@@ -27,6 +27,8 @@ for old in "sytrus 491x182" "kick 731x282" "threeosc 1312x842" "boobass 720x430"
     KIND=$kind OLD_PLACE=$size under openbox "before-old-$kind" "$BASE_APP" 0 0 || { echo "FAIL before-old-$kind"; rc=1; }
     [[ "$(grep "^saved by" "$OUT/now-old-$kind.txt")" == "$(grep "^saved by" "$OUT/before-old-$kind.txt")" ]] || { echo "FAIL $kind of an older project opens at another size than in the build before"; rc=1; }
 done
+# the LYNX extra off: the place comes back, the drawn size does not, as in FL Studio
+SWITCH_OFF=1 under openbox now-switch-off "$APP" 1 0 || { echo "FAIL now-switch-off"; rc=1; }
 for wm in openbox kwin; do
     under "$wm" "now-$wm" "$APP" 10 0 || { echo "FAIL now-$wm"; rc=1; }
     under "$wm" "now-$wm-busy" "$APP" 10 "$(($(nproc) * 2))" || { echo "FAIL now-$wm-busy"; rc=1; }

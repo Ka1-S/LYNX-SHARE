@@ -10103,7 +10103,8 @@ public:
             if (wantedSize (*this) != juce::Point<int> (getWidth(), getHeight())) // (a press on the edge of a fitted window, nothing drawn)
                 return;
             scaled->keepScale();
-            remember (scaled->storedScale());
+            if (windowplaces::rememberDrawnSizes || nativechild::isAttached (*this)) // (off: a window of its own drawn by hand is no Scaling to keep either)
+                remember (scaled->storedScale());
             windowplaces::sizeChosen (*this);
         };
         const auto fitsThePage = [this] {

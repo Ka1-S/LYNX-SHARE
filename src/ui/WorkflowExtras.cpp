@@ -52,6 +52,7 @@
 #include "core/BrowserTags.h"
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
 #include "ui/BrowserComponent.h" // round 190vj
+#include "ui/WindowPlaces.h" // round 192c
 #include "ui/RecentDownloads.h" // round 190vj
 #include "core/MarkerJump.h"  // round 190so (#312)
 #include "core/MetronomeVoice.h" // round 190zb (F-metronome)
@@ -413,6 +414,8 @@ bool readUiOption (const juce::String& key, bool on)
         plugintitle::showFormat = on;
     else if (key == "pluginPopOutButton") // round 191u (item d2)
         discover::popOutButton = on;
+    else if (key == "rememberDrawnSizes") // round 192c
+        windowplaces::rememberDrawnSizes = on;
     else if (key == "menusFlExact") // round 191u (items c1, c2, e1)
         discover::menusFlExact = on;
     else if (key == "toolbarSearchField") // round 191u (item a1)
@@ -583,6 +586,7 @@ juce::String uiOptionsText()
            + (plugintitle::showFormat ? juce::String() : juce::String ("\npluginFormatInTitle=0")) // (round 190zs, #522: written only when off)
            // (round 191u: the pop-out button written only when off, FL-exact menus only when on)
            + (discover::popOutButton ? juce::String() : juce::String ("\npluginPopOutButton=0"))
+           + (windowplaces::rememberDrawnSizes ? juce::String() : juce::String ("\nrememberDrawnSizes=0")) // (round 192c)
            + (discover::menusFlExact ? juce::String ("\nmenusFlExact=1") : juce::String())
            + (discover::searchField ? juce::String() : juce::String ("\ntoolbarSearchField=0"))
            + (discover::lynxCategory ? juce::String() : juce::String ("\nmenusLynxCategory=0"))
@@ -786,6 +790,8 @@ std::optional<bool> extraOn (std::string_view id)
         return plugintitle::showFormat;
     if (id == "plugins.popOutButton") // round 191u (d2)
         return discover::popOutButton;
+    if (id == "plugins.drawnSizes") // round 192c
+        return windowplaces::rememberDrawnSizes;
     if (id == "menus.flExact") // round 191u (c1, c2, e1)
         return discover::menusFlExact;
     if (id == "toolbar.searchField") // round 191u (a1)
@@ -1056,6 +1062,8 @@ bool setExtra (std::string_view id, bool on)
         plugintitle::showFormat = on;
     else if (id == "plugins.popOutButton") // round 191u (d2; a plugin window opened after shows it or not)
         discover::popOutButton = on;
+    else if (id == "plugins.drawnSizes") // round 192c (a window opened after it follows)
+        windowplaces::rememberDrawnSizes = on;
     else if (id == "menus.flExact") // round 191u (the menus are built when opened)
         discover::menusFlExact = on;
     else if (id == "toolbar.searchField") // round 191u (a1; onChanged lays the toolbar out again)

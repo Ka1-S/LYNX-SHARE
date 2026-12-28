@@ -14,6 +14,10 @@ out.mkdir(parents=True)
 (out / "profile/LYNX/onboarding.txt").write_text("choice=skip\npending=0\ntipsOff=1\n")
 (out / "profile/LYNX/language.txt").write_text("en\n")
 project = out / "song.lynx"
+# SWITCH_OFF=1: Settings > LYNX extras > "Remember drawn plugin window sizes" is off: started again, the window is where it was, at the size it had before it was drawn
+switched_off = os.environ.get("SWITCH_OFF") == "1"
+if switched_off:
+    (out / "profile/LYNX/ui-options.txt").write_text("rememberDrawnSizes=0\n")
 # OLD_PLACE=491x182: only this: a project as 0.1.35.1 saved it, the channel's window open with that size (whose, it does not say)
 old = os.environ.get("OLD_PLACE", "")
 # the instrument with its state, from the project that 0.1.35.1 itself saved (src/Round192cPlaceCheck.inc): without it Sytrus shows an empty page
@@ -226,6 +230,11 @@ try:
     if not w:
         raise SystemExit(2)
     restarted = w[3:]
+    if switched_off:
+        close_it(); time.sleep(0.8); again = open_it(); shot("opened-again")
+        good = not not_drawn and restarted == first[3:] and again[3:] == first[3:] and max(abs(w[1] - grabbed[1]), abs(w[2] - grabbed[2])) <= 2 and max(abs(again[1] - grabbed[1]), abs(again[2] - grabbed[2])) <= 2
+        print("ok  " if good else "FAIL", "switch off: drawn", grabbed[1:], "- started again", w[1:], "- opened again", again[1:], "- before it was drawn", first[1:], flush=True)
+        raise SystemExit(0 if good else 1)
     sizes = []
     for k in range(rounds):
         if not close_it():

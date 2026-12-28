@@ -210,6 +210,27 @@
             check ("a project of 0.1.35.1 with floating windows: each opens as large as there, at its page's size and Scaling, where it was, on a screen that is there", wrong.isEmpty(), wrong.joinIntoString ("; "));
             windowplaces::fromVar (juce::var());
         }
+        // LYNX extra "Remember drawn plugin window sizes": on, a window opens at the size it was drawn to; off, at its page's own, at the same place
+        {
+            const auto was = std::exchange (windowplaces::rememberDrawnSizes, true);
+            const auto uid = ++fresh;
+            const auto alone = open (InstrumentKind::kick, uid, 0, place);
+            auto& kept = windowplaces::all()[windowplaces::channelKey (uid, 0)];
+            const juce::Point<int> drawn (alone.getWidth() + 120, alone.getHeight() + 44);
+            const auto draw = [&] { kept.bounds.setSize (drawn.x, drawn.y); }; // (as the project has it after its corner was drawn)
+            draw();
+            const auto on = open (InstrumentKind::kick, uid, 0, {});
+            draw();
+            windowplaces::rememberDrawnSizes = false;
+            const auto listedOff = workflowextras::extraOn ("plugins.drawnSizes") == std::optional<bool> (false);
+            const auto off = open (InstrumentKind::kick, uid, 0, {});
+            windowplaces::rememberDrawnSizes = was;
+            check ("a drawn size comes back with \"Remember drawn plugin window sizes\" on, and the usual one at the same place with it off",
+                   listedOff && ! alone.isEmpty() && on.getWidth() == drawn.x && on.getHeight() == drawn.y && off.getWidth() == alone.getWidth() && off.getHeight() == alone.getHeight()
+                       && off.getPosition() == on.getPosition(),
+                   "usual " + alone.toString() + ", drawn " + juce::String (drawn.x) + " x " + juce::String (drawn.y) + ", on " + on.toString() + ", off " + off.toString());
+            check ("that extra is on by default and off in FL-exact", extras::defaultOn ("plugins.drawnSizes") && ! extras::flExactOn ("plugins.drawnSizes"));
+        }
         for (auto it = windowplaces::all().begin(); it != windowplaces::all().end();) // (nothing of this in a project saved later)
             it = it->first.startsWith ("ch:") && it->first.substring (3).getLargeIntValue() >= 0x192c000000ll && it->first.substring (3).getLargeIntValue() <= (juce::int64) fresh ? windowplaces::all().erase (it) : std::next (it);
         return result;
