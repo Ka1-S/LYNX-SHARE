@@ -56,6 +56,18 @@ for lang in langs:
         else:
             line += " | (picture only)"
         print(line)
+# (coordinator) French at this width: 0.1.35.1 hides the read-out (its row is 12 px short of the 396 px rule); the head shows it whole
+try:
+    fb = json.loads((out / "base-fr" / "result.json").read_text()).get("readout", "")
+    fh = json.loads((out / "head-fr" / "result.json").read_text()).get("readout", "")
+    cfr = norm(caption("fr"))
+    print(f"fr: base read-out {'shown' if cfr in norm(fb) else 'missing'}; head {'shown, whole' if cfr in norm(fh) and '1attack' in norm(fh) else 'NOT shown whole'}")
+    if cfr in norm(fh) and "1attack" in norm(fh) and cfr not in norm(fb):
+        red = True
+    elif not (cfr in norm(fh) and "1attack" in norm(fh)):
+        ok = False
+except Exception as e:
+    print(f"fr: not read ({e})"); ok = False
 print("the base is red, as it should be" if red else "the base is not red"); ok = ok and red
 print("tweakname193d=" + ("OK" if ok else "FAIL"))
 sys.exit(0 if ok else 1)

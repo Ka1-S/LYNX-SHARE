@@ -898,10 +898,10 @@ void TweakReadout::paint (juce::Graphics& g)
     }
     g.setColour (hover ? colour::textPrimary : colour::textSecondary);
     // (round 193d: "Insert 1 - 1 Attack" cut to "Insert 1 - 1 At..." told nothing: where the whole name does not fit, the
-    // control's own name, its last part; the whole name stays in its menu's header, a click away)
+    // control's own name, the part after its track's; the whole name stays in its menu's header, a click away)
     auto shown = name;
     if (twoLines && textcache::stringWidth (g.getCurrentFont(), name) > r.getWidth() && name.contains (" - "))
-        shown = name.fromLastOccurrenceOf (" - ", false, false);
+        shown = name.fromFirstOccurrenceOf (" - ", false, false); // (after "<track> - ": a name of its own with " - " stays whole, 192d)
     g.drawFittedText (twoLines ? shown : tr ("Last tweaked: {0}", { name }), r.toNearestInt(),
                       twoLines ? juce::Justification::topLeft : juce::Justification::centredLeft, 1, 1.0f);
 }

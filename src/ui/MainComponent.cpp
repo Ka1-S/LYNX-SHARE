@@ -15648,7 +15648,11 @@ void MainComponent::placeHintBar (juce::Rectangle<int> row)
 {
     // the read-out takes the right part of the hint row once something was tweaked (2/5 of it, 170..280 px), and
     // only when the hint keeps at least 220 px
-    const auto readoutWidth = juce::jlimit (170, 280, row.getWidth() * 2 / 5);
+    auto readoutWidth = juce::jlimit (170, 280, row.getWidth() * 2 / 5);
+    // (round 193d: a row a little short of that, 384 px in French at 2560 px, keeps the read-out at down to 150 px, its
+    // caption set narrower and the control's own name in it, instead of hiding it; rows of 396 px and more as before)
+    if (row.getWidth() - readoutWidth - 6 < 220)
+        readoutWidth = juce::jmax (150, row.getWidth() - 6 - 220);
     if (tweakReadout.hasContent() && row.getWidth() - readoutWidth - 6 >= 220)
     {
         tweakReadout.setBounds (row.removeFromRight (readoutWidth));
