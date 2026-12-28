@@ -1,0 +1,441 @@
+#!/usr/bin/env python3
+"""Round 192b, issue #517: does LYNX freeze while it exports with a plugin's window open? Linux, real keys and mouse (xdotool), seen from
+outside, so it runs on any build, the released ones too.
+
+  python exportfreeze192b.py <repo> <LYNX> <out folder> <label> --plugins <folder> --plugin <name> [--rounds N] [--project file] [--detached] [--patience S]
+         [--then cancel|quit|close|stuck-cancel|stuck-quit|killed] [--after S] [--every N] [--allow S] [--turn N] [--realtime]
+
+The plugin sits on insert 1 with its window open, the project plays or not by turns. Each round: Ctrl+R in the main window, "Export..." clicked,
+a file name typed, Return; while it exports, LYNX's window thread is asked for its status ten times a second. No answer for 10 s (--patience) and
+none in the minute after it: frozen; one that comes back was slow (a busy disk), which is said but is no freeze. With XR_LOG set, signal 50 makes the
+preloaded probe tests/round/xwaits192b.c write every thread's stack.
+
+--then cancel: S seconds after the export's window is up its Cancel is clicked (in every N-th round; the others export to the end); measured is how
+long the window stays and LYNX gives no answer, and whether JUCE had to kill the export's thread. --then quit: Alt+F4 instead (it
+goes to the export's window, which holds the keys, and counts as its Cancel; when that is gone a second Alt+F4 goes to the main window); --then close: a
+click on the main window's close button, the export's window still there. The question about unsaved work is answered with "Discard"; LYNX has to end by itself with code 0 and without a crash file.
+--then stuck-cancel (with stuckplug192b.sh's plugin, which never returns from its block): Cancel is clicked; half a minute later the box has to offer "Keep
+waiting" (clicked when --turn is even, then half a minute more) and "Save a copy and quit" (clicked): LYNX ends with code 0, without a crash file, with the
+plugin's name in its log, and the next start offers the copy, which opens with the tempo and the plugin set before. --then stuck-quit: the main window's
+close button, "Discard": LYNX ends the same way after a minute, and the next start offers nothing. --then
+killed: LYNX is ended by signal 9 as it writes the file; the next start deletes the half-written one and says so in its log. Right (else exit 1): no thread
+killed by force, no file left, the window gone within 3 s (--allow) and LYNX alive and answering; ended with code 0 within 15 s. --realtime: a hardware insert sits on
+insert 2 and the export plays through the audio device ("Render through the hardware in real time"); needs a running jackd (its dummy backend will do). Needs $DISPLAY with a window manager,
+xdotool, xprop, xwininfo; LYNX_FILE_DIALOG=builtin."""
+import json, os, shutil, signal, subprocess, sys, threading, time
+from pathlib import Path
+
+repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
+
+
+def option(name, default=None):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+
+
+plugins, plugin, rounds, project, detached, patience, then, after, every, allow, turn, realtime = option("--plugins"), option("--plugin"), int(option("--rounds", "20")), option("--project", ""), "--detached" in sys.argv, float(option("--patience", "10")), option("--then"), float(option("--after", "1.5")), int(option("--every", "1")), float(option("--allow", "3")), int(option("--turn", "1")), "--realtime" in sys.argv
+sys.path.insert(0, str(repo / "tools"))
+sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
+import ui_monkey  # noqa: E402
+
+out.mkdir(parents=True, exist_ok=True)
+os.environ["LYNX_DOCKED_PLUGINS"] = "0"
+
+
+def sh(*a):
+    return subprocess.run([str(x) for x in a], capture_output=True, text=True, errors="replace", timeout=30).stdout
+
+
+def windows():
+    ids = [x.strip() for x in sh("xprop", "-root", "_NET_CLIENT_LIST_STACKING").partition("#")[2].split(",") if x.strip().startswith("0x")]
+    found = []
+    for i in reversed(ids):
+        p = sh("xprop", "-id", i, "_NET_WM_NAME", "WM_NAME", "_NET_WM_STATE")
+        g = dict(x.strip().split(":", 1) for x in sh("xwininfo", "-id", i).splitlines() if x.strip().startswith(("Absolute", "Width", "Height")))
+        if len(g) < 4 or "_NET_WM_STATE_HIDDEN" in p:
+            continue
+        name = next((x.partition("=")[2].strip().strip('"') for x in p.splitlines() if x.startswith(("_NET_WM_NAME", "WM_NAME")) and "=" in x), "")
+        x, y = int(g["Absolute upper-left X"]), int(g["Absolute upper-left Y"])
+        found.append({"id": int(i, 16), "title": name, "rect": [x, y, x + int(g["Width"]), y + int(g["Height"])]})
+    return found
+
+
+def main_window():
+    return next(x for x in windows() if "LYNX SHARE" in x["title"] and "Mixer" not in x["title"])
+
+
+def key(*names):
+    for n in names:
+        sh("xdotool", "keydown", n)
+    time.sleep(0.08)
+    for n in reversed(names):
+        sh("xdotool", "keyup", n)
+    time.sleep(0.3)
+
+
+def click(x, y):
+    sh("xdotool", "mousemove", int(x), int(y))
+    time.sleep(0.1)
+    sh("xdotool", "click", 1)
+    time.sleep(0.5)
+
+
+def press(target):
+    r = m.call("ui.find", {"target": target})
+    if not isinstance(r, dict) or not r.get("found"):
+        return False
+    s, k = r["control"]["screen"], (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+    click((s["x"] + s["width"] / 2) * k, (s["y"] + s["height"] / 2) * k)
+    return True
+
+
+class Watch(threading.Thread):
+    """LYNX's window thread: when it last answered"""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.last, self.worst, self.end = time.time(), 0.0, False
+        self.start()
+
+    def run(self):
+        client = None
+        while not self.end:
+            t = time.time()
+            try:
+                client = client or ui_monkey.Client(m.profile / "control/connection.json")
+                client.call("status", {})
+                self.last = time.time()
+                self.worst = max(self.worst, self.last - t)
+            except Exception:
+                client = None
+            time.sleep(0.1)
+
+
+def forced():
+    return (out / "lynx.out").read_text(errors="replace").count("killing thread by force")
+
+
+def stop_export(r, watch, target):
+    end = time.time() + 20
+    w = None
+    while time.time() < end and w is None:
+        w = next((x for x in windows() if x["title"].startswith("Exporting")), None)
+        time.sleep(0.05)
+    if w is None:
+        r["problem"] = "no export window to stop"
+        return
+    time.sleep(after)
+    kills, q = forced(), w["rect"]
+    sh("import", "-window", "root", out / f"{label}-stop-{r['round']}.png")
+    t = time.time()
+    if then == "cancel":
+        click((q[0] + q[2]) // 2, q[3] - 23)
+        worst = 0.0
+        while time.time() - t < 90:
+            worst = max(worst, time.time() - watch.last)
+            if not any(x["title"].startswith("Exporting") for x in windows()) and time.time() - watch.last < 1:
+                break
+            time.sleep(0.05)
+        time.sleep(3)  # (a thread that was killed can take LYNX with it a moment later)
+        r.update({"cancelled: window gone after s": round(time.time() - t - 3, 1), "longest without an answer s": round(worst, 1), "LYNX ended": m.proc.poll(), "files left": [f"{x.name} {x.stat().st_size}" for x in out.glob(f"{label}-{r['round']}*.wav")]})
+    else:
+        a = main_window()["rect"]
+        click(a[0] + 150, a[1] - 9)
+        if then == "close":
+            click(a[2] - 10, a[1] - 9)
+        else:
+            key("alt", "F4")
+        asked, only_cancelled, worst = False, None, 0.0
+        while time.time() - t < 90 and m.proc.poll() is None:
+            if not asked and time.time() - watch.last < 1 and press("text:Discard"):
+                asked = True
+            worst = max(worst, time.time() - watch.last)
+            if then == "quit" and not asked and only_cancelled is None and time.time() - watch.last < 1 and not any(x["title"].startswith("Exporting") for x in windows()):
+                only_cancelled = round(time.time() - t, 1)
+                time.sleep(1)
+                if m.proc.poll() is None:
+                    click(a[0] + 150, a[1] - 9)
+                    key("alt", "F4")
+            time.sleep(0.2)
+            if int(time.time() - t) in (8, 30):
+                sh("import", "-window", "root", out / f"{label}-quit-{int(time.time() - t)}.png")
+        r.update({"quit: ended after s": round(time.time() - t, 1), "code": m.proc.poll(), "asked": asked, "the first Alt+F4 only cancelled, s": only_cancelled, "longest without an answer s": round(worst, 1), "windows": [x["title"] for x in windows()],
+                  "files left": [f"{x.name} {x.stat().st_size}" for x in out.glob(f"{label}-{r['round']}*.wav")],
+                  "crash files": [x.name for x in (m.profile / "LYNX/autosave").glob("crash 2*.txt")]})
+    r["thread killed by force"] = forced() - kills
+
+
+def there(target):
+    return (m.call("ui.find", {"target": target}) or {}).get("found")
+
+
+def until(f, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        v = f()
+        if v:
+            return v
+        time.sleep(0.3)
+    return None
+
+
+def exporting():
+    return next((x for x in windows() if x["title"].startswith("Exporting")), None)
+
+
+def left(r):
+    return [f"{x.name} {x.stat().st_size}" for x in out.glob(f"{label}-{r['round']}*.wav")]
+
+
+def killed(r):
+    if not until(exporting, 20):
+        r["problem"] = "no export window to stop"
+        return
+    time.sleep(3)
+    m.proc.kill()
+    m.proc.wait(20)
+    r["files left by the kill"] = left(r)
+    (m.profile / "control/connection.json").unlink(missing_ok=True)
+    if not m.start(""):
+        r["problem"] = "the next start did not come up"
+        return
+    with (out / "pids").open("a") as f:
+        f.write(f"{m.proc.pid} LYNX\n")
+    until(lambda: not left(r), 20)
+    log = m.profile / "LYNX/crash-history.log"
+    r["files left after the next start"] = left(r)
+    r["log"] = [x for x in log.read_text(errors="replace").splitlines() if "unfinished export" in x] if log.exists() else []
+    m.proc.kill()
+    m.proc.wait(20)
+
+
+def stop_stuck(r, watch):
+    if not until(exporting, 20):
+        r["problem"] = "no export window to stop"
+        return
+    time.sleep(6)
+    kills, t, profile = forced(), time.time(), m.profile / "LYNX"
+    if then == "stuck-cancel":
+        q = exporting()["rect"]
+        click((q[0] + q[2]) // 2, q[3] - 23)
+        until(lambda: m.proc.poll() is not None or there("text:Save a copy and quit"), 60)
+        r["asked after s"] = round(time.time() - t, 1) if m.proc.poll() is None and there("text:Save a copy and quit") else None
+        sh("import", "-window", "root", out / f"{label}-asked.png")
+        if r["asked after s"] and turn % 2 == 0:
+            r["Keep waiting clicked"] = press("text:Keep waiting")
+            time.sleep(2)
+            sh("import", "-window", "root", out / f"{label}-waiting.png")
+            time.sleep(31)
+            r["still there"] = bool(there("text:Save a copy and quit")) and m.proc.poll() is None and time.time() - watch.last < 1
+            sh("import", "-window", "root", out / f"{label}-asked-again.png")
+        t = time.time()
+        if r["asked after s"]:
+            press("text:Save a copy and quit")
+    else:
+        a = main_window()["rect"]
+        click(a[2] - 10, a[1] - 9)
+        r["Discard clicked"] = until(lambda: press("text:Discard"), 15)
+        time.sleep(40)
+        sh("import", "-window", "root", out / f"{label}-closing.png")
+    until(lambda: m.proc.poll() is not None, 90)
+    log = profile / "crash-history.log"
+    r.update({"ended after s": round(time.time() - t, 1), "code": m.proc.poll(), "thread killed by force": forced() - kills,
+              "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")],
+              "files left": left(r),
+              "log": log.read_text(errors="replace").splitlines()[-1:] if log.exists() else []})
+    if m.proc.poll() is None:
+        m.proc.kill()
+        return
+    (m.profile / "control/connection.json").unlink(missing_ok=True)
+    if not m.start(""):
+        r["next start"] = "did not start"
+        return
+    with (out / "pids").open("a") as f:
+        f.write(f"{m.proc.pid} LYNX\n")
+    offered = until(lambda: there("text:Open backup"), 20)
+    sh("import", "-window", "root", out / f"{label}-next-start.png")
+    r["next start"] = "offers the copy" if offered else "offers nothing"
+    r["windows then"] = [x["title"] for x in windows()]
+    if offered and press("text:Open backup"):
+        time.sleep(6)
+        p = (m.call("session.inspect") or {}).get("project", {})
+        r["the copy"] = {"bpm": p.get("bpm"), "plugin": plugin in json.dumps(p.get("mixer"))}
+        sh("import", "-window", "root", out / f"{label}-copy.png")
+    m.proc.kill()
+    m.proc.wait(20)
+
+
+def right(r):
+    if "problem" in r or r.get("thread killed by force", 0):
+        return False
+    if "files left by the kill" in r:
+        return bool(r["files left by the kill"] and not r["files left after the next start"] and r["log"])
+    if "ended after s" in r:
+        ok = r["code"] == 0 and not r["crash files"] and not r["files left"] and plugin in " ".join(r["log"])
+        if then == "stuck-quit":
+            return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
+        return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
+    if "code" in r:
+        return r["code"] == 0 and not r["crash files"] and r["quit: ended after s"] <= 15 and not r["files left"]
+    if "LYNX ended" in r:
+        return r["LYNX ended"] is None and r["cancelled: window gone after s"] <= allow and not r["files left"]
+    return r.get("file", 0) > 0
+
+
+def edit(op, args):
+    x = m.call("session.inspect")
+    return m.call(op, {**args, "expectedProjectId": x["project"]["id"], "expectedEpoch": x["controlEpoch"], "expectedRevision": x["revision"]})
+
+
+m = ui_monkey.Monkey(ui_monkey.parse())
+if realtime:
+    (m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
+    (m.profile / "LYNX/audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="JACK" audioOutputDeviceName="system"'
+                                                     ' audioInputDeviceName="system" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n')
+if not m.start(""):
+    sys.exit("exportfreeze192b: LYNX did not start")
+(out / "pids").write_text(f"{os.getpid()} exportfreeze192b.py\n{m.proc.pid} LYNX\n")  # (what this run may end)
+m.call("ui.welcome", {"choice": "skip"})
+time.sleep(2)
+if plugin:
+    found, asked, end = [], 0, time.time() + 120
+    while time.time() < end and not found:
+        if time.time() - asked > 25:
+            m.call("plugin.scan", {"folders": [str(Path(plugins).resolve())]})
+            asked = time.time()
+        time.sleep(1)
+        found = [x for x in (m.call("effect.catalog", {"query": plugin}) or {}).get("effects", []) if x["type"] == "hosted"]
+    if not found:
+        sys.exit(f"exportfreeze192b: '{plugin}' was not found by the scan")
+if project:
+    m.call("ui.open", {"file": str(Path(project).resolve())})
+    time.sleep(6)
+if then:  # (a render that takes long enough to be stopped)
+    edit("tempo.set", {"bpm": 10})
+if plugin:
+    r = edit("effect.load", {"mixerIndex": 1, "effectId": found[0]["effectId"]})
+    print(f"{label}: loaded {json.dumps(r)[:200]}", flush=True)
+    m.call("ui.editor", {"insert": 1, "slot": 0})
+    time.sleep(4)
+if realtime:
+    h = (m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
+    print(f"{label}: hardware insert {json.dumps(edit('effect.load', {'mixerIndex': 2, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
+if detached:
+    m.call("ui.action", {"id": "mixer.detach"})
+    time.sleep(1)
+print(f"{label}: windows {[x['title'] for x in windows()]}", flush=True)
+sh("import", "-window", "root", out / f"{label}-start.png")
+watch, results = Watch(), []
+frozen = False
+for i in range(rounds):
+    r = {"round": i + 1}
+    if i % 2:
+        m.call("ui.action", {"id": "transport.playStop"})
+        time.sleep(0.5)
+    main = main_window()
+    click(main["rect"][0] + 800, main["rect"][1] + 155)  # (the Playlist's ruler: with the keys in the Browser Ctrl+R rereads its folders)
+    key("ctrl", "r")
+    end = time.time() + 15
+    while time.time() < end and not (m.call("ui.find", {"target": "text:Export..."}) or {}).get("found"):
+        time.sleep(0.2)
+    time.sleep(0.7)  # (the window is up and in its place)
+    before = {x["id"] for x in windows()}
+    if realtime:
+        if i == 0 and not press("text:Render through the hardware in real time"):
+            r["problem"] = "no real-time switch"
+        r["real time"] = (m.call("ui.find", {"target": "text:Render through the hardware in real time"}) or {}).get("control")
+        sh("import", "-window", "root", out / f"{label}-realtime-{i + 1}.png")
+    if not press("text:Export..."):
+        r["problem"] = f"no Export button; windows {[x['title'] for x in windows()]}"
+    else:
+        end, d = time.time() + 15, None
+        while time.time() < end and d is None:
+            d = next((x for x in windows() if x["id"] not in before and "export" in x["title"].lower()), None)
+            time.sleep(0.2)
+        target = out / f"{label}-{i + 1}.wav"
+        if d is None:
+            r["problem"] = "no file dialog"
+        else:
+            time.sleep(0.7)
+            q = d["rect"]
+            click(q[0] + (q[2] - q[0]) * 6 // 10, q[3] - 61)
+            key("ctrl", "a")
+            subprocess.run(["xdotool", "type", "--delay", "8", str(target)], timeout=60)
+            time.sleep(0.3)
+            t = time.time()
+            for _ in range(2):  # (a name with a folder: the first Return goes there, the second one saves)
+                if any(x["id"] == d["id"] for x in windows()):
+                    key("Return")
+                    time.sleep(0.4)
+            watch.worst = 0
+            seen = False
+            over = next((x["rect"] for x in windows() if plugin and x["title"].startswith(plugin)), None)
+            stopping = then is not None and i % every == 0
+            if stopping and then == "killed":
+                killed(r)
+            elif stopping and then.startswith("stuck"):
+                stop_stuck(r, watch)
+            elif stopping:
+                stop_export(r, watch, target)
+            while time.time() - t < 180 and not stopping:
+                for k in range(4):  # (the mouse moves over the plugin's window, as a waiting user's does)
+                    if over:
+                        sh("xdotool", "mousemove", over[0] + 60 + 90 * k, over[1] + 200 + 30 * k)
+                    time.sleep(0.05)
+                if time.time() - watch.last > patience or m.proc.poll() is not None:
+                    break
+                there = any("Exporting" in x["title"] for x in windows())
+                seen = seen or there
+                if seen and not there or (not seen and time.time() - t > 8 and target.exists()):
+                    break
+            if stopping and m.proc.poll() is not None:
+                r["right"] = right(r)
+                results.append(r)
+                print(f"{label} {json.dumps(r)}", flush=True)
+                break
+            r.update({"seconds": round(time.time() - t, 1), "progress window seen": seen, "file": target.stat().st_size if target.exists() else 0,
+                      "longest wait for an answer s": round(max(watch.worst, time.time() - watch.last), 2)})
+            if m.proc.poll() is not None:
+                r["ended"] = m.proc.poll()
+                frozen = True
+            elif time.time() - watch.last > patience:
+                sh("import", "-window", "root", out / f"{label}-frozen-{i + 1}.png")
+                for wait in (5, 55):
+                    if os.environ.get("XR_LOG"):
+                        os.kill(m.proc.pid, 50)
+                    time.sleep(wait)
+                frozen = time.time() - watch.last > 60
+                r["frozen" if frozen else "slow, came back"] = f"no answer for {max(watch.worst, time.time() - watch.last):.0f} s"
+                end = time.time() + 60
+                while not frozen and time.time() < end and not target.exists():
+                    time.sleep(0.5)
+                time.sleep(3)
+                r["file"] = target.stat().st_size if target.exists() else 0
+            if target.exists():
+                target.unlink()
+    r["right"] = right(r)
+    results.append(r)
+    print(f"{label} {json.dumps(r)}", flush=True)
+    if frozen:
+        break
+    if "problem" in r:
+        sh("import", "-window", "root", out / f"{label}-problem-{i + 1}.png")
+    for _ in range(3):  # (the "exported" note and the Export window; Escape in the main window would move the keys to the Browser)
+        more = [x for x in windows() if x["title"] in ("Export audio", "Exporting audio...", "Export complete")]
+        if not more:
+            break
+        click(more[0]["rect"][0] + 90, more[0]["rect"][1] - 9)
+        key("Escape")
+    if i % 2:
+        m.call("ui.action", {"id": "transport.stop"})
+watch.end = True
+(out / f"exportfreeze-{label}.json").write_text(json.dumps(results, indent=1))
+hangs = m.profile / "LYNX/autosave"
+for f in [*hangs.glob("hang*.txt"), *hangs.glob("crash 2*.txt")]:
+    shutil.copy(f, out)
+    print(f"{label}: {f.name}", flush=True)
+if m.alive():
+    m.proc.kill()
+print(f"{label}: {'LYNX ENDED' if any('ended' in r for r in results) else 'FROZEN' if frozen else 'not frozen'}, {len(results)} of {rounds} exports, {sum('problem' in r for r in results)} with a problem, {sum('slow, came back' in r for r in results)} slow, {sum(r.get('file', 0) > 0 for r in results)} files", flush=True)
+if then:
+    print(f"{label}: {sum(r['right'] for r in results)} of {len(results)} right", flush=True)
+sys.exit(1 if frozen or then and not all(r["right"] for r in results) else 0)
