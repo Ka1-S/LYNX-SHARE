@@ -13,6 +13,10 @@
 # in both modes and nothing said).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+op() { python3 -I "$here/ctl193c.py" "$conn" "$@"; }
+rect() {
+    python3 -I -c 'import json, sys; a = (json.loads(sys.argv[1]).get("result") or {}); r = a.get("control", {}).get("screen") or {}; print(r.get("x", -1), r.get("y", -1), r.get("width", 0), r.get("height", 0))' "$1"
+}
 command -v ffmpeg > /dev/null || sudo apt-get install -y -qq ffmpeg > "$OUT/apt.log" 2>&1
 real="$(command -v ffmpeg)"; echo "real ffmpeg: $real ($("$real" -version | head -n 1))"
 W="$(mktemp -d)"; mkdir -p "$W/bin"
@@ -55,16 +59,19 @@ one() { # <who> <app> <mode>: prints its row; 0 green, 1 red, 2 could not tell
     echo "$W/bin/ffmpeg" > "$prof/LYNX/ffmpeg-location.txt"
     date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window)
     wav="$W/out-$who.wav"; rm -f "$wav"
-    LYNX_PROFILE_DIR="$prof" "$app" "$W/project.lynx" > "$O/lynx.log" 2>&1 & pid=$!
-    sleep 25
+    LYNX_PROFILE_DIR="$prof" "$app" --demo "$W/project.lynx" > "$O/lynx.log" 2>&1 & pid=$!
+    conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
+    sleep 20
     win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"
     [[ -n "$win" ]] || { echo "$who: no LYNX window"; kill "$pid" 2> /dev/null; return 2; }
     xdotool windowactivate --sync "$win" 2> /dev/null; xdotool mousemove 2 2; sleep 1
     import -window root "$O/opened.png"
-    # the export, by hand: Ctrl+R, the name into the save dialog, Enter; Enter starts it in the Export window
+    # the export, by hand: Ctrl+R opens the Export window, a click on its Export button opens the save dialog, the name typed
+    # into it and Enter (the control API only says where the button is)
     xdotool key ctrl+r; sleep 4; import -window root "$O/export-1.png"
-    xdotool key ctrl+a; xdotool type --delay 20 "$wav"; sleep 0.5; xdotool key Return; sleep 4; import -window root "$O/export-2.png"
-    xdotool key Return; sleep 20; import -window root "$O/export-3.png"
+    local bx by bw bh; read -r bx by bw bh <<< "$(rect "$(op ui.find '{"target":"export.start"}')")"
+    [[ "$bx" -ge 0 ]] && xdotool mousemove $((bx + bw / 2)) $((by + bh / 2)) click 1; sleep 4; import -window root "$O/export-2.png"
+    xdotool key ctrl+a; xdotool type --delay 20 "$wav"; sleep 0.5; xdotool key Return; sleep 25; import -window root "$O/export-3.png"
     xdotool key Return; sleep 1 # (a box that says it is done)
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
     said="$(grep -o 'LYNX notice: FFmpeg crashed[^|]*' "$O/lynx.log" | head -n 1)"
