@@ -1112,7 +1112,7 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         quit->clearShortcuts();
         quit->onClick = [safe] {
             juce::String error;
-            if (progressEnd.saveCopy == nullptr || progressEnd.saveCopy (error))
+            if (progressEnd.saveCopy == nullptr || progressEnd.saveCopy (error, pluginStuckInBlock (stuckSeconds)))
                 progressEnd.end (pluginStuckInBlock (stuckSeconds));
             else if (safe != nullptr)
                 safe->getProperties().set (failure, error);

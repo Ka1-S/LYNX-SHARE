@@ -16272,3 +16272,5 @@ countries: nl be
 "Keep waiting" = "Blijven wachten"
 "Waiting for {0}..." = "Wachten op {0}..."
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Je kunt blijven wachten, of een kopie van het project opslaan en afsluiten. De kopie bevat de plugin-instellingen die LYNX SHARE het laatst heeft gelezen; bij de volgende start wordt aangeboden die te openen."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE is gesloten omdat {2} niet reageerde. Eerst is een kopie van je project opgeslagen. Deze openen?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE is gesloten omdat een export of een andere taak niet kon worden gestopt. Eerst is een kopie van je project opgeslagen. Deze openen?\n{0}  ({1})"

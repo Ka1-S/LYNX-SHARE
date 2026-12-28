@@ -116,7 +116,7 @@ void stopProgressWindowsThen (std::function<void()> then, int waitedMs = 0);
 // waiting" and "Save a copy and quit". Both functions are Main.cpp's; `plugin` may be empty.
 struct ProgressEnd
 {
-    std::function<bool (juce::String& error)> saveCopy;     // the project, offered by the next start
+    std::function<bool (juce::String& error, const juce::String& plugin)> saveCopy; // the project, offered by the next start
     std::function<void (const juce::String& plugin)> end;   // the process ends now: no destructor, no crash file, a line in the log
 };
 void watchProgressWindows (ProgressEnd how);

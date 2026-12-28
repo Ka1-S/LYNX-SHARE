@@ -10780,7 +10780,7 @@ public:
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
         windowToClose = &mainWindow->getContent();
-        lynx::watchProgressWindows ({ [this] (juce::String& error) { return mainWindow == nullptr || mainWindow->getContent().saveCopyForNextStart (error); },
+        lynx::watchProgressWindows ({ [this] (juce::String& error, const juce::String& plugin) { return mainWindow == nullptr || mainWindow->getContent().saveCopyBesideStuck (error, plugin); },
                                       [this] (const juce::String& plugin) { endBesideStuckThread (plugin); } });
         lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
         endingsForTest();

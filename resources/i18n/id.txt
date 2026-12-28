@@ -16276,3 +16276,5 @@ countries: id
 "Keep waiting" = "Tetap menunggu"
 "Waiting for {0}..." = "Menunggu {0}..."
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Anda bisa tetap menunggu, atau menyimpan salinan proyek dan keluar. Salinan itu berisi pengaturan plugin yang terakhir dibaca LYNX SHARE; saat dibuka lagi, LYNX SHARE menawarkan untuk membukanya."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE ditutup karena {2} tidak merespons. Salinan proyek Anda sudah disimpan sebelumnya. Buka salinan itu?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE ditutup karena ekspor atau proses lain tidak bisa dihentikan. Salinan proyek Anda sudah disimpan sebelumnya. Buka salinan itu?\n{0}  ({1})"

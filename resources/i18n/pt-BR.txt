@@ -16442,3 +16442,5 @@ countries: br
 "Keep waiting" = "Continuar esperando"
 "Waiting for {0}..." = "Aguardando {0}..."
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Você pode continuar esperando, ou salvar uma cópia do projeto e sair. A cópia tem as últimas configurações dos plugins lidas pelo LYNX SHARE; a próxima abertura oferece abri-la."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "O LYNX SHARE foi fechado porque {2} não estava respondendo. Antes disso, uma cópia do seu projeto foi salva. Abrir a cópia?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "O LYNX SHARE foi fechado porque não foi possível parar uma exportação ou outra tarefa. Antes disso, uma cópia do seu projeto foi salva. Abrir a cópia?\n{0}  ({1})"

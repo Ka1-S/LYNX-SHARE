@@ -16268,3 +16268,5 @@ countries: tr
 "Keep waiting" = "Beklemeye devam et"
 "Waiting for {0}..." = "{0} bekleniyor..."
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Beklemeye devam edebilir ya da projenin bir kopyasını kaydedip çıkabilirsiniz. Kopyada LYNX SHARE tarafından en son okunan plugin ayarları bulunur; bir sonraki açılışta kopyayı açmanız önerilir."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "{2} yanıt vermediği için LYNX SHARE kapatıldı. Öncesinde projenizin bir kopyası kaydedildi. Kopya açılsın mı?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "Bir dışa aktarma veya başka bir işlem durdurulamadığı için LYNX SHARE kapatıldı. Öncesinde projenizin bir kopyası kaydedildi. Kopya açılsın mı?\n{0}  ({1})"

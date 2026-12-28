@@ -12993,6 +12993,7 @@ void MainComponent::saveToNewProjectFolder()
 namespace
 {
 constexpr const char* askedCloseFile = "closed-by-system.txt"; // beside the session markers: the backup's file name
+constexpr const char* stuckCloseFile = "closed-beside-stuck-plugin.txt"; // ... and, when it was not the system, the plugin that did not answer (round 192b)
 }
 
 // Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can
@@ -13038,6 +13039,7 @@ bool MainComponent::saveCopyForNextStart (juce::String& error, juce::File* writt
         crashguard::note ("backup before closing: not written");
         return false;
     }
+    sessionMarker.getSiblingFile (stuckCloseFile).deleteFile();
     sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
     sessionMarker.deleteFile();
     if (written != nullptr)
@@ -13045,22 +13047,32 @@ bool MainComponent::saveCopyForNextStart (juce::String& error, juce::File* writt
     return true;
 }
 
-void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
+bool MainComponent::saveCopyBesideStuck (juce::String& error, const juce::String& plugin)
+{
+    const auto folder = sessionMarker.getParentDirectory(); // (the marker goes with the copy)
+    if (! saveCopyForNextStart (error))
+        return false;
+    folder.getChildFile (stuckCloseFile).replaceWithText (plugin + "\n");
+    return true;
+}
+
+void MainComponent::offerBackupOfAskedClose (const juce::File& backup, const std::optional<juce::String>& stuck)
 {
     if (juce::Component::getCurrentlyModalComponent() != nullptr) // (another dialog: ask later)
     {
-        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup, stuck] {
             if (safe != nullptr)
-                safe->offerBackupOfAskedClose (backup);
+                safe->offerBackupOfAskedClose (backup, stuck);
         });
         return;
     }
     platform::testModeLog ("backup of the last close offered: " + backup.getFileName());
-    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"),
-                                     tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
-                                         "Open the backup with them?\n{0}  ({1})",
-                                         { backup.getFileName(), backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M") }),
-                                     juce::MessageBoxIconType::InfoIcon);
+    const auto name = backup.getFileName(), when = backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M");
+    const auto text = ! stuck ? tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
+                                    "Open the backup with them?\n{0}  ({1})", { name, when })
+                    : stuck->isNotEmpty() ? tr ("LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})", { name, when, *stuck })
+                                          : tr ("LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})", { name, when });
+    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"), text, juce::MessageBoxIconType::InfoIcon);
     w->addButton (tr ("Open backup"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton (tr ("Open backup folder"), 2);
     w->addButton (tr ("Ignore"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -13101,10 +13113,16 @@ void MainComponent::startSession()
     folder.createDirectory();
     juce::Thread::launch ([] { ExportJob::deleteFilesLeftBehind(); }); // (round 192b: not here, the files can be on a slow or lost drive)
     // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
+    std::optional<juce::String> stuck;
+    if (const auto why = folder.getChildFile (stuckCloseFile); why.existsAsFile())
+    {
+        stuck = why.loadFileAsString().trim();
+        why.deleteFile();
+    }
     if (const auto backup = takeBackupOfAskedClose (folder); backup != juce::File())
-        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup, stuck] {
             if (safe != nullptr)
-                safe->offerBackupOfAskedClose (backup);
+                safe->offerBackupOfAskedClose (backup, stuck);
         });
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
