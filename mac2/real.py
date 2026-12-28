@@ -76,26 +76,44 @@ def place(text):
 
 
 def into_view(text, p):
-    """a control further down a Settings page (Check now) is outside the window: the wheel turned over the page, as a user scrolls,
-    until it is inside (below the tabs, above the search bar)"""
+    """a control further down a Settings page (Check now) is outside the window: brought in as a user does, and the way that
+    worked is said: (1) its name typed in Settings' search field, (2) clicks in the scroll bar's track below the thumb (a page
+    each), (3) the wheel. In view = below the tabs, above the search bar."""
     s = settings_window()
     if not s or not p or not (s[0] <= p[0] <= s[0] + s[2]):
         return p
     top, bottom = s[1] + 90, s[1] + s[3] - 60
-    step = -5 if p[1] > bottom else 5
-    for k in range(80):
-        if top <= p[1] <= bottom:
-            say("scrolled to " + text, "ok:", k, "turns")
-            return p
+    seen = lambda q: q and top <= q[1] <= bottom
+    if seen(p):
+        return p
+    box("click", s[0] + 200, s[1] + s[3] - 28)  # (the search field at the bottom of Settings)
+    time.sleep(0.3); box("type", text); time.sleep(1.5)
+    p = place(text)[2]
+    if seen(p):
+        say("scrolled to " + text, "ok: by its name in the search field"); shot("2-found-by-search"); return p
+    say("the search field did not bring " + text + " in:", p)
+    for k in range(40):
+        if not p:
+            return None
+        if seen(p):
+            say("scrolled to " + text, "ok:", k, "clicks in the scroll bar's track"); shot("2-found-by-track"); return p
+        box("click", s[0] + s[2] - 6, bottom - 20 if p[1] > bottom else top + 20)
+        time.sleep(0.4)
+        p = place(text)[2]
+    say("the scroll bar's track did not bring " + text + " in:", p)
+    step = -5 if p and p[1] > bottom else 5
+    for k in range(40):
+        if not p:
+            return None
+        if seen(p):
+            say("scrolled to " + text, "ok:", k, "turns of the wheel"); shot("2-found-by-wheel"); return p
         before = p[1]
         box("scroll", s[0] + s[2] // 2, s[1] + s[3] // 2, step)
         time.sleep(0.2)
         p = place(text)[2]
-        if not p:
-            return None
-        if (p[1] - before) * (1 if step < 0 else -1) > 0:  # (it went the other way: the wheel is the other way round here)
+        if p and (p[1] - before) * (1 if step < 0 else -1) > 0:  # (it went the other way: the wheel is the other way round here)
             step = -step
-    say("scrolled to " + text, "NOT:", p, "Settings at", s)
+    say("scrolled to " + text, "NOT:", p, "Settings at", s); shot("x-not-in-view")
     return None
 
 

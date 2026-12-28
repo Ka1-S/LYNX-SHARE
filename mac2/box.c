@@ -2,6 +2,7 @@
 // box click <x> <y>   a mouse click there
 // box key <code> [cmd] a key press (43 = the comma), with the command key held
 // box scroll <x> <y> <lines>  the mouse moved there, then the wheel turned (lines < 0: towards the end)
+// box type <text>     the text typed, one key press per character
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,6 +21,18 @@ int main (int argc, char** argv)
         CGPoint p = CGPointMake (atof (argv[2]), atof (argv[3]));
         CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, p, 0), w = CGEventCreateScrollWheelEvent (NULL, kCGScrollEventUnitLine, 1, atoi (argv[4]));
         CGEventPost (kCGHIDEventTap, m); usleep (100000); CGEventSetLocation (w, p); CGEventPost (kCGHIDEventTap, w); usleep (150000); return 0;
+    }
+    if (argc > 2 && ! strcmp (argv[1], "type"))
+    {
+        CFStringRef t = CFStringCreateWithCString (NULL, argv[2], kCFStringEncodingUTF8);
+        for (CFIndex i = 0; t && i < CFStringGetLength (t); ++i)
+        {
+            UniChar c = CFStringGetCharacterAtIndex (t, i);
+            CGEventRef d = CGEventCreateKeyboardEvent (NULL, 0, true), u = CGEventCreateKeyboardEvent (NULL, 0, false);
+            CGEventKeyboardSetUnicodeString (d, 1, &c); CGEventKeyboardSetUnicodeString (u, 1, &c);
+            CGEventPost (kCGHIDEventTap, d); usleep (40000); CGEventPost (kCGHIDEventTap, u); usleep (40000);
+        }
+        return 0;
     }
     if (argc > 2 && ! strcmp (argv[1], "key"))
     {
