@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """grow192c.py <LYNX> <out folder> [rounds]: an instrument's window as a user has it, under the window manager that runs: opened with a click in the
-Channel rack, its corner drawn with the mouse, then closed (Alt+F4) and opened again `rounds` times. Prints each size the X server tells.
+Channel rack, its corner drawn with the mouse, its Envelope tab and back, saved and started again, then closed (Alt+F4) and opened again `rounds` times. Prints each size the X server tells.
 The end: "same" when every one is the drawn size to the pixel. Nothing in LYNX is asked: 0.1.35.1 and this build are used alike."""
 import ctypes, json, os, shutil, subprocess, sys, time
 from pathlib import Path
@@ -167,6 +167,19 @@ try:
     if not grabbed:
         print("FAIL the mouse did not make the window larger:", window()); shot("not-drawn"); raise SystemExit(2)
     print("drawn", grabbed[3], "x", grabbed[4], flush=True); shot("drawn")
+    # its second tab and the first again: clicked where a page not scaled has them (0.1.35.1; on a scaled one that is the first tab, or the
+    # second one already), then at the scale of the window's smaller side. The window is back where it was, too
+    scale = min(grabbed[3] / first[3], grabbed[4] / first[4])
+    for s in (1, scale):
+        told("mousemove", int(grabbed[1] + 87 * s), int(grabbed[2] + 22 * s)); time.sleep(0.4); told("click", 1); time.sleep(2)
+        there = window()
+        if there[3:] != grabbed[3:]:
+            break
+    shot("other-tab")
+    if there[3:] == grabbed[3:]:
+        print("FAIL the click on the second tab changed no page"); raise SystemExit(2)
+    told("mousemove", there[1] + 42, there[2] + 22); time.sleep(0.4); told("click", 1); time.sleep(2)
+    back = window(); print("drawn at", *grabbed[1:3], "- another tab", there[3], "x", there[4], "at", *there[1:3], "- and back", back[3], "x", back[4], "at", *back[1:3], flush=True); shot("tab-back")
     # the project saved with the window open, LYNX closed and started again
     m = main_window()
     told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s"); time.sleep(2)
@@ -199,8 +212,10 @@ try:
             print("it did not open again"); raise SystemExit(2)
         sizes.append(w[3:]); print("opened again", k + 1, ":", w[3], "x", w[4], "at", w[1], w[2], flush=True)
     shot("last")
-    code = 0 if all(s == grabbed[3:] for s in [restarted, *sizes]) else 1
-    print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "restarted", restarted, "then", sorted(set(sizes)))
+    moved = max(abs(back[1] - grabbed[1]), abs(back[2] - grabbed[2])) > 2
+    code = 0 if not moved and all(s == grabbed[3:] for s in [back[3:], restarted, *sizes]) else 1
+    print("the window is", "NOT where it was" if moved else "where it was", "after the other tab")
+    print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "another tab and back", back[3:], "restarted", restarted, "then", sorted(set(sizes)))
 finally:
     proc.terminate()
     try:
