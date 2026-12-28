@@ -726,6 +726,13 @@
 #    drawLineWithThickness: JUCE allowed one pixel around a line of any thickness, so one thicker than two pixels lost some too.
 #    Guarded by the self-test (round192c, 19).
 
+# 741. (round 193c, issue #584; number from 193r's registry) Every platform, juce_gui_basics/widgets/juce_TextEditor.cpp: a
+#    single-line TextEditor placed its line at the top of its text area (or centred the whole line height), so the capitals
+#    sat 1 to 3 logical px above the box's middle (tests/round/textbox193c.sh measured -1.0 to -3.3 in eleven boxes at 100,
+#    150 and 200 %). Iterator::getYOffset now places a single line so the capitals' middle (the font's ascent less half the
+#    height of an "H") is on the editor's middle, and paintOverChildren draws the placeholder on the same line. Multi-line
+#    editors are as before.
+
 # 722. (round 193b, issue #562: "Rename pattern" with its name twice on COSMIC)
 #    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: removeWindowDecorations writes _MOTIF_WM_HINTS with all
 #    five items (JUCE: four). Smithay (COSMIC) reads the hint only with exactly five, wlroots (Sway, labwc) with five or
@@ -991,6 +998,22 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a message box under the system's title bar has no title line of its own (fix 722)" "LYNX patch (fix 722, issue #562): the title line"
             "    attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (text.isNotEmpty())|NL|        attributedText.append ("
             "    // LYNX patch (fix 722, issue #562): the title line only when the system doesn't show it|NL|    if (! lynxNamed)|NL|        attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (lynxNamed)|NL|        attributedText.append (text, messageFont);|NL|    else if (text.isNotEmpty())|NL|        attributedText.append (")
+    elseif(file MATCHES "juce_TextEditor.cpp$")
+        lynx_juce_fix("single-line text with its capitals on the middle: the line top (fix 741)" "LYNX patch (round 193c, fix 741): where a single-line"
+            "struct TextEditor::Iterator|NL|{"
+            "// LYNX patch (round 193c, fix 741): where a single-line editor's line starts so that its capitals sit on the editor's|NL|// middle (issue #584: the text sat 1 to 3 px high)|NL|static float lynxCapsLineTop (const Font& f, int height)|NL|{|NL|    GlyphArrangement g;|NL|    g.addLineOfText (f, \"H\", 0.0f, 0.0f);|NL|    const auto caps = g.getBoundingBox (0, 1, true).getHeight();|NL|    return (float) height * 0.5f - (f.getAscent() - caps * 0.5f);|NL|}|NL||NL|struct TextEditor::Iterator|NL|{")
+        lynx_juce_fix("single-line text with its capitals on the middle: the iterator (fix 741)" "LYNX patch (round 193c, fix 741, iterator)"
+            "        lineHeight = ed.currentFont.getHeight();"
+            "        lineHeight = ed.currentFont.getHeight();|NL||NL|        // LYNX patch (round 193c, fix 741, iterator): a single line's offset puts its capitals on the editor's middle|NL|        if (! ed.isMultiLine())|NL|        {|NL|            lynxSingleLine = true;|NL|            lynxCapsOffset = lynxCapsLineTop (ed.currentFont, ed.getHeight()) - (float) (ed.getBorder().getTop() + ed.getTopIndent());|NL|        }")
+        lynx_juce_fix("single-line text with its capitals on the middle: the members (fix 741)" "LYNX patch (round 193c, fix 741, members)"
+            "    float lineY = 0, lineHeight = 0, maxDescent = 0;"
+            "    float lineY = 0, lineHeight = 0, maxDescent = 0;|NL|    bool lynxSingleLine = false; float lynxCapsOffset = 0; // LYNX patch (round 193c, fix 741, members)")
+        lynx_juce_fix("single-line text with its capitals on the middle: the offset (fix 741)" "LYNX patch (round 193c, fix 741, offset)"
+            "    float getYOffset()|NL|    {|NL|        if (justification.testFlags (Justification::top) || lineY >= bottomRight.y)"
+            "    float getYOffset()|NL|    {|NL|        if (lynxSingleLine) // LYNX patch (round 193c, fix 741, offset)|NL|            return lynxCapsOffset;|NL||NL|        if (justification.testFlags (Justification::top) || lineY >= bottomRight.y)")
+        lynx_juce_fix("single-line text with its capitals on the middle: the placeholder (fix 741)" "LYNX patch (round 193c, fix 741, placeholder)"
+            "        if (! textBounds.isEmpty())|NL|            g.drawText (textToShowWhenEmpty, textBounds, justification, true);"
+            "        // LYNX patch (round 193c, fix 741, placeholder): on a single line, where the typed text's line is|NL|        auto just = justification;|NL|        if (! isMultiLine())|NL|        {|NL|            textBounds = textBounds.withY (roundToInt (lynxCapsLineTop (getFont(), getHeight()))).withHeight (roundToInt (getFont().getHeight()) + 1);|NL|            just = Justification (justification.getOnlyHorizontalFlags() | Justification::top);|NL|        }|NL||NL|        if (! textBounds.isEmpty())|NL|            g.drawText (textToShowWhenEmpty, textBounds, just, true);")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"
@@ -2007,6 +2030,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/mouse/juce_DragAndDropContainer.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/menus/juce_PopupMenu.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_ListBox.cpp")
+    lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_TextEditor.cpp") # (fix 741)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_AlertWindow.cpp") # (fix 722)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_Slider.cpp") # (fix 490)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_Windowing_linux.cpp")
