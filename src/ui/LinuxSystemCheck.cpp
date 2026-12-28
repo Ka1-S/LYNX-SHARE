@@ -264,7 +264,7 @@ public:
         };
         for (auto* c : std::initializer_list<juce::Component*> { &summary, &note, &viewport, &again, &copyAll, &close })
             addAndMakeVisible (*c);
-        setSize (680, 560);
+        setSize (820, 560); // (round 197a's pictures: the limits.d command lines were cut at 680)
         start();
     }
 
