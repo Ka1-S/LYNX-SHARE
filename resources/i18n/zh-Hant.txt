@@ -16259,3 +16259,12 @@ countries: tw hk mo
 "The crash was in the graphics driver ({0})." = "崩潰發生在顯示卡驅動程式中（{0}）。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}的視窗在那次工作階段中曾經當機過。這不一定是原因。"
 "The last call was into the graphics driver ({0})." = "最後一次呼叫進入了顯示卡驅動程式（{0}）。"
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} 沒有回應，因此無法停止。"
+"This can't be stopped at the moment." = "目前無法停止。"
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE 稍後會自動關閉。"
+"Save a copy and quit" = "儲存副本並退出"
+"Keep waiting" = "繼續等待"
+"Waiting for {0}..." = "正在等待 {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "您可以繼續等待，或儲存專案副本並退出。副本包含 LYNX SHARE 最後讀取的外掛設定；下次啟動時會提示開啟它。"

@@ -16266,3 +16266,12 @@ countries: de at ch li lu
 "The crash was in the graphics driver ({0})." = "Der Absturz lag im Grafiktreiber ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Das Fenster von {0} war in dieser Sitzung schon vorher abgestürzt. Das muss nicht die Ursache sein."
 "The last call was into the graphics driver ({0})." = "Der letzte Aufruf ging in den Grafiktreiber ({0})."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} antwortet nicht, daher lässt sich das nicht stoppen."
+"This can't be stopped at the moment." = "Das lässt sich im Moment nicht stoppen."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE schließt sich gleich von selbst."
+"Save a copy and quit" = "Kopie speichern und beenden"
+"Keep waiting" = "Weiter warten"
+"Waiting for {0}..." = "Warten auf {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Sie können weiter warten oder eine Kopie des Projekts speichern und beenden. Die Kopie enthält die Plugin-Einstellungen, die LYNX SHARE zuletzt gelesen hat; der nächste Start bietet an, sie zu öffnen."

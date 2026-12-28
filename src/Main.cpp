@@ -841,7 +841,7 @@ void onEndAsked()
 {
     juce::MessageManager::callAsync ([] {
         closeAskedOnMessageThread();
-        juce::JUCEApplication::quit();
+        lynx::stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); // (round 192b: a running export ends first)
     });
 }
 
@@ -10780,6 +10780,8 @@ public:
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
         windowToClose = &mainWindow->getContent();
+        lynx::watchProgressWindows ({ [this] (juce::String& error) { return mainWindow == nullptr || mainWindow->getContent().saveCopyForNextStart (error); },
+                                      [this] (const juce::String& plugin) { endBesideStuckThread (plugin); } });
         lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
         endingsForTest();
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
@@ -11226,10 +11228,32 @@ public:
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
+    // Round 192b: an export's thread that never ends (a plugin that does not come back from its block; ui/WindowOwner.cpp). It still
+    // uses the engine and the plugins, so nothing of them is torn down: what LYNX keeps is written and the process ends. A clean
+    // end for the next start: no crash file, no "did not close properly"; a line in crash-history.log says what happened.
+    void endBesideStuckThread (const juce::String& plugin)
+    {
+        const auto what = "ended while an export could not be stopped" + (plugin.isNotEmpty() ? ": " + plugin + " did not come back from its block" : juce::String());
+        lynx::crashguard::note (what.toStdString());
+        lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + what + "\n");
+        if (mainWindow != nullptr && mainWindow->isVisible())
+            mainWindow->saveState();
+        if (mainWindow != nullptr)
+            mainWindow->getContent().sessionClosed();
+        lynx::ExportJob::deleteUnfinishedFiles();
+        lynx::sessioncounter::endStart();
+        lynx::sessioncounter::endFinish();
+        lynx::crashguard::stopHangWatch();
+        if (! lynx::safewrite::flushPendingWrites (10000))
+            lynx::crashguard::note ("settings still being written at the end");
+        lynx::crashguard::endSession();
+        lynx::crashguard::exitNow (0);
+    }
+
     void systemRequestedQuit() override
     {
         if (mainWindow != nullptr)
-            mainWindow->confirmDiscard ([] { juce::JUCEApplication::quit(); });
+            mainWindow->confirmDiscard ([] { lynx::stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); }); // (round 192b: a running export ends first)
         else
             quit();
     }

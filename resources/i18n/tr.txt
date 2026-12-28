@@ -16259,3 +16259,12 @@ countries: tr
 "The crash was in the graphics driver ({0})." = "Çökme grafik sürücüsündeydi ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} penceresi o oturumda daha önce çökmüştü. Nedeni bu olmayabilir."
 "The last call was into the graphics driver ({0})." = "Son çağrı grafik sürücüsüne yapıldı ({0})."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} yanıt vermiyor, bu yüzden bu işlem durdurulamıyor."
+"This can't be stopped at the moment." = "Bu işlem şu anda durdurulamıyor."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE birazdan kendiliğinden kapanacak."
+"Save a copy and quit" = "Bir kopya kaydet ve çık"
+"Keep waiting" = "Beklemeye devam et"
+"Waiting for {0}..." = "{0} bekleniyor..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Beklemeye devam edebilir ya da projenin bir kopyasını kaydedip çıkabilirsiniz. Kopyada LYNX SHARE tarafından en son okunan plugin ayarları bulunur; bir sonraki açılışta kopyayı açmanız önerilir."

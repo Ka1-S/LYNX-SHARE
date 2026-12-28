@@ -16263,3 +16263,12 @@ countries: kr
 "The crash was in the graphics driver ({0})." = "충돌은 그래픽 드라이버({0})에서 발생했습니다."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} 창은 그 세션에서 이미 한 번 충돌했습니다. 그것이 원인이 아닐 수도 있습니다."
 "The last call was into the graphics driver ({0})." = "마지막 호출은 그래픽 드라이버({0})로 향했습니다."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0}이(가) 응답하지 않아 중지할 수 없습니다."
+"This can't be stopped at the moment." = "지금은 중지할 수 없습니다."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE가 잠시 후 자동으로 종료됩니다."
+"Save a copy and quit" = "사본 저장 후 종료"
+"Keep waiting" = "계속 기다리기"
+"Waiting for {0}..." = "{0}을(를) 기다리는 중..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "계속 기다리거나 프로젝트 사본을 저장하고 종료할 수 있습니다. 사본에는 LYNX SHARE가 마지막으로 읽은 플러그인 설정이 들어 있으며, 다음에 시작할 때 사본을 열지 묻습니다."

@@ -21,6 +21,8 @@
 #include "engine/PowerHints.h"
 #include "engine/SessionPack.h"
 #include "engine/Text.h"
+#include "platform/CrashGuard.h" // (round 192b: the list of unfinished exports)
+#include "platform/Paths.h"
 #include "ui/I18n.h"
 
 namespace lynx
@@ -630,11 +632,98 @@ juce::String noRenderReason (const AudioEngine& engine)
 }
 } // namespace
 
+// (round 192b) the files being written, for ExportJob::deleteUnfinishedFiles
+namespace
+{
+struct UnfinishedFile
+{
+    struct All
+    {
+        std::mutex lock;
+        std::vector<juce::File> files;
+    };
+    static All& all()
+    {
+        static auto* const list = new All(); // (never deleted: a job may outlive the statics)
+        return *list;
+    }
+    explicit UnfinishedFile (juce::File f) : file (std::move (f))
+    {
+        const std::lock_guard<std::mutex> hold (all().lock);
+        all().files.push_back (file);
+        writeList();
+    }
+    ~UnfinishedFile()
+    {
+        const std::lock_guard<std::mutex> hold (all().lock);
+        auto& files = all().files;
+        if (const auto it = std::find (files.begin(), files.end(), file); it != files.end())
+            files.erase (it);
+        writeList();
+    }
+    // this process's list, one path per line, empty when nothing is being written (the lock is held). Written a moment later by the
+    // settings' own thread: no export waits for the disk
+    static void writeList()
+    {
+        const auto list = platform::settingsFile (listName + juce::String (crashguard::processId()) + "-" + juce::String ((juce::int64) crashguard::processStartTime()) + ".txt");
+        juce::StringArray paths;
+        for (const auto& f : all().files)
+            paths.add (f.getFullPathName());
+        safewrite::replaceWithTextLater (list, paths.joinIntoString ("\n"));
+    }
+    static constexpr const char* listName = "unfinished-exports-";
+    UnfinishedFile (const UnfinishedFile&) = delete;
+    UnfinishedFile& operator= (const UnfinishedFile&) = delete;
+    const juce::File file;
+};
+} // namespace
+
+void ExportJob::deleteUnfinishedFiles()
+{
+    const std::lock_guard<std::mutex> hold (UnfinishedFile::all().lock);
+    for (const auto& file : UnfinishedFile::all().files)
+        file.deleteFile();
+}
+
+void ExportJob::deleteFilesLeftBehind()
+{
+    const auto folder = platform::settingsFile ("crash-history.log").getParentDirectory();
+    for (const auto& list : folder.findChildFiles (juce::File::findFiles, false, juce::String (UnfinishedFile::listName) + "*.txt"))
+    {
+        const auto ids = juce::StringArray::fromTokens (list.getFileNameWithoutExtension().fromFirstOccurrenceOf (UnfinishedFile::listName, false, false), "-", {});
+        if (ids.size() != 2 || (std::uint32_t) ids[0].getLargeIntValue() == crashguard::processId()
+            || crashguard::processRunning ((std::uint32_t) ids[0].getLargeIntValue(), (std::uint64_t) ids[1].getLargeIntValue()))
+            continue; // (this LYNX, or another one that runs now)
+        juce::StringArray kept;
+        for (const auto& path : juce::StringArray::fromLines (list.loadFileAsString()))
+        {
+            if (! juce::File::isAbsolutePath (path))
+                continue;
+            // (only a name LYNX gave: <name>_temp<hexadecimal>.<extension>, juce::TemporaryFile)
+            const juce::File file (path);
+            const auto number = file.getFileNameWithoutExtension().fromLastOccurrenceOf ("_temp", false, false);
+            if (! file.getFileName().contains ("_temp") || number.isEmpty() || ! number.containsOnly ("0123456789abcdef") || ! file.existsAsFile())
+                continue;
+            const auto gone = file.deleteFile();
+            if (! gone)
+                kept.add (path); // (tried again at the next start)
+            const auto what = (gone ? "deleted an unfinished export: " : "could not delete an unfinished export: ") + path;
+            crashguard::note (gone ? "deleted an unfinished export" : "could not delete an unfinished export"); // (no path in what a report may send)
+            folder.getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + what + "\n");
+        }
+        if (kept.isEmpty())
+            list.deleteFile();
+        else
+            safewrite::replaceWithText (list, kept.joinIntoString ("\n") + "\n");
+    }
+}
+
 struct ExportJob::Sink
 {
     AudioEngine::RenderOptions render;
     bool streaming = false;
     std::unique_ptr<juce::TemporaryFile> temp;
+    std::unique_ptr<UnfinishedFile> unfinished;
     std::unique_ptr<juce::AudioFormatWriter> writer;
     std::vector<float> left, right;
     // (round 190rm) the file stream's own failures (a full disk): the FLAC, MP3-less, Ogg and AIFF writers ignore them, so
@@ -772,6 +861,7 @@ bool ExportJob::writeChannelsFile (std::vector<std::vector<float>>& data, const 
     }
 
     juce::TemporaryFile temp (output);
+    const UnfinishedFile unfinished (temp.getFile());
     std::unique_ptr<juce::AudioFormat> format;
     if (options.format == exportopts::Format::flac)
         format = std::make_unique<juce::FlacAudioFormat>();
@@ -968,6 +1058,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
         format = std::make_unique<juce::WavAudioFormat>();
 
     sink.temp = std::make_unique<juce::TemporaryFile> (output);
+    sink.unfinished = std::make_unique<UnfinishedFile> (sink.temp->getFile());
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<safewrite::CheckedFileStream> (sink.temp->getFile(), sink.state);
 
     if (sink.state->failed)
@@ -1139,6 +1230,7 @@ bool ExportJob::writeFile (const Options& o, const juce::File& file, float* left
     }
 
     juce::TemporaryFile temp (file);
+    const UnfinishedFile unfinished (temp.getFile());
 
     if (o.format == exportopts::Format::mp3)
     {
