@@ -1984,7 +1984,7 @@ bool TrackerComponent::keyPressed (const juce::KeyPress& key)
 
     // round 190zg-b (ledger C-tracker 0ab5c1): the command keys are key-map actions of the Tracker (Settings › Manage shortcuts ›
     // "Tracker", core/KeyMap.cpp); the legend and the menus show their keys. Moving the cursor and typing stay below.
-    if (const auto id = ui::keytext::map().find (chordFromKeyPress (key), keys::Context::tracker, false); ! id.empty())
+    if (const auto id = ui::keytext::map().find (chordFromKeyPress (key, keys::Context::tracker), keys::Context::tracker, false); ! id.empty())
         if (const auto* a = keys::findAction (id); a != nullptr && a->context == keys::Context::tracker && runKeyAction (id))
             return true;
     if (l.tracks.empty())

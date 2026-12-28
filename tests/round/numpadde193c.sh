@@ -40,6 +40,7 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$project" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
+    op ui.open "{\"file\":\"$project\"}" > /dev/null; sleep 3 # (opened as File > Open does: a project after --demo on the command line was not opened)
     sleep 10
     win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
     xdotool mousemove 2 2; sleep 1

@@ -18182,7 +18182,7 @@ bool PlaylistComponent::keyForTests (const juce::KeyPress& key)
     if (handleKey (key))
         return true;
     static const keys::KeyMap defaults;
-    const auto id = defaults.find (chordFromKeyPress (key), keys::Context::playlist, false);
+    const auto id = defaults.find (chordFromKeyPress (key, keys::Context::playlist), keys::Context::playlist, false);
     return ! id.empty() && runAction (id);
 }
 

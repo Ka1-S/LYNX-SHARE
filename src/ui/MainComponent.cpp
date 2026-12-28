@@ -3482,7 +3482,7 @@ bool MainComponent::menuKeyLeaves (const juce::KeyPress& key) const
     const auto functionKey = code >= juce::KeyPress::F1Key && code <= juce::KeyPress::F24Key;
     if (! inputextras::menuKeyLeaves (mods.isCtrlDown(), mods.isCommandDown(), mods.isAltDown(), functionKey, true, inputextras::menuShortcuts))
         return false;
-    const auto chord = chordFromKeyPress (key);
+    const auto chord = chordFromKeyPress (key, focusContext());
     std::string osAction;
     if (oskeysui::route (key, keyMap, &osAction) == oskeysui::Route::toAction)
         return true;
@@ -3540,7 +3540,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     }
     // round 190yv (K-a11yKeyboard 4d044a): Shift+F10 / the Menu key open the focused object's context menu (a key the user
     // bound himself stays his)
-    if (ui::isMenuKey (key) && ! keyMap.userBinds (chordFromKeyPress (key)) && ui::menukey::openForFocused (menuKeyPanel()))
+    if (ui::isMenuKey (key) && ! keyMap.userBinds (chordFromKeyPress (key, focusContext())) && ui::menukey::openForFocused (menuKeyPanel()))
         return true;
     // round 190zb (sub-round a, LYNX extra "stepEdit.lengthKeys", Logic's step input): Number pad 0-7 set the step edit length
     if (stepedit::lengthKeysOn && engine.isStepEdit() && ! engine.getTransport().playing.load() && ! key.getModifiers().isAnyModifierKeyDown())
@@ -3576,7 +3576,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 heldKeys.press (padChannel, simplepads::padKey, 0.8f, key.getKeyCode());
             return true;
         }
-    const auto chord = chordFromKeyPress (key);
+    const auto chord = chordFromKeyPress (key, focusContext());
 
     // round 190so: keys of the focused Playlist that come before the typing piano and the key map
     if (workspace.getFocused() == Panel::playlist && workspace.isPanelVisible (Panel::playlist) && ! pianoRollKeysHere()
@@ -3877,7 +3877,7 @@ bool MainComponent::liveTypingActive() const noexcept
 
 keys::TypingKey MainComponent::typingKey (const juce::KeyPress& key) const
 {
-    if (! typingPiano || ! isPlainKey (chordFromKeyPress (key)))
+    if (! typingPiano || ! isPlainKey (chordFromKeyPress (key, focusContext())))
         return {};
     if (liveTypingActive()) // round 190yl: Live's Computer MIDI Keyboard in the Clip-launch layout (core/LiveKeys.h)
     {
@@ -3975,7 +3975,7 @@ bool MainComponent::keyFromSecondaryWindow (const juce::KeyPress& key)
     // focus is in the plugin: that is the plugin's key, not typing into the field; the typing keyboard went silent.
     const auto typingIntoText = dynamic_cast<juce::TextEditor*> (juce::Component::getCurrentlyFocusedComponent()) != nullptr
                                 && ! systemFocusInPluginView();
-    const auto chord = chordFromKeyPress (key);
+    const auto chord = chordFromKeyPress (key, keys::Context::global); // (a secondary window: its keys are the global ones)
     // issue #117: the typing piano plays from Sytrus's window (any LYNX window) too; its release is polled (timer)
     if (keys::KeyMap::secondaryWindowPlaysNote (typingKey (key).taken, typingIntoText))
         return keyPressed (key);

@@ -641,7 +641,8 @@ private:
     {
         if (ui::keytext::action (actionId).isEmpty())
             return false;
-        const auto chord = chordFromKeyPress (key);
+        const auto* a = keys::findAction (actionId);
+        const auto chord = chordFromKeyPress (key, a != nullptr ? a->context : keys::Context::global);
         for (const auto& c : ui::keytext::map().chordsFor (actionId))
             if (c == chord)
                 return true;

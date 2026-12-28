@@ -1578,22 +1578,37 @@ int KeyMap::plainOfNumpad (int key) noexcept
     return key == numpadPlus ? '+' : key == numpadMinus ? '-' : key == numpadMultiply ? '*' : key == numpadDivide ? '/' : 0;
 }
 
-Chord KeyMap::numpadFallback (const Chord& c) const
+Chord KeyMap::numpadFallback (const Chord& c, Context focus) const
 {
     const auto plainKey = plainOfNumpad (c.key);
-    if (plainKey == 0 || userBinds (c))
+    if (plainKey == 0)
         return c;
-    auto plain = c;
-    plain.key = plainKey;
-    if (userBinds (plain))
-        return plain;
-    const auto boundAnywhere = [this] (const Chord& chord) {
+    // (Q91, round 193c: the place's own actions and the global ones; a key in another place is not this key's)
+    const auto here = [focus] (const Action& a) { return a.context == focus || a.context == Context::global; };
+    const auto userHere = [this, &here] (const Chord& chord) {
         for (std::size_t i = 0; i < chords.size(); ++i)
-            if (isShown (actions()[i]) && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
+            if (userSet[i] && here (actions()[i]) && isShown (actions()[i])
+                && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
+            {
+                const auto defaults = defaultChords (i);
+                if (std::find (defaults.begin(), defaults.end(), chord) == defaults.end())
+                    return true;
+            }
+        return false;
+    };
+    const auto boundHere = [this, &here] (const Chord& chord) {
+        for (std::size_t i = 0; i < chords.size(); ++i)
+            if (here (actions()[i]) && isShown (actions()[i]) && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
                 return true;
         return false;
     };
-    return boundAnywhere (c) || ! boundAnywhere (plain) ? c : plain;
+    if (userHere (c))
+        return c;
+    auto plain = c;
+    plain.key = plainKey;
+    if (userHere (plain))
+        return plain;
+    return boundHere (c) || ! boundHere (plain) ? c : plain;
 }
 
 bool KeyMap::userBinds (const Chord& c) const
