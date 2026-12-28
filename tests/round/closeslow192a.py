@@ -3,6 +3,7 @@
 # plug-in's process is on the screen, and until LYNX is gone. The settings have to be the same text as after a close on a fast disk.
 from realuser192a import *
 MOST = .5 # s
+LATER = 1 # s
 
 def settings(L):
     o = {}
@@ -190,24 +191,32 @@ def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being wr
 def main():
     with Desk(1920, 1080): plugins = seed()
     if 'CLAP' not in plugins: print('no plug-in was found'); return 2
+    ends = {} # row -> build -> when LYNX was gone, on the slow disk
     bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first save-twice save-quit save-twice-quit save-long save-fails cut dead-hangs dead-pulled').split()
     for name, plugin, sep in (('alone', None, False), ('inside', plugins['CLAP'], False), ('apart', plugins['CLAP'], True)):
         if name not in rows: continue
         for b in BUILDS:
             fast, slow = row(b, name + '-fast', 0, plugin, sep), row(b, name + '-slow', 1500, plugin, sep); fast.pop('old', 0); slow.pop('old', 0); a, c = fast.pop('files', {}), slow.pop('files', {})
-            differ = [f for f in sorted(set(a) | set(c)) if not same(f, a.get(f), c.get(f))]; slow['differ'] = differ; slow['saved'] = len(c); n += 1
+            differ = [f for f in sorted(set(a) | set(c)) if not same(f, a.get(f), c.get(f))]; ends.setdefault(name + '-slow', {})[b] = slow.get('ended_s') if slow.get('exit') is not None else None; slow['differ'] = differ; slow['saved'] = len(c); n += 1
             ok = all(x.get('gone_s') is not None and x['gone_s'] <= MOST and x.get('exit') == 0 and not x['notes'] for x in (fast, slow)) and 'main-window.txt' in c and not differ
             bad[b] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(fast), json.dumps(slow), flush=True)
             for f in differ[:4]: print('     ', f, repr(a.get(f, 'NONE')[:300]), '|', repr(c.get(f, 'NONE')[:300]))
     for b in BUILDS if 'again' in rows else (): r = again(b); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     for name in ('twice', 'quit', 'twice-quit', 'long', 'fails'):
-        for b in BUILDS if 'save-' + name in rows else (): r = saves(b, name); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+        for b in BUILDS if 'save-' + name in rows else (): r = saves(b, name); ends.setdefault('save-' + name, {})[b] = r.get('ended_s') if r.get('exit') is not None else None; n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     done = [first(b) for b in BUILDS] if 'first' in rows else []; full = max([r.get('after_next_start', 0) for r in done] or [0])
+    for r in done: ends.setdefault('first', {})[r['build']] = r.get('ended_s') if r.get('exit') is not None else None
     for r in done: ok = r['ok'] and r['after_next_start'] == full > 0; n += 1; bad[r['build']] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(r), flush=True)
     for b in BUILDS if 'cut' in rows else ():
         r, now, old, fast = cut(b, plugins['CLAP']); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
         for f in r['broken'][:4]: print('     ', f, repr(old.get(f, 'NONE')[:200]), '|', repr(now.get(f, 'NONE')[:200]), '|', repr(fast.get(f, 'NONE')[:200]))
     for name in ('hangs', 'pulled'):
         for b in BUILDS if 'dead-' + name in rows else (): r = dead(b, name); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+    # and LYNX does not stay longer in the background than 0.1.35.1 did (its windows are gone long before; LATER s: less than one file sync of these rows).
+    # Not asked of `cut` and `dead`: there LYNX waits for its settings files up to 60 s, 0.1.35.1 gave them up after 30 s or stayed for good
+    for name, e in ends.items():
+        if 'rel' not in e or 'head' not in e or name in ('save-twice', 'save-fails'): continue
+        ok = e['head'] is not None and (e['rel'] is None or e['head'] <= e['rel'] + LATER); n += 1; bad['head'] += not ok
+        print('ok  ' if ok else 'FAIL', 'not longer in the background than 0.1.35.1: %s, %s s against %s s' % (name, e['head'], e['rel']), flush=True)
     print('rows %d; red: %s' % (n, bad)); return 1 if bad['head'] else 0
 sys.exit(main())
