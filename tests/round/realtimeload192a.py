@@ -387,10 +387,29 @@ def lose(x, bar):
     return {"ended": len(mine)}
 
 
-def sound_card(on):  # Windows' own switch for the device (Device Manager's Enable / Disable); True: Windows says it did it
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-PnpDevice -Class MEDIA | Where-Object FriendlyName -match 'VB-Audio|CABLE' | %s-PnpDevice -Confirm:$false -ErrorAction Stop"
-                        % ("Enable" if on else "Disable")], capture_output=True, text=True)
-    return r.returncode == 0
+OUTPUTS = []  # the outputs that were on before the first switch
+
+
+def outputs():  # the ids of the sound outputs Windows has on now
+    found = AudioUtilities.GetDeviceEnumerator().EnumAudioEndpoints(0, 1)
+    return [found.Item(i).GetId() for i in range(found.GetCount())]
+
+
+def sound_card(on):
+    """Disable / Enable of the Sound control panel for every output (Windows' IPolicyConfig::SetEndpointVisibility, slot 14; disabling the
+    virtual card in the Device Manager needs a restart, round 192e). True: Windows itself lists no output any more, or all of them again."""
+    comtypes.CoInitialize()
+    OUTPUTS[:] = OUTPUTS or outputs()
+    p, said = c.c_void_p(), []
+    guid = lambda text: c.byref(comtypes.GUID(text))
+    c.OleDLL("ole32").CoCreateInstance(guid("{870AF99C-171D-4F9E-AF0D-E63DF40C2BC9}"), None, 23, guid("{F8679F50-850A-41CF-9C72-430F290290C8}"), c.byref(p))
+    slots = c.cast(p, c.POINTER(c.POINTER(c.c_void_p)))[0]
+    for name in OUTPUTS:
+        said.append("0x%08x" % (c.WINFUNCTYPE(c.c_long, c.c_void_p, c.c_wchar_p, c.c_int)(slots[14])(p, name, int(on)) & 0xFFFFFFFF))
+    c.WINFUNCTYPE(c.c_ulong, c.c_void_p)(slots[2])(p)
+    done = bool(OUTPUTS) and until(lambda: len(outputs()) == (len(OUTPUTS) if on else 0), 10, 0.05) is not None
+    print(f"the sound outputs {'on' if on else 'off'}: Windows answered {said}; on now: {len(outputs())} of {len(OUTPUTS)}", flush=True)
+    return done
 
 
 def unplug(x, bar):
