@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Round 197a: LYNX's own CJK face holds every character of the ja / ko / zh-Hans / zh-Hant tables (the app's check round190zpA).
-# Red-first by itself: the base (LYNX_CI_BASE, R6 at 4d2e9a9e23) must be red, its report naming characters of 197a's texts that
+# Red-first by itself: the base (LYNX_CI_BASE, an R6 head before this fix) must be red, its report naming characters of 197a's texts that
 # the face lacked (仮 坛 帖 迅 壇); the head must be green. Without a base build nothing is known (exit 2).
 set -uo pipefail
 [[ -n "${BASE_APP:-}" ]] || { echo "no base build (LYNX_CI_BASE): the red side is missing -- nothing is known (not green)"; exit 2; }
