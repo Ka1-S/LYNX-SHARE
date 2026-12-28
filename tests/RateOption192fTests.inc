@@ -146,6 +146,8 @@ TEST (rateopt192f_toxic_minisynth_slayer_keep_their_level_at_192_khz_with_the_sw
         const auto offFall = off192.first - off48.first, onFall = on192.first - on48.first;
         std::printf ("  rateopt192f %s: 192 against 48 kHz, off %+.2f dB, on %+.2f dB; 44.1 kHz on = off: %s\n", name, offFall, onFall,
                      on44.second == off44.second ? "yes" : "NO");
+        std::printf ("  rateopt192f %s: 192 against 44.1 kHz, off %+.2f dB, on %+.2f dB (for the record)\n", name, off192.first - off44.first,
+                     on192.first - on44.first);
         CHECK (on44.second == off44.second);
         CHECK (std::abs (onFall) < std::abs (offFall) + 0.05);
         CHECK (std::abs (onFall) < tolerance);

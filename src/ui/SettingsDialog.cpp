@@ -210,7 +210,7 @@ public:
         // round 192f (Q72 / Q73, core/RateOption.h; a LYNX extra, off = FL-exact): the built-ins that FL Studio defines in
         // samples or at 44.1 kHz sound at every sample rate as at 44.1 kHz
         sameRates.setButtonText (tr ("Same sound at every sample rate (LYNX)"));
-        sameRates.setTooltip (tr ("Some built-ins sound different at other sample rates, as in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard, MiniSynth and FL Slayer get quieter at 192 kHz. On: they stay much closer to their 44.1 kHz sound (PoiZone and MiniSynth within half a dB; at 192 kHz Toxic is still about 1.6 dB and FL Slayer about 3 dB quieter). Off: as in FL Studio."));
+        sameRates.setTooltip (tr ("Some built-ins sound different at other sample rates, as in FL Studio: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard, MiniSynth and FL Slayer get quieter at 192 kHz. On: they stay much closer to their sound at lower rates (measured: PoiZone's delay within half a dB of 44.1 kHz; at 192 kHz compared with 48 kHz, MiniSynth within half a dB, Toxic still about 1.6 dB and FL Slayer about 3 dB quieter). Off: as in FL Studio."));
         sameRates.getProperties().set ("lynxSearchText", "sample rate 96 kHz 192 kHz same sound PoiZone Toxic Biohazard MiniSynth Slayer");
         sameRates.onClick = [this] { edit ([on = sameRates.getToggleState()] (Song& s) { s.sameSoundAtEveryRate = on; }); };
         add (sameRates);
