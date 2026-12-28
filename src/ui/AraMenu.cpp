@@ -18,6 +18,13 @@ namespace lynx::aramenu
 {
 namespace
 {
+// Round 192a (issue #556): the separate process option does not reach ARA plugins (AraHost makes them itself, here): said where
+// they are picked
+void addWhereItRuns (juce::PopupMenu& menu)
+{
+    menu.addItem (tr ("ARA plugins always run inside LYNX SHARE's own process"), false, false, [] {});
+}
+
 void hint (const juce::String& text, int ms = 3500)
 {
     ui::Hint h;
@@ -361,13 +368,6 @@ int findAraPlugins (AudioEngine& engine)
     plugins.startBackgroundScanOfFiles (files);
     hint (tr ("Scanning {0} ARA plugin(s)...", { juce::String (files.size()) }));
     return files.size();
-}
-
-// Round 192a (issue #556): the separate process option does not reach ARA plugins (AraHost makes them itself, here): said where
-// they are picked
-static void addWhereItRuns (juce::PopupMenu& menu)
-{
-    menu.addItem (tr ("ARA plugins always run inside LYNX SHARE's own process"), false, false, [] {});
 }
 
 juce::PopupMenu forClip (AudioEngine& engine, int clipIndex)
