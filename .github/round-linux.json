@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "tests/round/seektsan193c.sh"
+ ],
+ "suite": "",
+ "base": "",
+ "targets": "",
+ "minutes": 200
+}
