@@ -656,6 +656,8 @@
             const juce::ScopeGuard back { [before] { setPluginSandboxMode (before); } };
             auto left = 0;
             untilProcesses (0, left); // (the case before this one leaves some that are still ending)
+            Slow::env ("LYNX_TEST_END_MS", "3000,3000,3000,5000"); // (the hung one below had plugins that ran: it would have its five minutes to end)
+            const juce::ScopeGuard usual { [] { Slow::env ("LYNX_TEST_END_MS", {}); } };
             Rig rig (plugin, host.song ({ Slow::stateOf (0, 0, 0, 0.1) }));
             auto& e = *rig.engine;
             const auto play = [&rig] (int blocks) {
@@ -693,8 +695,8 @@
             check ("shared: ... it is made again once the plugin is there, with all settings", arrived && once && std::abs (now - 0.9) < 1.0e-3 && pluginStateNotices() == notices,
                    juce::String (again ? "due again, " : "not due again, ") + juce::String (now, 3));
 
-            // a plugin that hangs in that process while it is made, and is undone: what the process's other plugin is asked is never
-            // answered, so a timed backup has its older settings, and the user has to hear of it
+            // a plugin that hangs in that process while it is made, and is undone: what the process's other two are asked is never
+            // answered, so a timed backup has their older settings, and the user has to hear of it (LYNX says it once, with both names)
             e.setHostedParameter ({ 0, -1, -1 }, 0, 0.5f);
             play (50);
             std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (120000, 0.3)); });
@@ -708,10 +710,10 @@
                 play (20);
             const auto later = timed (backup);
             check ("shared: a plugin hangs while it is made and is undone: a backup right after says nothing yet, holds nothing up", hangs && quiet && soon < windowMs, ms (soon));
-            check ("shared: ... one 12 s later says that the other plugin's settings are older ones, once, and holds nothing up",
-                   pluginStateNotices() == notices + 1 && later < windowMs, juce::String (pluginStateNotices() - notices) + " notice(s), " + ms (later));
+            check ("shared: ... one 12 s later says that the other two's settings are older ones, once each, and holds nothing up",
+                   pluginStateNotices() == notices + 2 && later < windowMs, juce::String (pluginStateNotices() - notices) + " notice(s), " + ms (later));
             backup();
-            check ("shared: ... not again at the next one", pluginStateNotices() == notices + 1);
+            check ("shared: ... not again at the next one", pluginStateNotices() == notices + 2);
         }
 
         // three channels and two inserts with three slots whose plugins load, under names of real ones
