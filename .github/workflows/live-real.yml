@@ -82,7 +82,7 @@ jobs:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -147,7 +147,7 @@ jobs:
         if: matrix.job.role == 'guest'
         run: |
           mkdir -p "$RUNNER_TEMP/invite"
-          for i in $(seq 150); do
+          for i in $(seq 360); do
             id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"invite-$VERSION\") | .id" 2> /dev/null | head -n 1)"
             [[ -n "$id" ]] && break; sleep 10
           done

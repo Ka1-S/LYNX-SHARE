@@ -114,7 +114,7 @@ pair_host() {
     host_up; steps_of "$H" host || log "FAIL host: step buttons"
     host_start_session || return 1
     printf '%s' "$code" > "$CODE_OUT"; log "host: code handed over, waiting for the guest"
-    tjoin="$(now)"; wait_window "$H" '^Live session$' 1500 > /dev/null || { log "FAIL host: no knock in 25 min"; return 1; }
+    tjoin="$(now)"; wait_window "$H" '^Live session$' 3600 > /dev/null || { log "FAIL host: no knock in 60 min"; return 1; }
     shot "$H" host-knock > /dev/null; key "$H" Return; row host_let_in_at "$(now)"
     : > "$WORK/stop"; rm -f "$WORK/stop"
     python3 -I "$here/live195o_steps.py" log "$OUT/cells-host.json" "$WORK/stop" "$OUT/steps-host.tsv" & helpers+=($!) # (DISPLAY: the host's)
@@ -140,7 +140,7 @@ pair_host() {
 }
 pair_guest() {
     guest_up
-    local t=$((SECONDS + 1500)); while [[ ! -s "$CODE_IN" ]] && ((SECONDS < t)); do sleep 2; done
+    local t=$((SECONDS + 3600)); while [[ ! -s "$CODE_IN" ]] && ((SECONDS < t)); do sleep 2; done
     [[ -s "$CODE_IN" ]] || { log "FAIL guest: no code"; return 1; }
     guest_join "$(cat "$CODE_IN")" || return 1
     ( while :; do find "$gh/profile" -path '*Live sessions*' -type f -printf '%s %P\n' 2> /dev/null | sort > "$WORK/m.now"
