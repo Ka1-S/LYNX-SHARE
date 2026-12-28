@@ -3521,6 +3521,7 @@ std::function<void()> MainComponent::exitForCheck;
 
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
+    const juce::ScopedValueSetter<juce::KeyPress> running (keyRunning, key); // (round 196h: runAction)
     workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
     pressedKey = key.getKeyCode(); // (issue #296)
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
@@ -3951,6 +3952,7 @@ bool systemFocusInPluginView();
 
 bool MainComponent::keyFromSecondaryWindow (const juce::KeyPress& key)
 {
+    const juce::ScopedValueSetter<juce::KeyPress> running (keyRunning, key); // (round 196h: runAction)
     // Issue #179: while a modal dialog is open (Rename pattern, Export, a question...) LYNX is blocked as FL is: the keys the
     // dialog leaves unused don't run the main window's shortcuts. F4 in "Rename pattern" opened one more rename window on
     // every press (FL's dialog takes the key and nothing happens).
@@ -4294,6 +4296,12 @@ bool MainComponent::runAction (const std::string& id)
     if (actionFilterForCheck != nullptr && ! actionFilterForCheck (id))
         return true;
     auto is = [&id] (const char* name) { return id == name; };
+    // Round 196h (discussion #345): a held key starts or stops playback once, not on each of its repeats (about 45 times in
+    // 1.5 s in 0.1.35.1), over the main window, a tool window and a plugin's window alike. JUCE doesn't say which presses are
+    // repeats: one of the same key while it is still down since the last is.
+    if (keyRunning.isValid() && (is ("transport.playStop") || is ("transport.pause") || is ("transport.playFromStart") || is ("transport.record"))
+        && ! transportPress.first (keyRunning))
+        return true;
 
     // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
     // palette and a key the main window gets run them on the editor that has the focus, else the one used last)

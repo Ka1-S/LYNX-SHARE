@@ -16270,3 +16270,4 @@ countries: id
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Izinkan LYNX memproses penekanan tombol saat opsi fokus keyboard aktif"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Tombol yang tidak dipakai plugin diteruskan ke LYNX: Spasi memutar, keyboard ketik memainkan not, pintasan berfungsi (nonaktif: hanya plugin yang menerima tombol)"
 "In a separate process the plugin always gets the keys first" = "Di proses terpisah, plugin selalu menerima tombol lebih dulu"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "Izinkan plugin menangani penekanan tombol sebelum host (dalam proses terpisah, jika mati LYNX hanya mendapat Spasi lebih dulu)"

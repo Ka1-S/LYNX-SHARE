@@ -16266,3 +16266,4 @@ countries: nl be
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "LYNX toetsaanslagen laten verwerken als de toetsenbordfocus-optie aan staat"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Toetsen die de plugin niet gebruikt gaan naar LYNX: spatie speelt af, het typtoetsenbord speelt noten, sneltoetsen werken (uit: alleen de plugin krijgt de toetsen)"
 "In a separate process the plugin always gets the keys first" = "In een apart proces krijgt de plugin de toetsen altijd eerst"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "De plug-in toetsaanslagen laten verwerken vóór de host (in een apart proces krijgt LYNX bij uit alleen de spatiebalk eerst)"

@@ -16266,3 +16266,4 @@ countries: kr
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "키보드 포커스 옵션이 켜져 있을 때 LYNX가 키 입력을 처리하도록 허용"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "플러그인이 쓰지 않는 키는 LYNX로 전달됩니다: 스페이스로 재생, 타이핑 키보드로 연주, 단축키 사용(끄면 플러그인만 키를 받습니다)"
 "In a separate process the plugin always gets the keys first" = "별도 프로세스에서는 항상 플러그인이 먼저 키를 받습니다"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "호스트보다 먼저 플러그인이 키 입력을 처리하도록 허용 (별도 프로세스에서는 끄면 LYNX가 스페이스 키만 먼저 받음)"

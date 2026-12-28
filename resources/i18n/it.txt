@@ -16266,3 +16266,4 @@ countries: it ch sm
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Consenti a LYNX di elaborare i tasti quando l'opzione di focus della tastiera è attiva"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "I tasti che il plugin non usa vanno a LYNX: Spazio avvia la riproduzione, la tastiera del PC suona le note, le scorciatoie funzionano (disattivato: solo il plugin riceve i tasti)"
 "In a separate process the plugin always gets the keys first" = "In un processo separato il plugin riceve sempre i tasti per primo"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "Consenti al plugin di gestire i tasti prima dell'host (in un processo separato, se disattivato LYNX riceve per primo solo lo Spazio)"

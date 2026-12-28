@@ -38,6 +38,7 @@ extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake
  #include <windows.h>
  #include <tlhelp32.h>
  #include <intrin.h>
+ #include "engine/PluginKeysWin.h"
 #endif
 #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
  #include <dlfcn.h>
@@ -1022,10 +1023,18 @@ bool hostTakesKey (WPARAM vk)
     auto* window = windowOfFocusedPluginView (&hosted);
     if (window == nullptr || vk >= 256)
         return false;
+    takenAsPlainKey[vk] = false;
+    // discussion #345 (round 196h): with the wrapper's box "Allow LYNX to process keyboard presses" off only the plugin gets
+    // the keys; a text field of the plugin being typed into, or a menu it opened, keeps every key, whatever the options say
+    if (! leavesKeysToHost (*window) || pluginkeys::pluginKeepsKeys (GetFocus()))
+        return false;
     takenAsPlainKey[vk] = hostTakesPlainKey (vk, *window);
     // (round 190ra: in a view JUCE hosts, only the plain keys the window's option gives to the host; shortcuts keep going
-    // to the plugin first, as in 0.1.31.1, and come back to LYNX when it leaves them unused)
-    return takenAsPlainKey[vk] || (! hosted && leavesKeysToHost (*window) && hostTakesShortcut (vk));
+    // to the plugin first, as in 0.1.31.1, and come back to LYNX when it leaves them unused.) Round 196h (discussion #345):
+    // with the plugin's Typing keyboard priority off (LYNX first) the shortcuts go to LYNX first there too, Space included,
+    // as FL's manual says: "FL Studio uses keyboard shortcuts first then any unused shortcuts are passed to the plugin"
+    const auto lynxFirst = plainKeysAllowed != nullptr && plainKeysAllowed (*window);
+    return takenAsPlainKey[vk] || ((! hosted || lynxFirst) && hostTakesShortcut (vk));
 }
 
 void hostKeyRepeats (WPARAM vk)
@@ -1180,15 +1189,15 @@ void setPluginLeftKeysAllowed (std::function<bool (juce::Component&)> allowed) {
 
 void listenForKeysPluginLeaves (juce::Component& pluginEditor)
 {
-    static leftkeys::OncePerPress oncePerPress;
     static leftkeys::Listener listener { [] (const juce::KeyPress& key, juce::Component& from) {
         const auto mods = key.getModifiers();
         if (key.getKeyCode() == juce::KeyPress::escapeKey || ! leavesKeysToHost (from))
             return false;
         if (plainKeyLeftHandler != nullptr && ! mods.isCtrlDown() && ! mods.isAltDown() && plainKeyLeftHandler (key))
             return true;
-        // (discussion #345: Space and the other shortcuts stopped here, in the component around a VST3 view)
-        return oncePerPress.first (key) && runSecondaryWindowKey (key);
+        // (discussion #345: Space and the other shortcuts stopped here, in the component around a VST3 view. A held Space
+        // starts playback once: MainComponent::runAction)
+        return runSecondaryWindowKey (key);
     } };
     listener.listenTo (pluginEditor);
 }

@@ -16263,3 +16263,4 @@ countries: ru by kz
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Позволить LYNX обрабатывать нажатия клавиш, когда включена опция фокуса клавиатуры"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Клавиши, которые плагин не использует, получает LYNX: пробел запускает воспроизведение, клавиатура ПК играет ноты, сочетания клавиш работают (выкл.: клавиши получает только плагин)"
 "In a separate process the plugin always gets the keys first" = "В отдельном процессе плагин всегда получает клавиши первым"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "Позволить плагину обрабатывать нажатия клавиш раньше хоста (в отдельном процессе при выключении LYNX первым получает только пробел)"

@@ -16263,3 +16263,4 @@ countries: cn sg
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "键盘焦点选项打开时，允许 LYNX 处理按键"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "插件不用的按键会交给 LYNX：空格键播放，电脑键盘弹奏音符，快捷键可用（关闭：只有插件收到按键）"
 "In a separate process the plugin always gets the keys first" = "在独立进程中，插件总是先收到按键"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "允许插件先于宿主处理按键（在独立进程中，关闭时 LYNX 只先接收空格键）"

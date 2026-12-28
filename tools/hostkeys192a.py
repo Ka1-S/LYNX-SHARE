@@ -102,9 +102,11 @@ class GuiThread(c.Structure):
     _fields_ = [("size", w.DWORD), ("flags", w.DWORD), ("active", w.HWND), ("focus", w.HWND), ("capture", w.HWND), ("menu", w.HWND), ("move", w.HWND), ("caret", w.HWND), ("rect", w.RECT)]
 
 
-def keyboard():
-    """Who has the keyboard: the title of the window in front, and the class and top-level title of the one with the focus."""
+def keyboard(lynx_pid=None):
+    """Who has the keyboard: the title of the window in front, and the class and top-level title of the one with the focus;
+    round 196h: also the front window's handle, class and process (LYNX, its plug-in process or another)."""
     text, i = c.create_unicode_buffer(300), GuiThread(size=c.sizeof(GuiThread))
+    user.GetForegroundWindow.restype = w.HWND
     front = user.GetForegroundWindow()
     user.GetWindowTextW(front, text, 300)
     got = [text.value]
@@ -114,6 +116,12 @@ def keyboard():
         user.GetAncestor.restype = w.HWND
         user.GetWindowTextW(w.HWND(user.GetAncestor(w.HWND(i.focus), 2)), text, 300)
         got.append(text.value)
+    if lynx_pid is not None:
+        pid = w.DWORD()
+        user.GetWindowThreadProcessId(front, c.byref(pid))
+        user.GetClassNameW(front, text, 300)
+        got.append({"front": "%#x" % (front or 0), "class": text.value,
+                    "process": "none" if not front else "LYNX" if pid.value == lynx_pid else "pid %d" % pid.value, "caret": bool(i.caret)})
     return got
 
 
@@ -172,12 +180,14 @@ def scan(app, plugins, out, log):
     return found
 
 
-def project(to, ident, kind, sep, first):
+def project(to, ident, kind, sep, first, boxoff=False):
     ref = {"id": ident, "name": "LYNX Keys " + kind, "state": "", "detached": True}
     if sep:
         ref["separateProcess"] = True
     if first:
         ref["hostKeysFirst"] = True
+    if boxoff:  # (round 196h: the wrapper's box "Allow LYNX to process keyboard presses..." off; an older LYNX ignores it)
+        ref["leftKeysToHost"] = False
     song = {"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 4, "channelGroups": [], "currentPattern": 0,
             "channels": [{"name": "LYNX Keys", "instrument": "plugin", "volume": 0.8, "pan": 0.0, "muted": False, "mixer": 0, "plugin": ref}],
             "patterns": [{"name": "Pattern 1", "notes": []}], "automations": [], "playlist": [], "playlistTrackColours": [], "playlistTrackGroups": [],
@@ -186,13 +196,17 @@ def project(to, ident, kind, sep, first):
     to.write_text(json.dumps(song), "utf-8")
 
 
-def case(app, known, out, log, kind, sep, first, hands):
-    name = ("sep" if sep else "own") + "-" + kind + ("-lynxfirst" if first else "")
+def case_name(kind, sep, first, boxoff=False):
+    return ("sep" if sep else "own") + "-" + kind + ("-lynxfirst" if first else "") + ("-boxoff" if boxoff else "")
+
+
+def case(app, known, out, log, kind, sep, first, hands, boxoff=False):
+    name = case_name(kind, sep, first, boxoff)
     home = out / name
     ident, listed = known[kind]
     (home / "LYNX").mkdir(parents=True)
     shutil.copy(listed, home / "LYNX/plugins.xml")
-    project(home / "keys.lynx", ident, kind, sep, first)
+    project(home / "keys.lynx", ident, kind, sep, first, boxoff)
     r = {"case": name}
     lynx = Lynx(app, home, [], log)
     seen = lambda: [l.split(" ", 2)[2] for l in (log.read_text("utf-8").splitlines() if log.exists() else []) if l.split(" ", 2)[1] == name]  # noqa: E731
@@ -206,14 +220,32 @@ def case(app, known, out, log, kind, sep, first, hands):
         time.sleep(4)
         m = windows("LYNX SHARE")[0][3]
         hands.click(m[0] + m[2] - 30, m[1] + m[3] - 12)  # (as a person would: LYNX is in front, then the plug-in's window opens)
-        r["before it opens"] = keyboard()
-        r["editor"] = lynx.call("ui.editor", channel=0)
-        end, mine = time.time() + 40, []
-        while time.time() < end:
-            mine = windows("LYNX Keys")
-            if mine and any("focus" not in v[0] and v[1][2] >= 300 for v in views(mine[0][0])):
-                break
-            time.sleep(0.3)
+        r["before it opens"] = keyboard(lynx.p.pid)
+
+        def wait_window(seconds):
+            end, mine = time.time() + seconds, []
+            while time.time() < end:
+                mine = windows("LYNX Keys")
+                if mine and any("focus" not in v[0] and v[1][2] >= 300 for v in views(mine[0][0])):
+                    return mine
+                time.sleep(0.3)
+            return mine
+        # round 196h: opened as a person does, a real click on the channel's button in the Channel rack (a double-click is
+        # two clicks there, as in FL: open, close). The remote opening only when no button is found.
+        # (the button: left of the row's first step; steps start 25 px after its right edge, ChannelRackComponent::stepBounds)
+        try:
+            step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
+        except Exception as e:
+            step, r["channel row"] = None, str(e)
+        place = (step.get("control") or {}).get("screen") if isinstance(step, dict) else None
+        if isinstance(place, dict):
+            hands.click(place["x"] - 60, place["y"] + place["height"] // 2)
+            r["opened by"] = "a click on the channel button"
+            wait_window(25)
+        if not windows("LYNX Keys"):
+            r["editor"] = lynx.call("ui.editor", channel=0)
+            r["opened by"] = "remote (ui.editor)" + (": the click opened nothing" if isinstance(place, dict) else ": no channel row found")
+            wait_window(40)
         time.sleep(1.5)
         mine = windows("LYNX Keys")
         r["windows"] = [x[2:] + ("LYNX" if x[1] == lynx.p.pid else "its process",) for x in windows("LYNX Keys")]
@@ -255,10 +287,10 @@ def case(app, known, out, log, kind, sep, first, hands):
             hands.key("space", True)
             return states
         shot(out / (name + "-opened.png"))
-        r["opened, not clicked"] = keyboard()
+        r["opened, not clicked"] = keyboard(lynx.p.pid)
         ask("not clicked: space", lambda: hands.tap("space"))
         focus()
-        r["clicked"] = keyboard()
+        r["clicked"] = keyboard(lynx.p.pid)
         if a_short:
             return r
         shot(out / (name + ".png"))
@@ -334,12 +366,14 @@ def main():
     log = out / "plugin.log"
     known = scan(Path(a.app).resolve(), Path(a.plugins).resolve(), out, log)
     hands, all_ = Hands(), []
+    # round 196h: + a plug-in that uses Space with LYNX first (the red line of discussion #345), and the wrapper's box off
     for sep in (False, True):
-        for kind, first in (("Leaves", False), ("Uses", False), ("Field", False), ("Field", True), ("Leaves", True)):
-            name = ("sep" if sep else "own") + "-" + kind + ("-lynxfirst" if first else "")
+        for kind, first, boxoff in (("Leaves", False, False), ("Uses", False, False), ("Field", False, False), ("Field", True, False),
+                                    ("Leaves", True, False), ("Uses", True, False), ("Leaves", False, True)):
+            name = case_name(kind, sep, first, boxoff)
             if a.only and name not in a.only.split(","):
                 continue
-            r = case(Path(a.app).resolve(), known, out, log, kind, sep, first, hands)
+            r = case(Path(a.app).resolve(), known, out, log, kind, sep, first, hands, boxoff)
             all_.append(r)
             print("==", a.tag, name)
             for k, v in r.items():

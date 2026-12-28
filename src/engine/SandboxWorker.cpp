@@ -1,5 +1,6 @@
 #include "engine/SandboxWorker.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -23,6 +24,8 @@
 #include "engine/PluginSandbox.h"
 #include "engine/SandboxShared.h"
 #include "engine/TimedParameters.h"
+#include "engine/PluginKeysWin.h"
+#include "core/HostKeyGate.h"
 
 #if JUCE_LINUX
  #include <dlfcn.h>
@@ -85,7 +88,25 @@ public:
     {
         setUsingNativeTitleBar (true);
         setIcon (sandboxhost::windowIcon());
+       #if JUCE_WINDOWS
+        all().push_back (this);
+        if (hook == nullptr) // (this process's message thread: the plugin's view gets its keys here)
+            hook = SetWindowsHookExW (WH_GETMESSAGE, keyHook, nullptr, GetCurrentThreadId());
+       #endif
     }
+
+   #if JUCE_WINDOWS
+    ~SandboxWindow() override
+    {
+        auto& list = all();
+        list.erase (std::remove (list.begin(), list.end(), this), list.end());
+        if (list.empty() && hook != nullptr)
+        {
+            UnhookWindowsHookEx (hook);
+            hook = nullptr;
+        }
+    }
+   #endif
 
     // Keeps the window above LYNX's main window (`owner`: its HWND / X11 Window id, from the other process) instead of
     // above every program: it was always on top, covering LYNX's Wrapper settings and other apps (issue #8). False when
@@ -143,9 +164,62 @@ public:
 
     std::function<void (const juce::KeyPress&)> onUnusedKey;
     bool leftKeysToHost = true;
+    // Round 196h (discussion #345): the plugin's Typing keyboard priority off ("LYNX first", PluginRef::hostKeysFirst): Space
+    // goes to LYNX before the plugin sees it (Windows; keyHook). Only Space: this process doesn't know LYNX's other shortcuts.
+    bool keysFirst = false;
     leftkeys::OncePerPress oncePerPress;
     // (discussion #345: JUCE's component around a VST3 view swallows every key it gets, so none came up to this window)
     leftkeys::Listener leftKeys { [this] (const juce::KeyPress& key, juce::Component&) { return keyPressed (key); } };
+
+   #if JUCE_WINDOWS
+private:
+    static std::vector<SandboxWindow*>& all()
+    {
+        static std::vector<SandboxWindow*> windows;
+        return windows;
+    }
+    static inline HHOOK hook = nullptr;
+    static inline HostKeyGate gate;
+
+    // Space pressed with the keyboard in the plugin's view of a window whose plugin has LYNX first: LYNX's, unless a text
+    // field of the plugin is being typed into or a menu of it is open (pluginkeys::pluginKeepsKeys). Alt+Space stays the
+    // system's window menu.
+    static bool spaceFirst (HWND focus)
+    {
+        const auto root = GetAncestor (focus, GA_ROOT);
+        for (auto* w : all())
+            if (w->getWindowHandle() == (void*) root)
+            {
+                if (! w->keysFirst || ! w->leftKeysToHost || w->onUnusedKey == nullptr || (GetKeyState (VK_MENU) & 0x8000) != 0
+                    || pluginkeys::pluginKeepsKeys (focus))
+                    return false;
+                int mods = 0;
+                if (GetKeyState (VK_CONTROL) & 0x8000) mods |= juce::ModifierKeys::ctrlModifier;
+                if (GetKeyState (VK_SHIFT) & 0x8000) mods |= juce::ModifierKeys::shiftModifier;
+                w->onUnusedKey (juce::KeyPress (juce::KeyPress::spaceKey, juce::ModifierKeys (mods), ' '));
+                return true;
+            }
+        return false;
+    }
+
+    // A thread WH_GETMESSAGE hook, as LYNX's own (ui/WindowOwner.cpp pluginKeyProc): a press LYNX took is all LYNX's, its
+    // repeats (a held Space starts once) and its release too; the plugin gets none of it, not even the character.
+    static LRESULT CALLBACK keyHook (int code, WPARAM removal, LPARAM data)
+    {
+        auto* msg = reinterpret_cast<MSG*> (data);
+        if (code == HC_ACTION && removal == PM_REMOVE && msg != nullptr && msg->wParam == VK_SPACE
+            && (msg->message == WM_KEYDOWN || msg->message == WM_KEYUP || msg->message == WM_SYSKEYDOWN || msg->message == WM_SYSKEYUP)
+            && msg->hwnd != nullptr && msg->hwnd == GetFocus())
+        {
+            const auto focus = msg->hwnd;
+            const auto down = msg->message == WM_KEYDOWN || msg->message == WM_SYSKEYDOWN;
+            const auto repeat = (msg->lParam & (1 << 30)) != 0;
+            if (gate.message ((std::size_t) VK_SPACE, down, repeat, [focus] { return spaceFirst (focus); }))
+                msg->message = WM_NULL;
+        }
+        return CallNextHookEx (hook, code, removal, data);
+    }
+   #endif
 
    #if JUCE_MAC
 private:
@@ -793,6 +867,7 @@ void SandboxSlot::handle (const juce::ValueTree& message)
             window->centreWithSize (window->getWidth(), window->getHeight());
         }
         window->leftKeysToHost = (bool) message.getProperty ("leftKeys", true);
+        window->keysFirst = (bool) message.getProperty ("keysFirst", false);
         if (! window->isOnDesktop())
             window->addToDesktop(); // (the native window exists before it is shown: its owner is set first)
         window->setAlwaysOnTop (! window->setOwner ((juce::int64) message["owner"]));
@@ -807,8 +882,8 @@ void SandboxSlot::handle (const juce::ValueTree& message)
     }
     else if (message.hasType ("title") && window != nullptr && message["title"].toString().isNotEmpty())
         window->setName (message["title"].toString());
-    else if (message.hasType ("leftKeys") && window != nullptr)
-        window->leftKeysToHost = (bool) message["toHost"];
+    else if (message.hasType ("keys") && window != nullptr)
+        window->leftKeysToHost = (bool) message["toHost"], window->keysFirst = (bool) message["first"];
     else if (message.hasType ("hideEditor") && window != nullptr)
         window->setVisible (false);
 

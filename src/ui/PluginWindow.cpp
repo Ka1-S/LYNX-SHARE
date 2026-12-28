@@ -400,6 +400,8 @@ public:
                 ref->hostKeysFirst = ! on;
         }, false);
         engine.markModified();
+        if (const auto* ref = cowRead ([&] { return find (const_cast<Song&> (engine.getSong())); })) // (a separate process: at once)
+            setSandboxedKeys (plugin, ref->leftKeysToHost, ref->hostKeysFirst);
     }
     bool givesLeftKeys() const
     {
@@ -407,6 +409,16 @@ public:
         return ref == nullptr || ref->leftKeysToHost;
     }
     bool keysReachHost() const { return sandboxedPluginProcessId (plugin) == 0 && ! isSandboxedPluginDead (plugin); }
+    // Whether the Typing keyboard priority button does something: in LYNX's own process; in a separate one on Windows, where
+    // LYNX first gives LYNX Space before the plugin (round 196h, discussion #345; engine/SandboxWorker.cpp keyHook)
+    bool keysFirstWorks() const
+    {
+       #if JUCE_WINDOWS
+        return ! isSandboxedPluginDead (plugin);
+       #else
+        return keysReachHost();
+       #endif
+    }
 
     bool hostProcessesKeys() const
     {
@@ -1429,9 +1441,10 @@ public:
 
     void refreshKeyboardPriority()
     {
-        keyboardPriority.setEnabled (page.keysReachHost());
-        keyboardPriority.setTooltip (page.keysReachHost() ? tr ("Allow the plugin to handle keystrokes before the host does")
-                                                          : tr ("In a separate process the plugin always gets the keys first"));
+        keyboardPriority.setEnabled (page.keysFirstWorks());
+        keyboardPriority.setTooltip (page.keysReachHost()    ? tr ("Allow the plugin to handle keystrokes before the host does")
+                                     : page.keysFirstWorks() ? tr ("Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)")
+                                                             : tr ("In a separate process the plugin always gets the keys first"));
         keyboardPriority.setToggleState (page.pluginKeysFirst(), juce::dontSendNotification);
     }
 
@@ -3570,7 +3583,7 @@ void open (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const
     const auto* ref = editorRef (context);
     const auto scaleDims = ref != nullptr && ref->scaleEditorDimensions && ! isSandboxedPlugin (plugin);
     if (ref != nullptr && isSandboxedPlugin (plugin)) // (its process makes the window: it gets the settings of now)
-        setSandboxedEditorScaling (plugin, ref->dpiAware, ref->scaleEditorDimensions), setSandboxedLeftKeys (plugin, ref->leftKeysToHost);
+        setSandboxedEditorScaling (plugin, ref->dpiAware, ref->scaleEditorDimensions), setSandboxedKeys (plugin, ref->leftKeysToHost, ref->hostKeysFirst);
     std::optional<juce::ScopedDPIAwarenessDisabler> dpi;
     if (unaware)
         dpi.emplace();
@@ -4468,7 +4481,7 @@ void toggleWrapperOption (AudioEngine& engine, const std::function<PluginRef* (S
         }
     });
     if (const auto* ref = instance != nullptr && option == &PluginRef::leftKeysToHost ? find (const_cast<Song&> (engine.getSong())) : nullptr)
-        setSandboxedLeftKeys (*instance, ref->leftKeysToHost);
+        setSandboxedKeys (*instance, ref->leftKeysToHost, ref->hostKeysFirst);
 }
 } // namespace
 

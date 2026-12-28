@@ -16262,3 +16262,4 @@ countries: tr
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Klavye odağı seçeneği açıkken LYNX tuş basışlarını işlesin"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Plugin'in kullanmadığı tuşlar LYNX'e gider: Boşluk çalar, yazı klavyesi nota çalar, kısayollar çalışır (kapalı: tuşları yalnızca plugin alır)"
 "In a separate process the plugin always gets the keys first" = "Ayrı bir süreçte tuşları her zaman önce plugin alır"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "Plugin'in tuş basışlarını ana uygulamadan önce işlemesine izin ver (ayrı bir süreçte kapalıyken LYNX önce yalnızca Boşluk tuşunu alır)"

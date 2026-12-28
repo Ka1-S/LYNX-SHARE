@@ -16266,3 +16266,4 @@ countries: es mx ar co cl pe ve
 "Allow LYNX to process keyboard presses when the keyboard focus option is on" = "Permitir que LYNX procese las teclas cuando la opción de foco del teclado está activada"
 "Keys the plugin leaves unused go to LYNX: Space plays, the typing keyboard plays notes, shortcuts work (off: only the plugin gets the keys)" = "Las teclas que el plugin no usa pasan a LYNX: Espacio reproduce, el teclado de escritura toca notas, los atajos funcionan (desactivado: solo el plugin recibe las teclas)"
 "In a separate process the plugin always gets the keys first" = "En un proceso aparte, el plugin siempre recibe las teclas primero"
+"Allow the plugin to handle keystrokes before the host does (in a separate process, off gives LYNX only Space first)" = "Permitir que el plugin procese las teclas antes que el host (en un proceso separado, desactivado solo da a LYNX primero la barra espaciadora)"

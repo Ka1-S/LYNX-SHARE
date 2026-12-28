@@ -4801,7 +4801,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure, isUiThread() && cancelOffered))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
-            setSandboxedLeftKeys (*remote, ref.leftKeysToHost);
+            setSandboxedKeys (*remote, ref.leftKeysToHost, ref.hostKeysFirst);
             return remote;
         }
         if (failure == SandboxFailure::cancelled)

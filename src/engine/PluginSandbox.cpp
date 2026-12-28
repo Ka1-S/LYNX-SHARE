@@ -1963,13 +1963,13 @@ public:
     const int pid;
     const juce::String group;
     bool dpiAware = true, scaleEditorDimensions = false; // FL's wrapper Settings › GUI (round 190oh)
-    bool leftKeysToHost = true; // (setSandboxedLeftKeys)
-    void setLeftKeys (bool toHost)
+    bool leftKeysToHost = true, keysFirst = false; // (setSandboxedKeys)
+    void setKeys (bool toHost, bool first)
     {
-        if (toHost == leftKeysToHost)
+        if (toHost == leftKeysToHost && first == keysFirst)
             return;
-        leftKeysToHost = toHost;
-        session->tell (juce::ValueTree ("leftKeys").setProperty ("toHost", toHost, nullptr));
+        leftKeysToHost = toHost, keysFirst = first;
+        session->tell (juce::ValueTree ("keys").setProperty ("toHost", toHost, nullptr).setProperty ("first", first, nullptr));
     }
     juce::String editorTitle; // round 190zs (#521): the child's window title (empty: the plugin's name)
     void setEditorTitle (const juce::String& t)
@@ -2032,6 +2032,7 @@ public:
                                                                      .setProperty ("dpiAware", dpiAware, nullptr)
                                                                      .setProperty ("scaleDims", scaleEditorDimensions, nullptr)
                                                                      .setProperty ("leftKeys", leftKeysToHost, nullptr)
+                                                                     .setProperty ("keysFirst", keysFirst, nullptr)
                                                                      .setProperty ("title", editorTitle, nullptr), hostrequests::Kind::showWindow); },
             [this] { session->tell (juce::ValueTree ("hideEditor")); }, [this] { return session->windowWaitsFor(); });
     }
@@ -2665,10 +2666,10 @@ void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware
         remote->dpiAware = dpiAware, remote->scaleEditorDimensions = scaleEditorDimensions;
 }
 
-void setSandboxedLeftKeys (juce::AudioPluginInstance& plugin, bool toHost)
+void setSandboxedKeys (juce::AudioPluginInstance& plugin, bool toHost, bool first)
 {
     if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin))
-        remote->setLeftKeys (toHost);
+        remote->setKeys (toHost, first);
 }
 
 void setSandboxedEditorTitle (juce::AudioPluginInstance& plugin, const juce::String& title)
@@ -2771,7 +2772,7 @@ std::atomic<int>& sandboxLiveWaitMs() noexcept
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
 void setSandboxedEditorTitle (juce::AudioPluginInstance&, const juce::String&) {}
-void setSandboxedLeftKeys (juce::AudioPluginInstance&, bool) {}
+void setSandboxedKeys (juce::AudioPluginInstance&, bool, bool) {}
 int sandboxProcessCount() { return 0; }
 juce::String sandboxGroupOf (const juce::AudioPluginInstance&) { return {}; }
 void hangSandboxedPluginForTest (juce::AudioPluginInstance&) {}
