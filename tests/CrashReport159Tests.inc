@@ -184,6 +184,25 @@ TEST (report159_payload)
     CHECK (braces == 0 && brackets == 0 && ! inString);
 }
 
+// Round 192a (192d's reading): the server groups reports by their steps, so what is sent names a file of the autosave folder in one form on every
+// system, whichever form a step came in; what the user reads has the system's own separator (shownStep, shownReport)
+TEST (report192a_the_steps_sent_are_the_same_from_every_system)
+{
+    using namespace lynx::crashreport;
+    using report159::has;
+    const auto sent = [] (const std::string& step) {
+        ReportInput in;
+        in.kind = "crash";
+        in.steps = { "00:05:37 loaded plugin Example", step };
+        return buildJson (in, {});
+    };
+    const auto stored = sent ("00:08:00 crashed: backtrace in autosave\\crash 1.txt");
+    CHECK (has (stored, "backtrace in autosave\\\\crash 1.txt\"")); // (escaped, as JSON has it)
+    CHECK (sent ("00:08:00 crashed: backtrace in autosave/crash 1.txt") == stored);
+    CHECK (sent ("00:08:00 crashed: backtrace in " + inAutosave ("crash 1.txt")) == stored);
+    CHECK (sent (shownStep ("00:08:00 crashed: backtrace in autosave\\crash 1.txt")) == stored);
+}
+
 TEST (report159_size_cap)
 {
     using namespace lynx::crashreport;
