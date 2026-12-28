@@ -596,6 +596,8 @@ TEST (heldnotes192a_a_replaced_generator_hands_its_held_notes_over)
     const auto quiet = RackState::build (song, again.get(), rate, factories);
     play (*quiet, 4);
     CHECK (now->ons.empty());
+}
+
 TEST (host192a_a_plugins_window_has_a_largest_size)
 {
     using lynx::hostedsize::longestSide;
