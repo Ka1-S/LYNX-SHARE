@@ -42,8 +42,8 @@ pictures() { # <who> <app> <percent> [ui-options line]: the 9 pictures in $OUT/<
                 for k in $(seq 1 $((s2 == 1 ? 3 : 5))); do xdotool click 5; sleep 0.2; done
             fi
             # (a picture of the snap box itself: the 3 snap values of a zoom must be 3 different pictures)
-            import -window root -crop "${bw}x${bh}+${bx}+${by}" +repage "$O/z$z-s$s2-box.png"
             xdotool mousemove 2 2; sleep 1
+            import -window root -crop "${bw}x${bh}+${bx}+${by}" +repage "$O/z$z-s$s2-box.png"
             import -window root -crop "700x300+${gx}+${gy}" +repage "$O/z$z-s$s2.png"
         done
         # back to the first snap value for the next zoom: the wheel up over the box, past its first option
