@@ -3083,7 +3083,7 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
     }
     else
     {
-        if (ok) // on Linux and macOS, JUCE reports exit code 0 for a child killed by a signal: no answer is the only sign
+        if (ok) // a child that ended well without an answer (round 193c: since JUCE fix 724 a crash has its own code, 128 + the signal)
             logScanFailure (file, "ended without an answer", juce::Time::getMillisecondCounter() - started);
         known.addToBlacklist (file);
         rememberScanReason (file, reason.isNotEmpty() ? reason : juce::String ("crashed while it was examined (it ended without an answer)"));

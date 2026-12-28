@@ -4,7 +4,8 @@
 # LYNX's test CLAP "LYNX Test Crash" with LYNX_TEST_CRASH=load writes to a null pointer in clap_entry.init. A profile whose only
 # plug-in folder holds it; LYNX started as a user starts it (its background scan at the start), ended with Alt+F4, twice.
 # Read (only): the profile's scan-failures.log and plugins.xml (the known list with its blacklist).
-# Green: after the first start the log names the plug-in as crashed (exit code 139) and the known list has it blacklisted; the
+# Green: after the first start the log names the plug-in as crashed with exit code 139 (0.1.35.1 blacklists it too, as "ended
+# without an answer": the crash and its code are what it could not say) and the known list has it blacklisted; the
 # second start scans it no more (no new line). With LYNX_CI_BASE (0.1.35.1) the base's rows are printed beside it.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
