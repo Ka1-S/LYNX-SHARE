@@ -40,35 +40,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: release-0.1.35.1
-            source: release
-            tag: v0.1.35.1-beta
-            asset: LYNX-0.1.35.1-beta-windows-x64.zip
-            skip: default,readd
-          # the repair (round 192e: wip/192e-device-back ba48ecca98), LYNX.exe built in run 52254533596
+          # (0.1.35.1 red already shown in run 52292922386; this run: the repair alone, with the watchdog)
           - name: repair
             source: artifact
             run: '52254533596'
             artifact: win-repair
             skip: default,readd
-          # (run 52279430078: both jobs lost the runner after the cases added last; each suspect alone)
-          - name: repair-default-switch
-            source: artifact
-            run: '52254533596'
-            artifact: win-repair
-            skip: readd
-          - name: repair-remove-and-add
-            source: artifact
-            run: '52254533596'
-            artifact: win-repair
-            skip: default
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Python packages
-        run: python -m pip install --disable-pip-version-check -q sounddevice numpy pillow
+        run: python -m pip install --disable-pip-version-check -q sounddevice numpy pillow psutil
       - name: LYNX
         shell: pwsh
         env:

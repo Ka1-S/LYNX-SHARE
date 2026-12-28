@@ -215,6 +215,31 @@ def level(seconds):                         # the recording's RMS over its last 
 env = dict(os.environ, LYNX_PROFILE_DIR=PROF, LYNX_TRACE_UI='1', LYNX_OFFLINE='1', LYNX_NO_FL='1')
 t_launch = pc()
 app = subprocess.Popen([APP, PROJECT], env=env, cwd=os.path.dirname(APP), stdout=open(os.path.join(OUT, 'lynx-stdout.log'), 'w'), stderr=subprocess.STDOUT)
+# (round 192e) the repair's jobs lost their runner ("lost communication": a process starving it for CPU or memory) where
+# 0.1.35.1's did not: LYNX runs below normal priority here, and a watchdog writes its CPU, memory, threads and handles every
+# second to lynx-usage.txt and stops LYNX past 6 GB or 3.5 cores for 10 s, naming the step it was at
+WATCH = {'step': 'start-up', 'stopped': None}
+def watchdog():
+    try:
+        import psutil
+        p = psutil.Process(app.pid)
+        try: p.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+        except Exception as e: say('priority: %r' % (e,))
+        p.cpu_percent(None); hot = 0
+        with open(os.path.join(OUT, 'lynx-usage.txt'), 'w', buffering=1) as f:
+            f.write('# s step cpu%% rss_MB threads handles\n')
+            while app.poll() is None and not os.path.exists(STOP):
+                time.sleep(1.0)
+                try: cpu, mem, th, hd = p.cpu_percent(None), p.memory_info().rss / 1e6, p.num_threads(), p.num_handles()
+                except Exception: break
+                f.write('%.1f %s %.0f %.0f %d %d\n' % (pc() - t_launch, WATCH['step'], cpu, mem, th, hd))
+                hot = hot + 1 if cpu > 350 else 0
+                if mem > 6000 or hot >= 10:
+                    WATCH['stopped'] = 'WATCHDOG: LYNX stopped at step %s: cpu %.0f %%, rss %.0f MB, threads %d, handles %d' % (WATCH['step'], cpu, mem, th, hd)
+                    say(WATCH['stopped']); shot('watchdog'); app.kill(); break
+    except Exception as e: say('watchdog: %r' % (e,))
+threading.Thread(target=watchdog, daemon=True).start()
+
 say('LYNX pid %d: %s %s' % (app.pid, APP, PROJECT))
 events, probe, failed = [], None, None
 try:
@@ -250,6 +275,7 @@ try:
     time.sleep(4)                                  # quiet: [play + 2.5, play + 6.5]
 
     def change(name, what, fn, after):           # one change: fn() runs it and returns its text
+        WATCH['step'] = name
         a = pc(); before = uilog_size()
         out = bounded(name, fn, 60.0)
         b = pc()
