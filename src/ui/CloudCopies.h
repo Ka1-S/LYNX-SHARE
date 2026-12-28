@@ -51,16 +51,16 @@ juce::String statusLine (const juce::File& file);
 struct Copy
 {
     std::string project, copy;
-    std::int64_t size = 0, created = 0, expires = 0; // sealed bytes; seconds since 1970 (the server's clock)
+    juce::int64 size = 0, created = 0, expires = 0; // sealed bytes; seconds since 1970 (the server's clock)
     bool readable = false;                           // its description opened with this code
     juce::String name, path, version;                // the project's name, its file's path when it was saved, LYNX version
-    std::int64_t savedMs = 0, plainSize = 0;
+    juce::int64 savedMs = 0, plainSize = 0;
     std::string digest;                              // BLAKE2b of the plain file
 };
 struct Listing
 {
     juce::String error; // "" when the server answered
-    std::int64_t used = 0, quota = 0;
+    juce::int64 used = 0, quota = 0;
     std::vector<Copy> copies; // newest first
 };
 // The account's copies (blocking: call it off the message thread)

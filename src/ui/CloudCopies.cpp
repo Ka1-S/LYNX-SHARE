@@ -9,10 +9,12 @@
 
 #include "core/CloudCrypto.h"
 #include "core/Offline.h"
+#include "engine/SafeJson.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "platform/Paths.h"
 #include "ui/DemoMode.h"
+#include "ui/FileChoosers.h"
 #include "ui/I18n.h"
 #include "ui/Notices.h"
 #include "ui/Theme.h"
@@ -31,8 +33,8 @@ namespace
 namespace cc = lynx::cloudcrypto;
 
 constexpr const char* defaultEndpoint = "https://api.lynx-share.com/v1/cloud";
-constexpr std::int64_t maxSealedBytes = 32ll << 20; // (the server's LYNX_CLOUD_MAX_COPY_BYTES)
-constexpr std::int64_t maxProjectBytes = 1ll << 30; // (ProjectFile::load's own limit)
+constexpr juce::int64 maxSealedBytes = 32ll << 20; // (the server's LYNX_CLOUD_MAX_COPY_BYTES)
+constexpr juce::int64 maxProjectBytes = 1ll << 30; // (ProjectFile::load's own limit)
 
 juce::File secretFile() { return platform::settingsFile ("cloud-copies-secret.txt"); }
 
@@ -155,6 +157,12 @@ juce::String env (const char* name) { return juce::SystemStats::getEnvironmentVa
 
 // ---- HTTP ---------------------------------------------------------------------------------------------------------
 
+// text from the server: through utf8text (broken UTF-8 never reaches juce::String unchecked)
+juce::String textOf (const juce::MemoryBlock& data)
+{
+    return lynx::utf8text::toJuce (std::string ((const char*) data.getData(), data.getSize()));
+}
+
 struct Response
 {
     int status = 0; // 0: no answer
@@ -163,7 +171,7 @@ struct Response
 
     juce::String json (const char* key) const
     {
-        const auto v = juce::JSON::parse (data.toString());
+        const auto v = safejson::parse (textOf (data));
         return v.getProperty (key, {}).toString();
     }
 };
@@ -273,7 +281,7 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
 
 struct Known
 {
-    std::int64_t sentMs = 0;      // this run's last good upload
+    juce::int64 sentMs = 0;      // this run's last good upload
     bool waiting = false;         // queued, not sent yet
     juce::String problem;         // the last upload's failure
     int copies = -1;              // from the last listing (-1: not listed)
@@ -334,13 +342,13 @@ private:
     struct Pending
     {
         juce::File file;
-        std::int64_t due = 0;
+        juce::int64 due = 0;
         int attempts = 0;
         bool kept = false; // written as "pending" in the settings file (by this thread, never the message thread)
     };
     std::mutex m;
     std::map<juce::String, Pending> pending;
-    std::map<juce::String, std::int64_t> lastSent;
+    std::map<juce::String, juce::int64> lastSent;
     std::atomic<bool> stopping { false };
     int failuresInARow = 0;
     // test-only (LYNX_TEST_MODE=1): the coordinator's quit row. LYNX_CLOUD_TEST_QUIT_MS: the app is asked to quit this long
@@ -350,7 +358,7 @@ private:
     const int testStuckMs = platform::testMode() ? juce::jmax (0, env ("LYNX_CLOUD_TEST_STUCK_MS").getIntValue()) : 0;
     bool testQuitAsked = false;
 
-    static std::int64_t minGapMs()
+    static juce::int64 minGapMs()
     {
         if (platform::testMode())
             if (const auto s = env ("LYNX_CLOUD_MIN_GAP_S"); s.isNotEmpty())
@@ -374,7 +382,7 @@ private:
                 setPending (f, true);
             Pending next;
             bool have = false;
-            std::int64_t waitMs = 60000;
+            juce::int64 waitMs = 60000;
             {
                 const std::lock_guard<std::mutex> l (m);
                 const auto now = juce::Time::currentTimeMillis();
@@ -410,7 +418,7 @@ private:
         setPending (f, false);
     }
 
-    void retryLater (Pending p, std::int64_t inMs)
+    void retryLater (Pending p, juce::int64 inMs)
     {
         p.due = juce::Time::currentTimeMillis() + inMs;
         const std::lock_guard<std::mutex> l (m);
@@ -465,7 +473,7 @@ private:
             juce::GZIPCompressorOutputStream zip (packed, 6);
             zip.write (plain.getData(), plain.getSize());
         }
-        if ((std::int64_t) packed.getDataSize() + (std::int64_t) cc::overhead > maxSealedBytes)
+        if ((juce::int64) packed.getDataSize() + (juce::int64) cc::overhead > maxSealedBytes)
         {
             setKnown (p.file, [] (Known& k) { k.waiting = false; k.problem = tr ("too big for cloud copies"); });
             done (p.file);
@@ -573,7 +581,7 @@ std::unique_ptr<Uploader>& uploader()
     return u;
 }
 
-juce::String sizeText (std::int64_t bytes)
+juce::String sizeText (juce::int64 bytes)
 {
     if (bytes < 1024)
         return juce::String (bytes) + " B";
@@ -582,9 +590,9 @@ juce::String sizeText (std::int64_t bytes)
     return juce::String ((double) bytes / (1024.0 * 1024.0), 1) + " MB";
 }
 
-juce::String agoText (std::int64_t ms, std::int64_t now)
+juce::String agoText (juce::int64 ms, juce::int64 now)
 {
-    const auto minutes = juce::jmax ((std::int64_t) 0, (now - ms) / 60000);
+    const auto minutes = juce::jmax ((juce::int64) 0, (now - ms) / 60000);
     if (minutes < 1)
         return tr ("just now");
     if (minutes < 60)
@@ -788,7 +796,7 @@ Listing list()
         out.error = humanError (r);
         return out;
     }
-    const auto v = juce::JSON::parse (r.data.toString());
+    const auto v = safejson::parse (textOf (r.data));
     out.used = (juce::int64) v.getProperty ("used", 0);
     out.quota = (juce::int64) v.getProperty ("quota", 0);
     std::map<juce::String, int> perPath;
@@ -809,7 +817,7 @@ Listing list()
                 const auto* b = (const std::uint8_t*) sealed.getData();
                 if (const auto plain = cc::open (*a, x.project, x.copy, "meta", std::vector<std::uint8_t> (b, b + sealed.getDataSize())))
                 {
-                    const auto meta = juce::JSON::parse (lynx::utf8text::toJuce (std::string (plain->begin(), plain->end())));
+                    const auto meta = safejson::parse (lynx::utf8text::toJuce (std::string (plain->begin(), plain->end())));
                     x.readable = meta.isObject();
                     x.name = meta.getProperty ("name", {}).toString();
                     x.path = meta.getProperty ("path", {}).toString();
@@ -848,8 +856,8 @@ juce::String restore (const Copy& copy, const juce::File& target)
     juce::MemoryInputStream in (packed->data(), packed->size(), false);
     juce::GZIPDecompressorInputStream unzip (in);
     juce::MemoryBlock plain;
-    unzip.readIntoMemoryBlock (plain, (juce::ssize_t) maxProjectBytes + 1);
-    if ((std::int64_t) plain.getSize() > maxProjectBytes
+    unzip.readIntoMemoryBlock (plain, maxProjectBytes + 1);
+    if ((juce::int64) plain.getSize() > maxProjectBytes
         || (! copy.digest.empty() && cc::digest ((const std::uint8_t*) plain.getData(), plain.getSize()) != copy.digest))
         return tr ("the copy is damaged (its check failed)");
     juce::String error;
@@ -1051,10 +1059,10 @@ private:
             return;
         }
         // (the folder it was saved in is not on this computer: ask where)
-        auto chooser = std::make_shared<juce::FileChooser> (tr ("Restore the cloud copy as"),
+        auto chooser = ui::makeSharedFileChooser (tr ("Restore the cloud copy as"),
                                                             platform::documentsFolder().getChildFile (copy.name.isNotEmpty() ? copy.name + ".lynx" : "Restored.lynx"),
                                                             "*.lynx");
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+        ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                               [chooser, copy, safe = juce::Component::SafePointer<CloudWindow> (this)] (const juce::FileChooser& fc) {
                                   const auto file = fc.getResult();
                                   if (safe != nullptr && file != juce::File())
@@ -1135,7 +1143,7 @@ private:
         const auto saved = c.savedMs > 0 ? c.savedMs : c.created * 1000;
         g.drawText (juce::Time (saved).formatted ("%Y-%m-%d %H:%M") + "  ·  " + agoText (saved, now), width - 210, 4, 200, 18,
                     juce::Justification::centredRight, true);
-        const auto left = juce::jmax ((std::int64_t) 0, (c.expires * 1000 - now) / (24 * 3600 * 1000));
+        const auto left = juce::jmax ((juce::int64) 0, (c.expires * 1000 - now) / (24 * 3600 * 1000));
         g.drawText ((c.path.isNotEmpty() ? c.path + "  ·  " : juce::String()) + sizeText (c.plainSize > 0 ? c.plainSize : c.size) + "  ·  "
                         + tr ("deleted in {0} d", { juce::String (left) }),
                     12, 22, width - 24, 16, juce::Justification::centredLeft, true);
