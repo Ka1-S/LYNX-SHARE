@@ -41,34 +41,37 @@ inline bool ownJuceWindow (HWND h)
 // the keyboard focus in the view and takes the keys from there). A visible popup window that is not the view's own window and
 // not one of ours; one that lets clicks through (a tooltip, a shadow: JUCE's answer HTTRANSPARENT, or WS_EX_TRANSPARENT) or an
 // input method's window doesn't count. (Same thread: the hit test is a plain call.)
+struct PopupLook
+{
+    HWND root;
+    bool found;
+};
+
+// (a named function: a lambda has no __stdcall in the 32-bit bridge's build)
+inline BOOL CALLBACK lookForPopup (HWND h, LPARAM data)
+{
+    auto& l = *reinterpret_cast<PopupLook*> (data);
+    if (h == l.root || ! IsWindowVisible (h) || ! IsWindowEnabled (h))
+        return TRUE;
+    const auto style = (DWORD) GetWindowLongPtrW (h, GWL_STYLE), ex = (DWORD) GetWindowLongPtrW (h, GWL_EXSTYLE);
+    if ((style & WS_POPUP) == 0 || (ex & WS_EX_TRANSPARENT) != 0 || ownJuceWindow (h))
+        return TRUE;
+    wchar_t cls[64] = {};
+    GetClassNameW (h, cls, 63);
+    if (std::wcsstr (cls, L"tooltips") != nullptr || std::wcsstr (cls, L"IME") != nullptr)
+        return TRUE;
+    RECT r {};
+    GetWindowRect (h, &r);
+    if (SendMessageW (h, WM_NCHITTEST, 0, MAKELPARAM ((r.left + r.right) / 2, (r.top + r.bottom) / 2)) == HTTRANSPARENT)
+        return TRUE;
+    l.found = true;
+    return FALSE;
+}
+
 inline bool pluginPopupShown (HWND viewRoot)
 {
-    struct Look
-    {
-        HWND root;
-        bool found;
-    } look { viewRoot, false };
-    EnumThreadWindows (
-        GetCurrentThreadId(),
-        [] (HWND h, LPARAM data) -> BOOL {
-            auto& l = *reinterpret_cast<Look*> (data);
-            if (h == l.root || ! IsWindowVisible (h) || ! IsWindowEnabled (h))
-                return TRUE;
-            const auto style = (DWORD) GetWindowLongPtrW (h, GWL_STYLE), ex = (DWORD) GetWindowLongPtrW (h, GWL_EXSTYLE);
-            if ((style & WS_POPUP) == 0 || (ex & WS_EX_TRANSPARENT) != 0 || ownJuceWindow (h))
-                return TRUE;
-            wchar_t cls[64] = {};
-            GetClassNameW (h, cls, 63);
-            if (std::wcsstr (cls, L"tooltips") != nullptr || std::wcsstr (cls, L"IME") != nullptr)
-                return TRUE;
-            RECT r {};
-            GetWindowRect (h, &r);
-            if (SendMessageW (h, WM_NCHITTEST, 0, MAKELPARAM ((r.left + r.right) / 2, (r.top + r.bottom) / 2)) == HTTRANSPARENT)
-                return TRUE;
-            l.found = true;
-            return FALSE;
-        },
-        (LPARAM) &look);
+    PopupLook look { viewRoot, false };
+    EnumThreadWindows (GetCurrentThreadId(), lookForPopup, (LPARAM) &look);
     return look.found;
 }
 
