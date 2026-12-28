@@ -45,7 +45,7 @@ public static class K {
   }
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId (IntPtr h, out uint pid);
   // LYNX's main window: the largest visible top window of the process
-  public static string Main (int pid) {
+  public static string MainWindowOf (int pid) {
     string found = null; long best = 0;
     EnumWindows ((top, l) => {
       uint p; GetWindowThreadProcessId (top, out p);
@@ -107,7 +107,7 @@ try {
   $e = $ed -split ' '
   # (the negative: Numpad 9 with LYNX's own window clicked, so the keys are LYNX's: the plug-in must not get it; this row
   # shows the key log can say no)
-  $mainTop = [K]::Main($p.Id); if ($mainTop) { $m = $mainTop -split ' '; [K]::Click([int]$m[0] + 300, [int]$m[1] + 12, 1); Start-Sleep -Milliseconds 600; [K]::Press([uint16]0x69); Start-Sleep -Milliseconds 600 }
+  $mainTop = [K]::MainWindowOf($p.Id); if ($mainTop) { $m = $mainTop -split ' '; [K]::Click([int]$m[0] + 300, [int]$m[1] + 12, 1); Start-Sleep -Milliseconds 600; [K]::Press([uint16]0x69); Start-Sleep -Milliseconds 600 }
   $before = if (Test-Path $keyLog) { Get-Content $keyLog } else { @() }
   Say ("plug-in key control: Numpad 9 with LYNX's main window clicked: the plug-in got it {0} (want no; main window {1})" -f $(if ($before -contains "down 0x69") { 'yes' } else { 'no' }), $(if ($mainTop) { 'found' } else { 'NOT found' }))
   [K]::Click([int](([int]$e[0] + [int]$e[2]) / 2), [int](([int]$e[1] + [int]$e[3]) / 2), 1); Start-Sleep -Milliseconds 600
