@@ -2348,7 +2348,14 @@ void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void
    #endif
         chooser.launchAsync (flags, std::move (callback));
     if (auto* box = openBuiltInDialog())
+    {
         escapeCancels (*box, *box);
+        // a dialog that saves starts in its name field, the name selected, as the system's do: the keys went to the file list, a
+        // typed name was lost and Return opened a folder
+        if ((flags & juce::FileBrowserComponent::saveMode) != 0)
+            if (auto* name = firstTextField (*box))
+                name->grabKeyboardFocus();
+    }
 }
 
 } // namespace lynx

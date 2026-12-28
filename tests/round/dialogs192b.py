@@ -11,6 +11,8 @@ ontop (the dialog's window is "always on top"), under (another LYNX window that 
 goes while its dialog is up), again (and another window opens the next dialog soon after, eight times), run (LYNX plays and paints meanwhile), quit (LYNX ends with a dialog open; the last one),
 escape (LYNX's own dialog: Escape with its path list, its New Folder box, its name field and its file list), escapes (not by default:
 Escape 20 times each, held for 80 ms and only tapped, from the name field and from the file list),
+typed (not by default: the Export dialog comes up and a name is typed at once, without a click into it, then Return: the file has to
+be there under that name, five times; and Escape right after the dialog came up, five times),
 monitor (not by default: two screens of 1920 side by side, the window is on the right one).
 
 Windows: only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere). Linux: on $DISPLAY (Xvfb with a window manager), needs
@@ -1036,7 +1038,55 @@ def case_monitor():
     return {**r, "ok": host["rect"][0] >= 1920 and (d["rect"][0] + d["rect"][2]) // 2 >= 1920 and r["dialog closed"]}
 
 
-EXTRA = {"monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+def case_typed():
+    """a name typed into a dialog that has just come up, as anyone does it"""
+    r = {"tries": 5, "saved under the typed name": 0, "seen": [], "Escape closed it": 0}
+    export = None
+
+    def next_dialog():  # (the Export window stays after a Cancel, it goes with an export)
+        nonlocal export
+        if export is None or get(export) is None:
+            export, dialog, why = dialog_from("export")
+            return dialog, why
+        before = {x["id"] for x in windows()}
+        why = dialog_export()
+        dialog = None if why else new_dialog(before)
+        return dialog, why or ("" if dialog else "the file dialog did not come up")
+    for i in range(r["tries"]):
+        d, why = next_dialog()
+        if d is None:
+            return {**r, "problem": why}
+        time.sleep(1.0)
+        name = f"typed{i}-{label}"
+        type_text(name)
+        time.sleep(0.5)
+        picture(f"typed-{i}-1-typed")
+        key("Return")
+        found, end = [], time.time() + 45
+        while time.time() < end and not found and (get(d) is None or time.time() < end - 40):
+            time.sleep(0.5)
+            places = sh("find", str(Path.home()), str(out), "-xdev", "-name", f"{name}*", "-size", "+100k", "-not", "-name", "*_temp*")
+            found = [f for f in (places or "").splitlines() if f]
+        r["saved under the typed name"] += bool(found)
+        r["seen"].append(Path(found[0]).name if found else "the dialog is still open" if get(d) is not None else "no file")
+        picture(f"typed-{i}-2-after")
+        if get(d) is not None:
+            cancel(d)
+        time.sleep(2.0)
+    for i in range(r["tries"]):
+        d, why = next_dialog()
+        if d is None:
+            return {**r, "problem": why}
+        time.sleep(1.0)
+        key("Escape")
+        time.sleep(1.0)
+        r["Escape closed it"] += get(d) is None
+        if get(d) is not None:
+            cancel(d)
+    return {**r, "ok": r["saved under the typed name"] == r["Escape closed it"] == r["tries"]}
+
+
+EXTRA = {"typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
