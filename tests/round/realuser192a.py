@@ -97,12 +97,17 @@ class Lynx:
     def notes(s): a = s.prof + '/autosave'; return sorted(x for x in os.listdir(a) if x.startswith(('crash', 'hang'))) if os.path.isdir(a) else []
     def ended(s, limit=60): # exit code, seconds until LYNX was gone, seconds the plug-ins' processes outlived it, how many were left
         t = time.time()
-        try: s.p.wait(limit)
-        except P.TimeoutExpired: s.shot('still-there'); s.p.kill(); s.p.wait(); return dict(exit='KILLED by the check after %d s' % limit)
+        try: s.p.wait(15)
+        except P.TimeoutExpired: s.stacks('15s')
+        try: s.p.wait(max(1, limit - (time.time() - t)))
+        except P.TimeoutExpired: s.stacks('%ds' % limit); s.shot('still-there'); s.p.kill(); s.p.wait(); return dict(exit='KILLED by the check after %d s' % limit)
         gone = time.time(); left = len(hosts()); until(lambda: not hosts(), 40, .05); more = hosts()
         r = dict(exit=s.p.returncode, close_s=round(gone - t, 2), left_at_end=left, outlived_s=round(time.time() - gone, 2), left_after_40s=len(more), notes=[n for n in s.notes() if n.startswith('crash')])
         for p in more: kill(p)
         return r
+    def stacks(s, name): # what every thread of a LYNX that does not end is doing (gdb: the variable GDB, or the one installed)
+        gdb = os.environ.get('GDB') or shutil.which('gdb')
+        if gdb: open('%s/%s-%s-stacks-%s.txt' % (OUT, s.row, s.build, name), 'w').write(sh(gdb, '-batch', '-nx', '-p', str(s.p.pid), '-ex', 'thread apply all bt 16'))
     def stop(s):
         if s.alive(): s.p.terminate(); until(lambda: not s.alive(), 10, .1)
         if s.alive(): s.p.kill(); s.p.wait()

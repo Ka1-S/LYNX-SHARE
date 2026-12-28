@@ -45,8 +45,10 @@ def export(L, name, limit=40): # File > Export > Wave file... by the mouse, the 
     f = L.home + '/' + name + '.wav'; m = L.main(); at = lambda x, y: (m['x'] + x, m['y'] + y); SC.click(*at(24, 20)); time.sleep(.8); SC.click(*at(58, 477)); time.sleep(.8); L.shot(name + '-menu')
     SC.click(*at(380, 477)); w = until(lambda: next((w for w in windows() if w['name'] == 'Export audio'), None), 6, .1)
     if not w: L.shot(name + '-no-window'); SC.keys('Escape'); SC.keys('Escape'); return dict(file=False, level=None, why='no export window')
-    time.sleep(.8); L.shot(name + '-window'); SC.keys('Return'); time.sleep(1.5); SC.click(w['x'] + 277, w['y'] + 525); SC.keys('ctrl+a'); time.sleep(.2); SC.type(name + '.wav'); time.sleep(.4); L.shot(name + '-typed')
-    t = time.time(); SC.click(w['x'] + 585, w['y'] + 563); came = until(lambda: os.path.exists(f) and os.path.getsize(f) > 44, limit, .1); r = dict(seconds=round(time.time() - t, 1)); time.sleep(2); L.shot(name + '-end')
+    time.sleep(.8); L.shot(name + '-window'); SC.keys('Return'); box = until(lambda: next((o for o in windows() if o['name'] == 'Export audio' and o['id'] != w['id']), None), 20, .1); time.sleep(1); print('     box', box, 'window', w, flush=True)
+    if not box: L.shot(name + '-no-box'); SC.keys('Escape'); return dict(file=False, level=None, why='no file box')
+    SC.click(w['x'] + 277, w['y'] + 525); SC.keys('ctrl+a'); time.sleep(.2); SC.type(name + '.wav'); time.sleep(.4); L.shot(name + '-typed')
+    t = time.time(); SC.click(w['x'] + 585, w['y'] + 563); until(lambda: os.path.exists(f) and os.path.getsize(f) > 44 or any('Could not export' in w['name'] for w in windows()), limit, .1); came = os.path.exists(f); r = dict(seconds=round(time.time() - t, 1)); time.sleep(2); L.shot(name + '-end')
     r.update(file=bool(came), level=level(f)); r['windows'] = [w['name'] for w in L.others()]
     for i in range(3):
         if L.others(): SC.keys('Escape'); time.sleep(.6)
@@ -57,21 +59,27 @@ def found(name): # a plug-in the seed's scan found, as a project names it
     for c in a['file']: h = (h * 31 + ord(c)) & 0xffffffff
     return dict(id='%s-%s-%x-%s' % (a['format'], a['name'], h, a['uniqueId']), name=a['name'], state='', detached=True, separateProcess=True)
 
-def lost(b, during): # a kick through the effect, then the synth. during: both processes killed while they are set up again after an export; else while nothing happens
+def lost(b, row): # a kick through the effect, then the synth; both processes are killed. lost-idle: while nothing happens; lost-setup: while they are set
+    # up again after an export; lost-gone: and the effect's file is gone too, so it can't start again
+    during = row == 'lost-setup'; clap = W + '/clap/LYNX Test Slow FX.clap'
     song('fx', [dict(kind='plugin', on=True, params=[], plugin=found('LYNX Test Slow FX'))], [[0, 480, 0, 60, .8], [1920, 1800, 2, 60, .8]], dict(name='Synth', instrument='plugin', volume=.8, pan=0.0, muted=False, mixer=2, plugin=found('LYNX Test Slow')))
-    L = Lynx(b, 'lost-setup' if during else 'lost-idle', project='fx', env=dict(LYNX_TEST_SLOW_GAIN=.25, **(dict(LYNX_TEST_SLOW_ACTIVATE=20000) if during else {}))); r = dict(build=b, row=L.row, hosts=len(hosts()))
+    L = Lynx(b, row, project='fx', env=dict(LYNX_TEST_SLOW_GAIN=.25, **(dict(LYNX_TEST_SLOW_ACTIVATE=20000) if during else {}))); r = dict(build=b, row=L.row, hosts=len(hosts()))
     try:
         L.shot('start'); r['before'] = export(L, 'one', 90)
         for p in hosts(): kill(p)
+        if row == 'lost-gone': os.rename(clap, clap + '.away')
         time.sleep(1.5); L.shot('killed'); r['prompt'] = [w['name'] for w in L.others()]
         for i in range(3):
             if L.others(): SC.keys('Escape'); time.sleep(.8)
         r['after'] = export(L, 'two', 90); r['again'] = export(L, 'three', 90); r['alive'] = L.alive(); r.update(close(L))
     except Exception as e: r['error'] = repr(e)
-    finally: L.stop()
-    # an export has both plug-ins in it as the first one has, or there is no file and LYNX says why
-    whole = r.get('before', {}).get('level'); told = lambda e: not e['file'] and e['windows']
-    r['ok'] = isinstance(whole, list) and min(whole) > 0 and all(r.get(k, {}).get('level') == whole or told(r[k]) for k in ('after', 'again')) and r.get('exit') == 0
+    finally:
+        L.stop()
+        if os.path.exists(clap + '.away'): os.rename(clap + '.away', clap)
+    # both plug-ins can start again: both later exports are the same as the first one, none without a plug-in, none refused. One can't:
+    # no file, and LYNX says so (the picture <n>-two-end shows whether it names the plug-in)
+    whole = r.get('before', {}).get('level'); as_first = lambda e: e.get('level') == whole; told = lambda e: e.get('file') is False and any('Could not export' in w for w in e.get('windows', []))
+    r['ok'] = isinstance(whole, list) and min(whole) > 0 and all((told if row == 'lost-gone' else as_first)(r.get(k, {})) for k in ('after', 'again')) and r.get('exit') == 0
     print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True); return r['ok']
 
 def main():
@@ -79,10 +87,10 @@ def main():
     with Desk(1920, 1080) as SC:
         song('one'); song('two')
         if not seed(): return 1
-        rows = os.environ.get('ROWS', 'lost-idle lost-setup').split()
+        rows = os.environ.get('ROWS', 'lost-idle lost-setup lost-gone').split()
         for b in BUILDS if 'look' in rows else (): look(b)
         bad = {b: 0 for b in BUILDS}
-        for name in ('lost-idle', 'lost-setup'):
-            for b in BUILDS if name in rows else (): bad[b] += not lost(b, name == 'lost-setup')
+        for name in ('lost-idle', 'lost-setup', 'lost-gone'):
+            for b in BUILDS if name in rows else (): bad[b] += not lost(b, name)
         print('red: %s' % bad); return 1 if bad.get('head') else 0
 sys.exit(main())
