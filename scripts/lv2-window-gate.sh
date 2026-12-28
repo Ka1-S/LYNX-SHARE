@@ -72,7 +72,7 @@ if [ "${ONLY:-windows}" = windows ]; then
     windows lv2-windows-150 $((dn + 2)) 0 150
 fi
 if [ "${ONLY:-sizes}" = sizes ]; then
-    for scale in 100 150 200; do sizes "view-sizes-$scale" $((dn + 3)) "$scale"; done
+    for scale in ${SIZES_SCALES:-100 150 200}; do sizes "view-sizes-$scale" $((dn + 3)) "$scale"; done # (SIZES_SCALES: round 193b, one scale alone)
     if [ "${KINDS:-1}" = 1 ]; then
         fixed="$views/fixed/lynx_test_view.lv2"; mkdir -p "$fixed"; cp "$views/lv2/lynx_test_view.lv2/"* "$fixed/"
         sed -i 's/lv2:optionalFeature ui:parent/lv2:optionalFeature ui:parent , ui:noUserResize/' "$fixed/manifest.ttl"

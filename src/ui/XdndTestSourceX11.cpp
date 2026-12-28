@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
 #include <functional>
@@ -835,6 +836,9 @@ struct SizeWatch::Impl
     decltype (&::XSync) sync = nullptr;
     std::map<Window, std::pair<int, int>> sizes; // (a move is no change of size)
     std::map<Window, int> counts;
+    std::map<Window, std::string> steps;          // (round 193b: each size, with the ms since the count began)
+    std::chrono::steady_clock::time_point countFrom = std::chrono::steady_clock::now();
+    std::string lastMost;
 
     void open()
     {
@@ -940,7 +944,11 @@ SizeWatch::Changes SizeWatch::changes (bool countAgain)
         const std::pair<int, int> size { e.xconfigure.width, e.xconfigure.height };
         const auto known = impl->sizes.find (e.xconfigure.window);
         if (known != impl->sizes.end() && known->second != size)
+        {
             ++impl->counts[e.xconfigure.window];
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now() - impl->countFrom).count();
+            impl->steps[e.xconfigure.window] += " " + std::to_string (ms) + ":" + std::to_string (size.first) + "x" + std::to_string (size.second);
+        }
         impl->sizes[e.xconfigure.window] = size;
     }
     impl->sync (impl->d, 0);
@@ -951,8 +959,35 @@ SizeWatch::Changes SizeWatch::changes (bool countAgain)
         out.most = std::max (out.most, count);
     }
     if (countAgain)
+    {
+        impl->lastMost.clear();
+        auto top = impl->counts.end();
+        for (auto it = impl->counts.begin(); it != impl->counts.end(); ++it)
+            if (top == impl->counts.end() || it->second > top->second)
+                top = it;
+        if (top != impl->counts.end() && top->second > 0)
+        {
+            Window root = 0, parent = 0, *list = nullptr;
+            unsigned count = 0;
+            if (impl->queryTree (impl->d, top->first, &root, &parent, &list, &count) == 0)
+                parent = 0;
+            if (list != nullptr)
+                impl->freeData (list);
+            char id[32];
+            std::snprintf (id, sizeof (id), "0x%lx", (unsigned long) top->first);
+            impl->lastMost = std::string (id) + " \"" + impl->nameOf (top->first) + "\" in \"" + (parent != 0 ? impl->nameOf (parent) : std::string()) + "\":"
+                             + impl->steps[top->first];
+        }
         impl->counts.clear();
+        impl->steps.clear();
+        impl->countFrom = std::chrono::steady_clock::now();
+    }
     return out;
+}
+
+std::string SizeWatch::mostChanged() const
+{
+    return impl->lastMost;
 }
 
 SizeWatch::View SizeWatch::find (const std::string& name)

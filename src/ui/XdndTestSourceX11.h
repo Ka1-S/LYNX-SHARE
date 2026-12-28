@@ -136,6 +136,9 @@ public:
         int all = -1, most = -1;
     };
     Changes changes (bool countAgain);
+    // (round 193b) the window that changed its size most often in the count that `changes (true)` closed last: its id, its name and
+    // its parent's, and each size with the ms since that count began ("" when none changed)
+    std::string mostChanged() const;
 
     // the test plugins' view, by its name (tools/testplugin/lynx_test_view.h), and the program window it is in
     struct View
