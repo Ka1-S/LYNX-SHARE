@@ -17,7 +17,6 @@ project has changed. Clean-room: behaviour described in our own words.
   was saved, not where one of them was moved to after that.
 - The Scaling is not. The project had been saved before the change to 125 %, and 3x Osc still came back at 125 %. FL keeps
   it outside the project, for the plug-in; where exactly was not looked up.
-
 - Closing a plug-in's window and opening it again does not ask either. 3x Osc, closed with its X and opened from its Channel rack
   button, came back at another place.
 - After Ctrl+S, closing FL and starting it again: Patcher's window was open at its place, and 3x Osc, closed before saving, stayed
@@ -31,7 +30,8 @@ Not tried: the Scaling of an effect's window.
 ## LYNX, and one difference kept on purpose
 
 - Moving a window does not mark the project as changed (read in the code), and neither does drawing it larger (seen on Windows: no
-  "*" in the title, no Scaling in the saved file). Its place and size are saved with the project. As in FL. On macOS the system tells
+  "*" in the title, no Scaling in the saved file). Not marking it is as in FL. Its place
+  and size are saved with the project; FL saves the place, the size is the open question above. On macOS the system tells
   when such a drag has ended, and the code then writes the Scaling, so there it may mark the project: not tried.
 - A channel window's Scaling (its menu) is part of the channel, in the project file, and marks the project as changed. FL does
   neither. LYNX stays with it, as in 0.1.35.1: with the mark gone and the Scaling still in the project, closing LYNX would lose the
