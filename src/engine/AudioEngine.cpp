@@ -11769,6 +11769,7 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 void AudioEngine::audioDeviceStopped()
 {
     platform::testModeLog ("audio device stopped"); // (round 192e, issue #493: every start and stop in test-mode.log)
+    deviceStops.fetch_add (1, std::memory_order_relaxed); // (round 192e: a real-time bounce ends on it)
     hwOutput.active.store (false);
     player.audioDeviceStopped();
     joinDeviceWorkgroup (nullptr);
@@ -12284,6 +12285,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     updateLinearSong(); // (plays on past the song's end and through the loop region, like a linear recording)
     bounceStartLatency = getLatencySamples();
     bounceStartXruns = device->getXRunCount();
+    bounceStartStops = deviceStops.load (std::memory_order_relaxed);
     meters.bounceTap.setSource (0); // (pushed only while the song plays: the first frame is the start's)
     transport.positionTicks.store (juce::jmax (0.0, startTick));
     transport.seekRequest.store (juce::jmax (0.0, startTick));

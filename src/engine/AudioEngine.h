@@ -1500,6 +1500,9 @@ public:
     // (round 192a: a start waiting for the Ableton Link session's phase has not stopped. While that wait begins or ends,
     // both values can be off for a part of one block: a caller takes several answers in a row for a stop)
     bool bounceStillPlaying() const noexcept { return transport.playing.load() || transport.linkWaiting.load(); }
+    // Round 192e (issue #493, asked by 192a / 192b): the audio device stopped since the bounce began (unplugged, its
+    // endpoint gone, the audio service restarted): the file would miss what it did not play
+    bool bounceDeviceStopped() const noexcept { return deviceStops.load (std::memory_order_relaxed) != bounceStartStops; }
     int bounceLatency() const noexcept { return bounceStartLatency; }
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
@@ -1842,6 +1845,8 @@ private:
     int hwTicks = 0;
     bool bouncing = false;
     int bounceStartLatency = 0, bounceStartXruns = 0;
+    std::atomic<int> deviceStops { 0 }; // (round 192e: audioDeviceStopped's count)
+    int bounceStartStops = 0;
     double bounceReturnTick = 0.0;
     bool bounceRestoreMode = false;
     bool checkHardwareInserts = false;

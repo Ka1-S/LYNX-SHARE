@@ -16263,3 +16263,4 @@ countries: cn sg
 "Playing on {0} while {1} is away" = "{1} 不在时在 {0} 上播放"
 "The audio device {0} kept stopping and starting" = "音频设备 {0} 反复停止又启动"
 "LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio." = "LYNX SHARE 已将其关闭并停止尝试。请在 设置 > 音频 中选择设备。"
+"The audio device stopped during the real-time export, so the export was stopped and no file was written." = "实时导出期间音频设备停止了，因此导出已停止，未写入任何文件。"
