@@ -737,6 +737,27 @@ juce::String AudioEngine::deviceLostSelfTest()
     type->setPlugged ("Interface", true);
     expect (run (6000, [&] { return ! back.isEmpty(); }) && name() == "Interface", "not back on Interface (device " + name() + ")");
 
+    // 7. (round 192e) the device stops by itself and leaves the list at once (a Windows Audio endpoint hidden: the device
+    // closes, then the list changes and JUCE opens the default): LYNX plays on the default, says so, and goes back to
+    // the chosen device when it is listed again (before: the default was taken for the user's choice and kept)
+    lost.clear();
+    back.clear();
+    playingOn = {};
+    restless.clear();
+    engine.play();
+    run (500, {});
+    state.stopsItself = "Interface";
+    run (300, {});
+    type->setPlugged ("Interface", false);
+    state.stopsItself = {};
+    expect (run (4000, [&] { return name() == "Speakers" && playingOn == "Speakers"; }), "after a stop by itself and the unplug: device " + name() + ", playing on \""
+                                                                                         + playingOn + "\", lost: " + lost.joinIntoString (","));
+    type->setPlugged ("Interface", true);
+    expect (run (6000, [&] { return ! back.isEmpty() && name() == "Interface"; }), "not back on Interface after a stop by itself (device " + name() + ", back: "
+                                                                                + back.joinIntoString (",") + ")");
+    expect (restless.isEmpty(), "taken for a restless device");
+    engine.stop();
+
     // 6. (round 192e, issue #493, asked by 192a / 192b) the device is unplugged during a real-time export: the export ends
     // within seconds with a word and leaves no file (0.1.35.1: it waited for frames that never came)
     {

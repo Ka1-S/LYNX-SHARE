@@ -9218,6 +9218,16 @@ void AudioEngine::watchAudioDevice()
                 onAudioDeviceLost (name, recordingStopped, instead);
             return;
         }
+        case deviceloss::Event::fallback:
+        {
+            // (round 192e: the device that plays while the chosen one is away, opened by JUCE after a stop by itself: said)
+            const auto name = lynx::utf8text::toJuce (deviceWatch.lost().name);
+            const auto instead = lynx::utf8text::toJuce (deviceWatch.fallback().name);
+            platform::testModeLog ("audio device lost: " + name + ", playing on " + instead);
+            if (onAudioDeviceLost)
+                onAudioDeviceLost (name, false, instead);
+            return;
+        }
         case deviceloss::Event::reopen:
         {
             const auto ms = juce::Time::getMillisecondCounter();

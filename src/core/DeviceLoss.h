@@ -23,7 +23,8 @@ enum class Event
 {
     none,
     lost,  // `lost()` went away; `fallback()` (maybe none) was opened in its place
-    reopen // `lost()` is listed again and nothing else was chosen meanwhile: open it again
+    reopen, // `lost()` is listed again and nothing else was chosen meanwhile: open it again
+    fallback // (round 192e) after a stop by itself, JUCE opened `fallback()` in its place: `lost()` is still the chosen one
 };
 
 class Watch
@@ -34,6 +35,16 @@ public:
     {
         if (! gone.empty())
         {
+            // (round 192e: after a stop by itself JUCE opens the system's default a moment later, when the device's endpoint
+            // has left the list: that one plays in its place, it is not a choice of the user's. Before, it was taken for
+            // one, the chosen device was forgotten and LYNX stayed on the default: Windows runs 52328130322, the default
+            // a network sound card)
+            if (awaitingFallback && ! now.empty() && now != gone)
+            {
+                awaitingFallback = false;
+                fallbackDevice = running = now;
+                return Event::fallback;
+            }
             if (! now.empty() && now != fallbackDevice && now != gone)
             {
                 gone = {}; // the user chose another device meanwhile (Settings › Audio): that choice stays
@@ -75,11 +86,13 @@ public:
         gone = running;
         fallbackDevice = {};
         running = {};
+        awaitingFallback = true;
         return Event::lost;
     }
     // the reopen worked (`now` is the device again) or was given up
     void reopened (const Device& now)
     {
+        awaitingFallback = false;
         gone = {};
         running = now;
     }
@@ -89,6 +102,7 @@ public:
 
 private:
     Device running, gone, fallbackDevice;
+    bool awaitingFallback = false; // (round 192e: lost by a stop of its own; the next device JUCE opens is the fallback)
 };
 
 // Round 190xr (audit F-pipewire, row 633): a device that opened but never asks for audio. With PipeWire this is what
