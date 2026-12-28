@@ -3,7 +3,7 @@
  * Its window is named "LYNX test view"; a test that names it "LYNX test view 600x300" asks the plugin to take that size by
  * itself, as when the user pulls the plugin's own handle: view_asked() gives it once, and the plugin tells its host.
  * LYNX_TEST_VIEW_KIND=fixed: the user may not resize it. greedy: it asks for twice the size it has, again and again. swing: for
- * one of two ordinary sizes, in turn. */
+ * one of two ordinary sizes, in turn. handoff (VST3 only): see lynx_test_crash_vst3.cpp. */
 #ifndef LYNX_TEST_VIEW_H
 #define LYNX_TEST_VIEW_H
 #include <dlfcn.h>

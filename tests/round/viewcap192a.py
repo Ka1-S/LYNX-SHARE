@@ -4,6 +4,7 @@
 #            window doubled with each answer until LYNX crashed)
 #   closing  its view keeps changing between two ordinary sizes; its window is opened and closed 40 times
 # LYNX has to live, close that window when asked, answer a click, keep every window within twice the screen (4096 at least) and its memory within bounds, and close with code 0.
+#   handoff  (VST3) three parts of the plug-in listen to one source and take themselves back while the first is called, 30 times a second for 6 s
 from realuser192a import *
 def peak(L): # MB: the most memory LYNX and its plug-ins' processes ever had
     o = 0
@@ -20,7 +21,7 @@ def row(build, kind, fmt, plugin, sep, scale):
     with Desk(*size) as SC:
         L = None
         try:
-            L = Lynx(build, tag, env=dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_LOG='%s/%s-%s.fsync' % (OUT, tag, build), LYNX_TEST_VIEW_KIND=dict(greedy='greedy', closing='swing').get(kind, '')), scale=scale, test_mode=True)
+            L = Lynx(build, tag, env=dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_LOG='%s/%s-%s.fsync' % (OUT, tag, build), LYNX_TEST_VIEW_KIND=dict(greedy='greedy', closing='swing', handoff='handoff').get(kind, '')), scale=scale, test_mode=True)
             mine = lambda: [w for w in L.others() if plugin['name'] in w['name']]
             def watch(sec):
                 t = time.time()
@@ -28,7 +29,7 @@ def row(build, kind, fmt, plugin, sep, scale):
                     for w in mine(): r['opened'] = True; big[0] = max(big[0], w['w']); big[1] = max(big[1], w['h'])
                     time.sleep(.05)
             m = L.main(); SC.keys('F9'); time.sleep(1.5); SC.click(m['x'] + NOTIPS[0] * k, m['y'] + NOTIPS[1] * k); time.sleep(.7)
-            m = L.main(); SC.click(m['x'] + SLOT[0] * k, m['y'] + SLOT[1] * k); watch(10 if kind == 'greedy' else 4); L.shot('open')
+            m = L.main(); SC.click(m['x'] + SLOT[0] * k, m['y'] + SLOT[1] * k); watch(10 if kind == 'greedy' else 6 if kind == 'handoff' else 4); L.shot('open')
             if kind == 'closing':
                 for i in range(40):
                     if not L.alive(): break
@@ -57,15 +58,15 @@ def row(build, kind, fmt, plugin, sep, scale):
                 shutil.rmtree(L.home + '/prof', ignore_errors=True)
     r['largest'] = tuple(big)
     r['ok'] = bool(r['opened'] and r.get('alive') and r.get('answers_s') is not None and r['answers_s'] < 3 and r.get('closed', True) and big[0] <= most(size[0], k) and big[1] <= most(size[1], k)
-                   and (r['peak_mb'] or 9e9) < 2000 and r.get('exit') == 0 and 'crash' not in r['notes'] and r['trips'] == dict(greedy=0, options=3, closing=40)[kind])
+                   and (r['peak_mb'] or 9e9) < 2000 and r.get('exit') == 0 and 'crash' not in r['notes'] and r['trips'] == dict(greedy=0, options=3, closing=40, handoff=0)[kind])
     print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True); return r
 
 def main():
     with Desk(1920, 1080): plugins = seed()
     if len(plugins) < 4: print('not every format was found'); return 2
     bad = {b: 0 for b in BUILDS}; n = 0; only = os.environ.get('ROWS', '').split()
-    for kind, scales, modes in (('greedy', (100, 200), (False, True)), ('options', (150, 200), (False,)), ('closing', (100,), (False,))):
-        for fmt in ('LV2', 'VST3', 'CLAP', 'VST'):
+    for kind, scales, modes in (('greedy', (100, 200), (False, True)), ('options', (150, 200), (False,)), ('closing', (100,), (False,)), ('handoff', (100,), (False, True))):
+        for fmt in ('LV2', 'VST3', 'CLAP', 'VST') if kind != 'handoff' else ('VST3',):
             for scale in scales:
                 for sep in modes:
                     if only and '%s-%s-%s-%d' % (kind, fmt, 'apart' if sep else 'inside', scale) not in only: continue
