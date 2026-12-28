@@ -65,6 +65,22 @@ def should_run(cond, runner, context={}):
     return True
 
 
+def skipped_after_red(text, job):
+    """Checks that GitHub skips after any earlier red step while judge() demands them (round 196t, QUEUE-0.1.37 line 250: the
+    ARA step had `if: runner.os == 'Linux'` only, so a red check before it skipped it and turned this step red as well, and its
+    own result was lost). A run step after the build that names `runner.os` must also say `!cancelled()` or `always()`."""
+    steps = steps_of(text, job)
+    build = next((i for i, s in enumerate(steps) if s[1] == "build"), None)
+    if build is None:
+        return []
+    out = []
+    for name, id_, cond, is_run in steps[build + 1:]:
+        if is_run and "runner.os" in cond and "!cancelled()" not in cond and "always()" not in cond \
+                and any(should_run(cond, os_) for os_ in ("Linux", "macOS", "Windows")):
+            out.append(name)
+    return out
+
+
 def judge(text, job, context, runner):
     bad, ran = [], 0
     for name, id_, cond, is_run in steps_of(text, job):
@@ -136,6 +152,8 @@ def selftest():
         "has no id" in go("Linux", SAMPLE.replace("        id: lin\n", ""), build=ok)[0][0],
         should_run("${{ !cancelled() }}", "Linux") and not should_run("failure() && runner.os == 'Linux'", "Linux"),
         not should_run("always() && (a || b)", "Linux"),
+        skipped_after_red(SAMPLE, "app") == ["Linux check"],
+        skipped_after_red(SAMPLE.replace("if: runner.os == 'Linux'", "if: ${{ !cancelled() && runner.os == 'Linux' }}"), "app") == [],
     ]
     # every workflow that calls this file has an id on each check
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
@@ -148,6 +166,11 @@ def selftest():
             checks.append(not no_id)
             if no_id:
                 print("%s, job %s: no id: %s" % (f, job, ", ".join(no_id)))
+            late = skipped_after_red(text, job)
+            checks.append(not late)
+            if late:
+                print("%s, job %s: skipped after any red step (add !cancelled() && steps.build.outcome == 'success'): %s"
+                      % (f, job, ", ".join(late)))
     print("ci-all-ran selftest: %s (%d jobs use it)" % ("OK" if all(checks) else "FAILED %s" % checks, used))
     return 0 if all(checks) else 1
 

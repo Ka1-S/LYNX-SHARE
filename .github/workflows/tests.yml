@@ -344,7 +344,7 @@ jobs:
       # (gh run download <run> -n LYNX-linux; a tar keeps the executable bits)
       - name: Pack the Linux app
         id: pack-the-linux-app
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         run: tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
       - uses: actions/upload-artifact@v4
         continue-on-error: true # (an upload is no check: round 192d)
@@ -731,7 +731,7 @@ jobs:
       # the same with a GUI thread of its own: size changes while its editor opens, and one long after.
       - name: ARA plugin that waits for the message thread (VST3)
         id: arawait
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
