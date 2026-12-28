@@ -2132,10 +2132,10 @@ public:
         else if (last != 0 && now - last < 60000)
             return;
         sleptBefore = asleep;
-        last = now;
+        const auto first = std::exchange (last, now) == 0;
         auto facts = lifeFacts();
         facts.sleeps = sleeps;
-        setSessionInfo ("life", sessionlife::toText (facts));
+        setSessionInfo ("life", sessionlife::toText (facts), first); // (the first one with a step of the start: no write of its own)
 #endif
     }
 
