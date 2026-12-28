@@ -27,24 +27,27 @@ b_twice() { # the project's own drive goes, or dies in the middle of the write: 
     cp "$W/rescue/rescued.lynx" "$OUT/$CASE-saved.lynx"; cp "$SONG" "$OUT/$CASE-original.lynx"
     [[ -z "${BACK:-}" ]] || { gone "$W/silent"; sleep 4; shot "$CASE-back"; cp "$SONG" "$OUT/$CASE-original.lynx"; }; }
 p_folder() { printf '%s\n' "$D/sounds" > "$P/LYNX/browser-folders.txt"; }
-p_collect() { sed -i '/alwaysCollect/d; /extrasUserSet/d' "$P/LYNX/ui-options.txt" 2> /dev/null; printf '\nalwaysCollect=1\nextrasUserSet=file.alwaysCollect' >> "$P/LYNX/ui-options.txt"; gone "$W/Samples"; }
+# (the project in a folder of its own: the sounds on the drive are outside it, so there is something to collect; in $W itself they
+# were inside the project's folder and nothing was copied, in either build)
+p_collect() { sed -i '/alwaysCollect/d; /extrasUserSet/d' "$P/LYNX/ui-options.txt" 2> /dev/null; printf '\nalwaysCollect=1\nextrasUserSet=file.alwaysCollect' >> "$P/LYNX/ui-options.txt"; gone "$W/collect"; mkdir -p "$W/collect"; cp "$W/song.lynx" "$W/collect/song.lynx"; }
 p_project() { mkdir -p "$D/project"; cp "$W/song-0.lynx" "$D/project/song.lynx"; }
 p_picture() { cp "$W/theme.json" "$P/LYNX/theme$ext"; cp "resources/demos/LYNX Demo - Sunrise.lynx" "$W/song.lynx"; }
 run() { # <case> <env...>
     CASE="$side$1"; local n="$CASE"; shift; one "$n" "$app" "$@" > "$OUT/$n-table.txt"
-    [[ "$n" != *collect* ]] || find "$W/Samples/Imported" -name '*.wav' 2> /dev/null | wc -l > "$OUT/$n-copied.txt"
-    find "$W/after-$n" -name 'hang 20*' | wc -l > "$OUT/$n-hangs.txt"; }
+    [[ "$n" != *collect* ]] || find "$W/collect/Samples/Imported" -name '*.wav' 2> /dev/null | wc -l > "$OUT/$n-copied.txt"
+    find "$W/after-$n" -name 'hang 20*' | wc -l > "$OUT/$n-hangs.txt"
+    find "$W/after-$n" -name 'hang 20*' -exec cp {} "$OUT/" \; 2> /dev/null; } # (kept: what each report says hung)
 all() { # the cases of one build
     local ms from="LYNX_DRIVE_DEAD_FROM=$W/silent" wake="LYNX_DRIVE_WAKE_FROM=$W/silent" project="$D/project/song.lynx"
     PREP=p_folder BEFORE=b_folder run folder-healthy LYNX_DRIVE_DEAD_FOR=none
     BEFORE=b_wait run open-healthy LYNX_DRIVE_DEAD_FOR=none
     PREP=p_picture BEFORE=b_picture run theme-healthy LYNX_DRIVE_DEAD_FOR=none
-    PREP=p_collect BEFORE=b_save run collect-healthy LYNX_DRIVE_DEAD_FOR=none
+    SONG="$W/collect/song.lynx" PREP=p_collect BEFORE=b_save run collect-healthy LYNX_DRIVE_DEAD_FOR=none
     PREP=p_folder BEFORE=b_silent SAVE=1 run folder-silent "$from"
     PREP=p_folder BEFORE=b_back run folder-back "$from"
     BEFORE=b_wait run open-silent LYNX_DRIVE_DEAD=1
     PREP=p_picture BEFORE=b_picture run theme-silent LYNX_DRIVE_DEAD=1
-    PREP=p_collect BEFORE=b_save WAIT=9 run collect-silent "$from"
+    SONG="$W/collect/song.lynx" PREP=p_collect BEFORE=b_save WAIT=9 run collect-silent "$from"
     PREP=p_project SONG="$project" BEFORE=b_twice run project-silent "$from"
     PREP=p_project SONG="$project" BEFORE=b_twice DIES=1 run project-flush "$from" LYNX_DRIVE_DIES_AT=flush
     PREP=p_project SONG="$project" BEFORE=b_twice DIES=1 run project-rename "$from" LYNX_DRIVE_DIES_AT=rename
@@ -53,7 +56,7 @@ all() { # the cases of one build
         PREP=p_folder BEFORE=b_silent run "folder-$ms" "$wake" "LYNX_DRIVE_WAKE=$ms"
         BEFORE=b_wait SAVE=1 run "open-$ms" "LYNX_DRIVE_WAKE=$ms"
         PREP=p_picture BEFORE=b_picture run "theme-$ms" "LYNX_DRIVE_WAKE=$ms"
-        PREP=p_collect BEFORE=b_save WAIT=9 run "collect-$ms" "$wake" "LYNX_DRIVE_WAKE=$ms"
+        SONG="$W/collect/song.lynx" PREP=p_collect BEFORE=b_save WAIT=9 run "collect-$ms" "$wake" "LYNX_DRIVE_WAKE=$ms"
         PREP=p_project SONG="$project" BEFORE=b_save WAIT=6 run "project-$ms" "$wake" "LYNX_DRIVE_WAKE=$ms"; done; }
 whole() { python3 - "$W/song-0.lynx" "$1" "$2" <<'P'
 import json, sys
