@@ -119,7 +119,8 @@ void stopProgressWindowsThen (std::function<void()> then, int waitedMs = 0);
 
 // Round 192b: what a progress box does when its thread does not stop, a plugin that never comes back from its block mostly. The
 // thread is never killed and never left running beside the user's work: after 30 s the box names the plugin and offers "Keep
-// waiting" and "Save a copy and quit". When no plugin is to blame, the offer comes after two minutes. Both functions are Main.cpp's; `plugin` may be empty.
+// waiting" and "Save a copy and quit". An export that can name no plugin offers the same after 30 s; other work (packing files, scanning
+// plugins) may only be slow: there the offer comes after two minutes. Both functions are Main.cpp's; `plugin` may be empty.
 struct ProgressEnd
 {
     std::function<bool (juce::String& error, const juce::String& plugin)> saveCopy; // the project, offered by the next start

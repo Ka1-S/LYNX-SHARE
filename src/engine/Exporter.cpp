@@ -20,6 +20,7 @@
 #include "engine/PluginSandbox.h"
 #include "engine/PowerHints.h"
 #include "engine/SessionPack.h"
+#include "engine/StuckExport.h"
 #include "engine/Text.h"
 #include "platform/CrashGuard.h" // (round 192b: the list of unfinished exports)
 #include "platform/Paths.h"
@@ -419,6 +420,7 @@ ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& f
       title (project.info.title),
       artist (project.info.author)
 {
+    playsPlugins = songHostsPlugins (project); // (round 192b)
     // Freeze (round 190ay): a frozen channel whose audio is out of date renders live — never the old audio in a bounce
     // (and where the render does not play the song's timeline as it is, every frozen channel does)
     const auto timelineKept = options.range == Range::song && options.loops <= 1 && ! project.playlist.empty();
@@ -458,6 +460,7 @@ ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& f
       title (project.info.title),
       artist (project.info.author)
 {
+    playsPlugins = songHostsPlugins (project); // (round 192b)
     // what the constructor above works out, without the engine (round 190gj: a file of a StemPass)
     const auto timelineKept = options.range == Range::song && options.loops <= 1 && ! project.playlist.empty();
     const auto song = sessionpack::freshForExport (project, timelineKept, &thawedForExport);
@@ -475,6 +478,7 @@ ExportJob::ExportJob (AudioEngine& liveEngine, const Options& o, const juce::Fil
       title (liveEngine.getSong().info.title),
       artist (liveEngine.getSong().info.author)
 {
+    playsPlugins = songHostsPlugins (liveEngine.getSong()); // (round 192b)
     live = &liveEngine;
     // round 192f (discussion #577): the sound comes at the device's own rate, whatever the window's list has. clamped()
     // took the nearest of the list, so at 384 kHz the file said 192 kHz and played at half speed
@@ -732,16 +736,31 @@ struct ExportJob::Sink
 };
 
 static std::atomic<int> jobsRunning { 0 };
+static std::atomic<int> jobsWithPlugins { 0 };
 bool ExportJob::anyRunning() noexcept { return jobsRunning.load() > 0; }
+bool ExportJob::anyWithPlugins() noexcept { return jobsWithPlugins.load() > 0; }
+
+// Round 192b, for an export that does not stop (ui/WindowOwner.cpp, which can't include the engine): who it waits for, as far as is known
+StuckExport stuckExport (double seconds)
+{
+    StuckExport e;
+    e.running = ExportJob::anyRunning();
+    e.withPlugins = ExportJob::anyWithPlugins();
+    e.plugin = pluginStuckInBlock (seconds);
+    if (e.plugin.isEmpty() && e.running)
+        e.plugin = AudioEngine::renderWaitsFor(); // (it waits for the plugin to get ready)
+    return e;
+}
 
 bool ExportJob::run (const std::function<bool (double)>& progress, juce::String& error)
 {
     struct Running
     {
-        Running() noexcept { ++jobsRunning; }
-        ~Running() { --jobsRunning; }
+        explicit Running (bool p) noexcept : plugins (p) { ++jobsRunning; jobsWithPlugins += plugins ? 1 : 0; }
+        ~Running() { jobsWithPlugins -= plugins ? 1 : 0; --jobsRunning; }
+        const bool plugins;
     };
-    const Running running;
+    const Running running (playsPlugins);
     // rollup 0.1.28 (REA 190hb action 3, FL's rule): the PC does not sleep during an export, and an offline render's
     // thread runs below normal priority so the desktop stays usable (its workers do too: AudioEngine's offline pool)
     const powerhints::KeepAwake awake;

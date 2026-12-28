@@ -136,6 +136,7 @@ public:
     // ... and those a LYNX that has ended left behind (that one, or a crash): every LYNX keeps a list of its own in the settings
     // folder while it writes, the next start deletes what is still there and says so in crash-history.log. Any thread
     static void deleteFilesLeftBehind();
+    static bool anyWithPlugins() noexcept; // round 192b: ... whose song plays hosted plugins
     static bool anyRunning() noexcept; // a job of any window is inside run() (round 193d: an update waits for it)
 
     double getMusicSeconds() const noexcept { return musicSeconds; }
@@ -194,6 +195,7 @@ private:
     std::string title, artist;
     double musicSeconds = 0.0, loopSeconds = 0.0;
     exportopts::WavExtras extras; // FL's extra data for WAV files
+    bool playsPlugins = false; // round 192b: its song has hosted plugins (known from the start: run() is on another thread)
     bool extraData = false;
     bool wavInfo = true; // (round 190yw)
     // the extra data a WAV file of this job gets: `extras` with the INFO's ISFT (the program and its version), or without
