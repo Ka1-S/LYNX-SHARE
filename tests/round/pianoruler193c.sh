@@ -40,6 +40,7 @@ one() { # <who> <app> [ui-options.txt]: prints its lines, returns 0 all green, 1
     sleep 10
     # --- the Playlist first: Ctrl+click on its ruler at step 24 with the Select tool (the same rule as the Piano roll's)
     op ui.show '{"panel":"playlist"}' > /dev/null; sleep 2
+    xdotool mousemove 2 2; xdotool key F6; sleep 1 # (the Channel rack floats over the ruler's first bars: hidden, as a user does)
     local lx ly lw lh l4 l24 lry lseek
     read -r lx ly lw lh <<< "$(rect "$(op ui.find '{"target":"playlist"}')")"
     read -r cx cy cw ch <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":4}}')")"; l4=$((cx + cw / 2))
