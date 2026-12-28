@@ -26,6 +26,7 @@ pictures() { # <who> <app> <percent> [ui-options line]: the 9 pictures in $OUT/<
     win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
     for k in 1 2 3; do shown && break; xdotool key F5; sleep 1.5; done
     shown || { echo "$who $pct%: F5 did not bring up the Playlist"; kill "$pid"; return 2; }
+    xdotool mousemove 2 2; xdotool key F6; sleep 1 # (the Channel rack floats over the Playlist's first bars, where the wheel and the pictures are: hidden, as a user does)
     s="$(python3 -c "print($pct / 100)")"
     bx=-1; for t in "Main: Line" "Snap: Line"; do read -r bx by bw bh <<< "$(rect "$(op ui.find "{\"target\":\"text:$t\"}")")"; [[ "$bx" -ge 0 ]] && break; done
     read -r gx gy _ _ <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":0}}')")"
