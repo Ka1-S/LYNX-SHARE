@@ -11,6 +11,7 @@ Each plug-in needs LOAD_S to load (asleep all that time: LYNX gives up on one th
 processes end, as in a crash, and LYNX's own "Reload" is clicked; while they load again: File > Export, the switch, Export..., a typed file name, Return.
   whole   the file has both plug-ins' sound, as loud as in a second export made once they are there
   cancel  the export's Cancel while it waits: gone within 3 s, no file, LYNX goes on; an export after the load is whole
+  device  the sound card is switched off while it waits (issue #493): it ends within 10 s, no file, a message; LYNX goes on and closes well
   lost    the plug-ins' processes end while it waits: no file, or a whole one, never one without them; a message is on the screen (its picture)
 In every row: the window answers Windows (WM_NULL) all the time; Windows' own level meter shows LYNX's sound on the cable during an export that was made
 (so it is that device LYNX plays through, not a guess from its settings); LYNX closes with code 0. An export that began after the load, or did not begin at all,
@@ -386,6 +387,19 @@ def lose(x, bar):
     return {"ended": len(mine)}
 
 
+def sound_card(on):  # Windows' own switch for the device (Device Manager's Enable / Disable); True: Windows says it did it
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-PnpDevice -Class MEDIA | Where-Object FriendlyName -match 'VB-Audio|CABLE' | %s-PnpDevice -Confirm:$false -ErrorAction Stop"
+                        % ("Enable" if on else "Disable")], capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def unplug(x, bar):
+    t = time.time()
+    off = sound_card(False)
+    gone = until(lambda: not x.named("Exporting"), 30)
+    return {"switched off": off, "gone after s": round(time.time() - t, 1) if gone else None}
+
+
 def seed():  # LYNX's own scan finds both plug-ins, and the project names them as that scan does
     x = Lynx(0)
     xml = x.m.profile / "LYNX/plugins.xml"
@@ -443,10 +457,13 @@ def row(kind, n):
             clicked = clicked or time.time()
             until(lambda: not found(x, "text:Reload"), 5, 0.1)
     r["processes after it"] = len(x.hosts())
-    r["first"] = export(x, name, {"cancel": cancel, "lost": lose}.get(kind))
+    r["first"] = export(x, name, {"cancel": cancel, "lost": lose, "device": unplug}.get(kind))
     r["export started after the Reload, s"] = round(r["first"].get("at", 0) - clicked, 1) if clicked and r["first"].get("at") else None
     r["ended on its own"] = x.proc.poll()
-    if kind != "lost" and r["ended on its own"] is None:
+    if kind == "device":
+        sound_card(True)
+        time.sleep(5)
+    elif kind != "lost" and r["ended on its own"] is None:
         until(lambda: x.made() >= 2, 180)
         time.sleep(3)
         r["after"] = export(x, name + "-after")
@@ -471,6 +488,10 @@ def judge(r):
         if first["loaded at the start"] >= 2 and r["no answer for s"] < 2:
             return "not tried"
         ok = ok and whole(first) and whole(after) and all(abs(a - b) < 0.02 for a, b in zip(first["level"], after["level"]))
+    elif r["row"] == "device":
+        if not first.get("switched off"):
+            return "not tried"
+        ok = ok and first["gone after s"] is not None and first["gone after s"] <= 10 and not first["files"] and any(n.startswith("Could not export") for n in first["windows"])
     elif r["row"] == "cancel":
         ok = ok and first["gone after s"] is not None and first["gone after s"] <= 3 and not first["files"] and whole(after)
     else:
@@ -482,13 +503,13 @@ cable = Cable()
 seed()
 results = []
 for n in range(1, times + 1):
-    for kind in ("whole", "cancel", "lost"):
+    for kind in ("whole", "cancel", "lost", "device"):
         r = row(kind, n)
         r["is"] = judge(r)
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"realtimeload-{label}.json").write_text(json.dumps(results, indent=1))
-for kind in ("whole", "cancel", "lost"):
+for kind in ("whole", "cancel", "lost", "device"):
     print(f"{label}: {kind}: " + ", ".join(r["is"] for r in results if r["row"] == kind), flush=True)
 said = {r["is"] for r in results}
 sys.exit(1 if "WRONG" in said else 3 if "not tried" in said else 0)
