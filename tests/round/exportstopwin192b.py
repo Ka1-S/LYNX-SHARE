@@ -224,7 +224,7 @@ def type_text(s):
             i.type = 1
             i.u.ki = wininput.KEYBDINPUT(0, ord(ch), 4 | up, 0, 0)
             driver._send(i)
-        time.sleep(0.005)
+        time.sleep(0.02)  # (at 5 ms the file dialog's completion lost a letter once in 40 names)
 
 
 def found(x, target):
@@ -292,6 +292,14 @@ def start_export(x, name):
     type_text(str(target))
     time.sleep(0.3)
     chord("return")
+    time.sleep(0.7)
+    if len([h for h in x.windows() if text(h, u.GetClassNameW) == "#32770"]) > 1:  # (a box over the file dialog: the name came out wrong)
+        picture(x, f"{name}-typed-again")
+        for keys in (("return",), ("alt", "n"), ("ctrl", "a")):
+            chord(*keys)
+        type_text(str(target))
+        time.sleep(0.3)
+        chord("return")
     return target
 
 
