@@ -191,12 +191,17 @@ def click(x, y):
 
 
 def key(k):
-    """pressed for 80 ms, as a hand does: JUCE's button shortcuts look whether the key is down"""
-    parts = k.split("+")
-    for x in parts:
+    """pressed as a hand does: JUCE's button shortcuts look whether the key is down, and on Windows JUCE asks for Ctrl, Shift and Alt when it comes to the
+    key, not when it was pressed (round 193c's key log): they are down 0.12 s before it and 0.25 s after it"""
+    *held, last = k.split("+")
+    for x in held:
         m.xdo("keydown", x)
+    time.sleep(0.12 if held else 0)
+    m.xdo("keydown", last)
     time.sleep(0.08)
-    for x in reversed(parts):
+    m.xdo("keyup", last)
+    time.sleep(0.25 if held else 0)
+    for x in reversed(held):
         m.xdo("keyup", x)
     time.sleep(0.5)
 

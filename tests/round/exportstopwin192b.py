@@ -213,9 +213,16 @@ def click(x, y):
 
 
 def chord(*names):
-    driver.keys(list(names), True, False)
+    *held, last = names  # (Windows: JUCE asks for Ctrl and Alt when it comes to the key, round 193c: down before it, up well after it)
+    for x in held:
+        driver.keys([x], True, False)
+    time.sleep(0.12 if held else 0)
+    driver.keys([last], True, False)
     time.sleep(0.08)
-    driver.keys(list(reversed(names)), False, True)
+    driver.keys([last], False, True)
+    time.sleep(0.25 if held else 0)
+    for x in reversed(held):
+        driver.keys([x], False, True)
     time.sleep(0.3)
 
 
