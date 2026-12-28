@@ -1,5 +1,6 @@
 # Round 192a2 (#556): the rows of tests/round/slowreal192a.sh
 from realuser192a import *
+import socket, struct
 
 def song(name, fx=[], notes=[], *more): # (realuser192a's project() has one plug-in, this one notes too)
     ins = [dict(name='Master' if i == 0 else 'Insert %d' % i, volume=.8, pan=0.0, muted=False, solo=False, effects=fx if i == 1 else []) for i in range(5)]
@@ -108,6 +109,43 @@ def rack(b): # the instrument dragged from the Browser into the Channel rack, a 
     finally: L.stop()
     return r
 
+def osc(path, value): # an OSC controller on this computer: one float (port 9000's setting: osc.txt in moved())
+    pad = lambda b: b + b'\0' * (4 - len(b) % 4); k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.sendto(pad(path.encode()) + pad(b',f') + struct.pack('>f', value), ('127.0.0.1', 19191)); k.close()
+def state(text): # a plug-in's settings in a project (JUCE's own base 64: the size, a dot, 6 bits a letter, the lowest first)
+    n, d = text.split('.', 1); v = 0
+    for i, ch in enumerate(d): v |= '.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+'.index(ch) << 6 * i
+    return v.to_bytes(int(n) + 8, 'little')[:int(n)]
+def slot(f): # the slow instrument of a project: its Value as saved, and the parameters moved while it loaded
+    p = next((c['plugin'] for c in json.load(open(f))['channels'] if c.get('plugin', {}).get('name') == 'LYNX Test Slow'), None)
+    if p is None: return dict(value=None, moved=None)
+    m = re.findall(rb'value=([0-9.]+)', state(p['state'])) if '.' in p.get('state', '') else []; return dict(value=round(float(m[-1]), 3) if m else None, moved=p.get('movedWhileLoading'))
+def reopened(b, name): # the project <name> opened in the build b; once its plug-in is there the tempo is changed by OSC and it is saved by Ctrl+S
+    L = Lynx(b, 'moved', project=name, test_mode=True, env=dict(LYNX_TEST_SLOW_CREATE=0)); r = dict(before=slot(L.project))
+    try:
+        r['there'] = bool(until(lambda: L.made() >= 1, 30, .1)); time.sleep(2); L.shot(name + '-open'); r['windows'] = [w['name'] for w in L.others()]; osc('/lynx/tempo', 133.0); time.sleep(.7); SC.keys('ctrl+s')
+        r['saved'] = bool(until(lambda: abs(json.load(open(L.project))['bpm'] - 133) < .01, 15, .2)); time.sleep(1); r['after'] = slot(L.project); shutil.copy(L.project, W + '/%s-again.lynx' % name); r.update(close(L))
+    finally: L.stop()
+    r['ok'] = r['there'] and r['saved'] and not r['windows'] and r['exit'] == 0 and not r['notes']; return r
+def moved(b): # an instrument dragged into the Channel rack; an OSC knob moves its first parameter while it loads (15 s), Ctrl+S meanwhile. Then that file: in this build,
+    # in 0.1.35.1 (which has to open it as if nothing had been moved, without a word), and what 0.1.35.1 saved of it in this build again
+    if b == 'rel': return dict(ok=True, note='its window stands still during a load: nothing can be moved')
+    cfg = W + '/seed/prof/LYNX/osc.txt'; open(cfg, 'w').write('enabled=1\nlan=0\nport=19191\nreply=19192\nfeedback=0\nweb=0\nallow=127.0.0.1\n'); r = {}; L = None
+    try:
+        L = Lynx(b, 'moved', test_mode=True, env=dict(LYNX_TEST_SLOW_CREATE=15000)); m = L.main()
+        for p in ((95, 231), (81, 255), (98, 375)): SC.click(m['x'] + p[0], m['y'] + p[1]); time.sleep(.8)
+        SC.keys('F6'); time.sleep(1.2); SC.drag((m['x'] + PLUGIN[0], m['y'] + PLUGIN[1]), (m['x'] + 878, m['y'] + 228)); time.sleep(2)
+        for v in (.2, .5, .8): osc('/lynx/selected/param/1', v); time.sleep(.3)
+        time.sleep(1); L.shot('knob'); SC.keys('ctrl+s'); r['saved'] = bool(until(lambda: len(json.load(open(L.project))['channels']) == 3, 8, .2)); r['still_loading'] = L.made() == 0; r['file'] = slot(L.project); shutil.copy(L.project, W + '/moved.lynx')
+        until(lambda: L.made() >= 1, 30); time.sleep(1.5); r.update(close(L)); r['here'] = reopened(b, 'moved')
+        if 'rel' in BUILDS: shutil.copy(W + '/moved.lynx', W + '/older.lynx'); r['in_0.1.35.1'] = reopened('rel', 'older'); r['back'] = reopened(b, 'older-again')
+    finally:
+        if L: L.stop()
+        os.remove(cfg)
+    near = lambda x, y: x is not None and abs(x - y) < .01; old = r.get('in_0.1.35.1', {}); back = r.get('back', {})
+    r['ok'] = bool(r.get('saved') and r.get('still_loading') and r['exit'] == 0 and r['file']['moved'] and r['here']['ok'] and near(r['here']['after']['value'], .8) and not r['here']['after']['moved']
+                   and old.get('ok') and old['after']['value'] is not None and not near(old['after']['value'], .8) and not old['after']['moved'] and back.get('ok') and near(back['after']['value'], old['after']['value']))
+    return r
+
 def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for nothing
     L = desk(b, 'undo', LYNX_TEST_SLOW_CREATE=20000); r = {}
     try:
@@ -174,7 +212,7 @@ def missing(b): # a project with an effect that is not on this PC, and another o
     finally: L.stop()
     return r
 
-ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
+ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('moved', moved), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
     + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC
