@@ -2,7 +2,7 @@
 """Round 192b (Discussion #601): in the New project window "Choose..." does not switch on "Save it there now" (Linux, on $DISPLAY with a window manager; any
 build). The real program, real clicks, the folder typed into the file dialog (JUCE's own, LYNX_FILE_DIALOG=builtin).
 
-  python3 choosefolder192b.py <repo> <LYNX> <out folder> <label> [--rounds N] [--report-only]
+  python3 choosefolder192b.py <repo> <LYNX> <out folder> <label> [--rounds N] [--report-only] [--cases "typed;first save"]
 
 "off": the tick is off, as on a fresh profile. "Choose...", a folder: it is still off. Create: no project file in that folder. File > New project... again: still off.
 "own": the user's own click on the tick, then "Choose...": it is on. Create: the project file is in the folder. File > New project... again: on, remembered.
@@ -14,7 +14,10 @@ shows the folder; only a name is typed. "next project": after such a Create anot
 Documents/LYNX Projects. A project that is in that older folder, and in the recent files, stays as it is and opens from the File menu. "file dialog, start-up project":
 the Save as window switched off, Ctrl+S right after the start: the file dialog shows Documents/LYNX/Projects.
 "system's dialog, start-up project": the same with the system's own dialog (a stand-in for zenity that notes what it was given): it gets no folder of LYNX's, as in
-0.1.35.1, and starts in the home folder. "system's dialog, chosen folder": after "Choose..." in the New project window it starts in that folder."""
+0.1.35.1, and starts in the home folder. "system's dialog, chosen folder": after "Choose..." in the New project window it starts in that folder.
+"typed path": a whole path typed as the Name, the tick on: Create puts the project in that folder under that name, in a folder of its own. "typed path, no folder of its own":
+"Create a folder for the project" off: exactly that file. "typed path, saved later": the tick off: the first save offers that folder and that name.
+"typed name": "AC/DC" stays a name."""
 import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
@@ -25,6 +28,7 @@ os.umask(0o077)  # (LYNX opens its control connection only in a folder that is t
 os.environ["LYNX_FILE_DIALOG"] = "builtin"
 import ui_monkey  # noqa: E402
 
+wanted = tuple(sys.argv[sys.argv.index("--cases") + 1].split(";")) if "--cases" in sys.argv else ()
 TICK = "text:Save it there now"
 
 
@@ -146,6 +150,16 @@ class Lynx:
         time.sleep(3)
         return True
 
+    def type_name(self, name):
+        """the Name field of the New project window, right of its label"""
+        c = until(lambda: self.control("text:Name"), 5)
+        s, k = c["screen"], (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        sh("xdotool", "mousemove", int((s["x"] + s["width"] + 80) * k), int((s["y"] + s["height"] / 2) * k), "click", 1)
+        time.sleep(0.3)
+        sh("xdotool", "key", "ctrl+a")
+        sh("xdotool", "type", "--delay", "15", name)
+        time.sleep(0.7)
+
     def end(self):
         if self.p.poll() is None:
             self.p.kill()
@@ -240,6 +254,33 @@ def default_folder(kind, n):
     return {**r, "right": r["files"] == [want] and (r["asks for a place"] if dialog else r["older project untouched"] and r["it opens from the File menu"])}
 
 
+def typed_path(kind, n):
+    folder = out / f"{kind.replace(', ', '-').replace(' ', '-')}{n}"
+    place = folder / "My songs"
+    place.mkdir(parents=True)
+    later, alone = kind.endswith("later"), kind.endswith("own")
+    x, r = Lynx(folder), {}
+    try:
+        x.new_project()
+        x.type_name("AC/DC" if kind == "typed name" else str(place / ("Track.lynx" if alone else "Track")))
+        if not later:
+            x.press(TICK)
+        if alone:
+            x.press("text:Create a folder for the project")
+        x.picture("typed")
+        x.press("text:Create")
+        time.sleep(4)
+        if later:
+            r["files after Create"] = [str(p) for p in folder.rglob("*.lynx") if "autosave" not in str(p)]
+            r["the first save asks for a place"] = x.save()
+        x.picture("after")
+        r["files"] = sorted(str(p.relative_to(folder)) for p in folder.rglob("*.lynx") if "autosave" not in str(p))
+    finally:
+        x.end()
+    want = "My songs/Track.lynx" if alone else "profile/Documents/LYNX/Projects/AC_DC/AC_DC.lynx" if kind == "typed name" else "My songs/Track/Track.lynx"
+    return {**r, "right": r["files"] == [want] and (not later or not r["files after Create"] and r["the first save asks for a place"])}
+
+
 ZENITY = """#!/bin/sh
 case "$*" in
   *--version*) echo 3.44.0;;
@@ -284,10 +325,13 @@ def system_dialog(kind, n):
 
 
 results = []
-for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project", "default folder", "file dialog, start-up project", "system's dialog, start-up project", "system's dialog, chosen folder"):
+for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project", "default folder", "file dialog, start-up project", "system's dialog, start-up project", "system's dialog, chosen folder",
+             "typed path", "typed path, no folder of its own", "typed path, saved later", "typed name"):
+    if wanted and not kind.startswith(wanted):
+        continue
     for n in range(1, rounds + 1):
         try:
-            r = (first_save if kind.startswith(("first", "next")) else system_dialog if kind.startswith("system") else default_folder if kind.startswith(("default", "file")) else row)(kind, n)
+            r = (typed_path if kind.startswith("typed") else first_save if kind.startswith(("first", "next")) else system_dialog if kind.startswith("system") else default_folder if kind.startswith(("default", "file")) else row)(kind, n)
         except Exception as e:
             r = {"problem": f"{type(e).__name__}: {e}"}
         r = {"case": kind, "round": n, "right": False, **r}

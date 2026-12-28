@@ -6,7 +6,8 @@ which LYNX writes the start folder it gives to each file dialog into test-mode.l
   python choosefolderwin192b.py <repo> <LYNX.exe> <out folder> <label> [--rounds N]
 
 "start-up project": Ctrl+S right after the start: the system's dialog comes up, LYNX gave it no folder. Escape closes it.
-"chosen folder": File > New project..., Choose..., a folder typed into the system's folder dialog, Create, Ctrl+S: LYNX gave it that folder. Escape."""
+"chosen folder": File > New project..., Choose..., a folder typed into the system's folder dialog, Create, Ctrl+S: LYNX gave it that folder. Escape.
+"typed path": a whole path typed as the Name, "Save it there now" clicked on, Create: the project is there under that name, in a folder of its own."""
 import ctypes as c, ctypes.wintypes as w, json, os, subprocess, sys, time
 from pathlib import Path
 
@@ -164,11 +165,41 @@ class Lynx:
         picture("folder-dialog-stays")
         raise RuntimeError("the folder dialog stayed open")
 
+    def type_name(self, name):
+        """the Name field, right of its label"""
+        r = until(lambda: (lambda a: a["control"] if isinstance(a, dict) and a.get("found") else None)(self.m.call("ui.find", {"target": "text:Name"}, timeout_ok=True)), 12, 0.3)
+        s, k = r["screen"], (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        click((s["x"] + s["width"] + 80) * k, (s["y"] + s["height"] / 2) * k)
+        driver.press("ctrl", "a")
+        time.sleep(0.4)
+        type_text(name)
+        time.sleep(0.7)
+
     def end(self):
         if self.p.poll() is None:
             self.p.kill()
         self.p.wait(30)
         self.log.close()
+
+
+def typed_path(n):
+    folder = out / f"typed-path{n}"
+    place = folder / "My songs"
+    place.mkdir(parents=True)
+    x, r = Lynx(folder), {}
+    try:
+        x.press("menu:File")
+        x.press("menu:New project...")
+        x.type_name(str(place / "Track"))
+        x.press("text:Save it there now")
+        picture(f"typed-path{n}-window")
+        x.press("text:Create")
+        time.sleep(4)
+        r["saved files"] = [str(p.relative_to(folder)) for p in folder.rglob("*.lynx") if "autosave" not in str(p)]
+        r["LYNX runs"] = x.p.poll() is None
+    finally:
+        x.end()
+    return {**r, "right": r["saved files"] == [str(Path("My songs/Track/Track.lynx"))] and r["LYNX runs"]}
 
 
 def row(kind, n):
@@ -196,10 +227,10 @@ def row(kind, n):
 
 out.mkdir(parents=True, exist_ok=True)
 driver, results = wininput.Driver("Default"), []
-for kind in ("start-up project", "chosen folder"):
+for kind in ("start-up project", "chosen folder", "typed path"):
     for n in range(1, rounds + 1):
         try:
-            r = row(kind, n)
+            r = typed_path(n) if kind == "typed path" else row(kind, n)
         except Exception as e:
             picture(f"{kind.replace(' ', '-')}{n}-problem")
             r = {"problem": f"{type(e).__name__}: {e}"}
