@@ -125,33 +125,30 @@ inline std::string inAutosave (std::string_view file)
 {
     return "autosave\\" + std::string (file);
 }
-// A step as it is stored and sent, whichever separator it came with: the server groups the reports of all systems by it
-inline std::string storedStep (std::string step)
+// The words before the file's name in the steps that name one of that folder. Only behind them is a separator changed: a path of the user's with
+// a folder of that name stays as it is
+inline constexpr std::string_view autosaveMarkers[] = { "backtrace in ", "stack in ", ", trace in ", "the unsaved project is kept in " };
+inline std::string withSeparator (std::string text, char from, char to)
 {
-    constexpr std::string_view shown = "autosave/";
-    for (auto at = step.find (shown); at != std::string::npos; at = step.find (shown, at + shown.size()))
-        step[at + shown.size() - 1] = '\\';
-    return step;
+    for (const auto marker : autosaveMarkers)
+    {
+        const auto wanted = std::string (marker) + "autosave" + from;
+        for (auto at = text.find (wanted); at != std::string::npos; at = text.find (wanted, at + wanted.size()))
+            text[at + wanted.size() - 1] = to;
+    }
+    return text;
 }
-// ... and as the user reads steps, in the start-up box, a report's preview and crash-history.log: with the system's own separator
+// A step as it is stored and sent, whichever separator it came with: the server groups the reports of all systems by it. The preview of a
+// report shows this too: exactly what is sent
+inline std::string storedStep (std::string step) { return withSeparator (std::move (step), '/', '\\'); }
+// ... and as the user reads steps in the start-up box, in crash-history.log and on the page for an issue: with the system's own separator
 inline std::string shownStep (std::string steps)
 {
-#if ! defined(_WIN32)
-    constexpr std::string_view stored = "autosave\\";
-    for (auto at = steps.find (stored); at != std::string::npos; at = steps.find (stored, at + stored.size()))
-        steps[at + stored.size() - 1] = '/';
-#endif
+#if defined(_WIN32)
     return steps;
-}
-// The report's text (JSON: a backslash is written twice) as its preview shows it
-inline std::string shownReport (std::string json)
-{
-#if ! defined(_WIN32)
-    constexpr std::string_view stored = "autosave\\\\";
-    for (auto at = json.find (stored); at != std::string::npos; at = json.find (stored, at + 1))
-        json.replace (at, stored.size(), "autosave/");
+#else
+    return withSeparator (std::move (steps), '\\', '/');
 #endif
-    return json;
 }
 // Where `before` + "autosave" and a separator of either kind (an older LYNX's step) come last in `text`: the place and the length
 // up to the file's name; npos: nowhere

@@ -98,12 +98,12 @@ TEST (report159_anonymise_steps)
     CHECK (a.apply ("00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt")
            == "00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt"); // (Linux and macOS since round 192a)
     // round 192a: the step keeps the form every LYNX reads (0.1.35.1 finds its crash file by it after a downgrade); the user sees the system's separator
-    CHECK (inAutosave ("crash 1.txt") == "autosave\\crash 1.txt");
+    CHECK (lynx::crashreport::inAutosave ("crash 1.txt") == "autosave\\crash 1.txt");
 #if defined(_WIN32)
-    CHECK (shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave\\crash 1.txt");
+    CHECK (lynx::crashreport::shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave\\crash 1.txt");
 #else
-    CHECK (shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave/crash 1.txt");
-    CHECK (shownStep ("a autosave\\b\nstep=c autosave\\d e\\f") == "a autosave/b\nstep=c autosave/d e\\f");
+    CHECK (lynx::crashreport::shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave/crash 1.txt");
+    CHECK (lynx::crashreport::shownStep ("stack in autosave\\b\nstep=backtrace in autosave\\d e\\f") == "stack in autosave/b\nstep=backtrace in autosave/d e\\f");
 #endif
     CHECK (a.apply ("Last step: RODEIOS.mp3") == "Last step: <file>.mp3");
     CHECK (lynx::crashreport::isContentExtension ("flp") && lynx::crashreport::isContentExtension ("wav") && ! lynx::crashreport::isContentExtension ("dll")
@@ -185,7 +185,7 @@ TEST (report159_payload)
 }
 
 // Round 192a (192d's reading): the server groups reports by their steps, so what is sent names a file of the autosave folder in one form on every
-// system, whichever form a step came in; what the user reads has the system's own separator (shownStep, shownReport)
+// system, whichever form a step came in; what the user reads elsewhere has the system's own separator (shownStep)
 TEST (report192a_the_steps_sent_are_the_same_from_every_system)
 {
     using namespace lynx::crashreport;
@@ -201,12 +201,21 @@ TEST (report192a_the_steps_sent_are_the_same_from_every_system)
     CHECK (sent ("00:08:00 crashed: backtrace in autosave/crash 1.txt") == stored);
     CHECK (sent ("00:08:00 crashed: backtrace in " + inAutosave ("crash 1.txt")) == stored);
     CHECK (sent (shownStep ("00:08:00 crashed: backtrace in autosave\\crash 1.txt")) == stored);
-    // the preview of it
-#if defined(_WIN32)
-    CHECK (shownReport (stored) == stored);
-#else
-    CHECK (has (shownReport (stored), "backtrace in autosave/crash 1.txt\"") && ! has (shownReport (stored), "autosave\\"));
-#endif
+    // only LYNX's own words for a file of its folder are changed, never a path of the user's with a folder of that name
+    for (const auto* own : { "/home/a/autosave/song.lynx", "/Volumes/X/autosave/a in autosave/song.lynx", "C:\\Music\\autosave\\song.lynx" })
+    {
+        const auto step = std::string ("00:08:00 opening project ") + own;
+        CHECK (storedStep (step) == step && shownStep (step) == step);
+    }
+    // (the user's and the file's name are taken out as ever, the folder's stays with its own separator)
+    CHECK (has (sent ("00:08:00 opening project /home/a/autosave/song.lynx"), "opening project /home/<user>/autosave/<file>.lynx\""));
+    CHECK (has (sent ("00:08:00 opening project C:\\Music\\autosave\\song.lynx"), "opening project C:\\\\Music\\\\autosave\\\\<file>.lynx\""));
+    // every step that names a file there
+    for (const auto* words : { "00:08:00 UI not responding: stack in ", "00:08:00 plugin editor crashed: X (signal 11 at X.so+0x1), trace in ", "00:08:00 the window of X does not finish closing: the unsaved project is kept in " })
+    {
+        CHECK (storedStep (words + std::string ("autosave/f.txt")) == words + std::string ("autosave\\f.txt"));
+        CHECK (shownStep (words + inAutosave ("f.txt")) == words + std::string (shownStep ("backtrace in autosave\\f.txt")).substr (13));
+    }
 }
 
 TEST (report159_size_cap)

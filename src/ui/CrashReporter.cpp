@@ -1045,7 +1045,7 @@ private:
     {
         json = buildJson (input, fileNames.getToggleState());
         if (previewShown)
-            preview.setText (fromUtf8 (crashreport::shownReport (utf8 (json))), false); // (`json` is what is sent)
+            preview.setText (json, false); // ("Show what will be sent": these bytes)
     }
 
     void reveal()
