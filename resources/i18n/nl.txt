@@ -16274,3 +16274,19 @@ countries: nl be
 "The last call was into the graphics driver ({0})." = "De laatste aanroep ging naar het grafische stuurprogramma ({0})."
 "Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Er is nog een ander venster van LYNX SHARE open. Sluit het en klik dan opnieuw op 'Nu herstarten'."
 "Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Er is nog een ander venster van LYNX SHARE open ({0}). Sluit het en klik dan opnieuw op 'Nu herstarten'."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "{0} wordt op de schijf opgeslagen..."
+"Show details" = "Details tonen"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "De schijf reageert traag. LYNX SHARE sluit vanzelf zodra het bestand geschreven is (tot nu toe {0} s)."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} reageert niet, dus dit kan niet worden gestopt."
+"This can't be stopped at the moment." = "Dit kan op dit moment niet worden gestopt."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE sluit zo meteen vanzelf."
+"Save a copy and quit" = "Kopie opslaan en afsluiten"
+"Keep waiting" = "Blijven wachten"
+"Waiting for {0}..." = "Wachten op {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Je kunt blijven wachten, of een kopie van het project opslaan en afsluiten. De kopie bevat de plugin-instellingen die LYNX SHARE het laatst heeft gelezen; bij de volgende start wordt aangeboden die te openen."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE is gesloten omdat {2} niet reageerde. Eerst is een kopie van je project opgeslagen. Deze openen?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE is gesloten omdat een export of een andere taak niet kon worden gestopt. Eerst is een kopie van je project opgeslagen. Deze openen?\n{0}  ({1})"

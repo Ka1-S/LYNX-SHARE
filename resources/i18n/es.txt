@@ -16274,3 +16274,19 @@ countries: es mx ar co cl pe ve
 "The last call was into the graphics driver ({0})." = "La última llamada fue al driver gráfico ({0})."
 "Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Hay otra ventana de LYNX SHARE abierta. Ciérrala y vuelve a hacer clic en «Reiniciar ahora»."
 "Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Hay otra ventana de LYNX SHARE abierta ({0}). Ciérrala y vuelve a hacer clic en «Reiniciar ahora»."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "Guardando {0} en el disco..."
+"Show details" = "Mostrar detalles"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "El disco responde despacio. LYNX SHARE se cierra solo en cuanto el archivo está escrito ({0} s hasta ahora)."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} no responde, así que esto no se puede detener."
+"This can't be stopped at the moment." = "Esto no se puede detener en este momento."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE se cerrará solo en un momento."
+"Save a copy and quit" = "Guardar una copia y salir"
+"Keep waiting" = "Seguir esperando"
+"Waiting for {0}..." = "Esperando a {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Puedes seguir esperando, o guardar una copia del proyecto y salir. La copia tiene los últimos ajustes de los plugins que leyó LYNX SHARE; al iniciarse de nuevo ofrecerá abrirla."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE se cerró porque {2} no respondía. Antes se guardó una copia de tu proyecto. ¿Abrirla?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE se cerró porque no se pudo detener una exportación u otra tarea. Antes se guardó una copia de tu proyecto. ¿Abrirla?\n{0}  ({1})"

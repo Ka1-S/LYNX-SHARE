@@ -2005,6 +2005,6 @@ void Workspace::saveState (bool wait)
     if (persistent && layoutReady)
         safewrite::replaceWithTextLater (stateFile(), getLayoutText());
     if (wait)
-        safewrite::flushPendingWrites();
+        safewrite::flushBeforeGoing(); // (round 192a)
 }
 } // namespace lynx

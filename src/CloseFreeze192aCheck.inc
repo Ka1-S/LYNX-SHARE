@@ -8,6 +8,7 @@
     //   project   another project is opened            quit     every window, then the engine, go
     // what the served request does itself ("close"): size-refused, asks-close, asks-remove, flood (it never stops asking)
     //   normal    nothing waits: how long a close takes, and that the plugin gets no size any more ("close")
+    //   after-fault  the request crashes in the plugin's code while it is served; then another project's plugin closes with a request
     //   onsize    it answers the size it gets as its window hides ("close-onsize")
     // and a close that hangs all the same:
     //   served    the unsaved project is there after it ("close-served")
@@ -209,10 +210,34 @@
                 n += l.startsWith ("size ") ? 1 : 0;
             return n;
         };
+        if (name == "after-fault")
+        {
+            const auto separate = crashProneSeparate();
+            setCrashProneSeparate (false); // (else the next one runs in a process of its own)
+            const juce::ScopeGuard back { [separate] { setCrashProneSeparate (separate); } };
+            const auto caught = [] { return juce::StringArray::fromTokens (PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").loadFileAsString(), "\n", {}); };
+            const auto crashes = caught().size();
+            window->addComponentListener (&hidden);
+            auto asks = false;
+            hidden.act = [&] { asks = ask != nullptr && ask ("fault", nullptr, nullptr); };
+            if (auto* p = plugin())
+                PluginWindows::close (*p);
+            pump (300.0);
+            check ("the request crashed in the plugin's code while its window closed, and LYNX went on", asks && caught().size() > crashes && caught().joinIntoString (" ").contains ("editor close:"),
+                   caught().joinIntoString (" | "));
+            engine->setSong (Song::makeDefault());
+            pump (500.0);
+            engine->setSong (withPlugin());
+            engine->dispatchPendingMessages();
+            check ("the same plugin opens in another project", open());
+            if (window == nullptr)
+                return finish();
+            engine->markSaved();
+        }
         const auto sizes = sizesBefore();
         auto sent = false;
         window->addComponentListener (&hidden);
-        if (name == "button" || name == "slot" || name == "project" || name == "quit" || name == "size-refused")
+        if (name == "button" || name == "slot" || name == "project" || name == "quit" || name == "size-refused" || name == "after-fault")
             hidden.act = [&] { sent = ask != nullptr && ask ("size", nullptr, nullptr); };
         else if (name == "asks-close" || name == "asks-remove")
         {

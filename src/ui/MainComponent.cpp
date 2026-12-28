@@ -487,8 +487,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                 platform::testModeLog ("safe start: restart normally");
                 if (platform::testMode()) // (tests: no second program is started)
                     return;
-                lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
-                juce::JUCEApplication::quit();
+                stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
+                    lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
+                    juce::JUCEApplication::quit();
+                });
             });
         };
         safeStartBar->onClose = [this] {
@@ -500,21 +502,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // issue #232 stage 2 (round 190nz): the other LYNX SHARE windows (Window menu, the audio device only one may use)
     addChildComponent (windowAudioBar);
     windowAudio = std::make_unique<windowaudio::Link> (engine, windowAudioBar, [this] { resized(); }, [this] { engine.stop(); });
-    if (restoreUserSettings && windows::enabled())
-    {
-        windows::Entry me;
-        me.project = projectName;
-        me.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw)
-        windows::start (me, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& verb, int from, const juce::String& argument) {
-            if (safe == nullptr)
-                return;
-            if (verb == "open-file") // (round 190xd: a file double-clicked while this window runs, windows::handOff)
-                safe->openHandedOffFile (juce::File (argument));
-            else
-                safe->windowMessage (verb, from);
-        });
-        windowMenuShown = ! windows::others().empty();
-    }
+    if (restoreUserSettings)
+        startWindowLink();
     handOffWait.tick = [this] { // (round 190xd: a handed-over file that waited for the recording to stop)
         if (engine.isRecording() || engine.isRecordingAudioTakes())
             return;
@@ -1932,6 +1921,24 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
 }
 
+void MainComponent::startWindowLink()
+{
+    if (! windows::enabled() || windows::started())
+        return;
+    windows::Entry me;
+    me.project = projectName;
+    me.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw)
+    windows::start (me, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& verb, int from, const juce::String& argument) {
+        if (safe == nullptr)
+            return;
+        if (verb == "open-file") // (round 190xd: a file double-clicked while this window runs, windows::handOff)
+            safe->openHandedOffFile (juce::File (argument));
+        else
+            safe->windowMessage (verb, from);
+    });
+    windowMenuShown = ! windows::others().empty();
+}
+
 MainComponent::~MainComponent()
 {
     templatesListener.reset();
@@ -1957,7 +1964,11 @@ MainComponent::~MainComponent()
     downloader::stopAutomaticUpdate(); // round 190xa (its thread reads this window's engine)
    #endif
     if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
-        job->written.wait (-1);
+        if (! job->written.wait (10000))
+        {
+            crashguard::note ("the project is still being written at the end, after 10 s"); // (round 192a: never given up on)
+            job->written.wait (-1);
+        }
     if (ui::keytext::liveMap() == &keyMap)
         ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
@@ -2014,11 +2025,7 @@ MainComponent::~MainComponent()
     setSecondaryWindowKeyHandler (nullptr);
     setLinkedWindowFocusHandler (nullptr);
     cancelProjectLoad(); // an open in progress uses the engine from its thread
-    if (sessionMarker != juce::File()) // a clean exit: no "LYNX did not close properly" next time
-    {
-        safewrite::flushPendingWrites(); // (round 190wv: the marker is written off the message thread; it lands before it goes)
-        sessionMarker.deleteFile();
-    }
+    sessionClosed();
     mixerinput::openAudioSettings = nullptr;
     openMixerInsertHandler() = nullptr;
     channelWrapperItemsHandler() = nullptr;
@@ -11946,25 +11953,49 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeConfirmDiscardWindow()
     return window;
 }
 
-void MainComponent::confirmDiscard (std::function<void()> then)
+void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
 {
     rememberProjectView(); // (round 190zc: before a new project, an open or a quit replaces the view)
-    finishPendingSave(); // (round 190sp: a quit or another project waits for the file being written; a failed write asks)
     // Issue #408 (round 190vl, yannikthegenius: a crash after the toolbar's Open project asked to save): the question is
     // asynchronous, and its answer (and the save, and the recordings question after it) ran on a raw `this`, as did most
     // `then`s (open, new, a template...). Everything after the question now goes through a SafePointer and `then` runs only
     // while this window exists; a second request while the question is open does not stack a second question (whose answer
     // would replace the file chooser the first one opened): it takes the first one's place, and the one question answers it.
     const juce::Component::SafePointer<MainComponent> safe (this);
-    std::function<void()> guarded = [safe, then = std::move (then)] {
-        if (safe != nullptr && then != nullptr)
-            then();
+    // Round 192a: a quit or another project still waits for the file being written, but not here, where the window stood
+    // frozen meanwhile. A write that failed asks (the project counts as changed again), and so does a change made while it
+    // was waited for, unless the user has answered Discard.
+    const auto guard = [safe, quitting] (std::function<void()> next, bool asksAgain) -> std::function<void()> {
+        return [safe, quitting, next = std::move (next), asksAgain] {
+            if (safe == nullptr || next == nullptr)
+                return;
+            if (safe->pendingSave == nullptr && safe->waitsForSave.empty())
+            {
+                next();
+                return;
+            }
+            const auto alreadyWaits = safe->waitingRequest.then != nullptr;
+            safe->waitingRequest = { next, quitting, asksAgain };
+            if (! alreadyWaits)
+                safe->afterPendingSave ([safe] (bool ok) {
+                    if (safe == nullptr)
+                        return;
+                    const auto request = std::exchange (safe->waitingRequest, {});
+                    if (ok && ! (request.asksAgain && safe->engine.isModified()))
+                        request.then();
+                    else
+                        safe->confirmDiscard (request.then, request.quitting);
+                });
+            if (quitting && safe->onQuitWaitsForSave)
+                safe->onQuitWaitsForSave();
+        };
     };
-    if (! engine.isModified())
+    if (! engine.isModified() || queuedSave.waits) // (round 192a: the save that waits its turn takes the changes along)
     {
-        offerToDeleteUnusedRecordings (true, std::move (guarded));
+        offerToDeleteUnusedRecordings (true, guard (std::move (then), true));
         return;
     }
+    auto guarded = guard (std::move (then), false);
     afterDiscardQuestion = std::move (guarded);
     // (round 191c, integration 6's item 5: any question still open answers the request, also one that is not the foremost
     // modal (a popup above it); only the foremost one did, so a second question window could be made and answered after
@@ -11977,7 +12008,7 @@ void MainComponent::confirmDiscard (std::function<void()> then)
 
     auto* window = makeConfirmDiscardWindow().release();
     discardQuestion = window;
-    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe] (int result) {
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, quitting] (int result) {
                                  if (safe == nullptr)
                                      return;
                                  auto go = std::exchange (safe->afterDiscardQuestion, nullptr);
@@ -11992,18 +12023,25 @@ void MainComponent::confirmDiscard (std::function<void()> then)
                                  // window and Discard seemed to only close the question. What follows the answer now runs
                                  // once the question is gone and the main window is in front again.
                                  if (result == 1 || result == 2)
-                                     juce::MessageManager::callAsync ([safe, go, result] {
+                                     juce::MessageManager::callAsync ([safe, go, result, quitting] {
                                          if (safe == nullptr)
                                              return;
                                          if (auto* top = safe->getTopLevelComponent(); top != nullptr && top->isShowing())
                                              top->toFront (true);
                                          if (result == 1)
+                                         {
                                              safe->save (false, [safe, go] { // (not after a cancelled "save as")
                                                  if (safe != nullptr)
                                                      safe->offerToDeleteUnusedRecordings (true, go);
                                              });
+                                             if (safe != nullptr && quitting && safe->pendingSave != nullptr && safe->onQuitWaitsForSave)
+                                                 safe->onQuitWaitsForSave(); // (round 192a)
+                                         }
                                          else
+                                         {
+                                             safe->saveFailed = false; // (round 192a: the user has given these changes up)
                                              safe->offerToDeleteUnusedRecordings (false, go);
+                                         }
                                      });
                              }),
                              true);
@@ -12455,7 +12493,11 @@ bool MainComponent::openProjectFolder (bool open)
 
 void MainComponent::saveNewVersion()
 {
-    finishPendingSave(); // (round 190sp: the next version's name follows the file a save still being written gets)
+    if (pendingSave != nullptr) // (round 190sp: the next version's name follows the file a save still being written gets)
+    {
+        afterPendingSave ([this] (bool) { saveNewVersion(); });
+        return;
+    }
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
     // FL's "Save new version": Song.flp -> Song_2.flp -> Song_3.flp, next to the current file
     if (currentFile == juce::File())
@@ -12924,7 +12966,11 @@ void MainComponent::saveToNewProjectFolder()
     // PR #373 (round 190ue): the LYNX extra "file.saveWindowAlways" opens the Save as window instead (a project folder)
     if (saveextras::saveWindowAlways())
     {
-        finishPendingSave();
+        if (pendingSave != nullptr)
+        {
+            afterPendingSave ([this] (bool) { saveToNewProjectFolder(); });
+            return;
+        }
         commitSongNotes();
         openSaveProjectDialog ({}, true);
         return;
@@ -12997,6 +13043,7 @@ void MainComponent::saveToNewProjectFolder()
 namespace
 {
 constexpr const char* askedCloseFile = "closed-by-system.txt"; // beside the session markers: the backup's file name
+constexpr const char* stuckCloseFile = "closed-beside-stuck-plugin.txt"; // ... and, when it was not the system, the plugin that did not answer (round 192b)
 }
 
 // Round 192a (many Linux reports "ended without closing" were a log-out or a shutdown): a signal asks LYNX to close. Nothing can
@@ -13010,6 +13057,26 @@ void MainComponent::closeAskedBySystem()
         sessionMarker.deleteFile(); // (nothing to offer, however far the close gets)
         return;
     }
+    juce::String error;
+    juce::File file;
+    if (! saveCopyForNextStart (error, &file))
+        return; // (the marker stays: the next start offers the newest backup there is)
+    const ScopedStatePatience patience (StatePatience::background);
+    engine.capturePluginStates();
+    ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()); // (written beside it and put in its place: the first copy stays until then)
+}
+
+void MainComponent::sessionClosed()
+{
+    if (sessionMarker == juce::File())
+        return;
+    // a clean exit: no "LYNX did not close properly" next time
+    safewrite::removeSetting (sessionMarker); // (round 190wv: the marker is written off the message thread; it lands before it goes)
+    safewrite::flushBeforeGoing();            // (round 192a: not before the windows are off the screen)
+}
+
+bool MainComponent::saveCopyForNextStart (juce::String& error, juce::File* written)
+{
     commitSongNotes();
     const auto folder = autosaveFolder();
     folder.createDirectory();
@@ -13017,36 +13084,54 @@ void MainComponent::closeAskedBySystem()
     // name is held until the process ends: that backup's rotation, which comes later, leaves this copy alone)
     static auto* const held = new HeldBackupName();
     const auto file = newBackupFile (folder, projectStem (projectName), safety::BackupKind::autosaved, *held);
-    const auto layout = currentWindowLayout();
-    juce::String error;
-    if (! ProjectFile::save (engine.getSong(), file, error, layout))
+    if (! ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()))
     {
         crashguard::note ("backup before closing: not written");
-        return; // (the marker stays: the next start offers the newest backup there is)
+        return false;
     }
-    sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
+    sessionMarker.getSiblingFile (stuckCloseFile).deleteFile();
+    // (round 192a: this small file is what makes the next start offer the copy. On a full disk it may not get there either)
+    const auto offer = sessionMarker.getSiblingFile (askedCloseFile);
+    if (! offer.replaceWithText (file.getFileName()) || offer.loadFileAsString() != file.getFileName())
+    {
+        error = tr (safewrite::reasonOfShortWrite (offer, juce::Result::ok()));
+        crashguard::note ("backup before closing: written, but the next start could not be told of it");
+        return false; // (the session's marker stays: the next start then offers the newest backup there is, which is this one)
+    }
     sessionMarker.deleteFile();
-    const ScopedStatePatience patience (StatePatience::background);
-    engine.capturePluginStates();
-    ProjectFile::save (engine.getSong(), file, error, layout); // (written beside it and put in its place: the first copy stays until then)
+    if (written != nullptr)
+        *written = file;
+    return true;
 }
 
-void MainComponent::offerBackupOfAskedClose (const juce::File& backup)
+bool MainComponent::saveCopyBesideStuck (juce::String& error, const juce::String& plugin)
+{
+    const auto folder = sessionMarker.getParentDirectory(); // (the marker goes with the copy)
+    if (! saveCopyForNextStart (error))
+        return false;
+    folder.getChildFile (stuckCloseFile).replaceWithText (plugin + "\n");
+    saveFailed = false; // (round 192a: nothing is lost)
+    sayInProgressBox ({});
+    return true;
+}
+
+void MainComponent::offerBackupOfAskedClose (const juce::File& backup, const std::optional<juce::String>& stuck)
 {
     if (juce::Component::getCurrentlyModalComponent() != nullptr) // (another dialog: ask later)
     {
-        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+        juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<MainComponent> (this), backup, stuck] {
             if (safe != nullptr)
-                safe->offerBackupOfAskedClose (backup);
+                safe->offerBackupOfAskedClose (backup, stuck);
         });
         return;
     }
     platform::testModeLog ("backup of the last close offered: " + backup.getFileName());
-    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"),
-                                     tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
-                                         "Open the backup with them?\n{0}  ({1})",
-                                         { backup.getFileName(), backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M") }),
-                                     juce::MessageBoxIconType::InfoIcon);
+    const auto name = backup.getFileName(), when = backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M");
+    const auto text = ! stuck ? tr ("LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. "
+                                    "Open the backup with them?\n{0}  ({1})", { name, when })
+                    : stuck->isNotEmpty() ? tr ("LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})", { name, when, *stuck })
+                                          : tr ("LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})", { name, when });
+    auto* w = new juce::AlertWindow (tr ("Your last changes are in a backup"), text, juce::MessageBoxIconType::InfoIcon);
     w->addButton (tr ("Open backup"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton (tr ("Open backup folder"), 2);
     w->addButton (tr ("Ignore"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -13085,11 +13170,18 @@ void MainComponent::startSession()
     // windows run (safety::newestEndedSession). The markers of ended sessions are removed once read.
     const auto folder = lynx::platform::settingsFile ("session-running.txt").getParentDirectory();
     folder.createDirectory();
+    juce::Thread::launch ([] { ExportJob::deleteFilesLeftBehind(); }); // (round 192b: not here, the files can be on a slow or lost drive)
     // round 192a: the system asked the last session to close and it had unsaved work (closeAskedBySystem)
+    std::optional<juce::String> stuck;
+    if (const auto why = folder.getChildFile (stuckCloseFile); why.existsAsFile())
+    {
+        stuck = why.loadFileAsString().trim();
+        why.deleteFile();
+    }
     if (const auto backup = takeBackupOfAskedClose (folder); backup != juce::File())
-        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup] {
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this), backup, stuck] {
             if (safe != nullptr)
-                safe->offerBackupOfAskedClose (backup);
+                safe->offerBackupOfAskedClose (backup, stuck);
         });
     std::vector<safety::SessionMarker> ended;
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "session-running*.txt"))
@@ -15083,7 +15175,7 @@ void MainComponent::exportMidiFile()
 // and writes the project through the checked writer (ProjectFile::save, engine/SafeWrite.h: a temporary file, flushed,
 // then renamed).
 // The project is marked saved now, from this copy: an edit made while the file is written marks it modified again.
-// finishSave runs on the message thread once the file is written (or at once from finishPendingSave).
+// finishSave runs on the message thread once the file is written (or from finishPendingSave).
 // Round 191p: the plugins' settings, for a save; the names of the ones that did not give theirs in time (the project then
 // holds the last ones LYNX had from them)
 juce::StringArray MainComponent::capturePluginStatesForSave()
@@ -15117,7 +15209,11 @@ void MainComponent::tellStatesNotSaved (const juce::StringArray& plugins, std::f
 
 void MainComponent::writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved)
 {
-    finishPendingSave();
+    if (pendingSave != nullptr) // (round 190sp: one save at a time)
+    {
+        afterPendingSave ([this, file, keepReplacedCopy, onSaved = std::move (onSaved)] (bool) { writeProjectInBackground (file, keepReplacedCopy, onSaved); });
+        return;
+    }
     auto job = std::make_shared<SaveJob>();
     job->file = file;
     job->onSaved = std::move (onSaved);
@@ -15156,12 +15252,50 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     });
 }
 
-void MainComponent::finishPendingSave()
+bool MainComponent::finishPendingSave (bool outOfSight, int limitMs)
 {
-    if (const auto job = pendingSave)
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    const auto from = juce::Time::getMillisecondCounterHiRes();
+    for (auto said = false; safe != nullptr;)
     {
-        job->written.wait (-1);
+        const auto job = pendingSave; // (one that waited may have started another)
+        if (job == nullptr)
+            return true;
+        while (! job->written.wait (200))
+        {
+            const auto waited = juce::Time::getMillisecondCounterHiRes() - from;
+            if (outOfSight)
+                crashguard::heartbeat();
+            if (! std::exchange (said, said || waited > 10000.0) && said)
+                crashguard::note ("the project is still being written after 10 s"); // (never given up on)
+            if (limitMs >= 0 && waited > limitMs)
+                return false;
+        }
         finishSave (job);
+    }
+    return true;
+}
+
+void MainComponent::afterPendingSave (std::function<void (bool ok)> then)
+{
+    if (pendingSave == nullptr && waitsForSave.empty())
+    {
+        then (true);
+        return;
+    }
+    waitsForSave.push_back (std::move (then));
+    if (pendingSave != nullptr)
+        ui::postHint ({ tr ("Writing {0}...", { pendingSave->file.getFileName() }), {} }, 3000);
+}
+
+void MainComponent::runAfterPendingSave (bool ok)
+{
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    while (safe != nullptr && pendingSave == nullptr && ! waitsForSave.empty())
+    {
+        const auto next = std::move (waitsForSave.front());
+        waitsForSave.pop_front();
+        next (ok);
     }
 }
 
@@ -15169,17 +15303,27 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
 {
     if (std::exchange (job->finished, true))
         return;
+    const juce::ScopeGuard goOn { [safe = juce::Component::SafePointer<MainComponent> (this), ok = job->ok] {
+        if (safe != nullptr)
+            safe->runAfterPendingSave (ok); // (round 192a)
+    } };
     if (pendingSave == job)
         pendingSave.reset();
     if (job->backupOk && ! job->rotated)
         rotateBackups (job->stem); // (the rotation deletes the oldest backups: only after a good copy, round 190rm)
+    saveFailed = ! job->ok;
     if (! job->ok)
     {
         engine.markModified(); // (not on disk: Save changes? asks again)
-        if (! explainSaveFailure (job->file, job->error)) // (round 191s)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), job->error);
+        const auto say = [safe = juce::Component::SafePointer<MainComponent> (this), file = job->file, error = job->error] {
+            if (safe != nullptr && safe->saveFailed && ! safe->explainSaveFailure (file, error)) // (round 191s; not after a save that worked)
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
+        };
+        if (! sayInProgressBox (job->error, say)) // (round 192b: an export's box is what the user has to act on; this message comes after it)
+            say();
         return;
     }
+    sayInProgressBox ({}); // (one that failed before it: the box has said so)
     // round 190xu (audit J-saveSafety row 1336): the copy of the version this save replaced could not be written. The
     // project itself is saved; say so once, as a failed autosave does, instead of losing the copy silently
     if (job->backup != juce::File() && ! job->backupOk)
@@ -15210,7 +15354,21 @@ static juce::File projectFolderFile (const juce::File& chosen)
 
 void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
 {
-    finishPendingSave(); // (round 190sp: one save at a time; the one still being written ends first, its file named)
+    if (pendingSave != nullptr) // (round 190sp: one save at a time; the one still being written ends first, its file named)
+    {
+        queuedSave.askForFile = queuedSave.askForFile || askForFile;
+        if (afterSaved)
+            queuedSave.afterSaved.push_back (std::move (afterSaved));
+        if (! std::exchange (queuedSave.waits, true))
+            afterPendingSave ([this] (bool) {
+                const auto queued = std::exchange (queuedSave, {});
+                save (queued.askForFile, queued.afterSaved.empty() ? std::function<void()>() : [all = queued.afterSaved] {
+                    for (const auto& f : all)
+                        f();
+                });
+            });
+        return;
+    }
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
 
     // a project opened from the backup folder is saved somewhere else (old backups there are deleted)
@@ -17053,8 +17211,10 @@ void MainComponent::showLanguageChoice (const juce::String& id)
     i18n::save (id);
     const auto restart = [this] {
         confirmDiscard ([] {
-            lynx::platform::relaunchApp(); // through the package in the Store build (platform/Package.h)
-            juce::JUCEApplication::quit();
+            stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
+                lynx::platform::relaunchApp(); // through the package in the Store build (platform/Package.h)
+                juce::JUCEApplication::quit();
+            });
         });
     };
 

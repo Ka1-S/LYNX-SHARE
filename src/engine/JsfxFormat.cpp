@@ -307,7 +307,7 @@ juce::FileSearchPath roots()
     return path;
 }
 
-int installPack()
+int installPack (const std::atomic<bool>* stop)
 {
     static std::mutex installing;
     const std::scoped_lock lock (installing);
@@ -322,14 +322,18 @@ int installPack()
     auto written = 0;
     for (const auto& f : jsfxpack::files)
     {
+        if (stop != nullptr && stop->load())
+            return written;
         const auto data = inflateZlib (f.zlib, f.zlibSize);
         if (! data || data->size() != f.size)
             continue;
         const auto target = folder.getChildFile (fromUtf8 (f.path));
+        now.add (fromUtf8 (f.path));
+        if (juce::MemoryBlock there; target.getSize() == (juce::int64) data->size() && target.loadFileAsData (there) && there.matches (data->data(), data->size()))
+            continue; // (round 192a: written by a start that ended before it was through)
         target.getParentDirectory().createDirectory();
         if (safewrite::replaceWithData (target, data->data(), data->size()))
             ++written;
-        now.add (fromUtf8 (f.path));
     }
     for (const auto& old : before)
         if (old.isNotEmpty() && ! now.contains (old) && ! old.contains (".."))

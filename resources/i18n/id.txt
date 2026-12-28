@@ -16278,3 +16278,19 @@ countries: id
 "The last call was into the graphics driver ({0})." = "Panggilan terakhir masuk ke driver grafis ({0})."
 "Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Jendela LYNX SHARE lain masih terbuka. Tutup jendela itu, lalu klik Mulai ulang sekarang lagi."
 "Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Jendela LYNX SHARE lain masih terbuka ({0}). Tutup jendela itu, lalu klik Mulai ulang sekarang lagi."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "Menyimpan {0} ke disk..."
+"Show details" = "Tampilkan detail"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "Disk lambat merespons. LYNX SHARE menutup sendiri setelah file selesai ditulis (sudah {0} d)."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0} tidak merespons, jadi proses ini tidak bisa dihentikan."
+"This can't be stopped at the moment." = "Proses ini tidak bisa dihentikan saat ini."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE akan menutup sendiri sebentar lagi."
+"Save a copy and quit" = "Simpan salinan dan keluar"
+"Keep waiting" = "Tetap menunggu"
+"Waiting for {0}..." = "Menunggu {0}..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Anda bisa tetap menunggu, atau menyimpan salinan proyek dan keluar. Salinan itu berisi pengaturan plugin yang terakhir dibaca LYNX SHARE; saat dibuka lagi, LYNX SHARE menawarkan untuk membukanya."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE ditutup karena {2} tidak merespons. Salinan proyek Anda sudah disimpan sebelumnya. Buka salinan itu?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE ditutup karena ekspor atau proses lain tidak bisa dihentikan. Salinan proyek Anda sudah disimpan sebelumnya. Buka salinan itu?\n{0}  ({1})"

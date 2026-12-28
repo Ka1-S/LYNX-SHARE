@@ -144,6 +144,8 @@ void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware
 // Round 190zs (issue #521): the title of the proxy's editor window in the child (LYNX's "<plugin> - <insert> (slot N)"); the
 // child's window takes it at once when it is open, else when it opens (empty: the plugin's name, as before)
 void setSandboxedEditorTitle (juce::AudioPluginInstance& plugin, const juce::String& title);
+// Round 192a: LYNX ends: the windows of the plugins in separate processes leave the screen. Message thread
+void hideSandboxedEditors();
 // Running group processes (tests), and a proxy's group ("" for a process of its own; for the 32-bit bridge "32|"...)
 int sandboxProcessCount();
 juce::String sandboxGroupOf (const juce::AudioPluginInstance& plugin);

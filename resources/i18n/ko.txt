@@ -16274,3 +16274,19 @@ countries: kr
 "The last call was into the graphics driver ({0})." = "마지막 호출은 그래픽 드라이버({0})로 향했습니다."
 "Another LYNX SHARE window is still open. Close it, then click Restart now again." = "다른 LYNX SHARE 창이 아직 열려 있습니다. 그 창을 닫은 다음 '지금 다시 시작'을 다시 클릭하세요."
 "Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "다른 LYNX SHARE 창이 아직 열려 있습니다({0}). 그 창을 닫은 다음 '지금 다시 시작'을 다시 클릭하세요."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "{0}을(를) 디스크에 저장하는 중..."
+"Show details" = "자세히 보기"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "디스크 응답이 느립니다. 파일 쓰기가 끝나면 LYNX SHARE가 스스로 닫힙니다 (지금까지 {0}초)."
+
+# --- an export that cannot be stopped (round 192b)
+"{0} isn't answering, so this can't be stopped." = "{0}이(가) 응답하지 않아 중지할 수 없습니다."
+"This can't be stopped at the moment." = "지금은 중지할 수 없습니다."
+"LYNX SHARE closes by itself in a moment." = "LYNX SHARE가 잠시 후 자동으로 종료됩니다."
+"Save a copy and quit" = "사본 저장 후 종료"
+"Keep waiting" = "계속 기다리기"
+"Waiting for {0}..." = "{0}을(를) 기다리는 중..."
+"You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "계속 기다리거나 프로젝트 사본을 저장하고 종료할 수 있습니다. 사본에는 LYNX SHARE가 마지막으로 읽은 플러그인 설정이 들어 있으며, 다음에 시작할 때 사본을 열지 묻습니다."
+"LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "{2}이(가) 응답하지 않아 LYNX SHARE가 종료되었습니다. 종료 전에 프로젝트 사본을 저장했습니다. 사본을 열까요?\n{0}  ({1})"
+"LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "내보내기 또는 다른 작업을 중지할 수 없어 LYNX SHARE가 종료되었습니다. 종료 전에 프로젝트 사본을 저장했습니다. 사본을 열까요?\n{0}  ({1})"
