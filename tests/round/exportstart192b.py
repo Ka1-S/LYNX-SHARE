@@ -111,7 +111,7 @@ print(f"{label}: hardware insert on insert {free}: {json.dumps(edit('effect.load
 time.sleep(3)
 main = next(i for i, t in windows().items() if "LYNX SHARE" in t)
 results = []
-for n in range(1, rounds + 1):
+for n in range(1, rounds + 1):  # (--rounds 0: only LYNX's end below)
     r, quick = {"round": n, "playing before": n % 2 == 0}, n % 3 == 0
     try:
         sh("xdotool", "windowactivate", "--sync", main)
@@ -191,7 +191,7 @@ for how in ("quit", "log-out"):
         time.sleep(0.4)
         sh("xdotool", "key", "ctrl+r")
         press(SWITCH)
-        time.sleep(5)
+        time.sleep(float(os.environ.get("HELD_S", "5")))
         r["on"] = bool((control(SWITCH) or {}).get("on"))
         t = time.time()
         if how == "quit":

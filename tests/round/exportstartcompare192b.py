@@ -6,6 +6,7 @@
 first-sound.txt: "<old|repair> <song>: ... first sound after 12.3, 9.8 ahead, ... ms" (LYNX --exporttwicetest); "ahead": the units were made before, as with the window
 open; "playing": the same with the song playing. user.txt: the rows of exportstart192b.py. Right (else exit 1), by the medians: the first sound with the units made ahead not later than 0.1.35.1's by more than one
 audio block (512 samples at 48 kHz, 10.7 ms: when in a block the start falls is chance), the same for what a user waits after Return plus 30 ms for the measuring, the
+whole export of big200 not longer; the
 window not later open than 0.1.35.1's plus 5 % or 30 ms, and LYNX never longer without an answer while the window is open than 0.1.35.1 plus 41 ms, and its peak memory at most 10 % over 0.1.35.1's."""
 import json, re, sys
 from collections import defaultdict
@@ -54,5 +55,11 @@ for (song, k), v in sorted(user.items()):
              "peak memory, MB": lambda a: a * 1.1}.get(k)
     if limit:
         judge(f"{song}, {k}", v["released"], v["repair"], limit, "s")
+whole = defaultdict(list)  # (exportfreeze192b.py --realtime: Return until the export's box is gone, big200)
+for line in (folder / "whole.txt").read_text(errors="replace").splitlines() if (folder / "whole.txt").exists() else []:
+    m = re.match(r"whole-(released|repair)-\d+ (\{.*\})", line)
+    if m and (row := json.loads(m[2])).get("file") and (row.get("real time") or {}).get("on"):
+        whole[m[1]].append(float(row["seconds"]))
+judge("big200, the whole export", whole["released"], whole["repair"], lambda a: a + 0.1, "s")  # (0.1 s: what the row is rounded to)
 print("worse than 0.1.35.1: " + "; ".join(bad) if bad else "nothing worse than 0.1.35.1")
 sys.exit(1 if bad else 0)
