@@ -227,6 +227,21 @@ try:
         roll = client.call("ui.find", {"target": "panelmenu:pianoRoll"})
         row["pianoRollShown"] = bool(roll.get("found", True) and roll.get("control"))
         say("Piano roll after F7:", row["pianoRollShown"])
+        if not row["pianoRollShown"]:
+            # (F7 did not reach it in runs 52276571711 / 52322673383: the channel's own note preview, right of its name button,
+            # opens its Piano roll on a click, as FL's does)
+            ch = client.call("ui.find", {"target": "text:Chord"})
+            cr = (ch.get("control") or {}).get("screen") if ch.get("found", True) else None
+            if cr:
+                xdo("mousemove", cr["x"] + cr["width"] + 60, cr["y"] + cr["height"] // 2)
+                time.sleep(0.4)
+                xdo("click", 1)
+                time.sleep(2)
+                roll = client.call("ui.find", {"target": "panelmenu:pianoRoll"})
+                row["pianoRollShown"] = bool(roll.get("found", True) and roll.get("control"))
+                row["pianoRollBy"] = "a click on the channel's note preview"
+                say("Piano roll after a click on the channel's notes:", row["pianoRollShown"])
+            shot(folder / "chord-0b-after-click.png")
         xdo("key", "ctrl+a")
         time.sleep(1)
         shot(folder / "chord-0-roll.png")
