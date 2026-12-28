@@ -293,6 +293,11 @@ public:
     void setPluginsRenderMode (bool offline);
     // round 192a: the render's thread, before it starts: every plugin is ready (false: cancelled, or lastRenderStats.notReady)
     bool waitForPluginSetUps (const std::function<bool (double)>& progress);
+    // Round 193a: the render's thread, before it starts: every LYNX Soundfont font (SF2 / SFZ) the render can sound has loaded
+    // (false: cancelled, or lastRenderStats.fontFailed). Before, an export waited at most 60 s for a font and then
+    // played on without it: the notes of a slow first load were missing from the file, and nothing said so.
+    bool waitForFonts (const std::function<bool (double)>& progress);
+    std::vector<std::shared_ptr<const void>> renderFonts; // (the fonts waited for, held until the render ends)
     // round 192a: the hosted plugins that run (or their names, of `before`, that no longer do: the first one)
     std::vector<juce::AudioPluginInstance*> runningHostedPlugins() const;
     static juce::String lostPlugin (const std::vector<juce::AudioPluginInstance*>& before);
@@ -1581,11 +1586,15 @@ public:
         int trimmedSamples = 0; // the PDC trim used
         double araWaitMs = 0.0; // round 190kx: how long the render waited for ARA plugins to finish their analysis
         juce::String notReady;  // round 192a: the plugin in a separate process that did not get ready, or was lost on the way: no file
+        juce::String fontFailed; // round 193a: the Soundfont font (its file name) that could not be loaded: no file
     };
     RenderStats getLastRenderStats() const { return lastRenderStats; }
     // Round 192a: the plugin an offline render waits for now (it is being set up in its own process), for the progress window
     // (any thread; empty: none, or for less than half a second so far)
     static juce::String renderWaitsFor();
+    // Round 193a: the Soundfont font (its file name) an offline render waits for now while it loads, for the progress
+    // window (any thread; empty: none, or for less than half a second so far)
+    static juce::String renderLoadsFont();
     float renderOffline (double seconds, double sampleRate, juce::AudioFormatWriter* output = nullptr)
     {
         RenderOptions o;

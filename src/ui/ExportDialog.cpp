@@ -175,7 +175,10 @@ juce::String text (double progress, double songSeconds, double elapsed)
 juce::String orWaiting (const juce::String& otherwise)
 {
     const auto plugin = AudioEngine::renderWaitsFor();
-    return plugin.isEmpty() ? otherwise : tr ("Waiting for {0} to get ready...", { plugin });
+    if (plugin.isNotEmpty())
+        return tr ("Waiting for {0} to get ready...", { plugin });
+    const auto font = AudioEngine::renderLoadsFont(); // (round 193a)
+    return font.isEmpty() ? otherwise : tr ("Loading samples ({0})...", { font });
 }
 } // namespace exportstatus
 

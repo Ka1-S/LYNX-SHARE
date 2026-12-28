@@ -25,6 +25,7 @@
 #include "core/TransistorBass.h"
 #include "core/AraRegions.h"
 #include "core/RackOps.h"
+#include "core/SoundFont.h"
 #include "core/FlPluginDb.h"
 #include "core/HarmorResynth.h"
 #include "core/BrowserSend.h" // round 190iz (FL's preview length)
@@ -1306,6 +1307,13 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         giveBack();
         return -1.0f;
     }
+    // Round 193a: the Soundfont fonts still loading (a big SFZ library's first load) are waited for; a font that cannot
+    // be loaded gives no file either
+    if (! waitForFonts (progress))
+    {
+        giveBack();
+        return -1.0f;
+    }
 
     // (round 192a: a plugin whose process goes down on the way is silent from there on: that is no file either)
     const auto hosted = runningHostedPlugins();
@@ -1441,6 +1449,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         graph.processBlock (view, midi);
     }
     giveBack();
+    renderFonts.clear();
     return cancelled ? -1.0f : peak;
 }
 
@@ -1450,6 +1459,7 @@ struct RenderWait
 {
     std::mutex lock;
     juce::String plugin;
+    juce::String font; // (round 193a)
     double shownMs = -1.0e12; // when somebody asked for that name last
 };
 RenderWait& renderWait()
@@ -1466,6 +1476,75 @@ juce::String AudioEngine::renderWaitsFor()
     if (w.plugin.isNotEmpty())
         w.shownMs = juce::Time::getMillisecondCounterHiRes();
     return w.plugin;
+}
+
+juce::String AudioEngine::renderLoadsFont()
+{
+    auto& w = renderWait();
+    const std::scoped_lock l (w.lock);
+    return w.font;
+}
+
+bool AudioEngine::waitForFonts (const std::function<bool (double)>& progress)
+{
+    renderFonts.clear();
+    const auto show = [] (const juce::String& name) {
+        auto& w = renderWait();
+        const std::scoped_lock l (w.lock);
+        w.font = name;
+    };
+    const juce::ScopeGuard shown { [&show] { show ({}); } };
+    // Only the fonts of channels this render can sound (192d): not muted, routed to a mixer track the render hears (a stem's
+    // or a freeze's song solos its own track), and with notes in some pattern. A template channel pointing at a library that
+    // has moved, a muted one, or one outside the stem stays silent as in 0.1.35.1 and neither holds up nor stops the render.
+    const auto audible = song.soloAudible();
+    std::vector<bool> hasNotes (song.channels.size(), false);
+    for (const auto& pattern : song.patterns)
+        for (const auto& n : pattern.notes)
+            if (n.channel >= 0 && n.channel < (int) hasNotes.size())
+                hasNotes[(std::size_t) n.channel] = true;
+    std::vector<std::shared_ptr<sf::FontHandle>> fonts; // (the library's own handles: the channels' instruments share them)
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+    {
+        const auto& c = song.channels[i];
+        const auto track = c.mixerTrack;
+        const auto heard = track < 0 || track >= (int) audible.size()
+                               || (audible[(std::size_t) track] && ! song.mixer[(std::size_t) track].muted);
+        if (c.instrument == InstrumentKind::soundfont && ! c.samplePath.empty() && ! c.muted && heard && hasNotes[i])
+            if (std::none_of (fonts.begin(), fonts.end(), [&c] (const auto& h) { return h->filePath() == c.samplePath; }))
+                fonts.push_back (sf::FontLibrary::instance().get (c.samplePath));
+    }
+    for (const auto& h : fonts)
+        renderFonts.push_back (h);
+    // Without a progress callback nobody can cancel the wait (the renders of the checks): a font whose load has not ended
+    // after 30 minutes is taken as failed, so such a render cannot wait for ever
+    constexpr double unattendedLimitMs = 30.0 * 60.0 * 1000.0;
+    const auto start = juce::Time::getMillisecondCounterHiRes();
+    for (const auto& h : fonts)
+    {
+        const auto name = utf8text::toJuce (h->filePath()).fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
+        while (! h->finished())
+        {
+            const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
+            if (waited > 500.0)
+                show (name);
+            if (progress ? ! progress (0.0) : waited > unattendedLimitMs)
+            {
+                if (! progress)
+                    lastRenderStats.fontFailed = name;
+                renderFonts.clear();
+                return false;
+            }
+            h->wait (waited < 100.0 ? 1 : 20); // (short steps: a Cancel is seen within 50 ms)
+        }
+        if (h->font() == nullptr)
+        {
+            lastRenderStats.fontFailed = name;
+            renderFonts.clear();
+            return false;
+        }
+    }
+    return true;
 }
 
 std::vector<juce::AudioPluginInstance*> AudioEngine::runningHostedPlugins() const

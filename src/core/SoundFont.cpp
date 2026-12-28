@@ -1203,8 +1203,8 @@ public:
         chorus.prepare (rate);
         for (auto& v : voices)
             v.active = false;
-        if ((offlineRendering() || renderInProgress()) && handle != nullptr)
-            handle->wait(); // an export waits for the font
+        // (round 193a: an export waits for the font before it starts, AudioEngine::waitForFonts, where a Cancel is seen;
+        // here, maybe on the message thread while the export sets up, it held that thread for up to a minute)
     }
 
     void configure (const ChannelDef& channel, double) noexcept override
@@ -1354,6 +1354,8 @@ public:
         // the notes played before the loader thread finished were dropped below: a short export from the start of the
         // song came out silent or missing its first notes. (Live playback never waits: the flag is only set by renders.)
         // (renderInProgress(): the render-quality flag is off in an export without "HQ for all plugins", round 190ba)
+        // (round 193a: AudioEngine::waitForFonts has waited for every font of the song before the render's first block, so
+        // this is reached only for a font it did not know of)
         if (handle != nullptr && ! handle->finished() && (offlineRendering() || renderInProgress()))
             handle->wait();
         const auto* font = handle != nullptr ? handle->font() : nullptr;

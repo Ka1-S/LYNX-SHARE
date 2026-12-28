@@ -392,7 +392,8 @@ LiveExportHold::~LiveExportHold()
 
 bool ExportJob::pluginNotReady() const
 {
-    return engine != nullptr && engine->getLastRenderStats().notReady.isNotEmpty();
+    // (round 193a: or a Soundfont font could not be loaded: the other files would miss it too)
+    return engine != nullptr && (engine->getLastRenderStats().notReady.isNotEmpty() || engine->getLastRenderStats().fontFailed.isNotEmpty());
 }
 
 int ExportJob::livePlugins() const noexcept
@@ -627,7 +628,10 @@ namespace
 // why a render gave nothing: the user cancelled it, or (round 192a) a plugin did not get ready
 juce::String noRenderReason (const AudioEngine& engine)
 {
-    const auto name = engine.getLastRenderStats().notReady;
+    const auto& stats = engine.getLastRenderStats();
+    if (stats.fontFailed.isNotEmpty()) // (round 193a)
+        return tr ("{0} could not be loaded, so the export was stopped.", { stats.fontFailed });
+    const auto name = stats.notReady;
     return name.isEmpty() ? juce::String ("cancelled") : tr ("{0} did not get ready, so the export was stopped.", { name });
 }
 } // namespace
@@ -1877,7 +1881,7 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
             }
             if (! ok)
             {
-                if (stats != nullptr && pass->getEngine().getLastRenderStats().notReady.isNotEmpty())
+                if (stats != nullptr && (pass->getEngine().getLastRenderStats().notReady.isNotEmpty() || pass->getEngine().getLastRenderStats().fontFailed.isNotEmpty()))
                     stats->stopped = error;
                 slot.release();
                 return written; // (cancelled, or a plugin did not get ready: the other files would miss it too)
