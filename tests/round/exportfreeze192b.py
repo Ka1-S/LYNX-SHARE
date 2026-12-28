@@ -257,8 +257,7 @@ def stop_stuck(r, watch):
     r["windows then"] = [x["title"] for x in windows()]
     if offered and press("text:Open backup"):
         time.sleep(6)
-        p = (m.call("session.inspect") or {}).get("project", {})
-        r["the copy"] = {"bpm": p.get("bpm"), "plugin": plugin in json.dumps(p.get("mixer"))}
+        r["the copy"] = {"bpm": (m.call("session.inspect") or {}).get("bpm"), "plugin": plugin in json.dumps(m.call("plugin.inspect", {}))}
         sh("import", "-window", "root", out / f"{label}-copy.png")
     m.proc.kill()
     m.proc.wait(20)
@@ -314,8 +313,11 @@ if then:  # (a render that takes long enough to be stopped)
 if plugin:
     r = edit("effect.load", {"mixerIndex": 1, "effectId": found[0]["effectId"]})
     print(f"{label}: loaded {json.dumps(r)[:200]}", flush=True)
-    m.call("ui.editor", {"insert": 1, "slot": 0})
+    slot = r["target"]["effectIndex"]  # (the demo song has effects of its own on that insert)
+    m.call("ui.editor", {"insert": 1, "slot": slot})
     time.sleep(4)
+    if not any(x["title"].startswith(plugin) for x in windows()):
+        sys.exit(f"exportfreeze192b: the window of '{plugin}' did not open; {[x['title'] for x in windows()]}")
 if realtime:
     h = (m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
     print(f"{label}: hardware insert {json.dumps(edit('effect.load', {'mixerIndex': 2, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
@@ -357,7 +359,7 @@ for i in range(rounds):
         else:
             time.sleep(0.7)
             q = d["rect"]
-            click(q[0] + (q[2] - q[0]) * 6 // 10, q[3] - 61)
+            click(q[0] + (q[2] - q[0]) * 6 // 10, q[3] - 61 * ((m.call("ui.window") or {}).get("scale", 1.0) or 1.0))
             key("ctrl", "a")
             subprocess.run(["xdotool", "type", "--delay", "8", str(target)], timeout=60)
             time.sleep(0.3)
@@ -366,6 +368,12 @@ for i in range(rounds):
                 if any(x["id"] == d["id"] for x in windows()):
                     key("Return")
                     time.sleep(0.4)
+            if any(x["id"] == d["id"] for x in windows()):
+                sh("import", "-window", "root", out / f"{label}-no-start-{i + 1}.png")
+                r["problem"] = "the file dialog is still open, no export started"
+                results.append(r)
+                print(f"{label} {json.dumps(r)}", flush=True)
+                break
             watch.worst = 0
             seen = False
             over = next((x["rect"] for x in windows() if plugin and x["title"].startswith(plugin)), None)

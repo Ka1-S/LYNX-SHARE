@@ -478,8 +478,7 @@ def stuck_round(kind, n):
         picture(x, f"{kind}{n}-next-start")
         if offered and press(x, "text:Open backup"):
             time.sleep(6)
-            p = (x.m.call("session.inspect") or {}).get("project", {})
-            r["the copy"] = {"bpm": p.get("bpm"), "plugin": "Never Returns" in json.dumps(p.get("mixer"))}
+            r["the copy"] = {"bpm": (x.m.call("session.inspect") or {}).get("bpm"), "plugin": "Never Returns" in json.dumps(x.m.call("plugin.inspect", {}))}
     x.end()
     return r
 
