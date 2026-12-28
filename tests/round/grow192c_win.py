@@ -63,6 +63,13 @@ def told(*a):
                 break
             u.SetForegroundWindow(a[-1])
             time.sleep(0.25)
+    elif a[0] == "key" and "+" in a[-1]:  # (held as a hand holds it: sent in one go, LYNX saw F4 without its Alt)
+        *mods, last = a[-1].split("+")
+        for m in mods:
+            driver.run(["keydown", m]); time.sleep(0.12)
+        driver.run(["key", last]); time.sleep(0.12)
+        for m in reversed(mods):
+            driver.run(["keyup", m])
     elif a[0] in ("mousemove", "click", "mousedown", "mouseup", "keydown", "keyup", "key"):
         driver.run(a)
     return ""

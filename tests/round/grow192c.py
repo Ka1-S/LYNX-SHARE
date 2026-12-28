@@ -2,7 +2,7 @@
 """grow192c.py <LYNX> <out folder> [rounds]: an instrument's window as a user has it, under the window manager that runs: opened with a click in the
 Channel rack, its corner drawn with the mouse, its Envelope tab and back, saved and started again, then closed (Alt+F4) and opened again `rounds` times. Prints each size the X server tells.
 The end: "same" when every one is the drawn size to the pixel. Nothing in LYNX is asked: 0.1.35.1 and this build are used alike."""
-import ctypes, json, os, shutil, subprocess, sys, time
+import ctypes, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 app, out, rounds = sys.argv[1], Path(sys.argv[2]).resolve(), int(sys.argv[3]) if len(sys.argv) > 3 else 10
@@ -16,8 +16,14 @@ out.mkdir(parents=True)
 project = out / "song.lynx"
 # OLD_PLACE=491x182: only this: a project as 0.1.35.1 saved it, the channel's window open with that size (whose, it does not say)
 old = os.environ.get("OLD_PLACE", "")
+# the instrument with its state, from the project that 0.1.35.1 itself saved (src/Round192cPlaceCheck.inc): without it Sytrus shows an empty page
+real = json.loads(re.search(r'R"json\((.*?)\)json"', (Path(__file__).resolve().parents[2] / "src/Round192cPlaceCheck.inc").read_text(encoding="utf-8"), re.S)[1], strict=False)
+channel = next((c for c in real["channels"] if c["instrument"] == kind), None)
+if channel is None:
+    print("the real project has no", kind); sys.exit(2)
+channel = {**channel, "name": name, "mixer": 0, "uid": "0000010000000001"}
 json.dump({"format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 4, "currentPattern": 0, "mode": "pattern",
-           "channels": [{"name": name, "instrument": kind, "engineRev": 32, "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 0, "uid": "0000010000000001"}],
+           "channels": [channel],
            "patterns": [{"name": "", "notes": [], "uid": "0000010000000004"}], "playlist": [],
            "nextUid": "0000000000000018", "arrangementUids": ["0000010000000009"],
            **({"windowPlaces": [["ch:1099511627777", 300, 200, *map(int, old.split("x")), True]]} if old else {})}, open(project, "w"))
@@ -162,7 +168,7 @@ try:
         if key:
             told("keyup", key)
         time.sleep(2.5)
-        w = window()
+        w = window(); print("   tried the", how, "- now", w[3] if w else 0, "x", w[4] if w else 0, flush=True)
         if w and w[3] > first[3] + 100:
             grabbed = w; print("drawn by the", how, flush=True); break
     if not grabbed:

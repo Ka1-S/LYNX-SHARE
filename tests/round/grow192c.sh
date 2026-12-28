@@ -20,7 +20,7 @@ under() { # <window manager> <name> <program> <rounds> <busy cores>
     return "$r"
 }
 # a project as 0.1.35.1 saved it: Sytrus on a channel that had been a Kick, a Kick once drawn larger. As large as in the build before
-for old in "sytrus 491x182" "kick 731x282" "sawer 1312x842"; do
+for old in "sytrus 491x182" "kick 731x282" "threeosc 1312x842" "boobass 720x430"; do
     read -r kind size <<< "$old"
     KIND=$kind OLD_PLACE=$size under openbox "now-old-$kind" "$APP" 0 0 || { echo "FAIL now-old-$kind"; rc=1; }
     [[ -n "${BASE_APP:-}" ]] || continue
