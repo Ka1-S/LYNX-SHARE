@@ -1,6 +1,6 @@
 # Menus with real input (round 192b's throw-away workflow, kept by round 196t, QUEUE-0.1.37 line 92): tools/menu_real.py on
 # windows-latest. Can a real mouse or keyboard leave more than one menu open: per layout, with a submenu open, between a
-# plug-in window and the main window, and for every key of the UI monkey? By hand only (about 30 runner-minutes; the release
+# plug-in window and the main window, and for every key of the UI monkey? By hand only (about 6 runner-minutes an app; the release
 # checklist runs it once on the release head), on the apps (LYNX-selftest-bin) of the Windows self-test runs it is given.
 # A push to extra/menu-real-** runs it too (to try a change of the tool before it is on main).
 name: Menus with real input
@@ -35,7 +35,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP_RUN: ${{ inputs.app_run }}
           BASE_RUN: ${{ inputs.base_run }}
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          # (a push names its apps in its commit message: "[apps:<run>]" or "[apps:<run>,<base run>]")
+          if [[ -z "$APP_RUN" && "$MESSAGE" =~ \[apps:([0-9]+)(,([0-9]+))?\] ]]; then APP_RUN="${BASH_REMATCH[1]}"; BASE_RUN="${BASH_REMATCH[3]}"; fi
           app="$APP_RUN"
           [[ -n "$app" ]] || app="$(gh run list -R "$GITHUB_REPOSITORY" -w windows-selftest.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')"
           [[ "$app" =~ ^[0-9]+$ ]] || { echo "::error::no Windows self-test run to take the app from"; exit 1; }

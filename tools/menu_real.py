@@ -239,8 +239,13 @@ if isinstance(scr, dict):
     x0, y0, x1, y1 = (scr["x"] * scale, scr["y"] * scale, (scr["x"] + scr["width"]) * scale, (scr["y"] + scr["height"]) * scale)
     inside = [(t, p) for t, p in controls().items() if x0 <= p[0] < x1 and y0 + 20 <= p[1] < y1]
     rng.shuffle(inside)
+    plug["controls_inside"] = len(inside)
+    # (its named controls first; then, as a user would, right-clicks over a grid of the window: run 52212830695 found no
+    # named control there that opens a menu)
+    grid = [("grid %d,%d" % (gx, gy), (int(x0 + (x1 - x0) * (gx + 0.5) / 10), int(y0 + 24 + (y1 - y0 - 28) * (gy + 0.5) / 6)))
+            for gy in range(6) for gx in range(10)]
     opener = None
-    for t, p in inside[:60]:
+    for t, p in inside[:40] + grid:
         press(p, 3)
         settle(0.4)
         if menus():
