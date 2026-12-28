@@ -200,7 +200,7 @@ pair_guest() {
 
 case "$mode" in
 flood) # a relay that floods: LYNX must close the link and keep its memory (coordinator's must 3, round 195o)
-    for kind in giant fragments; do
+    for kind in giant fragments pings; do
         log "flood: $kind"
         python3 -I "$here/live195o_floodrelay.py" 18195 "$kind" "$OUT/flood-$kind.log" & fp=$!; helpers+=($fp); sleep 1
         hh="$WORK/flood-$kind"; LYNX_ENV="LYNX_RELAY_URL=http://127.0.0.1:18195" host_up

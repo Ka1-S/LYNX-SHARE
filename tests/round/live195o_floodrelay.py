@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Round 195o: a fake LYNX SHARE relay that floods the WebSocket (the receive-buffer row; coordinator's must 3).
-  live195o_floodrelay.py <port> <giant | fragments> <log> [cap MiB = 1536]
+  live195o_floodrelay.py <port> <giant | fragments | pings> <log> [cap MiB = 1536]
 POST /v1/rooms opens a room as the real relay answers it; the WebSocket upgrade is accepted, then the server sends without
-end: "giant" one binary frame whose header says 1 GiB, "fragments" a binary message of 64 KiB pieces that never ends. It
+end: "giant" one binary frame whose header says 1 GiB, "fragments" a binary message of 64 KiB pieces that never ends,
+"pings" 125-byte pings without a pause (the client's pongs are counted: a client that answers every one queues them). It
 stops after <cap> MiB (so a LYNX without a limit shows its growth without taking the machine) and logs what it did."""
 import asyncio, base64, hashlib, json, sys, time
 port, mode, logf = int(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -33,25 +34,30 @@ async def handle(r, w):
     await w.drain()
     log("upgraded, flooding:", mode)
     sent = 0; chunk = bytes(65536)
+    got = [0]
     async def reader():
         try:
             while True:
                 b = await r.read(65536)
-                if not b: log("client closed the connection"); return
+                if not b: log("client closed the connection; it had sent", got[0] >> 10, "KiB"); return
+                got[0] += len(b)
                 if b[0] & 0x0F == 8: log("client sent close", b[:8].hex())
         except Exception as e: log("read ended", repr(e))
     rt = asyncio.ensure_future(reader())
     try:
+        ping = bytes([0x89, 125]) + bytes(125)
         if mode == "giant":
             w.write(bytes([0x82, 127]) + (1 << 30).to_bytes(8, "big"))
+        elif mode == "pings":
+            chunk = ping * 512
         else:
             w.write(bytes([0x02, 126]) + len(chunk).to_bytes(2, "big") + chunk)
         while sent < cap and not rt.done():
-            if mode == "giant": w.write(chunk)
+            if mode == "giant" or mode == "pings": w.write(chunk)
             else: w.write(bytes([0x00, 126]) + len(chunk).to_bytes(2, "big") + chunk)
             sent += len(chunk)
             await w.drain()
-        log("stopped sending after", sent >> 20, "MiB", "(the client went away)" if rt.done() else "(cap)")
+        log("stopped sending after", sent >> 20, "MiB", "(the client went away)" if rt.done() else "(cap)", "; the client sent", got[0] >> 10, "KiB")
         await asyncio.sleep(30)
     except Exception as e:
         log("send ended after", sent >> 20, "MiB:", repr(e))

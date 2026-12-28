@@ -648,9 +648,13 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
     int fd = -1;
     c.getinfo (h, infoActiveSocket, &fd);
 
-    // everything written goes through one queue of bytes: a frame is never interleaved with another one
-    std::vector<std::uint8_t> out;
-    std::size_t outAt = 0;
+    // everything written goes through one queue of whole frames, sent in order. A frame half on its way stays where it is
+    // (OpenSSL wants a write that could not finish retried with the same buffer) and nothing is put in front of it
+    std::deque<std::vector<std::uint8_t>> out;
+    std::size_t outAt = 0; // (bytes of out.front() already sent)
+    // round 195o: the answer to a ping waits here, one at a time: a server that pings without a pause replaces it (only
+    // its last ping is answered, as RFC 6455 §5.5.3 allows), so the queue cannot grow with the pings
+    std::optional<std::vector<std::uint8_t>> pongDue;
     std::random_device seed;
     std::mt19937 random (seed() ^ (std::uint32_t) std::chrono::steady_clock::now().time_since_epoch().count());
     auto mask = [&random] {
@@ -661,51 +665,59 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         return m;
     };
     auto queueFrame = [&] (wsframes::Opcode op, const std::uint8_t* data, std::size_t size) {
-        const auto f = wsframes::clientFrame (op, data, size, mask());
-        out.insert (out.end(), f.begin(), f.end());
+        out.push_back (wsframes::clientFrame (op, data, size, mask()));
+    };
+    auto halfSent = [&] { return outAt > 0; };
+    // one try at the front frame: 1 sent something, 0 the socket is full, -1 the connection broke
+    auto sendSome = [&] {
+        if (out.empty() && pongDue)
+        {
+            queueFrame (wsframes::pong, pongDue->data(), pongDue->size());
+            pongDue.reset();
+        }
+        if (out.empty())
+            return 1;
+        auto& f = out.front();
+        std::size_t sent = 0;
+        const auto r = c.easySend (h, f.data() + outAt, f.size() - outAt, &sent);
+        outAt += sent;
+        if (outAt == f.size())
+            out.pop_front(), outAt = 0;
+        if (r == curlAgain || (r == curlOk && sent == 0))
+            return 0;
+        return r == curlOk ? 1 : -1;
     };
     // writes what is queued; false when the connection broke. Waits (50 ms at a time) while the socket is full
     auto flush = [&] (bool wait) {
-        while (outAt < out.size() && ! stopping.load())
+        while ((! out.empty() || pongDue) && ! stopping.load())
         {
-            std::size_t sent = 0;
-            const auto r = c.easySend (h, out.data() + outAt, out.size() - outAt, &sent);
-            outAt += sent;
-            if (r == curlAgain || (r == curlOk && sent == 0))
+            const auto r = sendSome();
+            if (r < 0)
+                return false;
+            if (r == 0)
             {
                 if (! wait)
                     break;
                 pollfd p { fd, POLLOUT, 0 };
                 ::poll (&p, 1, 50);
-                continue;
             }
-            if (r != curlOk)
-                return false;
         }
-        if (outAt == out.size())
-            out.clear(), outAt = 0;
         return true;
     };
     // the same until a moment (also while stopping); true when everything went
     auto flushUntil = [&] (std::chrono::steady_clock::time_point until) {
-        while (outAt < out.size() && std::chrono::steady_clock::now() < until)
+        while (! out.empty() && std::chrono::steady_clock::now() < until)
         {
-            std::size_t sent = 0;
-            const auto r = c.easySend (h, out.data() + outAt, out.size() - outAt, &sent);
-            outAt += sent;
-            if (r == curlAgain || (r == curlOk && sent == 0))
+            const auto r = sendSome();
+            if (r < 0)
+                return false;
+            if (r == 0)
             {
                 pollfd p { fd, POLLOUT, 0 };
                 ::poll (&p, 1, 20);
-                continue;
             }
-            if (r != curlOk)
-                return false;
         }
-        const bool all = outAt == out.size();
-        if (all)
-            out.clear(), outAt = 0;
-        return all;
+        return out.empty();
     };
 
     // the upgrade
@@ -714,7 +726,7 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         b = (std::uint8_t) random();
     const auto key = wsframes::base64 (nonce, sizeof (nonce));
     const auto request = wsframes::upgradeRequest (*parsed, key, { "Authorization: Bearer " + token, "Sec-WebSocket-Protocol: lynx-relay.v1" }, userAgent);
-    out.assign (request.begin(), request.end());
+    out.emplace_back (request.begin(), request.end());
     std::string answerBytes;
     std::optional<wsframes::UpgradeAnswer> answer;
     std::vector<std::uint8_t> buffer (65536);
@@ -754,7 +766,7 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
     bool done = false, closeSent = false, closeReceived = false;
     using Clock = std::chrono::steady_clock;
     auto sendClose = [&] (int code, Clock::time_point until) {
-        if (closeSent || outAt != out.size())
+        if (closeSent || halfSent())
             return; // (never after a half-sent frame: see the stop below)
         const std::uint8_t body[2] = { (std::uint8_t) (code >> 8), (std::uint8_t) (code & 0xff) };
         queueFrame (wsframes::close, body, 2);
@@ -780,7 +792,7 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
             }
             if (f->op == wsframes::ping)
             {
-                queueFrame (wsframes::pong, f->payload.data(), f->payload.size());
+                pongDue = std::move (f->payload); // (only the last one is answered: see pongDue)
                 continue;
             }
             if (f->op == wsframes::pong)
@@ -808,7 +820,9 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
             if (! f->fin)
                 continue;
             inMessage = false;
-            if (messageBinary)
+            if (stopping.load())
+                message.clear(); // (while closing: nobody reads it any more)
+            else if (messageBinary)
                 push ({ Event::Type::binary, std::move (message), {}, 0 });
             else if (! textIsUtf8 (message))
                 return closeWith (invalidTextCode, invalidTextReason);
@@ -833,6 +847,8 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
             }
             decoder.feed (buffer.data(), got);
             handleFrames();
+            if (! done && (! out.empty() || pongDue) && ! stopping.load())
+                flush (false); // (the pong goes out as it comes, without waiting for a full socket)
         }
     };
     if (answerBytes.size() > answer->headerEnd) // (frames that came with the answer: the relay's welcome)
