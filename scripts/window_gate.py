@@ -82,6 +82,16 @@ def expected_sizes(path):
     return known
 
 
+def counted_to(path):
+    """where the count of a window's opening ends: the "# counted to" line; "" = a build whose count went on through the checksum"""
+    for line in open(path, encoding="utf-8", errors="replace"):
+        if line.startswith("# counted to\t"):
+            return line.rstrip("\n").split("\t")[1]
+        if not line.startswith("#"):
+            break
+    return ""
+
+
 def pages(path):
     """{window: (page width, height, what is beside the page in x and y, free screen width, height)}: the "# page" lines of a report"""
     known = {}
@@ -143,6 +153,12 @@ def main():
     at_base = [read(f, "# atbase") for f in a.head]
     fails, looks, lines, screens = [], [], [], []
     measured = measured_at_base = 0
+    ends = {counted_to(f) for f in a.head + a.base}
+    counts = lambda runs: any(r["second_instr"] > 0 for run in runs for r in run.values())
+    if len(ends) > 1 and not a.no_instructions and counts(heads) and counts(bases): # (without a counter there is nothing to compare anyway)
+        fails.append("FAIL the two builds count a window's opening to different ends (one of them through the checksum over its pixels): no cost compared. "
+                     "Measure a baseline with today's gate, or say --no-instructions")
+        a.no_instructions = True
 
     def stable_hash(runs, name):
         hs = {r[name]["hash"] for r in runs if name in r}

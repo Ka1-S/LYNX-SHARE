@@ -75,4 +75,18 @@ pictures "one failed capture in each build is no common picture: red" red AA- BB
 pictures "one build without any picture: red" red -- BB
 pictures "one state changed, the other caught once in each build: red" red AAAC BBBC
 pictures "only the baseline's usual picture is seen in both: red" red AAAB BBBB
+# the cost of an opening is compared only between two reports that count to the same end
+cost() { # <what> <expected: 0 | text of the FAIL row> <head counts to> <base counts to> <head's count> <base's count>
+    local n; for n in head base; do
+        { [[ "$n" == head ]] && e="$3" i="$5" || { e="$4"; i="$6"; }; [[ -z "$e" ]] || printf '# counted to\t%s\n' "$e"; echo "$head_line"; printf 'effect Utility\t400\t300\t1\t%s\t1\t%s\t1\tnone\n' "$i" "$i"; } > "$dir/$n.tsv"
+    done
+    local said code
+    said="$(python3 "$here/scripts/window_gate.py" "$dir/out.md" --head "$dir/head.tsv" "$dir/head.tsv" --base "$dir/base.tsv" "$dir/base.tsv" 2>&1)"; code=$?
+    if [[ "$2" == 0 ]]; then [[ $code == 0 ]]; else [[ $code == 1 ]] && grep -q -- "- FAIL .*$2" <<< "$said"; fi && echo "ok   $1" || { echo "FAIL $1"; echo "$said" | head -5; rc=1; }
+}
+p="the end of the first paint"
+cost "both count to the first paint, the same cost: accepted" 0 "$p" "$p" 20000000 20000000
+cost "... 10 % more: red" "second_instr" "$p" "$p" 22000000 20000000
+cost "one of them counts on through the checksum: red, no cost compared" "different ends" "$p" "" 20000000 20000000
+cost "... on a machine without a counter: accepted" 0 "$p" "" -1 -1
 exit $rc

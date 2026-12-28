@@ -29,6 +29,9 @@
         const platform::ThreadInstructions instructions;
         juce::String tsv;
         tsv << "# LYNX " << getApplicationVersion() << ", interface scale " << percent << " %, " << juce::SystemStats::getCpuModel() << "\n"
+            // (round 192c: up to there, not to the end of the checksum over its pixels: that loop, compiled one instruction a byte longer in
+            // one of two builds, made every window look up to 8 % dearer. window_gate.py compares two reports only if both count so)
+            << "# counted to\tthe end of the first paint\n"
             << "window\twidth\theight\tfirst_ms\tfirst_instr\tsecond_ms\tsecond_instr\tpaint_instr\thash\n";
         int rows = 0, empty = 0;
 
@@ -43,7 +46,7 @@
         struct Frame
         {
             int width = 0, height = 0;
-            long long paint = -1;
+            long long paint = -1, painted = -1; // (its instructions, and the count when it was done)
             juce::String hash;
             juce::Image image;
         };
@@ -77,6 +80,7 @@
                 biggest->paintEntireComponent (g, true); // (true: without the window's fade-in alpha, the frame as it ends up)
                 const auto i1 = instructions.now();
                 f.paint = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
+                f.painted = i1;
             }
             const juce::Image::BitmapData data (f.image, juce::Image::BitmapData::readOnly);
             std::uint64_t h = 1469598103934665603ull; // (FNV-1a over the pixels, row by row)
@@ -134,7 +138,7 @@
                     const auto i0 = instructions.now();
                     open();
                     auto frame = paintNew (before, nullptr, {});
-                    const auto i1 = instructions.now();
+                    const auto i1 = frame.painted >= 0 ? frame.painted : instructions.now();
                     ms[pass] = juce::Time::getMillisecondCounterHiRes() - w0;
                     instr[pass] = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
                     if (pass == 0) // (round 192c: the page's own size and the room on the screen: scripts/page_sizes.py says how large each page is drawn)
@@ -354,7 +358,7 @@
                         const auto i0 = instructions.now();
                         e.action();
                         auto first = paintNew (before, &ui, panelsBefore);
-                        const auto i1 = instructions.now();
+                        const auto i1 = first.painted >= 0 ? first.painted : instructions.now();
                         ms[pass] = juce::Time::getMillisecondCounterHiRes() - w0;
                         instr[pass] = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
                         pump (250); // (what the window does after its first frame: lists filled, pictures decoded)
