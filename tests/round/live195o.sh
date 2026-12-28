@@ -234,6 +234,7 @@ flood) # a relay that floods: LYNX must close the link and keep its memory (coor
         done
         shot "$H" "flood-$kind" > /dev/null
         row "flood_$kind" "rss start $((rss0 / 1024)) MiB, peak $((peak / 1024)) MiB (+$(((peak - rss0) / 1024)) MiB); ${ended:-the link stayed open}; relay: $(tail -n 1 "$OUT/flood-$kind.log" | cut -d' ' -f2-)"
+        grep -q "upgraded" "$OUT/flood-$kind.log" || log "FAIL flood $kind: LYNX never opened the WebSocket (the row proves nothing)"
         (((peak - rss0) / 1024 < 200)) || log "FAIL flood $kind: memory grew by $(((peak - rss0) / 1024)) MiB"
         kill "$hp" "$fp" 2> /dev/null; sleep 2; kill -9 "$hp" 2> /dev/null
     done

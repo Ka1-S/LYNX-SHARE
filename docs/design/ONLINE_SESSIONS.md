@@ -862,6 +862,26 @@ participant records), `engine/LiveLink` (`livelink::http`), `ui/LiveSessionUi` (
   (`RelayLimitTests`), `server/tests/smoke.py` (limits in `/health`, an over-long control message, a frame above
   1 MiB).
 
+#### Round 195o: Linux and macOS without curl's WebSockets
+
+A real-world check between machines (`.github/workflows/live-real.yml`, `tests/round/live195o.sh`: two LYNX SHARE
+instances driven with the File menu and typed invite codes) found that live sessions could not connect at all where the
+system's libcurl is built without WebSockets: stock Ubuntu 24.04 (libcurl 8.5; 22.04 and Debian 12 likewise) and macOS
+15's system libcurl 8.7.1 list no `wss` protocol, while `curl_ws_recv` / `curl_ws_send` exist, so LYNX SHARE tried and
+failed at once ("The connection to the session was lost", 0.1.35.1 too). The tarball and the AppImage load the system's
+libcurl; the Flatpak gets the freedesktop runtime's.
+
+`engine/LiveLink` now reads curl's protocol list. Without `wss` it opens the connection with curl as before
+(`CONNECT_ONLY = 1`, HTTP/1.1: the system's TLS and certificates) and speaks WebSocket itself over `curl_easy_send` /
+`curl_easy_recv` (`core/WsFrames.h`: the upgrade and its accept key, masked client frames, a decoder of the server's
+frames). A libcurl with WebSockets keeps curl's own. On every path one message holds at most 4 MiB (the relay passes
+1 MiB frames, LYNX sends 512 KiB parts); a stop finishes or drops a half-sent frame and waits at most 1 s for the relay's
+close; a ping is answered right after the frame on its way (only the last of a burst), and a full socket is read while
+waiting, so the relay's heartbeat (25 s, closed after 12.5 s without the pong) holds under an upload. Rows: the stock
+Ubuntu 24.04 start, host and guest pairs on Ubuntu 26.04 and stock 24.04, a fake relay that floods (one huge frame, an
+endless message, pings) and a slow upload over a local copy of the relay. Test switch `LYNX_WS_OWN=1` (with
+`LYNX_TEST_MODE=1`).
+
 #### Host hand-over: design (not built)
 
 Today the host is four things at once: the `Authority` (order, revisions, epoch), the Ed25519 identity guests check

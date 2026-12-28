@@ -20,7 +20,7 @@ async def handle(r, w):
     if int(h.get("content-length", "0") or 0): await r.readexactly(int(h["content-length"]))
     log("request", method, path)
     if method == "POST" and path == "/v1/rooms":
-        body = json.dumps({"ok": True, "room": "flood1", "token": "", "hostToken": "h" * 43, "ws": f"ws://127.0.0.1:{port}/v1/rooms/flood1/ws",
+        body = json.dumps({"ok": True, "room": "floodroomz", "token": "", "hostToken": "h" * 43, "ws": f"ws://127.0.0.1:{port}/v1/rooms/floodroomz/ws",
                            "subprotocol": "lynx-relay.v1"}).encode()
         w.write(b"HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
         await w.drain(); w.close(); return
