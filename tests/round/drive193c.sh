@@ -76,7 +76,25 @@ same() { # <case> <the usual end to compare it with>
     [[ -d "$a" && -d "$b" ]] || { bad "$1 and $2: nothing to compare"; return; }
     for p in "$1" "$2"; do times "$W/after-$p" "$W/plain-$p"; find "$W/plain-$p" \( -name startup.log -o -name "hang *.txt" \) -delete; done # (startup.log: this check's own trace of the steps; hang reports are judged per case, and the slowed old build writes one)
     grep -q "^ended the usual way" "$OUT/$2-drive.txt" || bad "$2 did not end the usual way: nothing to compare with"
-    diff -r "$W/plain-$2" "$W/plain-$1" > "$OUT/$1-same.txt" && ok "$1 ($(grep -o 'ended .* at' "$OUT/$1-drive.txt" | tail -n 1)) leaves the same $(find "$W/plain-$1" -type f | wc -l) files as $2" || { bad "$1 leaves something else than $2:"; head -c 2000 "$OUT/$1-same.txt"; }
+    diff -r "$W/plain-$2" "$W/plain-$1" > "$OUT/$1-same.txt"
+    # (against 0.1.35.1: settings it does not know yet are lines 0.1.36 adds to ui-options.txt, and 0.1.35.1 kept a cache
+    # folder in the profile; those are the versions, not the drive. Anything else counts)
+    if [[ "$2" == base-* ]]; then python3 -I - "$OUT/$1-same.txt" > "$OUT/$1-same-kept.txt" << 'PY'
+import re, sys
+out, section = [], None
+for line in open(sys.argv[1], errors="replace"):
+    if line.startswith("diff -r "):
+        section = line.split()[-1]
+        continue
+    if line.startswith("Only in ") and "plain-base-" in line and line.rstrip().endswith(": cache"):
+        continue
+    if section and section.endswith("/ui-options.txt") and (line.startswith("> ") or re.match(r"^\d+(,\d+)?a\d+(,\d+)?$", line.strip())):
+        continue
+    out.append(line)
+sys.stdout.write("".join(out))
+PY
+        mv "$OUT/$1-same-kept.txt" "$OUT/$1-same.txt"; fi
+    [[ ! -s "$OUT/$1-same.txt" ]] && ok "$1 ($(grep -o 'ended .* at' "$OUT/$1-drive.txt" | tail -n 1)) leaves the same $(find "$W/plain-$1" -type f | wc -l) files as $2" || { bad "$1 leaves something else than $2:"; head -c 2000 "$OUT/$1-same.txt"; }
     diff "$OUT/$2-tmp.txt" "$OUT/$1-tmp.txt" > /dev/null && ok "$1: the temporary folder as after $2" || bad "$1: the temporary folder differs from $2"
 }
 same usual-again usual; same waveforms usual; same later usual
