@@ -16224,7 +16224,7 @@ countries: tr
 # round 192a: LYNX was closed while its project is still being written to a slow disk
 "Saving {0} to disk..." = "{0} diske kaydediliyor..."
 "Show details" = "Ayrıntıları göster"
-"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "Disk yavaş yanıt veriyor. Dosya yazılınca LYNX SHARE kendiliğinden kapanır (şu ana kadar {0} sn)."
+"The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far)." = "Disk yavaş yanıt veriyor. Disk dosyayı alınca LYNX SHARE kendiliğinden kapanır (şu ana kadar {0} sn)."
 
 # --- an export that cannot be stopped (round 192b)
 "{0} isn't answering, so this can't be stopped." = "{0} yanıt vermiyor, bu yüzden bu işlem durdurulamıyor."

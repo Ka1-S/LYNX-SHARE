@@ -16224,7 +16224,7 @@ countries: jp
 # round 192a: LYNX was closed while its project is still being written to a slow disk
 "Saving {0} to disk..." = "{0} をディスクに保存中..."
 "Show details" = "詳細を表示"
-"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "ディスクの応答が遅くなっています。ファイルの書き込みが終わると LYNX SHARE は自動的に閉じます (これまで {0} 秒)。"
+"The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far)." = "ディスクの応答が遅くなっています。ディスクがファイルを受け取ると LYNX SHARE は自動的に閉じます (これまで {0} 秒)。"
 
 # --- an export that cannot be stopped (round 192b)
 "{0} isn't answering, so this can't be stopped." = "{0} が応答しないため、停止できません。"

@@ -11979,6 +11979,8 @@ void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
                 return;
             }
             const auto alreadyWaits = safe->waitingRequest.then != nullptr;
+            if (alreadyWaits && safe->waitingRequest.quitting && ! quitting)
+                return; // (192d's reading: the user has closed LYNX; a project double-clicked just then does not take that back)
             safe->waitingRequest = { next, quitting, asksAgain };
             if (! alreadyWaits)
                 safe->afterPendingSave ([safe] (bool ok) {

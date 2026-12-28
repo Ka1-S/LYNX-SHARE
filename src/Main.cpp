@@ -11298,10 +11298,12 @@ public:
         // process whose static data is gone)
         // (round 197a: nor while a Linux system check still reads PipeWire after the quit's wait: it would run in a process whose
         // static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0)
+        // (round 192a: and without a plugin when the disk has not taken the settings by now, one that is gone never will: ~LaterWriter
+        // waited for it for good, and LYNX stayed as a process without a window)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0 || ! settingsWritten)
         {
-            if (! settingsWritten) // (round 192a; without such a plugin LYNX waits for them, ~LaterWriter)
-                lynx::safewrite::LaterWriter::get().leaveUnfinished();
+            if (! settingsWritten)
+                lynx::safewrite::LaterWriter::get().leaveUnfinished (2000);
             lynx::crashguard::exitNow (getApplicationReturnValue());
         }
     }
@@ -30280,6 +30282,7 @@ private:
 #include "Dead192bCheck.inc" // round 192b: three sessions that ended without closing (part of stab190rp)
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
 #include "Backup192b.inc" // round 192b: the timed backup, off the window's thread, and what it never deletes
+#include "QuitWins192a.inc" // round 192a: a quit that waits for the save is not replaced by another request
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
 #include "CrashWindow192aCheck.inc" // round 192a: what the "closed unexpectedly" window says of made-up sessions
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
