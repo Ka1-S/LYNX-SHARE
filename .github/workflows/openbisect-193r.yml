@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [dc81d413c29b9be5406e4006a7bb44d46912dc97, 8e583af33e238eb35a0cdc8731e9ae37b093c03b, 4f536154619bf8c9de9f82d5bcba772d749d23f9, 8be92fc04bd97749c23a2e5788a60bc1d67a5f46, 30cf7b76fc1ff7e1f973ad1da81c162acb2b0735, 35352541cee38bf894e0f815a5b2698966e52fab]
+        ref: [dc81d413c29b9be5406e4006a7bb44d46912dc97, 122e401c5b109d9ef5bacb6294d04758c42db100, 8c254479d19feffda96a118851a31f74213ac3fc, 8e583af33e238eb35a0cdc8731e9ae37b093c03b, 4f536154619bf8c9de9f82d5bcba772d749d23f9, 8be92fc04bd97749c23a2e5788a60bc1d67a5f46, 30cf7b76fc1ff7e1f973ad1da81c162acb2b0735, 35352541cee38bf894e0f815a5b2698966e52fab]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -84,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [dc81d413c29b9be5406e4006a7bb44d46912dc97, 8e583af33e238eb35a0cdc8731e9ae37b093c03b, 4f536154619bf8c9de9f82d5bcba772d749d23f9, 8be92fc04bd97749c23a2e5788a60bc1d67a5f46, 30cf7b76fc1ff7e1f973ad1da81c162acb2b0735, 35352541cee38bf894e0f815a5b2698966e52fab]
+        ref: [dc81d413c29b9be5406e4006a7bb44d46912dc97, 122e401c5b109d9ef5bacb6294d04758c42db100, 8c254479d19feffda96a118851a31f74213ac3fc, 8e583af33e238eb35a0cdc8731e9ae37b093c03b, 4f536154619bf8c9de9f82d5bcba772d749d23f9, 8be92fc04bd97749c23a2e5788a60bc1d67a5f46, 30cf7b76fc1ff7e1f973ad1da81c162acb2b0735, 35352541cee38bf894e0f815a5b2698966e52fab]
     steps:
       - name: LF line endings (the scripts run in Git Bash)
         run: git config --global core.autocrlf false
