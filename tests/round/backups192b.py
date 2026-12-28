@@ -65,8 +65,8 @@ class Window:
             raise RuntimeError(f"{name}: LYNX did not start (exit {self.p.poll()})")
         time.sleep(2)
 
-    def project(self):
-        return (self.m.call("session.inspect") or {}).get("project", {})
+    def tempo(self):
+        return (self.m.call("session.inspect") or {}).get("bpm")
 
     def bpm(self, value):
         x = self.m.call("session.inspect")
@@ -142,7 +142,7 @@ def offered(n):
     if r["offered"]:
         c.press("text:Open backup")
         time.sleep(5)
-        r["opened, bpm"] = c.project().get("bpm")
+        r["opened, bpm"] = c.tempo()
     return {**r, "right": r["offered"] and r.get("opened, bpm") == 111}
 
 
@@ -174,7 +174,7 @@ def last(n):
     picture(folder, "revert")
     r["Revert"] = c.press("text:Revert")
     time.sleep(4)
-    r["opened, bpm"] = c.project().get("bpm")
+    r["opened, bpm"] = c.tempo()
     if not r["Revert"]:
         return {**r, "problem": "the revert box did not come up"}
     return {**r, "right": r["opened, bpm"] == 111}
