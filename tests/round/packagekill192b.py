@@ -57,7 +57,14 @@ class Lynx:
                 return False
         if not until(lambda: disc.exists() and up(), 120, 0.5):
             raise RuntimeError(f"{name}: LYNX did not start (exit {self.p.poll()})")
+        self.m.call("ui.welcome", {"choice": "skip"}, timeout_ok=True)
         time.sleep(2)
+        if name == "B":  # (the box about the last session first, as a user would)
+            self.press("text:Ignore", 3)
+        self.m.call("ui.open", {"file": str(song)})
+        if not until(lambda: "Late Bus" in " ".join(windows().values()), 30, 0.5):
+            raise RuntimeError(f"{name}: the song did not open: {windows()}")
+        time.sleep(3)
 
     def shows(self, target):
         r = self.m.call("ui.find", {"target": target}, timeout_ok=True)
@@ -152,7 +159,6 @@ def one(kind, n):
         until(lambda: not others(), 20, 0.5)
         r["left after the next start"] = others()
         picture(folder, "B-started")
-        x.press("text:Ignore", 3)
         if why := export(x, kind, target):
             return {**r, "problem": f"the next export: {why}"}
         until(lambda: target.exists() and target.read_bytes() != old, 60, 0.5)

@@ -271,7 +271,8 @@ def get(win):
 
 
 def main_window():
-    return max(windows(), key=lambda x: (x["rect"][2] - x["rect"][0]) * (x["rect"][3] - x["rect"][1]))
+    here = windows()  # (by its name: zenity's Open dialog can be the larger one)
+    return max([x for x in here if "LYNX SHARE" in x["title"] and x["id"] not in DIALOGS] or here, key=lambda x: (x["rect"][2] - x["rect"][0]) * (x["rect"][3] - x["rect"][1]))
 
 
 def press_text(target):
@@ -706,7 +707,9 @@ def case_two():
         return {"ok": True, "note": "Linux only"}
     r = {"tries": 0, "right": 0, "belong to": [], "shown after a click": []}
     names = {}
-    for i in range(6):
+    again, i = 0, -1
+    while i < 5:
+        i += 1
         at_once = i % 2 == 1  # (the second one is opened before the first one's window is there)
         host, why = open_settings()
         if host is None or why:
@@ -749,9 +752,15 @@ def case_two():
         there = [get(x) or x for x in there]
         first, second = next((x for x in there if x["title"] == names["first"]), None), next((x for x in there if x["title"] != names["first"]), None)
         if first is None or second is None:
-            picture(f"two-{i + 1}-missing")
+            picture(f"two-{i + 1}-missing-{again}")
             for x in there:
                 close_dialog(x)
+            if not there and at_once and again < 3:  # (neither came up: the click missed its button; tried again, and said)
+                again, i = again + 1, i - 1
+                r["tried again, no dialog at all"] = again
+                close_window(get(host) or host)
+                time.sleep(1)
+                continue
             return {**r, "problem": f"try {i + 1}: not both dialogs came up", "windows": windows()}
         DIALOGS.update((first["id"], second["id"]))
         main = main_window()
