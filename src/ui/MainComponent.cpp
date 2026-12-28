@@ -442,6 +442,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     }
     addChildComponent (updateBar);
     addChildComponent (remoteControlBar);
+    addChildComponent (hintStrip); // (issue #322: behind the hint bar it holds; painted only)
+    hintStrip.setInterceptsMouseClicks (false, false);
+    hintStrip.toBack();
     remoteControlBar.setFont (theme::font (theme::type::small, true));
     remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (theme::alpha::wash));
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
@@ -2202,6 +2205,7 @@ void MainComponent::resized()
 {
     // issue #322 (round 190sw): with the menus in macOS's menu bar, every layout below leaves the window's row out
     const juce::ScopeGuard hideMenuRow { [this] { if (menuRowHidden) menuBar.setVisible (false); } };
+    hintStripRow = 0; // (issue #322: set by the Pattern and Simple toolbars when the hint goes under the toolbar)
     placeTouchSuggestion(); // (round 190pm)
     placeLatencyCard();     // (round 190xd)
     using toolbarlayout::Group;
@@ -2807,10 +2811,18 @@ void MainComponent::resized()
         // round 190on (P2): the command palette's magnifier at the hint bar's right end (FL's help line: "Point at
         // anything for help"); the menus' row keeps FL's look
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1);
-        placePaletteButton (hintRow, true, 240, 150); // (round 191u: the hint keeps FL's 240 px beside the field)
-        if (! switchUp) // (else left of the Search field, the hint keeping FL's 240 px: its name, or its icon alone)
-            placeLayoutSwitch (hintRow, 240, true, true);
-        placeHintBar (hintRow);
+        if (menuRowHidden && hintRow.getWidth() < 160) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
+        {
+            hintStripRow = h + 4;
+            hintStripSwitch = ! switchUp;
+        }
+        else
+        {
+            placePaletteButton (hintRow, true, 240, 150); // (round 191u: the hint keeps FL's 240 px beside the field)
+            if (! switchUp) // (else left of the Search field, the hint keeping FL's 240 px: its name, or its icon alone)
+                placeLayoutSwitch (hintRow, 240, true, true);
+            placeHintBar (hintRow);
+        }
         fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight - pinRowHeight);
     }
     // round 190oo (WG-11): the menu bar places its titles in its own resized(), which JUCE runs only when the bar's bounds
@@ -3022,6 +3034,7 @@ void MainComponent::layoutUnderToolbar()
         safeStartBar->setBounds (below.removeFromTop (SafeStartBar::height));
     if (remoteControlBar.isVisible())
         remoteControlBar.setBounds (below.removeFromTop (24));
+    placeHintStrip (below); // issue #322 (round 193d): under the banners, over the window's own bar
     if (windowAudioBar.isVisible())
         windowAudioBar.setBounds (below.removeFromTop (windowaudio::Bar::height));
     workspace.setBounds (below);
@@ -15642,6 +15655,30 @@ juce::PopupMenu MainComponent::layoutSwitchMenu()
 void MainComponent::showLayoutSwitchMenu()
 {
     layoutSwitchMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&layoutSwitchButton));
+}
+
+// issue #322 (round 193d): the hint bar's strip under the toolbar (see hintStrip in MainComponent.h); nothing when the
+// hint is in the toolbar
+void MainComponent::placeHintStrip (juce::Rectangle<int>& below)
+{
+    hintStrip.setVisible (hintStripRow > 0);
+    if (hintStripRow <= 0)
+        return;
+    const auto strip = below.removeFromTop (hintStripRow);
+    hintStrip.setBounds (strip);
+    auto row = strip.reduced (8, 2);
+    placePaletteButton (row, true, 240, 150);
+    if (hintStripSwitch)
+        placeLayoutSwitch (row, 240, true, true);
+    placeHintBar (row);
+}
+
+void MainComponent::HintStrip::paint (juce::Graphics& g)
+{
+    // the toolbar's own band, and its hairline at the bottom, as the toolbar it belongs to
+    theme::colour::areas::fillToolbarBand (g, getLocalBounds());
+    g.setColour (theme::colour::border);
+    g.fillRect (getLocalBounds().withHeight (1).withY (getHeight() - 1));
 }
 
 void MainComponent::placeHintBar (juce::Rectangle<int> row)

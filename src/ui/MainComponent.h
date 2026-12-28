@@ -1849,6 +1849,17 @@ private:
     // round 190zb_b (audit J-safeStart be1c9f): "Safe start: ..." with Restart normally, for the whole safe session
     std::unique_ptr<SafeStartBar> safeStartBar;
     juce::Label remoteControlBar;
+    // issue #322 (round 193d): with the menus in macOS's menu bar and a window too narrow for the hint column (0.1.35.1: a
+    // "..." box of a few px), the hint bar, the Search field and the layout switch go to a strip of their own under the
+    // toolbar, as its banners do; the toolbar's panels keep the room they have in 0.1.35.1. hintStripRow: the strip's
+    // height (the toolbar's row), 0 when the hint is in the toolbar; hintStripSwitch: the layout switch goes with it.
+    struct HintStrip final : juce::Component
+    {
+        void paint (juce::Graphics& g) override;
+    } hintStrip;
+    int hintStripRow = 0;
+    bool hintStripSwitch = false;
+    void placeHintStrip (juce::Rectangle<int>& below);
     // issue #232 stage 2 (round 190nz): "<device> plays in another LYNX SHARE window" under the toolbar, with "Make this
     // window the one that plays" (ui/WindowAudio.h); the Window menu while other LYNX SHARE windows are open
     windowaudio::Bar windowAudioBar;
