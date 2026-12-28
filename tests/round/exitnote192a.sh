@@ -2,6 +2,7 @@
 # Round 192a, issue #572 (tools/ci-round-linux.sh tests/round/exitnote192a.sh): exit() called by a library is named in the
 # session file, with the last X error; a clean end and a forked child leave nothing.
 set -uo pipefail
+. tests/round/sides192a.sh; sides192a base
 LYNX_PROFILE_DIR="$TMPDIR/profile" timeout 900 "$APP" --qa190rbtest "$OUT/qa190rb.txt" > "$OUT/qa190rb.log" 2>&1
 rc=$?; echo "exit $rc"; grep -E 'exit\(\)|Exit with|none of round 192a|Display connection|Xlib ends|^qa190rb=' "$OUT/qa190rb.txt"
 ok=0; [ $rc = 0 ] && [ "$(grep -cE '^ok.*(exit\(\)|Xlib ends|Display connection|Exit with)' "$OUT/qa190rb.txt")" -ge 11 ] && grep -q '^ok.*none of round 192a' "$OUT/qa190rb.txt" && grep -q '^qa190rb=OK' "$OUT/qa190rb.txt" || ok=1
