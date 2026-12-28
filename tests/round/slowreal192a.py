@@ -96,6 +96,18 @@ def loading(b): # a load of 6 s: LYNX answers meanwhile; undo and redo; the slot
     finally: L.stop()
     return r
 
+def rack(b): # the instrument dragged from the Browser into the Channel rack, a load of 4 s; undo and redo; the saved project has the channel
+    L = Lynx(b, 'rack', test_mode=True, env=dict(LYNX_TEST_SLOW_CREATE=4000)); r = {}
+    try:
+        m = L.main()
+        for p in ((95, 231), (81, 255), (98, 375)): SC.click(m['x'] + p[0], m['y'] + p[1]); time.sleep(.8)
+        SC.keys('F6'); time.sleep(1.2); L.shot('rack'); t = SC.drag((m['x'] + PLUGIN[0], m['y'] + PLUGIN[1]), (m['x'] + 878, m['y'] + 228)); r['answers_s'] = answers(L); L.shot('loads')
+        r['loaded'] = bool(until(lambda: L.made() >= 1, 20)); r['loaded_s'] = since(t); time.sleep(1); L.shot('loaded'); SC.keys('ctrl+z'); r['undone'] = bool(until(lambda: not hosts(), 20))
+        SC.keys('ctrl+y'); r['redone'] = bool(until(lambda: L.made() >= 2, 20)); time.sleep(1); SC.keys('ctrl+s'); channels = lambda: len(json.load(open(L.project))['channels']); until(lambda: channels() == 3, 10, .2); r['channels'] = channels(); r['processes'] = len(hosts()); r.update(close(L))
+        r['ok'] = r['answers_s'] is not None and r['answers_s'] < 1 and r['loaded'] and r['undone'] and r['redone'] and r['channels'] == 3 and r['processes'] == 1 and r['exit'] == 0
+    finally: L.stop()
+    return r
+
 def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for nothing
     L = desk(b, 'undo', LYNX_TEST_SLOW_CREATE=20000); r = {}
     try:
@@ -160,7 +172,7 @@ def missing(b): # a project whose effect is not on this PC: the Export window na
     finally: L.stop()
     return r
 
-ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
+ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
     + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC
