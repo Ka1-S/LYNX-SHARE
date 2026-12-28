@@ -217,6 +217,31 @@
             check ("add: ... with the parameter's last value", later.has_value() && std::abs (last - 0.6f) < 1.0e-3f, juce::String (last, 3));
         }
 
+        // the device gets another rate just before a plugin that was opened at the old one is taken in: it is not kept beside its slot
+        // for ever, and the slot has its plugin in the end, at the new rate
+        void rate()
+        {
+            using namespace lynx;
+            Rig rig (plugin, host.song ({}));
+            auto& e = *rig.engine;
+            std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (500, 0.3)); });
+            const auto load = e.loadingPlugin ({ 1, -1, -1 });
+            for (const auto start = juce::Time::getMillisecondCounter(); load != nullptr && ! load->done && Slow::msSince (start) < 20000.0;)
+                juce::Thread::sleep (5);
+            check ("rate: the plugin is ready, and its slot has not taken it yet", load != nullptr && load->done && loads (e, 1));
+            Slow::Device other (block, 96000.0);
+            e.deviceCallback().audioDeviceAboutToStart (&other);
+            e.takeLoadedPlugins();
+            check ("rate: another rate since: nothing is left over beside the slots", e.getPluginHost().preloadedCount() == 0, juce::String (e.getPluginHost().preloadedCount()) + " plugins");
+            e.dispatchPendingMessages(); // (its timer builds every plugin again, at the new rate)
+            e.timerCallbackForTests();
+            const auto arrived = rig.arrive();
+            auto* p = Slow::pluginOf (e, 1);
+            check ("rate: ... and the slot has its plugin, at the new rate, with its settings", arrived && p != nullptr && std::abs (p->getSampleRate() - 96000.0) < 0.5 && std::abs (valueOf (e, 1) - 0.3f) < 1.0e-3f,
+                   p != nullptr ? juce::String (p->getSampleRate(), 0) + " Hz, " + juce::String (valueOf (e, 1), 3) : juce::String ("no plugin"));
+            check ("rate: ... with nothing left over then either", e.getPluginHost().preloadedCount() == 0, juce::String (e.getPluginHost().preloadedCount()) + " plugins");
+        }
+
         void notes()
         {
             using namespace lynx;
@@ -900,7 +925,7 @@
             const auto before = pluginSandboxMode();
             setPluginSandboxMode (SandboxMode::perPlugin);
             const auto wanted = [&cases] (const char* c) { return cases.isEmpty() || cases.contains (c); };
-            const std::pair<const char*, void (LoadAside192a::*)()> all[] = { { "add", &LoadAside192a::add }, { "notes", &LoadAside192a::notes }, { "sound", &LoadAside192a::sound },
+            const std::pair<const char*, void (LoadAside192a::*)()> all[] = { { "add", &LoadAside192a::add }, { "notes", &LoadAside192a::notes }, { "rate", &LoadAside192a::rate }, { "sound", &LoadAside192a::sound },
                                                                              { "history", &LoadAside192a::history }, { "other", &LoadAside192a::other }, { "lost", &LoadAside192a::lost },
                                                                              { "realtime", &LoadAside192a::realtime }, { "shared", &LoadAside192a::shared }, { "quit", &LoadAside192a::quit } };
             for (const auto& [name, f] : all)

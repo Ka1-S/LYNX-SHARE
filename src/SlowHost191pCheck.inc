@@ -40,10 +40,10 @@
 
         struct Device final : juce::AudioIODevice
         {
-            explicit Device (int b) : juce::AudioIODevice ("slowhost191p", "test"), block (b) {}
+            explicit Device (int b, double sampleRate = 48000.0) : juce::AudioIODevice ("slowhost191p", "test"), block (b), rate (sampleRate) {}
             juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
             juce::StringArray getInputChannelNames() override { return {}; }
-            juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+            juce::Array<double> getAvailableSampleRates() override { return { rate }; }
             juce::Array<int> getAvailableBufferSizes() override { return { block }; }
             int getDefaultBufferSize() override { return block; }
             juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
@@ -54,13 +54,14 @@
             bool isPlaying() override { return true; }
             juce::String getLastError() override { return {}; }
             int getCurrentBufferSizeSamples() override { return block; }
-            double getCurrentSampleRate() override { return 48000.0; }
+            double getCurrentSampleRate() override { return rate; }
             int getCurrentBitDepth() override { return 32; }
             juce::BigInteger getActiveOutputChannels() const override { return juce::BigInteger (3); }
             juce::BigInteger getActiveInputChannels() const override { return {}; }
             int getOutputLatencyInSamples() override { return 0; }
             int getInputLatencyInSamples() override { return 0; }
             const int block;
+            const double rate;
         };
 
         static juce::AudioPluginInstance* pluginOf (lynx::AudioEngine& e, int channel)
