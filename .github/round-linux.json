@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "tests/round/gridexact193c.sh",
+  "tests/round/gridsnap193c.sh"
+ ],
+ "suite": "",
+ "base": "b39119c8f3f98f20806609b85e3cdbca503c779b",
+ "targets": "",
+ "minutes": 60
+}
