@@ -168,7 +168,7 @@ struct TinyServer final : juce::Thread
     TinyServer() : juce::Thread ("LYNX AI stream test server")
     {
         if (listener.createListener (0, "127.0.0.1"))
-            port = listener.getPort();
+            port = listener.getBoundPort();
         startThread();
     }
     ~TinyServer() override

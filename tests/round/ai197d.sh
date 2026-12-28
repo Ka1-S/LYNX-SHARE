@@ -69,19 +69,16 @@ send() { # <who> <step> <text>: types into the panel's box and clicks Send
 }
 wait_idle() { sleep 2; "${rows[@]}" idle "$LOG" "${1:-60}"; sleep 1; }
 
-setup_key() { # <who> <key>
-    focus; xdotool key ctrl+comma; sleep 3
-    xdotool type --delay 80 "Set up the AI assistant"; sleep 2.5; shot "$1-settings-found"
-    local sw geo xy
-    sw="$(xdotool getactivewindow 2> /dev/null)"
-    geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
-    if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$1-settings-found.png" $geo)"; then
-        click_at $xy; sleep 2; shot "$1-setup-open"
-    else
-        echo "$1: no outlined match in Settings"; return 1
-    fi
+setup_key() { # <who> <key>: View > AI assistant by its key (Alt+F1), the panel's "Set up the AI assistant...", the key typed, Save key
+    focus; xdotool key alt+F1; sleep 3; shot "$1-panel-nokey"
+    click setup 15 || { echo "$1: no setup button in the panel"; return 1; }
+    sleep 2; shot "$1-setup-open"
     click setup-key 10 || return 1
     xdotool key ctrl+a; typein "$2"; click setup-save; sleep 1; shot "$1-setup-saved"
+}
+settings_shot() { # <who>: Settings > General with the AI assistant section in view (a picture for the review)
+    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Off until you enter"; sleep 2.5; shot "$1-settings-ai"
+    xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 1
 }
 
 one() { # <who> <app>
@@ -101,15 +98,22 @@ one() { # <who> <app>
     if setup_key "$who" "$KEY"; then
         local sec="$T/p1/LYNX/control/ai-assistant-secret.bin"
         note "$who" setup "$([[ "$(stat -c %a "$sec" 2> /dev/null)" == 600 && "$(stat -c %a "$(dirname "$sec")")" == 700 ]] && echo PASS || echo FAIL) key file mode $(stat -c %a "$sec" 2> /dev/null), folder $(stat -c %a "$(dirname "$sec")" 2> /dev/null)"
-        click setup-test; row "$who" testkey "${rows[@]}" wait "$LOG" "^test-key The key works" 30
-        xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
+        click setup-test; row "$who" testkey "${rows[@]}" check "$LOG" "^test-key The key works" 30
+        xdotool key Escape; sleep 1
     else
         note "$who" setup "FAIL no setup window"
     fi
-    focus; xdotool key alt+F1; sleep 3; shot "$who-panel"
+    shot "$who-panel"
     note "$who" open "$("${rows[@]}" place "$LOG" input 15 > /dev/null && echo PASS || echo FAIL) panel input placed"
     send "$who" edit "Add a short melody to the first pattern and set the tempo to 128"
     "${rows[@]}" wait "$LOG" "entry \d+ assistant .*Done:" 90 > /dev/null; wait_idle; shot "$who-edit-done"
+    # the panel at its smallest size (360 x 420): the whole disclosure line must show (a picture for the review)
+    local pw; pw="$(xdotool search --onlyvisible --pid "$pid" --name '^AI assistant$' 2> /dev/null | head -n 1)"
+    if [[ -n "$pw" ]]; then
+        xdotool windowsize "$pw" 360 420; sleep 1.5; shot "$who-panel-smallest"
+        xwininfo -id "$pw" 2> /dev/null | grep -E 'Width|Height' | tr -s ' ' | tr '\n' ' ' > "$OUT/$who-panel-smallest.txt"
+        xdotool windowsize "$pw" 460 640; sleep 1
+    fi
     save
     row "$who" edit "${rows[@]}" project "$T/song.lynx" 128 0 $(( notes0 + 4 ))
     row "$who" shape "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" shape
@@ -130,17 +134,17 @@ one() { # <who> <app>
     note "$who" deny "$([[ -n "$ask" && "$nd" == "$notes0" ]] && echo PASS || echo FAIL) asked: ${ask:-no}; notes $nd (want $notes0)"
     row "$who" deny-told "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" declined
     send "$who" refusal "[refuse] something"
-    row "$who" refusal "${rows[@]}" wait "$LOG" "entry \d+ error .*declined this request" 40
+    row "$who" refusal "${rows[@]}" check "$LOG" "entry \d+ error .*declined this request" 40
     "${rows[@]}" wait "$LOG" "entry \d+ divider" 10 > /dev/null; wait_idle
     send "$who" fallback "[fallback] a question"
-    row "$who" fallback "${rows[@]}" wait "$LOG" "entry \d+ assistant .*fallback model wrote this" 40
+    row "$who" fallback "${rows[@]}" check "$LOG" "entry \d+ assistant .*fallback model wrote this" 40
     wait_idle
     send "$who" fallback2 "[chat] Thanks"
     wait_idle
     row "$who" fallback-back "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" fallback-sent-back
     send "$who" stop "[slow] take your time"
     sleep 3; click stop; sleep 2; shot "$who-stopped"
-    row "$who" stop "${rows[@]}" wait "$LOG" "entry \d+ notice Stopped" 20
+    row "$who" stop "${rows[@]}" check "$LOG" "entry \d+ notice Stopped" 20
     sleep 2; row "$who" stop-closed "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" closed
     wait_idle
 
@@ -173,19 +177,20 @@ one() { # <who> <app>
     # --- wrong key ------------------------------------------------------------------------------------------------------
     click settings; sleep 2
     click setup-key 10 && { xdotool key ctrl+a; typein "sk-ant-wrong-197d"; click setup-save; click setup-test; }
-    row "$who" wrongkey-test "${rows[@]}" wait "$LOG" "^test-key .*refused \(401\)" 30
+    row "$who" wrongkey-test "${rows[@]}" check "$LOG" "^test-key .*refused \(401\)" 30
     xdotool key Escape; sleep 1; shot "$who-wrongkey-setup"
     send "$who" wrongkey "hello"
-    row "$who" wrongkey "${rows[@]}" wait "$LOG" "entry \d+ error .*refused \(401\)" 30
+    row "$who" wrongkey "${rows[@]}" check "$LOG" "entry \d+ error .*refused \(401\)" 30
     wait_idle
 
     # --- secret: logs, project, a real Settings > Export ----------------------------------------------------------------
+    settings_shot "$who"
     focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Export settings"; sleep 2.5; shot "$who-export-found"
     local sw geo xy zip="$T/settings-export.zip"
     sw="$(xdotool getactivewindow 2> /dev/null)"
     geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
     if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
-        click_at $xy; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
+        read -r ex ey <<< "$xy"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
     fi
     xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
     stop_app
@@ -200,7 +205,7 @@ one() { # <who> <app>
     focus; xdotool key alt+F1; sleep 3
     click input 15 && typein "hello" && click send
     sleep 3; shot "$who-offline"
-    row "$who" offline "${rows[@]}" wait "$LOG" "^status .*[Oo]ffline" 15
+    row "$who" offline "${rows[@]}" check "$LOG" "^status .*[Oo]ffline" 15
     row "$who" offline-requests "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" none
     stop_app
 }

@@ -276,11 +276,11 @@ public:
         setup.setBounds (top.removeFromRight (96));
         top.removeFromRight (6);
         newConversation.setBounds (top.removeFromRight (140));
-        title.setBounds (top.removeFromLeft (130));
-        modelLabel.setBounds (top);
-        b.removeFromTop (6);
+        title.setBounds (top);
+        modelLabel.setBounds (b.removeFromTop (18)); // (the model on a line of its own: "Claude Opus 5.6" never wraps)
+        b.removeFromTop (4);
         counter.setBounds (b.removeFromBottom (18));
-        sentLine.setBounds (b.removeFromBottom (34));
+        sentLine.setBounds (b.removeFromBottom (disclosureHeight (b.getWidth()))); // (all of it at every width, the smallest too)
         auto bottom = b.removeFromBottom (64);
         sendStop.setBounds (bottom.removeFromRight (80).withSizeKeepingCentre (80, 30));
         bottom.removeFromRight (6);
@@ -296,6 +296,16 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
 
 private:
+    int disclosureHeight (int width) const
+    {
+        juce::AttributedString text;
+        text.append (sentLine.getText(), sentLine.getFont(), theme::colour::textSecondary);
+        text.setWordWrap (juce::AttributedString::byWord);
+        juce::TextLayout layout;
+        layout.createLayout (text, (float) juce::jmax (40, width - sentLine.getBorderSize().getLeftAndRight()));
+        return (int) std::ceil (layout.getHeight()) + sentLine.getBorderSize().getTopAndBottom() + 2;
+    }
+
     void timerCallback() override { refresh (false); }
 
     void sendOrStop (bool button)
@@ -349,9 +359,13 @@ private:
         sendStop.setButtonText (busy ? tr ("Stop") : tr ("Send"));
         newConversation.setEnabled (! busy && session != nullptr);
         modelLabel.setText (settings.provider == "openai" ? settings.openAiModel : modelTitle (settings.model), juce::dontSendNotification);
-        sentLine.setText (tr ("Sent to {0} with your key: your messages and the project details the assistant reads (names, tempo, notes, mixer, plugin names). No audio, no files, no file paths.",
-                              { providerName (settings.provider) }),
-                          juce::dontSendNotification);
+        const auto disclosure = tr ("Sent to {0} with your key: your messages and the project details the assistant reads (names, tempo, notes, mixer, plugin names). No audio, no files, no file paths.",
+                                    { providerName (settings.provider) });
+        if (sentLine.getText() != disclosure)
+        {
+            sentLine.setText (disclosure, juce::dontSendNotification);
+            resized();
+        }
         if (off)
             status.setText (tr ("Offline mode is on: the assistant sends nothing."), juce::dontSendNotification);
         else if (! keyed)

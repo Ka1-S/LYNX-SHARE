@@ -65,6 +65,9 @@ def main():
         x, y, w, h = (int(v) for v in line.split()[-4:])
         print(x + w // 2, y + h // 2)
         return 0
+    if cmd == "check":  # as wait, as a row: PASS <the line> / FAIL
+        line = wait_for(args[0], args[1], float(args[2]) if len(args) > 2 else 30)
+        return verdict(line is not None, line if line is not None else "no log line matching " + args[1])
     if cmd == "wait":
         line = wait_for(args[0], args[1], float(args[2]) if len(args) > 2 else 30)
         if line is None:
