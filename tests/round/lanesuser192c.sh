@@ -6,7 +6,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 sudo apt-get install -y -q openbox xdotool imagemagick > /dev/null || exit 2
 export DISPLAY=:134; rc=0
 Xvfb "$DISPLAY" -screen 0 1920x1080x24 -nolisten tcp > /dev/null 2>&1 & x=$!
-sleep 2; openbox > /dev/null 2>&1 & wm=$!
+# (openbox keeps Alt + a mouse button for moving windows, so no program gets it; these bindings are left out: the Alt+click is LYNX's here)
+sleep 2; python3 -c 'import re, sys; print(re.sub(r"<mousebind button=\"A-(Left|Right|Middle)\".*?</mousebind>", "", open("/etc/xdg/openbox/rc.xml").read(), flags=re.S))' > "$OUT/openbox.xml"
+openbox --config-file "$OUT/openbox.xml" > /dev/null 2>&1 & wm=$!
 sleep 2
 python3 "$here/lanesuser192c.py" "$APP" "$OUT/now" | tee "$OUT/now.txt"; [[ "${PIPESTATUS[0]}" == 0 ]] || rc=1
 if [[ -n "${BASE_APP:-}" ]]; then

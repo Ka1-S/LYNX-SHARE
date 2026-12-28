@@ -368,7 +368,7 @@ ui::Hint PianoRollComponent::clipLaneHint (juce::Point<int> p) const
     const auto v = clipLaneView();
     const auto hit = clipLaneHit (v, p);
     if (hit.piece < 0)
-        hint.text = clipLaneTitle (v) + ": " + clipLaneClosedText (v, p.x);
+        hint.text = clipLaneClosedText (v, p.x); // (the reason alone: the title stands in the lane, and with it the hint bar cut the reason off)
     else
     {
         hint.text = tr ("Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used");
