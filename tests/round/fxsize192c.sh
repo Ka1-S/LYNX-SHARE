@@ -13,6 +13,11 @@ under() { # <name> <program>
     kill "$wm" "$x" 2> /dev/null; wait 2> /dev/null
     return "$r"
 }
+if [[ -n "${BASE_APP:-}" ]]; then # a project of 0.1.35.1 with a remembered size, and Edison: every size as in the build before
+    for v in "now-old $APP" "before-old $BASE_APP"; do OLD=1 under ${v% *} "${v#* }" || { echo "FAIL ${v% *}"; rc=1; }; done
+    [[ "$(grep -c "^old: " "$OUT/now-old.txt")" == 6 ]] || { echo "FAIL not every old row ran"; rc=1; }
+    diff <(grep "^old: " "$OUT/now-old.txt") <(grep "^old: " "$OUT/before-old.txt") || { echo "FAIL a size differs from the build before"; rc=1; }
+fi
 under now "$APP" || { echo "FAIL now"; rc=1; }
 if [[ -n "${BASE_APP:-}" ]]; then
     under before "$BASE_APP"; [[ $? == 1 ]] && grep -q "ANOTHER EFFECT'S SIZE" "$OUT/before.txt" || { echo "FAIL the build before does not mix the sizes up: nothing proven"; rc=1; }

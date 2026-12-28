@@ -253,10 +253,19 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
     }
     else
     {
-        if (const auto owner = ownerOf (window); owner.isNotEmpty() && it->second.kind.isNotEmpty() && owner != it->second.kind)
-            r.setSize (window.getWidth(), window.getHeight()); // (another effect's place: its corner alone)
+        // (another effect's place: its corner alone, and the size it has alone in a fresh slot. Cut to a screen it does not fit, Windows
+        // gave Facet EQ and Visualizer the frame's 16 px less than there)
+        const auto owner = ownerOf (window);
+        const auto another = owner.isNotEmpty() && it->second.kind.isNotEmpty() && owner != it->second.kind;
+        if (another)
+            r.setSize (window.getWidth(), window.getHeight());
         if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
-            r = r.constrainedWithin (d->userArea);
+        {
+            const auto area = d->userArea;
+            r = another ? r.withPosition (juce::jlimit (area.getX(), juce::jmax (area.getX(), area.getRight() - r.getWidth()), r.getX()),
+                                          juce::jlimit (area.getY(), juce::jmax (area.getY(), area.getBottom() - r.getHeight()), r.getY()))
+                        : r.constrainedWithin (area);
+        }
     }
     window.setBounds (r);
     return true;
