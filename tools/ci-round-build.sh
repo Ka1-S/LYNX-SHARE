@@ -47,6 +47,9 @@ if [[ -n "${LYNX_CI_CHECK:-}" ]]; then
 elif [[ "${LYNX_CI_SELFTEST:-0}" == 1 ]]; then
     selftest=1; msg="$msg [selftest]"
 fi
+# Round 196t: LYNX_CI_CORETESTS=1 adds "[coretests]": the build also makes lynx_tests.exe and round-build.yml runs the core
+# suite on windows-latest (scripts/run-tests.sh, four at a time); its log is downloaded into $out/coretests-windows/.
+[[ "${LYNX_CI_CORETESTS:-0}" == 1 ]] && msg="$msg [coretests]"
 sha="$(git commit-tree "$tree" -p HEAD -m "$msg")"
 
 # LYNX_CI_FORBIDDEN (optional, set on the machine): a text that must never leave it. Never put its value in this file.
@@ -95,6 +98,12 @@ if [[ -n "$selftest" ]]; then
     else
         echo "self-test: no report (the build or the self-test job did not run)" >&2
     fi
+fi
+if [[ "${LYNX_CI_CORETESTS:-0}" == 1 ]]; then
+    mkdir -p "$out/coretests-windows"
+    gh run download "$run" -R "$repo" -n coretests-windows -D "$out/coretests-windows" 2>/dev/null \
+        && echo "core tests (Windows): $(tail -n 1 "$out/coretests-windows/suite.txt" 2>/dev/null) ($out/coretests-windows)" \
+        || echo "core tests (Windows): no log (the build or the job did not run)" >&2
 fi
 if [[ "$conclusion" != success ]]; then
     gh run view "$run" -R "$repo" --log-failed 2>/dev/null | grep -E 'error:|Error |FAILED|fatal' | tail -40 >&2 || true

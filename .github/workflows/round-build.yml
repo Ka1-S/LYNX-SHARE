@@ -49,6 +49,7 @@ jobs:
       - name: Build
         env:
           RELEASE_OPT: ${{ contains(github.event.head_commit.message, '[release-opt]') }}
+          LYNX_BUILD_CORE_TESTS: ${{ contains(github.event.head_commit.message, '[coretests]') && '1' || '0' }}
         run: |
           ulimit -s 1048576 || true
           if [[ "$RELEASE_OPT" == true ]]; then export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin; fi
@@ -93,6 +94,33 @@ jobs:
           if-no-files-found: warn
           compression-level: 6
           path: buildsym/
+
+  # Round 196t (QUEUE-0.1.37 line 282): the core suite as a Windows program, when the head commit message says [coretests]
+  # (tools/ci-round-build.sh with LYNX_CI_CORETESTS=1). Red on a failed check, a shard that crashed or a suite that did not end.
+  coretests:
+    name: Core tests (windows-latest)
+    needs: windows
+    if: contains(github.event.head_commit.message, '[coretests]')
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-win
+          path: bin
+      - name: Core tests
+        shell: bash
+        run: scripts/run-core-tests-windows.sh bin/lynx_tests.exe coretests-windows
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: coretests-windows
+          retention-days: 14
+          if-no-files-found: warn
+          path: coretests-windows/
 
   # (rollup 0.1.34, QUEUE 0.1.34 item 31) release.yml's Windows self-test on a GitHub-hosted runner, on the build above. Until
   # 0.1.33 a check that failed only on a hosted runner (round190us: a 1024 x 720 screen, 90 font families) was first seen by

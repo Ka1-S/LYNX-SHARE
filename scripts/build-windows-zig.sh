@@ -610,6 +610,27 @@ OUT="$OUT" ZIG="$ZIG" scripts/build-lynx-asio.sh
 # the 32-bit plugin bridge (round 176a), shipped next to LYNX.exe; it reuses the patched JUCE copies and the object cache
 OUT="$OUT" ZIG="$ZIG" JUCE_DIR="$JUCE_DIR" JOBS="$JOBS" scripts/build-bridge32.sh
 
+# The core tests as a Windows program (round 196t, QUEUE-0.1.37 line 282: no workflow built tests/tests.cpp for Windows, and it
+# had stopped compiling there): only with LYNX_BUILD_CORE_TESTS=1, $OUT/lynx_tests.exe. The app's objects but src/Main.cpp go
+# into an archive, so only what the tests reach is linked (as CMake's lynx_core); tests.cpp at -O0 as in the sanitizer builds
+# (one huge translation unit), with the GNU extensions the CMake build has.
+if [[ "${LYNX_BUILD_CORE_TESTS:-0}" == 1 ]]; then
+    tests_start=$(date +%s)
+    mkdir -p "$OUT/coretests"
+    rm -f "$OUT/coretests/app.a"
+    core_objects=()
+    for src in "${APP_SOURCES[@]}"; do [[ "$src" == src/Main.cpp ]] || core_objects+=("$OUT/app/$(echo "$src" | tr / _).o"); done
+    "$ZIG" ar rcs "$OUT/coretests/app.a" "${core_objects[@]}" "$OUT"/wavpack/*.o "$OUT"/vorbis/*.o "$OUT"/opus/*.o "$OUT"/lame/*.o \
+        "$OUT"/pocketpy/*.o "$OUT"/monocypher/*.o "$OUT"/libxmp/*.o "$OUT"/ysfx/*.o
+    rm -f "$OUT/coretests/juce.a"
+    "$ZIG" ar rcs "$OUT/coretests/juce.a" "$OUT"/juce/*.o
+    # shellcheck disable=SC2086 # COMMON_STR is a list of flags
+    cached_pp "$OUT/coretests/tests.o" -- $ZIG c++ $COMMON_STR -std=gnu++20 -O0 -w -c tests/tests.cpp -o "$OUT/coretests/tests.o"
+    "$ZIG" c++ -target "$TARGET" -o "$OUT/lynx_tests.exe" "$OUT/coretests/tests.o" "$OUT/coretests/app.a" "$OUT/coretests/juce.a" "${APP_LIBS[@]}" -lpsapi
+    ls -la "$OUT/lynx_tests.exe"
+    echo "core tests: $(( $(date +%s) - tests_start )) s"
+fi
+
 # LYNX's own plugins as VST3 / CLAP (round 180b, docs/PLUGIN_EXPORT.md): only with LYNX_BUILD_PLUGINS=1; the normal build stops above
 if [[ "${LYNX_BUILD_PLUGINS:-0}" == 1 ]]; then
     PLUGIN_OBJECTS=()
