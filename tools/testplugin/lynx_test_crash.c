@@ -13,6 +13,8 @@
  *               null pointer: a fault outside every call the host makes (LYNX --crashguardtest ... thread)
  *   "editor-create" - (Linux / macOS; round 190gg) it offers an editor (CLAP gui, X11 / Cocoa) and writes to a null
  *               pointer when the host creates it (LYNX --crashguardtest ... ui: the editor is made under the guard)
+ *   "load"    - (round 193c, JUCE fix 724) a null-pointer write in clap_entry.init, when the plugin is loaded: the scan child
+ *               crashes (Linux / macOS: it was read as exit code 0, the plugin neither found nor said to have crashed)
  *   "exit"    - (Windows) a fail-fast (0xC0000409) when the DLL is unloaded at process exit, like the Waves shell whose
  *               teardown crashed LYNX's scan child (LYNX.exe --scantest: the plugin must be found, not blacklisted)
  *   "editor"  - (Windows; issue #32, round 174a) an access violation in its own editor window's procedure, on the
@@ -285,7 +287,13 @@ static const clap_plugin_t* f_create (const clap_plugin_factory_t* f, const clap
 }
 static const clap_plugin_factory_t factory = { f_count, f_descriptor, f_create };
 
-static bool e_init (const char* path) { (void) path; return true; }
+static bool e_init (const char* path)
+{
+    (void) path;
+    if (crash_mode ("load")) /* round 193c: a plugin that crashes as soon as it is loaded (the scan child must say so) */
+        null_write();
+    return true;
+}
 static void e_deinit (void) {}
 static const void* e_factory (const char* id) { return strcmp (id, CLAP_PLUGIN_FACTORY_ID) == 0 ? &factory : NULL; }
 
