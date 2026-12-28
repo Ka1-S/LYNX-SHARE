@@ -2560,9 +2560,10 @@ private:
     // takes them only while no callback has run for `callbackQuietMs`.
     std::atomic<std::uint32_t> lastCallbackMs { 0 }; // juce::Time::getMillisecondCounter() at the last callback's start, 0 = none yet
     std::atomic<bool> positionTaker { false };
+    std::atomic<bool> patternPassReset { false }; // the timer moved the position: the next block sets rtPatternPass to 0
     static constexpr std::uint32_t callbackQuietMs = 250;
-    void applyPositionRequests() noexcept; // (the holder of positionTaker)
-    void takePositionRequestsWithoutDevice() noexcept; // message thread (the timer), the live engine only
+    void applyPositionRequests() noexcept; // audio thread, holding positionTaker
+    void takePositionRequestsWithoutDevice() noexcept; // message thread (the timer), the live engine only: atomics only
     // Round 190un (issue #381, core/StretchDefer.h): the stretches of keep-pitch channels are rendered off the message
     // thread (a new tempo, other warp markers) while the channel's running instrument plays on; the engine's timer builds
     // the rack again when one is ready. On for an engine with an audio device (deferStretches = liveDevice); the tests set it.

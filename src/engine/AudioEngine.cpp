@@ -2720,15 +2720,30 @@ void AudioEngine::takePositionRequestsWithoutDevice() noexcept
 {
     if (! liveDevice || (transport.seekRequest.load() < 0.0 && ! transport.rewindRequested.load()))
         return;
-    const auto quiet = [this] {
+    // no callback inside a block, none for a while, and no device playing (DeviceGuard may still start one late: then its
+    // first block sees the position moved under it and stores none, storePosition)
+    const auto free = [this] {
         const auto last = lastCallbackMs.load (std::memory_order_seq_cst);
-        return last == 0 || juce::Time::getMillisecondCounter() - last >= callbackQuietMs;
+        return ! callbackBusy.load (std::memory_order_seq_cst) && (last == 0 || juce::Time::getMillisecondCounter() - last >= callbackQuietMs);
     };
-    if (! quiet() || positionTaker.exchange (true, std::memory_order_acquire))
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if ((device != nullptr && device->isPlaying()) || ! free() || positionTaker.exchange (true, std::memory_order_acquire))
         return;
-    // (checked again while holding it: a callback that started meanwhile skips the requests until it is let go)
-    if (quiet())
-        applyPositionRequests();
+    if (free()) // (checked again while holding it)
+    {
+        // atomics only: the audio thread's own state (rtPatternPass, the takes' wraps) is left to its next block
+        const auto moveTo = [this] (double to) {
+            patternPassReset.store (true, std::memory_order_release);
+            transport.positionTicks.store (to, std::memory_order_seq_cst);
+            transport.userJumps.fetch_add (1, std::memory_order_relaxed);
+            if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
+                midiSync.requestTransportNotesOff();
+        };
+        if (transport.rewindRequested.exchange (false))
+            moveTo (0.0);
+        if (const auto target = transport.seekRequest.exchange (-1.0); target >= 0.0)
+            moveTo (target);
+    }
     positionTaker.store (false, std::memory_order_release);
 }
 
@@ -11184,12 +11199,30 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // start of playback. If `playing` turns on after this check, the requests are taken again before the first block
     // that plays (the loop below).
     auto requestsTakenWhilePlaying = transport.playing.load (std::memory_order_acquire);
-    auto takePositionRequests = [this] {
+    // Round 193c: the engine's timer moves the position when no callback runs (takePositionRequestsWithoutDevice). A
+    // callback that started just as it did must not overwrite that with its own end position: the block's position stores
+    // go through storePosition, a compare-exchange from the value this block last saw, and once the position changed under
+    // it the block stores none (the timer's seek wins; the next block plays from it).
+    if (patternPassReset.exchange (false, std::memory_order_acq_rel))
+        rtPatternPass = 0; // (the timer moved the position: a new one in the pattern as it is now)
+    auto seenPosition = transport.positionTicks.load (std::memory_order_acquire);
+    auto positionMovedUnder = false;
+    auto storePosition = [this, &seenPosition, &positionMovedUnder] (double to) {
+        if (positionMovedUnder)
+            return;
+        auto expected = seenPosition;
+        if (transport.positionTicks.compare_exchange_strong (expected, to, std::memory_order_acq_rel))
+            seenPosition = to;
+        else
+            positionMovedUnder = true;
+    };
+    auto takePositionRequests = [this, &seenPosition, &positionMovedUnder] {
         // (round 193c: the engine's timer may be applying them right now, with no callback before this one for a while:
         // then they are its, and anything newer waits for the next block; the callback never waits)
-        if (positionTaker.exchange (true, std::memory_order_acquire))
+        if (positionMovedUnder || positionTaker.exchange (true, std::memory_order_acquire))
             return;
         applyPositionRequests();
+        seenPosition = transport.positionTicks.load (std::memory_order_acquire);
         positionTaker.store (false, std::memory_order_release);
     };
     takePositionRequests();
@@ -11204,6 +11237,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // Ableton Link (round 190gl): the session's tempo and phase move the transport; a Play waiting for the session's
     // phase starts at `linkStart` (a sample of this block; -1 = none), to the sample like the count-in's end
     const auto linkStart = abletonLink.beginBlock (transport, numSamples, heardLatencyMs()); // (round 190hq: + the Master's PDC)
+    if (! positionMovedUnder) // (a MIDI clock or Link moved it in this block: that is this block's own)
+        seenPosition = transport.positionTicks.load (std::memory_order_acquire);
 
     // With the loop region on, the block is split at the loop end and the position jumps back to
     // its start (the nodes see a jump and release their notes, as in FL).
@@ -11279,7 +11314,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             if (rtPatternPass != 0 && pass != rtPatternPass && (range.active() || rtRangePlayed))
             {
                 position = patternrange::rebased (position, rtPatternPass, pass, range.active());
-                transport.positionTicks.store (position, std::memory_order_relaxed);
+                storePosition (position);
             }
             rtPatternPass = pass;
             transport.patternPassNow.store (pass, std::memory_order_relaxed); // (the metronome's, round 193d)
@@ -11288,7 +11323,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             if (passLoop.active() && playing && tps > 0.0 && transportReached (position, passLoop.end)) // past it: back at once, into the next pass
             {
                 position = passLoop.wrap;
-                transport.positionTicks.store (position, std::memory_order_relaxed);
+                storePosition (position);
                 passLoop = patternrange::loopAt (range, pass, position);
             }
             if (passLoop.active())
@@ -11312,7 +11347,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             {
                 position = songWrap;
                 noteTakeWrap (position); // (the region moved behind the playhead in the middle of a take)
-                transport.positionTicks.store (position, std::memory_order_relaxed);
+                storePosition (position);
             }
 
             n = transportSamplesUntil (position, loopEnd, tps, n);
@@ -11593,7 +11628,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     // FL's "Marker pause": playback stops at the marker; Play goes on from there (a skip that lands on one:
                     // from where it landed, round 190ri)
                     position = (double) markerJump->to;
-                    transport.positionTicks.store (position, std::memory_order_relaxed);
+                    storePosition (position);
                     transport.playing.store (false, std::memory_order_relaxed); // the rest of the block plays stopped
                 }
                 position = (double) markerJump->to;
@@ -11607,7 +11642,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 noteTakeWrap (position);
             }
 
-            transport.positionTicks.store (position, std::memory_order_relaxed);
+            storePosition (position);
         }
 
         // the count-in's part of the block is over: what is left of it, or playback from here
