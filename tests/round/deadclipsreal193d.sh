@@ -24,8 +24,8 @@ echo "screen: $(xdpyinfo 2> /dev/null | grep -m1 dimensions)"; tesseract --versi
 [[ -n "${BASE_APP:-}" ]] || { echo "deadclipsreal193d: no base build (BASE_APP)"; exit 2; }
 python3 "$here/tests/round/deadclipsreal193d.py" base "$BASE_APP" "$OUT/base"
 python3 "$here/tests/round/deadclipsreal193d.py" head "$APP" "$OUT/head"
-# the hint bar in two longer languages (pictures: $OUT/head-<lang>/hintbar-1.png; not part of the verdict)
-for l in de ru; do python3 "$here/tests/round/deadclipsreal193d.py" "head-$l" "$APP" "$OUT/head-$l" "$l" > /dev/null; done
+# the hint bar in longer languages, French (its own " : ") and Japanese ("：") (pictures: $OUT/head-<lang>/hintbar-1.png; not part of the verdict)
+for l in de ru fr ja; do python3 "$here/tests/round/deadclipsreal193d.py" "head-$l" "$APP" "$OUT/head-$l" "$l" > /dev/null; done
 python3 - "$OUT" << 'PY'
 import json, sys
 from pathlib import Path
