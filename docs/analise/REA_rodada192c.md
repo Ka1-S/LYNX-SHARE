@@ -21,9 +21,8 @@ project has changed. Clean-room: behaviour described in our own words.
   button, came back at another place.
 - After Ctrl+S, closing FL and starting it again: Patcher's window was open at its place, and 3x Osc, closed before saving, stayed
   closed. The 125 % of 3x Osc, never saved in a project, was still in force.
-- Patcher had been drawn from about 600 x 525 to about 900 x 545 before that save, and it came back at the old size. The picture was
-  taken while FL's box "Problems loading the project" (a plug-in missing on that PC) was still open, so the size after that box is
-  not known: open question.
+- The drawn size is not kept. Patcher was drawn from about 607 x 528 to about 1000 x 555, saved, FL closed and started, the project
+  opened: at its saved place, but at the old size (picture taken with nothing in front and the file's name in the title).
 
 Not tried: the Scaling of an effect's window.
 
@@ -31,7 +30,8 @@ Not tried: the Scaling of an effect's window.
 
 - Moving a window does not mark the project as changed (read in the code), and neither does drawing it larger (seen on Windows: no
   "*" in the title, no Scaling in the saved file). Not marking it is as in FL. Its place
-  and size are saved with the project; FL saves the place, the size is the open question above. On macOS the system tells
+  and size are saved with the project; FL saves the place only. LYNX does more here on
+  purpose: a window drawn larger comes back as large. On macOS the system tells
   when such a drag has ended, and the code then writes the Scaling, so there it may mark the project: not tried.
 - A channel window's Scaling (its menu) is part of the channel, in the project file, and marks the project as changed. FL does
   neither. LYNX stays with it, as in 0.1.35.1: with the mark gone and the Scaling still in the project, closing LYNX would lose the
