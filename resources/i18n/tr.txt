@@ -16262,3 +16262,7 @@ countries: tr
 
 # round 192a (issue #556): the ARA menus
 "ARA plugins always run inside LYNX SHARE's own process" = "ARA plugin'leri her zaman LYNX SHARE'in kendi sürecinde çalışır"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "O sırada {0} penceresi açıktı, bir önceki seferde de öyleydi."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "Bunu daha sonra Plugin yöneticisindeki “Ayrı süreç” sütunundan değiştirebilirsiniz."

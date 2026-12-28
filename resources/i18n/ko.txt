@@ -16266,3 +16266,7 @@ countries: kr
 
 # round 192a (issue #556): the ARA menus
 "ARA plugins always run inside LYNX SHARE's own process" = "ARA 플러그인은 항상 LYNX SHARE 자체 프로세스에서 실행됩니다"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "그때 {0}의 창이 열려 있었고, 지난번에도 그랬습니다."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "나중에 플러그인 관리자의 “별도 프로세스” 열에서 바꿀 수 있습니다."

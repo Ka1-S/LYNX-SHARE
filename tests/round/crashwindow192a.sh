@@ -9,6 +9,7 @@ for l in en de ru; do
 done
 if [ -n "${BASE_APP:-}" ]; then # as it was: "while its window was opening" of a window open for an hour, and no word of not knowing
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$TMPDIR/check-base" timeout 600 "$BASE_APP" --crashwindow192atest "$OUT/base.txt" > "$OUT/base.log" 2>&1; echo "== before: exit $?, $(grep -c '^FAIL' "$OUT/base.txt") lines red"
+  grep -q '^FAIL open for an hour: "Run Fresh Synth in a separate process" is there, not ticked' "$OUT/base.txt" || # (Q35: a base with that check and without its repair)
   grep -q '^FAIL open for an hour: and not "It happened while' "$OUT/base.txt" && grep -q '^FAIL nothing on file: it says' "$OUT/base.txt" && grep -q '^ok   opening: it says "It happened' "$OUT/base.txt" || { echo "WRONG: should be red"; ok=1; }
 fi
 sudo apt-get install -y -q openbox wmctrl > /dev/null || exit 2

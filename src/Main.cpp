@@ -883,6 +883,9 @@ struct UncleanCause
     juce::String crashedPlugin; // issue #507 (round 190yr): the plugin module the crash file's top frames are in
 };
 
+// Round 192a (issue #556): the plugin whose window was open, and nothing worse, when the last session ended without closing
+juce::File openAtTheEndFile() { return lynx::PluginHost::settingsFolder().getChildFile ("open-at-the-end.txt"); }
+
 std::vector<std::string> uncleanStepList()
 {
     std::vector<std::string> steps;
@@ -10866,7 +10869,18 @@ public:
         const auto cause = uncleanCause();
         // round 157a: a plugin's editor was opening — it crashed (often in the graphics driver, inside the plugin's own
         // OpenGL window): offer to keep that plugin in its own process, where a crash takes only the plugin down
-        if (cause.editorPlugin.isNotEmpty()) // round 190wx (C11): a crash-prone plugin from now on (the LYNX extra)
+        // round 190wx (C11): a crash-prone plugin from now on (the LYNX extra). Round 192a (issue #556): not one whose window was
+        // merely open, unless it was open at the last such end too; and one that is offered below only by the user's answer
+        const bool onlyOpen = cause.editor == UncleanCause::Editor::open;
+        const auto openBefore = openAtTheEndFile().loadFileAsString().trim();
+        const bool openLastTime = onlyOpen && openBefore.isNotEmpty() && openBefore.equalsIgnoreCase (cause.editorPlugin.trim());
+        if (onlyOpen)
+            lynx::safewrite::replaceWithText (openAtTheEndFile(), cause.editorPlugin.trim() + "\n");
+        else
+            openAtTheEndFile().deleteFile();
+        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
+        const auto offer = lynx::crashreporter::separateOfferAfterCrash (session, cause.editorPlugin, cause.crashedPlugin, onlyOpen, openLastTime);
+        if (cause.editorPlugin.isNotEmpty() && ! offer.offerPlugin && (! onlyOpen || openLastTime || cause.crashedPlugin.equalsIgnoreCase (cause.editorPlugin)))
             lynx::rememberPluginCrash (cause.editorPlugin);
         // Issue #507 (round 190yr): the crash happened inside a plugin's own code (its module holds the crash's top
         // frames, e.g. a plugin that crashes while it or another one is removed): that plugin is crash-prone from now on,
@@ -10883,8 +10897,6 @@ public:
         }
         // round 190zb_b (audit H-sandbox fbd1aa, H-vst3 bd1ba2, H-vst2 750417): the plugin in a separate process, and once
         // per profile every plugin (core/SandboxOffer.h); a VST2 gets a line of its own
-        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
-        const auto offer = lynx::crashreporter::separateOfferAfterCrash (session, cause.editorPlugin, cause.crashedPlugin);
         if (const auto note = lynx::crashreporter::separateOfferNote (offer); note.isNotEmpty())
             message << "\n\n" << note;
         const bool editorOffered = cause.editorPlugin.isNotEmpty() && offer.offerPlugin;
@@ -10939,9 +10951,12 @@ public:
             if (cause.driverPart == DriverPart::address)
                 message << "\n\n" << lynx::tr ("The crash was in the graphics driver ({0}).", { cause.driverModule });
             message << (explained ? "\n\n" : " ")
-                    << (cause.editor == Editor::open ? lynx::tr ("The window of {0} was open at the time. That needn't be the cause.", { offer.plugin })
+                    << (openLastTime                 ? lynx::tr ("The window of {0} was open at the time, and the last time too.", { offer.plugin })
+                        : cause.editor == Editor::open ? lynx::tr ("The window of {0} was open at the time. That needn't be the cause.", { offer.plugin })
                                                      : lynx::tr ("The window of {0} had crashed earlier in that session. That needn't be the cause.", { offer.plugin }));
         }
+        if (offer.offerPlugin) // (round 192a)
+            message << "\n\n" << lynx::tr ("You can change this later in the Plugin manager, in the column \"Separate process\".");
         if (action == lynx::crashreport::Action::askUser)
         {
             lynx::crashreporter::showStartupDialog (session, message, offer, devices);
@@ -11214,6 +11229,7 @@ public:
         lynx::crashguard::stopHangWatch();
         lynx::crashguard::stopMainProfiler();
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind
+        openAtTheEndFile().deleteFile(); // (round 192a: "the last time too" means two bad ends in a row)
         quitMark ("quit: done");
 
         // round 192b: the small settings files are written by a thread of their own (safewrite::saveSetting): all of them are on

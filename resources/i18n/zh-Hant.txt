@@ -16262,3 +16262,7 @@ countries: tw hk mo
 
 # round 192a (issue #556): the ARA menus
 "ARA plugins always run inside LYNX SHARE's own process" = "ARA 外掛一律在 LYNX SHARE 自己的處理程序中執行"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "當時 {0} 的視窗處於開啟狀態，上一次也是如此。"
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "之後可以在外掛管理器的「獨立處理程序」欄位中變更。"

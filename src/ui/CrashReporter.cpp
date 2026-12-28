@@ -931,6 +931,9 @@ public:
         }
     }
 
+    // round 192a (issue #556): the plugin's window was only open: the choice is there, not ticked
+    void untickPlugin() { separate.setToggleState (false, juce::dontSendNotification); }
+
     // round 190zb_b: the one-time "every plugin in a separate process" choice (not ticked)
     void offerEvery (std::function<void()> apply)
     {
@@ -1135,7 +1138,7 @@ namespace
 juce::File offerMadeFile() { return PluginHost::settingsFolder().getChildFile (sandboxoffer::offerMadeFile); }
 } // namespace
 
-SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin)
+SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin, bool onlyOpen, bool openLastTime)
 {
     sandboxoffer::Facts facts;
     facts.editorPlugin = utf8 (editorPlugin.trim());
@@ -1149,10 +1152,13 @@ SeparateOffer separateOfferAfterCrash (const Session& session, const juce::Strin
     facts.crashProneOn = crashProneSeparate();
     facts.alwaysSeparate = pluginAlwaysSeparate (name);
     facts.everyOfferMade = offerMadeFile().exists();
+    facts.onlyOpen = onlyOpen;
+    facts.openLastTime = openLastTime;
     const auto decided = sandboxoffer::decide (facts);
     SeparateOffer offer;
     offer.plugin = fromUtf8 (decided.plugin);
     offer.offerPlugin = decided.offerPlugin;
+    offer.ticked = decided.ticked;
     offer.offerEvery = decided.offerEvery;
     offer.vst2 = decided.vst2;
     offer.separateAnyway = decided.separateAnyway;
@@ -1182,6 +1188,8 @@ void showStartupDialog (const Session& session, const juce::String& notice, cons
 {
     auto panel = std::make_unique<ReportPanel> (session, notice, offer.offerPlugin ? offer.plugin : juce::String(),
                                                 [offer] { applySeparateOffer (offer, true, false); }, devices, false);
+    if (! offer.ticked)
+        panel->untickPlugin();
     if (offer.offerEvery)
         panel->offerEvery ([offer] { applySeparateOffer (offer, false, true); });
     launch (std::move (panel), tr ("LYNX SHARE closed unexpectedly"));

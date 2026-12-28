@@ -75,17 +75,20 @@ struct SeparateOffer
 {
     juce::String plugin;
     bool offerPlugin = false, offerEvery = false, vst2 = false, separateAnyway = false;
+    bool ticked = true; // (round 192a: offerPlugin's tick when the dialog opens)
     bool any() const noexcept { return offerPlugin || offerEvery; } // (round 190zb: Main.cpp's box without the report question)
 };
 // What to offer for the newest unclean session (`editorPlugin` / `crashedPlugin`: what Main's uncleanCause found). When
 // the result offers "every plugin", the offer counts as made (sandbox-offer.txt) and is not made again.
-SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin);
+// `onlyOpen` (round 192a): nothing speaks against the editor's plugin but its open window; `openLastTime`: that for the second time
+SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin,
+                                       bool onlyOpen = false, bool openLastTime = false);
 // The VST2 line of the notice ("" when the plugin is no VST2)
 juce::String separateOfferNote (const SeparateOffer& offer);
 // Applies the user's answer: the plugin on the "always separate" list, every plugin in a process of its own
 // (Settings › General › Plugin processes: "One process per plugin (all its instances)")
 void applySeparateOffer (const SeparateOffer& offer, bool plugin, bool every);
-// The start-up dialog with the offer (the plugin's choice ticked, "every plugin" not)
+// The start-up dialog with the offer (the plugin's choice as offer.ticked says, "every plugin" not ticked)
 void showStartupDialog (const Session& session, const juce::String& notice, const SeparateOffer& offer, juce::AudioDeviceManager* devices);
 // Without the report question (Crash reports: always send / never): a box with the notice and the offer's buttons
 void showSeparateOfferBox (const juce::String& notice, const SeparateOffer& offer);
