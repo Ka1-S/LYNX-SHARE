@@ -11,6 +11,7 @@
 #include "engine/SafeWrite.h"
 #include "ui/BrowserComponent.h" // round 190zb_c: groove files dragged from the Browser
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 
@@ -334,14 +335,8 @@ private:
         const auto copy = *g;
         auto name = juce::File::createLegalFileName (utf8 (copy.name)).trim();
         auto chooser = lynx::ui::makeSharedFileChooser (tr ("Export groove file"), juce::File (name.isEmpty() ? juce::String ("Groove") : name).withFileExtension ("agr"), "*.agr");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                                 [copy, chooser] (const juce::FileChooser& c) {
-                                     auto file = c.getResult();
-                                     if (file == juce::File())
-                                         return;
-                                     if (! file.hasFileExtension ("agr"))
-                                         file = file.withFileExtension ("agr");
+        lynx::ui::launchSaveChooser (chooser, tr ("Export groove file"), { "agr" },
+                                 [copy, chooser] (const juce::File& file) {
                                      if (! exportGrooveFile (copy, file))
                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export groove file"),
                                                                                  tr ("Could not write {0}", { file.getFullPathName() }));

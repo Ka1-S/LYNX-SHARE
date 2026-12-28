@@ -10,6 +10,7 @@
 #include "engine/FlStudioExport.h"
 #include "ui/AlsExportDialog.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
@@ -677,12 +678,8 @@ void exportOneTrack (AudioEngine& engine, int track, bool asMidi, const juce::Fi
     static std::unique_ptr<juce::FileChooser> chooser;
     chooser = lynx::ui::makeFileChooser (asMidi ? tr ("Export the track as MIDI") : tr ("Export the track as audio"), suggestedFolder.getChildFile (name),
                                          asMidi ? "*.mid" : "*.wav");
-    lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-                             [&engine, track, asMidi] (const juce::FileChooser& fc) {
-                                 auto file = fc.getResult();
-                                 if (file == juce::File())
-                                     return;
-                                 file = file.withFileExtension (asMidi ? "mid" : "wav");
+    lynx::ui::launchSaveChooser (chooser, asMidi ? tr ("Export the track as MIDI") : tr ("Export the track as audio"), asMidi ? juce::StringArray { "mid", "midi" } : juce::StringArray { "wav" },
+                             [&engine, track, asMidi] (const juce::File& file) {
                                  if (asMidi)
                                  {
                                      juce::String error;

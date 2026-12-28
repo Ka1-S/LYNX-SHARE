@@ -18,6 +18,7 @@
 #include "core/VideoPlayer.h"
 #include "ui/ColourPicker.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/TrackIcons.h"
 #include "core/TrackIcons.h"
 #include "ui/PatcherEditor.h"
@@ -5129,14 +5130,11 @@ void ChannelRackComponent::saveChannelState (int channel)
     const auto name = juce::File::createLegalFileName (lynx::utf8text::toJuce (c.name)).trim();
     fileChooser = lynx::ui::makeFileChooser (tr ("Save channel state as..."), folder.getChildFile ((name.isEmpty() ? juce::String ("Channel") : name) + ".lynxchannel"),
                                              "*.lynxchannel");
-    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                             [this, channel] (const juce::FileChooser& chooser) {
-                                 auto file = chooser.getResult();
-                                 if (file == juce::File() || channel >= (int) engine.getSong().channels.size())
+    lynx::ui::launchSaveChooser (fileChooser, tr ("Save channel state as..."), { "lynxchannel" },
+                             [safe = juce::Component::SafePointer<ChannelRackComponent> (this), channel] (const juce::File& file) {
+                                 if (safe == nullptr || channel >= (int) safe->engine.getSong().channels.size())
                                      return;
-                                 file = file.withFileExtension ("lynxchannel");
-                                 const auto bytes = ProjectFile::channelStateBytes (engine.getSong().channels[(std::size_t) channel]);
+                                 const auto bytes = ProjectFile::channelStateBytes (safe->engine.getSong().channels[(std::size_t) channel]);
                                  if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save channel state as..."),
                                                                              tr ("Could not write {0}", { file.getFullPathName() }));

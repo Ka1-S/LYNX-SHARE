@@ -86,6 +86,7 @@
 #include "ui/TextCache.h"
 #include "ui/WindowOwner.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "engine/FlStudio.h"
 #include "platform/Paths.h"
 

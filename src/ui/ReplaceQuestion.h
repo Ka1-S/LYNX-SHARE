@@ -8,6 +8,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "core/SaveEnding.h"
 #include "ui/I18n.h"
 
 namespace lynx::ui
@@ -15,7 +16,7 @@ namespace lynx::ui
 // `write` at once, or after "Replace" when `file` is there and is not the `chosen` one. Message thread
 inline void askBeforeReplacing (const juce::String& title, const juce::File& chosen, const juce::File& file, std::function<void()> write)
 {
-    if (file == chosen || ! file.existsAsFile())
+    if (! saveending::asksFirst (chosen.getFullPathName().toStdString(), file.getFullPathName().toStdString(), file.existsAsFile()))
     {
         write();
         return;

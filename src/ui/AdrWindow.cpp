@@ -18,6 +18,7 @@
 #include "engine/AudioEngine.h"
 #include "platform/Paths.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/TextCache.h"
 #include "ui/Theme.h"
@@ -576,13 +577,10 @@ private:
     {
         chooser = ui::makeFileChooser (tr ("Export CSV..."), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("ADR cues.csv"), "*.csv");
         juce::Component::SafePointer<AdrPanel> self (this);
-        ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [self] (const juce::FileChooser& fc) {
-            if (self == nullptr || fc.getResult() == juce::File())
+        ui::launchSaveChooser (chooser, tr ("Export CSV..."), { "csv" }, [self] (const juce::File& file) {
+            if (self == nullptr)
                 return;
             const auto& s = self->engine.getSong();
-            auto file = fc.getResult();
-            if (! file.hasFileExtension ("csv"))
-                file = file.withFileExtension ("csv");
             safewrite::replaceWithText (file, lynx::utf8text::toJuce (adr::toCsv (s.adr.cues, s.video.rate, s.video.startTimecode)), false, false, "\r\n");
             self->status.setText (tr ("Saved {0}", { file.getFileName() }), juce::dontSendNotification);
         });

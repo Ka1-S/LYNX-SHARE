@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 
 #include <algorithm>
 #include <cmath>
@@ -827,11 +828,9 @@ private:
             return;
         chooser = lynx::ui::makeFileChooser (processedOne ? tr ("Save processed sample...") : tr ("Save original sample..."), juce::File(), "*.wav");
         juce::Component::SafePointer<FruitySlicerEditor> self (this);
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                 [self, data] (const juce::FileChooser& fc) {
-            if (self == nullptr || fc.getResult() == juce::File())
+        lynx::ui::launchSaveChooser (chooser, processedOne ? tr ("Save processed sample...") : tr ("Save original sample..."), { "wav" }, [self, data] (const juce::File& file) {
+            if (self == nullptr)
                 return;
-            const auto file = fc.getResult().withFileExtension ("wav");
             const auto channels = data->isStereo() ? 2 : 1;
             const float* chans[2] { data->leftData(), data->isStereo() ? data->rightData() : data->leftData() };
             // (rollup 0.1.32 step 6: round 190rm's checked writer; the old file was deleted before a write that could fail)

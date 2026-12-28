@@ -850,12 +850,10 @@
         const auto folder = gbStateFolder();
         folder.createDirectory();
         gbChooser = ui::makeFileChooser (tr ("Save state file"), folder, "*.fnv");
-        ui::launchChooser (gbChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                                          | juce::FileBrowserComponent::warnAboutOverwriting,
-                           [safe = juce::Component::SafePointer<NativeEffectEditor> (this)] (const juce::FileChooser& c) {
-                               if (safe == nullptr || c.getResult() == juce::File())
+        ui::launchSaveChooser (gbChooser, tr ("Save state file"), { "fnv" },
+                           [safe = juce::Component::SafePointer<NativeEffectEditor> (this)] (const juce::File& file) {
+                               if (safe == nullptr)
                                    return;
-                               const auto file = c.getResult().withFileExtension ("fnv");
                                const auto bytes = grossbeat::writeEnvelopeFile (safe->gbState().slots[(std::size_t) safe->gbSlotIndex()]);
                                // (rollup 0.1.32 step 6: round 190rm's checked writer; JUCE's replaceWithData left a cut file)
                                if (juce::String why; ! safewrite::writeData (file, bytes.data(), bytes.size(), why))

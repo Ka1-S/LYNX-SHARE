@@ -20,6 +20,7 @@
 #include "platform/Paths.h"
 #include "ui/ColourPicker.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/ImageReadback.h"
 #include "ui/PluginSkin.h"
@@ -2474,10 +2475,9 @@ private:
                                                                                                          + (ffmpeg.existsAsFile() ? ".mp4" : ""));
         chooser = lynx::ui::makeFileChooser (tr ("Export video"), start, ffmpeg.existsAsFile() ? "*.mp4" : "*");
         juce::Component::SafePointer<VideoExportPanel> safe (this);
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& fc) {
-            if (safe == nullptr || fc.getResult() == juce::File())
-                return;
-            safe->start (fc.getResult());
+        lynx::ui::launchSaveChooser (chooser, tr ("Export video"), ffmpeg.existsAsFile() ? juce::StringArray { "mp4" } : juce::StringArray(), [safe] (const juce::File& file) {
+            if (safe != nullptr)
+                safe->start (file);
         });
     }
 
@@ -2490,7 +2490,7 @@ private:
         v.fps = fps.getSelectedId();
         v.crf = quality.getSelectedId();
         v.ffmpeg = ffmpeg;
-        v.output = ffmpeg.existsAsFile() ? out.withFileExtension ("mp4") : out;
+        v.output = out;
         scene.width = v.width;
         scene.height = v.height;
         scene.fps = v.fps;

@@ -10,7 +10,7 @@
 #include "engine/Mp3Format.h"
 #include "engine/ProjectFile.h"
 #include "ui/FileChoosers.h"
-#include "ui/ReplaceQuestion.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/AlsExportDialog.h" // (round 190rm: samples other apps cannot read, as WAV)
 
@@ -272,21 +272,15 @@ void showDawProjectExport (AudioEngine& engine, juce::Component* parent, const j
     const auto stem = juce::File::createLegalFileName (projectName.isNotEmpty() ? projectName : juce::String ("LYNX SHARE"));
     auto chooser = std::shared_ptr<juce::FileChooser> (
         ui::makeFileChooser (tr ("Export DAWproject"), suggestedFolder.getChildFile (stem + ".dawproject"), "*.dawproject").release());
-    ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+    ui::launchSaveChooser (chooser, tr ("Export DAWproject"), { "dawproject" },
                        // (round 190sk, Discord norenkae 11-28: "export to DAWproject does nothing") the callback keeps the
                        // chooser: launchChooser's shared_ptr form relies on that. Without it the chooser died when this
                        // function returned, its dialog with it, and the export never ran (0.1.31.x).
-                       [&engine, chooser, safe = juce::Component::SafePointer<juce::Component> (parent)] (const juce::FileChooser& c) {
-                           const auto chosen = c.getResult();
-                           if (chosen == juce::File())
-                               return;
-                           const auto target = chosen.hasFileExtension ("dawproject") ? chosen : chosen.withFileExtension ("dawproject");
-                           ui::askBeforeReplacing (tr ("Export DAWproject"), chosen, target, [&engine, target, safe] { // (round 192b)
-                               engine.capturePluginStates();
-                               // (round 190ri) a copy of the song and the plugins' records on this thread; the file on a worker
-                               auto records = collectPluginRecords (engine.getSong(), engine.getPluginHost());
-                               (new DawProjectThread (engine.getSong(), std::move (records), target, safe.getComponent()))->launchThread();
-                           });
+                       [&engine, chooser, safe = juce::Component::SafePointer<juce::Component> (parent)] (const juce::File& target) {
+                           engine.capturePluginStates();
+                           // (round 190ri) a copy of the song and the plugins' records on this thread; the file on a worker
+                           auto records = collectPluginRecords (engine.getSong(), engine.getPluginHost());
+                           (new DawProjectThread (engine.getSong(), std::move (records), target, safe.getComponent()))->launchThread();
                        });
 }
 } // namespace lynx

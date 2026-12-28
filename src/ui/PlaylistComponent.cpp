@@ -95,6 +95,7 @@
 #include "core/Rack.h"
 #include "engine/UniqueSamples.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "core/Slicer.h"
 
 #include "core/EditorPolish.h"
@@ -17664,14 +17665,13 @@ void PlaylistComponent::makeClipUniqueAsSampleAsked (int clip, bool ask)
     const auto& p = plan.parts.front();
     int n = 1;
     fileChooser = ui::makeFileChooser (tr ("Save sample selection"), uniquesamples::nextFree (p.folder, uniquesamples::baseName (p.source), n), "*.wav");
-    ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                       [safe = juce::Component::SafePointer<PlaylistComponent> (this), clip, was = p.was] (const juce::FileChooser& fc) {
-                           const auto file = fc.getResult();
-                           if (safe == nullptr || file == juce::File() || clip >= (int) safe->engine.getSong().playlist.size())
+    ui::launchSaveChooser (fileChooser, tr ("Save sample selection"), { "wav" },
+                       [safe = juce::Component::SafePointer<PlaylistComponent> (this), clip, was = p.was] (const juce::File& file) {
+                           if (safe == nullptr || clip >= (int) safe->engine.getSong().playlist.size())
                                return;
                            const auto& now = safe->engine.getSong().playlist[(std::size_t) clip];
                            if (now.kind == was.kind && now.channel == was.channel && now.start == was.start && now.track == was.track)
-                               safe->makeUniqueAsSample ({ clip }, file.hasFileExtension ("wav") ? file : file.withFileExtension ("wav"));
+                               safe->makeUniqueAsSample ({ clip }, file);
                        });
 }
 

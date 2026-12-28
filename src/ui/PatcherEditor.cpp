@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/WaveTravellerEditor.h"
 #include "ui/DirectWaveEditor.h"
 #include "ui/FpcEditor.h"
@@ -2275,9 +2276,8 @@ private:
         presetChooser = lynx::ui::makeFileChooser (tr ("Save preset as..."), folder.getChildFile (lynx::utf8text::toJuce (patcher::nodeName (d->nodes[(std::size_t) n])) + ".lynxpreset"),
                                                              pluginpresetui::saveWildcard (*plugin));
         juce::Component::SafePointer<PatcherEditor> safe (this);
-        lynx::ui::launchChooser (presetChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe, n] (const juce::FileChooser& chooser) {
-            const auto file = chooser.getResult();
-            if (safe == nullptr || file == juce::File())
+        lynx::ui::launchSaveChooser (presetChooser, tr ("Save preset as..."), { "lynxpreset", "fxp", "fxb", "vstpreset" }, [safe, n] (const juce::File& file) {
+            if (safe == nullptr)
                 return;
             if (auto* p = safe->runningPlugin (n))
             {

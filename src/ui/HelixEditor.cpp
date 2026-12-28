@@ -25,6 +25,7 @@
 #include "ui/ChannelSettings.h"
 #include "ui/DetailView.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/FlMods.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
@@ -3387,11 +3388,10 @@ private:
     void chooseExport()
     {
         chooser = ui::makeFileChooser (tr ("Export the wave table"), {}, "*.wav");
-        ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-                           [safe = juce::Component::SafePointer<TableEditor> (this)] (const juce::FileChooser& c) {
-                               if (safe == nullptr || c.getResult() == juce::File())
+        ui::launchSaveChooser (chooser, tr ("Export the wave table"), { "wav" },
+                           [safe = juce::Component::SafePointer<TableEditor> (this)] (const juce::File& file) {
+                               if (safe == nullptr)
                                    return;
-                               const auto file = c.getResult().withFileExtension ("wav");
                                const auto bytes = w::userTableWav (safe->table);
                                const bool ok = safewrite::replaceWithData (file, bytes.data(), bytes.size());
                                safe->note = ok ? tr ("Saved {0}", { file.getFullPathName() }) : juce::String();

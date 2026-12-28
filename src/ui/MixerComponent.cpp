@@ -12,6 +12,7 @@
 #include "platform/Paths.h"
 #include "ui/ColourPicker.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/ImageReadback.h"
 #include "engine/Mp3Format.h"
 #include "ui/MixerComponent.h"
@@ -4890,9 +4891,9 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
                                                            juce::String ("*") + ProjectFile::mixerTrackStateExtension);
             juce::Component::SafePointer<MixerStrips> safe (this);
             mixerStatesFolder().createDirectory();
-            lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe, t] (const juce::FileChooser& fc) {
-                if (safe != nullptr && fc.getResult() != juce::File())
-                    saveMixerTrackState (safe->engine, t, fc.getResult().withFileExtension (ProjectFile::mixerTrackStateExtension));
+            lynx::ui::launchSaveChooser (chooser, tr ("Save mixer track state"), { ProjectFile::mixerTrackStateExtension }, [safe, t] (const juce::File& file) {
+                if (safe != nullptr)
+                    saveMixerTrackState (safe->engine, t, file);
             });
         }, slotdrag::trackPayloadFor (engine, t)));
         // issue #232 stage 2 (round 190nz, LYNX extra): a state through the clipboard, also to another LYNX SHARE window
@@ -10995,13 +10996,10 @@ void chooseRecordTo (AudioEngine& engine, int track)
     }
     static std::unique_ptr<juce::FileChooser> chooser;
     chooser = lynx::ui::makeFileChooser (tr ("Record {0} to", { insert }), initial, "*.wav");
-    lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [&engine, track] (const juce::FileChooser& fc) {
-                              auto file = fc.getResult();
-                              if (file == juce::File() || track >= (int) engine.getSong().mixer.size())
+    lynx::ui::launchSaveChooser (chooser, tr ("Record {0} to", { insert }), { "wav" },
+                          [&engine, track] (const juce::File& file) {
+                              if (track >= (int) engine.getSong().mixer.size())
                                   return;
-                              if (! file.hasFileExtension (".wav"))
-                                  file = file.withFileExtension (".wav");
                               engine.editSong ([track, path = file.getFullPathName().toStdString()] (Song& s) {
                                   if (track < (int) s.mixer.size())
                                       s.mixer[(std::size_t) track].recordTo = path;

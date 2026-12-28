@@ -12,6 +12,7 @@
 #include "ui/FlMods.h"
 #include "ui/Motion.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/PianoRollComponent.h"
 #include "ui/QuickPick.h" // (round 190zp-c)
 
@@ -6867,13 +6868,10 @@ bool PianoRollComponent::runAction (const std::string& id)
         const auto name = lynx::utf8text::toJuce (song.activePattern().name);
         chooser = lynx::ui::makeFileChooser (tr ("Export MIDI"), juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (name + ".mid"),
                                                        "*.mid");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe = juce::Component::SafePointer<PianoRollComponent> (this)] (const juce::FileChooser& fc) {
-                                  auto file = fc.getResult();
-                                  if (safe == nullptr || file == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Export MIDI"), { "mid", "midi" },
+                              [safe = juce::Component::SafePointer<PianoRollComponent> (this)] (const juce::File& file) {
+                                  if (safe == nullptr)
                                       return;
-                                  if (! file.hasFileExtension ("mid;midi"))
-                                      file = file.withFileExtension (".mid");
                                   juce::String error;
                                   if (! MidiFileIo::savePattern (safe->engine.getSong(), safe->engine.getSong().currentPattern, file, error))
                                       juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", error);
@@ -6888,13 +6886,10 @@ bool PianoRollComponent::runAction (const std::string& id)
         chooser = lynx::ui::makeFileChooser (tr ("Save score as"),
                                                        juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (juce::File::createLegalFileName (name) + ".fsc"),
                                                        "*.fsc;*.mid");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe = juce::Component::SafePointer<PianoRollComponent> (this)] (const juce::FileChooser& fc) {
-                                  auto file = fc.getResult();
-                                  if (safe == nullptr || file == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Save score as"), { "fsc", "mid", "midi" },
+                              [safe = juce::Component::SafePointer<PianoRollComponent> (this)] (const juce::File& file) {
+                                  if (safe == nullptr)
                                       return;
-                                  if (! file.hasFileExtension ("fsc;mid;midi"))
-                                      file = file.withFileExtension (".fsc");
                                   if (! safe->saveScore (file))
                                       juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save score as"),
                                                                               tr ("There are no notes to save, or the file could not be written."));

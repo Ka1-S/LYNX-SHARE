@@ -4,6 +4,7 @@
 
 #include "engine/AudioEngine.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 
@@ -383,14 +384,11 @@ void LyricsPanel::exportAs (lyrics::Stamps stamps)
     const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName (name) + ".txt");
     // (round 190zc-W, C-lyrics 6c6cf2 / UX-lyrics-D03: titled for what it exports; the cause and next step on failure)
     chooser = ui::makeFileChooser (tr ("Export the lyrics"), start, "*.txt");
-    ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                       [this, stamps] (const juce::FileChooser& fc) {
-                           auto file = fc.getResult();
-                           if (file == juce::File())
+    ui::launchSaveChooser (chooser, tr ("Export the lyrics"), { "txt" },
+                       [safe = juce::Component::SafePointer<LyricsPanel> (this), stamps] (const juce::File& file) {
+                           if (safe == nullptr)
                                return;
-                           if (! file.hasFileExtension ("txt"))
-                               file = file.withFileExtension ("txt");
-                           const auto text = lyrics::exportText (engine.getSong(), stamps);
+                           const auto text = lyrics::exportText (safe->engine.getSong(), stamps);
                            if (! safewrite::replaceWithText (file, lynx::utf8text::toJuce (text), false, false, "\n"))
                                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export the lyrics"),
                                                                        tr ("Could not write {0}", { file.getFileName() }) + "\n"

@@ -12,6 +12,7 @@
 #include "engine/SessionPack.h"
 #include "platform/Paths.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/CouldNotOpen.h"
 #include "ui/I18n.h"
 
@@ -218,13 +219,8 @@ void sendProject (Context c)
                             const auto start = defaultFolder (c).getChildFile (
                                 juce::File::createLegalFileName (projectTitle (c) + " - " + tr ("for {0}", { guest })) + sessionpack::extension);
                             chooser() = lynx::ui::makeFileChooser (tr ("Send project"), start, juce::String ("*") + sessionpack::extension);
-                            lynx::ui::launchChooser (chooser(), 
-                                juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                [c, guest, invited] (const juce::FileChooser& fc) {
-                                    auto file = fc.getResult();
-                                    if (file == juce::File())
-                                        return;
-                                    file = file.withFileExtension (sessionpack::extension);
+                            lynx::ui::launchSaveChooser (chooser(), tr ("Send project"), { sessionpack::extension },
+                                [c, guest, invited] (const juce::File& file) {
                                     const auto& song = c.engine.getSong();
                                     sessionpack::Manifest m;
                                     m.projectName = projectTitle (c);
@@ -261,12 +257,8 @@ void sendPartBack (Context c)
     const auto start = platform::documentsFolder().getChildFile (
         juce::File::createLegalFileName (projectTitle (c) + " - " + tr ("{0}'s part", { str (self->name) })) + sessionpack::extension);
     chooser() = lynx::ui::makeFileChooser (tr ("Send my part back"), start, juce::String ("*") + sessionpack::extension);
-    lynx::ui::launchChooser (chooser(), 
-        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [c, hostName] (const juce::FileChooser& fc) {
-            auto file = fc.getResult();
-            if (file == juce::File())
-                return;
-            file = file.withFileExtension (sessionpack::extension);
+    lynx::ui::launchSaveChooser (chooser(), tr ("Send my part back"), { sessionpack::extension },
+        [c, hostName] (const juce::File& file) {
             const auto& song = c.engine.getSong();
             const auto me = song.session.me;
             sessionpack::Manifest m;

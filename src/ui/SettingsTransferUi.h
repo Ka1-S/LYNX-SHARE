@@ -14,6 +14,7 @@
 #include "core/SettingsTransfer.h"
 #include "engine/SafeWrite.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 
 namespace lynx::settingstransfer
@@ -204,13 +205,8 @@ inline void chooseExport (const juce::File& folder, std::function<void (int file
                                               juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                   .getChildFile ("LYNX SHARE settings " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d") + ".zip"),
                                               "*.zip");
-    ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                       [chooser, folder, done] (const juce::FileChooser& fc) {
-                           auto zip = fc.getResult();
-                           if (zip == juce::File())
-                               return;
-                           if (! zip.hasFileExtension ("zip"))
-                               zip = zip.withFileExtension ("zip");
+    ui::launchSaveChooser (chooser, tr ("Export settings"), { "zip" },
+                       [chooser, folder, done] (const juce::File& zip) {
                            juce::String error;
                            const auto files = exportTo (folder, zip, error);
                            if (done)

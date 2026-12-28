@@ -87,7 +87,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/SamplerPage.h"
 #include "core/SessionOps.h"
 #include "ui/FileChoosers.h"
-#include "ui/ReplaceQuestion.h"
+#include "ui/SaveChooser.h"
 #include "ui/WriteBlockedDialog.h"
 #include "ui/ProjectLoading.h"
 #include "ui/UiTrace.h"
@@ -12957,17 +12957,11 @@ void MainComponent::exportPackage()
                                                      : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory))
                            .getChildFile (stem + ".zip");
     fileChooser = lynx::ui::makeFileChooser (tr ("Zipped loop package"), start, "*.zip");
-    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& chooser) {
-                                  const auto zip = chooser.getResult();
-                                  if (safe == nullptr || zip == juce::File())
-                                      return;
-                                  const auto file = zip.withFileExtension (".zip");
-                                  lynx::ui::askBeforeReplacing (tr ("Zipped loop package"), zip, file, [safe, file] { // (round 192b)
+    lynx::ui::launchSaveChooser (fileChooser, tr ("Zipped loop package"), { "zip" },
+                                  [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::File& file) {
                                       if (safe != nullptr)
                                           safe->writePackage (file);
                                   });
-                              });
 }
 
 namespace
@@ -13154,7 +13148,8 @@ void MainComponent::saveToNewProjectFolder()
         const auto chosen = chooser.getResult();
         if (safe == nullptr || chosen == juce::File())
             return;
-        const auto name = chosen.getFileNameWithoutExtension();
+        // (round 192b: only LYNX's own ending is taken off: "Song v1.2" became "Song v1")
+        const auto name = chosen.hasFileExtension (ProjectFile::extension) ? chosen.getFileNameWithoutExtension() : chosen.getFileName();
         auto folder = chosen.getParentDirectory().getChildFile (name);
         if (folder.exists() && ! folder.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty())
             folder = folder.getNonexistentSibling (false);
@@ -13952,13 +13947,8 @@ void MainComponent::saveCopyForOlder()
                                                               : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory))
                                .getChildFile (olderlynx::copyName (projectStem (safe->projectName), release) + ProjectFile::extension);
         safe->fileChooser = lynx::ui::makeFileChooser (tr ("Save a copy for LYNX SHARE {0}", { release }), start, juce::String ("*") + ProjectFile::extension);
-        lynx::ui::launchChooser (safe->fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                  [json, release] (const juce::FileChooser& chooser) {
-                                      const auto chosen = chooser.getResult();
-                                      if (chosen == juce::File())
-                                          return;
-                                      const auto file = ProjectFile::withProjectExtension (chosen);
-                                      lynx::ui::askBeforeReplacing (tr ("Save a copy for an older LYNX"), chosen, file, [json, release, file] { // (round 192b)
+        lynx::ui::launchSaveChooser (safe->fileChooser, tr ("Save a copy for an older LYNX"), { ProjectFile::extension },
+                                      [json, release] (const juce::File& file) {
                                           const auto copy = olderlynx::forRelease (json, release);
                                           // (round 190rm: the checked writer; an existing file is left as it was on a failure)
                                           juce::String why;
@@ -13972,7 +13962,6 @@ void MainComponent::saveCopyForOlder()
                                           }
                                           ui::savedFile (tr ("Saved a copy for LYNX SHARE {0}", { release }), file); // (round 190qx)
                                       });
-                                  });
     }), true);
 }
 

@@ -22,6 +22,7 @@
 #include "ui/NewtoneEditor.h"
 #include "ui/EditorTools.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/Icons.h"
 #include "ui/WrapperMenu.h"
 #include "ui/RemoteControl.h"
@@ -4109,13 +4110,8 @@ private:
         auto smf = std::make_shared<juce::MemoryBlock> (MidiFileIo::writeNotes (engine.getSong(), notes, c != nullptr ? c->name : std::string()));
         chooser = lynx::ui::makeFileChooser (tr ("Export the sequence as a MIDI file"),
                                              juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name + ".mid"), "*.mid");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                 [smf] (const juce::FileChooser& fc) {
-                                     auto file = fc.getResult();
-                                     if (file == juce::File())
-                                         return;
-                                     if (! file.hasFileExtension ("mid;midi"))
-                                         file = file.withFileExtension ("mid");
+        lynx::ui::launchSaveChooser (chooser, tr ("Export the sequence as a MIDI file"), { "mid", "midi" },
+                                 [smf] (const juce::File& file) {
                                      if (! safewrite::replaceWithData (file, smf->getData(), smf->getSize()))
                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, juce::String ("MIDI"),
                                                                                  tr ("Could not write {0}", { file.getFullPathName() }));
@@ -5472,12 +5468,8 @@ private:
             return;
         const juce::File now (lynx::utf8text::toJuce (c->samplePath));
         sampleChooser = lynx::ui::makeFileChooser (tr ("Save as..."), now.getParentDirectory().getChildFile (now.getFileNameWithoutExtension() + ".wav"), "*.wav");
-        lynx::ui::launchChooser (sampleChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                                                    | juce::FileBrowserComponent::warnAboutOverwriting,
-                                 [sample] (const juce::FileChooser& fc) {
-                                     auto target = fc.getResult();
-                                     if (target == juce::File())
-                                         return;
+        lynx::ui::launchSaveChooser (sampleChooser, tr ("Save as..."), { "wav" },
+                                 [sample] (const juce::File& file) {
                                      audioedit::Document doc;
                                      doc.audio.sampleRate = sample->sampleRate;
                                      doc.audio.channels.emplace_back (sample->leftData(), sample->leftData() + sample->frames());
@@ -5489,7 +5481,7 @@ private:
                                                          : sample->bitsPerSample > 16                    ? audioedit::WavFormat::int24
                                                                                                          : audioedit::WavFormat::int16;
                                      const auto bytes = audioedit::encodeWav (doc, format);
-                                     safewrite::replaceWithData (target.withFileExtension ("wav"), bytes.data(), bytes.size());
+                                     safewrite::replaceWithData (file, bytes.data(), bytes.size());
                                  });
     }
 

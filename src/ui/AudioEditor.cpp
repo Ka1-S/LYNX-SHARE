@@ -50,6 +50,7 @@
 #include "platform/Paths.h"
 #include "ui/AudioClipboard.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/HintBar.h"
 #include "ui/SampleProperties.h"
 #include "ui/ScriptPanel.h"
@@ -4963,11 +4964,10 @@ private:
                                              : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (safeTitle() + ".wav");
         chooser = lynx::ui::makeFileChooser (tr ("Save as WAV"), start, "*.wav");
         juce::Component::SafePointer<AudioEditor> self (this);
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [self, format, afterSaved] (const juce::FileChooser& fc) {
-                                  if (self == nullptr || fc.getResult() == juce::File {})
+        lynx::ui::launchSaveChooser (chooser, tr ("Save as WAV"), { "wav" },
+                              [self, format, afterSaved] (const juce::File& file) {
+                                  if (self == nullptr)
                                       return;
-                                  const auto file = fc.getResult().withFileExtension ("wav");
                                   if (self->writeWav (file, format))
                                   {
                                       self->bits = format;

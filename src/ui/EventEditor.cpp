@@ -22,6 +22,7 @@
 #include "engine/MidiFileIo.h"
 #include "core/PianoRollTools.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/AutomationUi.h"
 #include "ui/Dialogs.h"
 #include "ui/MidiClipboard.h"
@@ -1101,13 +1102,10 @@ private:
                                              juce::File::getSpecialLocation (juce::File::userMusicDirectory)
                                                  .getChildFile (juce::File::createLegalFileName (name) + ".fsc"),
                                              "*.fsc");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                 [safe = juce::Component::SafePointer<EventEditor> (this)] (const juce::FileChooser& fc) {
-                                     auto file = fc.getResult();
-                                     if (safe == nullptr || file == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Save automation as"), { "fsc" },
+                                 [safe = juce::Component::SafePointer<EventEditor> (this)] (const juce::File& file) {
+                                     if (safe == nullptr)
                                          return;
-                                     if (! file.hasFileExtension ("fsc"))
-                                         file = file.withFileExtension (".fsc");
                                      const auto* l = eventedit::findLane (safe->currentPattern(), safe->target);
                                      const auto bytes = prtools::writeEventScore (l != nullptr ? l->events : std::vector<PatternEvent> {},
                                                                                   safe->target.kind == AutomationTargetKind::tempo ? 5u : 0u);

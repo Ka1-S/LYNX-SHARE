@@ -9,6 +9,7 @@
 #include <optional>
 #include <utility>
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 
 #include <algorithm>
 #include <cmath>
@@ -3550,13 +3551,13 @@ private:
         const auto name = nameLabel.getText().isNotEmpty() ? nameLabel.getText() : juce::String ("Slicex");
         chooser = lynx::ui::makeFileChooser (tr ("Save sample as"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name + ".wav"), "*.wav");
         juce::Component::SafePointer<SlicexEditor> self (this);
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [self, deck] (const juce::FileChooser& fc) {
-                                  if (self == nullptr || fc.getResult() == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Save sample as"), { "wav" },
+                              [self, deck] (const juce::File& file) {
+                                  if (self == nullptr)
                                       return;
                                   const auto wav = self->deckWav (deck);
                                   if (! wav.empty())
-                                      safewrite::replaceWithData (fc.getResult().withFileExtension ("wav"), wav.data(), wav.size());
+                                      safewrite::replaceWithData (file, wav.data(), wav.size());
                               });
     }
 

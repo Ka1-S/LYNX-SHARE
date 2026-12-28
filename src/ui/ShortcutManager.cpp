@@ -8,6 +8,7 @@
 #include "core/SearchQuery.h"
 #include "engine/PluginHost.h"
 #include "ui/FileChoosers.h" // (round 190zc-W: Export... / Import...)
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/RowHover.h"
 #include "ui/Theme.h"
@@ -801,13 +802,10 @@ private:
     {
         chooser = lynx::ui::makeFileChooser (tr ("Export shortcuts"),
                                              juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("LYNX shortcuts.json"), "*.json");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe = juce::Component::SafePointer<ShortcutPanel> (this)] (const juce::FileChooser& fc) {
-                                  auto file = fc.getResult();
-                                  if (safe == nullptr || file == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Export shortcuts"), { "json" },
+                              [safe = juce::Component::SafePointer<ShortcutPanel> (this)] (const juce::File& file) {
+                                  if (safe == nullptr)
                                       return;
-                                  if (! file.hasFileExtension ("json"))
-                                      file = file.withFileExtension (".json");
                                   if (const auto problem = safe->exportTo (file); problem.isNotEmpty())
                                       juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export shortcuts"), problem);
                               });

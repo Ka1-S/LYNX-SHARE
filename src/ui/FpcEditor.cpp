@@ -3,6 +3,7 @@
 #include "engine/SafeText.h"
 #include "ui/FpcEditor.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1482,11 +1483,10 @@ public:
         const auto folder = stateFolder();
         folder.createDirectory();
         chooser = ui::makeFileChooser (tr ("Save state file"), folder, "*.fnv");
-        ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                                        | juce::FileBrowserComponent::warnAboutOverwriting,
-                           [safe = juce::Component::SafePointer<EnvEditor> (this)] (const juce::FileChooser& c) {
-                               if (safe != nullptr && c.getResult() != juce::File())
-                                   safe->saveStateTo (c.getResult());
+        ui::launchSaveChooser (chooser, tr ("Save state file"), { "fnv" },
+                           [safe = juce::Component::SafePointer<EnvEditor> (this)] (const juce::File& file) {
+                               if (safe != nullptr)
+                                   safe->saveStateTo (file);
                            });
     }
 

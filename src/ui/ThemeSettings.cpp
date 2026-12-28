@@ -13,6 +13,7 @@
 #include "platform/Paths.h"
 #include "ui/ColourPicker.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/SettingsPages.h"
 #include "ui/TextCache.h" // (issue #528, round 190zy: the preset names)
@@ -1452,10 +1453,10 @@ private:
         chooser = lynx::ui::makeFileChooser (tr ("Export theme"),
                                                        userThemesFolder().getChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (spec.name)) + fileExtension),
                                                        juce::String ("*") + fileExtension);
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& fc) {
-            if (safe == nullptr || fc.getResult() == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Export theme"), { fileExtension }, [safe] (const juce::File& file) {
+            if (safe == nullptr)
                 return;
-            saveFile (safe->spec, fc.getResult().withFileExtension (fileExtension));
+            saveFile (safe->spec, file);
             safe->refresh();
         });
     }

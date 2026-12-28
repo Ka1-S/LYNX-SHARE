@@ -7,6 +7,7 @@
 #include "core/FlWrapper.h"
 #include "core/PresetCycle.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/HintBar.h"
 
 #include "engine/ClapFormat.h"
@@ -818,14 +819,10 @@ void PresetBar::exportFile()
     const auto start = folderFor (plugin.getName()).getChildFile (juce::File::createLegalFileName (current.isEmpty() ? plugin.getName() : current) + pp::extension);
     chooser = lynx::ui::makeFileChooser (tr ("Export preset"), start, saveWildcard (plugin));
     juce::Component::SafePointer<PresetBar> safe (this);
-    lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [safe] (const juce::FileChooser& fc) {
-                              auto file = fc.getResult();
-                              if (safe == nullptr || file == juce::File())
+    lynx::ui::launchSaveChooser (chooser, tr ("Export preset"), { "lynxpreset", "fxp", "fxb", "vstpreset" },
+                          [safe] (const juce::File& file) {
+                              if (safe == nullptr)
                                   return;
-                              if (! isPresetFile (file))
-                                  file = file.withFileExtension ("lynxpreset");
                               juce::String error;
                               if (! save (safe->plugin, file, file.getFileNameWithoutExtension(), error))
                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export preset"), error);

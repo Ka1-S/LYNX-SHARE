@@ -4,6 +4,7 @@
 #include "ui/DirectWaveEditor.h"
 #include "engine/SafeWrite.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1720,11 +1721,11 @@ private:
                 self->saveProgramTo (self->lastSaved);
             else if (r == 3)
                 self->choose (tr ("Save program as..."), "*.dwp", true, [self] (const juce::File& f) {
-                    if (self != nullptr) self->saveProgramTo (f.withFileExtension (".dwp"));
+                    if (self != nullptr) self->saveProgramTo (f);
                 });
             else if (r == 4)
                 self->choose (tr ("Save bank as..."), "*.dwb", true, [self] (const juce::File& f) {
-                    if (self != nullptr) self->saveBankTo (f.withFileExtension (".dwb"));
+                    if (self != nullptr) self->saveBankTo (f);
                 });
             else if (r == 5 || r == 6)
             {
@@ -1744,8 +1745,12 @@ private:
     void choose (const juce::String& title, const juce::String& pattern, bool save, std::function<void (const juce::File&)> done)
     {
         chooser = lynx::ui::makeFileChooser (title, lastSaved != juce::File() ? lastSaved : folder, pattern);
-        lynx::ui::launchChooser (chooser, (save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
-                                                : juce::FileBrowserComponent::openMode) | juce::FileBrowserComponent::canSelectFiles,
+        if (save)
+        {
+            lynx::ui::launchSaveChooser (chooser, title, { pattern.fromFirstOccurrenceOf (".", false, false) }, std::move (done)); // ("*.dwp")
+            return;
+        }
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                  [done] (const juce::FileChooser& fc) {
                                      if (fc.getResult() != juce::File())
                                          done (fc.getResult());

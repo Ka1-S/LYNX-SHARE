@@ -27,6 +27,7 @@
 #include "ui/ControllerKnob.h"
 #include "ui/DetailView.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/LiveLook.h"
@@ -4499,13 +4500,7 @@ void saveLivePreset (AudioEngine& engine, RackLocator locate, const juce::String
     folder.createDirectory();
     const auto stem = juce::File::createLegalFileName (name.isNotEmpty() ? name : juce::String ("Rack"));
     chooser = lynx::ui::makeFileChooser (tr ("Save as Live rack preset (.adg)..."), folder.getChildFile (stem + ".adg"), "*.adg");
-    lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                             [&engine, locate, name] (const juce::FileChooser& c) {
-        auto file = c.getResult();
-        if (file == juce::File())
-            return;
-        if (! file.hasFileExtension ("adg"))
-            file = file.withFileExtension ("adg");
+    lynx::ui::launchSaveChooser (chooser, tr ("Save as Live rack preset (.adg)..."), { "adg" }, [&engine, locate, name] (const juce::File& file) {
         engine.capturePluginStates(); // (the plugins' current settings go into the preset)
         auto& song = const_cast<Song&> (engine.getSong());
         const auto* doc = locate ? locate (song) : nullptr;

@@ -9,6 +9,7 @@
 #include "engine/SafeWrite.h"
 #include "ui/WindowPlaces.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/NewtoneEditor.h"
 
 #include <algorithm>
@@ -1303,19 +1304,18 @@ private:
         if (sample == nullptr)
             return;
         chooser = lynx::ui::makeFileChooser (tr ("Save the edited audio"), saveBeside (" (edited).wav"), "*.wav");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe = juce::Component::SafePointer<NewtoneEditor> (this)] (const juce::FileChooser& fc) {
-                                  if (safe == nullptr || fc.getResult() == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Save the edited audio"), { "wav" },
+                              [safe = juce::Component::SafePointer<NewtoneEditor> (this)] (const juce::File& file) {
+                                  if (safe == nullptr)
                                       return;
                                   const auto out = newtonefx::renderedSource (safe->sample, safe->savedState);
-                                  const auto target = fc.getResult().withFileExtension ("wav");
                                   if (safe->flLook() && safe->exportRegionsOnSave) // (FL's File › Export regions: the notes as regions)
                                   {
                                       const auto bytes = audioedit::encodeWav (newtonefx::regionsDocument (*out, safe->notes));
-                                      safewrite::replaceWithData (target, bytes.data(), bytes.size());
+                                      safewrite::replaceWithData (file, bytes.data(), bytes.size());
                                   }
                                   else
-                                      writeWav (*out, target);
+                                      writeWav (*out, file);
                               });
     }
 
@@ -1362,9 +1362,9 @@ private:
     void saveMidi()
     {
         chooser = lynx::ui::makeFileChooser (tr ("Save the notes as MIDI"), saveBeside (".mid"), "*.mid");
-        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe = juce::Component::SafePointer<NewtoneEditor> (this)] (const juce::FileChooser& fc) {
-                                  if (safe == nullptr || fc.getResult() == juce::File())
+        lynx::ui::launchSaveChooser (chooser, tr ("Save the notes as MIDI"), { "mid", "midi" },
+                              [safe = juce::Component::SafePointer<NewtoneEditor> (this)] (const juce::File& file) {
+                                  if (safe == nullptr)
                                       return;
                                   Song song;
                                   song.bpm = safe->engine.getSong().bpm;
@@ -1373,7 +1373,7 @@ private:
                                   song.patterns.resize (1);
                                   song.patterns[0].notes = safe->scoreNotes (0);
                                   juce::String error;
-                                  if (! MidiFileIo::savePattern (song, 0, fc.getResult().withFileExtension ("mid"), error))
+                                  if (! MidiFileIo::savePattern (song, 0, file, error))
                                       juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save"), error);
                               });
     }

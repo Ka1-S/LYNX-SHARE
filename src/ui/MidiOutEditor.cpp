@@ -20,6 +20,7 @@
 #include "engine/Text.h"
 #include "ui/AutomationUi.h"
 #include "ui/FileChoosers.h"
+#include "ui/SaveChooser.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
@@ -766,12 +767,10 @@ private:
         menu.addItem (tr ("Save preset as..."), [this] {
             userPresetFolder().createDirectory();
             chooser = lynx::ui::makeFileChooser (tr ("Save preset as..."), userPresetFolder().getChildFile ("MIDI Out.fst"), "*.fst");
-            lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc) {
-                auto file = fc.getResult();
-                if (file == juce::File())
+            lynx::ui::launchSaveChooser (chooser, tr ("Save preset as..."), { "fst" }, [safe = juce::Component::SafePointer<MidiOutEditor> (this)] (const juce::File& file) {
+                if (safe == nullptr)
                     return;
-                file = file.withFileExtension ("fst");
-                const auto bytes = midiout::writeFst (state);
+                const auto bytes = midiout::writeFst (safe->state);
                 if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
                     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Presets"), tr ("Could not write {0}", { file.getFullPathName() }));
             });
