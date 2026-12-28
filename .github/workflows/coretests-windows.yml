@@ -1,0 +1,75 @@
+# The Windows core tests by name (round 196t): the lynx_tests.exe of a Round build run made with [coretests]
+# (tools/ci-round-build.sh, LYNX_CI_CORETESTS=1), run on windows-latest with filters, each group in its own process at the
+# same time, with a time limit and the per-test times. For
+# looking at one test that fails or does not end on Windows without building again. By hand, or a push to
+# extra/coretests-win-** whose commit message says "[run:<id>] [filters:<a,b>;<c>] [minutes:<n>]".
+name: Windows core tests by name
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'Round build run id whose build-win artifact has lynx_tests.exe'
+        required: true
+      filters:
+        description: 'Groups separated by ";", each a --filter list (a,b)'
+        required: true
+      minutes:
+        description: 'Time limit of each group'
+        default: '60'
+  push:
+    branches: ['extra/coretests-win-**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tests:
+    name: Core tests by name (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - name: The tests
+        id: get
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+          FILTERS: ${{ inputs.filters }}
+          MINUTES: ${{ inputs.minutes }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [[ -z "$RUN" ]]; then
+            [[ "$MESSAGE" =~ \[run:([0-9]+)\] ]] && RUN="${BASH_REMATCH[1]}"
+            [[ "$MESSAGE" =~ \[filters:([A-Za-z0-9_,\;]+)\] ]] && FILTERS="${BASH_REMATCH[1]}"
+            [[ "$MESSAGE" =~ \[minutes:([0-9]+)\] ]] && MINUTES="${BASH_REMATCH[1]}"
+          fi
+          [[ "$RUN" =~ ^[0-9]+$ && "$FILTERS" =~ ^[A-Za-z0-9_,\;]+$ && "${MINUTES:-60}" =~ ^[0-9]+$ ]] || { echo "::error::run, filters or minutes missing"; exit 1; }
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n build-win -D bin || exit 1
+          { echo "filters=$FILTERS"; echo "minutes=${MINUTES:-60}"; } >> "$GITHUB_OUTPUT"
+      - name: Run
+        shell: bash
+        env:
+          FILTERS: ${{ steps.get.outputs.filters }}
+          MINUTES: ${{ steps.get.outputs.minutes }}
+        run: |
+          mkdir -p out; i=0; pids=()
+          IFS=';' read -ra groups <<< "$FILTERS"
+          for g in "${groups[@]}"; do
+            i=$((i + 1))
+            ( s=$(date +%s); timeout "${MINUTES}m" bin/lynx_tests.exe --filter "$g" --times "out/$i.times" > "out/$i.log" 2>&1; rc=$?
+              echo "group $i ($g): exit $rc after $(( $(date +%s) - s )) s" | tee -a out/summary.txt ) & pids+=($!)
+          done
+          for p in "${pids[@]}"; do wait "$p"; done
+          for f in out/*.log; do echo "== $f"; grep -E "FAILED|checks, |^[a-z0-9_]+$" "$f" | head -60; tail -n 5 "$f"; done
+          { echo '### Core tests by name (Windows)'; echo '```'; cat out/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q "exit [^0]" out/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coretests-by-name
+          retention-days: 14
+          path: out/
