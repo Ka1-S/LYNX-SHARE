@@ -337,10 +337,10 @@
         // did nothing there. The chord is the key again (Windows sends the key itself, unchanged)
         {
             const auto shift = juce::ModifierKeys (juce::ModifierKeys::shiftModifier);
-            const auto c1 = chordFromKeyPress (juce::KeyPress ('!', shift, '!')), c4 = chordFromKeyPress (juce::KeyPress ('$', shift, '$'));
-            const auto c0 = chordFromKeyPress (juce::KeyPress (')', shift, ')')), cq = chordFromKeyPress (juce::KeyPress ('?', shift, '?'));
-            const auto win = chordFromKeyPress (juce::KeyPress ('1', shift, '!'));
-            const auto plain = chordFromKeyPress (juce::KeyPress ('!', juce::ModifierKeys(), '!')); // (no Shift: left alone)
+            const auto c1 = chordFromKeyPress (juce::KeyPress ('!', shift, '!'), keys::Context::global), c4 = chordFromKeyPress (juce::KeyPress ('$', shift, '$'), keys::Context::global);
+            const auto c0 = chordFromKeyPress (juce::KeyPress (')', shift, ')'), keys::Context::global), cq = chordFromKeyPress (juce::KeyPress ('?', shift, '?'), keys::Context::global);
+            const auto win = chordFromKeyPress (juce::KeyPress ('1', shift, '!'), keys::Context::global);
+            const auto plain = chordFromKeyPress (juce::KeyPress ('!', juce::ModifierKeys(), '!'), keys::Context::global); // (no Shift: left alone)
             check ("keys: Shift+1 / Shift+4 / Shift+0 / Shift+/ as Linux sends them are the Shift+digit / Shift+/ chords",
                    c1.key == '1' && c4.key == '4' && c0.key == '0' && cq.key == '/' && win.key == '1' && c1.mods == keys::shift && plain.key == '!');
             check ("keys: the key map finds playlist.zoom1 for Linux's Shift+1",

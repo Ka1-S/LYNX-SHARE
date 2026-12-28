@@ -83,6 +83,7 @@
         round193cLow (check);
         round192fHighRates (check, dir.getChildFile ("rates"));
         round193cPlaces (check, dir.getChildFile ("places"));
+        round193cNumpadPlaces (check); // (Q91)
         lynx::convertui::shutdown();
         log << "note " << round193cTimes (dir.getChildFile ("times")) << "\n";
         hadChoices ? (void) choices.replaceWithText (oldChoices) : (void) choices.deleteFile();
@@ -624,6 +625,44 @@
             all << " " << text (ms() - start);
         }
         return all + ", " + juce::String (juce::SystemStats::getNumCpus()) + " processors";
+    }
+
+    // Q91 (192d): a key that reaches a child view of a panel (the Playlist's clip area) goes up to the panel and then to
+    // MainComponent, which weighs the numpad fallback by the panel's place. With an old '+' of the user's on the Piano
+    // roll's Zoom in (recorded with Numpad + on Windows before 0.1.36), Numpad + in the Playlist must still be the next
+    // pattern. The key goes from the deepest component under the clip area up its parents, as JUCE hands a key on
+    // (the fallback is Windows-only: on Linux and macOS this shows the route, on Windows the place too).
+    static void round193cNumpadPlaces (const Check193c& check)
+    {
+        using namespace lynx;
+        AudioEngine engine (false);
+        MainComponent ui (engine, false);
+        ui.setSize (1600, 900);
+        ui.setVisible (true);
+        ui.setLayoutStyle (layoutstyle::Style::pattern);
+        engine.editSong ([] (Song& s) {
+            s = Song::makeDefault();
+            s.patterns.resize (3);
+            s.currentPattern = 0;
+        });
+        engine.dispatchPendingMessages();
+        ui.keyMapForCheck().setChords ("pianoRoll.zoomIn", { keys::Chord { '+', keys::none } });
+        ui.showPanelForCheck (workspace::Panel::playlist);
+        auto& playlist = ui.getPlaylistForSnapshot();
+        const auto centre = playlist.getLocalBounds().getCentre();
+        auto* target = playlist.getComponentAt (centre);
+        const auto chain = [&] (juce::Component* from, const juce::KeyPress& key) {
+            for (auto* c = from; c != nullptr; c = c->getParentComponent())
+                if (c->keyPressed (key))
+                    return true;
+            return false;
+        };
+        const auto taken = chain (target != nullptr ? target : &playlist, juce::KeyPress (juce::KeyPress::numberPadAdd));
+        engine.dispatchPendingMessages();
+        check ("Q91 Numpad + from the Playlist's clip area is the next pattern, with an old '+' on the Piano roll's Zoom in",
+               taken && engine.getSong().currentPattern == 1,
+               juce::String (taken ? "taken" : "not taken") + ", pattern " + juce::String (engine.getSong().currentPattern)
+                   + ", from " + (target != nullptr ? target->getComponentID() + "/" + target->getName() : juce::String ("the Playlist")));
     }
 
     // Tools menu, search action, Browser menus
