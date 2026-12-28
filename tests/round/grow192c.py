@@ -154,7 +154,7 @@ try:
     print("opened", first[3], "x", first[4], "-", hints(first[0]), flush=True); shot("opened")
     allow_resize(first[0]); first = window()
     x, y = first[1] + first[3], first[2] + first[4]
-    grabbed = None
+    grabbed, not_drawn = None, False
     # the frame's edge where the window manager's theme gives one to take, else its own gesture (Alt and the right button)
     for how, dx, dy in (("corner", -6, 3), ("corner", 0, 0), ("right edge", 0, -40), ("alt and the right button", -30, -20), ("super and the right button", -30, -20)):
         key = how.split()[0] if "button" in how else ""
@@ -172,7 +172,8 @@ try:
         if w and w[3] > first[3] + 100:
             grabbed = w; print("drawn by the", how, flush=True); break
     if not grabbed:
-        print("FAIL the mouse did not make the window larger:", window()); shot("not-drawn"); raise SystemExit(2)
+        # (0.1.35.1 on Windows: no edge can be drawn there. The rows that need no drawn size are run all the same, the end is red)
+        print("FAIL the mouse did not make the window larger:", window(), "- the rest with the size it has"); shot("not-drawn"); not_drawn = True; grabbed = window()
     print("drawn", grabbed[3], "x", grabbed[4], flush=True); shot("drawn")
     # its second tab and the first again, five times: clicked where a page not scaled has them (0.1.35.1; on a scaled one that is the first
     # tab, or the second one already), then at the scale of the window's smaller side
@@ -197,7 +198,11 @@ try:
     shot("tab-back")
     # the project saved with the window open, LYNX closed and started again
     m = main_window()
-    told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s"); time.sleep(2)
+    unsaved = project.stat().st_mtime_ns
+    told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s")
+    if not until(lambda: project.stat().st_mtime_ns != unsaved, 15):
+        print("FAIL Ctrl+S did not write the project: nothing after this is tested"); shot("not-saved"); raise SystemExit(2)
+    time.sleep(2); print("saved with its windows", json.load(open(project, encoding="utf-8")).get("windowPlaces"), flush=True)
     told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "alt+F4")
     try:
         proc.wait(90)  # (it waits for its last files to be on the disk: long on a busy one)
@@ -234,7 +239,7 @@ try:
     after = other_tab()[3:]; first_tab()
     others = {t[3:] for t, _ in tabs} | {after}
     print("the other tab's size, each time and after the new start:", *sorted(others))
-    code = 0 if not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
+    code = 0 if not not_drawn and not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
     print("the window is", "NOT where it was" if moved else "where it was", "after the other tab")
     print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "another tab and back", sorted({b[3:] for _, b in tabs}), "restarted", restarted, "then", sorted(set(sizes)))
     # flush with the screen's left edge, then its lower one: closed and opened twice, it is at the same place (0.1.35.1 kept it there; the
