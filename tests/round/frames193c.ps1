@@ -46,7 +46,10 @@ public static class U {
     var l = new List<INPUT>(); if (alt) l.Add (Key (0x12, false)); l.Add (Key (vk, false)); l.Add (Key (vk, true)); if (alt) l.Add (Key (0x12, true));
     SendInput ((uint) l.Count, l.ToArray(), Marshal.SizeOf (typeof (INPUT)));
   }
-  public static Bitmap Grab (Rectangle r) { var b = new Bitmap (r.Width, r.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage (b)) g.CopyFromScreen (r.X, r.Y, 0, 0, b.Size); return b; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint (Point p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor (IntPtr h, uint flags);
+  public static IntPtr TopAt (int x, int y) { return GetAncestor (WindowFromPoint (new Point (x, y)), 2); } // GA_ROOT
+  public static Bitmap Grab (Rectangle r) { if (r.Width < 1 || r.Height < 1) r = new Rectangle (r.X, r.Y, 8, 8); var b = new Bitmap (r.Width, r.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage (b)) g.CopyFromScreen (r.X, r.Y, 0, 0, b.Size); return b; }
   static int Lum (Bitmap b, int x, int y) { var c = b.GetPixel (x, y); return (c.R + c.G + c.B) / 3; }
   // The frame number in a picture of the video window: on rows across it, the stripes white | black | 6 bits | black | white
   public static int Frame (Bitmap b, out string how) {
@@ -116,6 +119,7 @@ function Picture($win, $tag) {
 function Look($film, $win, $label, $want) {
   Start-Sleep -Milliseconds 1500
   $r = Picture $win $film.name; $got = $r[0]
+  for ($t = 0; $t -lt 3 -and $got -ne $want; $t++) { Start-Sleep -Seconds 1; $r = Picture $win $film.name; $got = $r[0] } # (up to 3 s more)
   # (the main window too, for its position display and the Pattern/Song buttons, and which window has the keys)
   $mc = [U]::Client($main); $mb = [U]::Grab($mc); try { $mb.Save(("$Out\{0:000}-{1}-main.png" -f $script:shot, $film.name), [Drawing.Imaging.ImageFormat]::Png) } finally { $mb.Dispose() }
   $fg = [U]::Foreground(); Say ("note {0}: keys go to {1}" -f $film.name, $(if ($fg -eq $main) { 'the main window' } elseif ($fg -eq $win) { 'the video window' } else { "another window ($fg)" }))
@@ -141,6 +145,7 @@ foreach ($film in $films) {
         $mr = [U]::Rect($main); [U]::Click($mr.X + [int]($mr.Width * 0.62), $mr.Y + 8, 1); Start-Sleep -Milliseconds 400
         [U]::Press(0x75, $false); Say "note $($film.name): F6 pressed (the Channel rack may cover the film)"
       }
+      $t = @([U]::Tops($p.Id)); if ($t.Count -gt 1) { $main = $t | Sort-Object { $r0 = [U]::Rect($_); - $r0.Width * $r0.Height } | Select-Object -First 1 }
       Start-Sleep -Seconds 1; $c = [U]::Client($main); $b = [U]::Grab($c)
       try { $f = [U]::Film($b); if ($f.X -ge 0) { $at = New-Object Drawing.Point ($f.X + $c.X), ($f.Y + $c.Y) } ; if ($k -eq 0 -or $k -ge 3 -or $f.X -ge 0) { $b.Save("$Out\$($film.name)-main.png", [Drawing.Imaging.ImageFormat]::Png) } } finally { $b.Dispose() }
     }
@@ -166,6 +171,7 @@ foreach ($film in $films) {
       # the frame buttons under the picture: back at 8..40, forward at 80..112 px, in the middle of the strip of 36 px
       $vc = [U]::Client($video); $y = $vc.Bottom - 18
       foreach ($s in @(@(96, 1, 'the Next frame button'), @(96, 1, 'the Next frame button again'), @(24, -1, 'the Previous frame button'))) {
+        $under = [U]::TopAt($vc.X + $s[0], $y); Say ("note {0}: under the click at {1},{2}: {3}" -f $film.name, ($vc.X + $s[0]), $y, $(if ($under -eq $video) { 'the video window (a top-level window of its own)' } elseif ($under -eq $main) { 'the main window' } else { "another window ($under)" }))
         [U]::Click($vc.X + $s[0], $y, 1); Start-Sleep -Milliseconds 400; $e += $s[1]; [void](Look $film $video $s[2] $e)
       }
     }
