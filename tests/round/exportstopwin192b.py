@@ -427,6 +427,21 @@ def round_of(kind, x, n):
         time.sleep(4)  # (what a killed thread breaks shows a moment later)
         r.update({"window gone after s": gone and round(gone, 1), "longest without an answer s": round(worst, 1), "LYNX ended": x.proc.poll(),
                   "answers": time.time() - x.last < 1})
+        if kind == "altf4":
+            r["Alt+F4 during the export"] = "LYNX ended" if x.proc.poll() is not None else "stopped it" if gone is not None and not target.exists() else "nothing: the export went on"
+            # did the keys arrive at all? The same keys once the export is over: the main window has to ask, or LYNX to end
+            until(lambda: x.proc.poll() is not None or not x.named("Exporting"), 600 if realtime else 120, 0.5)
+            if x.proc.poll() is None:
+                time.sleep(1.5)
+                x.front(x.main())
+                chord("alt", "f4")
+                until(lambda: x.proc.poll() is not None or found(x, "text:Discard"), 15)
+                r["the same keys afterwards"] = "LYNX ended" if x.proc.poll() is not None else "a question" if found(x, "text:Discard") else "nothing"
+                picture(x, f"{kind}{n}-afterwards")
+                if r["the same keys afterwards"] == "nothing":
+                    return {**r, "problem": "Alt+F4 did not arrive: nothing is proven"}
+                if x.proc.poll() is None:
+                    chord("escape")
         if before is not None and x.proc.poll() is None and x.m.call("session.inspect")["revision"] != before:
             return {**r, "problem": "the export was over just before the click, which went into the project"}
     else:
@@ -605,5 +620,6 @@ for row in ("cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", 
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "
-              f"{sum(r.get('thread killed by force', 0) > 0 for r in rs)} with a thread killed by force", flush=True)
+              f"{sum(r.get('thread killed by force', 0) > 0 for r in rs)} with a thread killed by force"
+              + (f"; Alt+F4: {[r.get('Alt+F4 during the export') for r in rs]}, afterwards {[r.get('the same keys afterwards') for r in rs]}" if row == "altf4" else ""), flush=True)
 sys.exit(0 if report_only or all(r["right"] for r in results) else 1)
