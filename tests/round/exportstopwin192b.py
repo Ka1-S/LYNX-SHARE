@@ -31,6 +31,7 @@ def option(name, default):
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
 middle, last, killed = option("--middle", 0), option("--last", 0), option("--killed", 0)
+repeat = option("--repeat", 0)  # (whole exports one after the other in one LYNX, no Cancel in between: what a Cancel is compared with)
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
@@ -331,7 +332,24 @@ def compared(path, other):
     d = int(np.abs(a[:n] - b[:n]).max()) if n else 0
     loud = int(np.abs(a).max()) if len(a) else 0
     dB = lambda v: round(float(20 * np.log10(v / 8388608)), 1) if v else None
-    return {"frames": len(a), "frames more than the reference": len(a) - len(b), "loudest dB": dB(loud), "largest difference dB": dB(d)}
+    out = {"frames": len(a), "frames more than the reference": len(a) - len(b), "loudest dB": dB(loud), "largest difference dB": dB(d)}
+    if d and realtime:  # (parts that run freely, or come back through the sound card a block later, are other samples but the same music)
+        out["loudness apart dB"] = apart(a[:n], b[:n])
+    return out
+
+
+def apart(a, b):
+    """how far the loudness of two takes differs, in the quietest-to-loudest 100 ms windows (every 50 ms) that are above -45 dB in either: the largest and the 95th percentile"""
+    import numpy as np
+    x, y = (np.asarray(v, dtype=np.float64) / 8388608 for v in (a, b))
+    if x.ndim > 1:
+        x, y = np.sqrt((x ** 2).mean(axis=1)), np.sqrt((y ** 2).mean(axis=1))
+    size, step = 4800, 2400
+    power = lambda v: np.array([np.sqrt((v[i:i + size] ** 2).mean() + 1e-12) for i in range(0, len(v) - size, step)])  # noqa: E731
+    p, q = power(x), power(y)
+    loud = np.maximum(p, q) > 10 ** (-45 / 20)
+    d = np.abs(20 * np.log10(p[loud] / q[loud]))
+    return {"largest": round(float(d.max()), 1), "95 %": round(float(np.percentile(d, 95)), 1), "windows": int(loud.sum())} if loud.any() else None
 
 
 reference = {}  # the uninterrupted exports: file, control (how much a second one differs), seconds
@@ -383,7 +401,10 @@ def round_of(kind, x, n):
         r.update({"file": target.stat().st_size if target.exists() else 0, "answers": time.time() - x.last < 1})
         if kind == "whole" and r["file"]:
             r["sound"] = compared(target, reference["file"])
-            target.unlink()
+            if realtime and (repeat or n <= 3):
+                target.replace(out / f"{label}-whole-{len(results)}.wav")  # (kept: to be looked at)
+            else:
+                target.unlink()
         return r
     if kind in ("cancel-middle", "cancel-last"):
         left = 1.0 if kind == "cancel-last" else reference["seconds"] / 2
@@ -573,8 +594,16 @@ def right(r):
 debug, results = DebugOutput(), []
 driver = wininput.Driver("Default")
 x = None
-if cancels or middle or last:
+if cancels or middle or last or repeat:
     references()
+if repeat:
+    y = Lynx()
+    for n in range(1, repeat + 1):
+        r = round_of("whole", y, n)
+        r.update(row="repeated, no Cancel", right=r.get("file", 0) > 1000000)
+        results.append(r)
+        print(f"{label} {json.dumps(r)}", flush=True)
+    y.end()
 for kind, n in [(k, i + 1) for k, times in (("cancel", cancels), ("cancel-middle", middle), ("cancel-last", last)) for i in range(times)] + [("altf4", i + 1) for i in range(altf4)] + [("quit", i + 1) for i in range(quits)]:
     if x is None or x.proc.poll() is not None:
         if x:
@@ -607,7 +636,7 @@ for n in range(1, killed + 1):
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
+for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "
