@@ -202,6 +202,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "engine/PipeWireDevice.h"
 #include "platform/LinuxRealtime.h"
 #include "ui/NsmClient.h"
+#include "ui/LinuxSystemCheck.h"
 #include "engine/PowerHints.h"
 #include "engine/Exporter.h"
 #include "engine/AacEncoder.h"
@@ -11170,6 +11171,7 @@ public:
 
         lynx::crashguard::note ("closing");
         lynx::stopNsmClient(); // (round 197a: before the window it talks to)
+        lynx::waitForLinuxSystemChecks (3500); // (round 197a, 192d: a system check still reading PipeWire's settings ends first)
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) {

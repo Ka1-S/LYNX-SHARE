@@ -18,4 +18,7 @@ syscheck::Facts readLinuxSystemFacts (juce::AudioDeviceManager& devices);
 
 // The window (one at a time).
 void showLinuxSystemCheck (AudioEngine& engine);
+
+// The quit: waits (at most maxMs) for a check that is still reading, so no reader is inside libpipewire while the process ends.
+void waitForLinuxSystemChecks (int maxMs);
 } // namespace lynx

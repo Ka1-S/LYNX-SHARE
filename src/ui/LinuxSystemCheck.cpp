@@ -26,6 +26,8 @@ namespace lynx
 {
 namespace
 {
+std::atomic<int> checksReading { 0 }; // (192d: detached readers still at work; the quit waits for them, waitForLinuxSystemChecks)
+
 #if JUCE_LINUX
 std::string fileText (const char* path)
 {
@@ -279,8 +281,10 @@ private:
         // (PipeWire's settings come over a connection of their own, which may wait up to a few seconds: off the message thread)
         // (detached: closing the window or Check again never waits for a slow PipeWire; the facts are the thread's own, and
         // the result reaches only a window that is still there)
+        ++checksReading;
         std::thread ([facts, flag, safe] {
             readSystemPart (*facts);
+            --checksReading;
             if (flag->load())
                 juce::MessageManager::callAsync ([facts, safe] {
                     if (safe != nullptr)
@@ -362,6 +366,12 @@ syscheck::Facts readLinuxSystemFacts (juce::AudioDeviceManager& devices)
     readDevicePart (f, devices);
     readSystemPart (f);
     return f;
+}
+
+void waitForLinuxSystemChecks (int maxMs)
+{
+    for (int waited = 0; checksReading.load() > 0 && waited < maxMs; waited += 20)
+        juce::Thread::sleep (20);
 }
 
 void showLinuxSystemCheck (AudioEngine& engine)
