@@ -858,6 +858,10 @@
                 rack.setVisible (true);
                 rack.setSize (width, 220);
                 save (rack, "rack-" + juce::String (width));
+                for (int c = 0; width == 300 && c < (int) std::as_const (e.getSong()).channels.size(); ++c)
+                    if (const auto load = e.loadingPlugin ({ c, -1, -1 }))
+                        check ("pictures: the hint names the plugin that loads, however narrow its row", rack.getChannelHintForSnapshot (c).text.contains (tr ("Loading {0}...", { load->name })),
+                               rack.getChannelHintForSnapshot (c).text.substring (0, 80));
             }
             {
                 const juce::Font font (theme::font (theme::type::body));
