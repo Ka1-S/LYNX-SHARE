@@ -194,6 +194,10 @@ def key(k):
     """pressed as a hand does: JUCE's button shortcuts look whether the key is down, and on Windows JUCE asks for Ctrl, Shift and Alt when it comes to the
     key, not when it was pressed (round 193c's key log): they are down 0.12 s before it and 0.25 s after it"""
     *held, last = k.split("+")
+    if WIN:  # (tools/wininput.py: the same, with the scan codes: without them LYNX's window gets a letter it can't name)
+        m.input.press(*held, last)
+        time.sleep(0.5)
+        return
     for x in held:
         m.xdo("keydown", x)
     time.sleep(0.12 if held else 0)
