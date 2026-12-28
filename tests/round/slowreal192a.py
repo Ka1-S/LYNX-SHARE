@@ -2,6 +2,21 @@
 from realuser192a import *
 import socket, struct
 
+def discard(L, limit=45): # "Save changes to ...?" on LYNX's window: "Discard" by the mouse, again while it is still there; seconds until it was asked, None: it was not
+    t = time.time(); asked = None
+    while L.alive() and time.time() - t < limit:
+        m = L.main()
+        if m is None: break
+        x, y = m['x'] + m['w'] // 2, m['y'] + m['h'] // 2; red = lambda p: p[0] > 200 and p[1] < 80 and p[2] < 80
+        im = SC.shot((x - 75, y + 35, x + 90, y + 80)) # (its red "Save" button, and "Discard" beside it, which is not)
+        if sum(red(im.getpixel((i, j))) for i in range(5, 75, 5) for j in range(0, 45, 5)) >= 20 and not red(im.getpixel((110, 22))):
+            asked = since(t) if asked is None else asked; SC.click(x + 54, y + 55); L.answered = time.time(); time.sleep(.4); continue
+        if asked is not None: break
+        time.sleep(.05)
+    return asked
+def close(L): # the window's close button; a changed project is not saved
+    m = L.main(); ask(m['id'], '_NET_CLOSE_WINDOW') if m else None; asked = discard(L); return dict(L.ended(), asked_s=asked)
+
 def song(name, fx=[], notes=[], *more): # (realuser192a's project() has one plug-in, this one notes too)
     ins = [dict(name='Master' if i == 0 else 'Insert %d' % i, volume=.8, pan=0.0, muted=False, solo=False, effects=fx if i == 1 else []) for i in range(5)]
     s = dict(format='lynx-project', version=1, bpm=120.0, beatsPerBar=4, channelGroups=[], currentPattern=0, channels=[dict(name=n, instrument='kick', volume=.8, pan=0.0, muted=False, mixer=1) for n in ('Kick', 'Kick 2')] + list(more),
@@ -171,8 +186,8 @@ def edge(b): # undone at the moment its load ends, 50 times, 20 ms before to 20 
 def quit_(b, wait, start=0): # Alt+F4 while it loads (a load of 20 s), `wait` s after it was let go; start: the plug-in's process itself needs that long to start
     L = desk(b, 'quit-%s%d' % ('start-' if start else '', wait * 1000), LYNX_TEST_SLOW_CREATE=20000, **(dict(LD_PRELOAD=W + '/slowexec.so', SLOWEXEC_MS=start) if start else {})); r = {}
     try:
-        t = drop(L); time.sleep(max(0, wait - (time.time() - t))); t = time.time(); SC.keys('alt+F4'); r['window_s'] = since(t) if until(lambda: not windows(), 40, .02) else None; r.update(L.ended())
-        r['ok'] = r['exit'] == 0 and r['close_s'] < 3 and r['outlived_s'] < 10 and not r['left_after_40s'] and not r['notes']
+        t = drop(L); time.sleep(max(0, wait - (time.time() - t))); t = time.time(); SC.keys('alt+F4'); r['asked_s'] = discard(L); t = getattr(L, 'answered', t); r['window_s'] = since(t) if until(lambda: not windows(), 40, .02) else None; r.update(L.ended())
+        r['ok'] = r['exit'] == 0 and (r['asked_s'] or 0) < 2 and r['window_s'] is not None and r['window_s'] < 3 and r['close_s'] < 3 and r['outlived_s'] < 10 and not r['left_after_40s'] and not r['notes']
     finally: L.stop()
     return r
 
@@ -191,7 +206,7 @@ def reload_(b): # its process dies; Reload in LYNX's own question
 def other(b): # another project double-clicked while it loads
     song('two'); L = desk(b, 'other', LYNX_TEST_SLOW_CREATE=20000, LYNX_WINDOWS=1); r = {}
     try:
-        shutil.copy(W + '/two.lynx', L.home + '/two.lynx'); drop(L); time.sleep(1.5); t = time.time(); P.run([BUILDS[b], L.home + '/two.lynx'], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL, timeout=60)
+        shutil.copy(W + '/two.lynx', L.home + '/two.lynx'); drop(L); time.sleep(1.5); t = time.time(); P.run([BUILDS[b], L.home + '/two.lynx'], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL, timeout=60); r['asked_s'] = discard(L)
         r['opened'] = bool(until(lambda: L.main() and '- two' in L.main()['name'], 40, .02)); r['opened_s'] = since(t); r['gone'] = bool(until(lambda: not hosts(), 40)); r['gone_s'] = since(t); L.shot('two'); r.update(close(L))
         r['ok'] = r['opened'] and r['opened_s'] < 5 and r['gone_s'] < 13 and r['exit'] == 0
     finally: L.stop()
