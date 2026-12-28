@@ -1,0 +1,34 @@
+# Round 192a, throw-away: exports stopped and LYNX closed during one on a Mac, with the published 0.1.35.1 (a trial of the check, and its red side)
+name: Exports on the Mac (192a)
+on: { push: { branches: ['ci-mac/192a-export-*'] } }
+permissions: { contents: read }
+jobs:
+  rows:
+    name: Mac exports, 0.1.35.1
+    runs-on: macos-15
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v5
+      - name: The published 0.1.35.1
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v0.1.35.1-beta -p 'LYNX-0.1.35.1-beta-macos-universal.dmg' -p SHA256SUMS.txt -D dl
+          (cd dl && grep -E ' \*?LYNX-0.1.35.1-beta-macos-universal.dmg$' SHA256SUMS.txt | shasum -a 256 -c -)
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dl/LYNX-0.1.35.1-beta-macos-universal.dmg
+          ditto "$RUNNER_TEMP/dmg/LYNX.app" app/LYNX.app; hdiutil detach "$RUNNER_TEMP/dmg"; xattr -dr com.apple.quarantine app/LYNX.app || true
+      - name: A virtual sound card
+        continue-on-error: true
+        run: |
+          brew install --cask blackhole-2ch 2>&1 | tail -5
+          sudo killall coreaudiod || true
+          sleep 5; system_profiler SPAudioDataType
+      - name: Rows
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          python3 -m venv v && ./v/bin/pip install -q pyobjc-framework-Quartz
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -D demo && tar xzf demo/*.tar.gz -C demo --include '*Demo.lynx'
+          export PY="$PWD/v/bin/python" DEMO="$(find "$PWD/demo" -name Demo.lynx | head -1)" TIMES=2; ls -l "$DEMO"
+          tests/round/exportmac192a.sh app/LYNX.app out rel 2>&1 | tee rows.log; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: mac-exports-rel, retention-days: 14, path: "rows.log\nout/\n!out/*/profile/\n!out/**/*.wav" }
