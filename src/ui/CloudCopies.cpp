@@ -46,8 +46,13 @@ std::atomic<int> windowJobs { 0 };
 std::atomic<bool> leftRunning { false }; // a request still under way after the quit's wait (Main.cpp ends through exitNow)
 std::atomic<juce::uint32> quitShutdownStart { 0 }, windowsGoneAt { 0 }; // (the quit's timing, for its log line)
 // the request open on Windows / macOS, so the quit can cancel it from the message thread
-std::mutex streamLock;
-std::set<juce::WebInputStream*> openStreams;
+#if ! (JUCE_LINUX || JUCE_BSD)
+cloudpending::CancelRegistry<juce::WebInputStream>& openStreams()
+{
+    static cloudpending::CancelRegistry<juce::WebInputStream> registry;
+    return registry;
+}
+#endif
 
 // ---- the switch and the code --------------------------------------------------------------------------------------
 
@@ -225,7 +230,7 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
         const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) (timeoutSeconds + 2) * 1000;
         while (curl.isRunning())
         {
-            if ((stop != nullptr && stop->load()) || juce::Time::getMillisecondCounter() > until)
+            if (stop->load() || quitting.load() || juce::Time::getMillisecondCounter() > until)
             {
                 curl.kill();
                 curl.waitForProcessToFinish (2000);
@@ -253,20 +258,12 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
         .withConnectionTimeout (15000) // (each wait at most 15 s; the quit cancels it at once: beginShutdown)
         .withNumRedirectsToFollow (0);
     juce::ignoreUnused (timeoutSeconds);
-    {
-        const std::lock_guard<std::mutex> l (streamLock);
-        if (stop->load())
-            return r;
-        openStreams.insert (&stream);
-    }
+    if (stop->load() || ! openStreams().add (&stream)) // (refused once the quit began: never a stream its cancel missed)
+        return r;
     struct Clear
     {
         juce::WebInputStream* stream;
-        ~Clear()
-        {
-            const std::lock_guard<std::mutex> l (streamLock);
-            openStreams.erase (stream);
-        }
+        ~Clear() { openStreams().remove (stream); }
     } clear { &stream };
     if (stream.connect (nullptr))
     {
@@ -746,13 +743,13 @@ void beginShutdown()
         quitShutdownStart = juce::Time::getMillisecondCounter();
     quitting = true;
     {
-        const std::lock_guard<std::mutex> l (streamLock);
-        for (auto* stream : openStreams)
-            stream->cancel();
+        const std::lock_guard<std::mutex> l (uploaderLock); // (first: a request with its own stop flag sees it at once; 192d)
+        if (auto& u = uploader(); u != nullptr)
+            u->requestStop();
     }
-    const std::lock_guard<std::mutex> l (uploaderLock);
-    if (auto& u = uploader(); u != nullptr)
-        u->requestStop();
+   #if ! (JUCE_LINUX || JUCE_BSD) // (Linux: curl watches `quitting` and is killed)
+    openStreams().quit(); // (marks the quit and cancels under one lock: a request that registers later is refused)
+   #endif
 }
 
 void windowsGone()

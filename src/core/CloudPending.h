@@ -45,3 +45,49 @@ inline bool resendNow (bool switchOn, bool hasCode, bool offline) noexcept
     return switchOn && hasCode && ! offline;
 }
 } // namespace lynx::cloudpending
+
+#include <mutex>
+#include <set>
+
+namespace lynx::cloudpending
+{
+// The quit's cut of every open request (ui/CloudCopies.cpp, beginShutdown): a request registers its stream before it
+// connects and leaves when it ends. quit() marks the quit and cancels every registered stream under one lock, so a
+// request that registers after the quit began is refused there and then, whatever its own stop flag says (192d).
+template <typename Stream>
+class CancelRegistry
+{
+public:
+    // false: the quit has begun, do not start
+    bool add (Stream* s)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        if (quitting)
+            return false;
+        open.insert (s);
+        return true;
+    }
+    void remove (Stream* s)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        open.erase (s);
+    }
+    void quit()
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        quitting = true;
+        for (auto* s : open)
+            s->cancel();
+    }
+    bool quitBegun()
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        return quitting;
+    }
+
+private:
+    std::mutex lock;
+    std::set<Stream*> open;
+    bool quitting = false;
+};
+} // namespace lynx::cloudpending

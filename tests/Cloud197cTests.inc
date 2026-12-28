@@ -109,3 +109,35 @@ TEST (cloud197c_resend_at_start_asks_again)
     CHECK (! resendNow (true, false, false)); // no code
     CHECK (! resendNow (true, true, true));   // offline mode on meanwhile
 }
+
+TEST (cloud197c_quit_refuses_or_cancels_every_request)
+{
+    // 192d / coordinator: a request that registers after the quit's cut began is refused at once, whatever its own stop
+    // flag says; one registered before is cancelled by the cut
+    struct FakeStream
+    {
+        int cancelled = 0;
+        void cancel() { ++cancelled; }
+    };
+    lynx::cloudpending::CancelRegistry<FakeStream> registry;
+    FakeStream before, after, ended;
+    CHECK (registry.add (&before) && registry.add (&ended));
+    registry.remove (&ended);
+    CHECK (! registry.quitBegun());
+    registry.quit();
+    CHECK (registry.quitBegun());
+    CHECK (before.cancelled == 1 && ended.cancelled == 0);
+    CHECK (! registry.add (&after) && after.cancelled == 0); // (refused: it never connects)
+    // a request racing the quit from another thread is either refused or cancelled, never left running
+    for (int round = 0; round < 200; ++round)
+    {
+        lynx::cloudpending::CancelRegistry<FakeStream> r;
+        FakeStream s;
+        bool added = false;
+        std::thread t ([&] { added = r.add (&s); });
+        r.quit();
+        t.join();
+        CHECK (added ? s.cancelled == 1 : s.cancelled == 0); // (in before the cut: cancelled; after it: refused)
+        CHECK (! r.add (&s));
+    }
+}
