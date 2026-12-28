@@ -3,6 +3,7 @@
 # hand. With the mouse in the real program, under openbox. The build before it has to give both effects the other one's size.
 # RESIZE_BIT: openbox obeys JUCE's missing "may be resized" (JUCE fix 731); it is set from outside for the drag
 set -uo pipefail
+[[ -n "${BASE_APP:-}" ]] || { echo "fxsize192c: no base build (BASE_APP): nothing is proven"; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"; rc=0
 sudo apt-get update -q > /dev/null 2>&1; sudo apt-get install -y -q python3-pil openbox xdotool imagemagick > "$OUT/apt.txt" 2>&1 || { tail -5 "$OUT/apt.txt"; exit 2; }
 under() { # <name> <program>
