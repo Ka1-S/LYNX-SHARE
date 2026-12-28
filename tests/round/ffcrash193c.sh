@@ -72,6 +72,10 @@ one() { # <who> <app> <mode>: prints its row; 0 green, 1 red, 2 could not tell
     xdotool key ctrl+r; sleep 4; import -window root "$O/export-1.png"
     local bx by bw bh; read -r bx by bw bh <<< "$(rect "$(op ui.find '{"target":"export.start"}')")"
     [[ "$bx" -ge 0 ]] && xdotool mousemove $((bx + bw / 2)) $((by + bh / 2)) click 1; sleep 4; import -window root "$O/export-2.png"
+    # (the name box, clicked first: the keys went to the file list, the name stayed project.wav and an older one was there to
+    # overwrite, the runner's pictures)
+    local fx fy fw fh; read -r fx fy fw fh <<< "$(rect "$(op ui.find '{"target":"text:project.wav"}')")"
+    [[ "$fx" -ge 0 && "$fw" -gt 0 ]] && { xdotool mousemove $((fx + fw / 2)) $((fy + fh / 2)) click 1; sleep 0.4; }
     xdotool key ctrl+a; xdotool type --delay 20 "$wav"; sleep 0.5; xdotool key Return; sleep 25; import -window root "$O/export-3.png"
     xdotool key Return; sleep 1 # (a box that says it is done)
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
