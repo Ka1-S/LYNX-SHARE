@@ -14,10 +14,10 @@ out.mkdir(parents=True)
 (out / "profile/LYNX/onboarding.txt").write_text("choice=skip\npending=0\ntipsOff=1\n")
 (out / "profile/LYNX/language.txt").write_text("en\n")
 project = out / "song.lynx"
-# SWITCH_OFF=1: Settings > LYNX extras > "Remember drawn plugin window sizes" is off: started again, the window is where it was, at the size it had before it was drawn
-switched_off = os.environ.get("SWITCH_OFF") == "1"
-if switched_off:
-    (out / "profile/LYNX/ui-options.txt").write_text("rememberDrawnSizes=0\n")
+# SWITCH_OFF=click / exact (Linux): "Remember drawn plugin window sizes" turned off with the mouse in Settings > LYNX extras, by its box or by the FL-exact button.
+# Drawn larger, saved and started again, the window is where it was, at the size it had before; with the switch on again the project opens at that size too: nothing
+# that was drawn meanwhile is in it
+switched_off = os.environ.get("SWITCH_OFF", "")
 # OLD_PLACE=491x182: only this: a project as 0.1.35.1 saved it, the channel's window open with that size (whose, it does not say)
 old = os.environ.get("OLD_PLACE", "")
 # the instrument with its state, from the project that 0.1.35.1 itself saved (src/Round192cPlaceCheck.inc): without it Sytrus shows an empty page
@@ -140,6 +140,34 @@ def start():
     return subprocess.Popen([app, str(project)], env=env, stdout=open(out / "app.log", "a"), stderr=subprocess.STDOUT)
 
 
+def switch(way, on):
+    """the extra's box in Settings (F10) > LYNX extras, found with the page's own search, which frames it; or the FL-exact button above the list"""
+    from PIL import Image
+    m = main_window(); told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "76")  # (F10 by its code: xdotool holds Alt with a function key's name)
+    s = until(lambda: named("^Settings"), 15); time.sleep(1.5); s = named("^Settings")
+    if not s:
+        print("FAIL Settings did not open"); shot("no-settings"); raise SystemExit(2)
+    def at(x, y):
+        told("mousemove", s[1] + x, s[2] + y); time.sleep(0.4); told("click", 1); time.sleep(1.2)
+    at(595, 15)  # (the tab "LYNX extras")
+    if way == "exact":
+        at(119, 142)
+    else:
+        at(190, 639); told("type", "--delay", 40, "Remember drawn plugin"); time.sleep(1.5); shot("switch-found")
+        page = Image.open(out / "switch-found.png").convert("RGB").crop((s[1], s[2] + 166, s[1] + s[3], s[2] + s[4] - 50))
+        lines = [y for y in range(page.height) if sum(1 for x in range(page.width) if page.getpixel((x, y))[0] > 170 and page.getpixel((x, y))[1] < 110) > page.width // 2]
+        if not lines:
+            print("FAIL the switch is not in Settings > LYNX extras"); raise SystemExit(2)
+        at(30, 166 + (lines[0] + lines[-1]) // 2)
+    shot(f"switch-{'on' if on else 'off'}")
+    told("windowactivate", "--sync", s[0]); time.sleep(0.3); told("key", "alt+F4"); until(lambda: named("^Settings") is None, 10); time.sleep(1.5)
+    options = out / "profile/LYNX/ui-options.txt"
+    has = options.exists() and "rememberDrawnSizes=0" in options.read_text(encoding="utf-8").split()
+    print("ok  " if has != on else "FAIL", "the switch turned", "on" if on else "off", "with", "the FL-exact button" if way == "exact" else "its box", "- ui-options.txt", "has" if has else "has not", "rememberDrawnSizes=0", flush=True)
+    if has == on:
+        raise SystemExit(1)
+
+
 proc = start()
 code = 2
 try:
@@ -152,6 +180,8 @@ try:
         w = until(window, 30); time.sleep(3); w = window(); shot("old-place")
         print("saved by 0.1.35.1 with", old, "- opens at", *((w[3], "x", w[4]) if w else ("no window",)), flush=True)
         raise SystemExit(0 if w else 2)
+    if switched_off:
+        switch(switched_off, False)
     first = open_it()
     if not first:
         print("the window did not open; main window", main_window()); shot("not-open"); raise SystemExit(2)
@@ -232,9 +262,15 @@ try:
     restarted = w[3:]
     if switched_off:
         close_it(); time.sleep(0.8); again = open_it(); shot("opened-again")
-        good = not not_drawn and restarted == first[3:] and again[3:] == first[3:] and max(abs(w[1] - grabbed[1]), abs(w[2] - grabbed[2])) <= 2 and max(abs(again[1] - grabbed[1]), abs(again[2] - grabbed[2])) <= 2
+        there = lambda v: v is not None and v[3:] == first[3:] and max(abs(v[1] - grabbed[1]), abs(v[2] - grabbed[2])) <= 2
+        good = not not_drawn and there(w) and there(again)
         print("ok  " if good else "FAIL", "switch off: drawn", grabbed[1:], "- started again", w[1:], "- opened again", again[1:], "- before it was drawn", first[1:], flush=True)
-        raise SystemExit(0 if good else 1)
+        switch("click", True)
+        proc.terminate(); proc.wait(30)  # (nothing is saved: the project is the one saved with the switch off)
+        proc = start(); until(main_window, 90); w = until(window, 30); time.sleep(5); w = window(); shot("switched-on")
+        fine = there(w)
+        print("ok  " if fine else "FAIL", "switch on again, that project opened: the window at", w[1:] if w else None, "- not as it was drawn meanwhile", flush=True)
+        raise SystemExit(0 if good and fine else 1)
     sizes = []
     for k in range(rounds):
         if not close_it():
