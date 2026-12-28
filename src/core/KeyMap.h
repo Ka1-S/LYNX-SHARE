@@ -195,7 +195,9 @@ public:
     // key the user recorded on them there was saved as '*' '+' '-' '/'. A numpad chord is looked up as: the user's own key
     // on it; else the user's own key on its plain character (that old recording keeps working); else a default on it
     // (FL's: next / previous pattern, the song markers); else anything on the plain character; else itself.
-    Chord numpadFallback (const Chord& chord) const;
+    // Q91 (round 193c): only the actions of `focus` and the global ones count, so a '+' of the user's own in the Piano roll
+    // doesn't take Numpad + (the next pattern) away from the Playlist or the Channel rack.
+    Chord numpadFallback (const Chord& chord, Context focus) const;
     static int plainOfNumpad (int key) noexcept; // '+' '-' '*' '/' for numpadPlus / Minus / Multiply / Divide, else 0
 
     // Action triggered by `chord` with `focus` focused; "" for none. `typingPiano`: the piano is on.

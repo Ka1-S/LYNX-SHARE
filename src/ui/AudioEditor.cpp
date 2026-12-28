@@ -2340,7 +2340,7 @@ public:
         // keyboard holds here too: while it is on, a plain letter or digit plays its note (the window gives the key back to the
         // main window) instead of recording (R), looping (L)... at once.
         const auto& map = ui::keytext::map();
-        const auto id = map.find (chordFromKeyPress (k), keys::Context::audioEditor, EditorGlobals::get().typingPiano);
+        const auto id = map.find (chordFromKeyPress (k, keys::Context::audioEditor), keys::Context::audioEditor, EditorGlobals::get().typingPiano);
         if (const auto* action = keys::findAction (id); action != nullptr && action->context == keys::Context::audioEditor)
             return runKeyAction (id);
         return false;
