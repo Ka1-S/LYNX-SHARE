@@ -1,0 +1,68 @@
+# Throw-away (round 192a), never merge: a real-time export that starts while plug-ins load, the real LYNX on Windows with VB-CABLE
+name: Real-time export during a load on Windows (192a)
+on:
+  push:
+    branches: ['ci-win/192a-realtime**']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+jobs:
+  test:
+    name: Real time, ${{ matrix.what }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { what: [released, before] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: slow-plugins, path: plug, run-id: '52206912936', github-token: '${{ github.token }}' }
+      - if: matrix.what != 'released'
+        uses: actions/download-artifact@v8
+        with: { name: 'LYNX-windows-${{ matrix.what }}', path: app, run-id: '52206912936', github-token: '${{ github.token }}' }
+      - if: matrix.what == 'released'
+        shell: bash
+        run: |
+          mkdir -p app
+          gh release download v0.1.35.1-beta -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+      - name: A sound card (the runner has none)
+        shell: pwsh
+        run: |
+          # VB-CABLE, from its maker's site, on this throw-away runner, with its own installer (-i install, -h no window); as rounds 193c and 192b do it
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile vbcable.zip
+          (Get-FileHash vbcable.zip).Hash
+          Expand-Archive vbcable.zip vbcable -Force
+          $setup = Get-ChildItem vbcable -Filter 'VBCABLE_Setup_x64.exe' -Recurse | Select-Object -First 1
+          if (-not $setup) { throw "no VBCABLE_Setup_x64.exe in the pack" }
+          $p = Start-Process $setup.FullName -ArgumentList '-i', '-h' -Wait -PassThru; "installer exit: $($p.ExitCode)"
+          foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') { Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+          Get-PnpDevice -Class AudioEndpoint -Status OK | Format-Table -AutoSize FriendlyName, Status | Out-String | Write-Host
+          if (-not (Get-CimInstance Win32_SoundDevice | ? { $_.Name -match 'CABLE|VB-Audio' })) { throw "no sound device after the install" }
+      - shell: bash
+        env: { WHAT: "${{ matrix.what }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          sha256sum tests/round/realtimeload192a.py app/LYNX.exe; mkdir -p out; python -m pip install -q pillow uiautomation psutil numpy sounddevice
+          python tests/round/realtimeload192a.py . app/LYNX.exe "out/$WHAT" "$WHAT" plug
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'realtimeload-${{ matrix.what }}'
+          retention-days: 14
+          path: |
+            out/**/*.png
+            out/**/*.json
+            out/**/*.wav
+            out/**/slow.log
+            out/**/lynx.out
+            out/**/crash*.txt
+            out/**/hang*.txt
+            out/**/crash-history.log
