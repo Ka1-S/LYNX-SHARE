@@ -1,4 +1,3 @@
-#include "engine/DriveAnswers.h" // (round 193c)
 #include "engine/ProjectFile.h"
 #include "core/FlpExport.h"
 #include "core/NoteFinePitch.h"
@@ -5772,6 +5771,16 @@ std::optional<Song> load (const juce::File& file, juce::String& error, juce::Str
     return load (file, error, savedBy, nullptr);
 }
 
+namespace
+{
+FileLooks& fileLooksHook()
+{
+    static FileLooks looks;
+    return looks;
+}
+} // namespace
+void setFileLooks (FileLooks looks) { fileLooksHook() = std::move (looks); } // (round 193c, Q45)
+
 std::optional<Song> load (const juce::File& file, juce::String& error, juce::String* savedBy, WindowLayout* layout)
 {
     if (! file.existsAsFile())
@@ -5800,7 +5809,14 @@ std::optional<Song> load (const juce::File& file, juce::String& error, juce::Str
 
     // samples saved relative to the project (a package) or moved along with it are found next to it (REA round 118)
     if (song)
-        safety::resolveProjectSamples (*song, file.getParentDirectory().getFullPathName().toStdString(), songFileExists (*song, drives::fileLooks (safety::referencedSamples (*song), true), true)); // (a film or a sound without an answer stays where the project says)
+    {
+        const auto plain = [] (const std::string& path) {
+            return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile();
+        };
+        const auto& looks = fileLooksHook();
+        safety::resolveProjectSamples (*song, file.getParentDirectory().getFullPathName().toStdString(),
+                                       songFileExists (*song, looks ? looks (safety::referencedSamples (*song), true) : std::function<bool (const std::string&)> (plain), true)); // (a film or a sound without an answer stays where the project says)
+    }
 
     return song;
 }

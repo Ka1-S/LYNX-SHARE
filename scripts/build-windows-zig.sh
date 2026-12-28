@@ -295,6 +295,7 @@ APP_SOURCES+=(src/core/FlPluginDb.cpp src/engine/FlStudio.cpp src/ui/SetupWizard
 APP_SOURCES+=(src/core/PluginCatalog.cpp src/ui/PluginPicker.cpp)
 APP_SOURCES+=(src/core/PluginDbFolder.cpp)
 APP_SOURCES+=(src/core/FolderWatcher.cpp)
+APP_SOURCES+=(src/core/FileReads.cpp src/engine/DriveAnswers.cpp) # round 193c (Q45): file reads that never stall LYNX, a drive that does not answer
 APP_SOURCES+=(src/core/MissingFiles.cpp src/core/ProjectSafety.cpp src/ui/MissingFilesDialog.cpp src/ui/SettingsDialog.cpp)
 APP_SOURCES+=(src/ui/ProjectFilesWindow.cpp) # round 191k-B (191h D4): File › Project files...
 # Online Sessions P1: stable ids, parts, stand-ins, packages and their dialogs (round 168a)

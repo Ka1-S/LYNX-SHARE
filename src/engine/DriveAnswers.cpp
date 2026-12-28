@@ -1,4 +1,5 @@
 #include "engine/DriveAnswers.h"
+#include "engine/ProjectFile.h" // (round 193c: setFileLooks)
 
 #include <map>
 #include <set>
@@ -8,6 +9,8 @@
 
 namespace lynx::drives
 {
+// (round 193c, Q45: an opened project asks its sounds through this look; registered here, so the tools without it keep the plain one)
+const bool projectLooksSet = (ProjectFile::setFileLooks (fileLooks), true);
 namespace
 {
 constexpr double freshMs = 1000.0; // (a click asks several times, a list once per row)

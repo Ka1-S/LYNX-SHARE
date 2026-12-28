@@ -1,6 +1,9 @@
 #pragma once
 
+#include <functional>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include <juce_core/juce_core.h>
 
@@ -30,6 +33,10 @@ bool save (const Song& song, const juce::File& file, juce::String& error);
 // `file` named as a project: "beat.v2" -> "beat.v2.lynx" (File::withFileExtension would make it "beat.lynx").
 juce::File withProjectExtension (const juce::File& file);
 std::optional<Song> load (const juce::File& file, juce::String& error, juce::String* savedBy = nullptr);
+// Round 193c (Q45): how an opened project asks whether its sounds and films are there. The app sets the drive-aware look
+// (engine/DriveAnswers: a silent drive is not "missing"); tools and the tests that link this file alone keep the plain one.
+using FileLooks = std::function<std::function<bool (const std::string&)> (const std::vector<std::string>& files, bool unanswered)>;
+void setFileLooks (FileLooks looks);
 // Round 190mr (DF-141, owner decision F3): the window layout saved with a project, as FL keeps its windows' places in
 // the .flp. View only, so it stays outside the Song: a save is given it, a load hands it back. `style` =
 // layoutstyle::Style it belongs to; `text` = the workspace's layout text ("" = none: every project before this round).

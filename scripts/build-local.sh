@@ -83,6 +83,7 @@ CORE="$CORE src/core/PolyEdit.cpp third_party/pitchnet-poly/PolyEngine.cpp third
 CORE="$CORE src/core/PluginCatalog.cpp"
 CORE="$CORE src/core/PluginDbFolder.cpp"
 CORE="$CORE src/core/FolderWatcher.cpp"
+CORE="$CORE src/core/FileReads.cpp" # round 193c (Q45): the threads that read files (tests/FileReads193cTests.inc)
 CORE="$CORE src/core/SampleAnalysis.cpp" # the Analyse sample panel's logic (round 190vj)
 CORE="$CORE src/core/Downloader.cpp" # the user's downloader, its logic (round 190xa; tests/Downloader190xaTests.inc)
 CORE="$CORE src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/core/ClipTools.cpp" # rounds 190xm (#472, #474) and 190xy (#367): their tests link them
