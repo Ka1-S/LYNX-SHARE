@@ -1,0 +1,256 @@
+# Throw-away (round 192b), never merge: a song exported in real time several times: the same file each time
+name: Exported twice in real time, the same file (192b)
+on:
+  push:
+    branches: ['wip/192b-twice1']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [red, repair] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: matrix.what == 'red'
+        run: git checkout --detach 1444c33b5a && git log --oneline -2
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  twice:
+    needs: build
+    name: Exported again, ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { what: [red, repair] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: "LYNX-linux-${{ matrix.what }}", path: bin }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin; bin=$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1); mkdir -p out
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          export LYNX_PROFILE_DIR="$RUNNER_TEMP/p" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 LYNX_NO_FL=1; bad=0
+          timeout 3600 xvfb-run -a "$bin" --exporttwicetest out/every.txt every && r=0 || r=$?; echo "every exit $r"
+          grep -v "^ok" out/every.txt | cut -c1-260 || true; grep -c "^ok" out/every.txt || true
+          for i in 1 2 3; do timeout 900 xvfb-run -a "$bin" --exportparitytest out/parity$i.txt && r=0 || r=$?; echo "parity $i exit $r"; grep -E "eight moving|export_parity|result=" out/parity$i.txt | cut -c1-600 || true; grep -q "result=OK" out/parity$i.txt || bad=1; done
+          grep -q "result=OK" out/every.txt || bad=1
+          if [ "${{ matrix.what }}" = red ]; then [ $bad = 1 ]; else [ $bad = 0 ]; fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "twice-${{ matrix.what }}", retention-days: 14, path: out/ }
+  start:
+    needs: build
+    name: How long a large project's real-time export takes to start
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: repair }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick jackd2 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          tar xzf repair/LYNX-linux.tar.gz -C repair; mkdir -p old out
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D old
+          (cd old && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          app() { find "$PWD/$1" -type f -name LYNX -perm -u+x | head -1; }
+          LYNX_PROFILE_DIR="$RUNNER_TEMP/g" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 timeout 900 xvfb-run -a "$(app repair)" --perfgen "$PWD/big" big.txt big200; ls -la big
+          for p in "$PWD/big/big200.lynx" "$(find "$PWD/old" -name Demo.lynx | head -1)"; do
+            LYNX_EXPORTTWICE_PROJECT="$p" LYNX_PROFILE_DIR="$RUNNER_TEMP/p" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 LYNX_NO_FL=1 timeout 900 xvfb-run -a "$(app repair)" --exporttwicetest "out/$(basename "$p").txt" || true; cat "out/$(basename "$p").txt"; done
+          jackd --no-realtime -d dummy -r 48000 -p 512 > jackd.log 2>&1 & sleep 3; tail -3 jackd.log
+          export LYNX_FILE_DIALOG=builtin LYNX_OFFLINE=1 LYNX_NO_FL=1; n=90
+          for v in old repair old repair; do n=$((n + 1)); l="start-$v-$n"; mkdir -p "out/$l"
+            Xvfb ":$n" -screen 0 1920x1080x24 > "out/$l/xvfb.log" 2>&1 & x=$!
+            sleep 2; DISPLAY=":$n" openbox > "out/$l/wm.log" 2>&1 & w=$!
+            sleep 2; DISPLAY=":$n" timeout 1500 python3 tests/round/exportfreeze192b.py . "$(app $v)" "out/$l" "$l" --project "$PWD/big/big200.lynx" --rounds 3 --realtime --patience 60 || true
+            kill $w $x 2> /dev/null || true; wait $x 2> /dev/null || true; done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: start-big200, retention-days: 14, path: "out/\n!out/*/profile/\n!out/**/*.wav" }
+  core:
+    name: Core suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env: { CCACHE_DIR: "${{ github.workspace }}/.ccache", CCACHE_MAXSIZE: 1500M, CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: sudo apt-get install -y -q ccache > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ccache; }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-core-ubuntu-24.04-g++-${{ github.sha }}", restore-keys: "ccache-core-ubuntu-24.04-g++-" }
+      - env: { CXX: ccache g++, LYNX_TEST_JOBS: auto }
+        run: set -o pipefail; ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      - if: always()
+        run: tail -15 "$RUNNER_TEMP/suite.txt"; grep -nE "FAILED|FAIL " "$RUNNER_TEMP/suite.txt" | head -20 || true
+  selftest:
+    needs: build
+    name: Self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: bin }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          scripts/selftest-ci.sh "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$PWD"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: selftest, retention-days: 14, path: "*.txt" }
+  selftestask:
+    name: Self-test, ask30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: wip/192b-ask30a }
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: bin, run-id: 52312282882, github-token: '${{ github.token }}' }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          scripts/selftest-ci.sh "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$PWD"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: selftest-ask30, retention-days: 14, path: "*.txt" }
+  winbuild:
+    name: Build for Windows, repair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 8 }
+      - run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh 2>&1 | tee build.log
+          exit "${PIPESTATUS[0]}"
+      - run: grep -n "fix 682\|re-check" build.log || true
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-windows-repair', retention-days: 7, path: "build-win/*.exe\nbuild-win/*.dll\nbuild-win/*.pdb" }
+  windows:
+    needs: winbuild
+    name: Windows, ${{ matrix.version }}, ${{ matrix.mode }}
+    runs-on: windows-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: repair, mode: realtime-repeat }
+          - { version: repair, mode: realtime-empty }
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        if: ${{ startsWith(matrix.version, '0.1.3') }}
+        run: |
+          mkdir -p app
+          gh release download "v${{ matrix.version }}-beta" -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+      - uses: actions/download-artifact@v8
+        if: ${{ !startsWith(matrix.version, '0.1.3') }}
+        with: { name: LYNX-windows-repair, path: app }
+      - uses: actions/download-artifact@v8
+        if: ${{ matrix.mode == 'stuck' }}
+        with: { name: stuck-plugin, path: plug, run-id: 52194726566, github-token: '${{ github.token }}' }
+      - name: A sound card (the runner has none)
+        if: ${{ startsWith(matrix.mode, 'realtime') }}
+        shell: pwsh
+        run: |
+          # VB-CABLE, from its maker's site, on this throw-away runner, with its own installer (-i install, -h no window); as round 193c does it
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile vbcable.zip
+          Expand-Archive vbcable.zip vbcable -Force
+          $setup = Get-ChildItem vbcable -Filter 'VBCABLE_Setup_x64.exe' -Recurse | Select-Object -First 1
+          if (-not $setup) { throw "no VBCABLE_Setup_x64.exe in the pack" }
+          $p = Start-Process $setup.FullName -ArgumentList '-i', '-h' -Wait -PassThru; "installer exit: $($p.ExitCode)"
+          foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') { Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+          Get-PnpDevice -Class AudioEndpoint -Status OK | Format-Table -AutoSize FriendlyName, Status | Out-String | Write-Host
+          if (-not (Get-CimInstance Win32_SoundDevice | ? { $_.Name -match 'CABLE|VB-Audio' })) { throw "no sound device after the install" }
+      - shell: bash
+        env: { V: "${{ matrix.version }}", MODE: "${{ matrix.mode }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          sha256sum tests/round/exportstopwin192b.py app/LYNX.exe; mkdir -p out; python -m pip install -q pillow uiautomation numpy || true
+          r=--report-only; if [ "$V" = repair ]; then r=; fi
+          if [ "$V" = before ]; then r=; fi; W=$V; [ "$V" = before ] && W=repair
+          case "$MODE-$W" in
+            altf4-*) a="--cancels 0 --quits 0 --altf4 4" ;;
+            realtime-empty-0*) a="--cancels 0 --quits 0 --repeat 8 --realtime --insert-on 10" ;;
+            realtime-empty-*) a="--cancels 0 --middle 4 --quits 0 --repeat 8 --realtime --insert-on 10" ;;
+            realtime-repeat-0*) a="--cancels 0 --quits 0 --repeat 8 --realtime" ;;
+            realtime-repeat-*) a="--cancels 0 --middle 4 --quits 0 --repeat 8 --realtime" ;;
+            realtime-altf4-*) a="--cancels 0 --quits 0 --altf4 3 --realtime" ;;
+            killed-*) a="--cancels 0 --quits 0 --killed 5" ;;
+            offline-repair) a="--cancels 10 --middle 10 --last 10 --altf4 5 --quits 3" ;;
+            offline-0.1.34) a="--cancels 5 --middle 5 --last 5 --quits 0" ;;
+            offline-*) a="--cancels 3 --middle 3 --last 3 --quits 3" ;;
+            realtime-repair) a="--cancels 10 --middle 10 --last 10 --altf4 3 --quits 0 --realtime" ;;
+            realtime-*) a="--cancels 3 --middle 3 --last 3 --quits 0 --realtime" ;;
+            stuck-repair) a="--cancels 0 --quits 0 --stuck 10 --plugins plug" ;;
+            stuck-*) a="--cancels 0 --quits 0 --stuck 3 --plugins plug" ;;
+          esac
+          python tests/round/exportstopwin192b.py . app/LYNX.exe "out/$V-$MODE" "$V-$MODE" $a $r
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'exportstop-${{ matrix.version }}-${{ matrix.mode }}'
+          retention-days: 14
+          path: |
+            out/**/*.png
+            out/**/*-whole-*.wav
+            out/**/reference*.wav
+            out/**/*.json
+            out/**/lynx.out
+            out/**/crash*.txt
+            out/**/crash-history.log
