@@ -86,7 +86,7 @@ def plan_for(folder, name, film, starts, length, places, rate):
     path = os.path.join(folder, name + ".lynx")
     with open(path, "w", encoding="utf-8") as out:
         json.dump(project, out, indent=1)
-    return {"name": name, "project": path, "film": film, "starts": starts, "markers": steps}
+    return {"name": name, "project": path, "film": film, "starts": starts, "markers": steps, "rate": rate}
 
 
 def main():

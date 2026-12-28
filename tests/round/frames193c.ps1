@@ -37,7 +37,20 @@ public static class U {
   public static IntPtr Foreground() { return GetForegroundWindow(); }
   public static void OnTop (IntPtr h) { SetWindowPos (h, new IntPtr (-1), 0, 0, 0, 0, 0x0013); } // HWND_TOPMOST, no move / size / activation
   static INPUT Mouse (uint flags) { var i = new INPUT(); i.type = 0; i.u.m.flags = flags; return i; }
-  static INPUT Key (ushort vk, bool up) { var i = new INPUT(); i.type = 1; i.u.k.vk = vk; uint f = up ? 2u : 0u; if (vk >= 0x21 && vk <= 0x28) f |= 1u; i.u.k.flags = f; return i; }
+  [DllImport("user32.dll")] static extern uint MapVirtualKey (uint code, uint type);
+  // as a real keyboard sends it: the virtual key and its scan code, the extended bit for the arrows, Home/End/PgUp/PgDn and
+  // Numpad / (the eighth try: without the scan code Windows' WM_CHAR names no key)
+  static INPUT Key (ushort vk, bool up) { var i = new INPUT(); i.type = 1; i.u.k.vk = vk; i.u.k.scan = (ushort) MapVirtualKey (vk, 0); uint f = up ? 2u : 0u; if ((vk >= 0x21 && vk <= 0x28) || vk == 0x6F) f |= 1u; i.u.k.flags = f; return i; }
+  // Where LYNX's frame step lands (core/VideoTrack.cpp stepFrames: the first tick inside the next project frame; 1920 ticks
+  // a second at 120 BPM) and the film's frame shown there (the last one that starts at or before it)
+  static long FrameOf (long tick, int num, int den) { return (long) Math.Floor (tick / 1920.0 * num / den + 1e-6); }
+  public static long StepTick (long from, int by, int num, int den) {
+    long target = FrameOf (Math.Max (0L, from), num, den) + by; double start = target * (double) den / num;
+    if (start <= 0.0) return 0; long tick = Math.Max (0L, (long) Math.Floor (start * 1920.0) - 1);
+    for (int i = 0; i < 8 && FrameOf (tick, num, den) < target; ++i) ++tick;
+    return tick;
+  }
+  public static int FilmFrame (double[] starts, double seconds) { int k = 0; for (int i = 0; i < starts.Length; ++i) if (starts[i] <= seconds + 1e-9) k = i; return k; }
   public static void Click (int x, int y, int count) {
     SetCursorPos (x, y); System.Threading.Thread.Sleep (120);
     for (int c = 0; c < count; ++c) { SendInput (2, new[] { Mouse (0x2), Mouse (0x4) }, Marshal.SizeOf (typeof (INPUT))); System.Threading.Thread.Sleep (60); }
@@ -166,16 +179,19 @@ foreach ($film in $films) {
       # back to the third marker (inside the long frame of phone.mp4), then the keys and the buttons of the video window
       for ($k = 0; $k -lt 3; $k++) { [U]::Press(0x6F, $true); Start-Sleep -Milliseconds 300 }
       $m = $film.markers[2]; $e = Look $film $video ("Alt+Numpad/ three times, back to: " + $m.label) $m.frame
-      $e = $m.frame; $vc = [U]::Client($video)
+      $e = $m.frame; $vc = [U]::Client($video); $tick = [long] $m.tick
+      $rate = "$($film.rate)".Split('/'); $num = [int] $rate[0]; $den = $(if ($rate.Count -gt 1) { [int] $rate[1] } else { 1 }); $starts = [double[]] $film.starts
       [U]::Click($vc.X + [int]($vc.Width / 2), $vc.Y + [int](($vc.Height - 36) / 2), 1); Start-Sleep -Milliseconds 700 # (the picture takes the keys)
       foreach ($s in @(@(0x27, 1, 'Right'), @(0x27, 1, 'Right again'), @(0x25, -1, 'Left'), @(0x25, -1, 'Left again'), @(0x25, -1, 'and Left once more'))) {
-        [U]::Press([uint16]$s[0], $false); $e += $s[1]; [void](Look $film $video $s[2] $e)
+        [U]::Press([uint16]$s[0], $false); $tick = [U]::StepTick($tick, $s[1], $num, $den); $e = [U]::FilmFrame($starts, $tick / 1920.0)
+        [void](Look $film $video ("{0} (to tick {1}, {2:0.0000} s)" -f $s[2], $tick, ($tick / 1920.0)) $e)
       }
       # the frame buttons under the picture: back at 8..40, forward at 80..112 px, in the middle of the strip of 36 px
       $vc = [U]::Client($video); $y = $vc.Bottom - 18
       foreach ($s in @(@(96, 1, 'the Next frame button'), @(96, 1, 'the Next frame button again'), @(24, -1, 'the Previous frame button'))) {
         $under = [U]::TopAt($vc.X + $s[0], $y); Say ("note {0}: under the click at {1},{2}: {3}" -f $film.name, ($vc.X + $s[0]), $y, $(if ($under -eq $video) { 'the video window (a top-level window of its own)' } elseif ($under -eq $main) { 'the main window' } else { "another window ($under)" }))
-        [U]::Click($vc.X + $s[0], $y, 1); Start-Sleep -Milliseconds 400; $e += $s[1]; [void](Look $film $video $s[2] $e)
+        [U]::Click($vc.X + $s[0], $y, 1); Start-Sleep -Milliseconds 400; $tick = [U]::StepTick($tick, $s[1], $num, $den); $e = [U]::FilmFrame($starts, $tick / 1920.0)
+        [void](Look $film $video ("{0} (to tick {1}, {2:0.0000} s)" -f $s[2], $tick, ($tick / 1920.0)) $e)
       }
     }
   } finally {
