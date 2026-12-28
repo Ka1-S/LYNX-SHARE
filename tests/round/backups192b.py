@@ -10,12 +10,16 @@ clicked) and it has to be A's song (its tempo tells).
 "last" (with --slow): B's timed backup is being written, on a disk that needs 8 s for it, when the system ends A. A's copy is newer than what B
 copied. The next LYNX ("Ignore" clicked), File > Revert to last backup > Revert: it has to be A's song.
 "theme": Options > Theme > Save preset... > Save, twice with the same name, all clicked: the preset and its small picture are there, and the
-second picture is a new file in the first one's place (the file's number tells; emptied and written again it keeps it)."""
+second picture is a new file in the first one's place (the file's number tells; emptied and written again it keeps it).
+"older" (--cases older): a project an older LYNX saved ("savedBy" 0.1.34, and one that says nothing) is opened, changed and saved four times with
+Ctrl+S, with "Keep: 3": its file as it was has to be in the backup folder still, once, byte for byte. One this LYNX saved gets no such copy;
+nor does the older one with the setting off."""
 import json, os, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
 option = lambda n, d=None: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d  # noqa: E731
+wanted_cases = option("--cases")
 rounds, slow, report_only = int(option("--rounds", "5")), option("--slow"), "--report-only" in sys.argv
 sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
@@ -206,8 +210,62 @@ def theme(n):
     return {**r, "right": r["a new file each time"] and all(x["whole"] for x in seen) and len(r["files"]) == 2}
 
 
+def save_with_keys(w):
+    """Ctrl+S in the main window (a click on its title bar's middle first, as a hand makes it the window in use)"""
+    ids = sh("xdotool", "search", "--onlyvisible", "--pid", w.p.pid).split()
+    main = max(ids, key=lambda i: (lambda g: int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0)))(
+        dict(x.split("=", 1) for x in sh("xdotool", "getwindowgeometry", "--shell", i).split() if "=" in x)))
+    sh("xdotool", "windowactivate", "--sync", main)
+    time.sleep(0.3)
+    sh("xdotool", "keydown", "ctrl", "keydown", "s")
+    time.sleep(0.08)
+    sh("xdotool", "keyup", "s", "keyup", "ctrl")
+
+
+def older(n):
+    r, right = {}, True
+    text = source.read_text()
+    stamp = json.loads(text).get("savedBy")
+    for kind in ("0.1.34", "no stamp", "this version", "setting off"):
+        folder, backups, (song, _) = setup("older-" + kind.replace(" ", "-"), n, 3)
+        if kind == "setting off":
+            with open(folder / "profile/LYNX/ui-options.txt", "a") as f:
+                f.write("keepOlderCopy=0\n")
+        project = json.loads(text)
+        if kind == "no stamp":
+            project.pop("savedBy", None)
+        else:
+            project = {"format": project.pop("format"), "version": project.pop("version"), "savedBy": "0.1.34", **{k: v for k, v in project.items() if k != "savedBy"}}
+        song.write_text(json.dumps(project))
+        w = Window(folder, "A", song)
+        if kind == "this version":  # (LYNX writes it once itself, then what lies there is its own; its copies go)
+            save_with_keys(w)
+            until(lambda: '"0.1.34"' not in song.read_text()[:400], 20)
+            time.sleep(2)
+            for f in backups.glob("*.lynx"):
+                f.unlink()
+        before, saves = song.read_bytes(), 0
+        for i in range(4):
+            w.bpm(100 + i)
+            was = song.stat().st_ino, song.stat().st_mtime_ns
+            save_with_keys(w)
+            saves += bool(until(lambda: song.exists() and (song.stat().st_ino, song.stat().st_mtime_ns) != was, 20))
+            time.sleep(2)
+        picture(folder, "after")
+        names = sorted(p.name for p in backups.glob("*.lynx"))
+        same = [f for f in names if (backups / f).read_bytes() == before]
+        kept = [f for f in names if "(as saved by " in f]
+        r[kind] = {"saves": saves, "the file as it was": same, "copies": names}
+        if saves != 4 or json.loads(song.read_text())["bpm"] != 103:
+            return {**r, "problem": f"{kind}: not saved four times (stamp of the source: {stamp})"}
+        right &= (not kept) if kind in ("this version", "setting off") else len(same) == 1 and kept == same
+        w.end()
+    return {**r, "right": right}
+
+
 results = []
-for case in [offered] + ([last] if slow else []) + [theme]:
+all_cases = {"offered": offered, "last": last, "theme": theme, "older": older}
+for case in [all_cases[x] for x in wanted_cases.split(",")] if wanted_cases else [offered] + ([last] if slow else []) + [theme]:
     for n in range(1, rounds + 1):
         try:
             r = case(n)
@@ -221,7 +279,7 @@ for case in [offered] + ([last] if slow else []) + [theme]:
         print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"backups-{label}.json").write_text(json.dumps(results, indent=1))
 broken, wrong = sum("problem" in r for r in results), sum(not r["right"] and "problem" not in r for r in results)
-for case in ("offered", "last", "theme"):
+for case in all_cases:
     rs = [r for r in results if r["case"] == case]
     if rs:
         print(f"{label}: {case}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} did not come about", flush=True)
