@@ -12,6 +12,7 @@
 
 #include "ui/LogoData.h"
 #include "ui/Theme.h"
+#include "ui/I18n.h" // round 192b
 #include "ui/ImageCaches.h"
 #include "platform/Paths.h"
 #include "platform/CrashGuard.h"
@@ -2279,7 +2280,13 @@ private:
         f.onReturnKey = [this] {
             if (field->isReadOnly())
                 return;
-            const auto folder = isFolder();
+            const auto wanted = typed();
+            const auto folder = wanted.isDirectory();
+            if (field->getText().trim().isNotEmpty() && ! wanted.exists()) // (JUCE does nothing then; the dialog and the text stay)
+            {
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("File not found"), wanted.getFullPathName(), {}, field.getComponent());
+                return;
+            }
             take();
             if (! folder && returnKey)
                 returnKey(); // (as a double click on it: opened, when it is there)
@@ -2293,7 +2300,6 @@ private:
     }
 
     juce::File typed() const { return browser->getRoot().getChildFile (field->getText().trim().unquoted()); }
-    bool isFolder() const { return typed().isDirectory(); }
 
     // what is typed is the one chosen file, or the folder to show (JUCE does so with a text that has a separator in it)
     void take()
