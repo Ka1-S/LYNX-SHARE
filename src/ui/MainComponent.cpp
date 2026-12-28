@@ -1082,8 +1082,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             showPanel (Panel::playlist);
         playlist.selectClipsForSnapshot (clips);
     };
-    // issue #594 (round 194t; core/AutomationCreate.h): FL after Create automation clip: the Playlist in front, the new clip
-    // selected and the Picker / pencil on it; no editor window (a double-click on the clip opens it)
+    // issue #594 (round 194t; core/AutomationCreate.h): FL after Create automation clip: no editor window (a double-click on
+    // the clip opens it), the new clip selected and the Picker / pencil on it, and no view switch: the window in front stays
+    // in front (FL 2026.1.7, live 12-28 13:13, gui-batch-fl/594/c-pan-after.png: the Mixer stays over the Playlist)
     autocreate::reveal = [this] (int automation) {
         const auto& song = engine.getSong();
         if (automation < 0 || automation >= (int) song.automations.size())
@@ -1092,12 +1093,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         for (int i = 0; i < (int) song.playlist.size(); ++i)
             if (song.playlist[(std::size_t) i].kind == ClipKind::automation && song.playlist[(std::size_t) i].automation == automation)
                 clips.push_back (i);
-        // (192d's read: FL has only the Pattern layout. In the Clip-launch and Simple layouts that panel holds the clip grid /
-        // the timeline, and Live switches no view when it makes automation: there a hidden panel stays hidden, a hint says
-        // where the clip went)
-        if (layoutStyle == layoutstyle::Style::pattern || workspace.isPanelVisible (Panel::playlist))
-            showPanel (Panel::playlist);
-        else
+        // (no layout switches a view: FL's Pattern layout keeps its front window, Live makes automation without a view switch
+        // either. When the Playlist panel is hidden a hint says where the clip went)
+        if (! workspace.isPanelVisible (Panel::playlist))
             ui::postHint ({ tr ("Automation clip added to the Playlist"), lynx::utf8text::toJuce (song.automations[(std::size_t) automation].name) }, 3000);
         playlist.paintSource (ClipKind::automation, automation);
         playlist.selectClipsForSnapshot (clips);
