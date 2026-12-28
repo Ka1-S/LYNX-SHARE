@@ -12,7 +12,8 @@ tmp = tempfile.mkdtemp()
 src = os.path.join(tmp, "in.png")
 args = ["convert", png]
 if box: args += ["-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage"]
-args += ["-colorspace", "Gray", "-negate", "-resize", "200%", src]
+scale = int(os.environ.get("OCR_SCALE", "2"))
+args += ["-colorspace", "Gray", "-negate", "-resize", f"{scale * 100}%", src]
 subprocess.run(args, check=True)
 ox, oy = (box[0], box[1]) if box else (0, 0)
 lines = {}
@@ -22,7 +23,7 @@ for psm in ("11", "3"):
         f = row.split("\t")
         if len(f) < 12 or not f[11].strip() or f[0] != "5": continue
         key = (psm, f[2], f[3], f[4])
-        lines.setdefault(key, []).append((int(f[6]) // 2 + ox, int(f[7]) // 2 + oy, int(f[8]) // 2, int(f[9]) // 2, f[11].strip()))
+        lines.setdefault(key, []).append((int(f[6]) // scale + ox, int(f[7]) // scale + oy, int(f[8]) // scale, int(f[9]) // scale, f[11].strip()))
     if mode == "find":
         want = phrase.lower().split()
         for key, words in lines.items():

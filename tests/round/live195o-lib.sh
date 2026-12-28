@@ -73,7 +73,7 @@ start_lynx() { # <display> <home> [args...]: prints the pid
         $SUDO chown -R "$LYNX_RUN_AS" "$h"; local up="$h"; while up="$(dirname "$up")"; [[ "$up" != / ]]; do $SUDO chmod o+x "$up" 2> /dev/null; done; if [[ "$(id -u)" == 0 ]]; then as=(runuser -u "$LYNX_RUN_AS" --); else as=(sudo -n -u "$LYNX_RUN_AS"); fi
     fi
     "${as[@]}" env DISPLAY="$d" HOME="$h" XDG_CONFIG_HOME="$h/.config" LYNX_PROFILE_DIR="$h/profile" TMPDIR="$h/tmp" ${LYNX_ENV:-} \
-        "$APP" "$@" > "$h/lynx.log" 2>&1 &
+        "$APP" "$@" > "$h.log" 2>&1 & # (beside its home: the guest's home belongs to its own user)
     echo $!
 }
 dismiss() { # <display>: what stands between a fresh profile and work, answered as a user would (welcome card, notices)

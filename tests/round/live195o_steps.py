@@ -20,6 +20,21 @@ def runs(line):
             out.append((start, i - start, line[start])); start = i
     return out
 mode = sys.argv[1]
+if mode == "dots":
+    # the Playlist's track rows by their green "on" dots: live195o_steps.py dots <png> <x0> <x1> <y0> <y1> -> "x y" of each dot
+    png, x0, x1, y0, y1 = sys.argv[2], *map(int, sys.argv[3:7])
+    raw, w, h = ppm(png)
+    found = []
+    for x in range(x0, x1):
+        ys = [y for y in range(y0, y1) if (lambda p: p[1] > 150 and p[0] < 120 and p[2] < 170)(raw[(y * w + x) * 3:(y * w + x) * 3 + 3])]
+        runs, start = [], None
+        for a, b in zip([None] + ys, ys + [None]):
+            if b is None or a is None or b != a + 1:
+                if a is not None and start is not None: runs.append((start, a))
+                start = b
+        if len(runs) >= 6: found = [(x, (r0 + r1) // 2) for r0, r1 in runs]; break
+    for x, y in found: print(x, y)
+    sys.exit(0 if found else 1)
 if mode == "find":
     png, y, x0 = sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); count = int(sys.argv[5]) if len(sys.argv) > 5 else 16
     raw, w, h = ppm(png)

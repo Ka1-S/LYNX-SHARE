@@ -8,7 +8,7 @@
 set -uo pipefail
 mode="$1"; : "${APP:?}" "${OUT:?}"; WORK="${WORK:-$OUT/work}"; mkdir -p "$WORK" "$OUT"
 . "$(dirname "$0")/live195o-lib.sh"
-trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh/lynx.log" "$OUT/host-lynx.log" 2> /dev/null; cp "$gh/lynx.log" "$OUT/guest-lynx.log" 2> /dev/null' EXIT
+trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh.log" "$OUT/host-lynx.log" 2> /dev/null; cp "$gh.log" "$OUT/guest-lynx.log" 2> /dev/null' EXIT
 SUDO=""; [[ "$(id -u)" == 0 ]] || SUDO=sudo
 unset LYNX_OFFLINE
 pids=""
@@ -71,12 +71,11 @@ host_start_session() {
     shot "$H" host-startdialog > /dev/null
     key "$H" ctrl+a; type_text "$H" Hosty
     # Guests may edit: Everything (a click on the box, a click on the item, as a user picks it; the default is the recommended one)
-    if [[ -z "${KEEP_DEFAULT_PERMS:-}" ]]; then
-        click_text "$H" "Only their own channels" && sleep 0.8 && { click_text "$H" "Everything" 600 580 700 200 || log "host: no Everything in the list"; } && sleep 0.6
+    if [[ -z "${KEEP_DEFAULT_PERMS:-}" ]]; then # (a click opens the list; Down and Return pick its second item, as in any list)
+        click_text "$H" "Only their own channels" && sleep 0.8 && key "$H" Down && sleep 0.3 && key "$H" Return && sleep 0.6
     fi
     shot "$H" host-startdialog-named > /dev/null
-    local dw; dw="$(DISPLAY="$H" xdotool search --onlyvisible --name '^Start live session$' | tail -n 1)"; eval "$(DISPLAY="$H" xdotool getwindowgeometry --shell "$dw")"
-    click_text "$H" "Start" "$X" $((Y + HEIGHT * 2 / 3)) "$WIDTH" $((HEIGHT / 3)) || key "$H" Return
+    key "$H" Return # (Start: the dialog's Return button)
     local t0; t0="$(now)"
     wait_window "$H" '^Invite code$' 60 > /dev/null || { log "FAIL host: no invite code"; shot "$H" host-noinvite > /dev/null; return 1; }
     row host_room_open_s "$(since "$t0")"
@@ -115,12 +114,12 @@ steps_of() { # <display> <who>: Playlist cells (one bar each) of Tracks 2-9 -> $
     # at the default zoom, from round 195o's pictures)
     local d="$1" who="$2" p
     park "$d"; sleep 0.5; p="$(shot "$d" "grid-$who")"
-    if ! ocr all "$p" Track 0 160 700 900 > "$WORK/tracks-$who.txt"; then
-        # (the names are 9 px: when tesseract reads none, the default layout's places from the main window, round 195o's pictures:
-        # Track 1's name starts 422 px right of the window's left edge, its row is centred 167 px below the window's top, rows 38 px)
-        eval "$(DISPLAY="$d" xdotool getwindowgeometry --shell "$(main_window "$d")")"
-        : > "$WORK/tracks-$who.txt"; for r in 1 2 3 4 5 6 7 8 9; do echo "$((X + 422)) $((Y + 167 + 38 * (r - 1) - 6)) 30 12 Track" >> "$WORK/tracks-$who.txt"; done
-        log "grid $who: track names not read; the layout's places from the window at $X,$Y"
+    if ! ocr all "$p" Track 0 160 700 900 > "$WORK/tracks-$who.txt" && ! OCR_SCALE=4 ocr all "$p" Track 400 160 300 900 > "$WORK/tracks-$who.txt"; then
+        # (the names are 9 px: when tesseract reads none, the rows by their green dots right of the names; the names begin
+        # 74 px left of the dots' left edge, round 195o's pictures)
+        python3 -I "$here/live195o_steps.py" dots "$p" 560 700 200 1000 | awk '{ print $1 - 74, $2 - 6, 30, 12, "Track" }' > "$WORK/tracks-$who.txt"
+        [[ -s "$WORK/tracks-$who.txt" ]] || { log "grid: no track rows on $who"; return 1; }
+        log "grid $who: track names not read; rows from their dots"
     fi
     python3 -I - "$WORK/tracks-$who.txt" > "$OUT/cells-$who.json" <<'PY' || { log "grid: track names of $who make no grid"; cat "$WORK/tracks-$who.txt" >> "$OUT/steps.txt"; return 1; }
 import json, sys
@@ -403,6 +402,6 @@ calib)
 esac
 for p in $pids; do kill "$p" 2> /dev/null; done
 sleep 2
-cp "$hh/lynx.log" "$OUT/host-lynx.log" 2> /dev/null; cp "$gh/lynx.log" "$OUT/guest-lynx.log" 2> /dev/null
+cp "$hh.log" "$OUT/host-lynx.log" 2> /dev/null; cp "$gh.log" "$OUT/guest-lynx.log" 2> /dev/null
 rc=0; grep -q FAIL "$OUT/steps.txt" && rc=1
 echo "$rc" > "$OUT/exit"; exit "$rc"
