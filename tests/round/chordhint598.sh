@@ -38,6 +38,14 @@ for b in ("base", "head"):
             ok = False; print(f"  <- WRONG: the head's hint is not whole")
         if b == "base" and row["whole"]:
             red = False
+# (192d) with a chord selected both names stand beside their chips, on the base and on the head
+for b in ("base", "head"):
+    c = r[b].get("chord") or {}
+    if "namesShown" not in c:
+        print(f"{b} with a chord: not read ({c.get('error', 'no row')})"); ok = False; continue
+    print(f"{b} with a chord: header {c['header']!r}; Key/Mode words {c['keyOrModeSeen']}")
+    if not c["namesShown"]:
+        ok = False; print("  <- WRONG: Key and Mode should be shown with a chord")
 print("the base is red, as it should be" if red else "the base is not red"); ok = ok and red
 print("chordhint598=" + ("OK" if ok else "FAIL"))
 sys.exit(0 if ok else 1)

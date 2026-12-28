@@ -98,6 +98,57 @@ def ratio(a, b):
     return round(difflib.SequenceMatcher(None, norm(a), norm(b)).ratio(), 3)
 
 
+def helper_header(tag, row):
+    """Tools > Chord helper... by real clicks; the helper's header read by OCR (None, with row['error'], when a step fails)"""
+    # the menu bar's "Tools", by a real click
+    t = client.call("ui.find", {"target": "menu:Tools"})
+    r = (t.get("control") or {}).get("screen") if t.get("found", True) else None
+    if not r:
+        row["error"] = "no Tools in the menu bar"
+        say(row["error"], t)
+        shot(folder / f"{tag}-x-no-tools.png")
+        return None
+    xdo("mousemove", r["x"] + r["width"] // 2, r["y"] + r["height"] // 2)
+    time.sleep(0.4)
+    before = windows()
+    xdo("click", 1)
+    time.sleep(1.5)
+    new = {k: v for k, v in windows().items() if (k not in before or before[k] != v) and v[2] > 40 and v[3] > 40}
+    img = shot(folder / f"{tag}-1-tools.png")
+    if not new:
+        row["error"] = "the Tools menu did not open"
+        say(row["error"])
+        return None
+    x0, y0 = min(v[0] for v in new.values()), min(v[1] for v in new.values())
+    x1, y1 = max(v[0] + v[2] for v in new.values()), max(v[1] + v[3] for v in new.values())
+    crop = img.crop((x0, y0, x1, y1))
+    crop.save(folder / f"{tag}-1-tools-crop.png")
+    best = max(((ratio("Chord helper...", l[0][:16]), l) for l in ocr_lines(crop)), key=lambda b: b[0], default=(0, None))
+    if best[0] < 0.85:
+        row["error"] = "no 'Chord helper...' in the Tools menu"
+        say(row["error"], [l[0] for l in ocr_lines(crop)])
+        xdo("key", "Escape")
+        return None
+    b = best[1][1]
+    xdo("mousemove", x0 + (b[0] + b[2]) // 2, y0 + (b[1] + b[3]) // 2)
+    time.sleep(0.4)
+    xdo("click", 1)
+    time.sleep(2.5)
+    # the Chord helper: its window (Pattern layout) or its panel; the header is the strip with the hint
+    w = client.call("ui.find", {"target": "window:chordHelper"})
+    cr = (w.get("control") or {}).get("screen") if w.get("found", True) else None
+    img = shot(folder / f"{tag}-2-helper.png")
+    if not cr:
+        row["error"] = "the Chord helper did not open"
+        say(row["error"], w)
+        return None
+    header = img.crop((cr["x"], cr["y"], cr["x"] + min(cr["width"], 900), cr["y"] + 56))
+    header.save(folder / f"{tag}-3-header.png")
+    text = " ".join(ocr(header).split())
+    row["header"] = text
+    return text
+
+
 profile = folder / "profile"
 settings = profile / "LYNX"
 settings.mkdir(parents=True, exist_ok=True)
@@ -142,52 +193,9 @@ try:
             say(row["error"])
             continue
         time.sleep(2.5)
-        # the menu bar's "Tools", by a real click
-        t = client.call("ui.find", {"target": "menu:Tools"})
-        r = (t.get("control") or {}).get("screen") if t.get("found", True) else None
-        if not r:
-            row["error"] = "no Tools in the menu bar"
-            say(row["error"], t)
-            shot(folder / f"{layout}-x-no-tools.png")
+        text = helper_header(layout, row)
+        if text is None:
             continue
-        xdo("mousemove", r["x"] + r["width"] // 2, r["y"] + r["height"] // 2)
-        time.sleep(0.4)
-        before = windows()
-        xdo("click", 1)
-        time.sleep(1.5)
-        new = {k: v for k, v in windows().items() if (k not in before or before[k] != v) and v[2] > 40 and v[3] > 40}
-        img = shot(folder / f"{layout}-1-tools.png")
-        if not new:
-            row["error"] = "the Tools menu did not open"
-            say(row["error"])
-            continue
-        x0, y0 = min(v[0] for v in new.values()), min(v[1] for v in new.values())
-        x1, y1 = max(v[0] + v[2] for v in new.values()), max(v[1] + v[3] for v in new.values())
-        crop = img.crop((x0, y0, x1, y1))
-        crop.save(folder / f"{layout}-1-tools-crop.png")
-        best = max(((ratio("Chord helper...", l[0][:16]), l) for l in ocr_lines(crop)), key=lambda b: b[0], default=(0, None))
-        if best[0] < 0.85:
-            row["error"] = "no 'Chord helper...' in the Tools menu"
-            say(row["error"], [l[0] for l in ocr_lines(crop)])
-            xdo("key", "Escape")
-            continue
-        b = best[1][1]
-        xdo("mousemove", x0 + (b[0] + b[2]) // 2, y0 + (b[1] + b[3]) // 2)
-        time.sleep(0.4)
-        xdo("click", 1)
-        time.sleep(2.5)
-        # the Chord helper: its window (Pattern layout) or its panel; the header is the strip with the hint
-        w = client.call("ui.find", {"target": "window:chordHelper"})
-        cr = (w.get("control") or {}).get("screen") if w.get("found", True) else None
-        img = shot(folder / f"{layout}-2-helper.png")
-        if not cr:
-            row["error"] = "the Chord helper did not open"
-            say(row["error"], w)
-            continue
-        header = img.crop((cr["x"], cr["y"], cr["x"] + min(cr["width"], 900), cr["y"] + 56))
-        header.save(folder / f"{layout}-3-header.png")
-        text = " ".join(ocr(header).split())
-        row["header"] = text
         # the hint's words as read, against the hint; the two names are words that are not in the hint
         row["hintRatio"] = ratio(HINT, text[:len(HINT) + 12])
         words = set(re.findall(r"[A-Za-z]+", text))
@@ -196,6 +204,34 @@ try:
         say(f"{layout}: header reads {text!r}; against the hint {row['hintRatio']}; Key/Mode words {row['keyOrModeSeen']}")
         xdo("key", "Escape")  # (closes the helper's window; a next layout opens it again)
         time.sleep(0.8)
+    # 192d's row the other way round: with a chord selected the names stand beside their chips (Pattern layout). The project
+    # (a C major triad in pattern 1) is opened by ui.open (set-up); the Piano roll by F7 and its notes selected by Ctrl+A
+    # (real keys), then Tools > Chord helper... as above
+    row = {"layout": "pattern, a chord selected"}
+    result["chord"] = row
+    chord = folder / "chord.lynx"
+    chord.write_text(json.dumps({"format": "lynx-project", "version": 1, "bpm": 120, "currentPattern": 0,
+                                 "channels": [{"name": "Chord", "volume": 0.78125, "pan": 0.0, "muted": False, "mixer": 1}],
+                                 "patterns": [{"name": "Pattern 1", "notes": [[0, 960, 0, 60, 0.8], [0, 960, 0, 64, 0.8], [0, 960, 0, 67, 0.8]]}]}))
+    try:
+        client.call("ui.layout", {"style": "pattern"})
+        say("chord project:", client.call("ui.open", {"file": str(chord)}))
+        time.sleep(3)
+        xdo("key", "F7")
+        time.sleep(2)
+        xdo("key", "ctrl+a")
+        time.sleep(1)
+        shot(folder / "chord-0-roll.png")
+        text = helper_header("chord", row)
+        if text is not None:
+            row["header"] = text
+            words = set(re.findall(r"[A-Za-z]+", text))
+            row["keyOrModeSeen"] = sorted(w_ for w_ in words if w_ in ("Key", "Mode"))
+            row["namesShown"] = row["keyOrModeSeen"] == ["Key", "Mode"]
+            say(f"chord: header reads {text!r}; Key/Mode words {row['keyOrModeSeen']}")
+    except Exception as e:
+        row["error"] = repr(e)
+        say("chord row:", repr(e))
 except Exception as e:
     result["errors"].append(repr(e))
     say("error:", repr(e))
