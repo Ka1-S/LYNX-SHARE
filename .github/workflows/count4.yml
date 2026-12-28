@@ -1,4 +1,4 @@
-# Throw-away branch (round 192e): the first audio block after an edit, 0.1.35.1, main and 7cf37fc1d3, counted by callgrind; the costliest block function by function
+# Throw-away branch (round 192e): the first audio block after an edit, 0.1.35.1, main and 9fb03292bd (7cf37fc1d3 and a patch), counted by callgrind; the costliest block function by function
 name: Edit cost, counted (throw-away)
 on:
   push:
@@ -24,6 +24,7 @@ jobs:
         with: { ref: '03aabe0b1f11054de6f72edf248a11791cf64933', path: src-main }
       - uses: actions/checkout@v5
         with: { ref: '7cf37fc1d3dbf96f8603cc555a330e26bbf40b98', path: src-new }
+      - run: git -C src-new apply ../t/9fb03292bd.patch && git -C src-new diff --stat   # (9fb03292bd = 7cf37fc1d3 + this)
       - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build valgrind libc6-dbg && break; sleep 30; done
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: 'ccache-app-ubuntu-24.04-${{ github.sha }}', restore-keys: ccache-app-ubuntu-24.04- }
