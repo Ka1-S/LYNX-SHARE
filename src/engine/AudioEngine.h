@@ -258,7 +258,7 @@ public:
     std::shared_ptr<const PluginLoad> loadingPlugin (HostedSlot where) const;
     std::vector<HostedSlot> loadingPlugins() const;
     // round 192a: the hosted plugins of channels and slots that are on, but have no plugin (not on this PC, or it did not start): an
-    // export is made without them, and says so. Not the ones that still load, nor those inside a Patcher
+    // export is made without them, and says so. Those inside a Patcher too; not the ones that still load
     juce::StringArray pluginsNotThere() const;
     bool takeLoadedPlugins();
     // Round 192a2: a plugin that gets its own process loads there while LYNX goes on. On for an engine with an audio device, as

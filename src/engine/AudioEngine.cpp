@@ -11046,15 +11046,37 @@ std::shared_ptr<const PluginLoad> AudioEngine::loadingPlugin (HostedSlot where) 
 juce::StringArray AudioEngine::pluginsNotThere() const
 {
     juce::StringArray names;
+    // a slot's or channel's plugin, or those of its Patcher (the graph's nodes are the song's, in the same order)
+    std::function<void (const EffectSlot&, Effect*)> effect;
+    std::function<void (const ChannelDef&, Instrument*)> instrument;
+    const auto inside = [&] (const PatcherDoc& patch, patcher::Graph* graph) {
+        for (int n = 0; graph != nullptr && n < juce::jmin (graph->nodeCount(), (int) patch.nodes.size()); ++n)
+            if (const auto& node = patch.nodes[(std::size_t) n]; node.generator)
+                instrument (node.channel, graph->instrumentAt (n).get());
+            else
+                effect (node.effect, graph->effectAt (n).get());
+    };
+    effect = [&] (const EffectSlot& slot, Effect* unit) {
+        if (! slot.enabled)
+            return;
+        if (slot.kind == EffectKind::patcher)
+            inside (slot.patcher, patcher::graphOf (unit));
+        else if (slot.kind == EffectKind::plugin && dynamic_cast<PluginEffect*> (unit) == nullptr && lynx::loadingUnit (unit) == nullptr)
+            names.addIfNotAlreadyThere (lynx::utf8text::toJuce (slot.plugin.name));
+    };
+    instrument = [&] (const ChannelDef& channel, Instrument* unit) {
+        if (channel.muted)
+            return;
+        if (channel.instrument == InstrumentKind::patcher)
+            inside (channel.patcher, patcher::graphOf (unit));
+        else if (channel.instrument == InstrumentKind::plugin && dynamic_cast<PluginInstrument*> (unit) == nullptr && lynx::loadingUnit (unit) == nullptr)
+            names.addIfNotAlreadyThere (lynx::utf8text::toJuce (channel.plugin.name));
+    };
     for (std::size_t c = 0; c < song.channels.size(); ++c)
-        if (const auto& channel = song.channels[c]; channel.instrument == InstrumentKind::plugin && ! channel.muted)
-            if (const auto unit = getChannelInstrument ((int) c); dynamic_cast<PluginInstrument*> (unit.get()) == nullptr && lynx::loadingUnit (unit.get()) == nullptr)
-                names.addIfNotAlreadyThere (lynx::utf8text::toJuce (channel.plugin.name));
+        instrument (song.channels[c], getChannelInstrument ((int) c).get());
     for (std::size_t t = 0; t < song.mixer.size(); ++t)
         for (std::size_t s = 0; s < song.mixer[t].effects.size(); ++s)
-            if (const auto& slot = song.mixer[t].effects[s]; slot.kind == EffectKind::plugin && slot.enabled)
-                if (const auto unit = getEffect ((int) t, (int) s); dynamic_cast<PluginEffect*> (unit.get()) == nullptr && lynx::loadingUnit (unit.get()) == nullptr)
-                    names.addIfNotAlreadyThere (lynx::utf8text::toJuce (slot.plugin.name));
+            effect (song.mixer[t].effects[s], getEffect ((int) t, (int) s).get());
     names.removeEmptyStrings();
     return names;
 }
