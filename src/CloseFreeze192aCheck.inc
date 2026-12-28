@@ -56,10 +56,12 @@
                 if (name == "served")
                 {
                     juce::String error;
-                    const auto song = kept.isEmpty() ? std::optional<Song>() : ProjectFile::load (kept[0], error);
+                    ProjectFile::WindowLayout layout;
+                    const auto song = kept.isEmpty() ? std::optional<Song>() : ProjectFile::load (kept[0], error, nullptr, &layout);
                     check ("the unsaved project is there after it", song.has_value() && std::abs (song->bpm - 137.0) < 1.0e-6, error);
                     check ("... with the plugin and its settings", song.has_value() && song->mixer.size() > 1 && song->mixer[1].effects.size() == 1
                                                                        && ! song->mixer[1].effects[0].plugin.id.empty());
+                    check ("... and with where the windows were, as in every saved project", layout.text.isNotEmpty() && ! layout.places.isVoid(), juce::String (layout.text.length()) + " letters");
                 }
                 else if (name == "saved")
                     check ("nothing unsaved: no copy", kept.isEmpty());
@@ -92,6 +94,7 @@
             return finish();
         }
         auto main = std::make_unique<MainComponent> (*engine, false);
+        main->keepLayoutInSavesForSnapshot(); // (as in LYNX with its window)
         main->setSize (1200, 800);
         const auto withPlugin = [&type] {
             auto s = Song::makeDefault();
