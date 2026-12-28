@@ -53,7 +53,10 @@ $prof = "$Out\prof"; New-Item -ItemType Directory -Force "$prof\LYNX" | Out-Null
 [IO.File]::WriteAllText("$prof\LYNX\plugin-folders.txt", "$Plug`n")
 $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'
 # 1. a start that scans the folder
-$p = Start-Process $Exe -PassThru; Start-Sleep -Seconds 40; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
+$p = Start-Process $Exe -PassThru; Start-Sleep -Seconds 45
+# (closed as a user closes it, so LYNX writes what it scanned; killed only if it hangs)
+[void]$p.CloseMainWindow(); if (-not $p.WaitForExit(30000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2
+Get-ChildItem $prof -Recurse -File | ForEach-Object { "  profile file: $($_.FullName.Substring($prof.Length)) $($_.Length)" } | Select-Object -First 40 | ForEach-Object { Say $_ }
 $xmlFile = Get-ChildItem $prof -Recurse -Filter plugins.xml | Select-Object -First 1
 if (-not $xmlFile) { Say "plug-in keys: no plugins.xml after the scan"; exit 2 }
 [xml]$known = Get-Content $xmlFile.FullName
