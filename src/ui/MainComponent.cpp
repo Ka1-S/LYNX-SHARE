@@ -12865,6 +12865,9 @@ void MainComponent::exportDataFiles()
                               });
 }
 
+// Round 193c: says which files a silent drive kept out of a collection (defined with the save notes below)
+static void tellNotCollected (const juce::StringArray& silent);
+
 void MainComponent::collectAllAndSave()
 {
     // Live's File › Collect All and Save (issue #251, round 190oq; LYNX extra): every file outside the project's folder is
