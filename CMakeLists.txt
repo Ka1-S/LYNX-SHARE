@@ -941,6 +941,7 @@ if(LYNX_BUILD_APP)
     list(APPEND LYNX_APP_SOURCES
         src/ui/NoteToolDialogs.cpp
         src/ui/PianoRollScripts.cpp
+        src/ui/PianoRollClipLanes.cpp
         src/ui/MidiClipboard.cpp
         src/ui/WindowClipboard.cpp
         src/ui/LynxWindows.cpp

@@ -77,6 +77,8 @@
 #include "core/PianoKeys.h"
 #include "core/PianoRollTools.h"
 #include "core/EventEdit.h"
+#include "core/LaneTargets.h"
+#include "core/RollClips.h"
 #include "core/Preferences.h"
 #include "core/MidiSync.h"
 #include "core/ControllerSession.h"
@@ -18691,3 +18693,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
+#include "Lanes192cTests.inc" // round 192c (Discussion 534): the controls the Piano roll's lane chooser lists, an automation clip under the notes
