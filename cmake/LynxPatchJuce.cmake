@@ -1131,9 +1131,6 @@ function(lynx_patch_juce_file file)
             "getDisplayForPoint (point.roundToInt(), false);"
             "getDisplayForPoint ((point.toFloat() / lynxPeerScale()).roundToInt(), false); // LYNX patch (fix 680)")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
-        lynx_juce_fix("switches of fixes, tests only: juce_XWindowSystem_linux.cpp" "bool lynxSwitchedOff (const char* name); // LYNX patch"
-            "namespace juce|NL|{|NL|"
-            "namespace juce|NL|{|NL|bool lynxSwitchedOff (const char* name); // LYNX patch (round 192b): LYNX_FIX<n>=0, in a test only (juce_SystemStats.cpp)|NL|")
         # --- fix 720 (round 193b, issue #569): paints between the moves of a drag
         lynx_juce_fix("X11: waiting mouse moves become one (fix 720)" "LYNX patch (fix 720, issue #569): the mouse moves"
             "                                                    X11Symbols::getInstance()->xNextEvent (display, &evt);|NL|                                                }|NL||NL|                                                if (evt.type == SelectionRequest && evt.xany.window == juce_messageWindowHandle)"
@@ -1206,6 +1203,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("X11: events Xlib already queued, part 1 (fix 59)" "// LYNX patch (fix 59, issue #347): juce_events/native/juce_Messaging_linux.cpp"
             "namespace juce|NL|{|NL||NL|#if JUCE_DEBUG && ! defined (JUCE_DEBUG_XERRORS)|NL| #define JUCE_DEBUG_XERRORS 1"
             "namespace juce|NL|{|NL||NL|// LYNX patch (fix 59, issue #347): juce_events/native/juce_Messaging_linux.cpp|NL|extern int (*lynxFdWithQueuedEvents)();|NL||NL|#if JUCE_DEBUG && ! defined (JUCE_DEBUG_XERRORS)|NL| #define JUCE_DEBUG_XERRORS 1")
+        # (after part 1 of fix 59, which starts at the same line and needs the empty line that follows it)
+        lynx_juce_fix("switches of fixes, tests only: juce_XWindowSystem_linux.cpp" "bool lynxSwitchedOff (const char* name); // LYNX patch"
+            "namespace juce|NL|{|NL|"
+            "namespace juce|NL|{|NL|bool lynxSwitchedOff (const char* name); // LYNX patch (round 192b): LYNX_FIX<n>=0, in a test only (juce_SystemStats.cpp)|NL|")
         lynx_juce_fix("X11: events Xlib already queued, part 2 (fix 59)" "// LYNX patch (fix 59, issue #347): events Xlib already queued are handled before the e"
             "        return false;|NL|    }|NL||NL|    // Setup input event handler|NL|    LinuxEventLoop::registerFdCallback (X11Symbols::getInstance()->xConnectionNumber (display),|NL|                                        [this] (int)"
             "        return false;|NL|    }|NL||NL|    // LYNX patch (fix 59, issue #347): events Xlib already queued are handled before the event loop sleeps|NL|    lynxFdWithQueuedEvents = []() -> int|NL|    {|NL|        auto* xws = XWindowSystem::getInstanceWithoutCreating();|NL|        auto* d = xws != nullptr ? xws->getDisplay() : nullptr;|NL||NL|        if (d == nullptr)|NL|            return -1;|NL||NL|        XWindowSystemUtilities::ScopedXLock xLock;|NL|        return X11Symbols::getInstance()->xEventsQueued (d, QueuedAlready) > 0 ? X11Symbols::getInstance()->xConnectionNumber (d) : -1;|NL|    };|NL||NL|    // Setup input event handler|NL|    LinuxEventLoop::registerFdCallback (X11Symbols::getInstance()->xConnectionNumber (display),|NL|                                        [this] (int)")
