@@ -16282,3 +16282,7 @@ countries: de at ch li lu
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Dort kein Video: {0}"
 "No video was made for this section. Export it again." = "Für diesen Abschnitt wurde kein Video geschrieben. Exportiere ihn noch einmal."
+
+# --- Round 193c: a section from the time selection, on whole bars or not (Q11)
+"Add a section from the time selection" = "Einen Abschnitt aus der Zeitauswahl hinzufügen"
+"The time selection overlaps a section: make it where no section is" = "Die Zeitauswahl überschneidet einen Abschnitt: erstelle ihn dort, wo kein Abschnitt ist"

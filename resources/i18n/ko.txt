@@ -16279,3 +16279,7 @@ countries: kr
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "비디오 없음: {0}"
 "No video was made for this section. Export it again." = "이 섹션의 비디오가 만들어지지 않았습니다. 다시 내보내세요."
+
+# --- Round 193c: a section from the time selection, on whole bars or not (Q11)
+"Add a section from the time selection" = "시간 선택에서 섹션 추가"
+"The time selection overlaps a section: make it where no section is" = "시간 선택이 섹션과 겹칩니다: 섹션이 없는 곳에서 만드세요"

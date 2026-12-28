@@ -16276,3 +16276,7 @@ countries: ru by kz
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Там нет видео: {0}"
 "No video was made for this section. Export it again." = "Для этого раздела видео не записано. Экспортируйте его ещё раз."
+
+# --- Round 193c: a section from the time selection, on whole bars or not (Q11)
+"Add a section from the time selection" = "Добавить раздел из выделения времени"
+"The time selection overlaps a section: make it where no section is" = "Выделение времени перекрывает раздел: создайте его там, где нет разделов"

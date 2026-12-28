@@ -16279,3 +16279,7 @@ countries: jp
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "ビデオなし：{0}"
 "No video was made for this section. Export it again." = "このセクションのビデオは書き出されませんでした。もう一度エクスポートしてください。"
+
+# --- Round 193c: a section from the time selection, on whole bars or not (Q11)
+"Add a section from the time selection" = "時間選択からセクションを追加"
+"The time selection overlaps a section: make it where no section is" = "時間選択がセクションと重なっています: セクションのない場所で作成してください"

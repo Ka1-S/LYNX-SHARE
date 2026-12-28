@@ -16276,3 +16276,7 @@ countries: cn sg
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此处没有视频：{0}"
 "No video was made for this section. Export it again." = "没有为此段落写出视频。请重新导出。"
+
+# --- Round 193c: a section from the time selection, on whole bars or not (Q11)
+"Add a section from the time selection" = "由时间选区添加段落"
+"The time selection overlaps a section: make it where no section is" = "时间选区与某个段落重叠：请在没有段落的位置创建"

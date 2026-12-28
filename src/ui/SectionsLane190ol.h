@@ -441,8 +441,11 @@ public:
             if (index < 0)
                 return;
             const auto& s = engine.getSong().sections()[(std::size_t) index];
-            resizeEnd = std::max (sections::nearestBar (engine.getSong(), (std::int64_t) std::max (0.0, playlist.xToTick (e.x))),
-                                  sections::barsAfter (engine.getSong(), s.start, 1));
+            // (round 193c, Q11: Alt held, no snap, as FL's Alt; else whole bars)
+            resizeFree = e.mods.isAltDown();
+            const auto at = (std::int64_t) std::max (0.0, playlist.xToTick (e.x));
+            resizeEnd = resizeFree ? std::max (at, s.start + 1)
+                                   : std::max (sections::nearestBar (engine.getSong(), at), sections::barsAfter (engine.getSong(), s.start, 1));
             repaint();
             return;
         }
@@ -462,7 +465,7 @@ public:
         const auto index = sections::indexOfUid (engine.getSong().sections(), dragUid);
         if (was == Drag::resize && index >= 0)
         {
-            engine.editSong ([index, end = resizeEnd] (Song& s) { sections::resize (s, index, end); });
+            engine.editSong ([index, end = resizeEnd, free = resizeFree] (Song& s) { sections::resize (s, index, end, free); });
         }
         else if (was == Drag::move && moved && index >= 0)
         {
@@ -554,6 +557,25 @@ public:
     {
         engine.editSong ([name = nextSectionName (engine.getSong().sections())] (Song& s) { sections::add (s, name); });
         select ((int) engine.getSong().sections().size() - 1);
+        playlist.sectionsLaneChanged();
+    }
+
+    void addSectionFromSelection()
+    {
+        const auto& song = engine.getSong();
+        if (! song.hasLoop())
+            return;
+        const auto from = song.loopStart, to = song.loopEnd;
+        if (std::any_of (song.sections().begin(), song.sections().end(), [=] (const SongSection& x) { return x.start < to && x.end() > from; }))
+        {
+            ui::postHint ({ tr ("The time selection overlaps a section: make it where no section is"), {}, false, false }, 3000);
+            return; // (no undo step for nothing)
+        }
+        auto made = -1;
+        engine.editSong ([&made, from, to, name = nextSectionName (song.sections())] (Song& s) {
+            made = sections::addRange (s, from, to, name, true);
+        });
+        select (made);
         playlist.sectionsLaneChanged();
     }
 
@@ -658,6 +680,9 @@ public:
         juce::PopupMenu menu;
         const auto& song = engine.getSong();
         menu.addItem (tr ("Add a section at the end"), [this] { addSection(); });
+        // round 193c (Q11, Disc. #404): a section that is exactly the time selection, on whole bars or not (a cue starts
+        // where the picture does); the place must be free of other sections
+        menu.addItem (tr ("Add a section from the time selection"), song.hasLoop(), false, [this] { addSectionFromSelection(); });
         const auto plainMarkers = std::any_of (song.markers().begin(), song.markers().end(), [] (const Marker& m) { return sections::isPlainMarker (m); });
         menu.addItem (tr ("Sections from markers"), plainMarkers, false, [this] {
             engine.editSong ([] (Song& s) { sections::fromMarkers (s); });
@@ -725,6 +750,7 @@ private:
     int dragX = 0, grabOffset = 0;
     bool moved = false, copyDrag = false, replaceDrag = false;
     std::int64_t resizeEnd = 0;
+    bool resizeFree = false; // (round 193c, Q11: Alt held while resizing)
     Hit hover;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SectionsLaneView)

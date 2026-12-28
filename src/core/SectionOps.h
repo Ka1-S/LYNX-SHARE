@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <string>
 #include <vector>
@@ -109,6 +110,15 @@ inline void keepCopyMarkers (std::vector<Marker>& list)
                 list.end());
 }
 
+// Round 193c (Q11): whether a section's meter can go with it: its edges and the place it goes to are bar lines. A section
+// made from a time selection need not be on whole bars, or go to one that is; a signature change pinned inside a bar
+// would start a new bar there and move every bar line after it, so such a section moves and copies with its time only
+// (the meter where it lands stays as it is).
+inline bool onBars (const Song& song, std::initializer_list<std::int64_t> ticks)
+{
+    return std::all_of (ticks.begin(), ticks.end(), [&song] (std::int64_t t) { return t >= 0 && song.barAt (t).tick == t; });
+}
+
 inline bool valid (const Song& song, int index) noexcept { return index >= 0 && index < (int) song.sections().size(); }
 
 inline std::int64_t boundaryBefore (const Song& song, int before)
@@ -132,7 +142,8 @@ inline int copyTo (Song& song, int index, std::int64_t at)
     if (! valid (song, index) || at < 0)
         return -1;
     const auto s = song.sections()[(std::size_t) index];
-    pinMeters (song, { s.start, s.end(), at });
+    if (onBars (song, { s.start, s.end(), at }))
+        pinMeters (song, { s.start, s.end(), at });
     auto time = arrange::copyTime (song, s.start, s.end());
     keepCopyMarkers (time.markers);
     trackclips::makeCopiesUnique (song, time.clips);
@@ -154,7 +165,8 @@ inline bool move (Song& song, int index, int before)
         return false;
     const auto s = song.sections()[(std::size_t) index];
     auto at = detail::boundaryBefore (song, before);
-    detail::pinMeters (song, { s.start, s.end(), at });
+    if (detail::onBars (song, { s.start, s.end(), at }))
+        detail::pinMeters (song, { s.start, s.end(), at });
     const auto time = arrange::copyTime (song, s.start, s.end());
     arrange::deleteTime (song, s.start, s.end()); // (its section goes with its time: sections::deleteTime)
     if (at >= s.end())
@@ -233,19 +245,22 @@ inline bool remove (Song& song, int index, bool closeGap)
         song.sections().erase (song.sections().begin() + index);
         return true;
     }
-    detail::pinMeters (song, { s.start, s.end() });
+    if (detail::onBars (song, { s.start, s.end() }))
+        detail::pinMeters (song, { s.start, s.end() });
     arrange::deleteTime (song, s.start, s.end());
     detail::settleMeters (song);
     return true;
 }
 
-inline bool resize (Song& song, int index, std::int64_t end)
+// `free` (round 193c, Q11: Alt held, as FL's Alt turns snapping off): the end where it is given, at least a tick after
+// the start; else on the nearest bar line, a bar long at least
+inline bool resize (Song& song, int index, std::int64_t end, bool free = false)
 {
     if (! detail::valid (song, index))
         return false;
     auto& list = song.sections();
     auto& s = list[(std::size_t) index];
-    end = std::max (nearestBar (song, end), barsAfter (song, s.start, 1));
+    end = free ? std::max (end, s.start + 1) : std::max (nearestBar (song, end), barsAfter (song, s.start, 1));
     if (index + 1 < (int) list.size())
         end = std::min (end, list[(std::size_t) index + 1].start);
     if (end - s.start == s.length || end <= s.start)
@@ -260,7 +275,8 @@ inline bool replace (Song& song, int source, int target)
         return false;
     const auto src = song.sections()[(std::size_t) source];
     const auto dst = song.sections()[(std::size_t) target];
-    detail::pinMeters (song, { src.start, src.end(), dst.start, dst.end() });
+    if (detail::onBars (song, { src.start, src.end(), dst.start, dst.end() }))
+        detail::pinMeters (song, { src.start, src.end(), dst.start, dst.end() });
     auto time = arrange::copyTime (song, src.start, src.end());
     detail::keepCopyMarkers (time.markers);
     trackclips::makeCopiesUnique (song, time.clips);

@@ -9,8 +9,9 @@
 // Studio Pro's Arranger track (moving a block moves everything under it). FL and Live have none; Live users ask for
 // "markers to scenes" (createScenes below).
 //
-// The model is Song::sections() (SongSection in Song.h): sorted by start, no overlaps, gaps allowed, each on whole bars
-// of the meter in force. The content commands reuse core/ArrangeOps.h's time commands (copyTime / pasteTime / deleteTime
+// The model is Song::sections() (SongSection in Song.h): sorted by start, no overlaps, gaps allowed. Made by "+", from
+// markers or resized, a section is on whole bars of the meter in force; made from a time selection (round 193c, Q11:
+// a sound for a film starts where the picture does, Disc. #404) it is exactly the selection, on bars or not. The content commands reuse core/ArrangeOps.h's time commands (copyTime / pasteTime / deleteTime
 // carry the clips, the markers and the lane automation); those commands keep the sections in step themselves
 // (insertTime / deleteTime here). A section's meter goes with it: where a move or copy would change the time signature
 // of what it lands next to, signature changes are added so every bar keeps the meter it had.
@@ -128,11 +129,14 @@ inline int add (Song& song, std::string name = {})
     return indexOfUid (list, s.uid);
 }
 
-// A section over [from, to) (snapped to bars); the place must be free. Its index, or -1.
-inline int addRange (Song& song, std::int64_t from, std::int64_t to, std::string name = {})
+// A section over [from, to) (snapped to bars; `exact`: as given, round 193c Q11); the place must be free. Its index, or -1.
+inline int addRange (Song& song, std::int64_t from, std::int64_t to, std::string name = {}, bool exact = false)
 {
-    from = nearestBar (song, from);
-    to = nearestBar (song, to);
+    if (! exact)
+    {
+        from = nearestBar (song, from);
+        to = nearestBar (song, to);
+    }
     auto& list = song.sections();
     if (to <= from || std::any_of (list.begin(), list.end(), [=] (const SongSection& s) { return s.start < to && s.end() > from; }))
         return -1;

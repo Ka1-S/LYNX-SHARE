@@ -16279,3 +16279,7 @@ countries: nl be
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Geen video daar: {0}"
 "No video was made for this section. Export it again." = "Voor deze sectie is geen video geschreven. Exporteer haar opnieuw."
+
+# --- Round 193c: a section from the time selection, on whole bars or not (Q11)
+"Add a section from the time selection" = "Een sectie uit de tijdselectie toevoegen"
+"The time selection overlaps a section: make it where no section is" = "De tijdselectie overlapt een sectie: maak hem waar geen sectie is"
