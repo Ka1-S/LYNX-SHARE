@@ -788,7 +788,7 @@ private:
         auto shown = setup();
         shown.name = freeProjectName (shown.folder, nameBase().toStdString(), shown.ownFolder, ProjectFile::extension);
         const auto path = newProjectPath (shown, ProjectFile::extension);
-        pathNote.setText (path.empty() ? (offersFolder() ? tr ("Saved here when you choose File › Save") : tr ("Not saved until you choose File › Save")) : lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()),
+        pathNote.setText (path.empty() ? unsavedNote() : lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()),
                           juce::dontSendNotification);
         create.setEnabled (true);
     }
@@ -796,6 +796,14 @@ private:
     // with the tick off, the first File › Save offers the folder the user chose here
     bool usersFolder = false;
     bool offersFolder() const { return ! saveNow.getToggleState() && usersFolder; }
+
+    juce::String unsavedNote() const
+    {
+        if (! offersFolder())
+            return tr ("Not saved until you choose File › Save");
+        return firstSaveMakesFolder != nullptr && firstSaveMakesFolder() ? tr ("Saved here in its own folder when you choose File › Save")
+                                                                         : tr ("Saved in this folder when you choose File › Save");
+    }
 
     void pickFolder()
     {

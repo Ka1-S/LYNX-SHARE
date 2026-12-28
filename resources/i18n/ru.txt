@@ -16276,4 +16276,5 @@ countries: ru by kz
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "Можно ждать дальше или сохранить копию проекта и выйти. В копии будут настройки плагинов, прочитанные LYNX SHARE последними; при следующем запуске будет предложено открыть её."
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE был закрыт, потому что {2} не отвечал. Перед этим была сохранена копия проекта. Открыть её?\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "LYNX SHARE был закрыт, потому что не удалось остановить экспорт или другую задачу. Перед этим была сохранена копия проекта. Открыть её?\n{0}  ({1})"
-"Saved here when you choose File › Save" = "Сохранится здесь, когда вы выберете Файл › Сохранить"
+"Saved in this folder when you choose File › Save" = "Файл › Сохранить сохранит проект в этой папке"
+"Saved here in its own folder when you choose File › Save" = "Файл › Сохранить сохранит проект здесь в отдельной папке"

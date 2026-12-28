@@ -132,17 +132,21 @@ inline bool nativeDialogs()
 }
 } // namespace filechooser
 
-// A juce::FileChooser: the system's dialog where it works, else JUCE's built-in one (see above)
-inline std::unique_ptr<juce::FileChooser> makeFileChooser (const juce::String& title, const juce::File& start = {},
-                                                           const juce::String& filters = {})
+// A juce::FileChooser: the system's dialog where it works, else JUCE's built-in one (see above). `builtInStart` (round 192b): where the
+// built-in one starts when there is no `start`. The system's own then chooses the folder itself (often the one used last), and is left to
+// that; the built-in one would show the folder LYNX was started from.
+inline std::unique_ptr<juce::FileChooser> makeFileChooser (const juce::String& title, const juce::File& givenStart = {},
+                                                           const juce::String& filters = {}, const juce::File& builtInStart = {})
 {
     const auto native = filechooser::nativeDialogs();
+    const auto forBuiltIn = givenStart != juce::File() ? givenStart : builtInStart;
+    const auto start = native ? givenStart : forBuiltIn;
 #if JUCE_LINUX || JUCE_BSD
     auto chooser = std::make_unique<juce::FileChooser> (title, start, native ? filechooser::withUpperCase (filters) : filters, native);
 #else
     auto chooser = std::make_unique<juce::FileChooser> (title, start, filters, native);
 #endif
-    filechooser::made()[chooser.get()] = { title, filters, start, native };
+    filechooser::made()[chooser.get()] = { title, filters, forBuiltIn, native }; // (its start is for the built-in one in its place)
     return chooser;
 }
 

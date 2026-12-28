@@ -641,6 +641,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     MixerStrips::keysHere = [this] { return focusContext() == keys::Context::mixer; }; // (round 190zg-b, C-mixer f869ab: the focus ring)
     SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
     starterKitTemplates = [] { return SimpleDock::starterKitList(); }; // (round 190zp-B, 20e675: the New project window's starter kits)
+    firstSaveMakesFolder = [this] { return saveOpensWindow (true, askSaveWindow, saveextras::saveWindowAlways()) || saveextras::alwaysCollect(); }; // (round 192b)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
         setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
@@ -2039,6 +2040,7 @@ MainComponent::~MainComponent()
     MixerStrips::keysHere = nullptr; // (round 190zg-b)
     SimpleDock::shortcutText = nullptr; // (round 190yv)
     starterKitTemplates = nullptr; // (round 190zp-B)
+    firstSaveMakesFolder = nullptr; // (round 192b)
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
     saveUiSettings();
@@ -12516,6 +12518,7 @@ void MainComponent::saveNewVersion()
     writeProjectInBackground (file, false, [this, file, notRead] {
         rememberRecent (file);
         currentFile = file;
+        firstSaveFolder = juce::File(); // (saved: round 192b)
         projectName = file.getFileNameWithoutExtension();
         importedSuffix = {};
         importedFileName = {};
@@ -13031,6 +13034,7 @@ void MainComponent::saveToNewProjectFolder()
         self.engine.markSaved();
         self.rememberRecent (file);
         self.currentFile = file;
+        self.firstSaveFolder = juce::File(); // (saved: round 192b)
         self.projectName = name;
         self.importedSuffix = {};
         self.importedFileName = {};
@@ -13595,6 +13599,7 @@ void MainComponent::startNewProject (Song song, const juce::File& file, const ju
             engine.markSaved();
             rememberRecent (file);
             currentFile = file;
+            firstSaveFolder = juce::File(); // (saved: round 192b)
             projectName = file.getFileNameWithoutExtension();
         }
         else
@@ -15412,11 +15417,12 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 {
     // the regular file dialog (FL's Save as... of a saved project, and the Save as window's Skip)
     auto write = [this, afterSaved] (const juce::File& file) { writeProjectFile (file, afterSaved, true); };
-    // (round 192b: a project never saved starts where the New project window said, or in the projects folder. It had no folder at all here, and the
-    // dialog then showed the one LYNX itself was started from)
-    if (currentFile == juce::File() && firstSaveFolder == juce::File())
+    // (round 192b: a project never saved starts in the folder chosen in the New project window. Without one the system's dialog chooses, as before; JUCE's
+    // built-in one showed the folder LYNX itself was started from: the projects folder there)
+    const auto unsaved = currentFile == juce::File();
+    if (unsaved && firstSaveFolder == juce::File() && (lynx::ui::filechooser::quickFailMeansBroken || ! lynx::ui::filechooser::nativeDialogs())) // (Linux: it may still come in the other's place)
         defaultProjectsFolder().createDirectory();
-    const auto startFolder = currentFile == juce::File() ? (firstSaveFolder != juce::File() ? firstSaveFolder : defaultProjectsFolder())
+    const auto startFolder = unsaved && firstSaveFolder != juce::File() ? firstSaveFolder
                              : currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                                        : currentFile.getParentDirectory();
     // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never
@@ -15425,7 +15431,7 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
     const auto ownFolder = saveextras::alwaysCollect() && (currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder()));
     // (issue #251: FL's Save as also offers its zipped loop package, "Zipped song file (*.zip)")
     fileChooser = lynx::ui::makeFileChooser (ownFolder ? tr ("Save project (a folder named after it is created)") : tr ("Save project"), startFolder,
-                                             juce::String ("*") + ProjectFile::extension + ";*.zip");
+                                             juce::String ("*") + ProjectFile::extension + ";*.zip", unsaved ? defaultProjectsFolder() : juce::File());
     saveDialogTitleForCheck = ownFolder ? tr ("Save project (a folder named after it is created)") : tr ("Save project");
 
     const auto onChosen = [this, write, ownFolder] (const juce::File& chosen) {
@@ -15556,6 +15562,7 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
         warnIfProjectTooBig (file, pendingSaveBytes);
         rememberRecent (file);
         currentFile = file;
+        firstSaveFolder = juce::File(); // (saved: round 192b)
         projectName = file.getFileNameWithoutExtension();
         importedSuffix = {};
         importedFileName = {};

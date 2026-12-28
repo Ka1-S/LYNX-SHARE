@@ -26,6 +26,9 @@ std::string takeChosenStarterKit();
 // Round 192b (Discussion #601): the folder the user chose in the window when the last Create left the project unsaved ("Save it there now" off): the
 // first File › Save offers it. An invalid file: none chosen; taking it clears it.
 juce::File takeOfferedProjectFolder();
+// ... and whether that save puts the project in a folder of its own there (the Save as window does, unless the user takes its tick off; so does "Always
+// collect and save"): the line under the folder says which. Set by the main window; unset: no.
+inline std::function<bool()> firstSaveMakesFolder;
 
 // Whether File › New opens the window (the "Don't show this again" choice), and the user templates' folder.
 bool newProjectDialogEnabled();
