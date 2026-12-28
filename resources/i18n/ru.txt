@@ -16158,4 +16158,4 @@ countries: ru by kz
 "Another automation clip of this control plays here" = "Здесь звучит другой клип автоматизации этого регулятора"
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist, такт {1}, дорожка {2} (на позиции песни)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist, такт {1}, дорожка {2} (самый ранний клип паттерна)"
-"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used" = "Клип автоматизации: [LMB] добавить или переместить точку  перетащить кольцо: изогнуть  [Alt][LMB] по точке: удалить  [RMB] по точке: меню. Меняет клип везде, где он используется"
+"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "Клип автоматизации: [LMB] добавить или переместить точку  перетащить кольцо: изогнуть  [Alt][LMB] по точке: удалить, или [RMB] > Удалить. Меняет клип везде, где он используется"
