@@ -16291,3 +16291,5 @@ countries: id
 "Also copy backups to" = "Salin juga cadangan ke"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Folder kedua untuk setiap salinan cadangan, misalnya folder yang disinkronkan atau di drive lain"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} tidak merespons. Periksa drive atau jaringan, atau pilih folder lain."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Drive tidak merespons, jadi tidak diketahui apakah file ini sudah ada: FLNM"
+"If it is there, do you want to overwrite it?" = "Jika sudah ada, apakah Anda ingin menimpanya?"

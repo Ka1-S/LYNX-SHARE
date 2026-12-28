@@ -16283,3 +16283,5 @@ countries: tr
 "Also copy backups to" = "Yedekleri şuraya da kopyala"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Her yedek kopya için ikinci bir klasör, örneğin eşitlenen veya başka bir sürücüdeki bir klasör"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} yanıt vermiyor. Sürücüyü veya ağı denetleyin ya da başka bir klasör seçin."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Sürücü yanıt vermiyor, bu yüzden bu dosyanın zaten var olup olmadığı bilinmiyor: FLNM"
+"If it is there, do you want to overwrite it?" = "Varsa üzerine yazmak istiyor musunuz?"

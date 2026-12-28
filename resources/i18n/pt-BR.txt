@@ -16457,3 +16457,5 @@ countries: br
 "Also copy backups to" = "Copiar os backups também para"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Uma segunda pasta para cada cópia de backup, por exemplo uma sincronizada ou em outra unidade"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} não responde. Verifique a unidade ou a rede, ou escolha outra pasta."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "A unidade não responde, então não dá para saber se este arquivo já existe: FLNM"
+"If it is there, do you want to overwrite it?" = "Se ele existir, deseja substituí-lo?"

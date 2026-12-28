@@ -16287,3 +16287,5 @@ countries: it ch sm
 "Also copy backups to" = "Copia i backup anche in"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Una seconda cartella per ogni copia di backup, ad esempio sincronizzata o su un'altra unità"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} non risponde. Controlla l'unità o la rete, oppure scegli un'altra cartella."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "L'unità non risponde, quindi non si sa se questo file esiste già: FLNM"
+"If it is there, do you want to overwrite it?" = "Se esiste, vuoi sovrascriverlo?"

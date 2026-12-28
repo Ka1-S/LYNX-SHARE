@@ -16283,3 +16283,5 @@ countries: tw hk mo
 "Also copy backups to" = "同時將備份複製到"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "用於存放每份備份副本的第二個資料夾，例如同步資料夾或其他磁碟機上的資料夾"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} 沒有回應。請檢查磁碟機或網路，或選擇其他資料夾。"
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "磁碟機沒有回應，因此無法確定此檔案是否已存在：FLNM"
+"If it is there, do you want to overwrite it?" = "如果已存在，要覆寫它嗎？"

@@ -16287,3 +16287,5 @@ countries: kr
 "Also copy backups to" = "백업을 다음에도 복사"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "모든 백업 사본을 위한 두 번째 폴더(예: 동기화 폴더나 다른 드라이브)"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0}이(가) 응답하지 않습니다. 드라이브나 네트워크를 확인하거나 다른 폴더를 선택하세요."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "드라이브가 응답하지 않아 이 파일이 이미 있는지 알 수 없습니다: FLNM"
+"If it is there, do you want to overwrite it?" = "파일이 이미 있으면 덮어쓰시겠습니까?"

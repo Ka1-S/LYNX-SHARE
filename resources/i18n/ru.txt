@@ -16284,3 +16284,5 @@ countries: ru by kz
 "Also copy backups to" = "Копировать резервные копии также в"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Вторая папка для каждой резервной копии, например синхронизируемая или на другом диске"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} не отвечает. Проверьте диск или сеть либо выберите другую папку."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Диск не отвечает, поэтому неизвестно, есть ли уже такой файл: FLNM"
+"If it is there, do you want to overwrite it?" = "Если он есть, перезаписать его?"

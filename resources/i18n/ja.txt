@@ -16287,3 +16287,5 @@ countries: jp
 "Also copy backups to" = "バックアップのコピー先"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "すべてのバックアップコピーを入れる 2 つ目のフォルダー (同期フォルダーや別のドライブなど)"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} が応答しません。ドライブまたはネットワークを確認するか、別のフォルダーを選んでください。"
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "ドライブが応答しないため、このファイルがすでに存在するかどうか分かりません: FLNM"
+"If it is there, do you want to overwrite it?" = "存在する場合、上書きしますか？"

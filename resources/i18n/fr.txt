@@ -16283,3 +16283,5 @@ countries: fr be ch ca lu
 "Also copy backups to" = "Copier aussi les sauvegardes vers"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Un second dossier pour chaque copie de sauvegarde, par exemple un dossier synchronisé ou sur un autre disque"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} ne répond pas. Vérifiez le disque ou le réseau, ou choisissez un autre dossier."
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Le lecteur ne répond pas, on ne sait donc pas si ce fichier existe déjà : FLNM"
+"If it is there, do you want to overwrite it?" = "S'il existe, voulez-vous le remplacer ?"

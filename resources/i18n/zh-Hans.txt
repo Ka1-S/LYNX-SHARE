@@ -16284,3 +16284,5 @@ countries: cn sg
 "Also copy backups to" = "同时将备份复制到"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "用于存放每份备份副本的第二个文件夹，例如同步文件夹或其他驱动器上的文件夹"
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} 没有响应。请检查驱动器或网络，或选择其他文件夹。"
+"The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "驱动器没有响应，因此无法确定此文件是否已存在：FLNM"
+"If it is there, do you want to overwrite it?" = "如果已存在，要覆盖它吗？"
