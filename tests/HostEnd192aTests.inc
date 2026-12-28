@@ -460,13 +460,13 @@ TEST (loadaside192a_the_interface_brings_no_plugin_in_with_the_plain_edit)
 {
     const std::vector<std::string> brings { "insertEffectAt", "pasteEffect", "duplicateEffect", "importClips", "importChannels", "duplicateTrack (", "replaceGenerator",
                                             "applyMixerTrackState", "uniqueClonesChannels", "cloneChannel", "= InstrumentKind::plugin;", "= EffectKind::plugin;", "] = fx;" };
-    const std::vector<std::string> checks { "Test.cpp", "Check.h", "Check.cpp", "Check.inc", "Shot.cpp", "Storm.cpp" };
+    const std::vector<std::string> testSources { "Test.cpp", "Check.h", "Check.cpp", "Check.inc", "Shot.cpp", "Storm.cpp" };
     auto files = 0, edits = 0;
     for (const auto& entry : std::filesystem::directory_iterator ("src/ui"))
     {
         const auto name = entry.path().filename().string();
         const auto ext = entry.path().extension();
-        if ((ext != ".cpp" && ext != ".h") || std::any_of (checks.begin(), checks.end(), [&name] (const std::string& c) { return name.size() > c.size() && name.ends_with (c); }))
+        if ((ext != ".cpp" && ext != ".h") || std::any_of (testSources.begin(), testSources.end(), [&name] (const std::string& c) { return name.size() > c.size() && name.ends_with (c); }))
             continue;
         ++files;
         std::ifstream in (entry.path(), std::ios::binary);
