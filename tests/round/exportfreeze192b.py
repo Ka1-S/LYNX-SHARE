@@ -169,6 +169,32 @@ def stop_export(r, watch, target):
     r["thread killed by force"] = forced() - kills
 
 
+class SaveAnswer(threading.Thread):
+    """round 192a: "Save" is clicked, and again while the question is still there 1.5 s later (a click can come before its box is ready). On a
+    connection of its own: a LYNX that stands still after it does not hold up what is measured meanwhile"""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.clicks = [time.time()] if press("text:Save") else []
+        if self.clicks:
+            self.start()
+
+    def run(self):
+        try:
+            client = ui_monkey.Client(m.profile / "control/connection.json")
+            for _ in range(8):
+                time.sleep(1.5)
+                if not (client.call("ui.find", {"target": "text:Discard"}) or {}).get("found"):
+                    return
+                r = client.call("ui.find", {"target": "text:Save"}) or {}
+                if r.get("found"):
+                    s, k = r["control"]["screen"], (client.call("ui.window", {}) or {}).get("scale", 1.0) or 1.0
+                    self.clicks.append(time.time())
+                    click((s["x"] + s["width"] / 2) * k, (s["y"] + s["height"] / 2) * k)
+        except Exception:  # (LYNX has ended, or does not answer: the question was answered)
+            return
+
+
 def saved_end(r, watch):
     """round 192a: the main window's close button during an export, "Save", on a disk that is slow from then on"""
     a, kills = main_window()["rect"], forced()
@@ -179,10 +205,13 @@ def saved_end(r, watch):
     click(a[2] - 10, a[1] - 9)
     r["asked"] = bool(until(lambda: there("text:Discard"), 15))
     sh("import", "-window", "root", out / f"{label}-question.png")
-    r["Save clicked"] = r["asked"] and press("text:Save")
+    answer = SaveAnswer() if r["asked"] else None
+    r["Save clicked"] = bool(answer and answer.clicks)
     said, box, gone, shots = time.time(), None, None, 0
     while time.time() - said < 240 and m.proc.poll() is None:
         titles = [x["title"] for x in windows()]
+        if answer and answer.clicks[-1:] and answer.clicks[-1] > said + 1:  # (the question was still there: from the click that answered it)
+            said, box, gone = answer.clicks[-1], None, None
         if box is None and not any(x.startswith("Exporting") for x in titles):
             box = time.time() - said
         if gone is None and not any("LYNX SHARE" in x and x != "LYNX SHARE" for x in titles):
@@ -197,6 +226,7 @@ def saved_end(r, watch):
     except (OSError, ValueError) as e:
         r["project"] = repr(e)
     settings = {n: (profile / n).stat() for n in ("main-window.txt", "workspace.txt") if (profile / n).exists()}
+    r["clicks on Save"] = len(answer.clicks) if answer else 0
     r.update({"box gone after s": box and round(box, 2), "windows gone after s": gone and round(gone, 2), "LYNX gone after s": round(time.time() - said, 1), "code": m.proc.poll(),
               "saved bpm": song.get("bpm"), "settings": {n: x.st_size for n, x in settings.items() if x.st_mtime >= t - 1}, "thread killed by force": forced() - kills, "files left": left(r),
               "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")], "saved": True})
@@ -228,7 +258,8 @@ def full_disk(r, watch):
     click(a[0] + 150, a[1] - 9)
     click(a[2] - 10, a[1] - 9)
     r["asked"] = bool(until(lambda: there("text:Discard"), 15))
-    r["Save clicked"], t = r["asked"] and press("text:Save"), time.time()
+    answer, t = SaveAnswer() if r["asked"] else None, time.time()
+    r["Save clicked"] = bool(answer and answer.clicks)
     time.sleep(5)
     sh("import", "-window", "root", pictures / f"{label}-save-failed.png")
     r["windows after it"] = [x["title"] for x in windows()]
