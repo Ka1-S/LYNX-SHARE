@@ -313,6 +313,11 @@
                     w.getConstrainer()->resizeEnd();
                     Xm190Kit::settle (30);
                 };
+                // (the whole screen of a small test machine may be too narrow for the size drawn, too)
+                const auto roomy = [] (juce::Rectangle<int> r) {
+                    const auto* main = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+                    return main == nullptr || (r.getWidth() + 2 <= main->userArea.getWidth() && r.getHeight() + 40 <= main->userArea.getHeight());
+                };
                 const auto alike = [] (juce::Rectangle<int> a, juce::Rectangle<int> b) { return std::abs (a.getWidth() - b.getWidth()) <= juce::jmax (3, b.getWidth() / 100) && std::abs (a.getHeight() - b.getHeight()) <= juce::jmax (3, b.getHeight() / 100); };
                 juce::Rectangle<int> fitted, smaller, larger, again, past, pastAgain, big;
                 withArea ({ 0, 0, 640, 400 }, [&] {
@@ -345,7 +350,7 @@
                 const auto row = juce::String (name) + ": fitted " + text (fitted) + ", drawn smaller " + text (smaller) + ", then larger " + text (larger) + ", opened again " + text (again) + ", drawn past the edge " + text (past)
                                  + ", opened again " + text (pastAgain) + ", on the whole screen " + text (big);
                 seen.add (row);
-                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || again.getWidth() != larger.getWidth() || again.getHeight() != larger.getHeight() || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || big.getWidth() != past.getWidth() || big.getHeight() != past.getHeight())
+                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || again.getWidth() != larger.getWidth() || again.getHeight() != larger.getHeight() || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || (roomy (past) ? big.getWidth() != past.getWidth() || big.getHeight() != past.getHeight() : big.getWidth() > past.getWidth() || big.getWidth() < fitted.getWidth()))
                     bad.add (row);
             }
             log << "     " << seen.joinIntoString ("\n     ") << "\n";
