@@ -1073,6 +1073,55 @@
                 pump (engine, 50);
             }
        #endif
+
+        // P. work behind a progress box that is told to stop and does not: one whose bar moves on is only slow, its box offers "Save a copy and quit" late;
+        // one whose bar and text stand still offers it as soon as a stuck export does (the waits are 1.5 s and 7 s here, not 30 s and two minutes)
+        {
+            struct Work final : public juce::ThreadWithProgressWindow
+            {
+                Work (const juce::String& name, int kindOfWork) : juce::ThreadWithProgressWindow (name, true, true), kind (kindOfWork) { setStatusMessage (name); }
+                void run() override
+                {
+                    for (int i = 0; ! over.load(); ++i)
+                    {
+                        setProgress (kind == 0 ? juce::jmin (0.95, i * 0.002) : kind == 1 ? 0.4 : -1.0);
+                        if (kind == 2)
+                            setStatusMessage ("file " + juce::String (i / 10));
+                        juce::Thread::sleep (50);
+                    }
+                }
+                bool offers() const
+                {
+                    auto* box = const_cast<Work*> (this)->getAlertWindow();
+                    return box != nullptr && box->getNumButtons() == 2 && box->getButton (0)->getButtonText() == tr ("Save a copy and quit");
+                }
+                const int kind;
+                std::atomic<bool> over { false };
+            };
+            watchProgressWindows ({ [] (juce::String&, const juce::String&) { return true; }, [] (const juce::String&) {} });
+            progressBoxWaitsForTest (1500, 7000);
+            AudioEngine engine (false); // (its messages are dispatched while the boxes wait)
+            Work bar ("the bar moves", 0), still ("nothing moves", 1), text ("the text moves", 2);
+            for (auto* w : { &bar, &still, &text })
+            {
+                w->launchThread();
+                pump (engine, 300);
+                w->getAlertWindow()->exitModalState (0); // (what its Cancel does)
+            }
+            pump (engine, 1000);
+            check ("P not stopped: nobody offers to quit at once", ! bar.offers() && ! still.offers() && ! text.offers());
+            pump (engine, 2500);
+            check ("P not stopped: work that stands still offers it after the short wait", still.offers());
+            check ("P not stopped: work whose bar or text moves on does not yet", ! bar.offers() && ! text.offers());
+            pump (engine, 5500);
+            check ("P not stopped: ... but after the long one", bar.offers() && text.offers());
+            for (auto* w : { &bar, &still, &text })
+                w->over = true;
+            pump (engine, 500);
+            check ("P they end, their boxes go", ! bar.isThreadRunning() && ! still.isThreadRunning() && ! text.isThreadRunning() && ! still.getAlertWindow()->isVisible());
+            progressBoxWaitsForTest (30000, 120000);
+            watchProgressWindows ({});
+        }
         return result;
 #endif
     }

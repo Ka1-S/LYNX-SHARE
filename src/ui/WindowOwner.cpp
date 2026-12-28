@@ -36,7 +36,7 @@ namespace juce
 {
 extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
 int lynxStopProgressWindows(); // (round 192b: fix 682, juce_ThreadWithProgressWindow.cpp)
-extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs);
+extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs, double progress, const String& message);
 }
 
 #if JUCE_WINDOWS
@@ -1112,10 +1112,11 @@ ProgressEnd progressEnd;
 bool quitting = false;
 constexpr double stuckSeconds = 10.0;
 juce::Component::SafePointer<juce::AlertWindow> progressBox; // (the last one that ticked)
-constexpr int askAfterMs = 30000, askWithoutNameMs = 120000, endAfterMs = 60000;
+int askAfterMs = 30000, askWithoutNameMs = 120000; // (progressBoxWaitsForTest)
+constexpr int endAfterMs = 60000;
 
 // ten times a second for every progress box, on the message thread; `stoppedForMs`: since its thread was told to stop (0: not)
-void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 stoppedForMs)
+void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 stoppedForMs, double progress, const juce::String& message)
 {
     const auto stuck = stuckExport (stuckSeconds);
     const auto& plugin = stuck.plugin; // (also when nothing is stopped: a save then doesn't ask it)
@@ -1123,24 +1124,41 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
     if (box == nullptr)
         return;
     progressBox = box;
-    static const juce::Identifier unsaved ("lynxUnsaved");
+    static const juce::Identifier unsaved ("lynxUnsaved"), ownText ("lynxOwnText");
+    const auto say = [&window, box] (const juce::String& text) {
+        box->getProperties().set (ownText, text);
+        window.setStatusMessage (text);
+    };
     const auto notSaved = box->getProperties()[unsaved].toString();
+    // since when its bar and its line of text have stood still (a bar without steps always does; a line this function wrote is no sign of life)
+    static const juce::Identifier barSeen ("lynxBar"), textSeen ("lynxText"), shownSince ("lynxShownSince");
+    auto& seen = box->getProperties();
+    const auto now = juce::Time::currentTimeMillis();
+    const auto text = message == seen[ownText].toString() ? seen[textSeen].toString() : message;
+    if (! seen.contains (shownSince) || ! juce::exactlyEqual ((double) seen[barSeen], progress) || text != seen[textSeen].toString())
+    {
+        seen.set (shownSince, now);
+        seen.set (barSeen, progress);
+        seen.set (textSeen, text);
+    }
+    const auto standsStill = now - (juce::int64) seen[shownSince] >= askAfterMs;
     if (stoppedForMs < (juce::uint32) askAfterMs)
     {
         if (notSaved.isNotEmpty()) // (after the export's own line, which its thread may still write)
-            window.setStatusMessage (notSaved);
+            say (notSaved);
         return;
     }
     const auto who = (plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : stuck.withPlugins ? tr ("A plugin isn't answering, so this can't be stopped.") : tr ("This can't be stopped at the moment.")) + (notSaved.isNotEmpty() ? "\n\n" + notSaved : juce::String());
     if (quitting)
     {
-        window.setStatusMessage (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
+        say (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
         return;
     }
     static const juce::Identifier asked ("lynxAsked"), waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
     auto& state = box->getProperties();
-    // (an export that has not stopped after half a minute will not; other work, packing files or scanning plugins, may only be slow: the offer comes later)
-    const auto offers = progressEnd.end != nullptr && (plugin.isNotEmpty() || stuck.running || stoppedForMs >= (juce::uint32) askWithoutNameMs);
+    // (an export that has not stopped after half a minute will not; other work, packing files or scanning plugins, may only be slow as long as its box
+    // shows that it goes on: then the offer comes later)
+    const auto offers = progressEnd.end != nullptr && (plugin.isNotEmpty() || stuck.running || standsStill || stoppedForMs >= (juce::uint32) askWithoutNameMs);
     if (! state.contains (asked) && offers)
     {
         state.set (asked, true);
@@ -1172,7 +1190,7 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
     const auto waits = (juce::int64) state.getWithDefault (waitUntil, 0) > juce::Time::currentTimeMillis();
     if (! state.contains (asked))
     {
-        window.setStatusMessage (who);
+        say (who);
         return;
     }
     if (auto* keep = box->getButton (1); keep != nullptr && ! waits && ! keep->isEnabled())
@@ -1181,13 +1199,19 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         keep->grabKeyboardFocus();
     }
     if (const auto error = state[failure].toString(); error.isNotEmpty())
-        window.setStatusMessage (tr ("Could not save: see the reason below, then try again") + "\n\n" + error);
+        say (tr ("Could not save: see the reason below, then try again") + "\n\n" + error);
     else if (waits)
-        window.setStatusMessage (plugin.isNotEmpty() ? tr ("Waiting for {0}...", { plugin }) : tr ("Waiting..."));
+        say (plugin.isNotEmpty() ? tr ("Waiting for {0}...", { plugin }) : tr ("Waiting..."));
     else
-        window.setStatusMessage (who + "\n\n" + tr ("You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it."));
+        say (who + "\n\n" + tr ("You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it."));
 }
 } // namespace
+
+void progressBoxWaitsForTest (int askMs, int withoutNameMs)
+{
+    askAfterMs = askMs;
+    askWithoutNameMs = withoutNameMs;
+}
 
 void watchProgressWindows (ProgressEnd how)
 {
