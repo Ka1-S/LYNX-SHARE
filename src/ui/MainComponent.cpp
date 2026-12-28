@@ -15314,8 +15314,12 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
     if (! job->ok)
     {
         engine.markModified(); // (not on disk: Save changes? asks again)
-        if (! explainSaveFailure (job->file, job->error)) // (round 191s)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), job->error);
+        const auto say = [safe = juce::Component::SafePointer<MainComponent> (this), file = job->file, error = job->error] {
+            if (safe != nullptr && safe->saveFailed && ! safe->explainSaveFailure (file, error)) // (round 191s; not after a save that worked)
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
+        };
+        if (! sayInProgressBox (job->error, say)) // (round 192b: an export's box is what the user has to act on; this message comes after it)
+            say();
         return;
     }
     // round 190xu (audit J-saveSafety row 1336): the copy of the version this save replaced could not be written. The

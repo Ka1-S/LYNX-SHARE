@@ -126,6 +126,10 @@ struct ProgressEnd
     std::function<void (const juce::String& plugin)> end;   // the process ends now: no destructor, no crash file, a line in the log
 };
 void watchProgressWindows (ProgressEnd how);
+// Round 192b: a save that failed while such a box is up: the box says why, as a line of its own. A message window of its own blocked the
+// box and ended up behind it: its buttons did nothing. `later` runs once no box is up any more (the message, as at any other time).
+// False: no box is up, nothing was done.
+bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> later = {});
 
 // Keys a secondary window does not use (no component in it took them) go to the main window's global shortcuts, as in
 // FL (round 165q / issue #12: Space, F12 or a user's key did nothing while the Undo history, Settings, a plugin window...
