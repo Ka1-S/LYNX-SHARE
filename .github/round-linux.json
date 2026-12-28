@@ -1,0 +1,9 @@
+{
+ "checks": [
+  "tests/round/seeknodev193c.sh"
+ ],
+ "suite": "",
+ "base": "dc81d413c29b9be5406e4006a7bb44d46912dc97",
+ "targets": "",
+ "minutes": 60
+}
