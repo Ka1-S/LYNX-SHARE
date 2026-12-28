@@ -4,5 +4,4 @@
 # published, LYNX_CI_BASE, this tree.
 set -uo pipefail
 . tests/round/testviews192a.sh
-cc -shared -fPIC -O2 tests/round/slowfsync192a.c -o "$work/slowfsync.so" -ldl || exit 2
 WORK="$work" python3 tests/round/closeslow192a.py

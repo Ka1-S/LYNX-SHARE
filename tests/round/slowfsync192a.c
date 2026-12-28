@@ -1,13 +1,15 @@
 /* Round 192a: LD_PRELOAD for tests/round/closeslow192a.sh: a busy disk. Each fsync / fdatasync takes SLOWFSYNC_MS longer, once the file
- * SLOWFSYNC_FROM exists. SLOWFSYNC_LOG: one line per call: when it began, how long it took, the thread, the file. */
+ * SLOWFSYNC_FROM exists. gdb may attach to the process (for the stacks of one that does not end). SLOWFSYNC_LOG: one line per call: when it began, how long it took, the thread, the file. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
+__attribute__ ((constructor)) static void open_to_gdb (void) { prctl (PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0); }
 static double now (void) { struct timespec t; clock_gettime (CLOCK_REALTIME, &t); return (double) t.tv_sec + (double) t.tv_nsec / 1e9; }
 static int slow (int fd, const char* name)
 {

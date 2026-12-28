@@ -26,7 +26,7 @@ def row(build, kind, fmt, plugin, sep, scale):
     with Desk(*size) as SC:
         L = None
         try:
-            L = Lynx(build, tag, env=dict(LYNX_TEST_VIEW_KIND=dict(greedy='greedy', closing='swing').get(kind, '')), scale=scale, test_mode=True)
+            L = Lynx(build, tag, env=dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_LOG='%s/%s-%s.fsync' % (OUT, tag, build), LYNX_TEST_VIEW_KIND=dict(greedy='greedy', closing='swing').get(kind, '')), scale=scale, test_mode=True)
             mine = lambda: [w for w in L.others() if plugin['name'] in w['name']]
             def watch(sec):
                 t = time.time()
