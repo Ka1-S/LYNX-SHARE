@@ -1,0 +1,130 @@
+# Throw-away (round 192b), never merge: a window's title bar buttons with real input, JUCE fix 711's switch counts in test mode only
+name: Title bar buttons (192b)
+on:
+  push:
+    branches: ['wip/192b-titlebutton-try5']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+jobs:
+  build:
+    name: Build for Windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh 2>&1 | tee build.log
+          exit "${PIPESTATUS[0]}"
+      - run: grep -n "fix 711\|re-check" build.log || true
+      - uses: actions/upload-artifact@v7
+        with: { name: LYNX-windows, retention-days: 7, path: "build-win/*.exe\nbuild-win/*.dll\nbuild-win/*.pdb" }
+  plugin:
+    name: Test plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz && mkdir plug
+          "./zig-x86_64-linux-$ZIG_VERSION/zig" cc -target x86_64-windows-gnu -shared -O2 tests/round/editorplug192b.c -luser32 -o "plug/LYNX Test SC.dll"
+          rm -f plug/*.pdb plug/*.lib; ls -la plug
+      - uses: actions/upload-artifact@v7
+        with: { name: plugin, retention-days: 7, path: plug/ }
+  before:
+    name: ${{ matrix.what }}
+    needs: [plugin]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: '0.1.35.1', label: released, fix: '', test: '', red: 3, check: 1 }
+          - { what: 'Fix 711 without the stale press (61d5580e25)', label: hole, fix: '', test: '', red: 3, check: 0 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        if: ${{ matrix.label == 'hole' }}
+        with: { name: LYNX-windows, path: app, run-id: 52183518181, github-token: '${{ github.token }}' }
+      - if: ${{ matrix.label == 'released' }}
+        shell: bash
+        run: |
+          mkdir -p app
+          gh release download v0.1.35.1-beta -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+      - uses: actions/download-artifact@v8
+        with: { name: plugin, path: plug }
+      - shell: bash
+        run: |
+          set +e
+          sha256sum tests/round/titlebuttons192b.py app/LYNX.exe plug/*; mkdir -p out
+          L=${{ matrix.label }}
+          [ -n "${{ matrix.fix }}" ] && export LYNX_FIX711=${{ matrix.fix }}
+          [ -n "${{ matrix.test }}" ] && export LYNX_TEST_MODE=1 LYNX_TEST_MAXIMIZE=1
+          env | grep -E "LYNX_(FIX711|TEST)"
+          python tests/round/titlebuttons192b.py . app/LYNX.exe "out/$L" "$L" --plugins plug; a=$?
+          c=${{ matrix.red }}
+          if [ $L != released ]; then app/LYNX.exe --round192cbuttonstest "$(cygpath -w "$PWD/out/check-$L.txt")"; c=$?; cat "out/check-$L.txt"; fi
+          echo "column $L: real input exit $a, round192cbuttons exit $c, expected ${{ matrix.red }}"
+          [ $a = ${{ matrix.red }} ] && [ $c = ${{ matrix.check }} ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'titlebuttons-${{ matrix.label }}', retention-days: 14, path: out/ }
+  after:
+    name: ${{ matrix.what }}
+    needs: [plugin, build]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: 'Repair, LYNX_FIX711=0 alone (fix stays on)', label: stray, fix: '0', test: '', red: 0, check: 0 }
+          - { what: 'Repair, test mode (fix on)', label: test, fix: '', test: '1', red: 0, check: 0 }
+          - { what: 'Repair, test mode and LYNX_FIX711=0 (fix off)', label: off, fix: '0', test: '1', red: 3, check: 1 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows, path: app }
+      - uses: actions/download-artifact@v8
+        with: { name: plugin, path: plug }
+      - shell: bash
+        run: |
+          set +e
+          sha256sum tests/round/titlebuttons192b.py app/LYNX.exe plug/*; mkdir -p out
+          L=${{ matrix.label }}
+          [ -n "${{ matrix.fix }}" ] && export LYNX_FIX711=${{ matrix.fix }}
+          [ -n "${{ matrix.test }}" ] && export LYNX_TEST_MODE=1 LYNX_TEST_MAXIMIZE=1
+          env | grep -E "LYNX_(FIX711|TEST)"
+          python tests/round/titlebuttons192b.py . app/LYNX.exe "out/$L" "$L" --plugins plug; a=$?
+          c=${{ matrix.red }}
+          if [ $L != released ]; then app/LYNX.exe --round192cbuttonstest "$(cygpath -w "$PWD/out/check-$L.txt")"; c=$?; cat "out/check-$L.txt"; fi
+          echo "column $L: real input exit $a, round192cbuttons exit $c, expected ${{ matrix.red }}"
+          [ $a = ${{ matrix.red }} ] && [ $c = ${{ matrix.check }} ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'titlebuttons-${{ matrix.label }}', retention-days: 14, path: out/ }
