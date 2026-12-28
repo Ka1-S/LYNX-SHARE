@@ -4,7 +4,7 @@
 #   1  a picture of the grid as it starts (snap "Main: Line", the extra off)
 #   2  the wheel over the Playlist's snap box until it shows "Bar" (its last option): picture. The extra is off, so the
 #      grid must be the zoom's as before (FL): the same lines as in 1
-#   3  a click on the box opens its list; Up and Return pick its last item, "Grid lines follow the snap value": picture.
+#   3  a click on the box opens its list; a click on its last item, "Grid lines follow the snap value (LYNX)": picture.
 #      The grid must now draw bars only: fewer line columns than in 2
 # Lines are counted along the middle row of the first track's lane (columns whose colour is not the lane's own).
 # Red: 2 differs from 1, or 3 has not fewer lines than 2. With LYNX_CI_BASE (0.1.35.1, no such item) the base has to be red.
@@ -55,7 +55,11 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     [[ $shown == Bar ]] || { echo "$who: the box never showed Bar"; kill "$pid"; return 2; }
     xdotool mousemove $((bx + bw / 2)) $((by + bh / 2)) click 1; sleep 1.2
     import -window root "$O/3-list.png"
-    xdotool key Up; sleep 0.3; xdotool key Return; sleep 1
+    # the item, clicked where the menu shows it (Up from the ticked Bar went to Beat: the runner's pictures); none (0.1.35.1):
+    # the list closes and nothing changes
+    read -r t a w h <<< "$(rect "$(op ui.find '{"target":"menu:Grid lines follow the snap value (LYNX)"}')")"
+    if [[ "$t" -ge 0 && "$w" -gt 0 ]]; then xdotool mousemove $((t + 20)) $((a + h / 2)); sleep 0.3; xdotool mousemove $((t + w / 3)) $((a + h / 2)) click 1; sleep 1
+    else echo "$who: the list has no \"Grid lines follow the snap value (LYNX)\""; xdotool key Escape; sleep 0.5; fi
     xdotool mousemove 2 2; sleep 1.2; import -window root "$O/3-after.png"
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
     n0="$(lines "$O/1-start.png" "$gx" "$gy" 800)"; n1="$(lines "$O/2-bar.png" "$gx" "$gy" 800)"; n2="$(lines "$O/3-after.png" "$gx" "$gy" 800)"
