@@ -62,7 +62,9 @@ user or the person installing or operating it.
   since the last scan (*Settings › General › "Look for new plugins in the background at every start"* switches the scan
   at start-up off). Plugin names, vendors and pictures come from the plugin files and from LYNX SHARE itself, never
   from the internet. The sample browser's index, the *Remote control* option (off by default; it listens on this
-  computer only, `127.0.0.1`) and the plugin sandbox (a local inter-process channel) use no network either.
+  computer only, `127.0.0.1`), the *AI assistants (MCP)* option (off by default; the same, see
+  [docs/MCP.md](docs/MCP.md)) and the plugin sandbox (a local inter-process channel) use no network either. What an AI
+  app connected through MCP does with the project data it reads is up to that app.
 - **Without a network.** LYNX SHARE starts and works fully offline, also in a sandbox without network access (for
   example `firejail --net=none`): nothing waits for the network at start-up, and a failed update check is silent (it
   is tried again at the next start; switch it off to stop that). Only the four things above need a connection.

@@ -1849,6 +1849,11 @@ private:
     // round 190zb_b (audit J-safeStart be1c9f): "Safe start: ..." with Restart normally, for the whole safe session
     std::unique_ptr<SafeStartBar> safeStartBar;
     juce::Label remoteControlBar;
+    // round 196m (issue #465): the MCP strip under it while MCP is on: "AI assistant connected (MCP): <client> ..." with
+    // the last thing LYNX did for it, and Disconnect (turns MCP off: the listener stops, its record goes)
+    juce::Label mcpBar;
+    juce::TextButton mcpDisconnect;
+    void refreshMcpBar();
     // issue #232 stage 2 (round 190nz): "<device> plays in another LYNX SHARE window" under the toolbar, with "Make this
     // window the one that plays" (ui/WindowAudio.h); the Window menu while other LYNX SHARE windows are open
     windowaudio::Bar windowAudioBar;

@@ -81,6 +81,7 @@ struct GeneralOptions
     bool checkUpdates = true;      // "Check for updates automatically" (ui/Updater.h, round 166b)
     int updateChannel = 1;         // round 190zb_b: update::Channel, 0 Stable, 1 Beta (the channel in force; saved only when changed)
     bool remoteControl = false;   // opt-in local control API
+    bool mcpControl = false;      // round 196m (issue #465): AI assistants through MCP (LYNX --mcp), opt-in, off by default
     bool reducedEffects = false;
     bool uiAnimations = true;      // round 179a: panel fades, hover fades, wheel glide (ui/Motion.h): the result in force
     int reduceMotion = 0;          // issue #520 (round 190zp): ui::motion::Reduce, 0 Follow system, 1 On, 2 Off

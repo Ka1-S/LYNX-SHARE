@@ -13,6 +13,8 @@ The ordinary update preference and automatic update check are unchanged.
 
 For TouchOSC, Lemur and other OSC apps, and for a phone or tablet on the same network, see
 [REMOTE_OSC.md](REMOTE_OSC.md) (OSC and the phone remote: separate switches, also off by default).
+For AI apps that speak the Model Context Protocol (Claude Desktop, Claude Code, Cursor...), see [MCP.md](MCP.md):
+`LYNX --mcp`, with its own switch (off by default), its own listener and token, and only a subset of these operations.
 
 `LYNX --demo` (a developer mode for scripted recordings, [DEMO_MODE.md](DEMO_MODE.md)) turns Remote Control on for
 that run, hides its status strip and adds view operations (`ui.*`, `session.*`) that find and click controls by

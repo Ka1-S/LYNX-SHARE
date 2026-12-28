@@ -14,6 +14,7 @@
 //    editor, a licence box a plugin shows while it is scanned, the thumbnails' off-screen editors);
 //  - prohibited: a pure background process (the indexer, the self-test's crash children);
 //  - regular: LYNX itself (a normal start, a file to open, the command-line tools and tests).
+// Round 196m: the MCP server an AI client starts (--mcp, engine/McpServer.h) is a background process too: prohibited.
 // "Open in new window" (open -n LYNX.app) is a second LYNX on purpose, with its own window: regular.
 
 #include <string>
@@ -50,7 +51,7 @@ inline Policy forArgs (const std::vector<std::string>& args, const std::string& 
             return Policy::accessory;
         if (a == "--scan-one" || a == "--pluginthumbs" || a == "--apply-update")
             return Policy::accessory;
-        if (a == "--browser-indexer" || a == "--faulttest" || a == "--recoverychild")
+        if (a == "--browser-indexer" || a == "--faulttest" || a == "--recoverychild" || a == "--mcp") // (--mcp: round 196m)
             return Policy::prohibited;
     }
     return Policy::regular;

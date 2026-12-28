@@ -281,6 +281,24 @@ public:
         remoteControl.setEnabled (hooks.setGeneral != nullptr);
         remoteControl.setTooltip (tr ("Allows authenticated local applications to read and edit this project."));
         styleNote (remoteStatus, tr (remoteui::status()));
+        add (mcpControl); // round 196m (issue #465): MCP, its own switch, off by default
+        add (mcpStatus);
+        add (mcpCopy);
+        toggle (mcpControl, tr ("Let AI assistants on this PC control LYNX (MCP)"), options.mcpControl,
+                [this] (bool on) { options.mcpControl = on; });
+        mcpControl.setEnabled (hooks.setGeneral != nullptr);
+        mcpControl.setTooltip (tr ("Claude, Cursor and other MCP apps on this computer start LYNX --mcp and can then read and edit this project. Each change is one undo step."));
+        styleNote (mcpStatus, tr (remoteui::mcpStatus()));
+        mcpCopy.setButtonText (tr ("Copy setup for AI apps"));
+        mcpCopy.setTooltip (tr ("Copies the settings an MCP app (Claude Desktop, Claude Code, Cursor...) needs to start LYNX --mcp"));
+        mcpCopy.onClick = [this] {
+            const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
+            juce::SystemClipboard::copyTextToClipboard (juce::JSON::toString (juce::JSON::parse (
+                "{\"mcpServers\":{\"lynx-share\":{\"command\":" + juce::JSON::toString (exe) + ",\"args\":[\"--mcp\"]}}}")));
+            mcpCopy.setButtonText (tr ("Copied"));
+            juce::Component::SafePointer<juce::TextButton> safe (&mcpCopy);
+            juce::Timer::callAfterDelay (2000, [safe] { if (safe != nullptr) safe->setButtonText (tr ("Copy setup for AI apps")); });
+        };
         add (oscButton); // round 190zz-C (I-remoteControl fc6f76 / 6ea82d, LYNX's own): OSC and the phone remote
         oscButton.setButtonText (tr ("OSC and phone remote..."));
         oscButton.setTooltip (tr ("Control LYNX SHARE from TouchOSC, Lemur or a phone or tablet (off until you turn it on)"));
@@ -906,6 +924,8 @@ public:
             words (checkUpdates, "update new version online privacy");
             words (channelBox, "update channel stable beta prerelease test version");
             words (remoteControl, "API automation script local control");
+            words (mcpControl, "MCP AI assistant Claude Cursor agent model context protocol automation");
+            words (mcpCopy, "MCP AI assistant Claude setup config");
             words (oscButton, "OSC TouchOSC Lemur phone tablet web remote network");
         }
 
@@ -1076,6 +1096,9 @@ private:
         r.section (remoteTitle);
         remoteControl.setBounds (r.full (24));
         remoteStatus.setBounds (r.full (36));
+        mcpControl.setBounds (r.full (24)); // (round 196m)
+        mcpStatus.setBounds (r.full (36));
+        mcpCopy.setBounds (r.full (26).removeFromLeft (juce::jmin (260, width - 40)));
         oscButton.setBounds (r.full (26).removeFromLeft (juce::jmin (260, width - 40)));
         if (updatesTitle.isVisible())
         {
@@ -1145,6 +1168,9 @@ private:
         const auto historyError = engine.getRemoteHistoryError();
         remoteStatus.setText (historyError.isNotEmpty() ? historyError : tr (remoteui::status()), juce::dontSendNotification);
         remoteStatus.setColour (juce::Label::textColourId, remoteui::active() ? theme::colour::accent : theme::colour::textSecondary);
+        mcpControl.setToggleState (remoteui::mcpEnabled(), juce::dontSendNotification); // (round 196m)
+        mcpStatus.setText (tr (remoteui::mcpStatus()), juce::dontSendNotification);
+        mcpStatus.setColour (juce::Label::textColourId, remoteui::mcpActive() ? theme::colour::accent : theme::colour::textSecondary);
     }
 
     void toggle (juce::ToggleButton& t, const juce::String& text, bool value, std::function<void (bool)> set)
@@ -1375,6 +1401,9 @@ private:
     juce::StringArray fontNames;
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;
+    juce::ToggleButton mcpControl; // (round 196m)
+    juce::Label mcpStatus;
+    juce::TextButton mcpCopy;
     juce::TextButton oscButton; // (round 190zz-C)
     juce::HyperlinkButton translationLink;
     juce::ComboBox reduceMotionBox, animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;

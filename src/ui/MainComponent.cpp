@@ -105,6 +105,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/SmartDisableTip.h"
 #include "ui/Motion.h"
 #include "ui/RemoteControlSettings.h"
+#include "engine/McpPresence.h" // (round 196m)
 #include "ui/NativeChild.h"
 #include "core/PlaylistOps.h"
 #include "core/Performance.h"
@@ -446,6 +447,16 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (theme::alpha::wash));
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
+    addChildComponent (mcpBar); // (round 196m)
+    mcpBar.setFont (theme::font (theme::type::small, true));
+    mcpBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
+    mcpBar.setJustificationType (juce::Justification::centredLeft);
+    mcpBar.setComponentID ("mcpBar");
+    addChildComponent (mcpDisconnect);
+    mcpDisconnect.setButtonText (tr ("Disconnect"));
+    mcpDisconnect.setTooltip (tr ("Turns MCP off: AI assistants can no longer reach LYNX (Settings > General > Remote control turns it on again)"));
+    mcpDisconnect.setComponentID ("mcpDisconnect");
+    mcpDisconnect.onClick = [] { remoteui::setMcpEnabled (false); };
     updateBar.onVisibilityChanged = [this] { resized(); };
     // round 190zb_b (audit J-cleanup 140259): the sample copies' size budget (Settings › General › Cache), before the
     // first copy is pruned
@@ -3022,6 +3033,12 @@ void MainComponent::layoutUnderToolbar()
         safeStartBar->setBounds (below.removeFromTop (SafeStartBar::height));
     if (remoteControlBar.isVisible())
         remoteControlBar.setBounds (below.removeFromTop (24));
+    if (mcpBar.isVisible()) // (round 196m)
+    {
+        auto row = below.removeFromTop (24);
+        mcpDisconnect.setBounds (row.removeFromRight (110).reduced (4, 2));
+        mcpBar.setBounds (row);
+    }
     if (windowAudioBar.isVisible())
         windowAudioBar.setBounds (below.removeFromTop (windowaudio::Bar::height));
     workspace.setBounds (below);
@@ -11343,6 +11360,41 @@ void MainComponent::workClockTick()
     engine.setWorkClockRunning (workclock::counts (workclock::activeOnly, juce::Process::isForegroundProcess(), (now - workInput.lastMs) / 1000.0, playing));
 }
 
+// Round 196m (issue #465): the MCP strip. Shown while MCP is on (Settings > General > Remote control); while a client's
+// bridge keeps saying hello it names the client, and for 10 s after a change it says what LYNX did, more strongly coloured.
+void MainComponent::refreshMcpBar()
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    const auto show = remoteui::mcpEnabled();
+    if (show)
+    {
+        const auto& presence = mcppresence::state();
+        const auto connected = mcppresence::connected (now);
+        const auto recent = connected && presence.lastAction.isNotEmpty() && now - presence.lastActionMs < mcppresence::actionShownForMs;
+        juce::String text;
+        if (! remoteui::mcpActive())
+            text = tr (remoteui::mcpStatus());
+        else if (connected)
+        {
+            text = tr ("AI assistant connected (MCP): %1 - it can read and edit this project. Each change is one undo step.")
+                       .replace ("%1", presence.client.isNotEmpty() ? presence.client : tr ("an MCP app"));
+            if (presence.lastAction.isNotEmpty())
+                text << "   " << tr ("Last change: %1").replace ("%1", presence.lastAction);
+        }
+        else
+            text = tr ("MCP on: AI assistants on this PC may connect (none connected now).");
+        mcpBar.setText (text, juce::dontSendNotification);
+        mcpBar.setColour (juce::Label::backgroundColourId,
+                          theme::colour::accent.withAlpha (recent ? theme::alpha::half : connected ? theme::alpha::tint : theme::alpha::faint));
+    }
+    if (mcpBar.isVisible() != show)
+    {
+        mcpBar.setVisible (show);
+        mcpDisconnect.setVisible (show);
+        resized();
+    }
+}
+
 void MainComponent::timerCallback()
 {
     // round 192e: the Piano roll's time selection plays in a loop; with the Piano roll closed it is gone (FL): nothing on
@@ -11387,6 +11439,7 @@ void MainComponent::timerCallback()
         remoteControlBar.setVisible (showRemote);
         resized();
     }
+    refreshMcpBar(); // (round 196m)
     const uitrace::Scope trace ("MainComponent timer", false);
     if (const auto dot = capturecue::shown && engine.captureReady() && ! engine.getTransport().recording.load(); dot != captureDot)
     {
@@ -14373,6 +14426,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.checkUpdates = updater::automatic();
         o.updateChannel = (int) updater::channel(); // (round 190zb_b)
         o.remoteControl = remoteui::enabled();
+        o.mcpControl = remoteui::mcpEnabled(); // (round 196m)
         return o;
     };
     hooks.setGeneral = [safe] (const GeneralOptions& o) {
@@ -14451,6 +14505,7 @@ SettingsHooks MainComponent::settingsHooks()
         updater::setAutomatic (o.checkUpdates);
         updater::setChannel (o.updateChannel == 0 ? update::Channel::stable : update::Channel::beta); // (saved only when it changes)
         remoteui::setEnabled (o.remoteControl);
+        remoteui::setMcpEnabled (o.mcpControl); // (round 196m)
         ChannelRackComponent::keepEditorsOpen = o.keepEditorsOpen;
         ChannelRackComponent::selectFirstChannelWithNotes = o.selectFirstChannelWithNotes;
         PianoRollComponent::monophonicPainting = o.monophonicPainting;

@@ -217,7 +217,7 @@ for m in "${MODULES[@]}" juce_core_CompilationTime juce_graphics_Harfbuzz juce_g
     fi'
 
 APP_SOURCES=(src/Main.cpp
-             src/engine/RemotePatternControl.cpp src/engine/RemoteControl.cpp src/engine/RemoteProjectControl.cpp src/engine/RemoteProjectDocument.cpp
+             src/engine/RemotePatternControl.cpp src/engine/RemoteControl.cpp src/engine/McpServer.cpp src/engine/RemoteProjectControl.cpp src/engine/RemoteProjectDocument.cpp
              src/engine/RemotePluginControl.cpp src/engine/RemoteInstrumentControl.cpp src/engine/RemotePlaylistControl.cpp
              src/engine/GeneratorCatalog.cpp src/ui/RemoteControlSettings.cpp src/ui/MappingCurve.cpp
              src/engine/RemoteOsc.cpp src/engine/RemoteWeb.cpp src/ui/RemoteOscDialog.cpp

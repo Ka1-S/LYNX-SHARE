@@ -727,6 +727,7 @@ if(LYNX_BUILD_APP)
         src/platform/NativeEmbed.cpp
         src/engine/AudioEngine.cpp
         src/engine/RemoteControl.cpp
+        src/engine/McpServer.cpp
         src/engine/RemoteProjectControl.cpp
         src/engine/RemoteProjectDocument.cpp
         src/ui/RemoteControlSettings.cpp

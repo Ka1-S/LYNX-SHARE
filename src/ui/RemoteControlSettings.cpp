@@ -18,6 +18,13 @@ juce::String detail;
 std::function<void (bool)> change;
 juce::File settingsFile() { return platform::settingsFile ("remote-control.txt"); }
 
+// round 196m: MCP
+std::optional<bool> mcpRequested;
+bool mcpRunning = false;
+juce::String mcpDetail;
+std::function<void (bool)> mcpChange;
+juce::File mcpFile() { return platform::settingsFile ("mcp-control.txt"); }
+
 // round 190zz-C: OSC and the phone remote
 AudioEngine* oscEngine = nullptr;
 std::optional<osc::Settings> oscSaved;
@@ -94,9 +101,56 @@ void shutdown()
 {
     change = {};
     running = false;
+    mcpChange = {};
+    mcpRunning = false;
     oscRunning = nullptr;
     webRunning = nullptr;
     oscEngine = nullptr;
+}
+
+bool mcpEnabled()
+{
+    if (! mcpRequested)
+    {
+        const auto forced = juce::SystemStats::getEnvironmentVariable ("LYNX_MCP_ENABLED", {}).trim();
+        mcpRequested = forced.isNotEmpty() && platform::testMode() ? forced == "1" : mcpFile().loadFileAsString().trim() == "1";
+    }
+    return *mcpRequested;
+}
+bool mcpActive() { return mcpRunning; }
+juce::String mcpStatus()
+{
+    if (mcpDetail.isNotEmpty()) return mcpDetail;
+    return lynx::utf8text::toJuce (mcpRunning ? TR_NOOP ("MCP on — AI assistants on this PC can read and edit this project. Each change is one undo step.")
+                       : mcpEnabled() ? TR_NOOP ("MCP could not start. Turn it off and on again to retry.")
+                                      : TR_NOOP ("MCP is off."));
+}
+void setMcpEnabled (bool on)
+{
+    if (on == mcpEnabled()) return;
+    if (! safewrite::replaceWithText (mcpFile(), on ? "1\n" : "0\n"))
+    {
+        if (! on)
+        {
+            mcpRequested = false;
+            if (mcpChange) mcpChange (false);
+        }
+        mcpDetail = lynx::utf8text::toJuce (TR_NOOP ("The MCP setting could not be saved. Check that the settings folder can be written."));
+        return;
+    }
+    mcpRequested = on;
+    mcpDetail = {};
+    if (mcpChange) mcpChange (on);
+}
+void setMcpRuntimeStatus (bool on, const juce::String& message)
+{
+    mcpRunning = on;
+    mcpDetail = message;
+}
+void installMcp (std::function<void (bool)> enable)
+{
+    mcpChange = std::move (enable);
+    if (mcpChange) mcpChange (mcpEnabled());
 }
 
 osc::Settings oscSettings()

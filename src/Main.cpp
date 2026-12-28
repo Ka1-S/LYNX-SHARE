@@ -192,6 +192,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/StateParams.h" // (round 190zj)
 #include "core/TempoMarkers.h"
 #include "engine/RemoteControl.h"
+#include "engine/McpServer.h" // (round 196m, issue #465: LYNX --mcp)
 #include "engine/RemoteError.h"
 #include "engine/RemoteProjectControl.h" // (round 191p: nofl191pCheck)
 #include "ui/RemoteControlSettings.h"
@@ -1290,6 +1291,25 @@ public:
         // issue #385 (round 190ur): a helper copy of LYNX (plugin sandbox, scan, Browser indexer, plugin pictures...) stays
         // out of macOS's Dock and ⌘Tab: its activation policy before any window or event loop (platform/HelperDock.h)
         lynx::platform::applyHelperDockPolicy (commandLine);
+        // round 196m (issue #465): `LYNX --mcp` is the MCP server an AI client starts (stdio, engine/McpServer.h): it opens no
+        // window, no audio and no session of its own, and talks to the running LYNX through its MCP listener
+        if (juce::StringArray::fromTokens (commandLine, true).contains ("--mcp"))
+        {
+            updateHelper = true; // (nothing of a session to save or tear down)
+            setApplicationReturnValue (lynx::mcp::runStdio());
+            quit();
+            return;
+        }
+        // round 196m: `LYNX --mcpstdiotest <report>` starts `LYNX --mcp` with pipes as an AI client does and checks it
+        if (const auto tokens = juce::StringArray::fromTokens (commandLine, true); tokens.contains ("--mcpstdiotest"))
+        {
+            updateHelper = true;
+            const auto at = tokens.indexOf ("--mcpstdiotest");
+            const auto report = juce::File::getCurrentWorkingDirectory().getChildFile (tokens[at + 1].unquoted().isNotEmpty() ? tokens[at + 1].unquoted() : juce::String ("mcpstdio.txt"));
+            setApplicationReturnValue (lynx::mcp::stdioSelfCheck (report));
+            quit();
+            return;
+        }
        #if JUCE_LINUX || JUCE_BSD
         // issue #337 (round 190sk, JUCE fix 58): new X windows get LYNX's background colour, filled by the X server when
         // they are mapped, instead of showing the screen under them until the first paint
@@ -10798,6 +10818,17 @@ public:
                 });
             lynx::remoteui::setRuntimeStatus (remoteControl != nullptr && remoteControl->active());
         });
+        // round 196m (issue #465): MCP, its own switch (off unless Settings turn it on); its listener takes only the MCP list
+        lynx::remoteui::installMcp ([this] (bool enabled) {
+            mcpControl = nullptr;
+            if (enabled)
+                mcpControl = lynx::RemoteControl::create (*engine, true, [this] {
+                    const auto title = mainWindow != nullptr ? mainWindow->getName() : juce::String ("Untitled");
+                    const auto separator = title.indexOf (" - ");
+                    return separator >= 0 ? title.substring (separator + 3) : title;
+                }, {}, lynx::RemoteControl::Kind::mcp);
+            lynx::remoteui::setMcpRuntimeStatus (mcpControl != nullptr && mcpControl->active());
+        });
         lynx::remoteui::installOsc (*engine); // round 190zz-C: OSC and the phone remote (off unless Settings turn them on)
         if (lynx::demo::active()) // round 190np: --demo's view operations (ui.find, ui.click, ui.layout...) on the API
             lynx::RemoteControl::setExtension (lynx::demo::operations(), [this] (const juce::String& op, const juce::var& args) -> juce::var {
@@ -11186,6 +11217,7 @@ public:
         lynx::remoteui::shutdown();
         lynx::closeModalWindows(); // (round 190rf: a call-out box or dialog still open goes before the UI and the engine)
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
+        mcpControl = nullptr;    // (round 196m: the same for the MCP listener)
         quitMark ("quit: window state saved, remote control closed");
         mainWindow = nullptr; // the UI goes before the engine
         quitCheckAfterUi();
@@ -50812,6 +50844,7 @@ private:
     lynx::theme::LookAndFeel lookAndFeel;
     std::unique_ptr<lynx::AudioEngine> engine;
     std::unique_ptr<lynx::RemoteControl> remoteControl;
+    std::unique_ptr<lynx::RemoteControl> mcpControl; // (round 196m, issue #465: the listener of `LYNX --mcp`)
     std::unique_ptr<juce::XmlElement> savedDeviceState; // --rtstress: the user's device before this run's --type/--buffer
 
     // Hidden test mode --asiodll "<driver.dll>[|{CLSID}]" (REA round 97): an ASIO driver loaded straight from its file,
