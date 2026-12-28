@@ -3345,7 +3345,7 @@ void ChannelRackComponent::pasteChannels()
     const auto rows = engine.getSelectedChannels();
     const auto at = rows.empty() ? (int) engine.getSong().channels.size() : *std::max_element (rows.begin(), rows.end()) + 1;
     std::vector<int> added;
-    engine.editSong ([&] (Song& s) { added = crosspaste::importChannels (s, fragment, at); });
+    engine.editSongBesideLoads ([&] (Song& s) { added = crosspaste::importChannels (s, fragment, at); });
     if (! added.empty())
         selectRows (added, added.front());
     if (incoming)

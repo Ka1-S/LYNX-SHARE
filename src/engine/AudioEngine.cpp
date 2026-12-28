@@ -5765,6 +5765,12 @@ void AudioEngine::editSongStructural (const std::function<void (Song&)>& edit)
     // effect slots by their instance tag (RackState::build), so a moved plugin, duplicates included, keeps its running
     // instance and is not built again (issue #36: no second instance created and the old one torn down for a move).
     capturePluginStates();
+    editSongBesideLoads (edit);
+}
+
+void AudioEngine::editSongBesideLoads (const std::function<void (Song&)>& edit)
+{
+    const juce::ScopedValueSetter<bool> beside (besideLoads, true);
     editSong (edit);
 }
 
@@ -7696,7 +7702,7 @@ void AudioEngine::publishSong()
     // goes on (takeLoadedPlugins). Every other build waits for its plugins as before: a project that opens, an export, a live
     // session (its host tells the others what it plays), Remote Control (it reads the plugin back at once), a real-time export (none
     // is taken in before its end)
-    if (loadPluginsAside && ! bouncing && (takeBackEdit || reloadsPlugins) && ! sessionHistory && ! anotherProject)
+    if (loadPluginsAside && ! bouncing && (takeBackEdit || besideLoads || reloadsPlugins) && ! sessionHistory && ! anotherProject)
     {
         const auto keep = [this] (auto unit) {
             if (const auto* loading = lynx::loadingUnit (unit.get()))

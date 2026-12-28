@@ -7147,7 +7147,7 @@ std::unique_ptr<juce::Component> makeEdisonSlotEditor (AudioEngine& engine, int 
 int addEdisonSlot (AudioEngine& engine, int track, bool openAndRecord)
 {
     int at = -1;
-    engine.editSong ([track, openAndRecord, &at] (Song& song) {
+    engine.editSongBesideLoads ([track, openAndRecord, &at] (Song& song) {
         if (track < 0 || track >= (int) song.mixer.size() || (int) song.mixer[(std::size_t) track].effects.size() >= maxEffectSlots)
             return;
         auto slot = makeEffectSlot (EffectKind::edison);

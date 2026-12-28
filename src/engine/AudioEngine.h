@@ -1313,6 +1313,15 @@ public:
     [[nodiscard]] bool editSongOrCancel (const std::function<void (Song&)>& edit);
     // Round 190td (QUEUE 0.1.33 item 72): the same, naming the undo step's action (core/UndoNames.h: FL's names in the
     // Pattern layout, Live's in Clip-launch). Without a name the step is named from what changed (core/History.h).
+    // Round 192a (issue #556): an undoable edit that may bring a plugin in, for a caller that needs nothing of it at once: one that
+    // gets a process of its own loads there while LYNX's window goes on (takeLoadedPlugins), as in the edit above, which can be
+    // cancelled too. editSong waits for it; the interface brings none in with that (tests/HostEnd192aTests.inc)
+    void editSongBesideLoads (const std::function<void (Song&)>& edit);
+    void editSongBesideLoads (undonames::Action action, const std::function<void (Song&)>& edit)
+    {
+        nameNextStep (action);
+        editSongBesideLoads (edit);
+    }
     void editSong (undonames::Action action, const std::function<void (Song&)>& edit, bool undoable = true)
     {
         nameNextStep (action);
@@ -1369,7 +1378,8 @@ public:
 
     // For an edit that moves or removes channels, mixer tracks or effect slots (issue #32, PR #37): the live plugin
     // settings are copied into the Song first, so the undo step has them; the moved plugins keep their instances (the
-    // rack matches them by instance tag, round 168s).
+    // rack matches them by instance tag, round 168s). A plugin it brings in (a copied slot, an imported track) loads as in
+    // editSongBesideLoads.
     void editSongStructural (const std::function<void (Song&)>& edit);
     // An edit that gives the patterns other indices (sort, move): one undo step like editSong, but without
     // followPatternLengths, which compares by index and would resize clips that were sized by hand (round 177d).
@@ -2498,6 +2508,7 @@ private:
     // live on: the audio thread's rack holds it until the next one plays). Message thread
     std::vector<std::shared_ptr<PluginLoad>> loads;
     void giveUpLoadsWithoutSlot();
+    bool besideLoads = false; // (round 192a: editSongBesideLoads)
     std::function<void()> takeBackEdit; // (round 192a: editSongOrCancel, an undo: set while its publish may be cancelled)
     std::uint64_t undoPushes = 0; // (round 191c: steps saveUndoStep pushed)
     // round 191c: the plugin editor gestures in progress (or ended, within the quiet gap), by the plugin they belong to

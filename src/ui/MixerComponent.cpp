@@ -4509,7 +4509,7 @@ bool loadOnTracks (AudioEngine& engine, const std::vector<int>& tracks, const ju
     // FL's mixer presets restore the track's name and colour (WhatsNew); LYNX's states keep the track's own
     const auto takeName = file.hasFileExtension ("fst") && ! state->name.empty();
     bool any = false;
-    engine.editSong ([&] (Song& s) {
+    engine.editSongBesideLoads ([&] (Song& s) {
         for (const auto t : tracks)
             if (t >= 0 && t < (int) s.mixer.size())
             {
@@ -4529,7 +4529,7 @@ int insertTrack (AudioEngine& engine, int at, const juce::File& file)
         state->name = file.getFileNameWithoutExtension().toStdString();
     at = juce::jlimit (1, (int) engine.getSong().mixer.size(), at);
     bool ok = false;
-    engine.editSong ([&] (Song& s) {
+    engine.editSongBesideLoads ([&] (Song& s) {
         ok = mixerops::insertTrack (s, at);
         if (ok)
             ProjectFile::applyMixerTrackState (s.mixer[(std::size_t) at], *state, true);
@@ -4591,7 +4591,7 @@ static void pasteTrackStates (AudioEngine& engine, std::vector<int> targets)
     std::sort (targets.begin(), targets.end());
     if (states.empty() || targets.empty())
         return;
-    engine.editSong ([&] (Song& s) {
+    engine.editSongBesideLoads ([&] (Song& s) {
         if (trial) // (round 190qt: content from an FL trial save keeps the mark, never the reverse)
             s.flTrialSaved = true;
         const auto count = (int) s.mixer.size();
@@ -9913,7 +9913,7 @@ bool EffectsPanel::dropEffect (EffectSlot fx, juce::Point<int> position)
         return false;
 
     int added = -1;
-    engine.editSong ([t = track, target, emptyRow, &added, fx = std::move (fx)] (Song& song) {
+    engine.editSongBesideLoads ([t = track, target, emptyRow, &added, fx = std::move (fx)] (Song& song) {
         auto& effects = song.mixer[(std::size_t) t].effects;
         if (target >= 0 && target < (int) effects.size())
             effects[(std::size_t) target] = fx;

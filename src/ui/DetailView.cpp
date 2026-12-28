@@ -927,7 +927,7 @@ public:
                 if (const auto hit = hitAt (details.localPosition); juce::isPositiveAndBelow (hit.card, (int) cards.size())
                                                                      && cards[(std::size_t) hit.card].kind == Card::instrument)
                 {
-                    engine.editSong ([channel = cards[(std::size_t) hit.card].index, gen = std::move (*c)] (Song& song) mutable { replaceGenerator (song, channel, std::move (gen)); });
+                    engine.editSongBesideLoads ([channel = cards[(std::size_t) hit.card].index, gen = std::move (*c)] (Song& song) mutable { replaceGenerator (song, channel, std::move (gen)); });
                     refresh();
                 }
                 else if (hooks.instrumentDropped != nullptr)
@@ -1325,7 +1325,7 @@ private:
             return;
         }
         int added = -1;
-        engine.editSong ([t = insert, position, &added, fx = std::move (fx)] (Song& song) mutable {
+        engine.editSongBesideLoads ([t = insert, position, &added, fx = std::move (fx)] (Song& song) mutable {
             added = detailchain::insertEffectAt (song, t, std::move (fx), position);
             if (added >= 0)
                 mixerops::linkAddedSidechain (song, t, added); // (as the Mixer's add: a sole sidechain sender feeds it)
@@ -1488,7 +1488,7 @@ private:
             return;
         }
         int added = -1;
-        engine.editSong ([t = insert, position, &added, fx = *deviceClipboard(), trial = incoming && incoming->flTrialSaved] (Song& song) mutable {
+        engine.editSongBesideLoads ([t = insert, position, &added, fx = *deviceClipboard(), trial = incoming && incoming->flTrialSaved] (Song& song) mutable {
             if (trial) // (round 190qt: content from an FL trial save keeps the mark, never the reverse)
                 song.flTrialSaved = true;
             added = detailchain::pasteEffect (song, t, std::move (fx), position);

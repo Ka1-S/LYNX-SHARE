@@ -3262,7 +3262,7 @@ public: // (round 190zp-B: the members below stay public, as before)
             if (! clips.empty())
             {
                 clips.resize (1);
-                engine.editSong (undonames::Action::clipPaste, [&incoming, track, scene] (Song& s) {
+                engine.editSongBesideLoads (undonames::Action::clipPaste, [&incoming, track, scene] (Song& s) {
                     const auto pasted = crosspaste::importClips (s, incoming->fragment);
                     if (! pasted.empty())
                         session::putClip (s, pasted.front(), track, scene);
@@ -3753,7 +3753,7 @@ public:
     // round 190rs (G-30): Live's track commands, from the header menu and their keys (core/SessionKeys.h), one undo step each
     void duplicateTrackNow (int track)
     {
-        engine.editSong (undonames::Action::trackDuplicate, [track] (Song& s) { session::duplicateTrack (s, track); });
+        engine.editSongBesideLoads (undonames::Action::trackDuplicate, [track] (Song& s) { session::duplicateTrack (s, track); });
         repaint();
     }
     void deleteTrackNow (int track)

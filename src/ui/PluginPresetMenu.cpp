@@ -414,7 +414,7 @@ bool applyFromBrowser (AudioEngine& engine, const juce::File& file, juce::String
             ref.id = preset->pluginId;
             ref.name = preset->pluginName;
             ref.state = juce::MemoryBlock (preset->state.data(), preset->state.size()).toBase64Encoding().toStdString();
-            engine.editSong ([&] (Song& s) {
+            engine.editSongBesideLoads ([&] (Song& s) {
                 ChannelDef c;
                 c.name = preset->name.empty() ? preset->pluginName : preset->name;
                 c.instrument = InstrumentKind::plugin;
@@ -466,7 +466,7 @@ bool applyFlPresetFromBrowser (AudioEngine& engine, const juce::File& file, juce
         ref.id = d->createIdentifierString().toStdString();
         ref.name = d->name.toStdString();
         ref.state = PluginHost::stateFromFlWrapper (*f, *d);
-        engine.editSong ([&] (Song& s) {
+        engine.editSongBesideLoads ([&] (Song& s) {
             ChannelDef c;
             c.name = file.getFileNameWithoutExtension().toStdString();
             c.instrument = InstrumentKind::plugin;

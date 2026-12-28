@@ -8934,7 +8934,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         // round 190ne (core/TrackClips.h): a copy of a track clip is unique by default; Shift+L+drag makes a linked one
         const auto linked = juce::KeyPress::isKeyCurrentlyDown ('L') || juce::KeyPress::isKeyCurrentlyDown ('l');
 
-        engine.editSong ([&] (Song& s) {
+        engine.editSongBesideLoads ([&] (Song& s) {
             for (const auto& c : copies)
             {
                 added.push_back ((int) s.playlist.size());
@@ -12560,7 +12560,7 @@ bool PlaylistComponent::insertsDrop (int track, juce::Point<int> p, EffectSlot f
     // between the rows it is dropped on (the Device View's drop), not in place of one
     const auto position = trackinserts::dropPosition (effects, insertsFirst (track), trackinserts::rowsThatFit (box.getHeight()), p.y - box.getY());
     auto added = -1;
-    engine.editSong ([insert, position, &added, fx = std::move (fx)] (Song& s) mutable {
+    engine.editSongBesideLoads ([insert, position, &added, fx = std::move (fx)] (Song& s) mutable {
         added = detailchain::insertEffectAt (s, insert, std::move (fx), position);
         if (added >= 0)
             mixerops::linkAddedSidechain (s, insert, added); // (as the Mixer's add)
@@ -13084,7 +13084,7 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     // round 190y2 (190xw's leftover): BandLab's track menu has "Duplicate Track" (its app's me_duplicate_track; Shift+D on
     // BandLab web): the track with its clips, instrument and effects right under it (Live's Duplicate, session::duplicateTrack)
     menu.addItem (tr ("Duplicate track"), [this, track] {
-        engine.editSong ([track] (Song& s) { session::duplicateTrack (s, track); });
+        engine.editSongBesideLoads ([track] (Song& s) { session::duplicateTrack (s, track); });
         repaint();
     });
     menu.addItem (tr ("Delete"), [this, tracks = tracksForMenu (track)] { deleteTracksAsked (tracks); });
@@ -15231,7 +15231,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
     {
         menu.addItem (tr ("Make unique") + "\tShift+V+drag", [this, targets] {
             // (issue #456, round 190wm: the LYNX extra clones the pattern's channels too)
-            engine.editSong ([targets, channels = patternclone::uniqueClonesChannels()] (Song& s) { polish::makeClipsUnique (s, targets, channels); });
+            engine.editSongBesideLoads ([targets, channels = patternclone::uniqueClonesChannels()] (Song& s) { polish::makeClipsUnique (s, targets, channels); });
         });
         // round 190ne (core/TrackClips.h): a track clip's copies are unique; this one keeps sharing its notes
         if (trackclips::isTrackClip (song, clip.pattern))
@@ -17547,7 +17547,7 @@ void PlaylistComponent::makeSelectionUnique()
     if (selection.empty())
         return;
     auto run = [this, chosen = selection] {
-        engine.editSong ([chosen, cloneChannels = patternclone::uniqueClonesChannels()] (Song& s) { // (issue #456, round 190wm)
+        engine.editSongBesideLoads ([chosen, cloneChannels = patternclone::uniqueClonesChannels()] (Song& s) { // (issue #456, round 190wm)
             std::vector<int> patterns, audio;
             for (const auto i : chosen)
                 if (i >= 0 && i < (int) s.playlist.size())
@@ -18079,7 +18079,7 @@ void PlaylistComponent::pasteClips (std::int64_t at)
                                   });
     std::vector<int> added;
 
-    engine.editSong ([&added, &incoming, target, first] (Song& s) {
+    engine.editSongBesideLoads ([&added, &incoming, target, first] (Song& s) {
         std::vector<Clip> pasted;
         if (incoming)
             pasted = crosspaste::importClips (s, incoming->fragment); // (one undo step with the paste)
