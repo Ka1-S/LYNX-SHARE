@@ -1503,6 +1503,15 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
     forEachHostedPlugin ([&hosted] (juce::AudioPluginInstance& p, bool) { hosted.push_back (&p); });
     const auto start = juce::Time::getMillisecondCounterHiRes();
     const juce::ScopeGuard shown { [&show] { show ({}); } };
+    // Round 192b, tests only (LYNX_TEST_MODE=1): a step of this wait that never comes back, "named" once the window knows the plugin, or "unnamed"
+    if (static const auto hang = platform::testMode() ? juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_WAIT_HANGS", {}) : juce::String();
+        hang.isNotEmpty() && progress && ! hosted.empty())
+    {
+        if (hang == "named")
+            show (hosted.front()->getName());
+        for (;;)
+            juce::Thread::sleep (100);
+    }
     for (auto* p : hosted)
         for (;;)
         {

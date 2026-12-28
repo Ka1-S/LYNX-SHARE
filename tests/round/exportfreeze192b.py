@@ -421,10 +421,12 @@ def stop_stuck(r, watch):
         return
     time.sleep(6)
     kills, t, profile = forced(), time.time(), m.profile / "LYNX"
+    if os.environ.get("LYNX_TEST_WAIT_HANGS"):  # (the caller sets it with LYNX_TEST_MODE=1: a step of the wait for the plug-ins never comes back)
+        r["hangs in the wait"] = os.environ["LYNX_TEST_WAIT_HANGS"]
     if then == "stuck-cancel":
         q = exporting()["rect"]
         click((q[0] + q[2]) // 2, q[3] - 23)
-        until(lambda: m.proc.poll() is not None or there("text:Save a copy and quit"), 60)
+        until(lambda: m.proc.poll() is not None or there("text:Save a copy and quit"), 60 if not os.environ.get("LYNX_TEST_WAIT_HANGS") else 150)
         r["asked after s"] = round(time.time() - t, 1) if m.proc.poll() is None and there("text:Save a copy and quit") else None
         sh("import", "-window", "root", out / f"{label}-asked.png")
         if r["asked after s"] and turn % 2 == 0:
@@ -452,6 +454,8 @@ def stop_stuck(r, watch):
     if m.proc.poll() is None:
         m.proc.kill()
         return
+    for name in ("LYNX_TEST_WAIT_HANGS", "LYNX_TEST_MODE"):  # (the next start is a user's)
+        os.environ.pop(name, None)
     (m.profile / "control/connection.json").unlink(missing_ok=True)
     if not m.start(""):
         r["next start"] = "did not start"
@@ -483,6 +487,11 @@ def right(r):
         return bool(r["Save clicked"] and r["the project is as it was"] and r["code"] == 0 and not r["crash files"] and r.get("next start") == "offers the copy" and r.get("the copy") == 10
                     and (r["stays"] and r["in front"].startswith("Exporting") and r["clicks on the button"] == 1 if then == "full-all" else r["ended after s"] is not None)
                     and not any(t.startswith(("The project could not be saved", "Could not save")) for t in r["windows after it"] + r.get("windows then", [])))
+    if "ended after s" in r and "hangs in the wait" in r:  # (the offer after half a minute; the log and the next start say what is known, no more)
+        told = plugin in " ".join(r["log"])
+        return bool(r["code"] == 0 and not r["crash files"] and not r["files left"] and r["ended after s"] <= 20 and r["asked after s"] and 28 <= r["asked after s"] <= 35
+                    and r.get("still there", True) and told == (r["hangs in the wait"] == "named") and "could not be stopped" in " ".join(r["log"])
+                    and r.get("the copy", {}).get("bpm") == 10)
     if "ended after s" in r:
         ok = r["code"] == 0 and not r["crash files"] and not r["files left"] and plugin in " ".join(r["log"])
         if then == "stuck-quit":
