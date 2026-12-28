@@ -366,8 +366,9 @@ protected:
     // --- geometry ------------------------------------------------------------------------------------
     static constexpr float headerH = 30.0f, barH = 28.0f, helpH = 18.0f;
     juce::Rectangle<float> headerArea() const { return { 0.0f, 0.0f, (float) getWidth(), headerH }; }
-    juce::Rectangle<float> barArea() const { return { 0.0f, (float) getHeight() - barH - helpH, (float) getWidth(), barH }; }
-    juce::Rectangle<float> bodyArea() const { return { 0.0f, headerH, (float) getWidth(), (float) getHeight() - headerH - barH - helpH }; }
+    float barRow = barH; // (0: an editor with nothing in the bottom bar: the Pocket pages, round 192c)
+    juce::Rectangle<float> barArea() const { return { 0.0f, (float) getHeight() - barRow - helpH, (float) getWidth(), barRow }; }
+    juce::Rectangle<float> bodyArea() const { return { 0.0f, headerH, (float) getWidth(), (float) getHeight() - headerH - barRow - helpH }; }
     // round 135: the description line at the very bottom (the reference reverbs' strip): what the control under the
     // mouse does, or the current mode when nothing is under it
     juce::Rectangle<float> helpArea() const { return { 0.0f, (float) getHeight() - helpH, (float) getWidth(), helpH }; }
@@ -657,7 +658,8 @@ protected:
         }
         paintBody (g, *fx);
         paintHeader (g, *fx); // (drawn even when the area painted is below it: the header's LED glow and shadows reach into the body)
-        skin::bottomBar (g, barArea());
+        if (barRow > 0.0f)
+            skin::bottomBar (g, barArea());
         const auto all = controls();
         for (int i = 0; i < (int) all.size(); ++i)
             paintControl (g, all[(std::size_t) i], i);
@@ -730,24 +732,29 @@ protected:
         skin::headerBar (g, h, accent);
         // round 190in (design190ia FW-9): the slot grid every native editor shares (▸, mark, LED, title … undo, A / B,
         // presets)
-        const auto grid = pluginheader::headerSlots (h);
+        const auto name = title();
+        const auto where = trackName() + "  -  " + tr ("slot {0}", { juce::String (slot + 1) });
+        // round 192c: in a narrow window the preset box leaves what stands in the title space its room
+        auto want = 0.0f;
+        if (h.getWidth() < pluginheader::compactBelow)
+            want = skin::titleFullWidth (name, h.getHeight()) + 12.0f + (plugui::hostedElsewhere ? 0.0f : lynx::textcache::stringWidth (font (type::small), where) + 12.0f)
+                   + lynx::textcache::stringWidth (font (type::caption), gestures()) + 10.0f;
+        const auto grid = pluginheader::headerSlots (h, want);
         drawHeaderArrow (g, grid.menu, mouse.x >= 0.0f && grid.menu.expanded (2.0f).contains (mouse) ? accent : colour::textSecondary);
         if (! grid.logo.isEmpty())
             skin::brandMark (g, grid.logo);
         skin::powerLed (g, grid.led, pluginheader::ledDiameter, fx.enabled);
-        const auto name = title();
         auto text = grid.title;
         const auto w = skin::titleText (g, text, name, accent);
         text.removeFromLeft (w + 12.0f);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        const auto where = trackName() + "  -  " + tr ("slot {0}", { juce::String (slot + 1) });
         if (! plugui::hostedElsewhere && lynx::textcache::stringWidth (g.getCurrentFont(), where) <= text.getWidth()) // (round 188b)
         {
             g.drawText (where, text, juce::Justification::centredLeft, true);
             text.removeFromLeft (lynx::textcache::stringWidth (g.getCurrentFont(), where) + 12.0f);
         }
-        bar.placeInGrid (h);
+        bar.placeInGrid (h, true, want);
         bar.paint (g, accent);
         g.setColour (colour::textDisabled);
         g.setFont (font (type::caption));

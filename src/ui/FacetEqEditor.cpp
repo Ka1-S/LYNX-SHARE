@@ -1,5 +1,6 @@
 #include "core/PluginLayout.h"
 #include "engine/SafeText.h"
+#include "ui/TextCache.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/WindowHints.h"
 #include "ui/SlotWatch.h"
@@ -1218,7 +1219,10 @@ public:
         const auto h = headerArea();
         skin::headerBar (g, h, colour::accent);
         // round 190in (design190ia FW-9): the slot grid every native editor shares
-        const auto grid = pluginheader::headerSlots (h);
+        const auto where = trackName() + "  -  " + tr ("slot {0}", { juce::String (slot + 1) });
+        const auto want = h.getWidth() >= pluginheader::compactBelow ? 0.0f // (round 192c)
+                                                                     : skin::titleFullWidth ("Facet EQ", h.getHeight()) + 24.0f + lynx::textcache::stringWidth (font (type::small), where);
+        const auto grid = pluginheader::headerSlots (h, want);
         {
             juce::Path arrow; // FL's ▸ (the editor's menu)
             arrow.addTriangle (-3.0f, -5.0f, -3.0f, 5.0f, 4.0f, 0.0f);
@@ -1234,14 +1238,13 @@ public:
         text.removeFromLeft (w + 12.0f);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        const auto where = trackName() + "  -  " + tr ("slot {0}", { juce::String (slot + 1) });
         if (! plugui::hostedElsewhere && juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), where) <= text.getWidth()) // (round 180b)
         {
             g.drawText (where, text, juce::Justification::centredLeft, true);
             text.removeFromLeft (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), where) + 12.0f);
         }
         // the preset bar (undo / redo, A / B, presets) on the right, the graph's gestures between
-        bar.placeInGrid (h);
+        bar.placeInGrid (h, true, want);
         bar.paint (g, colour::accent);
         g.setColour (colour::textDisabled);
         g.setFont (font (type::caption));

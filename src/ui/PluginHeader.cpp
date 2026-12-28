@@ -69,6 +69,16 @@ void drawArrow (juce::Graphics& g, juce::Rectangle<float> r, bool left, juce::Co
     g.fillPath (p);
 }
 
+// the preset box too narrow for a name: the arrow of a drop-down menu
+constexpr float presetTextFrom = 50.0f;
+void drawMenuArrow (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    juce::Path p;
+    p.addTriangle (-4.0f, -2.5f, 4.0f, -2.5f, 0.0f, 2.5f);
+    p.applyTransform (juce::AffineTransform::translation (r.getCentreX(), r.getCentreY()));
+    g.fillPath (p);
+}
+
 // a curved arrow (undo: pointing left, redo: right)
 void drawTurn (juce::Graphics& g, juce::Rectangle<float> r, bool redo, juce::Colour c)
 {
@@ -223,7 +233,7 @@ juce::Rectangle<float> PresetBar::place (juce::Rectangle<float> area, bool withP
     return area.withRight (juce::jmax (area.getX(), x));
 }
 
-HeaderSlots headerSlots (juce::Rectangle<float> header)
+HeaderSlots headerSlots (juce::Rectangle<float> header, float titleWant)
 {
     HeaderSlots s;
     s.compact = header.getWidth() < compactBelow;
@@ -234,8 +244,9 @@ HeaderSlots headerSlots (juce::Rectangle<float> header)
     float titleX;
     if (s.compact)
     {
-        s.led = { x0 + 28.0f, header.getCentreY() };
-        titleX = x0 + 36.0f;
+        s.logo = { x0 + 21.0f, header.getY(), 17.0f, header.getHeight() };
+        s.led = { x0 + 44.0f, header.getCentreY() };
+        titleX = x0 + 51.0f;
     }
     else
     {
@@ -249,14 +260,14 @@ HeaderSlots headerSlots (juce::Rectangle<float> header)
         return juce::Rectangle<float> (x, y, w, h);
     };
     const auto c = s.compact;
-    s.next = take (4.0f, c ? 14.0f : 16.0f);
+    s.next = take (c ? 3.0f : 4.0f, c ? 14.0f : 16.0f);
     s.prev = take (0.0f, c ? 14.0f : 16.0f);
-    s.preset = take (2.0f, c ? 70.0f : 160.0f);
-    if (! c)
-        s.copy = take (8.0f, 30.0f);
-    s.b = take (c ? 6.0f : 2.0f, c ? 16.0f : 18.0f);
+    constexpr float others = 192.0f; // (what the compact grid takes beside the title and the preset box; with the arrow alone 222)
+    s.preset = take (2.0f, c ? juce::jlimit (presetArrow, 160.0f, header.getWidth() - others - titleWant) : 160.0f);
+    s.copy = take (c ? 5.0f : 8.0f, c ? 26.0f : 30.0f);
+    s.b = take (2.0f, c ? 16.0f : 18.0f);
     s.a = take (2.0f, c ? 16.0f : 18.0f);
-    s.redo = take (c ? 6.0f : 8.0f, c ? 16.0f : 18.0f);
+    s.redo = take (c ? 5.0f : 8.0f, c ? 16.0f : 18.0f);
     s.undo = take (0.0f, c ? 16.0f : 18.0f);
     x -= c ? 4.0f : 6.0f;
     s.title = { titleX, header.getY(), juce::jmax (0.0f, x - titleX), header.getHeight() };
@@ -265,8 +276,8 @@ HeaderSlots headerSlots (juce::Rectangle<float> header)
 
 juce::Rectangle<float> ledHitArea (const HeaderSlots& slots)
 {
-    // 14 px wide: from the end of the ▸ (compact grid) or of LYNX's mark to the title's start
-    return juce::Rectangle<float> (14.0f, 18.0f).withCentre (slots.led);
+    // 14 px wide: from the end of LYNX's mark to the title's start (12 in the compact grid, where they are closer)
+    return juce::Rectangle<float> (slots.compact ? 12.0f : 14.0f, 18.0f).withCentre (slots.led);
 }
 
 void clickLed (AudioEngine& engine, int track, int slot, const juce::ModifierKeys& mods)
@@ -317,10 +328,10 @@ void paintDisabledSlots (juce::Graphics& g, const HeaderSlots& slots)
     }
 }
 
-juce::Rectangle<float> PresetBar::placeInGrid (juce::Rectangle<float> header, bool withPresets)
+juce::Rectangle<float> PresetBar::placeInGrid (juce::Rectangle<float> header, bool withPresets, float titleWant)
 {
     presetsShown = withPresets;
-    const auto s = headerSlots (header);
+    const auto s = headerSlots (header, titleWant);
     rUndo = s.undo;
     rRedo = s.redo;
     rA = s.a;
@@ -391,7 +402,10 @@ void PresetBar::paint (juce::Graphics& g, juce::Colour accent) const
     const auto label = presetLabel();
     const auto named = fx->presetName.size() > 0;
     g.setColour (named ? colour::textPrimary : colour::textSecondary);
-    ui::drawFittingText (g, label, rPreset.reduced (6.0f, 0.0f), juce::Justification::centred, font (type::small, named), 7.5f, 0.0f); // (round 165)
+    if (rPreset.getWidth() < presetTextFrom) // (a narrow window: the menu's arrow; the hint bar has the preset's name)
+        drawMenuArrow (g, rPreset);
+    else
+        ui::drawFittingText (g, label, rPreset.reduced (6.0f, 0.0f), juce::Justification::centred, font (type::small, named), 7.5f, 0.0f); // (round 165)
     drawArrow (g, rPrev, true, hovered == Part::prev ? accent : colour::textSecondary);
     drawArrow (g, rNext, false, hovered == Part::next ? accent : colour::textSecondary);
 }
@@ -443,7 +457,10 @@ juce::String PresetBar::hintFor (Part part) const
         case Part::a: return tr ("Setting A: compare two settings (A / B)");
         case Part::b: return tr ("Setting B: compare two settings (A / B)");
         case Part::copy: return tr ("Copy the setting you hear to the other one (A / B)");
-        case Part::preset: return tr ("Presets: factory presets, your presets, save");
+        case Part::preset:
+            if (const auto* fx = current(); fx != nullptr && ! fx->presetName.empty() && rPreset.getWidth() < presetTextFrom)
+                return utf8 (fx->presetName.c_str()) + "  -  " + tr ("Presets: factory presets, your presets, save");
+            return tr ("Presets: factory presets, your presets, save");
         case Part::prev: return tr ("Previous preset");
         case Part::next: return tr ("Next preset");
         case Part::none: break;

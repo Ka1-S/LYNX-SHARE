@@ -12,8 +12,9 @@ class PocketPanel : public ProEditor
 {
 public:
     PocketPanel (AudioEngine& e, int t, int s, EffectKind k, bool d, float cardH)
-        : ProEditor (e, t, s, k, d, (int) (kCardW * kScale), (int) (headerH + (cardH + 2.0f * kPad) * kScale + barH))
+        : ProEditor (e, t, s, k, d, (int) (kCardW * kScale), (int) (headerH + (cardH + 2.0f * kPad) * kScale))
     {
+        barRow = 0.0f; // (its controls are all on the card: the bar was an empty strip below it)
     }
 
     // round 190yz (selftest, ProEditorWindows::pocketPage*): the parameters the page's elements hold over all its tabs

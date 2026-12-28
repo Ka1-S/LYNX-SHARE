@@ -312,7 +312,7 @@ public:
     {
         // round 190in (FW-9): the fixed slot grid takes the same room at any width of its kind (compact below 520 px)
         const auto need = skin::titleMinWidth (headerName(), headerHeight);
-        const auto fixed = [] (float w) { return w - pluginheader::headerSlots ({ 0.0f, 0.0f, w, headerHeight }).title.getWidth(); };
+        const auto fixed = [] (float w) { return w - pluginheader::headerSlots ({ 0.0f, 0.0f, w, headerHeight }, w).title.getWidth(); };
         const auto compact = need + fixed (pluginheader::compactBelow - 1.0f);
         return juce::roundToInt (std::ceil (compact < pluginheader::compactBelow ? compact
                                                                                  : juce::jmax (pluginheader::compactBelow, need + fixed (pluginheader::compactBelow + 400.0f))));
@@ -1483,7 +1483,17 @@ private:
 public:
     juce::Rectangle<float> headerArea() const { return { 0.0f, 0.0f, (float) getWidth(), headerHeight }; }
     // round 190in (design190ia FW-9): the header's slots come from the one grid every native editor shares
-    pluginheader::HeaderSlots slots() const { return pluginheader::headerSlots (headerArea()); }
+    pluginheader::HeaderSlots slots() const { return pluginheader::headerSlots (headerArea(), titleRoom); }
+    // round 192c: in a narrow window the preset box leaves the name, the "Sidechain from" picker and the place their room.
+    // Measured when the header is painted (a new size is painted too), not at each mouse move, which asks for slots() as well
+    float titleRoom = 0.0f;
+    float titleWant() const
+    {
+        if (headerArea().getWidth() >= pluginheader::compactBelow)
+            return 0.0f;
+        const auto where = plugui::hostedElsewhere ? 0.0f : lynx::textcache::stringWidth (theme::font (theme::type::small), "(" + trackName() + ")") + 10.0f;
+        return skin::titleFullWidth (headerName(), headerHeight) + (showsSidechain() ? 132.0f : 0.0f) + where;
+    }
     juce::Rectangle<float> menuButton() const { return slots().menu; }
     juce::Rectangle<float> nextButton() const { return slots().next; }
     juce::Rectangle<float> prevButton() const { return slots().prev; }
@@ -1494,11 +1504,12 @@ public:
     void paintHeaderStart (juce::Graphics& g, const EffectSlot& fx)
     {
         using namespace theme;
+        titleRoom = titleWant();
         const auto grid = slots();
         skin::headerBar (g, headerArea(), accent);
         // options menu (FL's arrow at the left of the plugin's title)
         drawArrow (g, grid.menu, 0.0f, hoverHeader == 1 ? accent : colour::textSecondary);
-        // LYNX's mark (not in the compact grid), bypass LED, name, where it is
+        // LYNX's mark, bypass LED, name, where it is
         if (! grid.logo.isEmpty())
             skin::brandMark (g, grid.logo);
         skin::powerLed (g, grid.led, pluginheader::ledDiameter, fx.enabled);
@@ -1508,13 +1519,14 @@ public:
     {
         using namespace theme;
         const auto area = headerArea();
+        titleRoom = titleWant();
         const auto grid = slots();
         if (! headerBarInBase) // (round 190zy-A: else the base picture has these four, drawn right after the canvas as here)
             paintHeaderStart (g, fx);
         const auto name = headerName();
         auto text = grid.title;
         if (usesBar())
-            bar.placeInGrid (area, true);
+            bar.placeInGrid (area, true, titleRoom);
         const auto nameWidth = skin::titleText (g, text.withHeight (area.getHeight()), name, accent);
         text.removeFromLeft (nameWidth);
         // round 177b: the "Sidechain from" picker at the right end of the title space (when it fits; round 190in: the
@@ -7489,7 +7501,7 @@ public:
                     fx.state = bytes;
             });
         });
-        // round 190in (FW-9): the compact header grid has no A→B slot; its action is here
+        // round 190in (FW-9): in a narrow window A→B is here too (its header slot is small)
         if (usesBar() && slots().compact)
             menu.addItem (bar.hintFor (pluginheader::Part::copy), [this] { bar.click (pluginheader::Part::copy, *this); });
         // switches that FL keeps out of the panel (in its own menus): on / off here

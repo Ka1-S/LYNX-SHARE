@@ -64,6 +64,7 @@ void headerBar (juce::Graphics&, juce::Rectangle<float> area, juce::Colour accen
 // LYNX's mark (the app logo, cached at the size asked) followed by nothing: callers draw the name next to it
 void brandMark (juce::Graphics&, juce::Rectangle<float> area);
 // the plugin's name in the header (bold, with a short accent underline); returns the width used
+float titleFullWidth (const juce::String& name, float height); // at the styles' own size (the widest of them)
 float titleText (juce::Graphics&, juce::Rectangle<float> area, const juce::String& name, juce::Colour accent, bool underline = true);
 // round 170k2: the name always fits its box: the style's size, then smaller (down to 10 px), then "Fruity" on a small
 // line above the rest; an ellipsis only when even that cannot fit. titleMinWidth: the narrowest box that still shows

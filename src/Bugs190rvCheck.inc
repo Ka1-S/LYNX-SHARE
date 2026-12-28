@@ -64,9 +64,9 @@
                     noLed.add (name + " (no hint source)");
                     continue;
                 }
-                // the LED: where the header's slot grid puts it (compact below 520 px), found through its hint
+                // the LED: where the header's slot grid puts it, found through its hint
                 std::optional<juce::Point<float>> led;
-                const auto ledX = editor->getWidth() < (int) pluginheader::compactBelow ? 28 : 48;
+                const auto ledX = juce::roundToInt (pluginheader::headerSlots ({ 0.0f, 0.0f, (float) editor->getWidth(), 30.0f }).led.x);
                 for (int y = 2; y < 40 && ! led; ++y)
                     if (hints->hintAt ({ ledX, y }).text == pluginheader::ledHint())
                         led = juce::Point<float> ((float) ledX, (float) y + 2.0f);
