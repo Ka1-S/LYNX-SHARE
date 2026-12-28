@@ -45,7 +45,7 @@ class Lynx:
         disc = folder / f"{name}.json"
         env = {**self.m.env(), "LYNX_CONTROL_DISCOVERY": str(disc)}
         if preload:
-            env.update(LD_PRELOAD=slow, SLOW192B="Kept_temp", SLOW192B_S="25")
+            env.update(LD_PRELOAD=slow, SLOW192B="Kept_temp", **(preload if isinstance(preload, dict) else {"SLOW192B_S": "25"}))
         self.log = open(folder / f"{name}.out", "ab")
         self.p = subprocess.Popen([app, "--demo", str(song)], env=env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
 
@@ -174,20 +174,25 @@ def one(kind, n):
             and not r["left after the next export"] and r["the user's file"]}
 
 
-results = []
-for kind in KINDS:
-    for n in range(1, rounds + 1):
-        try:
-            r = one(kind, n)
-        except Exception as e:
-            r = {"problem": f"{type(e).__name__}: {e}"}
-        r = {"kind": kind, "round": n, "right": False, **r}
-        results.append(r)
-        print(f"{label} {json.dumps(r)}", flush=True)
-(out / f"packagekill-{label}.json").write_text(json.dumps(results, indent=1))
-for kind in KINDS:
-    rs = [r for r in results if r["kind"] == kind]
-    print(f"{label}: {kind}: {sum(r['right'] for r in rs)} of {len(rs)} right; name kept {sum(r.get('name kept', False) for r in rs)}; temporary file gone at the next start "
-          f"{sum(r.get('left after the next start') == [] for r in rs)}; {sum('problem' in r for r in rs)} did not come about", flush=True)
-broken = any("problem" in r for r in results)
-sys.exit(0 if report_only else 1 if broken else 3 if not all(r["right"] for r in results) else 0)
+def main():
+    results = []
+    for kind in KINDS:
+        for n in range(1, rounds + 1):
+            try:
+                r = one(kind, n)
+            except Exception as e:
+                r = {"problem": f"{type(e).__name__}: {e}"}
+            r = {"kind": kind, "round": n, "right": False, **r}
+            results.append(r)
+            print(f"{label} {json.dumps(r)}", flush=True)
+    (out / f"packagekill-{label}.json").write_text(json.dumps(results, indent=1))
+    for kind in KINDS:
+        rs = [r for r in results if r["kind"] == kind]
+        print(f"{label}: {kind}: {sum(r['right'] for r in rs)} of {len(rs)} right; name kept {sum(r.get('name kept', False) for r in rs)}; temporary file gone at the next start "
+              f"{sum(r.get('left after the next start') == [] for r in rs)}; {sum('problem' in r for r in rs)} did not come about", flush=True)
+    broken = any("problem" in r for r in results)
+    sys.exit(0 if report_only else 1 if broken else 3 if not all(r["right"] for r in results) else 0)
+
+
+if __name__ == "__main__":  # (boxstill192b.py uses the rest)
+    main()
