@@ -40,14 +40,12 @@ jobs:
       - name: A sound card (the runner has none, and LYNX moves the song position in its audio callback)
         shell: pwsh
         run: |
-          # VB-CABLE, from its maker's site, on this throw-away runner; devcon from the Windows Driver Kit on the image
-          $devcon = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Tools" -Recurse -Filter devcon.exe -ErrorAction SilentlyContinue | ? { $_.FullName -match '\\x64\\' } | Select-Object -First 1
-          if (-not $devcon) { throw "no devcon.exe in the Windows Driver Kit" }
+          # VB-CABLE, from its maker's site, on this throw-away runner, with its own installer (-i install, -h no window)
           Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile vbcable.zip
           Expand-Archive vbcable.zip vbcable -Force
-          $inf = Get-ChildItem vbcable -Filter 'vbMmeCable64_win10.inf' -Recurse | Select-Object -First 1
-          if (-not $inf) { $inf = Get-ChildItem vbcable -Filter 'vbMmeCable64_win7.inf' -Recurse | Select-Object -First 1 }
-          & $devcon.FullName install $inf.FullName VBAudioVACWDM | Out-Host
+          $setup = Get-ChildItem vbcable -Filter 'VBCABLE_Setup_x64.exe' -Recurse | Select-Object -First 1
+          if (-not $setup) { throw "no VBCABLE_Setup_x64.exe in the pack" }
+          $p = Start-Process $setup.FullName -ArgumentList '-i', '-h' -Wait -PassThru; "installer exit: $($p.ExitCode)"
           foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') { Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue }
           Start-Sleep -Seconds 3
           Get-CimInstance Win32_SoundDevice | Format-Table -AutoSize Name, Status | Out-String | Write-Host
