@@ -287,6 +287,16 @@ def drive(app, file, shots, work, build):
         shown = [n for w, n in windows(proc.pid) if "Helix" in n and "LYNX SHARE" not in n] if alive else []
         if alive:
             shot(shots / "5-end.png")
+            # oscillator 1's wave display, above its row of knobs (Position helix.3 ... Pan helix.7: --demo's ui.find says
+            # where they are): from the middle of Position to the middle of Pan, 150 to 20 px above the knobs' top
+            a, b = found("helix.3"), found("helix.7")
+            if a and b:
+                ax, bx = centre(a["screen"])[0], centre(b["screen"])[0]
+                box = f"{bx - ax}x130+{ax}+{a['screen']['y'] - 150}"
+                subprocess.run(["convert", str(shots / "4-after-click.png"), "-crop", box, "+repage", str(shots / "wave.png")], check=False)
+                said.append(f"wave display {box}")
+            else:
+                said.append("Helix's knobs not found: no picture of the wave display")
         said += [f"clicked at {x},{y}", f"LYNX {'runs' if alive else 'is gone (exit ' + str(proc.returncode) + ')'}",
                  f"Helix window {shown[0]!r} shown" if shown else "no Helix window"]
         print(f"{label}: " + ", ".join(said), flush=True)

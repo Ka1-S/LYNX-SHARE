@@ -34,13 +34,30 @@ for f in pos-valid.lynx pos-minus.lynx pos-nan.lynx pos-valid.als pos-minus.als;
     [[ -n "${BASE_APP:-}" ]] && run base "$BASE_APP" "$f"
     run head "$APP" "$f"
 done
+# the wave display of -0.5 against the valid file's, in one build: changed pixels (ImageMagick, colours within 10 % alike)
+wave() { # <build> <ext>: the count, or "none"
+    local a="$OUT/$1/pos-valid-$2/wave.png" b="$OUT/$1/pos-minus-$2/wave.png"
+    [[ -f "$a" && -f "$b" ]] || { echo none; return; }
+    compare -metric AE -fuzz 10% "$a" "$b" "$OUT/$1/wave-$2-diff.png" 2>&1 > /dev/null | cut -d' ' -f1
+}
 for f in pos-valid.lynx pos-minus.lynx pos-nan.lynx pos-valid.als pos-minus.als; do
     [[ ${got["head $f"]} == 0 ]] || bad "head, $f: Helix's window did not open with LYNX running (${got["head $f"]})"
     [[ -n "${BASE_APP:-}" ]] || continue
     case "$f" in
         pos-valid.*) [[ ${got["base $f"]} == 0 ]] || bad "base, $f: the valid file does not open its window in the base either: the check says nothing" ;;
-        *) [[ ${got["base $f"]} == 3 ]] || { echo "the base is not red for $f"; rc=1; } ;;
+        pos-nan.*) [[ ${got["base $f"]} == 3 ]] || { echo "the base is not red for $f (LYNX did not end)"; rc=1; } ;;
     esac
+done
+# -0.5: the base reads a frame before the table (it crashes, or draws a wrong wave); the head draws frame 0, as at position 0
+for ext in lynx als; do
+    h=$(wave head "$ext"); echo "head, pos-minus.$ext: $h pixels of the wave display differ from pos-valid.$ext's"
+    [[ "$h" =~ ^[0-9]+$ && $h -le 20 ]] || bad "head, pos-minus.$ext: the wave display is not the one of position 0 ($h pixels)"
+    [[ -n "${BASE_APP:-}" ]] || continue
+    if [[ ${got["base pos-minus.$ext"]} == 3 ]]; then echo "base, pos-minus.$ext: LYNX is gone"
+    else
+        b=$(wave base "$ext"); echo "base, pos-minus.$ext: $b pixels of the wave display differ from pos-valid.$ext's"
+        [[ "$b" =~ ^[0-9]+$ && $b -gt 500 ]] || { echo "the base is not red for pos-minus.$ext"; rc=1; }
+    fi
 done
 
 # --- the sound: the valid project, head against base (and each against itself); the head's -0.5 and NaN files ---
