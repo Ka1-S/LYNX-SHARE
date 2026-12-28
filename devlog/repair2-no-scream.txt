@@ -1,0 +1,9 @@
+== repair2-no-scream, 1 s after start
+== notes
+LYNX pid 804: D:\a\LYNX-SHARE\LYNX-SHARE\lynx\LYNX.exe D:\a\LYNX-SHARE\LYNX-SHARE\devchange-out\repair2-no-scream\devchange.lynx
+== test-mode.log
+(none)
+== ui.log (end)
+(none)
+== lynx-usage.txt (end)
+# s step cpu%% rss_MB threads handles
