@@ -607,6 +607,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "platform/ChildHygiene.h"
 #include "ui/CrashReporter.h"
 #include "ui/SessionCounter.h" // round 190xv: the opt-in anonymous session counter
+#include "ui/CloudCopies.h" // round 197c: the opt-in cloud copies
 #include "ui/PortableUpdateInstall.h" // round 193d
 #include "ui/Updater.h"
 #include "ui/AudioCheck.h"
@@ -11165,6 +11166,7 @@ public:
 
         lynx::crashguard::note ("closing");
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
+        lynx::cloud::shutdown(); // (round 197c: an upload under way is given up; at most ~3 s)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) {
             if (startupTrace.eachStep)

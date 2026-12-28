@@ -161,6 +161,7 @@ add_library(lynx_core STATIC
     src/core/StandIns.cpp
     src/core/LiveSession.cpp
     src/core/LiveCrypto.cpp
+    src/core/CloudCrypto.cpp
     src/core/RemotePlugins.cpp
     src/core/PluginSubstitutes.cpp
     src/core/Preferences.cpp
@@ -1024,6 +1025,7 @@ if(LYNX_BUILD_APP)
         src/ui/PluginPicker.cpp
         src/ui/CrashReporter.cpp
         src/ui/SessionCounter.cpp
+        src/ui/CloudCopies.cpp
         src/ui/Updater.cpp
         src/ui/MacUpdateInstall.cpp
         src/ui/PortableUpdateInstall.cpp

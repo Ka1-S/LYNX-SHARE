@@ -58,6 +58,7 @@
 #include "ui/ThemeSettings.h" // round 190qw (the Soft look on the LYNX extras page)
 #include "ui/TouchInput.h" // round 190pm (P23)
 #include "ui/Updater.h"
+#include "ui/CloudCopies.h" // round 197c
 
 #include <algorithm>
 #include <array>
@@ -246,7 +247,7 @@ public:
                                                                  &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox, &macMenuLabel, &macMenuBox,
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &reduceMotionLabel, &reduceMotionBox, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &openInRunning, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
-                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
+                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &cloudCopies, &cloudCopiesButton, &cloudCopiesNote, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &sessionCounter, &sessionCounterNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &channelLabel, &channelBox,
                                                                  &previousLabel, &goBack, &lastCheckNote, &offlineTitle, &offlineMode, &offlineNote, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
@@ -587,6 +588,35 @@ public:
             lynx::openWithSystem (autosaveFolder());
         };
 
+        // round 197c: the opt-in cloud copies (ui/CloudCopies.h), off by default. The first switch-on asks for a recovery code
+        styleToggle (cloudCopies, tr ("Cloud copies of projects (encrypted, kept 14 days)"));
+        cloudCopies.setComponentID ("settings.cloudCopies");
+        cloudCopiesButton.setComponentID ("settings.cloudCopiesWindow");
+        cloudCopies.setToggleState (persistent && cloud::enabled(), juce::dontSendNotification);
+        cloudCopies.onClick = [this] {
+            const auto on = cloudCopies.getToggleState();
+            if (! persistent)
+                return;
+            if (! on || cloud::hasCode())
+            {
+                cloud::setEnabled (on);
+                return;
+            }
+            cloudCopies.setToggleState (false, juce::dontSendNotification); // (on once a code is chosen)
+            cloud::showSetup ([safe = juce::Component::SafePointer<juce::ToggleButton> (&cloudCopies)] (bool turnedOn) {
+                if (safe != nullptr)
+                    safe->setToggleState (turnedOn && cloud::enabled(), juce::dontSendNotification);
+            });
+        };
+        cloudCopiesButton.onClick = [this] {
+            if (hooks.openCloudCopies)
+                hooks.openCloudCopies();
+        };
+        styleNote (cloudCopiesNote, tr ("After each save, an encrypted copy of the project file (not its samples) goes to LYNX SHARE's server, which keeps "
+                                        "the newest 10 of each project for 14 days, 200 MB in all. It is locked on this computer with your recovery code: the "
+                                        "server cannot read it, and without the code no one can. Off by default; nothing is sent in Offline mode."));
+        cloudCopies.setTooltip (cloudCopiesNote.getText());
+
         // round 190zb_b (audit J-profile fc6946): the settings to another computer (ui/SettingsTransferUi.h)
         exportSettings.onClick = [] {
             settingstransfer::chooseExport (PluginHost::settingsFolder(), [] (int files, const juce::File& zip, const juce::String& error) {
@@ -883,6 +913,8 @@ public:
             words (openBackups, "autosave folder backups recover");
             words (exportSettings, "export import settings backup move new computer migrate transfer profile");
             words (importSettings, "export import settings backup move new computer migrate transfer profile");
+            words (cloudCopies, "cloud backup online copy encrypted restore recovery code server");
+            words (cloudCopiesButton, "cloud backup online copies restore delete recovery code");
             backupQuiet.setTooltip (tr ("A backup waits while the song plays or you play a MIDI keyboard, up to the longest wait below"));
             longestWaitBox.setTooltip (tr ("A backup that is waiting is written anyway after this long"));
             unusedTakes.setTooltip (tr ("When a project closes, its recorded takes that no clip uses are listed, with an offer to delete them"));
@@ -1024,6 +1056,13 @@ private:
         longestWaitBox.setBounds (r.row (longestWaitLabel, 120));
         unusedTakes.setBounds (r.full (24));
         saveWindow.setBounds (r.full (24));
+        {
+            auto row = r.full (24); // (round 197c: the opt-in cloud copies)
+            cloudCopiesButton.setBounds (row.removeFromRight (juce::jmin (row.getWidth() / 3, 150)));
+            row.removeFromRight (8);
+            cloudCopies.setBounds (row);
+            cloudCopiesNote.setBounds (r.note (cloudCopiesNote, 46));
+        }
         {
             auto row = r.full (24); // (round 190zb_b)
             exportSettings.setBounds (row.removeFromLeft (juce::jmin (row.getWidth() / 2 - 4, 190)));
@@ -1394,6 +1433,9 @@ private:
     juce::TextButton openBackups { tr ("Open backup folder") }, managePlugins { tr ("Plugin manager...") }, manageShortcuts { tr ("Manage shortcuts...") },
         checkNow { tr ("Check now") }, manageMessages { tr ("Manage messages") }, goBack;
     juce::TextButton exportSettings { tr ("Export settings...") }, importSettings { tr ("Import settings...") }; // round 190zb_b
+    juce::ToggleButton cloudCopies;                                     // round 197c
+    juce::TextButton cloudCopiesButton { tr ("Cloud copies...") };
+    juce::Label cloudCopiesNote;
     juce::Label messagesNote, settingsTransferNote;
     // round 190zb_b (audit J-cleanup 140259 / c4daa9): Cache, its sizes, budget and Clear (ui/CacheViewUi.h)
     SectionTitle cacheTitle { tr ("Cache") };

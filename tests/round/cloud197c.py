@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""Round 197c: cloud copies, driven like a user in LYNX's real window (xdotool on Xvfb, --demo only to find where controls
+are), against a local copy of the server (server/app/lynx_api.py) on 127.0.0.1.
+
+    cloud197c.py rows <app> <out folder>        every row of the feature; "ok" / "FAIL" lines, exit 1 with a FAIL
+    cloud197c.py off <app> <out folder> <tag>   the switch left off: saves twice, writes <out>/off-<tag>.json (connections to
+                                                the cloud server, files written in the profile) for the 0.1.35.1 comparison
+    cloud197c.py compare <out folder>           off-base.json against off-head.json
+
+A build without cloud copies (0.1.35.1) is red at the first row: Settings has no "Cloud copies of projects" switch.
+Needs: python3 with aiohttp (the server), xdotool, strace (rows that count connections)."""
+import hashlib, json, os, secrets, shutil, signal, socket, subprocess, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "examples"))
+ALPHA = "abcdefghijklmnopqrstuvwxyz234567"
+TOGGLE_TEXT = "Cloud copies of projects (encrypted, kept 14 days)"
+bad = 0
+
+
+def check(what, good, detail=""):
+    global bad
+    print(("ok   " if good else "FAIL ") + what + (f"  ({detail})" if detail != "" else ""), flush=True)
+    bad += not good
+    return good
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+# ---- the local server -------------------------------------------------------------------------------------------
+
+class Server:
+    def __init__(self, data, port, **env):
+        self.data, self.port = Path(data), port
+        e = dict(os.environ, LYNX_DATA_DIR=str(data), LYNX_API_HOST="127.0.0.1", LYNX_API_PORT=str(port), LYNX_MIN_FREE_BYTES="0",
+                 LYNX_CLOUD_DISK_MAX_PERCENT="100", LYNX_SALT="round197c", LYNX_PUBLIC_URL=f"http://127.0.0.1:{port}")
+        e.update({k: str(v) for k, v in env.items()})
+        self.log = open(Path(data).parent / f"server-{port}-{int(time.time())}.log", "w")
+        self.proc = subprocess.Popen([sys.executable, str(ROOT / "server/app/lynx_api.py")], cwd=str(ROOT / "server/app"), env=e,
+                                     stdout=self.log, stderr=subprocess.STDOUT)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", port), 0.2).close()
+                return
+            except OSError:
+                time.sleep(0.1)
+        raise SystemExit("the local server did not start")
+
+    def blobs(self):
+        return sorted((self.data / "cloud").rglob("*.blob"))
+
+    def stop(self):
+        self.proc.terminate()
+        self.proc.wait(10)
+        self.log.close()
+
+
+# ---- LYNX -------------------------------------------------------------------------------------------------------
+
+class Lynx:
+    def __init__(self, app, profile, port, out, name, offline=False, strace=None):
+        self.profile, self.out, self.name = Path(profile), Path(out), name
+        self.profile.mkdir(parents=True, exist_ok=True)
+        (self.profile / "home").mkdir(exist_ok=True)
+        e = dict(os.environ, LYNX_PROFILE_DIR=str(self.profile), HOME=str(self.profile / "home"), LYNX_TEST_MODE="1",
+                 LYNX_CLOUD_ENDPOINT=f"http://127.0.0.1:{port}/v1/cloud", LYNX_CLOUD_MIN_GAP_S="0", LYNX_CLOUD_RETRY_S="3")
+        e.pop("LYNX_OFFLINE", None)
+        e.pop("XDG_CONFIG_HOME", None)
+        if offline:
+            e["LYNX_OFFLINE"] = "1"
+        os.environ["LYNX_PROFILE_DIR"] = str(self.profile)  # (the Remote API client finds the app through it)
+        cmd = [app, "--demo"]
+        if strace:
+            cmd = ["strace", "-f", "-qq", "-e", "trace=connect", "-o", str(strace)] + cmd
+        self.log = open(self.out / f"app-{name}.log", "w")
+        self.proc = subprocess.Popen(cmd, env=e, stdout=self.log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        for _ in range(120):
+            if "error" not in self.call("ui.window", _tries=1):
+                break
+            time.sleep(1)
+        time.sleep(3)
+
+    def call(self, op, _tries=12, **args):
+        import remote_control as rc
+        last = None
+        for _ in range(_tries):
+            try:
+                return rc.Client(rc.default_discovery()).call(op, args)
+            except Exception as e:  # noqa: BLE001
+                last = e
+                time.sleep(0.5)
+        return {"error": repr(last)}
+
+    def find(self, target, wait=10.0):
+        end = time.time() + wait
+        while True:
+            r = self.call("ui.find", target=target, _tries=2)
+            c = r.get("control") if isinstance(r, dict) else None
+            if c and c.get("showing", True) and r.get("found", True):
+                return c
+            if time.time() > end:
+                return None
+            time.sleep(0.4)
+
+    def click(self, target, wait=10.0, dy=None):
+        c = self.find(target, wait)
+        if not c:
+            return False
+        s = c["screen"]
+        x = int(s["x"] + s["width"] / 2)
+        y = int(s["y"] + (dy if dy is not None else s["height"] / 2))
+        xdo("mousemove", "--sync", x, y)
+        time.sleep(0.15)
+        xdo("click", 1)
+        time.sleep(0.7)
+        return True
+
+    def shot(self, name):
+        time.sleep(0.3)
+        out = str(self.out / f"{self.name}-{name}.png")
+        if shutil.which("import"):
+            subprocess.run(["import", "-window", "root", out], stdin=subprocess.DEVNULL, check=False)
+
+    def quit(self):
+        self.call("app.quit", discard=True, _tries=2)
+        try:
+            self.proc.wait(30)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait(10)
+        self.log.close()
+
+
+def xdo(*args):
+    subprocess.run(["xdotool", *map(str, args)], check=False, timeout=30)
+
+
+def key(*keys):
+    for k in keys:
+        xdo("key", "--clearmodifiers", k)
+        time.sleep(0.4)
+
+
+def typed(text):
+    xdo("type", "--delay", 40, text)
+    time.sleep(0.5)
+
+
+def make_project(folder):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    song = json.loads((ROOT / "resources/demos/LYNX Demo - Sunrise.lynx").read_text())
+    path = folder / "Cloud Test Song.lynx"
+    path.write_text(json.dumps(song, indent=1))
+    return path
+
+
+def open_settings_at_switch(lx):
+    key("ctrl+comma")
+    time.sleep(1.5)
+    typed("cloud copies")
+    time.sleep(1.0)
+    return lx.find("settings.cloudCopies", 8)
+
+
+def close_settings():
+    key("Escape", "Escape")
+    time.sleep(0.8)
+
+
+def save_and_wait(lx, server, before, what, wait=40):
+    key("ctrl+s")
+    end = time.time() + wait
+    while time.time() < end and len(server.blobs()) <= before:
+        time.sleep(0.5)
+    return len(server.blobs()) > before
+
+
+def open_versions(lx):
+    for title in ("menu:File", "menu:FILE"):
+        if lx.click(title, 3):
+            break
+    time.sleep(0.6)
+    if not lx.click("menu:Versions", 5):
+        return False
+    return lx.find("versions", 8) is not None
+
+
+def text_of(lx, target, wait=3.0):
+    c = lx.find(target, wait)
+    return (c or {}).get("text", "")
+
+
+def wait_text(lx, target, needle, wait=30.0):
+    end = time.time() + wait
+    t = ""
+    while time.time() < end:
+        t = text_of(lx, target, 1.0)
+        if needle in t:
+            return True, t
+        time.sleep(0.7)
+    return False, t
+
+
+def connects_to(trace, port):
+    try:
+        lines = Path(trace).read_text(errors="replace").splitlines()
+    except OSError:
+        return -1
+    return sum(1 for l in lines if f"sin_port=htons({port})" in l)
+
+
+def profile_files(profile):
+    skip = ("startup.log", "test-mode.log", "crash", "breadcrumb", "session-", "sessions", "Cache", "cache", "control")
+    out = []
+    for p in sorted(Path(profile).rglob("*")):
+        rel = str(p.relative_to(profile))
+        if p.is_file() and not any(s in rel for s in skip):
+            out.append(rel)
+    return out
+
+
+# ---- the rows ---------------------------------------------------------------------------------------------------
+
+def rows(app, out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    work = out / "work"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    port = free_port()
+    server = Server(work / "srv", port)
+    project = make_project(work / "projects")
+    lx = None
+    try:
+        # 1. switched on by clicks: a new recovery code
+        lx = Lynx(app, work / "pc1", port, out, "pc1")
+        lx.call("ui.open", file=str(project))
+        time.sleep(3)
+        if not check("Settings has the Cloud copies switch (found by searching 'cloud copies')", open_settings_at_switch(lx) is not None):
+            lx.shot("no-switch")
+            return
+        check("the switch starts off", lx.find("settings.cloudCopies").get("on") is False)
+        lx.click("settings.cloudCopies")
+        check("switching on asks for a recovery code", lx.find("cloudSetup.new", 8) is not None)
+        lx.shot("1-setup")
+        lx.click("cloudSetup.new")
+        code = text_of(lx, "cloudSetup.code", 5)
+        check("a new recovery code is shown", code.startswith("LYNXC-") and len(code) == 36, code[:6] + "...")
+        ok_btn = lx.find("cloudSetup.ok")
+        check("Turn on waits until 'I have written down...' is ticked", ok_btn is not None and ok_btn.get("enabled") is False)
+        lx.click("cloudSetup.written")
+        lx.click("cloudSetup.ok")
+        time.sleep(1)
+        check("the switch is on after Turn on", (lx.find("settings.cloudCopies") or {}).get("on") is True)
+        secret = (work / "pc1/LYNX/cloud-copies-secret.txt")
+        stored = secret.read_text() if secret.exists() else ""
+        check("the code is kept in cloud-copies-secret.txt, only the owner can read it",
+              "on=1" in stored and code.replace("-", "").lower()[5:] in stored and (secret.stat().st_mode & 0o077) == 0,
+              oct(secret.stat().st_mode & 0o777) if secret.exists() else "missing")
+        lx.shot("2-on")
+        close_settings()
+
+        # 2. a save sends one encrypted copy
+        check("Ctrl+S sends a copy to the server", save_and_wait(lx, server, 0, "first save"))
+        original = project.read_bytes()
+        blobs = server.blobs()
+        everything = b"".join(p.read_bytes() for p in (work / "srv/cloud").rglob("*") if p.is_file())
+        check("the server holds no project name, path or content", b"Cloud Test Song" not in everything and b"projects" not in everything
+              and original[:200] not in everything and len(blobs) == 1)
+
+        # 3. File > Versions shows it; the Cloud copies window lists it
+        check("File > Versions opens by clicks", open_versions(lx))
+        good, line = wait_text(lx, "versions.cloudStatus", "last sent", 10)
+        check("Versions says the copy was sent", good, line)
+        lx.shot("3-versions")
+        lx.click("versions.cloud")
+        good, line = wait_text(lx, "cloud.status", "1 copies", 20)
+        check("the Cloud copies window lists the copy", good, line)
+        lx.shot("4-cloud-list")
+
+        # 4. the local file is deleted; Restore by clicks brings it back byte for byte
+        project.unlink()
+        lx.click("cloud.list", dy=22)  # (the first row)
+        check("Restore is enabled for the chosen copy", (lx.find("cloud.restore") or {}).get("enabled") is True)
+        lx.click("cloud.restore")
+        end = time.time() + 30
+        while time.time() < end and not project.exists():
+            time.sleep(0.5)
+        restored = project.read_bytes() if project.exists() else b""
+        check("Restore writes the project back where it was, byte for byte", restored == original,
+              f"sha256 {hashlib.sha256(restored).hexdigest()[:12]} vs {hashlib.sha256(original).hexdigest()[:12]}")
+        lx.shot("5-restored")
+        lx.quit()
+        lx = None
+
+        # 5. another computer: a wrong code finds nothing and fails cleanly; text that is no code is refused
+        lx = Lynx(app, work / "pc2", port, out, "pc2")
+        open_settings_at_switch(lx)
+        lx.click("settings.cloudCopies")
+        lx.click("cloudSetup.have")
+        lx.click("cloudSetup.code")
+        typed("not a code at all")
+        lx.click("cloudSetup.ok")
+        check("text that is no recovery code is refused, the switch stays off",
+              (lx.find("cloudSetup.problem", 3) or {}).get("showing", False) and (lx.find("settings.cloudCopies") or {}).get("on") is False)
+        lx.click("cloudSetup.code")
+        key("ctrl+a")
+        wrong = "".join(secrets.choice(ALPHA) for _ in range(26))
+        typed(wrong)
+        lx.click("cloudSetup.ok")
+        time.sleep(1)
+        lx.click("settings.cloudCopiesWindow")
+        good, line = wait_text(lx, "cloud.status", "No cloud copies for this recovery code", 20)
+        check("a wrong recovery code lists nothing and says so", good, line)
+        lx.shot("6-wrong-code")
+        # ... the right code: the copy is there and readable
+        lx.click("cloud.code")
+        lx.click("cloudSetup.have")
+        lx.click("cloudSetup.code")
+        key("ctrl+a")
+        typed(code.lower().replace("-", " "))
+        lx.click("cloudSetup.ok")
+        time.sleep(1)
+        lx.click("cloud.refresh")
+        good, line = wait_text(lx, "cloud.status", "1 copies", 20)
+        check("the right code on another computer lists the copy", good, line)
+        lx.shot("7-right-code")
+        close_settings()
+        lx.quit()
+        lx = None
+
+        # 6. quota full: the server allows almost nothing; the save says so
+        server.stop()
+        server = Server(work / "srv", port, LYNX_CLOUD_QUOTA_BYTES=1500)
+        lx = Lynx(app, work / "pc1", port, out, "pc1-quota")
+        lx.call("ui.open", file=str(project))
+        time.sleep(3)
+        key("ctrl+s")
+        notice = lx.find("text:Cloud copies are full", 20) is not None
+        lx.shot("8-quota")
+        good, line = (open_versions(lx) and wait_text(lx, "versions.cloudStatus", "cloud copies full", 20)) or (False, "")
+        check("a full quota is said: File > Versions shows 'cloud copies full'", good, line + ("; the notice card was found" if notice else ""))
+        check("nothing was added on the server", len(server.blobs()) == 1)
+        lx.quit()
+        lx = None
+
+        # 7. offline mode: switched on, but not a single connection to the server
+        server.stop()
+        server = Server(work / "srv", port)
+        trace = work / "offline.strace"
+        lx = Lynx(app, work / "pc1", port, out, "pc1-offline", offline=True, strace=trace)
+        lx.call("ui.open", file=str(project))
+        time.sleep(3)
+        key("ctrl+s")
+        time.sleep(8)
+        if open_versions(lx):
+            good, line = wait_text(lx, "versions.cloudStatus", "Offline mode", 5)
+            check("Versions says cloud copies are paused by Offline mode", good, line)
+        n = connects_to(trace, port)
+        check("offline mode: no connection to the cloud server", n == 0, f"{n} connects")
+        check("offline mode: nothing new on the server", len(server.blobs()) == 1)
+        lx.quit()
+        lx = None
+    finally:
+        if lx is not None:
+            lx.quit()
+        server.stop()
+
+
+def off(app, out, tag):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    work = out / f"work-off-{tag}"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    port = free_port()
+    server = Server(work / "srv", port)
+    project = make_project(work / "projects")
+    trace = work / "app.strace"
+    lx = Lynx(app, work / "pc", port, out, f"off-{tag}", strace=trace)
+    try:
+        lx.call("ui.open", file=str(project))
+        time.sleep(3)
+        key("ctrl+s")
+        time.sleep(4)
+        key("ctrl+s")
+        time.sleep(10)
+    finally:
+        lx.quit()
+        server.stop()
+    result = {"connectsToCloud": connects_to(trace, port), "serverFiles": [str(p.relative_to(work / "srv")) for p in (work / "srv").rglob("*") if p.is_file()],
+              "profileFiles": profile_files(work / "pc")}
+    (out / f"off-{tag}.json").write_text(json.dumps(result, indent=1))
+    print(json.dumps(result, indent=1))
+
+
+def compare(out):
+    out = Path(out)
+    base = json.loads((out / "off-base.json").read_text())
+    head = json.loads((out / "off-head.json").read_text())
+    check("switch off: 0.1.35.1 and this build connect to the cloud server 0 times",
+          base["connectsToCloud"] == 0 and head["connectsToCloud"] == 0, f"base {base['connectsToCloud']}, head {head['connectsToCloud']}")
+    check("switch off: the server got nothing from either", not base["serverFiles"] and not head["serverFiles"])
+    extra = sorted(set(head["profileFiles"]) - set(base["profileFiles"]))
+    gone = sorted(set(base["profileFiles"]) - set(head["profileFiles"]))
+    check("switch off: no cloud file is written in the profile", not any("cloud" in f for f in head["profileFiles"]), ", ".join(extra))
+    print(f"note profile files only in this build: {extra or 'none'}; only in 0.1.35.1: {gone or 'none'}")
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1]
+    if mode == "rows":
+        rows(sys.argv[2], sys.argv[3])
+    elif mode == "off":
+        off(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif mode == "compare":
+        compare(sys.argv[2])
+    sys.exit(1 if bad else 0)

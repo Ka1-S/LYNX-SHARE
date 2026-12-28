@@ -70,6 +70,23 @@ The `Backup` section of `Options › General settings...` has these settings:
 
 If the last session ended unexpectedly, the next start offers to open the newest backup that session saved. `Open backup without third-party plugins` opens it with those plugins switched off and their settings kept. It is the default button when a plugin's window was open as the session ended.
 
+### Cloud copies (off by default)
+
+`Cloud copies of projects (encrypted, kept 14 days)` in the same `Backup` section sends a copy of the project file to LYNX SHARE's server after each save, at most once every 5 minutes per project. Backups written by the timer are not sent, and neither are samples. The server keeps the 10 newest copies of each project for 14 days, up to 200 MB in all.
+
+When you switch it on, LYNX SHARE shows a recovery code (`LYNXC-` followed by 26 letters and digits). Write it down or store it away from this computer. The copies are encrypted on your computer with a key made from that code, so the server cannot read them. Without the code no one can open them, not even LYNX SHARE's maintainer. On another computer, switch it on, choose `I have a recovery code` and type the code.
+
+`File › Versions...` shows a line about the cloud copies of the open project. Its `Cloud copies...` button, also found next to the switch, opens a window with every copy sent with your code:
+
+| Button | What it does |
+|---|---|
+| `Restore` | Writes the chosen copy back as a project file and opens it. It goes where the project was saved; if a file is there now, the copy goes beside it with `(cloud copy ...)` in its name. If that folder is not on this computer, LYNX SHARE asks where to save it |
+| `Delete` | Deletes the chosen copy from the server |
+| `Delete all my cloud copies...` | Deletes every copy of your code from the server, after asking |
+| `Recovery code...` | Shows the code again, or lets you use another one |
+
+When the copies take 200 MB, a save says `Cloud copies are full` and nothing is sent until you delete older copies. In offline mode nothing is sent. See [Privacy and offline mode](/wiki/privacy-offline/).
+
 ## Good to know
 
 - The history is not saved with the project. Opening a project or starting a new one empties it.

@@ -1,4 +1,5 @@
-"""LYNX SHARE API service: /health and the Online Sessions P1 share links (/v1/shares, /s/<id>).
+"""LYNX SHARE API service: /health, the Online Sessions P1 share links (/v1/shares, /s/<id>) and the opt-in cloud
+copies of projects (/v1/cloud, lynx_cloud.py, round 197c).
 
 Runs on 127.0.0.1:8081 behind Caddy (api.lynx-share.com). API reference: docs/design/SHARE_API.md.
 LYNX SHARE (AGPL-3.0-or-later).
@@ -17,6 +18,7 @@ import urllib.parse
 
 from aiohttp import web
 
+import lynx_cloud
 from lynx_common import (MAX_CLIENTS, VERSION, RateLimiter, bearer, client_key, env_int, env_str, errors_middleware, fail,
                          json_response, random_id, random_token, setup_logging, token_hash, token_matches)
 
@@ -160,6 +162,7 @@ async def health(request: web.Request) -> web.Response:
         "shares": len(metas),
         "shareBytes": sum(m["size"] for m in metas),
         "diskFree": du.free,
+        **lynx_cloud.stats(),
     })
 
 
@@ -379,6 +382,9 @@ async def gc_loop(app: web.Application) -> None:
             left = len(all_metas())  # all_metas() deletes dead shares as it reads them
             if before != left:
                 log.info("gc: %d shares removed, %d active", before - left, left)
+            gone = lynx_cloud.gc()  # (round 197c: expired cloud copies, idle accounts)
+            if gone["copies"] or gone["accounts"]:
+                log.info("gc: %d cloud copies and %d idle cloud accounts removed", gone["copies"], gone["accounts"])
         except Exception:  # noqa: BLE001 - never let housekeeping kill the service
             log.exception("gc failed")
         await asyncio.sleep(600)
@@ -403,6 +409,7 @@ def make_app() -> web.Application:
     app.router.add_delete("/v1/shares/{id}", delete)
     app.router.add_get("/v1/shares/{id}/download", download)
     app.router.add_get("/s/{id}", page)
+    lynx_cloud.setup(app)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     return app
