@@ -17,6 +17,10 @@ cat > "$plug/Contents/Info.plist" <<'X'
 <key>CFBundleName</key><string>Never Returns</string><key>CFBundlePackageType</key><string>BNDL</string><key>CFBundleVersion</key><string>1</string></dict></plist>
 X
 codesign --force --sign - "$plug" || exit 2
+# (a check that sees no window can't say anything: the list is tried on a LYNX of its own first)
+LYNX_PROFILE_DIR="$out/seen" LYNX_OFFLINE=1 LYNX_NO_FL=1 "$app" > "$out/seen.log" 2>&1 & first=$!; seen=""
+for k in $(seq 60); do sleep 1; seen="$(cd "$repo/tests/round" && "$PY" -c 'import macdesk192a as m; print([w["title"] for w in m.windows()])')"; case "$seen" in *"LYNX SHARE"*) break;; esac; done
+kill -9 $first; wait $first 2>/dev/null; echo "windows seen: $seen"; case "$seen" in *"LYNX SHARE"*) ;; *) echo "the check does not see LYNX's windows: nothing is known"; exit 2;; esac
 export LYNX_FILE_DIALOG=builtin LYNX_OFFLINE=1 LYNX_NO_FL=1 DISPLAY=mac
 one() { # <name> <arguments>
   local name="$label-$1"; shift; mkdir -p "$out/$name"; cp "$DEMO" "$out/$name/song.lynx"; tried=$((tried + 1)); echo "== $name"

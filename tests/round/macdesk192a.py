@@ -13,7 +13,7 @@ def windows():
     found = []
     for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID) or []:
         title = w.get("kCGWindowName") or ""
-        if w.get("kCGWindowOwnerName") != "LYNX" or not title or w["kCGWindowLayer"] < 0:
+        if w.get("kCGWindowOwnerName") not in ("LYNX", "LYNX SHARE") or not title or w["kCGWindowLayer"] < 0:
             continue
         b = w["kCGWindowBounds"]
         x, y, wide, high = (int(b[k]) for k in ("X", "Y", "Width", "Height"))
