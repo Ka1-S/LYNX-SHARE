@@ -1618,6 +1618,10 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
 
                 if (t.param >= 0 && t.param < (int) info.params.size())
                     param = utf8 (info.params[(std::size_t) t.param].name);
+                // (round 193d) a hidden parameter with a control of its own (Facet EQ's band Attack, Release, side chain...):
+                // its control's name, as its knob's hint says it, not "Param 151" (the Last tweaked box, the link dialog)
+                else if (const auto* hidden = hiddenEffectParamName (song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind, t.param))
+                    param = utf8 (hidden);
             }
 
             return (t.kind == AutomationTargetKind::channelParam ? channelName : trackName) + " - " + param;
