@@ -111,6 +111,18 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what + (detail.isNotEmpty() ? " " + detail : juce::String());
         };
+        // Q57 (JUCE fix 724): a program that ends by a signal (FFmpeg's crash) has 128 + the signal as its exit code, also
+        // when isRunning() is asked again after its end (192d); a program's own code is kept the same way
+       #if JUCE_LINUX || JUCE_MAC || JUCE_BSD
+        {
+            juce::ChildProcess crash, plain;
+            const auto crashed = crash.start (juce::StringArray { "/bin/sh", "-c", "kill -SEGV $$" }, 0) && crash.waitForProcessToFinish (10000);
+            const auto ended = plain.start (juce::StringArray { "/bin/sh", "-c", "exit 3" }, 0) && plain.waitForProcessToFinish (10000);
+            const auto twice = ! crash.isRunning() && ! crash.isRunning() && ! plain.isRunning() && ! plain.isRunning();
+            check ("Q57: a program ended by a signal says 128 + the signal, asked twice", crashed && ended && twice && crash.getExitCode() == 128 + 11 && plain.getExitCode() == 3,
+                   juce::String ((int) crash.getExitCode()) + " / " + juce::String ((int) plain.getExitCode()));
+        }
+       #endif
         const auto folder = keepIn.isNotEmpty() ? juce::File (keepIn) : juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx193cv", {});
         folder.createDirectory();
         const juce::ScopeGuard cleanUp { [&] {
