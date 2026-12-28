@@ -329,7 +329,8 @@ try:
         for k in range(int(os.environ.get("EDGE_OPENS", "2"))):
             close_it(); time.sleep(0.8); open_it(); now = window()[1:]
             same = now == there
-            print("move:", "none" if same else f"{drift} px lower" if drift and now == (there[0], there[1] + drift, *there[2:]) else "another place" if now[2:] == there[2:] else "another size", flush=True)
+            far = max(abs(now[0] - there[0]), abs(now[1] - there[1])) > 80
+            print("move:", edge, "edge,", "none" if same else "another size" if now[2:] != there[2:] else f"to {now[0]} {now[1]}" if far or now[:2] == (0, 40) else f"by {now[0] - there[0]} {now[1] - there[1]}", flush=True)
             known = not same and pending and drift > 0 and now == (there[0], there[1] + drift, *there[2:])
             print(f"{edge} edge: closed at {there}, opened at {now} -", "same place" if same else cause if known else "MOVED", flush=True)
             code = code if same or known else 1
