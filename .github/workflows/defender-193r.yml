@@ -1,0 +1,99 @@
+# Job branch of round 193r only: is R5's longer stream open on Windows (about +85 ms wall at the same message-thread CPU, control
+# run 52207098225 and check 52210740458; not seen on Linux, 52209537819) a wait on new files? One lead: since c2317e63e4 each crash
+# step is written beside its file and renamed into place, and the message thread waits up to 50 ms (sessionWait) for a step's
+# write; Windows Defender scans a newly created file. Here: 0.1.35.1 and R5 open stream and synth100 (paintbench), 5 rounds in
+# turn, first with Defender's real-time scan on, then off. If R5's extra wait goes with Defender off, the cause is a new file
+# per step. Binaries as in the control run. Runs on a push to extra/193r-defender**; nothing else runs on extra/**.
+name: Open time with and without Defender, R5 against 0.1.35.1 (Windows, 193r)
+
+on:
+  push:
+    branches: ['extra/193r-defender**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    name: paintbench open, Defender on then off (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          path: new
+          run-id: 52179948780
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: pb
+          run-id: 52195105285
+          github-token: ${{ github.token }}
+      - name: v0.1.35.1-beta's LYNX.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir base-zip
+          7z x -y -obase base-zip/*.zip > /dev/null
+          echo "BASE_EXE=$(find "$PWD/base" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+          echo "NEW_EXE=$(find "$PWD/new" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Defender state
+        shell: pwsh
+        run: Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, AntivirusEnabled | Format-List
+      - name: Open time, Defender ON
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          tag=$PHASE; mkdir -p out
+          for n in 1 2 3 4 5; do
+            order="A N"; [ $((n % 2)) = 1 ] || order="N A"
+            for who in $order; do
+              exe="$BASE_EXE"; [ $who = N ] && exe="$NEW_EXE"
+              PROFILE=ci-windows BLOCKS=" " SCENARIOS="synth100 stream" OPENTIME=0 LYNX_APP="$exe" PERFBENCH=pb/perfbench.exe \
+                scripts/perf-gate.sh measure "$PWD/work-$tag-$who-$n" > "out/$tag-$who-$n.log" 2>&1
+              mkdir -p "out/$tag-$who-$n"; cp work-$tag-$who-$n/paint-*.txt work-$tag-$who-$n/results.json "out/$tag-$who-$n/" 2> /dev/null
+              for p in stream synth100; do echo "$tag $who $n $p: $(grep -m1 '^open:' work-$tag-$who-$n/paint-$p-1.txt)"; done
+            done
+          done
+        env:
+          PHASE: 'defon'
+      - name: Defender real-time scan OFF
+        shell: pwsh
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled | Format-List
+      - name: Open time, Defender OFF
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          tag=$PHASE; mkdir -p out
+          for n in 1 2 3 4 5; do
+            order="A N"; [ $((n % 2)) = 1 ] || order="N A"
+            for who in $order; do
+              exe="$BASE_EXE"; [ $who = N ] && exe="$NEW_EXE"
+              PROFILE=ci-windows BLOCKS=" " SCENARIOS="synth100 stream" OPENTIME=0 LYNX_APP="$exe" PERFBENCH=pb/perfbench.exe \
+                scripts/perf-gate.sh measure "$PWD/work-$tag-$who-$n" > "out/$tag-$who-$n.log" 2>&1
+              mkdir -p "out/$tag-$who-$n"; cp work-$tag-$who-$n/paint-*.txt work-$tag-$who-$n/results.json "out/$tag-$who-$n/" 2> /dev/null
+              for p in stream synth100; do echo "$tag $who $n $p: $(grep -m1 '^open:' work-$tag-$who-$n/paint-$p-1.txt)"; done
+            done
+          done
+        env:
+          PHASE: 'defoff'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: defender-open
+          retention-days: 14
+          path: out/
