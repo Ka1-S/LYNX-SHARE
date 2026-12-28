@@ -59,6 +59,7 @@
         settle (80);
         auto& pl = ui.getPlaylistForSnapshot();
 
+        const auto pagesNotMadeBefore = ui::picturePagesNotMade();
         // ===== #570: the tags in the grid's corner ==========================================================================
         {
             auto* cache = pl.getCachedComponentImage();
@@ -202,6 +203,11 @@
             kit.check ("Darken switched-off tracks: the window shows what a straight paint gives", on > 20.0 && straight < on * 0.7 && std::abs (off - straight) < 2.0, values);
             kit.check ("Darken switched-off tracks: switched on again, the lane is as before", std::abs (back - on) < 1.0, values);
         }
+
+        // (JUCE fix 732: on a Windows runner without a GPU a picture's GPU pages could not be made in these blocks, and LYNX
+        // crashed there; the pictures are drawn with the software renderer then. Not a check: how often it happened here)
+        log << "note: pictures whose GPU pages could not be made in the Playlist blocks: " << (ui::picturePagesNotMade() - pagesNotMadeBefore)
+            << " (all of the run so far: " << ui::picturePagesNotMade() << ")\n";
 
         // ===== #571: the line between the mixer rows and the tracks =========================================================
         {

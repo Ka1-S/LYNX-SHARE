@@ -25,6 +25,7 @@ class ImagePixelData;
 extern bool lynxSkipImageReadback;                // juce_Direct2DImage_windows.cpp (patched)
 extern const ImagePixelData* lynxNoReadbackImage; // (patched) the one image the flag is for
 extern int lynxImageContentLost;                  // (patched) device pictures lost before they could be read back
+extern int lynxImagePagesNotMade;                 // (patched, fix 732) pictures whose GPU pages could not be made
 }
 #endif
 
@@ -58,6 +59,17 @@ inline int pictureLossCount() noexcept
 {
 #if JUCE_WINDOWS
     return juce::lynxImageContentLost;
+#else
+    return 0;
+#endif
+}
+
+// How many times a picture's GPU pages could not be made (no memory left on the device, a device that went away): the
+// picture was drawn into with the software renderer then (JUCE fix 732; before it, LYNX crashed there)
+inline int picturePagesNotMade() noexcept
+{
+#if JUCE_WINDOWS
+    return juce::lynxImagePagesNotMade;
 #else
     return 0;
 #endif

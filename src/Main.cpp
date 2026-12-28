@@ -50,6 +50,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/ChangedDefaults.h" // round 190zb_b (its shot route)
 #include "ui/SafeStartBar.h" // round 190zb_b (its shot route)
 #include "ui/ImageCaches.h" // round 190wv
+#include "ui/ImageReadback.h" // round 193b (Round193b2Check.inc: JUCE fix 732's count)
 #include "ui/GpuProbe.h" // round 193b (the self-test's resources per block, the refused-pages test switch)
 #include "ui/SectionsLane190ol.h" // round 190ol (P1: the shot route drives the lane)
 #include "ui/ControllerBridge.h" // round 193a: src/Round193aCtrlCheck.inc

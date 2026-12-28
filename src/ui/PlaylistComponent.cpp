@@ -800,6 +800,16 @@ public:
 
         // (round 190bm) a window drawn without the GPU gets a software picture; a picture lost with its graphics
         // device is painted again; no picture at all (no size, no memory): straight to the window
+        // (round 193b, JUCE fix 732) the graphics device made no GPU copy of the picture a moment ago (no memory left on it, a
+        // device that went away): the window could not show the picture, so for a second it is painted straight, and then
+        // the picture is tried again: the Playlist is shown all the time, and from its picture once the device has room
+        if (nowMs < noGpuCopyUntilMs)
+        {
+            drawnView = owner.cacheView();
+            owner.paintEntireComponent (g, false);
+            return;
+        }
+        const auto pagesNotMade = ui::picturePagesNotMade();
         const auto software = cpuPictures || ui::windowDrawnByCpu (owner);
         const auto losses = ui::pictureLossCount();
         if (image.isNull() || image.getBounds() != imageBounds || software != softwareImage || losses != lossesSeen)
@@ -982,6 +992,17 @@ public:
                                 juce::AffineTransform::scale ((float) bounds.getWidth() / (float) imageBounds.getWidth(),
                                                               (float) bounds.getHeight() / (float) imageBounds.getHeight()),
                                 false);
+        if (ui::picturePagesNotMade() != pagesNotMade) // (the picture had no GPU copy to show: see noGpuCopyUntilMs)
+        {
+            image = {};
+            spare = {};
+            spare2 = {};
+            zoomBase = {};
+            valid.clear();
+            noGpuCopyUntilMs = nowMs + 1000.0;
+            owner.paintEntireComponent (g, false);
+            return;
+        }
         owner.paintTrackSelectionDim (g); // (over the picture: the selection changes without the lanes being painted again)
         owner.paintMutedTracks (g); // (over the picture: a mute changes without the lanes being painted again)
         owner.paintStemProgress (g); // (round 191d, B6: over the picture too)
@@ -1109,6 +1130,7 @@ private:
     bool softwareImage = false; // the pictures are software images (the window is drawn without the GPU)
     int lossesSeen = 0;         // ui::pictureLossCount() when the picture was last known good
     int lossRetries = 0;
+    double noGpuCopyUntilMs = 0.0; // (JUCE fix 732) painted straight until then: the device could not make the picture's GPU copy
     juce::String noted; // ui::notePicture's memory
 };
 

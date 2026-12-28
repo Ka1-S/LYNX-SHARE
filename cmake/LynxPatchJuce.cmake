@@ -784,9 +784,16 @@
 #    call", June 2026): with a JUCE that has it, see whether this fix can go.
 
 # 732. (round 193b; Windows self-test of 0.1.36: an access violation in round193b2Check)
-#    Windows only, juce_graphics/native/juce_Direct2DImage_windows.cpp. First part: the live Direct2D images and their pixels
-#    are counted (ui/GpuProbe.cpp: the self-test's resources per block), and a test switch makes makePages get no bitmap, as
-#    from a device with no memory left (LYNX_TEST_D2D_REFUSE in test mode only; scripts/d2d-refuse-check.ps1).
+#    Windows only, juce_graphics/native/juce_Direct2DImage_windows.cpp. makePages kept a page whose GPU bitmap Direct2D could
+#    not make (no memory left on the device, a device that went away), null, with only an assertion; getPages then copied the
+#    software pixels into it through a null pointer, a crash in any Graphics on that image (LYNX's cached pictures: the
+#    Playlist's, at a zoom step after about 390 s of the self-test on a runner without a GPU), and drawImage drew it. Now
+#    such a set has no pages: a Graphics on the image draws with the software renderer (as createLowLevelContext already did
+#    for an empty set), drawing it to a window skips it (the Playlist then paints straight to the window for a second), and
+#    the pages are made again at the next use. Sets not made are counted (ui/ImageReadback.h: picturePagesNotMade).
+#    Also counted: the live Direct2D images and their pixels (ui/GpuProbe.cpp: the self-test's resources per block); and a
+#    test switch makes makePages get no bitmap, as from a device with no memory left (LYNX_TEST_D2D_REFUSE in test mode only;
+#    scripts/d2d-refuse-check.ps1).
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
@@ -1056,6 +1063,16 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("Direct2D images counted, gone (fix 732)" "LYNX patch (fix 732): one less live"
             "    directX->adapters.removeListener (*this);|NL|}"
             "    directX->adapters.removeListener (*this);|NL|    --lynxDirect2DImagesLive; // LYNX patch (fix 732): one less live Direct2D image|NL|    lynxDirect2DImageBytesLive -= (long long) width * height * 4;|NL|}")
+        # --- fix 732 (round 193b): a set of GPU pages that could not be made is no set; it is tried again at the next use
+        lynx_juce_fix("an image page without its bitmap (fix 732)" "LYNX patch (fix 732): a page Direct2D could not make"
+            "            jassert (bitmap != nullptr);|NL||NL|            if (needsClear)"
+            "            jassert (bitmap != nullptr);|NL||NL|            // LYNX patch (fix 732): a page Direct2D could not make (no memory left on the device, a device that went away):|NL|            // no pages at all. Such a page stayed in the set, null, and was written (getPages), drawn (drawImage) and drawn|NL|            // into through a null pointer. With no pages a Graphics on the image draws with the software renderer and the|NL|            // pages are made again at the next use (getIteratorForContext).|NL|            if (bitmap == nullptr)|NL|            {|NL|                ++lynxImagePagesNotMade;|NL|                return {};|NL|            }|NL||NL|            if (needsClear)")
+        lynx_juce_fix("image pages not made, counted (fix 732)" "LYNX patch (fix 732): sets of pages not made"
+            "static std::vector<Direct2DPixelDataPage> makePages (ComSmartPtr<ID2D1Device1> device,"
+            "// LYNX patch (fix 732): sets of pages not made because Direct2D could not make a bitmap (ui/ImageReadback.h)|NL|int lynxImagePagesNotMade = 0;|NL||NL|static std::vector<Direct2DPixelDataPage> makePages (ComSmartPtr<ID2D1Device1> device,")
+        lynx_juce_fix("image pages made again (fix 732)" "LYNX patch (fix 732): pages that could not be made"
+            "    const auto iter = pagesForDevice.find (device1);|NL||NL|    if (iter != pagesForDevice.end())|NL|        return iter;|NL|"
+            "    const auto iter = pagesForDevice.find (device1);|NL||NL|    // LYNX patch (fix 732): pages that could not be made (makePages) are tried again, once the device has room|NL|    if (iter != pagesForDevice.end() && ! iter->second.getPages().empty())|NL|        return iter;|NL||NL|    if (iter != pagesForDevice.end())|NL|        pagesForDevice.erase (iter);|NL|")
     elseif(file MATCHES "juce_Windowing_linux.cpp$")
         lynx_juce_fix("stand-in display list for checks (fix 421)" "LYNX patch (round 191c, fix 421): a stand-in"
             "void Displays::findDisplays (float masterScale)|NL|{|NL|    if (XWindowSystem::getInstance()->getDisplay() != nullptr)"
