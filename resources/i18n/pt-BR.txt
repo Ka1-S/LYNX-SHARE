@@ -16436,3 +16436,4 @@ countries: br
 "Open the automation editor when creating automation" = "Abrir o editor de automação ao criar uma automação"
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Criar clipe de automação abre na hora a janela do editor do novo clipe. Desligado, como no FL Studio: o clipe aparece na Playlist, selecionado, e um clique duplo nele abre o editor. Também em Opções."
 "Automation clip added to the Playlist" = "Clipe de automação adicionado à Playlist"
+"1 clip" = "1 clipe"
