@@ -401,7 +401,7 @@ def open_plugin():  # a hosted plugin's window (LYNX_DLG_PLUGINS: a folder with 
 
 def dialog_plugin():  # the preset name in the title strip opens the preset menu
     r = next(x for x in windows() if "test gain" in x["title"].lower())["rect"]
-    for y in (14, 40):
+    for y in ((46, 58, 70) if WIN else (14, 40)):  # (Windows: below the title bar, whose buttons a click would press)
         for k in range(12, 2, -1):
             click(r[0] + (r[2] - r[0]) * k // 14, r[1] + y)
             if (m.call("ui.find", {"target": "menu:Load preset file..."}) or {}).get("found"):
