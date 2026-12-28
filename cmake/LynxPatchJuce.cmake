@@ -783,6 +783,11 @@
 #    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
 #    call", June 2026): with a JUCE that has it, see whether this fix can go.
 
+# 732. (round 193b; Windows self-test of 0.1.36: an access violation in round193b2Check)
+#    Windows only, juce_graphics/native/juce_Direct2DImage_windows.cpp. First part: the live Direct2D images and their pixels
+#    are counted (ui/GpuProbe.cpp: the self-test's resources per block), and a test switch makes makePages get no bitmap, as
+#    from a device with no memory left (LYNX_TEST_D2D_REFUSE in test mode only; scripts/d2d-refuse-check.ps1).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1038,6 +1043,19 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("pending readbacks outlive the static images (fix 70)" "LYNX patch (round 190wv, fix 70): never destroyed"
             "static CriticalSection& lynxPendingLock()|NL|{|NL|    static CriticalSection lock;|NL|    return lock;|NL|}|NL||NL|static std::map<const ImagePixelData*, LynxPendingReadback>& lynxPendingReadbacks()|NL|{|NL|    static std::map<const ImagePixelData*, LynxPendingReadback> pending;|NL|    return pending;|NL|}"
             "// LYNX patch (round 190wv, fix 70): never destroyed. Images held by function-level statics (LYNX's tile caches) are|NL|// destroyed at exit after this list was made, so they would forget their pending readback in a list already gone (an|NL|// access violation at quit, Windows CI selftest round190vu).|NL|static CriticalSection& lynxPendingLock()|NL|{|NL|    static auto* const lock = new CriticalSection();|NL|    return *lock;|NL|}|NL||NL|static std::map<const ImagePixelData*, LynxPendingReadback>& lynxPendingReadbacks()|NL|{|NL|    static auto* const pending = new std::map<const ImagePixelData*, LynxPendingReadback>();|NL|    return *pending;|NL|}")
+        # --- fix 732 (round 193b), first part: what a run holds of Direct2D images, and the test switch that refuses pages
+        lynx_juce_fix("Direct2D images counted, pages refused for a test (fix 732)" "LYNX patch (fix 732): live Direct2D images"
+            "static std::vector<Direct2DPixelDataPage> makePages (ComSmartPtr<ID2D1Device1> device,"
+            "// LYNX patch (fix 732): live Direct2D images and their pixels (ui/GpuProbe.cpp: the self-test's resources per block), and|NL|// a test switch: true, makePages gets no bitmap, as from a device with no memory left (LYNX_TEST_D2D_REFUSE in test mode)|NL|std::atomic<int> lynxDirect2DImagesLive { 0 };|NL|std::atomic<long long> lynxDirect2DImageBytesLive { 0 };|NL|bool (*lynxRefuseBitmapForTest)() = nullptr;|NL||NL|static std::vector<Direct2DPixelDataPage> makePages (ComSmartPtr<ID2D1Device1> device,")
+        lynx_juce_fix("pages refused for a test (fix 732)" "LYNX patch (fix 732): refused for a test"
+            "            const auto bitmap = Direct2DBitmap::createBitmap (context,|NL|"
+            "            // LYNX patch (fix 732): refused for a test (lynxRefuseBitmapForTest)|NL|            const auto bitmap = lynxRefuseBitmapForTest != nullptr && lynxRefuseBitmapForTest() ? ComSmartPtr<ID2D1Bitmap1>() : Direct2DBitmap::createBitmap (context,|NL|")
+        lynx_juce_fix("Direct2D images counted, made (fix 732)" "LYNX patch (fix 732): one more live"
+            "    directX->adapters.addListener (*this);|NL|}"
+            "    directX->adapters.addListener (*this);|NL|    ++lynxDirect2DImagesLive; // LYNX patch (fix 732): one more live Direct2D image|NL|    lynxDirect2DImageBytesLive += (long long) width * height * 4;|NL|}")
+        lynx_juce_fix("Direct2D images counted, gone (fix 732)" "LYNX patch (fix 732): one less live"
+            "    directX->adapters.removeListener (*this);|NL|}"
+            "    directX->adapters.removeListener (*this);|NL|    --lynxDirect2DImagesLive; // LYNX patch (fix 732): one less live Direct2D image|NL|    lynxDirect2DImageBytesLive -= (long long) width * height * 4;|NL|}")
     elseif(file MATCHES "juce_Windowing_linux.cpp$")
         lynx_juce_fix("stand-in display list for checks (fix 421)" "LYNX patch (round 191c, fix 421): a stand-in"
             "void Displays::findDisplays (float masterScale)|NL|{|NL|    if (XWindowSystem::getInstance()->getDisplay() != nullptr)"

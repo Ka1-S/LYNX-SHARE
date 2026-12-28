@@ -4,6 +4,8 @@
     // - LYNX_SELFTEST_TIMES=<file>: one line per block or wrapped check (LYNX_SELFTEST_CHECK), "<index>\t<source line>\t<ms in
     //   it>\t<ms before it>\t<name>": the code between two of them is timed as the gap before the next one, so the file
     //   accounts for the whole run and shows the heavy checks.
+    // - LYNX_SELFTEST_RESOURCES=<file> (round 193b): after each of them "<index>\t<name>\t" and ui/GpuProbe.h's resource
+    //   line (live Direct2D images, the GPU's memory in use, private bytes, GDI / USER objects, handles): what grows over a run.
     // - `--selftest <report> <demo> --selftest-group k/N` (0 <= k < N <= 8): the checks called as LYNX_SELFTEST_CHECK
     //   (`const auto fooResult = LYNX_SELFTEST_CHECK (fooCheck (fooLog));`, 168 of them, 921 of a run's 1017 s) are dealt
     //   out between the N groups, and a group leaves out the others' checks: their juce::String result reads "OK", so a
@@ -19,7 +21,7 @@
     {
         int group = 0, groups = 1;
         int next = 0, ran = 0, nextCheck = 0; // (nextCheck counts the checks that may be left out)
-        juce::File times;
+        juce::File times, resources;
         juce::String nextName; // (the running block's or check's key, for the timing file)
         double lastEnd = 0.0;
         std::vector<juce::String> heavyNames; // (the heaviest, in the order they are dealt out)
@@ -73,6 +75,11 @@
             plan.times = juce::File (f);
             plan.times.replaceWithText ("index\tline\tms\tbefore_ms\tname\n", false, false, "\n");
         }
+        if (const auto f = juce::SystemStats::getEnvironmentVariable ("LYNX_SELFTEST_RESOURCES", {}); f.isNotEmpty())
+        {
+            plan.resources = juce::File (f);
+            plan.resources.replaceWithText ("index\tname\tresources\n" + juce::String ("-1\tstart\t") + lynx::gpuprobe::resourceLine() + "\n", false, false, "\n");
+        }
         plan.lastEnd = juce::Time::getMillisecondCounterHiRes();
     }
     // a block or check starts: whether it runs (only a check that may be left out, `skippable`, is dealt to a group)
@@ -91,6 +98,8 @@
         if (plan.times != juce::File())
             plan.times.appendText (juce::String (plan.next) + "\t" + juce::String (line) + "\t" + juce::String (ran ? now - started : 0.0, 1) + "\t"
                                    + juce::String (started - plan.lastEnd, 1) + "\t" + plan.nextName + (ran ? "" : "\tskipped") + "\n", false, false, "\n");
+        if (plan.resources != juce::File())
+            plan.resources.appendText (juce::String (plan.next) + "\t" + plan.nextName + "\t" + lynx::gpuprobe::resourceLine() + "\n", false, false, "\n");
         if (const auto layout = lynx::layoutstyle::current(); (int) layout != plan.layoutAtStart)
             plan.leftLayout.add ((plan.nextName.isNotEmpty() ? plan.nextName : juce::String ("line ") + juce::String (line)) + " " + lynx::layoutstyle::id (layout));
         plan.layoutAtStart = (int) lynx::layoutstyle::current(); // (selfTestCall has no begin of its own)

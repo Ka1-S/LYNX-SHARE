@@ -827,6 +827,7 @@ if(LYNX_BUILD_APP)
         src/ui/ChannelRackComponent.cpp
         src/ui/PianoRollComponent.cpp
         src/ui/PlaylistComponent.cpp
+        src/ui/GpuProbe.cpp
         src/ui/AraMenu.cpp
         src/ui/PatternBlocksView.cpp
         src/ui/MixerRowsView.cpp

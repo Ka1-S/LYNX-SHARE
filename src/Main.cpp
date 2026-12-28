@@ -50,6 +50,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/ChangedDefaults.h" // round 190zb_b (its shot route)
 #include "ui/SafeStartBar.h" // round 190zb_b (its shot route)
 #include "ui/ImageCaches.h" // round 190wv
+#include "ui/GpuProbe.h" // round 193b (the self-test's resources per block, the refused-pages test switch)
 #include "ui/SectionsLane190ol.h" // round 190ol (P1: the shot route drives the lane)
 #include "ui/ControllerBridge.h" // round 193a: src/Round193aCtrlCheck.inc
 #include "ui/ChordLane190pf.h"  // round 190pf (P13: the shot route drives the lane)
@@ -1298,6 +1299,9 @@ public:
         // issue #378 (round 190uk): the key map's defaults are this platform's (core/OsKeys.h: the keys the system keeps moved),
         // before anything builds a key map
         lynx::oskeys::setKeymapPlatform (lynx::oskeys::hostPlatform());
+        // round 193b (JUCE fix 732): LYNX_TEST_MODE + LYNX_TEST_D2D_REFUSE=<file>: Direct2D makes no picture page while the
+        // file exists (scripts/d2d-refuse-check.ps1); a normal start ignores it
+        lynx::gpuprobe::installRefuseSwitchIfAsked();
         // round 190wr: the command-line modes (checks, shots, routes) run the smart tools' detection jobs where they are
         // asked, as before; the normal start below puts them on workers (ui/SmartJob.h)
         lynx::ui::setSmartJobsInline (true);

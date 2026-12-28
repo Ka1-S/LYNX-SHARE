@@ -238,8 +238,16 @@ jobs:
         id: self-test
         shell: pwsh
         run: |
+          # (round 193b) each block's time and what the run holds then (live Direct2D images, the GPU's memory in use, private
+          # bytes, GDI / USER objects, handles): 0.1.36's self-test died at ~390 s where Direct2D refused a page (JUCE fix 732)
+          New-Item -ItemType Directory -Force diag | Out-Null
+          $env:LYNX_SELFTEST_TIMES = "$PWD\diag\selftest-times.tsv"
+          $env:LYNX_SELFTEST_RESOURCES = "$PWD\diag\selftest-resources.tsv"
           $p = Start-Process bin\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
-          Get-Content selftest.txt
+          $env:LYNX_SELFTEST_TIMES = $null; $env:LYNX_SELFTEST_RESOURCES = $null
+          if (Test-Path diag\selftest-resources.tsv) { "--- resources per block (first, every tenth, last 5)"; $r = @(Get-Content diag\selftest-resources.tsv); for ($i = 0; $i -lt $r.Count; $i++) { if ($i -lt 3 -or $i % 10 -eq 0 -or $i -ge $r.Count - 5) { $r[$i] } } }
+          Get-ChildItem (Join-Path $env:APPDATA 'LYNX\autosave') -Filter 'crash*.txt' -File -ErrorAction SilentlyContinue | % { "== $($_.Name)"; Get-Content $_.FullName -TotalCount 40; Copy-Item $_.FullName diag\ }
+          Get-Content selftest.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
 
       # Round 191o: 0.1.35 drew every docked panel too large on a real Windows screen (JUCE fix 68), and no check looked at the
@@ -262,6 +270,19 @@ jobs:
           if ($fault -ne 1) { throw "the check did not find the 0.1.35 fault that was turned on for it (exit $fault): its OK proves nothing" }
           exit 0  # (the fault run's own exit code, the wanted 1, must not become this step's)
 
+      # Round 193b (JUCE fix 732): a real window while the graphics device makes no picture pages (LYNX's test switch, test mode
+      # only), with the system's own pointer and Ctrl+wheel over the Playlist and a minimise / restore: LYNX has to live and
+      # show the Playlist all the while and after (scripts/d2d-refuse-check.ps1). A switch that refused nothing is exit 2.
+      - name: Refused picture pages (the real window)
+        id: d2d-refuse
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\d2d-refuse-check.ps1 -Exe bin\LYNX.exe -Out d2d-refuse | Tee-Object d2d-refuse.txt
+          $code = $LASTEXITCODE
+          "Refused picture pages: $(Get-Content d2d-refuse.txt -Tail 1)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($code -ne 0) { throw "refused picture pages: exit $code" }
+
       - name: Window scale pictures
         continue-on-error: true # (an upload is no check: round 192d)
         if: ${{ !cancelled() }}
@@ -274,6 +295,9 @@ jobs:
             window-scale*.txt
             window-scale/*.png
             window-scale-fault/*.png
+            d2d-refuse.txt
+            d2d-refuse/*.png
+            d2d-refuse/refuse.flag.count
 
       # Round 191k-2 (audit M-pdcReplan 7ab162): the audio callbacks while PDC is re-planned. A song plays an audio clip
       # through LYNX Test Heavy (512 samples of latency, real work per frame) on insert 1; the clip is moved 10 times and an
@@ -333,6 +357,7 @@ jobs:
             focused.txt
             pdcreplan.txt
             shots/
+            diag/
 
       # (round 192d) a check GitHub skipped because of something else must not go unseen
       - name: Every check ran
