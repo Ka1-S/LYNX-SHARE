@@ -4001,6 +4001,16 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--snapbox193cshot"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --snapbox193cshot <prefix> [--lang de] (round 193c, #590): src/Round193cCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            runSnapBox193cShot (args[args.indexOf ("--snapbox193cshot") + 1].unquoted());
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--round193cshot"))
         {
             if (! startupBlock ([&] (bool& wentOn) {

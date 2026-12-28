@@ -154,6 +154,7 @@ public:
     std::int64_t gridTicksForSnapshot() const { return gridTicks(); }
     juce::PopupMenu moreMenuForSnapshot() { return moreMenu(); } // --userfixshot190ib (issue #183's item)
     juce::PopupMenu editMenuForSnapshot() { return editMenu(); }  // (round 190tc: FL's Edit › Discard lengths)
+    SnapBox& snapBoxForTests() noexcept { return snapBox; } // (round 193c, #590: the 800 px pictures)
     // The shortcut text of a key map action for menus ("\tCtrl+Q"; empty when unbound), set by the main window.
     static inline std::function<juce::String (const std::string& id)> shortcutText;
     // The Piano roll's main menu (its window's ▾ items), for FL's middle + right click tool menu (round 190mp, DE-62).

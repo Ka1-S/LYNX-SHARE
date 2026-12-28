@@ -60,6 +60,47 @@
         quit();
     }
 
+    // Round 193c (#590, the coordinator's question on 804abca604): the Piano roll at 800 and 1000 px with each snap option in
+    // turn, in the language LYNX starts with (--lang): for each option the width its text needs against the box's width;
+    // a picture with the longest option. LYNX --snapbox193cshot <prefix>: <prefix>-<width>.png and <prefix>.txt
+    void runSnapBox193cShot (const juce::String& prefix)
+    {
+        using namespace lynx;
+        AudioEngine offline (false);
+        offline.setSong (Song::makeDefault());
+        PianoRollComponent roll (offline);
+        roll.setVisible (true);
+        juce::String report;
+        for (const auto width : { 800, 1000 })
+        {
+            roll.setBounds (0, 0, width, 300);
+            roll.resized();
+            auto& box = roll.snapBoxForTests();
+            int longestId = 0, longestNeed = 0, cut = 0;
+            for (int i = 0; i < box.getNumItems(); ++i)
+            {
+                const auto id = box.getItemId (i);
+                if (id == 0)
+                    continue;
+                box.setSelectedId (id, juce::dontSendNotification);
+                const auto need = grid::comboWidthFor (box, 0, 2000);
+                const auto whole = need <= box.getWidth();
+                cut += whole ? 0 : 1;
+                report << width << " px: \"" << box.getText() << "\" needs " << need << " of " << box.getWidth() << " px"
+                       << (whole ? "" : "  CUT") << "\n";
+                if (need > longestNeed)
+                    longestNeed = need, longestId = id;
+            }
+            box.setSelectedId (longestId, juce::dontSendNotification);
+            roll.resized();
+            report << width << " px: the box is " << box.getWidth() << " px, the longest text \"" << box.getText() << "\" needs " << longestNeed
+                   << " px; options cut: " << cut << "; the scale box " << (roll.scaleBoxForTests().isVisible() ? "shown" : "HIDDEN") << "\n";
+            savePng (shot::snapshot (roll), prefix + "-" + juce::String (width) + ".png");
+        }
+        juce::File (prefix + ".txt").replaceWithText (report);
+        quit();
+    }
+
     // --round193ctest <report> runs this alone, --selftest too: the converter with real files in a folder of its own, driven
     // through the window's own controls. Proofs with other programs' files and with full disks: HANDOFF 193c.
     juce::String round193cCheck (juce::String& log)
