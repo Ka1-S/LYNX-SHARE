@@ -12,6 +12,10 @@ under() { # <name> <program>
     kill "$wm" "$x" 2> /dev/null; wait 2> /dev/null
     return "$r"
 }
+for v in "now-old $APP" "before-old ${BASE_APP:-}"; do # a project of 0.1.35.1 with Pocket Gate's old height: as large as there (the pictures say how it looks)
+    [[ -n "${v#* }" ]] || continue
+    OLD=1 under "${v% *}" "${v#* }" && grep -q "^old: Pocket Gate remembered at 674 x 314 opens at 674 x 314$" "$OUT/${v% *}.txt" || { echo "FAIL ${v% *}"; rc=1; }
+done
 under now "$APP" || { echo "FAIL now"; rc=1; }
 if [[ -n "${BASE_APP:-}" ]]; then
     under before "$BASE_APP"; [[ $? == 1 && "$(grep -c '^FAIL ' "$OUT/before.txt")" == 5 ]] || { echo "FAIL the build before is not red in all five: nothing proven"; rc=1; }

@@ -15,7 +15,9 @@ shutil.rmtree(out, ignore_errors=True)
 (out / "profile/LYNX/language.txt").write_text("en\n")
 project = out / "header.lynx"
 EFFECTS = (("fruityBalance", "Fruity Balance"), ("filter", "Filter"), ("pocketGate", "Pocket Gate"))
-json.dump({"format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 4, "currentPattern": 0, "mode": "song", "automations": [], "playlist": [],
+# OLD=1: only this: a project as 0.1.35.1 saved it, Pocket Gate's window remembered with its old height; its size and a picture
+old = os.environ.get("OLD") == "1"
+json.dump({**({"windowPlaces": [["fx:0:2", 420, 260, 674, 314, False]]} if old else {}), "format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 4, "currentPattern": 0, "mode": "song", "automations": [], "playlist": [],
            "channels": [{"name": "Kick", "instrument": "kick", "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 1, "uid": "0000010000000001"}],
            "patterns": [{"name": "", "length": 3840, "notes": [], "uid": "0000010000000004"}],
            "mixer": [{"name": "Master", "volume": 0.8, "pan": 0.0, "effects": [{"kind": k, "on": True} for k, _ in EFFECTS]},
@@ -101,6 +103,9 @@ try:
     time.sleep(8)
     told("key", 75); time.sleep(1.5)  # (F9, the Mixer)
     main = named("LYNX SHARE - header"); click(main[1] + MASTER[0], main[2] + MASTER[1])
+    if old:
+        w, x, y, wide, high = open_slot(2); picture("old-Pocket-Gate", x, y, wide, high)
+        print(f"old: Pocket Gate remembered at 674 x 314 opens at {wide} x {high}", flush=True); close_it(w); sys.exit(0)
     for k in (0, 1):
         w, x, y, wide, high = open_slot(k)
         p = picture(EFFECTS[k][1].replace(" ", "-"), x, y, wide, high)
