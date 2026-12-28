@@ -5666,7 +5666,13 @@ bool AudioEngine::waitsForDrag (std::size_t channelsBefore, std::size_t insertsB
     // the audio at once, the next ones at most every dragPublishMs, the last one at the release (endDragEdits). The Song, the
     // undo history and the views have every move at once.
     // (new or removed channels and inserts, and a live session's edits, do not wait)
-    if (dragEdits == 0 || sessionHistory || song.channels.size() != channelsBefore || song.mixer.size() != insertsBefore
+    // Round 196n: a mouse button held down counts as a drag too, whichever control edits: the knobs of the effect and
+    // instrument windows (juce::Slider and the page knobs) still gave the audio a snapshot for most moves (a delay's knob:
+    // 158 snapshots for 500 moves in 2.6 s, on R5 and with the scopes alike). The last one goes out at the next timer tick
+    // after 30 ms, without a
+    // song stamp of its own, so no editor takes it for somebody else's change.
+    const auto held = juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown();
+    if ((dragEdits == 0 && ! held) || sessionHistory || song.channels.size() != channelsBefore || song.mixer.size() != insertsBefore
         || juce::Time::getMillisecondCounterHiRes() - lastPublishEndMs >= dragPublishMs)
         return false;
     dragPublishPending = true;
