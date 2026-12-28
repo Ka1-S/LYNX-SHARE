@@ -317,6 +317,7 @@
             const auto offered = menuHas (menu, tr ("Edit the audio clips routed here (ARA)"), &ticked);
             check ("#243 the slot menu of an ARA plugin offers ARA on the insert", ! AraHost::available() || offered);
             check ("#243 off for a slot that was there before (old projects, FL imports)", ! ticked);
+            check ("#556 the slot menu says where an ARA plugin runs", ! AraHost::available() || menuHas (menu, tr ("ARA plugins always run inside LYNX SHARE's own process")));
             saveMenus (juce::StringArray { "FX slot" }, std::vector<juce::PopupMenu> { menu }, prefix + "-243-slot-menu.png");
             aramenu::setSlotAra (engine, 2, 0, true);
             check ("#243 switched on: the routed audio clip channel plays through it", ara::insertLink (engine.getSong(), (int) engine.getSong().channels.size() - 1).pluginId == id);
@@ -345,6 +346,7 @@
                 engine.editSong ([c] (Song& s) { s.playlist.push_back (c); });
                 const auto clipMenu = aramenu::forClip (engine, (int) engine.getSong().playlist.size() - 1);
                 check ("#243 the clip menu says it is edited on its mixer track's ARA insert", ! AraHost::available() || menuHas (clipMenu, tr ("Edited in {0} on mixer track {1} (ARA insert)", { "Melodyne", "2" })));
+                check ("#556 the clip menu says where an ARA plugin runs", ! AraHost::available() || menuHas (clipMenu, tr ("ARA plugins always run inside LYNX SHARE's own process")));
                 saveMenus (juce::StringArray { "Edit in ARA plugin" }, std::vector<juce::PopupMenu> { clipMenu }, prefix + "-243-clip-menu.png");
             }
             // ProjectDowngrade (0.1.28 copies): the slot's ARA goes with a line
