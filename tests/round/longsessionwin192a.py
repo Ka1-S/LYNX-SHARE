@@ -88,14 +88,14 @@ def row(kind):
             if r["windows"] == many:
                 break
             x.front(x.main())
-            h = click_name(x) and until(lambda: x.named("LYNX Test Slow"), 8)
+            h = click_name(x) and until(lambda: x.named("Synth ["), 8)
             if not h:
                 picture(x, f"{kind}-no-window")
                 continue
             r["windows"] += 1
             time.sleep(0.4)
             u.PostMessageW(h, 0x10, 0, 0)
-            until(lambda: not x.named("LYNX Test Slow"), 8)
+            until(lambda: not x.named("Synth ["), 8)
             time.sleep(0.2)
         s = steps(p, x.proc.pid)
         r["steps"], r["start still in them"] = len(s), "start-up finished" in s
