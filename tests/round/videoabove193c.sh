@@ -38,6 +38,7 @@ one() { # <who> <app> <extra on: 1|0>: prints "above" / "behind" / "?"
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$W/project.lynx" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "?"; kill "$pid" 2> /dev/null; return; }
+    op ui.open "{\"file\":\"$W/project.lynx\"}" > /dev/null; sleep 3 # (opened as File > Open does: a project after --demo on the command line was not opened)
     sleep 12
     main="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; xdotool windowactivate --sync "$main" 2> /dev/null
     read -r x y w h <<< "$(rect "$(op ui.find '{"target":"menu:View"}')")"; xdotool mousemove $((x + w / 2)) $((y + h / 2)) click 1; sleep 1
