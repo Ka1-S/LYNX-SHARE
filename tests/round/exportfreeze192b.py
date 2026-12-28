@@ -3,7 +3,7 @@
 outside, so it runs on any build, the released ones too.
 
   python exportfreeze192b.py <repo> <LYNX> <out folder> <label> --plugins <folder> --plugin <name> [--rounds N] [--project file] [--detached] [--patience S]
-         [--then cancel|quit|close|stuck-cancel|stuck-quit|killed] [--after S] [--every N] [--allow S] [--turn N] [--realtime]
+         [--then cancel|quit|close|term|elsewhere|stuck-cancel|stuck-quit|killed] [--after S] [--every N] [--allow S] [--turn N] [--realtime]
 
 The plugin sits on insert 1 with its window open, the project plays or not by turns. Each round: Ctrl+R in the main window, "Export..." clicked,
 a file name typed, Return; while it exports, LYNX's window thread is asked for its status ten times a second. No answer for 10 s (--patience) and
@@ -208,6 +208,42 @@ def killed(r):
     m.proc.wait(20)
 
 
+def term(r):
+    """the system ends LYNX during an export (a log-out): SIGTERM. A clean end, no file left, and the unsaved project in a backup for the next start"""
+    if not until(exporting, 20):
+        r["problem"] = "no export window to stop"
+        return
+    time.sleep(1.5)
+    kills, t, profile = forced(), time.time(), m.profile / "LYNX"
+    m.proc.terminate()
+    until(lambda: m.proc.poll() is not None, 90)
+    mark = profile / "closed-by-system.txt"
+    r.update({"quit: ended after s": round(time.time() - t, 1), "code": m.proc.poll(), "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")],
+              "files left": left(r), "thread killed by force": forced() - kills, "a copy for the next start": bool(mark.exists() and (profile / "autosave" / mark.read_text().strip()).exists())})
+
+
+def elsewhere(r, watch):
+    """the other ways to end or restart LYNX, the File menu and Ctrl+Q, while the export's box is up: nothing happens, the export goes on; then its Cancel"""
+    if not until(exporting, 20):
+        r["problem"] = "no export window to stop"
+        return
+    time.sleep(1.5)
+    r["File clicked"] = press("text:File")
+    r["menu opened"] = bool(there("menu:Exit"))
+    main = main_window()["rect"]
+    click(main[0] + 800, main[1] + 155)
+    key("ctrl", "q")
+    time.sleep(2)
+    sh("import", "-window", "root", out / f"{label}-elsewhere.png")
+    r.update({"a question": bool(there("text:Discard")), "the export goes on": exporting() is not None, "LYNX ended": m.proc.poll()})
+    if r["the export goes on"]:
+        q, t = exporting()["rect"], time.time()
+        click((q[0] + q[2]) // 2, q[3] - 23)
+        r["window gone after s"] = round(time.time() - t, 1) if until(lambda: exporting() is None, 30) else None
+    time.sleep(3)
+    r.update({"answers": time.time() - watch.last < 1, "LYNX ended": m.proc.poll(), "thread killed by force": forced(), "files left": left(r)})
+
+
 def stop_stuck(r, watch):
     if not until(exporting, 20):
         r["problem"] = "no export window to stop"
@@ -266,6 +302,8 @@ def stop_stuck(r, watch):
 def right(r):
     if "problem" in r or r.get("thread killed by force", 0):
         return False
+    if "menu opened" in r:
+        return not r["menu opened"] and not r["a question"] and r["the export goes on"] and r["LYNX ended"] is None and r["answers"] and (r["window gone after s"] or 99) <= 3 and not r["files left"]
     if "files left by the kill" in r:
         return bool(r["files left by the kill"] and not r["files left after the next start"] and r["log"])
     if "ended after s" in r:
@@ -274,7 +312,7 @@ def right(r):
             return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
     if "code" in r:
-        return r["code"] == 0 and not r["crash files"] and r["quit: ended after s"] <= 15 and not r["files left"]
+        return r["code"] == 0 and not r["crash files"] and r["quit: ended after s"] <= 15 and not r["files left"] and r.get("a copy for the next start", True)
     if "LYNX ended" in r:
         return r["LYNX ended"] is None and r["cancelled: window gone after s"] <= allow and not r["files left"]
     return r.get("file", 0) > 0
@@ -380,6 +418,10 @@ for i in range(rounds):
             stopping = then is not None and i % every == 0
             if stopping and then == "killed":
                 killed(r)
+            elif stopping and then == "term":
+                term(r)
+            elif stopping and then == "elsewhere":
+                elsewhere(r, watch)
             elif stopping and then.startswith("stuck"):
                 stop_stuck(r, watch)
             elif stopping:
