@@ -33,6 +33,13 @@ public:
     void clear() noexcept { count = 0; }
     int sounding() const noexcept { return count; }
     int oldest() const noexcept { return count > 0 ? keys[0] : -1; }
+    bool contains (int key) const noexcept
+    {
+        for (int i = 0; i < count; ++i)
+            if (keys[(std::size_t) i] == key)
+                return true;
+        return false;
+    }
 
 private:
     void remove (int key) noexcept

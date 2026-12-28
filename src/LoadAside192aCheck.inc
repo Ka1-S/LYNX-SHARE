@@ -270,7 +270,7 @@
                 rig.render();
                 juce::Thread::sleep (5);
             }
-            check ("notes: played while it loads, none sounds late", arrived && count ("on") == 0, juce::String (count ("on")) + " notes");
+            check ("notes: of the three played while it loads, the two still held sound when it is there, the one let go does not", arrived && count ("on") == 2, juce::String (count ("on")) + " notes");
             e.sendLiveNote (1, 72, 0.8f, true);
             auto peak = 0.0f;
             for (int i = 0; i < 60; ++i)
@@ -280,7 +280,7 @@
                     peak = juce::jmax (peak, std::abs (v));
                 juce::Thread::sleep (5);
             }
-            check ("notes: one played after that sounds", count ("on") == 1 && peak > 0.001f, juce::String (peak, 4));
+            check ("notes: one played after that sounds", count ("on") == 3 && peak > 0.001f, juce::String (peak, 4));
             e.sendLiveNote (1, 72, 0.0f, false);
             e.sendLiveNote (1, 64, 0.0f, false);
             e.sendLiveNote (1, 67, 0.0f, false);
@@ -293,6 +293,37 @@
             for (const auto v : rig.l)
                 peak = juce::jmax (peak, std::abs (v));
             check ("notes: none hangs", peak < 1.0e-4f, juce::String (peak, 6));
+
+            // (Q88) the generator of a channel whose key is held is replaced by one that loads: that one plays the key without
+            // another press, and nothing before it is there
+            e.sendLiveNote (0, 65, 0.7f, true);
+            for (int i = 0; i < 20; ++i)
+                rig.render();
+            const auto before = count ("on");
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            std::ignore = e.editSongOrCancel ([&] (Song& s) {
+                auto c = slowChannel (loadMs, 0.3);
+                c.instance = s.channels[0].instance;
+                s.channels[0] = std::move (c);
+            });
+            auto sounded = 0.0;
+            while (juce::Time::getMillisecondCounterHiRes() - start < 20000.0 && sounded == 0.0)
+            {
+                e.takeLoadedPlugins();
+                rig.render();
+                if (count ("on") > before)
+                    sounded = juce::Time::getMillisecondCounterHiRes() - start;
+                juce::Thread::sleep (5);
+            }
+            check ("notes: a generator replaced under a held key: the new one plays it, once it is there", sounded >= loadMs && ! loads (e, 0), "after " + ms (sounded) + ", its load takes " + ms (loadMs));
+            for (int i = 0; i < 50; ++i)
+                rig.render();
+            check ("notes: ... once", count ("on") == before + 1, juce::String (count ("on") - before));
+            const auto offs = count ("off");
+            e.sendLiveNote (0, 65, 0.0f, false);
+            for (int i = 0; i < 50; ++i)
+                rig.render();
+            check ("notes: ... and it ends when the key is let go", count ("off") == offs + 1, juce::String (count ("off") - offs));
         }
 
         void sound()

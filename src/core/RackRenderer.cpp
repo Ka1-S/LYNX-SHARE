@@ -1289,6 +1289,26 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             keyShiftLater.push_back (state->instruments.back().get());
         }
     }
+    // round 192a (Q88): which channels got another generator now, or the plugin they had waited for (not the same one built again)
+    if (previous != nullptr)
+        for (std::size_t i = 0; i < song.channels.size() && i < state->instruments.size(); ++i)
+        {
+            const auto p = i < channelOrigin.size() && channelOrigin[i] >= 0 ? (std::size_t) channelOrigin[i] : previous->instruments.size();
+            if (p >= previous->instruments.size() || p >= previous->song.channels.size())
+                continue;
+            auto since = p < previous->generatorSince.size() ? previous->generatorSince[p] : std::uint64_t { 0 };
+            const auto& before = previous->song.channels[p];
+            const auto& channel = song.channels[i];
+            if (state->instruments[i] != previous->instruments[p]
+                && (before.instrument != channel.instrument || (channel.instrument == InstrumentKind::plugin && before.plugin.id != channel.plugin.id)
+                    || (previous->instruments[p] != nullptr && previous->instruments[p]->stillLoads())))
+                since = state->serial;
+            if (since != 0)
+            {
+                state->generatorSince.resize (song.channels.size(), 0);
+                state->generatorSince[i] = since;
+            }
+        }
     // Options › Project › "Fast declick for cut groups" (REA round 167h §3)
     for (auto& instrument : state->instruments)
         if (instrument != nullptr)
@@ -5056,6 +5076,37 @@ float* RackRenderer::trackScratch (int track, int side) noexcept
 
 // A whole channel over the chunk: notes at the exact sample (only its own events), volume/pan and the
 // PDC delay. Each channel only touches its own instrument and buffer: it can run in parallel.
+// Round 192a (Q88), as FL Studio 2026.1.7 does it (measured 12-28): the generator that was there is cut, and the new one plays what is
+// held, each note from its start, as it was struck. In Mono the sounding note alone, with a voice limit those it had left.
+void RackRenderer::takeOverHeldNotes (const RackState& state, int channel) noexcept
+{
+    const auto at = (std::size_t) channel;
+    const auto held = heldNotes[at];
+    if ((held[0] | held[1]) == 0 || at >= state.song.channels.size() || state.instruments[at] == nullptr)
+        return;
+    const auto& c = state.song.channels[at];
+    auto& instrument = *state.instruments[at];
+    if (c.muted || c.instrument == InstrumentKind::audioClip || instrument.stillLoads())
+        return;
+    const auto mono = polyMode (c, instrument).mono && at < polyLayers.size();
+    const auto limit = voiceLimitFor (c.maxPolyphony, channelMono (c));
+    const auto* block = propsOf (at);
+    const auto tuning = c.misc.fineTune + instrument.wheelCents() + (c.misc.mainPitch ? masterPitchNow (state) : 0.0f);
+    for (int key = 0; key < 128; ++key)
+    {
+        if ((held[(std::size_t) (key >> 6)] >> (key & 63) & 1) == 0 || ! c.inKeyRegion (key))
+            continue;
+        const auto props = block != nullptr ? block->notes[(std::size_t) key] : NoteProps {};
+        if (mono ? polyLayers[at].soundingKey (props.colour) != key : limit > 0 && ! voiceOrders[at].contains (key))
+            continue;
+        instrument.setNextNoteExpression (props.pan, props.cents + tuning, false);
+        instrument.setNextNoteModulation (props.modX, props.modY);
+        instrument.setNextNoteColour (props.colour);
+        instrument.setNextNoteFinePitch (props.cents);
+        instrument.noteOn (key, props.velocity);
+    }
+}
+
 channelpoly::Mode RackRenderer::polyMode (const ChannelDef& c, const Instrument& instrument) const noexcept
 {
     channelpoly::Mode m;
@@ -7448,6 +7499,8 @@ void RackRenderer::process (const RackState* state,
         }
     }
     const auto newSnapshot = state != lastState; // (round 190un)
+    // (round 192a: the snapshot played before this one; 0: none, or another project's)
+    const auto playedBefore = newSnapshot && lastState != nullptr && ! anotherProject ? lastSerial : 0;
     lastState = state; // so prepare() knows which instruments to reconfigure
     lastChannelCount = state->song.channels.size();
     lastSerial = state->serial;
@@ -7591,6 +7644,12 @@ void RackRenderer::process (const RackState* state,
 
     const auto tps = ticksPerSample (bpm, sampleRate);
     expectedTick = tempoSegs > 0 ? tempoEndTick : startTick + numSamples * tps;
+
+    // round 192a (Q88): generators replaced since the last snapshot take the held notes over (before this block's own notes)
+    if (playedBefore != 0)
+        for (std::size_t c = 0; c < state->generatorSince.size() && c < state->instruments.size() && c < (std::size_t) maxChannels; ++c)
+            if (state->generatorSince[c] > playedBefore && ! foreignChannel ((int) c))
+                takeOverHeldNotes (*state, (int) c);
 
     for (auto* queue : { live, moreLive })
     {

@@ -107,6 +107,9 @@ struct RackState
     std::uint64_t project = 0;
     std::vector<int> channelFrom;
     bool channelsMoved = false;
+    // Round 192a (Q88): the number of the snapshot in which each channel got another generator (0: none did), or the plugin it had
+    // waited for: the renderer gives that one the notes still held (kept from build to build: a renderer may skip a snapshot)
+    std::vector<std::uint64_t> generatorSince;
     // Round 190zk (audit M-pdcReplan 31f7b4, issue #427): the same for the inserts (MixerTrack::instance; −1 = new) and for
     // each slot its (insert, slot) in that snapshot ({−1, −1} = new): the delay compensation lines and the renderer's state
     // of an insert (its level ramps, EQ, the slots' smart disable and switch fades) follow it when inserts move
@@ -1730,6 +1733,7 @@ private:
     std::vector<channelpoly::Layer> polyLayers;
     std::vector<channelpoly::Layer> polyScratch; // (round 168s: channels moved, see process)
     channelpoly::Mode polyMode (const ChannelDef& c, const Instrument& instrument) const noexcept;
+    void takeOverHeldNotes (const RackState& state, int channel) noexcept; // round 192a (Q88)
     void clearPolyLayers() noexcept;
     // (round 192a: cleanStartChannel)
     void cleanStart (const RackState& state, bool empty) noexcept;

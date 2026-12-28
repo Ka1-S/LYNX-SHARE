@@ -69,11 +69,12 @@ class LoadingInstrument final : public Instrument, public LoadingUnit
 public:
     using LoadingUnit::LoadingUnit;
     void prepare (double) noexcept override {}
-    void noteOn (int, float) noexcept override {} // (a note played meanwhile is not kept: none sounds late, none hangs)
+    void noteOn (int, float) noexcept override {} // (one let go before the plugin is there never sounds)
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
     std::uint8_t transportNeeds() const noexcept override { return transportNone; }
+    bool stillLoads() const noexcept override { return true; } // (what comes after it plays the notes held then)
 };
 
 class LoadingEffect final : public Effect, public LoadingUnit
