@@ -1144,15 +1144,21 @@ namespace
 // callback): a plugin that waits for its own messages while it is set up (ZL Equalizer 2 on Linux) then waited for a
 // thread that waited for it. LYNX and the "Exporting audio..." window stopped drawing for good. Here the set-up runs
 // on the message thread while the render's thread waits for it. A message thread that does not take it within
-// `timeoutMs` (one that is blocked: a render the message thread waits for) leaves it to this thread, as before; once
-// the message thread has started it, this thread waits for it to finish (never both at once).
-void setUpOnMessageThread (const std::function<void()>& f, int timeoutMs = 10000)
+// `timeoutMs` (one that is blocked: a render the message thread waits for) leaves it to this thread, as before, when the
+// plugins are the render's own; once the message thread has started it, this thread waits for it to finish (never both at
+// once).
+// Round 192b (issue #517): never here while they are the plugins that play, whose windows may be open (`playing`). JUCE's
+// LV2 host deletes and makes the plugin's window in prepareToPlay; from this thread both threads then waited in the same X
+// connection for good. The wait goes on until the message thread has time, or for 2 s after the export was told to stop
+// (`stopped`), or for `giveUpMs` (-1: without end). False: given up, nothing was set up.
+bool setUpOnMessageThread (const std::function<void()>& f, const std::function<bool()>& playing, const std::function<bool()>& stopped,
+                           int giveUpMs, int timeoutMs = 10000)
 {
     auto* mm = juce::MessageManager::getInstanceWithoutCreating();
     if (mm == nullptr || mm->isThisTheMessageThread() || AudioEngine::setUpOnRenderThreadForTest().load())
     {
         f();
-        return;
+        return true;
     }
     struct Handshake
     {
@@ -1167,13 +1173,24 @@ void setUpOnMessageThread (const std::function<void()>& f, int timeoutMs = 10000
         f();
         handshake->done.signal();
     });
-    if (handshake->done.wait (timeoutMs))
-        return;
+    auto here = false;
+    for (auto waited = 0, afterStop = 0;; waited += 100)
+    {
+        if (handshake->done.wait (100))
+            return true;
+        afterStop += stopped && stopped() ? 100 : 0;
+        here = (waited >= timeoutMs || afterStop >= 2000) && ! playing();
+        if (here || afterStop >= 2000 || (giveUpMs >= 0 && waited >= giveUpMs))
+            break;
+    }
     auto waiting = 0;
-    if (handshake->state.compare_exchange_strong (waiting, 2))
+    if (! handshake->state.compare_exchange_strong (waiting, 2))
+        handshake->done.wait (-1); // (the message thread is in it now)
+    else if (here)
         f();
     else
-        handshake->done.wait (-1); // (the message thread is in it now)
+        return false;
+    return true;
 }
 } // namespace
 
@@ -1241,14 +1258,21 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     // lost (the transport kept moving). It is prepared on the message thread, and the render waits for that.
     // Round 190zn (issue #517): the hosted plugins are told an export runs (FL: "notify about rendering mode"; their set-up
     // again) and reset there too, before it (setUpOnMessageThread)
-    setUpOnMessageThread ([this, sampleRate] {
+    // (round 192b: the plugins that play, lent by the live engine or with a window of their own open)
+    const auto playing = [this] {
+        auto any = ! lentUnits.empty();
+        forEachHostedPlugin ([&any] (juce::AudioPluginInstance& p, bool) { any = any || p.getActiveEditor() != nullptr; });
+        return any;
+    };
+    const auto stopped = options.progress ? std::function<bool()> ([&] { return ! options.progress (0.0); }) : std::function<bool()>();
+    const auto ready = setUpOnMessageThread ([this, sampleRate] {
         setPluginsRenderMode (true);
         graph.setPlayConfigDetails (0, 2, sampleRate, blockSize);
         graph.prepareToPlay (sampleRate, blockSize);
-    });
+    }, playing, stopped, options.progress ? -1 : 60000);
 
     // everything as it was before the render; also after one that was cancelled or never started
-    const auto giveBack = [this, positionBefore] {
+    const auto giveBack = [this, positionBefore, ready, &playing] {
         transport.positionTicks.store (positionBefore);
         transport.bpm.store (song.bpm);
         if (rackProcessor != nullptr)
@@ -1257,16 +1281,24 @@ float AudioEngine::renderOffline (const RenderOptions& options)
             rackProcessor->setMetronomeAllowed (true);
             rackProcessor->armRenderModeSwitch (false);
         }
-        setUpOnMessageThread ([this] { // (round 190zn, issue #517: the plugins set up again on the message thread)
-            graph.releaseResources();
-            setPluginsRenderMode (false);
-        });
+        // (round 190zn, issue #517: the plugins set up again on the message thread. Given up after a Cancel: the live
+        // engine's plugins go back to real time when the export gives them back, LiveExportHold)
+        if (ready)
+            (void) setUpOnMessageThread ([this] {
+                graph.releaseResources();
+                setPluginsRenderMode (false);
+            }, playing, {}, -1); // (as long as it takes: plugins left in their offline mode would play wrong afterwards; nobody waits for this thread)
         setOfflineRendering (false);
         setRenderInProgress (false);
         setHqForAllPlugins (false);
     };
 
     lastRenderStats = {};
+    if (! ready)
+    {
+        giveBack();
+        return -1.0f;
+    }
     // Round 192a: a plugin in a separate process is set up there, and this thread waits for it (the message thread, which
     // keeps the progress window alive, does not). Without it nothing is rendered: a file it is missing in helps nobody.
     if (! waitForPluginSetUps (progress))
