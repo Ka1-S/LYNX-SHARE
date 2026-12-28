@@ -412,7 +412,7 @@ ExportJob::ExportJob (const Song& song, const ExportSettings& s, const juce::Fil
 
 ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& file)
     : engine (std::make_unique<AudioEngine> (false)),
-      options (clamped (o)),
+      options (clampedOffline (o)), // (round 192f, #577: not above 192 kHz yet)
       output (file),
       title (project.info.title),
       artist (project.info.author)
@@ -451,7 +451,7 @@ ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& f
 }
 
 ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& file, NoEngine)
-    : options (clamped (o)),
+    : options (clampedOffline (o)),
       output (file),
       title (project.info.title),
       artist (project.info.author)
@@ -1478,7 +1478,7 @@ struct StemPass::Shared final : AudioEngine::RenderOptions::Shared
 };
 
 StemPass::StemPass (const Song& song, const Options& o, const std::vector<Target>& targets, bool sameLengthFiles, std::int64_t knownLength)
-    : options (clamped (o)),
+    : options (clampedOffline (o)),
       sameLength (sameLengthFiles),
       mixLength (sameLengthFiles ? knownLength : -1)
 {
@@ -1735,7 +1735,7 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
         // files that need their whole render in memory (normalise, mastering, mono, more formats, tails cut or wrapped)
         // are made together only as far as about 2 GB of it goes; streamed files have no such limit
         const auto& set = plan.sets[s];
-        const auto o = clamped (set.options);
+        const auto o = clampedOffline (set.options);
         const auto streamed = o.format != exportopts::Format::mp3 && o.format != exportopts::Format::aac && o.channels == Channels::stereo && ! o.normalize && ! o.master
                               && o.tail == TailMode::leave && formatsOf (o).size() == 1;
         const auto seconds = exportMusicSeconds (set.song, o) + tailSecondsFor (o);

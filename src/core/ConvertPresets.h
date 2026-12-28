@@ -23,7 +23,7 @@ inline Settings fitted (Settings s, bool m4aOffered = true)
     s.out = exportopts::clamped (s.out);
     if (s.out.format == F::aac && ! m4aOffered)
         s.out.format = F::wav;
-    const auto& rates = exportopts::sampleRates();
+    const auto& rates = exportopts::fileRates();
     if (std::find (rates.begin(), rates.end(), (double) s.rate) == rates.end())
         s.rate = 0;
     if (s.bits != 16 && s.bits != 24 && s.bits != 32)

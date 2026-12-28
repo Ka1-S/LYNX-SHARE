@@ -8,8 +8,8 @@
 TEST (audio190yw_export_rates_and_mp3_vbr_settings)
 {
     using namespace lynx::exportopts;
-    // the window's rates: 22.05 / 32 / 176.4 kHz added, in order (round 192f: + 352.8 / 384 kHz)
-    const std::vector<double> rates { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0 };
+    // the window's rates: 22.05 / 32 / 176.4 kHz added, in order
+    const std::vector<double> rates { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
     CHECK (sampleRates() == rates);
     for (const auto r : rates)
         CHECK (fromText ("sampleRate=" + std::to_string ((int) r) + "\n").sampleRate == r);
