@@ -793,7 +793,8 @@ private:
                 return;
             folder = fc.getResult();
             folderText = {};
-            saveNow.setToggleState (true, juce::dontSendNotification);
+            // (round 192b, Discussion #601: "Save it there now" stays as the user has it. It was switched on here and remembered, so every
+            // later new project was saved at once, still empty)
             updatePath();
         });
     }
