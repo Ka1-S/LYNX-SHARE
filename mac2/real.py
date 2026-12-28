@@ -62,15 +62,51 @@ def to_screen(x, y):
     return round(cx + (x - win["x"]) * k), round(cy + ch - (win["y"] + win["height"] - y) * k)
 
 
+def settings_window():
+    """Settings' window as macOS has it (x, y, width, height), when it is on screen"""
+    found = [tuple(map(int, m)) for m in re.findall(r'layer 0 on screen +(-?\d+),(-?\d+) (\d+)x(\d+) "Settings"', box("list"))]
+    return found[0] if found else None
+
+
+def place(text):
+    answer = call("ui.find", target="text:" + text)
+    r = (answer.get("control") or {}).get("screen") if good(answer) else None
+    p = to_screen(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2) if r and r.get("width") else None
+    return answer, r, p
+
+
+def into_view(text, p):
+    """a control further down a Settings page (Check now) is outside the window: the wheel turned over the page, as a user scrolls,
+    until it is inside (below the tabs, above the search bar)"""
+    s = settings_window()
+    if not s or not p or not (s[0] <= p[0] <= s[0] + s[2]):
+        return p
+    top, bottom = s[1] + 90, s[1] + s[3] - 60
+    step = -5 if p[1] > bottom else 5
+    for k in range(80):
+        if top <= p[1] <= bottom:
+            say("scrolled to " + text, "ok:", k, "turns")
+            return p
+        before = p[1]
+        box("scroll", s[0] + s[2] // 2, s[1] + s[3] // 2, step)
+        time.sleep(0.2)
+        p = place(text)[2]
+        if not p:
+            return None
+        if (p[1] - before) * (1 if step < 0 else -1) > 0:  # (it went the other way: the wheel is the other way round here)
+            step = -step
+    say("scrolled to " + text, "NOT:", p, "Settings at", s)
+    return None
+
+
 def click(text, seconds=30):
-    """a real mouse click on the control with this text, once it is there"""
+    """a real mouse click on the control with this text, once it is there (scrolled into view first when it is not)"""
     end = time.time() + seconds
     answer = None
     while time.time() < end:
-        answer = call("ui.find", target="text:" + text)
-        r = (answer.get("control") or {}).get("screen") if good(answer) else None
-        if r and r.get("width"):
-            p = to_screen(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+        answer, r, p = place(text)
+        if p:
+            p = into_view(text, p)
             if p:
                 box("click", *p)
                 say("click " + text, "ok: a real click at", p, "(LYNX's place", r, ")")
