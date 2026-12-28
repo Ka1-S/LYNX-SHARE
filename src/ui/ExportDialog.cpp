@@ -17,6 +17,7 @@
 #include "core/QuickRender.h"
 #include "core/SongWrap.h"
 #include "core/VideoExport.h"
+#include "core/VideoPlayer.h" // (round 193c, Q57: a Video Player's film)
 #include "core/StandIns.h"
 #include "engine/SessionPack.h"
 #include "engine/PluginHost.h"
@@ -48,10 +49,12 @@
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/TextCache.h" // round 190td (#355)
+#include "ui/VideoMedia.h" // (round 193c, Q57)
 #include "ui/VideoTracks.h"
 #include "ui/WriteBlockedDialog.h"
 
 #include <array>
+#include <set>
 #include <thread>
 
 #include "core/LayoutStyle.h" // round 190vt
@@ -86,6 +89,39 @@ std::vector<juce::File> videoFilesFor (const Song& song, const std::vector<juce:
 }
 
 juce::String lastVideoMessage; // (the checks: what the finished message said about videos that are not there)
+
+// Round 193c (Q57): the films of a song (the Video Player's and the video tracks' clips), and what the export lacks of them
+// because FFmpeg crashed reading their sound (asked when the export is done: the crash may come while it renders)
+std::vector<juce::String> filmsOf (const Song& song)
+{
+    std::set<std::string> films;
+    for (const auto& c : song.channels) // (the top-level channels' Video Players: their film is inside FL's state)
+        if (c.instrument == InstrumentKind::videoplayer)
+            if (const auto vs = video::read (c.pluginState); vs && ! vs->path.empty())
+                films.insert (vs->path);
+    for (const auto& track : song.videoTracks)
+        for (const auto& clip : track.clips)
+            if (! clip.path.empty())
+                films.insert (clip.path);
+    std::vector<juce::String> out;
+    for (const auto& f : films)
+        out.push_back (lynx::utf8text::toJuce (f));
+    return out;
+}
+
+juce::String filmSoundLost (const std::vector<juce::String>& films)
+{
+    juce::StringArray lines;
+    for (const auto& path : films)
+        if (const auto failure = media::ffmpegFailure (path); failure && (failure->sound || failure->picture))
+            lines.add (tr ("Without the sound of {0}: FFmpeg crashed while reading it (exit code {1}).", { juce::File (path).getFileName(), juce::String (failure->code) }));
+    return lines.joinIntoString ("\n");
+}
+
+juce::String withNote (const juce::String& notice, const juce::String& more)
+{
+    return more.isEmpty() ? notice : notice.isEmpty() ? more : notice + "\n\n" + more;
+}
 
 // The exported mix (or each section's) under the project's video, next to the audio file, one after another (in the
 // background: encoding takes a while)
@@ -321,11 +357,16 @@ public:
     }
 
     ExportJob* getJob() const noexcept { return job.get(); } // (alive as long as the thread: `then` may ask it)
+    std::vector<juce::String> films; // (round 193c, Q57: the song's films, for what the export lacks of them)
 
     void threadComplete (bool userPressedCancel) override
     {
         if (restoreMain)
             restoreMainWindow();
+        const auto lostSound = ok ? filmSoundLost (films) : juce::String(); // (round 193c, Q57)
+        if (lostSound.isNotEmpty())
+            juce::Logger::writeToLog ("LYNX export notice: " + lostSound.replace ("\n", " | ")); // (the checks read it in the log)
+        const auto notice = withNote (job->getNotice(), lostSound);
         if (onDone)
         {
             if (! ok && ! userPressedCancel && ! writeblocked::explainExport (file, error)) // (round 191s)
@@ -338,14 +379,14 @@ public:
             showExportDoneWindow (tr ("Export complete"),
                                   file.getFullPathName() + "\n\n" + tr ("Peak: {0} dBFS", { juce::String (juce::Decibels::gainToDecibels (job->getPeak()), 1) })
                                       + (job->getInfo().isEmpty() ? juce::String() : "\n" + job->getInfo())
-                                      + (job->getNotice().isEmpty() ? juce::String() : "\n\n" + job->getNotice()),
+                                      + (notice.isEmpty() ? juce::String() : "\n\n" + notice),
                                   file);
             if (reveal)
                 file.revealToUser();
         }
         else if (ok && reveal)
             file.revealToUser(); // "Show the file(s) when complete"
-        else if (ok && job->getNotice().isEmpty())
+        else if (ok && notice.isEmpty())
             // FL closes its render window and says nothing (round 170h, FL 2026 driven): no box to click away, the
             // result goes to the hint bar for a few seconds; a box stays for a notice that needs reading
             ui::postHint ({ tr ("Export complete") + ": " + file.getFullPathName()
@@ -353,12 +394,12 @@ public:
                             tr ("Peak: {0} dBFS", { juce::String (juce::Decibels::gainToDecibels (job->getPeak()), 1) }) },
                           8000);
         else if (ok)
-            juce::AlertWindow::showMessageBoxAsync (job->getNotice().isEmpty() ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
+            juce::AlertWindow::showMessageBoxAsync (notice.isEmpty() ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
                                                     tr ("Export complete"),
                                                     file.getFullPathName() + "\n\n"
                                                         + tr ("Peak: {0} dBFS", { juce::String (juce::Decibels::gainToDecibels (job->getPeak()), 1) })
                                                         + (job->getInfo().isEmpty() ? juce::String() : "\n" + job->getInfo())
-                                                        + (job->getNotice().isEmpty() ? juce::String() : "\n\n" + job->getNotice()));
+                                                        + (notice.isEmpty() ? juce::String() : "\n\n" + notice));
         else if (! userPressedCancel && ! writeblocked::explainExport (file, error)) // (round 191s: a refused folder says why)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
 
@@ -420,7 +461,8 @@ public:
           afterRender (std::move (done)),
           options (o),
           baseFile (std::move (base)),
-          plan (planStemExport (e.getSong(), withCurrentSource (o, e), baseFile, onlyTracks))
+          plan (planStemExport (e.getSong(), withCurrentSource (o, e), baseFile, onlyTracks)),
+          films (filmsOf (e.getSong())) // (round 193c, Q57)
     {
         made.assign (plan.items.size(), 0);
     }
@@ -468,6 +510,10 @@ public:
             juce::MessageManager::callAsync ([this] { delete this; });
             return;
         }
+        // round 193c (Q57): a film whose sound FFmpeg could not read is not in these files: said, beside the usual result
+        if (const auto lost = filmSoundLost (films); ! cancelled && written > 0 && lost.isNotEmpty()
+                                                    && (juce::Logger::writeToLog ("LYNX export notice: " + lost.replace ("\n", " | ")), true))
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, sectioned ? tr ("Sections exported") : tr ("Stems exported"), lost);
         if (! cancelled && written > 0 && afterRender)
             afterRender (files, options);
         if (! cancelled && written > 0 && exportdone::window()) // issue #280 (round 190qr, LYNX extra)
@@ -514,6 +560,7 @@ private:
     exportopts::Options options;
     juce::File baseFile;
     StemPlan plan;
+    std::vector<juce::String> films; // (round 193c, Q57: the song's films, for what the files lack of them)
     std::vector<char> made;        // [item] written
     std::vector<juce::File> files; // written
     StemRunStats stats;
@@ -2825,6 +2872,7 @@ private:
             job->setExtraData (true);
             close(); // deletes this panel: no `this` after this point
             auto* thread = new ExportThread (std::move (job), file, {}, tr ("Exporting in real time..."));
+            thread->films = filmsOf (engineRef.getSong());
             thread->reveal = o.showWhenDone;
             thread->restoreMain = minimizeMainWindow (minimized);
             thread->launchThread();
@@ -2849,6 +2897,7 @@ private:
         job->setExtraData (true);
         close(); // deletes this panel: no `this` after this point
         auto* thread = new ExportThread (std::move (job), file);
+        thread->films = filmsOf (engineRef.getSong());
         thread->liveHold = std::move (liveHold);
         thread->reveal = o.showWhenDone;
         if (withVideo)

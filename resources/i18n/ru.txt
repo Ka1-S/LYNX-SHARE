@@ -16276,3 +16276,10 @@ countries: ru by kz
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Там нет видео: {0}"
 "No video was made for this section. Export it again." = "Для этого раздела видео не записано. Экспортируйте его ещё раз."
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg аварийно завершился при чтении {0} (код выхода {1}): фильм нельзя показать или воспроизвести."
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg аварийно завершился при чтении звука {0} (код выхода {1}): фильм воспроизводится и экспортируется без звука."
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "Другая сборка FFmpeg, возможно, сможет его прочитать (меню Video player: Указать ffmpeg...)."
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "Без звука {0}: FFmpeg аварийно завершился при его чтении (код выхода {1})."
+"sound not read: FFmpeg crashed (exit code {0})" = "звук не прочитан: FFmpeg аварийно завершился (код выхода {0})"

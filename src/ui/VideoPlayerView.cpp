@@ -593,9 +593,14 @@ private:
         else
             surface.message = {};
         juce::String s;
+        // round 193c (Q57): a sound FFmpeg crashed on is said as such, not as "no sound" or nothing
+        const auto failure = media::ffmpegFailure (loadedPath);
+        const auto soundNote = failure && failure->sound ? ", " + tr ("sound not read: FFmpeg crashed (exit code {0})", { juce::String (failure->code) })
+                               : info.hasAudio      ? juce::String()
+                                                    : ", " + tr ("no sound");
         if (info.hasVideo)
             s << info.width << "x" << info.height << ", " << juce::String (info.fps, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") << " fps, "
-              << juce::String (video::formatTime (info.duration, video::hms, info.fps)) << (info.hasAudio ? "" : ", " + tr ("no sound"))
+              << juce::String (video::formatTime (info.duration, video::hms, info.fps)) << soundNote
               << ", " << backend;
         if (settings.delay > 0)
             s << "  |  " << tr ("Delay playback by {0}", { juce::String (video::formatTime (seconds (settings.delay), settings.timeDisplay, info.fps)) });

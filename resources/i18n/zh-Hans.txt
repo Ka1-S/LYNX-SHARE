@@ -16276,3 +16276,10 @@ countries: cn sg
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此处没有视频：{0}"
 "No video was made for this section. Export it again." = "没有为此段落写出视频。请重新导出。"
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg 在读取 {0} 时崩溃（退出代码 {1}）：该影片无法显示或播放。"
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg 在读取 {0} 的声音时崩溃（退出代码 {1}）：影片将无声播放和导出。"
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "其他版本的 FFmpeg 也许能读取它（Video player 菜单：定位ffmpeg...）。"
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "缺少 {0} 的声音：FFmpeg 在读取时崩溃（退出代码 {1}）。"
+"sound not read: FFmpeg crashed (exit code {0})" = "声音未读取：FFmpeg 崩溃（退出代码 {0}）"

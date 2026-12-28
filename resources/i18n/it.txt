@@ -16279,3 +16279,10 @@ countries: it ch sm
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Nessun video lì: {0}"
 "No video was made for this section. Export it again." = "Per questa sezione non è stato scritto alcun video. Esportala di nuovo."
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg si è bloccato leggendo {0} (codice di uscita {1}): il filmato non può essere mostrato né riprodotto."
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg si è bloccato leggendo l'audio di {0} (codice di uscita {1}): il filmato viene riprodotto ed esportato senza audio."
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "Un'altra versione di FFmpeg potrebbe leggerlo (menu del Video player: Individua ffmpeg...)."
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "Senza l'audio di {0}: FFmpeg si è bloccato leggendolo (codice di uscita {1})."
+"sound not read: FFmpeg crashed (exit code {0})" = "audio non letto: FFmpeg si è bloccato (codice di uscita {0})"

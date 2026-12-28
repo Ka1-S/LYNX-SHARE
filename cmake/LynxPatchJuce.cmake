@@ -726,6 +726,13 @@
 #    drawLineWithThickness: JUCE allowed one pixel around a line of any thickness, so one thicker than two pixels lost some too.
 #    Guarded by the self-test (round192c, 19).
 
+# 724. (round 193c, Q57: FFmpeg that crashes while reading a film; number to be confirmed by the coordinator) Linux and
+#    macOS, juce_core/native/juce_SharedCode_posix.h: a program LYNX started that ended by a signal (a crash: SIGSEGV,
+#    SIGABRT; or killed) gave ChildProcess::getExitCode() 0, the same as a clean end, because only WIFEXITED was looked at.
+#    It now gives 128 + the signal, as a shell says it (a crash in FFmpeg: 139), in isRunning() and getExitCode() both.
+#    Windows was right already (an exception's code). Callers that took 0 for "fine" now see the crash: the plugin scan
+#    child (PluginHost.cpp "crashed while it was examined"), FFmpeg (VideoMedia.cpp, VideoWriter.cpp), the downloader.
+
 # 722. (round 193b, issue #562: "Rename pattern" with its name twice on COSMIC)
 #    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: removeWindowDecorations writes _MOTIF_WM_HINTS with all
 #    five items (JUCE: four). Smithay (COSMIC) reads the hint only with exactly five, wlroots (Sway, labwc) with five or
@@ -1953,6 +1960,12 @@ function(lynx_patch_juce_file file)
             "bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));"
             "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));")
     elseif(file MATCHES "juce_SharedCode_posix.h$")
+        lynx_juce_fix("a child ended by a signal says so (fix 724)" "LYNX patch (round 193c, fix 724)"
+            "        if (WIFEXITED (childState))|NL|        {|NL|            exitCode = WEXITSTATUS (childState);|NL|            return false;|NL|        }|NL||NL|        return ! WIFSIGNALED (childState);"
+            "        if (WIFEXITED (childState))|NL|        {|NL|            exitCode = WEXITSTATUS (childState);|NL|            return false;|NL|        }|NL||NL|        // LYNX patch (round 193c, fix 724): a program that ended by a signal (a crash) has 128 + the signal, as a shell says|NL|        if (WIFSIGNALED (childState))|NL|        {|NL|            exitCode = 128 + WTERMSIG (childState);|NL|            return false;|NL|        }|NL||NL|        return true;")
+        lynx_juce_fix("a child ended by a signal says so, asked later (fix 724)" "LYNX patch (round 193c, fix 724, getExitCode)"
+            "            if (pid >= 0 && WIFEXITED (childState))|NL|            {|NL|                exitCode = WEXITSTATUS (childState);|NL|                return (uint32) exitCode;|NL|            }"
+            "            if (pid >= 0 && WIFEXITED (childState))|NL|            {|NL|                exitCode = WEXITSTATUS (childState);|NL|                return (uint32) exitCode;|NL|            }|NL||NL|            if (pid > 0 && WIFSIGNALED (childState)) // LYNX patch (round 193c, fix 724, getExitCode): a crash, as a shell says it|NL|            {|NL|                exitCode = 128 + WTERMSIG (childState);|NL|                return (uint32) exitCode;|NL|            }")
         lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
             "bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));"
             "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));")

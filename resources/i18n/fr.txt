@@ -16275,3 +16275,10 @@ countries: fr be ch ca lu
 "MIDI: {0}" = "MIDI : {0}"
 "No video there: {0}" = "Pas de vidéo à cet endroit : {0}"
 "No video was made for this section. Export it again." = "Aucune vidéo n'a été écrite pour cette section. Exportez-la de nouveau."
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg a planté en lisant {0} (code de sortie {1}) : le film ne peut être ni affiché ni lu."
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg a planté en lisant le son de {0} (code de sortie {1}) : le film est lu et exporté sans son son."
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "Une autre version de FFmpeg pourra peut-être le lire (menu du Video player : Localiser ffmpeg...)."
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "Sans le son de {0} : FFmpeg a planté en le lisant (code de sortie {1})."
+"sound not read: FFmpeg crashed (exit code {0})" = "son non lu : FFmpeg a planté (code de sortie {0})"

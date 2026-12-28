@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 // LYNX's video decoding (round 174d, docs/analise/REA_rodada174d.md §3), shared by the Video Player (round 165g) and
 // the video tracks. The decoders, tried in order:
 //   1. the operating system's own (built in, nothing to install): Windows Media Foundation (ui/VideoMediaWindows.cpp),
@@ -115,6 +117,21 @@ bool canDecodeVideo();
 juce::String ffmpegInstallHelp (bool forExport = false); // (forExport: the first line asks to export again)
 // The message for a file that no decoder could read (no ffmpeg / ffmpeg could not read it / the system could not)
 juce::String cannotReadMessage (const juce::String& path);
+
+// Round 193c (Q57): what FFmpeg could not read of a film because it crashed (also when tried again with an empty GCONV_PATH),
+// with its exit code (a crash on Linux / macOS: 128 + the signal, 139 for a segmentation fault)
+struct FfmpegFailure
+{
+    int code = 0;
+    bool sound = false, picture = false;
+};
+std::optional<FfmpegFailure> ffmpegFailure (const juce::String& path);
+// a count that moves with every failure noted (an export compares it before and after)
+int ffmpegFailureCount() noexcept;
+// the sentence for the user: what of the film is lost, and FFmpeg's exit code
+juce::String ffmpegFailureText (const juce::String& path, const FfmpegFailure& failure);
+// called on the message thread once for each file and kind of failure (set while LYNX starts): a notice says it there
+void setFfmpegFailureListener (std::function<void (const juce::String& path, const FfmpegFailure& failure)> listener);
 
 // --- the sound tracks (for the Video Player's instrument and the video tracks) --------------------------------------
 constexpr double trackRate = 48000.0;

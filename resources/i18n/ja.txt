@@ -16279,3 +16279,10 @@ countries: jp
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "ビデオなし：{0}"
 "No video was made for this section. Export it again." = "このセクションのビデオは書き出されませんでした。もう一度エクスポートしてください。"
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "{0} の読み込み中に FFmpeg がクラッシュしました（終了コード {1}）。この映像は表示も再生もできません。"
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "{0} の音声の読み込み中に FFmpeg がクラッシュしました（終了コード {1}）。映像は音声なしで再生・書き出しされます。"
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "別の FFmpeg なら読める場合があります（Video player のメニュー: ffmpegの場所を指定...）。"
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "{0} の音声なし: 読み込み中に FFmpeg がクラッシュしました（終了コード {1}）。"
+"sound not read: FFmpeg crashed (exit code {0})" = "音声を読めません: FFmpeg がクラッシュしました（終了コード {0}）"

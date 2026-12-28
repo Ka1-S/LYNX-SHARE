@@ -72,6 +72,21 @@ void dropThumbs (const juce::String& path, bool again)
 }
 const bool thumbsListen = (media::setWatchListener (dropThumbs), true);
 
+// Round 193c (Q57): FFmpeg crashed reading a film (at the import, when a project opens, in the video window, while an export
+// reads it): a notice says what of the film is lost, once for each film and kind, until it is closed
+void sayFfmpegFailure (const juce::String& path, const media::FfmpegFailure& failure)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = "video.ffmpegCrash." + path;
+    n.text = media::ffmpegFailureText (path, failure);
+    n.detail = tr ("Another FFmpeg build may read it (Video player menu: Locate ffmpeg...).");
+    n.holdMs = -1;
+    juce::Logger::writeToLog ("LYNX notice: " + n.text); // (the checks read it in the log; tests/round/ffcrash193c.sh)
+    ui::notify (std::move (n));
+}
+const bool failuresListen = (media::setFfmpegFailureListener (sayFfmpegFailure), true);
+
 media::AsideQueue& thumbQueue()
 {
     static media::AsideQueue queue (juce::Thread::Priority::background);

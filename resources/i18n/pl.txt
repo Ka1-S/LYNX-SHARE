@@ -16275,3 +16275,10 @@ countries: pl
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Brak tam wideo: {0}"
 "No video was made for this section. Export it again." = "Dla tej sekcji nie zapisano wideo. Wyeksportuj ją ponownie."
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg uległ awarii podczas odczytu {0} (kod wyjścia {1}): filmu nie można pokazać ani odtworzyć."
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg uległ awarii podczas odczytu dźwięku {0} (kod wyjścia {1}): film odtwarza się i eksportuje bez dźwięku."
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "Inna wersja FFmpeg może go odczytać (menu Video player: Znajdź ffmpeg...)."
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "Bez dźwięku {0}: FFmpeg uległ awarii podczas odczytu (kod wyjścia {1})."
+"sound not read: FFmpeg crashed (exit code {0})" = "dźwięk nieodczytany: FFmpeg uległ awarii (kod wyjścia {0})"

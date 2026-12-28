@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <map>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -21,6 +22,75 @@ namespace lynx::media
 namespace
 {
 // ---------------------------------------------------------------------------------------------------------------
+// Round 193c (Q57): FFmpeg that crashes while it reads a film. A static FFmpeg 7.0.2 crashes on every .ts file on Ubuntu 26.04
+// (exit 139), and LYNX took what it had read up to the crash for the whole sound, or nothing for no sound, without a word. The
+// exit code is looked at now (JUCE fix 724: a crash is 128 + the signal on Linux and macOS; Windows gives the exception's code);
+// after a crash the same read runs once more with an empty GCONV_PATH (that FFmpeg then reads the same file), and a failure
+// that stays is remembered for the file and said: at the import, in the video window, after an export (ffmpegFailure).
+bool ffmpegCrashed (juce::uint32 code) noexcept
+{
+    return code > 128 || (int) code < 0; // (1 = an error FFmpeg reports itself, as "-i" alone always does)
+}
+
+// the same arguments with an empty GCONV_PATH (Linux: glibc's character set modules are what that FFmpeg trips over)
+juce::StringArray withEmptyGconv (juce::StringArray args)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    args.insert (0, "GCONV_PATH=");
+    args.insert (0, "/usr/bin/env");
+   #endif
+    return args;
+}
+
+bool retryHelps() noexcept
+{
+   #if JUCE_LINUX || JUCE_BSD
+    return juce::File ("/usr/bin/env").existsAsFile();
+   #else
+    return false;
+   #endif
+}
+
+std::mutex failLock;
+std::map<juce::String, FfmpegFailure> failures; // (by path)
+std::atomic<int> failureCount { 0 };
+
+std::function<void (const juce::String&, const FfmpegFailure&)>& failureListener() // (message thread)
+{
+    static std::function<void (const juce::String&, const FfmpegFailure&)> listener;
+    return listener;
+}
+std::set<std::pair<juce::String, bool>> failuresSaid; // (message thread: once for each file and kind)
+
+void noteFailure (const juce::String& path, bool sound, juce::uint32 code)
+{
+    FfmpegFailure now;
+    {
+        const std::scoped_lock lock (failLock);
+        auto& f = failures[path];
+        (sound ? f.sound : f.picture) = true;
+        f.code = (int) code;
+        now = f;
+    }
+    failureCount.fetch_add (1, std::memory_order_release);
+    juce::MessageManager::callAsync ([path, sound, now] {
+        if (failuresSaid.insert ({ path, sound }).second && failureListener())
+            failureListener() (path, now);
+    });
+}
+
+void clearFailure (const juce::String& path, bool sound)
+{
+    const std::scoped_lock lock (failLock);
+    if (const auto it = failures.find (path); it != failures.end())
+    {
+        (sound ? it->second.sound : it->second.picture) = false;
+        if (! it->second.sound && ! it->second.picture)
+            failures.erase (it);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // ffmpeg (the program)
 Probe probeWithFfmpeg (const juce::String& path)
 {
@@ -28,27 +98,60 @@ Probe probeWithFfmpeg (const juce::String& path)
     const auto ffmpeg = findFfmpeg();
     if (! ffmpeg.existsAsFile())
         return p;
-    juce::ChildProcess process;
-    if (process.start (juce::StringArray { ffmpeg.getFullPathName(), "-hide_banner", "-nostdin", "-i", path }, juce::ChildProcess::wantStdErr))
+    juce::uint32 code = 0;
+    for (int attempt = 0; attempt < 2; ++attempt)
     {
+        juce::ChildProcess process;
+        const juce::StringArray args { ffmpeg.getFullPathName(), "-hide_banner", "-nostdin", "-i", path };
+        if (! process.start (attempt == 0 ? args : withEmptyGconv (args), juce::ChildProcess::wantStdErr))
+            break;
         p.report = process.readAllProcessOutput();
         process.waitForProcessToFinish (2000);
+        code = process.isRunning() ? 0 : process.getExitCode();
+        if (! ffmpegCrashed (code) || ! retryHelps())
+            break;
     }
+    if (ffmpegCrashed (code))
+    {
+        noteFailure (path, false, code);
+        p.report = {}; // (what it said before the crash is not the file)
+    }
+    else
+        clearFailure (path, false);
     p.info = video::parseFfmpegReport (p.report.toStdString());
     if (p.info.hasVideo || p.info.hasAudio)
         p.backend = "ffmpeg";
     return p;
 }
 
+std::shared_ptr<const video::AudioTrack> decodeTrackOnce (const juce::File& file, const video::Info& info, bool emptyGconv, juce::uint32& code);
+
 std::shared_ptr<const video::AudioTrack> decodeTrackWithFfmpeg (const juce::File& file, const video::Info& info)
 {
+    juce::uint32 code = 0;
+    auto track = decodeTrackOnce (file, info, false, code);
+    if (ffmpegCrashed (code) && retryHelps() && ! asideEnding())
+        track = decodeTrackOnce (file, info, true, code);
+    if (ffmpegCrashed (code))
+    {
+        noteFailure (file.getFullPathName(), true, code);
+        return nullptr; // (the sound up to the crash is not the film's sound)
+    }
+    if (track != nullptr)
+        clearFailure (file.getFullPathName(), true);
+    return track;
+}
+
+std::shared_ptr<const video::AudioTrack> decodeTrackOnce (const juce::File& file, const video::Info& info, bool emptyGconv, juce::uint32& code)
+{
+    code = 0;
     const auto ffmpeg = findFfmpeg();
     if (! ffmpeg.existsAsFile())
         return nullptr;
     juce::ChildProcess process;
-    if (! process.start (juce::StringArray { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-i", file.getFullPathName(), "-vn", "-sn",
-                                             "-ac", "2", "-ar", juce::String ((int) trackRate), "-f", "s16le", "-" },
-                         juce::ChildProcess::wantStdOut))
+    const juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-i", file.getFullPathName(), "-vn", "-sn",
+                                   "-ac", "2", "-ar", juce::String ((int) trackRate), "-f", "s16le", "-" };
+    if (! process.start (emptyGconv ? withEmptyGconv (args) : args, juce::ChildProcess::wantStdOut))
         return nullptr;
     auto track = std::make_shared<video::AudioTrack>();
     track->rate = trackRate;
@@ -78,6 +181,7 @@ std::shared_ptr<const video::AudioTrack> decodeTrackWithFfmpeg (const juce::File
         }
     }
     process.waitForProcessToFinish (2000);
+    code = process.isRunning() || asideEnding() ? 0 : process.getExitCode();
     if (track->samples.size() % 2 != 0)
         track->samples.pop_back();
     if (track->samples.empty())
@@ -401,8 +505,34 @@ juce::String ffmpegInstallHelp (bool forExport)
     return s;
 }
 
+std::optional<FfmpegFailure> ffmpegFailure (const juce::String& path)
+{
+    const std::scoped_lock lock (failLock);
+    if (const auto it = failures.find (path); it != failures.end())
+        return it->second;
+    return std::nullopt;
+}
+
+int ffmpegFailureCount() noexcept { return failureCount.load (std::memory_order_acquire); }
+
+void setFfmpegFailureListener (std::function<void (const juce::String& path, const FfmpegFailure& failure)> listener)
+{
+    failureListener() = std::move (listener);
+}
+
+juce::String ffmpegFailureText (const juce::String& path, const FfmpegFailure& failure)
+{
+    const auto name = juce::File (path).getFileName();
+    const auto code = juce::String (failure.code);
+    if (failure.picture)
+        return tr ("FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played.", { name, code });
+    return tr ("FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound.", { name, code });
+}
+
 juce::String cannotReadMessage (const juce::String& path)
 {
+    if (const auto failure = ffmpegFailure (path); failure && failure->picture) // (round 193c, Q57: it crashed)
+        return ffmpegFailureText (path, *failure);
     const auto native = nativeBackendName();
     if (! findFfmpeg().existsAsFile())
     {
@@ -556,8 +686,23 @@ bool extractAudioToWav (const juce::File& video, const juce::File& wav)
     if (! p.report.contains (" mono,") && ! p.report.contains (", mono"))
         args.addArray (juce::StringArray { "-ac", "2" });
     args.addArray (juce::StringArray { "-c:a", "pcm_s16le", wav.getFullPathName() });
-    if (proc.start (args, 0))
-        proc.waitForProcessToFinish (10 * 60 * 1000);
+    juce::uint32 code = 0;
+    if (proc.start (args, 0) && proc.waitForProcessToFinish (10 * 60 * 1000))
+        code = proc.getExitCode();
+    if (ffmpegCrashed (code) && retryHelps()) // (round 193c, Q57: once more with an empty GCONV_PATH)
+    {
+        wav.deleteFile();
+        juce::ChildProcess again;
+        code = 0;
+        if (again.start (withEmptyGconv (args), 0) && again.waitForProcessToFinish (10 * 60 * 1000))
+            code = again.getExitCode();
+    }
+    if (ffmpegCrashed (code))
+    {
+        noteFailure (video.getFullPathName(), true, code);
+        wav.deleteFile(); // (a WAV up to the crash is not the film's sound)
+        return false;
+    }
     return wav.existsAsFile() && wav.getSize() > 44;
 }
 

@@ -16279,3 +16279,10 @@ countries: nl be
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Geen video daar: {0}"
 "No video was made for this section. Export it again." = "Voor deze sectie is geen video geschreven. Exporteer haar opnieuw."
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg is vastgelopen bij het lezen van {0} (afsluitcode {1}): de film kan niet getoond of afgespeeld worden."
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg is vastgelopen bij het lezen van het geluid van {0} (afsluitcode {1}): de film speelt en exporteert zonder geluid."
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "Een andere FFmpeg-versie kan hem misschien lezen (menu van de Video player: ffmpeg lokaliseren...)."
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "Zonder het geluid van {0}: FFmpeg is vastgelopen bij het lezen (afsluitcode {1})."
+"sound not read: FFmpeg crashed (exit code {0})" = "geluid niet gelezen: FFmpeg is vastgelopen (afsluitcode {0})"

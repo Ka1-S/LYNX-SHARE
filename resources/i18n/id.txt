@@ -16283,3 +16283,10 @@ countries: id
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Tidak ada video di sana: {0}"
 "No video was made for this section. Export it again." = "Tidak ada video yang ditulis untuk bagian ini. Ekspor sekali lagi."
+
+# --- Round 193c: FFmpeg that crashes while reading a film (Q57)
+"FFmpeg crashed while reading {0} (exit code {1}): the film cannot be shown or played." = "FFmpeg mogok saat membaca {0} (kode keluar {1}): film tidak bisa ditampilkan atau diputar."
+"FFmpeg crashed while reading the sound of {0} (exit code {1}): the film plays and exports without its sound." = "FFmpeg mogok saat membaca suara {0} (kode keluar {1}): film diputar dan diekspor tanpa suaranya."
+"Another FFmpeg build may read it (Video player menu: Locate ffmpeg...)." = "Versi FFmpeg lain mungkin bisa membacanya (menu Video player: Cari lokasi ffmpeg...)."
+"Without the sound of {0}: FFmpeg crashed while reading it (exit code {1})." = "Tanpa suara {0}: FFmpeg mogok saat membacanya (kode keluar {1})."
+"sound not read: FFmpeg crashed (exit code {0})" = "suara tidak terbaca: FFmpeg mogok (kode keluar {0})"
