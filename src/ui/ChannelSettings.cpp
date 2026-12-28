@@ -9774,9 +9774,15 @@ public:
     // where it was let go
     void keepScale()
     {
-        if (const auto percent = editorscale::percentForWidth (getWidth(), pageSize().x); percent != editorscale::percentOf (stored))
+        if (const auto percent = shownPercent(); percent != editorscale::percentOf (stored))
             stored = editorscale::storedFor (percent);
         chosen = stored;
+    }
+    // the scale the page is drawn at: by the smaller side, a window may have a strip beside its page
+    int shownPercent() const
+    {
+        const auto size = pageSize();
+        return editorscale::percentForWidth (juce::jmin (getWidth(), juce::roundToInt ((double) size.x * getHeight() / size.y)), size.x);
     }
     std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
     juce::Rectangle<int> windowBefore;   // (the window's bounds before that change)
@@ -9800,7 +9806,7 @@ public:
         }
         // (a pixel of rounding is not a new size: the window fitted to the page lands here too. By the size the page is drawn at: a
         // window drawn wider alone gave the next tab a larger scale than this one shows)
-        if (const auto percent = editorscale::percentForWidth (juce::jmin (getWidth(), juce::roundToInt (size.x * factor)), size.x); std::abs (percent - editorscale::percentOf (stored)) > 1)
+        if (const auto percent = shownPercent(); std::abs (percent - editorscale::percentOf (stored)) > 1)
             stored = editorscale::storedFor (percent);
     }
 
@@ -10441,7 +10447,7 @@ private:
         juce::String kind;
     };
     std::vector<PageSeen> pagesSeen;     // (the size the window had on each page, sizeOfThisPageAgain)
-    juce::Rectangle<int> given;          // (its bounds since the page last changed)
+    juce::Rectangle<int> given { -100000, -100000, 0, 0 }; // (its bounds since the page last changed)
     juce::Point<int> givenPage, home;    // (that page; where the window was before a larger tab moved it)
     static constexpr int captionWidth = 22;
     static constexpr int titlePresetsWidth = 190; // the frame's preset bar, moved into the title bar (owned by the frame)
