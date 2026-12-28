@@ -174,7 +174,30 @@
             AudioEngine other (false);
             other.getPluginHost().addPluginFile (plugin);
             other.setSong (Song (read));
-            check ("add: ... and the plugin has them", Slow::pluginOf (other, 1) != nullptr && std::abs (valueOf (other, 1) - 0.3f) < 1.0e-3f, juce::String (valueOf (other, 1), 3));
+            const auto valueIn = [&] (AudioEngine& engine) { // (the plugin takes a moved parameter with the next block)
+                std::vector<float> a ((std::size_t) block), b ((std::size_t) block);
+                float* outs[] = { a.data(), b.data() };
+                engine.deviceCallback().audioDeviceAboutToStart (&rig.device);
+                engine.dispatchPendingMessages();
+                for (int i = 0; i < 20; ++i)
+                    engine.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, {});
+                return valueOf (engine, 1);
+            };
+            const auto there = valueIn (other);
+            check ("add: ... and the plugin has them, with the parameter moved while it loaded", Slow::pluginOf (other, 1) != nullptr && std::abs (there - 0.8f) < 1.0e-3f, juce::String (there, 3));
+            // once the plugin's own settings are read, they alone count: the parameter moved again, saved, opened
+            e.setHostedParameter ({ 1, -1, -1 }, 0, 0.6f);
+            for (int i = 0; i < 20; ++i)
+                rig.render();
+            e.capturePluginStates();
+            check ("add: the project is saved again, the plugin there", ProjectFile::save (e.getSong(), file, error), error);
+            const auto later = ProjectFile::load (file, error);
+            AudioEngine third (false);
+            third.getPluginHost().addPluginFile (plugin);
+            if (later)
+                third.setSong (Song (*later));
+            const auto last = valueIn (third);
+            check ("add: ... with the parameter's last value", later.has_value() && std::abs (last - 0.6f) < 1.0e-3f, juce::String (last, 3));
         }
 
         void notes()
