@@ -1,0 +1,75 @@
+# Throw-away branch (round 192e, #493): the engine's rows of the current test file in 0.1.35.1, main (each with that file put
+# in) and 7cf37fc1d3; every row, a FAIL doesn't stop the step
+name: Clip edits, the rows on 0.1.35.1 and main (throw-away)
+on:
+  push:
+    branches: ['screen/192e-rows3']
+permissions:
+  contents: read
+  actions: read
+env:
+  APT_APP: ccache ninja-build pkg-config xvfb xauth libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: build (${{ matrix.v }} with the current tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { v: released, ref: 'dc81d413c29b9be5406e4006a7bb44d46912dc97', file: rel-test.cpp }
+          - { v: main, ref: '03aabe0b1f11054de6f72edf248a11791cf64933', file: main-test.cpp }
+    env: { CCACHE_DIR: '${{ github.workspace }}/.ccache', CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: wf }
+      - uses: actions/checkout@v5
+        with: { ref: '${{ matrix.ref }}', path: src }
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: 'ccache-app-ubuntu-24.04-${{ github.sha }}', restore-keys: ccache-app-ubuntu-24.04- }
+      - run: |
+          cp wf/t/${{ matrix.file }} src/src/engine/TempoStretch190unTest.cpp
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"; echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with: { name: 'linux-${{ matrix.v }}', path: LYNX-linux.tar.gz, compression-level: 0, if-no-files-found: error, retention-days: 7 }
+  rows:
+    name: rows (${{ matrix.v }})
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { v: released, run: '', app: linux-released }
+          - { v: main, run: '', app: linux-main }
+          - { v: head, run: '52186297502', app: linux-head }
+    steps:
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; sleep 30; done
+      - uses: actions/download-artifact@v4
+        if: matrix.run == ''
+        with: { name: '${{ matrix.app }}', path: a }
+      - uses: actions/download-artifact@v4
+        if: matrix.run != ''
+        with: { name: '${{ matrix.app }}', path: a, run-id: '${{ matrix.run }}', github-token: '${{ github.token }}' }
+      - shell: bash
+        run: |
+          set +e
+          tar -C a -xzf a/LYNX-linux.tar.gz; mkdir -p out
+          for k in 1 2; do
+            LYNX_PROFILE_DIR=$PWD/p$k LYNX_OFFLINE=1 LYNX_NO_FL=1 timeout 1500 xvfb-run -a -s "-screen 0 1920x1080x24" a/LYNX --round190untest "$PWD/out/rows-$k.txt" 20 > out/log-$k.txt 2>&1
+            echo "== ${{ matrix.v }} $k: exit $?"; grep -E "[ER]: |round190un" out/rows-$k.txt | cut -c1-300
+          done
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'rows-${{ matrix.v }}', path: out/, retention-days: 7 }
