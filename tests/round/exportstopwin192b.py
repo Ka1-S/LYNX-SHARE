@@ -2,18 +2,20 @@
 """Round 192b: Cancel and the main window's close button while LYNX exports, on Windows, with real mouse and keyboard input (SendInput); any build, the released ones too.
 The Linux rows are in tests/round/exportfreeze192b.py.
 
-  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--quits N] [--stuck N --plugins <folder>] [--report-only]
+  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--report-only]
 
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 Each round: the demo song at 10 BPM (a render of about half a minute), Ctrl+R, Export..., a typed file name, Return, and 1.5 s after the export's
-window is up a click on its Cancel, or on the main window's close button (the question about unsaved work answered with "Discard"). Measured: when the
+window is up a click on its Cancel, on the main window's close button, or Alt+F4. After a Cancel that LYNX survives, a second export runs to its end
+("whole"). Measured: when the
 window is gone, the longest time LYNX gave no answer, whether JUCE killed the export's thread by force (it says so in the debug output, which is
 recorded here), whether LYNX lives and exports again, the files left behind. Right: gone within 3 s, no kill, LYNX alive and the next export whole;
-for the close button: LYNX ended by itself within 15 s with code 0 and no crash file.
+for the close button: it does nothing while the export's window is there (as in every version), so the export has to end whole, and the same button and
+"Discard" then end LYNX with code 0. For Alt+F4: as for Cancel, or the export unharmed, or LYNX ended with code 0 and no file left.
+--realtime: a hardware insert on insert 2 and "Render through the hardware in real time" clicked (needs a sound card: VB-CABLE); the whole export at 240 BPM.
 --stuck N: N rounds each with the plugin of stuckclap192b.c ("Never Returns", in <folder>) on insert 1. Cancel: half a minute later the box has to offer
 "Keep waiting" (clicked in every second round, then half a minute more) and "Save a copy and quit" (clicked): code 0, no crash file, the plugin's name in
-the log, and the next start offers the copy, which has the tempo and the plugin, and deletes the half-written file. The close button and "Discard": the
-same end after a minute, and the next start offers nothing."""
+the log, and the next start offers the copy, which has the tempo and the plugin, and deletes the half-written file."""
 import ctypes as c, ctypes.wintypes as w, json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -25,6 +27,7 @@ def option(name, default):
 
 
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
+altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
@@ -101,6 +104,14 @@ class Lynx:
         sys.argv = ["ui_monkey.py", "--app", app, "--out", str(self.out), "--windows"]
         self.m = ui_monkey.Monkey(ui_monkey.parse())
         self.log = open(self.out / "lynx.out", "ab")
+        if realtime:
+            names = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-PnpDevice -Class AudioEndpoint -Status OK | ForEach-Object FriendlyName"], capture_output=True, text=True).stdout.splitlines()
+            cable = lambda what: next((n.strip() for n in names if n.startswith(what)), "")
+            (self.m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
+            (self.m.profile / "LYNX/audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="Windows Audio"'
+                                                                  f' audioOutputDeviceName="{cable("CABLE Input")}" audioInputDeviceName="{cable("CABLE Output")}" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n')
+            print(f"  sound cards: {names}", flush=True)
+        self.realtime_on = False
         self.launch()
         self.m.call("ui.welcome", {"choice": "skip"})
         time.sleep(2)
@@ -118,6 +129,9 @@ class Lynx:
         time.sleep(6)
         r = self.edit("tempo.set", {"bpm": 10})
         print(f"  LYNX {self.proc.pid} is up, bpm {r.get('bpm', r)}", flush=True)
+        if realtime:
+            h = (self.m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
+            print(f"  hardware insert {json.dumps(self.edit('effect.load', {'mixerIndex': 2, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
         if plugin:
             print(f"  {json.dumps(self.edit('effect.load', {'mixerIndex': 1, 'effectId': effect['effectId']}) if effect else 'plugin not found')[:200]}", flush=True)
 
@@ -254,6 +268,13 @@ def start_export(x, name):
     if not f:
         return "no Export window"
     time.sleep(0.7)
+    if realtime and not x.realtime_on:
+        if not press(x, "text:Render through the hardware in real time"):
+            return "no real-time switch"
+        x.realtime_on = True
+        time.sleep(0.4)
+        picture(x, f"{name}-real-time")
+    f = found(x, "text:Export...")
     s, scale = f["control"]["screen"], (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
     before = set(x.windows())
     click((s["x"] + s["width"] / 2) * scale, (s["y"] + s["height"] / 2) * scale)
@@ -262,6 +283,8 @@ def start_export(x, name):
         return f"no file dialog; {[text(h) for h in x.windows()]}"
     time.sleep(1.5)
     target = x.out / name
+    chord("alt", "n")  # (the file name's field, and all of it: after the first export it holds the project's name, not selected)
+    chord("ctrl", "a")
     type_text(str(target))
     time.sleep(0.3)
     chord("return")
@@ -270,21 +293,30 @@ def start_export(x, name):
 
 def round_of(kind, x, n):
     r = {"row": kind, "round": n}
+    if kind == "whole" and realtime:  # (in real time the song at 10 BPM takes six minutes)
+        x.edit("tempo.set", {"bpm": 240})
     target = start_export(x, f"{kind}{n}.wav")
     if isinstance(target, str):
         return {**r, "problem": target}
     if kind == "whole":
         until(lambda: target.exists() and not x.named("Exporting"), 240, 0.5)
         time.sleep(2)
-        return {**r, "file": target.stat().st_size if target.exists() else 0}
+        if realtime:
+            x.edit("tempo.set", {"bpm": 10})
+        return {**r, "file": target.stat().st_size if target.exists() else 0, "answers": time.time() - x.last < 1}
     box = until(lambda: x.named("Exporting"), 20)
     if not box:
         return {**r, "problem": f"no export window; {[text(h) for h in x.windows()]}"}
     time.sleep(1.5)
     picture(x, f"{kind}{n}")
     q, t, worst = rect(box), time.time(), 0.0
-    if kind == "cancel":
-        click((q[0] + q[2]) // 2, q[3] - 23)
+    end = lambda: [f"{p.name} {p.stat().st_size}" for p in x.out.glob(f"{kind}{n}*")]
+    if kind in ("cancel", "altf4"):
+        if kind == "cancel":
+            click((q[0] + q[2]) // 2, q[3] - 23)
+        else:
+            r["to"] = text(u.GetForegroundWindow())
+            chord("alt", "f4")
         gone = None
         while time.time() - t < 90 and gone is None and x.proc.poll() is None:
             worst = max(worst, time.time() - x.last)
@@ -296,19 +328,22 @@ def round_of(kind, x, n):
                   "answers": time.time() - x.last < 1})
     else:
         a = rect(x.main())
-        x.front(x.main())
-        click(min(a[2], driver.w) - 24, max(a[1], 0) + 12)
-        asked = False
-        while time.time() - t < 90 and x.proc.poll() is None:
-            if not asked and time.time() - x.last < 1:
-                f = x.m.call("ui.find", {"target": "text:Discard"}, timeout_ok=True)
-                if isinstance(f, dict) and f.get("found"):
-                    s = f["control"]["screen"]
-                    click(s["x"] + s["width"] / 2, s["y"] + s["height"] / 2)
-                    asked = True
-            time.sleep(0.2)
-        r.update({"ended after s": round(time.time() - t, 1), "code": x.proc.poll(), "asked": asked, "windows left": [text(h) for h in x.windows()], "main at": a})
-    r.update({"thread killed by force": debug.kills(x.proc.pid), "files left": [f"{p.name} {p.stat().st_size}" for p in x.out.glob(f"{kind}{n}*")],
+        corner = min(a[2], driver.w) - 24, max(a[1], 0) + 12
+        click(*corner)
+        time.sleep(2)
+        r["2 s later"] = "LYNX ended" if x.proc.poll() is not None else "a question" if found(x, "text:Discard") else "the export goes on" if x.named("Exporting") else "the export stopped"
+        picture(x, f"{kind}{n}-clicked")
+        until(lambda: x.proc.poll() is not None or not x.named("Exporting"), 600 if realtime else 120, 0.5)
+        time.sleep(2)
+        r.update({"exported after s": round(time.time() - t, 1), "file": target.stat().st_size if target.exists() else 0})
+        if x.proc.poll() is None:  # (the export is over: the same button, as anyone would then)
+            x.front(x.main())
+            t = time.time()
+            click(*corner)
+            r["asked"] = bool(until(lambda: press(x, "text:Discard"), 15))
+        until(lambda: x.proc.poll() is not None, 60)
+        r.update({"ended after s": round(time.time() - t, 1), "code": x.proc.poll()})
+    r.update({"thread killed by force": debug.kills(x.proc.pid), "files left": end(),
               "crash files": [p.name for p in (x.m.profile / "LYNX/autosave").glob("crash 2*.txt")]})
     return r
 
@@ -324,24 +359,17 @@ def stuck_round(kind, n):
         return r
     time.sleep(6)
     q, t = rect(box), time.time()
-    if kind == "stuck-cancel":
-        click((q[0] + q[2]) // 2, q[3] - 23)
-        until(lambda: x.proc.poll() is not None or found(x, "text:Save a copy and quit"), 60)
-        r["asked after s"] = round(time.time() - t, 1) if x.proc.poll() is None and found(x, "text:Save a copy and quit") else None
-        picture(x, f"{kind}{n}-asked")
-        if r["asked after s"] and n % 2 == 0:
-            r["Keep waiting clicked"] = press(x, "text:Keep waiting")
-            time.sleep(33)
-            r["still there"] = bool(x.proc.poll() is None and found(x, "text:Save a copy and quit") and time.time() - x.last < 1)
-        t = time.time()
-        if r["asked after s"]:
-            press(x, "text:Save a copy and quit")
-    else:
-        a = rect(x.main())
-        click(min(a[2], driver.w) - 24, max(a[1], 0) + 12)
-        r["Discard clicked"] = until(lambda: press(x, "text:Discard"), 15)
-        time.sleep(40)
-        picture(x, f"{kind}{n}-closing")
+    click((q[0] + q[2]) // 2, q[3] - 23)
+    until(lambda: x.proc.poll() is not None or found(x, "text:Save a copy and quit"), 60)
+    r["asked after s"] = round(time.time() - t, 1) if x.proc.poll() is None and found(x, "text:Save a copy and quit") else None
+    picture(x, f"{kind}{n}-asked")
+    if r["asked after s"] and n % 2 == 0:
+        r["Keep waiting clicked"] = press(x, "text:Keep waiting")
+        time.sleep(33)
+        r["still there"] = bool(x.proc.poll() is None and found(x, "text:Save a copy and quit") and time.time() - x.last < 1)
+    t = time.time()
+    if r["asked after s"]:
+        press(x, "text:Save a copy and quit")
     until(lambda: x.proc.poll() is not None, 90)
     profile = x.m.profile / "LYNX"
     log = profile / "crash-history.log"
@@ -390,18 +418,18 @@ def right(r):
         return False
     if r["row"].startswith("stuck"):
         ok = r["code"] == 0 and "Never Returns" in " ".join(r["log"]) and r.get("files left after the next start") == []
-        if r["row"] == "stuck-quit":
-            return bool(ok and r["ended after s"] <= 75 and r["next start"] == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
-    if r["row"] == "cancel":
+    if r["row"] in ("cancel", "altf4"):
+        if r["row"] == "altf4" and (r["LYNX ended"] == 0 or r["window gone after s"] and r["window gone after s"] > 3 and r["answers"]):
+            return len(r["files left"]) == (0 if r["LYNX ended"] == 0 else 1) and not any("_temp" in f for f in r["files left"])
         return r["LYNX ended"] is None and r["answers"] and r["window gone after s"] is not None and r["window gone after s"] <= 3 and not r["files left"]
-    return r["code"] == 0 and r["ended after s"] <= 15 and not r["files left"]
+    return r["code"] == 0 and r["ended after s"] <= 15 and (r["file"] > 1000000 or not r["files left"]) and not any("_temp" in f for f in r["files left"])
 
 
 debug, results = DebugOutput(), []
 driver = wininput.Driver("Default")
 x = None
-for kind, n in [("cancel", i + 1) for i in range(cancels)] + [("quit", i + 1) for i in range(quits)]:
+for kind, n in [("cancel", i + 1) for i in range(cancels)] + [("altf4", i + 1) for i in range(altf4)] + [("quit", i + 1) for i in range(quits)]:
     if x is None or x.proc.poll() is not None:
         if x:
             x.end()
@@ -422,13 +450,13 @@ for kind, n in [("cancel", i + 1) for i in range(cancels)] + [("quit", i + 1) fo
 if x:
     x.end()
 for n in range(1, stuck + 1):
-    for kind in ("stuck-cancel", "stuck-quit"):
+    for kind in ("stuck-cancel",):
         r = stuck_round(kind, n)
         r["right"] = right(r)
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("cancel", "whole", "quit", "stuck-cancel", "stuck-quit"):
+for row in ("cancel", "whole", "altf4", "quit", "stuck-cancel"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "
