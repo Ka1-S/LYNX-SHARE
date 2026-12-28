@@ -16267,3 +16267,6 @@ countries: id
 "The crash was in the graphics driver ({0})." = "Crash terjadi di driver grafis ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Jendela {0} sudah pernah crash sebelumnya dalam sesi itu. Itu belum tentu penyebabnya."
 "The last call was into the graphics driver ({0})." = "Panggilan terakhir masuk ke driver grafis ({0})."
+
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "Plugin ARA selalu berjalan di dalam proses LYNX SHARE sendiri"

@@ -300,6 +300,7 @@ void addSlotItems (juce::PopupMenu& menu, AudioEngine& engine, int track, int sl
     const auto routed = ara::routedAudioClipChannels (song, track);
     menu.addItem (tr ("Edit the audio clips routed here (ARA)") + (routed > 0 ? " (" + juce::String (routed) + ")" : juce::String()), true, fx.ara,
                   [&engine, track, slot, on = ! fx.ara] { setSlotAra (engine, track, slot, on); });
+    addWhereItRuns (menu);
 }
 
 void setSlotAra (AudioEngine& engine, int track, int slot, bool on)
@@ -362,6 +363,13 @@ int findAraPlugins (AudioEngine& engine)
     return files.size();
 }
 
+// Round 192a (issue #556): the separate process option does not reach ARA plugins (AraHost makes them itself, here): said where
+// they are picked
+static void addWhereItRuns (juce::PopupMenu& menu)
+{
+    menu.addItem (tr ("ARA plugins always run inside LYNX SHARE's own process"), false, false, [] {});
+}
+
 juce::PopupMenu forClip (AudioEngine& engine, int clipIndex)
 {
     juce::PopupMenu menu;
@@ -416,6 +424,8 @@ juce::PopupMenu forClip (AudioEngine& engine, int clipIndex)
         menu.addSeparator();
     }
     menu.addItem (tr ("Find ARA plugins"), [&engine] { findAraPlugins (engine); });
+    if (! plugins.empty())
+        addWhereItRuns (menu);
     return menu;
 }
 } // namespace lynx::aramenu

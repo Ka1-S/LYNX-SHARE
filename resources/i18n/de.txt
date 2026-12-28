@@ -16266,3 +16266,6 @@ countries: de at ch li lu
 "The crash was in the graphics driver ({0})." = "Der Absturz lag im Grafiktreiber ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Das Fenster von {0} war in dieser Sitzung schon vorher abgestürzt. Das muss nicht die Ursache sein."
 "The last call was into the graphics driver ({0})." = "Der letzte Aufruf ging in den Grafiktreiber ({0})."
+
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "ARA-Plugins laufen immer im eigenen Prozess von LYNX SHARE"
