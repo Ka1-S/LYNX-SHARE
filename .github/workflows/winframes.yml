@@ -69,11 +69,32 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\frames193c.ps1 -Exe new\LYNX.exe -Plan films\plan.json -Out out\new -Steps
           "exit $LASTEXITCODE"; exit $LASTEXITCODE
+      - name: The test plug-in that logs its keys (zig cc, as the self-test builds LYNX's test plug-ins)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip -OutFile zig.zip
+          Expand-Archive zig.zip zigdir -Force
+          $zig = (Get-ChildItem zigdir -Recurse -Filter zig.exe | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force keyplug | Out-Null
+          & $zig cc -shared -O2 -target x86_64-windows-gnu -Ithird_party/clap/include tools/testplugin/lynx_test_crash.c -luser32 -lgdi32 -o "keyplug\LYNX Test Crash.clap"
+          if (-not (Test-Path "keyplug\LYNX Test Crash.clap")) { throw "the test plug-in was not built" }
+      - name: Plug-in keys, 0.1.35.1
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\plugkeys193c.ps1 -Exe $env:OLD_EXE -Plug "$PWD\keyplug" -Out out\plug-old
+      - name: Plug-in keys, repaired build
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\plugkeys193c.ps1 -Exe new\LYNX.exe -Plug "$PWD\keyplug" -Out out\plug-new
       - name: Verdict
         shell: pwsh
         run: |
           "== 0.1.35.1"; Get-Content out\old\report.txt -ErrorAction SilentlyContinue
           "== repaired"; Get-Content out\new\report.txt -ErrorAction SilentlyContinue
+          "== plug-in keys, 0.1.35.1"; Get-Content out\plug-old\report.txt -ErrorAction SilentlyContinue
+          "== plug-in keys, repaired"; Get-Content out\plug-new\report.txt -ErrorAction SilentlyContinue
           $oldPhone = @(Select-String -Path out\old\report.txt -Pattern '^FAIL phone: .*long frame' -ErrorAction SilentlyContinue).Count
           $newFails = @(Select-String -Path out\new\report.txt -Pattern '^FAIL' -ErrorAction SilentlyContinue).Count
           $newOk = @(Select-String -Path out\new\report.txt -Pattern '^ok ' -ErrorAction SilentlyContinue).Count

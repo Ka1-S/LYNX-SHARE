@@ -27,6 +27,7 @@
 #endif
 #include <clap/clap.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -146,6 +147,21 @@ static LRESULT CALLBACK editor_proc (HWND h, UINT m, WPARAM w, LPARAM l)
 {
     if (m == WM_TIMER && crash_mode ("editor"))
         *(volatile int*) (uintptr_t) 0 = 1;
+    if (m == WM_LBUTTONDOWN) /* round 193c: a click gives it the keys, as a plug-in's own view takes them */
+        SetFocus (h);
+    if (m == WM_KEYDOWN || m == WM_CHAR) /* round 193c: the keys it got, for LYNX's check (LYNX_TEST_KEYLOG = a file) */
+    {
+        char path[512] = { 0 };
+        if (GetEnvironmentVariableA ("LYNX_TEST_KEYLOG", path, sizeof (path)) > 0)
+        {
+            FILE* f = fopen (path, "a");
+            if (f != NULL)
+            {
+                fprintf (f, "%s 0x%02X\n", m == WM_KEYDOWN ? "down" : "char", (unsigned) w);
+                fclose (f);
+            }
+        }
+    }
     if (m == WM_PAINT)
     {
         PAINTSTRUCT ps;
