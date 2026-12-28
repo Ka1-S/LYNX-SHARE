@@ -15,6 +15,9 @@
 #include <atomic>
 #include <thread>
 #include "engine/Exporter.h"
+#if JUCE_LINUX || JUCE_WINDOWS
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
+#endif
 
 #include "engine/ChannelRackProcessor.h"
 
@@ -632,6 +635,10 @@ juce::String AudioEngine::deviceLostSelfTest()
             if (done && done())
                 return true;
             juce::Thread::sleep (5);
+#if JUCE_LINUX || JUCE_WINDOWS
+            // (round 192e: the messages too, as the app's loop would: a real-time export's job waits on the message thread)
+            for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+#endif
         }
         return done == nullptr;
     };
@@ -758,6 +765,7 @@ juce::String AudioEngine::deviceLostSelfTest()
     expect (restless.isEmpty(), "taken for a restless device");
     engine.stop();
 
+#if JUCE_LINUX || JUCE_WINDOWS // (no message pump in the self-test on macOS: the export's job waits on the message thread)
     // 6. (round 192e, issue #493, asked by 192a / 192b) the device is unplugged during a real-time export: the export ends
     // within seconds with a word and leaves no file (0.1.35.1: it waited for frames that never came)
     {
@@ -795,6 +803,7 @@ juce::String AudioEngine::deviceLostSelfTest()
         type->setPlugged ("Interface", true);
         run (4000, {});
     }
+#endif
 
     engine.onAudioDeviceLost = nullptr;
     engine.onAudioDeviceBack = nullptr;
