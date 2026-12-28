@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Round 192b: backup copies with two LYNX windows that work on projects of the same name (Linux, on $DISPLAY with a window manager; any
+build, the released ones too). Real programs, a real SIGTERM (as a log-out sends it), real mouse; the timed backup runs by itself.
+
+  python3 backups192b.py <repo> <LYNX> <out folder> <label> [--rounds N] [--slow <fsync192b.so>] [--report-only]
+
+"offered": window B has "Song" open, and window A another "Song" with changes that are not saved. The system ends A, which leaves a copy
+for the next start. B changes its song and makes its timed backup, with "Keep: 1". The next LYNX has to offer A's copy ("Open backup",
+clicked) and it has to be A's song (its tempo tells).
+"last" (with --slow): B's timed backup is being written, on a disk that needs 8 s for it, when the system ends A. A's copy is newer than what B
+copied. The next LYNX ("Ignore" clicked), File > Revert to last backup > Revert: it has to be A's song.
+"theme": Options > Theme > Save preset... > Save, twice with the same name, all clicked: the preset and its small picture are there, and the
+second picture is a new file in the first one's place (the file's number tells; emptied and written again it keeps it)."""
+import json, os, shutil, signal, subprocess, sys, time
+from pathlib import Path
+
+repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
+option = lambda n, d=None: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d  # noqa: E731
+rounds, slow, report_only = int(option("--rounds", "5")), option("--slow"), "--report-only" in sys.argv
+sys.path.insert(0, str(repo / "tools"))
+sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
+import ui_monkey  # noqa: E402
+
+out.mkdir(parents=True, exist_ok=True)
+os.environ["LYNX_DOCKED_PLUGINS"] = "0"
+OPTIONS = "autosaveMinutes=1\nautosaveKeep={}\nbackupWaitsForQuiet=0\n"
+
+
+def sh(*a):
+    return subprocess.run([str(x) for x in a], capture_output=True, text=True, errors="replace", timeout=30).stdout
+
+
+def until(f, seconds, step=0.1):
+    end = time.time() + seconds
+    while time.time() < end:
+        v = f()
+        if v:
+            return v
+        time.sleep(step)
+    return None
+
+
+class Window:
+    """one LYNX of the round's profile, with a control connection of its own"""
+
+    def __init__(self, folder, name, song=None, preload=None):
+        sys.argv = ["ui_monkey.py", "--app", app, "--out", str(folder), "--display", os.environ["DISPLAY"]]
+        self.m = ui_monkey.Monkey(ui_monkey.parse())
+        self.name, self.folder = name, folder
+        disc = folder / f"{name}.json"
+        env = {**self.m.env(), "LYNX_CONTROL_DISCOVERY": str(disc)}
+        if preload:
+            env.update(LD_PRELOAD=preload, SLOW192B="(autosaved on", SLOW192B_S="8")
+        self.log = open(folder / f"{name}.out", "ab")
+        self.p = subprocess.Popen([app, "--demo"] + ([str(song)] if song else []), env=env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
+        running.append(self)
+
+        def up():
+            try:
+                self.m.client = ui_monkey.Client(disc)
+                return bool(self.m.call("ui.window", timeout_ok=True))
+            except Exception:
+                return False
+        if not until(lambda: disc.exists() and up(), 120, 0.5):
+            raise RuntimeError(f"{name}: LYNX did not start (exit {self.p.poll()})")
+        time.sleep(2)
+
+    def project(self):
+        return (self.m.call("session.inspect") or {}).get("project", {})
+
+    def bpm(self, value):
+        x = self.m.call("session.inspect")
+        self.m.call("tempo.set", {"bpm": value, "expectedProjectId": x["project"]["id"], "expectedEpoch": x["controlEpoch"], "expectedRevision": x["revision"]})
+
+    def shows(self, target):
+        r = self.m.call("ui.find", {"target": target}, timeout_ok=True)
+        return r["control"] if isinstance(r, dict) and r.get("found") else None
+
+    def press(self, target, wait=10):
+        c = until(lambda: self.shows(target), wait, 0.3)
+        if not c:
+            return False
+        s, k = c["screen"], (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        sh("xdotool", "mousemove", int((s["x"] + s["width"] / 2) * k), int((s["y"] + s["height"] / 2) * k))
+        time.sleep(0.15)
+        sh("xdotool", "click", 1)
+        time.sleep(0.6)
+        return True
+
+    def end(self):
+        if self.p.poll() is None:
+            self.p.kill()
+        self.p.wait(30)
+        self.log.close()
+
+
+running = []
+source = repo / "resources/demos/LYNX Demo - Late Bus.lynx"
+
+
+def setup(case, n, keep):
+    folder = out / f"{case}{n}"
+    settings = folder / "profile/LYNX"
+    settings.mkdir(parents=True)
+    (settings / "ui-options.txt").write_text(OPTIONS.format(keep))
+    songs = [folder / "a/Song.lynx", folder / "b/Song.lynx"]
+    for s in songs:
+        s.parent.mkdir()
+        shutil.copy(source, s)
+    return folder, settings / "autosave", songs
+
+
+def copies(backups):
+    return sorted(p.name for p in backups.glob("Song (autosaved*.lynx"))
+
+
+def picture(folder, name):
+    sh("import", "-window", "root", folder / f"{name}.png")
+
+
+def offered(n):
+    folder, backups, (a_song, b_song) = setup("offered", n, 1)
+    r = {}
+    b = Window(folder, "B", b_song)
+    a = Window(folder, "A", a_song)
+    a.bpm(111)
+    a.p.send_signal(signal.SIGTERM)
+    r["A ended"] = until(lambda: a.p.poll() is not None, 30) is not None and a.p.poll()
+    left = (folder / "profile/LYNX/closed-by-system.txt")
+    r["A's copy"] = left.read_text().strip() if left.exists() else None
+    if not r["A's copy"]:
+        return {**r, "problem": "A left no copy"}
+    b.bpm(88)
+    r["B's backup"] = until(lambda: next((c for c in copies(backups) if c != r["A's copy"]), None), 150, 0.5)
+    if not r["B's backup"]:
+        return {**r, "problem": "B made no timed backup"}
+    time.sleep(3)
+    r["copies then"] = copies(backups)
+    c = Window(folder, "C")
+    r["offered"] = bool(until(lambda: c.shows("text:Open backup"), 20, 0.3))
+    picture(folder, "next-start")
+    if r["offered"]:
+        c.press("text:Open backup")
+        time.sleep(5)
+        r["opened, bpm"] = c.project().get("bpm")
+    return {**r, "right": r["offered"] and r.get("opened, bpm") == 111}
+
+
+def last(n):
+    folder, backups, (a_song, b_song) = setup("last", n, 5)
+    r = {}
+    a = Window(folder, "A", a_song)
+    b = Window(folder, "B", b_song, slow)
+    b.bpm(88)
+    if not until(lambda: "slow192b:" in (folder / "B.out").read_text(errors="replace"), 150, 0.2):
+        return {**r, "problem": "B's timed backup did not come"}
+    a.bpm(111)
+    a.p.send_signal(signal.SIGTERM)
+    until(lambda: a.p.poll() is not None, 30)
+    left = (folder / "profile/LYNX/closed-by-system.txt")
+    r["A's copy"] = left.read_text().strip() if left.exists() else None
+    r["B's copy was there first"] = len(copies(backups)) > (1 if r["A's copy"] else 0)
+    if not r["A's copy"] or r["B's copy was there first"]:
+        return {**r, "problem": "the order was another one"}
+    if not until(lambda: len(copies(backups)) == 2, 30):
+        return {**r, "problem": f"B's copy did not come: {copies(backups)}"}
+    time.sleep(1)
+    r["copies"] = {c: round((backups / c).stat().st_mtime, 1) for c in copies(backups)}
+    c = Window(folder, "C", a_song)
+    r["Ignore"] = c.press("text:Ignore", 20)
+    r["File"] = c.press("text:File")
+    r["Revert to last backup"] = c.press("menu:Revert to last backup...")
+    time.sleep(1)
+    picture(folder, "revert")
+    r["Revert"] = c.press("text:Revert")
+    time.sleep(4)
+    r["opened, bpm"] = c.project().get("bpm")
+    if not r["Revert"]:
+        return {**r, "problem": "the revert box did not come up"}
+    return {**r, "right": r["opened, bpm"] == 111}
+
+
+def theme(n):
+    folder, _, songs = setup("theme", n, 5)
+    themes = folder / "profile/LYNX/Themes"
+    c = Window(folder, "C", songs[0])
+    r = {"Options": c.press("text:Options"), "Theme": c.press("menu:Theme (colors, background)...")}
+    time.sleep(1.5)
+    seen = []
+    for i in (1, 2):
+        if not c.press("text:Save preset..."):
+            picture(folder, "no-button")
+            return {**r, "problem": "no Save preset button"}
+        time.sleep(0.5)
+        picture(folder, f"save-{i}")
+        if not c.press("text:Save"):
+            return {**r, "problem": "the box for the name did not come up"}
+        png = until(lambda: next(iter(themes.glob("*.png")), None), 10)
+        time.sleep(1)
+        if not png:
+            return {**r, "right": False, "files": sorted(p.name for p in themes.glob("*"))}
+        data = png.read_bytes()
+        seen.append({"file": png.stat().st_ino, "bytes": len(data), "whole": data[:8] == b"\x89PNG\r\n\x1a\n" and data[-8:-4] == b"IEND"})
+    r["pictures"], r["files"] = seen, sorted(p.name for p in themes.glob("*"))
+    r["a new file each time"] = seen[0]["file"] != seen[1]["file"]
+    return {**r, "right": r["a new file each time"] and all(x["whole"] for x in seen) and len(r["files"]) == 2}
+
+
+results = []
+for case in [offered] + ([last] if slow else []) + [theme]:
+    for n in range(1, rounds + 1):
+        try:
+            r = case(n)
+        except Exception as e:
+            r = {"problem": f"{type(e).__name__}: {e}"}
+        for w in running:
+            w.end()
+        running.clear()
+        r = {"case": case.__name__, "round": n, "right": False, **r}
+        results.append(r)
+        print(f"{label} {json.dumps(r)}", flush=True)
+(out / f"backups-{label}.json").write_text(json.dumps(results, indent=1))
+broken, wrong = sum("problem" in r for r in results), sum(not r["right"] and "problem" not in r for r in results)
+for case in ("offered", "last", "theme"):
+    rs = [r for r in results if r["case"] == case]
+    if rs:
+        print(f"{label}: {case}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} did not come about", flush=True)
+sys.exit(0 if report_only else 1 if broken else 3 if wrong else 0)  # (3: tries wrong; 1: a try did not come about, nothing is proven)
