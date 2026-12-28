@@ -73,6 +73,15 @@ class Window:
         if not until(lambda: disc.exists() and up(), 120, 0.5):
             raise RuntimeError(f"{name}: LYNX did not start (exit {self.p.poll()})")
         time.sleep(2)
+        if self.shows("text:Continue without audio"):  # (the setup window of a profile that has settings already)
+            self.press("text:Skip")
+            time.sleep(1.5)
+        if song:
+            self.m.call("ui.open", {"file": str(song)})
+            title = lambda: any(song.stem in sh("xdotool", "getwindowname", i) for i in sh("xdotool", "search", "--onlyvisible", "--pid", self.p.pid).split())  # noqa: E731
+            if not until(title, 30, 0.5):
+                raise RuntimeError(f"{name}: {song.name} did not open")
+            time.sleep(2)
 
     def tempo(self):
         return (self.m.call("session.inspect") or {}).get("bpm")

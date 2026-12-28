@@ -6,7 +6,10 @@
 While the switch file says "all", no request is answered; "write": none that writes, flushes or renames. Anything else: as the real folder."""
 import os, sys, time
 
-from fuse import FUSE, FuseOSError, Operations
+try:
+    from fuse import FUSE, FuseOSError, Operations
+except ImportError:  # (Debian and Ubuntu name it so)
+    from fusepy import FUSE, FuseOSError, Operations
 
 root, mount, switch = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]
 WRITES = {"write", "flush", "fsync", "release", "rename", "fsyncdir"}
