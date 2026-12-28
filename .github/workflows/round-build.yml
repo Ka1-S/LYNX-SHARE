@@ -155,3 +155,47 @@ jobs:
             selftest.txt
             focused.txt
             shots/
+
+  # Round 192f, issue #575 (only in this round's pushes, never committed): the Channel rack's playhead column on a Windows
+  # runner, real key presses, the screen recorded at 60 Hz (tests/round/rack575.ps1, analyze575.py)
+  rack575:
+    name: Rack playhead (windows-latest)
+    needs: windows
+    if: contains(github.ref_name, '192f-575')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tests/round
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-win
+          path: bin
+      - name: Runner and ffmpeg
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | Format-Table DeviceName, Bounds -AutoSize
+          Get-CimInstance Win32_VideoController | Select Name, CurrentRefreshRate | Format-Table -AutoSize
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          $exe = (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select -First 1).FullName; "FFMPEG=$exe" >> $env:GITHUB_ENV; & $exe -version | Select -First 1
+      - name: Play and record (three takes)
+        shell: pwsh
+        run: |
+          foreach ($take in 1, 2, 3) {
+            "== take $take"
+            & pwsh -NoProfile -File tests/round/rack575.ps1 -Exe "$PWD\bin\LYNX.exe" -Out "$PWD\out575\take$take" -Ffmpeg $env:FFMPEG
+            python tests/round/analyze575.py "$PWD\out575\take$take" $env:FFMPEG | Tee-Object "$PWD\out575\take$take\verdict.txt"
+            Get-Content "$PWD\out575\take$take\ticker.txt" -ErrorAction SilentlyContinue | Select -Last 4
+          }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: rack575
+          retention-days: 5
+          path: out575/
