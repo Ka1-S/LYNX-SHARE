@@ -32,6 +32,7 @@ jobs:
       versions: ${{ steps.p.outputs.versions }}
       stock: ${{ steps.p.outputs.stock }}
       mac: ${{ steps.p.outputs.mac }}
+      machead: ${{ steps.p.outputs.machead }}
     steps:
       - uses: actions/checkout@v5
       - id: p
@@ -50,7 +51,7 @@ jobs:
           jobs += [{"version": v.split("@")[0], "role": "backlog", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("backlog", [])]
           versions = sorted({v.split("@")[0] for v in versions})
-          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false"))
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false"))
           print("build=" + ("true" if any(v.startswith("head") for v in versions) and not app_run else "false"))
           PY
 
@@ -162,6 +163,58 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: result-mac
+          retention-days: 5
+          path: out/
+
+  mac-head:
+    name: macOS, the head and 0.1.35.1, host and guest on the real relay (--livepeer, no window)
+    needs: plan
+    if: needs.plan.outputs.machead == 'true'
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew list ninja > /dev/null 2>&1 || brew install ninja; brew list ccache > /dev/null 2>&1 || brew install ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-macos-15-${{ github.sha }}
+          restore-keys: ccache-app-macos-15-
+      - name: Build the head
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2 || true
+          cmake --build build --target LYNX -- -k 0 -j 2
+      - name: Host and guest of each version on this Mac, over the real relay
+        run: |
+          mkdir -p out
+          gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" --pattern '*-macos-universal.dmg' -D dl
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/lynxdmg dl/*.dmg > /dev/null
+          old="$(find /tmp/lynxdmg -maxdepth 2 -name '*.app' | head -n 1)/Contents/MacOS/LYNX"
+          head="$(find build -path '*LYNX.app/Contents/MacOS/LYNX' -type f | head -n 1)"
+          for v in head old; do
+            app="${!v}"; d="$PWD/peer-$v"; mkdir -p "$d"
+            LYNX_PROFILE_DIR="$d/host-profile" "$app" --livepeer host "$d" > "out/$v-host-stdout.txt" 2>&1 & hp=$!
+            for i in $(seq 60); do [[ -s "$d/code.txt" ]] && break; sleep 1; done
+            if [[ -s "$d/code.txt" ]]; then
+              LYNX_PROFILE_DIR="$d/guest-profile" timeout 600 "$app" --livepeer guest "$d" --code "@$d/code.txt" > "out/$v-guest-stdout.txt" 2>&1 || true
+            fi
+            for i in $(seq 120); do kill -0 "$hp" 2> /dev/null || break; sleep 1; done; kill "$hp" 2> /dev/null || true
+            for f in host guest rejoin; do [[ -f "$d/$f.txt" ]] && { echo "== $v $f"; grep -v -i "LYNX-[A-Z0-9]\{4\}-" "$d/$f.txt"; }; done > "out/$v.txt"
+            cat "out/$v.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-mac-head
           retention-days: 5
           path: out/
 
