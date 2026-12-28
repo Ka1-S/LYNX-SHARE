@@ -357,7 +357,7 @@ def same_sound(q):
     """as near to the reference as a second uninterrupted export (6 dB more at most; never looser than -60 dB)"""
     control = reference["control"]["largest difference dB"]
     limit = -90.0 if control is None else min(-60.0, max(-90.0, control + 6))
-    more = abs(q["frames more than the reference"]) <= (abs(reference["control"]["frames more than the reference"]) + 48 if realtime else 0)
+    more = abs(q["frames more than the reference"]) <= (4800 if realtime else 0)  # (in real time the end of the tail is looked for every 40 ms)
     return more and q["loudest dB"] is not None and q["loudest dB"] > -40 and (q["largest difference dB"] is None or q["largest difference dB"] <= limit)
 
 
