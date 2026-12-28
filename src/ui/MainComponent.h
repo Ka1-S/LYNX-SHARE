@@ -168,6 +168,11 @@ public:
     // which must outlive the window); --tempomarkershot paints it
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
     void closeAskedBySystem(); // round 192a: a signal asks LYNX to close: unsaved work goes into a backup first
+    // round 197a (research row 10, ui/Nsm197a.inc): NSM's open and save, without any dialog. `done (ok, words)` once the project is
+    // open (read, or created and written) / written. nsmDirty: unsaved changes.
+    void nsmOpen (const juce::File& file, std::function<void (bool, juce::String)> done);
+    void nsmSave (std::function<void (bool, juce::String)> done);
+    bool nsmDirty() const;
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
     // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
     void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }

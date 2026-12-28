@@ -201,6 +201,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "engine/DllAsioDevice.h"
 #include "engine/PipeWireDevice.h"
 #include "platform/LinuxRealtime.h"
+#include "ui/NsmClient.h"
 #include "engine/PowerHints.h"
 #include "engine/Exporter.h"
 #include "engine/AacEncoder.h"
@@ -10462,6 +10463,10 @@ public:
         startupTrace.mark ("after the window: unclean-session notice");
         openStartupFile();
         startupTrace.mark ("startup file opened");
+        // round 197a (research row 10): under a session manager (NSM_URL set by NSM) LYNX announces itself; NSM's open names the
+        // project. Without NSM_URL nothing starts.
+        if (mainWindow != nullptr && lynx::startNsmClient (mainWindow->getContent()))
+            startupTrace.mark ("after the window: NSM client announced");
         noteStartFinished();
         startOpenTimeProbe();
         if (! lynx::demo::active()) // (round 190np: --demo records videos: no update prompt, no support note)
@@ -11164,6 +11169,7 @@ public:
             return; // the copy that ran owns the session (its crash notes stay for the next start; round 190xd: the window that took the file)
 
         lynx::crashguard::note ("closing");
+        lynx::stopNsmClient(); // (round 197a: before the window it talks to)
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) {

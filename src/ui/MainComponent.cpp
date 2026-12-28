@@ -200,6 +200,8 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/ExportDialog.h"
 #include "engine/AacEncoder.h"
 #include "ui/AudioCheck.h"
+#include "ui/LinuxSystemCheck.h"
+#include "engine/PipeWireDevice.h"
 #include "ui/AlsExportDialog.h"
 #include "ui/ActionSearch.h" // round 190nq (#228)
 #include "ui/HowTo.h" // round 190qx
@@ -11900,6 +11902,8 @@ void MainComponent::updateTitle()
     jsfx::setProjectFolder (currentFile != juce::File() ? currentFile.getParentDirectory() : juce::File());
     // issue #232 stage 2 (round 190nz): what the other windows' Window menu and a pasted copy call this project
     windowclip::setProjectName (projectName);
+    if (persistent) // round 197a (research row 11): PipeWire's node description "LYNX SHARE – <project>" (node.name stays "LYNX")
+        setPipeWireSessionName (projectName);
     windows::update ([this] (windows::Entry& e) {
         e.project = projectName;
         e.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw, J-multiWindow)
@@ -16722,6 +16726,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             lynx::openWebLink ("https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md");
         });
         menu.addItem (tr ("Test audio output..."), [this] { showAudioCheck (engine); }); // (round 190gh, B23)
+       #if JUCE_LINUX
+        menu.addItem (tr ("Check this Linux system..."), [this] { showLinuxSystemCheck (engine); }); // (round 197a: reads only)
+       #endif
         menu.addItem (tr ("Report a problem..."), [this] { crashreporter::showManualReport (&engine.getDeviceManager()); });
         if (updater::offered()) // (not in the Store build: the Store updates it)
         {
@@ -17875,3 +17882,4 @@ juce::Component* MainComponent::menuKeyPanel()
 } // namespace lynx
 
 #include "ui/ScaleHint190zg.inc" // round 190zg-c: the one-time Interface size hint
+#include "ui/Nsm197a.inc" // round 197a: NSM's open and save (ui/NsmClient.cpp talks to the session manager)

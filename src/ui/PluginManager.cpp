@@ -5,6 +5,7 @@
 #include "core/PluginCatalog.h"
 #include "core/PluginScanPolicy.h"
 #include "core/Preferences.h"
+#include "core/Yabridge.h"
 #include "engine/AudioEngine.h"
 #include "engine/PluginHost.h"
 #include "engine/PluginSandbox.h"
@@ -19,6 +20,7 @@
 #include "ui/TextCache.h"
 #include "ui/ToolWindow.h"
 #include "ui/ValueControl.h"
+#include "ui/YabridgeWindow.h"
 
 namespace lynx
 {
@@ -176,6 +178,17 @@ public:
                 onFolders();
         };
         addFile.onClick = [this] { chooseFile(); };
+        // round 197a (research row 15, Linux only): yabridge's helper, only when yabridgectl is installed (otherwise nothing changes)
+        if (persistent)
+            yabridgectl = findYabridgectl();
+        if (yabridgectl.isNotEmpty())
+        {
+            yabridgeButton.setButtonText (tr ("yabridge..."));
+            yabridgeButton.setComponentID ("pluginManager.yabridge");
+            ui::setHint (yabridgeButton, tr ("Windows plugins through yabridge: its status, the plugins it made, and Sync."));
+            yabridgeButton.onClick = [this] { openYabridge(); };
+            addAndMakeVisible (yabridgeButton);
+        }
         for (auto* b : { &scanNew, &rescanAll, &stop, &foldersButton, &addFile })
             addAndMakeVisible (b);
         addChildComponent (skip);
@@ -264,6 +277,11 @@ public:
         addFile.setBounds (bottom.removeFromRight (150));
         bottom.removeFromRight (8);
         foldersButton.setBounds (bottom.removeFromRight (140));
+        if (yabridgectl.isNotEmpty()) // (round 197a)
+        {
+            bottom.removeFromRight (8);
+            yabridgeButton.setBounds (bottom.removeFromRight (110));
+        }
         bottom.removeFromRight (16);
         scanNew.setBounds (bottom.removeFromLeft (170));
         bottom.removeFromLeft (8);
@@ -581,10 +599,25 @@ public:
             return tr ("This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row.");
         if (column == statusColumn && r->status == prefs::PluginStatus::notVerified)
             return tr ("Found by a fast scan: not examined yet, so it is not in the plugin lists. Find new plugins with Verify plugins on, or right-click > Verify (scan this file now).");
+        if (column == formatColumn && yabridge::bridged (r->file)) // (round 197a)
+            return tr ("A Windows plugin, through yabridge: {0}", { u8 (r->file) });
         return u8 (r->file);
     }
 
     // --- actions -----------------------------------------------------------------------------------------------
+    // round 197a: the yabridge window, with the plugins of the list that yabridge made
+    void openYabridge()
+    {
+        std::vector<BridgedPlugin> bridged;
+        for (const auto& r : rows)
+            if (yabridge::bridged (r.file))
+                bridged.push_back ({ u8 (r.name), u8 (r.format), u8 (r.file) });
+        showYabridgeWindow (yabridgectl, std::move (bridged), [safe = juce::Component::SafePointer<PluginManagerPanel> (this)] {
+            if (safe != nullptr && ! safe->host.backgroundScan().running)
+                safe->startScan (false);
+        });
+    }
+
     void toggleFavourite (int row)
     {
         const auto* r = rowAt (row);
@@ -848,6 +881,8 @@ public:
         foldersButton { tr ("Plugin folders...") }, addFile { tr ("Add plugin file...") };
     // round 190zb_c (H-scan ac4ab4): FL Plugin Manager's chkVerifyPlugins, beside its "Find installed plugins" button
     juce::ToggleButton verifyBox { tr ("Verify plugins") };
+    juce::TextButton yabridgeButton; // (round 197a: Linux, when yabridgectl is installed)
+    juce::String yabridgectl;
     std::unique_ptr<juce::FileChooser> chooser;
 };
 } // namespace
