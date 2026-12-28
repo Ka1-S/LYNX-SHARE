@@ -1,0 +1,68 @@
+# Menus with real input (round 192b's throw-away workflow, kept by round 196t, QUEUE-0.1.37 line 92): tools/menu_real.py on
+# windows-latest. Can a real mouse or keyboard leave more than one menu open: per layout, with a submenu open, between a
+# plug-in window and the main window, and for every key of the UI monkey? By hand only (about 30 runner-minutes; the release
+# checklist runs it once on the release head), on the apps (LYNX-selftest-bin) of the Windows self-test runs it is given.
+# A push to extra/menu-real-** runs it too (to try a change of the tool before it is on main).
+name: Menus with real input
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_run:
+        description: 'Windows self-test run whose LYNX-selftest-bin to check (empty: the newest green run on main)'
+        default: ''
+      base_run:
+        description: 'Optional: a second run (e.g. of the last release) checked the same way, for comparison'
+        default: ''
+  push:
+    branches: ['extra/menu-real-**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  menus:
+    name: Menus with real input (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: The apps
+        id: apps
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_RUN: ${{ inputs.app_run }}
+          BASE_RUN: ${{ inputs.base_run }}
+        run: |
+          app="$APP_RUN"
+          [[ -n "$app" ]] || app="$(gh run list -R "$GITHUB_REPOSITORY" -w windows-selftest.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')"
+          [[ "$app" =~ ^[0-9]+$ ]] || { echo "::error::no Windows self-test run to take the app from"; exit 1; }
+          list="head:$app"; [[ "$BASE_RUN" =~ ^[0-9]+$ ]] && list="$list base:$BASE_RUN"
+          for x in $list; do
+            gh run download "${x#*:}" -R "$GITHUB_REPOSITORY" -n LYNX-selftest-bin -D "app/${x%%:*}" || exit 1
+            echo "${x%%:*}: run ${x#*:}" | tee -a apps.txt
+          done
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+      - name: Real clicks and keys
+        shell: bash
+        env:
+          LIST: ${{ steps.apps.outputs.list }}
+        run: |
+          mkdir -p menus; cp apps.txt menus/; rc=0
+          for x in $LIST; do
+            a="${x%%:*}"; echo "== $a"
+            timeout 1500 python tools/menu_real.py . "$PWD/app/$a/LYNX.exe" "$RUNNER_TEMP/real/$a" 2>&1 | tee "menus/$a.txt"
+            r=${PIPESTATUS[0]}; echo "$a: exit $r" | tee -a menus/summary.txt
+            cp "$RUNNER_TEMP/real/$a/menu-real.json" "menus/$a.json" || r=2
+            [[ "$a" != head ]] || rc=$r
+          done
+          { echo '### Menus with real input'; echo '```'; cat menus/apps.txt menus/summary.txt; grep -h "MORE THAN ONE\|^menu_real:" menus/*.txt | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: menus-real
+          retention-days: 14
+          path: menus/
