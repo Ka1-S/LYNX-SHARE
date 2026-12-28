@@ -81,6 +81,16 @@ def cell(target, row, col):
 @scenario
 def i505(shots):
     """Channel rack › select channels › ≡ › Transpose selected... : the box stays open, a number + Enter moves their notes."""
+    transpose_505(shots, False)
+
+
+@scenario
+def i505play(shots):
+    """#505 as in the reporter's video: the song PLAYING while Transpose selected... is picked, a number typed, Enter."""
+    transpose_505(shots, True)
+
+
+def transpose_505(shots, playing):
     start()
     rack = L.rect("channelRack")
     if not rack:
@@ -101,6 +111,8 @@ def i505(shots):
         r = cell("channelRack", row, 0)
         sel.append((r["x"] - 12, r["y"] + r["height"] / 2))
     L.click(*sel[0]); L.click(*sel[1], mods=["ctrl"]); L.click(*sel[2], mods=["ctrl"])
+    if playing:  # (Space starts the pattern; read_project waits until it stops again)
+        L.key("space"); time.sleep(1.0)
     L.shot(shots, "505-1-selected", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 300})
     # the rack's menu button (top left of its window) and the item
     L.click(rack["x"] + 10, rack["y"] - 17)
@@ -115,6 +127,9 @@ def i505(shots):
     time.sleep(1.2)
     L.shot(shots, "505-4-after-click-1.6s", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 400})
     L.typ("5"); L.key("Return"); time.sleep(0.8)
+    if playing:
+        L.shot(shots, "505-5a-still-playing", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 400})
+        L.key("space"); time.sleep(1.0)
     after = {(n[2], n[0]): n[3] for n in L.song()["patterns"][0]["notes"]}
     moved = [k for k in before if after.get(k) == before[k] + 5]
     L.shot(shots, "505-5-after-enter", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 400})
@@ -129,7 +144,10 @@ def keys_two(folder):
 
 def keys_two_150(folder):
     keys_two(folder)
-    (folder / "ui-options.txt").write_text("uiScale=150\n")
+    # (a written ui-options.txt alone brings the setup window up over the palette: past the first start, no start page)
+    (folder / "onboarding.txt").write_text("choice=skip\npending=0\nnext3Hidden=0\nticked=0\ntipsOff=0\n")
+    (folder / "setup-done.txt").write_text("2026-12-27T19:58:44.453-03:00")
+    (folder / "ui-options.txt").write_text("uiScale=150\nstartPage=0\n")
 
 
 def menu_item(text, region=None):
@@ -366,6 +384,38 @@ def tracks_state():
 
 @scenario
 def i573(shots):
+    """#573: LYNX's "Give the selected empty tracks their mixer tracks" by its key: Alt+Shift+L since 12-28 (Ctrl+L is
+    FL's Pattern / Song switch in the Playlist, checked in FL 2026.1.7 on 12-28). SWEEP_573_KEY overrides the key."""
+    link_tracks_by_key(shots, os.environ.get("SWEEP_573_KEY", "alt+shift+l"))
+
+
+@scenario
+def i573mode(shots):
+    """#573, the FL side: Ctrl+L with the Playlist focused switches Pattern / Song mode, as FL 2026.1.7 does (12-28, shots
+    gui-batch-fl/4), and changes no track."""
+    start()
+    hide_rack()
+    c = cell("playlist", 3, 8)
+    if not L.check("573mode the Playlist is on screen", c):
+        return
+    L.click(c["x"] - 60, center(c)[1], button=1, mods=["ctrl"]) if False else L.move(*center(c))
+    # (the Playlist gets the keyboard by a click on its title, not on the grid: a grid click would draw a clip)
+    t = L.find_text("Playlist", {"x": int(c["x"]) - 500, "y": int(c["y"]) - 260, "width": 400, "height": 200})
+    if t:
+        L.click(*t); time.sleep(0.4)
+    s0 = L.song()
+    L.key("ctrl+l"); time.sleep(0.8)
+    s1 = L.song()
+    L.shot(shots, "573mode-1-after-ctrl-l")
+    L.key("ctrl+l"); time.sleep(0.8)
+    s2 = L.song()
+    print(f"mode: {s0.get('mode')} -> {s1.get('mode')} -> {s2.get('mode')}; track modes {s0.get('playlistTrackModes')} -> {s1.get('playlistTrackModes')}")
+    L.check("573mode Ctrl+L switches Pattern / Song, and a second Ctrl+L switches back (FL)",
+            s0.get("mode") != s1.get("mode") and s2.get("mode") == s0.get("mode"), f"{s0.get('mode')} -> {s1.get('mode')} -> {s2.get('mode')}")
+    L.check("573mode Ctrl+L changes no Playlist track", s1.get("playlistTrackModes") == s0.get("playlistTrackModes"), str(s1.get("playlistTrackModes")))
+
+
+def link_tracks_by_key(shots, key):
     start()
     h0 = cell("playlist", 0, 0)
     if not L.check("573 the Playlist is on screen", h0):
@@ -381,18 +431,18 @@ def i573(shots):
     names0 = [m.get("name", "") for m in song0.get("mixer", [])[1:4]]
     L.click(*header(0)); L.click(*header(1), mods=["ctrl"]); L.click(*header(2), mods=["ctrl"])
     L.shot(shots, "573-2-three-selected", crop={"x": h0["x"] - 140, "y": h0["y"] - 60, "width": 900, "height": 300})
-    L.key("ctrl+l"); time.sleep(1)
+    L.key(key); time.sleep(1)
     song1 = L.song()
     names1 = [m.get("name", "") for m in song1.get("mixer", [])[1:4]]
     changed = song_diff(song0, song1)
-    print(f"Song keys changed by Ctrl+L: {changed}; inserts 1-3 named {names0} -> {names1}")
+    print(f"Song keys changed by {key}: {changed}; inserts 1-3 named {names0} -> {names1}")
     modes0, modes1 = song0.get("playlistTrackModes"), song1.get("playlistTrackModes")
     print("playlistTrackModes before:", json.dumps(modes0)[:400], "| after:", json.dumps(modes1)[:400])
     L.shot(shots, "573-3-after-ctrl-l", crop={"x": h0["x"] - 140, "y": h0["y"] - 60, "width": 900, "height": 300})
     open_mixer(); time.sleep(0.8)
     L.shot(shots, "573-4-mixer")
     linked = json.dumps(modes1) if modes1 is not None else ""
-    L.check("573 Ctrl+L on three selected empty tracks gives each its mixer track (their track modes now name inserts 1, 2, 3)",
+    L.check(f"573 {key} on three selected empty tracks gives each its mixer track (their track modes now name inserts 1, 2, 3)",
             "playlistTrackModes" in changed and sorted((m[0], m[2]) for m in (modes1 or []) if len(m) > 2) == [(0, 1), (1, 2), (2, 3)],
             f"changed {changed}; modes after {linked[:300]}")
 
@@ -561,6 +611,70 @@ def i551(shots):
     L.check("551 Shift+D gives the selected note the magnet's length (shorter than its 2 beats)", got and got[0][1] < 1920, f"{before} -> {got}")
 
 
+@scenario
+def i551snaps(shots):
+    """#551, the snap cases of the reporter's video: Shift+D (Discard lengths) with the Piano roll's magnet on 1/3 step
+    (FL: 80 ticks), Line (follows zoom), Events (edges) and No snap (FL: no length). Each case from the 2-beat note again."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("551snaps the Piano roll is open", pr):
+        return
+    before = notes_of()
+    clean_grid(pr, before)
+    got = {}
+    for snap in ("1/3 step", "Line (follows zoom)", "Events (edges)", "No snap"):
+        ty = pr.get("title_y", pr["y"] + 14)
+        L.click(pr["x"] + 636, ty); time.sleep(0.7)
+        L.shot(shots, f"551snaps-menu-{snap.split()[0].replace('/', '-')}")
+        if not menu_item(snap):
+            got[snap] = "menu item not found"; L.key("Escape"); continue
+        time.sleep(0.4)
+        clean_grid(pr, notes_of())
+        L.key("ctrl+a"); L.key("shift+d"); time.sleep(0.8)
+        now = notes_of()
+        got[snap] = [n[1] for n in now]
+        if snap == "No snap":  # (a note of no length is saved as a held step, "heldNotes": core/NoLength.h)
+            held = L.song()["patterns"][0].get("heldNotes") or []
+            got["No snap held"] = sorted(held)
+        L.shot(shots, f"551snaps-{snap.split()[0].replace('/', '-')}", crop=pr)
+        if now != before:
+            L.key("ctrl+z"); time.sleep(0.6)
+    print(f"lengths before {[n[1] for n in before]}; after Shift+D per snap: {got}")
+    L.check("551snaps 1/3 step: Shift+D gives 80 ticks (FL)", got.get("1/3 step") and all(v == 80 for v in got["1/3 step"]), str(got.get("1/3 step")))
+    L.check("551snaps No snap: Shift+D gives no length (FL): a held step note", got.get("No snap") == [240] and got.get("No snap held") == [0],
+            f"{got.get('No snap')} held {got.get('No snap held')}")
+    L.check("551snaps Line and Events give a length shorter than the note (recorded for the FL check)",
+            all(isinstance(got.get(k), list) and got[k] and got[k][0] < 1920 for k in ("Line (follows zoom)", "Events (edges)")), str(got))
+
+
+@scenario
+def i551line(shots):
+    """#551 at FL's zoom: Shift+D with the magnet on "Line (follows zoom)" while the Piano roll shows a step about 24 px wide
+    (FL 2026.1.7's default Piano roll zoom, where FL gave 1 step = 240 ticks, shot gui-batch-fl/5/line-hover.png)."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("551line the Piano roll is open", pr):
+        return
+    before = notes_of()
+    clean_grid(pr, before)
+    step_w = lambda: cell("pianoRoll", 60, 1)["x"] - cell("pianoRoll", 60, 0)["x"]
+    g = (pr["x"] + pr["width"] * 0.6, pr["y"] + pr["height"] * 0.5)
+    widths = [step_w()]
+    for _ in range(12):  # (Ctrl+wheel down zooms out, as in FL)
+        if widths[-1] <= 26:
+            break
+        L.move(*g); L.xdo("keydown", "ctrl"); L.xdo("click", 5); L.xdo("keyup", "ctrl"); time.sleep(0.3)
+        widths.append(step_w())
+    print(f"step width while zooming out: {widths}")
+    if not L.check("551line the step is about FL's 24 px", 18 <= widths[-1] <= 30, str(widths)):
+        return
+    L.key("ctrl+a"); L.key("shift+d"); time.sleep(0.8)
+    got = notes_of()
+    L.shot(shots, "551line-1-after-shift-d", crop=pr)
+    print(f"lengths before {[n[1] for n in before]} after {[n[1] for n in got]} at {widths[-1]} px a step")
+    L.check("551line Line at FL's zoom: Shift+D gives one step (240 ticks), as FL", got and all(n[1] == 240 for n in got), str(got))
+
+
 def a_wav(folder):
     import math, os, struct, wave
     home = Path(os.environ.get("SWEEP_HOME", str(folder.parent / "home")))
@@ -727,8 +841,8 @@ def i563key(shots):
         print("Song after typing Bass + Enter:", json.dumps({k: v for k, v in L.song().items() if "rack" in k.lower()})[:400])
 
 
-PREP.update({"551": one_long_note, "554": a_wav, "563key": key_for_rename})
-OPENS.update({"551"})
+PREP.update({"551": one_long_note, "551snaps": one_long_note, "551line": one_long_note, "554": a_wav, "563key": key_for_rename})
+OPENS.update({"551", "551snaps", "551line"})
 
 
 # ---------------------------------------------------------------- Discord (veleaky, 0.1.34 -> claimed fixed in 0.1.35)
@@ -995,14 +1109,14 @@ def sandbox_slow(shots):
         time.sleep(2)
     L.shot(shots, "slow-1-after-80s")
     hosts = []
-    for d in Path("/proc").iterdir():  # (LYNX's own children: a plugin in a separate process runs as "LYNX --plugin-host")
+    for d in Path("/proc").iterdir():  # (LYNX's own children: a plugin in a separate process runs as "LYNX --lynx-plugin-host:<pipe>", PluginSandbox.h pluginSandboxId)
         try:
             stat = (d / "stat").read_text().split()
-            if stat[3] == os.environ.get("SWEEP_PID") and b"--plugin-host" in (d / "cmdline").read_bytes():
+            if stat[3] == os.environ.get("SWEEP_PID") and b"--lynx-plugin-host" in (d / "cmdline").read_bytes():
                 hosts.append(d.name)
         except Exception:
             pass
-    L.check("slow the plugin runs in a separate process (a LYNX --plugin-host child)", hosts, str(hosts))
+    L.check("slow the plugin runs in a separate process (a LYNX --lynx-plugin-host child)", hosts, str(hosts))
     words = " | ".join(l[0] for l in L.ocr_lines())
     gave_up = any(w in words.lower() for w in ("gave up", "not responding", "timed out", "time out", "did not load", "couldn't load", "could not load", "will not sound", "missing files"))
     L.key("space"); time.sleep(3); L.key("space"); time.sleep(0.5)
@@ -1046,42 +1160,56 @@ def track_lock(shots):
 def alt_wheel_burst(shots):
     """yester_morrow: Alt+scroll to make tracks thinner is "weirdly buggy, on trackpad at least". On Linux (X11) a trackpad's
     scroll reaches an app as wheel notches, many and fast: here bursts of notches 15 ms apart. The track under the pointer must
-    stay under it, and the height must move in steps, the same each burst."""
+    stay under it, and the height must move in steps and come back.
+    (Run 52269433586 taught: with the 16 tracks of a new project at 24 px everything fits, the view cannot scroll and no
+    zoom can keep a track under the pointer, in FL neither. So the rows first grow to 144 px, the view scrolls to the
+    middle of the tracks and the pointer rests in the middle of the view: every step below keeps room to scroll.)"""
     start()
     hide_rack()
-    g = cell("playlist", 5, 20)
-    px, py = center(g)
-    py = g["y"] + g["height"] * 0.3
-    def under():
+    pl = L.rect("playlist")
+    first = cell("playlist", 0, 20)
+    px = center(first)[0]
+    def under(py):
         for r in range(0, 40):
             c = cell("playlist", r, 20)
-            if not c:
-                break
+            if not c or c["height"] <= 0:
+                continue
             if c["y"] <= py < c["y"] + c["height"]:
                 return r, round((py - c["y"]) / c["height"], 2), c["height"]
         return None
-    trace = [under()]
+    def burst(button, notches=4):
+        L.xdo("keydown", "alt")
+        for _ in range(notches):
+            L.xdo("click", button); time.sleep(0.015)
+        L.xdo("keyup", "alt"); time.sleep(0.6)
+    # taller rows first (4 bursts up from 48 px), then the view to the middle of the tracks, the pointer in the middle of the view
+    L.move(px, first["y"] + 5)
+    for _ in range(4):
+        burst(4)
+    py = (first["y"] + pl["y"] + pl["height"]) / 2
     L.move(px, py)
-    for burst in range(4):
-        L.xdo("keydown", "alt")
-        for _ in range(4):
-            L.xdo("click", 5); time.sleep(0.015)
-        L.xdo("keyup", "alt"); time.sleep(0.6)
-        trace.append(under())
+    for _ in range(40):
+        u = under(py)
+        if u and u[0] >= 7:
+            break
+        L.xdo("click", 5); time.sleep(0.12)
+    time.sleep(0.5)
+    trace = [under(py)]
+    for _ in range(2):
+        burst(5)
+        trace.append(under(py))
     L.shot(shots, "altwheel-1-thinner")
-    for burst in range(4):
-        L.xdo("keydown", "alt")
-        for _ in range(4):
-            L.xdo("click", 4); time.sleep(0.015)
-        L.xdo("keyup", "alt"); time.sleep(0.6)
-        trace.append(under())
+    for _ in range(2):
+        burst(4)
+        trace.append(under(py))
     L.shot(shots, "altwheel-2-back")
-    print("under the pointer (track, place in it, height) after each burst:", trace)
+    print("under the pointer (track, place in it, height): start, 2 bursts thinner, 2 bursts back:", trace)
+    ok = all(trace)
     tracks = {t[0] for t in trace if t}
     drift = max(abs(t[1] - trace[0][1]) for t in trace if t) if trace[0] else 9
-    L.check("altwheel the same track stays under the pointer through every burst", len(tracks) == 1, str(trace))
-    L.check("altwheel the pointer's place in that track drifts less than a fifth of its height", drift < 0.2, f"{drift:.2f}")
-    L.check("altwheel thinner, then back to the same height", trace[0] and trace[-1] and trace[-1][2] == trace[0][2] and trace[4][2] < trace[0][2],
+    L.check("altwheel the same track stays under the pointer through every burst", ok and len(tracks) == 1, str(trace))
+    L.check("altwheel the pointer's place in that track drifts less than a fifth of its height", ok and drift < 0.2, f"{drift:.2f}")
+    L.check("altwheel thinner, then back to the same height", ok and trace[2][2] < trace[0][2] and trace[-1][2] == trace[0][2],
             str(trace))
 
 
@@ -1420,27 +1548,71 @@ def i574(shots):
         L.check("574 one colour in both places (hues within 25 degrees)", d <= 25, f"{win_hue} vs {slot_hue}: {d} degrees apart")
 
 
+def link_track2_by_sample(shots, tag):
+    """Track mode › Link Playlist tracks to mixer tracks, then the Browser's one-shot dropped on Track 2: it becomes an
+    audio track linked to its insert (the reporter's way A in #573). True when the project says so."""
+    header = lambda row: (cell("playlist", row, 0)["x"] - 55, center(cell("playlist", row, 0))[1])
+    L.click(*header(0), button=3); time.sleep(0.6)
+    ok = menu_item("Track mode") and (time.sleep(0.5) or True) and menu_item("Link Playlist tracks to mixer tracks (current project)")
+    time.sleep(0.6)
+    tree = L.rect("browser.tree")
+    region = {"x": tree["x"], "y": tree["y"], "width": tree["width"], "height": min(600, tree["height"])}
+    music = L.find_text("Music", region)
+    if music:
+        L.click(*music); time.sleep(1.0)
+    kick = L.find_text("oneshot kick", region) or L.find_text("oneshot", region)
+    if kick:
+        L.drag(kick[0], kick[1], *center(cell("playlist", 1, 4)), steps=30); time.sleep(1.5)
+    modes = L.song().get("playlistTrackModes") or []
+    return bool(ok and kick and any(m[0] == 1 for m in modes)), modes
+
+
+def wide_header_wav(folder):
+    """A one-shot in ~/Music, and the track header column widened by 300 px (the Playlist extra, as a user left it)."""
+    a_wav(folder)
+    # (a user who has used LYNX before: no setup window, which a written ui-options.txt alone brings up)
+    (folder / "onboarding.txt").write_text("choice=skip\npending=0\nnext3Hidden=0\nticked=0\ntipsOff=0\n")
+    (folder / "setup-done.txt").write_text("2026-12-27T19:58:44.453-03:00")
+    (folder / "ui-options.txt").write_text("uiScale=100\nstartPage=0\nheaderWidthDrag=1\nheaderWidthExtra=300\n")
+
+
 @scenario
 def i559(shots):
-    """A mixer track's I/O lines ("Out: Master", "In: None") carry colour marks before the text (filled = connected)."""
+    """#559: a linked track's header, made wide, shows its I/O column with a colour mark before each line (Out: filled in
+    the accent = connected)."""
     import colorsys
     from PIL import Image
     start()
-    if not L.check("559 the Mixer is on screen", open_mixer()):
+    hide_rack()
+    ok, modes = link_track2_by_sample(shots, "559")
+    if not L.check("559 Track 2 is a linked audio track", ok, json.dumps(modes)):
+        L.shot(shots, "559-0"); return
+    # the track made taller: its header menu › Size › 200% (a wide header was left by the user: prepare's ui-options)
+    c = cell("playlist", 1, 0)
+    L.click(c["x"] - 230, c["y"] + 10, button=3); time.sleep(0.6)
+    if menu_item("Size"):
+        time.sleep(0.5)
+        menu_item("200%") or menu_item("150%")
+    time.sleep(0.8)
+    c = cell("playlist", 1, 0)
+    pl = L.rect("playlist")
+    left = max(int(pl["x"]) + 150, int(c["x"]) - 760)
+    hdr = {"x": left, "y": int(c["y"]) - 2, "width": int(c["x"]) - left, "height": int(c["height"]) + 4}
+    L.shot(shots, "559-1-wide-header", crop=hdr)
+    # the words "In:" / "Out:" (a mark before them may be read as a stray character: words, not lines)
+    words = [w for w in L.ocr_words(hdr) if w[1].lower() in ("in:", "out:")]
+    print(f"I/O words read: {[(w[1], int(w[2])) for w in words]}")
+    if not L.check("559 the wide header shows I/O lines (In / Out)", words, str([l[0] for l in L.ocr_lines(hdr)][:12])):
         return
-    mix = L.rect("mixer") or L.call("ui.window")["screen"]
-    region = {"x": mix["x"], "y": mix["y"], "width": mix["width"], "height": mix["height"]}
-    L.shot(shots, "559-1-mixer")
-    hits = [l for l in L.ocr_lines(region) if l[0].lower().startswith("out")]
-    if not L.check("559 an 'Out:' line is on screen", hits, str(len(hits))):
-        return
-    t, x, y, w, h, ws = hits[0]
-    box = {"x": int(x) - 18, "y": int(y) - 2, "width": 16, "height": int(h) + 4}
-    im = Image.open(L.shot(shots, "559-2-before-out", crop=box)).convert("RGB")
-    coloured = sum(1 for p in im.getdata() if (lambda hsv: hsv[1] > 0.4 and hsv[2] > 0.35)(colorsys.rgb_to_hsv(*(c / 255 for c in p))))
-    L.shot(shots, "559-3-line", crop={"x": int(x) - 40, "y": int(y) - 10, "width": 260, "height": int(h) + 20})
-    print(f"'{t}' at {x:.0f},{y:.0f}; coloured pixels just before it: {coloured}")
-    L.check("559 a colour mark before 'Out:'", coloured >= 6, str(coloured))
+    found = {}
+    for w in words:
+        t, x, y, h = w[1], w[2], w[3], w[5]
+        box = {"x": int(x) - 14, "y": int(y) - 2, "width": 12, "height": int(h) + 4}
+        im = Image.open(L.shot(shots, f"559-2-mark-{t[:-1].lower()}", crop=box)).convert("RGB")
+        found[t] = sum(1 for p in im.getdata() if (lambda v: v[1] > 0.4 and v[2] > 0.35)(colorsys.rgb_to_hsv(*(q / 255 for q in p))))
+    print(f"coloured pixels just before each line: {found}")
+    outs = [n for t, n in found.items() if t.lower().startswith("out")]
+    L.check("559 a colour mark before 'Out:' (connected: filled)", outs and outs[0] >= 6, str(found))
 
 
 def master_rows_on(shots, tag):
@@ -1573,18 +1745,22 @@ def i504pr(shots):
         return
     c = cell("pianoRoll", 60, 0)
     ruler = {"x": int(c["x"]), "y": int(pr.get("title_y", c["y"] - 80)) + 14, "width": int(pr["x"] + pr["width"] - c["x"]), "height": 60}
-    L.shot(shots, "504pr-1-ruler", crop={"x": ruler["x"] - 20, "y": ruler["y"] - 10, "width": min(1400, ruler["width"]), "height": 120})
-    words = [(w[1].strip("\\/|)(j!.,'"), w[2] + w[4] / 2, w[3] + w[5] / 2) for w in L.ocr_words(ruler, scale=3, psm="11")]
-    bars = {t: x for t, x, y in words if t in ("2", "3")}
+    from PIL import Image
+    crop = {"x": ruler["x"] - 20, "y": ruler["y"] - 10, "width": min(1400, ruler["width"]), "height": 120}
+    im = Image.open(L.shot(shots, "504pr-1-ruler", crop=crop)).convert("L")
+    # the bar lines' ticks on the ruler: columns with a bright run in the ruler's band (the labels are too small to read)
+    cols = [x for x in range(im.width) if sum(1 for y in range(28, 52) if im.getpixel((x, y)) > 110) >= 8]
+    ticks = [crop["x"] + x for i, x in enumerate(cols) if i == 0 or x - cols[i - 1] > 3]
     step_w = cell("pianoRoll", 60, 1)["x"] - c["x"]
-    print(f"ruler words {words[:14]}; step width {step_w}")
-    if not L.check("504pr the ruler's bars 2 and 3 are read", "2" in bars and "3" in bars, str(words[:14])):
+    print(f"bar ticks on the ruler at {ticks}; step width {step_w}")
+    if not L.check("504pr the ruler's bar lines 1 and 2 are found", len(ticks) >= 2, str(ticks)):
         return
+    bars = {"2": ticks[0], "3": ticks[1]}  # (bar 1's and bar 2's lines: one bar apart, the same span)
     span = (bars["3"] - bars["2"]) / step_w
     before = notes_of()
     # (a click in an empty key row, just right of where the label "2" is drawn: the bar line sits at the label's left)
     k = cell("pianoRoll", 72, 0)
-    L.click(bars["2"] - 2, center(k)[1]); time.sleep(0.6)
+    L.click(bars["3"] + 3, center(k)[1]); time.sleep(0.6)  # (just right of bar 2's line)
     new = [n for n in notes_of() if n not in before]
     L.shot(shots, "504pr-2-note-at-bar-2")
     print(f"bar 2 to bar 3 on the ruler: {span:.2f} steps; new note {new}")
@@ -1630,6 +1806,8 @@ def i504mid(shots):
     pl = L.rect("playlist")
     w = L.call("ui.window")["screen"]
     mag = L.find_text("Main:", {"x": pl["x"], "y": w["y"], "width": 1100, "height": max(120, int(c0["y"]) - w["y"] - 30)})
+    if not mag:  # (OCR reads the button as one word: its place, 120 px right of the grid's left edge on the Playlist's bar)
+        mag = (c0["x"] + 120, c0["y"] - 56)
     if not L.check("504mid the Playlist's magnet button", mag):
         return
     L.click(*mag); time.sleep(0.6)
@@ -1645,8 +1823,245 @@ def i504mid(shots):
     L.check("504mid the clip starts on the 7/8 bar line before it (22560 ticks)", new and new[0][2] == 22560, str(new))
 
 
-PREP.update({"564": a_wav, "574": a_vst3, "504": six_eight, "504pr": six_eight, "504mid": meter_changes})
-OPENS.update({"504", "504pr", "504mid"})
+def editor_open():
+    """An automation editor on screen: a window titled "Automation - ...", or its "Automation editor" heading (it can be a
+    panel inside the main window)."""
+    if any(w[1].startswith("Automation - ") for w in L.windows()):
+        return True
+    w = L.call("ui.window")["screen"]
+    return bool(L.find_text("Automation editor", {"x": w["x"], "y": w["y"] + 60, "width": w["width"], "height": w["height"] - 60}, tries=1))
+
+
+@scenario
+def i594(shots):
+    """#594: right-click › Create automation clip on a channel's pan and volume knobs (Channel rack) and on a mixer pan knob:
+    FL puts the clip in the Playlist and opens no window (FL 2026.1.7, checked 12-27); a double-click on the clip opens it."""
+    start()
+    if not L.check("594 the Channel rack is on screen", show_rack()):
+        return
+    step = cell("channelRack", 0, 0)
+    y = center(step)[1]
+    made = []
+    for what, dx, want in (("channel pan", 251, "Pan"), ("channel volume", 223, "Volume")):
+        # (since #594 the Playlist comes forward after a clip is made, as in FL: the rack is raised again by a click on
+        # its empty lower part before the next knob)
+        for _ in range(4):  # (View › Channel rack shows the rack when it is hidden and raises it when it is behind; its first
+            # name must read on screen. Run 52299393491: a second View after a slow read hid it again, so each pass looks first)
+            if not L.rect("channelRack"):
+                menubar("View", "Channel rack"); time.sleep(1.2); continue
+            nm = cell("channelRack", 0, 0) or step
+            if L.find_text("Kick", {"x": int(nm["x"]) - 170, "y": int(nm["y"]) - 4, "width": 160, "height": int(nm["height"]) + 8}, tries=2):
+                break
+            menubar("View", "Channel rack"); time.sleep(1.2)
+        step = cell("channelRack", 0, 0) or step
+        y = center(step)[1]
+        L.click(step["x"] - dx, y, button=3); time.sleep(0.8)
+        w = L.call("ui.window")["screen"]
+        head = " ".join(l[0] for l in L.ocr_lines({"x": int(step["x"] - dx) - 20, "y": int(y) - 10, "width": 520, "height": 60}))
+        L.shot(shots, f"594-{len(made) + 1}a-menu-{want.lower()}")
+        if not L.check(f"594 the {what} knob's menu ({head[:40]})", want.lower() in head.lower(), head):
+            L.key("Escape"); continue
+        before = len(L.song().get("automations", []))
+        menu_item("Create automation clip"); time.sleep(1.5)
+        L.shot(shots, f"594-{len(made) + 1}b-after-create-{want.lower()}")
+        n = len(L.song().get("automations", []))
+        L.check(f"594 {what}: an automation clip was made", n == before + 1, f"{before} -> {n}")
+        L.check(f"594 {what}: no automation editor opened (FL opens none)", not editor_open())
+        # (FL 2026.1.7, live 12-28: no view switch, the Channel rack stays in front; gui-batch-fl/594/c-vol-after.png)
+        nm2 = cell("channelRack", 0, 0) or step
+        rk = L.rect("channelRack") or nm2
+        # (its first channel still reads, or, from round 194t's Automation view on, the rack's filter reads "Automation")
+        front = bool(L.find_text("Kick", {"x": int(nm2["x"]) - 170, "y": int(nm2["y"]) - 4, "width": 160, "height": int(nm2["height"]) + 8}, tries=2)) \
+            or bool(L.find_text("Automation", {"x": int(rk["x"]), "y": max(0, int(rk["y"]) - 45), "width": 700, "height": 60}, tries=1))
+        L.check(f"594 {what}: the Channel rack stays in front (as in FL)", front)
+        made.append(what)
+        if editor_open():  # (closed as a user would, for the next step)
+            L.key("Escape"); time.sleep(0.6)
+    if open_mixer():
+        st = cell("mixer.strips", 0, 1)
+        # (the strips below the pan knobs, pictured before the menu and after the clip: the Playlist coming forward over the
+        # Mixer would change them all; the names are vertical, so no OCR)
+        strips = {"x": max(0, int(st["x"]) - 100), "y": int(st["y"]) + 60, "width": 800, "height": max(40, int(st["height"]) - 60)}  # (below a hint near the knob)
+        strips_before = L.shot(shots, "594-3-strips-before", crop=strips)
+        kx, ky = st["x"] + st["width"] / 2 - 8, st["y"] - 75
+        L.click(kx, ky, button=3); time.sleep(0.8)
+        # (the menu opens upwards here: its title line is read anywhere beside the knob)
+        head = " ".join(l[0] for l in L.ocr_lines({"x": int(kx) - 20, "y": max(0, int(ky) - 760), "width": 560, "height": 820}))
+        L.shot(shots, "594-3a-menu-mixer-pan")
+        if L.check(f"594 the mixer Insert 1 pan knob's menu ({head[:40]})", "insert 1 - pan" in head.lower(), head[:200]):
+            before = len(L.song().get("automations", []))
+            menu_item("Create automation clip"); time.sleep(1.5)
+            L.shot(shots, "594-3b-after-create-mixer-pan")
+            # (FL 2026.1.7, live 12-28: the Mixer stays in front, no Playlist over it; gui-batch-fl/594/c-pan-after.png)
+            strips_after = L.shot(shots, "594-3-strips-after", crop=strips)
+            from PIL import Image
+            box = changed_box(Image.open(strips_before), Image.open(strips_after))
+            area = (box[2] - box[0]) * (box[3] - box[1]) if box else 0
+            L.check("594 mixer pan: the Mixer stays in front (the strips look as before, as in FL)", area < 0.05 * strips["width"] * strips["height"], str(box))
+            n = len(L.song().get("automations", []))
+            L.check("594 mixer pan: an automation clip was made", n == before + 1, f"{before} -> {n}")
+            L.check("594 mixer pan: no automation editor opened (FL opens none)", not editor_open())
+            if editor_open():
+                L.key("Escape"); time.sleep(0.6)
+    # the Mixer and the rack out of the way (a View item raises a panel that is behind another one: up to twice)
+    for _ in range(2):
+        if cell("mixer.slots", 0, 0):
+            menubar("View", "Mixer"); time.sleep(0.8)
+    for _ in range(2):
+        if L.rect("channelRack"):
+            hide_rack()
+    clips = [c for c in L.song()["playlist"] if len(c) > 5 and c[5] == 2]
+    L.shot(shots, "594-4-playlist")
+    if not L.check("594 the automation clips are in the Playlist", len(clips) >= 1, str(clips)):
+        return
+    c = clips[0]
+    cx, cy = center(cell("playlist", c[1], 2))
+    L.xdo("mousemove", str(int(cx)), str(int(cy)))
+    L.xdo("click", "--repeat", "2", "--delay", "80", "1"); time.sleep(1.2)
+    L.shot(shots, "594-5-double-click")
+    L.check("594 a double-click on the clip opens its editor", editor_open())
+
+
+@scenario
+def autofilter(shots):
+    """FL's "Automation" view in the Channel rack (round 194t; FL 2026.1.7 live 12-28, gui-batch-fl/594/c-vol-after.png):
+    right-click a channel's volume knob › Create automation clip: the rack's filter switches to "Automation" and shows the
+    new clip's row, not the channels. 0.1.35.1 has no such view."""
+    start()
+    if not L.check("af the Channel rack is on screen", show_rack()):
+        return
+    step = cell("channelRack", 0, 0)
+    y = center(step)[1]
+    rk = L.rect("channelRack")
+    title = {"x": int(rk["x"]), "y": max(0, int(rk["y"]) - 45), "width": 700, "height": 60}
+    before = " ".join(l[0] for l in L.ocr_lines(title))
+    L.click(step["x"] - 223, y, button=3); time.sleep(0.8)
+    L.shot(shots, "af-1-menu")
+    if not L.check("af the volume knob's menu › Create automation clip", menu_item("Create automation clip")):
+        return
+    time.sleep(1.5)
+    L.shot(shots, "af-2-after")
+    after = " ".join(l[0] for l in L.ocr_lines(title))
+    print(f"rack title before: {before[:80]!r}; after: {after[:80]!r}")
+    nm = cell("channelRack", 0, 0) or step
+    kick = bool(L.find_text("Kick", {"x": int(nm["x"]) - 170, "y": int(nm["y"]) - 4, "width": 160, "height": int(nm["height"]) + 8}, tries=1))
+    L.check("af the rack's filter reads Automation (FL's group)", "automation" in after.lower(), after[:120])
+    L.check("af the channels are out of that view (Kick's row gone)", not kick)
+    autos = L.song().get("automations", [])
+    L.check("af the clip was made", len(autos) == 1, str(len(autos)))
+
+
+def drums_track(folder):
+    """Pattern 1 with a note; Playlist track 2 named "Drums" by the user."""
+    project(folder, [[0, 480, 0, 60, 0.8]], extra={"playlistTracks": [[1, "Drums", False]]})
+
+
+@scenario
+def i563rename(shots):
+    """#563 / #557 (LYNX extra, on by default): Pattern 1 placed on tracks 1 and 2 (track 2 named "Drums" by the user), then
+    the pattern renamed "Bassline" from its menu in the Picker: track 1 (default name) follows, "Drums" stays."""
+    start()
+    hide_rack()
+    for row in (0, 1):
+        L.click(*center(cell("playlist", row, 4))); time.sleep(0.5)
+    s0 = L.song()
+    clips = [c for c in s0["playlist"] if (len(c) <= 5 or c[5] == 0)]
+    if not L.check("563r Pattern 1 placed on tracks 1 and 2", sorted(c[1] for c in clips) == [0, 1], str(clips)):
+        L.shot(shots, "563r-0"); return
+    pl = L.rect("playlist")
+    c0 = cell("playlist", 0, 0)
+    # (the Picker: the column left of the track headers, from the first track's row down; run 52282709348: anchored on the
+    # panel's rectangle it missed the item, and the toolbar's "Pattern 1" must stay outside)
+    region = {"x": max(0, int(c0["x"]) - 270), "y": int(c0["y"]) - 25, "width": 170, "height": 220}
+    item = L.find_text("Pattern 1", region)
+    if not L.check("563r Pattern 1 in the Picker", item):
+        L.shot(shots, "563r-0b"); return
+    L.click(*item, button=3); time.sleep(0.6)
+    L.shot(shots, "563r-1-picker-menu")
+    if not L.check("563r the pattern's menu › Rename and color...", menu_item("Rename and color...")):
+        return
+    time.sleep(0.8)
+    L.key("ctrl+a"); L.typ("Bassline"); L.key("Return"); time.sleep(0.8)
+    s1 = L.song()
+    names = {t[0]: t[1] for t in (s1.get("playlistTracks") or [])}
+    L.shot(shots, "563r-2-after-rename", crop={"x": pl["x"] - 200, "y": pl["y"] - 40, "width": 1000, "height": 300})
+    print(f"pattern names {[p.get('name') for p in s1['patterns']]}; track names {names}")
+    L.check("563r the pattern is renamed", s1["patterns"][0].get("name") == "Bassline", str(s1["patterns"][0].get("name")))
+    L.check("563r track 1 (default name) follows the pattern's new name", names.get(0) == "Bassline", str(names))
+    L.check("563r track 2, named \"Drums\" by the user, keeps its name", names.get(1) == "Drums", str(names))
+
+
+def clip_launch_layout(folder):
+    """A user who works in the Clip-launch layout (ui-options.txt layoutStyle), past the first start."""
+    (folder / "onboarding.txt").write_text("choice=skip\npending=0\nnext3Hidden=0\nticked=0\ntipsOff=0\n")
+    (folder / "setup-done.txt").write_text("2026-12-27T19:58:44.453-03:00")
+    (folder / "ui-options.txt").write_text("uiScale=100\nstartPage=0\nlayoutStyle=clipLaunch\n")
+
+
+@scenario
+def i594clip(shots):
+    """#594 in the Clip-launch layout (192d's read): Create automation clip on a mixer pan knob opens no editor, and the
+    Playlist panel (the clip grid's) stays as it was, shown or hidden: no view switch, as in Live. Both states, F5 between."""
+    start()
+    if not L.check("594c the Mixer is on screen", open_mixer()):
+        L.shot(shots, "594c-0"); return
+    def panel_shown():
+        # (the Clip-launch layout's clip-grid panel, titled "Session" with Both / Session / Arrangement, is the Playlist panel;
+        # the "playlist" target is only its Arrangement grid, so the panel is read on screen: run 52282517289)
+        if L.rect("clipGrid") or L.rect("playlist"):
+            return True
+        w = L.call("ui.window")["screen"]
+        return bool(L.find_text("Session", {"x": w["x"], "y": w["y"] + 90, "width": 700, "height": 120}, tries=1))
+    def create_clip():
+        # (in the Clip-launch layout a knob's menu is Live's: Create automation clip is under More (FL Studio's menu))
+        if menu_item("Create automation clip"):
+            return True
+        more = menu_item("More (FL Studio's menu)")
+        if not more:
+            return False
+        time.sleep(0.6)
+        return bool(menu_item("Create automation clip"))
+    from PIL import Image
+    for k, insert in enumerate((1, 2)):
+        if k == 1:  # (the other state of the Playlist panel: F5 shows or hides it)
+            L.key("F5"); time.sleep(1.0)
+            open_mixer()
+        before_panel = panel_shown()
+        st = cell("mixer.strips", 0, insert)
+        mx = L.rect("mixer.strips")
+        mx = dict(mx, y=mx["y"] - 45) if mx else None  # (the Mixer's header row above its strips)
+        w = L.call("ui.window")["screen"]
+        above = {"x": int(w["x"]), "y": int(w["y"]) + 140, "width": int(w["width"]), "height": int(mx["y"] - w["y"] - 150)} if mx else None
+        pre = L.shot(shots, f"594c-{k}-0-before", crop=above)
+        kx, ky = st["x"] + st["width"] / 2 - 8, st["y"] - 75
+        L.click(kx, ky, button=3); time.sleep(0.8)
+        L.shot(shots, f"594c-{k}-1-menu")
+        n0 = len(L.song().get("automations", []))
+        state = "Playlist shown" if before_panel else "Playlist hidden"
+        if not L.check(f"594c ({state}) the knob's menu › Create automation clip", create_clip()):
+            L.key("Escape"); L.key("Escape"); continue
+        time.sleep(1.5)
+        post = L.shot(shots, f"594c-{k}-2-after", crop=above)
+        n1 = len(L.song().get("automations", []))
+        after_panel = panel_shown()
+        moved = None
+        try:
+            # (the left part: the Browser and the clip grid's slots. Run 52299393491: the empty-grid card in the middle changes
+            # its words once the song holds a clip, which is no view switch)
+            ia, ib = Image.open(pre), Image.open(post)
+            left = (0, 0, int(ia.size[0] * 0.37), ia.size[1])
+            moved = changed_box(ia.crop(left), ib.crop(left)) if pre and post else "no pictures"
+        except Exception as e:
+            moved = f"compare failed: {e}"
+        print(f"[{state}] automations {n0} -> {n1}; Playlist panel before {before_panel}, after {after_panel}; above the Mixer changed: {moved}")
+        L.check(f"594c ({state}) an automation clip was made", n1 == n0 + 1, f"{n0} -> {n1}")
+        L.check(f"594c ({state}) no automation editor opened", not editor_open())
+        L.check(f"594c ({state}) the Playlist panel is as it was", after_panel == before_panel, f"{before_panel} -> {after_panel}")
+        L.check(f"594c ({state}) no view switch above the Mixer (the picture there is unchanged)", moved is None, str(moved))
+
+
+PREP.update({"564": a_wav, "594clip": clip_launch_layout, "563rename": drums_track, "559": wide_header_wav, "574": a_vst3, "504": six_eight, "504pr": six_eight, "504mid": meter_changes})
+OPENS.update({"504", "504pr", "504mid", "563rename"})
 PREP.update({"560": two_short_notes, "565": two_short_notes, "565snap": two_short_notes, "578": a_video})
 OPENS.update({"560", "565", "565snap"})
 
