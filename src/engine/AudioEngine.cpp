@@ -91,6 +91,7 @@
 #include "core/BandImport.h" // round 190ic: GarageBand projects
 #include "core/BlxImport.h"  // round 190jr: BandLab projects (.blx)
 #include "core/LmmsImport.h" // round 190tx: LMMS projects (.mmp, .mmpz)
+#include "core/CnpImport.h"  // round 192f: Cakewalk Next projects (.cnp, issue #545)
 #include "engine/ProjectPackage.h"
 #include "engine/MidiFileIo.h" // (round 190yh: Import tracks from a MIDI file)
 #include "core/LoadTrace.h"
@@ -6685,8 +6686,10 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         const auto module = file.hasFileExtension (moduleExtensions());
         // an LMMS project (.mmp, .mmpz; round 190tx, core/LmmsImport.h) too
         const auto lmmsProject = file.hasFileExtension (lmmsExtensions());
+        // a Cakewalk Next project (.cnp; round 192f, core/CnpImport.h), the audio in its Audio folder
+        const auto nextProject = file.hasFileExtension ("cnp");
         std::optional<flp::Project> project;
-        if (! liveSet && ! mobileProject && ! garageBand && ! dawProject && ! bandLab && ! module && ! lmmsProject)
+        if (! liveSet && ! mobileProject && ! garageBand && ! dawProject && ! bandLab && ! module && ! lmmsProject && ! nextProject)
             project = flp::parseProject ({ fileBytes, data.getSize() });
         loadtrace::add ("parse", loadtrace::msSince (started));
         stopIfCancelled();
@@ -6867,6 +6870,22 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 if (! song)
                 {
                     out.error = utf8 (lmmsError.empty() ? "not a readable LMMS project" : lmmsError.c_str());
+                    return;
+                }
+                if (song->info.title.empty())
+                    song->info.title = file.getFileNameWithoutExtension().toStdString();
+                out.song = std::move (*song);
+            }
+            else if (nextProject)
+            {
+                CnpImportOptions cnpOptions;
+                cnpOptions.common = options;
+                cnpOptions.projectFolder = file.getParentDirectory().getFullPathName().toStdString();
+                std::string cnpError;
+                auto song = importCnpBytes (std::vector<std::uint8_t> (fileBytes, fileBytes + data.getSize()), cnpOptions, &cnpError);
+                if (! song)
+                {
+                    out.error = utf8 (cnpError.empty() ? "not a readable Cakewalk Next project" : cnpError.c_str());
                     return;
                 }
                 if (song->info.title.empty())

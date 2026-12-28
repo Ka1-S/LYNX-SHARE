@@ -3392,7 +3392,7 @@ void LookAndFeel::drawFileBrowserRow (juce::Graphics& g, int width, int height, 
         iconKind = Icon::folder;
     else if (isSampleExtension (file.getFileExtension().toStdString()))
         iconKind = Icon::audioFile;
-    else if (file.hasFileExtension ("lynx;flp;als;flm;dawproj;dawproject;blx;mod;xm;s3m;it;mmp;mmpz"))
+    else if (file.hasFileExtension ("lynx;flp;als;flm;dawproj;dawproject;blx;mod;xm;s3m;it;mmp;mmpz;cnp"))
         iconKind = Icon::project;
     else if (file.hasFileExtension ("mid;midi"))
         iconKind = Icon::pianoRoll;

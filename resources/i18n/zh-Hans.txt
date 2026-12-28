@@ -12182,6 +12182,7 @@ countries: cn sg
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "跟踪器的视图设置(每拍行数、列、轨道组)不包含在内;音符保持不变"
 "(imported from a tracker module)" = "(从跟踪器模块导入)"
 "(imported from LMMS)" = "（从 LMMS 导入）"
+"(imported from Cakewalk Next)" = "（从 Cakewalk Next 导入）"
 "The track's notes as rows: typed from the keyboard, tracker style" = "轨道的音符以行显示:用键盘输入,跟踪器风格"
 "Ins" = "Ins"
 "Dly" = "延"

@@ -9809,7 +9809,7 @@ public:
             auto ok = false;
             {
                 lynx::AudioEngine loader (false);
-                if (input.hasFileExtension ("flp;als;flm;songtmpl;band;blx;mod;xm;s3m;it;dawproject;mmp;mmpz"))
+                if (input.hasFileExtension ("flp;als;flm;songtmpl;band;blx;mod;xm;s3m;it;dawproject;mmp;mmpz;cnp"))
                     ok = loader.importFlpFile (input, error);
                 else if (auto song = lynx::ProjectFile::load (input, error))
                 {
@@ -9851,7 +9851,7 @@ public:
             auto ok = false;
             {
                 lynx::AudioEngine loader (false);
-                if (input.hasFileExtension ("flp;als;flm;songtmpl;band;blx;mod;xm;s3m;it;dawproject;mmp;mmpz"))
+                if (input.hasFileExtension ("flp;als;flm;songtmpl;band;blx;mod;xm;s3m;it;dawproject;mmp;mmpz;cnp"))
                     ok = loader.importFlpFile (input, error);
                 else if (auto song = lynx::ProjectFile::load (input, error))
                 {

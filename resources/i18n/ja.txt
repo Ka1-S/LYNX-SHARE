@@ -12182,6 +12182,7 @@ countries: jp
 "The tracker's view settings (rows per beat, columns, track groups) are left out; the notes are unchanged" = "トラッカーの表示設定(拍あたりの行数、列、トラックグループ)は含まれません。ノートは変更されません"
 "(imported from a tracker module)" = "(トラッカーモジュールからインポート)"
 "(imported from LMMS)" = "(LMMS から読み込み)"
+"(imported from Cakewalk Next)" = "(Cakewalk Next から読み込み)"
 "The track's notes as rows: typed from the keyboard, tracker style" = "トラックのノートを行で表示:キーボードで入力(トラッカー方式)"
 "Ins" = "Ins"
 "Dly" = "Dly"
