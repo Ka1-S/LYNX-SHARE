@@ -192,6 +192,12 @@ done
 times "$W/after-usual" "$W/plain-usual"; times "$W/after-usual-again" "$W/plain-usual-again"
 diff -r "$W/plain-usual" "$W/plain-usual-again" > "$OUT/usual-diff.txt" && echo "ok   (control) two usual ends leave the same profile, but for times" || { echo "note two usual ends differ too:"; head -c 1500 "$OUT/usual-diff.txt"; }
 times "$W/after-dead" "$W/plain-dead"
+# (the quick end's own line: the engine closed while a read on the silent drive was still out, which it leaves to end by
+# itself; the usual end has no such read. Said here, then taken out of the comparison)
+if grep -q 'quit:   engine: closed, its readers left' "$(find "$W/plain-dead" -name startup.log | head -n 1)" 2> /dev/null; then
+    echo "note the quick end's startup.log says: quit:   engine: closed, its readers left"
+    find "$W/plain-dead" -name startup.log -exec sed -i '/quit:   engine: closed, its readers left/d' {} +
+fi
 if diff -r "$W/plain-usual" "$W/plain-dead" > "$OUT/profile-diff.txt"; then echo "ok   the profile is the same after both ends, but for times ($(find "$W/after-dead" -type f | wc -l) files)"; else bad "the profile differs:"; head -c 3000 "$OUT/profile-diff.txt"; fi
 diff -rq "$W/after-usual" "$W/after-dead" | sed 's/^/differs only in times, or above: /'
 diff "$OUT/usual-tmp.txt" "$OUT/dead-tmp.txt" && echo "ok   the temporary folder is the same ($(($(wc -l < "$OUT/dead-tmp.txt") - 1)) left)" || bad "the temporary folder differs"
