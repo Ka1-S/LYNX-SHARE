@@ -82,6 +82,8 @@ def plan_for(folder, name, film, starts, length, places, rate):
                   "tracks": [{"name": "Film", "height": 140,
                               "clips": [{"path": film, "start": 0.0, "offset": 0.0, "length": length, "duration": length, "uid": "193c0001"}]}]},
         "arrangements": [{"name": "Arrangement 1", "markers": markers}],
+        # (two patterns: Numpad + / - have one to go to)
+        "patterns": [{"name": "Pattern 1", "notes": []}, {"name": "Pattern 2", "notes": []}], "currentPattern": 0,
     }
     path = os.path.join(folder, name + ".lynx")
     with open(path, "w", encoding="utf-8") as out:

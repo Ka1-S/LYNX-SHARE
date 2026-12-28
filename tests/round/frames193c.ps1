@@ -251,6 +251,9 @@ foreach ($film in $films) {
   } finally {
     $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
     if ($q -and $q.Path -eq $Exe) { Stop-Process -Id $p.Id -Force; $q.WaitForExit() }
+    # (proof build: the keys the main window got, their chords, actions and the focus; LYNX's test-mode log)
+    $keyLog = Join-Path $prof 'LYNX\test-mode.log'
+    if (Test-Path $keyLog) { Get-Content $keyLog | Where-Object { $_ -match 'skipped: key ' } | ForEach-Object { Say ("keylog {0}: {1}" -f $film.name, ($_ -replace '^.*skipped: ', '')) } }
   }
 }
 Say ("== {0} FAIL line(s){1}" -f $fails, $(if ($cannot) { ", $cannot film(s) could not be checked" } else { '' }))
