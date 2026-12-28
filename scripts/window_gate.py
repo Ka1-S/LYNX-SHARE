@@ -17,6 +17,9 @@ Rules (a FAIL blocks the release; a LOOK is for the release round's eyes, with t
         proportion (no empty strip beside the page) and is as large as the screen allows. The free screen and the page's size come
         from the build itself ("# page" lines); a build without them has no such rule. The page has to be the one the baseline
         reports, or a page that lost a row of controls would pass; a baseline without such lines is named in the LOOK
+  FAIL  an effect's window has another size than alone in a fresh slot ("# own" lines, round 192c). Against a baseline without such
+        lines, which opened every effect at the size of the one before it in the slot, a change to its own size is a LOOK, and its
+        cost is not compared: the row says so (the cost needs a baseline that opens it at that size too)
   FAIL  a window with a "# page" line has a strip empty beside its page, or is smaller than page and screen allow
   LOOK  first open: instructions +10 % (caches, first decode)
   LOOK  an expected change of size, with its reason; a size that differs in one of the two runs only; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
@@ -85,6 +88,16 @@ def pages(path):
     return known
 
 
+def own_sizes(path):
+    """{window: (width, height)}: the "# own" lines, an effect's window alone in a fresh slot"""
+    known = {}
+    for line in open(path, encoding="utf-8", errors="replace"):
+        cells = line.rstrip("\n").split("\t")
+        if cells[0] == "# own" and len(cells) == 4:
+            known[cells[1]] = (int(cells[2]), int(cells[3]))
+    return known
+
+
 def fitted(size, page):
     """how a window of `size` lies around its page on that screen: (what is wrong with it or "", the largest size the screen allows)"""
     width, height, beside_x, beside_y, room_x, room_y = page
@@ -122,6 +135,7 @@ def main():
     pairs = list(zip(heads, bases)) or [(heads[0], bases[0])]
     names = sorted(set().union(*[set(b) for b in bases]) | set().union(*[set(h) for h in heads]))
     known_pages, pages_before = pages(a.head[0]), pages(a.base[0])
+    own_now, own_before = own_sizes(a.head[0]), own_sizes(a.base[0])
     fails, looks, lines, screens = [], [], [], []
     measured = 0
 
@@ -145,11 +159,16 @@ def main():
             fails.append(f"FAIL {name}: opens nothing now (the baseline opened {b0['width']} x {b0['height']})")
             continue
         verdicts = []
-        if not a.no_instructions and all(r[name]["second_instr"] > 0 for r in heads + bases):
+        own, size_now, size_before = own_now.get(name), (h0["width"], h0["height"]), (b0["width"], b0["height"])
+        if own_now and name.startswith("effect ") and own != size_now:
+            told = f"{own[0]} x {own[1]}" if own else "no size"
+            fails.append(f"FAIL {name}: {size_now[0]} x {size_now[1]} after another effect in its slot, alone in a fresh one {told}")
+        to_own = own is not None and own == size_now and size_before != size_now and not own_before
+        if not a.no_instructions and not to_own and all(r[name]["second_instr"] > 0 for r in heads + bases):
             measured += 1
         for key, rel, absolute, kind in (("second_instr", 0.03, 1_000_000, "FAIL"), ("paint_instr", 0.03, 500_000, "FAIL"),
                                          ("first_instr", 0.10, 1_000_000, "LOOK")):
-            if a.no_instructions:
+            if a.no_instructions or to_own:
                 break
             if all(grew(h[name][key], b[name][key], rel, absolute) for h, b in pairs if name in h and name in b):
                 worst = min(h[name][key] / b[name][key] - 1 for h, b in pairs if name in h and name in b and b[name][key] > 0)
@@ -172,6 +191,8 @@ def main():
             unseen = "" if before else "; the page itself is not compared, the baseline reports none"
             if reason:
                 looks.append(f"LOOK {name}: size {old} -> {new}, expected: {reason}")
+            elif to_own:
+                looks.append(f"LOOK {name}: size {old} -> {new}, its own (alone in a fresh slot {own[0]} x {own[1]}); size changed, cost not comparable")
             elif by_rule and best != whole:
                 looks.append(f"LOOK {name}: size {old} -> {new}, by the rule: the old one was larger than the free screen ({page[4]} x {page[5]}), "
                              f"the new one is the largest that fits with the proportion of its page ({page[0]} x {page[1]}){unseen}")
@@ -192,14 +213,15 @@ def main():
             if wrong:
                 fails.append(f"FAIL {name}: {h0['width']} x {h0['height']}, {wrong}; page {page[0]} x {page[1]}, free screen {page[4]} x {page[5]}")
         hb, hh = stable_hash(bases, name), stable_hash(heads, name)
-        if hb and hh and hb != hh and hb != "none":
+        if hb and hh and hb != hh and hb != "none" and not to_own:
             looks.append(f"LOOK {name}: pixels changed ({hb} -> {hh})")
         lines.append(f"| {name} | {h0['width']} x {h0['height']} | {b0['second_instr']:,} | {h0['second_instr']:,} | "
                      f"{b0['paint_instr']:,} | {h0['paint_instr']:,} | {b0['second_ms']:.1f} | {h0['second_ms']:.1f} | "
-                     f"{'same' if hb and hh and hb == hh else ('animated' if not (hb and hh) else 'changed')} |")
+                     f"{'size changed, cost not comparable' if to_own else 'same' if hb and hh and hb == hh else ('animated' if not (hb and hh) else 'changed')} |")
     title = f"## Window gate {a.label}".rstrip()
     md = [title, "", f"windows: baseline {len(bases[0])}, head {len(heads[0])}; FAIL {len(fails)}, LOOK {len(looks)}; "
-          f"instructions compared in {measured} of {len(lines)}", ""]
+          f"instructions compared in {measured} of {len(lines)}"
+          + (f"; effects at their own size {sum(own_now[n] == (heads[0][n]['width'], heads[0][n]['height']) for n in own_now if n in heads[0])} of {len(own_now)}" if own_now else ""), ""]
     md += [f"- {x}" for x in fails + looks] + [""]
     md += ["| Window | Size | 2nd open instr (base) | (head) | paint instr (base) | (head) | 2nd ms (base) | (head) | pixels |",
            "|---|---|---:|---:|---:|---:|---:|---:|---|"] + lines

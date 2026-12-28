@@ -176,8 +176,22 @@
                     continue;
                 engine.setSong (songWith (natives::newEffect (kind, flStudioAccess()).value_or (makeEffectSlot (kind))));
                 engine.dispatchPendingMessages();
-                measure ("effect " + juce::String::fromUTF8 (effectInfo (kind).name), [&engine] { NativeEffectWindows::open (engine, 1, 0); },
-                         [] { NativeEffectWindows::closeAll(); });
+                const auto name = "effect " + juce::String::fromUTF8 (effectInfo (kind).name);
+                measure (name, [&engine] { NativeEffectWindows::open (engine, 1, 0); }, [] { NativeEffectWindows::closeAll(); });
+                // round 192c: the size it has alone, in a slot that never held another effect. The row above has it where the effect
+                // before had its window: every one opened at 525 x 341, and the job was green
+                const auto places = windowplaces::all();
+                windowplaces::all().erase (windowplaces::slotKey (1, 0));
+                const auto before = shownWindows();
+                NativeEffectWindows::open (engine, 1, 0);
+                juce::Component* own = nullptr;
+                for (auto* c : shownWindows())
+                    if (before.count (c) == 0 && (own == nullptr || c->getWidth() * c->getHeight() > own->getWidth() * own->getHeight()))
+                        own = c;
+                if (own != nullptr)
+                    tsv << "# own\t" << name.replaceCharacters ("\t\n", "  ") << "\t" << own->getWidth() << "\t" << own->getHeight() << "\n";
+                NativeEffectWindows::closeAll();
+                windowplaces::all() = places;
             }
             for (int k = 0; k <= (int) InstrumentKind::soundfont; ++k)
             {
