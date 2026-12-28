@@ -10,6 +10,8 @@ Rows ("<row> PASS|FAIL <detail>" lines in <out>/rows.txt; exit 0 all PASS, 1 a F
   quit         Alt+F4 on the main window (its title written down first): exit code 0, no crash file, gone within 0.1.35.1's quit + 2 s
   base-quit    0.1.35.1 started and quit the same way (no assistant there): its time is the yardstick
   plain-quit   this build without LYNX_TEST_MODE (no assistant used): exit 0, no crash file
+  quit-leftbehind  the quit again with LYNX_AI_TEST_STUCK_MS=5000 (the worker deaf for 5 s after cancel): exit 0, no crash
+               file, and the log line "left to the process's end" (the clean exit beside a still running worker)
 The fake server is tests/ai/fake_anthropic.py; LYNX reaches it only through LYNX_AI_BASE_URL, honoured with LYNX_TEST_MODE=1."""
 import ctypes as c, ctypes.wintypes as w, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -105,7 +107,7 @@ def crash_files(profile, since):
 
 
 class App:
-    def __init__(self, exe, profile, test_mode, fake_url=None):
+    def __init__(self, exe, profile, test_mode, fake_url=None, extra=None):
         self.profile = Path(profile)
         env = {k: v for k, v in os.environ.items() if k not in ("LYNX_OFFLINE",)}
         env.update({"LYNX_PROFILE_DIR": str(self.profile), "LYNX_NO_FL": "1"})
@@ -113,6 +115,7 @@ class App:
             env["LYNX_TEST_MODE"] = "1"
         if fake_url:
             env["LYNX_AI_BASE_URL"] = fake_url
+        env.update(extra or {})
         self.log = self.profile / "LYNX" / "test-mode.log"
         self.proc = subprocess.Popen([exe], env=env, stdin=subprocess.DEVNULL, stdout=open(out / f"{self.profile.name}.out", "ab"), stderr=subprocess.STDOUT)
         self.main = until(lambda: next((h for h in windows(self.proc.pid) if "LYNX SHARE" in title(h)), None), 120, 0.5)
@@ -191,6 +194,20 @@ def main():
         pass
     row("quit", code == 0 and not crashes and took <= btook + 2.0,
         f"exit {code}, {took:.1f} s (0.1.35.1 {btook:.1f} s, limit {btook + 2.0:.1f} s), foreground '{fg}', crash files {crashes or 'none'}{(' | ' + note[-120:]) if note else ''}")
+
+    # the same with the worker kept busy 5 s after cancel (LYNX_AI_TEST_STUCK_MS, test mode only, 192d): the quit's 2 s run
+    # out, the session is left to the process's end, and LYNX still leaves cleanly
+    s = App(head, work / "ai", test_mode=True, fake_url=url, extra={"LYNX_AI_TEST_STUCK_MS": "5000"})
+    s.front(); chord("alt", "f1"); time.sleep(3)
+    in_xy, send_xy = place(s.log, "input", 15), place(s.log, "send", 5)
+    if in_xy and send_xy:
+        click(*in_xy); type_text("[stall] another moment"); click(*send_xy)
+    time.sleep(4)
+    code2, took2, fg2, t2 = s.quit()
+    crashes2 = crash_files(s.profile, t2)
+    left = sum(1 for l in s.log.read_text(encoding="utf-8", errors="replace").splitlines() if "left to the process's end" in l) if s.log.exists() else 0
+    row("quit-leftbehind", code2 == 0 and not crashes2 and left >= 1,
+        f"exit {code2}, {took2:.1f} s, foreground '{fg2}', crash files {crashes2 or 'none'}, 'left to the process's end' lines {left}")
     fake.kill()
     (out / "rows.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
     return 0 if all(" PASS " in r for r in rows) else 1

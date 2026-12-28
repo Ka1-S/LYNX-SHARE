@@ -154,6 +154,19 @@ one() { # <who> <app>
     if kill -0 "$pid" 2> /dev/null; then shot "$who-quit-stuck"; rc=stuck; stop_app; else wait "$pid"; rc=$?; fi
     crashes="$(find "$T/p1" -newermt "@${q0%.*}" -type f \( -iname '*crash*' -o -name 'hang*' \) 2> /dev/null | head -n 5)"
     note "$who" quit-stalled "$([[ "$rc" == 0 && -z "$crashes" ]] && echo PASS || echo FAIL) exit $rc after $(python3 -I -c "print(round($q1 - $q0, 1))") s, crash files: ${crashes:-none}$(grep -h 'aiui quit' "$LOG" 2> /dev/null | tail -n 1 | sed 's/^.*aiui / | /')"
+    # --- the same quit with the worker kept busy 5 s after cancel (LYNX_AI_TEST_STUCK_MS, test mode only): the quit's 2 s
+    #     run out, the session is left to the process's end and LYNX leaves through its clean exit (192d) -----------------
+    EXTRA_ENV="LYNX_AI_TEST_STUCK_MS=5000" start_app "$who" "$app" "$T/p1" "$T/song.lynx"
+    focus; xdotool key alt+F1; sleep 3
+    send "$who" stall2 "[stall] take another moment"
+    sleep 3
+    q0="$(date +%s.%N)"; focus; xdotool key alt+F4
+    for _ in $(seq 60); do kill -0 "$pid" 2> /dev/null || break; sleep 0.5; done
+    q1="$(date +%s.%N)"
+    if kill -0 "$pid" 2> /dev/null; then shot "$who-quit2-stuck"; rc=stuck; stop_app; else wait "$pid"; rc=$?; fi
+    crashes="$(find "$T/p1" -newermt "@${q0%.*}" -type f \( -iname '*crash*' -o -name 'hang*' \) 2> /dev/null | head -n 5)"
+    local left; left="$(grep -c "aiui quit: a request was still under way after 2 s; left to the process's end" "$LOG" 2> /dev/null)"
+    note "$who" quit-leftbehind "$([[ "$rc" == 0 && -z "$crashes" && "${left:-0}" -ge 1 ]] && echo PASS || echo FAIL) exit $rc after $(python3 -I -c "print(round($q1 - $q0, 1))") s, crash files: ${crashes:-none}, 'left to the process's end' lines: ${left:-0}"
     start_app "$who" "$app" "$T/p1" "$T/song.lynx"
     focus; xdotool key alt+F1; sleep 3
 

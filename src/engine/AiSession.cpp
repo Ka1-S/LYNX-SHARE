@@ -1,6 +1,7 @@
 #include "engine/AiSession.h"
 
 #include "core/Offline.h"
+#include "platform/Paths.h"
 #include "ui/I18n.h"
 
 namespace lynx::ai
@@ -318,6 +319,11 @@ void Session::run()
             const std::lock_guard<std::mutex> g (lock);
             started = false;
         }
+        // LYNX_TEST_MODE only (192d's row): LYNX_AI_TEST_STUCK_MS keeps the worker busy that long after a Stop or the quit,
+        // deaf to both, as a request stuck where cancel can't reach would (a blocking DNS lookup): the quit's 2 s then run out
+        if (cancel.load() && platform::testMode())
+            if (const auto stuck = juce::SystemStats::getEnvironmentVariable ("LYNX_AI_TEST_STUCK_MS", {}).getIntValue(); stuck > 0)
+                juce::Thread::sleep (juce::jmin (stuck, 60000));
         isThinking = false;
         {
             const std::lock_guard<std::mutex> g (lock);
