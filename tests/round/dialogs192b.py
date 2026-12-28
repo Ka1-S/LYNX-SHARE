@@ -1169,7 +1169,9 @@ def case_sending():
         time.sleep(after)
         m.input._send(one(ctrl, 1, scan))
     ways = {"batch": batch, "batch, scan codes": lambda k: batch(k, True), "held": held, "held, scan codes": lambda k: held(k, True),
-            "left Ctrl held, scan codes": lambda k: held(k, True, "lctrl"), "held for 0.02 s": lambda k: held(k, False, "ctrl", 0.02, 0.0)}
+            "left Ctrl held, scan codes": lambda k: held(k, True, "lctrl"), "held for 0.02 s": lambda k: held(k, False, "ctrl", 0.02, 0.0),
+            "wininput run key (the UI monkey's way)": lambda k: m.xdo("key", f"ctrl+{k}"), "wininput press": lambda k: m.input.press("ctrl", k)}
+    r = {"opened": {}}
     r = {"opened": {}}
     for turn in range(3):
         for name, send in ways.items():
