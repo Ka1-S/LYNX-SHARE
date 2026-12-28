@@ -164,6 +164,39 @@ def saves(b, name): # the project saved by Ctrl+S on a slow disk (every file syn
     r['ok'] = r.get('exit') == 0 and r.get('steps') == want and not r['notes'] and (all(s is not None and s < 1 for s in r['answers_s']) if name == 'twice' else quick(r.get('gone_s'))) and (name != 'long' or r['says_after_s'] is not None and 9 <= r['says_after_s'] <= 13 and r['stays']) and (name != 'fails' or r['back'] and r['alive'] and r['answers_s'] is not None)
     return r
 
+def osc(address, *args): # one OSC message of strings
+    pad = lambda s: s.encode() + b'\0' * (4 - len(s.encode()) % 4)
+    return pad(address) + pad(',' + 's' * len(args)) + b''.join(pad(a) for a in args)
+def nsm(b): # LYNX started by a session manager (NSM; round 197a), Ctrl+S on a slow disk (8 s for each file sync), Alt+F4 0.4 s later: the windows are gone and LYNX waits
+    # for the file. Then the manager's "open" comes, late: it gets an answer (an error: LYNX is closing), nothing is opened, and LYNX ends with its project whole
+    import socket
+    project(); r = dict(build=b, row='nsm'); start = W + '/slow-from-now'; server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); server.bind(('127.0.0.1', 0)); server.settimeout(.2)
+    if os.path.exists(start): os.remove(start)
+    def said(what, limit): # the first message whose text has `what`; (seconds, its strings)
+        t = time.time()
+        while time.time() - t < limit and (L is None or L.p.poll() is None or what != 'open'):
+            try: data, who = server.recvfrom(65536)
+            except socket.timeout: continue
+            if what.encode() in data: return round(time.time() - t, 1), [x.decode('utf8', 'replace') for x in data.split(b'\0') if x], who
+        return None
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            L = Lynx(b, 'nsm', env=dict(NSM_URL='osc.udp://127.0.0.1:%d/' % server.getsockname()[1], LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_MS=8000, SLOWFSYNC_FROM=start)); hello = said('/nsm/server/announce', 20); r['announced'] = bool(hello)
+            other = L.home + '/other'; os.mkdir(other); shutil.copy(W + '/one.lynx', other + '/other.lynx')
+            SC.keys('F6'); time.sleep(1.5); m = L.main(); SC.click(m['x'] + 820, m['y'] + 165); time.sleep(.5); open(start, 'w').close(); SC.keys('ctrl+s'); time.sleep(.4); t = time.time(); SC.keys('alt+F4')
+            r['gone_s'] = round(time.time() - t, 2) if until(lambda: not windows(), 30, .02) else None; time.sleep(1)
+            if hello: server.sendto(osc('/nsm/client/open', other, 'other', 'nLYNX'), hello[2])
+            a = said('open', 60); r['answer_s'], r['answer'] = (a[0], a[1]) if a else (None, None); seen = []; end = time.time() + 170
+            while time.time() < end and L.p.poll() is None: seen += [w['name'] for w in windows() if w['name'] not in seen]; time.sleep(.1)
+            r['ended_s'] = round(time.time() - t, 1); r['exit'] = L.p.poll(); r['seen'] = seen; r['steps'] = notes(L.project); r['notes'] = [n[:5] for n in L.notes()]
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: L.stop()
+            server.close()
+    r['ok'] = 'error' not in r and r['announced'] and r['gone_s'] is not None and r['gone_s'] <= MOST and bool(r['answer']) and r['answer'][0] == '/error' and 'closing' in ' '.join(r['answer']) and r['answer_s'] <= 20 and r['exit'] == 0 and r['steps'] == 1 and not any('other' in s for s in r['seen']) and not r['notes']
+    return r
+
 def pack(home): return sum(f.endswith('.jsfx') for _, _, k in os.walk(home + '/prof/LYNX/JSFX pack') for f in k)
 def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being written), closed after about 10 s: the scripts do not hold the end up, and the next start has them all
     project(); r = dict(build=b, row='first'); start = W + '/slow-from-now'; open(start, 'w').close()
@@ -190,7 +223,7 @@ def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being wr
 def main():
     with Desk(1920, 1080): plugins = seed()
     if 'CLAP' not in plugins: print('no plug-in was found'); return 2
-    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first save-twice save-quit save-twice-quit save-long save-fails cut dead-hangs dead-pulled').split()
+    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first save-twice save-quit save-twice-quit save-long save-fails cut dead-hangs dead-pulled nsm').split()
     for name, plugin, sep in (('alone', None, False), ('inside', plugins['CLAP'], False), ('apart', plugins['CLAP'], True)):
         if name not in rows: continue
         for b in BUILDS:
@@ -207,6 +240,9 @@ def main():
     for b in BUILDS if 'cut' in rows else ():
         r, now, old, fast = cut(b, plugins['CLAP']); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
         for f in r['broken'][:4]: print('     ', f, repr(old.get(f, 'NONE')[:200]), '|', repr(now.get(f, 'NONE')[:200]), '|', repr(fast.get(f, 'NONE')[:200]))
+    for b in BUILDS if 'nsm' in rows else (): # (0.1.35.1 knows no session manager)
+        if b == 'rel': continue
+        r = nsm(b); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     for name in ('hangs', 'pulled'):
         for b in BUILDS if 'dead-' + name in rows else (): r = dead(b, name); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     print('rows %d; red: %s' % (n, bad)); return 1 if bad['head'] else 0
