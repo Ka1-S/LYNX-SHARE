@@ -116,6 +116,7 @@ def row(kind):
         r["window"] = bool(until(x.main, 90, 0.2))
         until(lambda: "start-up finished" in steps(p, q.pid), 40, 0.2)
         time.sleep(3)
+        until(log.exists, 25, 0.1)  # (due 5 s after the window; the common branch writes it 0.3 s later, off the message thread)
         said = log.read_text(errors="replace") if log.exists() else ""
         r["start-up log says"] = "clean" if "clean start (" in said else "safe" if "safe start (" in said else "normal" if said else "no start-up log"
         r["mode"] = next((s for s in session(p, q.pid) if s.startswith("info.startMode=")), "")
