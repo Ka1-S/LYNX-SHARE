@@ -90,10 +90,11 @@ Session parseSession (const juce::String& text)
     for (const auto& step : s.steps)
     {
         const auto body = step.fromFirstOccurrenceOf (" ", false, false);
+        const auto text = utf8 (body);
         for (const auto* marker : { "backtrace in ", "stack in " })
-            if (const auto text = utf8 (body); const auto found = crashreport::findInAutosave (text, marker); found.first != std::string::npos)
+            if (const auto [at, length] = crashreport::findInAutosave (text, marker); at != std::string::npos)
             {
-                const auto file = autosave.getChildFile (fromUtf8 (text.substr (found.first + found.second)).trim());
+                const auto file = autosave.getChildFile (fromUtf8 (text.substr (at + length)).trim());
                 (juce::String (marker).startsWith ("backtrace") ? s.crashFile : s.hangFile) = file;
             }
         if (const auto editor = crashreport::parseEditorCrashStep (utf8 (body)); ! editor.plugin.empty())
