@@ -1579,6 +1579,7 @@ public:
         double graphMs = 0.0, writeMs = 0.0;
         warmup::Result warmUp; // the plugin warm-up before the render (blocks == 0: none ran)
         int trimmedSamples = 0; // the PDC trim used
+        bool writeFailed = false; // round 192f: the writer did not take all of the sound (RenderStream::outputFailed)
         double araWaitMs = 0.0; // round 190kx: how long the render waited for ARA plugins to finish their analysis
         juce::String notReady;  // round 192a: the plugin in a separate process that did not get ready, or was lost on the way: no file
     };

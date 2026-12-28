@@ -136,6 +136,8 @@ public:
     // ... and those a LYNX that has ended left behind (that one, or a crash): every LYNX keeps a list of its own in the settings
     // folder while it writes, the next start deletes what is still there and says so in crash-history.log. Any thread
     static void deleteFilesLeftBehind();
+    // round 192f: a test puts its own writer in front of a streamed file's (one that stops as AIFF does at 4 GB)
+    static std::function<std::unique_ptr<juce::AudioFormatWriter> (std::unique_ptr<juce::AudioFormatWriter>)>& writerForTest();
     static bool anyRunning() noexcept; // a job of any window is inside run() (round 193d: an update waits for it)
 
     double getMusicSeconds() const noexcept { return musicSeconds; }
@@ -169,10 +171,10 @@ private:
     ExportJob (const Song& song, const exportopts::Options& options, const juce::File& output, NoEngine);
 
     // what run() renders into: the render's options with this file's writer (streamed) or capture (buffered), then the
-    // file finished from what came out (`renderedPeak` < 0: cancelled)
+    // file finished from what came out (`renderedPeak` < 0: cancelled; `writeFailed`: the writer did not take all of it)
     struct Sink; // (Exporter.cpp)
     bool openSink (Sink& sink, juce::String& error);
-    bool closeSink (Sink& sink, float renderedPeak, juce::String& error);
+    bool closeSink (Sink& sink, float renderedPeak, bool writeFailed, juce::String& error);
     bool writeBuffered (std::vector<float>& left, std::vector<float>& right, juce::String& error);
     bool writeFile (const exportopts::Options& o, const juce::File& file, float* left, float* right, int frames, int channels, juce::String& error);
 
