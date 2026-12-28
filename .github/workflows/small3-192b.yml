@@ -1,0 +1,55 @@
+# Throw-away (round 192b), never merge: file dialogs of 0.1.35.1 (red) and of this branch (green), real mouse and keys
+name: Kills, a dead drive and backups on 0.1.35.1 (192b)
+on:
+  push:
+    branches: ['wip/192b-small3']
+permissions:
+  contents: read
+  actions: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  killedold:
+    name: Kills, dead drive, backups, ${{ matrix.which }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy: { fail-fast: false, matrix: { which: [0.1.35.1] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: ${{ matrix.which != '0.1.35.1' }}
+        with: { name: "LYNX-linux-${{ matrix.which }}", path: app }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick dbus-x11 python3-fusepy fuse3 libfuse2t64 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          uname -r
+      - env: { V: "${{ matrix.which }}" }
+        run: |
+          mkdir -p app out
+          if [ "$V" = 0.1.35.1 ]; then
+            gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          else tar xzf app/LYNX-linux.tar.gz -C app; fi
+          bin=$(find app -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2; export DISPLAY=:91
+          openbox > out/openbox.log 2>&1 & sleep 2; bad=0
+          check() { echo "$1 exit $2, expected $3"; [ "$2" = "$3" ] || bad=1; }
+          r=0; /usr/bin/python3 tests/round/packagekill192b.py . "$bin" out/packages "$V" --slow slow.so --rounds 3 || r=$?; check packages $r 3
+          r=0; /usr/bin/python3 tests/round/deadmount192b.py . "$bin" out/dead "$V" --cases dialog,listing --rounds 3 || r=$?; check dead $r 3
+          r=0; /usr/bin/python3 tests/round/backups192b.py . "$bin" out/older "$V" --cases older,theme --rounds 2 || r=$?; check backups $r 3
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'small3-${{ matrix.which }}'
+          retention-days: 14
+          path: |
+            out/**/*.json
+            out/**/*.png
+            out/**/*.out
+            out/**/*.log
