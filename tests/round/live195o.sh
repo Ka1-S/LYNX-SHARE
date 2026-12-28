@@ -16,7 +16,7 @@ H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog ]] || G=:99
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
@@ -29,6 +29,12 @@ host_up() {
         for i in $(seq 120); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
         if kill -0 "$p" 2> /dev/null; then
             { echo "threads:"; cat /proc/"$p"/task/*/comm | sort | uniq -c; echo "children:"; ps --ppid "$p" -o pid,etime,cmd; echo "wchan:"; cat /proc/"$p"/task/*/wchan 2> /dev/null | tr '\0' '\n' | sort | uniq -c; } > "$OUT/first-quit-linger.txt" 2>&1
+            # every thread's stack, twice 10 s apart (what it waits for, and whether that moves)
+            for k in 1 2; do
+                { echo "== stacks $k at $(date -u +%T)"; $SUDO gdb -p "$p" -batch -ex "set pagination off" -ex "thread apply all bt 30"; } >> "$OUT/first-quit-stacks.txt" 2>&1
+                for c in $(ps --ppid "$p" -o pid= 2> /dev/null); do { echo "== child $c $(cat /proc/"$c"/cmdline | tr '\0' ' ')"; $SUDO gdb -p "$c" -batch -ex "thread apply all bt 20"; } >> "$OUT/first-quit-stacks.txt" 2>&1; done
+                sleep 10
+            done
             for i in $(seq 240); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
             if kill -0 "$p" 2> /dev/null; then row first_quit "still running 180 s after the window was closed"; kill "$p"; sleep 3; else row first_quit_s "$(since "$tq")"; fi
         else row first_quit_s "$(since "$tq")"; fi
@@ -199,6 +205,9 @@ pair_guest() {
 }
 
 case "$mode" in
+firstquit) # only: a first start with a plug-in to scan, its window closed while the scan runs (what keeps it alive)
+    host_up
+    ;;
 backlog) # host and guest over a local copy of the real relay, the host's upload slowed to 100 KB/s: the media of the join
          # take longer than the relay's heartbeat (aiohttp: ping every 25 s, closed after 12.5 s without the pong), and the
          # link must stay up (coordinator, round 195o)

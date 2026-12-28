@@ -41,7 +41,8 @@ jobs:
           import json
           r = json.load(open(".github/live-real.json"))
           mode, versions, app_run = r["mode"], r["versions"], str(r.get("app_run", "") or "")
-          assert mode in ("calib", "pair", "both") and versions and all(v.split("@")[0] == "head" or v.startswith("v0.") for v in versions)
+          every = versions + r.get("flood", []) + r.get("backlog", []) + r.get("firstquit", [])
+          assert mode in ("calib", "pair", "both") and all(v.split("@")[0] == "head" or v.startswith("v0.") for v in every)
           roles = {"calib": ["calib"], "pair": ["host", "guest"], "both": ["calib", "host", "guest"]}[mode]
           # "<version>@stock": the same on a stock Ubuntu 24.04 machine (its libcurl 8.5 has no WebSockets), no container
           jobs = [{"version": v.split("@")[0], "role": x, "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
@@ -50,9 +51,11 @@ jobs:
                    for v in r.get("flood", [])]
           jobs += [{"version": v.split("@")[0], "role": "backlog", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("backlog", [])]
-          versions = sorted({v.split("@")[0] for v in versions})
+          jobs += [{"version": v.split("@")[0], "role": "firstquit", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("firstquit", [])]
+          versions = sorted({v.split("@")[0] for v in every})
           print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false"))
-          print("build=" + ("true" if any(v.startswith("head") for v in versions) and not app_run else "false"))
+          print("build=" + ("true" if any(v.startswith("head") for v in every) and not app_run else "false"))
           PY
 
   build:
@@ -225,7 +228,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: ${{ matrix.job.image }}
-      options: --cap-add=NET_ADMIN
+      options: --cap-add=NET_ADMIN --cap-add=SYS_PTRACE
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -244,7 +247,7 @@ jobs:
         run: |
           S=""; [[ "$(id -u)" == 0 ]] || S=sudo
           for i in 1 2 3 4 5 6; do $S apt-get update -q && $S apt-get install -y -q --no-install-recommends git ca-certificates curl unzip python3 xvfb openbox xdotool imagemagick xclip tesseract-ocr tesseract-ocr-eng \
-            iptables iproute2 procps python3-aiohttp g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
+            iptables iproute2 procps python3-aiohttp gdb g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
             && break; [ $i = 6 ] && exit 1; sleep 30; done
           (. /etc/os-release; echo "$PRETTY_NAME"; curl --version | head -n 3)
       - uses: actions/checkout@v5
@@ -265,7 +268,7 @@ jobs:
           tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP"/dl/*.tar.gz
           echo "APP=$(find "$RUNNER_TEMP/app" -name LYNX -type f -perm -u+x | head -n 1)" >> "$GITHUB_ENV"
       - name: LYNX Test Synth (VST3, the host's plug-in the guest lacks)
-        if: matrix.job.role == 'host' || matrix.job.role == 'calib'
+        if: matrix.job.role == 'host' || matrix.job.role == 'calib' || matrix.job.role == 'firstquit'
         shell: bash
         run: |
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
@@ -284,6 +287,10 @@ jobs:
         if: matrix.job.role == 'backlog'
         shell: bash
         run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh backlog
+      - name: A first start closed during its plug-in scan (thread stacks when it stays)
+        if: matrix.job.role == 'firstquit'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh firstquit
       - name: A relay that floods (LYNX must close the link and keep its memory)
         if: matrix.job.role == 'flood'
         shell: bash
