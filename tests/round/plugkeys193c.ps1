@@ -47,7 +47,7 @@ public static class K {
 "@
 function Say($t) { $t; Add-Content "$Out\report.txt" $t }
 # JUCE's String::hashCode (31 * h + each character, 32-bit) and toHexString of an int: the plug-in id LYNX keeps
-function JuceHash([string]$s) { $h = [int64]0; foreach ($ch in $s.ToCharArray()) { $h = (31 * $h + [int][char]$ch) -band 0xFFFFFFFF }; return ('{0:x}' -f $h) }
+function JuceHash([string]$s) { $h = [int64]0; foreach ($ch in $s.ToCharArray()) { $h = (31 * $h + [int64][int][char]$ch) % 4294967296 }; return ('{0:x}' -f $h) }
 
 $prof = "$Out\prof"; New-Item -ItemType Directory -Force "$prof\LYNX" | Out-Null
 [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en'); [IO.File]::WriteAllText("$prof\LYNX\setup-done.txt", 'x')
