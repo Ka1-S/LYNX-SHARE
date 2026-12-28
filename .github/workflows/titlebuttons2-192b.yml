@@ -1,0 +1,53 @@
+# Throw-away (round 192b), never merge: a window's title bar buttons with real input, 0.1.35.1 (red) and JUCE fix 711 (green, and off)
+name: Title bar buttons (192b)
+on:
+  push:
+    branches: ['wip/192b-titlebutton-try2']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+jobs:
+  released:
+    name: 0.1.35.1
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        run: |
+          sha256sum tests/round/titlebuttons192b.py; mkdir -p app out
+          gh release download v0.1.35.1-beta -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+          python tests/round/titlebuttons192b.py . app/LYNX.exe out/released released --report-only
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: titlebuttons-released, retention-days: 14, path: out/ }
+  branch:
+    name: Fix 711 ${{ matrix.fix }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { fix: ['on', 'off'] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows, path: app, run-id: 52183518181, github-token: '${{ github.token }}' }
+      - shell: bash
+        run: |
+          sha256sum tests/round/titlebuttons192b.py; mkdir -p out; r=
+          if [ "${{ matrix.fix }}" = off ]; then export LYNX_FIX711=0; r=--report-only; fi
+          bad=0
+          python tests/round/titlebuttons192b.py . app/LYNX.exe "out/${{ matrix.fix }}" "${{ matrix.fix }}" $r || bad=1
+          app/LYNX.exe --round192cbuttonstest "$(cygpath -w "$PWD/out/check-${{ matrix.fix }}.txt")"; c=$?; cat "out/check-${{ matrix.fix }}.txt"; echo "round192cbuttons exit $c"
+          [ "${{ matrix.fix }}" = off ] || [ $c = 0 ] || bad=1
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'titlebuttons-${{ matrix.fix }}', retention-days: 14, path: out/ }
