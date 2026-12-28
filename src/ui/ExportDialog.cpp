@@ -43,6 +43,7 @@
 #include "engine/VideoWriter.h"
 #include "ui/DemoMode.h"
 #include "ui/HintBar.h"
+#include "ui/Notices.h" // (round 193c, Q61: the writing note)
 #include "ui/I18n.h"
 #include "ui/SectionPicker.h"
 #include "ui/SettingsPages.h"
