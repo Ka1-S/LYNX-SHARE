@@ -122,6 +122,10 @@ for v in old base head; do
                     sleep 15; shot "$v-broken-after"
                     failed="file $([[ -e "$ffile" ]] && echo WRITTEN || echo none); windows: $(windows | sed 's/^ *[0-9]* //' | tr '\n' ';')"
                     [[ ! -e "$ffile" ]] && windows | grep -q "could not be loaded\|Could not export\|Error" && failok=1 || failok=0
+                    # the message box is modal: its OK (Return), or the Cancel row's Ctrl+O never reaches LYNX
+                    for w in $(xdotool search --onlyvisible --name 'Could not export|could not be loaded|Error' 2> /dev/null); do
+                        xdotool windowactivate --sync "$w" 2> /dev/null; sleep 0.3; xdotool key --clearmodifiers Return; sleep 1
+                    done
                 fi
             fi
             xdotool windowactivate --sync "$main" 2> /dev/null; sleep 0.5; xdotool key --clearmodifiers ctrl+o
