@@ -137,6 +137,16 @@ def start():
 
 
 proc = start()
+def title(h):
+    if windows:
+        t = win.c.create_unicode_buffer(300); win.u.GetWindowTextW(h, t, 300); return t.value
+    return told("getwindowname", h).strip()
+
+
+def front():
+    return title(win.u.GetForegroundWindow()) if windows else title(told("getactivewindow").strip())
+
+
 code = 2
 try:
     main_window = lambda: named("LYNX SHARE")
@@ -164,7 +174,7 @@ try:
         told("mousedown", 3 if key else 1); time.sleep(0.3)
         for k in range(1, 21):
             told("mousemove", x + dx + 12 * k, y + dy + 5 * k); time.sleep(0.04)
-        time.sleep(0.3); told("mouseup", 3 if key else 1)
+        time.sleep(0.3); w = window(); print("   the button still held at the", how, "-", w[3] if w else 0, "x", w[4] if w else 0, flush=True); shot("held-" + how.split()[0]); told("mouseup", 3 if key else 1)
         if key:
             told("keyup", key)
         time.sleep(2.5)
@@ -172,8 +182,9 @@ try:
         if w and w[3] > first[3] + 100:
             grabbed = w; print("drawn by the", how, flush=True); break
     if not grabbed:
-        print("FAIL the mouse did not make the window larger:", window()); shot("not-drawn"); raise SystemExit(2)
+        print("FAIL the mouse did not make the window larger:", window(), "- the restart is tried with the size it has"); shot("not-drawn"); grabbed = window()
     print("drawn", grabbed[3], "x", grabbed[4], flush=True); shot("drawn")
+    print("the main window's title after it:", title(main_window()[0]), flush=True)
     # its second tab and the first again, five times: clicked where a page not scaled has them (0.1.35.1; on a scaled one that is the first
     # tab, or the second one already), then at the scale of the window's smaller side
     def other_tab():
@@ -197,7 +208,13 @@ try:
     shot("tab-back")
     # the project saved with the window open, LYNX closed and started again
     m = main_window()
-    told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s"); time.sleep(2)
+    old_time = project.stat().st_mtime_ns
+    told("windowactivate", "--sync", m[0]); time.sleep(0.5); print("in front before Ctrl+S:", front(), flush=True); told("key", "ctrl+s"); time.sleep(3)
+    if windows and project.stat().st_mtime_ns == old_time:  # (its Save button, then: which of the two does not work)
+        print("Ctrl+S wrote nothing: the toolbar's Save button", flush=True); told("mousemove", m[1] + 1640, m[2] + 21); time.sleep(0.5); told("click", 1); time.sleep(3)
+    saved = json.load(open(project, encoding="utf-8")); shot("saved")
+    print("the file", "written" if project.stat().st_mtime_ns != old_time else "NOT written", "- savedBy", saved.get("savedBy"), "- Scaling", saved["channels"][0].get("editorScale"),
+          "- its windows", saved.get("windowPlaces"), "- title", title(main_window()[0]), flush=True)
     told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "alt+F4")
     try:
         proc.wait(90)  # (it waits for its last files to be on the disk: long on a busy one)
