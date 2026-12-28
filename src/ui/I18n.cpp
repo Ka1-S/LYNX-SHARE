@@ -1,3 +1,5 @@
+#include "core/ContextKey.h" // round 194t
+#include <unordered_set>
 #include "ui/I18n.h"
 #include "ui/I18nEntry.h"
 #include "engine/SafeText.h"
@@ -103,6 +105,23 @@ std::optional<juce::String> trEntry (const juce::String& english)
     return std::nullopt;
 }
 
+// Round 194t (core/ContextKey.h): LYNX's own context keys, the "@..." keys of the reference table (pt-BR holds every key
+// the code marks for translation); read once, on the first untranslated "@" key
+static bool ownContextKey (std::string_view key)
+{
+    static const std::unordered_set<std::string> keys = [] {
+        std::unordered_set<std::string> found;
+        const auto text = i18n::tableText ("pt-BR");
+        juce::StringArray lines;
+        lines.addLines (text);
+        for (const auto& line : lines)
+            if (line.startsWith ("\"@"))
+                found.insert (line.substring (1).upToFirstOccurrenceOf ("\" = \"", false, false).toStdString());
+        return found;
+    }();
+    return keys.count (std::string (key)) > 0;
+}
+
 juce::String tr (const char* englishUtf8)
 {
     // Nearly every call passes a string literal: its text, per thread, by its address (checked against a copy of the key,
@@ -124,10 +143,11 @@ juce::String tr (const char* englishUtf8)
     if (const auto it = cache.texts.find (englishUtf8); it != cache.texts.end() && std::strcmp (it->second.first.c_str(), englishUtf8) == 0)
         return it->second.second;
     auto text = translated (juce::String::fromUTF8 (englishUtf8));
-    // QUEUE-0.1.37 Q46b (round 194t): a key with a context ("@gain: Trim") untranslated shows its text without the context,
-    // as trc() does; a layout caption reaches here through tr() too
-    if (englishUtf8[0] == '@' && text == juce::String::fromUTF8 (englishUtf8) && text.contains (": "))
-        text = text.fromFirstOccurrenceOf (": ", false, false);
+    // QUEUE-0.1.37 Q46b (round 194t): one of LYNX's own context keys ("@gain: Trim") untranslated shows its text without the
+    // context, as trc() does (a layout caption reaches here through tr() too); a name from outside that merely looks like
+    // one ("@home: mix") shows as written (core/ContextKey.h)
+    if (englishUtf8[0] == '@' && text == juce::String::fromUTF8 (englishUtf8))
+        text = juce::String::fromUTF8 (contextkey::shownUntranslated (englishUtf8, ownContextKey).c_str());
     cache.texts.insert_or_assign (englishUtf8, std::pair<std::string, juce::String> { std::string (englishUtf8), text });
     return text;
 }

@@ -2,6 +2,7 @@
 
 #include "core/PatternRename.h"
 #include "core/StepText.h"
+#include "core/ContextKey.h"
 
 // --- #563 / #557: renaming a pattern renames the track that holds only its clips, unless the user named that track
 TEST (round194t_pattern_rename_follows_to_its_track)
@@ -61,4 +62,19 @@ TEST (round194t_crash_step_is_split_for_translation)
     CHECK (p.format != nullptr && p.name.empty());
     CHECK (steptext::split ("closing the editor of ").format == nullptr); // (no name: as written)
     CHECK (steptext::split ("something new").format == nullptr);
+}
+
+// --- Q46b follow-up (192d's read): only LYNX's own "@context: " keys lose their context; a name from outside shows as written
+TEST (round194t_context_strip_never_touches_outside_names)
+{
+    using namespace lynx;
+    const auto own = [] (std::string_view k) { return k == "@gain: Trim" || k == "@color: Red"; };
+    CHECK (contextkey::shownUntranslated ("@gain: Trim", own) == "Trim");
+    CHECK (contextkey::shownUntranslated ("@color: Red", own) == "Red");
+    CHECK (contextkey::shownUntranslated ("@home: mix", own) == "@home: mix");        // a user's track or preset name
+    CHECK (contextkey::shownUntranslated ("@gain: Trim v2", own) == "@gain: Trim v2"); // not the key itself
+    CHECK (contextkey::shownUntranslated ("@nocolon", own) == "@nocolon");
+    CHECK (contextkey::shownUntranslated ("Trim", own) == "Trim");
+    CHECK (contextkey::shownUntranslated ("", own).empty());
+    CHECK (contextkey::shownUntranslated ("@gain: Trim", nullptr) == "@gain: Trim");   // nobody to ask: as written
 }
