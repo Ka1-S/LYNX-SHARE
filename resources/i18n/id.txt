@@ -16267,3 +16267,5 @@ countries: id
 "The crash was in the graphics driver ({0})." = "Crash terjadi di driver grafis ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Jendela {0} sudah pernah crash sebelumnya dalam sesi itu. Itu belum tentu penyebabnya."
 "The last call was into the graphics driver ({0})." = "Panggilan terakhir masuk ke driver grafis ({0})."
+"Open the automation editor when creating automation" = "Buka editor otomasi saat membuat otomasi"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Buat clip otomasi langsung membuka jendela editor clip baru. Mati, seperti di FL Studio: clip muncul terpilih di Playlist, dan klik ganda padanya membuka editor. Juga di Opsi."

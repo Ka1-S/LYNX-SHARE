@@ -16263,3 +16263,5 @@ countries: nl be
 "The crash was in the graphics driver ({0})." = "De crash zat in het grafische stuurprogramma ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Het venster van {0} was eerder in die sessie al gecrasht. Dat hoeft niet de oorzaak te zijn."
 "The last call was into the graphics driver ({0})." = "De laatste aanroep ging naar het grafische stuurprogramma ({0})."
+"Open the automation editor when creating automation" = "Automatiseringseditor openen bij het maken van automatisering"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Automatiseringsclip maken opent meteen het editorvenster van de nieuwe clip. Uit, zoals in FL Studio: de clip verschijnt geselecteerd in de Playlist en dubbelklikken erop opent de editor. Ook in Opties."

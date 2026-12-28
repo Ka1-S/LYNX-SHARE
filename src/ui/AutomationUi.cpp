@@ -1,5 +1,6 @@
 #include "core/SlicexInstrument.h"
 #include "engine/SafeText.h"
+#include "core/AutomationCreate.h" // issue #594 (round 194t): no editor window after Create automation clip, as FL
 #include "core/ClipLinks.h"
 #include "core/FlCurve.h"
 #include "ui/FlMods.h"
@@ -1779,6 +1780,21 @@ void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, 
         howto::windowShown (howto::Window::automation, nullptr); // (round 190qx: the one-time tip)
 }
 
+namespace
+{
+// Issue #594 (round 194t; core/AutomationCreate.h): FL opens no window when it makes an automation clip; it shows the clip
+// in the Playlist. The editor still opens when the LYNX extra asks for it, and for a clip linked to nothing yet.
+void showCreatedAutomation (AudioEngine& engine, int automation, bool linked)
+{
+    if (automation < 0 || automation >= (int) engine.getSong().automations.size())
+        return;
+    if (autocreate::opensEditor() || ! linked)
+        openAutomationEditor (engine, automation);
+    else if (autocreate::reveal)
+        autocreate::reveal (automation);
+}
+} // namespace
+
 void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, const std::string& name, float value)
 {
     // FL's placement (round 177b, REA FUN_01191a50): the time selection, else the playback position (Options › General
@@ -1786,7 +1802,7 @@ void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, con
     const auto playTick = engine.getSong().mode == PlayMode::song ? (std::int64_t) engine.getTransport().positionTicks.load() : 0;
     engine.editSong ([&] (Song& s) { prefx::appendAutomationClip (s, target, name, value, autoclipplace::atPlayback(), playTick); });
 
-    openAutomationEditor (engine, (int) engine.getSong().automations.size() - 1);
+    showCreatedAutomation (engine, (int) engine.getSong().automations.size() - 1, target.kind != AutomationTargetKind::none);
 }
 
 juce::String preFxVolumeItemText (const AudioEngine& engine, const AutomationTarget& target)
@@ -1835,7 +1851,7 @@ int createPreFxVolumeAutomation (AudioEngine& engine, int track)
                     : made.balance.added ? tr ("Fruity Balance put in slot 1 of {0}. Its Volume is automated before every other effect.", { trackName })
                                          : tr ("The Fruity Balance in slot {0} of {1} is automated before every other effect.", { slot, trackName }) },
                   5000);
-    openAutomationEditor (engine, made.automation);
+    showCreatedAutomation (engine, made.automation, true);
     return made.automation;
 }
 

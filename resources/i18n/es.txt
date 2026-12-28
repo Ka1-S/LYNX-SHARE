@@ -16263,3 +16263,5 @@ countries: es mx ar co cl pe ve
 "The crash was in the graphics driver ({0})." = "El fallo fue en el driver gráfico ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "La ventana de {0} ya había fallado antes en esa sesión. No tiene por qué ser la causa."
 "The last call was into the graphics driver ({0})." = "La última llamada fue al driver gráfico ({0})."
+"Open the automation editor when creating automation" = "Abrir el editor de automatización al crear una automatización"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Crear clip de automatización abre al instante la ventana del editor del nuevo clip. Desactivado, como en FL Studio: el clip aparece seleccionado en la Playlist y un doble clic en él abre el editor. También en Opciones."

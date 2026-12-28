@@ -16263,3 +16263,5 @@ countries: kr
 "The crash was in the graphics driver ({0})." = "충돌은 그래픽 드라이버({0})에서 발생했습니다."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} 창은 그 세션에서 이미 한 번 충돌했습니다. 그것이 원인이 아닐 수도 있습니다."
 "The last call was into the graphics driver ({0})." = "마지막 호출은 그래픽 드라이버({0})로 향했습니다."
+"Open the automation editor when creating automation" = "오토메이션을 만들 때 오토메이션 편집기 열기"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "오토메이션 클립 만들기를 하면 새 클립의 편집기 창이 바로 열립니다. 끄면 FL Studio처럼 클립이 선택된 채로 플레이리스트에 나타나고, 클립을 더블클릭하면 편집기가 열립니다. 옵션에도 있습니다."

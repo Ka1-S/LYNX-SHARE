@@ -16260,3 +16260,5 @@ countries: ru by kz
 "The crash was in the graphics driver ({0})." = "Сбой произошел в графическом драйвере ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Окно {0} уже давало сбой раньше в этом сеансе. Причина не обязательно в нём."
 "The last call was into the graphics driver ({0})." = "Последний вызов был обращён к графическому драйверу ({0})."
+"Open the automation editor when creating automation" = "Открывать редактор автоматизации при её создании"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "«Создать клип автоматизации» сразу открывает окно редактора нового клипа. Выключено, как в FL Studio: клип появляется выделенным в Playlist, а двойной щелчок по нему открывает редактор. Также в меню «Параметры»."
