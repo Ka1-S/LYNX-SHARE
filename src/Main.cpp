@@ -38867,8 +38867,20 @@ private:
             // (round perfgate190id) the time to open it headless, and the memory after
             const auto open0 = juce::Time::getMillisecondCounterHiRes();
             const auto cpu0 = lynx::threadCpuSeconds();
+            // LYNX_PAINTBENCH_STEPS=1 (round 192b): where the open's time goes, and what the Plugin database's threads write meanwhile
+            const auto steps = juce::SystemStats::getEnvironmentVariable ("LYNX_PAINTBENCH_STEPS", {}) == "1";
+            const auto written0 = lynx::plugindb::written();
+            if (steps)
+                lynx::loadtrace::begin (project.getFullPathName().toStdString());
             ui.openFile (project);
             offline.dispatchPendingMessages();
+            if (steps)
+            {
+                const auto w = lynx::plugindb::written();
+                text << juce::String (lynx::loadtrace::reportLines()) << "plugin database files before the open " << written0.files << ", during it " << w.files - written0.files
+                     << " in " << juce::String (w.ms - written0.ms, 1) << " ms on their threads\n";
+                lynx::loadtrace::end();
+            }
             text << "open: " << juce::String (juce::Time::getMillisecondCounterHiRes() - open0, 1) << " ms wall, "
                  << juce::String (1000.0 * (lynx::threadCpuSeconds() - cpu0), 1) << " ms message thread CPU, working set "
                  << juce::String ((double) lynx::toolbar::PerformanceMeter::processMemoryBytes() / 1048576.0, 0) << " MB\n";

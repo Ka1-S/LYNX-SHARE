@@ -13893,6 +13893,7 @@ void MainComponent::openFile (const juce::File& file)
             return;
         }
     }
+    const plugindb::HoldWrites databaseWaits; // (round 192b)
     rememberProjectView(); // (round 190zc: the project going away keeps its view for the next open)
     // round 190np: the Next-3 items "Open one of your .flp projects / .als sets"
     onboardCtx.openedFlp = onboardCtx.openedFlp || file.hasFileExtension ("flp");

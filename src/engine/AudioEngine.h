@@ -40,6 +40,7 @@
 #include "core/TakeRecording.h"
 #include "core/WorkerPool.h"
 #include "core/SerialJobs.h"
+#include "core/PluginDbFolder.h" // round 192b (HoldWrites)
 #include "core/PreviewTempo.h"
 #include "engine/MidiSyncIo.h"
 #include "engine/AbletonLink.h"
@@ -2522,6 +2523,7 @@ private:
     LiveInstrumentSource liveInstrumentSource; // (the export engine's side: setLiveUnits)
     bool parallelSampleDecode = true; // (round 190la: setParallelSampleDecode)
     std::atomic<bool> openingProject { false }, playAfterOpen { false }; // (round 190zo-D: setOpeningProject)
+    std::unique_ptr<plugindb::HoldWrites> databaseWaits;                 // (while it opens; message thread)
     LiveEffectSource liveEffectSource;
     std::vector<const void*> lentUnits; // the units the sources gave this engine (the export engine; warmUpPlugins)
     void capturePluginStatesInto (Song& target, bool requireAll, int onlyTrack = -1, int onlySlot = -1);

@@ -5399,6 +5399,7 @@ void AudioEngine::restoreClipOnlySamples()
 void AudioEngine::setOpeningProject (bool opening) noexcept
 {
     openingProject = opening;
+    databaseWaits = opening ? std::make_unique<plugindb::HoldWrites>() : nullptr; // (round 192b)
     if (! opening)
         return;
     playAfterOpen = false;

@@ -2,6 +2,7 @@
 #include "core/Utf8Path.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <condition_variable>
@@ -51,13 +52,64 @@ std::string readFile (const fs::path& file)
     return out.str();
 }
 
+struct WriteState
+{
+    std::mutex lock;
+    std::condition_variable freed;
+    int holds = 0;
+    std::chrono::steady_clock::time_point since; // (the first of the holds now)
+    std::atomic<int> files { 0 };
+    std::atomic<std::int64_t> micros { 0 };
+};
+WriteState& writeState()
+{
+    static WriteState s;
+    return s;
+}
+// before each file of a long row (never on the message thread)
+void waitWhileHeld()
+{
+    auto& s = writeState();
+    std::unique_lock<std::mutex> l (s.lock);
+    if (s.holds > 0)
+        s.freed.wait_until (l, s.since + std::chrono::seconds (5), [&s] { return s.holds == 0; });
+}
+struct TimedWrite
+{
+    ~TimedWrite()
+    {
+        ++writeState().files;
+        writeState().micros += std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - began).count();
+    }
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+};
+
 // Round 192b: whole or not at all. The text goes beside the file and takes its place in one step: a file emptied and then
 // filled was left empty by a LYNX killed in between, or by a full disk (the failed write counted as done)
 constexpr const char* partExtension = ".lynxpart";
 bool writeFile (const fs::path& file, const std::string& text)
 {
+    const TimedWrite timed;
     std::error_code ec;
     fs::create_directories (file.parent_path(), ec);
+    // An entry that is not there yet has nothing to lose: written straight (a first start makes some hundred, and a second file and a rename for each took
+    // Windows twice as long). It is handed over in one piece; what is left when that is cut off is an empty file, and that comes back (fillEmptyEntries, or
+    // Installed's own list)
+    if (file.extension() == entryExtension && ! fs::exists (file, ec) && ! ec)
+    {
+        bool whole = false;
+        {
+            std::ofstream out (file, std::ios::binary | std::ios::trunc);
+            if (const auto& test = inWriteForTest())
+                test();
+            out.write (text.data(), (std::streamsize) text.size());
+            out.close();
+            whole = (bool) out;
+        }
+        if (! whole)
+            fs::remove (file, ec);
+        return whole;
+    }
     const auto part = file.parent_path() / ("." + std::to_string (std::random_device() ()) + partExtension); // (another LYNX window may write the same one)
     bool ok = false;
     {
@@ -311,6 +363,7 @@ class InstalledWriter
 public:
     InstalledWriter()
     {
+        writeState();
         installedMutex(); // (made first, so they outlive this writer at exit)
         installedSignature();
     }
@@ -436,8 +489,11 @@ void writeInstalled (const std::string& root, const std::vector<Plugin>& plugins
         return;
     }
     for (const auto& w : files)
+    {
+        waitWhileHeld();
         if (! present.count (utf8 (w.file)) || readFile (w.file) != w.text)
             writeFile (w.file, w.text);
+    }
     for (const auto& f : stale)
         fs::remove (f, ec);
     std::sort (dirs.begin(), dirs.end(), [] (const fs::path& a, const fs::path& b) { return a.native().size() > b.native().size(); });
@@ -503,6 +559,8 @@ Report applyImpl (const std::string& root, const std::vector<Plugin>& plugins, c
             const auto found = tree.entries.find (p.key);
             if (found == tree.entries.end())
             {
+                if (want)
+                    waitWhileHeld();
                 if (want && createEntry (root, p, *want, wantName))
                 {
                     ++r.created;
@@ -764,10 +822,29 @@ void forgetSession (const std::string& root)
 
 void makeStatics()
 {
+    writeState();
     cache();
     lastDirs();
     installedWriter();
 }
+
+HoldWrites::HoldWrites()
+{
+    auto& s = writeState();
+    const std::lock_guard<std::mutex> l (s.lock);
+    if (s.holds++ == 0)
+        s.since = std::chrono::steady_clock::now();
+}
+HoldWrites::~HoldWrites()
+{
+    auto& s = writeState();
+    {
+        const std::lock_guard<std::mutex> l (s.lock);
+        --s.holds;
+    }
+    s.freed.notify_all();
+}
+Written written() { return { writeState().files.load(), (double) writeState().micros.load() / 1000.0 }; }
 
 void finishInstalledWrites()
 {

@@ -149,3 +149,67 @@ TEST (plugindb192b_an_empty_entry_of_an_earlier_lynx_comes_back)
         emptyFile (t.fx ("Dynamics/Fruity Limiter.lynxplugin"));
     }
 }
+
+// Round 192b: a first start writes an entry per plugin while the user's project opens. The entries wait until the project is there, for five seconds at most.
+TEST (plugindb192b_a_first_starts_entries_wait_while_a_project_opens)
+{
+    using namespace plugindb192b;
+    TempRoot t;
+    lynx::plugindb::State state;
+    const auto entry = t.fx ("LYNX SHARE/Facet EQ.lynxplugin");
+    std::thread writer;
+    std::atomic<bool> done { false };
+    {
+        const lynx::plugindb::HoldWrites opening;
+        writer = std::thread ([&] {
+            lynx::plugindb::refresh (t.root, plugins(), state);
+            done = true;
+        });
+        std::this_thread::sleep_for (std::chrono::milliseconds (300));
+        CHECK (! done && ! fs::exists (entry));
+    }
+    const auto released = std::chrono::steady_clock::now();
+    writer.join();
+    CHECK (std::chrono::steady_clock::now() - released < std::chrono::seconds (3));
+    CHECK (done && fs::exists (entry));
+    // a new entry goes straight to its place: no second file is made for it (each cost Windows a scan and a rename)
+    TempRoot second;
+    lynx::plugindb::State other;
+    int beside = 0;
+    lynx::plugindb::inWriteForTest() = [&] {
+        for (const auto* folder : { "Effects", "Generators", "Installed" })
+            if (std::error_code ec; fs::is_directory (u8 (second.root) / folder, ec))
+                for (const auto& f : fs::recursive_directory_iterator (u8 (second.root) / folder))
+                    beside += f.path().extension() == ".lynxpart";
+    };
+    const auto before = lynx::plugindb::written().files;
+    lynx::plugindb::refresh (second.root, plugins(), other);
+    lynx::plugindb::inWriteForTest() = nullptr;
+    CHECK (beside == 0);
+    CHECK (lynx::plugindb::written().files >= before + 4 + 7); // (4 built-in ones in the tree, all 7 under Installed)
+}
+
+#if ! defined(_WIN32)
+TEST (plugindb192b_killed_while_a_first_start_makes_the_entries)
+{
+    using namespace plugindb192b;
+    for (const int n : { 1, 2, 3, 4 }) // (the n-th file of all is cut off: what is there is empty)
+    {
+        TempRoot t;
+        lynx::plugindb::State state;
+        killedInWrite (n, [&] { lynx::plugindb::refresh (t.root, plugins(), state); });
+        lynx::plugindb::forgetSession (t.root);
+        lynx::plugindb::State again;
+        lynx::plugindb::refresh (t.root, plugins(), again);
+        CHECK (again.folders.hidden.empty());
+        for (const auto& p : plugins())
+            if (p.builtin)
+            {
+                bool there = false;
+                for (const auto& f : fs::recursive_directory_iterator (u8 (t.root) / (p.instrument ? "Generators" : "Effects")))
+                    there = there || (f.is_regular_file() && fs::file_size (f.path()) > 0 && f.path().stem().string().find (p.name) == 0);
+                CHECK (there);
+            }
+    }
+}
+#endif

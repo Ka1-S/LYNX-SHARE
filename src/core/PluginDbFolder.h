@@ -98,6 +98,23 @@ std::string folderOnDisk (const std::string& root, bool instruments, const std::
 // entries there on the UI thread: 2 s, a "not responding" report); entryFile / groupFolder wait for it.
 Report refresh (const std::string& root, const std::vector<Plugin>& plugins, State& state, bool installedLater = false);
 
+// Round 192b: while a project opens, the many files of a first start (an entry per plugin, twice) wait, for five seconds at most: they are written on
+// threads of their own, but the project's samples are read from the same disk (Windows' virus scanner looks at each new file: 70 ms of a 165 ms open).
+struct HoldWrites
+{
+    HoldWrites();
+    ~HoldWrites();
+    HoldWrites (const HoldWrites&) = delete;
+    HoldWrites& operator= (const HoldWrites&) = delete;
+};
+// Diagnosis: the files written here since the start, and the time their writing took (ms)
+struct Written
+{
+    int files = 0;
+    double ms = 0.0;
+};
+Written written();
+
 // Makes this file's static objects now, so that they outlive a caller made afterwards (round 192b: the app's reader).
 void makeStatics();
 
