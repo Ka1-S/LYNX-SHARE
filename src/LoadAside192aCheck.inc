@@ -561,6 +561,30 @@
                 std::ignore = e.editSongOrCancel ([] (Song& song) { song.mixer[3].effects.back().enabled = false; });
                 check ("an export's window names the plugins that are not on this PC, unless they are switched off",
                        before.isEmpty() && on == juce::StringArray { "LYNX not on this PC" } && e.pluginsNotThere().isEmpty(), before.joinIntoString (", ") + " | " + on.joinIntoString (", "));
+                // the same inside a Patcher, and inside a Patcher in that one; the plugin that is there is not named
+                const auto inside = [&] (bool enabled) {
+                    std::ignore = e.editSongOrCancel ([enabled, there = slowChannel (load, 0.3).plugin] (Song& song) {
+                        const auto node = [] (const char* name) {
+                            PatchNode n;
+                            n.effect.kind = EffectKind::plugin;
+                            n.effect.plugin.id = "CLAP-" + std::string (name) + "-1-1";
+                            n.effect.plugin.name = name;
+                            return n;
+                        };
+                        PatchNode inner, good = node ("there");
+                        good.effect.plugin = there;
+                        inner.effect.kind = EffectKind::patcher;
+                        inner.effect.patcher.nodes = { node ("LYNX gone deeper") };
+                        EffectSlot outer;
+                        outer.kind = EffectKind::patcher;
+                        outer.enabled = enabled;
+                        outer.patcher.nodes = { good, node ("LYNX gone inside"), inner };
+                        song.mixer[3].effects = { outer };
+                    });
+                    return e.pluginsNotThere();
+                };
+                const auto deep = inside (true), off = inside (false);
+                check ("... and those inside a Patcher", deep == juce::StringArray { "LYNX gone inside", "LYNX gone deeper" } && off.isEmpty(), deep.joinIntoString (", ") + " | " + off.joinIntoString (", "));
             });
            #endif
             folder.deleteRecursively();

@@ -159,15 +159,17 @@ def other(b): # another project double-clicked while it loads
     finally: L.stop()
     return r
 
-def missing(b): # a project whose effect is not on this PC: the Export window names it (picture <n>-one-window), the file is made; --export says it too, --strict makes it an error
-    song('gone', [dict(kind='plugin', on=True, params=[], plugin=dict(id='CLAP-LYNX Not Here-1-1', name='LYNX Not Here', state=''))], [[0, 480, 0, 60, .8]]); L = Lynx(b, 'missing', project='gone'); r = {}
+def missing(b): # a project with an effect that is not on this PC, and another one inside a Patcher: the Export window names both (picture <n>-one-window), the file is made; --export says it too, --strict makes it an error
+    song('gone', [dict(kind='plugin', on=True, params=[], plugin=dict(id='CLAP-LYNX Not Here-1-1', name='LYNX Not Here', state='')),
+                  dict(kind='patcher', on=True, params=[], patcher=dict(nodes=[dict(effect=dict(kind='plugin', on=True, params=[], plugin=dict(id='CLAP-LYNX Not Inside-1-1', name='LYNX Not Inside', state='')), x=100, y=100)],
+                                                                        wires=[[0, -1, 0, 0, 0, 1.0, True], [0, 0, 0, -2, 0, 1.0, True]]))], [[0, 480, 0, 60, .8]]); L = Lynx(b, 'missing', project='gone'); r = {}
     try:
         for i in range(3):
             if L.others(): SC.keys('Escape'); time.sleep(.8)
         r['made'] = export(L, 'one'); r.update(close(L)); r['rc'] = []
         for extra in ([], ['--strict']):
             out = L.home + '/line%d.wav' % len(extra); p = P.run([BUILDS[b], '--export', L.project, out] + extra, env=L.env, cwd=L.home, capture_output=True, timeout=120); r['rc'].append(p.returncode)
-            said = ''.join(open(f, errors='replace').read() for f in glob.glob(L.home + '/line*.txt')) + p.stdout.decode('utf8', 'replace'); r['said'] = 'not_in_export=LYNX Not Here' in said
+            said = ''.join(open(f, errors='replace').read() for f in glob.glob(L.home + '/line*.txt')) + p.stdout.decode('utf8', 'replace'); r['said'] = 'not_in_export=LYNX Not Here, LYNX Not Inside' in said
         r['ok'] = r['made']['file'] and r['exit'] == 0 and r['rc'][0] == 0 and r['rc'][1] != 0 and r['said']
     finally: L.stop()
     return r
