@@ -22,7 +22,7 @@
 #                      main, ...), a calibration before and after each side's run; perf_gate.py ab compares median with
 #                      median (summary-ab.md): how a wall-clock failure of compare is confirmed or dismissed.
 #                      (round 193r) Three sides now: base, new and base2, a byte-identical copy of BASE_PERFBENCH, in rotating
-#                      order, ROUNDS >= 5 (default 7). Each row is judged against the base / base2 difference: "regression"
+#                      order, ROUNDS >= 5 (default 5; ROUNDS=7 for a release gate). Each row is judged against the base / base2 difference: "regression"
 #                      only outside that A/A noise, "within noise" otherwise; an A/A past a metric's limit ends INCONCLUSIVE,
 #                      exit 3 (the machine was not steady: rerun on a steady runner). BASE_LYNX_APP + LYNX_APP: the app's cells too.
 #   lto                (round 191c) the release gate against 0.1.34 with link-time optimisation on BOTH sides, as the shipped
@@ -244,21 +244,27 @@ case $mode in
     # With BASE_LYNX_APP (the base's app) and LYNX_APP, each side also measures the app's cells (.lynx save / load, the open
     # time and memory and the paint per view, with OPENTIME=1 the start-up): base and base2 the base's app, new LYNX_APP.
     # PARTS=bench: perfbench's cells only; PARTS=app: the app's only.
-    ROUNDS=${ROUNDS:-7}; [ "$ROUNDS" -lt 5 ] && ROUNDS=5
+    # (192d's reading) 5 rounds of three sides for routine runs (the Tests workflow's LTO job), ROUNDS=7 for a release gate
+    # (docs/RELEASE.md step 2b)
+    ROUNDS=${ROUNDS:-5}; [ "$ROUNDS" -lt 5 ] && ROUNDS=5
     TOP=$OUT; NEW_PERFBENCH=$PERFBENCH; NEW_APP=$LYNX_APP
     ext=""; case $BASE_PERFBENCH in *.exe) ext=.exe ;; esac
     BASE2_PERFBENCH=$TOP/base2-perfbench$ext; cp "$BASE_PERFBENCH" "$BASE2_PERFBENCH" && chmod +x "$BASE2_PERFBENCH" || exit 2
     BASE_APP_AB=; BASE2_APP=
     if [ -n "$NEW_APP" ] && [ -n "${BASE_LYNX_APP:-}" ] && [ "${PARTS:-all}" != bench ]; then
       BASE_APP_AB=$BASE_LYNX_APP
-      # (the base app's folder next to it holds its data: base2 runs the same file; only perfbench is copied, a whole app
-      # folder would be large, and the app cells' own A/A is the base app run twice in turn)
-      BASE2_APP=$BASE_LYNX_APP
+      # (192d's reading) base2 runs a byte-identical COPY of the base app, beside it in its own folder (it finds its data there),
+      # so its first run reads a binary the disk has not cached, as the new app's does; on Linux every app is also evicted from
+      # the page cache before each of its runs (evict, below), so no side starts warm
+      appext=""; case $BASE_LYNX_APP in *.exe) appext=.exe ;; esac
+      BASE2_APP=${BASE_LYNX_APP%.exe}-aa$appext
+      cp "$BASE_LYNX_APP" "$BASE2_APP" && chmod +x "$BASE2_APP" || exit 2
     fi
     side () { # side (base|base2|new) run number
       OUT=$TOP/$1; mkdir -p "$OUT"; cp "$TOP/machine.txt" "$OUT/machine.txt"
       case $1 in base) PERFBENCH=$BASE_PERFBENCH; LYNX_APP=$BASE_APP_AB ;; base2) PERFBENCH=$BASE2_PERFBENCH; LYNX_APP=$BASE2_APP ;;
                  *) PERFBENCH=$NEW_PERFBENCH; LYNX_APP=$NEW_APP; [ -n "$BASE_APP_AB" ] || LYNX_APP= ;; esac
+      [ -n "$LYNX_APP" ] && evict "$LYNX_APP"
       calibrate "$2-a"
       if [ "${PARTS:-all}" != app ]; then
         for s in $(projects); do for b in $BLOCKS; do echo "== ab $1 bench $s@$b #$2"; bench "$s@$b" "$2"; done; done

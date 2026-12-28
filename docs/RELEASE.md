@@ -79,7 +79,8 @@ Steps:
    on Thief alone let Patience's Channel rack and Clip-launch arrangement get 44 % and 72 % dearer), instruction counts per
    view and frame kind, 1 % per cell, whole-frame pixels equal unless the change means them to differ (`PIXELS=any`).
    **The A/A noise floor (since 0.1.36, round 193r):** every `perf-gate.sh ab` and `lto` run measures a third side, a
-   byte-identical copy of the base binary, in rotating order, and judges each row against the base / copy difference (the
+   byte-identical copy of the base binary (and, with `BASE_LYNX_APP`, of the base app), in rotating order (`ROUNDS=7` for
+   the release; 5 by default for routine runs), and judges each row against the base / copy difference (the
    machine's own noise; a GitHub Windows runner once read +2.8 % and +6.4 % with the same binary on both sides). A row is a
    regression only when every new run lies above every base and copy run and the difference is more than twice the A/A one
    (at least 1 %, 0.5 MB or one count). Against the last release, give its app too (`BASE_LYNX_APP`, with `LYNX_APP` and

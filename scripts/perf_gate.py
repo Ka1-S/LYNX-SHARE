@@ -447,6 +447,9 @@ def ab(d, show=False):
 # instructions (instr_per_sample, edit_instr, paint_instr: exact on Linux) must be EQUAL in A/A, or the measurement is broken.
 # PERF_GATE_AB_STRICT=1 keeps the release rule for counted instructions: new must be lower than base.
 EXACT = ("instr_per_sample", "edit_instr", "paint_instr")
+# (192d's question) On Windows these cells do not exist: perfbench writes instr_per_sample=-1 and reports cycles instead
+# (cycles_per_sample / edit_cycles, judged as times), and collect() drops negative values, so an A/A there never reads
+# "measurement broken" for them (run 52210740458 has none).
 COUNTS = ("save_syncs", "save_writes")
 
 
@@ -487,6 +490,13 @@ def ab_noise_floor(d, show=False):
             # (a time that takes only 0 and one other value: the clock's step, e.g. Windows' 15.6 ms tick for paintbench's
             # per-frame CPU time; such a cell can show neither noise nor a change, so it is neither judged nor inconclusive)
             verdict = "not measurable here (only 0 and one timer step)"
+            # (192d's reading) the one pattern such a clock does show: one side always 0, the other always the step
+            base_nonzero = sum(v > 0 for v in pool) / len(pool)
+            new_nonzero = sum(v > 0 for v in new_runs) / len(new_runs)
+            if base_nonzero == 0.0 and new_nonzero == 1.0:
+                verdict = "likely regression (timer steps): %s always 0, new always one step; not in the verdict" % base_name
+            elif base_nonzero == 1.0 and new_nonzero == 0.0:
+                verdict = "likely improvement (timer steps): %s always one step, new always 0; not in the verdict" % base_name
         elif abs(aa_rel) > rel and abs(aa) > floor:
             verdict = "INCONCLUSIVE (A/A %+.1f%% past the limit %.0f%%: the machine was not steady)" % (100 * aa_rel, 100 * rel)
             unsteady.append(key)
@@ -522,6 +532,9 @@ def ab_noise_floor(d, show=False):
     coarse = [r[0] for r in rows if r[-1].startswith("not measurable")]
     if coarse:
         out += ["", "**Not measurable on this machine (timer steps), not judged:** " + ", ".join(coarse)]
+    likely = [r[0] for r in rows if r[-1].startswith("likely regression")]
+    if likely:
+        out += ["", "**Likely regressions in timer steps (not in the verdict; look at them):** " + ", ".join(likely)]
     if unsteady:
         out += ["", "**Inconclusive (A/A past its limit, or counted instructions unequal):** " + ", ".join(unsteady)]
         if os.environ.get("GITHUB_ACTIONS") == "true":
