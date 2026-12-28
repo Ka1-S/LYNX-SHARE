@@ -3,6 +3,8 @@
 # long-killed, long-crashed: after more steps than the session file keeps (60). short-killed: after a few. All three: a normal start, the panels and the
 #   window's place kept, no word of a safe start.
 # early-killed: ended before it was through its start: a safe start, as before. early-twice: that safe start ended early too: a clean start.
+# writes: how often a start writes its session file, each time a new file that a virus scanner may look at (Windows) and the window may wait for: no
+#   more often than 0.1.35.1.
 # upgrade: long-killed, but the first LYNX is 0.1.35.1 and the next one the build under test.
 from realuser192a import *
 
@@ -65,6 +67,21 @@ def row(b, name, windows, sig, first=None, wanted='normal'):
     if name == 'long-crashed': r['ok'] = r['ok'] and r.get('path_in_history') == ['autosave/']
     return r
 
+def writes(b): # in the first 12 s of a start by the icon, with nothing done
+    project(); r = dict(build=b, row='writes')
+    with Desk(1920, 1080):
+        L = None
+        try:
+            L = Lynx(b, 'writes', scale=100, test_mode=True); close(L); d = L.prof + '/sessions'; os.makedirs(d, exist_ok=True); out = open(L.home + '/writes.txt', 'w')
+            w = P.Popen(['inotifywait', '-m', '-q', '-e', 'moved_to', '-e', 'close_write', '--format', '%e %f', d], stdout=out, stderr=P.DEVNULL); time.sleep(1)
+            L.p = P.Popen([BUILDS[b]], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); time.sleep(12); r['window'] = bool(L.main()); r['finished'] = 'start-up finished' in steps(L)
+            w.terminate(); w.wait(); mine = [l for l in open(L.home + '/writes.txt') if 'session-%d.txt' % L.p.pid in l]
+            r['moved_in_place'] = sum(l.startswith('MOVED_TO') for l in mine); r['written'] = sum(l.startswith('CLOSE_WRITE') for l in mine); r.update(close(L))
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: L.stop()
+    r['tried'] = bool(r.get('window') and r.get('finished') and r.get('written') and 'error' not in r); return r
+
 ROWS = [('long-killed', 15, signal.SIGKILL, None, 'normal'), ('long-crashed', 15, signal.SIGSEGV, None, 'normal'), ('short-killed', 2, signal.SIGKILL, None, 'normal'),
         ('early-killed', 1, 0, None, 'safe'), ('early-twice', 1, 0, None, 'clean'), ('upgrade', 15, signal.SIGKILL, 'rel', 'normal')]
 if __name__ == '__main__':
@@ -77,4 +94,9 @@ if __name__ == '__main__':
             if first and (b == first or first not in BUILDS): continue
             r = row(b, name, windows_, sig, first, wanted); print('ok  ' if r['ok'] else 'FAIL' if r['tried'] else 'FAIL (not tried)', b, name, json.dumps(r), flush=True)
             if not r['ok']: bad[b].append(name)
+    if not only or 'writes' in only: # (three starts of each: the number varies a little)
+        got = {b: [writes(b) for i in range(3)] for b in BUILDS}; least = {b: min((r['written'] for r in v if r['tried']), default=None) for b, v in got.items()}
+        for b, v in got.items(): print('     ', b, 'writes', json.dumps(v), flush=True)
+        fine = least.get('head') is not None and (least.get('rel') is None or least['head'] <= least['rel']); print('ok  ' if fine else 'FAIL', 'writes of the session file in a start:', least, flush=True)
+        if not fine and 'head' in bad: bad['head'].append('writes')
     print('red rows:', bad); sys.exit(1 if bad.get('head') else 0)
