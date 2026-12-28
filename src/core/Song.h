@@ -322,6 +322,10 @@ struct PluginRef
     // the host applies. Both are cleared when the session ends.
     std::uint32_t playedBy = 0;
     std::vector<std::pair<int, float>> values;
+    // Round 192a: parameters moved while the plugin still loaded (index, value 0..1), which `state` can't have yet. Written by
+    // AudioEngine::capturePluginStates, so a save, a backup and an export made meanwhile have them; the plugin gets them after
+    // `state` when it is made, and they are gone once its own settings were read. No part of ==: the slot is the same one
+    std::vector<std::pair<int, float>> moved;
     // LYNX's own "Pin on top" of the plugin window (round 190ao, pain point 11; FL has none): the detached window stays
     // above LYNX's other windows. Off for a new plugin and for projects saved before
     bool pinned = false;

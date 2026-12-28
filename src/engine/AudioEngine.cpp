@@ -10181,18 +10181,27 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
                     bases.emplace_back (r.target.param, std::clamp (r.base, 0.0f, 1.0f));
         return bases;
     };
-    const auto capture = [this, requireAll] (auto* plugin, const std::vector<std::pair<int, float>>& bases = {}) -> std::optional<std::string> {
+    auto readNow = false; // (round 192a) the last capture() has what the plugin gave now, not the last settings LYNX knew
+    const auto capture = [this, requireAll, &readNow] (auto* plugin, const std::vector<std::pair<int, float>>& bases = {}) -> std::optional<std::string> {
         // (round 190zo-A: a Remote API edit's second capture keeps what its first one took of an untouched instance)
         if (remoteCaptureSkip != nullptr && remoteCaptureSkip->count (static_cast<const void*> (plugin)) > 0)
             return std::nullopt;
+        readNow = false;
         auto state = bases.empty() ? plugin->captureState() : plugin->captureState (bases);
         if (! state && requireAll && (plugin->hasCrashed() || ! pluginSavedNothing (plugin->getInstance()))) // (round 192a: a save that failed keeps the song's state)
             throw RemoteError ("failed", "Cannot capture a live device; no project changes were made");
+        readNow = state.has_value();
         if (state && remoteCaptureRecord != nullptr)
             remoteCaptureRecord->insert (static_cast<const void*> (plugin));
         if (! state && ! plugin->hasCrashed()) // (round 191p: not read in time: the last one known, an answer that came late included)
             state = lastKnownPluginState (plugin->getInstance());
         return state;
+    };
+    // round 192a: the parameters moved while a plugin loads are kept beside its settings until those are read from the plugin itself.
+    // `moved` is a slot's, `edit` gives the same for writing
+    const auto keepMoved = [&readNow] (LoadingUnit* loading, bool read, const std::vector<std::pair<int, float>>& moved, const auto& edit) {
+        if (loading != nullptr ? moved != loading->changes : read && readNow && ! moved.empty())
+            edit() = loading != nullptr ? loading->changes : std::vector<std::pair<int, float>>();
     };
     // round 190mc (discussion #202): a Transistor Bass whose notes chose another program (its sequencer on, FL's AF)
     // saves that program, as FL does, whether or not its page showed it
@@ -10208,21 +10217,43 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
 
     // Changes only the saved state (recreates nothing and doesn't enter the undo history).
     for (std::size_t i = 0; ! only && i < seen.channels.size(); ++i)
-        if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument ((int) i).get()))
+    {
+        const auto unit = getChannelInstrument ((int) i);
+        const auto moved = [&target, i]() -> auto& { return target.channels[i].plugin.moved; };
+        if (auto* p = dynamic_cast<PluginInstrument*> (unit.get()))
+        {
             if (seen.channels[i].plugin.playedBy == 0) // (P5-A1: a plugin shared in a live session keeps no state, only values)
                 if (auto state = capture (p, basesOf (AutomationTargetKind::channelParam, (int) i, 0))) // (a plugin that crashed keeps the state saved before)
+                {
                     if (! (seen.channels[i].plugin.state == *state))
                         target.channels[i].plugin.state = std::move (*state);
+                    keepMoved (nullptr, true, seen.channels[i].plugin.moved, moved);
+                }
+        }
+        else if (auto* loading = lynx::loadingUnit (unit.get()))
+            keepMoved (loading, false, seen.channels[i].plugin.moved, moved);
+    }
 
     for (std::size_t t = 0; t < seen.mixer.size(); ++t)
         for (std::size_t s = 0; s < seen.mixer[t].effects.size(); ++s)
+        {
             if (! wanted (t, s))
                 continue;
-            else if (auto* p = dynamic_cast<PluginEffect*> (getEffect ((int) t, (int) s).get()))
+            const auto unit = getEffect ((int) t, (int) s);
+            const auto moved = [&target, t, s]() -> auto& { return target.mixer[t].effects[s].plugin.moved; };
+            if (auto* p = dynamic_cast<PluginEffect*> (unit.get()))
+            {
                 if (seen.mixer[t].effects[s].plugin.playedBy == 0)
                     if (auto state = capture (p, basesOf (AutomationTargetKind::effectParam, (int) t, (int) s)))
+                    {
                         if (! (seen.mixer[t].effects[s].plugin.state == *state))
                             target.mixer[t].effects[s].plugin.state = std::move (*state);
+                        keepMoved (nullptr, true, seen.mixer[t].effects[s].plugin.moved, moved);
+                    }
+            }
+            else if (auto* loading = lynx::loadingUnit (unit.get()))
+                keepMoved (loading, false, seen.mixer[t].effects[s].plugin.moved, moved);
+        }
 
     // the plugins inside Patchers (REA_rodada141), nested ones too. (round 190sz: `doc` is read; `edit` gives the same
     // graph for writing, the first time a state differs)

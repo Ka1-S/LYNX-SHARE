@@ -4798,14 +4798,22 @@ std::shared_ptr<PluginLoad> PluginHost::loadAside (const PluginRef& ref, double 
 std::shared_ptr<Instrument> PluginHost::loadInstrumentAside (const PluginRef& ref, double sampleRate)
 {
     if (auto load = loadAside (ref, sampleRate))
-        return std::make_shared<LoadingInstrument> (std::move (load));
+    {
+        auto unit = std::make_shared<LoadingInstrument> (std::move (load));
+        unit->changes = ref.moved;
+        return unit;
+    }
     return nullptr;
 }
 
 std::shared_ptr<Effect> PluginHost::loadEffectAside (const PluginRef& ref, double sampleRate)
 {
     if (auto load = loadAside (ref, sampleRate))
-        return std::make_shared<LoadingEffect> (std::move (load));
+    {
+        auto unit = std::make_shared<LoadingEffect> (std::move (load));
+        unit->changes = ref.moved;
+        return unit;
+    }
     return nullptr;
 }
 
@@ -5122,6 +5130,8 @@ std::shared_ptr<Instrument> PluginHost::makeInstrument (const PluginRef& ref, do
         auto made = std::make_shared<PluginInstrument> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
                                                         HostedOptions::of (ref));
         (void) takesState (made->getInstance(), ref.state); // (round 192a)
+        for (const auto& [index, value] : ref.moved)        // (round 192a: moved before it was there)
+            made->setParameterFromUi (index, value);
         return made;
     }
 
@@ -5145,6 +5155,8 @@ std::shared_ptr<Effect> PluginHost::makeEffect (const PluginRef& ref, double sam
         auto made = std::make_shared<PluginEffect> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
                                                     HostedOptions::of (ref));
         (void) takesState (made->getInstance(), ref.state); // (round 192a)
+        for (const auto& [index, value] : ref.moved)        // (round 192a: moved before it was there)
+            made->setParameterFromUi (index, value);
         return made;
     }
 

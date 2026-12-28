@@ -475,6 +475,16 @@ juce::var pluginToVar (const PluginRef& p)
         }
         o->setProperty ("values", values);
     }
+    if (! p.moved.empty()) // round 192a
+    {
+        juce::Array<juce::var> moved; // [index, value, index, value, ...]
+        for (const auto& [index, value] : p.moved)
+        {
+            moved.add (index);
+            moved.add ((double) value);
+        }
+        o->setProperty ("movedWhileLoading", moved);
+    }
     if (p.pinned) // round 190ao (saved only when on)
         o->setProperty ("pinnedOnTop", true);
     if (p.velocityMode != 0) // round 190ao (saved only when the plugin has its own velocity setting)
@@ -497,6 +507,11 @@ PluginRef pluginFromVar (const juce::var& v)
     p.separateProcess = (bool) v.getProperty ("separateProcess", false);
     p.detached = (bool) v.getProperty ("detached", false);
     p.pinned = (bool) v.getProperty ("pinnedOnTop", false);
+    if (const auto* moved = v["movedWhileLoading"].getArray()) // (round 192a)
+        for (int i = 0; i + 1 < moved->size() && p.moved.size() < 65536; i += 2)
+            if (const auto index = (int) (*moved)[i]; index >= 0)
+                if (const auto value = (double) (*moved)[i + 1]; std::isfinite (value))
+                    p.moved.push_back ({ index, juce::jlimit (0.0f, 1.0f, (float) value) });
     p.velocityMode = prefs::clampPluginVelocityMode ((int) v.getProperty ("velocityMode", 0));
     p.fixedVelocity = prefs::clampFixedVelocity ((int) v.getProperty ("fixedVelocity", prefs::defaultFixedVelocity));
     p.threaded = (bool) v.getProperty ("threaded", true);
