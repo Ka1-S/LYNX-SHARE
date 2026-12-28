@@ -15,7 +15,8 @@ rect() { # <answer of ui.find> -> "x y w h" of control.screen
     python3 -I -c 'import json, sys; a = json.loads(sys.argv[1]); r = (a.get("result") or {}).get("control", {}).get("screen") or {}; print(r.get("x", -1), r.get("y", -1), r.get("width", 0), r.get("height", 0))' "$1"
 }
 same() { # <a.png> <b.png> <x> <y> <w> <h>: how many pixels differ in that area
-    compare -metric AE <(convert "$1" -crop "${5}x${6}+${3}+${4}" +repage png:-) <(convert "$2" -crop "${5}x${6}+${3}+${4}" +repage png:-) null: 2>&1 | awk '{print int($1)}'
+    # (a pixel counts when it differs by more than 10 % of the range: a button's hover fading out left 23 faint ones)
+    compare -metric AE -fuzz 10% <(convert "$1" -crop "${5}x${6}+${3}+${4}" +repage png:-) <(convert "$2" -crop "${5}x${6}+${3}+${4}" +repage png:-) null: 2>&1 | awk '{print int($1)}'
 }
 wheel() { # <who> <editor: playlist | pianoRoll> <cell arguments of ui.find>
     local who="$1" ed="$2" cellArgs="$3" O="$OUT/$1-$2" box="" t a bx by bw bh cx cy cw ch steps tools view verdict
@@ -33,7 +34,10 @@ wheel() { # <who> <editor: playlist | pianoRoll> <cell arguments of ui.find>
     sleep 0.8; xdotool mousemove 2 2; sleep 1.5; import -window root "$O/after.png"
     steps="$(same "$O/before.png" "$O/after.png" "$bx" "$by" "$bw" "$bh")"
     tools="$(same "$O/before.png" "$O/after.png" $((bx + bw + 2)) "$by" 360 "$bh")"
-    view="$(same "$O/before.png" "$O/after.png" $((cx - 160)) "$cy" 600 260)"
+    # the view: the column left of the grid (the Playlist's track headers, the Piano roll's keys), which moves when the view
+    # scrolls. Not the grid: the Piano roll draws its finest lines at the snap step, so a new snap value redraws them
+    # (the runner's pictures: the keys stood still, the grid's lines changed)
+    view="$(same "$O/before.png" "$O/after.png" $((cx - 70)) "$cy" 60 260)"
     verdict=ok; [[ "$tools" -eq 0 && "$view" -eq 0 ]] || verdict=RED
     [[ "$steps" -gt 0 ]] || verdict=NOTHING
     echo "$who $ed: box \"$box\" at $bx,$by ${bw}x$bh; pixels changed: box $steps, tools to its right $tools, view $view -> $verdict" | tee -a "$OUT/table.txt"
@@ -51,7 +55,7 @@ one() { # <who> <app>: 1 red (in either editor), else 2 could not tell, else 0 g
     sleep 10; import -window root "$OUT/$who/start.png"
     wheel "$who" playlist '{"target":"playlist","cell":{"row":0,"column":0}}'; r=$?; [[ $r -eq 1 ]] && red=1; [[ $r -eq 2 ]] && unknown=1
     op ui.show '{"panel":"pianoRoll","channel":0}' > "$OUT/$who/editor.json"; sleep 3
-    wheel "$who" pianoRoll '{"target":"pianoRoll","cell":{"row":60,"column":1}}'; r=$?; [[ $r -eq 1 ]] && red=1; [[ $r -eq 2 ]] && unknown=1
+    wheel "$who" pianoRoll '{"target":"pianoRoll","cell":{"row":60,"column":0}}'; r=$?; [[ $r -eq 1 ]] && red=1; [[ $r -eq 2 ]] && unknown=1
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
     [[ $red -eq 1 ]] && return 1
     [[ $unknown -eq 1 ]] && return 2
