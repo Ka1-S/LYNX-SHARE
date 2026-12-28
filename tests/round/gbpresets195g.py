@@ -116,10 +116,11 @@ def open_preset_menu(L, w):
     pt, k = editor_map(L, w)
     x0, y0 = pt(0, 0)
     tries = [(pt(702, 0)[0], y0 - 13 * k), (pt(702, 0)[0], y0 - 10 * k), (pt(660, 0)[0], y0 - 13 * k), (w[2] + w[4] - 134 * k, w[3] + 14 * k)]
-    for x, y in tries:
+    for n, (x, y) in enumerate(tries):
         L.click(x, y); time.sleep(0.8)
         if L.find("menu:Save preset..."):
-            return True
+            print(f"preset box: try {n + 1} of {len(tries)} at {x:.0f},{y:.0f}" + ("" if n == 0 else " (the geometry drifted: earlier tries clicked elsewhere)"))
+            return n == 0 or os.environ.get("RUN_MODE") != "new"
         L.key("Escape"); time.sleep(0.4)
     return False
 

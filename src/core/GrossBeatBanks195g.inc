@@ -312,8 +312,41 @@ struct Entry
     Shape shape;
 };
 
-State makeBank (std::vector<Entry> time, std::vector<Entry> volume)
+// what a shape needs before setPoints (which clamps without telling): levels in 0…1 (a delay of 0…8 beats), x from 0 and
+// never going back, inside the bar, tensions in −1…1, at most maxEditPoints points (192d: the test sees the raw shapes)
+std::vector<std::string>& shapeFaults()
 {
+    static std::vector<std::string> faults;
+    return faults;
+}
+
+void checkShape (const char* bank, int kind, const Entry& e)
+{
+    const auto& pts = e.shape.pts;
+    std::string why;
+    if (pts.size() < 2 || pts.size() > (std::size_t) maxEditPoints)
+        why = "points " + std::to_string (pts.size());
+    else if (pts.front().x != 0.0 || pts.back().x != barBeats)
+        why = "starts or ends off the bar";
+    for (std::size_t i = 0; i < pts.size() && why.empty(); ++i)
+    {
+        const auto& p = pts[i];
+        if (! (p.y >= 0.0f && p.y <= 1.0f))
+            why = "level " + std::to_string (p.y) + " at " + std::to_string (p.x);
+        else if (! (p.x >= 0.0 && p.x <= barBeats) || (i > 0 && p.x < pts[i - 1].x))
+            why = "x " + std::to_string (p.x) + " out of order";
+        else if (! (p.tension >= -1.0f && p.tension <= 1.0f))
+            why = "tension";
+    }
+    if (! why.empty())
+        shapeFaults().push_back (std::string (bank) + (kind == 0 ? " time " : " volume ") + e.name + ": " + why);
+}
+
+State makeBank (const char* bank, std::vector<Entry> time, std::vector<Entry> volume)
+{
+    for (int k = 0; k < 2; ++k)
+        for (const auto& e : k == 0 ? time : volume)
+            checkShape (bank, k, e);
     auto s = emptyState();
     s.version = 8;
     s.midiTrigger = true; // (as LYNX's factory bank: FL's presets read with "Trigger slots from MIDI notes" on)
@@ -450,7 +483,7 @@ State stutters()
           }() },
         { "Cut last 1/2", mute (3.5, 4) },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Stutters", std::move (t), std::move (v));
 }
 
 State tapeAndVinyl()
@@ -534,7 +567,7 @@ State tapeAndVinyl()
         { "Mute last 1/4", mute (3.75, 4) },
         { "Fade out and in", Vol().to (2, 0.0f, 0.3f).to (4, 1.0f, -0.3f).done() },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Tape and vinyl", std::move (t), std::move (v));
 }
 
 State reverseAndScratch()
@@ -641,7 +674,7 @@ State reverseAndScratch()
         { "Mute 2+4", steps ("1010") },
         { "Tremolo 1/8", tremolo (0.125, 0.8f) },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Reverse and scratch", std::move (t), std::move (v));
 }
 
 State groovesAndGates()
@@ -732,7 +765,7 @@ State groovesAndGates()
         { "Pulse 1/4 short", gate (1.0, 0.125) },
         { "Gate 7/8", steps ("11111110") },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Grooves and gates", std::move (t), std::move (v));
 }
 
 State pumpsAndHalfTime()
@@ -848,7 +881,7 @@ State pumpsAndHalfTime()
               return v.done();
           }() },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Pumps and half time", std::move (t), std::move (v));
 }
 
 State pitchAndLoFi()
@@ -949,7 +982,7 @@ State pitchAndLoFi()
         { "Wobble level", tremolo (2.0 / 3.0, 0.3f) },
         { "Stutter level", steps ("1111111111110110") },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Pitch and lo-fi", std::move (t), std::move (v));
 }
 
 State buildUps()
@@ -1065,7 +1098,7 @@ State buildUps()
         { "Drop cut 1/4", Vol().at (3.75, 0.0f).at (4, 1.0f).done() },
         { "Stutter b4 open", gateIn (3, 4, 0.125, 0.09375) },
     };
-    return makeBank (std::move (t), std::move (v));
+    return makeBank ("Build-ups", std::move (t), std::move (v));
 }
 } // namespace bank195g
 } // namespace
@@ -1096,4 +1129,10 @@ const std::vector<FactoryBank>& factoryBanks()
         return b;
     }();
     return banks;
+}
+
+const std::vector<std::string>& factoryBankShapeFaults()
+{
+    factoryBanks();
+    return bank195g::shapeFaults();
 }

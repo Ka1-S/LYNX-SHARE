@@ -18,6 +18,10 @@ TEST (gb195g_every_bank_is_full_and_valid)
     using namespace lynx::grossbeat;
     const auto& banks = factoryBanks();
     CHECK (banks.size() == 7);
+    // the raw shapes, before setPoints clamps: delays 0…8 beats, x in order inside the bar, ≤ maxEditPoints (192d)
+    for (const auto& fault : factoryBankShapeFaults())
+        std::printf ("  shape fault: %s\n", fault.c_str());
+    CHECK (factoryBankShapeFaults().empty());
     for (const auto& bank : banks)
     {
         for (int kind = 0; kind < 2; ++kind)

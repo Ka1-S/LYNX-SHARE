@@ -178,6 +178,8 @@ struct FactoryBank
     int timeSlot = 0, volumeSlot = 0;
 };
 const std::vector<FactoryBank>& factoryBanks();
+// the banks' shapes that setPoints had to clamp or reorder (none: tests/GrossBeat195gTests.inc)
+const std::vector<std::string>& factoryBankShapeFaults();
 
 // The state of a container to show and edit: the saved one, else (empty or unreadable) the factory bank.
 State editableState (const std::vector<std::uint8_t>& container, int* ppq = nullptr);

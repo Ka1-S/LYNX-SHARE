@@ -404,6 +404,8 @@ constexpr const char* bankFolder = "Slot banks";
 
 juce::String shownName (EffectKind kind, const std::string& name)
 {
+    if (kind != EffectKind::grossBeat) // (only Gross Beat has slot banks: no list walk on every other header's paint)
+        return utf8 (name.c_str());
     for (const auto& p : presets::factory (kind))
         if (p.folder == bankFolder && p.name == name)
             return tr (name.c_str());
