@@ -1,0 +1,81 @@
+# Throw-away (round 192b), never merge: file dialogs of 0.1.35.1 (red) and of this branch (green), real mouse and keys
+name: Dialogs, typed paths, backups, packages, a dead drive (192b)
+on:
+  push:
+    branches: ['wip/192b-small1']
+permissions:
+  contents: read
+  actions: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'New, no variable (as users have it)', label: clean, build: new, off: '', test: '', want: 0 }
+          - { name: 'New, the variable alone', label: stray, build: new, off: '0', test: '', want: 0 }
+    steps:
+      - uses: actions/checkout@v5
+      - name: The test's commit and checksum
+        run: git log -1 --format='test from %H, on top of %P' && sha256sum tests/round/dialogs192b.py
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-both, path: new, run-id: 52265431353, github-token: '${{ github.token }}' }
+      - name: Window manager and zenity
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox kwin-x11 zenity xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 dbus-daemon \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          zenity --version
+      - name: Dialogs
+        shell: bash -uo pipefail {0}
+        env: { L: "${{ matrix.label }}", B: "${{ matrix.build }}", OFF: "${{ matrix.off }}", T: "${{ matrix.test }}", WANT: "${{ matrix.want }}", LYNX_FILE_DIALOG: native }
+        run: |
+          mkdir -p out before; tar xzf new/LYNX-linux.tar.gz -C new
+          gh run download 52185905194 -n LYNX-linux-both -D before && tar xzf before/LYNX-linux.tar.gz -C before # (the dialog commits as they were)
+          bin=$(find "$B" -type f -name LYNX -perm -u+x | head -1); sha256sum "$bin"
+          [ -n "$OFF" ] && export LYNX_DIALOG_OWNER="$OFF"; [ -n "$T" ] && export LYNX_TEST_MODE="$T"
+          echo "LYNX variables: $(env | grep -oE '^LYNX_[A-Z0-9_]+=.*' | tr '\n' ' ')"
+          Xvfb :91 -screen 0 1920x1080x24 > out/xvfb.log 2>&1 & sleep 2
+          DISPLAY=:91 GDK_BACKEND=x11 dbus-run-session -- bash -c 'openbox > out/wm.log 2>&1 & w=$!; sleep 4; timeout 2400 "$@"; r=$?; kill $w; exit $r' x \
+            python3 tests/round/dialogs192b.py . "$bin" "$RUNNER_TEMP/d" "$L" --cases export,main,settings,two; rc=$?
+          cp -r "$RUNNER_TEMP/d/pictures" "$RUNNER_TEMP/d"/*.json out/ || true
+          wrong=$(python3 -c "import json,glob;d=json.load(open(glob.glob('out/dialogs-*.json')[0]));print(len(d),sum('problem' in r for r in d))"); echo "cases and problems: $wrong"
+          echo "$L: exit $rc, expected $WANT"; ok=0; [ "$rc" = "$WANT" ] && [ "$wrong" = "4 0" ] || ok=1
+          if [ "$B-$L" = new-clean ]; then DISPLAY=:91 LYNX_PROFILE_DIR="$RUNNER_TEMP/p" timeout 1500 "$bin" --round192btest out/round192b.txt || true; grep -E "^(ok|FAIL) +O " out/round192b.txt; grep -qE "^ok +O " out/round192b.txt || ok=1; fi
+          exit $ok
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'dialogs-switch-${{ matrix.label }}', retention-days: 14, path: out/ }
+  pathwinold:
+    name: Ways to send a shortcut, Windows, ${{ matrix.which }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { which: [old] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        if: ${{ matrix.which == 'new' }}
+        with: { name: LYNX-windows-new, path: app }
+      - shell: bash
+        run: |
+          W=${{ matrix.which }}; mkdir -p app out; report=
+          if [ $W = old ]; then
+            report=--report-only
+            gh release download "$TAG" -p LYNX.exe -p SHA256SUMS.txt -D app
+            (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+          fi
+          rc=0; timeout 1200 python tests/round/dialogs192b.py . app/LYNX.exe "$RUNNER_TEMP/d/$W" "$W" --cases sending $report || rc=$?
+          cp -r "$RUNNER_TEMP/d/$W/pictures" "$RUNNER_TEMP/d/$W"/*.json "$RUNNER_TEMP/d/$W"/lynx.out out/ || true
+          exit $rc
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'sending-windows-${{ matrix.which }}', retention-days: 14, path: out/ }
