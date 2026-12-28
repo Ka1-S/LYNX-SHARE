@@ -408,7 +408,9 @@ def rows(app, out):
             rc_, base_took, _ = timed_quit(bl)
             print(f"info 0.1.35.1 quits in {base_took:.1f} s (exit {rc_})", flush=True)
         stall = Stall()
+        os.environ["LYNX_CLOUD_TEST_STUCK_MS"] = "5000"  # (the uploader stays in "the request" 5 s after the stop)
         lx = Lynx(app, work / "pc1", stall.port, out, "pc1-stall")
+        os.environ.pop("LYNX_CLOUD_TEST_STUCK_MS", None)
         lx.call("ui.open", file=str(project))
         time.sleep(3)
         key("ctrl+s")
@@ -420,7 +422,11 @@ def rows(app, out):
         rc_, took, t0 = timed_quit(lx)
         lx = None
         crashes = [str(p.relative_to(work / "pc1")) for p in (work / "pc1").rglob("*")
-                   if p.is_file() and ("crash" in str(p.relative_to(work / "pc1")).lower() or p.name.startswith("hang")) and p.stat().st_mtime > t0 - 1]
+                   if p.is_file() and (p.name.lower().startswith(("crash ", "hang ")) or (p.name.startswith("session-") and p.parent.name == "sessions"))]
+        said = [l for l in (work / "pc1/LYNX/test-mode.log").read_text(errors="replace").splitlines() if "cloud copies: the quit waited" in l] \
+            if (work / "pc1/LYNX/test-mode.log").exists() else []
+        check("the quit took the 'still under way after 2 s' path and said so", bool(said) and "left to the process's end" in said[-1],
+              said[-1].split("skipped: ")[-1][:90] if said else "no line")
         limit = (base_took + 2.0) if base_took is not None else 6.0
         check("quit during a hanging upload: exit 0, no crash file, within 0.1.35.1's quit + 2 s", rc_ == 0 and took <= limit and not crashes,
               f"exit {rc_}, this build {took:.1f} s, 0.1.35.1 {'%.1f s' % base_took if base_took is not None else 'not measured'}, limit {limit:.1f} s, crash files {crashes or 'none'}")

@@ -1,6 +1,7 @@
 #include "ui/CloudCopies.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -342,6 +343,12 @@ private:
     std::map<juce::String, std::int64_t> lastSent;
     std::atomic<bool> stopping { false };
     int failuresInARow = 0;
+    // test-only (LYNX_TEST_MODE=1): the coordinator's quit row. LYNX_CLOUD_TEST_QUIT_MS: the app is asked to quit this long
+    // after an upload starts; LYNX_CLOUD_TEST_STUCK_MS: after the stop, the thread stays this long in "the request" (as a
+    // call stuck in the system's network code would), so the quit's "still under way after 2 s" path is the one taken
+    const int testQuitMs = platform::testMode() ? juce::jmax (0, env ("LYNX_CLOUD_TEST_QUIT_MS").getIntValue()) : 0;
+    const int testStuckMs = platform::testMode() ? juce::jmax (0, env ("LYNX_CLOUD_TEST_STUCK_MS").getIntValue()) : 0;
+    bool testQuitAsked = false;
 
     static std::int64_t minGapMs()
     {
@@ -482,11 +489,19 @@ private:
         juce::StringPairArray extra;
         extra.set ("X-Lynx-Meta", juce::Base64::toBase64 (sealedMeta.data(), sealedMeta.size()));
         const juce::MemoryBlock body (sealedBody.data(), sealedBody.size());
+        if (testQuitMs > 0 && ! std::exchange (testQuitAsked, true))
+            juce::MessageManager::callAsync ([ms = testQuitMs] {
+                juce::Timer::callAfterDelay (ms, [] { juce::JUCEApplicationBase::quit(); });
+            });
         // (the same copy id on every try: a retry after a lost answer replaces the copy instead of adding one)
         {
             const auto r = http ("POST", "/copies/" + juce::String (project) + "/" + juce::String (copy), *a, extra, &body, 1800, &stopping);
             if (stopping)
+            {
+                if (testStuckMs > 0)
+                    juce::Thread::sleep (testStuckMs); // (touches nothing shared: the process may be ending around it)
                 return;
+            }
             if (r.status == 201)
             {
                 failuresInARow = 0;
@@ -697,12 +712,13 @@ void shutdown()
     // static object is torn down under it; it touches nothing shared once `quitting` / its stop flag is set. Its copy
     // stays "pending" and goes at the next start)
     quitting = true;
-    const auto until = juce::Time::getMillisecondCounter() + 2000;
+    const auto until = juce::Time::getMillisecondCounter() + 1800; // (1.8 s: the whole quit stays within 2 s of 0.1.35.1's)
     while (windowJobs.load() > 0 && juce::Time::getMillisecondCounter() < until)
         juce::Thread::sleep (10);
     if (windowJobs.load() > 0)
         leftRunning = true;
     const std::lock_guard<std::mutex> l (uploaderLock);
+    const auto started = until - 1800;
     if (auto& u = uploader(); u != nullptr)
     {
         const auto now = juce::Time::getMillisecondCounter();
@@ -713,6 +729,14 @@ void shutdown()
             leftRunning = true;
             u.release(); // (never destroyed: the process ends through exitNow)
         }
+    }
+    if (leftRunning)
+    {
+        const auto line = "cloud copies: the quit waited " + juce::String ((int) (juce::Time::getMillisecondCounter() - started))
+                        + " ms; a request is still under way: left to the process's end (exitNow), its copy stays pending";
+        std::fprintf (stderr, "%s\n", line.toRawUTF8());
+        if (platform::testMode())
+            platform::testModeLog (line);
     }
 }
 

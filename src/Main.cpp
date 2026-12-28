@@ -608,6 +608,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/CrashReporter.h"
 #include "ui/SessionCounter.h" // round 190xv: the opt-in anonymous session counter
 #include "ui/CloudCopies.h" // round 197c: the opt-in cloud copies
+#include "core/CloudCrypto.h" // (round 197c: --cloudquit197ctest)
 #include "ui/PortableUpdateInstall.h" // round 193d
 #include "ui/Updater.h"
 #include "ui/AudioCheck.h"
@@ -3496,6 +3497,15 @@ public:
         if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
         {
             setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (const auto i = args.indexOf ("--cloudquit197ctest"); i >= 0 && i + 1 < args.size()) // round 197c: quit during a hanging cloud upload (src/Cloud197cCheck.inc)
+        {
+            juce::String log;
+            const auto result = cloudQuit197c (log);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "cloudquit197c=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
         }
@@ -29997,6 +30007,7 @@ private:
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
+#include "Cloud197cCheck.inc" // round 197c: quit during a hanging cloud upload (the uploader left to the process's end)
 #include "Round193dCheck.inc" // round 193d: issue #504, the time signature's beats in both editors, the position, the metronome
 #include "Round193bPins.inc" // round 193b: issues #561, #553 (a pin's note), #274
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
