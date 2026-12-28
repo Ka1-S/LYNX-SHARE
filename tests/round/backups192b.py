@@ -147,7 +147,7 @@ def offered(n):
     left = (folder / "profile/LYNX/closed-by-system.txt")
     r["A's copy"] = left.read_text().strip() if left.exists() else None
     if not r["A's copy"]:
-        return {**r, "problem": "A left no copy"}
+        return {**r, "right": False, "lost": "A was closed by the system and left no copy"}  # (0.1.35.1 on Linux)
     b.bpm(88)
     r["B's backup"] = until(lambda: next((c for c in copies(backups) if c != r["A's copy"]), None), 150, 0.5)
     if not r["B's backup"]:
@@ -178,7 +178,9 @@ def last(n):
     left = (folder / "profile/LYNX/closed-by-system.txt")
     r["A's copy"] = left.read_text().strip() if left.exists() else None
     r["B's copy was there first"] = len(copies(backups)) > (1 if r["A's copy"] else 0)
-    if not r["A's copy"] or r["B's copy was there first"]:
+    if not r["A's copy"]:
+        return {**r, "right": False, "lost": "A was closed by the system and left no copy"}  # (0.1.35.1 on Linux)
+    if r["B's copy was there first"]:
         return {**r, "problem": "the order was another one"}
     if not until(lambda: len(copies(backups)) == 2, 30):
         return {**r, "problem": f"B's copy did not come: {copies(backups)}"}
