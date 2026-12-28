@@ -641,7 +641,7 @@ def case_under():
     r["order"] = [x["title"] or x["class"] for x in windows()]
     r["dialog closed"] = close_dialog(d)
     on_top(other, False)
-    return {**r, "ok": r["dialog closed"], "note": "where it lies is reported, not judged"}
+    return {**r, "ok": r["dialog closed"] and r["shown before"] == 100, "note": "it has to come up in front; after a click on the other window its place is reported"}
 
 
 def free_the_x(host, d):
