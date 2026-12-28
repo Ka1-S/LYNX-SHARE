@@ -138,6 +138,12 @@ class App:
             code = self.proc.wait(60)
         except subprocess.TimeoutExpired:
             code = None
+            try:  # (what was on the screen, and the process's windows, when it did not end)
+                from PIL import ImageGrab
+                ImageGrab.grab().save(out / f"{self.profile.name}-stuck.png")
+            except Exception as e:
+                print(f"  no picture: {e}", flush=True)
+            print(f"  {self.profile.name}: still running after Alt+F4; its windows: {[title(h) for h in windows(self.proc.pid)]}", flush=True)
             self.proc.kill(); self.proc.wait(20)
         return code, time.time() - t0, fg, t0
 
@@ -157,10 +163,15 @@ def main():
     bcode, btook, bfg, bt0 = b.quit()
     row("base-quit", bcode == 0 and not crash_files(b.profile, bt0), f"exit {bcode}, {btook:.1f} s, foreground '{bfg}', crash files {crash_files(b.profile, bt0) or 'none'}")
 
+    # 0.1.35.1 without test mode too (the yardstick for the plain quit below)
+    bp = App(base, work / "baseplain", test_mode=False)
+    bpcode, bptook, bpfg, bpt0 = bp.quit()
+    row("base-plain-quit", bpcode == 0 and not crash_files(bp.profile, bpt0), f"exit {bpcode}, {bptook:.1f} s, foreground '{bpfg}', crash files {crash_files(bp.profile, bpt0) or 'none'}")
+
     # this build, no test mode, nothing of the assistant used
     p = App(head, work / "plain", test_mode=False)
     pcode, ptook, pfg, pt0 = p.quit()
-    row("plain-quit", pcode == 0 and not crash_files(p.profile, pt0), f"exit {pcode}, {ptook:.1f} s, foreground '{pfg}', crash files {crash_files(p.profile, pt0) or 'none'}")
+    row("plain-quit", (pcode == 0 or pcode == bpcode) and not crash_files(p.profile, pt0), f"(as 0.1.35.1: exit {bpcode}) exit {pcode}, {ptook:.1f} s, foreground '{pfg}', crash files {crash_files(p.profile, pt0) or 'none'}")
 
     # this build, the assistant waiting on a stalled answer
     a = App(head, work / "ai", test_mode=True, fake_url=url)

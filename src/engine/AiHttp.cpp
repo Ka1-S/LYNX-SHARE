@@ -127,12 +127,17 @@ HttpResult request (const juce::String& method, const juce::String& url, const j
     const auto responseHeaders = web.getResponseHeaders();
     for (const auto& key : responseHeaders.getAllKeys())
         result.headers.add (key + ": " + responseHeaders[key]);
-    juce::HeapBlock<char> buffer (16384);
+    // WinINet's read waits until the whole requested size has come (or the answer ends), so a stream read in big
+    // pieces arrives in bursts, long after it was sent: it is read a byte at a time (from WinINet's own buffer: cheap)
+    // and handed on at each line's end, so every server-sent event shows as soon as it is complete
+    std::string pending;
     lastData = now();
     reading = true;
+    bool ended = false;
     while (! cancel.load() && ! stalled.load() && ! web.isExhausted())
     {
-        const auto got = web.read (buffer.get(), 16384);
+        char byte = 0;
+        const auto got = web.read (&byte, 1);
         if (got < 0 || web.isError())
         {
             if (! stalled.load())
@@ -141,19 +146,38 @@ HttpResult request (const juce::String& method, const juce::String& url, const j
         }
         if (got == 0)
         {
-            juce::Thread::sleep (10);
+            if (web.isExhausted())
+                break;
+            juce::Thread::sleep (5);
             continue;
         }
         lastData = now();
+        pending.push_back (byte);
+        if (byte != '\n' && pending.size() < 8192)
+            continue;
         try
         {
-            if (! onData (result.status, buffer.get(), (size_t) got))
-                break;
+            if (! onData (result.status, pending.data(), pending.size()))
+                ended = true;
         }
         catch (...)
         {
             result.error = "the answer could not be read";
+            ended = true;
+        }
+        pending.clear();
+        if (ended)
             break;
+    }
+    if (! ended && ! pending.empty() && ! cancel.load())
+    {
+        try
+        {
+            onData (result.status, pending.data(), pending.size());
+        }
+        catch (...)
+        {
+            result.error = "the answer could not be read";
         }
     }
     result.cancelled = cancel.load();

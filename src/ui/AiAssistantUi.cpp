@@ -7,6 +7,7 @@
 #include "engine/AiSettings.h"
 #include "engine/AudioEngine.h"
 #include "engine/SafeJson.h"
+#include "platform/CrashGuard.h"
 #include "platform/Paths.h"
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
@@ -855,7 +856,14 @@ void shutdown()
 {
     closeToolWindow (panelKey);
     closeToolWindow (setupKey);
-    if (session != nullptr && ! session->finishWithin (2000))
+    // the wait, in steps, telling the UI hang watch (platform/CrashGuard.h) that the message thread waits on purpose
+    bool finished = session == nullptr;
+    for (int i = 0; i < 10 && ! finished; ++i)
+    {
+        finished = session->finishWithin (200);
+        crashguard::heartbeat();
+    }
+    if (! finished)
     {
         leftRunning = true;
         platform::testModeLog ("aiui quit: a request was still under way after 2 s; left to the process's end");
