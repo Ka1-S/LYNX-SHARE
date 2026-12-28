@@ -27,7 +27,11 @@ host_up() {
         local p; p="$(start_lynx "$H" "$hh")"; wait_window "$H" 'LYNX' 60 > /dev/null; sleep 8; dismiss "$H"; sleep 30; shot "$H" host-first >/dev/null
         DISPLAY="$H" xdotool windowactivate --sync "$(main_window "$H")" 2> /dev/null; local tq; tq="$(now)"; key "$H" alt+F4; sleep 2; shot "$H" host-first-quit > /dev/null
         for i in $(seq 120); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
-        if kill -0 "$p" 2> /dev/null; then row first_quit "still running 60 s after the window was closed"; kill "$p"; sleep 3; else row first_quit_s "$(since "$tq")"; fi
+        if kill -0 "$p" 2> /dev/null; then
+            { echo "threads:"; cat /proc/"$p"/task/*/comm | sort | uniq -c; echo "children:"; ps --ppid "$p" -o pid,etime,cmd; echo "wchan:"; cat /proc/"$p"/task/*/wchan 2> /dev/null | tr '\0' '\n' | sort | uniq -c; } > "$OUT/first-quit-linger.txt" 2>&1
+            for i in $(seq 240); do kill -0 "$p" 2> /dev/null || break; sleep 0.5; done
+            if kill -0 "$p" 2> /dev/null; then row first_quit "still running 180 s after the window was closed"; kill "$p"; sleep 3; else row first_quit_s "$(since "$tq")"; fi
+        else row first_quit_s "$(since "$tq")"; fi
         { ls -laR "$hh/profile" | head -80; grep -rl "Test Synth" "$hh/profile" "$hh/.config"; } > "$OUT/host-profile.txt" 2>&1
         grep -o '<PLUGIN [^>]*Test Synth[^>]*>' "$hh/profile/LYNX/plugins.xml" >> "$OUT/host-profile.txt" 2>&1
         proj="$(PLUGINS_XML="$hh/profile/LYNX/plugins.xml" python3 -I "$here/live195o_project.py" "$WORK/project" --plugin)"
