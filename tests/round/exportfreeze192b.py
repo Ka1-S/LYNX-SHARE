@@ -649,6 +649,8 @@ for i in range(rounds):
                 time.sleep(3)
                 r["file"] = target.stat().st_size if target.exists() else 0
             if target.exists():
+                if os.environ.get("KEEP") and not stopping:  # (a whole export, for a check of its sound)
+                    Path(os.environ["KEEP"]).write_bytes(target.read_bytes())
                 target.unlink()
     r["right"] = right(r)
     results.append(r)
