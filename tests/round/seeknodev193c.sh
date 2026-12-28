@@ -56,7 +56,9 @@ one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
     read -r cx cy cw ch <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":16}}')")"; x16=$((cx + cw / 2))
     read -r cx cy cw ch <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":32}}')")"; x32=$((cx + cw / 2))
     [[ "$lx" -ge 0 && "$cx" -ge 0 && "$cw" -gt 0 ]] || { echo "$who: the Playlist was not found"; kill "$pid"; return 2; }
-    ry=$((ly + 60)) # the ruler's middle (PlaylistComponent: rulerTop 48 + timeline 24 / 2)
+    # the ruler's numbers row: just above the first track row (ly + 60 was inside track 1, where the Draw tool's click placed a
+    # clip: the runner's pictures)
+    ry=$((cy - 14))
     # --- ruler: a plain click at step 16
     shot "$O/ruler-before.png"
     xdotool mousemove "$x16" "$ry"; sleep 0.3; xdotool click 1
