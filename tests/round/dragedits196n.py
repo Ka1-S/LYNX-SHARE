@@ -23,6 +23,7 @@ def make(folder):
     project.setdefault("mixer", [])
     project["mixer"][1]["effects"] = [{"kind": os.environ.get("EFFECT", "delay"), "on": True}]
     project["channels"][0]["mixer"] = 1
+    project["midiLinks"] = [[20, -1, "mixerVolume", 1, 0, 0]]  # (controller 20 on any channel moves insert 1's volume)
     (folder / "a.lynx").write_text(json.dumps(project), encoding="utf-8")
 
 
@@ -180,6 +181,27 @@ def run(first, shots, trace):
     check("effect knob: the drag changed the effect", now != before)
     call("ui.action", id="edit.undo"); time.sleep(1.0)
     check("effect knob: one undo step takes it back", fx(song()) == before)
+
+    # ---- a linked MIDI controller while a press has opened a menu (the release never reaches the knob): its moves must go
+    # to the audio as often as without any press, not one per 30 ms
+    def controller(seconds=2.0, rate=100):
+        n0 = snapshots()
+        events = [{"type": "cc", "cc": 20, "value": 20 + (k * 7) % 100, "at": round(0.2 + k / rate, 3), "channel": 1} for k in range(int(seconds * rate))]
+        print("midi.input", str(call("midi.input", events=events))[:160], flush=True)
+        time.sleep(seconds + 0.8)
+        return snapshots() - n0
+    play()
+    free = controller()
+    xdo("mousemove", cx, cy); time.sleep(0.3)
+    xdo("mousedown", "3"); time.sleep(0.8)
+    shot("6-menu-held")
+    held = controller()
+    xdo("mouseup", "3"); time.sleep(0.3); xdo("key", "Escape"); time.sleep(0.5)
+    stop()
+    # (LYNX applies linked controllers about 30 times a second, so the 30 ms rule could hardly lower the count: this row
+    # guards against any slower path with a press held, it can't tell 30 ms from no rule)
+    if check("controller: its moves reach the audio without a press", free >= 20, f"{free} snapshots in 2 s"):
+        check("controller: as often with a menu opened by a press", held >= 0.8 * free, f"{held} with the press, {free} without")
 
 if __name__ == "__main__":
     if sys.argv[1] == "make":
