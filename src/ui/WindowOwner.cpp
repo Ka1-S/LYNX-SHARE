@@ -1186,12 +1186,16 @@ void watchProgressWindows (ProgressEnd how)
 
 void stopProgressWindowsThen (std::function<void()> then, int waitedMs)
 {
+    static bool minuteUp = false; // (round 192a: two may wait at once, the quit itself and the save it waits for: one of them ends LYNX or says why not)
+    if (waitedMs == 0)
+        minuteUp = false;
     quitting = juce::lynxStopProgressWindows() > 0;
     if (! quitting)
         then();
     else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
     {
-        progressEnd.end (pluginStuckInBlock (stuckSeconds));
+        if (! std::exchange (minuteUp, true))
+            progressEnd.end (pluginStuckInBlock (stuckSeconds));
         quitting = false; // (round 192a: it came back, so LYNX stays: the project is nowhere on the disk. The box offers "Save a copy and quit")
     }
     else
