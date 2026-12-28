@@ -16265,3 +16265,4 @@ countries: jp
 "The last call was into the graphics driver ({0})." = "最後の呼び出しはグラフィックドライバー ({0}) に対するものでした。"
 "Open the automation editor when creating automation" = "オートメーション作成時にオートメーションエディターを開く"
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "「オートメーションクリップを作成」で新しいクリップのエディターウィンドウをすぐに開きます。オフ（FL Studio と同じ）：クリップは選択された状態でプレイリストに表示され、ダブルクリックするとエディターが開きます。オプションにもあります。"
+"Automation clip added to the Playlist" = "オートメーションクリップをプレイリストに追加しました"

@@ -16268,3 +16268,4 @@ countries: de at ch li lu
 "The last call was into the graphics driver ({0})." = "Der letzte Aufruf ging in den Grafiktreiber ({0})."
 "Open the automation editor when creating automation" = "Automations-Editor beim Erstellen einer Automation öffnen"
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "„Automationsclip erstellen“ öffnet sofort das Editorfenster des neuen Clips. Aus, wie in FL Studio: Der Clip erscheint ausgewählt in der Playlist, und ein Doppelklick darauf öffnet den Editor. Auch unter Optionen."
+"Automation clip added to the Playlist" = "Automationsclip zur Playlist hinzugefügt"

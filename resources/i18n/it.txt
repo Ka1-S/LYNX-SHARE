@@ -16265,3 +16265,4 @@ countries: it ch sm
 "The last call was into the graphics driver ({0})." = "L'ultima chiamata era al driver grafico ({0})."
 "Open the automation editor when creating automation" = "Apri l'editor dell'automazione quando crei un'automazione"
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Crea clip di automazione apre subito la finestra dell'editor del nuovo clip. Disattivato, come in FL Studio: il clip appare selezionato nella Playlist e un doppio clic su di esso apre l'editor. Anche in Opzioni."
+"Automation clip added to the Playlist" = "Clip di automazione aggiunto alla Playlist"

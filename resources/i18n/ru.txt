@@ -16262,3 +16262,4 @@ countries: ru by kz
 "The last call was into the graphics driver ({0})." = "Последний вызов был обращён к графическому драйверу ({0})."
 "Open the automation editor when creating automation" = "Открывать редактор автоматизации при её создании"
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "«Создать клип автоматизации» сразу открывает окно редактора нового клипа. Выключено, как в FL Studio: клип появляется выделенным в Playlist, а двойной щелчок по нему открывает редактор. Также в меню «Параметры»."
+"Automation clip added to the Playlist" = "Клип автоматизации добавлен в Playlist"

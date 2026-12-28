@@ -1092,7 +1092,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         for (int i = 0; i < (int) song.playlist.size(); ++i)
             if (song.playlist[(std::size_t) i].kind == ClipKind::automation && song.playlist[(std::size_t) i].automation == automation)
                 clips.push_back (i);
-        showPanel (Panel::playlist);
+        // (192d's read: FL has only the Pattern layout. In the Clip-launch and Simple layouts that panel holds the clip grid /
+        // the timeline, and Live switches no view when it makes automation: there a hidden panel stays hidden, a hint says
+        // where the clip went)
+        if (layoutStyle == layoutstyle::Style::pattern || workspace.isPanelVisible (Panel::playlist))
+            showPanel (Panel::playlist);
+        else
+            ui::postHint ({ tr ("Automation clip added to the Playlist"), lynx::utf8text::toJuce (song.automations[(std::size_t) automation].name) }, 3000);
         playlist.paintSource (ClipKind::automation, automation);
         playlist.selectClipsForSnapshot (clips);
     };

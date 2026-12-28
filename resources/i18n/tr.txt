@@ -16261,3 +16261,4 @@ countries: tr
 "The last call was into the graphics driver ({0})." = "Son çağrı grafik sürücüsüne yapıldı ({0})."
 "Open the automation editor when creating automation" = "Otomasyon oluştururken otomasyon düzenleyicisini aç"
 "Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Otomasyon klibi oluştur, yeni klibin düzenleyici penceresini hemen açar. Kapalı, FL Studio'daki gibi: klip Playlist'te seçili olarak görünür ve üzerine çift tıklamak düzenleyiciyi açar. Seçenekler'de de var."
+"Automation clip added to the Playlist" = "Otomasyon klibi Playlist'e eklendi"
