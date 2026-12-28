@@ -31,6 +31,7 @@ def option(name, default):
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
 middle, last, killed = option("--middle", 0), option("--last", 0), option("--killed", 0)
+insert_on = option("--insert-on", 2)  # (the mixer track of the hardware insert; one that no channel plays through: real time, and nothing of the music comes back through the card)
 repeat = option("--repeat", 0)  # (whole exports one after the other in one LYNX, no Cancel in between: what a Cancel is compared with)
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
 sys.path.insert(0, str(repo / "tools"))
@@ -134,7 +135,7 @@ class Lynx:
         print(f"  LYNX {self.proc.pid} is up, bpm {r.get('bpm', r)}", flush=True)
         if realtime:
             h = (self.m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
-            print(f"  hardware insert {json.dumps(self.edit('effect.load', {'mixerIndex': 2, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
+            print(f"  hardware insert {json.dumps(self.edit('effect.load', {'mixerIndex': insert_on, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
         if plugin:
             print(f"  {json.dumps(self.edit('effect.load', {'mixerIndex': 1, 'effectId': effect['effectId']}) if effect else 'plugin not found')[:200]}", flush=True)
 
@@ -335,7 +336,28 @@ def compared(path, other):
     out = {"frames": len(a), "frames more than the reference": len(a) - len(b), "loudest dB": dB(loud), "largest difference dB": dB(d)}
     if d and realtime:  # (parts that run freely, or come back through the sound card a block later, are other samples but the same music)
         out["loudness apart dB"] = apart(a[:n], b[:n])
+        out["aligned"] = aligned(a, b)
     return out
+
+
+def aligned(a, b, most=24000):
+    """`a` moved to where it fits `b` best (cross-correlation, up to half a second either way): by how many frames, and what is left of the difference then:
+    its peak in dB of full scale, its loudness against the music's, and that per second of the song (the quietest and the loudest second)"""
+    import numpy as np
+    x, y = (np.asarray(v, dtype=np.float64) / 8388608 for v in (a, b))
+    mx, my = x.mean(axis=1), y.mean(axis=1)
+    size = 1 << int(np.ceil(np.log2(len(mx) + len(my))))
+    c = np.fft.irfft(np.fft.rfft(mx, size) * np.conj(np.fft.rfft(my, size)), size)
+    lags = np.concatenate([np.arange(0, most + 1), np.arange(-most, 0)])
+    lag = int(lags[np.argmax(c[lags])])  # (> 0: `a` comes later)
+    x, y = (x[lag:], y) if lag >= 0 else (x, y[-lag:])
+    n = min(len(x), len(y))
+    x, y = x[:n], y[:n]
+    d = x - y
+    rms = lambda v: float(np.sqrt((v ** 2).mean() + 1e-20))  # noqa: E731
+    dB = lambda v: round(20 * float(np.log10(max(v, 1e-10))), 1)  # noqa: E731
+    seconds = [dB(rms(d[i:i + 48000]) / max(rms(y[i:i + 48000]), 1e-6)) for i in range(0, n - 48000, 48000) if rms(y[i:i + 48000]) > 10 ** (-45 / 20)]
+    return {"frames later": lag, "left: peak dBFS": dB(np.abs(d).max()), "left against the music dB": dB(rms(d) / rms(y)), "per second": [min(seconds), max(seconds)] if seconds else None}
 
 
 def apart(a, b):
