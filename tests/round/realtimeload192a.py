@@ -7,7 +7,8 @@ and keyboard input (SendInput) and a sound card (VB-CABLE); any build, the relea
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 The project: a kick through "LYNX Test Slow FX" (a quarter as loud behind it), then a note of "LYNX Test Slow", both always in a separate process, and a
 hardware insert on an insert nothing plays through, which makes LYNX offer "Render through the hardware in real time". LYNX's own scan has found both before.
-Each row opens the project, each plug-in then needs LOAD_S to load; meanwhile File > Export, the switch, Export..., a typed file name, Return.
+Each plug-in needs LOAD_S to load (LYNX gives one up after a minute). Each row opens the project, which waits for them in every version; then both plug-ins'
+processes end, as in a crash, and LYNX's own "Reload" is clicked; while they load again: File > Export, the switch, Export..., a typed file name, Return.
   whole   the file has both plug-ins' sound, as loud as in a second export made once they are there
   cancel  the export's Cancel while it waits: gone within 3 s, no file, LYNX goes on; an export after the load is whole
   lost    the plug-ins' processes end while it waits: no file, or a whole one, never one without them; a message is on the screen (its picture)
@@ -19,7 +20,7 @@ from pathlib import Path
 
 repo, app, out, label, plugs = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4], Path(sys.argv[5]).resolve()
 times = int(sys.argv[sys.argv.index("--times") + 1]) if "--times" in sys.argv else 2
-LOAD_S, NAMES = 60, ("LYNX Test Slow", "LYNX Test Slow FX")
+LOAD_S, NAMES = 40, ("LYNX Test Slow", "LYNX Test Slow FX")
 sys.path.insert(0, str(repo / "tools"))
 import numpy, psutil  # noqa: E402,E401
 import ui_monkey, wininput  # noqa: E402,E401
@@ -137,7 +138,7 @@ class Lynx:
                                             ' audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n' % next((n.strip() for n in ends if n.startswith("CABLE Input")), ""))
         (p / "plugin-folders.txt").write_text(str(plugs) + "\n")
         (p / "separate-process.txt").write_text("".join(n + "\n" for n in NAMES))
-        self.slow = self.out / "slow.log"
+        self.slow, self.made_before = self.out / "slow.log", 0
         env = {**self.m.env(), "LYNX_TEST_SLOW_CREATE": str(load_s * 1000), "LYNX_TEST_SLOW_LOG": str(self.slow), "LYNX_TEST_SLOW_GAIN": "0.25"}
         self.log = open(self.out / "lynx.out", "ab")
         disc = self.m.profile / "control/connection.json"
@@ -201,8 +202,8 @@ class Lynx:
             u.SetForegroundWindow(h)
             time.sleep(0.25)
 
-    def made(self):  # how many plug-ins have finished loading (their own log)
-        return sum(" made " in line for line in self.slow.read_text(errors="replace").splitlines()) if self.slow.exists() else 0
+    def made(self):  # how many plug-ins have finished loading since the Reload (their own log)
+        return (sum(" made " in line for line in self.slow.read_text(errors="replace").splitlines()) if self.slow.exists() else 0) - self.made_before
 
     def hosts(self):  # the plug-ins' processes: only children of the LYNX this check started
         try:
@@ -425,9 +426,22 @@ def row(kind, n):
     t = time.time()
     opener = ui_monkey.Client(x.m.profile / "control/connection.json")  # (a connection of its own: this answer may take as long as the load)
     threading.Thread(target=lambda: opener.call("ui.open", {"file": str(out / "load.lynx")}), daemon=True).start()
-    until(lambda: x.main() and "load" in text(x.main()), 200)
-    time.sleep(2)
-    r["opened after s"] = round(time.time() - t - 2, 1)
+    until(lambda: x.main() and "load" in text(x.main()) and x.made() >= 2, 120)
+    time.sleep(3)
+    r["opened after s"], r["processes"] = round(time.time() - t - 3, 1), len(x.hosts())
+    if x.named("Missing files") or r["processes"] != 2:
+        picture(x, f"{name}-not-open")
+        r.update({"first": {"problem": f"the project did not open with both plug-ins: {[text(h) for h in x.windows()]}"}, "ended on its own": x.proc.poll(), "no answer for s": x.longest(t, time.time()), "close": x.close()})
+        return r
+    x.made_before = x.made()
+    r["Reload clicked"], t = 0, time.time()
+    for p in x.hosts():  # (one after the other: LYNX asks about one plug-in at a time)
+        p.kill()
+        if until(lambda: found(x, "text:Reload"), 15, 0.1):
+            picture(x, f"{name}-reload-{r['Reload clicked'] + 1}")
+            r["Reload clicked"] += press(x, "text:Reload")
+            until(lambda: not found(x, "text:Reload"), 5, 0.1)
+    r["processes after it"] = len(x.hosts())
     r["first"] = export(x, name, {"cancel": cancel, "lost": lose}.get(kind))
     r["ended on its own"] = x.proc.poll()
     if kind != "lost" and r["ended on its own"] is None:
@@ -444,7 +458,7 @@ def judge(r):
     whole = lambda e: isinstance(e.get("level"), list) and min(e["level"]) > 0.01 and e.get("cable", 0) > 0.01
     if r["ended on its own"] is not None or r["close"]["crash files"]:
         return "WRONG"  # (a crash is no try that did not happen)
-    if "problem" in first or "problem" in after:
+    if "problem" in first or "problem" in after or r["processes after it"] != 2 and r["no answer for s"] < 2:
         return "not tried"
     if r["row"] != "whole" and not first.get("waited then") or r["row"] == "lost" and not first.get("ended"):
         return "not tried" if r["no answer for s"] < 2 else "WRONG"  # (it did not wait because LYNX stood still until the plug-ins were there)
