@@ -407,6 +407,20 @@ class AaNoiseFloorTests(unittest.TestCase):
         self.assertEqual(rc, 0, text)
         self.assertIn("not measurable", self.row(text, "paint/big200/mixer/paint_norm"))
 
+    def test_a_timer_step_cell_that_moves_from_zero_to_a_tick_is_shown(self):
+        # (192d's reading: base and base2 always 0, the new side always one tick: the one pattern a coarse clock does show)
+        top = tempfile.mkdtemp()
+        for name, ms, calib in (("base", [0, 0, 0], 15.83), ("base2", [0, 0, 0], 15.82), ("new", [15.625, 15.625, 15.625], 15.85)):
+            d = os.path.join(top, name)
+            os.makedirs(d)
+            write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=%.3f\n" % calib)
+            for i, v in enumerate(ms, 1):
+                write(d, "paint-big200-%d.txt" % i, paint_report(v))
+        rc = perf_gate.ab(top)
+        text = open(os.path.join(top, "summary-ab.md")).read()
+        self.assertIn("likely regression (timer steps)", self.row(text, "paint/big200/mixer/paint_norm"))
+        self.assertIn("Likely regressions in timer steps", text)
+
     def test_the_recorded_windows_control_run_finds_no_regression(self):
         # (control run 52207098225: 0.1.35.1's perfbench against its copy, 9 rounds, and R5's from the same runner; the
         # stream +1.6..1.9 % and inserts50 import -1.5 % lie inside the A/A spread; the files keep their GATE lines only)
