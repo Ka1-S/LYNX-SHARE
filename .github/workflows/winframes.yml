@@ -9,8 +9,8 @@ permissions:
   contents: read
   actions: read
 env:
-  RUN_NEW: '52280326843'
-  ONLY_PLUG: '1' # (the frame and numpad rows are shown on this build by 52296009972: only the plug-in rows now)
+  RUN_NEW: '52315854923' # (Q91: extra/193c-numpad-context d87c1ab396's Windows self-test build; the red: the same rows on 52280326843)
+  ONLY_PLUG: '0'
 jobs:
   frames:
     name: Frame steps by hand (windows-latest)
