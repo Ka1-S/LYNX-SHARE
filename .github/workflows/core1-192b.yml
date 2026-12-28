@@ -1,0 +1,44 @@
+# Throw-away (round 192b), never merge: the core suite and the self-test on the export repair's final state
+name: Core suite and self-test, export repair (192b)
+on:
+  push:
+    branches: ['wip/192b-core1']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  core:
+    name: Core suite, ${{ matrix.what }}
+    strategy: { fail-fast: false, matrix: { what: [export, ask30] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env: { CCACHE_DIR: "${{ github.workspace }}/.ccache", CCACHE_MAXSIZE: 1500M, CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: matrix.what == 'export'
+        run: git checkout --detach 86922c68bf && git log --oneline -2
+      - run: sudo apt-get install -y -q ccache > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ccache; }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-core-ubuntu-24.04-g++-${{ github.sha }}", restore-keys: "ccache-core-ubuntu-24.04-g++-" }
+      - env: { CXX: ccache g++, LYNX_TEST_JOBS: auto }
+        run: set -o pipefail; ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      - if: always()
+        run: tail -15 "$RUNNER_TEMP/suite.txt"; grep -nE "FAILED|FAIL " "$RUNNER_TEMP/suite.txt" | head -20 || true
+  selftest:
+    name: Self-test, export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: bin, run-id: 52283260544, github-token: '${{ github.token }}' }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          scripts/selftest-ci.sh "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$PWD"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: selftest-export, retention-days: 14, path: "*.txt" }
