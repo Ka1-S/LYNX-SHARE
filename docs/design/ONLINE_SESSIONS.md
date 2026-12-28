@@ -881,8 +881,7 @@ any. On every path one message holds at most 4 MiB (the relay passes
 close; a ping is answered right after the frame on its way (only the last of a burst), and a full socket is read while
 waiting, so the relay's heartbeat (25 s, closed after 12.5 s without the pong) holds under an upload. Rows: the stock
 Ubuntu 24.04 start, host and guest pairs on Ubuntu 26.04 and stock 24.04, a fake relay that floods (one huge frame, an
-endless message, pings) and a slow upload over a local copy of the relay. Test switch `LYNX_WS_OWN=1` (with
-`LYNX_TEST_MODE=1`).
+endless message, pings) and a slow upload over a local copy of the relay.
 
 #### Host hand-over: design (not built)
 
