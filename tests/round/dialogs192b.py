@@ -15,6 +15,7 @@ typed (not by default: the Export dialog comes up and a name is typed at once, w
 be there under that name, five times; and Escape right after the dialog came up, five times),
 path (not by default: LYNX's Save as window of a project never saved: whole paths typed as the name, one that can't be, "AC/DC", and one without a folder of its own),
 places (not by default: the file dialogs of "Save as..." and "Save a copy for an older LYNX...": whole paths, and "Song" typed next to a Song.lynx),
+endings (not by default: a preset, a pattern as MIDI, a theme and the audio editor's sample, each named without its ending next to a file that has it),
 keys (not by default: which shortcuts work in a LYNX that has just started),
 several (not by default: the dialog that opens several files: names, paths and folders typed, and two files chosen in the list),
 monitor (not by default: two screens of 1920 side by side, the window is on the right one).
@@ -422,13 +423,13 @@ def open_plugin():  # a hosted plugin's window (LYNX_DLG_PLUGINS: a folder with 
     return there, ""
 
 
-def dialog_plugin():  # the preset name in the title strip opens the preset menu
+def dialog_plugin(entry="menu:Load preset file..."):  # the preset name in the title strip opens the preset menu
     r = next(x for x in windows() if "test gain" in x["title"].lower())["rect"]
     for y in ((46, 58, 70) if WIN else (14, 40)):  # (Windows: below the title bar, whose buttons a click would press)
         for k in range(12, 2, -1):
             click(r[0] + (r[2] - r[0]) * k // 14, r[1] + y)
-            if (m.call("ui.find", {"target": "menu:Load preset file..."}) or {}).get("found"):
-                return press_text("menu:Load preset file...")
+            if (m.call("ui.find", {"target": entry}) or {}).get("found"):
+                return press_text(entry)
             if menus():
                 key("Escape")
             if not any("test gain" in x["title"].lower() for x in windows()):
@@ -1373,6 +1374,132 @@ def case_places():
     return {**r, "ok": r["right"] == r["tries"] == 6}
 
 
+def case_endings():
+    """four dialogs that write one file, for all that share ui/SaveChooser.h: a preset, a pattern as MIDI, a theme, the audio editor's sample. A name typed without its
+    ending next to a file that has it: a question first, the file untouched; Return there is Cancel; "Replace" replaces it. "Take v1.2" keeps its whole name"""
+    place = Path(out).resolve() / "Endings"
+    place.mkdir(parents=True, exist_ok=True)
+    m.call("ui.open", {"file": str(repo / "resources/demos/LYNX Demo - Late Bus.lynx")})
+    time.sleep(6)
+    r = {"tries": 0, "right": 0, "seen": []}
+
+    def tool(title, action):
+        """that window of LYNX's, opened and in front"""
+        there = lambda: next((x for x in windows() if title in x["title"] and x["id"] not in DIALOGS), None)  # noqa: E731
+        if there() is None:
+            m.call("ui.action", {"id": action})
+        end = time.time() + 12
+        while time.time() < end and there() is None:
+            time.sleep(0.3)
+        time.sleep(1)
+        if there():
+            bring_up(there())
+        return "" if there() else f"no {title} window"
+
+    def roll():
+        m.call("ui.show", {"panel": "pianoRoll"})
+        time.sleep(1)
+        c = (m.call("ui.find", {"target": "panelmenu:pianoRoll"}) or {}).get("control")
+        if not c:
+            return "no Piano roll"
+        q, k = c["screen"], (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        bring_up(main_window())
+        click(int((q["x"] + q["width"] / 2 + 45) * k), int((q["y"] + q["height"] / 2) * k))  # (its title: it has the keyboard)
+        return ""
+
+    def theme_page():
+        why = tool("Settings", "view.settings") or press_text("text:Theme")
+        time.sleep(1)
+        return why
+    def audio_editor():
+        """with a second of a tone opened in it (Ctrl+O)"""
+        import math, struct, wave
+        first = not any("udio editor" in x["title"] for x in windows())
+
+        def ready():
+            why = tool("udio editor", "view.audioEditor")
+            if not why:  # (a click in its picture of the sound: its shortcuts, not the main window's)
+                q = next(x for x in windows() if "udio editor" in x["title"])["rect"]
+                click((q[0] + q[2]) // 2, (q[1] + q[3]) // 2)
+            return why
+        if (why := ready()) or not first:
+            return why
+        with wave.open(str(place / "tone.wav"), "wb") as x:
+            x.setparams((1, 2, 44100, 0, "NONE", ""))
+            x.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i / 20))) for i in range(44100)))
+        before = {x["id"] for x in windows()}
+        key("ctrl+o")
+        d = new_dialog(before)
+        if d is None:
+            return "Ctrl+O opened no dialog in the audio editor"
+        name_field(d)
+        type_text(str(place / "tone.wav"))
+        for _ in range(3):
+            key("Return")
+            time.sleep(1.5)
+            if get(d) is None:
+                break
+        return ready()
+
+    # what -> its window made ready, the dialog opened, the ending
+    ways = {"MIDI": (roll, lambda: key("ctrl+shift+m") or "", "mid"), "theme": (theme_page, lambda: press_text("text:Export..."), "lynxtheme"),
+            "sample": (audio_editor, lambda: key("ctrl+s") or "", "wav")}
+    if os.environ.get("LYNX_DLG_PLUGINS"):
+        ways["preset"] = (lambda: open_plugin()[1], lambda: dialog_plugin("menu:Export preset file..."), "lynxpreset")
+
+    question = lambda: (m.call("ui.find", {"target": "text:Replace"}, timeout_ok=True) or {}).get("found")  # noqa: E731
+
+    def ask(name, text):
+        ready, opens, _ = ways[name]
+        why = ready()
+        before = {x["id"] for x in windows()}
+        why = why or opens()
+        d = None if why else new_dialog(before)
+        if d is None:
+            picture(f"endings-{name}-no-dialog")
+            return None, why or f"no dialog for {name}"
+        name_field(d)
+        type_text(str(place / text))
+        time.sleep(0.5)
+        key("Return")
+        time.sleep(1.5)
+        if built_in(d) and get(d) is not None and not question():  # (the first Return went to the folder)
+            key("Return")
+            time.sleep(1.5)
+        return d, ""
+
+    for name, (*_, ending) in ways.items():
+        kept = place / f"{name}.{ending}"
+        seen = {"what": name}
+        kept.write_bytes(b"not to be replaced")
+        for answer in ("Return", "Replace"):
+            d, why = ask(name, name)
+            if d is None:
+                seen["problem"] = why
+                break
+            asked, untouched = bool(question()), kept.read_bytes() == b"not to be replaced"
+            picture(f"endings-{name}-{answer}")
+            if asked and answer == "Return":
+                key("Return")
+            elif asked:
+                press_text("text:Replace")
+            time.sleep(2)
+            after = kept.read_bytes() == b"not to be replaced"
+            seen[answer] = {"asked": asked, "untouched until then": untouched, "then": "kept" if after else "replaced"}
+            if get(d) is not None:
+                close_dialog(d)
+            kept.write_bytes(b"not to be replaced") if answer == "Return" else None
+        if "problem" not in seen:
+            d, why = ask(name, f"{name} v1.2")
+            seen["v1.2"] = sorted(p.name for p in place.iterdir() if p.name.startswith(f"{name} v"))
+        good = "problem" not in seen and seen["Return"] == {"asked": True, "untouched until then": True, "then": "kept"} \
+            and seen["Replace"] == {"asked": True, "untouched until then": True, "then": "replaced"} and seen["v1.2"] == [f"{name} v1.2.{ending}"]
+        r["tries"] += 1
+        r["right"] += good
+        r["seen"].append({**seen, "ok": good})
+    return {**r, "ok": r["right"] == r["tries"] == len(ways)}
+
+
 def case_several():
     """LYNX's own dialog that opens several files (File > Import > Audio file...): a typed name, a typed path, a typed folder, and two files chosen in the list"""
     import math, struct, wave
@@ -1439,7 +1566,7 @@ def case_several():
     return {**r, "ok": r["right"] == 5 and r.get("not there: said", False)}
 
 
-EXTRA = {"sending": case_sending, "keys": case_keys, "several": case_several, "path": case_path, "places": case_places, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+EXTRA = {"sending": case_sending, "keys": case_keys, "several": case_several, "path": case_path, "places": case_places, "endings": case_endings, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
