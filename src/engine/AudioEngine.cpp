@@ -11172,6 +11172,10 @@ bool AudioEngine::takeLoadedPlugins()
 {
     if (publishing || heldForExport() || bouncing) // (a plugin's own message loop: the next tick; an export: after it)
         return false;
+    // (round 192a: the device got another rate, and the timer builds every plugin again for it: this one would be made a second time
+    // there, and the one that is ready stay beside the slots, with its process, for as long as the project is open)
+    if (std::abs (transport.sampleRate.load() - lastPublishedShape.sampleRate) > 0.5)
+        return false;
     struct Arrived
     {
         HostedSlot where;
