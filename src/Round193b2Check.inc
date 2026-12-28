@@ -346,6 +346,18 @@
             // (round 194t: Alt+Shift+L; Ctrl+L stays FL's Pattern / Song switch in the Playlist)
             kit.check ("#573 Alt+Shift+L is that action in the Playlist", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::alt | keys::shift }, keys::Context::playlist, false) == "playlist.linkEmptyTracks");
             kit.check ("#573 Ctrl+L in the Playlist switches Pattern / Song, as in FL", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::ctrl }, keys::Context::playlist, false) == "transport.toggleMode");
+            {
+                // Q46b follow-up (round 194t): in English our own "@context: " keys show without the context, from the
+                // compiled-in tables (no resources folder is read), and a name from outside that looks like one stays
+                const auto langWas = i18n::current();
+                i18n::apply ("en");
+                kit.check ("Q46b our own key \"@gain: Trim\" shows \"Trim\" in English", tr ("@gain: Trim") == "Trim", tr ("@gain: Trim"));
+                kit.check ("Q46b an outside name \"@home: mix\" shows as written", tr ("@home: mix") == "@home: mix", tr ("@home: mix"));
+                i18n::apply ("pt-BR");
+                kit.check ("Q46b \"@gain: Trim\" is translated in pt-BR", tr ("@gain: Trim") == juce::String::fromUTF8 ("Ganho"), tr ("@gain: Trim"));
+                kit.check ("Q46b an outside name stays as written in pt-BR too", tr ("@home: mix") == "@home: mix", tr ("@home: mix"));
+                i18n::apply (langWas);
+            }
             offline.editSong ([] (Song& s) { s.linkTracksToMixer = false; });
             pl.runAction ("playlist.linkEmptyTracks");
             settle();

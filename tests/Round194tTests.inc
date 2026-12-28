@@ -78,3 +78,23 @@ TEST (round194t_context_strip_never_touches_outside_names)
     CHECK (contextkey::shownUntranslated ("", own).empty());
     CHECK (contextkey::shownUntranslated ("@gain: Trim", nullptr) == "@gain: Trim");   // nobody to ask: as written
 }
+
+// --- Q46b follow-up: the list of our own "@" keys comes from the compiled-in reference table (ui/I18nData.h), so an
+// installed LYNX without a resources folder still knows them
+TEST (round194t_own_context_keys_are_compiled_in)
+{
+    const lynx::i18n::data::Table* ref = nullptr;
+    for (const auto& t : lynx::i18n::data::tables)
+        if (std::string (t.id) == "pt-BR")
+            ref = &t;
+    CHECK (ref != nullptr);
+    if (ref == nullptr)
+        return;
+    const auto text = lynx::inflateZlib (ref->zlib, ref->zlibSize, false, ref->textSize + 16);
+    CHECK (text && text->size() == ref->textSize);
+    if (! text)
+        return;
+    const std::string table ((const char*) text->data(), text->size());
+    CHECK (table.find ("\n\"@gain: Trim\" = ") != std::string::npos);
+    CHECK (table.find ("\"@home: mix\"") == std::string::npos);
+}
