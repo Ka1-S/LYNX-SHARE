@@ -7,7 +7,8 @@
 #                          manifest for two identities, uploads the descriptor to the site root and the signatures
 #                          and static index under lynx-share.com/flatpak/ (index last, no site deploy)
 #
-# Users add the remote with:
+# NOT PUBLISHED YET: this remote has not been published, so the command below does not work yet. Once it is published,
+# users will add the remote with:
 #   flatpak remote-add --user --if-not-exists lynx-share https://lynx-share.com/lynx-share.flatpakrepo
 # (or --system). Each manifest digest has two signatures in the lookaside store: signature-1 for
 # ghcr.io/ka1-s/lynx-share, which per-user installs check, and signature-2 for lynx-share.com/ka1-s/lynx-share,
