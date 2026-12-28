@@ -6,6 +6,7 @@
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
 #include "ui/NativeChild.h"
+#include "ui/OsKeysUi.h"
 #include "ui/Theme.h"
 
 namespace lynx::onboardui
@@ -570,6 +571,11 @@ public:
 
     bool keyPressed (const juce::KeyPress& key) override
     {
+        // (round 193d, 197d's Windows pictures) a key the system keeps (Alt+F4, the window manager's own) goes on to the main
+        // window as without the card: Alt+F4 quits LYNX (File › Exit) on the first start too; the card stays unanswered and
+        // comes back at the next start
+        if (oskeys::reserved (oskeysui::rawOf (key), oskeys::hostPlatform()) != nullptr)
+            return false;
         card.keyPressed (key);
         return true; // (the window's keys stay with the card while it shows)
     }
