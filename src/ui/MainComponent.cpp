@@ -3516,6 +3516,14 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
     workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
     pressedKey = key.getKeyCode(); // (issue #296)
+    if (platform::testMode()) // (proof build only, round 193c: which key arrives here, and from which component)
+    {
+        auto* focus = juce::Component::getCurrentlyFocusedComponent();
+        platform::testModeLog ("key 0x" + juce::String::toHexString (key.getKeyCode()) + " mods " + juce::String (key.getModifiers().getRawFlags())
+                               + " char " + juce::String ((int) key.getTextCharacter()) + " chord " + juce::String (keys::toString (chordFromKeyPress (key)))
+                               + " action " + juce::String (keyMap.find (chordFromKeyPress (key), keys::Context::global, false))
+                               + " focus " + (focus == nullptr ? juce::String ("none") : focus->getName() + "/" + focus->getComponentID()));
+    }
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
         keySeenForCheck (key);
     // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h: Windows' Alt+Space, GNOME's Alt+F7, macOS's ⌘H...)
