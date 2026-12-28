@@ -46,6 +46,20 @@ jobs:
             run: '52254533596'
             artifact: win-repair
             skip: default,readd
+            noscream: '0'
+          # (run 52308071966: the repair alone lost its runner again, the watchdog said nothing: without Scream, a network card)
+          - name: repair-no-scream
+            source: artifact
+            run: '52254533596'
+            artifact: win-repair
+            skip: default,readd
+            noscream: '1'
+          - name: release-no-scream
+            source: release
+            tag: v0.1.35.1-beta
+            asset: LYNX-0.1.35.1-beta-windows-x64.zip
+            skip: default,readd
+            noscream: '1'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -73,6 +87,8 @@ jobs:
           "LYNX_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
       - name: Virtual sound cards (VB-CABLE, Scream)
         shell: pwsh
+        env:
+          DEVCHANGE_NO_SCREAM: ${{ matrix.noscream }}
         run: .github\devchange\install-audio.ps1 -Work "$env:RUNNER_TEMP\audio" -Devices "$env:GITHUB_WORKSPACE\devchange-out\devices.json"
       - name: Device changes while LYNX plays
         timeout-minutes: 30   # (round 192e: a hang still leaves the verdicts, the pictures and the logs to be uploaded)

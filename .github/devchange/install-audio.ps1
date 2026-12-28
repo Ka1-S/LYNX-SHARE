@@ -104,6 +104,10 @@ $vbCard = (Media 'VBAudioVACWDM' | Select-Object -First 1).InstanceId
 $second = ''
 $clicker = Join-Path $PSScriptRoot 'clicker.ps1'
 $screamInf = (Get-ChildItem "$Work\scream" -Recurse -Filter 'Scream.inf' | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1).FullName
+$scream = @()
+if ($env:DEVCHANGE_NO_SCREAM -eq '1') {   # (round 192e: Scream is a network sound card; the repair's runs lost their runner)
+    Write-Host 'Scream left out (DEVCHANGE_NO_SCREAM=1)'
+} else {
 $click = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $clicker, '200', "$Work\clicker.log") -PassThru -WindowStyle Hidden
 Run-Timed $devcon @('install', $screamInf, '*Scream') 200 'scream-install' | Out-Null
 try { $click.Kill() } catch {}
@@ -111,6 +115,7 @@ Get-Content "$Work\clicker.log" -ErrorAction SilentlyContinue | Write-Host
 Start-Sleep 5
 Show-Audio 'after devcon install Scream.inf'
 $scream = @(Media '*Scream')
+}
 if ((AllOk $scream) -and $scream[0].FriendlyName) {   # (run 1: a node with no driver said OK too, with no name)
     $second = 'Scream 4.0 (devcon install Scream.inf *Scream, prompt answered by UI Automation)'; $otherCard = $scream[0].InstanceId
 }
