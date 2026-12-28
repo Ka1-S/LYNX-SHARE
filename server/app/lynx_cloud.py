@@ -354,7 +354,7 @@ async def delete_all(request: web.Request) -> web.Response:
             freed = folder_bytes(account_dir(acct))
             shutil.rmtree(account_dir(acct), ignore_errors=True)
             state["total"] = max(0, state["total"] - freed)
-    locks.pop(acct, None)
+    # (the lock stays: an upload waiting on it must not race one that would make a new lock; 192d)
     return web.Response(status=204)
 
 

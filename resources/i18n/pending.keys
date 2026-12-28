@@ -44,7 +44,7 @@
 "No cloud copies for this recovery code."
 "A copy is sent after each save while the switch is on (Settings > General > Backup)."
 "{0} copies, {1} of {2} used. Each copy is kept 14 days; a project keeps its newest 10."
-"The switch is off: nothing new is sent."
+"The switch is off: no new copies are sent (this window still asks the server for the list)."
 "Restore the cloud copy as"
 "Restoring {0}..."
 "Not restored: {0}"

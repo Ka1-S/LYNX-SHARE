@@ -296,6 +296,21 @@ def rows(app, out):
         check("Restore writes the project back where it was, byte for byte", restored == original,
               f"sha256 {hashlib.sha256(restored).hexdigest()[:12]} vs {hashlib.sha256(original).hexdigest()[:12]}")
         lx.shot("5-restored")
+
+        # 4b. a copy changed on the server (one byte) is refused, nothing is written
+        blob = server.blobs()[0]
+        data = bytearray(blob.read_bytes())
+        data[-5] ^= 1
+        blob.write_bytes(bytes(data))
+        before = sorted(p.name for p in project.parent.iterdir())
+        lx.click("cloud.list", dy=22)
+        lx.click("cloud.restore")
+        good, line = wait_text(lx, "cloud.status", "Not restored", 20)
+        after = sorted(p.name for p in project.parent.iterdir())
+        check("a copy changed on the server is refused and nothing is written", good and before == after, line)
+        data[-5] ^= 1
+        blob.write_bytes(bytes(data))
+        lx.shot("5b-tampered")
         lx.quit()
         lx = None
 
@@ -367,10 +382,70 @@ def rows(app, out):
         check("offline mode: nothing new on the server", len(server.blobs()) == 1)
         lx.quit()
         lx = None
+        # 8. quit while an upload hangs (a server that takes the request and never answers): LYNX ends cleanly and soon
+        stall = Stall()
+        lx = Lynx(app, work / "pc1", stall.port, out, "pc1-stall")
+        lx.call("ui.open", file=str(project))
+        time.sleep(3)
+        key("ctrl+s")
+        end = time.time() + 20
+        while time.time() < end and stall.accepted == 0:
+            time.sleep(0.3)
+        check("the upload reached the hanging server", stall.accepted > 0)
+        time.sleep(2)
+        t0 = time.time()
+        lx.call("app.quit", discard=True, _tries=2)
+        try:
+            code_ = lx.proc.wait(60)
+        except subprocess.TimeoutExpired:
+            lx.proc.kill()
+            code_ = "still running after 60 s"
+        took = time.time() - t0
+        crashes = [str(p.relative_to(work / "pc1")) for p in (work / "pc1").rglob("*") if p.is_file() and "crash" in p.name.lower() and p.suffix in (".dmp", ".txt", ".json", ".log") and p.stat().st_mtime > t0 - 1]
+        check("quit during a hanging upload: LYNX ends cleanly within 25 s", code_ == 0 and took < 25 and not crashes,
+              f"exit {code_}, {took:.1f} s, crash files {crashes or 'none'}")
+        lx.log.close()
+        lx = None
+        stall.stop()
     finally:
         if lx is not None:
             lx.quit()
         server.stop()
+
+
+class Stall:
+    """Takes connections and reads forever without an answer."""
+    def __init__(self):
+        import threading
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(8)
+        self.port = self.sock.getsockname()[1]
+        self.accepted = 0
+        self.open = True
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def loop(self):
+        import threading
+        while self.open:
+            try:
+                c, _ = self.sock.accept()
+            except OSError:
+                return
+            self.accepted += 1
+            threading.Thread(target=self.drain, args=(c,), daemon=True).start()
+
+    @staticmethod
+    def drain(c):
+        try:
+            while c.recv(65536):
+                pass
+        except OSError:
+            pass
+
+    def stop(self):
+        self.open = False
+        self.sock.close()
 
 
 def off(app, out, tag):

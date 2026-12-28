@@ -17,7 +17,9 @@
 #include "ui/ToolWindow.h"
 
 #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
+ #include <fcntl.h>
  #include <sys/stat.h>
+ #include <unistd.h>
 #endif
 
 namespace lynx::cloud
@@ -31,6 +33,10 @@ constexpr std::int64_t maxSealedBytes = 32ll << 20; // (the server's LYNX_CLOUD_
 constexpr std::int64_t maxProjectBytes = 1ll << 30; // (ProjectFile::load's own limit)
 
 juce::File secretFile() { return platform::settingsFile ("cloud-copies-secret.txt"); }
+
+// The quit (shutdown()): every request ends at once, and the window's background jobs are waited for
+std::atomic<bool> quitting { false };
+std::atomic<int> windowJobs { 0 };
 
 // ---- the switch and the code --------------------------------------------------------------------------------------
 
@@ -76,11 +82,24 @@ void saveLocked (const Store& s)
     text << "on=" << (s.on ? "1" : "0") << "\n";
     if (! s.code.empty())
         text << "code=" << juce::String (s.code) << "\n";
-    juce::String error;
     file.getParentDirectory().createDirectory();
-    safewrite::writeText (file, text, error, false, false, "\n");
    #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
-    ::chmod (file.getFullPathName().toRawUTF8(), 0600);
+    // (192d: a temporary file made with the default umask, renamed and chmod-ed after, was readable by other users for a
+    // moment. The temporary file is made 0600 from the start, synced, then renamed over the old one)
+    const auto bytes = text.toStdString();
+    const auto temp = file.getSiblingFile (file.getFileName() + ".tmp-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
+    const auto tempPath = temp.getFullPathName().toStdString();
+    const int fd = ::open (tempPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return;
+    auto ok = ::write (fd, bytes.data(), bytes.size()) == (ssize_t) bytes.size();
+    ok = ::fsync (fd) == 0 && ok;
+    ok = ::close (fd) == 0 && ok;
+    if (! ok || ::rename (tempPath.c_str(), file.getFullPathName().toRawUTF8()) != 0)
+        ::unlink (tempPath.c_str());
+   #else
+    juce::String error; // (Windows: %APPDATA% is the user's own; safewrite's checked swap)
+    safewrite::writeText (file, text, error, false, false, "\n");
    #endif
 }
 
@@ -134,6 +153,10 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
                const juce::MemoryBlock* body, int timeoutSeconds, const std::atomic<bool>* stop = nullptr)
 {
     Response r;
+    if (stop == nullptr)
+        stop = &quitting;
+    if (quitting)
+        return r;
     if (offline::enabled())
     {
         r.error = tr ("Offline mode is on");
@@ -151,7 +174,7 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
     ::chmod (folder.getFullPathName().toRawUTF8(), 0700);
     const auto headerFile = folder.getChildFile ("h"), bodyFile = folder.getChildFile ("b"), outFile = folder.getChildFile ("o");
     headerFile.replaceWithText (headers.joinIntoString ("\n") + "\n", false, false, "\n");
-    juce::StringArray args { "curl", "-sS", "--proto", "=http,https", "--max-redirs", "0", "-m", juce::String (timeoutSeconds), "-X", method,
+    juce::StringArray args { "curl", "-sS", "--proto", "=http,https", "--max-redirs", "0", "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "20", "-m", juce::String (timeoutSeconds), "-X", method,
                              "-H", "@" + headerFile.getFullPathName(), "-o", outFile.getFullPathName(), "-w", "%{http_code}" };
     if (body != nullptr)
     {
@@ -192,13 +215,28 @@ Response http (const juce::String& method, const juce::String& path, const cc::A
     auto options = juce::URL::InputStreamOptions (body != nullptr ? juce::URL::ParameterHandling::inPostData : juce::URL::ParameterHandling::inAddress)
                        .withHttpRequestCmd (method)
                        .withExtraHeaders (headers.joinIntoString ("\r\n") + (body != nullptr ? "\r\nContent-Type: application/octet-stream" : ""))
-                       .withConnectionTimeoutMs (timeoutSeconds * 1000)
+                       .withConnectionTimeoutMs (15000) // (each wait at most 15 s: the quit's bounded wait, shutdown())
                        .withNumRedirectsToFollow (0)
                        .withStatusCode (&r.status)
                        .withProgressCallback ([stop] (int, int) { return stop == nullptr || ! stop->load(); });
+    juce::ignoreUnused (timeoutSeconds);
     if (auto stream = u.createInputStream (options))
-        stream->readIntoMemoryBlock (r.data);
-    else if (r.status == 0)
+    {
+        char buffer[65536];
+        while ((stop == nullptr || ! stop->load()) && ! stream->isExhausted())
+        {
+            const auto n = stream->read (buffer, (int) sizeof buffer);
+            if (n <= 0)
+                break;
+            r.data.append (buffer, (size_t) n);
+        }
+    }
+    if (stop != nullptr && stop->load())
+    {
+        r.status = 0; // (192d: the quit has begun; nothing translated or shared is touched any more)
+        return r;
+    }
+    if (r.status == 0 && r.data.isEmpty())
         r.error = tr ("no answer from the server");
    #endif
     return r;
@@ -392,7 +430,7 @@ private:
         const juce::MemoryBlock body (sealedBody.data(), sealedBody.size());
         // (the same copy id on every try: a retry after a lost answer replaces the copy instead of adding one)
         {
-            const auto r = http ("POST", "/copies/" + juce::String (project) + "/" + juce::String (copy), *a, extra, &body, 120, &stopping);
+            const auto r = http ("POST", "/copies/" + juce::String (project) + "/" + juce::String (copy), *a, extra, &body, 1800, &stopping);
             if (stopping)
                 return;
             if (r.status == 201)
@@ -572,12 +610,15 @@ void noteSaved (const juce::File& projectFile)
 void shutdown()
 {
     const std::lock_guard<std::mutex> l (uploaderLock);
+    // (192d / coordinator: joined, never left running into the static destructors. Linux: curl is killed at once; Windows and
+    // macOS: a request waits at most 15 s at a time, so this ends within about that, usually at once)
+    quitting = true;
+    for (int i = 0; i < 1000 && windowJobs.load() > 0; ++i) // (the window's list / restore / delete: at most ~20 s)
+        juce::Thread::sleep (20);
     if (auto& u = uploader(); u != nullptr)
     {
-        if (u->stopFor (3000))
-            u.reset();
-        else
-            u.release(); // (still in a request that could not be cut short: left to end with the process, never killed)
+        u->stopFor (20000);
+        u.reset(); // (waits for the end if it is not there yet)
     }
 }
 
@@ -814,8 +855,15 @@ private:
     {
         busy = true;
         updateButtons();
+        ++windowJobs; // (shutdown() waits for it)
         juce::Thread::launch ([work = std::move (work), then = std::move (then), alive = alive, safe = juce::Component::SafePointer<CloudWindow> (this)] {
             auto result = work();
+            if (quitting)
+            {
+                --windowJobs;
+                return;
+            }
+            --windowJobs;
             juce::MessageManager::callAsync ([then, result = std::move (result), alive, safe]() mutable {
                 if (! alive->load() || safe == nullptr)
                     return;
@@ -852,7 +900,7 @@ private:
             line = tr ("{0} copies, {1} of {2} used. Each copy is kept 14 days; a project keeps its newest 10.",
                        { juce::String ((int) shown.copies.size()), sizeText (shown.used), sizeText (shown.quota) });
         if (! cloud::enabled())
-            line << " " << tr ("The switch is off: nothing new is sent.");
+            line << " " << tr ("The switch is off: no new copies are sent (this window still asks the server for the list).");
         status.setText (line, juce::dontSendNotification);
     }
 

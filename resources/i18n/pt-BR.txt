@@ -16477,7 +16477,7 @@ countries: br
 "No cloud copies for this recovery code." = "Nenhuma cópia na nuvem para este código de recuperação."
 "A copy is sent after each save while the switch is on (Settings > General > Backup)." = "Uma cópia é enviada após cada salvamento enquanto a opção está ligada (Configurações > Geral > Backup)."
 "{0} copies, {1} of {2} used. Each copy is kept 14 days; a project keeps its newest 10." = "{0} cópias, {1} de {2} usados. Cada cópia é guardada por 14 dias; cada projeto guarda as 10 mais recentes."
-"The switch is off: nothing new is sent." = "A opção está desligada: nada novo é enviado."
+"The switch is off: no new copies are sent (this window still asks the server for the list)." = "A opção está desligada: nenhuma cópia nova é enviada (esta janela ainda pede a lista ao servidor)."
 "Restore the cloud copy as" = "Restaurar a cópia na nuvem como"
 "Restoring {0}..." = "Restaurando {0}..."
 "Not restored: {0}" = "Não restaurado: {0}"
