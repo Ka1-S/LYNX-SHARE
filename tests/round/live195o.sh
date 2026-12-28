@@ -75,7 +75,8 @@ host_start_session() {
         click_text "$H" "Only their own channels" && sleep 0.8 && key "$H" Down && sleep 0.3 && key "$H" Return && sleep 0.6
     fi
     shot "$H" host-startdialog-named > /dev/null
-    key "$H" Return # (Start: the dialog's Return button)
+    # Start: a click on it (Return would open the focused list again). It stands left of Cancel, at Cancel's height
+    local cx cy at; if at="$(find_text "$H" "Cancel" 600 500 800 400)"; then read -r cx cy _ <<< "$at"; click_at "$H" $((cx - 76)) "$cy"; else key "$H" Return; fi
     local t0; t0="$(now)"
     wait_window "$H" '^Invite code$' 60 > /dev/null || { log "FAIL host: no invite code"; shot "$H" host-noinvite > /dev/null; return 1; }
     row host_room_open_s "$(since "$t0")"
