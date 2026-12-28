@@ -1379,7 +1379,9 @@ def case_endings():
     ending next to a file that has it: a question first, the file untouched; Return there is Cancel; "Replace" replaces it. "Take v1.2" keeps its whole name"""
     place = Path(out).resolve() / "Endings"
     place.mkdir(parents=True, exist_ok=True)
-    m.call("ui.open", {"file": str(repo / "resources/demos/LYNX Demo - Late Bus.lynx")})
+    song = place / "Opened.lynx"
+    song.write_bytes((repo / "resources/demos/LYNX Demo - Late Bus.lynx").read_bytes())
+    m.call("ui.open", {"file": str(song)})
     time.sleep(6)
     r = {"tries": 0, "right": 0, "seen": []}
 
