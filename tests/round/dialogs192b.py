@@ -1130,8 +1130,14 @@ def case_path():
         click(*quiet_place(main_window()))
         key("ctrl+s")
         box = new_window(before)
-        if box is None:
-            return {**r, "problem": "Ctrl+S opened no Save as window"}
+        if box is None:  # (seen and said; then the same window through the menu)
+            picture(f"path-{i}-0-no-box")
+            r.setdefault("Ctrl+S opened nothing", []).append({"windows": [[x["title"], x["rect"], x["enabled"]] for x in windows()], "Save as window": m.call("ui.find", {"target": "location"}, timeout_ok=True)})
+            why = press_text("text:File") or press_text("menu:Save as...")
+            box = new_window(before)
+            if why or box is None:
+                picture(f"path-{i}-0-no-box-menu")
+                return {**r, "problem": f"no Save as window, by key or menu ({why})"}
         type_text(typed)
         time.sleep(0.5)
         picture(f"path-{i}-1-typed")
