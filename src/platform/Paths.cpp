@@ -78,6 +78,11 @@ void testModeLog (const juce::String& what)
     settingsFile ("test-mode.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + " | skipped: " + what + "\n");
 }
 
+void testModeNote (const juce::String& what)
+{
+    settingsFile ("test-mode.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + " | " + what + "\n");
+}
+
 juce::File documentsFolder()
 {
     if (const auto profile = profileOverride(); profile != juce::File())

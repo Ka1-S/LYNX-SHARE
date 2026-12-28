@@ -21,6 +21,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "platform/Paths.h"
+
 #include <functional>
 #include <map>
 #include <memory>
@@ -146,6 +148,8 @@ inline std::unique_ptr<juce::FileChooser> makeFileChooser (const juce::String& t
 #else
     auto chooser = std::make_unique<juce::FileChooser> (title, start, filters, native);
 #endif
+    if (platform::testMode()) // (round 192b: tests/round/choosefolderwin192b.py)
+        platform::testModeNote ("file dialog \"" + title + "\", start folder: " + (native ? "system's, " : "built-in, ") + (start == juce::File() ? juce::String ("none") : start.getFullPathName()));
     filechooser::made()[chooser.get()] = { title, filters, forBuiltIn, native }; // (its start is for the built-in one in its place)
     return chooser;
 }

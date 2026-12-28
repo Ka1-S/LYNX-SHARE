@@ -17,7 +17,8 @@ juce::File settingsFolder();
 juce::File profileOverride();
 // LYNX_TEST_MODE: no prompts (they are logged to test-mode.log in the settings folder instead).
 bool testMode();
-void testModeLog (const juce::String& what);
+void testModeLog (const juce::String& what);  // "skipped: ..."
+void testModeNote (const juce::String& what); // round 192b: a line for a check that looks from outside
 
 // The user's Documents folder for what LYNX writes there (Documents/LYNX/...): <profile>/Documents under a test profile.
 juce::File documentsFolder();
