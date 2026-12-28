@@ -178,9 +178,9 @@ function NumpadChecks($main, $video) {
     Say ("pad numlock {0}: Numpad + (next pattern) changed {1} pixels of the pattern box, then Numpad - (previous) left {2} different from the start" -f $lock, [U]::Differ($p0, $p1), [U]::Differ($p0, $p2))
     # the Browser's search: typed with the numeric keypad's * and +, then emptied (Ctrl+A, Delete)
     [U]::Click($searchBox.X + 60, $searchBox.Y + 12, 1); Start-Sleep -Milliseconds 500
-    $s0 = Area $searchBox "search0-$lock"; [U]::Press(0x6A, $false); Start-Sleep -Milliseconds 200; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 600
+    $s0 = Area $searchBox "search0-$lock"; [U]::Press(0x6A, $false); Start-Sleep -Milliseconds 200; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 200; [U]::Press(0xBF, $false); Start-Sleep -Milliseconds 600 # (and the main / key, 192d)
     $s1 = Area $searchBox "search1-$lock"
-    Say ("pad numlock {0}: Numpad * and Numpad + typed into the Browser's search changed {1} pixels of it (pad-search1-{0}.png)" -f $lock, [U]::Differ($s0, $s1))
+    Say ("pad numlock {0}: Numpad *, Numpad + and the main / typed into the Browser's search changed {1} pixels of it (pad-search1-{0}.png)" -f $lock, [U]::Differ($s0, $s1))
     [U]::PressWith(0x11, 0x41); Start-Sleep -Milliseconds 200; [U]::Press(0x2E, $false); Start-Sleep -Milliseconds 400
   }
   if (-not [U]::NumLockOn()) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 300 }
