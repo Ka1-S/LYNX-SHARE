@@ -14,6 +14,7 @@ Escape 20 times each, held for 80 ms and only tapped, from the name field and fr
 typed (not by default: the Export dialog comes up and a name is typed at once, without a click into it, then Return: the file has to
 be there under that name, five times; and Escape right after the dialog came up, five times),
 path (not by default: LYNX's Save as window of a project never saved: whole paths typed as the name, one that can't be, "AC/DC"),
+several (not by default: the dialog that opens several files: names, paths and folders typed, and two files chosen in the list),
 monitor (not by default: two screens of 1920 side by side, the window is on the right one).
 
 Windows: only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere). Linux: on $DISPLAY (Xvfb with a window manager), needs
@@ -1164,7 +1165,65 @@ def case_path():
     return {**r, "ok": r["right"] == r["tries"]}
 
 
-EXTRA = {"path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+
+def case_several():
+    """LYNX's own dialog that opens several files (File > Import > Audio file...): a typed name, a typed path, a typed folder, and two files chosen in the list"""
+    import math, struct, wave
+    here = Path(out).resolve() / "sounds"
+    (here / "more").mkdir(parents=True, exist_ok=True)
+    for f in ("one.wav", "two.wav", "more/three.wav"):
+        with wave.open(str(here / f), "wb") as x:
+            x.setparams((1, 2, 44100, 0, "NONE", ""))
+            x.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i / 20))) for i in range(22050)))
+    song = lambda: json.dumps(m.call("session.inspect"))  # noqa: E731
+    r = {"right": 0, "seen": []}
+
+    def choose(how, wanted):
+        before = {x["id"] for x in windows()}
+        why = press_text("text:File") or press_text("menu:Import") or press_text("menu:Audio file...")
+        d = None if why else new_dialog(before)
+        if d is None:
+            picture(f"several-{len(r['seen'])}-none")
+            r["seen"].append({"how": how, "problem": why or "no dialog"})
+            return
+        was = song()
+        name_field(d)
+        for text in how:
+            if callable(text):
+                text(d)
+            else:
+                key("ctrl+a")
+                type_text(text)
+                time.sleep(0.4)
+                key("Return")
+            time.sleep(0.8)
+        picture(f"several-{len(r['seen'])}")
+        closed = get(d) is None
+        if not closed:
+            cancel(d)
+        time.sleep(1.5)
+        now = song()
+        came = sorted(n for n in ("one", "two", "three") if now.count(n + ".wav") > was.count(n + ".wav") or now.count(f'"{n}"') > was.count(f'"{n}"'))
+        good = closed and came == wanted
+        r["right"] += good
+        r["seen"].append({"how": [t if isinstance(t, str) else "list" for t in how], "came": came, "closed": closed, "ok": good})
+
+    def both(d):  # (the first two files of the list: the folder "more" comes first)
+        click(d["rect"][0] + 120, d["rect"][1] + 120)
+        key("Home")
+        key("Down")
+        key("shift+Down")
+        picture("several-list")
+        q = (get(d) or d)["rect"]
+        click(q[2] - 45, q[3] - 24)
+    choose([str(here / "one.wav")], ["one"])
+    choose([str(here), "two.wav"], ["two"])
+    choose([str(here), "more", "three.wav"], ["three"])
+    choose([str(here), both], ["one", "two"])
+    return {**r, "ok": r["right"] == 4}
+
+
+EXTRA = {"several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
