@@ -62,7 +62,7 @@ while read -r who app; do
         grep -qx "LYNX|LYNX SHARE $dash My song|My song|Stream/Output/Audio" "$OUT/head-first.txt" || { echo "FAIL head: the opened project's name is not on the stream"; bad=1; }
         grep -qx "LYNX|LYNX SHARE $dash Second take|Second take|Stream/Output/Audio" "$OUT/head-second.txt" || { echo "FAIL head: the stream did not follow the second project"; bad=1; }
         echo "head report:"; cat "$report"
-        grep -q '^\[.*\] PipeWire: quantum [0-9]* ([0-9]*-[0-9]*).*runs [0-9]' "$report" || { echo "FAIL head: the system check shows no PipeWire graph / running quantum"; bad=1; }
+        grep -q '^\[[a-z]*\] *PipeWire: quantum [0-9]* ([0-9]*-[0-9]*).*runs [0-9]' "$report" || { echo "FAIL head: the system check shows no PipeWire graph / running quantum"; bad=1; }
     else
         grep -q "LYNX SHARE $dash" "$OUT/$who-first.txt" && echo "$who: names the stream after the project?" || echo "$who: keeps 'LYNX' with a project (expected)"
     fi

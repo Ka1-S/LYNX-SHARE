@@ -254,7 +254,8 @@ inline std::vector<Row> evaluate (const Facts& f)
                          || f.cpufreqDriver.rfind ("intel_cpufreq", 0) == 0;
         const std::string fix = "sudo cpupower frequency-set -g performance   # until the next start\n"
                                 "powerprofilesctl set performance            # on desktops with power-profiles-daemon";
-        if (all ("performance") || (all ("schedutil") && ! pstate))
+        // (schedutil follows the scheduler's load at once, with any driver: fine for audio; a CI runner's intel_cpufreq showed it)
+        if (all ("performance") || all ("schedutil"))
             add (L::ok, "governor", TR_NOOP ("CPU frequency governor"), value, TR_NOOP ("The CPU speeds up quickly when the audio needs it."));
         else if (any ("powersave") && pstate)
             add (L::info, "governor", TR_NOOP ("CPU frequency governor"), value,

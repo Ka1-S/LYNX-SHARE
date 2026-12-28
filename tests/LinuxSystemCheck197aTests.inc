@@ -123,6 +123,9 @@ TEST (syscheck197a_each_problem_gives_advice_and_a_fix)
         rows = evaluate (f);
         CHECK (syscheck197a::find (rows, "governor")->level == Row::Level::info);
         CHECK (syscheck197a::find (rows, "governor")->value == "powersave (intel_pstate)");
+        f.governors = { "schedutil", "schedutil" };
+        f.cpufreqDriver = "intel_cpufreq";
+        CHECK (syscheck197a::find (evaluate (f), "governor")->level == Row::Level::ok);
         f.governors.clear();
         CHECK (syscheck197a::find (evaluate (f), "governor")->level == Row::Level::info);
     }
