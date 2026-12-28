@@ -65,6 +65,10 @@ extern void (*lynxDispatchMessageHook) (const void*);
 } // namespace juce
 #endif
 
+#if JUCE_LINUX && JUCE_PLUGINHOST_VST3
+namespace juce { extern bool lynxVst3Serving; } // (JUCE fix 664)
+#endif
+
 #if JUCE_LINUX || JUCE_WINDOWS
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (round 190xd's check pumps the queue)
 #endif
@@ -3075,8 +3079,16 @@ std::map<juce::AudioPluginInstance*, std::unique_ptr<EditorHost>>& windows()
 // guard (as onEditorFault's does). When the plugin faults there, the window object is left behind and LYNX goes on;
 // the session notes it as an editor crash (so a later unclean end offers the plugin a separate process) and
 // plugin-crashes.log lists it. The EditorHost keeps the plugin alive, so its name is read before.
+void vst3ServingEnded() // (round 192a: the crash left JUCE fix 664's lynxServe without its destructors; it would serve no other close)
+{
+   #if JUCE_LINUX && JUCE_PLUGINHOST_VST3
+    juce::lynxVst3Serving = false;
+   #endif
+}
+
 void noteEditorCloseFault (const juce::String& name, int code)
 {
+    vst3ServingEnded();
     crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (code) + " while its window closed): left behind")
                           .toStdString());
     PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
@@ -3377,6 +3389,7 @@ void* claimEditorWindow (void* window, const wchar_t* faultModule)
 
 void onEditorFault (const crashguard::WindowFault& fault)
 {
+    vst3ServingEnded();
     juce::AudioPluginInstance* faulted = nullptr;
     for (const auto& [plugin, w] : windows())
         if (w->nativeHandle() == fault.rootWindow)
