@@ -156,9 +156,35 @@ def moved(b): # an instrument dragged into the Channel rack; an OSC knob moves i
     finally:
         if L: L.stop()
         os.remove(cfg)
+    has = lambda s: s['moved'][1] if s['moved'] and s['moved'][0] == 0 else s['value'] # (no sound device here: no block has taken the parameter to the plug-in, so the project goes on keeping it beside the settings)
     near = lambda x, y: x is not None and abs(x - y) < .01; old = r.get('in_0.1.35.1', {}); back = r.get('back', {})
-    r['ok'] = bool(r.get('saved') and r.get('still_loading') and r['exit'] == 0 and r['file']['moved'] and r['here']['ok'] and near(r['here']['after']['value'], .8) and not r['here']['after']['moved']
+    r['ok'] = bool(r.get('saved') and r.get('still_loading') and r['exit'] == 0 and r['file']['moved'] and r['here']['ok'] and near(has(r['here']['after']), .8)
                    and old.get('ok') and old['after']['value'] is not None and not near(old['after']['value'], .8) and not old['after']['moved'] and back.get('ok') and near(back['after']['value'], old['after']['value']))
+    return r
+
+def savewait(b): # "All plug-ins in one process": the project's effect runs, an instrument dragged into the rack loads beside it (8 s), Ctrl+S meanwhile. LYNX says at once
+    # what it waits for, and answers; the file is written once, after the load. The second time Escape: it is not written at all, also not later
+    P0 = W + '/seed/prof/LYNX/'; own = open(P0 + 'separate-process.txt').read(); os.remove(P0 + 'separate-process.txt'); open(P0 + 'sandbox.txt', 'w').write('all'); r = {}; L = None
+    fx = found('LYNX Test Slow FX'); fx.pop('separateProcess'); song('share', [dict(kind='plugin', on=True, params=[], plugin=fx)])
+    try:
+        for way in ('wait', 'cancel'):
+            L = Lynx(b, 'savewait-' + way, project='share', test_mode=True, env=dict(LYNX_TEST_SLOW_CREATE=8000)); q = r[way] = dict(open=bool(until(lambda: L.made() >= 1, 30, .1))); time.sleep(2); m = L.main()
+            for p in ((95, 231), (81, 255), (98, 375)): SC.click(m['x'] + p[0], m['y'] + p[1]); time.sleep(.8)
+            SC.keys('F6'); time.sleep(1.2); SC.drag((m['x'] + PLUGIN[0], m['y'] + PLUGIN[1]), (m['x'] + 878, m['y'] + 228)); time.sleep(1.2); q['processes'] = len(hosts()); q['still_loading'] = L.made() == 1
+            text = lambda: open(L.project, 'rb').read(); before = text(); t = time.time(); SC.keys('ctrl+s'); w = until(lambda: next((o for o in L.others() if o['name'] == 'Save project'), None), 4, .02); q['asked_s'] = since(t) if w else None; time.sleep(.5); L.shot('waits')
+            q['unwritten'] = text() == before and L.made() == 1
+            if way == 'cancel': SC.keys('Escape'); q['gone'] = bool(until(lambda: not any(o['name'] == 'Save project' for o in L.others()), 3, .05))
+            seen = [before]; until(lambda: L.made() >= 2, 20, .02); q['made_first'] = text() == before; end = time.time() + 6
+            while time.time() < end:
+                now = text()
+                if now != seen[-1] and now: seen.append(now)
+                time.sleep(.02)
+            q['written'] = len(seen) - 1; q['channels'] = len(json.loads(seen[-1])['channels']); L.shot('after'); q['others'] = [o['name'] for o in L.others()]; q.update(close(L)); L.stop(); L = None
+    finally:
+        if L: L.stop()
+        os.remove(P0 + 'sandbox.txt'); open(P0 + 'separate-process.txt', 'w').write(own)
+    good = lambda q: q['open'] and q['processes'] == 1 and q['still_loading'] and q['asked_s'] is not None and q['asked_s'] < 1.5 and q['unwritten'] and q['made_first'] and not q['others'] and q['exit'] == 0
+    r['ok'] = good(r['wait']) and r['wait']['written'] == 1 and r['wait']['channels'] == 3 and good(r['cancel']) and r['cancel']['gone'] and r['cancel']['written'] == 0
     return r
 
 def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for nothing
@@ -227,7 +253,7 @@ def missing(b): # a project with an effect that is not on this PC, and another o
     finally: L.stop()
     return r
 
-ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('moved', moved), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
+ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('missing', missing), ('loading', loading), ('rack', rack), ('moved', moved), ('savewait', savewait), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
     + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC
