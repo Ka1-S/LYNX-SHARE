@@ -34,6 +34,7 @@ jobs:
       mac: ${{ steps.p.outputs.mac }}
       machead: ${{ steps.p.outputs.machead }}
       winflood: ${{ steps.p.outputs.winflood }}
+      winapprun: ${{ steps.p.outputs.winapprun }}
     steps:
       - uses: actions/checkout@v5
       - id: p
@@ -57,7 +58,7 @@ jobs:
           jobs += [{"version": v.split("@")[0], "role": "proxy", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                    for v in r.get("proxy", [])]
           versions = sorted({v.split("@")[0] for v in every})
-          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false")); print("winflood=" + ("true" if r.get("win_flood", False) else "false"))
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false")); print("winflood=" + ("true" if r.get("win_flood", False) else "false")); print("winapprun=" + str(r.get("win_app_run", "") or ""))
           print("build=" + ("true" if any(v.startswith("head") for v in every) and not app_run else "false"))
           PY
 
@@ -175,7 +176,7 @@ jobs:
   build-win:
     name: Build the head for Windows (zig, as round-build.yml)
     needs: plan
-    if: needs.plan.outputs.winflood == 'true'
+    if: needs.plan.outputs.winflood == 'true' && needs.plan.outputs.winapprun == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -208,6 +209,7 @@ jobs:
   win-flood:
     name: Windows (WinHTTP), a relay that floods, 0.1.35.1 and the head (--livepeer host, no window)
     needs: [plan, build-win]
+    if: ${{ !cancelled() && needs.plan.outputs.winflood == 'true' && (needs.build-win.result == 'success' || needs.build-win.result == 'skipped') }}
     runs-on: windows-latest
     timeout-minutes: 40
     env:
@@ -218,11 +220,13 @@ jobs:
         with:
           name: build-win
           path: head
+          run-id: ${{ needs.plan.outputs.winapprun || github.run_id }}
+          github-token: ${{ github.token }}
       - name: 0.1.35.1
-        shell: bash
+        shell: pwsh
         run: |
-          gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' -D dl
-          mkdir -p old && unzip -q dl/*.zip -d old
+          gh release download v0.1.35.1-beta -R "$env:GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' -D dl
+          Expand-Archive -Path (Get-ChildItem dl/*.zip | Select-Object -First 1).FullName -DestinationPath old
       - name: Floods
         shell: pwsh
         run: |
@@ -315,7 +319,7 @@ jobs:
   run:
     name: ${{ matrix.job.role }} (${{ matrix.job.version }}, ${{ matrix.job.where }})
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.jobs != '[]' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     container:
       image: ${{ matrix.job.image }}
