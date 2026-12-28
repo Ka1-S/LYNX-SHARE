@@ -252,7 +252,7 @@
                     for (const auto& name : names)
                         dated.push_back ({ name.toStdString(), folder.getChildFile (name + ext).getLastModificationTime().toMilliseconds() });
                     check ("backup: the last backup is the close's copy, though the timed one was finished after it",
-                           comments (folder.getChildFile (juce::String::fromUTF8 (safety::newestBackup (dated, stem.toStdString()).c_str()) + ext)) == "newest", detail);
+                           comments (folder.getChildFile (lynx::utf8text::toJuce (safety::newestBackup (dated, stem.toStdString())) + ext)) == "newest", detail);
                     {
                         // another window goes on with a project of that name and keeps one backup
                         const auto mark = platform::settingsFile ("closed-by-system.txt");
