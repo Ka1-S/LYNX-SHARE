@@ -237,6 +237,29 @@ try:
     code = 0 if not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
     print("the window is", "NOT where it was" if moved else "where it was", "after the other tab")
     print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "another tab and back", sorted({b[3:] for _, b in tabs}), "restarted", restarted, "then", sorted(set(sizes)))
+    # flush with the screen's left edge, then its lower one: closed and opened twice, it is at the same place (0.1.35.1 kept it there; the
+    # frame beside the page, 8 px that nobody sees on Windows, was counted for a while and moved it in by them)
+    def to(x, y):
+        w = window()
+        if windows:  # (by its title, as a hand does it)
+            told("mousemove", w[1] + 200, w[2] - 15); time.sleep(0.4); told("mousedown", 1); time.sleep(0.2)
+            for k in range(1, 21):
+                told("mousemove", w[1] + 200 + (x - w[1]) * k // 20, w[2] - 15 + (y - w[2]) * k // 20); time.sleep(0.04)
+            time.sleep(0.3); told("mouseup", 1)
+        else:
+            told("windowmove", w[0], x - 1, y - 20)  # (openbox: the frame's corner)
+        time.sleep(1.5); return window()[1:]
+    lower = win.lower_edge() if windows else 1080
+    for edge in ("left", "lower"):
+        w = window(); there = to(0, 300 if w[4] < 700 else w[2]) if edge == "left" else to(400, lower - w[4])
+        flush = there[0] == 0 if edge == "left" else there[1] + there[3] in (lower, lower - 1)
+        if there[0] < 0 or there[1] + there[3] > lower:  # (a frame of another width: the page itself is not on the screen, it may be moved)
+            print(f"{edge} edge: put at {there}, past the screen: nothing told", flush=True); continue
+        for k in range(2):
+            close_it(); time.sleep(0.8); open_it(); now = window()[1:]
+            same = now == there
+            print(f"{edge} edge{'' if flush else ' (not quite)'}: closed at {there}, opened at {now} -", "same place" if same else "MOVED", flush=True)
+            code = code if same else 1
 finally:
     proc.terminate()
     try:

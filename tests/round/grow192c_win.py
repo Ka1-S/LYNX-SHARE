@@ -80,6 +80,12 @@ def main_size(h):
     time.sleep(2)
 
 
+def lower_edge():
+    """the free screen's lower edge: above the taskbar"""
+    r = w.RECT(); u.SystemParametersInfoW(0x30, 0, c.byref(r), 0)
+    return r.bottom
+
+
 def shot(path):
     from PIL import ImageGrab
     ImageGrab.grab().save(path)
