@@ -161,6 +161,7 @@ inline constexpr std::string_view onSince0135[] = {
 // On by default since 0.1.36 (round 192e): visual only, drawn only where an audio clip shows its samples
 inline constexpr std::string_view onSince0136[] = {
     "playlist.softMiddleLine", // issue #277; FL-exact turns it off
+    "video.windowAboveLynx",   // round 193c (Q60, D6): a window's place only, no gesture; FL-exact turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

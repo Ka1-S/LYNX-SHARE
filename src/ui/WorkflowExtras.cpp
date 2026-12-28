@@ -389,6 +389,8 @@ bool readUiOption (const juce::String& key, bool on)
         toolbarextras::pinnedActions = on;
     else if (key == "keyboardMiddleClick") // round 190ss (#307)
         toolbarextras::keyboardMiddleClick = on;
+    else if (key == "videoWindowAbove") // round 193c (Q60)
+        videoextras::windowAboveLynx = on;
     else if (key == "headerRoom") // round 190ss (#300)
         toolbarextras::headerRoom = on;
     else if (key == "commandMarkers") // issue #304 (round 190sv, LYNX extra)
@@ -544,6 +546,7 @@ juce::String uiOptionsText()
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
+           + "\nvideoWindowAbove=" + juce::String (videoextras::windowAboveLynx ? 1 : 0) // (round 193c, Q60)
            + "\nheaderRoom=" + juce::String (toolbarextras::headerRoom ? 1 : 0)
            + "\ntrackHeader=" + juce::String (trackheader::current().toString())
            + "\nclipFades=" + juce::String (fadedefaults::current().toString()) // (round 190tr, #349)
@@ -744,6 +747,8 @@ std::optional<bool> extraOn (std::string_view id)
         return toolbarextras::pinnedActions;
     if (id == "toolbar.keyboardMiddleClick")
         return toolbarextras::keyboardMiddleClick;
+    if (id == "video.windowAboveLynx") // round 193c (Q60)
+        return videoextras::windowAboveLynx;
     if (id == "playlist.headerRoom")
         return toolbarextras::headerRoom;
     if (id == "clipFades.imported") // round 190tr (#349)
@@ -1014,6 +1019,8 @@ bool setExtra (std::string_view id, bool on)
         toolbarextras::pinnedActions = on;
     else if (id == "toolbar.keyboardMiddleClick") // round 190ss (#307)
         toolbarextras::keyboardMiddleClick = on;
+    else if (id == "video.windowAboveLynx") // round 193c (Q60: the windows open now follow at their next opening)
+        videoextras::windowAboveLynx = on;
     else if (id == "playlist.headerRoom") // round 190ss (#300)
         toolbarextras::headerRoom = on;
     else if (id == "clipFades.imported") // round 190tr (#349)

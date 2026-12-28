@@ -16279,3 +16279,7 @@ countries: jp
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "ビデオなし：{0}"
 "No video was made for this section. Export it again." = "このセクションのビデオは書き出されませんでした。もう一度エクスポートしてください。"
+
+# --- Round 193c: the video window above LYNX's main window (Q60)
+"The video window stays above LYNX's main window (LYNX)" = "ビデオウィンドウを LYNX のメインウィンドウより前に保つ (LYNX)"
+"The video window (View › Video window) stays in front of LYNX's main window, so a click in the Playlist or the Mixer doesn't send it behind; other programs still go over it, and its menu's Always on top puts it above them too. Off: it goes behind LYNX's window when that is clicked, as any window." = "ビデオウィンドウ(表示 › ビデオウィンドウ)は LYNX のメインウィンドウの手前に留まり、Playlist や Mixer をクリックしても後ろに回りません。他のプログラムは引き続き上に重なり、そのメニューの「常に手前に表示」で他のプログラムより上にもできます。オフ: 他のウィンドウと同じく、LYNX のウィンドウをクリックすると後ろに回ります。"

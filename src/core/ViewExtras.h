@@ -46,3 +46,10 @@ namespace lynx::emptyworkspace
 {
 inline bool doubleClick = true;
 } // namespace lynx::emptyworkspace
+
+// Round 193c (Q60, decision D6): the video window stays above LYNX's main window (not above other programs), so a click in
+// the Playlist doesn't send it behind; its right-click menu's "Always on top" still puts it above everything
+namespace lynx::videoextras
+{
+inline bool windowAboveLynx = true;
+} // namespace lynx::videoextras

@@ -16276,3 +16276,7 @@ countries: ru by kz
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Там нет видео: {0}"
 "No video was made for this section. Export it again." = "Для этого раздела видео не записано. Экспортируйте его ещё раз."
+
+# --- Round 193c: the video window above LYNX's main window (Q60)
+"The video window stays above LYNX's main window (LYNX)" = "Окно видео остаётся над главным окном LYNX (LYNX)"
+"The video window (View › Video window) stays in front of LYNX's main window, so a click in the Playlist or the Mixer doesn't send it behind; other programs still go over it, and its menu's Always on top puts it above them too. Off: it goes behind LYNX's window when that is clicked, as any window." = "Окно видео (Вид › Окно видео) остаётся перед главным окном LYNX, поэтому щелчок в Playlist или Mixer не отправляет его назад; другие программы по-прежнему перекрывают его, а «Поверх всех окон» в его меню ставит его и над ними. Выкл.: оно уходит за окно LYNX при щелчке по нему, как любое окно."

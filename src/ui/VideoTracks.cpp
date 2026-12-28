@@ -13,6 +13,7 @@
 
 #include "core/CacheCheck.h"
 #include "core/SessionIds.h"
+#include "core/ViewExtras.h" // (round 193c, Q60)
 #include "core/Song.h"
 #include "engine/AudioEngine.h"
 #include "engine/OpusFormat.h"
@@ -31,6 +32,7 @@
 #include "ui/VideoMedia.h"
 #include "ui/VisualEditors.h"
 #include "ui/WindowClosers.h"
+#include "ui/WindowOwner.h" // (round 193c, Q60: keepAboveMainWindow)
 #include "ui/WindowPlaces.h"
 
 namespace lynx
@@ -264,6 +266,8 @@ public:
         nativechild::forwardUnusedKeys (*this); // (Space and the other keys do what they do in the main window)
         decoder.startThread (juce::Thread::Priority::low);
         setVisible (true);
+        if (videoextras::windowAboveLynx) // (round 193c, Q60: a click in the main window no longer sends it behind)
+            keepAboveMainWindow (*this);
         // round 190xt (audit C-videoTracks "always 640x360 centred"): back where it was, at its size, kept with the
         // project as the other windows' places (ui/WindowPlaces.h)
         windowplaces::tag (*this, "video:" + juce::String (track));

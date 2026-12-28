@@ -16283,3 +16283,7 @@ countries: id
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Tidak ada video di sana: {0}"
 "No video was made for this section. Export it again." = "Tidak ada video yang ditulis untuk bagian ini. Ekspor sekali lagi."
+
+# --- Round 193c: the video window above LYNX's main window (Q60)
+"The video window stays above LYNX's main window (LYNX)" = "Jendela video tetap di atas jendela utama LYNX (LYNX)"
+"The video window (View › Video window) stays in front of LYNX's main window, so a click in the Playlist or the Mixer doesn't send it behind; other programs still go over it, and its menu's Always on top puts it above them too. Off: it goes behind LYNX's window when that is clicked, as any window." = "Jendela video (Tampilan › Jendela video) tetap di depan jendela utama LYNX, jadi klik di Playlist atau Mixer tidak mengirimnya ke belakang; program lain tetap bisa menutupinya, dan Selalu di atas di menunya menaruhnya di atas program itu juga. Mati: jendela ini ke belakang jendela LYNX saat jendela itu diklik, seperti jendela mana pun."

@@ -246,6 +246,10 @@ inline constexpr Item items[] = {
     { "editing.plainArrowsMove", TR_NOOP ("Editing"), TR_NOOP ("Arrow keys move the selection without Shift (LYNX)"),
       TR_NOOP ("In FL Studio the arrow keys alone scroll the Piano roll and the Playlist, and Shift+arrows move the selected notes or clips (Ctrl+Up / Down: an octave). On: the arrows alone move the selection too, in the Pattern layout as in the Clip-launch and Simple layouts. Its only switch is here."),
       "ui-options.txt:plainArrowsMove" },
+    // round 193c (Q60, decision D6): the video window above LYNX's main window
+    { "video.windowAboveLynx", TR_NOOP ("Windows"), TR_NOOP ("The video window stays above LYNX's main window (LYNX)"),
+      TR_NOOP ("The video window (View › Video window) stays in front of LYNX's main window, so a click in the Playlist or the Mixer doesn't send it behind; other programs still go over it, and its menu's Always on top puts it above them too. Off: it goes behind LYNX's window when that is clicked, as any window."),
+      "ui-options.txt:videoWindowAbove" },
     // round 190oq (issue #252): a start page with the recent projects and templates (Bitwig's Dashboard, Studio One's Start page)
     { "general.startPage", TR_NOOP ("Windows"), TR_NOOP ("Show the start page when LYNX starts (recent projects and templates)"),
       TR_NOOP ("At start-up a page lists the recent projects (with a search box) and the templates over the start-up project, which stays open behind it (Esc keeps it). Not on the first start, which shows the welcome card, nor when a project is opened from a file. Also in File › Start page..."),

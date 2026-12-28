@@ -16279,3 +16279,7 @@ countries: it ch sm
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Nessun video lì: {0}"
 "No video was made for this section. Export it again." = "Per questa sezione non è stato scritto alcun video. Esportala di nuovo."
+
+# --- Round 193c: the video window above LYNX's main window (Q60)
+"The video window stays above LYNX's main window (LYNX)" = "La finestra video resta sopra la finestra principale di LYNX (LYNX)"
+"The video window (View › Video window) stays in front of LYNX's main window, so a click in the Playlist or the Mixer doesn't send it behind; other programs still go over it, and its menu's Always on top puts it above them too. Off: it goes behind LYNX's window when that is clicked, as any window." = "La finestra video (Vista › Finestra video) resta davanti alla finestra principale di LYNX, così un clic nella Playlist o nel Mixer non la manda dietro; gli altri programmi le passano ancora sopra, e Sempre in primo piano nel suo menu la mette sopra anche a loro. Disattivato: va dietro alla finestra di LYNX quando la si clicca, come ogni finestra."

@@ -16276,3 +16276,7 @@ countries: cn sg
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此处没有视频：{0}"
 "No video was made for this section. Export it again." = "没有为此段落写出视频。请重新导出。"
+
+# --- Round 193c: the video window above LYNX's main window (Q60)
+"The video window stays above LYNX's main window (LYNX)" = "视频窗口保持在 LYNX 主窗口之上 (LYNX)"
+"The video window (View › Video window) stays in front of LYNX's main window, so a click in the Playlist or the Mixer doesn't send it behind; other programs still go over it, and its menu's Always on top puts it above them too. Off: it goes behind LYNX's window when that is clicked, as any window." = "视频窗口(视图 › 视频窗口)保持在 LYNX 主窗口前面,因此点击 Playlist 或 Mixer 不会把它送到后面;其他程序仍可盖住它,其菜单中的“总在最前”还能让它位于它们之上。关闭:像任何窗口一样,点击 LYNX 的窗口时它会退到后面。"
