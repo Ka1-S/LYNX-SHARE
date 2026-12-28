@@ -135,12 +135,14 @@ if (-not $second) {
     Write-Host $second
 }
 $otherEps = @($eps | Where-Object { $_.FriendlyName -like '*Scream*' } | ForEach-Object { $_.FriendlyName })
+# (round 192e: Scream's output endpoint, for a switch of Windows' default output while LYNX plays on CABLE Input)
+$otherOut = ($eps | Where-Object { $_.FriendlyName -like '*Scream*' -and $_.InstanceId -like '*{0.0.0.*' } | Select-Object -First 1).InstanceId
 $info = [ordered]@{
     vbcable_how = $how; second_how = $second
     lynx_card = $vbCard; lynx_endpoint = $out.InstanceId; lynx_output = $out.FriendlyName
     record_endpoint = $rec.InstanceId; record_input = $rec.FriendlyName
-    other_card = $otherCard; other_endpoints = $otherEps
-    devcon = $devcon; other_inf = $screamInf; other_hwid = '*Scream'; clicker = $clicker
+    other_card = $otherCard; other_endpoints = $otherEps; other_output = $otherOut
+    devcon = $devcon; other_inf = $screamInf; other_hwid = '*Scream'; clicker = $clicker; lynx_inf = "$Work\vbcable\$vbInf"; lynx_hwid = 'VBAudioVACWDM'
 }
 $info | ConvertTo-Json | Set-Content -Encoding utf8 $Devices
 Get-Content $Devices | Write-Host

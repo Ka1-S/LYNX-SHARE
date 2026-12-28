@@ -21,12 +21,66 @@ permissions:
   contents: read
   actions: read
 
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+
 concurrency:
   group: devchange-192e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build:
+    name: LYNX.exe (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      matrix:
+        include:
+          - { name: repair, ref: 'ba48ecca9889d686c4f1edf86aa27e6fab1aee6d' }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+      - id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - env:
+          LYNX_WIN_OPT: -O2 -Xclang -O3
+          LYNX_WIN_LTO: thin
+        run: |
+          set -o pipefail
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          ./scripts/fetch-onnxruntime.sh windows build-win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: win-${{ matrix.name }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            build-win/LYNX.exe
+            build-win/*.dll
   devchange:
+    needs: build
     name: Device change (${{ matrix.name }})
     runs-on: windows-latest
     timeout-minutes: 40
@@ -38,11 +92,10 @@ jobs:
             source: release
             tag: v0.1.35.1-beta
             asset: LYNX-0.1.35.1-beta-windows-x64.zip
-          # a built LYNX (e.g. Windows self-test's LYNX-selftest-bin of the patched commit):
-          # - name: build-<commit>
-          #   source: artifact
-          #   run: '<run id>'
-          #   artifact: LYNX-selftest-bin
+          # the repair (round 192e: wip/192e-device-back), built above
+          - name: repair
+            source: build
+            artifact: win-repair
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -58,6 +111,8 @@ jobs:
           if ('${{ matrix.source }}' -eq 'release') {
             gh release download '${{ matrix.tag }}' -R Ka1-S/LYNX-SHARE -p '${{ matrix.asset }}' -D dl
             Expand-Archive -LiteralPath 'dl\${{ matrix.asset }}' -DestinationPath lynx
+          } elseif ('${{ matrix.source }}' -eq 'build') {
+            gh run download '${{ github.run_id }}' -R Ka1-S/LYNX-SHARE -n '${{ matrix.artifact }}' -D lynx
           } else {
             gh run download '${{ matrix.run }}' -R Ka1-S/LYNX-SHARE -n '${{ matrix.artifact }}' -D lynx
           }
@@ -72,6 +127,20 @@ jobs:
       - name: Device changes while LYNX plays
         shell: pwsh
         run: python .github\devchange\devchange.py "$env:LYNX_EXE" devchange-out\devices.json "devchange-out\${{ matrix.name }}"
+      - name: The verdicts (0.1.35.1 has to be red, the repair green)
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem devchange-out -Recurse -Filter notes.txt | Select-Object -First 1
+          if (-not $f) { throw 'no notes.txt' }
+          $v = Get-Content $f.FullName | Where-Object { $_ -match '^(ok  |FAIL) ' }
+          $v | Write-Host
+          $fails = @($v | Where-Object { $_ -like 'FAIL *' })
+          if ($v.Count -lt 5) { throw "only $($v.Count) verdicts" }
+          if ('${{ matrix.source }}' -eq 'release') {
+            foreach ($want in 'shown again', 'keeps its pace') {
+              if (-not ($fails | Where-Object { $_ -like "*$want*" })) { throw "0.1.35.1 was not red: $want" }
+            }
+          } elseif ($fails.Count -gt 0) { throw "the repair is not green: $($fails.Count) FAIL" }
       - name: Audio devices after the run
         if: always()
         shell: pwsh

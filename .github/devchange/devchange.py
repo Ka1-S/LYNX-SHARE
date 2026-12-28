@@ -126,6 +126,23 @@ def visibility(endpoint, visible):
     hr = C.WINFUNCTYPE(C.c_long, C.c_void_p, C.c_wchar_p, C.c_int)(vt[14])(p, endpoint, visible)
     C.WINFUNCTYPE(C.c_ulong, C.c_void_p)(vt[2])(p)
     return 'hr 0x%08x' % (hr & 0xffffffff)
+# (round 192e) IPolicyConfig::SetDefaultEndpoint (vtable slot 13): Windows' default output for every role (console,
+# multimedia, communications), as the Sound panel's "Set as default" does
+def set_default(endpoint):
+    p = C.c_void_p()
+    ole32.CoCreateInstance(C.byref(guid('870af99c-171d-4f9e-af0d-e63df40c2bc9')), None, 23, C.byref(guid('f8679f50-850a-41cf-9c72-430f290290c8')), C.byref(p))
+    vt = C.cast(p, C.POINTER(C.POINTER(C.c_void_p)))[0]
+    hrs = [C.WINFUNCTYPE(C.c_long, C.c_void_p, C.c_wchar_p, C.c_int)(vt[13])(p, endpoint, role) & 0xffffffff for role in (0, 1, 2)]
+    C.WINFUNCTYPE(C.c_ulong, C.c_void_p)(vt[2])(p)
+    return 'hr ' + ' '.join('0x%08x' % h for h in hrs)
+def default_output():
+    try:
+        import sounddevice as sd
+        sd._terminate(); sd._initialize()
+        for h in sd.query_hostapis():
+            if h['name'] == 'Windows WASAPI' and h['default_output_device'] >= 0: return sd.query_devices(h['default_output_device'])['name']
+    except Exception as e: return 'error %r' % (e,)
+    return None
 # what JUCE's DSoundDeviceList::scan does (DirectSoundEnumerateW, then DirectSoundCaptureEnumerateW), timed in this process
 DSCB = C.WINFUNCTYPE(W.BOOL, C.c_void_p, W.LPCWSTR, W.LPCWSTR, C.c_void_p)
 def ds_scan():
@@ -228,8 +245,18 @@ try:
     # (run 1: pnputil /disable-device on LYNX's endpoint said "disabled" and LYNX played on: kept as a devnode change)
     pnp('lynx-endpoint-off', 'disable', dev['lynx_endpoint'], 3)
     pnp('lynx-endpoint-on', 'enable', dev['lynx_endpoint'], 5)
-    # the Sound control panel's Disable / Enable of LYNX's endpoint (IPolicyConfig::SetEndpointVisibility): the device lost
     epid = dev['lynx_endpoint'].split('\\')[-1]
+    # (round 192e) Windows' default output switched to the other card and back while LYNX plays on its own (chosen) device
+    say('Windows default output now: %s' % default_output())
+    if dev.get('other_output'):
+        oid = dev['other_output'].split('\\')[-1]
+        change('default-to-other', 'SetDefaultEndpoint(%s)' % oid, lambda: set_default(oid), 4)
+        say('Windows default output now: %s' % default_output())
+        change('default-back', 'SetDefaultEndpoint(%s)' % epid, lambda: set_default(epid), 4)
+        say('Windows default output now: %s' % default_output())
+    else: say('no other output endpoint: the default-switch cases are skipped')
+    # the Sound control panel's Disable / Enable of LYNX's endpoint (IPolicyConfig::SetEndpointVisibility): the device lost
+    # (when CABLE Input is Windows' default output, as here, this is also the default device unplugged and plugged in again)
     change('lynx-hide', 'SetEndpointVisibility(%s, 0)' % epid, lambda: visibility(epid, 0), 3)
     shot('hidden')
     change('lynx-show', 'SetEndpointVisibility(%s, 1)' % epid, lambda: visibility(epid, 1), 8)
@@ -251,6 +278,16 @@ try:
     change('audiosrv-restart', 'Restart-Service Audiosrv -Force', lambda: run(['powershell', '-NoProfile', '-Command', 'Restart-Service Audiosrv -Force; (Get-Service Audiosrv).Status']), 10)
     shot('after-audiosrv')
     ref_tone('ref-after-audiosrv'); time.sleep(2)
+    # (round 192e) LYNX's own card removed and added again: the default device unplugged and plugged in (devcon; pnputil's
+    # disable of this card needs a reboot). Last: the endpoints are made anew
+    if dev.get('devcon') and dev.get('lynx_inf'):
+        change('lynx-remove', 'devcon remove %s' % dev['lynx_hwid'], lambda: run([dev['devcon'], 'remove', dev['lynx_hwid']]), 4)
+        say('Windows default output now: %s' % default_output())
+        change('lynx-add', 'devcon install %s %s' % (dev['lynx_inf'], dev['lynx_hwid']), lambda: run([dev['devcon'], 'install', dev['lynx_inf'], dev['lynx_hwid']]), 12)
+        say('Windows default output now: %s' % default_output())
+        shot('after-readd')
+        ref_tone('ref-after-readd'); time.sleep(2)
+    else: say('no devcon / inf: the remove-and-add case is skipped')
     say('DirectSound scan in this process at the end: %s' % ds_scan())
     q0 = pc(); time.sleep(3); events.append(('quiet-end', q0, pc(), None))
     shot('end')
@@ -370,8 +407,8 @@ def quiet_busy(seconds):                           # the quiet periods' message-
             if x_ is not None: v.append(x_)
             t += seconds / 2
     return sorted(v)[len(v) // 2] if v else None
-RESTORE = {'other-on', 'lynx-endpoint-on', 'lynx-show', 'other-on-2', 'other-add', 'audiosrv-restart'}
-PAIRS = {'other-off': 'other-on', 'lynx-endpoint-off': 'lynx-endpoint-on', 'lynx-hide': 'lynx-show', 'other-off-2': 'other-on-2', 'other-remove': 'other-add'}
+RESTORE = {'other-on', 'lynx-endpoint-on', 'lynx-show', 'other-on-2', 'other-add', 'audiosrv-restart', 'default-to-other', 'default-back', 'lynx-add'}
+PAIRS = {'lynx-remove': 'lynx-add', 'default-to-other': 'default-back', 'other-off': 'other-on', 'lynx-endpoint-off': 'lynx-endpoint-on', 'lynx-hide': 'lynx-show', 'other-off-2': 'other-on-2', 'other-remove': 'other-add'}
 for name, a, b, cmd_end in cases:
     if name.startswith('ref-'):
         ra, la = heard(a + 0.1, cmd_end - 0.1)
@@ -401,8 +438,6 @@ if probe_lines:
     for t, ms in big[:60]:
         near = min(events, key=lambda e: abs(t - e[1])) if events else None
         say('  stall %.1f ms at %.3f (%s %+.2f s)' % (ms, t, near[0] if near else '?', t - near[1] if near else 0))
-json.dump(rows, open(os.path.join(OUT, 'results.json'), 'w'), indent=1)
-
 # LYNX's own lines: ui.log with the changes marked where the file was when each began
 try:
     log = open(UILOG, 'rb').read()
@@ -413,6 +448,43 @@ try:
     parts.append(log[pos:])
     open(os.path.join(OUT, 'ui-marked.log'), 'wb').write(b''.join(parts))
 except OSError as e: say('no ui.log: %r' % (e,))
+# --- round 192e: the verdicts (red on 0.1.35.1, green on the repair): LYNX's own 440 Hz after each loss as loud as before it,
+# and the audio thread at its pace after the audio service restarted
+verdicts = []
+def verdict(ok, what, detail):
+    line = '%s %s (%s)' % ('ok  ' if ok else 'FAIL', what, detail); verdicts.append(line); say(line)
+def lynx440(a, b):
+    w = sorted(p[1] for p in windows5(a, b) if p[1] is not None)
+    return w[len(w) // 2] if w else None
+base = lynx440(play[1] + 2.5, play[1] + 6.5) if play else None
+def as_before(name, what, wait_s=4.0, span_s=4.0):
+    e = evs.get(name)
+    if e is None: verdict(False, what, 'the change %s did not run' % name); return
+    nx = [x[1] for x in events if x[1] > e[2] and not x[0].startswith('ref-')]
+    a = e[2] + wait_s; b = min([a + span_s] + nx)
+    now = lynx440(a, b)
+    ok = base is not None and now is not None and 0.89 * base <= now <= 1.12 * base
+    verdict(ok, what, "LYNX's 440 Hz %s s after it: %s, before the changes %s" % (
+        '%.0f-%.0f' % (a - e[2], b - e[2]), '%.4f' % now if now is not None else '-', '%.4f' % base if base is not None else '-'))
+as_before('default-back', "Windows' default output switched away and back: LYNX plays on as loud as before")
+as_before('lynx-show', "LYNX's device hidden for 3 s and shown again (unplugged and plugged in): as loud as before")
+as_before('audiosrv-restart', 'the Windows Audio service restarted: LYNX as loud as before', wait_s=6.0)
+as_before('lynx-add', "LYNX's device removed and added again (unplugged and plugged in): as loud as before", wait_s=8.0)
+try:
+    import re
+    lines = open(os.path.join(OUT, 'ui-marked.log') if os.path.exists(os.path.join(OUT, 'ui-marked.log')) else UILOG, errors='replace').read().split('\n')
+except OSError: lines = []
+before_cb, after_cb, seen = [], [], False
+for l in lines:
+    if 'audiosrv-restart begins here' in l: seen = True
+    m = re.search(r'audio: callbacks (\d+)', l)
+    if m: (after_cb if seen else before_cb).append(int(m.group(1)))
+normal = sorted(before_cb)[len(before_cb) // 2] if before_cb else None
+most = max(after_cb) if after_cb else None
+verdict(normal is not None and most is not None and most <= 3 * max(normal, 1), 'the Windows Audio service restarted: the audio thread keeps its pace',
+        'callbacks a second: %s at most after it, %s before it (median)' % (most, normal))
+json.dump(rows, open(os.path.join(OUT, 'results.json'), 'w'), indent=1)
+
 open(os.path.join(OUT, 'notes.txt'), 'w').write('\n'.join(notes) + '\n')
 summary = os.environ.get('GITHUB_STEP_SUMMARY')
 if summary:
