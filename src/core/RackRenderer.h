@@ -595,6 +595,9 @@ struct RackState
         std::unordered_map<std::uint64_t, std::shared_ptr<Effect>> effects;
     };
     static void makeAhead (MadeAhead& into, const ChannelDef& channel, const Factories& factories);
+    // whether making the channel's instrument may work on its sample first (a stretch, precomputed effects): workedSample does that part alone, on any
+    // thread; while its result is held, the instrument takes it from there
+    static bool worksOnSample (const ChannelDef& channel) noexcept;
     static void makeAhead (MadeAhead& into, const EffectSlot& slot, const Factories& factories);
 
     // Round 190gp: what the renderer's effect loop needs of each slot, worked out once per snapshot ([track][slot], one
@@ -853,7 +856,10 @@ public:
     // nothing runs. So the units made anew for the export (AudioEngine::startFromSilence) begin with its first sample, as an offline
     // export's do; however many blocks the start took, a free-running noise or LFO is not further on. The start clears it, and so
     // does an export that does not come about.
+    // Playing, or a note played live, ends it too (`blocksRun` then tells that the units are no longer new).
     void waitForStart (bool on) noexcept { startWaits.store (on, std::memory_order_release); }
+    // the blocks in which units ran so far: the same number, and none has moved since
+    std::uint64_t blocksRun() const noexcept { return ran.load (std::memory_order_acquire); }
     // audio thread, after a block: whether the sound ended in it at once for such a wait (the device's output then fades: AudioEngine)
     bool takeJustCut() noexcept { return std::exchange (justCut, false); }
     // LYNX's own unit that can be made anew from the song alone: no hosted plugin in it, no take (Edison), nothing outside
@@ -1766,6 +1772,7 @@ private:
     std::atomic<int> cleanDone { 0 };
     std::atomic<bool> startWaits { false }; // (waitForStart)
     bool waitSeen = false, justCut = false; // (audio thread)
+    std::atomic<std::uint64_t> ran { 0 };   // (blocksRun)
     void cleanStartOfFresh (const RackState& state) noexcept;
     void emptyLines (const RackState& state) noexcept;
     void forgetLevels() noexcept; // the ramps from the previous block and the automated values

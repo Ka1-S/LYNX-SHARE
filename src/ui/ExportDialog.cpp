@@ -595,7 +595,7 @@ exportopts::Options clipRenderOptions (bool pattern)
 class ExportPanel final : public juce::Component
 {
 public:
-    ~ExportPanel() override { engine.dropBounceUnits(); } // (the export that starts now still takes them)
+    ~ExportPanel() override { engine.dropBounceUnits(); } // (an export that starts now still takes them)
 
     // initialFormat: −1 = the formats of the last export (FL's "Last exported format(s)"), else that one format only
     // onlyTracks (FL's "Render armed / selected tracks to wave file(s)", REA round 165f-mixer): one file per insert of the

@@ -32,6 +32,7 @@
 #include "core/FlmDwSampler.h"
 #include "core/FlmSlicer.h"
 #include "core/SamplePrecompute.h"
+#include "core/SharedRender.h"
 #include "core/ThreeOsc.h" // round 190fe
 #include "core/VelocityFx.h" // round 191k-7
 #include "core/TimeStretch.h"
@@ -340,7 +341,8 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
     }
 
     if (precomputes && ! precomputed)
-        if (auto processed = precompute::apply (*sample, spanSettings))
+        if (auto processed = sharedrender::of (sample, "precomputed " + precompute::variantKey (spanSettings, clip),
+                                               [&]() -> std::shared_ptr<const SampleData> { return precompute::apply (*sample, spanSettings); })) // (round 192b: shared)
             sample = std::move (processed);
     if (keep != nullptr && sample != nullptr)
         keep->push_back (sample);
@@ -473,7 +475,8 @@ std::shared_ptr<Instrument> buildInstrument (const ChannelDef& channel, double s
     if (kind == InstrumentKind::fruityslicer)
     {
         if (const auto state = fslicer::parse (channel.pluginState); state && sample != nullptr)
-            sample = fslicer::prepare (*sample, *state);
+            sample = sharedrender::of (sample, "slicer " + std::string (channel.pluginState.begin(), channel.pluginState.end()),
+                                       [&]() -> std::shared_ptr<const SampleData> { return fslicer::prepare (*sample, *state); }); // (round 192b: shared)
         // (the instrument takes its slices, key table and voice from the channel's state, at every configure)
         std::shared_ptr<Instrument> instrument = makeInstrument (kind, std::move (sample));
         instrument->prepare (sampleRate);
@@ -1071,6 +1074,12 @@ bool forgetHostedPlugin (RackState& shape, int track, int slot)
         return false;
     shape.song.mixer[(std::size_t) track].effects[(std::size_t) slot].plugin.id = forgottenPluginId;
     return true;
+}
+
+bool RackState::worksOnSample (const ChannelDef& channel) noexcept
+{
+    return (channel.instrument == InstrumentKind::sampler || channel.instrument == InstrumentKind::audioClip)
+           && ((channel.sampler.keepPitch && channel.sampler.stretchBeats > 0.0f) || precompute::needed (channel.sampler) || channel.sampler.precompute.any());
 }
 
 void RackState::makeAhead (MadeAhead& into, const ChannelDef& channel, const Factories& factories)
@@ -7646,6 +7655,7 @@ void RackRenderer::process (const RackState* state,
     const auto tps = ticksPerSample (bpm, sampleRate);
     expectedTick = tempoSegs > 0 ? tempoEndTick : startTick + numSamples * tps;
 
+    auto playedLive = false; // (round 192b: a note on in this block)
     for (auto* queue : { live, moreLive })
     {
         if (queue == nullptr)
@@ -7673,6 +7683,7 @@ void RackRenderer::process (const RackState* state,
                 cleanKey = e.key;
                 continue;
             }
+            playedLive = playedLive || e.type == NoteEvent::Type::on; // (round 192b)
             if (e.type == NoteEvent::Type::choke && e.channel < 0) // panic: every channel stops sounding
             {
                 for (std::size_t c = 0; c < state->instruments.size(); ++c)
@@ -7870,7 +7881,7 @@ void RackRenderer::process (const RackState* state,
     if (startWaits.load (std::memory_order_acquire)) [[unlikely]] // (round 192b: waitForStart)
     {
         justCut = justCut || ! std::exchange (waitSeen, true);
-        if (! playing)
+        if (! playing && ! playedLive)
         {
             if (cleanKey != 0)
             {
@@ -7884,6 +7895,7 @@ void RackRenderer::process (const RackState* state,
     }
     else if (waitSeen) [[unlikely]] // (a start that did not come about)
         waitSeen = false;
+    ran.store (ran.load (std::memory_order_relaxed) + 1, std::memory_order_release);
 
     // round 190zu-A (RackState::unitSplit): while playing a song of that law, the block is cut as one without automation
     // is, and the moving values change inside their units (planSubPoints) on the same grid the pieces below follow

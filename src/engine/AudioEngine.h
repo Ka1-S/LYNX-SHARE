@@ -1501,11 +1501,12 @@ public:
     int bounceLatency() const noexcept { return bounceStartLatency; }
     // Round 192b: a real-time export plays every unit of LYNX's own anew. They are made here ahead of it, a few milliseconds at a time on
     // the message thread, while the Export window is open with "in real time" on, so that the start itself makes none. An edit starts
-    // it over. `dropBounceUnits`: the window is gone; what was made is let go ten seconds later, unless the export has taken it
+    // it over. While the song is stopped and silent they take the old ones' places at once and the rack is held until something plays
+    // (no second set in memory). `dropBounceUnits`: the window is gone; two seconds later all is as before, unless the export has begun
     void prepareBounceUnits();
     void dropBounceUnits();
     bool bounceUnitsReady() const noexcept;
-    void finishBounceUnits(); // (a test: the rest of them now)
+    bool finishBounceUnits (int timeoutMs); // (a test: until they are ready)
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
     void finishRealtimeBounce();
@@ -2468,6 +2469,7 @@ private:
     std::unordered_set<std::uint64_t> remoteFreshInstances;
     struct BounceAhead; // (round 192b: prepareBounceUnits)
     std::shared_ptr<BounceAhead> bounceAhead;
+    std::atomic<double> heardAt { 0.0 }; // the last block with a sound in it, or with an input heard through the mixer (ms)
     std::array<float, 64> lastOut {}; // (audio thread: each output's last sample, for the fade of a sound cut by such a start)
     RackState::MadeAhead* aheadNow = nullptr; // (for the publish that takes them)
     bool startBounceFresh (double until);

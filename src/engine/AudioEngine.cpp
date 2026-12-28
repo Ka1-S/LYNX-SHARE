@@ -9872,26 +9872,43 @@ void AudioEngine::markUnitsFresh()
                 remoteFreshInstances.insert (slot.instance.id);
 }
 
-// Round 192b: the units a real-time export plays, made while its window is open (prepareBounceUnits)
+// Round 192b: the units a real-time export plays, made while its window is open (prepareBounceUnits). Two ways:
+//  - `held`: the song is stopped and nothing sounds. The rack is held (RackRenderer::waitForStart: no unit runs, so a new one stays new) and the new units take
+//    the places of the old ones in groups, which are freed: never two sets of them in memory. The start then finds them in the rack.
+//    Play or a live note ends the hold; the units have run then, and all begins again once it is quiet;
+//  - `aside`: it plays or still rings, or an input is heard through the mixer: a second set beside the one that plays, taken by the start.
 struct AudioEngine::BounceAhead final : juce::Timer
 {
-    explicit BounceAhead (AudioEngine& e) : engine (e) { begin(); }
-    ~BounceAhead() override { stopTimer(); }
+    enum class Way { none, held, aside };
+    static constexpr std::size_t group = 16;
 
-    // (they are for the song as it was then, at that rate; an instrument takes its channel's settings again when it is used, an
-    // effect with every block)
-    bool good() const noexcept { return stamp == engine.songStamp && units.sampleRate == engine.transport.sampleRate.load(); }
-    bool ready() const noexcept { return good() && next >= todo.size(); }
+    explicit BounceAhead (AudioEngine& e) : engine (e) { begin(); }
+    ~BounceAhead() override
+    {
+        stopTimer();
+        endWork (true);
+        letGo();
+    }
+
+    RackRenderer& rack() const { return engine.rackProcessor->getRenderer(); }
+    // (they are for the song as it was then, at that rate)
+    bool good() const { return stamp == engine.songStamp && units.sampleRate == engine.transport.sampleRate.load() && (way != Way::held || rack().blocksRun() == ranThen); }
+    bool ready() const { return good() && todo.empty() && (way == Way::aside || (way == Way::held && batch.empty())); }
 
     void begin()
     {
-        stamp = engine.songStamp;
+        endWork (true);
+        letGo();
+        stamp = seen = engine.songStamp;
+        begunAt = juce::Time::getMillisecondCounterHiRes();
         units = {};
         units.sampleRate = engine.transport.sampleRate.load();
         units.bpm = std::as_const (engine.song).bpm;
         factories = engine.rackFactories();
         todo.clear();
-        next = 0;
+        batch.clear();
+        installed.clear();
+        worked.clear();
         const Song& now = engine.song;
         for (std::size_t c = 0; c < now.channels.size(); ++c)
             if (now.channels[c].instance.id != 0 && RackRenderer::renewable (now.channels[c]))
@@ -9903,10 +9920,26 @@ struct AudioEngine::BounceAhead final : juce::Timer
         startTimer (2);
     }
 
+    void letGo()
+    {
+        if (way == Way::held && ! engine.bouncing)
+            rack().waitForStart (false);
+        way = Way::none;
+    }
+
+    // nothing plays, sounds or is heard through the mixer (a plugin whose window is open may be played there)
+    bool quiet (double now) const
+    {
+        const auto& t = engine.transport;
+        return ! t.playing.load() && ! t.linkWaiting.load() && ! t.recording.load() && ! engine.isCountingIn() && engine.openEditors.empty() && now - engine.heardAt.load (std::memory_order_relaxed) > 300.0;
+    }
+
     void timerCallback() override
     {
         const auto now = juce::Time::getMillisecondCounterHiRes();
-        if (letGoAt > 0.0 && now >= letGoAt && ! engine.bouncing)
+        if (engine.bouncing || engine.publishing)
+            return;
+        if (letGoAt > 0.0 && now >= letGoAt)
         {
             const auto self = std::exchange (engine.bounceAhead, nullptr); // (gone when this returns)
             stopTimer();
@@ -9914,38 +9947,145 @@ struct AudioEngine::BounceAhead final : juce::Timer
         }
         if (! good())
         {
-            // (edits come in rows: once there was none for a moment)
+            // (edits come in rows: once there was none for a moment; and not while it plays, if they were in the rack)
             if (std::exchange (seen, engine.songStamp) != engine.songStamp)
                 changedAt = now;
+            if (way == Way::held && rack().blocksRun() != ranThen)
+                letGo();
             if (now - changedAt > 300.0 && units.sampleRate > 0.0 && letGoAt == 0.0)
                 begin();
             return;
         }
-        const Song& song = engine.song;
-        while (next < todo.size() && juce::Time::getMillisecondCounterHiRes() - now < 8.0) // (the window goes on answering)
+        if (way != Way::held && quiet (now))
         {
-            const auto [track, index] = todo[next++];
-            if (track < 0)
-                RackState::makeAhead (units, song.channels[(std::size_t) index], factories);
-            else
-                RackState::makeAhead (units, song.mixer[(std::size_t) track].effects[(std::size_t) index], factories);
+            way = Way::held;
+            rack().waitForStart (true);
+            // (a block that runs now may still run units: counted from its end)
+            if (! engine.waitForBlockEnd (now + 100.0))
+            {
+                letGo();
+                return;
+            }
+            ranThen = rack().blocksRun();
         }
-        if (next >= todo.size() && getTimerInterval() < 100)
-            startTimer (100); // (an edit, or the end of the window)
+        else if (way == Way::none && now - begunAt > 500.0)
+            way = Way::aside;
+        if (way == Way::none)
+            return;
+        while (! todo.empty() && (way == Way::aside || batch.size() < 2 * group) && juce::Time::getMillisecondCounterHiRes() - now < 8.0) // (the window goes on answering)
+            if (! makeOne())
+                break;
+        if (way == Way::held && (batch.size() >= group || (todo.empty() && ! batch.empty())) && now - installedAt >= 40.0) // (the old ones are freed in between)
+            install (now);
+        if (todo.empty() && batch.empty() && getTimerInterval() < 100)
+            startTimer (100); // (an edit, a note, or the end of the window)
+    }
+
+    // the next one; false: the ones left wait for their samples
+    bool makeOne()
+    {
+        const Song& song = engine.song;
+        for (std::size_t tries = todo.size(); tries > 0; --tries)
+        {
+            const auto [track, index] = todo.front();
+            todo.pop_front();
+            if (track >= 0)
+            {
+                const auto& slot = song.mixer[(std::size_t) track].effects[(std::size_t) index];
+                RackState::makeAhead (units, slot, factories);
+                batch.push_back (slot.instance.id);
+                return true;
+            }
+            const auto& channel = song.channels[(std::size_t) index];
+            if (! RackState::worksOnSample (channel) || workedOn (channel))
+            {
+                RackState::makeAhead (units, channel, factories);
+                batch.push_back (channel.instance.id);
+                worked.erase (channel.instance.id);
+                return true;
+            }
+            todo.emplace_back (track, index);
+        }
+        return false;
+    }
+
+    // A stretch or precomputed effects take long for a long sample: on a thread of its own, one after the other, as a deferred stretch is (StretchWorker)
+    struct Work
+    {
+        ChannelDef channel;
+        double bpm = 120.0;
+        RackState::Factories factories;
+        FloatMode mode = FloatMode::current(); // (the message thread's: the same render, bit for bit)
+        std::vector<std::shared_ptr<const SampleData>> held;
+        std::atomic<bool> cancelled { false }, done { false };
+        std::thread thread;
+    };
+    bool workedOn (const ChannelDef& channel)
+    {
+        const auto id = channel.instance.id;
+        if (work != nullptr && work->done.load())
+            endWork (false);
+        if (worked.contains (id))
+            return true;
+        if (work == nullptr)
+        {
+            work = std::make_unique<Work>();
+            work->channel = channel;
+            work->bpm = units.bpm;
+            work->factories = factories;
+            work->thread = std::thread ([w = work.get()] {
+                const KeepFloatMode keep;
+                w->mode.applyHere();
+                const stretchdetail::CancelScope scope (&w->cancelled);
+                playedSample (w->channel, w->bpm, w->factories, &w->held);
+                w->done = true;
+            });
+        }
+        return false;
+    }
+    void endWork (bool cancel)
+    {
+        if (work == nullptr)
+            return;
+        if (cancel)
+            work->cancelled = true;
+        if (work->thread.joinable())
+            work->thread.join();
+        if (! cancel)
+            worked[work->channel.instance.id] = std::move (work->held);
+        work.reset();
+    }
+
+    void install (double now)
+    {
+        installedAt = now;
+        engine.remoteFreshInstances.insert (batch.begin(), batch.end());
+        engine.aheadNow = &units;
+        engine.publishSong();
+        engine.aheadNow = nullptr;
+        installed.insert (batch.begin(), batch.end());
+        batch.clear();
+        units.channels.clear();
+        units.effects.clear();
+        stamp = seen = engine.songStamp;
     }
 
     AudioEngine& engine;
     RackState::MadeAhead units;
     RackState::Factories factories;
-    std::vector<std::pair<int, int>> todo; // (insert, slot) or (-1, channel)
-    std::size_t next = 0;
-    std::uint64_t stamp = 0, seen = 0;
-    double changedAt = 0.0, letGoAt = 0.0;
+    std::deque<std::pair<int, int>> todo; // (insert, slot) or (-1, channel)
+    std::vector<std::uint64_t> batch;     // made and not in the rack yet
+    std::unordered_set<std::uint64_t> installed;
+    std::unordered_map<std::uint64_t, std::vector<std::shared_ptr<const SampleData>>> worked;
+    std::unique_ptr<Work> work;
+    Way way = Way::none;
+    std::uint64_t stamp = 0, seen = 0, ranThen = 0;
+    double begunAt = 0.0, changedAt = 0.0, installedAt = 0.0, letGoAt = 0.0;
 };
 
 void AudioEngine::prepareBounceUnits()
 {
-    if (bouncing || transport.sampleRate.load() <= 0.0)
+    if (bouncing || rackProcessor == nullptr || transport.sampleRate.load() <= 0.0)
         return;
     if (bounceAhead == nullptr)
         bounceAhead = std::make_shared<BounceAhead> (*this);
@@ -9954,14 +10094,20 @@ void AudioEngine::prepareBounceUnits()
 
 void AudioEngine::dropBounceUnits()
 {
-    if (bounceAhead != nullptr)
-        bounceAhead->letGoAt = juce::Time::getMillisecondCounterHiRes() + 10000.0;
+    if (bounceAhead != nullptr && bounceAhead->letGoAt == 0.0)
+        bounceAhead->letGoAt = juce::Time::getMillisecondCounterHiRes() + 2000.0;
 }
 
-void AudioEngine::finishBounceUnits()
+bool AudioEngine::finishBounceUnits (int timeoutMs)
 {
-    while (bounceAhead != nullptr && bounceAhead->good() && ! bounceAhead->ready())
+    const auto until = juce::Time::getMillisecondCounterHiRes() + timeoutMs;
+    while (bounceAhead != nullptr && ! bounceAhead->ready() && juce::Time::getMillisecondCounterHiRes() < until)
+    {
+        timerCallback();
         bounceAhead->timerCallback();
+        juce::Thread::sleep (1);
+    }
+    return bounceUnitsReady();
 }
 
 bool AudioEngine::bounceUnitsReady() const noexcept { return bounceAhead != nullptr && bounceAhead->ready(); }
@@ -9976,19 +10122,33 @@ bool AudioEngine::startBounceFresh (double until)
     if (publishing)
         return false;
     auto& rack = rackProcessor->getRenderer();
+    const auto ahead = bounceAhead; // (held to the end: a plugin's own message loop inside the build could let go of it)
+    if (ahead != nullptr)
+        ahead->stopTimer();
     letKeysGo();
     midiSync.requestTransportNotesOff();
     markUnitsFresh();
-    if (bounceAhead != nullptr && bounceAhead->good())
-        aheadNow = &bounceAhead->units;
+    if (ahead != nullptr)
+    {
+        ahead->endWork (! ahead->good()); // (a stretch under way is needed now, if it is for this song)
+        if (ahead->good())
+        {
+            aheadNow = &ahead->units;
+            if (ahead->way == BounceAhead::Way::held) // (these are in the rack and have not run)
+                for (const auto id : ahead->installed)
+                    remoteFreshInstances.erase (id);
+        }
+    }
     rack.waitForStart (true);
     if (bounceRestoreMode)
         editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
-    else
+    else if (! remoteFreshInstances.empty())
         publishSong();
     aheadNow = nullptr;
     remoteFreshInstances.clear();
-    bounceAhead.reset();
+    if (ahead != nullptr)
+        ahead->way = BounceAhead::Way::none; // (the start holds the rack now)
+    bounceAhead = nullptr;
     NoteEvent e;
     e.type = NoteEvent::Type::choke;
     e.channel = RackRenderer::cleanStartChannel;
@@ -11723,6 +11883,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             }
 
             scopeWrite.store (w, std::memory_order_release);
+            if (peakL > 1.0e-5f || peakR > 1.0e-5f || loopGuardFed) // (round 192b: something is heard, or an input goes through the mixer)
+                heardAt.store (callbackStart, std::memory_order_relaxed);
             // the toolbar's stereo bars (round 190kn): the loudest sample of each side since the UI's last read
             for (int ch = 0; ch < 2; ++ch)
             {

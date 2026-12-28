@@ -941,12 +941,15 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
             }
         };
         wait (12);
-        const auto record = [&] (bool ahead = false) {
+        const auto record = [&] (bool ahead = false, bool playing = false) {
             Audio a;
             if (ahead) // (as with the Export window open for a while)
             {
+                if (playing) // (pressed while the song plays: a second set beside the one that plays)
+                    live.play();
                 live.prepareBounceUnits();
-                live.finishBounceUnits();
+                if (! live.finishBounceUnits (20000))
+                    a.error = "the units were not made ahead";
             }
             const auto start = juce::Time::getMillisecondCounterHiRes();
             if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
@@ -1023,6 +1026,26 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         auto loud = 0.0f, worst = 0.0f;
         for (std::size_t i = 0; i < first.l.size(); ++i)
             loud = juce::jmax (loud, std::abs (first.l[i]), std::abs (first.r[i]));
+        // how long each unit takes to be made: one that takes long holds up the message thread while the Export window is open
+        auto slowest = 0.0;
+        {
+            RackState::MadeAhead made;
+            made.sampleRate = live.transport.sampleRate.load();
+            made.bpm = song.bpm;
+            const auto factories = live.rackFactories();
+            const auto timed = [&] (const auto& unit) {
+                const auto began = juce::Time::getMillisecondCounterHiRes();
+                RackState::makeAhead (made, unit, factories);
+                slowest = juce::jmax (slowest, juce::Time::getMillisecondCounterHiRes() - began);
+            };
+            for (const auto& c : std::as_const (live.song).channels)
+                if (RackRenderer::renewable (c))
+                    timed (c);
+            for (const auto& t : std::as_const (live.song).mixer)
+                for (const auto& e : t.effects)
+                    if (RackRenderer::renewable (e))
+                        timed (e);
+        }
         juce::StringArray each, starts;
         for (int n = 1; n < 5 && problem.isEmpty(); ++n)
         {
@@ -1033,8 +1056,8 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
                 live.play();
                 wait (9);
             }
-            const auto [again, took] = record (n % 2 == 0);
-            starts.add (juce::String (took, 1) + (n % 2 == 0 ? " ahead" : ""));
+            const auto [again, took] = record (n % 2 == 0, n == 4);
+            starts.add (juce::String (took, 1) + (n == 4 ? " playing" : n % 2 == 0 ? " ahead" : ""));
             problem = again.error;
             const auto d = again.error.isNotEmpty() || again.l.size() != first.l.size() ? 1.0f : maxDiff (first, again, first.l.size());
             worst = juce::jmax (worst, d);
@@ -1046,7 +1069,7 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         ++seen;
         silent += loud < 1.0e-4f ? 1 : 0;
         say ((problem.isNotEmpty() || worst > 0.0f ? "FAIL " : "ok   ") + what + ": the first " + db (loud) + ", the others " + each.joinIntoString (", ") + "; first sound after "
-             + starts.joinIntoString (", ") + " ms" + files + (problem.isNotEmpty() ? "; " + problem : juce::String()));
+             + starts.joinIntoString (", ") + " ms; the slowest unit made in " + juce::String (slowest, 1) + " ms" + files + (problem.isNotEmpty() ? "; " + problem : juce::String()));
         if (problem.isNotEmpty())
             errors.add (what + ": " + problem);
         else if (worst > 0.0f)
