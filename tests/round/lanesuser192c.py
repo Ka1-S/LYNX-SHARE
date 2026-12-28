@@ -213,9 +213,9 @@ try:
 
     last = one if points() == two else two  # (the state before the last change; a build that draws here made one more)
     xdo("key", "ctrl+z"); time.sleep(0.8); save()
-    check("Ctrl+Z takes the last change back", points() == last, points())
-    click(x(1), y(dict(one).get(PPQ, 0.9)), key="alt"); shot("5-alt"); save(); gone = points()
-    check("Alt+click takes the point away", gone in [last[:i] + last[i + 1:] for i, p in enumerate(last) if p[0] == PPQ], gone)
+    there = points(); check("Ctrl+Z takes the last change back", there == last, there)
+    click(x(1), y(dict(there).get(PPQ, 0.9)), key="alt"); shot("5-alt"); save(); gone = points()
+    check("Alt+click takes the point away", gone in [there[:i] + there[i + 1:] for i, p in enumerate(there) if p[0] == PPQ], gone)
     heard("...and it is heard", "render-gone")
 finally:
     proc.terminate()
