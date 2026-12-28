@@ -108,7 +108,7 @@ one() { # <who> <app>
     send "$who" edit "Add a short melody to the first pattern and set the tempo to 128"
     "${rows[@]}" wait "$LOG" "entry \d+ assistant .*Done:" 90 > /dev/null; wait_idle; shot "$who-edit-done"
     # the panel at its smallest size (360 x 420): the whole disclosure line must show (a picture for the review)
-    local pw ixy; ixy="$("${rows[@]}" place "$LOG" input 5)" # (the panel's window: the one under its input box)
+    local pw="" ixy=""; ixy="$("${rows[@]}" place "$LOG" input 5)" # (the panel's window: the one under its input box)
     if [[ -n "$ixy" ]]; then xdotool mousemove $ixy; sleep 0.3; pw="$(xdotool getmouselocation --shell 2> /dev/null | sed -n 's/^WINDOW=//p')"; fi
     if [[ -n "$pw" ]]; then
         xdotool windowsize "$pw" 360 420; sleep 1.5; shot "$who-panel-smallest"

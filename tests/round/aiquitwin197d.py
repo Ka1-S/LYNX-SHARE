@@ -121,6 +121,29 @@ class App:
         self.main = until(lambda: next((h for h in windows(self.proc.pid) if "LYNX SHARE" in title(h)), None), 120, 0.5)
         time.sleep(12)
 
+    def skip_welcome(self):
+        """The first start's Welcome overlay (without test mode) takes Alt+F4: its "Skip" button clicked for real, found
+        through UI Automation (JUCE's accessibility); returns what happened"""
+        try:
+            import uiautomation as auto
+        except Exception as e:
+            return f"no uiautomation ({e})"
+        self.front()
+        for _ in range(20):
+            win = auto.ControlFromHandle(self.main)
+            hit = None
+            for ctrl, _depth in auto.WalkControl(win, maxDepth=12):
+                if (ctrl.Name or "").startswith("Skip"):
+                    hit = ctrl
+                    break
+            if hit is not None:
+                r = hit.BoundingRectangle
+                click((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+                time.sleep(2)
+                return f"clicked '{hit.Name}'"
+            time.sleep(1)
+        return "no Skip button found"
+
     def front(self):
         for _ in range(10):
             if u.GetForegroundWindow() == self.main:
@@ -165,13 +188,15 @@ def main():
 
     # 0.1.35.1 without test mode too (the yardstick for the plain quit below)
     bp = App(base, work / "baseplain", test_mode=False)
+    bpskip = bp.skip_welcome()
     bpcode, bptook, bpfg, bpt0 = bp.quit()
-    row("base-plain-quit", bpcode == 0 and not crash_files(bp.profile, bpt0), f"exit {bpcode}, {bptook:.1f} s, foreground '{bpfg}', crash files {crash_files(bp.profile, bpt0) or 'none'}")
+    row("base-plain-quit", bpcode == 0 and not crash_files(bp.profile, bpt0), f"Welcome: {bpskip}; exit {bpcode}, {bptook:.1f} s, foreground '{bpfg}', crash files {crash_files(bp.profile, bpt0) or 'none'}")
 
     # this build, no test mode, nothing of the assistant used
     p = App(head, work / "plain", test_mode=False)
+    pskip = p.skip_welcome()
     pcode, ptook, pfg, pt0 = p.quit()
-    row("plain-quit", (pcode == 0 or pcode == bpcode) and not crash_files(p.profile, pt0), f"(as 0.1.35.1: exit {bpcode}) exit {pcode}, {ptook:.1f} s, foreground '{pfg}', crash files {crash_files(p.profile, pt0) or 'none'}")
+    row("plain-quit", pcode == 0 and not crash_files(p.profile, pt0) and (bpcode != 0 or ptook <= bptook + 2.0), f"Welcome: {pskip}; (0.1.35.1: exit {bpcode}, {bptook:.1f} s) exit {pcode}, {ptook:.1f} s, foreground '{pfg}', crash files {crash_files(p.profile, pt0) or 'none'}")
 
     # this build, the assistant waiting on a stalled answer
     a = App(head, work / "ai", test_mode=True, fake_url=url)
