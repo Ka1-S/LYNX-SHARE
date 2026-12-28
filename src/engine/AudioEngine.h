@@ -336,6 +336,13 @@ public:
     void stopWhileStopped() noexcept { midiSync.requestTransportNotesOff(); }
     // --cliplooptest (round 167q): the device callback, driven by hand with a stand-in device
     juce::AudioIODeviceCallback& deviceCallback() noexcept { return *this; }
+    // (round 193c, --seekstress193ctest only) the in-block hook below (insideBlock), set from outside the engine
+    void setInsideBlockHookForTests (void (*hook) (void*, int), void* context) noexcept
+    {
+        insideBlock.store (nullptr);
+        insideBlockContext = context;
+        insideBlock.store (hook);
+    }
 
     // Performance mode (round 165m, core/Performance.h): launch / release / stop zone clips (message thread). The
     // clips start on the next block, quantized by their track's Performance settings; nothing launches while stopped.

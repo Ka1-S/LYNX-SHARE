@@ -3724,6 +3724,26 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--seekstress193ctest")) // round 193c: the song position with no audio callback, under stress (src/SeekStress193cCheck.inc)
+        {
+            const auto i = args.indexOf ("--seekstress193ctest");
+            const auto report = juce::File (args[i + 1].unquoted());
+            const auto seconds = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::jlimit (5, 600, args[i + 2].getIntValue()) : 40;
+            juce::String log, result;
+            try
+            {
+                result = seekStress193cCheck (log, seconds);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            report.replaceWithText (log + "seekstress193c=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round193cvtest")) // round 193cv: #579 the video with the mix (src/Round193cvCheck.inc)
         {
             const auto i = args.indexOf ("--round193cvtest");
@@ -30011,6 +30031,7 @@ private:
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
 #include "Round193cvCheck.inc" // round 193c: #579 the video with the mix
+#include "SeekStress193cCheck.inc" // round 193c: the song position with no audio callback, under stress
 #include "Round191tCheck.inc" // round 191t: docked editors fit the main window, the shell off the UI thread
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
