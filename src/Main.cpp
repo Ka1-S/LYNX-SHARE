@@ -28279,6 +28279,15 @@ private:
                 const auto peak = offline.renderOffline (seconds > 0.0 ? seconds : 10.0, 44100.0, writer.get());
                 report << "peak=" << peak << "\n";
                 ok = peak > 0.001f;
+                // round 193a: the render waits for every Soundfont font; one that cannot be loaded gives no file
+                if (const auto font = offline.getLastRenderStats().fontFailed; font.isNotEmpty())
+                {
+                    ok = false;
+                    error = "could not load " + font;
+                    writer.reset();
+                    output.deleteFile();
+                    std::fprintf (stderr, "LYNX --render: could not load %s, so nothing was rendered\n", font.toRawUTF8());
+                }
             }
         }
 

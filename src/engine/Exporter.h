@@ -146,7 +146,8 @@ public:
     // Round 190gh (B7): the file gets exactly `frames` samples (music, then the tail, padded with silence when it
     // ends sooner): every stem of one export as long as the mix. 0 = the tail ends at its silence (as before).
     void setExactFrames (std::int64_t frames) noexcept { exactFrames = frames; }
-    // round 192a: run() ended because a plugin in a separate process did not get ready (its error names it)
+    // round 192a: run() ended because a plugin in a separate process did not get ready (its error names it); round 193a: or
+    // because a Soundfont font could not be loaded
     bool pluginNotReady() const;
     // the frames the last run() wrote (after the PDC trim and the tail)
     std::int64_t getWrittenFrames() const noexcept { return writtenFrames; }

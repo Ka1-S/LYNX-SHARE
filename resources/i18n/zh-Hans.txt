@@ -16053,6 +16053,8 @@ countries: cn sg
 "Waiting for the settings of {0}..." = "正在等待 {0} 的设置..."
 "Waiting for {0} to get ready..." = "正在等待 {0} 就绪..."
 "{0} did not get ready, so the export was stopped." = "{0} 未能就绪，因此已停止导出。"
+"Loading samples ({0})..." = "正在载入采样 ({0})..."
+"{0} could not be loaded, so the export was stopped." = "无法载入 {0}，因此导出已停止。"
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe 来自另一个版本的 LYNX SHARE。请重新安装 LYNX SHARE。"
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE 在运行时被更新。请关闭后重新启动。"
 "The connection to {0} was lost. LYNX SHARE started it again." = "与 {0} 的连接已断开。LYNX SHARE 已重新启动它。"
