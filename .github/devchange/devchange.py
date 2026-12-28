@@ -3,10 +3,11 @@
   devchange.py <LYNX.exe> <devices.json> <out folder>
 LYNX plays a 440 Hz tone on "CABLE Input" (Windows Audio, a fresh profile); Play is a real Space key (SendInput). Then, while
 it plays, a second device is disabled and enabled (pnputil), the device LYNX plays on is lost for 3 s and back (its endpoint,
-then the whole card). probe.py (its own process) measures the message thread's answers every 5 ms, record.py records
+then by the Sound panel's Disable/Enable; then the second card is removed and added, and the Windows Audio service
+restarted). probe.py (its own process) measures the message thread's answers every 5 ms, record.py records
 "CABLE Output". Per change: the longest message-thread stall and the longest output gap. Exit code 1: the run itself failed
 (no window, no sound after Play); the measured stalls never fail it."""
-import array, ctypes as C, ctypes.wintypes as W, json, math, os, shutil, subprocess, sys, time
+import array, bisect, ctypes as C, ctypes.wintypes as W, json, math, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP, DEVS, OUT = os.path.abspath(sys.argv[1]), sys.argv[2], os.path.abspath(sys.argv[3])
@@ -109,9 +110,35 @@ def uilog_size():
     try: return os.path.getsize(UILOG)
     except OSError: return 0
 
+# the Sound control panel's endpoint Disable / Enable: IPolicyConfig::SetEndpointVisibility (undocumented, Windows 7 and later;
+# vtable slot 14 after IUnknown's 3: GetMixFormat .. SetDefaultEndpoint, SetEndpointVisibility)
+import uuid
+ole32 = C.OleDLL('ole32')
+class GUID(C.Structure): _fields_ = [('Data1', C.c_uint32), ('Data2', C.c_uint16), ('Data3', C.c_uint16), ('Data4', C.c_ubyte * 8)]
+def guid(text):
+    g, v = GUID(), uuid.UUID(text); g.Data1, g.Data2, g.Data3 = v.fields[0], v.fields[1], v.fields[2]; g.Data4[:] = list(v.bytes[8:]); return g
+try: ole32.CoInitializeEx(None, 0)
+except OSError as e: say('CoInitializeEx: %r' % (e,))
+def visibility(endpoint, visible):
+    p = C.c_void_p()
+    ole32.CoCreateInstance(C.byref(guid('870af99c-171d-4f9e-af0d-e63df40c2bc9')), None, 23, C.byref(guid('f8679f50-850a-41cf-9c72-430f290290c8')), C.byref(p))
+    vt = C.cast(p, C.POINTER(C.POINTER(C.c_void_p)))[0]
+    hr = C.WINFUNCTYPE(C.c_long, C.c_void_p, C.c_wchar_p, C.c_int)(vt[14])(p, endpoint, visible)
+    C.WINFUNCTYPE(C.c_ulong, C.c_void_p)(vt[2])(p)
+    return 'hr 0x%08x' % (hr & 0xffffffff)
+# what JUCE's DSoundDeviceList::scan does (DirectSoundEnumerateW, then DirectSoundCaptureEnumerateW), timed in this process
+DSCB = C.WINFUNCTYPE(W.BOOL, C.c_void_p, W.LPCWSTR, W.LPCWSTR, C.c_void_p)
+def ds_scan():
+    try:
+        ds = C.WinDLL('dsound'); names = []
+        cb = DSCB(lambda g, desc, mod, ctx: names.append(desc) or True)
+        t = pc(); ds.DirectSoundEnumerateW(cb, None); t1 = pc(); ds.DirectSoundCaptureEnumerateW(cb, None); t2 = pc()
+        return 'outputs %.1f ms + inputs %.1f ms, %d names: %s' % ((t1 - t) * 1000, (t2 - t1) * 1000, len(names), names)
+    except Exception as e: return 'error %r' % (e,)
+
 # --- the recording
 RAW = os.path.join(OUT, 'cable-output.raw')
-rec = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'record.py'), 'CABLE Output', RAW, STOP],
+rec = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'record.py'), dev['record_input'] or 'CABLE Output', RAW, STOP],
                        stdout=open(os.path.join(OUT, 'record.out'), 'w'), stderr=subprocess.STDOUT)
 def level(seconds):                         # the recording's RMS over its last seconds (None: nothing yet)
     try:
@@ -145,6 +172,7 @@ try:
     shot('started')
     probe = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'probe.py'), str(main), os.path.join(OUT, 'probe.txt'), STOP])
     time.sleep(3)
+    say('DirectSound scan in this process before Play: %s' % ds_scan())
     say('level before Play: %s' % level(0.5))
     ok = front(main, app.pid)
     say('LYNX in front: %s (foreground %r)' % (ok, text(u.GetForegroundWindow())))
@@ -158,35 +186,45 @@ try:
     shot('playing')
     time.sleep(4)                                  # quiet: [play + 2.5, play + 6.5]
 
-    def pnp(name, verb, instance, after):
+    def change(name, what, fn, after):           # one change: fn() runs it and returns its text
         a = pc(); before = uilog_size()
-        r = subprocess.run(['pnputil', '/%s-device' % verb, instance], capture_output=True, text=True)
+        try: out = fn()
+        except Exception as e: out = 'error %r' % (e,)
         b = pc()
-        out = (r.stdout + r.stderr).strip().replace('\r', '')
-        if r.returncode not in (0, 3010):     # (pnputil missing the verb: PowerShell's own)
-            ps = 'Disable-PnpDevice' if verb == 'disable' else 'Enable-PnpDevice'
-            r2 = subprocess.run(['powershell', '-NoProfile', '-Command', "%s -InstanceId '%s' -Confirm:$false" % (ps, instance)], capture_output=True, text=True)
-            b = pc(); out += ' | %s: %d %s' % (ps, r2.returncode, (r2.stdout + r2.stderr).strip())
         events.append((name, a, b, before))
-        say('%-22s %s %s: %.0f ms, exit %d: %s' % (name, verb, instance, (b - a) * 1000, r.returncode, out[-300:]))
+        say('%-20s %s: %.0f ms: %s' % (name, what, (b - a) * 1000, ' '.join(str(out).split())[-300:]))
         time.sleep(after)
+    def run(cmd):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        return 'exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip())
+    def pnp(name, verb, instance, after):
+        change(name, 'pnputil /%s-device %s' % (verb, instance), lambda: run(['pnputil', '/%s-device' % verb, instance]), after)
     other = dev.get('other_card')
     if other:
         pnp('other-off', 'disable', other, 4)
         pnp('other-on', 'enable', other, 4)
     else: say('no second device: the other-device cases are skipped')
     q0 = pc(); time.sleep(4); events.append(('quiet', q0, pc(), None))
+    # (run 1: pnputil /disable-device on LYNX's endpoint said "disabled" and LYNX played on: kept as a devnode change)
     pnp('lynx-endpoint-off', 'disable', dev['lynx_endpoint'], 3)
-    shot('endpoint-off')
-    pnp('lynx-endpoint-on', 'enable', dev['lynx_endpoint'], 7)
-    shot('endpoint-on')
-    pnp('lynx-card-off', 'disable', dev['lynx_card'], 3)
-    shot('card-off')
-    pnp('lynx-card-on', 'enable', dev['lynx_card'], 9)
-    shot('card-on')
+    pnp('lynx-endpoint-on', 'enable', dev['lynx_endpoint'], 5)
+    # the Sound control panel's Disable / Enable of LYNX's endpoint (IPolicyConfig::SetEndpointVisibility): the device lost
+    epid = dev['lynx_endpoint'].split('\\')[-1]
+    change('lynx-hide', 'SetEndpointVisibility(%s, 0)' % epid, lambda: visibility(epid, 0), 3)
+    shot('hidden')
+    change('lynx-show', 'SetEndpointVisibility(%s, 1)' % epid, lambda: visibility(epid, 1), 8)
+    shot('shown')
     if other:
         pnp('other-off-2', 'disable', other, 4)
         pnp('other-on-2', 'enable', other, 4)
+        if other.upper().startswith('ROOT\\MEDIA') and dev.get('devcon'):
+            # removed and added again (DBT_DEVICEREMOVECOMPLETE / ARRIVAL; the new one gets a new instance id)
+            pnp('other-remove', 'remove', other, 4)
+            change('other-add', 'devcon install %s VBAudioVACWDM' % dev['vb_inf'], lambda: run([dev['devcon'], 'install', dev['vb_inf'], 'VBAudioVACWDM']), 5)
+    # every device lost at once and back: the Windows Audio service restarted (the recorder loses its stream too)
+    change('audiosrv-restart', 'Restart-Service Audiosrv -Force', lambda: run(['powershell', '-NoProfile', '-Command', 'Restart-Service Audiosrv -Force; (Get-Service Audiosrv).Status']), 10)
+    shot('after-audiosrv')
+    say('DirectSound scan in this process at the end: %s' % ds_scan())
     q0 = pc(); time.sleep(3); events.append(('quiet-end', q0, pc(), None))
     shot('end')
 except Exception as e:
@@ -211,12 +249,27 @@ probe_lines = []
 if os.path.exists(os.path.join(OUT, 'probe.txt')):
     for l in open(os.path.join(OUT, 'probe.txt')):
         p = l.split()
-        if len(p) == 3: probe_lines.append((float(p[0]), float(p[1]), p[2] == '1'))
+        if len(p) >= 4 and not l.startswith('#'): probe_lines.append((float(p[0]), float(p[1]), p[2] == '1', int(p[3])))
 def stall(a, b):                                   # the longest round trip of a call whose wait overlaps [a, b]: (ms, at s after a)
     best = (0.0, None)
-    for t, ms, ok in probe_lines:
+    for t, ms, ok, c in probe_lines:
         if t <= b and t + ms / 1000 >= a and ms > best[0]: best = (ms, t - a)
     return best
+PTIMES = [p[0] for p in probe_lines]
+def busy(a, b):                                    # the message thread's CPU cycles in [a, b], millions (None: unknown)
+    i, j = bisect.bisect_left(PTIMES, a), bisect.bisect_right(PTIMES, b) - 1
+    if j <= i or probe_lines[i][3] < 0: return None
+    return (probe_lines[j][3] - probe_lines[i][3]) / 1e6
+wm = []                                            # (perf_counter, wParam) of the WM_DEVICECHANGE broadcasts probe.py's window got
+try:
+    for l in open(os.path.join(OUT, 'probe.txt.wmdev')):
+        p = l.split()
+        if len(p) == 2 and not l.startswith('#'): wm.append((float(p[0]), p[1]))
+except OSError: pass
+try:
+    import winreg
+    MHZ = winreg.QueryValueEx(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0'), '~MHz')[0]
+except (OSError, ImportError): MHZ = 0
 blocks = []                                        # (perf_counter at the block's end, frames, block's first frame)
 x = array.array('f')
 try:
@@ -229,7 +282,7 @@ try:
 except (OSError, ValueError) as e:
     RATE_REC = 48000; say('no recording: %r' % (e,))
 WIN = 0.005
-import bisect, numpy as np
+import numpy as np
 PIECES = []                                        # (t, rms or None for a hole in the recording, seconds) in time order
 xa, last_t, n5 = np.frombuffer(x.tobytes(), dtype=np.float32) if len(x) else np.zeros(0, np.float32), None, int(RATE_REC * WIN)
 for t_end, frames, first in blocks:
@@ -254,14 +307,17 @@ def gaps(a, b):                                    # (longest silence ms, its st
             if run > best: best, start = run, run0 - a
         else: run, run0 = 0.0, None
     return best * 1000, start, count, hole
-def back(a, b):                                    # the first time after a that sound lasts 200 ms (s after a), None: never
-    run = 0.0
+def back(a, b):                                    # after a loss (silence or a recorder hole) after a: when 200 ms of sound come
+    lost, run = False, 0.0                         # again (s after a); 'no loss': it never went; None: it never came back
     for t, r, d in windows5(a, b):
-        run = run + d if r is not None and r >= SILENT else 0.0
-        if run >= 0.2: return t - 0.2 - a
-    return None
+        if r is None or r < SILENT: lost, run = True, 0.0; continue
+        run += d
+        if lost and run >= 0.2: return t + d - 0.2 - a
+    return None if lost else 'no loss'
 say('')
-say('%-20s %10s %10s %9s %12s %12s %8s %s' % ('case', 'cmd ms', 'stall ms', 'stall at', 'gap ms', 'gap at', 'silent5ms', 'recorder hole ms / sound back'))
+say('CPU ~%s MHz; busy = message-thread CPU in [+0.3 s, end of the command + 1.5 s] (JUCE rescans 500 ms after WM_DEVICECHANGE), '
+    'quiet = the same length of quiet time; wm = WM_DEVICECHANGE broadcasts seen within 3 s (s after the change, wParam)' % MHZ)
+say('%-18s %7s %9s %8s %9s %8s %8s %7s  %s' % ('case', 'cmd ms', 'stall ms', 'at s', 'gap ms', 'at s', 'hole ms', 'busy Mc', 'notes'))
 evs = {e[0]: e for e in events}
 play = evs.get('play')
 cases = []
@@ -270,21 +326,39 @@ for name, a, b, _ in events:
     if name == 'play': continue
     if name.startswith('quiet'): cases.append((name, a, b, None)); continue
     cases.append((name, a, b + 3.0, b))
+quiet = [(a, b) for name, a, b, c in cases if c is None]
+def quiet_busy(seconds):                           # the quiet periods' message-thread cycles for that many seconds (median)
+    v = []
+    for a, b in quiet:
+        t = a
+        while t + seconds <= b:
+            x_ = busy(t, t + seconds)
+            if x_ is not None: v.append(x_)
+            t += seconds / 2
+    return sorted(v)[len(v) // 2] if v else None
+RESTORE = {'other-on', 'lynx-endpoint-on', 'lynx-show', 'other-on-2', 'other-add', 'audiosrv-restart'}
+PAIRS = {'other-off': 'other-on', 'lynx-endpoint-off': 'lynx-endpoint-on', 'lynx-hide': 'lynx-show', 'other-off-2': 'other-on-2', 'other-remove': 'other-add'}
 for name, a, b, cmd_end in cases:
     ms, at = stall(a, b)
     g, gat, cnt, hole = gaps(a, b)
-    extra = ''
-    if name.endswith('-on') and cmd_end:
-        bk = back(a, cmd_end + 10); extra = 'sound back %s s after the enable began' % ('%.2f' % bk if bk is not None else 'NEVER (10 s)')
-    if name.endswith('-off') and cmd_end:
-        nxt = [e for e in events if e[1] > a and e[0].endswith('-on')]
-        if nxt: g2, gat2, cnt2, hole2 = gaps(a, nxt[0][1] + 10); extra = 'off..on+10 s: longest silence %.0f ms' % g2
-    say('%-20s %10s %10.1f %9s %12.0f %12s %8d %s %s' % (name, '%.0f' % ((cmd_end - a) * 1000) if cmd_end else '-', ms, '%.2f' % at if at is not None else '-',
-                                                     g, '%.2f' % gat if gat is not None else '-', cnt, '%.0f' % hole, extra))
-    rows.append(dict(case=name, stall_ms=ms, gap_ms=g, recorder_hole_ms=hole, note=extra))
+    notes_ = []
+    bz = busy(a + 0.3, (cmd_end or b) + 1.5) if cmd_end else busy(a, b)
+    if cmd_end:
+        qb = quiet_busy((cmd_end + 1.5) - (a + 0.3))
+        if qb is not None and bz is not None: notes_.append('quiet %.1f Mc' % qb)
+        seen = ['%+.2f %s' % (t - a, w) for t, w in wm if a - 0.05 <= t <= b]
+        notes_.append('wm: ' + (', '.join(seen[:8]) + (' ...(%d)' % len(seen) if len(seen) > 8 else '') if seen else 'none'))
+    if name in RESTORE and cmd_end:
+        nx = [e[1] for e in events if e[1] > a and e[0] != 'play']; bk = back(a, min([cmd_end + 12] + nx)); notes_.append('sound: no loss' if bk == 'no loss' else 'sound back %s s after it began' % ('%.2f' % bk if bk is not None else 'NEVER (before the next change, at most 12 s)'))
+    if name in PAIRS and cmd_end and PAIRS[name] in evs:
+        on = evs[PAIRS[name]]; nx = [e[1] for e in events if e[1] > on[1]]; g2 = gaps(a, min([on[2] + 12] + nx))[0]; notes_.append('%s..%s (+12 s at most): longest silence %.0f ms' % (name, PAIRS[name], g2))
+    say('%-18s %7s %9.1f %8s %9.0f %8s %8.0f %7s  %s' % (name, '%.0f' % ((cmd_end - a) * 1000) if cmd_end else '-', ms, '%.2f' % at if at is not None else '-',
+                                                     g, '%.2f' % gat if gat is not None else '-', hole, '%.1f' % bz if bz is not None else '-', '; '.join(notes_)))
+    rows.append(dict(case=name, stall_ms=ms, stall_at=at, gap_ms=g, gap_at=gat, recorder_hole_ms=hole, busy_mcycles=bz, note='; '.join(notes_)))
 if probe_lines:
-    say('probe: %d calls, longest round trip overall %.1f ms, failed calls %d' % (len(probe_lines), max(p[1] for p in probe_lines), sum(1 for p in probe_lines if not p[2])))
-    big = [(t, ms) for t, ms, ok in probe_lines if ms > 50]
+    say('probe: %d calls, longest round trip overall %.1f ms, failed calls %d; WM_DEVICECHANGE broadcasts seen: %d' % (
+        len(probe_lines), max(p[1] for p in probe_lines), sum(1 for p in probe_lines if not p[2]), len(wm)))
+    big = [(t, ms) for t, ms, ok, c in probe_lines if ms > 30]
     for t, ms in big[:60]:
         near = min(events, key=lambda e: abs(t - e[1])) if events else None
         say('  stall %.1f ms at %.3f (%s %+.2f s)' % (ms, t, near[0] if near else '?', t - near[1] if near else 0))
@@ -303,5 +377,5 @@ except OSError as e: say('no ui.log: %r' % (e,))
 open(os.path.join(OUT, 'notes.txt'), 'w').write('\n'.join(notes) + '\n')
 summary = os.environ.get('GITHUB_STEP_SUMMARY')
 if summary:
-    with open(summary, 'a') as s: s.write('### Device change: %s\n```\n%s\n```\n' % (os.path.basename(OUT), '\n'.join(notes[-40:])))
+    with open(summary, 'a') as s: s.write('### Device change: %s\n```\n%s\n```\n' % (os.path.basename(OUT), '\n'.join(notes[-45:])))
 if failed: say('FAILED: %s' % failed); sys.exit(1)

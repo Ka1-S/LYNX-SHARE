@@ -2,8 +2,8 @@
 #   install-audio.ps1 -Work <folder> -Devices <devices.json>
 # 1. VB-CABLE (the device LYNX plays on): the official setup (VBCABLE_Setup_x64.exe -i -h); when its device is not OK,
 #    devcon with the win10 driver, then the win7 driver with VB-Audio's certificate trusted (LABSN/sound-ci-helpers' way).
-# 2. A second device to switch off and on while LYNX plays: Scream (devcon, its own signer trusted); when Scream does not
-#    come up, a second instance of the VB-CABLE driver.
+# 2. A second device to switch off and on while LYNX plays: a second instance of the VB-CABLE driver (devcon); Scream
+#    4.0 was tried in run 1 and stopped at an unverified-publisher prompt. Scream's zip still brings devcon-x64.exe.
 # devices.json names the instance ids devchange.py disables and enables (pnputil).
 param([string]$Work, [string]$Devices)
 $ErrorActionPreference = 'Continue'
@@ -99,26 +99,22 @@ if (-not $vbInf) { $vbInf = 'vbMmeCable64_win10.inf' }
 Write-Host "VB-CABLE: $how"
 $vbCard = (Media 'VBAudioVACWDM' | Select-Object -First 1).InstanceId
 
-# --- 2. the second device: Scream, else a second VB-CABLE
+# LYNX's endpoints, by id (names change when the audio service restarts: "Speakers (VB-Audio Virtual Cable)" becomes
+# "CABLE Input (...)"; a second card's endpoints get "2- " names)
+$eps0 = @(Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue)
+$outId = ($eps0 | Where-Object { $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.0.*' -and $_.FriendlyName -notlike '*16*' } | Select-Object -First 1).InstanceId
+$recId = ($eps0 | Where-Object { $_.FriendlyName -like 'CABLE Output*' } | Select-Object -First 1).InstanceId
+$ch16Id = ($eps0 | Where-Object { $_.FriendlyName -like '*16*' } | Select-Object -First 1).InstanceId
+
+# --- 2. the second device: a second instance of the VB-CABLE driver (run 1: Scream 4.0's devcon install waited on
+# "Windows can't verify the publisher of this driver software": its signer's chain is not trusted on Server 2025)
 $second = ''
-$screamInf = (Get-ChildItem "$Work\scream" -Recurse -Filter 'Scream.inf' | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1).FullName
-$screamCat = Join-Path (Split-Path $screamInf) 'scream.cat'
-if (Test-Path $screamCat) { Trust $screamCat }
-Trust (Join-Path (Split-Path $screamInf) 'Scream.sys')
-Run-Timed $devcon @('install', $screamInf, '*Scream') 240 'scream-install' | Out-Null
+Run-Timed $devcon @('install', "$Work\vbcable\$vbInf", 'VBAudioVACWDM') 180 'vb-install-second' | Out-Null
 Start-Sleep 5
-Show-Audio 'after devcon install Scream.inf'
-$scream = Media '*Scream'
-if (AllOk $scream) { $second = 'Scream 4.0 (devcon install Scream.inf *Scream)'; $otherCard = @($scream)[0].InstanceId }
-else {
-    Write-Host 'Scream is not OK; a second VB-CABLE instance instead'
-    Run-Timed $devcon @('remove', '*Scream') 120 'scream-remove' | Out-Null
-    Run-Timed $devcon @('install', "$Work\vbcable\$vbInf", 'VBAudioVACWDM') 240 'vb-install-second' | Out-Null
-    Start-Sleep 5
-    Show-Audio 'after the second VB-CABLE instance'
-    $other = Media 'VBAudioVACWDM' | Where-Object { $_.InstanceId -ne $vbCard -and $_.Status -eq 'OK' } | Select-Object -First 1
-    if ($other) { $second = "second VB-CABLE instance (devcon install $vbInf)"; $otherCard = $other.InstanceId }
-}
+Show-Audio 'after the second VB-CABLE instance'
+$other = Media 'VBAudioVACWDM' | Where-Object { $_.InstanceId -ne $vbCard -and $_.Status -eq 'OK' } | Select-Object -First 1
+if ($other) { $second = "second VB-CABLE instance (devcon install $vbInf VBAudioVACWDM)"; $otherCard = $other.InstanceId }
+else { Write-Host 'no second card: the other device is the first card''s "CABLE In 16ch" endpoint'; $second = 'CABLE In 16ch endpoint of the same card'; $otherCard = $ch16Id }
 
 foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') {
     try { Restart-Service -Name $svc -Force -ErrorAction Stop } catch { Write-Warning "Could not restart ${svc}: $_" }
@@ -132,17 +128,15 @@ Start-Sleep 8
 Show-Audio 'final'
 
 $eps = @(Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue)
-$out = $eps | Where-Object { $_.FriendlyName -like 'CABLE Input*' -and $_.FriendlyName -notlike '*2- VB*' } | Select-Object -First 1
-$rec = $eps | Where-Object { $_.FriendlyName -like 'CABLE Output*' -and $_.FriendlyName -notlike '*2- VB*' } | Select-Object -First 1
-$otherEps = @()
-if ($otherCard) {
-    $otherEps = @($eps | Where-Object { $_.FriendlyName -like '*Scream*' -or $_.FriendlyName -like '*2- VB*' } | ForEach-Object { $_.FriendlyName })
-}
+$out = $eps | Where-Object { $_.InstanceId -eq $outId } | Select-Object -First 1
+$rec = $eps | Where-Object { $_.InstanceId -eq $recId } | Select-Object -First 1
+$otherEps = @($eps | Where-Object { $_.FriendlyName -like '*2- VB*' } | ForEach-Object { $_.FriendlyName })
 $info = [ordered]@{
     vbcable_how = $how; second_how = $second
     lynx_card = $vbCard; lynx_endpoint = $out.InstanceId; lynx_output = $out.FriendlyName
     record_endpoint = $rec.InstanceId; record_input = $rec.FriendlyName
     other_card = $otherCard; other_endpoints = $otherEps
+    devcon = $devcon; vb_inf = "$Work\vbcable\$vbInf"
 }
 $info | ConvertTo-Json | Set-Content -Encoding utf8 $Devices
 Get-Content $Devices | Write-Host

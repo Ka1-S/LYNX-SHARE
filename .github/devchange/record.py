@@ -10,11 +10,11 @@ import sounddevice as sd
 NEEDLE, RAW, STOP = sys.argv[1], sys.argv[2], sys.argv[3]
 log = open(RAW + '.log', 'w', buffering=1)
 def say(s): log.write('%.6f %s\n' % (time.perf_counter(), s))
-def find():
-    for i, d in enumerate(sd.query_devices()):
-        if d['max_input_channels'] > 0 and NEEDLE in d['name'] and sd.query_hostapis(d['hostapi'])['name'] == 'Windows WASAPI':
-            return i, d
-    return None, None
+def find():                                     # the exact name first, else the first that holds it
+    found = [(i, d) for i, d in enumerate(sd.query_devices())
+             if d['max_input_channels'] > 0 and NEEDLE in d['name'] and sd.query_hostapis(d['hostapi'])['name'] == 'Windows WASAPI']
+    exact = [p for p in found if p[1]['name'] == NEEDLE]
+    return (exact or found or [(None, None)])[0]
 say('devices:\n' + str(sd.query_devices()))
 f, clock = open(RAW, 'wb'), open(RAW + '.clock', 'w', buffering=1 << 16)
 total, rate_written, first = 0, False, True
