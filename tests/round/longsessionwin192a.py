@@ -6,7 +6,7 @@
 Only on a GitHub-hosted runner (it uses realtimeload192a.py's tools). A plug-in's window is opened and closed by clicks on its channel until the session's
 60 steps no longer hold the start's; LYNX then ends without closing. The next LYNX starts as from its icon, in the same profile; its own files say how.
   long-killed   ended from outside (TerminateProcess, as the Task Manager does): that start is a normal one
-  long-crashed  ended by a fault in it (a breakpoint nobody handles): the same
+  long-crashed  ended by a fault in it (an access violation): the same
   short-killed  ended after two windows, the start still in its steps: a normal one
   early-killed  a start ended before it was through: a safe one, as before
 Exit code: 0 all right, 1 one wrong, 3 one that did not happen."""
@@ -23,7 +23,7 @@ class NoCable:
 
 cable, k, WINDOWS = NoCable(), c.WinDLL("kernel32", use_last_error=True), 15
 k.OpenProcess.restype, k.OpenProcess.argtypes = w.HANDLE, [w.DWORD, w.BOOL, w.DWORD]
-k.DebugBreakProcess.argtypes = [w.HANDLE]
+k.CreateRemoteThread.argtypes = [w.HANDLE, c.c_void_p, c.c_size_t, c.c_void_p, c.c_void_p, w.DWORD, c.c_void_p]
 
 
 def profile(x):
@@ -53,7 +53,7 @@ def click_name(x):  # the Synth channel's name in the Channel rack: left of its 
 def end(proc, crash):  # what it left is seen by the next start
     if crash:
         h = k.OpenProcess(0x1F0FFF, False, proc.pid)
-        k.DebugBreakProcess(h)
+        k.CreateRemoteThread(h, None, 0, 16, None, 0, None)  # (a thread of it that starts where no code is: an access violation)
     else:
         proc.kill()
     try:
@@ -84,11 +84,19 @@ def row(kind):
         r["found"] = str(x.m.call("ui.find", {"target": "channelRack", "cell": {"row": 1, "column": 0}}))[:400]
         r["start noted"] = bool(until(lambda: "start-up finished" in steps(p, x.proc.pid), 20))
         many = 1 if kind == "early-killed" else 2 if kind == "short-killed" else WINDOWS
-        for _ in range(2 * many):  # (a click on the channel opens its plug-in's window, the next one closes it)
-            before = len(x.windows())
-            if click_name(x) and until(lambda: len(x.windows()) != before, 8):
-                r["windows"] += len(x.windows()) > before
+        for _ in range(many + 5):  # (a click on the channel opens its plug-in's window; that window's own close message shuts it)
+            if r["windows"] == many:
+                break
+            x.front(x.main())
+            h = click_name(x) and until(lambda: x.named("LYNX Test Slow"), 8)
+            if not h:
+                picture(x, f"{kind}-no-window")
+                continue
+            r["windows"] += 1
             time.sleep(0.4)
+            u.PostMessageW(h, 0x10, 0, 0)
+            until(lambda: not x.named("LYNX Test Slow"), 8)
+            time.sleep(0.2)
         s = steps(p, x.proc.pid)
         r["steps"], r["start still in them"] = len(s), "start-up finished" in s
         picture(x, f"{kind}-worked")
@@ -109,7 +117,7 @@ def row(kind):
         until(lambda: "start-up finished" in steps(p, q.pid), 40, 0.2)
         time.sleep(3)
         said = log.read_text(errors="replace") if log.exists() else ""
-        r["next start"] = "clean" if "clean start (" in said else "safe" if "safe start (" in said else "normal" if said else "no start-up log"
+        r["start-up log says"] = "clean" if "clean start (" in said else "safe" if "safe start (" in said else "normal" if said else "no start-up log"
         r["mode"] = next((s for s in session(p, q.pid) if s.startswith("info.startMode=")), "")
         r["set aside"] = sorted(f.name for f in p.iterdir() if "before safe start" in f.name or "before the clean start" in f.name)
         r["autosave path"] = sorted(set(re.findall(r"autosave.", (p / "crash-history.log").read_text(errors="replace")))) if (p / "crash-history.log").exists() else []
@@ -123,7 +131,7 @@ def row(kind):
     wanted = "safe" if kind == "early-killed" else "normal"
     r["tried"] = bool("error" not in r and r["start noted"] and r.get("window") and (r.get("early") if kind == "early-killed" else r.get("exit") not in (None, 0))
                       and (r["steps"] == 60 and not r["start still in them"] if kind.startswith("long") else r["windows"] > 0))
-    r["ok"] = r["tried"] and r["next start"] == wanted and r["mode"] == "info.startMode=" + wanted
+    r["ok"] = r["tried"] and r["mode"] == "info.startMode=" + wanted and bool(r["set aside"]) == (wanted == "safe")
     return r
 
 
