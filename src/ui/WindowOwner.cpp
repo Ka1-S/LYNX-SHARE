@@ -1084,7 +1084,7 @@ namespace
 ProgressEnd progressEnd;
 bool quitting = false;
 constexpr double stuckSeconds = 10.0;
-constexpr int askAfterMs = 30000, endAfterMs = 60000;
+constexpr int askAfterMs = 30000, askWithoutNameMs = 120000, endAfterMs = 60000;
 
 // ten times a second for every progress box, on the message thread; `stoppedForMs`: since its thread was told to stop (0: not)
 void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 stoppedForMs)
@@ -1101,7 +1101,9 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
     }
     static const juce::Identifier asked ("lynxAsked"), waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
     auto& state = box->getProperties();
-    if (! state.contains (asked) && progressEnd.end != nullptr)
+    // (without a plugin to name it may only be slow, packing files or scanning plugins: the offer to quit comes later)
+    const auto offers = progressEnd.end != nullptr && (plugin.isNotEmpty() || stoppedForMs >= (juce::uint32) askWithoutNameMs);
+    if (! state.contains (asked) && offers)
     {
         state.set (asked, true);
         const juce::Component::SafePointer<juce::AlertWindow> safe (box);
@@ -1130,6 +1132,11 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         crashguard::note ("an export does not stop" + (plugin.isNotEmpty() ? ": " + plugin.toStdString() + " is still in its block" : std::string()));
     }
     const auto waits = (juce::int64) state.getWithDefault (waitUntil, 0) > juce::Time::currentTimeMillis();
+    if (! state.contains (asked))
+    {
+        window.setStatusMessage (who);
+        return;
+    }
     if (auto* keep = box->getButton (1); keep != nullptr && ! waits && ! keep->isEnabled())
     {
         keep->setEnabled (true);
