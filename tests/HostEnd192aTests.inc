@@ -452,3 +452,43 @@ TEST (host192a_late_plugins_share_the_time_until_the_block_is_due)
     CHECK (same (callbackMs (block64), 500.0) && waitMs (0, start, block64) == 500);
     patient() = false;
 }
+
+// Round 192a (issue #556): a plugin that gets a process of its own loads there while LYNX's window goes on, but only in an edit
+// that says so (AudioEngine::editSongBesideLoads, editSongOrCancel, editSongStructural). An effect dropped on a Mixer slot went
+// through the plain editSong, and the window stood still for the whole load. So: no part of the interface brings one in with that.
+TEST (loadaside192a_the_interface_brings_no_plugin_in_with_the_plain_edit)
+{
+    const std::vector<std::string> brings { "insertEffectAt", "pasteEffect", "duplicateEffect", "importClips", "importChannels", "duplicateTrack (", "replaceGenerator",
+                                            "applyMixerTrackState", "uniqueClonesChannels", "cloneChannel", "= InstrumentKind::plugin;", "= EffectKind::plugin;", "] = fx;" };
+    const std::vector<std::string> checks { "Test.cpp", "Check.h", "Check.cpp", "Check.inc", "Shot.cpp", "Storm.cpp" };
+    auto files = 0, edits = 0;
+    for (const auto& entry : std::filesystem::directory_iterator ("src/ui"))
+    {
+        const auto name = entry.path().filename().string();
+        const auto ext = entry.path().extension();
+        if ((ext != ".cpp" && ext != ".h") || std::any_of (checks.begin(), checks.end(), [&name] (const std::string& c) { return name.size() > c.size() && name.ends_with (c); }))
+            continue;
+        ++files;
+        std::ifstream in (entry.path(), std::ios::binary);
+        const std::string text ((std::istreambuf_iterator<char> (in)), {});
+        for (auto at = text.find ("editSong ("); at != std::string::npos; at = text.find ("editSong (", at + 1))
+        {
+            if (at > 0 && (std::isalnum ((unsigned char) text[at - 1]) || text[at - 1] == '_'))
+                continue;
+            ++edits;
+            auto end = at + 10;
+            for (auto depth = 1; depth > 0 && end < text.size(); ++end)
+                depth += text[end] == '(' ? 1 : text[end] == ')' ? -1 : 0;
+            const auto body = text.substr (at, end - at);
+            if (body.find ("sharedPluginRef") != std::string::npos) // (a live session's plugin: its host plays it)
+                continue;
+            for (const auto& b : brings)
+            {
+                CHECK (body.find (b) == std::string::npos);
+                if (body.find (b) != std::string::npos)
+                    std::printf ("  %s:%d brings a plugin in (%s) with the plain editSong\n", name.c_str(), (int) std::count (text.begin(), text.begin() + (std::ptrdiff_t) at, '\n') + 1, b.c_str());
+            }
+        }
+    }
+    CHECK (files > 100 && edits > 500);
+}
