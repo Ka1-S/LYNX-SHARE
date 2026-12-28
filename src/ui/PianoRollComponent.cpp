@@ -1252,7 +1252,10 @@ void PianoRollComponent::resized()
         liveGridButton.setVisible (false);
         if (snapBox.getWidth() <= 0) // (round 190wt: its text's width, measured with its label: lay the box out once first)
             snapBox.setSize (128, h);
-        place (snapBox, grid::editorBoxWidth (snapBox));
+        // (issue #590: one width for every option; in a narrow window it gives up what the scale box needs, down to the 128 px
+        // it always had, so the scale stays: the width follows the window, never the option shown)
+        const auto room = bar.getWidth() - reserved - 2 * (h + 6) - (pianoroll::compactChordBoxWidth + 6);
+        place (snapBox, juce::jmin (grid::editorBoxWidth (snapBox), juce::jmax (128, room)));
     }
     place (ghostButton, h);
     place (followButton, h);
