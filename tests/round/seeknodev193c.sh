@@ -43,6 +43,7 @@ one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$project" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
+    op ui.open "{\"file\":\"$project\"}" > /dev/null; sleep 3 # (opened as File > Open does: a project after --demo on the command line was not opened)
     sleep 10
     echo "$who: the log's audio device lines: $(grep -iE 'audio device|no device|alsa|jack|pipewire|pulse' "$O/lynx.log" | head -n 4 | tr '\n' '|')" | tee -a "$OUT/table.txt"
     win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
