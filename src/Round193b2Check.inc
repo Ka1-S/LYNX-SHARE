@@ -17,6 +17,15 @@
         return kit.result;
 #else
         using namespace lynx;
+        // (round 193b) what the run holds at the steps of this check (ui/GpuProbe.h), in the log and in the self-test's resources file:
+        // the Windows self-test's private bytes grew by 1.6 GB in this check and Direct2D refused a page here
+        const auto resources = [&log] (const juce::String& where) {
+            const auto line = gpuprobe::resourceLine();
+            log << "note: resources " << where << ": " << line << "\n";
+            if (const auto f = juce::SystemStats::getEnvironmentVariable ("LYNX_SELFTEST_RESOURCES", {}); f.isNotEmpty())
+                juce::File (f).appendText ("-\tround193b2Check " + where + "\t" + line + "\n", false, false, "\n");
+        };
+        resources ("start");
         namespace colour = theme::colour;
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         Xm190Kit::closeModals();
@@ -112,6 +121,7 @@
                 frame();
                 const auto start = tagAt (frame(), tags[i].c);
                 const juce::String name (tags[i].name);
+                resources ("#570 " + name);
                 kit.check ("#570 " + name + ": the tag is in the grid's corner", start.getWidth() > 30 && start.getRight() > w - 300, start.toString());
                 juce::String moved;
                 juce::Image shot;
@@ -165,6 +175,7 @@
             settle (60);
         }
 
+        resources ("after #570");
         // ===== "Darken switched-off tracks" (LYNX): once, in the window's cached picture as in a straight paint =============
         {
             struct Dark
@@ -235,6 +246,7 @@
             settle (40);
         }
 
+        resources ("after #571");
         // ===== #572: Ctrl+middle-click on a filled slot =====================================================================
         {
             const auto closeSearch = [] {
@@ -323,6 +335,7 @@
             NativeEffectWindows::closeAll();
         }
 
+        resources ("after #572");
         // ===== #573: Ctrl+L on empty Playlist tracks ========================================================================
         {
             offline.editSong ([] (Song& s) {
@@ -413,6 +426,7 @@
             themeui::apply (themes::Spec {}, false);
         }
 
+        resources ("after #574");
         // ===== the welcome box ==============================================================================================
         {
             juce::StringArray bad;
