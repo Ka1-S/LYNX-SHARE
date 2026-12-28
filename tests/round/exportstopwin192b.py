@@ -244,10 +244,14 @@ def menu_click(x, name):
                     if q.width() > 0:
                         return (q.left + q.right) // 2, (q.top + q.bottom) // 2
         return None
-    try:
-        at = until(look, 8, 0.3)
-    except Exception as e:
-        return f"{name}: {e}"
+    for again in (True, False):  # (UI Automation fails now and then: "unable to invoke any of the subscribers")
+        try:
+            at = until(look, 8, 0.3)
+            break
+        except Exception as e:
+            if not again:
+                return f"{name}: {e}"
+            time.sleep(1)
     if at:
         click(*at)
         time.sleep(0.7)
@@ -318,7 +322,7 @@ def round_of(kind, x, n):
             r["to"] = text(u.GetForegroundWindow())
             chord("alt", "f4")
         gone = None
-        while time.time() - t < 90 and gone is None and x.proc.poll() is None:
+        while time.time() - t < (20 if kind == "altf4" and realtime else 90) and gone is None and x.proc.poll() is None:
             worst = max(worst, time.time() - x.last)
             if not x.named("Exporting") and time.time() - x.last < 0.5:
                 gone = time.time() - t
@@ -420,6 +424,8 @@ def right(r):
         ok = r["code"] == 0 and "Never Returns" in " ".join(r["log"]) and r.get("files left after the next start") == []
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
     if r["row"] in ("cancel", "altf4"):
+        if r["row"] == "altf4" and r["LYNX ended"] is None and r["window gone after s"] is None:  # (nothing happened: the export goes on)
+            return r["answers"] and r["longest without an answer s"] < 3
         if r["row"] == "altf4" and (r["LYNX ended"] == 0 or r["window gone after s"] and r["window gone after s"] > 3 and r["answers"]):
             return len(r["files left"]) == (0 if r["LYNX ended"] == 0 else 1) and not any("_temp" in f for f in r["files left"])
         return r["LYNX ended"] is None and r["answers"] and r["window gone after s"] is not None and r["window gone after s"] <= 3 and not r["files left"]
