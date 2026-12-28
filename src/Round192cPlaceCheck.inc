@@ -269,6 +269,21 @@
             windowplaces::fromVar (saved);
             const auto loaded = openEffect (EffectKind::fruityDelay3, {});
             check ("... out of a project too", loaded.getWidth() == drawn.getWidth() && loaded.getHeight() == drawn.getHeight(), loaded.toString());
+            // (the extra for drawn sizes off: its usual size where it was, nothing drawn meanwhile is noted; on again, the size noted before)
+            {
+                const auto was = std::exchange (windowplaces::rememberDrawnSizes, false);
+                windowplaces::fromVar (saved);
+                const auto off = openEffect (EffectKind::fruityDelay3, { 200, 160, 700, 300 });
+                const auto offAgain = openEffect (EffectKind::fruityDelay3, {});
+                windowplaces::rememberDrawnSizes = true;
+                const auto on = openEffect (EffectKind::fruityDelay3, {});
+                windowplaces::rememberDrawnSizes = was;
+                const auto usual = own[1];
+                check ("\"Remember drawn plugin window sizes\" off: an effect's usual size where it was, and nothing drawn meanwhile is noted",
+                       off.getWidth() == usual.getWidth() && off.getHeight() == usual.getHeight() && off.getPosition().getDistanceFrom (loaded.getPosition()) <= 40 && offAgain.getWidth() == usual.getWidth()
+                           && offAgain.getHeight() == usual.getHeight() && offAgain.getPosition().getDistanceFrom ({ 200, 160 }) <= 40 && on.getWidth() == drawn.getWidth() && on.getHeight() == drawn.getHeight(),
+                       "usual " + usual.toString() + ", off " + off.toString() + ", again " + offAgain.toString() + ", on " + on.toString());
+            }
             windowplaces::fromVar (saved);
             const auto replaced = openEffect (EffectKind::fruityBalance, {});
             check ("... and out of a project another effect has its own", replaced.getWidth() == own[0].getWidth() && replaced.getHeight() == own[0].getHeight(), replaced.toString());

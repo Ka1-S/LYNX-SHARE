@@ -193,6 +193,18 @@ try:
     save(); open_again(); move_first_down("10-menu")
     check("... then moved: Fruity Balance where the drawn window was", opened(0, "Fruity Balance", "10-balance"), balance)
     check("... then moved: Fruity Delay 3 where Fruity Balance was", opened(1, "Fruity Delay 3", "10-delay"), delay)
+    if os.environ.get("SWITCH") == "1":  # "Remember drawn plugin window sizes" off: the usual size each time; nothing drawn meanwhile is in the project
+        from extras192c import switch
+        flip = lambda on: switch("click", on, out, told, until, named, shot, named("LYNX SHARE - effects")[0])
+        flip(False)
+        larger = opened(1, "Fruity Delay 3", "11-off", draw=(100, 50)); print(f"     switch off, drawn to {larger[0]} x {larger[1]}", flush=True)
+        check("switch off: Fruity Delay 3 opened again at its usual size", opened(1, "Fruity Delay 3", "11-off-again"), delay)
+        save(); open_again()
+        check("... out of the project too", opened(1, "Fruity Delay 3", "11-off-project"), delay)
+        flip(True); open_again()
+        check("switch on again: not as it was drawn meanwhile", opened(1, "Fruity Delay 3", "11-on"), delay)
+        larger = opened(1, "Fruity Delay 3", "12-on", draw=(70, 40))
+        check("... and a size drawn now stays", opened(1, "Fruity Delay 3", "12-on-again"), larger)
 finally:
     lynx.terminate()
     try:

@@ -4,7 +4,7 @@
 # RESIZE_BIT: openbox obeys JUCE's missing "may be resized" (JUCE fix 731); it is set from outside for the drag
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; rc=0
-sudo apt-get update -q > /dev/null 2>&1; sudo apt-get install -y -q openbox xdotool imagemagick > "$OUT/apt.txt" 2>&1 || { tail -5 "$OUT/apt.txt"; exit 2; }
+sudo apt-get update -q > /dev/null 2>&1; sudo apt-get install -y -q python3-pil openbox xdotool imagemagick > "$OUT/apt.txt" 2>&1 || { tail -5 "$OUT/apt.txt"; exit 2; }
 under() { # <name> <program>
     local n=$((140 + RANDOM % 800)) x wm r
     export DISPLAY=":$n"; Xvfb "$DISPLAY" -screen 0 1920x1080x24 -nolisten tcp > /dev/null 2>&1 & x=$!
@@ -18,7 +18,7 @@ if [[ -n "${BASE_APP:-}" ]]; then # a project of 0.1.35.1 with a remembered size
     [[ "$(grep -c "^old: " "$OUT/now-old.txt")" == 6 ]] || { echo "FAIL not every old row ran"; rc=1; }
     diff <(grep "^old: " "$OUT/now-old.txt") <(grep "^old: " "$OUT/before-old.txt") || { echo "FAIL a size differs from the build before"; rc=1; }
 fi
-under now "$APP" || { echo "FAIL now"; rc=1; }
+SWITCH=1 under now "$APP" || { echo "FAIL now"; rc=1; }
 if [[ -n "${BASE_APP:-}" ]]; then
     under before "$BASE_APP"; [[ $? == 1 ]] && grep -q "ANOTHER EFFECT'S SIZE" "$OUT/before.txt" || { echo "FAIL the build before does not mix the sizes up: nothing proven"; rc=1; }
 fi

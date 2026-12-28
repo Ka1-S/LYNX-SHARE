@@ -53,8 +53,8 @@ struct Place
     juce::String kind {};
 };
 
-// Round 192c, LYNX extra "plugins.drawnSizes" (Settings › LYNX extras, on by default, off in FL-exact): a channel's window of its own opens at the
-// size it was drawn to. Off: where it was, at its page's own size at the channel's Scaling (FL 2026 keeps a plug-in window's place with the
+// Round 192c, LYNX extra "plugins.drawnSizes" (Settings › LYNX extras, on by default, off in FL-exact): a channel's window of its own, and the
+// window of one of LYNX's effects, opens at the size it was drawn to. Off: where it was, at its page's own size at the channel's Scaling (an effect: its usual size) (FL 2026 keeps a plug-in window's place with the
 // project, not its drawn size: docs/analise/REA_rodada192c.md), and a size drawn meanwhile is not noted. While a window is open its size stays, also over its tabs
 inline bool rememberDrawnSizes = true; // ("rememberDrawnSizes" in ui-options.txt)
 
@@ -105,6 +105,7 @@ inline juce::String channelKey (std::uint64_t uid, int index) { return uid != 0 
 inline void belongsTo (juce::Component& window, const juce::String& effect) { window.getProperties().set ("lynxPlaceOf", effect); }
 void belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page = {}); // (ui/PluginEditors.cpp: the slot's effect now)
 inline juce::String ownerOf (const juce::Component& window) { return window.getProperties()["lynxPlaceOf"].toString(); }
+inline bool isOwnEffect (const juce::Component& window) { return (bool) window.getProperties().getWithDefault ("lynxOwnEffect", false); } // (belongsToSlot; a third-party plugin's is none)
 
 inline juce::String slotKey (int track, int slot) { return "fx:" + juce::String (track) + ":" + juce::String (slot); }
 
@@ -161,6 +162,10 @@ private:
         {
             place.page = {};
             place.kind = ownerOf (c);
+            // (the extra is off: one of LYNX's effects keeps the size noted before, as an instrument below. The first note of an effect new in this slot,
+            // or of a project that does not say whose size it has, is of the window as it opened: its usual size)
+            if (! rememberDrawnSizes && isOwnEffect (c) && ! before.docked && ! before.bounds.isEmpty() && before.kind == place.kind)
+                place.bounds.setSize (before.bounds.getWidth(), before.bounds.getHeight());
             return;
         }
         const auto keepSize = [&] { place.bounds.setSize (before.bounds.getWidth(), before.bounds.getHeight()); };
@@ -272,7 +277,8 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
         // (another effect's place: its corner alone, and the size it has alone in a fresh slot. Cut to a screen it does not fit, Windows
         // gave Facet EQ and Visualizer the frame's 16 px less than there)
         const auto owner = ownerOf (window);
-        const auto another = owner.isNotEmpty() && it->second.kind.isNotEmpty() && owner != it->second.kind;
+        // (and with the extra for drawn sizes off, each of LYNX's effects: where it was, at its usual size. A third-party plugin's as in 0.1.35.1)
+        const auto another = (owner.isNotEmpty() && it->second.kind.isNotEmpty() && owner != it->second.kind) || (! rememberDrawnSizes && isOwnEffect (window));
         if (another)
             r.setSize (window.getWidth(), window.getHeight());
         if (const auto* d = displays.getDisplayForRect (r); d != nullptr)

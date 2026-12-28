@@ -8859,5 +8859,6 @@ void windowplaces::belongsToSlot (juce::Component& window, AudioEngine& engine, 
         return;
     const auto name = lynx::utf8text::toJuce (effectInfo (mixer[(std::size_t) track].effects[(std::size_t) slot].kind).name);
     belongsTo (window, page.isEmpty() ? name : name + " " + page);
+    window.getProperties().set ("lynxOwnEffect", true); // (windowplaces::isOwnEffect)
 }
 } // namespace lynx
