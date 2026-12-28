@@ -10,6 +10,7 @@ permissions:
   actions: read
 env:
   RUN_NEW: '52280326843'
+  ONLY_PLUG: '1' # (the frame and numpad rows are shown on this build by 52296009972: only the plug-in rows now)
 jobs:
   frames:
     name: Frame steps by hand (windows-latest)
@@ -51,11 +52,13 @@ jobs:
           Get-CimInstance Win32_SoundDevice | Format-Table -AutoSize Name, Status | Out-String | Write-Host
           if (-not (Get-CimInstance Win32_SoundDevice | ? { $_.Name -match 'CABLE|VB-Audio' })) { throw "no sound device after the install" }
       - name: Films
+        if: env.ONLY_PLUG != '1'
         shell: pwsh
         run: |
           python tests/round/frames193c.py "$PWD\films"
           if ($LASTEXITCODE -ne 0) { throw "no films" }
       - name: 0.1.35.1 (marker jumps)
+        if: env.ONLY_PLUG != '1'
         id: old
         continue-on-error: true
         shell: pwsh
@@ -63,6 +66,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\frames193c.ps1 -Exe $env:OLD_EXE -Plan films\plan.json -Out out\old -Steps
           "exit $LASTEXITCODE"; exit $LASTEXITCODE
       - name: Repaired build (marker jumps, keys and buttons)
+        if: env.ONLY_PLUG != '1'
         id: new
         continue-on-error: true
         shell: pwsh
@@ -88,7 +92,13 @@ jobs:
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\round\plugkeys193c.ps1 -Exe new\LYNX.exe -Plug "$PWD\keyplug" -Out out\plug-new
+      - name: Plug-in keys, both
+        shell: pwsh
+        run: |
+          "== plug-in keys, 0.1.35.1"; Get-Content out\plug-old\report.txt -ErrorAction SilentlyContinue
+          "== plug-in keys, repaired"; Get-Content out\plug-new\report.txt -ErrorAction SilentlyContinue
       - name: Verdict
+        if: env.ONLY_PLUG != '1'
         shell: pwsh
         run: |
           "== 0.1.35.1"; Get-Content out\old\report.txt -ErrorAction SilentlyContinue
