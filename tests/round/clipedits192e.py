@@ -139,7 +139,8 @@ def pitch(): X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L
 def silence():
     if KIND == 'stacked': # (both selected: the clip clicked with Ctrl, then Ctrl+A; the menu's Split at silence takes the selection)
         X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('Control_L+a'); time.sleep(.3)
-    menu((659, 219), 1, (1124, 383)); time.sleep(.6); key('Return')
+    # (its window's OK clicked: Return went to the threshold box or nowhere, and the window stayed open over every later case)
+    menu((659, 219), 1, (1124, 383)); time.sleep(.8); press(1123, 714)
 CASES = [  # name, the edit, what is heard after it: None = nothing, else how much later in the file (s), against before
     ('delete', lambda: press(900, Y, 3), None),
     ('delete-track', lambda: menu((545, 222), 3, (795, 472)), None),
