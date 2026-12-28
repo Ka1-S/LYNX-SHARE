@@ -28,7 +28,7 @@ for i, (name, path, colour) in enumerate([("Kick", kick, "d9534f"), ("Loop", loo
 if plugin:
     channels.append({"name": "LYNX Test Synth", "instrument": "plugin", "volume": 0.78125, "pan": 0.0, "muted": False, "mixer": 5,
                      "plugin": {"id": "VST3-LYNX Test Synth-0-40cc1abb", "name": "LYNX Test Synth", "state": ""}})
-notes = [[t, 240, 0, 60, 0.78] for t in (0, 960, 1920, 2880)] + [[0, 3840, 1, 60, 0.78], [1920, 240, 2, 60, 0.5], [0, 3840, 3, 60, 0.7]]
+notes = [[t, 240, 0, 60, 0.78] for t in (0, 960, 1920, 2880)] + [[0, 240, 1, 60, 0.78], [1920, 240, 2, 60, 0.5], [480, 240, 3, 60, 0.7]]
 if plugin:
     notes += [[t * 480, 400, 4, 60 + (0, 4, 7, 12, 7, 4, 0, -5)[t], 0.78] for t in range(8)]
 mixer = [{"name": "Master", "volume": 0.8, "pan": 0.0, "muted": False, "solo": False, "effects": []}]
