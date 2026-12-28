@@ -996,6 +996,11 @@ public:
         const std::scoped_lock l (requestsLock);
         return book.settingUp();
     }
+    bool isSettingUpWell() const
+    {
+        const std::scoped_lock l (requestsLock);
+        return book.settingUpWell (awakeMs());
+    }
     // a state loaded after the question makes its answer worthless: it is dropped when it comes
     void dropLateState (int slot)
     {
@@ -2091,6 +2096,7 @@ public:
     }
     int statesLoaded() const noexcept { return loads.load(); }
     bool settingUp() const { return session->owner().isSettingUp(); }
+    bool settingUpWell() const { return session->owner().isSettingUpWell(); }
     bool stateDue() const noexcept { return ! session->isDead() && session->stateDue(); }
 
     bool stateReadFailed() const noexcept { return readFailed.load(); }
@@ -2350,7 +2356,7 @@ void noteUnreadState (RemotePlugin& plugin, bool current, StatePatience patience
     // the notice: once for the reads the user did not ask for (a backup every few minutes), and not again within a
     // minute for the others; a dead process has a prompt of its own (pluginSandboxDeaths)
     const auto now = juce::Time::getMillisecondCounterHiRes();
-    if (patience == StatePatience::background && ! e.gone && plugin.settingUp()) // (it is well: no notice, but another backup after it)
+    if (patience == StatePatience::background && ! e.gone && plugin.settingUpWell()) // (no notice, but another backup after it)
     {
         u.backupBehindSetUp = true;
         return;

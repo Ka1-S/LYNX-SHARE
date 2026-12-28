@@ -242,6 +242,25 @@ TEST (host192a_a_timed_backup_waits_for_no_plugin_that_opens)
     CHECK (! b.settingUp());
 }
 
+TEST (host192a_a_set_up_that_gives_no_sign_explains_nothing)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    CHECK (! b.settingUpWell (0.0));
+    const auto open = b.add (2, Kind::open, 1000.0);
+    b.begun (open, 1000.0);
+    CHECK (b.settingUpWell (1001.0) && b.settingUpWell (120999.0) && ! b.settingUpWell (121000.0)); // (wanted: two minutes)
+    b.cancel (open);
+    CHECK (b.settingUpWell (10999.0) && ! b.settingUpWell (11000.0)); // (undone: 10 s)
+    CHECK (b.settingUp()); // (a backup still waits for nothing behind it)
+    const auto second = b.add (3, Kind::open, 12000.0);
+    CHECK (b.settingUpWell (12000.0)); // (one that is wanted stands in line)
+    (void) b.answered (open, 20000.0);
+    CHECK (b.settingUpWell (139999.0) && ! b.settingUpWell (140000.0)); // (an answer is a sign)
+    (void) b.answered (second, 140000.0);
+    CHECK (! b.settingUpWell (140001.0));
+}
+
 TEST (host192a_a_window_does_not_make_a_process_late)
 {
     using namespace lynx::hostrequests;

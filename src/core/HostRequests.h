@@ -88,6 +88,14 @@ public:
         return std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.kind == Kind::setUp || r.kind == Kind::open; });
     }
 
+    // Whether that explains why an answer has not come. Not when the process has given no sign for long: 10 s behind an opening that
+    // the user has undone, two minutes behind one that is wanted (it may never end, and nobody would hear of it)
+    bool settingUpWell (double now) const
+    {
+        const auto wanted = std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.wanted && (r.kind == Kind::setUp || r.kind == Kind::open); });
+        return settingUp() && lastSignMs (now) < (wanted ? 120000.0 : 10000.0);
+    }
+
     // How long the process has given no sign although an answer is overdue; 0 = it is well. A request that waits in line is
     // not held against it, and every beginning and every answer is a sign: 20 plugins that take 30 s each are slow, not stuck.
     double silentForMs (double now) const
