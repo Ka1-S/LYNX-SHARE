@@ -139,6 +139,18 @@ def known(xml):
         if f in FILES and (f == 'LV2' and 'lynx' in a['file'] or FILES[f] in a['file']): o[f] = dict(id='%s-%s-%x-%s' % (a['format'], a['name'], h, a['uniqueId']), name=a['name'])
     return o
 
+def mixer(L, k=1): # the Mixer is on the screen (its empty part has one colour; the Playlist has lines there); F9 if it is not. False: it did not come
+    def there():
+        m = L.main()
+        if m is None: return False
+        c = Screen.now.shot((int(m['x'] + 760 * k), int(m['y'] + 640 * k), int(m['x'] + 1300 * k), int(m['y'] + 880 * k))).getcolors(4); return c is not None and len(c) == 1
+    for i in range(3):
+        if until(there, 3, .3): return True
+        m = L.main()
+        if m is None: return False
+        ask(m['id'], '_NET_ACTIVE_WINDOW'); time.sleep(.5); Screen.now.keys('F9'); time.sleep(1.5)
+    return there()
+
 def project(plugin=None, sep=False):
     ref = dict(plugin or {}, state='', detached=True, **(dict(separateProcess=True) if sep else {}))
     ins = [dict(name='Master' if i == 0 else 'Insert %d' % i, volume=.8, pan=0.0, muted=False, solo=False, effects=[dict(kind='plugin', on=True, params=[], plugin=ref)] if plugin and i == 1 else []) for i in range(5)]
