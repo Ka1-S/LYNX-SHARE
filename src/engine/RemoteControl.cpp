@@ -315,9 +315,10 @@ struct RemoteControl::Impl final : juce::Thread
                 if (! args["name"].isString() || args["name"].toString().length() > 256
                     || (args.hasProperty ("version") && (! args["version"].isString() || args["version"].toString().length() > 64)))
                     invalid ("client.hello needs a name of at most 256 characters");
-                auto& presence = mcppresence::state();
-                presence.client = mcppresence::cleanName (args["name"].toString());
-                return object ({ { "client", presence.client } });
+                const auto name = mcppresence::cleanName (args["name"].toString());
+                if (presence) // (not the in-process LocalMcp)
+                    mcppresence::state().client = name;
+                return object ({ { "client", name } });
             }
             if (kind == Kind::remoteApi && extensionHandler() && extensionOperations().contains (op)) // (round 190np: --demo)
                 return extensionHandler() (op, args);
