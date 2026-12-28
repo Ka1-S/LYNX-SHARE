@@ -10,7 +10,7 @@ since() { python3 -c "import sys; print(f'{float(sys.argv[2]) - float(sys.argv[1
 ocr() { python3 -I "$here/live195o_ocr.py" "$@"; }
 shot() { DISPLAY="$1" import -window root "$OUT/shots/$2.png" 2> /dev/null; echo "$OUT/shots/$2.png"; }
 start_x() { # <display>
-    Xvfb "$1" -screen 0 1920x1080x24 -nolisten tcp > "$OUT/xvfb${1#:}.log" 2>&1 & helpers+=($!)
+    Xvfb "$1" -screen 0 1920x1080x24 -nolisten tcp -ac > "$OUT/xvfb${1#:}.log" 2>&1 & helpers+=($!) # (-ac: the guest may run as another user)
     sleep 2; DISPLAY="$1" openbox > "$OUT/openbox${1#:}.log" 2>&1 & helpers+=($!)
     sleep 1
 }
@@ -68,7 +68,11 @@ key() { local d="$1"; shift; DISPLAY="$d" xdotool key --delay 60 "$@"; }
 type_text() { DISPLAY="$1" xdotool type --delay 40 "$2"; }
 start_lynx() { # <display> <home> [args...]: prints the pid
     local d="$1" h="$2"; shift 2; mkdir -p "$h/.config" "$h/profile" "$h/tmp"
-    env DISPLAY="$d" HOME="$h" XDG_CONFIG_HOME="$h/.config" LYNX_PROFILE_DIR="$h/profile" TMPDIR="$h/tmp" ${LYNX_ENV:-} \
+    local as=()
+    if [[ -n "${LYNX_RUN_AS:-}" ]]; then # (round 195o: the guest as its own user, so that only its connection can be cut)
+        $SUDO chown -R "$LYNX_RUN_AS" "$h"; local up="$h"; while up="$(dirname "$up")"; [[ "$up" != / ]]; do $SUDO chmod o+x "$up" 2> /dev/null; done; if [[ "$(id -u)" == 0 ]]; then as=(runuser -u "$LYNX_RUN_AS" --); else as=(sudo -n -u "$LYNX_RUN_AS"); fi
+    fi
+    "${as[@]}" env DISPLAY="$d" HOME="$h" XDG_CONFIG_HOME="$h/.config" LYNX_PROFILE_DIR="$h/profile" TMPDIR="$h/tmp" ${LYNX_ENV:-} \
         "$APP" "$@" > "$h/lynx.log" 2>&1 &
     echo $!
 }

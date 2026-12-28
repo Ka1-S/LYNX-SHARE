@@ -8,9 +8,9 @@ def lines(d, f):
     p = os.path.join(d, f)
     return [l.rstrip("\n") for l in open(p, errors="replace")] if os.path.exists(p) else []
 def rows(d): return {l.split()[0]: " ".join(l.split()[1:]) for l in lines(d, "rows.tsv") if l.strip()}
-def clicks(d):
+def clicks(d, who):
     out = []
-    for l in lines(d, f"clicks-{'host' if d == H else 'guest'}.tsv"):
+    for l in lines(d, f"clicks-{who}.tsv"):
         f = l.split(); out.append((float(f[0]), " ".join(f[1:])))
     return out
 def changes(d, f):
@@ -27,7 +27,7 @@ def ms(x): return "-" if x is None else f"{x * 1000:.0f} ms"
 def med(v):
     v = [x for x in v if x is not None]
     return "-" if not v else f"median {statistics.median(v) * 1000:.0f} ms, max {max(v) * 1000:.0f} ms ({len(v)} of 10)"
-hr, gr = rows(H), rows(G); hc, gc = clicks(H), clicks(G)
+hr, gr = rows(H), rows(G); hc, gc = clicks(H, "host"), clicks(G, "guest")
 hs, gs = changes(H, "steps-host.tsv"), changes(G, "steps-guest.tsv")
 print("| row | value |\n|---|---|")
 for k in ("host_room_open_s", "first_quit_s", "first_quit"):

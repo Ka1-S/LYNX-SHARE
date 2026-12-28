@@ -12,11 +12,11 @@ trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh/lynx.log" "$OUT/host-
 SUDO=""; [[ "$(id -u)" == 0 ]] || SUDO=sudo
 unset LYNX_OFFLINE
 pids=""
-H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog || "$mode" == proxy ]] || G=:99
+H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog || "$mode" == proxy || "$mode" == pair1 ]] || G=:99
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit || "$mode" == proxy ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood || "$mode" == backlog || "$mode" == firstquit || "$mode" == proxy || "$mode" == pair1 ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
@@ -69,8 +69,14 @@ host_start_session() {
     menu "$H" File "Online session" "Start live session" || { log "FAIL host: no Start live session"; return 1; }
     wait_window "$H" '^Start live session$' 10 > /dev/null || { log "FAIL host: no start dialog"; shot "$H" host-nostart > /dev/null; return 1; }
     shot "$H" host-startdialog > /dev/null
-    key "$H" ctrl+a; type_text "$H" Hosty; key "$H" Tab; sleep 0.3; key "$H" Down; sleep 0.6; key "$H" Return; sleep 0.6   # (Guests may edit: Everything; Return closes its list)
-    shot "$H" host-startdialog-named > /dev/null; key "$H" Return
+    key "$H" ctrl+a; type_text "$H" Hosty
+    # Guests may edit: Everything (a click on the box, a click on the item, as a user picks it; the default is the recommended one)
+    if [[ -z "${KEEP_DEFAULT_PERMS:-}" ]]; then
+        click_text "$H" "Only their own channels" && sleep 0.8 && { click_text "$H" "Everything" 600 580 700 200 || log "host: no Everything in the list"; } && sleep 0.6
+    fi
+    shot "$H" host-startdialog-named > /dev/null
+    local dw; dw="$(DISPLAY="$H" xdotool search --onlyvisible --name '^Start live session$' | tail -n 1)"; eval "$(DISPLAY="$H" xdotool getwindowgeometry --shell "$dw")"
+    click_text "$H" "Start" "$X" $((Y + HEIGHT * 2 / 3)) "$WIDTH" $((HEIGHT / 3)) || key "$H" Return
     local t0; t0="$(now)"
     wait_window "$H" '^Invite code$' 60 > /dev/null || { log "FAIL host: no invite code"; shot "$H" host-noinvite > /dev/null; return 1; }
     row host_room_open_s "$(since "$t0")"
@@ -109,7 +115,13 @@ steps_of() { # <display> <who>: Playlist cells (one bar each) of Tracks 2-9 -> $
     # at the default zoom, from round 195o's pictures)
     local d="$1" who="$2" p
     park "$d"; sleep 0.5; p="$(shot "$d" "grid-$who")"
-    ocr all "$p" Track 0 160 700 900 > "$WORK/tracks-$who.txt" || { log "grid: no track names on $who"; return 1; }
+    if ! ocr all "$p" Track 0 160 700 900 > "$WORK/tracks-$who.txt"; then
+        # (the names are 9 px: when tesseract reads none, the default layout's places from the main window, round 195o's pictures:
+        # Track 1's name starts 422 px right of the window's left edge, its row is centred 167 px below the window's top, rows 38 px)
+        eval "$(DISPLAY="$d" xdotool getwindowgeometry --shell "$(main_window "$d")")"
+        : > "$WORK/tracks-$who.txt"; for r in 1 2 3 4 5 6 7 8 9; do echo "$((X + 422)) $((Y + 167 + 38 * (r - 1) - 6)) 30 12 Track" >> "$WORK/tracks-$who.txt"; done
+        log "grid $who: track names not read; the layout's places from the window at $X,$Y"
+    fi
     python3 -I - "$WORK/tracks-$who.txt" > "$OUT/cells-$who.json" <<'PY' || { log "grid: track names of $who make no grid"; cat "$WORK/tracks-$who.txt" >> "$OUT/steps.txt"; return 1; }
 import json, sys
 t = sorted((int(f[1]) + int(f[3]) // 2, int(f[0])) for f in (l.split() for l in open(sys.argv[1])) if len(f) >= 4)
@@ -196,16 +208,36 @@ pair_guest() {
     at 107; DISPLAY="$G" xdotool windowactivate --sync "$(main_window "$G")" 2> /dev/null; echo "$(now) ctrl+z" >> "$OUT/clicks-guest.tsv"; key "$G" ctrl+z
     at 115; DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-undo.txt"; shot "$G" guest-undo > /dev/null
     local ip; ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
-    at 120; $SUDO iptables -I OUTPUT -d "$ip" -j DROP && $SUDO iptables -I INPUT -s "$ip" -j DROP && echo "$(now) cut" >> "$OUT/clicks-guest.tsv"   # P5
+    local cut=() ports=() pt
+    if [[ -n "${LYNX_RUN_AS:-}" ]]; then # (one machine: only the guest's user, and the ports its connections use now)
+        cut=(OUTPUT -d "$ip" -m owner --uid-owner "$LYNX_RUN_AS" -j DROP)
+        ports=(); for pt in $($SUDO ss -tnpeH dst "$ip" 2> /dev/null | awk -v u="uid:$(id -u "$LYNX_RUN_AS")" 'index($0, u) { n = split($4, a, ":"); print a[n] }'); do ports+=("$pt"); done
+    else
+        cut=(OUTPUT -d "$ip" -j DROP)
+    fi
+    at 120; $SUDO iptables -I "${cut[@]}" && echo "$(now) cut" >> "$OUT/clicks-guest.tsv"                                # P5
+    if [[ -n "${LYNX_RUN_AS:-}" ]]; then for pt in "${ports[@]}"; do $SUDO iptables -I INPUT -s "$ip" -p tcp --dport "$pt" -j DROP; done; log "guest cut: ports ${ports[*]}"
+    else $SUDO iptables -I INPUT -s "$ip" -j DROP; fi
     at 140; clicklog "$G" guest T8 44
     at 160; shot "$G" guest-cut > /dev/null
-    at 170; $SUDO iptables -D OUTPUT -d "$ip" -j DROP; $SUDO iptables -D INPUT -s "$ip" -j DROP; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
+    at 170; $SUDO iptables -D "${cut[@]}"; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
+    if [[ -n "${LYNX_RUN_AS:-}" ]]; then for pt in "${ports[@]}"; do $SUDO iptables -D INPUT -s "$ip" -p tcp --dport "$pt" -j DROP; done
+    else $SUDO iptables -D INPUT -s "$ip" -j DROP; fi
     at 265; journals "$gh"; shot "$G" guest-before-end > /dev/null
     DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-end.txt"
     at 300; touch "$WORK/stop"; shot "$G" guest-ended > /dev/null; windows "$G" > "$OUT/windows-guest-end.txt"
 }
 
 case "$mode" in
+pair1) # host and guest on this machine, both over the real relay, the guest as its own user (round 195o: two GitHub
+       # machines in one run started up to 70 min apart; on one machine the schedule holds and one clock measures both ends)
+    id lynxguest > /dev/null 2>&1 || $SUDO useradd -m lynxguest
+    export CODE_OUT="$WORK/code.txt" CODE_IN="$WORK/code.txt"
+    ( pair_host || log "FAIL host: stopped early" ) & hostjob=$!
+    ( export LYNX_RUN_AS=lynxguest; pair_guest || log "FAIL guest: stopped early" )
+    wait "$hostjob"
+    python3 -I "$here/live195o_report.py" "$OUT" "$OUT" > "$OUT/report.md" 2>&1; cat "$OUT/report.md"
+    ;;
 proxy) # host and guest on this machine reach the real relay only through an HTTP proxy (tinyproxy, CONNECT): the
        # session must open, the guest join and the samples arrive (192d, coordinator, round 195o)
     ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
