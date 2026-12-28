@@ -278,7 +278,7 @@
             u.main->saveForCheck (false);
             settle (150);
             const auto there = root.getChildFile ("Elsewhere");
-            const auto shown = [&] (const juce::String& t) { type ("name", t); return text ("location"); };
+            const auto shown = [&] (const juce::String& t) { type ("name", t); settle (500); return text ("location"); }; // (the disk is asked on another thread)
             const auto own = there.getChildFile ("Track").getFullPathName() + sep;
             const auto place = there.getFullPathName();
             check ("typed path: the folder and the name are taken from it", shown (place + sep + "Track") == own, text ("location"));
@@ -291,6 +291,7 @@
             check ("a name with a slash in it stays a name", shown ("AC/DC") == projects.getChildFile ("AC_DC").getFullPathName() + sep, text ("location"));
             type ("name", place + sep + "Track");
             press ("name", juce::KeyPress::returnKey);
+            settle (500); // (the disk is asked first)
             u.main->finishPendingSave();
             settle (80);
             const auto file = there.getChildFile ("Track/Track.lynx");
