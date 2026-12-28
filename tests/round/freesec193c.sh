@@ -3,8 +3,11 @@
 # section (Intro, bars 1-2: the Pattern layout shows the Sections lane for it) and a time selection from bar 3 beat 2 (and
 # a little) to bar 4 beat 3. As a user: a right click on the lane's empty part, "Add a section from the time selection" in
 # its menu (real clicks, xdotool; the control API only says where the lane and the menu item are, opens the project and
-# saves a copy to read). Read: the sections of the saved copy.
+# saves a copy to read). Then its end is dragged by hand, with Alt and without. Read: the sections of the saved copies
+# (tests/round/freesec193c.py).
 #   made     a second section starts exactly at the selection's start and ends exactly at its end
+#   free     Alt+drag of its end: the end where it was dropped, off the bar lines
+#   snapped  a plain drag of its end: on a bar line
 # Green on the head. With LYNX_CI_BASE the base's row is printed beside it (red there: the menu has no such item).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -47,24 +50,28 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
         echo "$who: the lane's menu has no \"Add a section from the time selection\""; xdotool key Escape; sleep 0.5
     fi
     xdotool mousemove 2 2; sleep 0.8; import -window root "$OUT/$who/after.png"
-    saved="$OUT/$who/saved.lynx"; op file.save "{\"path\":\"$saved\"}" > /dev/null
-    for _ in $(seq 1 20); do [[ -s "$saved" ]] && break; sleep 0.25; done
+    save "$OUT/$who/saved.lynx"
+    # (192d) the new section's end dragged by hand: with Alt it stays where it is dropped, without Alt it goes to a bar line.
+    # Its block is read in the picture (runs of the lane's middle row that are not the lane's own colour: Intro, then it)
+    local edge; edge="$(python3 -I "$here/freesec193c.py" "$OUT/$who/after.png" "$lx" "$ly" "$lw" "$lh")"
+    if [[ "${edge:--1}" -lt 0 ]]; then
+        echo "$who: the new section's block was not found in the picture (the drag rows did not run)"
+    else
+        # (Alt goes down after the button: the window manager takes Alt+button presses to move windows; LYNX reads Alt as
+        # the drag goes on)
+        xdotool mousemove $((edge - 1)) $((ly + lh / 2)); sleep 0.4
+        xdotool mousedown 1; sleep 0.2; xdotool keydown alt; sleep 0.2; xdotool mousemove $((edge + 15)) $((ly + lh / 2)); sleep 0.2; xdotool mousemove $((edge + 37)) $((ly + lh / 2)); sleep 0.3
+        xdotool mouseup 1; sleep 0.2; xdotool keyup alt; sleep 1
+        xdotool mousemove 2 2; sleep 0.6; import -window root "$OUT/$who/alt-drag.png"; save "$OUT/$who/saved-alt.lynx"
+        xdotool mousemove $((edge + 36)) $((ly + lh / 2)); sleep 0.4
+        xdotool mousedown 1; sleep 0.2; xdotool mousemove $((edge + 50)) $((ly + lh / 2)); sleep 0.2; xdotool mousemove $((edge + 74)) $((ly + lh / 2)); sleep 0.3
+        xdotool mouseup 1; sleep 1
+        xdotool mousemove 2 2; sleep 0.6; import -window root "$OUT/$who/plain-drag.png"; save "$OUT/$who/saved-plain.lynx"
+    fi
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
-    python3 -I - "$saved" "$FROM" "$TO" "$who" << 'EOF'
-import json, sys
-a, b, who = int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-try:
-    song = json.load(open(sys.argv[1]))
-except Exception as e:
-    print(f"{who}: the saved copy could not be read ({e})"); sys.exit(2)
-arr = (song.get("arrangements") or [{}])[0]
-sections = arr.get("sections") or song.get("sections") or []
-print(f"{who}: sections {sections}; the selection {a} to {b}")
-ok = any(s[0] == a and s[0] + s[1] == b for s in sections)
-print(f"{who}: made {'ok' if ok else 'RED'} (a section exactly over the selection, {a - 2 * 3840 - 960} ticks after bar 3 beat 2)")
-sys.exit(0 if ok else 1)
-EOF
+    python3 -I "$here/freesec193c.py" verdict "$OUT/$who" "$FROM" "$TO" "$who"
 }
+save() { rm -f "$1"; op file.save "{\"path\":\"$1\"}" > /dev/null; for _ in $(seq 1 20); do [[ -s "$1" ]] && break; sleep 0.25; done; }
 one head "$APP"; head=$?
 base=0; if [[ -n "${BASE_APP:-}" ]]; then one base "$BASE_APP"; base=$?; fi
 echo "== head $head, base ${BASE_APP:+$base}${BASE_APP:-not asked} (0 green, 1 red, 2 could not tell)"
