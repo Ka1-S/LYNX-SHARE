@@ -1,0 +1,124 @@
+# Job branch of round 193r only: the noise floor before any bisect (coordinator 27 Dec 23:2x). A same-binary control in run
+# 52204440084 showed "no overlap" rows of +2.6..6.4 % with the SAME perfbench on both sides, so the Windows rows of R5 against
+# v0.1.35.1-beta (stream CPU +2.3..3.7 %, stream offline render +5.25 %, inserts50 import +6 %, app open synth100 +15.9 % and
+# stream +41 %) count only if they lie clearly outside an A/A spread measured the same way:
+#   engine  (one runner) (a) scripts/perf-gate.sh ab with v0.1.35.1-beta's perfbench on BOTH sides, 9 rounds, then (b) R5's against
+#           v0.1.35.1-beta's, 9 rounds; stream + inserts50 at blocks 128 and 256; then the stream offline render, 5 runs of each of
+#           the three sides (A, A', R5) in rotating order
+#   app     (one runner) (c) LYNX.exe of v0.1.35.1-beta twice (A, A') and R5's, perf-gate.sh measure (paintbench's open time and
+#           memory; no bench cells) of synth100 and stream, 5 rounds, the three sides in rotating order
+# The binaries: perf-xos run 52195105285 (perfbench.exe = 19e67b28e5, perfbench-base.exe = v0.1.35.1-beta, the same Zig cross
+# build), Windows self-test run 52179948780 (LYNX.exe of 19e67b28e5), the published v0.1.35.1-beta windows-x64 zip.
+# Runs on a push to extra/193r-control**; nothing else runs on extra/**.
+name: Noise floor A/A against 0.1.35.1 (Windows, 193r)
+
+on:
+  push:
+    branches: ['extra/193r-control**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  engine:
+    name: perfbench A/A and R5 against v0.1.35.1-beta (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: bin
+          run-id: 52195105285
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: (a) A/A, (b) R5 against 0.1.35.1, offline render of the three sides
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          cp bin/perfbench-base.exe bin/perfbench-base2.exe; ls -la bin; mkdir -p out
+          export SCENARIOS="stream inserts50" BLOCKS="128 256" PROFILE=ci-windows APP=0 ROUNDS=9
+          PERFBENCH=bin/perfbench-base2.exe BASE_PERFBENCH=bin/perfbench-base.exe scripts/perf-gate.sh ab "$PWD/out/aa" > out/aa.log 2>&1; echo "aa exit $?"
+          PERFBENCH=bin/perfbench.exe BASE_PERFBENCH=bin/perfbench-base.exe scripts/perf-gate.sh ab "$PWD/out/ab" > out/ab.log 2>&1; echo "ab exit $?"
+          sides=(A A2 N)
+          for n in 1 2 3 4 5; do
+            for k in 0 1 2; do
+              who=${sides[$(( (n + k) % 3 ))]}
+              case $who in A) pb=bin/perfbench-base.exe ;; A2) pb=bin/perfbench-base2.exe ;; N) pb=bin/perfbench.exe ;; esac
+              "$pb" stream --offline --block 512 --seconds 8 --reps 3 --gate > "out/render-$who-$n.txt" 2>&1 || echo "render $who $n exit $?"
+              "$pb" calibrate > "out/render-calib-$who-$n.txt" 2>&1
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: control-engine
+          retention-days: 30
+          path: out/
+
+  app:
+    name: LYNX.exe A/A and R5 against v0.1.35.1-beta, open time (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          path: new
+          run-id: 52179948780
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: pb
+          run-id: 52195105285
+          github-token: ${{ github.token }}
+      - name: v0.1.35.1-beta's LYNX.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir base-zip
+          7z x -y -obase base-zip/*.zip > /dev/null
+          echo "BASE_EXE=$(find "$PWD/base" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+          echo "NEW_EXE=$(find "$PWD/new" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: (c) open time, 5 rounds, A / A2 / R5 in rotating order
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          echo "new: $NEW_EXE"; echo "base: $BASE_EXE"; mkdir -p out
+          sides=(A A2 N)
+          for n in 1 2 3 4 5; do
+            for k in 0 1 2; do
+              who=${sides[$(( (n + k) % 3 ))]}
+              exe="$BASE_EXE"; [ $who = N ] && exe="$NEW_EXE"
+              # (BLOCKS=" ": no bench cells; the app's own cells only)
+              PROFILE=ci-windows BLOCKS=" " SCENARIOS="synth100 stream" OPENTIME=0 LYNX_APP="$exe" PERFBENCH=pb/perfbench.exe \
+                scripts/perf-gate.sh measure "$PWD/out/app-$who-$n" > "out/app-$who-$n.log" 2>&1
+              echo "app $who $n exit $?"; cat "out/app-$who-$n/errors.txt" 2> /dev/null || true
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: control-app
+          retention-days: 30
+          path: |
+            out/**/*.txt
+            out/**/*.json
+            out/**/*.md
+            out/*.log
