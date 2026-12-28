@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "tests/round/fxcost192c-100.sh",
+  "tests/round/fxcost192c-150.sh"
+ ],
+ "suite": "",
+ "base": "932808bcc5953132cc10b637474ddd0b29fff3c5",
+ "targets": "",
+ "minutes": 330
+}
