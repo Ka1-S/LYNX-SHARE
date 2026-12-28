@@ -19,7 +19,9 @@
 // session file without that header line is an older LYNX's (0.1.33 and before): it cannot tell, so it never asks for a
 // safe start. No JUCE here (tests/Startup190vuTests.inc).
 // Round 192a (issue #572): the file keeps its last 60 steps only, so in a long session that step was gone, and a crash after
-// an hour of work made a safe start. "info.startFinished=0", then "=1", is a line of its own that stays (sessionInfo).
+// an hour of work made a safe start. "info.startFinished=1" is a line of its own that stays, written in one go with the step;
+// "startupLine=1" in the header says that this LYNX writes it. (No write more in a start: each makes a new file, and the window's
+// thread may wait for it, platform/CrashGuard.cpp.)
 
 #include <string>
 #include <string_view>
@@ -31,7 +33,8 @@ namespace lynx::startupguard
 inline constexpr std::string_view headerLine = "startupSteps=1";
 // The breadcrumb noted once the start is through (the window is on the screen and the start-up project open)
 inline constexpr std::string_view finishedStep = "start-up finished";
-// The same as a line that stays (round 192a): crashguard::setSessionInfo (finishedInfo, "0" / "1")
+// The same as a line that stays (round 192a), and the header line of a LYNX that writes it
+inline constexpr std::string_view lineHeader = "startupLine=1";
 inline constexpr std::string_view finishedInfo = "startFinished";
 // How many steps a session file keeps (platform/CrashGuard.cpp): with that many, an older LYNX's file has lost its first ones
 inline constexpr std::size_t keptSteps = 60;
@@ -78,7 +81,7 @@ inline bool startFinished (std::string_view text, const std::vector<std::string>
         if (step == finishedStep)
             return true;
     // 0.1.34 to 0.1.35.1 have the step alone: when the file is full it may be gone, and it takes more than a start to fill it
-    return ! hasInfo (text, finishedInfo, "0") && steps.size() >= keptSteps;
+    return ! hasLine (text, lineHeader) && steps.size() >= keptSteps;
 }
 
 // True when the session file `text` (a whole sessions/session-<pid>.txt) is one that notes its start, and it never got

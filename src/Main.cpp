@@ -10212,13 +10212,13 @@ public:
             ("LYNX session\nversion=" + getApplicationVersion() + "\npid=" + juce::String (lynx::crashguard::processId())
              + "\nstart=" + juce::String ((juce::int64) lynx::crashguard::processStartTime())
              + "\nstarted=" + juce::Time::getCurrentTime().toISO8601 (true) + "\n"
-             + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n").toStdString());
+             + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n"
+             + juce::String (lynx::startupguard::lineHeader.data(), lynx::startupguard::lineHeader.size()) + "\n").toStdString());
         lynx::crashguard::watchExit(); // (round 192a, #572: a library that calls exit() is named)
         if (lynx::startupguard::active())
             lynx::crashguard::note (std::string (lynx::startupguard::safeStartStep));
         // round 190yi (notes C19 / 190we S9): the start mode goes with a report of this session
         lynx::crashguard::setSessionInfo ("startMode", lynx::startupguard::startModeName (safeStartWhy));
-        lynx::crashguard::setSessionInfo (std::string (lynx::startupguard::finishedInfo), "0"); // (round 192a, #572: until noteStartFinished)
         startHangWatch();
         // LYNX_PROFILE_MAIN=<file> (round 174f): the message thread sampled every millisecond, 5-second windows
         if (const auto profile = juce::SystemStats::getEnvironmentVariable ("LYNX_PROFILE_MAIN", {}); profile.isNotEmpty())
@@ -10592,7 +10592,8 @@ public:
     static void noteStartFinished()
     {
         juce::Timer::callAfterDelay (2000, [] {
-            lynx::crashguard::setSessionInfo (std::string (lynx::startupguard::finishedInfo), "1"); // (round 192a, #572: the step below goes with the 60th after it)
+            // (round 192a, #572: the step goes with the 60th after it, the line stays; one write for both)
+            lynx::crashguard::setSessionInfo (std::string (lynx::startupguard::finishedInfo), "1", true);
             lynx::crashguard::note (std::string (lynx::startupguard::finishedStep));
         });
     }

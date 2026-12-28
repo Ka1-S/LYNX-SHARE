@@ -933,7 +933,7 @@ std::string oneLine (std::string text)
 }
 } // namespace
 
-void setSessionInfo (const std::string& key, const std::string& value) noexcept
+void setSessionInfo (const std::string& key, const std::string& value, bool withNextStep) noexcept
 {
     try
     {
@@ -947,6 +947,8 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
                 if (v != line)
                 {
                     v = line;
+                    if (withNextStep)
+                        return;
                     const auto number = writeSession();
                     lock.unlock();
                     sessionWriter().waitFor (number);
@@ -954,6 +956,8 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
                 return;
             }
         sessionInfo.emplace_back (oneLine (key), line);
+        if (withNextStep)
+            return;
         const auto number = writeSession();
         lock.unlock();
         sessionWriter().waitFor (number);
