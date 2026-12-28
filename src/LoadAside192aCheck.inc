@@ -349,6 +349,38 @@
             check ("history: ... it runs again, with its settings, and that is no undo step", arrived && ! e.hostedPluginDown ({ 1, -1, -1 }) && std::abs (valueOf (e, 1) - 0.6f) < 1.0e-3f
                    && stepsOf (e) == steps, juce::String (valueOf (e, 1), 3));
             check ("history: ... and one that LYNX brought back is known as one", Slow::pluginOf (e, 1) != nullptr && wasSandboxedPluginBroughtBack (*Slow::pluginOf (e, 1)));
+            // a knob turned in its window (a step of its own), then Reload, and that step is undone and done again while it loads
+            const auto settle = [&rig] {
+                for (int i = 0; i < 20; ++i)
+                    rig.render();
+            };
+            if (auto* p = Slow::pluginOf (e, 1))
+            {
+                e.pluginEditBegin (*p, true);
+                e.setHostedParameter ({ 1, -1, -1 }, 0, 0.9f);
+                settle();
+                e.pluginEditEnd (*p, true);
+                e.dispatchPendingMessages();
+            }
+            check ("history: a knob turned in its window is a step", stepsOf (e) == steps + 1 && std::abs (valueOf (e, 1) - 0.9f) < 1.0e-3f, juce::String (stepsOf (e) - steps));
+            for (const auto forward : { false, true })
+            {
+                const auto wanted = forward ? 0.9f : 0.6f;
+                if (auto* p = Slow::pluginOf (e, 1))
+                    cutOffSandboxedPluginForTest (*p);
+                std::ignore = e.reloadHostedPlugins (e.downHostedPlugins());
+                const auto loading = loads (e, 1);
+                forward ? e.redo() : e.undo();
+                const auto still = loads (e, 1);
+                arrived = rig.arrive();
+                settle();
+                const auto now = valueOf (e, 1);
+                check (juce::String ("history: ") + (forward ? "redone" : "undone") + " while Reload loads it: the plugin comes with that step's settings", loading && still && arrived && std::abs (now - wanted) < 1.0e-3f,
+                       juce::String (now, 3));
+                e.capturePluginStates();
+                const auto saved = Slow::valueIn (std::as_const (e.getSong()).channels[1].plugin.state);
+                check ("history: ... and the next save has them", std::abs (saved - wanted) < 1.0e-3, juce::String (saved, 3));
+            }
             check ("history: no arrival held the window's thread", rig.longest < windowMs, ms (rig.longest));
         }
 
