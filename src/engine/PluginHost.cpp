@@ -56,8 +56,21 @@ namespace
 modulewarm::Registry& warmup(); // (slow modules started ahead, round 121: below)
 } // namespace
 
+// Round 192b (issue #517): a plugin whose window is open is only set up where windows live: some hosts make its window
+// anew in prepareToPlay (JUCE's LV2 host), and from another thread that froze LYNX. A debug build stops here, any other
+// leaves a line in the report's steps.
+static void checkSetUpThread (const juce::AudioPluginInstance& plugin)
+{
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || mm->currentThreadHasLockedMessageManager() || plugin.getActiveEditor() == nullptr)
+        return;
+    crashguard::note ("plugin set up off the window thread with its window open: " + plugin.getName().toStdString());
+    jassertfalse;
+}
+
 void preparePlugin (juce::AudioPluginInstance& plugin, double sampleRate, int blockSize, bool sideInput)
 {
+    checkSetUpThread (plugin);
     // Try stereo output; plugins that don't accept it keep whatever layout they have.
     plugin.enableAllBuses();
     auto layout = plugin.getBusesLayout();
@@ -130,6 +143,7 @@ void setPluginRenderMode (juce::AudioPluginInstance& plugin, bool offline, int b
 {
     if (plugin.isNonRealtime() == offline)
         return;
+    checkSetUpThread (plugin);
     plugin.setNonRealtime (offline);
     if (plugin.getSampleRate() > 0.0)
     {
