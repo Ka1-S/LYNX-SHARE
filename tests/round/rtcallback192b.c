@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 enum { asked, given, locked, contended, waited, yielded, io, faults, kinds, helped = 4, most = 400000, stacks = 256, depth = 24 };
-struct Call { double at; float wall, cpu, helpersCpu; uint16_t n[kinds], helpers[helped], frames; }; // 48 bytes; `helpers`: the first four kinds
+struct Call { double at; float wall, cpu, helpersCpu, aheadCpu; uint16_t n[kinds], helpers[helped], frames; }; // 56 bytes; `helpers`: the first four kinds; `aheadCpu`: render-ahead's part
 struct Stack { uint64_t hash; uint32_t kind, count; uint64_t from[depth]; };            // 208 bytes; offsets in the program, or 0
 struct File { char magic[8]; uint64_t calls, base, untimed; struct Stack seen[stacks]; struct Call call[most]; };
 static struct File* file;
@@ -33,7 +33,7 @@ static __thread int inside __attribute__ ((tls_model ("initial-exec")));
 static __thread uint16_t count[kinds] __attribute__ ((tls_model ("initial-exec")));
 static __thread int helper __attribute__ ((tls_model ("initial-exec")));
 static uint32_t helpersCount[helped]; // (atomic)
-static struct { clockid_t clock; int on; } helperClock[64];
+static struct { clockid_t clock; int on, ahead; } helperClock[64];
 static int helperClocks;
 
 extern void* __libc_malloc (size_t);
@@ -128,6 +128,7 @@ int pthread_setname_np (pthread_t t, const char* name)
     if (! helper && pthread_equal (t, pthread_self()) && (strncmp (name, "LYNX worker", 11) == 0 || strncmp (name, "LYNX render-ahe", 15) == 0))
     {
         const int i = __atomic_fetch_add (&helperClocks, 1, __ATOMIC_RELAXED);
+        if (i < 64) helperClock[i].ahead = name[5] == 'r';
         if (i < 64 && pthread_getcpuclockid (t, &helperClock[i].clock) == 0)
             __atomic_store_n (&helperClock[i].on, 1, __ATOMIC_RELEASE);
         helper = 1;
@@ -169,7 +170,7 @@ static int timed (uint32_t frames, void* arg)
     count[faults] = (uint16_t) (after.ru_minflt - before.ru_minflt);
     // the helpers since the last callback's end: what they did, and their CPU time
     static double last[64];
-    double helpersCpu = 0;
+    double helpersCpu = 0, aheadCpu = 0;
     for (int i = 0; i < 64; ++i)
         if (__atomic_load_n (&helperClock[i].on, __ATOMIC_ACQUIRE))
         {
@@ -177,6 +178,7 @@ static int timed (uint32_t frames, void* arg)
             if (clock_gettime (helperClock[i].clock, &t) != 0) continue; // (it has ended)
             const double now = (double) t.tv_sec + (double) t.tv_nsec * 1e-9;
             helpersCpu += now - last[i];
+            if (helperClock[i].ahead) aheadCpu += now - last[i];
             last[i] = now;
         }
     if (file->calls < most)
@@ -185,6 +187,7 @@ static int timed (uint32_t frames, void* arg)
         c->cpu = (float) (1e6 * (cpuThen - cpu));
         c->wall = (float) (1e6 * (wallThen - wall));
         c->helpersCpu = (float) (1e6 * helpersCpu);
+        c->aheadCpu = (float) (1e6 * aheadCpu);
         for (int k = 0; k < helped; ++k)
             c->helpers[k] = (uint16_t) __atomic_exchange_n (&helpersCount[k], 0, __ATOMIC_RELAXED);
         c->at = at; c->frames = (uint16_t) frames;

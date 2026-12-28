@@ -2,13 +2,13 @@
 """Round 192b: what the audio callback does and costs during a real-time export, one version of LYNX against another; from the recordings of the probe
 tests/round/rtcallback192b.c.
 
-  python rtcallback192b.py <old> <new> <recording>...      a recording: <version>=<probe's file>=<exportfreeze192b.py --realtime's output, a time in seconds before each line>[=<LYNX>]
+  python rtcallback192b.py <old> <new> <recording>...      "<old>2" is the same program as <old> once more (A/A); a recording: <version>=<probe's file>=<exportfreeze192b.py --realtime's output, a time in seconds before each line>[=<LYNX>]
   python rtcallback192b.py --proved <probe's file>         recorded with RTCB_PROVE=1: the probe saw its own memory and lock in every 100th callback
 
 An export lasts from its row's time less its "seconds" to its row's time; "in the middle" leaves out its first 3 s and its last 2 s. Right (else exit 1): <new> asks for memory,
 gives some back, waits, reads or writes no more often in a callback than <old>, over the whole export and in the middle, and in no more callbacks (a burst at the start is
-not lost in a mean); takes no more locks per callback; its helper threads (workers, render-ahead) ask for no more memory; and the CPU time of its callbacks, middle and
-95th percentile (the median over the exports), is at most 5 % over <old>'s. Written down but no reason to fail, since they hang on the machine's moment: the longest
+not lost in a mean); takes no more locks per callback; its helper threads (workers, render-ahead) ask for no more memory; and the CPU time of its callbacks, middle,
+95th and 99.9th percentile (the median over the exports), is over <old>'s by at most 5 %, or by twice what <old> and <old>2 are apart if that is more. Written down but no reason to fail, since they hang on the machine's moment: the longest
 callbacks, locks waited for, turns given up, pages touched first, and the helpers' CPU time (they spin while they wait). Linux with JACK only. With <LYNX> the calls that asked for memory or waited are named."""
 import json, re, struct, subprocess, sys
 from collections import defaultdict
@@ -16,8 +16,8 @@ from statistics import median
 
 KINDS = ("asked for memory", "gave memory back", "locks taken", "locks waited for", "other waits", "turns given up", "reads and writes", "pages touched first")
 STRICT = (0, 1, 4, 6)
-STACKS, DEPTH, HEAD, SIZE, MOST = 256, 24, 32, 48, 400000
-FIRST = 4  # (a call: time, by the clock, CPU, the helpers' CPU, then the kinds, the helpers' first four, frames)
+STACKS, DEPTH, HEAD, SIZE, MOST = 256, 24, 32, 56, 400000
+FIRST = 5  # (a call: time, by the clock, CPU, the helpers' CPU, render-ahead's part of it, then the kinds, the helpers' first four, frames)
 
 
 def recording(path):
@@ -29,7 +29,7 @@ def recording(path):
         print(f"{path}: {'cut off after ' + str(calls) + ' callbacks; ' if calls >= MOST else ''}{untimed} callbacks not timed")
     seen = [struct.unpack_from(f"<QII{DEPTH}Q", b, HEAD + i * (16 + 8 * DEPTH)) for i in range(STACKS)]
     at = HEAD + STACKS * (16 + 8 * DEPTH)
-    return [struct.unpack_from("<dfff13H", b, at + SIZE * i) for i in range(calls)], [s for s in seen if s[0]]
+    return [struct.unpack_from("<dffff13H", b, at + SIZE * i) for i in range(calls)], [s for s in seen if s[0]]
 
 
 def named(app, offsets):
@@ -73,7 +73,8 @@ for argument in sys.argv[3:]:
         e = {"callbacks": len(whole), "middle us": percentile([c[2] for c in middle], 0.5), "95 % us": percentile([c[2] for c in middle], 0.95),
              "longest us": max(c[2] for c in middle), "95 % us, by the clock": percentile([c[1] for c in middle], 0.95),
              "99.9 % us, by the clock, whole": percentile([c[1] for c in whole], 0.999), "longest us, by the clock, whole": max(c[1] for c in whole),
-             "helpers' CPU us": sum(c[3] for c in middle) / len(middle)}
+             "99.9 % us": percentile([c[2] for c in middle], 0.999), "helpers' CPU us": sum(c[3] for c in middle) / len(middle),
+             "render-ahead's CPU us": sum(c[4] for c in middle) / len(middle)}
         for i, k in enumerate(KINDS):
             e[k], e[k + ", in the middle"] = sum(c[FIRST + i] for c in whole), sum(c[FIRST + i] for c in middle)
             e["callbacks with: " + k] = sum(c[FIRST + i] > 0 for c in whole)
@@ -88,13 +89,21 @@ for version, them in stacks.items():
 if not exports[old] or not exports[new]:
     sys.exit("rtcallback192b: no exports to compare")
 bad = []
+CPU = ("middle us", "95 % us", "99.9 % us")
+twin = exports.get(old + "2")
+limit = {k: max(5.0, 200 * abs(median(e[k] for e in twin) / median(e[k] for e in exports[old]) - 1)) if twin else 5.0 for k in CPU}
+if not twin:
+    print(f"no recording of {old}2: the noise is not known, the limit is 5 %")
+for v in exports:
+    on = [e["render-ahead's CPU us"] for e in exports[v]]
+    print(f"{v}: render-ahead worked in {sum(x > 1 for x in on)} of {len(on)} exports ({min(on):.0f} to {max(on):.0f} us per callback)")
 for k in exports[old][0]:
     a, b = median(e[k] for e in exports[old]), median(e[k] for e in exports[new])
     more = sum(e[k] for e in exports[new]) / len(exports[new]) - sum(e[k] for e in exports[old]) / len(exports[old])
-    wrong = b > a * 1.05 if k in ("middle us", "95 % us") else b > a + 0.01 if k == "locks per callback" else more > 0 if k.replace("callbacks with: ", "").startswith(tuple(KINDS[i] for i in STRICT)) or k == "helpers: " + KINDS[0] else False
+    wrong = b > a * (1 + limit[k] / 100) if k in CPU else b > a + 0.01 if k == "locks per callback" else more > 0 if k.replace("callbacks with: ", "").startswith(tuple(KINDS[i] for i in STRICT)) or k == "helpers: " + KINDS[0] else False
     bad += [k] if wrong else []
     others = "".join(f", {v} {median(e[k] for e in exports[v]):.2f}" for v in exports if v not in (old, new))
     print(f"{'MORE ' if wrong else 'ok   '}{k}: {old} {a:.2f} ({min(e[k] for e in exports[old]):.2f} to {max(e[k] for e in exports[old]):.2f}), "
-          f"{new} {b:.2f} ({min(e[k] for e in exports[new]):.2f} to {max(e[k] for e in exports[new]):.2f}){others}")
+          f"{new} {b:.2f} ({min(e[k] for e in exports[new]):.2f} to {max(e[k] for e in exports[new]):.2f}){others}" + (f"; {100 * (b / a - 1):+.1f} %, limit {limit[k]:.1f} %" if k in CPU else ""))
 print(f"{len(exports[old])} exports of {old}, {len(exports[new])} of {new}: {'more than before: ' + ', '.join(bad) if bad else 'nothing more than before'}")
 sys.exit(1 if bad else 0)
