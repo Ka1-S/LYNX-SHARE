@@ -18673,3 +18673,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
 #include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
 #include "ClipFollow192dTests.inc" // round 192d (issue #493, PR #585): two edits between two blocks, a clip dragged away and back, silenced channels with a new snapshot
+#include "ClipFollow192eTests.inc" // round 192e (issue #493): an Undo of Split at silence with two steps in one block

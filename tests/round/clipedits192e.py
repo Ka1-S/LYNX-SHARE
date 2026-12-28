@@ -171,9 +171,9 @@ def slice_():
     press(*SLICE); time.sleep(.15); x = BAR(8); drag(x, 215, [(x, 215 + 3 * i) for i in range(1, 16)]); press(*DRAW)
 def menu(at, b, entry): press(*at, b); time.sleep(.6); press(*entry)
 def pitch(): X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('8')   # (selected, then a semitone up)
+first = None                                     # the saved project's clips before Split at silence (counted before Play)
 def silence():
     global invalid
-    first = saved_clips()
     if KIND == 'stacked': # (both selected: the clip clicked with Ctrl, then Ctrl+A; the menu's Split at silence takes the selection)
         X.XSync(d, 0); hold('Control_L', 1); press(900, Y); hold('Control_L', 0); time.sleep(.3); key('Control_L+a'); time.sleep(.3)
     # (its window's OK clicked: Return went to the threshold box or nowhere, and the window stayed open over every later case)
@@ -212,7 +212,9 @@ try:
     for name, edit, want in CASES:
         if ONLY and name not in ONLY: continue
         if app.poll() is not None: break
-        press(*STOP); time.sleep(.4); press(*STOP); time.sleep(.6); press(*PLAY); time.sleep(WAIT)
+        press(*STOP); time.sleep(.4); press(*STOP); time.sleep(.6)
+        if edit is silence: first = saved_clips()   # (before Play: the count's save doesn't move the Undo later in the song)
+        press(*PLAY); time.sleep(WAIT)
         invalid, windows = None, shown()
         a = mono(); edit(); b = mono(); time.sleep(1.2); shot(name); time.sleep(max(0.0, 2.4 - (mono() - b)))
         left = extra(windows)
@@ -283,6 +285,12 @@ for name, want, a, b, c, e, f, g, h in marks:
     z = range(index(a), index(end), 441); loud = max(rms(i, 441) for i in z) / one
     amp, top = one * math.sqrt(2), 2 * math.pi * (FIRST + SLOPE * 52) / RATE
     s = x[index(a):index(end)]; jump = max(abs(s[k] - 2 * s[k - 1] + s[k - 2]) for k in range(2, len(s))) / (amp * top * top)
+    if name == 'split-at-silence': # (the Ctrl+Z must come while a middle piece sounds: else no voice is handed on and it proves nothing)
+        p = index(c) / RATE + off
+        middle = gate(p) == 1 and (KIND == 'pieces' or 0 < int(p // (TONE + GAP)) < int((CLIPLEN - .001) // (TONE + GAP)))
+        if not middle:
+            lines.append('INVALID %s: the Ctrl+Z came at %.2f s of the file, not inside a middle piece' % (name, p)); bad += 1; continue
+        lines.append('info %s: the Ctrl+Z came at %.2f s of the file, inside a middle piece' % (name, p))
     heard = [('', listen(b + .3, c, off, want, one, RATIO.get(name, 1.0))), (', undone', listen(e + .4, f, off, 0.0, one))]
     if g is not None: heard.append((', redone', listen(g + .4, h, off, want, one, RATIO.get(name, 1.0))))
     for what, (w, n) in heard:
