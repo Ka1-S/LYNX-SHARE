@@ -8,6 +8,8 @@
 #   records "CABLE Output"; devchange.py prints per case the longest stall and the longest output gap.
 #   Run 1 (52211859510): Scream stopped at an unverified-publisher prompt, pnputil on the card needs a reboot, pnputil on the
 #   endpoint did not stop the sound; so: SetEndpointVisibility, an Audiosrv restart. Run 2: a second VB-CABLE instance ends in Error.
+#   Run 3: after the endpoint came back LYNX played on and CABLE Output heard nothing: a 1500 Hz reference tone from the
+#   test itself now tells a silent LYNX from a broken cable.
 # Matrix: the released 0.1.35.1; a built LYNX.exe (an artifact of another run) is the commented entry.
 name: Device change probe (192e, throw-away)
 

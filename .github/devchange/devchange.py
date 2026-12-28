@@ -136,6 +136,24 @@ def ds_scan():
         return 'outputs %.1f ms + inputs %.1f ms, %d names: %s' % ((t1 - t) * 1000, (t2 - t1) * 1000, len(names), names)
     except Exception as e: return 'error %r' % (e,)
 
+# a reference tone from this process into LYNX's output endpoint (1500 Hz, quiet): CABLE Output must hear it, whatever LYNX
+# does; it tells a silent LYNX from a broken cable (run 3: after the endpoint's Disable / Enable LYNX said "back" and played,
+# and nothing came through)
+REF_HZ = 1500.0
+def ref_tone(name, seconds=1.0):
+    try:
+        import sounddevice as sd, numpy as np
+        sd._terminate(); sd._initialize()
+        found = [(i, d) for i, d in enumerate(sd.query_devices()) if d['max_output_channels'] > 0 and d['name'] == dev['lynx_output']
+                 and sd.query_hostapis(d['hostapi'])['name'] == 'Windows WASAPI']
+        if not found: say('%s: no %r' % (name, dev['lynx_output'])); return
+        i, d = found[0]; rate = int(d['default_samplerate'])
+        t = np.arange(int(rate * seconds)) / rate; y = (0.05 * np.sin(2 * np.pi * REF_HZ * t)).astype(np.float32)
+        y = np.stack([y] * min(2, d['max_output_channels']), 1)
+        a = pc(); sd.play(y, rate, device=i, blocking=True); b = pc()
+        events.append((name, a, b, uilog_size())); say('%s: %.0f ms on %r' % (name, (b - a) * 1000, d['name']))
+    except Exception as e: say('%s: error %r' % (name, e))
+
 # --- the recording
 RAW = os.path.join(OUT, 'cable-output.raw')
 rec = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'record.py'), dev['record_input'] or 'CABLE Output', RAW, STOP],
@@ -173,6 +191,7 @@ try:
     probe = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'probe.py'), str(main), os.path.join(OUT, 'probe.txt'), STOP])
     time.sleep(3)
     say('DirectSound scan in this process before Play: %s' % ds_scan())
+    ref_tone('ref-before-play'); time.sleep(1)
     say('level before Play: %s' % level(0.5))
     ok = front(main, app.pid)
     say('LYNX in front: %s (foreground %r)' % (ok, text(u.GetForegroundWindow())))
@@ -215,6 +234,7 @@ try:
     shot('hidden')
     change('lynx-show', 'SetEndpointVisibility(%s, 1)' % epid, lambda: visibility(epid, 1), 8)
     shot('shown')
+    ref_tone('ref-after-show'); time.sleep(2)
     if other:
         pnp('other-off-2', 'disable', other, 4)
         pnp('other-on-2', 'enable', other, 4)
@@ -230,6 +250,7 @@ try:
     # every device lost at once and back: the Windows Audio service restarted (the recorder loses its stream too)
     change('audiosrv-restart', 'Restart-Service Audiosrv -Force', lambda: run(['powershell', '-NoProfile', '-Command', 'Restart-Service Audiosrv -Force; (Get-Service Audiosrv).Status']), 10)
     shot('after-audiosrv')
+    ref_tone('ref-after-audiosrv'); time.sleep(2)
     say('DirectSound scan in this process at the end: %s' % ds_scan())
     q0 = pc(); time.sleep(3); events.append(('quiet-end', q0, pc(), None))
     shot('end')
@@ -289,22 +310,25 @@ except (OSError, ValueError) as e:
     RATE_REC = 48000; say('no recording: %r' % (e,))
 WIN = 0.005
 import numpy as np
-PIECES = []                                        # (t, rms or None for a hole in the recording, seconds) in time order
+PIECES = []                                        # (t, LYNX's 440 Hz amplitude or None for a hole in the recording, seconds, ref amplitude)
 xa, last_t, n5 = np.frombuffer(x.tobytes(), dtype=np.float32) if len(x) else np.zeros(0, np.float32), None, int(RATE_REC * WIN)
+HANN = np.hanning(n5); ks = np.arange(n5) / RATE_REC
+P440, PREF = np.exp(-2j * np.pi * HZ * ks) * HANN, np.exp(-2j * np.pi * REF_HZ * ks) * HANN
 for t_end, frames, first in blocks:
     t0 = t_end - frames / RATE_REC
-    if last_t is not None and t0 - last_t > 0.05: PIECES.append((last_t, None, t0 - last_t))   # (the recorder lost the endpoint)
+    if last_t is not None and t0 - last_t > 0.05: PIECES.append((last_t, None, t0 - last_t, 0.0))   # (the recorder lost the endpoint)
     m = frames // n5
     if m:
-        r = np.sqrt(np.mean(xa[first:first + m * n5].reshape(m, n5).astype(np.float64) ** 2, axis=1))
-        PIECES.extend((t0 + k * WIN, float(r[k]), WIN) for k in range(m))
+        X = xa[first:first + m * n5].reshape(m, n5).astype(np.float64)
+        a440, aref = 2 * np.abs(X @ P440) / HANN.sum(), 2 * np.abs(X @ PREF) / HANN.sum()   # (each tone's amplitude, Hann window)
+        PIECES.extend((t0 + k * WIN, float(a440[k]), WIN, float(aref[k])) for k in range(m))
     last_t = t_end
 PT = [p[0] for p in PIECES]
 def windows5(a, b): return PIECES[bisect.bisect_left(PT, a):bisect.bisect_right(PT, b)]
-SILENT = 0.003
+SILENT = 0.02                                      # LYNX's tone: amplitude about 0.27 on CABLE Output; under 0.02 = silent
 def gaps(a, b):                                    # (longest silence ms, its start s after a, silent pieces, longest recorder hole ms)
     best, start, run, run0, count, hole = 0.0, None, 0.0, None, 0, 0.0
-    for t, r, d in windows5(a, b):
+    for t, r, d, _ in windows5(a, b):
         if r is None: hole = max(hole, d * 1000); run, run0 = 0.0, None; continue
         if r < SILENT:
             count += 1
@@ -313,9 +337,13 @@ def gaps(a, b):                                    # (longest silence ms, its st
             if run > best: best, start = run, run0 - a
         else: run, run0 = 0.0, None
     return best * 1000, start, count, hole
+def heard(a, b):                                   # (median ref amplitude, median 440 amplitude) in [a, b]
+    w = [p for p in windows5(a, b) if p[1] is not None]
+    if not w: return None, None
+    return sorted(p[3] for p in w)[len(w) // 2], sorted(p[1] for p in w)[len(w) // 2]
 def back(a, b):                                    # after a loss (silence or a recorder hole) after a: when 200 ms of sound come
     lost, run = False, 0.0                         # again (s after a); 'no loss': it never went; None: it never came back
-    for t, r, d in windows5(a, b):
+    for t, r, d, _ in windows5(a, b):
         if r is None or r < SILENT: lost, run = True, 0.0; continue
         run += d
         if lost and run >= 0.2: return t + d - 0.2 - a
@@ -331,8 +359,8 @@ if play: cases.append(('quiet-after-play', play[1] + 2.5, play[1] + 6.5, None))
 for name, a, b, _ in events:
     if name == 'play': continue
     if name.startswith('quiet'): cases.append((name, a, b, None)); continue
-    cases.append((name, a, b + 3.0, b))
-quiet = [(a, b) for name, a, b, c in cases if c is None]
+    cases.append((name, a, b if name.startswith('ref-') else b + 3.0, b))
+quiet = [(a, b) for name, a, b, c in cases if c is None and not name.startswith('ref-')]
 def quiet_busy(seconds):                           # the quiet periods' message-thread cycles for that many seconds (median)
     v = []
     for a, b in quiet:
@@ -345,6 +373,11 @@ def quiet_busy(seconds):                           # the quiet periods' message-
 RESTORE = {'other-on', 'lynx-endpoint-on', 'lynx-show', 'other-on-2', 'other-add', 'audiosrv-restart'}
 PAIRS = {'other-off': 'other-on', 'lynx-endpoint-off': 'lynx-endpoint-on', 'lynx-hide': 'lynx-show', 'other-off-2': 'other-on-2', 'other-remove': 'other-add'}
 for name, a, b, cmd_end in cases:
+    if name.startswith('ref-'):
+        ra, la = heard(a + 0.1, cmd_end - 0.1)
+        say('%-18s reference %d Hz from this process: amplitude %s on CABLE Output (0.05 sent); LYNX\'s 440 Hz meanwhile %s' % (
+            name, REF_HZ, '%.3f' % ra if ra is not None else '-', '%.3f' % la if la is not None else '-'))
+        rows.append(dict(case=name, ref_amplitude=ra, lynx_amplitude=la)); continue
     ms, at = stall(a, b)
     g, gat, cnt, hole = gaps(a, b)
     notes_ = []
