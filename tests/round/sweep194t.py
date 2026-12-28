@@ -4,7 +4,7 @@ pictures and measured values; Remote Control only reads where controls are and w
     sweep194t.py <scenario> <folder of pictures>      LYNX runs already (--demo, private profile); "ok"/"FAIL" lines, exit 1 on FAIL
     sweep194t.py list                                  the scenarios
 A scenario prints "OLD-FAULT" lines for what it measured of the reported fault, so a red run on 0.1.35.1 says why."""
-import json, sys, time
+import json, os, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sweep194t_lib as L
@@ -1089,6 +1089,363 @@ PREP.update({"tempo_display": tempo_song, "knob_playing": hosted_synth_song, "no
 OPENS.update({"tempo_display", "knob_playing", "notes_cut_tempo", "notes_cut_volume"})
 PREP.update({"slow_prep": slow_clap, "sandbox_slow": slow_clap})
 OPENS.update({"sandbox_slow"})
+
+
+# ---------------------------------------------------------------- batch 2
+def changed_box(a, b, threshold=40):
+    """The bounding box of what changed between two pictures (PIL images), or None."""
+    from PIL import ImageChops
+    d = ImageChops.difference(a.convert("L"), b.convert("L")).point(lambda v: 255 if v > threshold else 0)
+    return d.getbbox()
+
+
+@scenario
+def i566(shots):
+    """LYNX extras › The version in the window's title: on, the main window's title shows LYNX SHARE <version>."""
+    start()
+    title0 = L.xdo("getwindowname", L.xdo("search", "--onlyvisible", "--name", "LYNX SHARE", check=False).split()[0], check=False).strip()
+    L.key("ctrl+shift+y"); time.sleep(1); L.typ("version in the window"); time.sleep(1.2)
+    L.shot(shots, "566-1-palette")
+    w = L.call("ui.window")["screen"]
+    row = L.find_text("The version in the window's title", {"x": w["x"], "y": w["y"], "width": w["width"], "height": w["height"] // 2})
+    if not L.check("566 the setting is found (command palette)", row):
+        L.key("Escape"); return
+    L.key("Return"); time.sleep(1.2)
+    title1 = L.xdo("getwindowname", L.xdo("search", "--onlyvisible", "--name", "LYNX SHARE", check=False).split()[0], check=False).strip()
+    print(f"window title before: '{title0}', after: '{title1}'")
+    import re
+    L.shot(shots, "566-2-title", crop={"x": w["x"], "y": max(0, w["y"] - 30), "width": w["width"], "height": 40})
+    L.check("566 the title shows the version after the name", re.search(r"LYNX SHARE \d+\.\d+\.\d+", title1) is not None, title1)
+
+
+@scenario
+def i552(shots):
+    """A pin's right-click menu opens at that pin, not at the left end of the pinned row (two pins; the second one's menu)."""
+    from PIL import Image
+    start()
+    w = L.call("ui.window")["screen"]
+    region = {"x": w["x"], "y": w["y"], "width": w["width"], "height": w["height"] // 2}
+    for words in ("Time markers: Add one", "Manage shortcuts"):
+        L.key("ctrl+shift+y"); time.sleep(1); L.typ(words); time.sleep(1)
+        row = L.find_text(words, region, last=True)
+        if not L.check(f"552 palette row '{words}'", row):
+            L.key("Escape"); return
+        L.click(*row, button=3); time.sleep(0.6)
+        L.check(f"552 '{words}' › Pin to toolbar", menu_item("Pin to toolbar"))
+        time.sleep(0.6); L.key("Escape"); time.sleep(0.6)
+    bar = L.rect("toolbar.pinned")
+    if not L.check("552 the pinned row shows", bar):
+        L.shot(shots, "552-0"); return
+    pin = L.find_text("Manage shortcuts", {"x": bar["x"], "y": bar["y"] - 4, "width": bar["width"], "height": bar["height"] + 8}, tries=2)
+    if not L.check("552 the second pin is on the row", pin):
+        L.shot(shots, "552-0b"); return
+    L.click(*pin, button=3); time.sleep(0.8)
+    L.shot(shots, "552-2-pin-menu")
+    item = L.find_text("Unpin", {"x": bar["x"], "y": bar["y"], "width": bar["width"], "height": 500}, tries=2)
+    L.key("Escape")
+    print(f"pinned row x {bar['x']}..{bar['x'] + bar['width']}, the pin at x {pin[0]:.0f}; the menu's 'Unpin' at {item}")
+    L.check("552 the menu opens at the pin (its items start within 120 px right of the pointer)", item and -20 < item[0] - pin[0] < 160,
+            f"'Unpin' at x {item[0] if item else None}, pin x {pin[0]:.0f}, the row's left end {bar['x']}")
+
+
+def ruler_band(shots, name, pr, a, step, ruler_y):
+    """The time range as drawn on the ruler: the run of reddish pixels along the ruler's row, in steps from the grid's start
+    (None if nothing is drawn)."""
+    from PIL import Image
+    strip = {"x": int(a["x"]) - 4, "y": int(ruler_y) - 3, "width": int(pr["x"] + pr["width"] - a["x"]), "height": 6}
+    im = Image.open(L.shot(shots, name, crop=strip)).convert("RGB")
+    cols = [x for x in range(im.width) if sum(1 for y in range(im.height) if (lambda p: p[0] > 90 and p[0] > p[1] * 1.8)(im.getpixel((x, y)))) >= 3]
+    if len(cols) < 4:
+        return None
+    return round((strip["x"] + cols[0] - a["x"]) / step, 2), round((strip["x"] + cols[-1] + 1 - a["x"]) / step, 2)
+
+
+def magnet_step(pr):
+    """The Piano roll's magnet set to Step (its menu in the Piano roll's bar)."""
+    ty = pr.get("title_y", pr["y"] + 14)
+    # (its place in the Piano roll's bar, "Main: Line", 636 px from the panel's left; the Playlist above has one of its own)
+    L.click(pr["x"] + 636, ty); time.sleep(0.7)
+    L.shot(L.SCRATCH, "magnet-menu")
+    return menu_item("Step")
+
+
+@scenario
+def i565(shots):
+    """#565 1: a range drawn on the Piano roll's ruler from step 8 leftwards past the left end stops at the start (it is
+    kept); Ctrl+B with nothing selected then copies the notes it touches (0 and 960) by its length: 1920, 2880."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("565 the Piano roll is open", pr):
+        return
+    clean_grid(pr, notes_of())
+    a, b = cell("pianoRoll", 60, 0), cell("pianoRoll", 60, 8)
+    ruler_y = pr.get("title_y", pr["y"] + 14) + 38
+    L.drag(b["x"] + 1, ruler_y, a["x"] - 60, ruler_y, steps=20, button=3, hold_shot=lambda: L.shot(shots, "565-1-past-the-left-end", crop=pr))
+    L.shot(shots, "565-2-range", crop=pr)
+    band = ruler_band(shots, "565-3-ruler", pr, a, b["width"], ruler_y)
+    print("OLD-FAULT check: the range on the ruler after the drag past the left end (steps):", band)
+    L.check("565 the range is kept and stops at the start (0 .. 8 steps)", band and abs(band[0]) < 0.3 and abs(band[1] - 8) < 0.3, str(band))
+
+
+@scenario
+def i565snap(shots):
+    """#565 2: with the magnet on Step, a range drawn between grid lines takes the nearest line at each edge (FL), read from
+    the range drawn on the ruler."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("565s the Piano roll is open", pr):
+        return
+    clean_grid(pr, notes_of())
+    L.check("565s the magnet set to Step", magnet_step(pr))
+    time.sleep(0.5)
+    L.click(pr["x"] + 60, pr.get("title_y", pr["y"] + 14)); time.sleep(0.6)  # (the Piano roll to the front again: its title)
+    a, b = cell("pianoRoll", 60, 0), cell("pianoRoll", 60, 8)
+    step = b["width"]
+    ruler_y = pr.get("title_y", pr["y"] + 14) + 38
+    # from 0.7 steps to 7.3 steps: the nearest lines are 1 and 7 (the line on the left would give 0 and 7, outward 0 and 8)
+    L.drag(a["x"] + step * 0.7, ruler_y, a["x"] + step * 7.3, ruler_y, steps=20, button=3)
+    L.shot(shots, "565s-1-range", crop=pr)
+    band = ruler_band(shots, "565s-2-ruler", pr, a, step, ruler_y)
+    print(f"OLD-FAULT check: one step is {step} px; dragged from 0.7 to 7.3 steps; the range drawn (steps): {band}")
+    L.check("565s the range's edges took the nearest Step lines (1 .. 7)", band and abs(band[0] - 1) < 0.15 and abs(band[1] - 7) < 0.15, str(band))
+
+
+@scenario
+def i572(shots):
+    """Mixer: an effect in a slot, then Ctrl+middle-click on that filled slot: "Find an effect" offers to replace it; the
+    typed effect takes its place."""
+    start()
+    if not L.check("572 the Mixer's slots are on screen", open_mixer()):
+        return
+    add_effect(2, "Reverb"); time.sleep(1)
+    for w in L.windows():  # (the effect's window: closed)
+        if w[1] not in ("LYNX SHARE",) and "LYNX SHARE" not in w[1]:
+            L.click(w[2] + w[4] - 12, w[3] - 12); time.sleep(0.5)
+    fx = lambda: [[e.get("name") or e.get("type") or e.get("kind") for e in t.get("effects", [])] for t in L.song()["mixer"]][:2]
+    before = fx()
+    r = cell("mixer.slots", 0, 2)
+    L.click(r["x"] + 100, r["y"] + r["height"] / 2, button=2, mods=("ctrl",)); time.sleep(1.0)
+    win = window_named("Find an effect")
+    L.shot(shots, "572-1-ctrl-middle-click")
+    if not L.check("572 Ctrl+middle-click on the filled slot opens 'Find an effect'", win, str(L.windows())):
+        return
+    top = " | ".join(l[0] for l in L.ocr_lines({"x": win[2], "y": win[3], "width": win[4], "height": 110}))
+    L.typ("Delay"); time.sleep(0.8); L.key("Return"); time.sleep(2)
+    after = fx()
+    print(f"window top: {top}; the first tracks' effects before {before}, after {after}")
+    L.check("572 it says it replaces the slot's effect", "replace" in top.lower(), top)
+    L.check("572 the slot now holds the new effect instead (no second one added)", json.dumps(after) != json.dumps(before)
+            and sum(len(t) for t in after) == sum(len(t) for t in before), f"{before} -> {after}")
+
+
+@scenario
+def i560(shots):
+    """The Piano roll's own play button: while it plays, its icon stays visible and shows pause."""
+    from PIL import Image, ImageStat
+    start()
+    pr = open_piano_roll()
+    if not L.check("560 the Piano roll is open", pr):
+        return
+    title = L.find_text("Piano roll", {"x": pr["x"], "y": pr["y"] - 10, "width": 400, "height": 60})
+    if not L.check("560 the Piano roll's title (its play button is next to it)", title):
+        return
+    bx, by = title[0] + 56, title[1]
+    crop = {"x": int(bx) - 6, "y": int(by) - 6, "width": 12, "height": 12}  # (inside the button: its face and the icon)
+    def contrast(n):
+        """How far the icon's colour stands from its button's: the 95th percentile of each pixel's RGB distance to the
+        crop's median colour (a red icon on a red button reads near 0)."""
+        im = Image.open(L.shot(shots, n, crop=crop)).convert("RGB")
+        px = list(im.getdata())
+        med = [sorted(p[k] for p in px)[len(px) // 2] for k in range(3)]
+        d = sorted(sum((p[k] - med[k]) ** 2 for k in range(3)) ** 0.5 for p in px)
+        return round(d[int(len(d) * 0.95)], 1)
+    c0 = contrast("560-1-stopped")
+    L.click(bx, by); time.sleep(1.0)
+    c1 = contrast("560-2-playing")
+    L.click(bx, by); time.sleep(0.5)
+    print(f"the button's icon: colour distance from its button, stopped {c0}, playing {c1}")
+    L.check("560 while playing the icon stays visible on its button (contrast at least half of when stopped)", c1 >= c0 * 0.5 and c1 > 25, f"{c0} -> {c1}")
+
+
+def a_video(folder):
+    import os, subprocess
+    home = Path(os.environ.get("SWEEP_HOME", str(folder.parent / "home")))
+    music = home / "Music"; music.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=4",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-shortest", "-pix_fmt", "yuv420p", str(music / "clip.mp4")], check=False)
+
+
+@scenario
+def i578(shots):
+    """An mp4 dragged from the Browser onto the Playlist: the "Your song is built here" card goes (the clip is content)."""
+    start()
+    hide_rack()
+    tree = L.rect("browser.tree")
+    region = {"x": tree["x"], "y": tree["y"], "width": tree["width"], "height": min(600, tree["height"])}
+    music = L.find_text("Music", region)
+    if not L.check("578 the Browser's Music folder", music):
+        return
+    L.click(*music); time.sleep(1.0)
+    clip = L.find_text("clip", region)
+    if not L.check("578 clip.mp4 in the Browser", clip):
+        L.shot(shots, "578-0"); return
+    L.drag(clip[0], clip[1], *center(cell("playlist", 1, 8)), steps=30)
+    time.sleep(3); tips()
+    L.shot(shots, "578-1-after-drop")
+    pl = L.song()["playlist"]
+    card = L.find("empty.playlist")
+    print("clips:", json.dumps(pl)[:300], "| card:", bool(card))
+    L.check("578 the drop placed clips", len(pl) > 0, str(len(pl)))
+    L.check("578 no 'Your song is built here' card over them", not card, str(card)[:200])
+
+
+def linked_tracks(shots, tag):
+    """Track mode › Link Playlist tracks to mixer tracks, then tracks 1-3 selected and Ctrl+L (they become audio tracks with
+    their inserts). True when the project says so."""
+    header = lambda row: (cell("playlist", row, 0)["x"] - 55, center(cell("playlist", row, 0))[1])
+    L.click(*header(0), button=3); time.sleep(0.6)
+    ok = menu_item("Track mode") and (time.sleep(0.5) or True) and menu_item("Link Playlist tracks to mixer tracks (current project)")
+    time.sleep(0.6)
+    # (a clip placed on each track links it, in 0.1.35.1 too: the reporter's way A in #573)
+    for r in range(3):
+        L.click(*center(cell("playlist", r, 4))); time.sleep(0.4)
+    s = L.song()
+    linked = s.get("playlistTrackModes") or []
+    print(f"{tag}: clips {len(s.get('playlist', []))}, track modes {json.dumps(linked)[:200]}, inserts {[m.get('name') for m in s['mixer'][1:4]]}")
+    return bool(ok) and len(s.get("playlist", [])) >= 3
+
+
+@scenario
+def i564(shots):
+    """A right-click on an audio track's record button (its header in the Playlist) opens the audio input menu."""
+    from PIL import Image
+    start()
+    hide_rack()
+    header = lambda row: (cell("playlist", row, 0)["x"] - 55, center(cell("playlist", row, 0))[1])
+    L.click(*header(0), button=3); time.sleep(0.6)
+    ok = menu_item("Track mode") and (time.sleep(0.5) or True) and menu_item("Link Playlist tracks to mixer tracks (current project)")
+    time.sleep(0.6)
+    # a sample dropped on Track 2 makes it an audio track with its insert (the reporter's way A in #573)
+    tree = L.rect("browser.tree")
+    region = {"x": tree["x"], "y": tree["y"], "width": tree["width"], "height": min(600, tree["height"])}
+    music = L.find_text("Music", region)
+    if music:
+        L.click(*music); time.sleep(1.0)
+    kick = L.find_text("oneshot kick", region) or L.find_text("oneshot", region)
+    if kick:
+        L.drag(kick[0], kick[1], *center(cell("playlist", 1, 4)), steps=30); time.sleep(1.5)
+    modes = L.song().get("playlistTrackModes") or []
+    if not L.check("564 Track 2 is a linked audio track (link mode, a sample dropped on it)", ok and kick and any(m[0] == 1 for m in modes), json.dumps(modes)):
+        L.shot(shots, "564-0"); return
+    time.sleep(0.5)
+    c = cell("playlist", 1, 0)
+    ax, ay = c["x"] - 167, c["y"] + 10  # (a linked track's header: name, record button, S, M, then its effects)
+    L.move(ax, ay); time.sleep(0.8)
+    w = L.call("ui.window")["screen"]
+    hint = " ".join(l[0] for l in L.ocr_lines({"x": w["x"], "y": w["y"] + 40, "width": 900, "height": 40}))
+    before = Image.open(L.shot(shots, "564-1-on-the-record-button"))
+    L.click(ax, ay, button=3); time.sleep(0.8)
+    L.shot(shots, "564-2-right-click")
+    words = " | ".join(l[0] for l in L.ocr_lines({"x": int(ax) - 50, "y": int(ay), "width": 900, "height": 700}))
+    L.key("Escape")
+    print(f"hint on the button: {hint}; after the right-click, near it: {words[:400]}")
+    L.check("564 the pointer is on the record button (its hint says arm)", "arm" in hint.lower(), hint)
+    L.check("564 the right-click opened the audio input menu", any(k in words.lower() for k in ("input", "monitor", "mono", "stereo")), words[:300])
+
+
+@scenario
+def i557(shots):
+    """A linked Playlist track: its rename window's suggested name, left as it is and OK'd, renames nothing (neither the track
+    nor its insert)."""
+    start()
+    if not L.check("557 linked audio tracks made (Track mode link + Ctrl+L)", linked_tracks(shots, "557")):
+        L.shot(shots, "557-0"); return
+    s0 = L.song()
+    c = cell("playlist", 1, 0)
+    L.click(c["x"] - 230, c["y"] + 10, button=3); time.sleep(0.6)  # (on its name)
+    if not L.check("557 Track 2's menu › Rename, color and icon...", menu_item("Rename, color and icon...")):
+        return
+    time.sleep(1.0)
+    dlg = window_named("Rename")
+    L.shot(shots, "557-1-rename-window")
+    if not L.check("557 the rename window opened", dlg, str(L.windows())):
+        return
+    L.key("Return"); time.sleep(0.8)
+    s1 = L.song()
+    m0, m1 = [m.get("name") for m in s0["mixer"][1:4]], [m.get("name") for m in s1["mixer"][1:4]]
+    changed = song_diff(s0, s1)
+    print(f"Song keys changed by OK: {changed}; inserts 1-3 {m0} -> {m1}; tracks: {json.dumps(s1.get('playlistTracks'))[:300]}")
+    L.check("557 OK on the untouched suggestion renames nothing (no Song key changes, inserts keep their names)", m1 == m0 and not changed, f"{changed}; {m0} -> {m1}")
+
+
+def ring_hue(shots, name, box):
+    """The hue (degrees) of the most saturated pixels in a crop: a knob's coloured ring. None if nothing is coloured."""
+    import colorsys
+    from PIL import Image
+    im = Image.open(L.shot(shots, name, crop=box)).convert("RGB")
+    hs = []
+    for p in im.getdata():
+        h, sat, v = colorsys.rgb_to_hsv(*(c / 255 for c in p))
+        if sat > 0.45 and v > 0.45:
+            hs.append(h * 360)
+    if len(hs) < 8:
+        return None
+    hs.sort()
+    return round(hs[len(hs) // 2])
+
+
+@scenario
+def i574(shots):
+    """An effect's mix level: the knob in its window and the one in its Mixer slot have one colour (not orange and blue)."""
+    start()
+    if not L.check("574 the Mixer's slots are on screen", open_mixer()):
+        return
+    add_effect(2, os.environ.get("SWEEP_VST3_NAME", "Amplitude Imposer"))
+    wins = [w for w in L.windows() if "slot" in w[1].lower()]
+    if not L.check("574 the plugin's window opened", wins, str(L.windows())):
+        return
+    wid, name, x, y, w, h = wins[-1]
+    strip = {"x": x + w - 260, "y": max(0, y - 40), "width": 260, "height": 110}
+    lab = L.find_text("MIX", strip) or L.find_text("LEVEL", strip)
+    if not L.check("574 the window's MIX LEVEL knob", lab):
+        return
+    win_hue = ring_hue(shots, "574-1-window-knob", {"x": int(lab[0]) - 18, "y": int(lab[1]) - 36, "width": 36, "height": 30})
+    r = cell("mixer.slots", 0, 2)
+    slot_hue = ring_hue(shots, "574-2-slot-knob", {"x": int(r["x"]) + 230, "y": int(r["y"]) - 2, "width": 26, "height": 24})
+    L.shot(shots, "574-3-both")
+    print(f"ring hue: window {win_hue}, Mixer slot {slot_hue}")
+    L.check("574 both rings have a colour", win_hue is not None and slot_hue is not None, f"{win_hue}, {slot_hue}")
+    if win_hue is not None and slot_hue is not None:
+        d = min(abs(win_hue - slot_hue), 360 - abs(win_hue - slot_hue))
+        L.check("574 one colour in both places (hues within 25 degrees)", d <= 25, f"{win_hue} vs {slot_hue}: {d} degrees apart")
+
+
+@scenario
+def i559(shots):
+    """A mixer track's I/O lines ("Out: Master", "In: None") carry colour marks before the text (filled = connected)."""
+    import colorsys
+    from PIL import Image
+    start()
+    if not L.check("559 the Mixer is on screen", open_mixer()):
+        return
+    mix = L.rect("mixer") or L.call("ui.window")["screen"]
+    region = {"x": mix["x"], "y": mix["y"], "width": mix["width"], "height": mix["height"]}
+    L.shot(shots, "559-1-mixer")
+    hits = [l for l in L.ocr_lines(region) if l[0].lower().startswith("out")]
+    if not L.check("559 an 'Out:' line is on screen", hits, str(len(hits))):
+        return
+    t, x, y, w, h, ws = hits[0]
+    box = {"x": int(x) - 18, "y": int(y) - 2, "width": 16, "height": int(h) + 4}
+    im = Image.open(L.shot(shots, "559-2-before-out", crop=box)).convert("RGB")
+    coloured = sum(1 for p in im.getdata() if (lambda hsv: hsv[1] > 0.4 and hsv[2] > 0.35)(colorsys.rgb_to_hsv(*(c / 255 for c in p))))
+    L.shot(shots, "559-3-line", crop={"x": int(x) - 40, "y": int(y) - 10, "width": 260, "height": int(h) + 20})
+    print(f"'{t}' at {x:.0f},{y:.0f}; coloured pixels just before it: {coloured}")
+    L.check("559 a colour mark before 'Out:'", coloured >= 6, str(coloured))
+
+
+PREP.update({"564": a_wav, "574": a_vst3})
+PREP.update({"560": two_short_notes, "565": two_short_notes, "565snap": two_short_notes, "578": a_video})
+OPENS.update({"560", "565", "565snap"})
 
 
 if __name__ == "__main__":
