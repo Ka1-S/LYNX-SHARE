@@ -312,7 +312,8 @@ public:
     // Round 192a (a real-time export starts as an offline one does): stopped, everything that still sounds in LYNX ends —
     // its own instruments are cut (one that still sounds is made anew), then Stop sound and RackRenderer::cleanStartChannel — and the rack has
     // done it when this returns true; false: not until `until`. (Outboard gear and a plugin without a reset ring on.)
-    bool startFromSilence (double until);
+    // Round 192b: then every unit of LYNX's own is made anew; `playsNext`: the rack stands still until the song plays.
+    bool startFromSilence (double until, bool playsNext = false);
     int cleanStarts = 0;
     void releaseAfterExport();
     bool heldForExport() const noexcept { return exportHold.load (std::memory_order_acquire); }

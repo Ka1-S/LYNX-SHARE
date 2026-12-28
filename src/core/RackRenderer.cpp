@@ -7805,6 +7805,20 @@ void RackRenderer::process (const RackState* state,
         }
     }
 
+    if (startWaits.load (std::memory_order_acquire)) [[unlikely]] // (round 192b: waitForStart)
+    {
+        if (! playing)
+        {
+            if (cleanKey != 0)
+            {
+                publishOwnSounding (*state);
+                cleanDone.store (std::exchange (cleanKey, 0), std::memory_order_release);
+            }
+            return;
+        }
+        startWaits.store (false, std::memory_order_release);
+    }
+
     // round 190zu-A (RackState::unitSplit): while playing a song of that law, the block is cut as one without automation
     // is, and the moving values change inside their units (planSubPoints) on the same grid the pieces below follow
     const auto splitLaw = playing && tps > 0.0 && state->unitSplit && ! perfRunning && ! launchersRunning && runningLauncher == nullptr;
@@ -8202,6 +8216,47 @@ bool ownSound (const ChannelDef& channel) noexcept
     }
 }
 } // namespace
+
+bool RackRenderer::renewable (const ChannelDef& c) noexcept
+{
+    switch (c.instrument)
+    {
+        case InstrumentKind::plugin:
+        case InstrumentKind::layer: // (no sound of their own from here on)
+        case InstrumentKind::dashboard:
+        case InstrumentKind::midiOut:
+        case InstrumentKind::vfx:
+        case InstrumentKind::videoplayer: return false;
+        case InstrumentKind::patcher:
+            return std::all_of (c.patcher.nodes.begin(), c.patcher.nodes.end(), [] (const auto& n) { return n.generator ? renewable (n.channel) : renewable (n.effect); });
+        default: return true;
+    }
+}
+
+bool RackRenderer::renewable (const EffectSlot& s) noexcept
+{
+    switch (s.kind)
+    {
+        case EffectKind::plugin:
+        case EffectKind::hardwareInsert:
+        case EffectKind::edison:
+        case EffectKind::xyController: // (no sound of their own from here on)
+        case EffectKind::xyzController:
+        case EffectKind::controlSurface:
+        case EffectKind::waveCandy:
+        case EffectKind::visualizer:
+        case EffectKind::bigClock:
+        case EffectKind::tuner:
+        case EffectKind::htmlNotebook: return false;
+        case EffectKind::patcher:
+            return std::all_of (s.patcher.nodes.begin(), s.patcher.nodes.end(), [] (const auto& n) { return n.generator ? renewable (n.channel) : renewable (n.effect); });
+        case EffectKind::parallel:
+            return std::all_of (s.branches.begin(), s.branches.end(), [] (const EffectBranch& b) {
+                return std::all_of (b.chain.begin(), b.chain.end(), [] (const EffectSlot& e) { return renewable (e); });
+            });
+        default: return true;
+    }
+}
 
 void RackRenderer::cleanStart (const RackState& state, bool empty) noexcept
 {

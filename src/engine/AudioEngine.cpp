@@ -9780,7 +9780,7 @@ bool AudioEngine::waitForBlockEnd (double until) const noexcept
     return true;
 }
 
-bool AudioEngine::startFromSilence (double until)
+bool AudioEngine::startFromSilence (double until, bool playsNext)
 {
     if (rackProcessor == nullptr)
         return true;
@@ -9833,7 +9833,32 @@ bool AudioEngine::startFromSilence (double until)
             return false;
     }
     stopSound(); // (hosted plugins, and the outputs' notes off; the same block empties the rest)
-    return ask (RackRenderer::cleanStartEmpty);
+    if (! ask (RackRenderer::cleanStartEmpty))
+        return false;
+    if (publishing) // (as above: the units stay as they are, silent)
+        return true;
+    // Round 192b: silent is not yet the same: a drum's noise and a chorus's sweep go on from where the last playback left them,
+    // so a second export differed from the first (-8 dB apart above 1 kHz in the demo project, in 0.1.35.1 too). Every unit of
+    // LYNX's own starts anew, as in an offline export, and with `playsNext` none runs before the song does (finishRealtimeBounce
+    // ends that too)
+    const Song& now = song;
+    for (std::size_t c = 0; c < now.channels.size(); ++c)
+        if (now.channels[c].instance.id != 0 && RackRenderer::renewable (now.channels[c]))
+            remoteFreshInstances.insert (now.channels[c].instance.id);
+    for (std::size_t t = 0; t < now.mixer.size(); ++t)
+        for (const auto& slot : now.mixer[t].effects)
+            if (slot.instance.id != 0 && RackRenderer::renewable (slot))
+                remoteFreshInstances.insert (slot.instance.id);
+    if (remoteFreshInstances.empty())
+        return true;
+    rack.waitForStart (playsNext);
+    const auto began = juce::Time::getMillisecondCounterHiRes();
+    publishSong();
+    until += juce::Time::getMillisecondCounterHiRes() - began;
+    if (ask (RackRenderer::cleanStartAsk))
+        return true;
+    rack.waitForStart (false);
+    return false;
 }
 
 bool AudioEngine::holdForExport (int timeoutMs)
@@ -12240,7 +12265,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
             return notStarted();
     } while (transport.playing.load()); // (a start waiting for a Link session can land in that very block)
     // ... and what still rings (echoes, reverbs, released notes) ends too: the file starts as an offline export's does
-    if (! startFromSilence (until))
+    if (! startFromSilence (until, true))
         return notStarted();
     if (beforeBounceStarts) // (a test)
         beforeBounceStarts();
@@ -12284,6 +12309,8 @@ void AudioEngine::finishRealtimeBounce()
     if (! bouncing)
         return;
     stop();
+    if (rackProcessor != nullptr) // (round 192b: a start that never came, as in a Link session)
+        rackProcessor->getRenderer().waitForStart (false);
     bouncePlugins.clear();
     meters.bounceTap.setSource (AudioCapture::off);
     bouncing = false;

@@ -828,6 +828,15 @@ public:
     static constexpr int cleanStartChannel = -3;
     static constexpr float cleanStartAsk = 0.0f, cleanStartCut = 1.0f, cleanStartEmpty = 2.0f;
     int cleanStartDone() const noexcept { return cleanDone.load (std::memory_order_acquire); }
+    // Round 192b (a real-time export made again gives the same file): until the song plays, a block takes its events and is silent,
+    // nothing runs. So the units made anew for the export (AudioEngine::startFromSilence) begin with its first sample, as an offline
+    // export's do; however many blocks the start took, a free-running noise or LFO is not further on. The start clears it, and so
+    // does an export that does not come about.
+    void waitForStart (bool on) noexcept { startWaits.store (on, std::memory_order_release); }
+    // LYNX's own unit that can be made anew from the song alone: no hosted plugin in it, no take (Edison), nothing outside
+    // the computer (a hardware insert), and one that sounds or moves something
+    static bool renewable (const ChannelDef& c) noexcept;
+    static bool renewable (const EffectSlot& s) noexcept;
 
     ProcessTimes& processTimes() noexcept { return *times; }
     // tests (round 190mx): the value automation slot `slot` had in the last block (NaN: none; the first piece's)
@@ -1732,6 +1741,7 @@ private:
     void publishOwnSounding (const RackState& state) noexcept;
     int cleanKey = 0; // the event of this block (0: none)
     std::atomic<int> cleanDone { 0 };
+    std::atomic<bool> startWaits { false }; // (waitForStart)
     std::array<std::atomic<std::uint64_t>, (std::size_t) maxChannels / 64> cleanSounding {};
     static constexpr int chunkCapacity = 512;               // chunks processed at once
     PieceValue<double> chunkStartTick { 0.0 }, chunkTps { 1.0 }; // of the chunk being rendered (for the arpeggiator)
