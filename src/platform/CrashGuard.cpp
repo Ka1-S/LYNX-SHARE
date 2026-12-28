@@ -3801,7 +3801,10 @@ void writeHeapCrashFile (void* exceptionPointers) noexcept
     if (len + 64 >= (int) (sizeof (path) / sizeof (wchar_t)))
         return;
     lstrcpyW (path, crashFolderWide);
-    lstrcatW (path, L"\\crash heap-corruption.txt");
+    SYSTEMTIME t {}; // (the time in the name, as Linux and macOS have it: a second one wrote over the first)
+    GetLocalTime (&t);
+    wsprintfW (path + lstrlenW (path), L"\\crash heap-corruption %04d-%02d-%02d %02d-%02d-%02d.txt", (int) t.wYear, (int) t.wMonth, (int) t.wDay, (int) t.wHour,
+               (int) t.wMinute, (int) t.wSecond);
     const auto file = CreateFileW (path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return;

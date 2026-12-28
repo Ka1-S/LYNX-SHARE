@@ -302,12 +302,8 @@ std::optional<themes::Spec> loadFlTheme (const juce::File& file)
 
 bool savePicture (const juce::Image& picture, const juce::File& file)
 {
-    juce::FileOutputStream out (file);
-    if (! out.openedOk())
-        return false;
-    out.setPosition (0);
-    out.truncate();
-    return juce::PNGImageFormat().writeImageToStream (picture, out);
+    juce::MemoryOutputStream png; // (the old picture stays until the new one is on the disk)
+    return juce::PNGImageFormat().writeImageToStream (picture, png) && safewrite::replaceWithData (file, png.getData(), png.getDataSize());
 }
 juce::File userThemesFolder()
 {
