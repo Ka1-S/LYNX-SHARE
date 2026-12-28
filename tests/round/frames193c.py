@@ -84,6 +84,8 @@ def plan_for(folder, name, film, starts, length, places, rate):
         "arrangements": [{"name": "Arrangement 1", "markers": markers}],
         # (two patterns: Numpad + / - have one to go to)
         "patterns": [{"name": "Pattern 1", "notes": []}, {"name": "Pattern 2", "notes": []}], "currentPattern": 0,
+        # (pattern 1 placed in the song: in Song mode step edit moves the song position inside that clip)
+        "playlist": [[0, 0, 0, 16 * 4 * 960, 0]],
     }
     path = os.path.join(folder, name + ".lynx")
     with open(path, "w", encoding="utf-8") as out:
