@@ -23,7 +23,9 @@ def main():
     path = sys.argv[1]
     x, y, w, h = (int(round(float(v))) for v in sys.argv[2:6])
     scale = float(sys.argv[6])
-    W, H, d = load(path)
+    # (several pictures, comma-separated: a pixel is ink only when it is ink in every one; the caret blinks, the text not)
+    shots = [load(one) for one in path.split(",")]
+    W, H, d = shots[0]
     inset = 2
     left = int(sys.argv[7]) if len(sys.argv) > 7 else 0
     x0, y0, x1, y1 = max(0, x + inset + left), max(0, y + inset), min(W, x + w - inset), min(H, y + h - inset)
@@ -43,7 +45,8 @@ def main():
     top_diff = 0.0
     for yy in range(y0, y1):
         for xx in range(x0, x1):
-            v = abs(lum((yy * W + xx) * 3) - fl)
+            i = (yy * W + xx) * 3
+            v = min(abs(0.299 * e[i] + 0.587 * e[i + 1] + 0.114 * e[i + 2] - fl) for _, _, e in shots)
             diffs[(xx, yy)] = v
             top_diff = max(top_diff, v)
     if top_diff < 20:
@@ -56,6 +59,29 @@ def main():
     if max(rows) == 0:
         print("no ink")
         return 2
+    if len(sys.argv) > 8 and sys.argv[8] == "extent":
+        # every ink pixel of the text, the caret left out (the last ink columns when they are a thin run after a gap):
+        # its top and bottom rows; a descender cut by the box shows as a smaller height than the same text elsewhere
+        cols = [xx for xx in range(x0, x1) if any(diffs[(xx, yy)] > 0.4 * top_diff for yy in range(y0, y1))]
+        runs = []
+        for xx in cols:
+            if runs and xx == runs[-1][1] + 1:
+                runs[-1][1] = xx
+            else:
+                runs.append([xx, xx])
+        tall = lambda xx: sum(1 for yy in range(y0, y1) if diffs[(xx, yy)] > 0.4 * top_diff) >= 0.7 * (y1 - y0)
+        # thin upright lines (the caret, a focus ring's sides) are not text
+        runs = [r for r in runs if not (r[1] - r[0] + 1 <= 2 * scale + 1 and all(tall(xx) for xx in range(r[0], r[1] + 1)))]
+        keep = {xx for a, b in runs for xx in range(a, b + 1)}
+        ink_in = lambda yy: sum(1 for xx in keep if diffs[(xx, yy)] > 0.4 * top_diff)
+        # (a whole row of ink is a focus ring's top or bottom, not text)
+        inked = [yy for yy in range(y0, y1) if 0 < ink_in(yy) < 0.8 * span]
+        if not inked:
+            print("no ink")
+            return 2
+        t, b = inked[0] - y, inked[-1] - y
+        print(f"box {w}x{h} px, ink rows {t} to {b} (px from the box's top), ink height {b - t + 1} px, {h - 1 - b} px below it")
+        return 0
     full = max(rows)
     top = next(i for i, r in enumerate(rows) if r >= 0.1 * full)  # (a caret is a pixel or two a row: not the text's top)
     base = max(i for i, r in enumerate(rows) if r >= 0.25 * full)

@@ -13,6 +13,32 @@ op() { python3 -I "$here/ctl193c.py" "$conn" "$@"; }
 rect() {
     python3 -I -c 'import json, sys; a = (json.loads(sys.argv[1]).get("result") or {}); r = a.get("control", {}).get("screen") or {}; print(r.get("x", -1), r.get("y", -1), r.get("width", 0), r.get("height", 0))' "$1"
 }
+shots() { # <file without .png>: four pictures 0.25 s apart (the caret blinks every 0.38 s: off in at least one; the reader keeps
+    # only ink that is in all four)
+    import -window root "$1.png"; local k; for k in b c d; do sleep 0.25; import -window root "$1-$k.png"; done
+}
+caps() { # the last "LYNX caps: calls N shapes M" line of the log (fix 741's counter, LYNX_TEST_CAPSCOUNT): "N M", or "0 0"
+    local l; l="$(grep -a 'LYNX caps: calls' "$O/lynx-$pct.log" | tail -n 1)"; [[ -n "$l" ]] && echo "$l" | awk '{print $4, $6}' || echo "0 0"
+}
+descend() { # (192d, fix 741) the Browser search with "gjpqy": the text's full ink height and the room below it, and how many
+    # times typing 50 characters made the box place its line (calls) and shape an "H" (shapes)
+    local x y w h px py pw ph f c0 s0 c1 s1
+    read -r x y w h <<< "$(rect "$(op ui.find '{"target":"browser.search"}')")"
+    [[ "$x" -ge 0 && "$w" -gt 0 ]] || read -r x y w h <<< "$(rect "$(op ui.find '{"target":"text:Search (Ctrl+F)"}')")"
+    if [[ "$x" -lt 0 || "$w" -le 0 ]]; then echo "$who $pct% descenders: the Browser search not found" | tee -a "$OUT/table.txt"; return; fi
+    read -r px py pw ph <<< "$(python3 -c "s = $pct / 100; print(round($x * s), round($y * s), round($w * s), round($h * s))")"
+    f="$O/$pct-descenders"
+    xdotool mousemove "$((px + pw * 3 / 4))" "$((py + ph / 2))" click 1; sleep 0.4
+    xdotool key ctrl+a; xdotool type --delay 40 "gjpqy"; sleep 0.3
+    xdotool mousemove 2 2; sleep 0.8; shots "$f"
+    echo "$who $pct% descenders \"gjpqy\": $(python3 -I "$here/textbox193c.py" "$f.png,$f-b.png,$f-c.png,$f-d.png" "$px" "$py" "$pw" "$ph" "$(python3 -c "print($pct / 100)")" "$(python3 -c "print(round(30 * $pct / 100))")" extent)" | tee -a "$OUT/table.txt"
+    xdotool mousemove "$((px + pw * 3 / 4))" "$((py + ph / 2))" click 1; sleep 0.3; xdotool key ctrl+a BackSpace; sleep 1
+    read -r c0 s0 <<< "$(caps)"
+    xdotool type --delay 60 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx"; sleep 1.5
+    read -r c1 s1 <<< "$(caps)"
+    echo "$who $pct% typing 50 characters: the line placed $((c1 - c0)) times, an \"H\" shaped $((s1 - s0)) times (before the cache, every placing shaped one)" | tee -a "$OUT/table.txt"
+    xdotool key ctrl+a BackSpace Escape; sleep 0.3
+}
 measure() { # <place> <shown text> [left logical px not read: an icon at the box's left]: both pictures of that box
     local place="$1" text="$2" icon="${3:-30}" x y w h s px py pw ph f found focused
     found="$(op ui.find "{\"target\":\"text:$text\"}")"; echo "$found" > "$O/find-$pct-$place.json"
@@ -31,8 +57,8 @@ measure() { # <place> <shown text> [left logical px not read: an icon at the box
     fi
     xdotool mousemove "$((px + pw * 3 / 4))" "$((py + ph / 2))" click 1; sleep 0.4
     xdotool key ctrl+a; xdotool type --delay 40 "Hamburg"; sleep 0.3
-    xdotool mousemove 2 2; sleep 0.8; import -window root "$f-typed.png"
-    echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
+    xdotool mousemove 2 2; sleep 0.8; shots "$f-typed"
+    echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png,$f-typed-b.png,$f-typed-c.png,$f-typed-d.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
     xdotool key ctrl+a BackSpace Escape; sleep 0.3
 }
 one() { # <who> <app> <percent>
@@ -40,13 +66,14 @@ one() { # <who> <app> <percent>
     O="$OUT/$who"; mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     printf 'uiScale=%s\n' "$pct" > "$prof/LYNX/ui-options.txt"
     mkdir -p "$prof/LYNX"; date > "$prof/LYNX/setup-done.txt"; [[ -s "$prof/LYNX/language.txt" ]] || echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt"; printf 'choice=keep\ntipsOff=1\n' > "$prof/LYNX/onboarding.txt" # (the welcome card answered once) # (no start page over the window) # (no welcome card or setup wizard over the window, as for a user who has set LYNX up)
-    LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx-$pct.log" 2>&1 & pid=$!
+    LYNX_TEST_CAPSCOUNT=1 LYNX_PROFILE_DIR="$prof" "$app" --demo > "$O/lynx-$pct.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who $pct%: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return; }
     sleep 8
     op ui.window '{}' > "$O/window-$pct.json"
     op ui.show '{"panel":"browser"}' > /dev/null; sleep 1.5
     measure browser "Search (Ctrl+F)"
+    descend
     op ui.show '{"panel":"pluginManager"}' > /dev/null; sleep 2
     measure pluginManager "Search name, vendor, format or file"; xdotool key Escape; sleep 0.5
     op ui.action '{"id":"view.pluginPicker"}' > /dev/null; sleep 2
