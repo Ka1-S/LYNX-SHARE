@@ -114,7 +114,7 @@ TEST (writeblock191s_probe_and_the_take_writer)
 
     // a read-only folder (the stand-in for a folder Windows' Controlled folder access guards): the probe and the take
     // writer both say "blocked". As root (or on a file system without permissions) the folder stays writable: skipped.
-    ::chmod ((root / "locked").c_str(), 0555);
+    ::chmod ((root / "locked").string().c_str(), 0555);
     const auto locked = lynx::writeblock::probeFolder ((root / "locked").string());
     if (locked.kind != Kind::none)
     {
@@ -125,7 +125,7 @@ TEST (writeblock191s_probe_and_the_take_writer)
         CHECK (lynx::writeblock::classify (w.osError()) == Kind::blocked);
         CHECK (w.error() == "could not create the file"); // (the short text stays for the log and the extra off)
     }
-    ::chmod ((root / "locked").c_str(), 0755);
+    ::chmod ((root / "locked").string().c_str(), 0755);
     // a good take clears the code of the last failure
     {
         lynx::takes::WavTakeWriter w;
