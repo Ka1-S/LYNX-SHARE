@@ -637,6 +637,26 @@
             const auto now = Slow::valueIn (std::as_const (e.getSong()).channels[0].plugin.state);
             check ("shared: ... it is made again once the plugin is there, with all settings", arrived && once && std::abs (now - 0.9) < 1.0e-3 && pluginStateNotices() == notices,
                    juce::String (again ? "due again, " : "not due again, ") + juce::String (now, 3));
+
+            // a plugin that hangs in that process while it is made, and is undone: what the process's other plugin is asked is never
+            // answered, so a timed backup has its older settings, and the user has to hear of it
+            e.setHostedParameter ({ 0, -1, -1 }, 0, 0.5f);
+            play (50);
+            std::ignore = e.editSongOrCancel ([&] (Song& s) { s.channels.push_back (slowChannel (120000, 0.3)); });
+            play (150);
+            const auto hangs = loads (e, 2);
+            std::ignore = e.editSongOrCancel ([] (Song& s) { s.channels.pop_back(); });
+            play (50);
+            const auto soon = timed (backup);
+            const auto quiet = pluginStateNotices() == notices;
+            for (const auto start = juce::Time::getMillisecondCounter(); Slow::msSince (start) < 12000.0;)
+                play (20);
+            const auto later = timed (backup);
+            check ("shared: a plugin hangs while it is made and is undone: a backup right after says nothing yet, holds nothing up", hangs && quiet && soon < windowMs, ms (soon));
+            check ("shared: ... one 12 s later says that the other plugin's settings are older ones, once, and holds nothing up",
+                   pluginStateNotices() == notices + 1 && later < windowMs, juce::String (pluginStateNotices() - notices) + " notice(s), " + ms (later));
+            backup();
+            check ("shared: ... not again at the next one", pluginStateNotices() == notices + 1);
         }
 
         // three channels and two inserts with three slots whose plugins load, under names of real ones
