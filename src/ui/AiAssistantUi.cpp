@@ -494,7 +494,7 @@ private:
 };
 
 // ----------------------------------------------------------------------------------------------------------------- setup
-class Setup final : public juce::Component
+class Setup final : public juce::Component, private juce::Timer
 {
 public:
     Setup()
@@ -605,6 +605,8 @@ public:
         }
         setSize (560, 520);
         update();
+        if (platform::testMode())
+            startTimer (500); // (LYNX_TEST_MODE: where the controls are, once the window shows)
     }
 
     ~Setup() override
@@ -659,6 +661,23 @@ public:
         if (anthropic)
             fallbacks.setBounds (line (40));
         privacy.setBounds (b);
+        placesLogged.clear();
+    }
+
+    void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
+
+private:
+    void timerCallback() override
+    {
+        if (! isShowing())
+            return;
+        juce::String now;
+        for (auto* c : { (juce::Component*) &key, (juce::Component*) &saveKey, (juce::Component*) &removeKey, (juce::Component*) &testKey,
+                         (juce::Component*) &provider, (juce::Component*) &model })
+            now << c->getScreenBounds().toString() << ";";
+        if (now == placesLogged)
+            return;
+        placesLogged = now;
         logPlace ("setup-key", key);
         logPlace ("setup-save", saveKey);
         logPlace ("setup-remove", removeKey);
@@ -667,9 +686,6 @@ public:
         logPlace ("setup-model", model);
     }
 
-    void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
-
-private:
     void save() { ai::saveSettings (settings); }
 
     void update()
@@ -763,6 +779,7 @@ private:
     juce::ToggleButton capOn, fallbacks;
     std::unique_ptr<std::thread> tester;
     std::atomic<bool> cancelTest { false };
+    juce::String placesLogged;
 };
 } // namespace
 

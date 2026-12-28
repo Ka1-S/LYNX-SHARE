@@ -83,7 +83,6 @@ class Handler(BaseHTTPRequestHandler):
                 checks["tools_same"] = body.get("tools") == pt and body.get("system") == ps
                 kept = [b for m in messages if m.get("role") == "assistant" for b in m.get("content", []) if b.get("type") == "thinking"]
                 checks["thinking_kept"] = any(b.get("signature") == SIGNATURE for b in kept) if kept else None
-            previous[conv] = (messages, body.get("tools"), body.get("system"))
         # every tool_use of the last assistant message answered first in the next user message
         paired = None
         for i in range(len(messages) - 1):
@@ -95,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
                     first = [b.get("type") for b in nxt][:len(uses)] == ["tool_result"] * len(uses)
                     paired = (paired is not False) and sorted(results) == sorted(uses) and first
         checks["results_paired"] = paired
+        completed = self.headers.get("x-api-key") == args.key and "[slow]" not in last_text(messages)
         record = {"t": time.time(), "path": self.path, "key_ok": self.headers.get("x-api-key") == args.key,
                   "version": self.headers.get("anthropic-version"), "beta": self.headers.get("anthropic-beta"),
                   "model": body.get("model"), "stream": body.get("stream"), "effort": (body.get("output_config") or {}).get("effort"),
@@ -106,6 +106,9 @@ class Handler(BaseHTTPRequestHandler):
             f.write(json.dumps(record) + "\n")
         if self.headers.get("x-api-key") != args.key:
             return self.send_json(401, {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}})
+        if completed:  # (the next request of this conversation must start with this one's messages; a stopped one doesn't count)
+            with lock:
+                previous[conv] = (messages, body.get("tools"), body.get("system"))
 
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
@@ -144,6 +147,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.text_block(2, " answer that: the fallback model wrote this.")
                 self.end_message("end_turn", 20, None, iterations=[{"type": "message", "model": model, "input_tokens": 1200, "output_tokens": 2, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0},
                                                                     {"type": "fallback_message", "model": "claude-opus-4-8", "input_tokens": 1100, "output_tokens": 18, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}])
+                return
+            if "[chat]" in last:
+                self.text_block(0, "You're welcome.")
+                self.end_message("end_turn", 6)
                 return
             if "[remove]" in last:
                 if since == 0:

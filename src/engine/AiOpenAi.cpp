@@ -51,6 +51,7 @@ public:
         if (! messages.isEmpty() && messages.getLast()["role"].toString() == "user")
             messages.removeLast();
     }
+    void setKey (const juce::String& key) override { config.key = key; }
     juce::var transcript() const override { return juce::var (messages); }
     juce::String lastRequestBody() const override { return lastBody; }
 

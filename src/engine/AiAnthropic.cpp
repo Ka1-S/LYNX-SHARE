@@ -113,6 +113,7 @@ public:
             messages.removeLast();
     }
 
+    void setKey (const juce::String& key) override { config.key = key; }
     juce::var transcript() const override { return list (messages); }
     juce::String lastRequestBody() const override { return lastBody; }
 

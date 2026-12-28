@@ -83,6 +83,8 @@ public:
     virtual void addToolResults (const std::vector<ToolOutcome>& results) = 0;
     // Takes back the person's last message when no answer to it was kept (a stop or an error before the first reply)
     virtual void dropUnansweredUserText() = 0;
+    // the key for the next requests (the person saved another one; the conversation goes on)
+    virtual void setKey (const juce::String& key) = 0;
     // one request: streams the answer, appends it to the conversation when it is complete (end of turn or tool calls)
     virtual TurnResult runTurn (const TurnEvents& events, const std::atomic<bool>& cancel) = 0;
     // the conversation's messages in the provider's format (tests)

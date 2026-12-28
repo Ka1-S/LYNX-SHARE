@@ -101,7 +101,7 @@ one() { # <who> <app>
     if setup_key "$who" "$KEY"; then
         local sec="$T/p1/LYNX/control/ai-assistant-secret.bin"
         note "$who" setup "$([[ "$(stat -c %a "$sec" 2> /dev/null)" == 600 && "$(stat -c %a "$(dirname "$sec")")" == 700 ]] && echo PASS || echo FAIL) key file mode $(stat -c %a "$sec" 2> /dev/null), folder $(stat -c %a "$(dirname "$sec")" 2> /dev/null)"
-        click setup-test; row "$who" testkey "${rows[@]}" wait "$LOG" "^test-key " 30
+        click setup-test; row "$who" testkey "${rows[@]}" wait "$LOG" "^test-key The key works" 30
         xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
     else
         note "$who" setup "FAIL no setup window"
@@ -135,20 +135,20 @@ one() { # <who> <app>
     send "$who" fallback "[fallback] a question"
     row "$who" fallback "${rows[@]}" wait "$LOG" "entry \d+ assistant .*fallback model wrote this" 40
     wait_idle
-    send "$who" fallback2 "Thanks"
+    send "$who" fallback2 "[chat] Thanks"
     wait_idle
     row "$who" fallback-back "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" fallback-sent-back
     send "$who" stop "[slow] take your time"
     sleep 3; click stop; sleep 2; shot "$who-stopped"
     row "$who" stop "${rows[@]}" wait "$LOG" "entry \d+ notice Stopped" 20
-    row "$who" stop-closed "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" closed
+    sleep 2; row "$who" stop-closed "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" closed
     wait_idle
 
     # --- wrong key ------------------------------------------------------------------------------------------------------
     click settings; sleep 2
     click setup-key 10 && { xdotool key ctrl+a; typein "sk-ant-wrong-197d"; click setup-save; click setup-test; }
     row "$who" wrongkey-test "${rows[@]}" wait "$LOG" "^test-key .*refused \(401\)" 30
-    xdotool key Escape; sleep 1
+    xdotool key Escape; sleep 1; shot "$who-wrongkey-setup"
     send "$who" wrongkey "hello"
     row "$who" wrongkey "${rows[@]}" wait "$LOG" "entry \d+ error .*refused \(401\)" 30
     wait_idle

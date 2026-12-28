@@ -331,6 +331,10 @@ void Session::turnLoop (const juce::String& text)
         const std::lock_guard<std::mutex> g (lock);
         started = true;
     }
+    {
+        const std::lock_guard<std::mutex> g (lock);
+        provider->setKey (activeConfig.key); // (a key saved since the conversation began is used from now on)
+    }
     provider->addUserText (text);
     const auto userEntry = [this] {
         const std::lock_guard<std::mutex> g (lock);
