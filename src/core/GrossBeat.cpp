@@ -1052,6 +1052,8 @@ State factoryState()
     return s;
 }
 
+#include "core/GrossBeatBanks195g.inc"
+
 std::vector<std::uint8_t> factoryContainer()
 {
     static const auto bytes = pack (writeState (factoryState()), 96);

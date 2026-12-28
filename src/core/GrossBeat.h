@@ -168,6 +168,17 @@ State factoryState();
 // factoryState() packed in the LXGB container (PPQ 96): what a new Gross Beat starts with.
 std::vector<std::uint8_t> factoryContainer();
 
+// Round 195g: LYNX's themed banks (Stutters, Tape and vinyl, Reverse and scratch, Grooves and gates, Pumps and half time,
+// Pitch and lo-fi, Build-ups): each a whole state with 35 time and 35 volume slots of LYNX's own shapes (slot 1 of each
+// kind empty), and the pair of slots its preset selects (0-based). The factory bank above stays as it was.
+struct FactoryBank
+{
+    std::string name;
+    State state;
+    int timeSlot = 0, volumeSlot = 0;
+};
+const std::vector<FactoryBank>& factoryBanks();
+
 // The state of a container to show and edit: the saved one, else (empty or unreadable) the factory bank.
 State editableState (const std::vector<std::uint8_t>& container, int* ppq = nullptr);
 // `state` written back into a container (keeps the container's PPQ, 96 for a new one).

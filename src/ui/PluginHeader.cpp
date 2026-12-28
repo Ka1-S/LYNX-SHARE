@@ -396,6 +396,21 @@ void PresetBar::paint (juce::Graphics& g, juce::Colour accent) const
     drawArrow (g, rNext, false, hovered == Part::next ? accent : colour::textSecondary);
 }
 
+namespace
+{
+// round 195g: the names of LYNX's Gross Beat slot banks are words (Stutters, Tape and vinyl...) and are shown translated;
+// every other preset name is shown as written (the project keeps the English name either way)
+constexpr const char* bankFolder = "Slot banks";
+
+juce::String shownName (EffectKind kind, const std::string& name)
+{
+    for (const auto& p : presets::factory (kind))
+        if (p.folder == bankFolder && p.name == name)
+            return tr (name.c_str());
+    return utf8 (name.c_str());
+}
+} // namespace
+
 juce::String PresetBar::presetLabel (const FlPresets* flPresets) const
 {
     if (flPresets != nullptr && ! hasLynxPresets() && flPresets->name)
@@ -405,7 +420,7 @@ juce::String PresetBar::presetLabel (const FlPresets* flPresets) const
     }
     const auto* fx = current();
     if (fx != nullptr && ! fx->presetName.empty())
-        return utf8 (fx->presetName.c_str());
+        return shownName (kind, fx->presetName);
     return flNative() ? tr ("Presets") : tr ("(no preset)"); // (round 190tn: FL's wrapper reads "Presets" with none loaded)
 }
 
@@ -613,7 +628,7 @@ void PresetBar::stepPreset (int delta, const FlPresets* flPresets)
         loadUser (users[at - userBase]);
     if (flFirst)
         if (const auto* now = current())
-            ui::postHint ({ utf8 (now->presetName.c_str()), juce::String (std::to_string (at + 1) + " / " + std::to_string (count)) }, 2500);
+            ui::postHint ({ shownName (kind, now->presetName), juce::String (std::to_string (at + 1) + " / " + std::to_string (count)) }, 2500);
 }
 
 void PresetBar::showPresetMenu (juce::Component& owner, const FlPresets* flPresets)
@@ -648,7 +663,7 @@ juce::PopupMenu PresetBar::buildPresetMenu (juce::Component& owner, const FlPres
             const auto& p = factory[(std::size_t) i];
             if (folders.find (p.folder) == folders.end())
                 order.push_back (p.folder);
-            folders[p.folder].addItem (utf8 (p.name.c_str()), true, p.name == fx->presetName, [this, i] {
+            folders[p.folder].addItem (p.folder == bankFolder ? tr (p.name.c_str()) : utf8 (p.name.c_str()), true, p.name == fx->presetName, [this, i] {
                 engine.nameNextStep (undonames::Action::presetSelect);
                 loadFactory (i);
             });
