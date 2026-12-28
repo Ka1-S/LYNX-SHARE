@@ -1209,6 +1209,8 @@ public:
     explicit SetupWindow (std::function<void (bool)> d) : done (std::move (d))
     {
         setComponentID ("cloudSetup");
+        // (it shows the recovery code: private however it is shown — its own window, docked, re-opened; 192d)
+        getProperties().set ("lynxPrivateWindow", true);
         newButton.setComponentID ("cloudSetup.new");
         haveButton.setComponentID ("cloudSetup.have");
         codeBox.setComponentID ("cloudSetup.code");

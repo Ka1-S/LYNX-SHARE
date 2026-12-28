@@ -8,11 +8,17 @@ are), against a local copy of the server (server/app/lynx_api.py) on 127.0.0.1.
     cloud197c.py compare <out folder>           off-base.json against off-head.json
 
 A build without cloud copies (0.1.35.1) is red at the first row: Settings has no "Cloud copies of projects" switch.
-Needs: python3 with aiohttp (the server), xdotool, strace (rows that count connections)."""
+Needs: python3 with aiohttp (the server), xdotool, strace (rows that count connections).
+On a Mac (tests/round/cloudmac197c.sh): real events through CGEventPost (macinput197c.py, pyobjc-framework-Quartz) instead of
+xdotool, screencapture instead of import, and a counting relay in front of the server instead of strace."""
 import hashlib, json, os, secrets, shutil, signal, socket, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+MAC = sys.platform == "darwin"
+if MAC:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import macinput197c as mac
 sys.path.insert(0, str(ROOT / "examples"))
 ALPHA = "abcdefghijklmnopqrstuvwxyz234567"
 TOGGLE_TEXT = "Cloud copies of projects (encrypted, kept 14 days)"
@@ -60,6 +66,53 @@ class Server:
         self.log.close()
 
 
+class CountingRelay:
+    """A relay in front of the server that counts the connections made to it (the Mac's stand-in for strace)"""
+    def __init__(self, target):
+        import threading
+        self.target, self.count = target, 0
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(16)
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def loop(self):
+        import threading
+        while True:
+            try:
+                c, _ = self.sock.accept()
+            except OSError:
+                return
+            self.count += 1
+            try:
+                u = socket.create_connection(("127.0.0.1", self.target), 5)
+            except OSError:
+                c.close()
+                continue
+            for a, b in ((c, u), (u, c)):
+                threading.Thread(target=self.pipe, args=(a, b), daemon=True).start()
+
+    @staticmethod
+    def pipe(a, b):
+        try:
+            while True:
+                d = a.recv(65536)
+                if not d:
+                    break
+                b.sendall(d)
+        except OSError:
+            pass
+        for x in (a, b):
+            try:
+                x.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+RELAYS = {}  # strace file -> its relay (Mac)
+
+
 # ---- LYNX -------------------------------------------------------------------------------------------------------
 
 class Lynx:
@@ -75,7 +128,17 @@ class Lynx:
             e["LYNX_OFFLINE"] = "1"
         os.environ["LYNX_PROFILE_DIR"] = str(self.profile)  # (the Remote API client finds the app through it)
         cmd = [app, "--demo"]
-        if strace:
+        if MAC:
+            # (the menus in the window too, so File > Versions is clicked there; the Mac's own bar is the system's)
+            options = self.profile / "LYNX" / "ui-options.txt"
+            options.parent.mkdir(parents=True, exist_ok=True)
+            if not options.exists():
+                options.write_text("macMenuBar=1\n")
+            if strace:
+                relay = CountingRelay(port)
+                RELAYS[str(strace)] = relay
+                e["LYNX_CLOUD_ENDPOINT"] = f"http://127.0.0.1:{relay.port}/v1/cloud"
+        elif strace:
             cmd = ["strace", "-f", "-qq", "-e", "trace=connect", "-o", str(strace)] + cmd
         self.log = open(self.out / f"app-{name}.log", "w")
         self.proc = subprocess.Popen(cmd, env=e, stdout=self.log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
@@ -114,16 +177,21 @@ class Lynx:
         s = c["screen"]
         x = int(s["x"] + s["width"] / 2)
         y = int(s["y"] + (dy if dy is not None else s["height"] / 2))
-        xdo("mousemove", "--sync", x, y)
-        time.sleep(0.15)
-        xdo("click", 1)
+        if MAC:
+            mac.click(x, y)
+        else:
+            xdo("mousemove", "--sync", x, y)
+            time.sleep(0.15)
+            xdo("click", 1)
         time.sleep(0.7)
         return True
 
     def shot(self, name):
         time.sleep(0.3)
         out = str(self.out / f"{self.name}-{name}.png")
-        if shutil.which("import"):
+        if MAC:
+            mac.picture(out)
+        elif shutil.which("import"):
             subprocess.run(["import", "-window", "root", out], stdin=subprocess.DEVNULL, check=False)
 
     def quit(self):
@@ -142,12 +210,18 @@ def xdo(*args):
 
 def key(*keys):
     for k in keys:
-        xdo("key", "--clearmodifiers", k)
+        if MAC:
+            mac.key(k)
+        else:
+            xdo("key", "--clearmodifiers", k)
         time.sleep(0.4)
 
 
 def typed(text):
-    xdo("type", "--delay", 40, text)
+    if MAC:
+        mac.type_text(text)
+    else:
+        xdo("type", "--delay", 40, text)
     time.sleep(0.5)
 
 
@@ -208,6 +282,9 @@ def wait_text(lx, target, needle, wait=30.0):
 
 
 def connects_to(trace, port):
+    if MAC:
+        relay = RELAYS.get(str(trace))
+        return relay.count if relay else -1
     try:
         lines = Path(trace).read_text(errors="replace").splitlines()
     except OSError:
@@ -388,6 +465,8 @@ def rows(app, out):
         # 8. quit while an upload hangs (a server that takes the request and never answers): no longer than 0.1.35.1's
         # quit + 2 s, no crash file, and the next start sends the copy
         def visible(pid):
+            if MAC:
+                return mac.has_window(pid)
             r = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(pid)], capture_output=True, text=True, timeout=10)
             return bool(r.stdout.strip())
 

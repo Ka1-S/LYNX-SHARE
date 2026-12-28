@@ -1,0 +1,33 @@
+# Round 197c, throw-away: the cloud-copy rows on a Mac (tests/round/cloudmac197c.sh), this build against the published 0.1.35.1.
+name: Cloud copies on the Mac (197c)
+on: { push: { branches: ['extra/197c-cloud-mac*'] } }
+permissions: { contents: read }
+jobs:
+  app:
+    uses: ./.github/workflows/macos-app.yml
+  rows:
+    name: Mac cloud-copy rows
+    needs: app
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'LYNX-*-macos-universal', path: head-dl, merge-multiple: true }
+      - name: This build and the published 0.1.35.1
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          dmg="$(ls head-dl/*.dmg | head -1)"; hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/h" "$dmg"
+          ditto "$RUNNER_TEMP/h/LYNX.app" head/LYNX.app; hdiutil detach "$RUNNER_TEMP/h"; xattr -dr com.apple.quarantine head/LYNX.app || true
+          gh release download v0.1.35.1-beta -p 'LYNX-0.1.35.1-beta-macos-universal.dmg' -p SHA256SUMS.txt -D dl
+          (cd dl && grep -E ' \*?LYNX-0.1.35.1-beta-macos-universal.dmg$' SHA256SUMS.txt | shasum -a 256 -c -)
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/b" dl/LYNX-0.1.35.1-beta-macos-universal.dmg
+          ditto "$RUNNER_TEMP/b/LYNX.app" base/LYNX.app; hdiutil detach "$RUNNER_TEMP/b"; xattr -dr com.apple.quarantine base/LYNX.app || true
+      - name: Rows
+        run: |
+          python3 -m venv v && ./v/bin/pip install -q aiohttp pyobjc-framework-Quartz
+          export PY="$PWD/v/bin/python"
+          tests/round/cloudmac197c.sh head/LYNX.app base/LYNX.app out 2>&1 | tee rows.log; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: mac-cloud-197c, retention-days: 14, path: "rows.log\nout/\n!out/**/home/\n!out/**/srv/" }
