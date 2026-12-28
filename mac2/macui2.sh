@@ -49,4 +49,6 @@ welcome() { # <name> <app>
 }
 wheel 0.1.35.1 "$W/0.1.35.1.app"; wheel this-build "$1"
 welcome 0.1.35.1 "$W/0.1.35.1.app"; welcome this-build "$1"
+# #322 and #598 again (the hint bar in Pattern and Simple at 1024 and 820 px; the Chord helper from the Mac menu bar)
+bash mac2/macui.sh "$1"
 echo; echo "== all"; grep '^RESULT' "$out/macui2.log"

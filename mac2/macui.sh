@@ -7,7 +7,7 @@
 # macui.sh <this build's app>
 set -u; export LC_ALL=en_US.UTF-8; . "$(dirname "$0")/lib.sh"; exec > >(tee "$out/macui.log") 2>&1
 sw_vers; fetch 0.1.35.1; clang -o "$W/box" mac2/box.c -framework ApplicationServices || exit 1
-python3 -m pip install --quiet pillow 2> /dev/null || true
+python3 -m pip install --quiet --user --break-system-packages pillow 2>&1 | tail -1 || true
 one() { # <name> <app> [window width]
   local name=$1 d="$out/$1" width=${3:-1024}; mkdir -p "$d"
   stop; rm -rf "$S" "$A"*; mkdir -p "$S"; ditto "$2" "$A"; cp mac2/profile/* "$S/"
@@ -15,8 +15,18 @@ one() { # <name> <app> [window width]
   /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
   "$W/box" key 53; sleep 2 # (Esc: the Start page keeps the current project)
   for style in pattern simple; do
-    BOX="$W/box" python3 -c 'import sys, real; print(real.call("ui.layout", style=sys.argv[1]))' "$style"; sleep 3
+    BOX="$W/box" PYTHONPATH="$here" python3 -c 'import sys, real; print(real.call("ui.layout", style=sys.argv[1]))' "$style"; sleep 3
     screencapture -x "$d/$style-full.png"; screencapture -x -R 0,25,620,110 "$d/$style-left.png"
+    # (coordinator's row: the toolbar's controls that show, by their IDs (ui.list), inside the toolbar's band)
+    BOX="$W/box" PYTHONPATH="$here" python3 - "$d/$style-toolbar.json" << 'PY'
+import json, sys, real
+win = real.call("ui.window").get("screen") or {}
+top = win.get("y", 0)
+ids = sorted({c.get("id") for c in real.call("ui.list", limit=2000).get("controls", [])
+              if (c.get("screen") or {}).get("y", 9999) < top + 110 and (c.get("screen") or {}).get("width", 0) > 0})
+json.dump(ids, open(sys.argv[1], "w"))
+print("  toolbar controls showing:", len(ids))
+PY
     python3 - "$d/$style-left.png" "$name $style" << 'PY'
 import sys
 from PIL import Image
@@ -43,8 +53,8 @@ print(f"RESULT hint {sys.argv[2]}: the widest box on the toolbar's left end is {
 PY
   done
   # #598: Pattern layout, the Chord helper from the Mac menu bar's Tools menu
-  BOX="$W/box" python3 -c 'import real; print(real.call("ui.layout", style="pattern"))'; sleep 3
-  x=$(BOX="$W/box" python3 - << 'PY'
+  BOX="$W/box" PYTHONPATH="$here" python3 -c 'import real; print(real.call("ui.layout", style="pattern"))'; sleep 3
+  x=$(BOX="$W/box" PYTHONPATH="$here" python3 - << 'PY'
 import real
 a = real.call("ui.find", target="menu:Tools")
 print(a.get("found", False))
@@ -52,9 +62,9 @@ PY
 )
   echo "  (the in-window Tools found: $x; with the menus in the Mac menu bar the click goes to the Mac menu bar instead)"
   "$W/box" click 493 11; sleep 1.5; screencapture -x "$d/598-1-tools.png"
-  "$W/box" type "Chord"; sleep 0.8; screencapture -x "$d/598-2-typed.png"; "$W/box" key 36; sleep 3
+  "$W/box" type "Chord helper"; sleep 0.8; screencapture -x "$d/598-2-typed.png"; "$W/box" key 36; sleep 3
   screencapture -x "$d/598-3-helper.png"
-  BOX="$W/box" python3 - "$d" << 'PY'
+  BOX="$W/box" PYTHONPATH="$here" python3 - "$d" << 'PY'
 import sys, subprocess, real
 a = real.call("ui.find", target="window:chordHelper")
 r = (a.get("control") or {}).get("screen") if a.get("found", True) else None
@@ -71,4 +81,19 @@ one this-build "$1"
 # (192d) a narrower window, where 0.1.35.1's hint bar shrank most
 one 0.1.35.1-820 "$W/0.1.35.1.app" 820
 one this-build-820 "$1" 820
+python3 - "$out" << 'PY'
+import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for width in ("", "-820"):
+    for style in ("pattern", "simple"):
+        try:
+            old = set(json.load(open(out / f"0.1.35.1{width}" / f"{style}-toolbar.json")))
+            new = set(json.load(open(out / f"this-build{width}" / f"{style}-toolbar.json")))
+        except Exception as e:
+            print(f"RESULT panels {style} {width or '-1024'}: not read ({e})"); continue
+        verdict = "ok" if not (old - new) else "FAIL"
+        print(f"RESULT panels {style} {(width or '-1024')[1:]} px: 0.1.35.1 {len(old)}, this build {len(new)} toolbar controls; "
+              f"missing here: {sorted(old - new) or 'none'}; new here: {sorted(new - old) or 'none'} -> {verdict}")
+PY
 echo; echo "== all"; grep '^RESULT' "$out/macui.log"
