@@ -282,13 +282,18 @@ def picture(x, name):
 def start_export(x, name):
     """the export's file, once Return was pressed in the file box; or what went wrong"""
     x.front(x.main())
-    chord("ctrl", "r")
-    if not until(lambda: found(x, "text:Export..."), 5, 0.3):
+    tried = []  # (by the menu: Ctrl+R opened nothing on these machines (round 192b), and UI Automation fails now and then)
+    for _ in range(3):
+        tried.append([menu_click(x, n) for n in ("File", "Export", "Wave file")])
+        if x.proc.poll() is not None or until(lambda: found(x, "text:Export..."), 6, 0.3):
+            break
         chord("escape")
-        tried = [menu_click(x, n) for n in ("File", "Export", "Wave file")]
-        if not until(lambda: found(x, "text:Export..."), 10, 0.3):
-            picture(x, f"{name}-no-export-window")
-            return f"no Export window; File, Export, Wave file: {tried}"
+        chord("escape")
+    else:
+        picture(x, f"{name}-no-export-window")
+        return f"no Export window; File, Export, Wave file: {tried}"
+    if x.proc.poll() is not None:
+        return "LYNX ended"
     time.sleep(0.5)
     if not press(x, "text:Render through the hardware in real time"):
         picture(x, f"{name}-no-switch")
@@ -401,7 +406,8 @@ def row(kind, n):
     time.sleep(2)
     r["opened after s"] = round(time.time() - t - 2, 1)
     r["first"] = export(x, name, {"cancel": cancel, "lost": lose}.get(kind))
-    if kind != "lost":
+    r["ended on its own"] = x.proc.poll()
+    if kind != "lost" and r["ended on its own"] is None:
         until(lambda: x.made() >= 2, 180)
         time.sleep(3)
         r["after"] = export(x, name + "-after")
@@ -413,6 +419,8 @@ def row(kind, n):
 def judge(r):
     first, after = r["first"], r.get("after", {})
     whole = lambda e: isinstance(e.get("level"), list) and min(e["level"]) > 0.01 and e.get("cable", 0) > 0.01
+    if r["ended on its own"] is not None or r["close"]["crash files"]:
+        return "WRONG"  # (a crash is no try that did not happen)
     if "problem" in first or "problem" in after:
         return "not tried"
     if r["row"] != "whole" and not first.get("waited then") or r["row"] == "lost" and not first.get("ended"):
