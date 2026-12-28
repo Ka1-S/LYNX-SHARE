@@ -1,6 +1,9 @@
-// One JUCE plug-in for three behaviours (see CMakeLists.txt; discussion #345, round 192a). It writes what reaches it to the file
+// One JUCE plug-in for four behaviours (see CMakeLists.txt; discussion #345, round 192a). It writes what reaches it to the file
 // LYNX_KEYS_LOG names: "<ms> <process> <what>", so a script can tell a key it got from one LYNX took, and the notes it was sent.
 #include <juce_audio_utils/juce_audio_utils.h>
+#if JUCE_WINDOWS
+ #include <windows.h>
+#endif
 
 namespace
 {
@@ -14,6 +17,47 @@ void note (const juce::String& what)
         juce::File (path).appendText (juce::String (juce::Time::getMillisecondCounter()) + " " + juce::SystemStats::getEnvironmentVariable ("LYNX_KEYS_RUN", "-") + " " + what + "\n", false, false, "\n");
 }
 
+#if JUCE_WINDOWS
+// "Faults" (round 196h, 192d's reading of discussion #345): a native popup window of the plug-in's own whose window procedure
+// faults on a hit test that the mouse did not cause (one made from outside, as LYNX's key hook does to tell a menu): LYNX must
+// catch it and leave the key to the plug-in. Windows' own hit tests come with the mouse over the window, and are answered.
+LRESULT CALLBACK faultyProc (HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_NCHITTEST)
+    {
+        POINT p {};
+        RECT r {};
+        GetCursorPos (&p);
+        GetWindowRect (h, &r);
+        if (! PtInRect (&r, p))
+        {
+            note ("hit test from outside: faulting");
+            *(volatile int*) nullptr = 1;
+        }
+    }
+    return DefWindowProcW (h, m, w, l);
+}
+
+HWND openFaultyPopup (HWND owner, int x, int y)
+{
+    static const auto cls = [] {
+        WNDCLASSW c {};
+        c.lpfnWndProc = faultyProc;
+        c.hInstance = GetModuleHandleW (nullptr);
+        c.lpszClassName = L"LynxKeysFaultyPopup";
+        c.hbrBackground = (HBRUSH) GetStockObject (BLACK_BRUSH);
+        RegisterClassW (&c);
+        return c.lpszClassName;
+    }();
+    auto h = CreateWindowExW (WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, cls, L"", WS_POPUP, x, y, 160, 60, owner, nullptr,
+                              GetModuleHandleW (nullptr), nullptr);
+    if (h != nullptr)
+        ShowWindow (h, SW_SHOWNOACTIVATE);
+    note (h != nullptr ? "popup opens" : "popup failed");
+    return h;
+}
+#endif
+
 struct Editor final : juce::AudioProcessorEditor
 {
     explicit Editor (juce::AudioProcessor& p) : juce::AudioProcessorEditor (p)
@@ -24,11 +68,18 @@ struct Editor final : juce::AudioProcessorEditor
             addAndMakeVisible (field);
             field.onTextChange = [this] { note ("text " + field.getText().quoted()); };
         }
-        for (auto* b : { &menu, &box })
+        for (auto* b : { &menu, &box, &popup })
         {
             b->setWantsKeyboardFocus (false);
-            addAndMakeVisible (*b);
+            if (b != &popup || kind == "Faults")
+                addAndMakeVisible (*b);
         }
+       #if JUCE_WINDOWS
+        popup.onClick = [this] {
+            if (auto* peer = getPeer())
+                faulty = openFaultyPopup (GetAncestor ((HWND) peer->getNativeHandle(), GA_ROOT), getScreenX() + 40, getScreenY() + getHeight() + 40);
+        };
+       #endif
         menu.onClick = [] {
             juce::PopupMenu m;
             m.addItem (1, "One");
@@ -48,6 +99,7 @@ struct Editor final : juce::AudioProcessorEditor
     {
         menu.setBounds (10, 10, 80, 24);
         box.setBounds (100, 10, 80, 24);
+        popup.setBounds (190, 10, 80, 24);
         field.setBounds (10, 60, 340, 28);
     }
 
@@ -65,10 +117,21 @@ struct Editor final : juce::AudioProcessorEditor
     bool keyPressed (const juce::KeyPress& key) override
     {
         note ("key " + key.getTextDescription().replaceCharacter (' ', '_'));
-        return kind == "Uses";
+        return kind == "Uses" || kind == "Faults";
     }
 
-    juce::TextButton menu { "Menu" }, box { "Box" };
+    ~Editor() override
+    {
+       #if JUCE_WINDOWS
+        if (faulty != nullptr)
+            DestroyWindow (faulty);
+       #endif
+    }
+
+    juce::TextButton menu { "Menu" }, box { "Box" }, popup { "Popup" };
+   #if JUCE_WINDOWS
+    HWND faulty = nullptr;
+   #endif
     juce::TextEditor field;
 };
 

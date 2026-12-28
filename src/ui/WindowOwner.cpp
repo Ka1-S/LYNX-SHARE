@@ -1026,7 +1026,12 @@ bool hostTakesKey (WPARAM vk)
     takenAsPlainKey[vk] = false;
     // discussion #345 (round 196h): with the wrapper's box "Allow LYNX to process keyboard presses" off only the plugin gets
     // the keys; a text field of the plugin being typed into, or a menu it opened, keeps every key, whatever the options say
-    if (! leavesKeysToHost (*window) || pluginkeys::pluginKeepsKeys (GetFocus()))
+    // (192d's reading: the popup check makes a hit test into a plugin's window procedure; a fault there is caught, and then the
+    // key stays the plugin's)
+    bool kept = true;
+    if (crashguard::run ([&kept] { kept = pluginkeys::pluginKeepsKeys (GetFocus()); }) != 0)
+        kept = true;
+    if (! leavesKeysToHost (*window) || kept)
     {
         pluginkeys::trace ("own vk " + juce::String ((int) vk) + " stays the plugin's (box off or kept); box " + juce::String ((int) leavesKeysToHost (*window)));
         return false;

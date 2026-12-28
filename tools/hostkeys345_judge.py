@@ -40,6 +40,11 @@ def answers(r):
     a["main window, held Space: playback changes"] = toggles(get("LYNX's own window: space held", "more"))
     a["Esc closed the window"] = r.get("escape closed it")
     a["error"] = r.get("error")
+    if "LYNX alive" in r:  # (the Faults row: a plug-in popup whose hit test from outside faults)
+        a = {"opened by": a["opened by"], "popup opened": r.get("popup opened"), "popup faulted": r.get("popup faulted"),
+             "popup open: Space plays": get("popup open: space"),
+             "plug-in got Space": any("spacebar" in x for x in (get("popup open: space", "plugin") or [])),
+             "LYNX alive": r.get("LYNX alive"), "error": r.get("error")}
     return a
 
 
@@ -47,6 +52,9 @@ def rules(case):
     """What the new build must answer in this case: {question: test}."""
     kind = case.split("-")[1]
     first, boxoff = case.endswith("-lynxfirst"), case.endswith("-boxoff")
+    if kind == "Faults":  # LYNX lives through the fault it causes, and the key stays the plug-in's
+        return {"error": lambda v: v is None, "LYNX alive": lambda v: v is True, "popup open: Space plays": lambda v: v is False,
+                "plug-in got Space": lambda v: v is True}
     must = {
         "error": lambda v: v is None,
         "menu open: Space plays": lambda v: v is False,

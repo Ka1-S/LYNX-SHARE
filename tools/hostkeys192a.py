@@ -166,7 +166,8 @@ def scan(app, plugins, out, log):
     while one.call("plugin.scan", status=True)["running"] and time.time() < end:  # (the one a new profile starts with)
         time.sleep(1)
     one.call("plugin.scan", folders=[str(plugins)])
-    while len(found) < 3 and time.time() < end:
+    want = len(list(Path(plugins).glob("LYNX Keys *.vst3"))) or 3
+    while len(found) < want and time.time() < end:
         time.sleep(1)
         for file in home.rglob("plugins.xml"):
             for m in re.finditer(r"<PLUGIN\b.*?/>", file.read_text("utf-8", "replace"), re.S):
@@ -177,7 +178,7 @@ def scan(app, plugins, out, log):
                         h = (h * 31 + ord(ch)) & 0xFFFFFFFF
                     found[a["name"].split()[-1]] = ("VST3-%s-%x-%s" % (a["name"], h, a["uniqueId"]), file)
     one.end()
-    if len(found) < 3:
+    if len(found) < min(want, 3):
         raise SystemExit("the scan found only %s" % sorted(found))
     return found
 
@@ -291,6 +292,20 @@ def case(app, known, out, log, kind, sep, first, hands, boxoff=False):
             hands.key("space", True)
             return states
         shot(out / (name + "-opened.png"))
+        if kind == "Faults":  # (round 196h: its popup faults on a hit test from outside; LYNX must live and leave Space to it)
+            focus()
+            hands.click(ox + 230, oy + 22)
+            time.sleep(1)
+            shot(out / (name + "-popup.png"))
+            r["popup opened"] = any("popup opens" in l for l in seen())
+            try:
+                ask("popup open: space", lambda: hands.tap("space"))
+            except Exception as e:
+                r["error"] = "%s: %s" % (type(e).__name__, e)
+            time.sleep(1)
+            r["LYNX alive"] = lynx.p.poll() is None
+            r["popup faulted"] = any("faulting" in l for l in seen())
+            return r
         r["opened, not clicked"] = keyboard(lynx.p.pid)
         ask("not clicked: space", lambda: hands.tap("space"))
         focus()
@@ -373,7 +388,9 @@ def main():
     # round 196h: + a plug-in that uses Space with LYNX first (the red line of discussion #345), and the wrapper's box off
     for sep in (False, True):
         for kind, first, boxoff in (("Leaves", False, False), ("Uses", False, False), ("Field", False, False), ("Field", True, False),
-                                    ("Leaves", True, False), ("Uses", True, False), ("Leaves", False, True)):
+                                    ("Leaves", True, False), ("Uses", True, False), ("Leaves", False, True), ("Faults", True, False)):
+            if kind == "Faults" and (sep or kind not in known):  # (LYNX's own process only, and only where the plug-in was built)
+                continue
             name = case_name(kind, sep, first, boxoff)
             if a.only and name not in a.only.split(","):
                 continue
