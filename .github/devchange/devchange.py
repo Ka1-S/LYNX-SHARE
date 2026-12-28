@@ -274,7 +274,9 @@ try:
     epid = dev['lynx_endpoint'].split('\\')[-1]
     # (round 192e) Windows' default output switched to the other card and back while LYNX plays on its own (chosen) device
     say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
-    if dev.get('other_output'):
+    SKIP = set(filter(None, os.environ.get('DEVCHANGE_SKIP', '').split(',')))   # (round 192e: 'default', 'readd')
+    say('cases left out: %s' % (', '.join(sorted(SKIP)) or 'none'))
+    if dev.get('other_output') and 'default' not in SKIP:
         oid = dev['other_output'].split('\\')[-1]
         change('default-to-other', 'SetDefaultEndpoint(%s)' % oid, lambda: set_default(oid), 4)
         say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
@@ -306,7 +308,7 @@ try:
     ref_tone('ref-after-audiosrv'); time.sleep(2)
     # (round 192e) LYNX's own card removed and added again: the default device unplugged and plugged in (devcon; pnputil's
     # disable of this card needs a reboot). Last: the endpoints are made anew
-    if dev.get('devcon') and dev.get('lynx_inf'):
+    if dev.get('devcon') and dev.get('lynx_inf') and 'readd' not in SKIP:
         change('lynx-remove', 'devcon remove %s' % dev['lynx_hwid'], lambda: run([dev['devcon'], 'remove', dev['lynx_hwid']]), 4)
         say('Windows default output now: %s' % bounded('default-output', default_output, 20.0))
         change('lynx-add', 'devcon install %s %s' % (dev['lynx_inf'], dev['lynx_hwid']), lambda: run([dev['devcon'], 'install', dev['lynx_inf'], dev['lynx_hwid']]), 12)
@@ -492,10 +494,10 @@ def as_before(name, what, wait_s=4.0, span_s=4.0):
     ok = base is not None and now is not None and 0.89 * base <= now <= 1.12 * base
     verdict(ok, what, "LYNX's 440 Hz %s s after it: %s, before the changes %s" % (
         '%.0f-%.0f' % (a - e[2], b - e[2]), '%.4f' % now if now is not None else '-', '%.4f' % base if base is not None else '-'))
-as_before('default-back', "Windows' default output switched away and back: LYNX plays on as loud as before")
+if 'default' not in SKIP: as_before('default-back', "Windows' default output switched away and back: LYNX plays on as loud as before")
 as_before('lynx-show', "LYNX's device hidden for 3 s and shown again (unplugged and plugged in): as loud as before")
 as_before('audiosrv-restart', 'the Windows Audio service restarted: LYNX as loud as before', wait_s=6.0)
-as_before('lynx-add', "LYNX's device removed and added again (unplugged and plugged in): as loud as before", wait_s=8.0)
+if 'readd' not in SKIP: as_before('lynx-add', "LYNX's device removed and added again (unplugged and plugged in): as loud as before", wait_s=8.0)
 try:
     import re
     lines = open(os.path.join(OUT, 'ui-marked.log') if os.path.exists(os.path.join(OUT, 'ui-marked.log')) else UILOG, errors='replace').read().split('\n')

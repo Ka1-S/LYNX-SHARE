@@ -44,11 +44,24 @@ jobs:
             source: release
             tag: v0.1.35.1-beta
             asset: LYNX-0.1.35.1-beta-windows-x64.zip
+            skip: default,readd
           # the repair (round 192e: wip/192e-device-back ba48ecca98), LYNX.exe built in run 52254533596
           - name: repair
             source: artifact
             run: '52254533596'
             artifact: win-repair
+            skip: default,readd
+          # (run 52279430078: both jobs lost the runner after the cases added last; each suspect alone)
+          - name: repair-default-switch
+            source: artifact
+            run: '52254533596'
+            artifact: win-repair
+            skip: readd
+          - name: repair-remove-and-add
+            source: artifact
+            run: '52254533596'
+            artifact: win-repair
+            skip: default
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -80,6 +93,8 @@ jobs:
       - name: Device changes while LYNX plays
         timeout-minutes: 30   # (round 192e: a hang still leaves the verdicts, the pictures and the logs to be uploaded)
         shell: pwsh
+        env:
+          DEVCHANGE_SKIP: ${{ matrix.skip }}
         run: python .github\devchange\devchange.py "$env:LYNX_EXE" devchange-out\devices.json "devchange-out\${{ matrix.name }}"
       - name: The verdicts (0.1.35.1 has to be red, the repair green)
         if: always()
@@ -90,7 +105,7 @@ jobs:
           $v = Get-Content $f.FullName | Where-Object { $_ -match '^(ok  |FAIL) ' }
           $v | Write-Host
           $fails = @($v | Where-Object { $_ -like 'FAIL *' })
-          if ($v.Count -lt 5) { throw "only $($v.Count) verdicts" }
+          if ($v.Count -lt 3) { throw "only $($v.Count) verdicts" }
           if ('${{ matrix.source }}' -eq 'release') {
             foreach ($want in 'shown again', 'keeps its pace') {
               if (-not ($fails | Where-Object { $_ -like "*$want*" })) { throw "0.1.35.1 was not red: $want" }
