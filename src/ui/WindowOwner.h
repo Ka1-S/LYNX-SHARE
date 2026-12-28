@@ -107,7 +107,10 @@ bool openedFromFloatingPanel();
 void closeModalWindows();
 // Round 192a: LYNX ends: every window of it leaves the screen at once, whatever its end still waits for (a slow disk, a plugin).
 // The native windows only: the components stay as they are, so what is saved about them does not change.
-void takeWindowsOffScreen();
+std::vector<juce::Component::SafePointer<juce::Component>> takeWindowsOffScreen();
+// ... and back again: LYNX does not end after all (a project that could not be saved). A plugin's own process shows its window
+// again with the next click on the plugin
+void putWindowsBack (const std::vector<juce::Component::SafePointer<juce::Component>>& taken);
 
 // Keys a secondary window does not use (no component in it took them) go to the main window's global shortcuts, as in
 // FL (round 165q / issue #12: Space, F12 or a user's key did nothing while the Undo history, Settings, a plugin window...

@@ -16259,3 +16259,8 @@ countries: tr
 "The crash was in the graphics driver ({0})." = "Çökme grafik sürücüsündeydi ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} penceresi o oturumda daha önce çökmüştü. Nedeni bu olmayabilir."
 "The last call was into the graphics driver ({0})." = "Son çağrı grafik sürücüsüne yapıldı ({0})."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "{0} diske kaydediliyor..."
+"Show details" = "Ayrıntıları göster"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "Disk yavaş yanıt veriyor. Dosya yazılınca LYNX SHARE kendiliğinden kapanır (şu ana kadar {0} sn)."

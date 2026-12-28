@@ -1074,15 +1074,29 @@ LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 } // namespace
 #endif
 
-void takeWindowsOffScreen()
+std::vector<juce::Component::SafePointer<juce::Component>> takeWindowsOffScreen()
 {
+    std::vector<juce::Component::SafePointer<juce::Component>> taken;
     hideSandboxedEditors(); // (these belong to the plugins' own processes)
     for (int i = juce::ComponentPeer::getNumPeers(); --i >= 0;)
         if (auto* peer = juce::ComponentPeer::getPeer (i))
+        {
+            if (peer->getComponent().isVisible())
+                taken.push_back (&peer->getComponent());
             peer->setVisible (false);
+        }
    #if JUCE_LINUX || JUCE_BSD
     windowhints::x11::flush(); // (the X server hears of it now, not after what comes next)
    #endif
+    return taken;
+}
+
+void putWindowsBack (const std::vector<juce::Component::SafePointer<juce::Component>>& taken)
+{
+    for (auto window = taken.rbegin(); window != taken.rend(); ++window)
+        if (*window != nullptr && (*window)->isVisible())
+            if (auto* peer = (*window)->getPeer())
+                peer->setVisible (true);
 }
 
 void closeModalWindows()

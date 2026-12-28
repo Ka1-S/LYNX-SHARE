@@ -48,6 +48,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/SignatureEdit.h" // round 190ol (P6)
 #include "ui/SettingsTransferUi.h" // round 190zb_b (audit J-profile fc6946)
 #include "core/ChangedDefaults.h" // round 190zb_b (its shot route)
+#include "ui/SavingWindow.h" // round 192a
 #include "ui/SafeStartBar.h" // round 190zb_b (its shot route)
 #include "ui/ImageCaches.h" // round 190wv
 #include "ui/SectionsLane190ol.h" // round 190ol (P1: the shot route drives the lane)
@@ -10777,6 +10778,7 @@ public:
             mainWindow->getContent().setRecoveryClosing (lynx::closerescue::keptIn (uncleanSteps)); // (round 192a, #556)
         }
         lynx::setMainWindowForOwnership (mainWindow.get());
+        mainWindow->getContent().onQuitWaitsForSave = [this] { waitForSaveOutOfSight(); };
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
         windowToClose = &mainWindow->getContent();
@@ -11160,6 +11162,8 @@ public:
     void shutdown() override
     {
         parityShow.reset(); // (LYNX_PARITYSHOT_SHOW's window, before the engine it shows)
+        saveWatch.stopTimer();
+        savingWindow = nullptr;
         if (relaunched || updateHelper || handedOff)
             return; // the copy that ran owns the session (its crash notes stay for the next start; round 190xd: the window that took the file)
 
@@ -11174,7 +11178,7 @@ public:
         quitMark ("quit: starts");
         // round 192a: the windows go first, then LYNX ends in peace: its settings files, a plugin that writes its own, a project still
         // being saved. On a slow disk the main window stood frozen for 10 s and more
-        if (mainWindow != nullptr && mainWindow->isVisible())
+        if (mainWindow != nullptr && mainWindow->isVisible() && ! placeSaved)
             mainWindow->saveState(); // (its place and maximised state, while the window manager still knows them)
         lynx::takeWindowsOffScreen();
         lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own, not in this one, which nobody sees)
@@ -11235,10 +11239,60 @@ public:
     void systemRequestedQuit() override
     {
         if (mainWindow != nullptr)
-            mainWindow->confirmDiscard ([] { juce::JUCEApplication::quit(); });
+            mainWindow->confirmDiscard ([] { juce::JUCEApplication::quit(); }, true);
         else
             quit();
     }
+
+    // Round 192a: the user has closed LYNX and answered every question; only the disk still writes the project. The windows go at
+    // once and LYNX waits here for the file, however long it takes: it is never given up on. When it could not be written, or
+    // something else has to be asked, the windows come back with that message, and LYNX goes on
+    void waitForSaveOutOfSight()
+    {
+        if (mainWindow == nullptr || waitingOutOfSight)
+            return;
+        auto& ui = mainWindow->getContent();
+        if (engine != nullptr && engine->getTransport().playing.load())
+            engine->stop();
+        if (mainWindow->isVisible())
+            mainWindow->saveState(); // (its place, while the window manager still knows it)
+        waitingOutOfSight = true;
+        const auto taken = lynx::takeWindowsOffScreen();
+        lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own)
+        placeSaved = true;
+        if (ui.finishPendingSave (true, 10000))
+        {
+            endOfSaveOutOfSight (taken);
+            return;
+        }
+        // still not: a small window says so, and LYNX's messages run again (the save's end is one of them, and does what is due)
+        savingWindow = std::make_unique<lynx::ui::SavingWindow> (ui.fileBeingSaved());
+        saveWatch.look = [this, taken] {
+            if (mainWindow != nullptr && mainWindow->getContent().isSaveWriting())
+                return;
+            saveWatch.stopTimer();
+            endOfSaveOutOfSight (taken);
+        };
+        saveWatch.startTimer (100);
+    }
+    void endOfSaveOutOfSight (const std::vector<juce::Component::SafePointer<juce::Component>>& taken)
+    {
+        waitingOutOfSight = false;
+        savingWindow = nullptr;
+        if (juce::MessageManager::getInstance()->hasStopMessageBeenSent() || mainWindow == nullptr)
+            return;
+        placeSaved = false;
+        lynx::putWindowsBack (taken);
+        mainWindow->getContent().startWindowLink();
+        mainWindow->toFront (true);
+    }
+    struct SaveWatch final : juce::Timer
+    {
+        std::function<void()> look;
+        void timerCallback() override { look(); }
+    } saveWatch;
+    std::unique_ptr<lynx::ui::SavingWindow> savingWindow;
+    bool waitingOutOfSight = false, placeSaved = false;
 
 private:
     // round 157a: a frozen UI (Windows' "not responding") writes the message thread's stack to autosave\hang <time>.txt
@@ -50754,7 +50808,7 @@ private:
         void openFile (const juce::File& file) { content->openFile (file); }
         lynx::MainComponent& getContent() { return *content; }
         void showSetupWizard() { content->showSetupWizard(); }
-        void confirmDiscard (std::function<void()> then) { content->confirmDiscard (std::move (then)); }
+        void confirmDiscard (std::function<void()> then, bool quitting = false) { content->confirmDiscard (std::move (then), quitting); }
 
         void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
 

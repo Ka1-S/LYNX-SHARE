@@ -16263,3 +16263,8 @@ countries: kr
 "The crash was in the graphics driver ({0})." = "충돌은 그래픽 드라이버({0})에서 발생했습니다."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0} 창은 그 세션에서 이미 한 번 충돌했습니다. 그것이 원인이 아닐 수도 있습니다."
 "The last call was into the graphics driver ({0})." = "마지막 호출은 그래픽 드라이버({0})로 향했습니다."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "{0}을(를) 디스크에 저장하는 중..."
+"Show details" = "자세히 보기"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "디스크 응답이 느립니다. 파일 쓰기가 끝나면 LYNX SHARE가 스스로 닫힙니다 (지금까지 {0}초)."

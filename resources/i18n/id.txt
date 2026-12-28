@@ -16267,3 +16267,8 @@ countries: id
 "The crash was in the graphics driver ({0})." = "Crash terjadi di driver grafis ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Jendela {0} sudah pernah crash sebelumnya dalam sesi itu. Itu belum tentu penyebabnya."
 "The last call was into the graphics driver ({0})." = "Panggilan terakhir masuk ke driver grafis ({0})."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "Menyimpan {0} ke disk..."
+"Show details" = "Tampilkan detail"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "Disk lambat merespons. LYNX SHARE menutup sendiri setelah file selesai ditulis (sudah {0} d)."

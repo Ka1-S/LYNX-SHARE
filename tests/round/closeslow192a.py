@@ -69,6 +69,47 @@ def cut(b, plugin): # each fsync takes 25 s: LYNX ends before its files are thro
     slow['old'] = [f for f in now if now[f] == old.get(f) != fast.get(f)]; slow['broken'] = [f for f in set(old) | set(now) if not (same(f, now.get(f), old.get(f)) or same(f, now.get(f), fast.get(f)))]
     slow['ok'] = slow['exit'] == 0 and not slow['broken'] and slow['gone_s'] is not None and slow['gone_s'] <= MOST; return slow, now, old, fast
 
+def notes(f):
+    try: return sum(len(p['notes']) for p in json.load(open(f))['patterns'])
+    except (OSError, ValueError, KeyError): return None
+def saves(b, name): # the project saved by Ctrl+S on a slow disk (every file sync 3 s longer), after a step was clicked in the Channel rack
+    #   twice       another step and Ctrl+S 0.4 s later: the window answers a click meanwhile, and the file gets both steps
+    #   quit        Alt+F4 0.4 s later: the windows go at once, the file is whole
+    #   twice-quit  both
+    #   long        quit, with 8 s for each file sync: after 10 s a small window says that LYNX still saves; it can't be closed, and goes with LYNX
+    #   fails       Alt+F4 while the project's folder takes no file: the windows come back and LYNX says so
+    project(); r = dict(build=b, row='save-' + name); start = W + '/slow-from-now'
+    if os.path.exists(start): os.remove(start)
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            L = Lynx(b, r['row'], env=dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_MS=8000 if name == 'long' else 3000, SLOWFSYNC_FROM=start, SLOWFSYNC_LOG=OUT + '/%s-%s.fsync' % (r['row'], b))); 
+            SC.keys('F6'); time.sleep(1.5); m = L.main(); step = lambda i: SC.click(m['x'] + 820 + 18 * i, m['y'] + 165)
+            step(0); time.sleep(.5); L.shot('step'); open(start, 'w').close(); SC.keys('ctrl+s'); time.sleep(.4)
+            if name.startswith('twice'): step(4); time.sleep(.2); SC.keys('ctrl+s'); time.sleep(.2)
+            if name == 'twice':
+                r['answers_s'] = [answers(L), answers(L)]; t = time.time(); until(lambda: notes(L.project) == 2, 60, .1); r['written_s'] = round(time.time() - t, 1); L.shot('written'); os.remove(start); time.sleep(4); r.update(close(L))
+            else:
+                if name == 'fails': os.chmod(L.home, 0o555)
+                t = time.time(); SC.keys('alt+F4'); off = lambda: not windows(); r['gone_s'] = round(time.time() - t, 2) if until(off, 90, .02) else None
+                if name == 'fails':
+                    r['back'] = bool(until(lambda: L.main(), 90, .1)); time.sleep(2); r['alive'] = L.alive(); L.shot('back'); os.chmod(L.home, 0o755); os.remove(start); SC.keys('Escape'); time.sleep(.5); SC.keys('Escape'); time.sleep(.5); SC.keys('Escape')
+                    r['answers_s'] = answers(L); SC.keys('ctrl+s'); until(lambda: notes(L.project) == 1, 20, .1); time.sleep(1); r.update(close(L))
+                else:
+                    if name == 'long':
+                        w = until(lambda: next(iter(windows()), None), 25, .05); r['says_after_s'] = round(time.time() - t, 1) if w else None; time.sleep(.5); L.shot('saving')
+                        if w: SC.click(w['x'] + 70, w['y'] + 68); time.sleep(.6); L.shot('details'); ask(w['id'], '_NET_CLOSE_WINDOW'); time.sleep(1); r['stays'] = bool(windows()) and L.alive()
+                    try: L.p.wait(150)
+                    except P.TimeoutExpired: L.stacks('150s')
+                    r['ended_s'] = round(time.time() - t, 1); r['exit'] = L.p.poll()
+            r['steps'] = notes(L.project); r['notes'] = [n[:5] for n in L.notes()]
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: os.chmod(L.home, 0o755); L.stop()
+    quick = lambda s: s is not None and s <= MOST; want = 2 if name.startswith('twice') else 1
+    r['ok'] = r.get('exit') == 0 and r.get('steps') == want and not r['notes'] and (all(s is not None and s < 1 for s in r['answers_s']) if name == 'twice' else quick(r.get('gone_s'))) and (name != 'long' or r['says_after_s'] is not None and 9 <= r['says_after_s'] <= 13 and r['stays']) and (name != 'fails' or r['back'] and r['alive'] and r['answers_s'] is not None)
+    return r
+
 def pack(home): return sum(f.endswith('.jsfx') for _, _, k in os.walk(home + '/prof/LYNX/JSFX pack') for f in k)
 def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being written), closed after about 10 s: the scripts do not hold the end up, and the next start has them all
     project(); r = dict(build=b, row='first'); start = W + '/slow-from-now'; open(start, 'w').close()
@@ -95,7 +136,7 @@ def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being wr
 def main():
     with Desk(1920, 1080): plugins = seed()
     if 'CLAP' not in plugins: print('no plug-in was found'); return 2
-    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first cut').split()
+    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first save-twice save-quit save-twice-quit save-long save-fails cut').split()
     for name, plugin, sep in (('alone', None, False), ('inside', plugins['CLAP'], False), ('apart', plugins['CLAP'], True)):
         if name not in rows: continue
         for b in BUILDS:
@@ -105,6 +146,8 @@ def main():
             bad[b] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(fast), json.dumps(slow), flush=True)
             for f in differ[:4]: print('     ', f, repr(a.get(f, 'NONE')[:300]), '|', repr(c.get(f, 'NONE')[:300]))
     for b in BUILDS if 'again' in rows else (): r = again(b); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
+    for name in ('twice', 'quit', 'twice-quit', 'long', 'fails'):
+        for b in BUILDS if 'save-' + name in rows else (): r = saves(b, name); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     done = [first(b) for b in BUILDS] if 'first' in rows else []; full = max([r.get('after_next_start', 0) for r in done] or [0])
     for r in done: ok = r['ok'] and r['after_next_start'] == full > 0; n += 1; bad[r['build']] += not ok; print('ok  ' if ok else 'FAIL', json.dumps(r), flush=True)
     for b in BUILDS if 'cut' in rows else ():

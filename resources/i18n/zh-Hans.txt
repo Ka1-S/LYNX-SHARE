@@ -16260,3 +16260,8 @@ countries: cn sg
 "The crash was in the graphics driver ({0})." = "崩溃发生在显卡驱动中（{0}）。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}的窗口在那次会话中曾经崩溃过。这不一定是原因。"
 "The last call was into the graphics driver ({0})." = "最后一次调用进入了显卡驱动（{0}）。"
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "正在将 {0} 保存到磁盘..."
+"Show details" = "显示详细信息"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "磁盘响应缓慢。文件写入完成后，LYNX SHARE 会自行关闭（目前已用 {0} 秒）。"

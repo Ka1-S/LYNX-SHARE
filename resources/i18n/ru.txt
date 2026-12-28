@@ -16260,3 +16260,8 @@ countries: ru by kz
 "The crash was in the graphics driver ({0})." = "Сбой произошел в графическом драйвере ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Окно {0} уже давало сбой раньше в этом сеансе. Причина не обязательно в нём."
 "The last call was into the graphics driver ({0})." = "Последний вызов был обращён к графическому драйверу ({0})."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "Сохранение {0} на диск..."
+"Show details" = "Показать подробности"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "Диск отвечает медленно. LYNX SHARE закроется сам, как только файл будет записан (пока {0} с)."

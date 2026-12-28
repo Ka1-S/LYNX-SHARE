@@ -9,6 +9,7 @@
 
 #include <array>
 #include <atomic>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -212,7 +213,13 @@ public:
     juce::PopupMenu menuForCheck (int index, const juce::String& name) { return getMenuForIndex (index, name); }
 
     // Asks "save changes?" if there are any; `then` runs unless the user cancels.
-    void confirmDiscard (std::function<void()> then);
+    // `quitting` (round 192a): LYNX ends with `then`; when a save is still being written then, onQuitWaitsForSave is called
+    void confirmDiscard (std::function<void()> then, bool quitting = false);
+    // round 192a: every question is answered and only the disk holds the quit up: Main.cpp takes the windows off the screen and calls
+    // finishPendingSave (never given up on), which ends with the quit, or with a save that failed: then the windows come back
+    std::function<void()> onQuitWaitsForSave;
+    // the entry and inbox other LYNX SHARE windows and a double-clicked project find this one by (again after windows::stop)
+    void startWindowLink();
     // round 190vl (#408): the open "save changes?" question (one at a time) and what runs after its answer
     juce::Component::SafePointer<juce::Component> discardQuestion;
     std::function<void()> afterDiscardQuestion;
@@ -993,10 +1000,14 @@ public:
     // Round 190sp (0.1.33 perf, QUEUE item 21): a save writes the project on a worker thread, as the timed backup does: the
     // message thread reads the plugins' states and copies the song, then answers again (Patience: 0.6 s on a fast disk, 1.4 s
     // on a hard disk before). The project counts as saved from that copy on (an edit made while the file is written marks it
-    // modified again); a write that fails says so, as before, and marks it modified. Waits for a save still being written
-    // and finishes it here (its title, Recent files, `afterSaved`): another save, Save changes? / quit, closing the window,
-    // and --demo's file.save (scripts expect the file on disk) call it.
-    void finishPendingSave();
+    // modified again); a write that fails says so, as before, and marks it modified.
+    // Round 192a: what comes while a save is being written (another save, Save as, a new version, another project) waits for
+    // its end, and the window goes on meanwhile: a second Ctrl+S froze it for as long as the disk took (8 to 18 s).
+    // This waits here for that save, and for all that waited for it: a quit whose windows are gone, --demo's file.save
+    // (scripts expect the file on disk) and the checks call it. `outOfSight`: nobody sees a window that could seem hung.
+    // False: `limitMs` ran out (-1: none) and the file is still being written.
+    bool finishPendingSave (bool outOfSight = false, int limitMs = -1);
+    juce::File fileBeingSaved() const { return pendingSave != nullptr ? pendingSave->file : juce::File(); }
     bool isSaveWriting() const noexcept { return pendingSave != nullptr; }
     // round 192e: what the title's star says. It went out as a save began: on a busy or full disk the project looked saved for
     // seconds before it was, or before the save failed
@@ -1019,6 +1030,22 @@ private:
     // the copy of the song and the layout go to the worker; `onSaved` runs on the message thread after a good write
     void writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved);
     void finishSave (const std::shared_ptr<SaveJob>& job);
+    // round 192a: runs `then` once the save being written has ended (whether it went well), after what already waits; at once without one
+    void afterPendingSave (std::function<void (bool ok)> then);
+    void runAfterPendingSave (bool ok);
+    std::deque<std::function<void (bool)>> waitsForSave;
+    // the one save that waits (Ctrl+S again, however often): it writes the project as it is when its turn comes
+    struct QueuedSave
+    {
+        bool waits = false, askForFile = false;
+        std::vector<std::function<void()>> afterSaved;
+    } queuedSave;
+    // the one quit or other project that waits (a newer request takes its place, as with the Save changes? question)
+    struct WaitingRequest
+    {
+        std::function<void()> then;
+        bool quitting = false, asksAgain = false;
+    } waitingRequest;
     // Writes the project to `file` (plugin states, the overwritten copy, the project clock, the recent list; on a worker,
     // round 190sp); with `collectSamples` and the "Always collect and save" setting on, the used files are copied in first.
     void writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples);

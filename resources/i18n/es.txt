@@ -16263,3 +16263,8 @@ countries: es mx ar co cl pe ve
 "The crash was in the graphics driver ({0})." = "El fallo fue en el driver gráfico ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "La ventana de {0} ya había fallado antes en esa sesión. No tiene por qué ser la causa."
 "The last call was into the graphics driver ({0})." = "La última llamada fue al driver gráfico ({0})."
+
+# round 192a: LYNX was closed while its project is still being written to a slow disk
+"Saving {0} to disk..." = "Guardando {0} en el disco..."
+"Show details" = "Mostrar detalles"
+"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "El disco responde despacio. LYNX SHARE se cierra solo en cuanto el archivo está escrito ({0} s hasta ahora)."
