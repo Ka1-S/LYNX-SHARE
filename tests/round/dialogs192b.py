@@ -14,6 +14,7 @@ Escape 20 times each, held for 80 ms and only tapped, from the name field and fr
 typed (not by default: the Export dialog comes up and a name is typed at once, without a click into it, then Return: the file has to
 be there under that name, five times; and Escape right after the dialog came up, five times),
 path (not by default: LYNX's Save as window of a project never saved: whole paths typed as the name, one that can't be, "AC/DC"),
+keys (not by default: which shortcuts work in a LYNX that has just started),
 several (not by default: the dialog that opens several files: names, paths and folders typed, and two files chosen in the list),
 monitor (not by default: two screens of 1920 side by side, the window is on the right one).
 
@@ -1101,6 +1102,31 @@ def case_typed():
 
 
 
+def case_keys():
+    """a project never saved, LYNX just started: which shortcuts and clicks open their window, after a click on the title bar only and after one in the Playlist"""
+    r = {"seen": []}
+    for first, focus in (("title bar", lambda: click(*quiet_place(main_window()))), ("Playlist", keys_to_lynx)):
+        for what in ("ctrl+s", "ctrl+shift+s", "ctrl+o", "ctrl+r", "Save button"):
+            focus()
+            before = {x["id"] for x in windows()}
+            if what == "Save button":
+                m.call("ui.find", {"target": "menu:File"})
+                why = press_text("menu:File") or press_text("menu:Save")
+            else:
+                why = key(what) or ""
+            w = new_window(before, 6)
+            r["seen"].append({"after a click on": first, "pressed": what, "opened": w["title"] if w else why or "nothing"})
+            picture(f"keys-{len(r['seen'])}")
+            for _ in range(3):
+                if [x for x in windows() if x["id"] not in before]:
+                    if w and get(w):
+                        DIALOGS.add(w["id"]) if w["title"].startswith("Open") else None
+                    key("Escape")
+                    time.sleep(0.6)
+            DIALOGS.clear()
+    return {**r, "ok": all(x["opened"] not in ("nothing",) for x in r["seen"])}
+
+
 def saved_projects():
     """every .lynx in the user's folder, the profile and this test's folder"""
     found = set()
@@ -1241,7 +1267,7 @@ def case_several():
     return {**r, "ok": r["right"] == 5 and r.get("not there: said", False)}
 
 
-EXTRA = {"several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
+EXTRA = {"keys": case_keys, "several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
 
 
 def version():
