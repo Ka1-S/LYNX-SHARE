@@ -398,12 +398,13 @@ TEST (robust190wx_no_unbounded_fromutf8_on_outside_bytes)
     CHECK (offenders.empty());
     for (const auto& o : offenders)
         std::printf ("  unbounded fromUTF8 / Latin-1 String: %s\n", o.c_str());
-    // the relay's text frames: LiveLink closes on one that is not UTF-8 (both transports), the session checks again
+    // the relay's text frames: LiveLink closes on one that is not UTF-8 (every transport: WinHTTP, curl's WebSockets and,
+    // since round 195o, LYNX's own WebSocket over curl's connection), the session checks again
     const auto link = i18ntest::readFile ("src/engine/LiveLink.cpp");
     std::size_t uses = 0;
     for (auto at = link.find ("! textIsUtf8 (message)"); at != std::string::npos; at = link.find ("! textIsUtf8 (message)", at + 1))
         ++uses;
-    CHECK (uses == 2);
+    CHECK (uses == 3);
     const auto live = i18ntest::readFile ("src/engine/LiveSessions.cpp");
     const auto handle = live.find ("void LiveSessionManager::handleEvent (const livelink::Event& e)");
     const auto guard = live.find ("if (! remote_json::canonicalUtf8 (e.text))", handle);
