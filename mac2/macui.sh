@@ -8,10 +8,10 @@
 set -u; export LC_ALL=en_US.UTF-8; . "$(dirname "$0")/lib.sh"; exec > >(tee "$out/macui.log") 2>&1
 sw_vers; fetch 0.1.35.1; clang -o "$W/box" mac2/box.c -framework ApplicationServices || exit 1
 python3 -m pip install --quiet pillow 2> /dev/null || true
-one() { # <name> <app>
-  local name=$1 d="$out/$1"; mkdir -p "$d"
+one() { # <name> <app> [window width]
+  local name=$1 d="$out/$1" width=${3:-1024}; mkdir -p "$d"
   stop; rm -rf "$S" "$A"*; mkdir -p "$S"; ditto "$2" "$A"; cp mac2/profile/* "$S/"
-  printf '0 25 1024 700\n' > "$S/main-window.txt" # (a window, not full screen: the Mac menu bar stays in the pictures)
+  printf '0 25 %s 700\n' "$width" > "$S/main-window.txt" # (a window, not full screen: the Mac menu bar stays in the pictures)
   /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
   "$W/box" key 53; sleep 2 # (Esc: the Start page keeps the current project)
   for style in pattern simple; do
@@ -68,4 +68,7 @@ PY
 }
 one 0.1.35.1 "$W/0.1.35.1.app"
 one this-build "$1"
+# (192d) a narrower window, where 0.1.35.1's hint bar shrank most
+one 0.1.35.1-820 "$W/0.1.35.1.app" 820
+one this-build-820 "$1" 820
 echo; echo "== all"; grep '^RESULT' "$out/macui.log"
