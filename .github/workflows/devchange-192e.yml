@@ -1,0 +1,85 @@
+# Round 192e (issue #493), THROW-AWAY: what a Windows audio device change does to LYNX while it plays, on a GitHub Windows
+# runner. #493's reporter had a 2.1 s freeze of the window thread: JUCE 8.0.4's DSoundDeviceList::scan
+# (DirectSoundEnumerateW) in DSoundAudioIODeviceType::systemDeviceChanged(), on the message thread 500 ms after a
+# WM_DEVICECHANGE. This row is the red/green check for the JUCE patch that moves or skips that rescan.
+#   VB-CABLE (LYNX plays on "CABLE Input", Windows Audio) + a second virtual device (Scream, else a second VB-CABLE);
+#   LYNX plays a tone (Space by SendInput); the second device is disabled and enabled, LYNX's own endpoint and card are lost
+#   for 3 s and back (pnputil). .github/devchange/probe.py measures the message thread (WM_NULL every 5 ms), record.py
+#   records "CABLE Output"; devchange.py prints per case the longest stall and the longest output gap.
+# Matrix: the released 0.1.35.1; a built LYNX.exe (an artifact of another run) is the commented entry.
+name: Device change probe (192e, throw-away)
+
+on:
+  push:
+    branches: ['screen/192e-devchange']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: devchange-192e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  devchange:
+    name: Device change (${{ matrix.name }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: release-0.1.35.1
+            source: release
+            tag: v0.1.35.1-beta
+            asset: LYNX-0.1.35.1-beta-windows-x64.zip
+          # a built LYNX (e.g. Windows self-test's LYNX-selftest-bin of the patched commit):
+          # - name: build-<commit>
+          #   source: artifact
+          #   run: '<run id>'
+          #   artifact: LYNX-selftest-bin
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python packages
+        run: python -m pip install --disable-pip-version-check -q sounddevice numpy pillow
+      - name: LYNX
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ('${{ matrix.source }}' -eq 'release') {
+            gh release download '${{ matrix.tag }}' -R Ka1-S/LYNX-SHARE -p '${{ matrix.asset }}' -D dl
+            Expand-Archive -LiteralPath 'dl\${{ matrix.asset }}' -DestinationPath lynx
+          } else {
+            gh run download '${{ matrix.run }}' -R Ka1-S/LYNX-SHARE -n '${{ matrix.artifact }}' -D lynx
+          }
+          $exe = Get-ChildItem lynx -Recurse -Filter LYNX.exe | Select-Object -First 1
+          if (-not $exe) { Get-ChildItem lynx -Recurse | Select-Object FullName; throw 'no LYNX.exe' }
+          Get-ChildItem $exe.DirectoryName | Format-Table -AutoSize Length, Name | Out-String | Write-Host
+          (Get-FileHash $exe.FullName).Hash
+          "LYNX_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Virtual sound cards (VB-CABLE, Scream)
+        shell: pwsh
+        run: .github\devchange\install-audio.ps1 -Work "$env:RUNNER_TEMP\audio" -Devices "$env:GITHUB_WORKSPACE\devchange-out\devices.json"
+      - name: Device changes while LYNX plays
+        shell: pwsh
+        run: python .github\devchange\devchange.py "$env:LYNX_EXE" devchange-out\devices.json "devchange-out\${{ matrix.name }}"
+      - name: Audio devices after the run
+        if: always()
+        shell: pwsh
+        run: |
+          Get-PnpDevice -Class MEDIA, AudioEndpoint -ErrorAction SilentlyContinue | Format-Table -AutoSize Status, Class, FriendlyName, InstanceId | Out-String -Width 300
+          Get-ChildItem "devchange-out" -Recurse -File | Format-Table -AutoSize Length, FullName | Out-String -Width 300
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: devchange-${{ matrix.name }}
+          retention-days: 5
+          if-no-files-found: warn
+          path: |
+            devchange-out/
+            !devchange-out/**/tone.wav
