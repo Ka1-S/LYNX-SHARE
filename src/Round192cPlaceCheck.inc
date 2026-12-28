@@ -117,6 +117,25 @@
                 const auto there = size();
                 page->setSize (first.getWidth(), first.getHeight());
                 check ("drawn by hand, another tab and back: the drawn size again", size() == drawn && there != drawn, "drawn " + drawn + ", there " + there + ", back " + size());
+                // drawn or moved so that it reaches past the screen's lower edge (under a taskbar, 3x Osc on Windows): it stays there, each time;
+                // before, the way back moved it into the screen
+                if (const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForRect (w->getBounds()); screen != nullptr)
+                {
+                    const auto at = w->getPosition();
+                    w->setTopLeftPosition (at.x, screen->userArea.getBottom() - w->getHeight() + 6);
+                    const auto low = w->getBounds();
+                    juce::StringArray places;
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        page->setSize (other.getWidth(), other.getHeight());
+                        page->setSize (first.getWidth(), first.getHeight());
+                        if (std::abs (w->getY() - low.getY()) > 1 || std::abs (w->getX() - low.getX()) > 1 || w->getHeight() != low.getHeight())
+                            places.add (w->getBounds().toString());
+                    }
+                    check ("partly past the screen's edge, another tab and back three times: still there", places.isEmpty() && low.getBottom() > screen->userArea.getBottom(),
+                           "at " + low.toString() + (places.isEmpty() ? juce::String() : ", back at " + places.joinIntoString ("; ")));
+                    w->setTopLeftPosition (at);
+                }
                 page->setSize (other.getWidth(), other.getHeight());
                 w->setSize (other.getWidth() * 3 / 2, other.getHeight() * 3 / 2);
                 page->setSize (first.getWidth(), first.getHeight());
