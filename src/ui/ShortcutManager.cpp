@@ -34,7 +34,13 @@ void saveShortcutSet (keys::ShortcutSet set)
 
 keys::Chord chordFromKeyPress (const juce::KeyPress& key)
 {
-    return ui::keytext::map().numpadFallback (recordedChordFromKeyPress (key)); // (round 193c)
+   #if JUCE_WINDOWS
+    // (round 193c) only Windows ever saved a numpad key as the plain character (JUCE 8.0.4 never sent numberPad* there);
+    // on Linux and macOS the numpad always came as itself, and a main '+' bound on a German layout must not take Numpad +
+    return ui::keytext::map().numpadFallback (recordedChordFromKeyPress (key));
+   #else
+    return recordedChordFromKeyPress (key);
+   #endif
 }
 
 keys::Chord recordedChordFromKeyPress (const juce::KeyPress& key)
