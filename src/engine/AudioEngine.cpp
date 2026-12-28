@@ -10210,11 +10210,12 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
             state = lastKnownPluginState (plugin->getInstance());
         return state;
     };
-    // round 192a: the parameters moved while a plugin loads are kept beside its settings until those are read from the plugin itself.
+    // round 192a: the parameters moved while a plugin loads are kept beside its settings until those are read from the plugin itself,
+    // after an audio block has taken them to it.
     // `moved` is a slot's, `edit` gives the same for writing
-    const auto keepMoved = [&readNow] (LoadingUnit* loading, bool read, const std::vector<std::pair<int, float>>& moved, const auto& edit) {
-        if (loading != nullptr ? moved != loading->changes : read && readNow && ! moved.empty())
-            edit() = loading != nullptr ? loading->changes : std::vector<std::pair<int, float>>();
+    const auto keepMoved = [] (const std::vector<std::pair<int, float>>& now, const std::vector<std::pair<int, float>>& moved, const auto& edit) {
+        if (moved != now)
+            edit() = now;
     };
     // round 190mc (discussion #202): a Transistor Bass whose notes chose another program (its sequencer on, FL's AF)
     // saves that program, as FL does, whether or not its page showed it
@@ -10240,11 +10241,12 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
                 {
                     if (! (seen.channels[i].plugin.state == *state))
                         target.channels[i].plugin.state = std::move (*state);
-                    keepMoved (nullptr, true, seen.channels[i].plugin.moved, moved);
+                    if (readNow)
+                        keepMoved (p->movedNotDelivered(), seen.channels[i].plugin.moved, moved);
                 }
         }
         else if (auto* loading = lynx::loadingUnit (unit.get()))
-            keepMoved (loading, false, seen.channels[i].plugin.moved, moved);
+            keepMoved (loading->changes, seen.channels[i].plugin.moved, moved);
     }
 
     for (std::size_t t = 0; t < seen.mixer.size(); ++t)
@@ -10261,11 +10263,12 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
                     {
                         if (! (seen.mixer[t].effects[s].plugin.state == *state))
                             target.mixer[t].effects[s].plugin.state = std::move (*state);
-                        keepMoved (nullptr, true, seen.mixer[t].effects[s].plugin.moved, moved);
+                        if (readNow)
+                            keepMoved (p->movedNotDelivered(), seen.mixer[t].effects[s].plugin.moved, moved);
                     }
             }
             else if (auto* loading = lynx::loadingUnit (unit.get()))
-                keepMoved (loading, false, seen.mixer[t].effects[s].plugin.moved, moved);
+                keepMoved (loading->changes, seen.mixer[t].effects[s].plugin.moved, moved);
         }
 
     // the plugins inside Patchers (REA_rodada141), nested ones too. (round 190sz: `doc` is read; `edit` gives the same
@@ -11216,11 +11219,10 @@ bool AudioEngine::takeLoadedPlugins()
         const auto effect = a.where.track < 0 ? nullptr : getEffect (a.where.track, a.where.slot);
         auto* i = dynamic_cast<PluginInstrument*> (instrument.get());
         auto* e = dynamic_cast<PluginEffect*> (effect.get());
-        for (const auto& [index, value] : a.changes)
-            if (i != nullptr)
-                i->setParameterFromUi (index, value);
-            else if (e != nullptr)
-                e->setParameterFromUi (index, value);
+        if (i != nullptr)
+            i->setMovedBeforeLoaded (a.changes);
+        else if (e != nullptr)
+            e->setMovedBeforeLoaded (a.changes);
         if (a.load->broughtBack && (i != nullptr || e != nullptr))
             noteSandboxedPluginBroughtBack (i != nullptr ? i->getInstance() : e->getInstance());
     }

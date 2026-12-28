@@ -108,6 +108,42 @@ private:
     std::atomic<bool> holding { false };
 };
 
+// Round 192a: parameters moved while the plugin still loaded (PluginRef::moved), until an audio block has taken them to it: a
+// plugin's settings read before that do not have them (no sound device, a process that is late), so the project keeps them.
+// Message thread, but for blockDone
+class MovedBeforeLoaded
+{
+public:
+    void set (std::vector<std::pair<int, float>> v)
+    {
+        moved = std::move (v);
+        since = blocks.load (std::memory_order_acquire);
+    }
+    void movedAgain (int index, float value)
+    {
+        for (auto& m : moved)
+            if (m.first == index)
+            {
+                m.second = value;
+                since = blocks.load (std::memory_order_acquire);
+            }
+    }
+    void drop() { moved.clear(); } // (other settings were loaded)
+    // `queued`: some still wait on the way to the plugin's process. (two blocks: one may have been under way)
+    const std::vector<std::pair<int, float>>& notDelivered (bool queued)
+    {
+        if (! queued && blocks.load (std::memory_order_acquire) - since >= 2)
+            moved.clear();
+        return moved;
+    }
+    void blockDone() noexcept { blocks.fetch_add (1, std::memory_order_release); }
+
+private:
+    std::vector<std::pair<int, float>> moved;
+    std::uint32_t since = 0;
+    std::atomic<std::uint32_t> blocks { 0 };
+};
+
 // A hosted plugin's audio outputs as FL's wrapper lists them in Processing › Connections (round 188d, issue #114):
 // one per output bus (bus 0 = the main output); a plugin with one bus of more than two channels (a bridged plugin)
 // in stereo pairs. `channel` = its first channel in the plugin's buffer.
@@ -217,6 +253,8 @@ public:
     bool restoreState (const std::string& state);
     // Takes no lock (round 190ha): the audio keeps processing while the UI moves a knob.
     void setParameterFromUi (int index, float value);
+    void setMovedBeforeLoaded (const std::vector<std::pair<int, float>>& moved);      // round 192a
+    const std::vector<std::pair<int, float>>& movedNotDelivered();
     void setRenderMode (bool offline);
     void resetForExport(); // UI thread, before an export (the audio is not running through it)
     // Round 190jb: an export at another sample rate renders with this running instance (FL renders with the instances
@@ -333,6 +371,7 @@ private:
     bool timedOk = false;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
     mutable HostedParameterChanges parameterChanges;
+    MovedBeforeLoaded movedBeforeLoaded;
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
     midictl::State midiControls;
@@ -388,6 +427,8 @@ public:
     bool restoreState (const std::string& state);
     // Takes no lock (round 190ha): the audio keeps processing while the UI moves a knob.
     void setParameterFromUi (int index, float value);
+    void setMovedBeforeLoaded (const std::vector<std::pair<int, float>>& moved);      // round 192a
+    const std::vector<std::pair<int, float>>& movedNotDelivered();
     void setRenderMode (bool offline);
     void resetForExport(); // UI thread, before an export (the audio is not running through it)
     // Round 190jb: an export at another sample rate renders with this running instance (FL renders with the instances
@@ -440,6 +481,7 @@ private:
     double tailRate = 44100.0;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
     mutable HostedParameterChanges parameterChanges;
+    MovedBeforeLoaded movedBeforeLoaded;
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
     midictl::State midiControls;

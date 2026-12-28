@@ -198,7 +198,6 @@
                 heard.setSong (Song (*reopened));
             const auto after = valueIn (heard);
             check ("add: ... and a save made without a sound device keeps that parameter", kept && reopened.has_value() && std::abs (after - 0.8f) < 1.0e-3f, juce::String (after, 3));
-            // ... but not over settings loaded since
             silent.setHostedParameter ({ 1, -1, -1 }, 0, 0.7f);
             silent.capturePluginStates();
             const auto& moved = std::as_const (silent.getSong()).channels[1].plugin.moved;

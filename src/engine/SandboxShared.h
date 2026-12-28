@@ -451,6 +451,12 @@ public:
         count = 0;
     }
 
+    bool isEmpty() const noexcept
+    {
+        const juce::SpinLock::ScopedLockType lock (spin);
+        return count == 0;
+    }
+
 private:
     juce::SpinLock spin;
     std::array<SharedBlock::Param, 4096> items {};

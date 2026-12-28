@@ -2108,6 +2108,7 @@ public:
         pending.clear();
         session->loadState (lynx::utf8text::toJuce (stateBase64), ++loads, {}, &giveUp);
     }
+    bool changesWaiting() const noexcept { return ! pending.isEmpty(); } // round 192a: parameters no block has taken to it yet
     int statesLoaded() const noexcept { return loads.load(); }
     bool settingUp() const { return session->owner().isSettingUp(); }
     bool settingUpWell() const { return session->owner().isSettingUpWell(); }
@@ -2771,6 +2772,12 @@ bool takeBackupAfterSetUp()
     return true;
 }
 
+bool sandboxedChangesWaiting (const juce::AudioPluginInstance& plugin)
+{
+    const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
+    return remote != nullptr && remote->changesWaiting();
+}
+
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin)
 {
     const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
@@ -2962,6 +2969,7 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
 }
 void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string) { load->done = true; }
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
+bool sandboxedChangesWaiting (const juce::AudioPluginInstance&) { return false; }
 void noteSandboxedPluginTaken (const juce::AudioPluginInstance&) {}
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance&) { return false; }
 bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance&) { return false; }

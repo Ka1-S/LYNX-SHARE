@@ -884,13 +884,27 @@ std::optional<std::string> PluginInstrument::captureState (const std::vector<std
     return stateAtBases (*plugin, parameterChanges, crashed, name, bases);
 }
 
+void PluginInstrument::setMovedBeforeLoaded (const std::vector<std::pair<int, float>>& moved)
+{
+    for (const auto& [index, value] : moved)
+        setParameterFromUi (index, value);
+    movedBeforeLoaded.set (moved);
+}
+
+const std::vector<std::pair<int, float>>& PluginInstrument::movedNotDelivered()
+{
+    return movedBeforeLoaded.notDelivered (sandboxedChangesWaiting (*plugin));
+}
+
 bool PluginInstrument::restoreState (const std::string& state)
 {
+    movedBeforeLoaded.drop();
     return guardedRestore (*plugin, parameterChanges, crashed, name, state);
 }
 
 void PluginInstrument::setParameterFromUi (int index, float value)
 {
+    movedBeforeLoaded.movedAgain (index, value);
     if (midiControls.set (index, value)) // a MIDI CC / aftertouch / bend "parameter": sent with the next block
         return;
     guardedUiParameter (*plugin, parameterChanges, crashed, name, index, value);
@@ -1316,6 +1330,7 @@ void PluginInstrument::render (float* left, float* right, int n, float gl, float
             {
                 rememberMidi (pending);
                 const auto hadEvents = ! pending.isEmpty(); // (round 190ok: generator smart disable)
+                const juce::ScopeGuard counted { [this] { movedBeforeLoaded.blockDone(); } };
                 if (const auto code = runBlock (BlockCall { plugin.get(), &view, &pending }, crashed, name); code != 0)
                 {
                     failed (code);
@@ -1365,6 +1380,7 @@ void PluginInstrument::render (float* left, float* right, int n, float gl, float
         rememberMidi (midi);
         const auto hadEvents = ! midi.isEmpty(); // (round 190ok: generator smart disable)
         const TimedParameterQueue::Scope timedChanges (timed, chunkOffset + done, count); // (round 190jg)
+        const juce::ScopeGuard counted { [this] { movedBeforeLoaded.blockDone(); } };
         if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
         {
             midi.clear();
@@ -1596,8 +1612,21 @@ std::optional<std::string> PluginEffect::captureState (const std::vector<std::pa
     return stateAtBases (*plugin, parameterChanges, crashed, name, bases);
 }
 
+void PluginEffect::setMovedBeforeLoaded (const std::vector<std::pair<int, float>>& moved)
+{
+    for (const auto& [index, value] : moved)
+        setParameterFromUi (index, value);
+    movedBeforeLoaded.set (moved);
+}
+
+const std::vector<std::pair<int, float>>& PluginEffect::movedNotDelivered()
+{
+    return movedBeforeLoaded.notDelivered (sandboxedChangesWaiting (*plugin));
+}
+
 bool PluginEffect::restoreState (const std::string& state)
 {
+    movedBeforeLoaded.drop();
     return guardedRestore (*plugin, parameterChanges, crashed, name, state);
 }
 
@@ -1608,6 +1637,7 @@ void PluginEffect::flushMidiControls() noexcept
 
 void PluginEffect::setParameterFromUi (int index, float value)
 {
+    movedBeforeLoaded.movedAgain (index, value);
     if (midiControls.set (index, value))
         return;
     guardedUiParameter (*plugin, parameterChanges, crashed, name, index, value);
@@ -2352,6 +2382,7 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
                 if (sideCount > 1)
                     view.copyFrom (sideChannel + 1, 0, ch[3], count);
             }
+            const juce::ScopeGuard counted { [this] { movedBeforeLoaded.blockDone(); } };
             if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
             {
                 midi.clear();
@@ -2411,6 +2442,7 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
         feedSide (view, done, count);
         // (round 191a: a call for a sub-range of the chunk — RackState::unitSplit — starts at hostBlockOffset; 0 otherwise)
         const TimedParameterQueue::Scope timedChanges (timed, hostBlockOffset() + done, count); // (round 190jg)
+        const juce::ScopeGuard counted { [this] { movedBeforeLoaded.blockDone(); } };
         if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
         {
             midi.clear();
@@ -5134,8 +5166,7 @@ std::shared_ptr<Instrument> PluginHost::makeInstrument (const PluginRef& ref, do
         auto made = std::make_shared<PluginInstrument> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
                                                         HostedOptions::of (ref));
         (void) takesState (made->getInstance(), ref.state); // (round 192a)
-        for (const auto& [index, value] : ref.moved)        // (round 192a: moved before it was there)
-            made->setParameterFromUi (index, value);
+        made->setMovedBeforeLoaded (ref.moved);
         return made;
     }
 
@@ -5159,8 +5190,7 @@ std::shared_ptr<Effect> PluginHost::makeEffect (const PluginRef& ref, double sam
         auto made = std::make_shared<PluginEffect> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
                                                     HostedOptions::of (ref));
         (void) takesState (made->getInstance(), ref.state); // (round 192a)
-        for (const auto& [index, value] : ref.moved)        // (round 192a: moved before it was there)
-            made->setParameterFromUi (index, value);
+        made->setMovedBeforeLoaded (ref.moved);
         return made;
     }
 
