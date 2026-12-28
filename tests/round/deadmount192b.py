@@ -12,7 +12,10 @@ back: Return again saves the project there.
 "dialog" (--cases dialog; JUCE's own file dialog, LYNX_FILE_DIALOG=builtin): Ctrl+O, a click into the name field, a path on the dead drive typed: the window's
 thread answers within a second all the time; Cancel closes the dialog within two.
 "listing" (--cases listing): the dialog shows a folder of the drive with 3000 files when the drive dies, and the folder above it is typed and
-asked for with Return. Cancel closes it within two seconds, LYNX goes on answering, and ends within five."""
+asked for with Return. Cancel closes it within two seconds, LYNX goes on answering, and ends within five.
+"slowdrive" (--cases slowdrive): a drive that works but needs 0.3 s for each request. "Save as" in JUCE's own dialog, the path of a file that is there
+typed, Return: the question whether to overwrite it comes, the file is untouched until then, and "Overwrite" saves the project there; the window's
+thread answers within a second until the question is there."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -96,6 +99,12 @@ class Lynx:
         r = self.m.call("ui.find", {"target": target}, timeout_ok=True)
         return r["control"] if isinstance(r, dict) and r.get("found") else None
 
+    def press(self, target):
+        c, k = self.shows(target), (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        if c:
+            click(int((c["screen"]["x"] + c["screen"]["width"] / 2) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k))
+        return bool(c)
+
     def save_keys(self):
         self.keys("ctrl", "s")
 
@@ -110,9 +119,10 @@ class Lynx:
             sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k))
             sh("xdotool", "click", 1)
             time.sleep(0.4)
-        sh("xdotool", "keydown", held, "keydown", key)
+        held = held.split("+")
+        sh("xdotool", *(w for h in held for w in ("keydown", h)), "keydown", key)
         time.sleep(0.08)
-        sh("xdotool", "keyup", key, "keyup", held)
+        sh("xdotool", "keyup", key, *(w for h in held for w in ("keyup", h)))
 
     def end(self):
         if self.p.poll() is None:
@@ -278,6 +288,48 @@ def close_and_end(x, w, box, r):
     return (r["Cancel: gone after, s"] or 99) <= 2 and r["Cancel: longest without an answer, s"] <= 1 and (r["ended after, s"] or 99) <= 5 and r["exit code"] == 0
 
 
+def slowdrive(n):
+    os.environ["LYNX_FILE_DIALOG"] = "builtin"
+    folder = out / f"slowdrive{n}"
+    drive = Drive(folder)
+    (drive.real / "Songs").mkdir()
+    kept = drive.real / "Songs/Kept.lynx"
+    kept.write_bytes(b"the file that was there")
+    x, r = Lynx(folder), {}
+    try:
+        before = windows()
+        x.keys("ctrl+shift", "s")
+        box = until(lambda: next((i for i, t in windows().items() if i not in before and t and t != "menu"), None), 12, 0.3)
+        if not box:
+            picture(folder, "no-dialog")
+            return {"problem": f"no Save as dialog: {windows()}"}
+        time.sleep(1)
+        left, top, wide, high = place(box)
+        click(left + wide * 6 // 10, top + high - 61)
+        sh("xdotool", "key", "ctrl+a")
+        drive.dead("slow")
+        w = Watch(x)
+        subprocess.run(["xdotool", "type", "--delay", "60", str(drive.mount / "Songs/Kept.lynx")], timeout=120)
+        for _ in range(3):  # (the first Return goes to the folder)
+            sh("xdotool", "key", "Return")
+            r["asked"] = bool(until(lambda: x.shows("text:Overwrite"), 9, 0.3))
+            if r["asked"] or box not in windows():
+                break
+        r["longest without an answer, s"] = w.longest()
+        r["untouched until the answer"] = kept.read_bytes() == b"the file that was there"
+        picture(folder, "asked")
+        if r["asked"]:
+            until(lambda: x.press("text:Overwrite"), 5, 0.5)
+            r["saved"] = bool(until(lambda: kept.read_bytes()[:1] == b"{" and b'"channels"' in kept.read_bytes(), 40, 0.5))
+        picture(folder, "after")
+        w.stop = True
+    finally:
+        drive.back()
+        x.end()
+        drive.end()
+    return {**r, "right": r["asked"] and r["untouched until the answer"] and r.get("saved", False) and r["longest without an answer, s"] <= 1}
+
+
 def dialog(n, listing=False):
     os.environ["LYNX_FILE_DIALOG"] = "builtin"
     folder = out / f"{'listing' if listing else 'dialog'}{n}"
@@ -325,7 +377,7 @@ def dialog(n, listing=False):
 
 
 results = []
-for name, case in (("dialog", dialog), ("listing", lambda n: dialog(n, True)), ("typed", typed), ("second, all", lambda n: second(n, "all")), ("second, write", lambda n: second(n, "write"))):
+for name, case in (("dialog", dialog), ("listing", lambda n: dialog(n, True)), ("slowdrive", slowdrive), ("typed", typed), ("second, all", lambda n: second(n, "all")), ("second, write", lambda n: second(n, "write"))):
     if name.split(",")[0] not in wanted:
         continue
     for n in range(1, rounds + 1):
