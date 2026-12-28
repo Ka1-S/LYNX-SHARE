@@ -85,15 +85,15 @@ Session parseSession (const juce::String& text)
         else if (line.startsWith ("version="))
             s.version = line.fromFirstOccurrenceOf ("=", false, false);
     }
-    // the crash / hang file the steps name ("crashed: backtrace in autosave\crash ….txt", "UI not responding: stack in
-    // autosave\hang ….txt"); the newest counts
+    // the crash / hang file the steps name ("crashed: backtrace in autosave/crash ….txt", "UI not responding: stack in
+    // autosave/hang ….txt"); the newest counts
     for (const auto& step : s.steps)
     {
         const auto body = step.fromFirstOccurrenceOf (" ", false, false);
-        for (const auto* marker : { "backtrace in autosave\\", "stack in autosave\\" })
-            if (body.contains (marker))
+        for (const auto* marker : { "backtrace in ", "stack in " })
+            if (const auto text = utf8 (body); const auto found = crashreport::findInAutosave (text, marker); found.first != std::string::npos)
             {
-                const auto file = autosave.getChildFile (body.fromFirstOccurrenceOf (marker, false, false).trim());
+                const auto file = autosave.getChildFile (fromUtf8 (text.substr (found.first + found.second)).trim());
                 (juce::String (marker).startsWith ("backtrace") ? s.crashFile : s.hangFile) = file;
             }
         if (const auto editor = crashreport::parseEditorCrashStep (utf8 (body)); ! editor.plugin.empty())
@@ -1226,7 +1226,7 @@ std::unique_ptr<juce::Component> makeSeparateOfferDialogForSnapshot()
 {
     Session s;
     s.version = JUCE_APPLICATION_VERSION_STRING;
-    s.steps = { "00:05:37 loaded plugin Example", "00:08:00 crashed: backtrace in autosave\\crash example.txt" };
+    s.steps = { "00:05:37 loaded plugin Example", fromUtf8 ("00:08:00 crashed: backtrace in " + crashreport::inAutosave ("crash example.txt")) };
     s.plugins = { "Example|Example Audio|VST|1.0" };
     SeparateOffer offer;
     offer.plugin = "Example";
@@ -1249,7 +1249,7 @@ std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual, int updateO
 {
     Session s;
     s.version = JUCE_APPLICATION_VERSION_STRING;
-    s.steps = { "00:05:37 loaded plugin Example", "00:07:59 opening the editor of Example", "00:08:00 crashed: backtrace in autosave\\crash example.txt" };
+    s.steps = { "00:05:37 loaded plugin Example", "00:07:59 opening the editor of Example", fromUtf8 ("00:08:00 crashed: backtrace in " + crashreport::inAutosave ("crash example.txt")) };
     if (manual)
         return std::make_unique<ReportPanel> (s, juce::String(), juce::String(), nullptr, nullptr, true);
     return std::make_unique<ReportPanel> (s, tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "

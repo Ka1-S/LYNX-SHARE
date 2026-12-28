@@ -813,7 +813,7 @@ void onCrash (void* exceptionPointers)
                                + lynx::utf8text::toJuce (lynx::crashguard::exceptionBacktrace (exceptionPointers))
                                + (libraryMessage.isNotEmpty() ? "\n--- C library: " + libraryMessage + " (not a heap corruption: the emergency save is attempted)\n"
                                                               : juce::String()));
-    lynx::crashguard::note (("crashed: backtrace in autosave\\crash " + stamp + ".txt").toStdString());
+    lynx::crashguard::note ("crashed: backtrace in " + lynx::crashreport::inAutosave (crashFile.getFileName().toStdString()));
     lynx::crashguard::finishSessionFile (3000);
     if (lynx::crashguard::hangInCrashHandlerForTest()) // (--faulttest hang: a handler that never returns; the watchdog ends it)
         for (;;)

@@ -2204,7 +2204,7 @@ void watchLoop()
         if (first)
         {
             const auto slash = file.find_last_of ('/');
-            note ("UI not responding: stack in autosave\\" + file.substr (slash == std::string::npos ? 0 : slash + 1));
+            note ("UI not responding: stack in " + crashreport::inAutosave (file.substr (slash == std::string::npos ? 0 : slash + 1)));
         }
     }
 }

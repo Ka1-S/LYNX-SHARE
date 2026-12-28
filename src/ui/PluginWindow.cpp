@@ -3385,7 +3385,7 @@ void onEditorFault (const crashguard::WindowFault& fault)
     safewrite::replaceWithText (traceFile, "LYNX: the editor of " + name + " crashed in its own window; LYNX closed the editor and went on\n"
                                + lynx::utf8text::toJuce (fault.trace));
     crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (fault.code) + " at "
-                       + lynx::utf8text::toJuce (fault.where) + "), trace in autosave\\" + traceFile.getFileName())
+                       + lynx::utf8text::toJuce (fault.where) + "), trace in " + lynx::utf8text::toJuce (crashreport::inAutosave (traceFile.getFileName().toStdString())))
                           .toStdString());
     PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
         .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + name + "  editor: " + crashguard::describe (fault.code) + " 0x"
