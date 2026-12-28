@@ -1,3 +1,4 @@
+#include "core/RateOption.h"
 #include "core/PoiZone.h"
 #include "core/HostSlide.h"
 #include "core/FlCalls.h"
@@ -253,15 +254,13 @@ struct Shelf
 // ------------------------------------------------------------------------- tape-delay low/high-pass biquads (§5.3)
 struct Biq
 {
-    bool hp = false;
+    bool hp = false, same = false;
     float f = 0, q = 0, fs = 0, b = 0, a1 = 0, a2 = 0, x2 = 0, x1 = 0, y2 = 0, y1 = 0;
 
     explicit Biq (bool highPass = false) noexcept : hp (highPass) { set (100.0f, 1.0f, 44100.0f); }
-    void set (float nf, float nq, float nfs) noexcept
+    // FL's coefficients (b, a1, a2) for cut-off f, q at rate fs
+    static void design (bool hp, float f, float q, float fs, float& b, float& a1, float& a2) noexcept
     {
-        if (nf == f && nq == q && nfs == fs)
-            return;
-        f = nf, q = nq, fs = nfs;
         const auto w = (float) (((double) f * 6.2831853071795862) / (double) fs);
         // FL's DLL uses its CRT's low-accuracy vector sincosf here (§6): correctly rounded values are used instead
         const auto sn = (float) std::sin ((double) w), cs = (float) std::cos ((double) w);
@@ -270,6 +269,31 @@ struct Biq
         const auto aa1 = (cs * r) * (q * -2.0f);
         const auto aa2 = (q - sn) * r;
         b = fl (bb), a1 = fl (aa1), a2 = fl (aa2);
+    }
+    // the pass band's gain (low pass: at 0 Hz; high pass: at half the rate)
+    static double passGain (bool hp, float b, float a1, float a2) noexcept
+    {
+        const auto den = hp ? 1.0 - (double) a1 + (double) a2 : 1.0 + (double) a1 + (double) a2;
+        return 4.0 * (double) b / den;
+    }
+    void set (float nf, float nq, float nfs) noexcept
+    {
+        const auto sameNow = rateopt::sameSound().load (std::memory_order_relaxed);
+        if (nf == f && nq == q && nfs == fs && sameNow == same)
+            return;
+        f = nf, q = nq, fs = nfs, same = sameNow;
+        design (hp, f, q, fs, b, a1, a2);
+        // round 192f (Q73, core/RateOption.h): FL's b is not the normalised one, so the pass band's gain depends on where
+        // the cut-off sits against the rate (the delay's high cut at 19.4 kHz: 1.156 at 44.1 kHz, 1.323 at 96), and with the
+        // feedback the echoes ring longer. "Same sound at every sample rate": the gain the same cut-off has at 44.1 kHz
+        if (same && fs != 44100.0f)
+        {
+            float b44, a144, a244;
+            design (hp, std::min (f, (float) (44100.0 * 0.47619049781574513)), q, 44100.0f, b44, a144, a244); // (the line's clamp at 44.1 kHz)
+            const auto want = passGain (hp, b44, a144, a244), now = passGain (hp, b, a1, a2);
+            if (std::isfinite (want) && std::isfinite (now) && want > 0.0 && now > 0.0)
+                b = fl ((float) ((double) b * want / now));
+        }
     }
     void reset() noexcept { x2 = x1 = y2 = y1 = 0.0f; }
     float tick (float x) noexcept
@@ -566,6 +590,11 @@ struct Delay
     {
         if (! on)
             return;
+        // round 192f (core/RateOption.h): the project's switch changed since the filters were set: set them again (only
+        // their gain moves, nothing is reset)
+        if (hasLines && lines[0].lp.same != rateopt::sameSound().load (std::memory_order_relaxed))
+            for (auto& t : lines)
+                t.setLp (lpf, fs), t.setHp (hpf, fs);
         for (int i = 0; i < n; ++i)
         {
             L[i] = lines[0].tick (L[i]) + L[i];
