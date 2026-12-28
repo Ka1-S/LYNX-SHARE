@@ -1174,9 +1174,11 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
                         most = juce::jmax (most, std::abs (out[i]));
                     return most;
                 };
-                const auto early = peak (edit.fadeEnd - 0.9, edit.fadeEnd - 0.7), late = peak (edit.fadeEnd - 0.2, edit.fadeEnd - 0.1);
-                check (what + ": heard until its fade-out, faded out in it", early > level * 0.9f && late < level * 0.6f,
-                       juce::String (early / juce::jmax (1.0e-6f, level), 2) + "x 0.8 s before its end, " + juce::String (late / juce::jmax (1.0e-6f, level), 2) + "x 0.15 s before it");
+                // (early: after the middle piece's end, 0.7 s before the clip's, and before its fade, so a voice that ended with
+                // its piece is red; late: inside the fade, neither as loud as before nor silent, 192d)
+                const auto early = peak (edit.fadeEnd - 0.65, edit.fadeEnd - 0.55), late = peak (edit.fadeEnd - 0.2, edit.fadeEnd - 0.1);
+                check (what + ": heard until its fade-out, faded out in it", early > level * 0.9f && late > level * 0.1f && late < level * 0.6f,
+                       juce::String (early / juce::jmax (1.0e-6f, level), 2) + "x 0.6 s before its end, " + juce::String (late / juce::jmax (1.0e-6f, level), 2) + "x 0.15 s before it");
             }
             if (edit.drag)
                 check (what + ": never louder than one voice meanwhile", loudest < level * 1.05f, juce::String (loudest / juce::jmax (1.0e-6f, level), 2) + "x");

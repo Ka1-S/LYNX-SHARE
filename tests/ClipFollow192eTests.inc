@@ -63,15 +63,17 @@ TEST (clipfollow192e_undo_of_split_at_silence_with_two_steps_in_one_block_keeps_
         auto level = 0.0f, early = 0.0f, late = 0.0f;
         for (auto i = at (1.0); i < at (1.1); ++i)
             level = std::max (level, std::abs (out[i]));
-        for (auto i = at (2.1); i < at (2.3); ++i) // (0.8 s before its end: before the fade)
+        // (after the middle piece's end at 2.3 s and before the fade from 2.5 s: a voice that ended with its piece is silent
+        // here; inside the fade it is neither as loud as before nor silent, 192d)
+        for (auto i = at (2.35); i < at (2.45); ++i)
             early = std::max (early, std::abs (out[i]));
-        for (auto i = at (2.8); i < at (2.9); ++i) // (0.15 s before its end: inside the fade)
+        for (auto i = at (2.8); i < at (2.9); ++i) // (0.2 to 0.1 s before its end: inside the fade)
             late = std::max (late, std::abs (out[i]));
-        if (! (early > 0.9f * level && late < 0.6f * level))
-            std::printf ("  %d step(s) in one block: %.2fx 0.8 s before the clip's end, %.2fx 0.15 s before it\n", steps,
+        const auto right = early > 0.9f * level && late > 0.1f * level && late < 0.6f * level;
+        if (! right)
+            std::printf ("  %d step(s) in one block: %.2fx between the piece's end and the fade, %.2fx inside the fade\n", steps,
                          early / std::max (1.0e-6f, level), late / std::max (1.0e-6f, level));
         CHECK (level > 0.05f);
-        CHECK (early > 0.9f * level);
-        CHECK (late < 0.6f * level);
+        CHECK (right);
     }
 }
