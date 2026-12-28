@@ -11946,7 +11946,7 @@ countries: tw hk mo
 "Rename, color and icon of the selected Playlist track" = "所選播放清單軌道的名稱、顏色和圖示"
 "Select a track first (click its header) to rename it" = "請先選擇一個軌道（按一下其標頭）再重新命名"
 "A pin that is on shows a bar and bold text (LYNX)" = "開啟的固定動作顯示直條和粗體文字 (LYNX)"
-"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. So that a pin turning on never moves the others, every pin takes the width of its name in bold, and a few fewer fit before the overflow button. Off: only the accent colour shows that it is on. Its only switch is here." = "開啟的固定動作會在左邊緣顯示一條短的強調色直條，名稱變為粗體，方便和帶有自己顏色的固定動作區分。為了讓開啟的固定動作不推動其他動作，每個固定動作都按粗體名稱的寬度排列，因此溢出按鈕前能放下的會少幾個。關閉：只用強調色表示它已開啟。唯一的開關在這裡。"
+"A pinned action that is on gets a short accent bar at its left edge and its name in bold, so it stands out from pins with a colour of their own. So that a pin turning on never moves the others, every pin takes the width of its name in bold, and a few fewer fit before the overflow button. Off: only the accent colour shows that it is on. Its only switch is here." = "開啟的固定動作會在左邊緣顯示一條短的強調色直條，名稱變為粗體，方便和帶有自己顏色的固定動作區分。為了讓開啟的固定動作不推動其他動作，每個固定動作都按粗體名稱的寬度排列，因此「更多」按鈕前能放下的會少幾個。關閉：只用強調色表示它已開啟。唯一的開關在這裡。"
 "The version in the window's title (LYNX)" = "在視窗標題中顯示版本（LYNX）"
 "The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "主視窗的標題在名稱之後、專案之前顯示版本：LYNX SHARE 0.1.36 - 我的歌曲。預設關閉。唯一的開關在這裡。"
 "Rename, color and icon of the selected mixer track" = "所選混音器軌道的名稱、顏色和圖示"
