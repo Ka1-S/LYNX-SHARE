@@ -209,9 +209,8 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
         auto exact = false; // (the user's own size of this page: a strip they left beside it is theirs too)
         if (page.size.x > 0 && page.size.y > 0)
         {
-            if (place.page.isOrigin()) // (an older project's: as large as there, without the strip that a small screen left)
-                size = sizeWithin (window, had, had, true);
-            else if (place.kind == page.kind && place.page == page.size)
+            // (a project of 0.1.35.1 or older does not say whose size it is: the page's own then, as there)
+            if (place.kind == page.kind && place.page == page.size)
                 size = had, exact = true;
             else if (place.kind == page.kind && place.page.x > 0 && place.page.y > 0) // (another tab: the same scale)
             {

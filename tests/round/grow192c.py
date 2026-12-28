@@ -14,10 +14,13 @@ out.mkdir(parents=True)
 (out / "profile/LYNX/onboarding.txt").write_text("choice=skip\npending=0\ntipsOff=1\n")
 (out / "profile/LYNX/language.txt").write_text("en\n")
 project = out / "song.lynx"
+# OLD_PLACE=491x182: only this: a project as 0.1.35.1 saved it, the channel's window open with that size (whose, it does not say)
+old = os.environ.get("OLD_PLACE", "")
 json.dump({"format": "lynx-project", "version": 1, "bpm": 130.0, "beatsPerBar": 4, "currentPattern": 0, "mode": "pattern",
            "channels": [{"name": name, "instrument": kind, "engineRev": 32, "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 0, "uid": "0000010000000001"}],
            "patterns": [{"name": "", "notes": [], "uid": "0000010000000004"}], "playlist": [],
-           "nextUid": "0000000000000018", "arrangementUids": ["0000010000000009"]}, open(project, "w"))
+           "nextUid": "0000000000000018", "arrangementUids": ["0000010000000009"],
+           **({"windowPlaces": [["ch:1099511627777", 300, 200, *map(int, old.split("x")), True]]} if old else {})}, open(project, "w"))
 env = dict(os.environ, LYNX_OFFLINE="1", LYNX_DOCKED_PLUGINS="0", LYNX_PROFILE_DIR=str(out / "profile"), XDG_CONFIG_HOME=str(out / "config"),
            XDG_DATA_HOME=str(out / "data"))
 env.pop("WAYLAND_DISPLAY", None)
@@ -135,6 +138,10 @@ try:
     if windows:
         win.main_size(main_window()[0])
     shot("start")
+    if old:
+        w = until(window, 30); time.sleep(3); w = window(); shot("old-place")
+        print("saved by 0.1.35.1 with", old, "- opens at", *((w[3], "x", w[4]) if w else ("no window",)), flush=True)
+        raise SystemExit(0 if w else 2)
     first = open_it()
     if not first:
         print("the window did not open; main window", main_window()); shot("not-open"); raise SystemExit(2)
