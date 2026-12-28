@@ -31,7 +31,9 @@ one() { # <who> <app> [extra ui-options line]: 0 green, 1 red, 2 could not tell
 : > "$OUT/table.txt"
 one head "$APP"; head=$?
 # the switch back (Settings > LYNX extras): off, the head must be red as before
-one head-off "$APP" "toolbarLitPinCue=0"; off=$?
+# (as the switch writes it: the value and the extra in the user-set list; without that list a file is taken as one from
+# before 0.1.32 and every extra the user never set goes to its default, on)
+one head-off "$APP" $'toolbarLitPinCue=0\nextrasUserSet=toolbar.litPinCue'; off=$?
 base=0; if [[ -n "${BASE_APP:-}" ]]; then one base "$BASE_APP"; base=$?; fi
 cat "$OUT/table.txt"
 echo "== head $head, head with the switch off $off, base ${BASE_APP:+$base}${BASE_APP:-not asked} (0 green, 1 red, 2 could not tell)"

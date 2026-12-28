@@ -2,7 +2,7 @@
 """litpin193c.py <off.png> <on.png> <off-again.png> | where <off.png>: round 193c, issue #588 (tests/round/litpin193c.sh).
 
 Finds the two pins by their own colour's stripe (an upright run of exactly that orange, a few pixels wide), then
-    bar    3 px left of the first pin's stripe: the accent colour when on, not when off
+    bar    3 accent px side by side within the 6 px left of the first pin's stripe when on, not when off
     bold   the first pin's name: ink pixels (against the pin's fill) when on at least 20 % more than when off
 Prints the measures and, last, "green" or "RED ..." (exit 0 / 1); exit 2 when the pins are not found."""
 import subprocess
@@ -56,8 +56,16 @@ def stripes(img):
 def bar(img, stripe):
     x, top, bottom = stripe
     ys = range(top + 3, bottom - 2)
-    hits = sum(1 for y in ys for dx in (1, 2, 3) if x - dx >= 0 and near(px(img, x - dx, y), ACCENT, 24))
-    return hits / max(1, 3 * len(ys))
+    # a row has the bar when 3 accent pixels side by side lie within the 6 px left of the stripe (the stripe's own
+    # edge is smoothed: the pixel next to it is a blend, so the bar may start one px further left; a 1 px outline,
+    # as 0.1.35.1 draws round a lit pin, is no bar)
+    def row(y):
+        run = best = 0
+        for dx in range(1, 7):
+            run = run + 1 if x - dx >= 0 and near(px(img, x - dx, y), ACCENT, 24) else 0
+            best = max(best, run)
+        return best >= 3
+    return sum(1 for y in ys if row(y)) / max(1, len(ys))
 
 
 def text_pixels(img, stripe, until):
@@ -99,7 +107,7 @@ def main():
     t_on, t_off = text_pixels(on, first_on, until_on), text_pixels(off, first_off, until_off)
     lit_changed = sum(1 for y in range(first_on[1], first_on[2]) for x in range(first_on[0], until_on)
                       if px(on, x, y) != px(again, x, y)) > 50
-    print(f"bar: {bar_on:.2f} of the 3 px left of the stripe are the accent when on, {bar_off:.2f} when off")
+    print(f"bar: {bar_on:.2f} of the stripe's rows have 3 accent px side by side at its left when on, {bar_off:.2f} when off")
     print(f"bold: {t_on} ink pixels when on, {t_off} when off ({t_on / max(1, t_off):.2f}x)")
     print(f"the click changed the pin: {lit_changed}")
     if not lit_changed:
