@@ -349,7 +349,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { version: [released, repair], kind: [kick, sawer] }
+      matrix: { version: [released, repair], kind: [kick, threeosc] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v8
