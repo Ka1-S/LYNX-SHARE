@@ -7,7 +7,8 @@
 #           the tracks there
 #   marker  Alt+Numpad* (the next song marker; the project has one at bar 3 = step 32): the line appears there
 #   frame   the video window's Next frame button, when this build has one (a film in the project): its frame label moves on
-# Each read from pictures of the screen (the pointer parked away): a column of changed pixels across the tracks at the place.
+# Each read from pictures of the screen (the pointer parked away): a column of changed pixels across the tracks at the place
+# (tracks 5 to 13: the Channel rack covers the first rows of the Playlist on the runner's screen).
 # Green: all on the head; with LYNX_CI_BASE the base must be red in ruler and marker.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -38,6 +39,7 @@ EOF
 one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
     local who="$1" app="$2" O="$OUT/$1" prof pid win cx cy cw ch lx ly x16 x32 ry rows changed r m
     mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt" # (no welcome card over the window, as for a user who has set LYNX up)
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$project" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
@@ -54,13 +56,13 @@ one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
     shot "$O/ruler-before.png"
     xdotool mousemove "$x16" "$ry"; sleep 0.3; xdotool click 1
     shot "$O/ruler-after.png"
-    read -r changed rows <<< "$(column "$O/ruler-before.png" "$O/ruler-after.png" "$x16" "$cy" $((cy + 200)))"; r="$(verdict "$changed" "$rows")"
+    read -r changed rows <<< "$(column "$O/ruler-before.png" "$O/ruler-after.png" "$x16" $((cy + 230)) $((cy + 630)))"; r="$(verdict "$changed" "$rows")"
     echo "$who ruler: a click on the Playlist ruler at step 16 (x $x16); the tracks' column there changed in $changed of $rows rows -> $r" | tee -a "$OUT/table.txt"
     # --- marker: Alt+Numpad*, the next marker (bar 3)
     shot "$O/marker-before.png"
     xdotool key alt+KP_Multiply
     shot "$O/marker-after.png"
-    read -r changed rows <<< "$(column "$O/marker-before.png" "$O/marker-after.png" "$x32" "$cy" $((cy + 200)))"; m="$(verdict "$changed" "$rows")"
+    read -r changed rows <<< "$(column "$O/marker-before.png" "$O/marker-after.png" "$x32" $((cy + 230)) $((cy + 630)))"; m="$(verdict "$changed" "$rows")"
     echo "$who marker: Alt+Numpad* to the marker at bar 3 (step 32, x $x32); the tracks' column there changed in $changed of $rows rows -> $m" | tee -a "$OUT/table.txt"
     echo "$who frame: not in this build's video window on this base (R5 has no frame buttons; the Windows frame proof covers them)" | tee -a "$OUT/table.txt"
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
