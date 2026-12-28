@@ -2,7 +2,7 @@
 # Round 192a (tools/ci-round-linux.sh tests/round/crashwindow192a.sh): what the "closed unexpectedly" window says of 17 made-up
 # sessions, in English, German and Russian, with pictures; then a real start in each language on two of them, from the screen
 set -uo pipefail
-. tests/round/sides192a.sh; sides192a base
+. "$(dirname "$0")/sides192a.sh"; sides192a base
 ok=0
 for l in en de ru; do
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$TMPDIR/check-$l" timeout 600 "$APP" --crashwindow192atest "$OUT/$l.txt" "$OUT/$l" --lang "$l" > "$OUT/$l.log" 2>&1

@@ -3,7 +3,7 @@
 # takes 3 s longer from the click on), with real mouse and keys (for tools/ci-round-linux.sh; the row: tests/round/exportfreeze192b.py --save).
 # Builds: 0.1.35.1 as published, LYNX_CI_BASE, this tree; TIMES rounds of each (5). Red only where this tree is wrong.
 set -uo pipefail
-. tests/round/sides192a.sh; sides192a base
+. "$(dirname "$0")/sides192a.sh"; sides192a base
 for i in 1 2 3; do sudo apt-get update -q > /dev/null 2>&1 && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick jackd2 > "$OUT/apt.log" 2>&1 && break; sleep 20; done
 work="$TMPDIR/quitboth"; mkdir -p "$work/rel"
 cc -shared -fPIC -O2 tests/round/slowfsync192a.c -o "$work/slowfsync.so" -ldl || exit 2

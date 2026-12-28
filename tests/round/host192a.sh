@@ -3,7 +3,7 @@
 #   host192a-j.sh runs the cases J alone, on a machine of its own. One report per group in $OUT. With a base app
 #   (LYNX_CI_BASE) the same cases run there too, for comparison only.
 set -uo pipefail
-. tests/round/sides192a.sh; sides192a base
+. "$(dirname "$0")/sides192a.sh"; sides192a base
 curl -fsSL -o "$TMPDIR/juce.tar.gz" https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.4.tar.gz
 echo "0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005  $TMPDIR/juce.tar.gz" | sha256sum -c - || exit 2
 mkdir -p "$TMPDIR/juce" && tar -C "$TMPDIR/juce" --strip-components 1 -xzf "$TMPDIR/juce.tar.gz"
