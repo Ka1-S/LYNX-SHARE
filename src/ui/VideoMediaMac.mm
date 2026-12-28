@@ -1,6 +1,7 @@
 // macOS's own video decoder for ui/VideoMedia (round 174d): AVFoundation. Decodes what macOS reads (MOV / MP4 / M4V
 // with H.264, HEVC, ProRes, MPEG-4, MJPEG; AAC / ALAC / AC-3 / PCM sound) as 32-bit BGRA frames and float PCM, with
-// the system's hardware decoders. AVAssetReader cannot seek: a seek starts a new reader at that time.
+// the system's hardware decoders. AVAssetReader cannot seek: a seek starts a new reader at that time, and the first frame
+// comes with that time when it began earlier (its own start is not told: core/VideoFrameWalk.h).
 
 #include "ui/VideoMedia.h"
 
@@ -120,7 +121,8 @@ private:
         if (! [reader canAddOutput: output])
             return false;
         [reader addOutput: output];
-        const auto from = CMTimeMakeWithSeconds (std::max (0.0, seconds), 600);
+        // (round 193c: in microseconds. In 1/600 s a frame's own start at 29.97 fps became a moment before it: the frame before)
+        const auto from = CMTimeMakeWithSeconds (std::max (0.0, seconds), 1000000);
         reader.timeRange = CMTimeRangeMake (from, kCMTimePositiveInfinity);
         return [reader startReading];
     }

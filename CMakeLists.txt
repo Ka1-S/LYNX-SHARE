@@ -856,6 +856,7 @@ if(LYNX_BUILD_APP)
         src/ui/DrumRackShot.cpp
         src/ui/DynamicsDisplays.cpp
         src/ui/ExportDialog.cpp
+        src/ui/SectionPicker.cpp
         src/ui/FlStudioExportDialog.cpp
         src/ui/AlsExportDialog.cpp
         src/ui/DawProjectExport.cpp

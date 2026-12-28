@@ -84,9 +84,11 @@ enum class Icon
     locate,            // round 190tc: an arrow into a ring (an automation clip's target links: "Locate target link parameter")
     razor,             // round 190y0 (issue #426): the Razor switch, an area over two tracks, their clips cut at its edges
     porta,             // round 190zs-B (issue #523): Piano Roll: new notes are porta notes (a low note gliding up into a high one)
+    frameBack,         // round 193c (#404): the video window's frame steps: a film frame and an arrow head to the left of it...
+    frameForward,      // ...and to the right
     pluginOptions      // round 191y: a hosted plugin's window, FL's "Plugin options" tab (FL: the plugin's mark with a gear): a plug and a gear
 };
-constexpr int iconCount = (int) Icon::pluginOptions + 1; // (round 190ss: + pin, clock; round 190tc: + locate; round 190y0: + razor; 190zs-B: + porta; 191y: + pluginOptions)
+constexpr int iconCount = (int) Icon::pluginOptions + 1; // (round 190ss: + pin, clock; round 190tc: + locate; round 190y0: + razor; 190zs-B: + porta; 191y: + pluginOptions; 193c: + frameBack, frameForward)
 
 namespace icons
 {

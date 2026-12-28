@@ -20,6 +20,7 @@
 
 #include "core/ClipLauncher.h"
 #include "core/Groove.h"
+#include "core/MissingFiles.h"
 #include "core/PatternBlocks.h"
 #include "core/SessionIds.h"
 
@@ -4293,6 +4294,16 @@ juce::String toJson (const Song& song, bool stampVersion)
                         keys.add (juce::Array<juce::var> { i, m.keyRoot, m.keyFlScale });
                 if (! keys.isEmpty())
                     o->setProperty ("markerKeys", keys);
+                // round 193c (#404): the marker sections whose tick is off in the Export window's list, by place (-1: before
+                // the first marker)
+                juce::Array<juce::var> off;
+                if (a.startNotExported)
+                    off.add (-1);
+                for (int i = 0; i < (int) a.markers.size(); ++i)
+                    if (a.markers[(std::size_t) i].notExported)
+                        off.add (i);
+                if (! off.isEmpty())
+                    o->setProperty ("markersNotExported", off);
             }
 
             // round 190ol: the Sections lane, [start, length, name, colour, uid] (colour 0 = automatic); older LYNX skips it
@@ -4303,6 +4314,12 @@ juce::String toJson (const Song& song, bool stampVersion)
                     list.add (juce::Array<juce::var> { (juce::int64) sec.start, (juce::int64) sec.length, str (sec.name), (juce::int64) sec.colour,
                                                        (juce::int64) sec.uid });
                 o->setProperty ("sections", list);
+                juce::Array<juce::var> off; // (round 193c, #404: as the markers')
+                for (int i = 0; i < (int) a.sections.size(); ++i)
+                    if (a.sections[(std::size_t) i].notExported)
+                        off.add (i);
+                if (! off.isEmpty())
+                    o->setProperty ("sectionsNotExported", off);
             }
 
             // round 190pf: the Chord lane, [start, length, root, quality, [extensions], bass, uid] (bass -1 = the root);
@@ -5469,14 +5486,27 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                         m.keyFlScale = projectkey::validFlScale (scale) || scale == -1 ? scale : -2;
                     }
 
+            if (auto* off = a["markersNotExported"].getArray()) // (round 193c, #404; before the sort)
+                for (const auto& k : *off)
+                {
+                    if ((int) k == -1)
+                        arrangement.startNotExported = true;
+                    else if (auto it = markerRead.find ((int) k); it != markerRead.end())
+                        arrangement.markers[it->second].notExported = true;
+                }
+
             std::stable_sort (arrangement.markers.begin(), arrangement.markers.end(), [] (const Marker& x, const Marker& y) { return x.tick < y.tick; });
             if (auto* list = a["sections"].getArray()) // (round 190ol: the Sections lane)
             {
+                const auto* off = a["sectionsNotExported"].getArray(); // (round 193c, #404)
                 for (const auto& v : *list)
                     if (v.isArray() && v.size() >= 3)
+                    {
                         arrangement.sections.push_back ({ juce::jmax<juce::int64> (0, (juce::int64) v[0]), juce::jmax<juce::int64> (0, (juce::int64) v[1]),
                                                           v[2].toString().toStdString(), v.size() >= 4 ? (std::uint32_t) (juce::int64) v[3] : 0u,
                                                           v.size() >= 5 ? (std::uint64_t) juce::jmax<juce::int64> (0, (juce::int64) v[4]) : 0u });
+                        arrangement.sections.back().notExported = off != nullptr && off->contains ((int) (&v - list->begin()));
+                    }
                 sections::normalize (arrangement.sections);
             }
             if (auto* list = a["chords"].getArray()) // (round 190pf: the Chord lane)
@@ -5769,9 +5799,9 @@ std::optional<Song> load (const juce::File& file, juce::String& error, juce::Str
 
     // samples saved relative to the project (a package) or moved along with it are found next to it (REA round 118)
     if (song)
-        safety::resolveProjectSamples (*song, file.getParentDirectory().getFullPathName().toStdString(), [] (const std::string& path) {
+        safety::resolveProjectSamples (*song, file.getParentDirectory().getFullPathName().toStdString(), songFileExists (*song, [] (const std::string& path) {
             return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile();
-        });
+        }, true)); // (a film without an answer stays where the project says)
 
     return song;
 }

@@ -1,5 +1,6 @@
 #include "ui/WindowHints.h"
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
+#include "engine/SafeJson.h"
 #include "engine/SafeText.h"
 #include "ui/ExportDialog.h"
 #include "engine/SafeWrite.h"
@@ -43,6 +44,7 @@
 #include "ui/DemoMode.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
+#include "ui/SectionPicker.h"
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/TextCache.h" // round 190td (#355)
@@ -69,23 +71,107 @@ struct JobOnMessageThread : MessageThreadOwned<ExportJob>
     }
 };
 
-// The exported mix under the project's video, next to the audio file (in the background: encoding takes a while)
-void writeVideoWithMix (const Song& song, const exportopts::Options& o, const videowriter::Mix& mix)
+// The files of the videos beside these exported files (discussion #404: one per section; no two the same)
+std::vector<juce::File> videoFilesFor (const Song& song, const std::vector<juce::File>& mixes)
 {
-    const auto out = videotracks::videoFileFor (song, mix.file);
-    ui::postHint ({ tr ("Writing the video..."), out.getFileName() }, 4000);
-    std::thread ([song, o, mix, out] {
-        auto stopped = false;
-        const auto error = videowriter::write (song, o, mix, out, &stopped);
-        if (stopped)
-            return; // (LYNX is going)
-        juce::MessageManager::callAsync ([error, out] {
-            if (error.isEmpty())
-                ui::postHint ({ tr ("Video written") + ": " + out.getFullPathName(), {} }, 8000);
+    std::vector<juce::File> list;
+    for (const auto& mix : mixes)
+    {
+        auto file = videotracks::videoFileFor (song, mix);
+        for (int n = 2; std::find (list.begin(), list.end(), file) != list.end(); ++n)
+            file = videotracks::videoFileFor (song, mix.getSiblingFile (videotracks::videoFileFor (song, mix).getFileNameWithoutExtension() + " " + juce::String (n) + mix.getFileExtension()));
+        list.push_back (file);
+    }
+    return list;
+}
+
+juce::String lastVideoMessage; // (the checks: what the finished message said about videos that are not there)
+
+// The exported mix (or each section's) under the project's video, next to the audio file, one after another (in the
+// background: encoding takes a while)
+struct VideoToWrite
+{
+    Song song;
+    exportopts::Options options;
+    videowriter::Mix mix;
+    juce::File out;
+};
+// `without`: the sections that show no clip, for the finished message. `lost`: videos that should be there and can't be written
+void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray without = {}, const juce::StringArray& lost = {})
+{
+    if (videos.empty() && without.isEmpty() && lost.isEmpty())
+        return;
+    juce::StringArray notMade;
+    for (const auto& name : lost)
+        notMade.add (name + ": " + tr ("No video was made for this section. Export it again."));
+    std::thread ([videos = std::move (videos), without = std::move (without), notMade] {
+        auto errors = notMade;
+        for (std::size_t i = 0; i < videos.size(); ++i)
+        {
+            const auto& v = videos[i];
+            const auto place = videos.size() > 1 ? "  (" + juce::String ((int) i + 1) + " / " + juce::String ((int) videos.size()) + ")" : juce::String();
+            juce::MessageManager::callAsync ([name = v.out.getFileName() + place] { ui::postHint ({ tr ("Writing the video..."), name }, 4000); });
+            auto stopped = false;
+            const auto error = videowriter::write (v.song, v.options, v.mix, v.out, &stopped);
+            if (stopped)
+                return; // (LYNX is going)
+            if (error.isNotEmpty()) // (the other sections' videos are written all the same)
+                errors.add (videos.size() > 1 || ! notMade.isEmpty() ? v.out.getFileName() + ": " + error : error);
+        }
+        juce::MessageManager::callAsync ([errors, without, out = videos.empty() ? juce::File() : videos.front().out, count = (int) videos.size()] {
+            constexpr int most = 8;
+            auto missing = without;
+            missing.removeRange (most, missing.size());
+            const auto noVideo = missing.isEmpty() ? juce::String()
+                                                   : tr ("No video there: {0}", { missing.joinIntoString (", ") }) + (without.size() > most ? " " + tr ("...and {0} more", { juce::String (without.size() - most) }) : juce::String());
+            lastVideoMessage = errors.joinIntoString ("; ") + (errors.isEmpty() || noVideo.isEmpty() ? "" : "; ") + noVideo;
+            if (errors.isEmpty() && count == 0)
+                ui::postHint ({ noVideo, {} }, 15000);
+            else if (errors.isEmpty())
+                ui::postHint ({ tr ("Video written") + ": "
+                                    + (count > 1 ? tr ("{0} file(s) in {1}", { juce::String (count), out.getParentDirectory().getFullPathName() }) : out.getFullPathName()),
+                                noVideo },
+                              noVideo.isEmpty() ? 8000 : 15000);
             else
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not write the video: see the reason below, then try again"), error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not write the video: see the reason below, then try again"),
+                                                        errors.joinIntoString ("\n\n") + (noVideo.isEmpty() ? juce::String() : "\n\n" + noVideo));
         });
     }).detach();
+}
+
+// The videos of an export with a file per section. Each section is in exactly one of the three: nothing is left out in silence
+struct SectionVideos
+{
+    std::vector<VideoToWrite> videos;
+    juce::StringArray without; // no clip there: no video, and the finished message says so
+    juce::StringArray lost;    // a clip is there, but the section's audio was not written or its length isn't known: an error
+};
+SectionVideos sectionVideos (const StemPlan& plan, const std::vector<char>& made, const std::map<std::size_t, StemRunStats::Mix>& mixes)
+{
+    SectionVideos result;
+    std::vector<juce::File> files;
+    for (const auto& item : plan.items)
+        files.push_back (item.file);
+    const auto outs = videoFilesFor (plan.items.empty() ? Song() : plan.items.front().song, files); // (as the question named them)
+    for (std::size_t i = 0; i < plan.items.size(); ++i)
+    {
+        const auto& item = plan.items[i];
+        if (! videoexport::showsVideo (item.song, item.options))
+        {
+            result.without.add (item.file.getFileNameWithoutExtension());
+            continue;
+        }
+        const auto mix = mixes.find (i);
+        if (i >= made.size() || made[i] == 0 || mix == mixes.end())
+        {
+            result.lost.add (outs[i].getFileName());
+            continue;
+        }
+        const auto rate = std::max (1.0, item.options.sampleRate);
+        const auto lead = (double) exportopts::leadFrames (item.options, rate) / rate;
+        result.videos.push_back ({ item.song, item.options, { item.file, lead + (double) mix->second.frames / rate, lead + mix->second.latency / rate, true }, outs[i] });
+    }
+    return result;
 }
 
 // Round 193c (issue #579): one question about every file an export would replace. "Also save"'s files, the MIDI file and the
@@ -342,7 +428,6 @@ public:
     void run() override
     {
         juce::String current; // (this thread's: the file being made)
-        StemRunStats stats;
         runStemExport (
             plan, [] (std::function<void()> f) { juce::MessageManager::callAsync (std::move (f)); }, [this] { return threadShouldExit(); },
             [this, &current] (double p) {
@@ -372,6 +457,8 @@ public:
         if (restoreMain)
             restoreMainWindow();
         const auto sectioned = plan.sectioned;
+        if (! cancelled && withVideo)
+            writeVideos();
         // round 192a: a plugin did not get ready: what is missing is said, with the files that were written before
         if (! cancelled && stopped.isNotEmpty())
         {
@@ -414,14 +501,22 @@ public:
     // round 190jb: the live engine's plugins render these files (FL); given back when the thread is deleted
     std::shared_ptr<LiveExportHold> liveHold;
     bool restoreMain = false; // (round 190zp-a: "Render minimized")
+    bool withVideo = false;   // (discussion #404: the project's video beside each section, where it has a picture)
 
 private:
+    void writeVideos()
+    {
+        auto all = sectionVideos (plan, made, stats.mixes);
+        writeVideosWithMix (std::move (all.videos), std::move (all.without), all.lost);
+    }
+
     TrackRenderDone afterRender;
     exportopts::Options options;
     juce::File baseFile;
     StemPlan plan;
     std::vector<char> made;        // [item] written
     std::vector<juce::File> files; // written
+    StemRunStats stats;
     int written = 0;
     juce::String stopped; // (round 192a: StemRunStats::stopped)
 };
@@ -704,6 +799,17 @@ public:
         songSectionsToggle.onClick = [this] { readControls(); };
         addChildComponent (songSectionsToggle);
         songSectionsToggle.setVisible (songSectionsShown);
+        // discussion #404 (round 193c): which of them become files, kept with the project
+        for (auto* b : { &sectionsPick, &songSectionsPick })
+        {
+            b->setTooltip (tr ("Choose which sections become files (kept with the project)"));
+            b->onClick = [this, lane = b == &songSectionsPick] { pickSections (lane); };
+            addChildComponent (b);
+        }
+        sectionsPick.setComponentID ("export.pickMarkerSections");
+        songSectionsPick.setComponentID ("export.pickSections");
+        sectionsPick.setVisible (sectionsToggle.isVisible());
+        songSectionsPick.setVisible (songSectionsShown);
         // round 190ap: named presets of these choices, and the last export again without the file dialog
         settingsui::styleLabel (presetLabel, tr ("Preset"));
         presetBox.setTextWhenNothingSelected (tr ("Choose a preset..."));
@@ -1031,12 +1137,13 @@ public:
         for (auto* t : { &sectionsToggle, &songSectionsToggle })
             if (t->isVisible() || t == &sectionsToggle)
                 width = juce::jmax (width, 32 + 24 + 2 * (labels + switchWidth (*t)));
+        width = juce::jmax (width, 32 + 24 + 2 * sectionsWidth()); // (discussion #404: with the button beside them)
         // (issue #579) the video's line: its tick with the longest text that can stand beside it
         if (videoShown)
         {
             const auto& font = theme::font (theme::type::body);
             auto beside = textcache::stringWidth (font, tr ("Needs FFmpeg")) + 12.0f + (float) ffmpegButtonWidth();
-            for (const auto& note : { tr ("Not with MIDI alone"), tr ("Not in real time"), tr ("Not for a single pattern"), tr ("Not with several files"), tr ("No video in this range"),
+            for (const auto& note : { tr ("Not with MIDI alone"), tr ("Not in real time"), tr ("Not for a single pattern"), tr ("Not with stems"), tr ("No video in this range"),
                                       tr ("No sound: no music in this range") })
                 beside = std::max (beside, textcache::stringWidth (font, note) + 12.0f);
             width = juce::jmax (width, 32 + 24 + 2 * (switchWidth (alsoVideo) + (int) std::ceil (beside)));
@@ -1114,7 +1221,7 @@ public:
         additions = false;
         options.sections = false;
         options.songSections = false;
-        for (auto* c : std::initializer_list<juce::Component*> { &sectionsToggle, &songSectionsToggle, &presetLabel, &presetBox, &savePresetButton,
+        for (auto* c : std::initializer_list<juce::Component*> { &sectionsToggle, &songSectionsToggle, &sectionsPick, &songSectionsPick, &presetLabel, &presetBox, &savePresetButton,
                                                                  &updatePresetButton, &renamePresetButton, &deletePresetButton, &sameAsLastButton })
             c->setVisible (false);
         writeControls();
@@ -1281,12 +1388,12 @@ public:
         if (sectionsToggle.isVisible())
         {
             left.removeFromTop (2);
-            sectionsToggle.setBounds (left.removeFromTop (22).withTrimmedLeft (labelWidth));
+            placeSectionsRow (left.removeFromTop (22), labelWidth, sectionsToggle, sectionsPick);
         }
         if (songSectionsToggle.isVisible())
         {
             left.removeFromTop (2);
-            songSectionsToggle.setBounds (left.removeFromTop (22).withTrimmedLeft (labelWidth));
+            placeSectionsRow (left.removeFromTop (22), labelWidth, songSectionsToggle, songSectionsPick);
         }
         if (! onlyTracks.empty())
         {
@@ -1377,6 +1484,125 @@ public:
     }
 
 private:
+    // ---- discussion #404 (round 193c): which sections become files -----------------------------------------------------
+    // the options as they'd be with that split
+    exportopts::Options splitBy (bool lane) const
+    {
+        auto o = options;
+        o.sections = ! lane;
+        o.songSections = lane;
+        return o;
+    }
+    // the button beside each split: as wide as its longest text; the ticks' names keep their room (they start further left
+    // than the boxes above when they need to, both the same)
+    int pickWidth() const
+    {
+        auto most = 0;
+        for (const auto lane : { false, true })
+            most = juce::jmax (most, (int) exportopts::allSections (engine.getSong(), splitBy (lane)).size());
+        const auto eights = juce::String::repeatedString ("8", juce::String (most).length()).getIntValue();
+        const auto font = theme::font (theme::type::body);
+        return juce::jmax (juce::GlyphArrangement::getStringWidthInt (font, tr ("All")),
+                           most > 1 ? juce::GlyphArrangement::getStringWidthInt (font, sectionpicker::buttonText (eights, eights + 1)) : 0) + 22;
+    }
+    int sectionsWidth() const
+    {
+        return juce::jmax (sectionsToggle.isVisible() ? switchWidth (sectionsToggle) : 0, songSectionsToggle.isVisible() ? switchWidth (songSectionsToggle) : 0) + 8 + pickWidth();
+    }
+    void placeSectionsRow (juce::Rectangle<int> r, int labelWidth, juce::ToggleButton& toggle, juce::TextButton& pick)
+    {
+        r = r.withTrimmedLeft (juce::jlimit (0, labelWidth, r.getWidth() - sectionsWidth()));
+        pick.setBounds (r.removeFromRight (pickWidth()));
+        r.removeFromRight (8);
+        toggle.setBounds (r);
+    }
+
+    std::vector<sectionpicker::Row> sectionRows (bool lane) const
+    {
+        const auto& song = engine.getSong();
+        const auto video = videotracks::hasVideo (song);
+        const auto time = [&] (double seconds) {
+            if (video) // (as the timecode ruler over the video tracks)
+                return juce::String (vtime::format (videotrack::timecodeOf (song.video, seconds), song.video.rate));
+            const auto tenths = (std::int64_t) std::llround (seconds * 10.0);
+            return juce::String (tenths / 600) + ":" + juce::String (tenths / 10 % 60).paddedLeft ('0', 2) + "." + juce::String (tenths % 10);
+        };
+        std::vector<sectionpicker::Row> rows;
+        for (const auto& s : exportopts::allSections (song, splitBy (lane)))
+        {
+            const auto from = song.secondsForTicks (s.start), to = song.secondsForTicks (s.end);
+            const auto tenths = (std::int64_t) std::llround ((to - from) * 10.0);
+            rows.push_back ({ lynx::utf8text::toJuce (s.name), time (from),
+                              juce::String (tenths / 600) + ":" + juce::String (tenths / 10 % 60).paddedLeft ('0', 2) + "." + juce::String (tenths % 10), s.exported });
+        }
+        return rows;
+    }
+
+    void pickSections (bool lane)
+    {
+        sectionpicker::open (sectionRows (lane), [lane, safe = juce::Component::SafePointer<ExportPanel> (this)] (std::vector<bool> on) {
+            if (safe != nullptr)
+                safe->setSectionTicks (lane, on);
+        });
+    }
+
+    void setSectionTicks (bool lane, const std::vector<bool>& on)
+    {
+        const auto o = splitBy (lane);
+        const auto now = exportopts::allSections (engine.getSong(), o);
+        auto same = now.size() == on.size();
+        for (std::size_t i = 0; same && i < now.size(); ++i)
+            same = now[i].exported == on[i];
+        if (! same && now.size() == on.size()) // (nothing to undo when nothing changed)
+            engine.editSong (undonames::Action::exportedSections, [&] (Song& song) { exportopts::tickSections (song, o, on); });
+        refresh();
+        resized();
+    }
+
+    // (the notes alone, MID, are one file)
+    bool isSectioned() const { return additions && ! realtime && options.midiFile != 1 && exportopts::exportsSections (engine.getSong(), options); }
+    // every tick off (they may have been on sections that are gone): there is nothing to export
+    bool noSectionTicked() const { return isSectioned() && exportopts::exportSections (engine.getSong(), options).empty(); }
+
+    // the ticked sections' files for a chosen file
+    std::vector<juce::File> sectionFiles (const juce::File& file, const juce::String& extension) const
+    {
+        std::vector<juce::File> files;
+        const auto sections = exportopts::allSections (engine.getSong(), options);
+        const auto names = exportopts::sectionFileNames (file.getFileNameWithoutExtension().toStdString(), sections);
+        for (std::size_t i = 0; i < sections.size(); ++i)
+            if (sections[i].exported)
+                files.push_back (file.getSiblingFile (lynx::utf8text::toJuce (names[i]) + extension));
+        return files;
+    }
+
+    // "$section" in the name of a file that is not split (typed in the file dialog, or the last export's): as the File name
+    juce::File withoutSection (const juce::File& file) const
+    {
+        const auto name = file.getFileNameWithoutExtension().toStdString();
+        if (isSectioned() || ! exportnaming::hasSectionWildcard (name))
+            return file;
+        return file.getSiblingFile (lynx::utf8text::toJuce (exportnaming::sanitise (exportnaming::substituteOnly (name, {}, "section"))) + file.getFileExtension());
+    }
+
+    // "Also save"'s MID file beside a chosen file: the whole song's notes, one file
+    juce::File midiBeside (const juce::File& file) const
+    {
+        const auto name = exportnaming::substituteOnly (file.getFileNameWithoutExtension().toStdString(), {}, "section");
+        return file.getSiblingFile (lynx::utf8text::toJuce (name) + ".mid");
+    }
+
+    // how many of the ticked sections show a video clip
+    int sectionsWithVideo() const
+    {
+        const auto& song = engine.getSong();
+        const auto each = exportopts::sectionOptions (options);
+        auto count = 0;
+        for (const auto& s : exportopts::exportSections (song, options))
+            count += videoexport::showsVideo (exportopts::makeSectionSong (song, s), each) ? 1 : 0;
+        return count;
+    }
+
     // The video's line follows the other choices: why it can't be written now, if so
     void syncVideo()
     {
@@ -1389,8 +1615,8 @@ private:
                          : options.midiFile == 1                                               ? tr ("Not with MIDI alone")
                          : realtime                                                            ? tr ("Not in real time")
                          : options.range == Range::pattern                                     ? tr ("Not for a single pattern")
-                         : options.stems != Stems::none || exportsSections (song, options)     ? tr ("Not with several files")
-                         : ! videoexport::showsVideo (song, options)                           ? tr ("No video in this range")
+                         : options.stems != Stems::none                                        ? tr ("Not with stems")
+                         : ! (isSectioned() ? sectionsWithVideo() > 0 : videoexport::showsVideo (song, options)) ? tr ("No video in this range")
                                                                                                : juce::String();
         // (what is exported makes no sound: the video is written, and the tick says beforehand that it will be silent)
         const auto note = why.isNotEmpty() || videoexport::hasMusic (song, options) ? why : tr ("No sound: no music in this range");
@@ -1661,13 +1887,16 @@ private:
 
     void exportSameAsLast()
     {
-        const auto file = sameAsLastTarget();
-        if (file == juce::File())
+        const auto last = sameAsLastTarget();
+        if (last == juce::File())
             return;
         options = fitted (lastExport.options);
         realtime = false;
         writeControls();
         presetBox.setSelectedId (0, juce::dontSendNotification);
+        if (noSectionTicked()) // (the window says so)
+            return;
+        const auto file = withoutSection (last);
         askThen (tr ("Same as last time"), replacedBy (file), [file] (ExportPanel& panel) {
             panel.rememberChoices();
             panel.startExport (file);
@@ -1810,7 +2039,13 @@ private:
             c.pattern = song.patterns[(std::size_t) song.currentPattern].name;
         const auto folder = exportFolder();
         const auto ext = juce::String (fileExtension (options)); // (round 190zz-b: .mid for MID alone)
-        c.exists = [folder, ext] (const std::string& name) { return folder.getChildFile (lynx::utf8text::toJuce (name) + ext).exists(); };
+        if (isSectioned()) // (round 193c: a take is taken when one of its sections' files is there)
+            c.exists = [this, folder, ext] (const std::string& name) {
+                const auto files = sectionFiles (folder.getChildFile (lynx::utf8text::toJuce (name) + ext), ext);
+                return std::any_of (files.begin(), files.end(), [] (const juce::File& f) { return f.exists(); });
+            };
+        else
+            c.exists = [folder, ext] (const std::string& name) { return folder.getChildFile (lynx::utf8text::toJuce (name) + ext).exists(); };
         return c;
     }
 
@@ -1822,24 +2057,25 @@ private:
         o.formatRenames.clear();
         if (o.moreFormats == 0 || ! exportnaming::hasFormatWildcard (o.nameTemplate))
             return;
-        const auto stems = o.stems != exportopts::Stems::none;
+        const auto stems = o.stems != exportopts::Stems::none, sections = isSectioned();
         const auto main = namingContext();
-        const auto take = exportnaming::takeOf (o.nameTemplate, main, stems);
-        const auto mainName = exportnaming::resolveAt (o.nameTemplate, main, stems, take);
+        const auto take = exportnaming::takeOf (o.nameTemplate, main, stems, sections);
+        const auto mainName = exportnaming::resolveAt (o.nameTemplate, main, stems, take, sections);
         o.formatRenames.resize ((std::size_t) exportopts::formatCount);
         for (const auto f : exportopts::formatsOf (o))
             if (f != o.format)
             {
-                const auto r = exportnaming::formatRename (mainName, exportnaming::resolveAt (o.nameTemplate, namingContext ((int) f), stems, take));
+                const auto r = exportnaming::formatRename (mainName, exportnaming::resolveAt (o.nameTemplate, namingContext ((int) f), stems, take, sections));
                 o.formatRenames[(std::size_t) f] = { r.from, r.to };
             }
     }
 
-    // the name the template gives (without extension); with stems, "$track" stays for each stem's file
+    // the name the template gives (without extension); with stems, "$track" stays for each stem's file, with one file per
+    // section "$section" for each section's
     juce::String resolvedName() const
     {
         const auto stems = options.stems != exportopts::Stems::none;
-        return lynx::utf8text::toJuce (exportnaming::resolve (options.nameTemplate, namingContext(), stems));
+        return lynx::utf8text::toJuce (exportnaming::resolve (options.nameTemplate, namingContext(), stems, isSectioned()));
     }
 
     // Round 190qp (#215 follow-up: "/BOUNCE/..." still opened the file manager): a file name with a folder part names the
@@ -1925,6 +2161,28 @@ public:
         options.moreFormats = o.moreFormats; // (whatever this system offers)
         exportTo (file, {}, asked);
     }
+    // discussion #404: the sections' ticks set as the list's OK does; what the window then says: the button beside the split,
+    // the files' names, the warning, or "cut: ..." when a text has no room
+    void setSectionsForCheck (const exportopts::Options& o, bool lane, const std::vector<bool>& on)
+    {
+        options = o;
+        writeControls();
+        if (! on.empty())
+            setSectionTicks (lane, on);
+    }
+    std::vector<sectionpicker::Row> sectionRowsForCheck (bool lane) const { return sectionRows (lane); }
+    juce::String sectionsLineForCheck (bool lane)
+    {
+        auto& toggle = lane ? songSectionsToggle : sectionsToggle;
+        auto& pick = lane ? songSectionsPick : sectionsPick;
+        if (! toggle.isVisible() || ! pick.isVisible())
+            return "-";
+        if (toggle.getWidth() < switchWidth (toggle))
+            return "cut: " + toggle.getButtonText();
+        if (juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), pick.getButtonText()) + 16 > pick.getWidth())
+            return "cut: " + pick.getButtonText();
+        return pick.getButtonText() + (pick.isEnabled() ? "" : " (off)") + " | " + namePreview.getText() + (exportButton.isEnabled() ? "" : " | " + warningLabel.getText());
+    }
     static std::vector<juce::File> usedByProjectForCheck (const Song& song) { return usedByProject (song); }
     bool audioSettingsEnabledForCheck() const { return depthBox.isEnabled() || ditherBox.isEnabled() || rateBox.isEnabled(); }
     bool alsoMidiEnabledForCheck() const { return alsoMidi.isEnabled(); }
@@ -1942,9 +2200,19 @@ private:
         const auto ext = juce::String (exportopts::fileExtension (options)); // (round 190zz-b)
         // round 190qp: with folders in the name Export... writes straight there, so the line shows the whole path
         auto text = tr ("File:") + " " + (writesWithoutDialog() ? directTarget().getFullPathName() : resolvedName() + ext);
+        // (round 193c, #404: the sections' files; with stems the first section's)
+        const auto sections = isSectioned() ? sectionFiles (directTarget(), ext) : std::vector<juce::File>();
+        if (! sections.empty() && options.stems == exportopts::Stems::none)
+        {
+            juce::StringArray names;
+            for (const auto& f : sections)
+                names.add (f.getFileName());
+            const auto folder = writesWithoutDialog() ? sections.front().getParentDirectory().getFullPathName() + juce::File::getSeparatorString() : juce::String();
+            text = tr ("Files:") + " " + folder + names.joinIntoString (", ");
+        }
         if (options.stems != exportopts::Stems::none)
         {
-            const auto base = resolvedName().toStdString();
+            const auto base = sections.empty() ? resolvedName().toStdString() : sections.front().getFileNameWithoutExtension().toStdString();
             const auto example = lynx::utf8text::toJuce (exportopts::stemFileName (base, 1, "Kick", exportopts::extension (options.format)));
             text = tr ("Stems:") + " " + example + ", ...";
             if (writesWithoutDialog())
@@ -2110,6 +2378,11 @@ private:
         // round 190ap: split by the Playlist markers (the song range only; each section plays once)
         const auto sectionList = additions ? markerSections (songNow) : std::vector<Section>();
         const auto sectioned = additions && ! realtime && exportsSections (songNow, options);
+        const auto pickText = [] (const std::vector<Section>& all) {
+            return sectionpicker::buttonText ((int) std::count_if (all.begin(), all.end(), [] (const Section& s) { return s.exported; }), (int) all.size());
+        };
+        sectionsPick.setButtonText (pickText (sectionList));
+        sectionsPick.setEnabled (sectioned && ! options.songSections);
         sectionsToggle.setEnabled (additions && ! realtime && options.range == Range::song && ! sectionList.empty());
         {
             juce::StringArray names;
@@ -2123,6 +2396,8 @@ private:
         {
             const auto lane = laneSections (songNow);
             songSectionsToggle.setEnabled (! realtime && options.range == Range::song && ! lane.empty());
+            songSectionsPick.setButtonText (pickText (lane));
+            songSectionsPick.setEnabled (sectioned && options.songSections);
             juce::StringArray names;
             for (const auto& section : lane)
                 names.add (lynx::utf8text::toJuce (section.name));
@@ -2196,18 +2471,23 @@ private:
         if (options.format == Format::aac && aacSampleRate (options.sampleRate) != options.sampleRate && aacSampleRate (options.sampleRate) > 0.0)
             info << "  ·  " << tr ("M4A at {0} Hz", { juce::String ((int) aacSampleRate (options.sampleRate)) });
         if (sectioned)
-            info << "  ·  " << tr ("{0} section(s)", { juce::String ((int) sectionList.size()) }) << "  ·  "
+            info << "  ·  " << tr ("{0} section(s)", { juce::String ((int) exportSections (song, options).size()) }) << "  ·  "
                  << tr ("{0} file(s)", { juce::String (fileCount (song, options, onlyTracks)) });
         else if (options.stems == Stems::mixerTracks)
             info << "  ·  " << tr ("{0} file(s)", { juce::String ((int) stemTracks (song, onlyTracks).size() + (options.stemsIncludeMaster ? 1 : 0)) });
         else if (options.stems == Stems::channels || options.stems == Stems::channelsDry)
             info << "  ·  " << tr ("{0} file(s)", { juce::String ((int) stemChannels (song, options.range).size() + (options.stemsIncludeMaster ? 1 : 0)) });
+        if (options.midiFile == 2) // (one for the whole song; the count before it is the audio's)
+            info << "  ·  " << tr ("MIDI: {0}", { tr ("{0} file(s)", { "1" }) });
         if (options.stems == Stems::none || realtime)
             info << "  ·  " << tr ("Disk space: {0}", { juce::File::descriptionOfSizeInBytes (estimatedBytes (shown, seconds)) });
         if (videoShown && alsoVideo.isEnabled() && options.withVideo) // (issue #579: the whole song's video goes on to the end of its last clip)
         {
             const auto lead = std::max (0.0, options.leadSeconds);
-            info << "  ·  " << tr ("Video: {0}", { juce::String (formatDuration (videoexport::length (song, options, videoexport::sections (song, options, lead), lead + seconds))) });
+            if (sectioned) // (#404: one beside each section that shows a video clip)
+                info << "  ·  " << tr ("Video: {0}", { tr ("{0} file(s)", { juce::String (sectionsWithVideo()) }) });
+            else
+                info << "  ·  " << tr ("Video: {0}", { juce::String (formatDuration (videoexport::length (song, options, videoexport::sections (song, options, lead), lead + seconds))) });
         }
         if (realtime)
             info << "  ·  " << tr ("{0} Hz (device)", { juce::String ((int) shown.sampleRate) });
@@ -2217,6 +2497,8 @@ private:
         juce::String warning;
         if (! song.mixer.empty() && song.mixer[0].muted)
             warning = tr ("The Master insert is muted: the file will be silent");
+        else if (noSectionTicked())
+            warning = tr ("No section is ticked: choose at least one");
         else if (options.range == Range::selection && ! hasSelection (song))
             warning = tr ("There is no Playlist selection: the whole song is rendered");
         else if (realtime && engine.getDeviceManager().getCurrentAudioDevice() == nullptr)
@@ -2232,6 +2514,8 @@ private:
                             juce::File::descriptionOfSizeInBytes (folder.getBytesFreeOnVolume()) });
         else if (hwinsert::countActive (song) > 0) // round 164d: outboard gear can't run faster than real time
             warning = tr ("Hardware inserts pass their dry signal in an export (tick \"Render through the hardware in real time\" to keep their return)");
+        for (auto* b : { &exportButton, &minimizedButton })
+            b->setEnabled (! noSectionTicked());
         warningLabel.setText (warning, juce::dontSendNotification);
         resized();
         repaint();
@@ -2278,6 +2562,8 @@ private:
     void chooseFile()
     {
         readControls();
+        if (noSectionTicked()) // (the window says so)
+            return;
         rememberChoices();
 
         const auto o = options;
@@ -2361,9 +2647,9 @@ private:
     }
 
     // Round 193c (issue #579): the existing files an export to `file` would replace and nobody asked about yet (`asked`: the
-    // one the system's save dialog did). One mix: its own file, "Also save"'s, the MIDI file and the video. Stems, tracks and
-    // sections write over the last export's files as before, so there it names the full mix's (as before) and the files the
-    // project itself plays. `toRecordFiles`: tracks to their "Record to" files, which FL renders over each time.
+    // one the system's save dialog did). One mix or one file per section (discussion #404): every file, "Also save"'s, the MIDI
+    // file and the videos. Stems and tracks write over the last export's files as before, so there it names the full mix's (as
+    // before) and the files the project itself plays. `toRecordFiles`: tracks to their "Record to" files, which FL renders over each time.
     std::vector<juce::File> replacedBy (const juce::File& file, const juce::File& asked = {}, bool toRecordFiles = false) const
     {
         std::vector<juce::File> list;
@@ -2379,7 +2665,30 @@ private:
             add (file);
             return list;
         }
-        if (! realtime && (o.stems != exportopts::Stems::none || exportopts::exportsSections (song, o)))
+        if (isSectioned())
+        {
+            const auto extension = juce::String (exportopts::extension (o.format));
+            const auto own = sectionFiles (file, extension);
+            auto mixes = own;
+            if (o.stems != exportopts::Stems::none)
+            {
+                mixes.clear();
+                for (const auto& item : planStemExport (song, withCurrentSource (o, engine), file, onlyTracks).items)
+                    mixes.push_back (item.file);
+            }
+            for (const auto& mix : mixes)
+                for (const auto& f : filesOfExport (o, mix))
+                    add (f);
+            if (videoShown && alsoVideo.isEnabled() && o.withVideo)
+            {
+                const auto videos = videoFilesFor (song, own);
+                const auto sections = exportopts::exportSections (song, o);
+                for (std::size_t i = 0; i < videos.size(); ++i)
+                    if (videoexport::showsVideo (exportopts::makeSectionSong (song, sections[i]), exportopts::sectionOptions (o)))
+                        add (videos[i]);
+            }
+        }
+        else if (! realtime && o.stems != exportopts::Stems::none)
         {
             const auto used = usedByProject (song);
             const auto near = [&] (const juce::File& f) { return f.getParentDirectory() == file.getParentDirectory(); };
@@ -2397,13 +2706,14 @@ private:
                 add (videotracks::videoFileFor (song, file));
         }
         if (o.midiFile != 0)
-            add (file.withFileExtension (".mid"));
+            add (midiBeside (file));
         return list;
     }
 
     // the file is chosen: the question when there is one, then the export (`base`: startExport's)
-    void exportTo (const juce::File& file, const juce::File& base, const juce::File& asked)
+    void exportTo (const juce::File& chosen, const juce::File& base, const juce::File& asked)
     {
+        const auto file = withoutSection (chosen);
         askThen (tr ("Export audio"), replacedBy (file, asked), [file, base] (ExportPanel& panel) { panel.startExport (file, base); });
     }
 
@@ -2468,7 +2778,7 @@ private:
         // render); alone, that is the whole export
         if (o.midiFile != 0)
         {
-            const auto midiTarget = o.midiFile == 1 ? file : file.withFileExtension (".mid");
+            const auto midiTarget = o.midiFile == 1 ? file : midiBeside (file);
             const auto error = writeExportMidi (engine.getSong(), o, midiTarget);
             if (o.midiFile == 1)
             {
@@ -2521,12 +2831,14 @@ private:
             return;
         }
         // (round 190ap: one file per marker section goes the same way as the stems: a list of renders)
+        const auto withVideo = videoShown && alsoVideo.isEnabled() && o.withVideo;
         if (o.stems != exportopts::Stems::none || exportopts::exportsSections (engineRef.getSong(), o))
         {
             close();
             auto* stems = new StemsThread (engineRef, o, file, tracks, after);
             stems->liveHold = LiveExportHold::open (engineRef); // (round 190jb: FL renders with the plugins that play)
             stems->restoreMain = minimizeMainWindow (minimized);
+            stems->withVideo = withVideo;
             stems->launchThread();
             return;
         }
@@ -2535,7 +2847,6 @@ private:
         auto liveHold = LiveExportHold::open (engineRef);
         auto job = std::make_unique<ExportJob> (engineRef.getSong(), o, file);
         job->setExtraData (true);
-        const auto withVideo = videoShown && alsoVideo.isEnabled() && o.withVideo;
         close(); // deletes this panel: no `this` after this point
         auto* thread = new ExportThread (std::move (job), file);
         thread->liveHold = std::move (liveHold);
@@ -2546,7 +2857,7 @@ private:
                 const auto lead = (double) exportopts::leadFrames (o, rate) / rate;
                 // (without "Trim the latency" the file starts with it)
                 const auto latency = o.trimPdc ? 0.0 : render->getEngine().getLatencySamples() / rate;
-                writeVideoWithMix (song, o, { file, lead + (double) render->getWrittenFrames() / rate, lead + latency });
+                writeVideosWithMix ({ { song, o, { file, lead + (double) render->getWrittenFrames() / rate, lead + latency }, videotracks::videoFileFor (song, file) } });
             };
         thread->restoreMain = minimizeMainWindow (minimized);
         thread->launchThread();
@@ -2587,6 +2898,7 @@ private:
     bool additions = false;
     juce::ToggleButton sectionsToggle;
     juce::ToggleButton songSectionsToggle; // round 190ol: "One file per section" (the Sections lane)
+    juce::TextButton sectionsPick, songSectionsPick; // discussion #404: "All" / "3 of 5..." beside each
     bool songSectionsShown = false;
     juce::Label presetLabel;
     juce::ComboBox presetBox;
@@ -3776,6 +4088,206 @@ std::shared_ptr<juce::Component> exportWithVideoForCheck (AudioEngine& engine, c
     return panel;
 }
 
+juce::String videoMessageForCheck() { return lastVideoMessage; }
+
+std::shared_ptr<juce::Component> exportSectionsForCheck (AudioEngine& engine, const juce::File& file)
+{
+    auto panel = std::make_shared<ExportPanel> (engine, file.getParentDirectory(), "Song", false, 0);
+    exportopts::Options o;
+    o.tail = exportopts::TailMode::cut;
+    o.sections = true;
+    panel->exportWithVideoForCheck (o, file);
+    return panel;
+}
+
+juce::String exportSectionsCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix)
+{
+    using namespace exportopts;
+    juce::StringArray failed;
+    const auto expect = [&failed] (const char* what, bool ok, const juce::String& detail = {}) {
+        if (! ok)
+            failed.add (juce::String (what) + (detail.isEmpty() ? juce::String() : " (" + detail + ")"));
+    };
+    const auto picture = [&shotPrefix] (juce::Component& c, const juce::String& name) {
+        if (shotPrefix.isEmpty())
+            return;
+        const juce::File png (shotPrefix + name);
+        png.deleteFile();
+        juce::FileOutputStream out (png);
+        juce::PNGImageFormat().writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f), out);
+    };
+    const auto kept = engine.getSong();
+    const auto before = ExportPanel::baseFolderAfterForCheck();
+    const auto dir = folder.getChildFile ("sections");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    auto song = kept;
+    song.bpm = 120.0;
+    song.mode = PlayMode::song;
+    song.playlist.clear();
+    if (song.patterns.empty())
+        song.patterns.emplace_back();
+    song.playlist.push_back ({});
+    song.playlist.back().length = 8 * song.barTicks(); // 16 s
+    song.video.rate = { 25, 1, false };
+    song.video.startTimecode = 3600.0;
+    song.videoTracks.clear();
+    song.videoTracks.resize (1);
+    videotrack::addClip (song.videoTracks[0], "/nowhere/film.mp4", 0.0, 9.0, 1); // (nothing to see in the last section)
+    song.markers().clear();
+    const auto bar = song.barTicks();
+    song.sections() = { { 0, bar, "Rain", 0 }, { bar, bar, "", 0 }, { 2 * bar, bar, "Rain", 0 }, { 6 * bar, bar, "Door/slam", 0 } };
+    for (std::size_t i = 0; i < song.sections().size(); ++i)
+        song.sections()[i].uid = i + 1;
+    for (const auto& [at, name] : { std::pair (0, "Footsteps"), std::pair (3, "Rain") })
+    {
+        Marker m;
+        m.tick = at * bar;
+        m.name = name;
+        song.addMarker (m);
+    }
+    engine.setSong (song);
+    Options o;
+    o.songSections = true;
+    o.nameTemplate = "$section";
+    const auto tr1 = tr ("Files:") + " ";
+    {
+        ExportPanel panel (engine, dir, "Song", false, 0);
+        panel.setExportFolder (dir);
+        panel.setSectionsForCheck (o, true, {});
+        auto got = panel.sectionsLineForCheck (true);
+        expect ("every section comes in ticked", got == tr ("All") + " | " + tr1 + "Rain.wav, Section 2.wav, Rain 2.wav, Door_slam.wav", got);
+        got = panel.sectionsLineForCheck (false);
+        expect ("the other split's button is off", got.startsWith (tr ("All") + " (off)"), got);
+        const auto rows = panel.sectionRowsForCheck (true);
+        expect ("the list", rows.size() == 4 && rows[1].name == "Section 2" && rows[1].start == "01:00:02:00" && rows[1].length == "0:02.0" && rows[1].on,
+                rows.size() == 4 ? rows[1].name + " " + rows[1].start + " " + rows[1].length : juce::String ((int) rows.size()));
+        // the list's texts: none is cut, and it needs one tick for OK
+        std::vector<bool> answer;
+        auto list = sectionpicker::make (rows, [&answer] (std::vector<bool> on) { answer = std::move (on); });
+        const auto button = [&list] (const char* id) { return dynamic_cast<juce::Button*> (list->findChildWithID (id)); };
+        button ("sections.none")->onClick();
+        expect ("OK needs a tick", ! button ("sections.ok")->isEnabled());
+        button ("sections.all")->onClick();
+        picture (*list, "-list.png");
+        button ("sections.ok")->onClick();
+        expect ("the list's answer", answer == std::vector<bool> { true, true, true, true });
+
+        panel.setSectionsForCheck (o, true, { true, false, true, true });
+        got = panel.sectionsLineForCheck (true);
+        expect ("one left out: the others keep their names", got == tr ("{0} of {1}", { "3", "4" }) + "... | " + tr1 + "Rain.wav, Rain 2.wav, Door_slam.wav", got);
+        expect ("kept in the song", engine.getSong().sections()[1].notExported && ! engine.getSong().sections()[0].notExported);
+        engine.undo();
+        expect ("undone in one step", ! engine.getSong().sections()[1].notExported);
+        panel.setSectionsForCheck (o, true, { false, false, false, false });
+        got = panel.sectionsLineForCheck (true);
+        expect ("no tick: nothing to export, and it says so", got.startsWith (tr ("{0} of {1}", { "0", "4" })) && got.endsWith ("| " + tr ("No section is ticked: choose at least one")), got);
+        auto plain = o;
+        plain.nameTemplate = "$project";
+        panel.setSectionsForCheck (plain, true, { false, true, false, true });
+        got = panel.sectionsLineForCheck (true);
+        expect ("without the wildcard as before, with their numbers", got.endsWith (tr1 + "Song - 02 Section 2.wav, Song - 04 Door_slam.wav"), got);
+        plain.songSections = false;
+        plain.nameTemplate = "$section mix";
+        panel.setSectionsForCheck (plain, true, {});
+        expect ("one file: Song", panel.resolvedNameForSnapshot() == "Song mix", panel.resolvedNameForSnapshot());
+    }
+    // the project's file: the ticks, and what an older LYNX reads
+    {
+        auto s = engine.getSong();
+        s.markers()[1].notExported = true;
+        s.setStartNotExported (true);
+        const auto json = ProjectFile::toJson (s);
+        juce::String error;
+        const auto back = ProjectFile::fromJson (json, error);
+        const auto was = [] (const Song& x) { return x.markers()[1].notExported && ! x.markers()[0].notExported && x.startNotExported() && x.sections()[0].notExported && ! x.sections()[1].notExported; };
+        expect ("the ticks are saved with the project", back.has_value() && was (s) && was (*back), error);
+        const auto arrangement = lynx::safejson::parse (json)["arrangements"][0];
+        expect ("the markers and sections are written as before", arrangement["markers"][1].size() == 4 && arrangement["sections"][0].size() == 5);
+        for (auto& m : s.markers())
+            m.notExported = false;
+        for (auto& x : s.sections())
+            x.notExported = false;
+        s.setStartNotExported (false);
+        expect ("nothing is written while all are ticked", ! ProjectFile::toJson (s).contains ("NotExported"));
+    }
+    // no file over another: a section called as a stem of the one before it, and a video the project itself uses
+    {
+        auto s = song;
+        if (s.mixer.size() > 1)
+        {
+            s.mixer[1].name = "Bass";
+            s.sections()[0].name = "Rain";
+            s.sections()[1].name = exportopts::stemFileName ("Rain", 1, "Bass", "");
+            auto stems = o;
+            stems.stems = Stems::mixerTracks;
+            stems.stemsIncludeMaster = true;
+            juce::StringArray names;
+            for (const auto& item : planStemExport (s, stems, dir.getChildFile ("$section.wav"), { 1 }).items)
+                names.add (item.file.getFileName());
+            auto once = names;
+            once.removeDuplicates (true);
+            expect ("a stem and a section's mix never share a file", names.size() == 8 && once.size() == names.size(), names.joinIntoString (", "));
+        }
+        s.videoTracks[0].clips[0].path = dir.getChildFile ("Rain 2.mp4").getFullPathName().toStdString();
+        const auto videos = videoFilesFor (s, { dir.getChildFile ("Rain.wav"), dir.getChildFile ("Rain 2.wav"), dir.getChildFile ("Rain 2 (video).wav") });
+        const auto got = videos[0].getFileName() + ", " + videos[1].getFileName() + ", " + videos[2].getFileName();
+        expect ("the project's own video is never written over, nor one section's by another's", got == "Rain.mp4, Rain 2 (video).mp4, Rain 2 (video) 2.mp4", got);
+    }
+    // every section ends as a video, as one without a clip, or as an error: a lost length or an unwritten file is never silent
+    {
+        const auto plan = planStemExport (song, o, dir.getChildFile ("$section.wav"));
+        std::map<std::size_t, StemRunStats::Mix> mixes;
+        for (std::size_t i = 0; i < plan.items.size(); ++i)
+            mixes[i] = { 48000, 0 };
+        const auto said = [&] (std::vector<char> made, const std::map<std::size_t, StemRunStats::Mix>& known) {
+            const auto r = sectionVideos (plan, made, known);
+            return juce::String ((int) r.videos.size()) + " | " + r.without.joinIntoString (", ") + " | " + r.lost.joinIntoString (", ");
+        };
+        auto got = said ({ 1, 1, 1, 1 }, mixes);
+        expect ("three sections have a video, one shows none", got == "3 | Door_slam | ", got);
+        got = said ({ 1, 1, 1, 1 }, {});
+        expect ("no length known: each missing video is named", got == "0 | Door_slam | Rain.mp4, Section 2.mp4, Rain 2.mp4", got);
+        got = said ({ 1, 0, 1, 1 }, mixes);
+        expect ("a section whose audio was not written is named", got == "2 | Door_slam | Section 2.mp4", got);
+    }
+    // the videos beside them, and the question before files are replaced
+    if (findFfmpeg().existsAsFile())
+    {
+        const auto file = [&dir] (const char* name) { return dir.getChildFile (name); };
+        for (const auto* name : { "Rain.wav", "Section 2.wav", "Rain 2.wav", "Rain.mp4", "Door_slam.mp4", "Song.mid" })
+            file (name).replaceWithText ("x");
+        ExportPanel panel (engine, dir, "Song", false, 0);
+        panel.setExportFolder (dir);
+        o.withVideo = true;
+        o.midiFile = 2;
+        panel.setSectionsForCheck (o, true, { true, false, true, true });
+        auto got = panel.videoLineForCheck (o);
+        expect ("a video beside each section", got == "[x]", got);
+        expect ("the MIDI file is counted by itself", panel.summaryForCheck().contains (tr ("MIDI: {0}", { tr ("{0} file(s)", { "1" }) })), panel.summaryForCheck());
+        expect ("two of the three show the film", panel.summaryForCheck().contains (tr ("Video: {0}", { tr ("{0} file(s)", { "2" }) })), panel.summaryForCheck());
+        picture (panel, "-window.png");
+        auto started = 0;
+        panel.startExportForCheck = [&started] (const juce::File&) { ++started; };
+        panel.exportForCheck (o, file ("$section.wav"), file ("$section.wav"), true);
+        auto* alert = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+        const auto wanted = replacequestion::text ({ file ("Rain.wav"), file ("Rain 2.wav"), file ("Rain.mp4"), file ("Song.mid") }, {});
+        expect ("the question names every file that is there, not the one left out", alert != nullptr && started == 0 && replacequestion::last == wanted, replacequestion::last);
+        delete alert;
+        auto stems = o;
+        stems.stems = Stems::mixerTracks;
+        got = panel.videoLineForCheck (stems);
+        expect ("not with stems", got == "[x] (off) " + tr ("Not with stems"), got);
+    }
+    engine.setSong (kept);
+    {
+        ExportPanel panel (engine, juce::File(), "Song", false, 0);
+        panel.setExportFolder (before);
+    }
+    dir.deleteRecursively();
+    return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
+}
+
 // Issue #579 (round 193c): the one question before an export replaces files the save dialog did not ask about
 juce::String exportReplaceCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix)
 {
@@ -3939,7 +4451,7 @@ juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& sh
         expect ("a single pattern", line (song, other), "[x] (off) " + tr ("Not for a single pattern"));
         other = o;
         other.stems = Stems::mixerTracks;
-        expect ("stems", line (song, other), "[x] (off) " + tr ("Not with several files"));
+        expect ("stems", line (song, other), "[x] (off) " + tr ("Not with stems"));
         auto marked = song;
         for (const auto bar : { 0, 2 })
         {
@@ -3953,10 +4465,7 @@ juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& sh
         {
             engine.setSong (marked);
             ExportPanel panel (engine, juce::File(), "Song", false, 0);
-            // (a panel that is not the Export window has no sections: then it is one file)
-            const auto got = panel.videoLineForCheck (other);
-            if (exportsSections (marked, panel.optionsForCheck()))
-                expect ("a file per section", got, "[x] (off) " + tr ("Not with several files"));
+            expect ("a file per section, each with its video (discussion #404)", panel.videoLineForCheck (other), "[x]");
         }
         auto part = song;
         part.loopStart = 0;

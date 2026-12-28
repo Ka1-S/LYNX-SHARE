@@ -1,4 +1,8 @@
 #include "core/ExportOptions.h"
+
+#include <set>
+
+#include "core/ActionSearch.h"
 #include "core/Utf8Path.h"
 #include "core/ExportNaming.h"
 #include "core/MarkerPlan.h"
@@ -1271,6 +1275,12 @@ std::string lowerAscii (std::string s)
 }
 } // namespace
 
+namespace
+{
+// a name no file can be called by: nothing, or only spaces and dots (round 193c: such a section is "Section 2", "Marker 3")
+bool blankName (const std::string& name) { return name.find_first_not_of (" .") == std::string::npos; }
+} // namespace
+
 std::vector<Section> markerSections (const Song& song)
 {
     std::vector<Section> out;
@@ -1278,23 +1288,23 @@ std::vector<Section> markerSections (const Song& song)
     if (end <= 0)
         return out;
     // the plain markers inside the song, in order, one per place (the first of several at one tick names it)
-    std::vector<std::pair<std::int64_t, std::string>> cuts;
+    std::vector<Section> cuts;
     int index = 0;
     for (const auto& m : song.markers())
     {
         ++index;
         if (m.action != Marker::none || m.isSignature() || m.tick < 0 || m.tick >= end)
             continue;
-        cuts.push_back ({ m.tick, m.name.empty() ? "Marker " + std::to_string (index) : m.name });
+        cuts.push_back ({ blankName (m.name) ? "Marker " + std::to_string (index) : m.name, m.tick, 0, ! m.notExported });
     }
-    std::stable_sort (cuts.begin(), cuts.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
-    cuts.erase (std::unique (cuts.begin(), cuts.end(), [] (const auto& a, const auto& b) { return a.first == b.first; }), cuts.end());
+    std::stable_sort (cuts.begin(), cuts.end(), [] (const Section& a, const Section& b) { return a.start < b.start; });
+    cuts.erase (std::unique (cuts.begin(), cuts.end(), [] (const Section& a, const Section& b) { return a.start == b.start; }), cuts.end());
     if (cuts.empty())
         return out;
-    if (cuts.front().first > 0)
-        out.push_back ({ "Start", 0, cuts.front().first });
+    if (cuts.front().start > 0)
+        out.push_back ({ "Start", 0, cuts.front().start, ! song.startNotExported() });
     for (std::size_t i = 0; i < cuts.size(); ++i)
-        out.push_back ({ cuts[i].second, cuts[i].first, i + 1 < cuts.size() ? cuts[i + 1].first : end });
+        out.push_back ({ cuts[i].name, cuts[i].start, i + 1 < cuts.size() ? cuts[i + 1].start : end, cuts[i].exported });
     return out;
 }
 
@@ -1317,7 +1327,7 @@ Options sectionOptions (Options o)
 
 bool exportsSections (const Song& song, const Options& o)
 {
-    return (o.sections || o.songSections) && o.range == Range::song && ! o.master && ! exportSections (song, o).empty();
+    return (o.sections || o.songSections) && o.range == Range::song && ! o.master && ! allSections (song, o).empty();
 }
 
 std::vector<Section> laneSections (const Song& song)
@@ -1325,15 +1335,91 @@ std::vector<Section> laneSections (const Song& song)
     std::vector<Section> out;
     for (const auto& s : song.sections())
         if (s.length > 0)
-            out.push_back ({ s.name.empty() ? "Section " + std::to_string (out.size() + 1) : s.name, s.start, s.end() });
+            out.push_back ({ blankName (s.name) ? "Section " + std::to_string (out.size() + 1) : s.name, s.start, s.end(), ! s.notExported });
     return out;
 }
 
-std::vector<Section> exportSections (const Song& song, const Options& o)
+std::vector<Section> allSections (const Song& song, const Options& o)
 {
     if (o.songSections)
         return laneSections (song);
     return o.sections ? markerSections (song) : std::vector<Section>();
+}
+
+std::vector<Section> exportSections (const Song& song, const Options& o)
+{
+    auto list = allSections (song, o);
+    std::erase_if (list, [] (const Section& s) { return ! s.exported; });
+    return list;
+}
+
+void tickSections (Song& song, const Options& o, const std::vector<bool>& on)
+{
+    const auto list = allSections (song, o);
+    for (std::size_t i = 0; i < list.size() && i < on.size(); ++i)
+    {
+        if (o.songSections)
+        {
+            for (auto& s : song.sections())
+                if (s.length > 0 && s.start == list[i].start)
+                    s.notExported = ! on[i];
+            continue;
+        }
+        // (several markers at one place are one section: all of them, so it stays when the first one goes)
+        auto found = false;
+        for (auto& m : song.markers())
+            if (m.tick == list[i].start && m.action == Marker::none && ! m.isSignature())
+                m.notExported = ! on[i], found = true;
+        if (! found) // ("Start": before the first marker)
+            song.setStartNotExported (! on[i]);
+    }
+}
+
+std::vector<std::string> sectionFileNames (const std::string& base, const std::vector<Section>& sections)
+{
+    std::vector<std::string> names;
+    if (! exportnaming::hasSectionWildcard (base))
+    {
+        for (std::size_t i = 0; i < sections.size(); ++i)
+            names.push_back (sectionBaseName (base, (int) i + 1, (int) sections.size(), sections[i].name));
+        return names;
+    }
+    // what Windows and macOS can take for one file: "rain" and "Rain", "\xc3\x84" and "\xc3\xa4", one accent written in two ways
+    // (names that differ in an accent alone count as the same too: a number too many does no harm, a lost file does)
+    const auto key = [] (const std::string& name) {
+        auto k = actionsearch::fold (name);
+        for (auto& c : k)
+            c = c >= 0x1E00 && c <= 0x1EFF ? (c | 1) : c == 0x386 ? 0x3AC : c >= 0x388 && c <= 0x38A ? c + 37 : c == 0x38C ? 0x3CC : c == 0x38E || c == 0x38F ? c + 63 : c == 0x3C2 ? 0x3C3 : c;
+        return k;
+    };
+    exportnaming::Context c;
+    const auto nameOf = [&] (const Section& s, int n) {
+        auto part = s.name; // (a name cut at its end by the file name's limit would lose its number)
+        if (part.size() > 100)
+        {
+            auto cut = (std::size_t) 100;
+            while (cut > 0 && ((unsigned char) part[cut] & 0xC0) == 0x80) // (not inside a UTF-8 sequence)
+                --cut;
+            part.resize (cut);
+        }
+        c.section = part + (n > 1 ? " " + std::to_string (n) : std::string());
+        return exportnaming::sanitise (exportnaming::substituteOnly (base, c, "section"));
+    };
+    std::set<std::u32string> own, taken; // the sections' own names; what is given away
+    for (const auto& s : sections)
+        own.insert (key (nameOf (s, 1)));
+    for (const auto& s : sections)
+        for (int n = 1;; ++n) // (a number that makes another section's own name is left out: "Rain 2" is the section called that)
+        {
+            const auto name = nameOf (s, n);
+            const auto k = key (name);
+            if ((taken.count (k) != 0 || (n > 1 && own.count (k) != 0)) && n < 10000)
+                continue;
+            taken.insert (k);
+            names.push_back (name);
+            break;
+        }
+    return names;
 }
 
 std::string sectionBaseName (const std::string& base, int number, int count, const std::string& name)

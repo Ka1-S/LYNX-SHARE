@@ -56,6 +56,7 @@ inline constexpr Wildcard wildcards[] = {
     { "$format", TR_NOOP ("Format"), "WAV" },
     { "$track", TR_NOOP ("Stem name (mixer track or channel; Master for one file)"), "Master" },
     { "$insert", TR_NOOP ("Mixer track of the stem (same as $track)"), "Master" },
+    { "$section", TR_NOOP ("Section name (with one file per section; Song for one file)"), "Song" }, // (discussion #404)
     { "$pattern", TR_NOOP ("Current pattern"), "Pattern 1" },
     { "$take", TR_NOOP ("Take: the first number not used yet in the folder"), "3" },
 };
@@ -71,6 +72,7 @@ struct Context
     std::string bitDepth;       // "24bit", "320kbps"... (with its unit; $bitdepth gives the number alone, issue #483)
     std::string format = "WAV";
     std::string track = "Master";
+    std::string section = "Song";
     std::string pattern;
     // $take: true when a file of that resolved name (without extension) already exists; null = take 1
     std::function<bool (const std::string&)> exists;
@@ -150,6 +152,7 @@ inline bool valueOf (std::string_view token, const Context& c, int take, std::st
     else if (token == "bitdepthunit") out = c.bitDepth;
     else if (token == "format") out = c.format;
     else if (token == "track" || token == "insert") out = c.track;
+    else if (token == "section") out = c.section;
     else if (token == "pattern") out = c.pattern;
     else if (token == "take") out = std::to_string (take);
     else return false;
@@ -271,6 +274,38 @@ inline std::string migrateBitDepth483 (std::string_view text)
     return out;
 }
 
+// `text` with one wildcard filled (`token` without "$"), everything else left as it is (round 193c: "$section" of a name whose
+// other wildcards were filled before the file dialog)
+inline std::string substituteOnly (std::string_view text, const Context& c, std::string_view token)
+{
+    std::string out, value;
+    valueOf (token, c, 1, value);
+    for (std::size_t i = 0; i < text.size();)
+    {
+        auto same = text[i] == '$' && i + 1 + token.size() <= text.size() && (i == 0 || text[i - 1] != '$');
+        for (std::size_t k = 0; same && k < token.size(); ++k)
+        {
+            const auto ch = text[i + 1 + k];
+            same = (ch >= 'A' && ch <= 'Z' ? (char) (ch - 'A' + 'a') : ch) == token[k];
+        }
+        if (same)
+        {
+            out += value;
+            i += 1 + token.size();
+        }
+        else
+            out += text[i++];
+    }
+    return out;
+}
+
+inline bool hasSectionWildcard (std::string_view text)
+{
+    Context c;
+    c.section = "";
+    return substituteOnly (text, c, "section").size() != text.size();
+}
+
 inline bool hasStemWildcard (std::string_view text)
 {
     for (std::size_t i = 0; i + 1 < text.size(); ++i)
@@ -355,10 +390,15 @@ inline std::pair<std::vector<std::string_view>, std::string_view> templateParts 
 
 // The file name (without extension) a template gives with take number `take`, its folders before it ("BOUNCE/Mixes/MySong",
 // always "/" between them). `stems`: "$track" / "$insert" stay in the file's own name for the per-stem files.
-inline std::string resolveAt (std::string_view templ, const Context& c, bool stems, int take)
+// `sections` (round 193c): "$section" stays too, for the file of each section.
+inline std::string resolveAt (std::string_view templ, const Context& c, bool stems, int take, bool sections = false)
 {
     const auto [parts, fileTemplate] = detail::templateParts (templ);
-    const std::vector<std::string_view> keep = stems ? std::vector<std::string_view> { "$track", "$insert" } : std::vector<std::string_view> {};
+    std::vector<std::string_view> keep;
+    if (stems)
+        keep = { "$track", "$insert" };
+    if (sections)
+        keep.push_back ("$section");
     std::string path;
     for (const auto part : parts)
     {
@@ -374,7 +414,7 @@ inline std::string resolveAt (std::string_view templ, const Context& c, bool ste
 
 // The take resolve() uses: 1 without "$take", else the first number from 1 whose name (folders included) `c.exists`
 // doesn't report (at most 9999).
-inline int takeOf (std::string_view templ, const Context& c, bool stems = false)
+inline int takeOf (std::string_view templ, const Context& c, bool stems = false, bool sections = false)
 {
     const auto [parts, fileTemplate] = detail::templateParts (templ);
     bool takes = detail::anyTake (fileTemplate);
@@ -384,7 +424,7 @@ inline int takeOf (std::string_view templ, const Context& c, bool stems = false)
         return 1;
     int take = 1;
     for (; take < 10000; ++take)
-        if (c.exists == nullptr || ! c.exists (resolveAt (templ, c, stems, take)))
+        if (c.exists == nullptr || ! c.exists (resolveAt (templ, c, stems, take, sections)))
             break;
     return take < 10000 ? take : 9999;
 }
@@ -392,9 +432,9 @@ inline int takeOf (std::string_view templ, const Context& c, bool stems = false)
 // The file name (without extension) a template gives, with its folders before it ("BOUNCE/Mixes/MySong", always "/"
 // between them). `stems`: "$track" / "$insert" stay in the file's own name for the per-stem files. The take is the first
 // number from 1 whose name (folders included) `c.exists` doesn't report (at most 9999).
-inline std::string resolve (std::string_view templ, const Context& c, bool stems = false)
+inline std::string resolve (std::string_view templ, const Context& c, bool stems = false, bool sections = false)
 {
-    return resolveAt (templ, c, stems, takeOf (templ, c, stems));
+    return resolveAt (templ, c, stems, takeOf (templ, c, stems, sections), sections);
 }
 
 // Issue #483 (round 191m): the other format's name from the main format's. `main` and `other` are the template's names for

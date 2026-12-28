@@ -1190,6 +1190,20 @@ const std::vector<SongSection>& Song::sections() const
     return arrangements.empty() ? none : arrangements[(std::size_t) std::clamp (currentArrangement, 0, (int) arrangements.size() - 1)].sections;
 }
 
+bool Song::startNotExported() const
+{
+    return ! arrangements.empty() && arrangements[(std::size_t) std::clamp (currentArrangement, 0, (int) arrangements.size() - 1)].startNotExported;
+}
+
+void Song::setStartNotExported (bool off)
+{
+    if (off != startNotExported())
+    {
+        markers(); // (makes the first arrangement when there is none)
+        arrangements[(std::size_t) std::clamp (currentArrangement, 0, (int) arrangements.size() - 1)].startNotExported = off;
+    }
+}
+
 std::vector<SongChord>& Song::chords()
 {
     if (arrangements.empty())
@@ -1265,6 +1279,7 @@ int Song::addArrangement (const std::string& name, bool copyCurrent)
         a.markers = markers();
         a.sections = sections(); // (round 190ol)
         a.chords = chords();     // (round 190pf)
+        a.startNotExported = startNotExported();
     }
 
     arrangements.push_back (std::move (a));

@@ -1,16 +1,19 @@
 #include "ui/VideoMedia.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
 #include <map>
-#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/VideoFrameWalk.h"
 #include "platform/Paths.h"
 #include "ui/I18n.h"
 #include "ui/VisualEditors.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h" // (rollup 0.1.32 step 6)
 
 namespace lynx::media
@@ -54,7 +57,7 @@ std::shared_ptr<const video::AudioTrack> decodeTrackWithFfmpeg (const juce::File
     std::vector<char> buffer ((std::size_t) 1 << 16);
     bool odd = false; // a byte of a sample split between two reads
     char carry = 0;
-    for (;;)
+    while (! asideEnding())
     {
         const auto got = process.readProcessOutput (buffer.data(), (int) buffer.size());
         if (got <= 0)
@@ -84,14 +87,33 @@ std::shared_ptr<const video::AudioTrack> decodeTrackWithFfmpeg (const juce::File
 
 std::mutex probeLock;
 std::map<juce::String, Probe> probes;
-std::map<juce::String, Probe> backgroundProbes; // (round 190zc-W: every background result, kept until clearCaches)
-std::set<juce::String> probing;
 
-juce::ThreadPool& probePool()
+FileState stateOf (const juce::File& file)
 {
-    static juce::ThreadPool pool (1);
-    return pool;
+    if (! file.existsAsFile())
+        return {};
+    return { file.getSize(), file.getLastModificationTime().toMilliseconds() };
 }
+
+// (round 193c) The files the windows show, see watch()
+struct Watch
+{
+    Watched seen;     // version 0: nothing yet
+    FileState last;   // at the last look
+    bool looking = false;
+    double nextLook = 0.0;
+};
+std::mutex watchLock;
+std::map<juce::String, Watch> watches;
+std::atomic<int> watchVersions { 0 };
+std::function<void (const juce::String&, bool)>& watchListener() // (message thread; set while LYNX starts)
+{
+    static std::function<void (const juce::String&, bool)> listener;
+    return listener;
+}
+
+std::atomic<int> asideRunning { 0 };
+std::atomic<bool> asideStops { false };
 
 std::shared_ptr<const video::AudioTrack> decodeTrack (const juce::File& file)
 {
@@ -110,28 +132,87 @@ struct TrackEntry
 {
     std::shared_ptr<const video::AudioTrack> track;
     bool pending = false, done = false;
+    FileState state;              // the file `track` was read from
+    bool outdated = false;        // it is another one by now: `track` is given until the new one is read
+    std::function<void()> ready;
 };
 
 std::mutex trackLock;
 std::map<std::string, TrackEntry> tracks;
 
-juce::ThreadPool& trackPool()
+AsideQueue& soundQueue()
 {
-    static juce::ThreadPool pool (1);
-    return pool;
+    static AsideQueue queue (juce::Thread::Priority::normal);
+    return queue;
 }
 } // namespace
+
+bool asideEnding() noexcept { return asideStops.load(); }
+
+bool runAside (std::function<void()> job, juce::Thread::Priority priority)
+{
+    ++asideRunning; // (before the question: finishAside() counts it or it does not start)
+    if (! asideEnding() && juce::Thread::launch (priority, [job = std::move (job)]() mutable {
+            job();
+            job = nullptr; // (what it holds goes before it counts as done)
+            --asideRunning;
+        }))
+        return true;
+    --asideRunning;
+    return false;
+}
+
+bool finishAside (int ms)
+{
+    asideStops = true;
+    for (const auto end = juce::Time::getMillisecondCounterHiRes() + ms; asideRunning > 0 && juce::Time::getMillisecondCounterHiRes() < end;)
+        juce::Thread::sleep (5);
+    return asideRunning == 0;
+}
+
+void AsideQueue::add (std::function<void()> job)
+{
+    {
+        const std::scoped_lock lock (jobs->lock);
+        jobs->waiting.push_back (std::move (job));
+        if (std::exchange (jobs->running, true))
+            return;
+    }
+    const auto started = runAside ([j = jobs] {
+        for (;;)
+        {
+            std::function<void()> next;
+            {
+                const std::scoped_lock lock (j->lock);
+                if (j->waiting.empty() || asideEnding())
+                {
+                    j->running = false;
+                    return;
+                }
+                next = std::move (j->waiting.front());
+                j->waiting.pop_front();
+            }
+            next();
+        }
+    }, priority);
+    if (! started)
+    {
+        const std::scoped_lock lock (jobs->lock);
+        jobs->running = false;
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 Probe probe (const juce::String& path)
 {
+    const juce::File file (path);
+    const auto state = stateOf (file); // (not under the lock: a drive that is gone takes its time)
     {
         std::lock_guard<std::mutex> lock (probeLock);
-        if (const auto it = probes.find (path); it != probes.end())
+        if (const auto it = probes.find (path); it != probes.end() && (it->second.state == state || (! state.there() && it->second.info.hasVideo)))
             return it->second;
     }
-    const juce::File file (path);
-    if (! file.existsAsFile())
+    if (! state.there())
         return {}; // (not cached: it may appear later)
     Probe p;
     if (auto reader = openNative (file))
@@ -146,6 +227,7 @@ Probe probe (const juce::String& path)
         if (f.info.hasVideo || ! p.info.hasAudio)
             p = f;
     }
+    p.state = state;
     if (p.backend.isNotEmpty() || findFfmpeg().existsAsFile())
     {
         std::lock_guard<std::mutex> lock (probeLock);
@@ -154,39 +236,131 @@ Probe probe (const juce::String& path)
     return p;
 }
 
-bool probeCached (const juce::String& path, Probe& out)
+namespace
 {
-    std::lock_guard<std::mutex> lock (probeLock);
-    if (const auto it = probes.find (path); it != probes.end())
+// One look at a file (runAside)
+void look (const juce::String& path)
+{
+    const auto file = platform::localFile (path);
+    const auto now = stateOf (file);
+    bool first = false, settled = false, read = false, differs = false;
     {
-        out = it->second;
-        return true;
+        std::lock_guard<std::mutex> lock (watchLock);
+        const auto it = watches.find (path);
+        if (it == watches.end()) // (clearCaches)
+            return;
+        auto& w = it->second;
+        first = w.seen.version == 0;
+        settled = now == w.last;
+        w.last = now;
+        differs = first || now != w.seen.probe.state;
+        read = first || (differs && (now.there() ? settled : ! w.seen.probe.info.hasVideo));
     }
-    if (const auto it = backgroundProbes.find (path); it != backgroundProbes.end())
+    const auto p = read && now.there() ? probe (file.getFullPathName()) : Probe {};
+    // the sound that was read from another file
+    std::function<void()> soundReady;
     {
-        out = it->second;
-        return true;
+        std::lock_guard<std::mutex> lock (trackLock);
+        if (const auto t = tracks.find (path.toStdString()); t != tracks.end() && t->second.done && now.there() && t->second.state != now)
+        {
+            differs = true;
+            if (settled && ! t->second.outdated)
+            {
+                t->second.outdated = true;
+                soundReady = t->second.ready;
+            }
+        }
     }
-    return false;
+    {
+        std::lock_guard<std::mutex> lock (watchLock);
+        const auto it = watches.find (path);
+        if (it == watches.end())
+            return;
+        auto& w = it->second;
+        if (read)
+            w.seen = { p, file.getFullPathName(), ! p.state.there(), ++watchVersions };
+        w.looking = false;
+        w.nextLook = juce::Time::getMillisecondCounterHiRes() + 1000.0;
+    }
+    const auto later = now.there() && differs && ! settled; // (is it still growing? nobody else may ask)
+    if (read || soundReady != nullptr || later)
+        juce::MessageManager::callAsync ([path, read, again = ! first, soundReady, later] {
+            if (const auto& listener = watchListener(); read && listener)
+                listener (path, again);
+            if (soundReady)
+                soundReady();
+            if (later)
+                juce::Timer::callAfterDelay (1050, [path] {
+                    Watched w;
+                    watch (path, w);
+                });
+        });
+}
+} // namespace
+
+bool watch (const juce::String& path, Watched& out)
+{
+    std::lock_guard<std::mutex> lock (watchLock);
+    auto& w = watches[path];
+    if (w.seen.version == 0)
+    {
+        // (read already, by an import or by opening it in the player: known at once)
+        std::lock_guard<std::mutex> l (probeLock);
+        if (const auto it = probes.find (path); it != probes.end())
+            w.seen = { it->second, path, false, ++watchVersions };
+    }
+    if (! w.looking && juce::Time::getMillisecondCounterHiRes() >= w.nextLook)
+    {
+        w.looking = runAside ([path] { look (path); });
+    }
+    if (w.seen.version == 0)
+        return false;
+    out = w.seen;
+    return true;
 }
 
-void probeInBackground (const juce::String& path, std::function<void()> ready)
+void setWatchListener (std::function<void (const juce::String&, bool)> listener) { watchListener() = std::move (listener); }
+
+std::map<std::string, bool> filmsThere (const std::vector<std::string>& films, int ms)
 {
+    struct Answers
     {
-        std::lock_guard<std::mutex> lock (probeLock);
-        if (! probing.insert (path).second)
-            return; // (already on its way: the first caller's `ready` runs)
-    }
-    probePool().addJob ([path, ready = std::move (ready)] {
-        const auto p = probe (path);
+        std::mutex lock;
+        std::condition_variable news;
+        std::map<std::string, bool> known;
+    };
+    const auto answers = std::make_shared<Answers>(); // (shared: a look may outlive the question)
+    std::map<juce::String, std::vector<std::string>> folders;
+    std::size_t asked = 0;
+    for (const auto& film : films)
+        if (const auto path = utf8text::toJuce (film); juce::File::isAbsolutePath (path))
         {
-            std::lock_guard<std::mutex> lock (probeLock);
-            backgroundProbes[path] = p;
-            probing.erase (path);
+            folders[juce::File (path).getParentDirectory().getFullPathName()].push_back (film);
+            ++asked;
         }
-        if (ready)
-            juce::MessageManager::callAsync (ready);
-    });
+        else
+        {
+            const std::scoped_lock lock (answers->lock);
+            if (answers->known.emplace (film, false).second)
+                ++asked;
+        }
+    for (const auto& folder : folders)
+        runAside ([answers, list = folder.second] {
+            for (const auto& film : list)
+            {
+                if (asideEnding())
+                    return;
+                const auto there = juce::File (utf8text::toJuce (film)).existsAsFile();
+                {
+                    const std::scoped_lock lock (answers->lock);
+                    answers->known[film] = there;
+                }
+                answers->news.notify_one();
+            }
+        });
+    std::unique_lock<std::mutex> lock (answers->lock);
+    answers->news.wait_for (lock, std::chrono::milliseconds (ms), [&] { return answers->known.size() >= asked; });
+    return answers->known;
 }
 
 void clearCaches()
@@ -194,7 +368,10 @@ void clearCaches()
     {
         std::lock_guard<std::mutex> lock (probeLock);
         probes.clear();
-        backgroundProbes.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock (watchLock);
+        watches.clear();
     }
     std::lock_guard<std::mutex> lock (trackLock);
     tracks.clear();
@@ -237,45 +414,101 @@ juce::String cannotReadMessage (const juce::String& path)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, bool wait, std::function<void()> ready)
+namespace
 {
-    const auto file = platform::localFile (path);
-    {
-        std::lock_guard<std::mutex> lock (trackLock);
-        auto& e = tracks[path];
-        if (e.done)
-            return e.track;
-        if (! wait)
-        {
-            if (! e.pending)
-            {
-                e.pending = true;
-                trackPool().addJob ([path, file, ready] {
-                    auto track = decodeTrack (file);
-                    {
-                        std::lock_guard<std::mutex> l (trackLock);
-                        auto& entry = tracks[path];
-                        entry.track = track;
-                        entry.done = true;
-                        entry.pending = false;
-                    }
-                    if (ready)
-                        juce::MessageManager::callAsync (ready);
-                });
-            }
-            return nullptr;
-        }
-    }
-    // exporting: decode now (the export must have the sound)
+// The file's sound as it is now, into `tracks` (not on the message thread: the disk and the decoder take their time)
+std::shared_ptr<const video::AudioTrack> readTrack (const std::string& path, const juce::File& file, const FileState& state)
+{
     auto track = decodeTrack (file);
+    if (asideEnding()) // (perhaps not all of it)
+        return nullptr;
     std::lock_guard<std::mutex> lock (trackLock);
     auto& e = tracks[path];
-    if (! e.done)
+    e.track = track;
+    e.state = state;
+    e.done = true;
+    e.outdated = false;
+    return track;
+}
+} // namespace
+
+std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, bool wait, std::function<void()> ready, const std::function<bool()>& cancelled)
+{
+    if (! wait)
     {
-        e.track = track;
-        e.done = true;
+        std::shared_ptr<const video::AudioTrack> track;
+        {
+            std::lock_guard<std::mutex> lock (trackLock);
+            auto& e = tracks[path];
+            e.ready = ready;
+            if ((! e.done || e.outdated) && ! e.pending)
+                // (the look by itself: on a drive that is gone it must not hold up the sounds of other files)
+                e.pending = runAside ([path, ready] {
+                    const auto file = platform::localFile (path);
+                    const auto state = stateOf (file);
+                    soundQueue().add ([path, ready, file, state] {
+                        readTrack (path, file, state);
+                        {
+                            std::lock_guard<std::mutex> l (trackLock);
+                            tracks[path].pending = false;
+                        }
+                        if (ready && ! asideEnding())
+                            juce::MessageManager::callAsync (ready);
+                    });
+                });
+            if (! e.done)
+                return nullptr;
+            track = e.track;
+        }
+        Watched w; // (a file that was missing or half copied then: looked at again)
+        watch (lynx::utf8text::toJuce (path), w);
+        return track;
     }
-    return e.track;
+    // exporting: the sound of the file as it is now, read unless this very file was read already
+    struct Answer
+    {
+        std::mutex lock;
+        std::condition_variable came;
+        bool looked = false, done = false;
+        std::shared_ptr<const video::AudioTrack> track;
+    };
+    const auto answer = std::make_shared<Answer>();
+    if (! runAside ([answer, path] {
+            const auto file = platform::localFile (path);
+            const auto state = stateOf (file);
+            {
+                const std::scoped_lock lock (answer->lock);
+                answer->looked = true;
+            }
+            std::shared_ptr<const video::AudioTrack> track;
+            auto known = false;
+            {
+                std::lock_guard<std::mutex> lock (trackLock);
+                if (const auto& e = tracks[path]; e.done && (e.state == state || (! state.there() && e.track != nullptr)))
+                {
+                    track = e.track;
+                    known = true;
+                }
+            }
+            if (! known)
+                track = readTrack (path, file, state);
+            const std::scoped_lock lock (answer->lock);
+            answer->track = track;
+            answer->done = true;
+            answer->came.notify_all();
+        }))
+        return nullptr;
+    const auto since = juce::Time::getMillisecondCounterHiRes();
+    std::unique_lock<std::mutex> lock (answer->lock);
+    while (! answer->came.wait_for (lock, std::chrono::milliseconds (50), [&answer] { return answer->done; }))
+    {
+        const auto looked = answer->looked;
+        lock.unlock();
+        if (cancelled ? cancelled() : ! looked && juce::Time::getMillisecondCounterHiRes() - since > 30000.0)
+            return nullptr;
+        lock.lock();
+    }
+    return answer->track;
 }
 
 bool extractAudioToWav (const juce::File& video, const juce::File& wav)
@@ -389,22 +622,38 @@ FrameDecoder::FrameDecoder() : juce::Thread ("LYNX video frames") {}
 
 FrameDecoder::~FrameDecoder()
 {
-    signalThreadShouldExit();
-    notify();
-    {
-        std::lock_guard<std::mutex> lock (procLock);
-        if (process != nullptr)
-            process->kill(); // (our own child process)
-    }
+    stop();
     stopThread (4000);
 }
 
-void FrameDecoder::setSource (const juce::String& p, const video::Info& i)
+void FrameDecoder::stop()
+{
+    signalThreadShouldExit();
+    notify();
+    std::lock_guard<std::mutex> lock (procLock);
+    if (process != nullptr)
+        process->kill(); // (our own child process)
+}
+
+void LetGoOfDecoder::operator() (FrameDecoder* decoder) const
+{
+    decoder->stop();
+    if (decoder->waitForThreadToExit (200))
+        delete decoder;
+    else // (else, LYNX is ending: it stays as it is)
+        (void) runAside ([decoder] {
+            while (! decoder->waitForThreadToExit (500)) {}
+            delete decoder;
+        });
+}
+
+void FrameDecoder::setSource (const juce::String& p, const video::Info& i, int v)
 {
     std::lock_guard<std::mutex> lock (want);
-    if (p == path)
+    if (p == path && v == version)
         return;
     path = p;
+    version = v;
     info = i;
     restart = true;
     notify();
@@ -448,6 +697,7 @@ void FrameDecoder::run()
         {
             std::lock_guard<std::mutex> lock (want);
             p = path;
+            running = version;
         }
         if (p.isEmpty())
         {
@@ -471,21 +721,25 @@ void FrameDecoder::run()
 // late ones. Returns when the source changes or the thread stops.
 void FrameDecoder::runNative (Reader& reader, const juce::String& p)
 {
-    std::vector<std::uint8_t> next, held;
-    int nw = 0, nh = 0, hw = 0, hh = 0;
-    double heldTime = -1e9, lastDecoded = -1e9;
-    bool haveHeld = false, atEnd = false;
+    video::FrameWalk walk ([&reader] (video::FrameWalk::Frame& f) { return reader.next (f.bgra, f.w, f.h, f.time); });
     const auto readerFps = reader.info().fps;
     const auto frameDur = 1.0 / (readerFps > 1.0 && readerFps < 1000.0 ? readerFps : 30.0);
     int w = 0, h = 0;
     lastShown = -1e9;
+    const auto show = [&] {
+        const auto& f = walk.held();
+        if (std::abs (f.time - lastShown) <= 1e-6)
+            return;
+        publish (f.bgra.data(), f.w, f.h, w, h, f.time);
+        lastShown = f.time;
+    };
     while (! threadShouldExit())
     {
         double t;
         bool moving, fresh;
         {
             std::lock_guard<std::mutex> lock (want);
-            if (path != p)
+            if (path != p || version != running)
                 return;
             t = std::max (0.0, wantTime);
             moving = wantMoving;
@@ -502,49 +756,34 @@ void FrameDecoder::runNative (Reader& reader, const juce::String& p)
         if (fresh)
             lastShown = -1e9; // (a new size: draw the frame again)
         // the held frame covers t: show it (once)
-        if (haveHeld && heldTime <= t + 1e-4 && (t < heldTime + frameDur || atEnd))
+        if (walk.covers (t, moving, frameDur))
         {
-            if (std::abs (heldTime - lastShown) > 1e-6)
-            {
-                publish (held.data(), hw, hh, w, h, heldTime);
-                lastShown = heldTime;
-            }
-            if (! moving || atEnd)
+            show();
+            if (! moving || walk.isLast())
             {
                 wait (moving ? 20 : 100);
                 continue;
             }
         }
         // a jump back, or far ahead: seek (scrubbing); else decode on from where we are
-        if (! haveHeld || t < heldTime - 1e-4 || t > lastDecoded + 2.0)
+        if (! walk.holds() || t < walk.held().time - video::FrameWalk::close || t > walk.lastRead() + 2.0)
         {
             reader.seek (t);
-            haveHeld = false;
-            atEnd = false;
-            lastDecoded = -1e9;
+            walk.jumped();
         }
         // decode up to the frame of t (one frame ahead at most)
         bool interrupted = false;
-        while (! threadShouldExit() && ! atEnd && (! haveHeld || heldTime + frameDur <= t + 1e-4))
+        while (! threadShouldExit() && walk.isLater (t, moving, frameDur))
         {
-            double ft = 0.0;
-            if (! reader.next (next, nw, nh, ft))
-            {
-                atEnd = true;
+            const auto left = walk.holds() ? walk.held().time : -1e9;
+            if (! walk.advance())
                 break;
-            }
-            lastDecoded = ft;
-            if (haveHeld && moving && heldTime > lastShown + 1e-6)
+            if (moving && left > lastShown + 1e-6)
                 ++dropped; // decoded but never shown (late)
-            std::swap (next, held);
-            hw = nw;
-            hh = nh;
-            heldTime = ft;
-            haveHeld = true;
             {
                 // the wanted time moved back / the source changed meanwhile: start over
                 std::lock_guard<std::mutex> lock (want);
-                if (path != p || restart || wantTime < heldTime - 1.0)
+                if (path != p || version != running || restart || wantTime < walk.held().time - 1.0)
                 {
                     interrupted = true;
                     break;
@@ -554,17 +793,14 @@ void FrameDecoder::runNative (Reader& reader, const juce::String& p)
         }
         if (interrupted)
             continue;
-        if (haveHeld && (heldTime <= t + 1e-4 || ! moving) && std::abs (heldTime - lastShown) > 1e-6)
-        {
-            // (a still before the video's first frame shows the first frame)
-            publish (held.data(), hw, hh, w, h, heldTime);
-            lastShown = heldTime;
-        }
-        if (! haveHeld)
+        if (! walk.holds())
         {
             wait (100); // unreadable here
             continue;
         }
+        const auto heldTime = walk.held().time;
+        if (heldTime <= t + video::FrameWalk::close || ! moving)
+            show(); // (a still before the video's first frame shows the first frame)
         if (moving)
         {
             // until the held frame is due (ahead), or until the next one is (shown)
@@ -579,7 +815,7 @@ void FrameDecoder::runNative (Reader& reader, const juce::String& p)
 // ffmpeg (the program): one process per stretch of playback; a still (stopped transport) is one frame.
 void FrameDecoder::runFfmpeg (const juce::String& entry)
 {
-    double streamStart = -1.0, nextTime = 0.0, eofTime = -1.0, fps = 30.0;
+    double streamStart = -1.0, nextTime = 0.0, eofTime = -1.0, fps = 30.0, runIn = 0.0;
     int w = 0, h = 0;
     bool streaming = false;
     juce::String current;
@@ -596,12 +832,13 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
             moving = wantMoving;
             fresh = restart;
             restart = false;
-            p = path;
+            p = version == running ? path : juce::String(); // (the same file read anew: as another one)
             if (fresh)
             {
                 w = std::min (width, 1920);
                 h = std::min (height, 1080);
                 fps = info.fps > 1.0 && info.fps < 240.0 ? info.fps : 30.0;
+                runIn = info.start > -1.0 ? std::max (0.0, -info.start) : 0.0;
             }
         }
         if (p != entry)
@@ -629,7 +866,7 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
         bytes.resize ((std::size_t) w * (std::size_t) h * 4);
         if (! moving)
         {
-            if (std::abs (t - lastShown) < frameTime * 0.5)
+            if (std::abs (t - lastShown) < 0.0005) // (any other place can be another frame: they are not all the same length)
             {
                 if (streaming)
                 {
@@ -639,7 +876,7 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
                 wait (50);
                 continue;
             }
-            startProcess (p, t, w, h, fps, false);
+            startProcess (p, t, runIn, w, h, fps, false);
             current = p;
             streaming = false;
             if (readFrame (bytes))
@@ -655,9 +892,10 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
         }
         if (! streaming || p != current || t < streamStart - 1e-3 || t > nextTime + 1.0)
         {
-            startProcess (p, t, w, h, fps, true);
+            startProcess (p, t, runIn, w, h, fps, true);
             current = p;
-            streamStart = nextTime = t;
+            streamStart = t;
+            nextTime = std::floor (t * fps + 0.001) / fps; // (its first picture is the one showing at t: that one's own start)
             eofTime = -1.0;
             streaming = process != nullptr;
             if (! streaming)
@@ -679,6 +917,17 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
             continue;
         }
         const auto ft = nextTime;
+        // (read ahead, shown when it is due: it used to come up to 40 ms before its sound)
+        for (auto due = false; ! due && ! threadShouldExit();)
+        {
+            {
+                std::lock_guard<std::mutex> lock (want);
+                due = ! wantMoving || restart || path != entry || wantTime >= ft - 0.004 || wantTime < ft - 0.2;
+                t = std::max (0.0, wantTime);
+            }
+            if (! due)
+                wait (juce::jlimit (1, 20, (int) std::ceil ((ft - t) * 1000.0)));
+        }
         nextTime += frameTime;
         if (nextTime <= t)
         {
@@ -690,16 +939,23 @@ void FrameDecoder::runFfmpeg (const juce::String& entry)
     }
 }
 
-void FrameDecoder::startProcess (const juce::String& p, double t, int w, int h, double fps, bool moving)
+void FrameDecoder::startProcess (const juce::String& p, double t, double runIn, int w, int h, double fps, bool moving)
 {
     stopProcess();
     const auto ffmpeg = findFfmpeg();
     if (! ffmpeg.existsAsFile())
         return;
-    juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-ss", juce::String (t, 3), "-i", p, "-an", "-sn" };
+    // Round 193c (#404): the picture showing at `t` is the last one that started by then, however long its frame is (a phone's
+    // frames are not all the same length, a still can last seconds). -ss alone gives the next one: so the reading starts before
+    // `t`, -noaccurate_seek keeps the pictures before that, and fps with round=up holds each until the next has started.
+    // + 1 ms: Matroska's times are rounded to that. `runIn`: the sound starts before the picture's 0, and -ss counts from there.
+    // Playing: from the start of the frame at `t` in the file's even rate (nextTime), so an even film's frames come exactly.
+    const auto at = (moving ? std::floor (t * fps + 0.001) / fps : t) + 0.001;
+    const auto before = std::min (0.5, at);
+    juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-noaccurate_seek", "-ss", juce::String (at - before + runIn, 6), "-i", p, "-an", "-sn" };
     if (! moving)
         args.addArray ({ "-frames:v", "1" });
-    args.addArray ({ "-vf", "fps=" + juce::String (fps, 6) + ",scale=" + juce::String (w) + ":" + juce::String (h) + ":flags=bilinear",
+    args.addArray ({ "-vf", "setpts=PTS-" + juce::String (before, 6) + "/TB,fps=" + (moving ? juce::String (fps, 6) : juce::String ("1000")) + ":start_time=0:round=up,scale=" + juce::String (w) + ":" + juce::String (h) + ":flags=bilinear",
                      "-pix_fmt", "bgra", "-f", "rawvideo", "-" });
     auto proc = std::make_unique<juce::ChildProcess>();
     if (! proc->start (args, juce::ChildProcess::wantStdOut))

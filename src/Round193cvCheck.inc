@@ -8,8 +8,14 @@
     //  E. The question before an export replaces files the save dialog did not ask about (exportReplaceCheck).
     //  D. (--round193cvtest alone: it needs the event loop) the window's own Export with the line ticked, the mix named like the
     //     project's video, up to the finished file (round193cvWindowExport).
-    // Without ffmpeg C and D are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
-    // it: tests.yml, windows-selftest.yml) that is an error, so a missing ffmpeg can't pass for a check that ran.
+    //  F. Discussion #404: which sections become files (exportSectionsCheck).
+    //  G. (as D) three ticked sections, two of the same name, exported by the window with "$section" and their videos: each
+    //     file measured; the section without a tick and the video of the one without a picture are not there.
+    //  I. The View menu's line for the video window: always there, greyed with the reason without a video, ticked while it is open.
+    //  H. (as D) the video window's strip: a frame back and on by its buttons and by the keys, each time with the right picture.
+    //  K. (as D) a film that was missing, half copied or on a drive that is gone (src/Round193cFilmCheck.inc).
+    // Without ffmpeg C, D, G, H and K are left out, and the report says so; with LYNX_NEEDS_FFMPEG=1 (the machines of GitHub that have
+    // it: tests.yml, windows-selftest.yml, on every push) that is an error, so a missing ffmpeg can't pass for a check that ran.
     static bool round193cvNeedsFfmpeg() { return juce::SystemStats::getEnvironmentVariable ("LYNX_NEEDS_FFMPEG", {}) == "1"; }
 
     // What a finished file holds: where the picture turns white and where a click starts, in seconds
@@ -128,6 +134,20 @@
             check ("E one question before files are replaced, Enter is Cancel", r == "OK", r == "OK" ? juce::String() : r);
         }
 
+        for (const auto percent : { 100, 150 })
+        {
+            const auto was = theme::textSize();
+            theme::setTextSize (percent);
+            {
+                AudioEngine engine (false);
+                const auto r = exportSectionsCheck (engine, folder, keepIn.isNotEmpty() ? folder.getChildFile ("sections" + juce::String (percent)).getFullPathName() : juce::String());
+                check ("F the sections that become files at " + juce::String (percent) + " %", r == "OK", r == "OK" ? juce::String() : r);
+            }
+            theme::setTextSize (was);
+        }
+
+        round193cvViewMenu (check, folder);
+
         const auto addClip = [&folder] (VideoTrack& t, const char* name, double start, double length) {
             VideoClip c;
             c.path = folder.getChildFile (name).getFullPathName().toStdString();
@@ -171,6 +191,20 @@
         source ("other.mp4", "200x240", "30000/1001");
         source ("fast.mkv", "640x360", "50");
         source ("short.mp4", "320x180", "24000/1001");
+        {
+            // as a phone writes it: frames 28 to 90 ms long, one of 0.6 s, and one exactly where the picture changes
+            juce::String changes;
+            for (const auto t : at)
+                changes << "+eq(n," << juce::roundToInt (t * 1000.0) << ")+eq(n," << juce::roundToInt (t * 1000.0) + 120 << ")";
+            const auto error = run ("-v error -nostdin -y -f lavfi -i color=c=0x5a5a5a:s=320x180:r=1000:d=16 -vf \"drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='" + white
+                                    + "',select='isnan(prev_selected_t)+gte(t-prev_selected_t,0.028+0.062*pow(abs(sin(n)),6))*not(between(t,1.4,1.9995))" + changes
+                                    + "',format=yuv420p\" -fps_mode vfr " + quoted ("phone.mp4"));
+            check ("C a source was made: phone.mp4", error.isEmpty(), error);
+        }
+        {
+            const auto error = run ("-v error -nostdin -y -f lavfi -i color=c=0x5a5a5a:s=320x180:r=25:d=3 -vf \"drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(t,2.955)',format=yuv420p\" " + quoted ("last.mp4"));
+            check ("C a source was made: last.mp4", error.isEmpty(), error);
+        }
         const auto clicks = folder.getChildFile ("clicks.wav");
         {
             juce::AudioBuffer<float> b (1, 48000 * 16);
@@ -258,6 +292,17 @@
                    seen.error + " flashes " + text (seen.flashes) + " | clicks " + text (seen.clicks) + " | " + juce::String (seen.picture, 2) + " s");
         }
         {
+            auto s = song (16.0);
+            addClip (s.videoTracks[0], "phone.mp4", 0.0, 9.5);
+            exportopts::Options o;
+            o.leadSeconds = 1.0; // (so the picture is made again)
+            const auto seen = make ("phone", s, o);
+            auto ok = seen.error.isEmpty() && seen.flashes.size() == 5 && seen.clicks.size() == 8;
+            for (std::size_t i = 0; ok && i < 5; ++i)
+                ok = std::abs (seen.flashes[i] - seen.clicks[i]) <= 1.0 / round193cvRate + 0.002;
+            check ("C a phone's film, whose frames are not all the same length", ok, seen.error + " flashes " + text (seen.flashes) + " | clicks " + text (seen.clicks));
+        }
+        {
             auto s = song (6.0);
             addClip (s.videoTracks[0], "main.mp4", 0.0, 16.0);
             const auto seen = make ("longer", s, {});
@@ -308,6 +353,39 @@
             check ("C a video that can't be made leaves the older file", error.contains ("gone.mp4") && older.loadFileAsString() == "kept", error);
         }
         return result;
+    }
+
+    template <typename Check>
+    static void round193cvViewMenu (const Check& check, const juce::File& folder)
+    {
+        using namespace lynx;
+        AudioEngine engine (false);
+        MainComponent ui (engine, false);
+        ui.setSize (1400, 800);
+        const auto names = ui.getMenuNamesForSnapshot();
+        const auto view = names.indexOf (tr ("View"));
+        const auto line = [&] (bool click = false) {
+            const auto menu = ui.menuForCheck (view, names[view]);
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                if (const auto& item = it.getItem(); item.text.startsWith (tr ("Video window")))
+                {
+                    if (click && item.isEnabled && item.action)
+                        item.action();
+                    return juce::String (item.isTicked ? "x " : "- ") + (item.isEnabled ? "" : "off ") + item.text;
+                }
+            return juce::String ("not there");
+        };
+        check ("I without a video: greyed, and why", line() == "- off " + tr ("Video window") + " (" + tr ("The project has no video clip") + ")", line());
+        auto song = engine.getSong();
+        song.videoTracks.resize (1);
+        VideoClip clip;
+        clip.path = folder.getChildFile ("main.mp4").getFullPathName().toStdString();
+        clip.length = clip.duration = 16.0;
+        song.videoTracks[0].clips.push_back (clip);
+        engine.setSong (song);
+        check ("I with a video", line (true) == "- " + tr ("Video window"), line());
+        check ("I it opened the window, and is ticked", videotracks::isWindowOpen() && line (true) == "x " + tr ("Video window"), line());
+        check ("I again: closed", ! videotracks::isWindowOpen(), line());
     }
 
     // D. One export as a user makes it: the Export window's own Export (only the system's file dialog is left out), the video's
@@ -390,4 +468,255 @@
             });
         };
         juce::Timer::callAfterDelay (100, *poll);
+    }
+
+    // G. Markers at 0, 3, 6 and 10 s: Rain, one without a name (its tick is off), Rain and "Door/slam"; the film ends at 9.5 s
+    static void round193cvSectionsExport (const juce::File& folder, std::function<void (juce::String, bool)> done)
+    {
+        using namespace lynx;
+        const auto dir = folder.getChildFile ("by section");
+        dir.deleteRecursively();
+        dir.createDirectory();
+        auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
+        VideoClip clip;
+        clip.path = folder.getChildFile ("main.mp4").getFullPathName().toStdString();
+        clip.length = 9.5;
+        clip.duration = 16.0;
+        song.videoTracks[0].clips.push_back (clip);
+        for (const auto& [at, name] : { std::pair (0, "Rain"), std::pair (3, ""), std::pair (6, "Rain"), std::pair (10, "Door/slam") })
+        {
+            Marker m;
+            m.tick = at * 2 * ppq;
+            m.name = name;
+            m.notExported = at == 3;
+            song.addMarker (m);
+        }
+        struct Running // (the window goes before the engine)
+        {
+            AudioEngine engine { false };
+            std::shared_ptr<juce::Component> window;
+        };
+        auto running = std::make_shared<Running>();
+        running->engine.setSong (song);
+        const auto started = juce::Time::getMillisecondCounter();
+        running->window = exportSectionsForCheck (running->engine, dir.getChildFile ("$section.wav"));
+        auto poll = std::make_shared<std::function<void()>>();
+        *poll = [=] {
+            const auto ms = juce::Time::getMillisecondCounter() - started;
+            const auto unfinished = ! dir.findChildFiles (juce::File::findFilesAndDirectories, false, "*unfinished*").isEmpty();
+            if ((dir.getChildFile ("Rain 2.mp4").getSize() < 100 || unfinished) && ms < 180000)
+            {
+                juce::Timer::callAfterDelay (100, *poll);
+                return;
+            }
+            // (a moment more: a video that should not come would come now; and the thread and its plugins go before the engine)
+            juce::Timer::callAfterDelay (1500, [=] {
+                running->window.reset();
+                *poll = {}; // (it holds itself)
+                juce::String log;
+                auto good = true;
+                const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail) {
+                    log << (ok ? "ok   " : "FAIL ") << "G " << what << "  [" << detail << "]\n";
+                    good = good && ok;
+                };
+                juce::StringArray names;
+                for (const auto& f : dir.findChildFiles (juce::File::findFilesAndDirectories, false))
+                    names.add (f.getFileName());
+                names.sort (false);
+                check ("one file per ticked section, a video beside each that shows the film", names.joinIntoString (", ") == "Door_slam.wav, Rain 2.mp4, Rain 2.wav, Rain.mp4, Rain.wav",
+                       names.joinIntoString (", ") + ", " + juce::String (ms / 1000.0, 1) + " s");
+                struct Wanted
+                {
+                    const char* file;
+                    std::vector<double> at;
+                    double length;
+                };
+                for (const auto& w : { Wanted { "Rain.mp4", { 1, 2 }, 3.0 }, Wanted { "Rain 2.mp4", { 1, 2 }, 4.0 } }) // (the song's 1, 2 and 7, 8)
+                {
+                    const auto seen = dir.getChildFile (w.file).existsAsFile() ? round193cvLook (dir.getChildFile (w.file)) : Round193cvSeen { {}, {}, 0.0, 0.0, "not there" };
+                    auto ok = seen.error.isEmpty() && seen.flashes.size() == w.at.size() && seen.clicks.size() == w.at.size() && std::abs (seen.picture - w.length) < 0.5 / round193cvRate; // (to the frame: more would be the next section's)
+                    for (std::size_t i = 0; ok && i < w.at.size(); ++i)
+                        ok = std::abs (seen.clicks[i] - w.at[i]) < 0.03 && std::abs (seen.flashes[i] - seen.clicks[i]) <= 1.0 / round193cvRate + 0.002;
+                    check (juce::String (w.file) + " holds its own part, picture and sound together", ok,
+                           seen.error + " flashes " + round193cvText (seen.flashes) + " | clicks " + round193cvText (seen.clicks) + " | " + juce::String (seen.picture, 2) + " s");
+                }
+                check ("the finished message names the section without a video", videoMessageForCheck() == tr ("No video there: {0}", { "Door_slam" }), videoMessageForCheck());
+                done (log, good);
+            });
+        };
+        juce::Timer::callAfterDelay (100, *poll);
+    }
+
+    // H. The video window: the strip's steps with the picture that belongs to them. No sound device: the play position is put
+    // where a step asks for it, as the audio thread does
+    static void round193cvWindowSteps (const juce::File& folder, const juce::String& film, std::function<void (juce::String, bool)> done)
+    {
+        using namespace lynx;
+        struct Step
+        {
+            const char* what;
+            double at;  // >= 0: the place first put there (seconds)
+            int by;     // -1 / 1 the buttons, -2 / 2 the keys Left / Right
+            int frame;  // the frame then
+            bool white; // and its picture (white for three frames from 2.00 s on)
+        };
+        static constexpr Step allSteps[] = {
+            { "in the middle of the frame before the flash", 1.975, 0, 49, false }, { "a step on: the flash", -1.0, 1, 50, true }, { "a step back", -1.0, -1, 49, false },
+            { "Right", -1.0, 2, 50, true },     { "Right again", -1.0, 2, 51, true }, { "and again", -1.0, 2, 52, true }, { "past the flash", -1.0, 2, 53, false },
+            { "Left", -1.0, -2, 52, true },     { "inside a frame of 0.6 s", 1.7, 0, 42, false }, { "the last moment of the flash", 2.115, 0, 52, true }, { "the first after it", 2.121, 0, 53, false },
+            // (a step inside that long frame; from a frame's own start; from the middle, back; the last frame has a film of its own, below)
+            { "0.6 s: again inside", 1.7, 0, 42, false }, { "0.6 s: one on", -1.0, 1, 43, false }, { "0.6 s: two on", -1.0, 1, 44, false }, { "0.6 s: three on", -1.0, 2, 45, false }, { "0.6 s: one back", -1.0, -1, 44, false },
+            { "a frame's own start", 1.96, 0, 49, false }, { "a step on from there", -1.0, 1, 50, true },
+            { "the flash's own start", 2.0, 0, 50, true }, { "a step back from there", -1.0, -1, 49, false },
+            { "the middle of the flash's first frame", 2.02, 0, 50, true }, { "a step back from the middle", -1.0, -2, 49, false },
+            { "the middle of the frame after the flash", 2.14, 0, 53, false }, { "a step back into the flash", -1.0, -1, 52, true },
+        };
+        // last.mp4: 3 s, only its last frame is white
+        static constexpr Step lastSteps[] = {
+            { "in the middle of the last frame but one", 2.94, 0, 73, false }, { "a step on: the last frame", -1.0, 1, 74, true }, { "a step back from it", -1.0, -1, 73, false },
+            { "in the middle of the last frame", 2.98, 0, 74, true }, { "back from its middle", -1.0, -2, 73, false }, { "and on again", -1.0, 2, 74, true },
+        };
+        const auto isLast = film == "last.mp4";
+        const auto* const steps = isLast ? lastSteps : allSteps;
+        const auto count = isLast ? std::size (lastSteps) : std::size (allSteps);
+        struct Running
+        {
+            AudioEngine engine { false };
+            juce::String log;
+            bool good = true, set = false;
+            int step = 0;
+            double since = 0.0;
+        };
+        auto running = std::make_shared<Running>();
+        auto song = round193cvSong (folder.getChildFile ("clicks.wav"), 16.0);
+        VideoClip clip;
+        clip.path = folder.getChildFile (film).getFullPathName().toStdString();
+        clip.length = clip.duration = isLast ? 3.0 : 16.0;
+        song.videoTracks[0].clips.push_back (clip);
+        song.video.startTimecode = 3600.0;
+        running->engine.setSong (song);
+        videotracks::toggleWindow (running->engine);
+        auto poll = std::make_shared<std::function<void()>>();
+        *poll = [=] {
+            auto& r = *running;
+            auto& transport = r.engine.getTransport();
+            juce::Component* content = nullptr; // (the video window's: the one with the strip)
+            for (int i = 0; i < juce::TopLevelWindow::getNumTopLevelWindows() && content == nullptr; ++i)
+                if (auto* w = dynamic_cast<juce::DocumentWindow*> (juce::TopLevelWindow::getTopLevelWindow (i)); w != nullptr && w->getContentComponent() != nullptr)
+                    if (auto* strip = w->getContentComponent()->getChildComponent (1); strip != nullptr && strip->findChildWithID ("video.frameBack") != nullptr)
+                        content = w->getContentComponent();
+            const auto finished = r.step >= (int) count;
+            if (content == nullptr || finished)
+            {
+                if (videotracks::isWindowOpen())
+                    videotracks::toggleWindow (r.engine);
+                const auto log = r.log + (content == nullptr ? "FAIL H no video window\n" : "");
+                const auto good = r.good && content != nullptr;
+                juce::Timer::callAfterDelay (500, [running, poll, done, log, good] {
+                    *poll = {}; // (it holds itself)
+                    done (log, good);
+                });
+                return;
+            }
+            const auto& step = steps[r.step];
+            const auto now = juce::Time::getMillisecondCounterHiRes();
+            if (! r.set)
+            {
+                if (step.at >= 0.0)
+                    transport.positionTicks.store (std::ceil (step.at * 2.0 * ppq - 1.0e-6)); // (the first tick that is not before it: 1.96 s lies between two, and the one before belongs to frame 48)
+                else if (std::abs (step.by) == 1)
+                    dynamic_cast<juce::Button*> (content->getChildComponent (1)->findChildWithID (step.by < 0 ? "video.frameBack" : "video.frameForward"))->onClick();
+                else
+                    content->keyPressed (juce::KeyPress (step.by < 0 ? juce::KeyPress::leftKey : juce::KeyPress::rightKey));
+                if (const auto to = transport.seekRequest.exchange (-1.0); to >= 0.0)
+                    transport.positionTicks.store (to);
+                r.set = true;
+                r.since = now;
+                juce::Timer::callAfterDelay (300, *poll);
+                return;
+            }
+            const auto& s = r.engine.getSong();
+            const auto frame = (int) videotrack::frameNumber (s.video, s.secondsForTicks ((std::int64_t) std::llround (r.engine.songPlayheadTicks())));
+            auto* picture = content->getChildComponent (0);
+            const auto image = picture->createComponentSnapshot ({ picture->getWidth() / 2, picture->getHeight() / 2, 4, 4 });
+            const auto light = image.isValid() ? image.getPixelAt (1, 1).getBrightness() : 0.0f;
+            // (grey is 0.35, white 1, and black while nothing is decoded yet)
+            const auto right = step.white ? light > 0.8f : light > 0.2f && light < 0.6f;
+            if (! right && now - r.since < 15000.0) // (a slow machine's first frames)
+            {
+                juce::Timer::callAfterDelay (50, *poll);
+                return;
+            }
+            const auto ok = right && frame == step.frame;
+            r.log << (ok ? "ok   " : "FAIL ") << "H " << film << ": " << step.what << "  [frame " << frame << ", " << juce::String (light, 2) << " after " << juce::String (now - r.since, 0) << " ms]\n";
+            r.good = r.good && ok;
+            r.set = false;
+            ++r.step;
+            juce::Timer::callAfterDelay (1, *poll);
+        };
+        juce::Timer::callAfterDelay (300, *poll);
+    }
+
+    // What the system's decoder says the frames' times are after a jump (H's films; a note, read by no check)
+    static juce::String round193cvReaderTimes (const juce::File& folder)
+    {
+        juce::String log;
+        for (const auto* film : { "main.mp4", "phone.mp4", "last.mp4" })
+            if (const auto reader = lynx::media::openNative (folder.getChildFile (film)))
+                for (const auto at : { 1.96, 1.975, 2.0, 2.02, 1.7, 2.94, 2.98 })
+                {
+                    log << "note H " << film << ": a jump to " << juce::String (at, 3) << " gives";
+                    reader->seek (at);
+                    std::vector<std::uint8_t> bgra;
+                    int w = 0, h = 0;
+                    for (auto i = 0; i < 3; ++i)
+                        if (double time = 0.0; reader->next (bgra, w, h, time))
+                            log << " " << juce::String (time, 6) << (bgra.size() > 5000 && bgra[5000] > 200 ? " white" : " grey");
+                        else
+                            log << " none";
+                    log << "\n";
+                }
+        return log;
+    }
+
+    // D, G, H and K one after another. LYNX_VIDEO_PARTS=<letters>: only these, e.g. "DK"; "-": none
+    void round193cvWithWindows (const juce::File& folder, std::function<void (juce::String, bool)> done)
+    {
+        using Next = std::function<void (juce::String, bool)>;
+        struct Parts
+        {
+            std::vector<std::pair<char, std::function<void (Next)>>> list;
+            juce::String log;
+            bool ok = true;
+            std::size_t at = 0;
+        };
+        const auto wanted = juce::SystemStats::getEnvironmentVariable ("LYNX_VIDEO_PARTS", "DGHK");
+        auto parts = std::make_shared<Parts>();
+        parts->list = {
+            { 'D', [folder] (Next n) { round193cvWindowExport (folder, n); } },
+            { 'G', [folder] (Next n) { round193cvSectionsExport (folder, n); } },
+            { 'H', [folder] (Next n) { round193cvWindowSteps (folder, "main.mp4", n); } },
+            { 'H', [folder] (Next n) { round193cvWindowSteps (folder, "phone.mp4", n); } },
+            { 'H', [folder] (Next n) { round193cvWindowSteps (folder, "last.mp4", [folder, n] (const juce::String& l, bool ok) { n (l + round193cvReaderTimes (folder), ok); }); } },
+            { 'K', [this, folder] (Next n) { round193cFilmCheck (folder, n); } },
+        };
+        auto run = std::make_shared<std::function<void()>>();
+        *run = [parts, run, wanted, done] {
+            while (parts->at < parts->list.size() && ! wanted.containsChar ((juce::juce_wchar) parts->list[parts->at].first))
+                ++parts->at;
+            if (parts->at >= parts->list.size())
+            {
+                juce::MessageManager::callAsync ([run, parts, done] {
+                    *run = {}; // (it holds itself)
+                    done (parts->log, parts->ok);
+                });
+                return;
+            }
+            parts->list[parts->at++].second ([parts, run] (const juce::String& log, bool ok) {
+                parts->log << log;
+                parts->ok = parts->ok && ok;
+                (*run)();
+            });
+        };
+        (*run)();
     }

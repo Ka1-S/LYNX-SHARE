@@ -294,6 +294,28 @@ jobs:
           Get-Content pdcreplan.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path pdcreplan.txt -Pattern '^result=OK' -Quiet)) { throw "--pdcreplantest191k failed (exit $($p.ExitCode))" }
 
+      # Round 193c (#404, #579), as tests.yml's step of the same name on macOS and Linux: exports with video through LYNX's own
+      # window, a video per section counted and measured, and the video window's frame steps with this system's decoder. On
+      # every push, not only when a commit names it: a merge that loses a section's video has to be red.
+      - name: Video window and video export
+        id: video-window
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        shell: pwsh
+        env:
+          LYNX_NEEDS_FFMPEG: '1'
+        run: |
+          # the ffmpeg LYNX's own window tells a Windows user to install; Chocolatey's copy of the same build when this runner has
+          # no winget. LYNX has to find it by itself.
+          if (Get-Command winget -ErrorAction SilentlyContinue) {
+            winget install --id Gyan.FFmpeg --exact --source winget --silent --disable-interactivity --accept-package-agreements --accept-source-agreements | Select-Object -Last 5
+          }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe")) { choco install ffmpeg --yes --no-progress | Select-Object -Last 5 }
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--round193cvtest', "$PWD\video-check.txt", "$PWD\shots\round193cv" -Wait -PassThru
+          Get-Content video-check.txt
+          if ($p.ExitCode -ne 0) { throw "--round193cvtest failed (exit $($p.ExitCode))" }
+
       - name: Focused check
         id: focused-check
         if: ${{ !cancelled() }}
@@ -307,15 +329,7 @@ jobs:
           if (-not $check) { "no focused check named"; exit 0 }
           if ($check -notmatch '^[A-Za-z0-9_]+$') { throw "bad check name" }
           New-Item -ItemType Directory -Force shots | Out-Null
-          if ($check -eq 'round193cv') {
-            # (#579, the video with the mix) the ffmpeg LYNX's own window tells a Windows user to install; Chocolatey's copy of
-            # the same build when this runner has no winget. LYNX has to find it by itself.
-            if (Get-Command winget -ErrorAction SilentlyContinue) {
-              winget install --id Gyan.FFmpeg --exact --source winget --silent --disable-interactivity --accept-package-agreements --accept-source-agreements | Select-Object -Last 5
-            }
-            if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe")) { choco install ffmpeg --yes --no-progress | Select-Object -Last 5 }
-            $env:LYNX_NEEDS_FFMPEG = '1'
-          }
+          if ($check -eq 'round193cv') { "round193cv has its own step above"; exit 0 }
           $p = Start-Process bin\LYNX.exe -ArgumentList "--${check}test", "$PWD\focused.txt", "$PWD\shots\$check" -Wait -PassThru
           # (some checks make a folder of that name with their report and pictures in it: round 193a)
           Get-ChildItem focused.txt -Recurse -File -Include *.txt | Get-Content
@@ -331,6 +345,7 @@ jobs:
           path: |
             selftest.txt
             focused.txt
+            video-check.txt
             pdcreplan.txt
             shots/
 

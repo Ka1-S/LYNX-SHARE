@@ -39,13 +39,13 @@ AudioEngine* installedEngine = nullptr;
 using media::FrameDecoder;
 media::Probe probe (const juce::String& path) { return media::probe (path); }
 
-std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, bool wait)
+std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, bool wait, const std::function<bool()>& cancelled)
 {
     return media::provideTrack (path, wait, [] {
         // the channel's instrument takes it at the next snapshot
         if (installedEngine != nullptr)
             installedEngine->editSong ([] (Song&) {}, false);
-    });
+    }, cancelled);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -553,25 +553,18 @@ private:
         if (d == nullptr)
             return;
         settings = video::readOrDefault (d->pluginState);
-        const auto file = resolveVideo (settings.path);
-        const auto path = file.getFullPathName();
-        media::Probe probed;
-        if (path != loadedPath && path.isNotEmpty() && ! media::probeCached (path, probed))
-        {
-            // round 190zc-W (C-videoTracks 4a5a54): a project open no longer waits for ffmpeg here: the probe runs on a
-            // thread, then this reload runs again
-            media::probeInBackground (path, [self = juce::Component::SafePointer<juce::Component> (this)] {
-                if (auto* me = dynamic_cast<VideoPlayerEditor*> (self.getComponent()))
-                    me->reload();
-            });
-            refreshControls();
-            return;
-        }
-        if (path != loadedPath)
+        // round 190zc-W (C-videoTracks 4a5a54): a project open does not wait for ffmpeg here; round 193c: nor for the disk
+        // (watch() looks on a thread, and the timer runs this again when it has news)
+        const auto path = lynx::utf8text::toJuce (settings.path);
+        media::Watched seen;
+        if ((path.isEmpty() || media::watch (path, seen)) && (path != loadedPath || seen.version != loadedVersion))
         {
             loadedPath = path;
-            info = path.isNotEmpty() ? probed.info : video::Info {};
-            decoder.setSource (info.hasVideo ? path : juce::String(), info);
+            loadedVersion = seen.version;
+            missing = seen.missing;
+            backend = seen.probe.backend;
+            info = seen.probe.info;
+            decoder.setSource (info.hasVideo ? seen.file : juce::String(), info, seen.version);
             if (window == nullptr)
                 sizeDecoder (surface.getLocalBounds());
         }
@@ -586,23 +579,24 @@ private:
         soundButton.setToggleState (settings.mute, juce::dontSendNotification);
         surface.keepAspect = settings.keepAspect;
         const auto noDecoder = ! media::canDecodeVideo();
-        const auto unreadable = ! settings.path.empty() && resolveVideo (settings.path).existsAsFile() && ! info.hasVideo;
+        const auto looked = lynx::utf8text::toJuce (settings.path) == loadedPath; // (else it is being looked at)
+        const auto unreadable = ! settings.path.empty() && looked && ! missing && ! info.hasVideo;
         locateButton.setVisible (noDecoder || (unreadable && ! findFfmpeg().existsAsFile()));
         if (noDecoder)
             surface.message = media::ffmpegInstallHelp();
         else if (settings.path.empty())
             surface.message = tr ("No video") + "\n" + tr ("Load a video file (or drop one here)");
-        else if (! resolveVideo (settings.path).existsAsFile())
+        else if (looked && missing)
             surface.message = tr ("The video was not found:") + "\n" + lynx::utf8text::toJuce (settings.path);
         else if (unreadable)
-            surface.message = media::cannotReadMessage (resolveVideo (settings.path).getFullPathName());
+            surface.message = media::cannotReadMessage (loadedPath);
         else
             surface.message = {};
         juce::String s;
         if (info.hasVideo)
             s << info.width << "x" << info.height << ", " << juce::String (info.fps, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") << " fps, "
               << juce::String (video::formatTime (info.duration, video::hms, info.fps)) << (info.hasAudio ? "" : ", " + tr ("no sound"))
-              << ", " << probe (loadedPath).backend;
+              << ", " << backend;
         if (settings.delay > 0)
             s << "  |  " << tr ("Delay playback by {0}", { juce::String (video::formatTime (seconds (settings.delay), settings.timeDisplay, info.fps)) });
         statusLine = s;
@@ -637,6 +631,13 @@ private:
 
     void timerCallback() override
     {
+        if (++sinceNews >= 8) // (round 193c: the video's first look is through, or its file is another one by now)
+        {
+            sinceNews = 0;
+            const auto path = lynx::utf8text::toJuce (settings.path);
+            if (media::Watched seen; path.isNotEmpty() && media::watch (path, seen) && (path != loadedPath || seen.version != loadedVersion))
+                reload();
+        }
         const auto& t = engine.getTransport();
         bool moving = false;
         if (settings.slave)
@@ -1064,13 +1065,16 @@ private:
     int channel = -1;
     video::Settings settings;
     video::Info info;
-    juce::String loadedPath, statusLine;
+    juce::String loadedPath, backend, statusLine;
+    int loadedVersion = 0, sinceNews = 0;
+    bool missing = false;
     std::vector<std::uint8_t> lastState;
     mutable std::shared_ptr<Instrument> heldInstrument;
     double nowTime = 0.0;
     int frames = -1;
 
-    FrameDecoder decoder;
+    media::DecoderPtr ownDecoder { new FrameDecoder };
+    FrameDecoder& decoder { *ownDecoder };
     VideoSurface surface;
     VideoSurface* detachedSurface = nullptr;
     std::unique_ptr<DetachedWindow> window;
@@ -1096,7 +1100,8 @@ namespace videoview
 void install (AudioEngine& engine)
 {
     installedEngine = &engine;
-    video::setAudioProvider ([] (const std::string& path, bool wait) { return provideTrack (path, wait); });
+    setFilmsThere ([] (const std::vector<std::string>& films) { return media::filmsThere (films, 400); }); // (asked twice while a project opens)
+    video::setAudioProvider ([] (const std::string& path, bool wait, const std::function<bool()>& cancelled) { return provideTrack (path, wait, cancelled); });
 }
 
 juce::String report (const juce::String& path)

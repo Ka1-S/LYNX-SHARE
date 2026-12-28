@@ -293,6 +293,8 @@ public:
     void setPluginsRenderMode (bool offline);
     // round 192a: the render's thread, before it starts: every plugin is ready (false: cancelled, or lastRenderStats.notReady)
     bool waitForPluginSetUps (const std::function<bool (double)>& progress);
+    // (round 193c) The Video players' sounds, read before a render plays, on its thread. False: cancelled
+    bool loadVideoSounds (const std::function<bool (double)>& progress);
     // round 192a: the hosted plugins that run (or their names, of `before`, that no longer do: the first one)
     std::vector<juce::AudioPluginInstance*> runningHostedPlugins() const;
     static juce::String lostPlugin (const std::vector<juce::AudioPluginInstance*>& before);

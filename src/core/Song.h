@@ -2391,6 +2391,9 @@ struct Marker
     // notetools::flReferenceScales() (`keyFlScale`), −1 FL's Default (the Piano roll's own scale from here), −2 Black notes (no scale)
     int keyRoot = 0;
     int keyFlScale = -2;
+    // Round 193c (discussion #404): "One file per marker section" leaves the stretch this marker starts out (its tick in the
+    // Export window's list is off). Saved apart ("markersNotExported" of the arrangement).
+    bool notExported = false;
     // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the marker's notes in the Notes window (Playlist markers).
     // Saved apart ("markerNotes" of the arrangement), so an older LYNX keeps the marker.
     std::string notes;
@@ -3142,6 +3145,7 @@ struct SongSection
     std::string name;
     std::uint32_t colour = 0; // 0xFFRRGGBB; 0 = automatic (by its place, sections::colourOf)
     std::uint64_t uid = 0;    // stable within the arrangement (a drag keeps hold of its section by it)
+    bool notExported = false; // round 193c (discussion #404): its tick in the Export window's list of sections is off
     std::int64_t end() const noexcept { return start + length; }
     bool operator== (const SongSection&) const = default;
 };
@@ -3191,6 +3195,8 @@ struct Arrangement
     // round 190pf: the Chord lane (SongChord), sorted; kept here for the current arrangement too. Saved in .lynx as the
     // arrangement's "chords" only when there are some (older LYNX ignores the key)
     std::vector<SongChord> chords {};
+    // round 193c (discussion #404): as Marker::notExported, for what lies before the first marker ("Start")
+    bool startNotExported = false;
     bool operator== (const Arrangement&) const = default;
 };
 
@@ -3687,6 +3693,8 @@ struct Song
     // Sections of the current arrangement (round 190ol, core/Sections.h)
     std::vector<SongSection>& sections();
     const std::vector<SongSection>& sections() const;
+    bool startNotExported() const; // (round 193c: the current arrangement's)
+    void setStartNotExported (bool off);
     // round 190pf: the current arrangement's Chord lane (core/ChordLane.h)
     std::vector<SongChord>& chords();
     const std::vector<SongChord>& chords() const;

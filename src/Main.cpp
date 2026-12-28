@@ -3724,6 +3724,18 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round193cfilmtest")) // round 193c: a film that was missing, half copied or on a drive that is gone (src/Round193cFilmCheck.inc)
+        {
+            const auto i = args.indexOf ("--round193cfilmtest");
+            const auto report = juce::File (args[i + 1].unquoted());
+            const auto folder = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::File (args[i + 2].unquoted()) : report.getSiblingFile ("round193cfilm");
+            round193cFilmCheck (folder, [this, report] (const juce::String& log, bool ok) {
+                report.replaceWithText (log + "round193cfilm=" + (ok ? "OK" : "ERROR") + "\n");
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
+            return;
+        }
         if (args.contains ("--round193cvtest")) // round 193cv: #579 the video with the mix (src/Round193cvCheck.inc)
         {
             const auto i = args.indexOf ("--round193cvtest");
@@ -3741,9 +3753,9 @@ public:
             }
             if (result == "OK" && shots.isNotEmpty() && lynx::findFfmpeg().existsAsFile())
             {
-                // D: one export through the window itself, with the event loop running (its folder has C's files)
-                round193cvWindowExport (juce::File (shots), [this, report, log] (const juce::String& more, bool ok) {
-                    report.replaceWithText (log + more + "round193cv=" + (ok ? "OK" : "ERROR D") + "\n");
+                // D, G, H and K: exports through the window itself and the video window, with the event loop running (C's files)
+                round193cvWithWindows (juce::File (shots), [this, report, log] (const juce::String& more, bool ok) {
+                    report.replaceWithText (log + more + "round193cv=" + (ok ? "OK" : "ERROR D, G, H or K") + "\n");
                     setApplicationReturnValue (ok ? 0 : 1);
                     quit();
                 });
@@ -11178,7 +11190,7 @@ public:
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
-        lynx::videowriter::stopAll();   // (and a video being written with a mix, its unfinished files deleted: round 193c)
+        const auto videosWritten = lynx::videowriter::stopAll(); // (and a video being written with a mix, its unfinished files deleted: round 193c)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
         lynx::convertui::shutdown();    // (and Convert audio files, its unfinished files deleted: round 193c)
         if (mainWindow != nullptr && mainWindow->isVisible())
@@ -11218,11 +11230,15 @@ public:
             lynx::crashguard::note ("settings still being written at the end");
         quitMark ("quit: settings written");
 
+        // round 193c: a look at a video on a network drive that is gone may never end: nobody waits for it
+        const auto videosDone = lynx::media::finishAside (500);
+        quitMark ("quit: video files let go");
+
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
-        // process whose static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
+        // process whose static data is gone; round 193c: nor while a video look or write still waits on such a drive)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || ! videosDone || ! videosWritten)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
@@ -30008,6 +30024,7 @@ private:
 #include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
+#include "Round193cFilmCheck.inc" // round 193c: a film that was missing, half copied or on a drive that is gone
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
 #include "Round193cvCheck.inc" // round 193c: #579 the video with the mix

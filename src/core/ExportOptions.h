@@ -386,6 +386,7 @@ struct Section
 {
     std::string name;            // the marker's name ("Start" before the first marker; "Marker 3" for a nameless one)
     std::int64_t start = 0, end = 0; // ticks
+    bool exported = true;        // round 193c (#404): its tick in the Export window's list
     bool operator== (const Section&) const = default;
 };
 
@@ -400,12 +401,21 @@ std::vector<Section> markerSections (const Song& song);
 Song makeSectionSong (const Song& song, const Section& section);
 // `o` as each section is rendered with: the selection range, once (a section is not looped).
 Options sectionOptions (Options o);
-// Whether an export with `o` is split by sections: the option is on, the range is the song and it has markers.
+// Whether an export with `o` is split by sections: the option is on, the range is the song and it has markers (ticked or not).
 bool exportsSections (const Song& song, const Options& o);
 // Round 190ol: the Sections lane's sections as export sections (in song order; a gap between two is not exported)
 std::vector<Section> laneSections (const Song& song);
-// The sections an export with `o` writes: the lane's with "One file per section", else the markers' (empty: one file)
+// The sections an export with `o` cuts the song into: the lane's with "One file per section", else the markers' (empty: one
+// file)
+std::vector<Section> allSections (const Song& song, const Options& o);
+// Those of them whose tick is on: the ones an export writes (round 193c, discussion #404)
 std::vector<Section> exportSections (const Song& song, const Options& o);
+// Sets the ticks of allSections (song, o), in its order, in the song's markers or sections
+void tickSections (Song& song, const Options& o, const std::vector<bool>& on);
+// Each section's file name without extension, in the order of `sections` (all of them, so a name doesn't change with the
+// ticks). `base` with "$section" (core/ExportNaming.h): that filled with the section's name, a second section of the same name
+// as "Rain 2"; else sectionBaseName with the section's place. "$track" stays for the stems.
+std::vector<std::string> sectionFileNames (const std::string& base, const std::vector<Section>& sections);
 
 // "<base> - <NN> <name>" (no extension: the stems of a section add theirs): the number is the section's place, two
 // digits (three from 100 sections on) so the files sort in song order; illegal file name characters replaced.

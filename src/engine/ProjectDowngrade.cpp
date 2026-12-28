@@ -1961,6 +1961,8 @@ void toRelease0130 (juce::var& root, Losses& lost)
                 auto* ao = objectOf (a);
                 if (ao == nullptr)
                     continue;
+                drop (*ao, "markersNotExported"); // (round 193c: the export list's ticks, nothing heard)
+                drop (*ao, "sectionsNotExported");
                 const auto list = ao->getProperty ("sections");
                 if (! drop (*ao, "sections") || ! list.isArray())
                     continue;

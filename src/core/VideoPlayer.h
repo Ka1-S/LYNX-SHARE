@@ -116,9 +116,9 @@ struct AudioTrack
     std::int64_t frames() const noexcept { return (std::int64_t) samples.size() / 2; }
 };
 
-// The UI gives the instrument its sound track by path (ui/VideoPlayerView decodes it with ffmpeg; `wait` while
-// exporting). nullptr: not decoded (yet), no audio, or no ffmpeg.
-using AudioProvider = std::function<std::shared_ptr<const AudioTrack> (const std::string& path, bool wait)>;
+// The UI gives the instrument its sound track by path (ui/VideoPlayerView decodes it with ffmpeg; `wait` for an export, on
+// its own thread, until `cancelled` says so: round 193c). nullptr: not decoded (yet), no audio, or no ffmpeg.
+using AudioProvider = std::function<std::shared_ptr<const AudioTrack> (const std::string& path, bool wait, const std::function<bool()>& cancelled)>;
 void setAudioProvider (AudioProvider provider);
 
 // The instrument: no notes; plays the sound track at the video's time while the song plays (or while its own
@@ -141,5 +141,7 @@ public:
     virtual void ownPlay (double seconds) noexcept = 0;
     virtual void ownPause() noexcept = 0;
     virtual void ownStop() noexcept = 0;
+    // An export, on its own thread before it plays (round 193c): the sound of the file as it is now. False: cancelled meanwhile
+    virtual bool loadSound (const std::function<bool()>& cancelled) = 0;
 };
 } // namespace lynx::video
