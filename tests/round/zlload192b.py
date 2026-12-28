@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Round 192b (#517): a plug-in that now and then crashes while it is being loaded, on a thread of its own (ZL Equalizer 2 as LV2 on Linux). A project with
-twelve of it is opened again and again on a busy PC, a small one in between, as a user does it, until LYNX ends or the rounds are over.
+twelve of it is opened again and again, a small one in between (--busy N: N loops beside it that keep a processor each busy; on GitHub only), as a user does it, until LYNX ends or the rounds are over.
 
   python3 zlload192b.py <repo> <LYNX> <out folder> <label> <folder with the .lv2> [--opens N] [--minutes N] [--busy N] [--own-process]
 
@@ -135,7 +135,7 @@ def deaths(before=0):
     return lines[before:]
 
 
-busy = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(option("--busy", os.cpu_count() or 2))]
+busy = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(option("--busy", 0))]
 results = []
 try:
     twelve = project()
