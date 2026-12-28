@@ -50,9 +50,10 @@ jobs:
           df -h / | tail -1
 
       - name: Install flatpak, flatpak-builder, the 26.08 runtime and Flathub's linter
+        # (elfutils: flatpak-builder runs eu-strip on the host to split the debug info)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends flatpak flatpak-builder ostree xvfb xauth x11-utils dbus
+          sudo apt-get install -y -q --no-install-recommends flatpak flatpak-builder elfutils ostree xvfb xauth x11-utils dbus
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub \
             org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.flatpak.Builder
