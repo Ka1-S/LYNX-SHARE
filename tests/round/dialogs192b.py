@@ -247,7 +247,9 @@ def new_window(before, wait=12, title=None):
         for x in windows():
             if x["id"] not in before and x["title"] and x["title"] != "menu" and (title is None or title.lower() in x["title"].lower()):
                 time.sleep(1.0)  # (it has come up and taken its size)
-                return next((y for y in windows() if y["id"] == x["id"]), None)
+                if (there := get(x)) is not None:  # (a window may be made anew while it comes up: look again)
+                    return there
+                break
         time.sleep(0.2)
     return None
 
