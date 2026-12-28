@@ -1,0 +1,134 @@
+# Round 195o: live sessions checked as a user uses them, between two of GitHub's machines over the real relay
+# (tests/round/live195o.sh). Request: .github/live-real.json
+#   {"mode": "calib" | "pair", "versions": ["v0.1.35.1-beta", "head"], "app_run": "<run id with linux-head, or empty>"}
+# head = this commit, built here (or taken from app_run). In pair mode the host's invite code goes to the guest machine as
+# an artifact of this run (never into a log). Only people who may push to this repository can start it.
+name: Live sessions, real world (round 195o)
+
+on:
+  push:
+    branches: ['extra/195o-live**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev libcurl4-openssl-dev openbox xsettingsd xauth xdotool imagemagick xclip tesseract-ocr
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.p.outputs.mode }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      build: ${{ steps.p.outputs.build }}
+      app_run: ${{ steps.p.outputs.app_run }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: p
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          r = json.load(open(".github/live-real.json"))
+          mode, versions, app_run = r["mode"], r["versions"], str(r.get("app_run", "") or "")
+          assert mode in ("calib", "pair") and versions and all(v == "head" or v.startswith("v0.") for v in versions)
+          roles = ["calib"] if mode == "calib" else ["host", "guest"]
+          jobs = [{"version": v, "role": x} for v in versions for x in roles]
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run)
+          print("build=" + ("true" if "head" in versions and not app_run else "false"))
+          PY
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -k 0 -j 3
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-head
+          retention-days: 3
+          compression-level: 0
+          path: LYNX-linux.tar.gz
+
+  run:
+    name: ${{ matrix.job.role }} (${{ matrix.job.version }})
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ matrix.job.version }}
+      ROLE: ${{ matrix.job.role }}
+      APP_RUN: ${{ needs.plan.outputs.app_run }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - name: The app
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          if [[ "$VERSION" == head ]]; then
+            gh run download "${APP_RUN:-$GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" -n linux-head -D "$RUNNER_TEMP/dl"
+            tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP/dl/LYNX-linux.tar.gz"
+          else
+            gh release download "$VERSION" -R "$GITHUB_REPOSITORY" --pattern '*-linux-x86_64.tar.gz' -D "$RUNNER_TEMP/dl"
+            tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP"/dl/*.tar.gz
+          fi
+          echo "APP=$(find "$RUNNER_TEMP/app" -name LYNX -type f -perm -u+x | head -n 1)" >> "$GITHUB_ENV"
+      - name: LYNX Test Synth (VST3, the host's plug-in the guest lacks)
+        if: matrix.job.role != 'guest'
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+          V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
+          B="$RUNNER_TEMP/plug/LYNX Test Synth.vst3/Contents/x86_64-linux"; mkdir -p "$B"
+          c++ -shared -fPIC -O2 -std=c++17 -I"$V" tools/testplugin/lynx_test_synth_vst3.cpp "$V/pluginterfaces/base/funknown.cpp" -o "$B/LYNX Test Synth.so"
+          echo "PLUGIN=$RUNNER_TEMP/plug/LYNX Test Synth.vst3" >> "$GITHUB_ENV"
+      - name: Clock and network
+        run: |
+          (chronyc tracking || timedatectl timesync-status || true) 2>&1 | tee clock.txt
+          curl -s -o /dev/null -w 'relay https: connect %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n' https://relay.lynx-share.com/health | tee -a clock.txt
+          ping -c 5 relay.lynx-share.com 2>&1 | tail -n 2 | tee -a clock.txt || true
+      - name: Calibration (host and guest on this machine)
+        if: matrix.job.role == 'calib'
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh calib
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.job.role }}-${{ matrix.job.version }}
+          retention-days: 5
+          path: |
+            ${{ runner.temp }}/out/
+            clock.txt
