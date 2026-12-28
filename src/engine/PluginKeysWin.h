@@ -39,7 +39,8 @@ inline bool ownJuceWindow (HWND h)
 
 // A window the plugin put up over its view, in this thread: a popup menu or a list of its own drawing (JUCE's PopupMenu leaves
 // the keyboard focus in the view and takes the keys from there). A visible popup window that is not the view's own window and
-// not one of ours; a tooltip (it takes no clicks) or an input method's window doesn't count.
+// not one of ours; one that lets clicks through (a tooltip, a shadow: JUCE's answer HTTRANSPARENT, or WS_EX_TRANSPARENT) or an
+// input method's window doesn't count. (Same thread: the hit test is a plain call.)
 inline bool pluginPopupShown (HWND viewRoot)
 {
     struct Look
@@ -59,6 +60,10 @@ inline bool pluginPopupShown (HWND viewRoot)
             wchar_t cls[64] = {};
             GetClassNameW (h, cls, 63);
             if (std::wcsstr (cls, L"tooltips") != nullptr || std::wcsstr (cls, L"IME") != nullptr)
+                return TRUE;
+            RECT r {};
+            GetWindowRect (h, &r);
+            if (SendMessageW (h, WM_NCHITTEST, 0, MAKELPARAM ((r.left + r.right) / 2, (r.top + r.bottom) / 2)) == HTTRANSPARENT)
                 return TRUE;
             l.found = true;
             return FALSE;
