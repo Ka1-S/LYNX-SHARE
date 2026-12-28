@@ -2612,6 +2612,12 @@ private:
 #endif
 } // namespace
 
+bool fileDialogOwnerOff()
+{
+    const auto is = [] (const char* name, const char* value) { return juce::SystemStats::getEnvironmentVariable (name, {}) == value; };
+    return is ("LYNX_DIALOG_OWNER", "0") && is ("LYNX_TEST_MODE", "1");
+}
+
 void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback)
 {
     std::shared_ptr<std::unique_ptr<TypedName>> typedName; // (lives as long as the chooser keeps the callback)
@@ -2625,8 +2631,7 @@ void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void
         };
     }
    #if JUCE_LINUX || JUCE_BSD
-    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_DIALOG_OWNER", {}) == "0";
-    if (auto* owner = off ? nullptr : fileDialogOwner())
+    if (auto* owner = fileDialogOwnerOff() ? nullptr : fileDialogOwner())
     {
         auto tie = std::make_shared<FileDialogTie> (owner); // (lives as long as the chooser keeps the callback)
         chooser.launchAsync (flags, [tie, callback = std::move (callback)] (const juce::FileChooser& done) mutable {
