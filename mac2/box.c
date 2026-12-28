@@ -14,13 +14,14 @@ int main (int argc, char** argv)
     {
         CGPoint p = CGPointMake (atof (argv[2]), atof (argv[3]));
         CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, p, 0), d = CGEventCreateMouseEvent (NULL, kCGEventLeftMouseDown, p, 0), u = CGEventCreateMouseEvent (NULL, kCGEventLeftMouseUp, p, 0);
+        CGEventSetFlags (m, 0); CGEventSetFlags (d, 0); CGEventSetFlags (u, 0);
         CGEventPost (kCGHIDEventTap, m); usleep (100000); CGEventPost (kCGHIDEventTap, d); usleep (80000); CGEventPost (kCGHIDEventTap, u); return 0;
     }
     if (argc > 4 && ! strcmp (argv[1], "scroll"))
     {
         CGPoint p = CGPointMake (atof (argv[2]), atof (argv[3]));
         CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, p, 0), w = CGEventCreateScrollWheelEvent (NULL, argc > 5 && ! strcmp (argv[5], "pixel") ? kCGScrollEventUnitPixel : kCGScrollEventUnitLine, 1, atoi (argv[4]));
-        CGEventPost (kCGHIDEventTap, m); usleep (100000); CGEventSetLocation (w, p); CGEventPost (kCGHIDEventTap, w); usleep (150000); return 0;
+        CGEventSetFlags (m, 0); CGEventSetFlags (w, 0); CGEventPost (kCGHIDEventTap, m); usleep (100000); CGEventSetLocation (w, p); CGEventPost (kCGHIDEventTap, w); usleep (150000); return 0;
     }
     if (argc > 2 && ! strcmp (argv[1], "type"))
     {
@@ -29,17 +30,23 @@ int main (int argc, char** argv)
         {
             UniChar c = CFStringGetCharacterAtIndex (t, i);
             CGEventRef d = CGEventCreateKeyboardEvent (NULL, 0, true), u = CGEventCreateKeyboardEvent (NULL, 0, false);
-            CGEventKeyboardSetUnicodeString (d, 1, &c); CGEventKeyboardSetUnicodeString (u, 1, &c);
+            CGEventKeyboardSetUnicodeString (d, 1, &c); CGEventKeyboardSetUnicodeString (u, 1, &c); CGEventSetFlags (d, 0); CGEventSetFlags (u, 0);
             CGEventPost (kCGHIDEventTap, d); usleep (40000); CGEventPost (kCGHIDEventTap, u); usleep (40000);
         }
         return 0;
     }
     if (argc > 2 && ! strcmp (argv[1], "key"))
     {
-        CGKeyCode k = (CGKeyCode) atoi (argv[2]); CGEventFlags f = argc > 3 && ! strcmp (argv[3], "cmd") ? kCGEventFlagMaskCommand : 0;
+        // (the command key itself goes down first and up last, as a hand does it: a key posted with only the command flag left
+        // the system taking command as held, so the letters typed later were command + letters (run 52219977631: Save as, Open))
+        CGKeyCode k = (CGKeyCode) atoi (argv[2]); const int cmd = argc > 3 && ! strcmp (argv[3], "cmd"); CGEventFlags f = cmd ? kCGEventFlagMaskCommand : 0;
+        CGEventRef cd = CGEventCreateKeyboardEvent (NULL, 55, true), cu = CGEventCreateKeyboardEvent (NULL, 55, false);
         CGEventRef d = CGEventCreateKeyboardEvent (NULL, k, true), u = CGEventCreateKeyboardEvent (NULL, k, false);
-        CGEventSetFlags (d, f); CGEventSetFlags (u, f);
-        CGEventPost (kCGHIDEventTap, d); usleep (80000); CGEventPost (kCGHIDEventTap, u); return 0;
+        CGEventSetFlags (cd, kCGEventFlagMaskCommand); CGEventSetFlags (d, f); CGEventSetFlags (u, f); CGEventSetFlags (cu, 0);
+        if (cmd) { CGEventPost (kCGHIDEventTap, cd); usleep (50000); }
+        CGEventPost (kCGHIDEventTap, d); usleep (80000); CGEventPost (kCGHIDEventTap, u);
+        if (cmd) { usleep (50000); CGEventPost (kCGHIDEventTap, cu); }
+        return 0;
     }
     CFArrayRef a = CGWindowListCopyWindowInfo (kCGWindowListOptionAll, 0);
     for (CFIndex i = 0; i < CFArrayGetCount (a); ++i)
