@@ -25,6 +25,7 @@ from pathlib import Path
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
 report_only = "--report-only" in sys.argv
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if "--plugins" in sys.argv else None
+os.environ["LYNX_DOCKED_PLUGINS"] = "0"  # (a plugin's window of its own, not docked in the main one)
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
 
@@ -108,6 +109,8 @@ class Lynx:
         if not view():
             raise Problem(f"the plugin's editor did not open; {[title(h) for h in self.windows()]}")
         h, k = view()
+        if h == self.main:
+            raise Problem("the plugin's window is docked in the main window")
         u.SetWindowPos(h, None, 60, 380, 0, 0, 0x1 | 0x4)
         time.sleep(0.4)
         self.front(h)
