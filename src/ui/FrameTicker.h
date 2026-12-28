@@ -20,6 +20,7 @@
 
 #include "core/FramePacing.h"
 #include "ui/NativeChild.h"
+#include "ui/WindowOwner.h"
 
 #include <algorithm>
 #include <atomic>
@@ -232,13 +233,12 @@ private:
         auto* peer = owner.getPeer();
         auto& grid = framepace::gridForClock (clockKey (peer));
         const auto fresh = framepace::measure (grid, lastFrameMs, frameMs);
-        // the diagnostics' and FL's FPS readout's period: the main window's display (the first desktop window), else the
-        // display of whichever ticker runs while none of the main window's has for half a second (a steady number with
-        // views on two displays; with one display it is that display's, as before)
+        // the diagnostics' and FL's FPS readout's period: the main window's display (ui/WindowOwner.h), else the display of
+        // whichever ticker runs while none of the main window's has for half a second (a steady number with views on two
+        // displays; with one display it is that display's, as before)
         static double mainSeenMs = -1.0e9;
-        auto& desktop = juce::Desktop::getInstance();
-        const auto* first = desktop.getNumComponents() > 0 ? desktop.getComponent (0) : nullptr;
-        if (first != nullptr && (owner.getTopLevelComponent() == first || (peer != nullptr && &peer->getComponent() == first)))
+        if (auto* main = mainWindowComponent() != nullptr ? mainWindowComponent()->getTopLevelComponent() : nullptr;
+            main != nullptr && (owner.getTopLevelComponent() == main || (peer != nullptr && peer->getComponent().getTopLevelComponent() == main)))
             mainSeenMs = nowMs, framePeriodMs() = grid.periodMs;
         else if (nowMs - mainSeenMs > 500.0)
             framePeriodMs() = grid.periodMs;
