@@ -1,0 +1,80 @@
+# Job branch of round 193r only: bisect of R5's longer stream open on Windows (0.1.35.1 ~140 ms, R5 ~180-440 ms wall at the same
+# message-thread CPU; not on Linux; not Defender: 52222983829). Each listed first-parent commit of R5 is built as
+# windows-selftest.yml builds LYNX.exe (Zig cross, release code generation), then opened on its own Windows runner against
+# v0.1.35.1-beta's LYNX.exe: perf-gate.sh measure (paintbench open of the stream project), 5 rounds in turn.
+# Runs on a push to extra/193r-openbisect**; nothing else runs on extra/**.
+name: Bisect the stream open time on Windows, measure only (193r)
+
+on:
+  push:
+    branches: ['extra/193r-openmeasure**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+
+jobs:
+  measure:
+    name: open of ${{ matrix.ref }} against v0.1.35.1-beta (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [35352541cee38bf894e0f815a5b2698966e52fab, 3882252a33cb4b5a7991ce0885b69ef93539bb88, 7024f9f74179293a79cd46cee886865a4f6ae498]
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.ref }}
+          path: new
+          run-id: 52271665263
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: pb
+          run-id: 52195105285
+          github-token: ${{ github.token }}
+      - name: v0.1.35.1-beta's LYNX.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir base-zip
+          7z x -y -obase base-zip/*.zip > /dev/null
+          echo "BASE_EXE=$(find "$PWD/base" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Open time, 5 rounds in turn
+        shell: bash
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          mkdir -p out
+          for n in 1 2 3 4 5; do
+            order="A X"; [ $((n % 2)) = 1 ] || order="X A"
+            for who in $order; do
+              exe="$BASE_EXE"; [ $who = X ] && exe="$PWD/new/LYNX.exe"
+              PROFILE=ci-windows BLOCKS=" " SCENARIOS="stream synth100" OPENTIME=0 LYNX_APP="$exe" PERFBENCH=pb/perfbench.exe \
+                scripts/perf-gate.sh measure "$PWD/work-$who-$n" > "out/$who-$n.log" 2>&1
+              for p in stream synth100; do echo "$REF $who $n $p: $(grep -m1 '^open:' work-$who-$n/paint-$p-1.txt)" | tee -a out/open.txt; done
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: open-${{ matrix.ref }}
+          retention-days: 14
+          path: out/
