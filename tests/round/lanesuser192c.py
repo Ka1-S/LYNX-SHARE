@@ -202,6 +202,8 @@ try:
     check("a press and a drag on the second beat: one point there", len(one) == len(start) + 1 and sum(t == PPQ for t, _ in one) == 1 and dict(one).get(PPQ, 0) > 0.7, one)
     heard("...and it is heard", "render-drawn")
 
+    told("mousemove", x(3), y(0.5)); time.sleep(0.4); told("mousemove", x(1), y(dict(one).get(PPQ, 0.9))); time.sleep(0.8); shot("3-hint-on-the-point")  # (how to delete it, whole)
+
     click(x(1), y(0.2)); save(); two = points()
     check("a press far below on the same beat moves that point", len(two) == len(one) and dict(two).get(PPQ, 1) < 0.4, two)
     heard("...and it is heard", "render-moved")

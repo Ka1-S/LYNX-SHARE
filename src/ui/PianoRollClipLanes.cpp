@@ -371,8 +371,12 @@ ui::Hint PianoRollComponent::clipLaneHint (juce::Point<int> p) const
         hint.text = clipLaneClosedText (v, p.x); // (the reason alone: the title stands in the lane, and with it the hint bar cut the reason off)
     else
     {
-        hint.text = tr ("Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used");
-        hint.value = automationPointValueText (engine, engine.getSong().automations[(std::size_t) v.lane.automation].target, v.valueOf ((float) p.y));
+        const auto& automation = engine.getSong().automations[(std::size_t) v.lane.automation];
+        // (on a point only what is done there: the hint bar cuts the whole text off before it comes to that)
+        hint.text = hit.point >= 0 && automation.points.size() > 1
+                        ? tr ("Delete") + ": [Alt][LMB]  /  [RMB] > " + tr ("Delete")
+                        : tr ("Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used");
+        hint.value = automationPointValueText (engine, automation.target, v.valueOf ((float) p.y));
     }
     return hint;
 }
