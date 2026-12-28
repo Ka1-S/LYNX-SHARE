@@ -68,7 +68,7 @@ half="$W/half.app"; ditto "$W/new.app" "$half"; : > "$half/Contents/MacOS/LYNX"
 nfc() { perl -MUnicode::Normalize -CS -ne 'print NFC($_)'; }
 pids() { LC_ALL=en_US.UTF-8 ps -axwwo pid=,command= | nfc | while read -r p c; do case "$c" in "$(printf '%s' "$T" | nfc)/Contents/MacOS/LYNX"*) echo "$p";; esac; done; }
 end() { local p; for p in $(pids); do kill -9 "$p" 2>/dev/null; done; sleep 1; }
-# (LYNX's own helpers, such as the browser indexer the new LYNX starts, run the same program: no second window)
+# (LYNX's own helpers, such as the browser indexer the new LYNX starts, run the same program: no second window) -- the options are helperdock::helperOptions() and the sandbox prefix (src/core/HelperDock.h, src/core/PluginSandbox.h): keep them together
 windows() { LC_ALL=en_US.UTF-8 ps -axwwo pid=,command= | nfc | while read -r p c; do case "$c" in *" --browser-indexer"*|*" --scan-one"*|*" --pluginthumbs"*|*" --apply-update"*|*" --faulttest"*|*" --recoverychild"*|*" --lynx-plugin-host:"*) ;; "$(printf '%s' "$T" | nfc)/Contents/MacOS/LYNX"*) echo "$p";; esac; done; }
 bad=0
 one() { # <name> <project or ""> [the staged app, when it must not stay] [what the next start is told then] [other: another window runs; helper: a scan child left running]
