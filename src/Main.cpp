@@ -3782,7 +3782,7 @@ public:
                 return;
             }
             report.replaceWithText (log + "round193cv=" + result + "\n");
-            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            setApplicationReturnValue (result == "OK" || result.startsWith ("SKIP ") ? 0 : 1); // (SKIP: no ffmpeg, said in the report)
             quit();
             return;
         }
@@ -18342,7 +18342,7 @@ private:
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round193cResult == "OK" // (round 193c, issue #548)
                         && round191sResult == "OK" // (round 191s)
-                        && round193cvResult == "OK" // (round 193c, #579)
+                        && (round193cvResult == "OK" || round193cvResult.startsWith ("SKIP ")) // (round 193c, #579; SKIP: no ffmpeg, said in the report)
                         && rates192fResult == "OK" // (round 192f)
                         && round191tResult == "OK" // (round 191t)
                         && round192bResult == "OK" // (round 192b)

@@ -152,6 +152,10 @@
         {
             log << "note C was left out: this system has no ffmpeg\n";
             check ("C ffmpeg is on this machine (LYNX_NEEDS_FFMPEG)", ! round193cvNeedsFfmpeg(), "not found on the PATH or in its usual folders");
+            // (said in the report, not counted as a pass: round 193c, R6's Linux runner had no ffmpeg and showed "OK" for
+            // groups it never ran)
+            if (result == "OK")
+                result = "SKIP C and D: this system has no ffmpeg (A and B ran)";
             return result;
         }
         const auto run = [] (const juce::String& args) { return round193cvFfmpeg (args); };
