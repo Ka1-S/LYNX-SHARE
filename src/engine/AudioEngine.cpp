@@ -9128,8 +9128,11 @@ juce::String AudioEngine::retryHungAudioDevice()
 void AudioEngine::watchAudioDevice()
 {
     auto* device = deviceManager.getCurrentAudioDevice();
-    const deviceloss::Device now { device != nullptr ? device->getTypeName().toStdString() : std::string(),
-                                   device != nullptr ? device->getName().toStdString() : std::string() };
+    // (round 192e, issue #493: a device JUCE closed by itself, still the current one, is no device open; closedByItself
+    // below. Choosing "none" in Settings › Audio deletes the device instead: that choice stays)
+    const auto open = device != nullptr && device->isOpen();
+    const deviceloss::Device now { open ? device->getTypeName().toStdString() : std::string(),
+                                   open ? device->getName().toStdString() : std::string() };
     auto listed = [this] (const deviceloss::Device& d) {
         for (auto* type : deviceManager.getAvailableDeviceTypes())
             if (type->getTypeName().toStdString() == d.type)
@@ -9144,7 +9147,15 @@ void AudioEngine::watchAudioDevice()
                              juce::Time::getMillisecondCounterHiRes())
         && now.type == "PipeWire" && onAudioDeviceNoCallbacks)
         onAudioDeviceNoCallbacks (lynx::utf8text::toJuce (now.name));
-    switch (deviceWatch.update (now, listed))
+    // round 192e (issue #493): Windows Audio after its service restarted: the endpoint is listed again at once, so this was
+    // no loss and LYNX stayed on a closed device, silent until it was restarted (0.1.35.1: its audio thread spun 21,000
+    // times a second, juce_WASAPI_windows.cpp, patched (fix 735) to close it instead). It is reopened as after an unplug.
+    auto event = deviceloss::Event::none;
+    if (device != nullptr && ! open)
+        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() });
+    if (event == deviceloss::Event::none)
+        event = deviceWatch.update (now, listed);
+    switch (event)
     {
         case deviceloss::Event::none:
             if (! now.empty() && deviceWatch.lost().empty())
@@ -9176,10 +9187,15 @@ void AudioEngine::watchAudioDevice()
             const auto name = lynx::utf8text::toJuce (wanted.name);
             if (deviceManager.getCurrentAudioDeviceType().toStdString() != wanted.type)
                 deviceManager.setCurrentAudioDeviceType (lynx::utf8text::toJuce (wanted.type), true);
+            // (round 192e: a device closed by itself is still the current one with the same set-up, and JUCE's
+            // setAudioDeviceSetup does nothing for the set-up it already has: it is let go first, so it is opened anew)
+            if (auto* stale = deviceManager.getCurrentAudioDevice(); stale != nullptr && ! stale->isOpen())
+                deviceManager.closeAudioDevice();
             const auto error = deviceManager.setAudioDeviceSetup (lostDeviceSetup, true);
             auto* opened = deviceManager.getCurrentAudioDevice();
-            const deviceloss::Device after { opened != nullptr ? opened->getTypeName().toStdString() : std::string(),
-                                             opened != nullptr ? opened->getName().toStdString() : std::string() };
+            const auto reopened = opened != nullptr && opened->isOpen();
+            const deviceloss::Device after { reopened ? opened->getTypeName().toStdString() : std::string(),
+                                             reopened ? opened->getName().toStdString() : std::string() };
             if (error.isEmpty() && after == wanted)
             {
                 deviceWatch.reopened (after);
