@@ -11240,10 +11240,12 @@ public:
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
         // process whose static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
+        // (round 192a: and without a plugin when the disk has not taken the settings by now, one that is gone never will: ~LaterWriter
+        // waited for it for good, and LYNX stayed as a process without a window)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || ! settingsWritten)
         {
-            if (! settingsWritten) // (round 192a; without such a plugin LYNX waits for them, ~LaterWriter)
-                lynx::safewrite::LaterWriter::get().leaveUnfinished();
+            if (! settingsWritten)
+                lynx::safewrite::LaterWriter::get().leaveUnfinished (2000);
             lynx::crashguard::exitNow (getApplicationReturnValue());
         }
     }

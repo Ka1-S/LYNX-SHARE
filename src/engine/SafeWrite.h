@@ -289,7 +289,19 @@ public:
     // Round 192a: the process ends now without its destructors, with writes this disk did not get done. A file to be removed
     // goes all the same (no sync needed: the mark of a running session stayed, and the next start said that LYNX had not closed
     // properly), and so does the half-written copy beside its file. Each file itself stays whole, as it was before.
-    void leaveUnfinished()
+    // On a thread of its own, and waited for `mostMs` only: a disk that is gone may not answer that either.
+    void leaveUnfinished (int mostMs)
+    {
+        const auto done = std::make_shared<juce::WaitableEvent>();
+        std::thread ([this, done] {
+            removeUnfinished();
+            done->signal();
+        }).detach();
+        done->wait (mostMs);
+    }
+
+private:
+    void removeUnfinished()
     {
         juce::Array<juce::File> gone;
         {
@@ -304,6 +316,7 @@ public:
             f.deleteFile();
     }
 
+public:
     ~LaterWriter()
     {
         {

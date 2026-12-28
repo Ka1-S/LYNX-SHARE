@@ -16267,7 +16267,7 @@ countries: kr
 # round 192a: LYNX was closed while its project is still being written to a slow disk
 "Saving {0} to disk..." = "{0}을(를) 디스크에 저장하는 중..."
 "Show details" = "자세히 보기"
-"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "디스크 응답이 느립니다. 파일 쓰기가 끝나면 LYNX SHARE가 스스로 닫힙니다 (지금까지 {0}초)."
+"The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far)." = "디스크 응답이 느립니다. 디스크가 파일을 받으면 LYNX SHARE가 스스로 닫힙니다 (지금까지 {0}초)."
 
 # --- an export that cannot be stopped (round 192b)
 "{0} isn't answering, so this can't be stopped." = "{0}이(가) 응답하지 않아 중지할 수 없습니다."

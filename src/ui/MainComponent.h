@@ -1047,7 +1047,7 @@ private:
         bool waits = false, askForFile = false;
         std::vector<std::function<void()>> afterSaved;
     } queuedSave;
-    // the one quit or other project that waits (a newer request takes its place, as with the Save changes? question)
+    // the one quit or other project that waits (a newer request takes its place, as with the Save changes? question; only a quit takes a quit's)
     struct WaitingRequest
     {
         std::function<void()> then;

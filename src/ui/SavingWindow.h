@@ -52,7 +52,7 @@ private:
         void timerCallback() override
         {
             const auto seconds = juce::roundToInt ((juce::Time::getMillisecondCounterHiRes() - since) / 1000.0) + shownAfter;
-            details.setText (file.getFullPathName() + "\n\n" + tr ("The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far).", { juce::String (seconds) }),
+            details.setText (file.getFullPathName() + "\n\n" + tr ("The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far).", { juce::String (seconds) }),
                              juce::dontSendNotification);
         }
         void paint (juce::Graphics& g) override { dialog::paintFrameUnderBar (g, getLocalBounds()); }

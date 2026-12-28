@@ -16267,7 +16267,7 @@ countries: nl be
 # round 192a: LYNX was closed while its project is still being written to a slow disk
 "Saving {0} to disk..." = "{0} wordt op de schijf opgeslagen..."
 "Show details" = "Details tonen"
-"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "De schijf reageert traag. LYNX SHARE sluit vanzelf zodra het bestand geschreven is (tot nu toe {0} s)."
+"The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far)." = "De schijf reageert traag. LYNX SHARE sluit vanzelf zodra de schijf het bestand heeft aangenomen (tot nu toe {0} s)."
 
 # --- an export that cannot be stopped (round 192b)
 "{0} isn't answering, so this can't be stopped." = "{0} reageert niet, dus dit kan niet worden gestopt."
