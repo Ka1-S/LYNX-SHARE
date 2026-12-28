@@ -375,6 +375,7 @@ jobs:
   # become the baseline once two runs agree (`scripts/gold-gate.sh ... --update`, as the Linux baseline was made). gold.txt
   # is in the job summary and an artifact.
   gold:
+    if: false # (throwaway: windows only)
     name: Gold renders (windows-latest, report only)
     needs: build
     runs-on: windows-latest
@@ -419,9 +420,9 @@ jobs:
   # (Pattern, Clip-launch, Simple), MINUTES each. A run passes when it ends by its timer with no crash file and no UI stall.
   # On main and by hand only (about 20 minutes); report only until its first runs are green (then drop continue-on-error).
   monkey:
+    if: false # (throwaway: windows only)
     name: UI monkey (windows-latest, API operations + OS input, report only)
     needs: build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 80
     continue-on-error: true
@@ -496,6 +497,7 @@ jobs:
   # time limit and a fresh profile (scripts/ci-hosting-gate.ps1); a case fails on a missing "result=OK" (or its own pass
   # line), a non-zero exit or the time limit. hosting-summary.md lists them; the reports are an artifact.
   hosting:
+    if: false # (throwaway: windows only)
     name: Plugin hosting (windows-latest)
     needs: build
     runs-on: windows-latest
@@ -528,7 +530,6 @@ jobs:
   gui:
     name: GUI checks (windows-latest, ${{ matrix.scale }} %)
     needs: build
-    if: ${{ inputs.previous }}
     runs-on: windows-latest
     timeout-minutes: 150
     strategy:
@@ -552,7 +553,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIOUS: ${{ inputs.previous }}
+          PREVIOUS: v0.1.35.1-beta
         run: |
           gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
           7z x -y -oprev prev-zip/*.zip > /dev/null # (Git Bash on the runner has no unzip)
