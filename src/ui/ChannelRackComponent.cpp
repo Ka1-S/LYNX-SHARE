@@ -4383,6 +4383,8 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
                 h.text = name + " - " + tr ("FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)");
             else if (engine.channelPluginOff (row)) // round 190ap
                 h.text = name + " - " + tr ("Plugin switched off: the project was opened without third-party plugins (its settings are kept; File › Switch plugins back on...)");
+            if (const auto loading = ui::loadingOr (engine, { row, -1, -1 }); loading.isNotEmpty()) // (round 192a, Q99: a narrow row says "Loading..." alone)
+                h.text = loading;
             if (engine.channelDeactivated (row)) // round 190op (P4)
                 h.text = name + " - " + tr ("Deactivated: its instrument is unloaded and it is silent (its settings are kept; [RMB] › Reactivate)");
             // Freeze (round 190ay): what a frozen channel is, and what to do when its audio needs attention
