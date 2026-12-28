@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -164,13 +165,12 @@ private:
     }
     static int readoutDivisor (double periodMs)
     {
-        // (never below the Animation rate's own divisor: a readout frame is always one the capped tickers run on)
-        const auto refresh = 1000.0 / periodMs;
-        const auto own = readoutCapHz() > 0.0 ? framepace::evenDivisor (refresh, readoutCapHz()) : 1;
-        auto user = rateLimit() != 0 ? framepace::evenDivisor (refresh, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
-        if (backgroundNow()) // (round 190zh: the background cap's frames, as the tickers run them)
-            user = std::max (user, framepace::evenDivisor (refresh, backgroundHz));
-        return user * ((own + user - 1) / user); // (a multiple of the Animation rate's divisor)
+        framepace::Caps caps;
+        caps.rateLimit = rateLimit();
+        caps.background = backgroundNow(); // (round 190zh: the background cap's frames, as the tickers run them)
+        caps.backgroundHz = backgroundHz;
+        caps.readoutCapHz = readoutCapHz();
+        return framepace::readoutDivisor (periodMs, caps);
     }
     static constexpr int quietFramesToDetach = 40; // (~0.3 s at 144 Hz)
 
@@ -226,50 +226,46 @@ private:
     {
         const auto nowMs = juce::Time::getMillisecondCounterHiRes();
         lastVBlankMs = nowMs;
-        // at most maxHz (or the Animation rate), on the same frames for every ticker (one window present per frame
-        // instead of one per ticker): the display's frame period is measured from the vertical blanks' own clock
         const auto frameMs = seconds * 1000.0;
-        auto& period = framePeriodMs();
-        if (const auto delta = frameMs - lastFrameMs; lastFrameMs > 0.0 && delta > 2.0 && delta < 50.0)
-            period = period <= 0.0 ? delta : period + 0.05 * (juce::jmin (delta, period * 1.5) - period);
-        if (frameMs == lastFrameMs)
+        // round 192f (issue #575): the grid of this display's blanks (core/FramePacing.h): a view on another display
+        // gets that display's own blanks, with their own stamps and maybe another refresh
+        auto& grid = framepace::gridForClock (clockKey());
+        const auto fresh = framepace::measure (grid, lastFrameMs, frameMs);
+        framePeriodMs() = grid.periodMs; // (the diagnostics' and FL's FPS readout's period: the last display measured)
+        if (! fresh)
             return; // (the same frame again)
-        lastFrameMs = frameMs;
-        if (period > 0.0)
-        {
-            // Settings › General › Animation rate (round 190ip): every n-th frame, evenly (core/FramePacing.h), the same
-            // frames for every ticker; a ticker's own lower cap (maxHz) still holds
-            auto n = rateLimit() != 0 ? framepace::evenDivisor (1000.0 / period, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
-            // in the background (round 190zh): at most 30 Hz, on the same evenly paced frames as the Animation rate's 30 Hz
-            if (backgroundFrame (frameMs))
-                n = std::max (n, framepace::evenDivisor (1000.0 / period, backgroundHz));
-            // (2 % slack: the toolbar's own 72 Hz cap on a 144 Hz display is the same rate as Balanced, and must run on the
-            // same frames, not on the other half: round 190ip measured 141 updates a second for that, 72 with it)
-            if (n > 1 && maxHz >= 0.98 * 1000.0 / period / n)
-            {
-                if (! dividerFor (n).runs (frameMs, period, n))
-                    return;
-            }
-            // below the refresh, the frames where this cap's next one is due (core/FramePacing.h): 72 Hz on a 144 Hz
-            // display = every other frame, the same frames for every ticker with that cap
-            else if (! pacerFor (maxHz).runs (frameMs, period, maxHz))
-                return;
-        }
-
-        // the readouts' frames (round 190y4): one shared divider, the same answer for every ticker on this blank
-        if (period > 0.0 && readoutCapHz() > 0.0)
-        {
-            static framepace::Divider readoutFrames;
-            readout() = { readoutFrames.runs (frameMs, period, readoutDivisor (period)), true };
-        }
-        else
-            readout() = {};
+        framepace::Caps caps;
+        caps.maxHz = maxHz;
+        caps.rateLimit = rateLimit();
+        // in the background (round 190zh): at most 30 Hz, on the same evenly paced frames as the Animation rate's 30 Hz
+        caps.background = grid.periodMs > 0.0 ? backgroundFrame (frameMs) : backgroundNow();
+        caps.backgroundHz = backgroundHz;
+        caps.readoutCapHz = readoutCapHz();
+        // at most maxHz (or the Animation rate), on the same frames for every ticker (one window present per frame
+        // instead of one per ticker); the readouts' frames (round 190y4): one shared divider, the same answer for every
+        // ticker on this blank
+        const auto frame = framepace::decide (grid, frameMs, caps);
+        if (! frame.runs)
+            return;
+        readout() = { frame.readoutDue, frame.readoutPaced };
         const auto moved = showing() && run (nowMs);
         readout() = {};
         if (moved)
             quiet = 0;
         else
             ++quiet; // (detached by the timer: not from inside the attachment's own callback)
+    }
+
+    // round 192f (issue #575): which display's vertical blanks the view gets: the display it lies on most (as the system
+    // tells a window its monitor); one key for every view on one display, so one grid
+    std::uintptr_t clockKey() const
+    {
+        const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (owner.getScreenBounds());
+        if (display == nullptr)
+            return 0;
+        const auto a = display->totalArea;
+        return (std::uintptr_t) (((std::uint64_t) (std::uint16_t) a.getX() << 48) ^ ((std::uint64_t) (std::uint16_t) a.getY() << 32)
+                                 ^ ((std::uint64_t) (std::uint16_t) a.getWidth() << 16) ^ (std::uint64_t) (std::uint16_t) a.getHeight()) + 1;
     }
 
     // whether this vertical blank is a background one (asked once per frame for every ticker: the same answer for all)
@@ -287,19 +283,6 @@ private:
     {
         static bool b = false; // (message thread)
         return b;
-    }
-
-    // One pacer per cap, shared by the tickers with that cap (they run on the same frames). Message thread.
-    static framepace::Pacer& pacerFor (double capHz)
-    {
-        static std::map<int, framepace::Pacer> pacers;
-        return pacers[juce::roundToInt (capHz * 10.0)];
-    }
-
-    static framepace::Divider& dividerFor (int n)
-    {
-        static std::map<int, framepace::Divider> dividers;
-        return dividers[n];
     }
 
     static double& framePeriodMs()

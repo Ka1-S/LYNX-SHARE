@@ -8,6 +8,9 @@
 // runs every frame. Time based, it is not thrown off by a second monitor's blanks or by missed frames.
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <map>
 
 namespace lynx::framepace
 {
@@ -76,4 +79,90 @@ struct Divider
     double lastStampMs = -1.0, nextMs = 0.0;
     bool lastRan = false;
 };
+
+// Round 192f (issue #575): the frame grid that ui/FrameTicker's vertical blanks run on: the display's frame period
+// measured from the blanks, the Animation rate's dividers, the caps' pacers and the readouts' divider (FrameTicker.h).
+// The tickers that share a grid run on the same frames, so their window presents once per frame. A stamp seen again
+// (another ticker on the same blank) gets the same answer.
+struct Grid
+{
+    double periodMs = 0.0;
+    std::map<int, Divider> dividers; // (by n)
+    std::map<int, Pacer> pacers;     // (by cap x 10)
+    Divider readout;
+};
+
+// The grid of the vertical blanks of one clock (`clock`: ui/FrameTicker.h's key for the display a view is on).
+inline Grid& gridForClock (std::uintptr_t clock)
+{
+    (void) clock;
+    static Grid grid; // (message thread)
+    return grid;
+}
+
+// What a ticker's caps are on a frame (ui/FrameTicker.h): its own cap, Settings › General › Animation rate (0 = the
+// refresh, -1 = Balanced, else Hz), the background cap when it holds on this frame, the readouts' cap (0 = not paced)
+struct Caps
+{
+    double maxHz = 170.0;
+    int rateLimit = 0;
+    bool background = false;
+    double backgroundHz = 30.0;
+    double readoutCapHz = 36.0;
+};
+
+// The readouts' divisor at this frame period: the smallest n that brings the refresh to the readouts' cap, never below
+// (and a multiple of) the Animation rate's own divisor, so a readout frame is always one the capped tickers run on
+inline int readoutDivisor (double periodMs, const Caps& c)
+{
+    const auto refresh = 1000.0 / periodMs;
+    const auto own = c.readoutCapHz > 0.0 ? evenDivisor (refresh, c.readoutCapHz) : 1;
+    auto user = c.rateLimit != 0 ? evenDivisor (refresh, c.rateLimit < 0 ? balancedCap : (double) c.rateLimit) : 1;
+    if (c.background)
+        user = std::max (user, evenDivisor (refresh, c.backgroundHz));
+    return user * ((own + user - 1) / user);
+}
+
+// A vertical blank for one ticker. measure(): the grid's frame period from this ticker's own last stamp; false when the
+// stamp is the ticker's last one again (nothing to do). decide(): whether the ticker runs on this frame, and whether it
+// is a readout frame (`paced`: the readouts are paced at all; when not, every step is a readout frame).
+struct Frame
+{
+    bool runs = false, readoutDue = true, readoutPaced = false;
+};
+
+inline bool measure (Grid& g, double& lastFrameMs, double frameMs)
+{
+    if (const auto delta = frameMs - lastFrameMs; lastFrameMs > 0.0 && delta > 2.0 && delta < 50.0)
+        g.periodMs = g.periodMs <= 0.0 ? delta : g.periodMs + 0.05 * (std::min (delta, g.periodMs * 1.5) - g.periodMs);
+    if (frameMs == lastFrameMs)
+        return false;
+    lastFrameMs = frameMs;
+    return true;
+}
+
+inline Frame decide (Grid& g, double frameMs, const Caps& c)
+{
+    const auto period = g.periodMs;
+    if (period > 0.0)
+    {
+        auto n = c.rateLimit != 0 ? evenDivisor (1000.0 / period, c.rateLimit < 0 ? balancedCap : (double) c.rateLimit) : 1;
+        if (c.background)
+            n = std::max (n, evenDivisor (1000.0 / period, c.backgroundHz));
+        // (2 % slack: the toolbar's own 72 Hz cap on a 144 Hz display is the same rate as Balanced, and must run on the
+        // same frames, not on the other half)
+        if (n > 1 && c.maxHz >= 0.98 * 1000.0 / period / n)
+        {
+            if (! g.dividers[n].runs (frameMs, period, n))
+                return {};
+        }
+        else if (! g.pacers[(int) std::lround (c.maxHz * 10.0)].runs (frameMs, period, c.maxHz))
+            return {};
+    }
+    Frame f;
+    f.runs = true;
+    if (period > 0.0 && c.readoutCapHz > 0.0)
+        f.readoutDue = g.readout.runs (frameMs, period, readoutDivisor (period, c)), f.readoutPaced = true;
+    return f;
+}
 } // namespace lynx::framepace

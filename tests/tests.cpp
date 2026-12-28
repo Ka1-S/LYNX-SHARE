@@ -17962,6 +17962,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Audit173d3Tests.inc"
 #include "Vocodex173d3Tests.inc"
 #include "Fluid174eTests.inc"
+#include "Rack575Tests.inc" // round 192f: issue #575, views on two displays (core/FramePacing.h)
 #include "Comp177Tests.inc"
 #include "AlsImport175aTests.inc"
 #include "Als190kaTests.inc" // round als190ka (issue #193): .als automation laws, sends, device on / off, Main devices, video clips
