@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: 'Fuzzing minutes per reader (15 readers)'
+        description: 'Fuzzing minutes per reader (16 readers)'
         default: '10'
   # (round 192d) release-checks.yml calls it with the commit it checks
   workflow_call:
@@ -87,7 +87,7 @@ jobs:
           MIN_FREE_GB: '3'
         run: |
           mkdir -p fuzz-out; pids=(); failed=0
-          streams=("lynx sf2 dawproject midi" "flp containers sfz" "flpstate als audio" "juceaudio flm otherprojects jsfximage jsfxdraw")
+          streams=("lynx sf2 dawproject midi" "flp containers sfz" "flpstate als audio wavscan" "juceaudio flm otherprojects jsfximage jsfxdraw")
           for k in "${!streams[@]}"; do
             # shellcheck disable=SC2086 # a stream is a list of readers
             scripts/fuzz-release.sh --no-build --minutes "$MINUTES" --out "fuzz-out/$k" ${streams[k]} & pids+=($!)

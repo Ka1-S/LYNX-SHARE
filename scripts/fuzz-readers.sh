@@ -5,7 +5,7 @@
 #   scripts/fuzz-readers.sh run <reader> <seed dir> <work dir> [s]  fuzz one reader for s seconds (default 1500)
 #   scripts/fuzz-readers.sh repro <reader> <file...>                 run inputs once (a crash's reproducer, a regression)
 #
-# Readers: flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage jsfxdraw (core), midi lynx juceaudio (JUCE).
+# Readers: flp flpstate als containers flm dawproject otherprojects sf2 sfz audio wavscan jsfximage jsfxdraw (core), midi lynx juceaudio (JUCE).
 # env: CC / CXX = Clang (default clang / clang++ on PATH), BUILD (build-fuzz), JOBS (3), JUCE = a JUCE source folder for
 #      the JUCE harnesses (FETCHCONTENT_SOURCE_DIR_JUCE), CMAKE_ARGS = extra configure arguments, DICT = a -dict file.
 #
@@ -27,7 +27,7 @@ build)
             -DLYNX_SANITIZE=address,undefined,fuzzer-no-link -DLYNX_LTO=OFF -DLYNX_BUILD_FUZZERS=ON -DLYNX_BUILD_TESTS=OFF \
             -DLYNX_BUILD_TOOLS=OFF "${juce[@]}" ${CMAKE_ARGS:-}
     fi
-    targets=(fuzz_flp fuzz_flpstate fuzz_als fuzz_containers fuzz_flm fuzz_dawproject fuzz_otherprojects fuzz_sf2 fuzz_sfz fuzz_audio fuzz_jsfximage fuzz_jsfxdraw fuzz_seeds)
+    targets=(fuzz_flp fuzz_flpstate fuzz_als fuzz_containers fuzz_flm fuzz_dawproject fuzz_otherprojects fuzz_sf2 fuzz_sfz fuzz_audio fuzz_wavscan fuzz_jsfximage fuzz_jsfxdraw fuzz_seeds)
     grep -q '^LYNX_BUILD_APP:BOOL=ON' "$BUILD/CMakeCache.txt" && targets+=(fuzz_midi fuzz_lynx fuzz_juceaudio)
     cmake --build "$BUILD" -j "${JOBS:-3}" --target "${targets[@]}"
     ;;

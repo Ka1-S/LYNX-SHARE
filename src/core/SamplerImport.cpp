@@ -703,4 +703,8 @@ std::string fileNameOf (const std::string& path)
     const auto sep = path.find_last_of ("\\/");
     return sep == std::string::npos ? path : path.substr (sep + 1);
 }
+bool probeSampleFormat (const std::vector<std::uint8_t>& head, std::uint64_t fileSize, Zone& zone)
+{
+    return probeFormat (head, fileSize, zone);
+}
 } // namespace lynx::msimport

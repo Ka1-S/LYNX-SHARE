@@ -138,6 +138,10 @@ std::optional<std::vector<std::uint8_t>> programState (Program program, const Ac
 // the way DirectWave reads them (a version-36 sample format record has 36 bytes: the bit depth reads as 32);
 // nullopt when it is not one.
 std::optional<std::vector<std::uint8_t>> stateOfFile (const std::vector<std::uint8_t>& file);
+
+// A sample file's format from its first bytes (WAV / RF64, NCW, AIFF), as the import probes a zone's file on disk;
+// false when it is none of them. Public for the reader fuzzer (tests/fuzz/fuzz_wavscan.cpp, round 196t).
+bool probeSampleFormat (const std::vector<std::uint8_t>& head, std::uint64_t fileSize, Zone& zone);
 // Where DirectWave looks for a zone's sample when its saved path does not exist (REA_rodada190ii.md §1): the path
 // with FL's variables, then "<program file without extension>/<file name>", then (LYNX, for FL's own sample search)
 // the program's folder and below it, then DirectWave's library (%ILSharedData%\DirectWave) searched. "" = not found.
