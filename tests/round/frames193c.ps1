@@ -33,6 +33,8 @@ public static class U {
   public static Rectangle Client (IntPtr h) { R r; GetClientRect (h, out r); var p = new Point (0, 0); ClientToScreen (h, ref p); return new Rectangle (p.X, p.Y, r.r, r.b); }
   public static IntPtr[] Tops (uint pid) { var o = new List<IntPtr>(); EnumWindows ((h, l) => { uint p; GetWindowThreadProcessId (h, out p); var r = Rect (h); if (p == pid && IsWindowVisible (h) && r.Width >= 120 && r.Height >= 90) o.Add (h); return true; }, IntPtr.Zero);
     o.Sort ((a, b) => { var x = Rect (a); var y = Rect (b); return ((long) y.Width * y.Height).CompareTo ((long) x.Width * x.Height); }); return o.ToArray(); }
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  public static IntPtr Foreground() { return GetForegroundWindow(); }
   public static void OnTop (IntPtr h) { SetWindowPos (h, new IntPtr (-1), 0, 0, 0, 0, 0x0013); } // HWND_TOPMOST, no move / size / activation
   static INPUT Mouse (uint flags) { var i = new INPUT(); i.type = 0; i.u.m.flags = flags; return i; }
   static INPUT Key (ushort vk, bool up) { var i = new INPUT(); i.type = 1; i.u.k.vk = vk; uint f = up ? 2u : 0u; if (vk >= 0x21 && vk <= 0x28) f |= 1u; i.u.k.flags = f; return i; }
@@ -114,6 +116,9 @@ function Picture($win, $tag) {
 function Look($film, $win, $label, $want) {
   Start-Sleep -Milliseconds 1500
   $r = Picture $win $film.name; $got = $r[0]
+  # (the main window too, for its position display and the Pattern/Song buttons, and which window has the keys)
+  $mc = [U]::Client($main); $mb = [U]::Grab($mc); try { $mb.Save(("$Out\{0:000}-{1}-main.png" -f $script:shot, $film.name), [Drawing.Imaging.ImageFormat]::Png) } finally { $mb.Dispose() }
+  $fg = [U]::Foreground(); Say ("note {0}: keys go to {1}" -f $film.name, $(if ($fg -eq $main) { 'the main window' } elseif ($fg -eq $win) { 'the video window' } else { "another window ($fg)" }))
   if ($got -eq $want) { Say ("ok   {0}: {1}  [frame {2}; {3}]" -f $film.name, $label, $got, $r[1]) }
   else { $script:fails++; Say ("FAIL {0}: {1}  [frame {2} shown, {3} is right; {4}]" -f $film.name, $label, $(if ($got -lt 0) { 'none' } else { $got }), $want, $r[1]) }
   return $got
