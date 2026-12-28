@@ -21,5 +21,20 @@ for k in $(seq "${TIMES:-5}"); do for ms in 0 3000; do for b in rel base head; d
     [ $rc = 0 ] && echo "ok   $name" || { echo "FAIL $name"; bad[$b]=$((${bad[$b]:-0} + 1)); }
     kill $w $x 2> /dev/null; wait $w $x 2> /dev/null
 done; done; done
-kill $jack; echo "red: 0.1.35.1 ${bad[rel]:-0}, base ${bad[base]:-0}, this tree ${bad[head]:-0}, of $((2 * ${TIMES:-5})) each"
+# "Save" on a full disk while the export hangs in a plug-in that never returns: LYNX never ends without a copy the next start offers, or without
+# saying so. small: a disk of 60 MB for the project (full-project) or for LYNX's own folder too (full-all)
+sudo apt-get install -y -q lv2-dev > /dev/null 2>&1; tests/round/stuckplug192b.sh /usr/include "$work/lv2s" || exit 2
+for k in $(seq "${FULL_TIMES:-2}"); do for then in full-project full-all; do for b in base head; do
+    case $b in base) app="${BASE_APP:-}";; head) app="$APP";; esac; [ -n "$app" ] || continue
+    n=$((n + 1)); name="$b-$then-$k"; d="$OUT/$name"; small="$work/small-$name"; mkdir -p "$d" "$small"; sudo mount -t tmpfs -o "size=60m,uid=$(id -u)" tmpfs "$small" || exit 2
+    to="$d"; [ $then = full-all ] && to="$small/run" && mkdir -p "$to"; cp "$demo" "$small/song.lynx"; chmod u+w "$small/song.lynx"
+    printf '#!/bin/bash\nexec "%s" "$@"\n' "$app" > "$to/lynx.sh"; chmod +x "$to/lynx.sh"
+    Xvfb ":$n" -screen 0 1920x1080x24 -nolisten tcp > "$d/xvfb.log" 2>&1 & x=$!; sleep 2; DISPLAY=":$n" openbox > "$d/wm.log" 2>&1 & w=$!; sleep 2
+    DISPLAY=":$n" LV2_PATH="$work/lv2s" timeout 900 python3 tests/round/exportfreeze192b.py . "$to/lynx.sh" "$to" "$name" --project "$small/song.lynx" --plugins "$work/lv2s" --plugin Never --rounds 1 --then $then > "$d/row.log" 2>&1; rc=$?
+    grep "^$name {" "$d/row.log" || { echo "$name: NO ROW, exit $rc"; tail -n 5 "$d/row.log"; }
+    [ $rc = 0 ] && echo "ok   $name" || { echo "FAIL $name"; bad[$b]=$((${bad[$b]:-0} + 1)); }
+    [ "$to" = "$d" ] || cp "$to"/*.png "$to"/lynx.out "$d/" 2> /dev/null
+    kill $w $x 2> /dev/null; wait $w $x 2> /dev/null; sudo umount -l "$small"
+done; done; done
+kill $jack; echo "red: 0.1.35.1 ${bad[rel]:-0}, base ${bad[base]:-0}, this tree ${bad[head]:-0}, of $((2 * ${TIMES:-5})) each, and $((2 * ${FULL_TIMES:-2})) more on a full disk for the last two"
 [ "${bad[head]:-0}" = 0 ]

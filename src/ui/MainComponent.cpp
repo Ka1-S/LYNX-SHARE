@@ -12038,7 +12038,10 @@ void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
                                                  safe->onQuitWaitsForSave(); // (round 192a)
                                          }
                                          else
+                                         {
+                                             safe->saveFailed = false; // (round 192a: the user has given these changes up)
                                              safe->offerToDeleteUnusedRecordings (false, go);
+                                         }
                                      });
                              }),
                              true);
@@ -13087,7 +13090,14 @@ bool MainComponent::saveCopyForNextStart (juce::String& error, juce::File* writt
         return false;
     }
     sessionMarker.getSiblingFile (stuckCloseFile).deleteFile();
-    sessionMarker.getSiblingFile (askedCloseFile).replaceWithText (file.getFileName());
+    // (round 192a: this small file is what makes the next start offer the copy. On a full disk it may not get there either)
+    const auto offer = sessionMarker.getSiblingFile (askedCloseFile);
+    if (! offer.replaceWithText (file.getFileName()) || offer.loadFileAsString() != file.getFileName())
+    {
+        error = tr ("The disk is full");
+        crashguard::note ("backup before closing: written, but the next start could not be told of it");
+        return false; // (the session's marker stays: the next start then offers the newest backup there is, which is this one)
+    }
     sessionMarker.deleteFile();
     if (written != nullptr)
         *written = file;
@@ -13100,6 +13110,7 @@ bool MainComponent::saveCopyBesideStuck (juce::String& error, const juce::String
     if (! saveCopyForNextStart (error))
         return false;
     folder.getChildFile (stuckCloseFile).replaceWithText (plugin + "\n");
+    saveFailed = false; // (round 192a: nothing is lost)
     return true;
 }
 
@@ -15299,6 +15310,7 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
         pendingSave.reset();
     if (job->backupOk && ! job->rotated)
         rotateBackups (job->stem); // (the rotation deletes the oldest backups: only after a good copy, round 190rm)
+    saveFailed = ! job->ok;
     if (! job->ok)
     {
         engine.markModified(); // (not on disk: Save changes? asks again)

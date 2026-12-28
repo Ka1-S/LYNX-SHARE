@@ -1013,10 +1013,13 @@ public:
     bool finishPendingSave (bool outOfSight = false, int limitMs = -1);
     juce::File fileBeingSaved() const { return pendingSave != nullptr ? pendingSave->file : juce::File(); }
     bool isSaveWriting() const noexcept { return pendingSave != nullptr; }
+    // the user's last save could not be written, and neither a later one nor a copy for the next start was, nor was "Discard" answered
+    bool lastSaveFailed() const noexcept { return saveFailed; }
     // round 192e: what the title's star says. It went out as a save began: on a busy or full disk the project looked saved for
     // seconds before it was, or before the save failed
     bool showsUnsaved() const noexcept { return engine.isModified() || (pendingSave != nullptr && pendingSave->hadChanges); }
 private:
+    bool saveFailed = false; // (lastSaveFailed)
     struct SaveJob
     {
         juce::File file, backup; // the project's file; the copy of the version it replaces (none: no copy)

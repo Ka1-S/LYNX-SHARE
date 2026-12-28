@@ -201,6 +201,67 @@ def saved_end(r, watch):
               "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")], "saved": True})
 
 
+def filled(folder):
+    """the disk of that folder is full from now on; returns the file that fills it"""
+    f = Path(folder) / "fills-the-disk"
+    with open(f, "wb", buffering=0) as o:
+        for size in (1 << 20, 4096, 1):
+            try:
+                while o.write(b"\0" * size):
+                    pass
+            except OSError:
+                pass
+    return f
+
+
+def full_disk(r, watch):
+    """rounds 192a, 192b: "Save" can't be written, and the export hangs in a plug-in. --then full-project: the project's disk is full, LYNX's own folder is on
+    another one: after a minute LYNX ends, and the next start offers a copy that has the change. --then full-all: both are on that disk: LYNX stays and
+    says so; once there is room again its box saves the copy"""
+    if not until(exporting, 20):
+        r["problem"] = "no export window to stop"
+        return
+    time.sleep(6)
+    a, kills, whole = main_window()["rect"], forced(), Path(project).read_text()
+    fill = filled(Path(project).parent)
+    click(a[0] + 150, a[1] - 9)
+    click(a[2] - 10, a[1] - 9)
+    r["asked"] = bool(until(lambda: there("text:Discard"), 15))
+    r["Save clicked"], t = r["asked"] and press("text:Save"), time.time()
+    time.sleep(5)
+    sh("import", "-window", "root", out / f"{label}-save-failed.png")
+    r["windows after it"] = [x["title"] for x in windows()]
+    until(lambda: m.proc.poll() is not None, 85)
+    r.update({"ended after s": round(time.time() - t, 1) if m.proc.poll() is not None else None, "code": m.proc.poll(), "the project is as it was": Path(project).read_text() == whole})
+    if then == "full-all":
+        sh("import", "-window", "root", out / f"{label}-stays.png")
+        r["stays"], r["windows then"] = m.proc.poll() is None and time.time() - watch.last < 1, [x["title"] for x in windows()]
+        fill.unlink()
+        for _ in range(4):  # (the messages about the save first)
+            if r["stays"] and not press("text:Save a copy and quit"):
+                key("Escape")
+            until(lambda: m.proc.poll() is not None, 5)
+        sh("import", "-window", "root", out / f"{label}-room-again.png")
+        until(lambda: m.proc.poll() is not None, 60)
+        r["code"] = m.proc.poll()
+    r.update({"thread killed by force": forced() - kills, "crash files": [x.name for x in (m.profile / "LYNX/autosave").glob("crash 2*.txt")], "full": then})
+    if m.proc.poll() is None:
+        m.proc.kill()
+        return
+    fill.unlink(missing_ok=True)
+    (m.profile / "control/connection.json").unlink(missing_ok=True)
+    if not m.start(""):
+        r["next start"] = "did not start"
+        return
+    r["next start"] = "offers the copy" if until(lambda: there("text:Open backup"), 20) else "offers nothing"
+    sh("import", "-window", "root", out / f"{label}-next-start.png")
+    if press("text:Open backup"):
+        time.sleep(6)
+        r["the copy"] = (m.call("session.inspect") or {}).get("project", {}).get("bpm")
+    m.proc.kill()
+    m.proc.wait(20)
+
+
 def there(target):
     return (m.call("ui.find", {"target": target}) or {}).get("found")
 
@@ -348,6 +409,9 @@ def right(r):
         if then == "stuck-quit":
             return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
+    if "full" in r:
+        return bool(r["Save clicked"] and r["the project is as it was"] and r["code"] == 0 and not r["crash files"] and r.get("next start") == "offers the copy" and r.get("the copy") == 10
+                    and (r["stays"] if then == "full-all" else r["ended after s"] is not None))
     if "saved" in r:
         return bool(r["Save clicked"] and r["code"] == 0 and not r["crash files"] and not r["files left"] and r["saved bpm"] == 10 and len(r["settings"]) == 2 and min(r["settings"].values()) > 0
                     and r["box gone after s"] is not None and r["windows gone after s"] is not None and -0.1 <= r["windows gone after s"] - r["box gone after s"] <= 1.5 and r["box gone after s"] <= allow)
@@ -464,6 +528,8 @@ for i in range(rounds):
                     saved_end(r, watch)
                 else:
                     r["problem"] = "no export window to stop"
+            elif stopping and then.startswith("full"):
+                full_disk(r, watch)
             elif stopping and then == "term":
                 term(r)
             elif stopping and then == "elsewhere":

@@ -1190,7 +1190,10 @@ void stopProgressWindowsThen (std::function<void()> then, int waitedMs)
     if (! quitting)
         then();
     else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
+    {
         progressEnd.end (pluginStuckInBlock (stuckSeconds));
+        quitting = false; // (round 192a: it came back, so LYNX stays: the project is nowhere on the disk. The box offers "Save a copy and quit")
+    }
     else
         juce::Timer::callAfterDelay (50, [then = std::move (then), waitedMs] { stopProgressWindowsThen (then, waitedMs + 50); });
 }

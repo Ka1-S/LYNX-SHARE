@@ -11248,8 +11248,20 @@ public:
     // end for the next start: no crash file, no "did not close properly"; a line in crash-history.log says what happened.
     void endBesideStuckThread (const juce::String& plugin)
     {
+        // round 192a: "Save" was answered. That file is never given up on, however slow the disk is; and could it not be written, LYNX
+        // doesn't end before the project is in a copy for the next start. Without one it stays, and says why (round 192b's box offers
+        // the copy again)
         if (mainWindow != nullptr)
-            mainWindow->getContent().finishPendingSave (true); // (round 192a: "Save" was answered and the disk is slow: that file is never given up on)
+        {
+            auto& ui = mainWindow->getContent();
+            ui.finishPendingSave (true);
+            if (juce::String error; ui.lastSaveFailed() && ! ui.saveCopyBesideStuck (error, plugin))
+            {
+                lynx::crashguard::note (("LYNX stays: the project could not be saved, nor a copy of it: " + error).toStdString());
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, lynx::tr ("Could not save: see the reason below, then try again"), error);
+                return;
+            }
+        }
         const auto what = "ended while an export could not be stopped" + (plugin.isNotEmpty() ? ": " + plugin + " did not come back from its block" : juce::String());
         lynx::crashguard::note (what.toStdString());
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + what + "\n");
