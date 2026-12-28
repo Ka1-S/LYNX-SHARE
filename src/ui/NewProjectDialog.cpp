@@ -9,6 +9,7 @@
 #include "core/Templates.h"
 #include "engine/AudioEngine.h" // round 190yw: flStudioAccess (FL's installed templates)
 #include "engine/ProjectFile.h"
+#include "ui/DiskQuestion.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
 #include "ui/SaveProjectDialog.h" // (defaultProjectsFolder)
@@ -849,7 +850,7 @@ private:
         });
     }
 
-    // With a typed path the disk is asked on another thread first, and a drive that does not answer in five seconds is said to be so (as in the Save as window)
+    // With a typed path the disk is asked on another thread first, and a drive that does not answer in five seconds is said to be so (as in the Save as window; ui/DiskQuestion.h: one question per disk at most, however often Create is pressed)
     void createProject()
     {
         const auto typed = nameBase();
@@ -861,27 +862,31 @@ private:
             return;
         }
         busy = true;
-        const auto over = std::make_shared<bool> (false);
+        struct Made
+        {
+            Typed there;
+            NewProjectSetup setup;
+        };
         const juce::Component::SafePointer<NewProjectPanel> safe (this);
-        juce::Thread::launch ([safe, over, typed, s = setup()]() mutable {
-            const auto there = typedPlace (typed, lynx::ui::typedPath (typed).isDirectory());
-            putThere (s, there);
-            s.name = freeProjectName (s.folder, s.name, s.ownFolder, ProjectFile::extension);
-            juce::MessageManager::callAsync ([safe, over, typed, there, s = std::move (s)] {
-                if (std::exchange (*over, true) || safe == nullptr)
-                    return;
-                safe->busy = false;
-                if (safe->nameBase() == typed) // (not when something else was typed meanwhile)
-                    safe->createThere (there, s);
-            });
-        });
-        juce::Timer::callAfterDelay (5000, [safe, over, place = typedPlace (typed).place.getFullPathName()] {
-            if (std::exchange (*over, true) || safe == nullptr)
-                return;
-            safe->busy = false;
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New project"),
-                                                    tr ("{0} does not answer. Check the drive or the network, or choose another folder.", { place }));
-        });
+        lynx::ui::askTheDisk<Made> (*this, lynx::ui::typedPath (typed), 5000,
+                                    [typed, s = setup()] {
+                                        Made m { typedPlace (typed, lynx::ui::typedPath (typed).isDirectory()), s };
+                                        putThere (m.setup, m.there);
+                                        m.setup.name = freeProjectName (m.setup.folder, m.setup.name, m.setup.ownFolder, ProjectFile::extension);
+                                        return m;
+                                    },
+                                    [] { return true; },
+                                    [safe, typed] (std::optional<Made> made) {
+                                        if (safe == nullptr)
+                                            return;
+                                        safe->busy = false;
+                                        if (! made)
+                                            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New project"),
+                                                                                    tr ("{0} does not answer. Check the drive or the network, or choose another folder.",
+                                                                                        { typedPlace (typed).place.getFullPathName() }));
+                                        else if (safe->nameBase() == typed) // (not when something else was typed meanwhile)
+                                            safe->createThere (made->there, made->setup);
+                                    });
     }
     bool busy = false;
 

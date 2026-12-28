@@ -4,6 +4,7 @@
 #include "core/Templates.h"
 #include "engine/ProjectFile.h"
 #include "platform/Paths.h"
+#include "ui/DiskQuestion.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
 #include "ui/Icons.h"
@@ -268,33 +269,35 @@ private:
         return l;
     }
     bool lookedAtThis() const { return looked.typed == typedName() && looked.ownFolder == ownFolder.getToggleState(); }
-    // `then` on the message thread; false: no thread
-    bool lookLater (std::function<void (SaveProjectPanel&, const Looked&)> then)
+    // `then` on the message thread, unless something else is typed by then; `answer` empty: the disk did not answer in that time (ui/DiskQuestion.h: one question
+    // per disk at most, however often it is asked for)
+    void lookLater (int timeoutMs, std::function<void (SaveProjectPanel&, const std::optional<Looked>&)> then)
     {
-        return juce::Thread::launch ([safe = juce::Component::SafePointer<SaveProjectPanel> (this), typed = typedName(), base = setup.name, own = ownFolder.getToggleState(),
-                                      then = std::move (then)]() mutable {
-            auto answer = lookAt (typed, base, own);
-            juce::MessageManager::callAsync ([safe, answer = std::move (answer), then = std::move (then)] {
-                if (safe != nullptr)
-                    then (*safe, answer);
-            });
-        });
+        const auto typed = typedName();
+        const auto own = ownFolder.getToggleState();
+        const juce::Component::SafePointer<SaveProjectPanel> safe (this);
+        ui::askTheDisk<Looked> (*this, typedPath (typed), timeoutMs, [typed, own, base = setup.name] { return lookAt (typed, base, own); },
+                                [safe, typed, own] { return safe != nullptr && (safe->busy || (safe->typedName() == typed && safe->ownFolder.getToggleState() == own)); },
+                                [safe, then = std::move (then)] (std::optional<Looked> answer) {
+                                    if (safe != nullptr)
+                                        then (*safe, answer);
+                                });
     }
-    // for the Location line: once the typing pauses; at most four questions wait for a disk that does not answer
+    // for the Location line: once the typing pauses
     void askTheDisk()
     {
         if (lookedAtThis() || typedPath (typedName()) == juce::File())
             return;
         juce::Timer::callAfterDelay (200, [safe = juce::Component::SafePointer<SaveProjectPanel> (this), typed = typedName()] {
-            if (safe == nullptr || safe->typedName() != typed || safe->lookedAtThis() || safe->waitingForDisk >= 4)
+            if (safe == nullptr || safe->busy || safe->typedName() != typed || safe->lookedAtThis())
                 return;
-            const auto asked = safe->lookLater ([] (SaveProjectPanel& p, const Looked& answer) {
-                --p.waitingForDisk;
-                p.looked = answer;
+            safe->lookLater (30000, [] (SaveProjectPanel& p, const std::optional<Looked>& answer) {
+                if (! answer)
+                    return;
+                p.looked = *answer;
                 if (p.lookedAtThis())
                     p.updatePath();
             });
-            safe->waitingForDisk += asked ? 1 : 0;
         });
     }
     bool typedPlaceOnly() const
@@ -392,22 +395,17 @@ private:
             return;
         }
         busy = true;
-        const auto over = std::make_shared<bool> (false);
-        const auto folder = typedPath (typedName()).getFullPathName();
-        lookLater ([over] (SaveProjectPanel& p, const Looked& answer) {
-            if (std::exchange (*over, true))
-                return;
+        lookLater (5000, [folder = typedPath (typedName()).getFullPathName()] (SaveProjectPanel& p, const std::optional<Looked>& answer) {
             p.busy = false;
-            p.looked = answer;
+            if (! answer)
+            {
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
+                                                        tr ("{0} does not answer. Check the drive or the network, or choose another folder.", { folder }));
+                return;
+            }
+            p.looked = *answer;
             if (p.lookedAtThis()) // (not when something else was typed meanwhile)
                 p.commitThere();
-        });
-        juce::Timer::callAfterDelay (5000, [safe = juce::Component::SafePointer<SaveProjectPanel> (this), over, folder] {
-            if (std::exchange (*over, true) || safe == nullptr)
-                return;
-            safe->busy = false;
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
-                                                    tr ("{0} does not answer. Check the drive or the network, or choose another folder.", { folder }));
         });
     }
 
@@ -483,7 +481,6 @@ private:
     juce::File folder;
     juce::String autoName;
     Looked looked;
-    int waitingForDisk = 0;
     bool infoShown = false, busy = false;
     SectionTitle nameTitle;
     juce::Label nameLabel, locationLabel, location, createdLabel, titleLabel, authorLabel, urlLabel, genreLabel;
