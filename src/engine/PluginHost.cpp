@@ -4790,6 +4790,10 @@ std::shared_ptr<PluginLoad> PluginHost::loadAside (const PluginRef& ref, double 
     notePluginRuns (*description, where);
     auto load = std::make_shared<PluginLoad>();
     load->name = lynx::utf8text::toJuce (ref.name);
+    {
+        const ShareCopies share; // (a sampler's settings can be 100 MB)
+        load->state = ref.state;
+    }
     loadSandboxedPluginAside (load, *description, sampleRate, preparedBlockOf (ref), ref.state, where.group, where.crashProne,
                               [dpi = ref.dpiAware, dims = ref.scaleEditorDimensions] (juce::AudioPluginInstance& p) { setSandboxedEditorScaling (p, dpi, dims); });
     return load;

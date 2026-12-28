@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/CowVector.h"
 #include "core/Effects.h"
 #include "core/Instruments.h"
 
@@ -25,6 +26,7 @@ struct PluginLoad
     std::unique_ptr<juce::AudioPluginInstance> instance;
     juce::String error;
     bool hereInstead = false; // its process could not run it, and this plugin may run in LYNX's own (PluginHost::createInstance)
+    CowString state;          // message thread: the settings it starts with (an undo step may bring the slot others meanwhile)
     bool taken = false;       // message thread: its slot has the plugin now, or plays without it when there is none
     bool failed() const { return taken && ! hereInstead && error.isNotEmpty(); } // (message thread) its slot plays without it
     bool broughtBack = false; // message thread: LYNX started it again by itself (AudioEngine::noteBroughtBack)

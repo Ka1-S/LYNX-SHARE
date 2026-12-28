@@ -8467,6 +8467,19 @@ void AudioEngine::restorePluginEditStates (const std::set<std::uint64_t>& instan
             if (const auto live = place->capture(); ! live || *live != wanted)
                 place->restore (wanted);
         }
+        else // round 192a: it still loads: it gets that state when it is there (takeLoadedPlugins), not what was moved before this step
+            for (const auto& where : loadingPlugins())
+            {
+                const Song& seen = song;
+                const auto& slot = where.track < 0 ? seen.channels[(std::size_t) where.channel].instance
+                                                   : seen.mixer[(std::size_t) where.track].effects[(std::size_t) where.slot].instance;
+                if (slot.id != id)
+                    continue;
+                const auto instrument = where.track < 0 ? getChannelInstrument (where.channel) : nullptr;
+                const auto effect = where.track < 0 ? nullptr : getEffect (where.track, where.slot);
+                if (auto* unit = instrument != nullptr ? lynx::loadingUnit (instrument.get()) : lynx::loadingUnit (effect.get()))
+                    unit->changes.clear();
+            }
 }
 
 void AudioEngine::takeRecordedBends()
@@ -11184,6 +11197,17 @@ bool AudioEngine::takeLoadedPlugins()
         const auto effect = a.where.track < 0 ? nullptr : getEffect (a.where.track, a.where.slot);
         auto* i = dynamic_cast<PluginInstrument*> (instrument.get());
         auto* e = dynamic_cast<PluginEffect*> (effect.get());
+        // (round 192a: undone or redone meanwhile, a knob's step for example: the settings the project holds now)
+        const Song& seen = song;
+        if (const auto& wanted = a.where.track < 0 ? seen.channels[(std::size_t) a.where.channel].plugin.state
+                                                   : seen.mixer[(std::size_t) a.where.track].effects[(std::size_t) a.where.slot].plugin.state;
+            ! (wanted == a.load->state))
+        {
+            if (i != nullptr)
+                i->restoreState (wanted.str());
+            else if (e != nullptr)
+                e->restoreState (wanted.str());
+        }
         for (const auto& [index, value] : a.changes)
             if (i != nullptr)
                 i->setParameterFromUi (index, value);
