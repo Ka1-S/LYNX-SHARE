@@ -1008,6 +1008,22 @@ public:
         const std::scoped_lock l (requestsLock);
         return book.settingUpWell (awakeMs());
     }
+    // round 192a (Q88): the plugin the process sets up or opens now, whose turn comes before any question (its name; empty: one nobody
+    // wants any more). nullopt: none, or it has given no sign for long
+    std::optional<juce::String> settingUpNow() const
+    {
+        auto slot = -1;
+        {
+            const std::scoped_lock l (requestsLock);
+            if (! book.settingUpWell (awakeMs()))
+                return {};
+            if (const auto* current = book.current(); current != nullptr && (current->kind == hostrequests::Kind::open || current->kind == hostrequests::Kind::setUp))
+                slot = current->slot;
+            else if (const auto line = book.opensInLine(); ! line.empty())
+                slot = line.front();
+        }
+        return nameOf (slot);
+    }
     // a state loaded after the question makes its answer worthless: it is dropped when it comes
     void dropLateState (int slot)
     {
@@ -2112,6 +2128,7 @@ public:
     int statesLoaded() const noexcept { return loads.load(); }
     bool settingUp() const { return session->owner().isSettingUp(); }
     bool settingUpWell() const { return session->owner().isSettingUpWell(); }
+    std::optional<juce::String> settingsWaitFor() const { return dead() ? std::nullopt : session->owner().settingUpNow(); }
     bool stateDue() const noexcept { return ! session->isDead() && session->stateDue(); }
 
     bool stateReadFailed() const noexcept { return readFailed.load(); }
@@ -2790,6 +2807,12 @@ bool takeBackupAfterSetUp()
     return true;
 }
 
+std::optional<juce::String> sandboxedSettingsWaitFor (const juce::AudioPluginInstance& plugin)
+{
+    const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
+    return remote != nullptr ? remote->settingsWaitFor() : std::nullopt;
+}
+
 bool sandboxedChangesWaiting (const juce::AudioPluginInstance& plugin)
 {
     const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
@@ -2989,6 +3012,7 @@ void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string) { l
 juce::String sandboxedLoadAheadOf (const PluginLoad&) { return {}; }
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
 bool sandboxedChangesWaiting (const juce::AudioPluginInstance&) { return false; }
+std::optional<juce::String> sandboxedSettingsWaitFor (const juce::AudioPluginInstance&) { return {}; }
 void noteSandboxedPluginTaken (const juce::AudioPluginInstance&) {}
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance&) { return false; }
 bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance&) { return false; }

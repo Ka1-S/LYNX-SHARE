@@ -178,6 +178,9 @@ std::vector<SandboxDeath> pluginSandboxDeaths();
 // True if the plugin is a sandbox proxy and its process died (hung, exited or stopped responding).
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin);
 bool sandboxedChangesWaiting (const juce::AudioPluginInstance& plugin); // round 192a: parameters no block has taken to its process yet
+// Round 192a (Q88): its settings can only be read once its process has opened another plugin: that one's name (empty: not known, one
+// that was undone). nullopt: they can be read now, or that process has given no sign for long and is not waited for
+std::optional<juce::String> sandboxedSettingsWaitFor (const juce::AudioPluginInstance& plugin);
 // Round 192a2: a slot has the plugin that loaded beside LYNX's window (its process may have something to save at its end from now on)
 void noteSandboxedPluginTaken (const juce::AudioPluginInstance& plugin);
 // Round 192a: ... because its connection broke while its process ran on (SandboxDeath::cutOff)

@@ -12463,6 +12463,11 @@ void MainComponent::saveNewVersion()
         save (true);
         return;
     }
+    if (waitForPluginsFirst ([safe = juce::Component::SafePointer<MainComponent> (this)] {
+            if (safe != nullptr)
+                safe->saveNewVersion();
+        }))
+        return;
     const auto folder = currentFile.getParentDirectory();
     const auto name = safety::nextVersionName (currentFile.getFileNameWithoutExtension().toStdString(), [&folder] (const std::string& n) {
         return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
@@ -12940,58 +12945,67 @@ void MainComponent::saveToNewProjectFolder()
                                                        juce::String ("*") + ProjectFile::extension);
     lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& chooser) {
         const auto chosen = chooser.getResult();
-        if (safe == nullptr || chosen == juce::File())
-            return;
-        const auto name = chosen.getFileNameWithoutExtension();
-        auto folder = chosen.getParentDirectory().getChildFile (name);
-        if (folder.exists() && ! folder.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty())
-            folder = folder.getNonexistentSibling (false);
-        if (! folder.createDirectory())
-        {
-            if (safe->explainSaveFailure (folder, {})) // (round 191s)
-                return;
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
-                                                    tr ("Could not create the folder {0}", { folder.getFullPathName() }));
-            return;
-        }
-        auto& self = *safe;
-        const auto recorded = folder.getChildFile (safety::recordedSubfolder);
-        std::map<std::string, std::string> relink;
-        const auto used = safety::referencedSamples (self.engine.getSong());
-        for (const auto& take : self.engine.getSessionRecordings())
-            if (take.existsAsFile() && take.isAChildOf (AudioEngine::defaultRecordingFolder())
-                && std::any_of (used.begin(), used.end(), [&take] (const std::string& p) { return safety::samePath (p, take.getFullPathName().toStdString()); }))
-            {
-                recorded.createDirectory();
-                const auto copy = recorded.getNonexistentChildFile (take.getFileNameWithoutExtension(), take.getFileExtension(), false);
-                if (take.copyFileTo (copy))
-                    relink[take.getFullPathName().toStdString()] = copy.getFullPathName().toStdString();
-            }
-        if (! relink.empty())
-            self.engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
-
-        const auto file = folder.getChildFile (name + ProjectFile::extension);
-        juce::String error;
-        const auto notRead = self.capturePluginStatesForSave();
-        self.engine.markCreatedNow(); // (issue #231)
-        if (! ProjectFile::save (self.engine.getSong(), file, error, self.currentWindowLayout()))
-        {
-            if (self.explainSaveFailure (file, error)) // (round 191s)
-                return;
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
-            return;
-        }
-        self.engine.markSaved();
-        self.rememberRecent (file);
-        self.currentFile = file;
-        self.projectName = name;
-        self.importedSuffix = {};
-        self.importedFileName = {};
-        if (! notRead.isEmpty())
-            self.tellStatesNotSaved (notRead, {});
-        self.updateTitle();
-        ui::savedFile (tr ("Saved in its own folder"), folder); // (round 190qx)
+        if (safe != nullptr && chosen != juce::File())
+            safe->writeIntoNewFolder (chosen);
     });
+}
+
+void MainComponent::writeIntoNewFolder (const juce::File& chosen)
+{
+    if (waitForPluginsFirst ([safe = juce::Component::SafePointer<MainComponent> (this), chosen] { // (before the folder is made)
+            if (safe != nullptr)
+                safe->writeIntoNewFolder (chosen);
+        }))
+        return;
+    const auto name = chosen.getFileNameWithoutExtension();
+    auto folder = chosen.getParentDirectory().getChildFile (name);
+    if (folder.exists() && ! folder.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty())
+        folder = folder.getNonexistentSibling (false);
+    if (! folder.createDirectory())
+    {
+        if (explainSaveFailure (folder, {})) // (round 191s)
+            return;
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
+                                                tr ("Could not create the folder {0}", { folder.getFullPathName() }));
+        return;
+    }
+    auto& self = *this;
+    const auto recorded = folder.getChildFile (safety::recordedSubfolder);
+    std::map<std::string, std::string> relink;
+    const auto used = safety::referencedSamples (self.engine.getSong());
+    for (const auto& take : self.engine.getSessionRecordings())
+        if (take.existsAsFile() && take.isAChildOf (AudioEngine::defaultRecordingFolder())
+            && std::any_of (used.begin(), used.end(), [&take] (const std::string& p) { return safety::samePath (p, take.getFullPathName().toStdString()); }))
+        {
+            recorded.createDirectory();
+            const auto copy = recorded.getNonexistentChildFile (take.getFileNameWithoutExtension(), take.getFileExtension(), false);
+            if (take.copyFileTo (copy))
+                relink[take.getFullPathName().toStdString()] = copy.getFullPathName().toStdString();
+        }
+    if (! relink.empty())
+        self.engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
+
+    const auto file = folder.getChildFile (name + ProjectFile::extension);
+    juce::String error;
+    const auto notRead = self.capturePluginStatesForSave();
+    self.engine.markCreatedNow(); // (issue #231)
+    if (! ProjectFile::save (self.engine.getSong(), file, error, self.currentWindowLayout()))
+    {
+        if (self.explainSaveFailure (file, error)) // (round 191s)
+            return;
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
+        return;
+    }
+    self.engine.markSaved();
+    self.rememberRecent (file);
+    self.currentFile = file;
+    self.projectName = name;
+    self.importedSuffix = {};
+    self.importedFileName = {};
+    if (! notRead.isEmpty())
+        self.tellStatesNotSaved (notRead, {});
+    self.updateTitle();
+    ui::savedFile (tr ("Saved in its own folder"), folder); // (round 190qx)
 }
 
 namespace
@@ -15093,6 +15107,53 @@ juce::StringArray MainComponent::capturePluginStatesForSave()
     return pluginStatesNotRead (true);
 }
 
+// Round 192a (Q88): a plugin loads beside LYNX's window in the process of others of this project ("All plug-ins in one process", ...).
+// Those can't give their settings before it is there: the window stood still for 10 s, and the file got their older settings. So the
+// save waits, says for which plugin, and takes a Cancel; LYNX goes on meanwhile. True: `save` runs when it is there, once, and
+// nothing is written before; cancelled: not at all. False: nothing to wait for (also when that process hangs: the save then says
+// whose settings are older, tellStatesNotSaved)
+bool MainComponent::waitForPluginsFirst (std::function<void()> save)
+{
+    const auto waitsFor = [this] {
+        std::optional<juce::String> name;
+        engine.forEachHostedPlugin ([&name] (juce::AudioPluginInstance& p, bool) {
+            if (! name)
+                name = sandboxedSettingsWaitFor (p);
+        });
+        return name;
+    };
+    auto name = waitsFor();
+    for (int i = 0; name && i < 30; ++i) // (a moment only: no box that comes and goes)
+    {
+        juce::Thread::sleep (10);
+        name = waitsFor();
+    }
+    if (! name)
+        return false;
+    const auto text = [] (const juce::String& plugin) { return tr ("Waiting for {0} to get ready...", { plugin.isNotEmpty() ? plugin : tr ("A plugin") }); };
+    auto* box = new juce::AlertWindow (tr ("Save project"), text (*name), juce::MessageBoxIconType::InfoIcon);
+    box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    pluginsReady = std::make_unique<juce::TimedCallback> ([waitsFor, text, box = juce::Component::SafePointer<juce::AlertWindow> (box), said = *name]() mutable {
+        if (box == nullptr)
+            return;
+        const auto now = waitsFor();
+        if (! now)
+            box->exitModalState (1);
+        else if (*now != said)
+            box->setMessage (text (said = *now));
+    });
+    pluginsReady->startTimer (50);
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), save = std::move (save)] (int result) {
+                              if (safe == nullptr)
+                                  return;
+                              safe->pluginsReady = nullptr;
+                              if (result == 1)
+                                  save();
+                          }),
+                          true);
+    return true;
+}
+
 void MainComponent::tellStatesNotSaved (const juce::StringArray& plugins, std::function<void()> afterSaved)
 {
     engine.markModified(); // (what those plugins hold is not on disk: Save changes? asks again)
@@ -15356,6 +15417,11 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
             return;
         }
     }
+    if (waitForPluginsFirst ([safe = juce::Component::SafePointer<MainComponent> (this), file, afterSaved, collectSamples] {
+            if (safe != nullptr)
+                safe->writeProjectFile (file, afterSaved, collectSamples);
+        }))
+        return;
     const uitrace::Scope trace ("save: message thread", false);
     const auto notRead = capturePluginStatesForSave(); // plugin state lives in the plugins; copy it before saving
     engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")

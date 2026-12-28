@@ -714,6 +714,9 @@ private:
     int stateKeptSeen = 0;     // round 192a: plugins whose save gave nothing (engine/PluginSandbox.h)
     int stateNoticesSeen = 0;  // round 191p: plugins whose settings could not be read in time (engine/PluginSandbox.h)
     juce::StringArray capturePluginStatesForSave();
+    bool waitForPluginsFirst (std::function<void()> save); // round 192a (Q88)
+    std::unique_ptr<juce::TimedCallback> pluginsReady;     // (its wait)
+    void writeIntoNewFolder (const juce::File& chosen);
     void tellStatesNotSaved (const juce::StringArray& plugins, std::function<void()> afterSaved);
     int sandboxDeathsSeen = 0; // separate-process plugins that died (engine/PluginSandbox.h, round 176a) already announced
     void announceEditorCrash (const juce::String& plugin);
