@@ -16003,3 +16003,4 @@ countries: it ch sm
 "Continue without them" = "Continua senza"
 "Waiting for the settings of {0}..." = "In attesa delle impostazioni di {0}..."
 "not for this control" = "non per questo controllo"
+"Automation for last tweaked parameter: {0}" = "Automazione per l'ultimo parametro modificato: {0}"

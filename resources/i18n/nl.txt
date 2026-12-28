@@ -16000,3 +16000,4 @@ countries: nl be
 "Continue without them" = "Doorgaan zonder"
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
 "not for this control" = "niet voor deze regelaar"
+"Automation for last tweaked parameter: {0}" = "Automatisering voor laatst aangepaste parameter: {0}"

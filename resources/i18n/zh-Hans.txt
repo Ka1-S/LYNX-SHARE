@@ -16000,3 +16000,4 @@ countries: cn sg
 "Continue without them" = "不保存这些设置，继续"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的设置..."
 "not for this control" = "不适用于此控件"
+"Automation for last tweaked parameter: {0}" = "为最后调整的参数创建自动化：{0}"

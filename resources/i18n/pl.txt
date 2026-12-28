@@ -15999,3 +15999,4 @@ countries: pl
 "Continue without them" = "Kontynuuj bez nich"
 "Waiting for the settings of {0}..." = "Oczekiwanie na ustawienia {0}..."
 "not for this control" = "nie dla tego pokrętła"
+"Automation for last tweaked parameter: {0}" = "Automatyka ostatnio zmienionego parametru: {0}"

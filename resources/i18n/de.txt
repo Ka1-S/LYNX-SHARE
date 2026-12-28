@@ -16005,3 +16005,4 @@ countries: de at ch li lu
 "Continue without them" = "Ohne sie fortfahren"
 "Waiting for the settings of {0}..." = "Warten auf die Einstellungen von {0}..."
 "not for this control" = "nicht für diesen Regler"
+"Automation for last tweaked parameter: {0}" = "Automation für zuletzt geänderten Parameter: {0}"

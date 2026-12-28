@@ -16003,3 +16003,4 @@ countries: es mx ar co cl pe ve
 "Continue without them" = "Continuar sin ellos"
 "Waiting for the settings of {0}..." = "Esperando los ajustes de {0}..."
 "not for this control" = "no para este control"
+"Automation for last tweaked parameter: {0}" = "Automatización del último parámetro modificado: {0}"

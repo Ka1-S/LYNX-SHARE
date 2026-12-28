@@ -15999,3 +15999,4 @@ countries: tw hk mo
 "Continue without them" = "不儲存這些設定，繼續"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
 "not for this control" = "不適用於此控制項"
+"Automation for last tweaked parameter: {0}" = "為最後調整的參數建立自動化：{0}"
