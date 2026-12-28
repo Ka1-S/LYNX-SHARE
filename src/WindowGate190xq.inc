@@ -185,12 +185,21 @@
                     if (const auto it = windowplaces::all().find (windowplaces::slotKey (1, 0)); it != windowplaces::all().end())
                         it->second.kind = {};
                 const auto beforeRow = shownWindows();
-                // (Edison's is a tool window, which closeAll leaves open: closed with its button, or it is no new window when opened alone)
+                // (Edison's is a tool window, which closeAll leaves open: closed with its button, or it is no new window when opened alone.
+                // Tool windows keep one remembered place, so Edison's size alone is the one it had in the row above)
+                bool stayed = false;
                 const auto closeToolWindows = [&] {
+                    std::vector<juce::Component::SafePointer<juce::DocumentWindow>> closed;
                     for (auto* c : shownWindows())
                         if (auto* w = dynamic_cast<juce::DocumentWindow*> (c); w != nullptr && beforeRow.count (c) == 0)
+                            closed.emplace_back (w);
+                    for (auto& w : closed)
+                        if (w != nullptr)
                             w->closeButtonPressed();
-                    pumpFor (30);
+                    for (int k = 0; k < 40 && std::any_of (closed.begin(), closed.end(), [] (const auto& w) { return w != nullptr; }); ++k)
+                        pumpFor (30);
+                    if (std::any_of (closed.begin(), closed.end(), [] (const auto& w) { return w != nullptr; }))
+                        stayed = true;
                 };
                 measure (name, [&engine] { NativeEffectWindows::open (engine, 1, 0); }, [] { NativeEffectWindows::closeAll(); }, atBase);
                 if (atBase)
@@ -206,7 +215,9 @@
                 for (auto* c : shownWindows())
                     if (before.count (c) == 0 && (own == nullptr || c->getWidth() * c->getHeight() > own->getWidth() * own->getHeight()))
                         own = c;
-                if (own != nullptr)
+                if (stayed) // (no "# own" line: the gate fails it as "no size")
+                    std::fprintf (stderr, "window gate: %s: the window closed with its button is still there\n", name.toRawUTF8());
+                else if (own != nullptr)
                     tsv << "# own\t" << name.replaceCharacters ("\t\n", "  ") << "\t" << own->getWidth() << "\t" << own->getHeight() << "\n";
                 NativeEffectWindows::closeAll();
                 closeToolWindows();
