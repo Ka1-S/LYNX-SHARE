@@ -29,6 +29,9 @@ host_up() {
         kill -0 "$p" 2> /dev/null && { shot "$H" host-first-quit > /dev/null; key "$H" Return; sleep 4; }
         kill -0 "$p" 2> /dev/null && { log "host: first start did not quit"; kill "$p"; sleep 3; }
         { ls -laR "$hh/profile" | head -80; grep -rl "Test Synth" "$hh/profile" "$hh/.config"; } > "$OUT/host-profile.txt" 2>&1
+        grep -o '<PLUGIN [^>]*Test Synth[^>]*>' "$hh/profile/LYNX/plugins.xml" >> "$OUT/host-profile.txt" 2>&1
+        proj="$(PLUGINS_XML="$hh/profile/LYNX/plugins.xml" python3 -I "$here/live195o_project.py" "$WORK/project" --plugin)"
+        grep -o '"id": "VST3[^"]*"' "$proj" >> "$OUT/host-profile.txt"
     fi
     hp="$(start_lynx "$H" "$hh" "$proj")"; pids+=" $hp"
     wait_window "$H" 'LYNX' 60 > /dev/null || log "FAIL host: no window"

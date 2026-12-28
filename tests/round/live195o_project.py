@@ -18,6 +18,18 @@ def wav(name, seconds, channels, width, fn):
         w.writeframes(bytes(frames))
     return path
 rng = random.Random(195)
+def plugin_id():
+    # JUCE's identifier of the scanned plug-in (format-name-hash of its file-uid), read from the host's plugins.xml when given
+    import re
+    xml = os.environ.get("PLUGINS_XML", "")
+    if xml and os.path.exists(xml):
+        for m in re.finditer(r"<PLUGIN [^>]*>", open(xml, errors="replace").read()):
+            tag = m.group(0); a = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+            if a.get("name") == "LYNX Test Synth" and a.get("format") == "VST3":
+                h = 0
+                for ch in a["fileOrIdentifier"]: h = (31 * h + ord(ch)) & 0xffffffff
+                return f"VST3-LYNX Test Synth-{h:x}-{int(a['uniqueId'], 16):x}"
+    return "VST3-LYNX Test Synth-0-40cc1abb"
 kick = wav("kick.wav", 0.3, 1, 2, lambda t, c: math.sin(2 * math.pi * (50 + 120 * math.exp(-t * 30)) * t) * math.exp(-t * 9))
 loop = wav("loop.wav", 8, 2, 2, lambda t, c: 0.3 * (math.sin(2 * math.pi * 220 * t) + math.sin(2 * math.pi * (277.2 if c else 329.6) * t)))
 noise = wav("noise.wav", 10, 1, 2, lambda t, c: rng.uniform(-0.5, 0.5))
@@ -27,7 +39,7 @@ for i, (name, path, colour) in enumerate([("Kick", kick, "d9534f"), ("Loop", loo
     channels.append({"name": name, "instrument": "sampler", "sample": os.path.abspath(path), "volume": 0.78, "pan": 0.0, "muted": False, "mixer": i + 1, "colour": colour})
 if plugin:
     channels.append({"name": "LYNX Test Synth", "instrument": "plugin", "volume": 0.78125, "pan": 0.0, "muted": False, "mixer": 5,
-                     "plugin": {"id": "VST3-LYNX Test Synth-0-40cc1abb", "name": "LYNX Test Synth", "state": ""}})
+                     "plugin": {"id": plugin_id(), "name": "LYNX Test Synth", "state": ""}})
 notes = [[t, 240, 0, 60, 0.78] for t in (0, 960, 1920, 2880)] + [[0, 240, 1, 60, 0.78], [1920, 240, 2, 60, 0.5], [480, 240, 3, 60, 0.7]]
 if plugin:
     notes += [[t * 480, 400, 4, 60 + (0, 4, 7, 12, 7, 4, 0, -5)[t], 0.78] for t in range(8)]
