@@ -2671,6 +2671,10 @@ struct SamplerVoice
     double first = 0.0, last = 0.0; // played region: first and last frame (inclusive)
     double regionFirst = 0.0, regionLast = 0.0; // the whole region, before the start offset and slicing (round 190w: the locator)
     float clipElapsed = 0.0f, clipRemaining = 0.0f, fadeIn = 0.0f, fadeOut = 0.0f; // clip fades
+    // round 192e (#493): the clip fade's gain going from `reshapeFrom` to the clip's own over `reshapeFrames` samples, after a
+    // voice took its whole clip's edges (reshapeClipKey) where the two gains differ; reshapeLeft 0 = none
+    float reshapeFrom = 1.0f;
+    int reshapeLeft = 0, reshapeFrames = 0;
     std::uint8_t fadeShape = 0; // bit 0 / 1: the fade-in / fade-out is on the S curve (else straight)
     // the clip's envelope (round 190gi): its index in the block's table (−1 = none), the clip tick of the next sample,
     // and the gain / pan gains ramping over 16-sample steps
@@ -3119,6 +3123,7 @@ public:
         target->clipRemaining = clipFades[1];
         target->fadeIn = clipFades[2];
         target->fadeOut = clipFades[3];
+        target->reshapeLeft = 0;
         target->fadeShape = (std::uint8_t) (clipShape & (3 | 8 | 16)); // (bits 3 / 4: a comp crossfade, round 177c)
         if (asClip) // (a note of the channel starts as a Sampler note: no clip edges, round 190lq)
             startClipEdges (*target, clipShape, clipFades);
@@ -4396,9 +4401,9 @@ public:
                     v.tickLeft -= 1.0;
                 }
 
-                if (v.fadeIn > 0.0f || v.fadeOut > 0.0f)
+                if (v.fadeIn > 0.0f || v.fadeOut > 0.0f || v.reshapeLeft > 0)
                 {
-                    gain *= clipFadeGainOf (v.clipElapsed, v.clipRemaining, v.fadeIn, v.fadeOut, v.fadeShape, v.fadeInTension, v.fadeOutTension);
+                    gain *= reshapedFade (v);
 
                     v.clipElapsed += 1.0f;
                     v.clipRemaining -= 1.0f;
@@ -4661,9 +4666,9 @@ public:
                 clipAttack (v, sl, sr);
                 cutFollow (v, sl, sr);
                 auto gain = v.fade * v.zoneGain * outGain.load (std::memory_order_relaxed);
-                if (v.fadeIn > 0.0f || v.fadeOut > 0.0f)
+                if (v.fadeIn > 0.0f || v.fadeOut > 0.0f || v.reshapeLeft > 0)
                 {
-                    gain *= clipFadeGainOf (v.clipElapsed, v.clipRemaining, v.fadeIn, v.fadeOut, v.fadeShape, v.fadeInTension, v.fadeOutTension);
+                    gain *= reshapedFade (v);
                     v.clipElapsed += 1.0f;
                     v.clipRemaining -= 1.0f;
                 }
@@ -4835,6 +4840,20 @@ public:
             if (v.active && ! v.stolen && v.key == fromKey)
                 v.key = toKey;
     }
+    // the clip fade's gain of voice `v` at its position (1 without fades), on its way from reshapeFrom while reshapeLeft lasts
+    static float reshapedFade (SamplerVoice& v) noexcept
+    {
+        auto fade = v.fadeIn > 0.0f || v.fadeOut > 0.0f
+                        ? clipFadeGainOf (v.clipElapsed, v.clipRemaining, v.fadeIn, v.fadeOut, v.fadeShape, v.fadeInTension, v.fadeOutTension)
+                        : 1.0f;
+        if (v.reshapeLeft > 0) [[unlikely]]
+        {
+            const auto t = 1.0f - (float) v.reshapeLeft / (float) std::max (1, v.reshapeFrames);
+            fade = v.reshapeFrom + (fade - v.reshapeFrom) * t;
+            --v.reshapeLeft;
+        }
+        return fade;
+    }
     void reshapeClipKey (int key, float elapsed, float remaining, float in, float out, std::uint16_t shape, float inTension,
                          float outTension) noexcept override // (round 192e, #493: as a note-on sets them, startClipEdges' end)
     {
@@ -4842,6 +4861,11 @@ public:
         for (auto& v : voices)
             if (v.active && ! v.stolen && v.key == key)
             {
+                // (the gain the piece's edges give here; the clip's own may differ, inside its fade: the voice goes there over
+                // 5 ms instead of at once, a step in its level, 192d)
+                const auto was = v.fadeIn > 0.0f || v.fadeOut > 0.0f
+                                     ? clipFadeGainOf (v.clipElapsed, v.clipRemaining, v.fadeIn, v.fadeOut, v.fadeShape, v.fadeInTension, v.fadeOutTension)
+                                     : 1.0f;
                 v.clipElapsed = elapsed;
                 v.clipRemaining = remaining;
                 v.fadeIn = in;
@@ -4851,6 +4875,14 @@ public:
                 v.fadeOutTension = outTension;
                 if (clipMode)
                     v.clipEndHard = (shape & (64 | 256)) != 0 || out > 0.0f || mode < 2;
+                const auto is = in > 0.0f || out > 0.0f
+                                    ? clipFadeGainOf (v.clipElapsed, v.clipRemaining, v.fadeIn, v.fadeOut, v.fadeShape, v.fadeInTension, v.fadeOutTension)
+                                    : 1.0f;
+                if (std::abs (is - was) > 1.0e-3f)
+                {
+                    v.reshapeFrom = was;
+                    v.reshapeFrames = v.reshapeLeft = std::max (1, (int) std::lround (0.005 * sampleRate));
+                }
             }
     }
 
