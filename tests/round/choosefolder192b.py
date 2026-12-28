@@ -7,12 +7,14 @@ build). The real program, real clicks, the folder typed into the file dialog (JU
 "off": the tick is off, as on a fresh profile. "Choose...", a folder: it is still off. Create: no project file in that folder. File > New project... again: still off.
 "own": the user's own click on the tick, then "Choose...": it is on. Create: the project file is in the folder. File > New project... again: on, remembered.
 "own, off again": the tick clicked off again before "Choose...": off, no file.
-"first save": the tick off, "Choose...", a folder: the line under it says that the project is saved there with File > Save. Create, Ctrl+S, Return in the Save as
+"first save": the tick off, "Choose...", a folder: the line under it says how the project is saved there with File > Save. Create, Ctrl+S, Return in the Save as
 window: the project is in that folder. "first save, file dialog": the same with that window switched off in the settings (askSaveWindow=0): the file dialog
 shows the folder; only a name is typed. "next project": after such a Create another new project without "Choose...": its first save does not go there.
 "default folder": the user's own tick, no "Choose...", Create: the project is in Documents/LYNX/Projects, where the Save as window puts projects too, and not in
 Documents/LYNX Projects. A project that is in that older folder, and in the recent files, stays as it is and opens from the File menu. "file dialog, start-up project":
-the Save as window switched off, Ctrl+S right after the start: the file dialog shows Documents/LYNX/Projects."""
+the Save as window switched off, Ctrl+S right after the start: the file dialog shows Documents/LYNX/Projects.
+"system's dialog, start-up project": the same with the system's own dialog (a stand-in for zenity that notes what it was given): it gets no folder of LYNX's, as in
+0.1.35.1, and starts in the home folder. "system's dialog, chosen folder": after "Choose..." in the New project window it starts in that folder."""
 import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
@@ -186,14 +188,14 @@ def first_save(kind, n):
     try:
         x.new_project()
         x.choose(place)
-        r["the line"] = "saved there" if x.control("text:Saved here when you choose File › Save") else "not saved" if x.control("text:Not saved until you choose File › Save") else "another"
+        r["the line"] = "its own folder there" if x.control("text:Saved here in its own folder when you choose File › Save") else "in that folder" if x.control("text:Saved in this folder when you choose File › Save") else "not saved" if x.control("text:Not saved until you choose File › Save") else "another"
         x.picture("chosen")
         x.press("text:Create")
         time.sleep(3)
         r["files after Create"] = [str(p.relative_to(place)) for p in place.rglob("*.lynx")]
         if kind == "next project":
             x.new_project()
-            r["the next one's line"] = "saved there" if x.control("text:Saved here when you choose File › Save") else "not saved" if x.control("text:Not saved until you choose File › Save") else "another"
+            r["the next one's line"] = "its own folder there" if x.control("text:Saved here in its own folder when you choose File › Save") else "in that folder" if x.control("text:Saved in this folder when you choose File › Save") else "not saved" if x.control("text:Not saved until you choose File › Save") else "another"
             x.press("text:Create")
             time.sleep(3)
         r["the first save asks for a place"] = x.save("Track" if dialog else None)
@@ -206,8 +208,8 @@ def first_save(kind, n):
     if not r["the first save asks for a place"]:
         return {**r, "right": False}
     if kind == "next project":
-        return {**r, "right": r["the line"] == "saved there" and r["the next one's line"] == "not saved" and not there and len(away) == 1}
-    return {**r, "right": r["the line"] == "saved there" and not r["files after Create"] and not away
+        return {**r, "right": r["the line"] == "its own folder there" and r["the next one's line"] == "not saved" and not there and len(away) == 1}
+    return {**r, "right": r["the line"] == ("in that folder" if dialog else "its own folder there") and not r["files after Create"] and not away
             and there == (["Track.lynx"] if dialog else ["Project_1/Project_1.lynx"])}
 
 
@@ -238,11 +240,54 @@ def default_folder(kind, n):
     return {**r, "right": r["files"] == [want] and (r["asks for a place"] if dialog else r["older project untouched"] and r["it opens from the File menu"])}
 
 
+ZENITY = """#!/bin/sh
+case "$*" in
+  *--version*) echo 3.44.0;;
+  *--directory*) cat "$ZENITY_FOLDER";;
+  *) { echo "cwd=$PWD"; echo "$*"; } >> "$ZENITY_LOG"; sleep 2; exit 1;;
+esac
+"""
+
+
+def system_dialog(kind, n):
+    folder = out / f"{kind.replace(', ', '-').replace(' ', '-').replace(chr(39), '')}{n}"
+    place, tools, home = folder / "My songs", folder / "bin", folder / "home"
+    for d in (place, tools, home):
+        d.mkdir(parents=True)
+    (tools / "zenity").write_text(ZENITY)
+    (tools / "zenity").chmod(0o755)
+    (folder / "answer").write_text(str(place) + "\n")
+    log = folder / "zenity.log"
+    kept = dict(os.environ)
+    os.environ.update(PATH=f"{tools}:{kept['PATH']}", LYNX_FILE_DIALOG="native", ZENITY_LOG=str(log), ZENITY_FOLDER=str(folder / "answer"), HOME=str(home))
+    os.environ.pop("KDE_FULL_SESSION", None)
+    r = {}
+    try:
+        x = Lynx(folder, "askSaveWindow=0\n")
+        try:
+            if kind.endswith("chosen folder"):
+                x.new_project()
+                x.press("text:Choose...")
+                time.sleep(1.5)
+                x.press("text:Create")
+                time.sleep(3)
+            x.save()
+            r["the dialog was given"] = log.read_text().splitlines() if log.exists() else []
+        finally:
+            x.end()
+    finally:
+        os.environ.clear()
+        os.environ.update(kept)
+    want = place if kind.endswith("chosen folder") else home
+    r["it starts in"] = next((t[4:] for t in r["the dialog was given"] if t.startswith("cwd=")), None)
+    return {**r, "right": r["it starts in"] is not None and Path(r["it starts in"]).resolve() == want.resolve() and not any("--filename" in t for t in r["the dialog was given"])}
+
+
 results = []
-for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project", "default folder", "file dialog, start-up project"):
+for kind in ("off", "own", "own, off again", "first save", "first save, file dialog", "next project", "default folder", "file dialog, start-up project", "system's dialog, start-up project", "system's dialog, chosen folder"):
     for n in range(1, rounds + 1):
         try:
-            r = (first_save if kind.startswith(("first", "next")) else default_folder if kind.startswith(("default", "file")) else row)(kind, n)
+            r = (first_save if kind.startswith(("first", "next")) else system_dialog if kind.startswith("system") else default_folder if kind.startswith(("default", "file")) else row)(kind, n)
         except Exception as e:
             r = {"problem": f"{type(e).__name__}: {e}"}
         r = {"case": kind, "round": n, "right": False, **r}
