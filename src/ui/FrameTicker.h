@@ -256,11 +256,14 @@ private:
             ++quiet; // (detached by the timer: not from inside the attachment's own callback)
     }
 
-    // round 192f (issue #575): which display's vertical blanks the view gets: the display it lies on most (as the system
-    // tells a window its monitor); one key for every view on one display, so one grid
+    // round 192f (issue #575): which display's vertical blanks the view gets: the display its window (its peer: a floating
+    // window, the main window, or a docked view's native child window) lies on most, as JUCE picks the window's blanks
+    // (Windows: MonitorFromWindow); one key for every view on one display, so one grid
     std::uintptr_t clockKey() const
     {
-        const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (owner.getScreenBounds());
+        const auto* peer = owner.getPeer();
+        const auto area = peer != nullptr ? peer->getComponent().getScreenBounds() : owner.getScreenBounds();
+        const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (area);
         if (display == nullptr)
             return 0;
         const auto a = display->totalArea;

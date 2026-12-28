@@ -95,3 +95,100 @@ TEST (issue575_views_on_two_displays_each_get_their_displays_readout_frames)
         std::printf ("  issue575 Balanced, two displays: main %d runs / %d readouts, rack %d / %d\n", tickers[0].runs, tickers[0].readouts, tickers[1].runs, tickers[1].readouts);
     }
 }
+
+// With one display nothing changes: the frames 0.1.35.1's FrameTicker::onVBlank chose (its code as it was, below: one
+// shared period, dividers, pacers and readout divider; each ticker's own last stamp) against core/FramePacing.h's grid,
+// stamp by stamp and ticker by ticker, for 60 / 59.94 / 144 / 165 / 240 Hz, every Animation rate, the background cap
+// coming and going, capped tickers beside uncapped ones, jittered stamps and missed frames.
+namespace
+{
+struct Old0135Pacing
+{
+    double period = 0.0;
+    std::map<int, lynx::framepace::Divider> dividers;
+    std::map<int, lynx::framepace::Pacer> pacers;
+    lynx::framepace::Divider readoutFrames;
+    double askedAt = -1.0;
+    bool backgroundNow = false;
+    int readoutDivisor (double periodMs, int rateLimit, double readoutCap)
+    {
+        const auto refresh = 1000.0 / periodMs;
+        const auto own = readoutCap > 0.0 ? lynx::framepace::evenDivisor (refresh, readoutCap) : 1;
+        auto user = rateLimit != 0 ? lynx::framepace::evenDivisor (refresh, rateLimit < 0 ? lynx::framepace::balancedCap : (double) rateLimit) : 1;
+        if (backgroundNow)
+            user = std::max (user, lynx::framepace::evenDivisor (refresh, 30.0));
+        return user * ((own + user - 1) / user);
+    }
+    // -1: no step on this blank; else 0 / 1 = the readout state's due, + 2 when paced
+    int onVBlank (double& lastFrameMs, double frameMs, double maxHz, int rateLimit, bool inBackground, double readoutCap)
+    {
+        if (const auto delta = frameMs - lastFrameMs; lastFrameMs > 0.0 && delta > 2.0 && delta < 50.0)
+            period = period <= 0.0 ? delta : period + 0.05 * (std::min (delta, period * 1.5) - period);
+        if (frameMs == lastFrameMs)
+            return -1;
+        lastFrameMs = frameMs;
+        if (period > 0.0)
+        {
+            auto n = rateLimit != 0 ? lynx::framepace::evenDivisor (1000.0 / period, rateLimit < 0 ? lynx::framepace::balancedCap : (double) rateLimit) : 1;
+            if (frameMs != askedAt)
+                askedAt = frameMs, backgroundNow = inBackground;
+            if (backgroundNow)
+                n = std::max (n, lynx::framepace::evenDivisor (1000.0 / period, 30.0));
+            if (n > 1 && maxHz >= 0.98 * 1000.0 / period / n)
+            {
+                if (! dividers[n].runs (frameMs, period, n))
+                    return -1;
+            }
+            else if (! pacers[(int) std::lround (maxHz * 10.0)].runs (frameMs, period, maxHz))
+                return -1;
+        }
+        if (period > 0.0 && readoutCap > 0.0)
+            return (readoutFrames.runs (frameMs, period, readoutDivisor (period, rateLimit, readoutCap)) ? 1 : 0) + 2;
+        return 1;
+    }
+};
+} // namespace
+
+TEST (issue575_one_display_runs_on_the_frames_of_0_1_35_1)
+{
+    std::uintptr_t clock = 57600;
+    int compared = 0, differ = 0;
+    for (const double refresh : { 60.0, 59.94, 144.0, 165.0, 240.0 })
+        for (const int rateLimit : { 0, -1, 60, 30 })
+            for (const double readoutCap : { 36.0, 0.0 })
+            {
+                Old0135Pacing old;
+                auto& grid = lynx::framepace::gridForClock (++clock);
+                const std::vector<double> caps { 170.0, 170.0, 72.0, 30.0 }; // (the views, the toolbar's own cap, a slow editor)
+                std::vector<double> lastOld (caps.size(), 0.0), lastNew (caps.size(), 0.0);
+                std::uint32_t seed = 575u + (std::uint32_t) refresh;
+                double t = 1.0e7 * (double) clock;
+                bool backgroundNew = false;
+                double askedAtNew = -1.0;
+                for (int frame = 0; frame < 3000; ++frame)
+                {
+                    seed = seed * 1664525u + 1013904223u;
+                    t += 1000.0 / refresh * ((seed >> 28) == 0 ? 2.0 : 1.0) + ((double) ((seed >> 8) & 0xff) - 127.5) * 0.002; // (jitter, a missed frame now and then)
+                    const auto background = (frame / 400) % 3 == 1;
+                    for (std::size_t v = 0; v < caps.size(); ++v)
+                        for (int again = 0; again < 2; ++again) // (a stamp seen twice by a ticker: the second time is nothing)
+                        {
+                            const auto a = old.onVBlank (lastOld[v], t, caps[v], rateLimit, background, readoutCap);
+                            int b = -1;
+                            if (lynx::framepace::measure (grid, lastNew[v], t))
+                            {
+                                if (grid.periodMs > 0.0 && t != askedAtNew)
+                                    askedAtNew = t, backgroundNew = background;
+                                lynx::framepace::Caps c;
+                                c.maxHz = caps[v], c.rateLimit = rateLimit, c.background = backgroundNew, c.readoutCapHz = readoutCap;
+                                const auto f = lynx::framepace::decide (grid, t, c);
+                                b = f.runs ? (f.readoutDue ? 1 : 0) + (f.readoutPaced ? 2 : 0) : -1;
+                            }
+                            ++compared;
+                            differ += a != b ? 1 : 0;
+                        }
+                }
+            }
+    std::printf ("  issue575 one display: %d steps compared with 0.1.35.1's pacing, %d differ\n", compared, differ);
+    CHECK (compared > 400000 && differ == 0);
+}

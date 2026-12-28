@@ -92,12 +92,15 @@ struct Grid
     Divider readout;
 };
 
-// The grid of the vertical blanks of one clock (`clock`: ui/FrameTicker.h's key for the display a view is on).
+// The grid of the vertical blanks of one clock (`clock`: ui/FrameTicker.h's key for the display a view is on). Round
+// 192f (issue #575): one grid per display. A second display's blanks come with their own stamps (and maybe another
+// refresh); fed into one grid, its dividers gave every frame to one display's views and none, or few, to the other's (the
+// Channel rack on another display than the main window stood still or stuttered). With one display there is one grid,
+// as before.
 inline Grid& gridForClock (std::uintptr_t clock)
 {
-    (void) clock;
-    static Grid grid; // (message thread)
-    return grid;
+    static std::map<std::uintptr_t, Grid> grids; // (message thread; a handful of displays)
+    return grids[clock];
 }
 
 // What a ticker's caps are on a frame (ui/FrameTicker.h): its own cap, Settings › General › Animation rate (0 = the
