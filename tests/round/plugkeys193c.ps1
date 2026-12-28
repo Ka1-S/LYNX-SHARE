@@ -56,7 +56,10 @@ $prof = "$Out\prof"; New-Item -ItemType Directory -Force "$prof\LYNX" | Out-Null
 $env:LYNX_PROFILE_DIR = $prof; Remove-Item Env:LYNX_TEST_MODE -ErrorAction SilentlyContinue # (test mode skips the background scan at start)
 # 1. a start that scans the folder
 function Shot($name) { $b = New-Object Drawing.Bitmap 1024, 768; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$Out\$name.png"); $g.Dispose(); $b.Dispose() }
-$p = Start-Process $Exe -PassThru; Start-Sleep -Seconds 45; Shot 'scan-45s'
+$p = Start-Process $Exe -PassThru
+# (the list is saved as the scan goes: waited for until it names the plug-in, at most 150 s)
+for ($t = 0; $t -lt 150; $t += 5) { Start-Sleep -Seconds 5; $x = Get-ChildItem $prof -Recurse -Filter plugins.xml -ErrorAction SilentlyContinue | Select-Object -First 1; if ($x -and (Get-Content $x.FullName -Raw) -match 'LYNX Test Crash') { break } }
+Say "plug-in keys: waited $t s for the scan"; Shot 'scan-45s'
 Say ("plug-in keys: LYNX for the scan is {0}" -f $(if ($p.HasExited) { "gone (exit $($p.ExitCode))" } else { 'running' }))
 # (closed as a user closes it, so LYNX writes what it scanned; killed only if it hangs)
 [void]$p.CloseMainWindow(); Start-Sleep -Seconds 3; Shot 'scan-closing'
