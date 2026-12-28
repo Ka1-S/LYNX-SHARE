@@ -7,41 +7,48 @@ P="$HOME/My 'song' ü.lynx"
 
 # 0 the same real wheel event over Settings and over the Playlist, in 0.1.35.1 and in this build (a real wheel did not scroll
 # Settings in run 52197750626: a user's bug, or the check's?); a view "moved" when its picture changed
+# (Settings' window as macOS has it: "x y w h", or nothing; opened with command + comma only when it is not open, closed with its
+# own red button: command + comma does not close it, and run 52252053003 lost count of it)
+setwin() { "$W/box" list | sed -n 's/.*layer 0 on screen  *\(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\) \([0-9]*\)x\([0-9]*\) "Settings".*/\1 \2 \3 \4/p' | head -1; }
+setopen() { [ -n "$(setwin)" ] || { "$W/box" key 43 cmd; sleep 3; }; [ -n "$(setwin)" ]; }
+setclose() { local w; w=$(setwin); [ -z "$w" ] && return 0; set -- $w; "$W/box" click $(( $1 + 14 )) $(( $2 + 13 )); sleep 2; }
 wheel() { # <name> <app>
-  local name=$1 d="$out/wheel/$1" st how n; mkdir -p "$d"
+  local name=$1 d="$out/wheel/$1" st how n pl se x y where; mkdir -p "$d"
   stop; rm -rf "$S" "$A"*; mkdir -p "$S"; ditto "$2" "$A"; cp mac2/profile/* "$S/"
   /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
   "$W/box" list; screencapture -x "$d/0-start.png"
   "$W/box" key 53; sleep 2; screencapture -x "$d/0-no-start-page.png" # (Esc: the Start page keeps the current project, as it says)
   if BOX="$W/box" python3 mac2/real.py shown "Show the start page when LYNX starts" 2; then echo "RESULT wheel $name: INVALID (the Start page did not close)"; stop; return; fi
   for how in line pixel; do n=-5; [ $how = pixel ] && n=-120
-    # (the Playlist's track names and grid, left of the "small screen" tip; the mouse is put there first, with no turn, so a
-    # hover look is in both pictures)
+    setclose
+    # (the Playlist's track names and grid; the mouse is put there first, with no turn, so a hover look is in both pictures)
     "$W/box" scroll 550 450 0 $how; sleep 0.7; screencapture -x -R 376,280,244,330 "$d/playlist-$how-a.png"
     for k in 1 2 3; do "$W/box" scroll 550 450 $n $how; done; sleep 1
     screencapture -x -R 376,280,244,330 "$d/playlist-$how-b.png"
     cmp -s "$d/playlist-$how-a.png" "$d/playlist-$how-b.png" && pl=still || pl=moved
-    "$W/box" key 43 cmd; sleep 3
-    st=$("$W/box" list | sed -n 's/.*layer 0 on screen  *\(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\) \([0-9]*\)x\([0-9]*\) "Settings".*/\1 \2 \3 \4/p' | head -1)
-    if [ -z "$st" ]; then echo "RESULT wheel $name $how: Settings did not open; Playlist $pl"; continue; fi
-    set -- $st; local r="$(( $1 + 20 )),$(( $2 + 90 )),$(( $3 - 60 )),$(( $4 - 170 ))"
-    "$W/box" scroll $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) 0 $how; sleep 0.7; screencapture -x -R "$r" "$d/settings-$how-a.png"; for k in 1 2 3; do "$W/box" scroll $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) $n $how; done; sleep 1
-    screencapture -x -R "$r" "$d/settings-$how-b.png"; screencapture -x "$d/settings-$how-full.png"
-    cmp -s "$d/settings-$how-a.png" "$d/settings-$how-b.png" && se=still || se=moved
-    echo "RESULT wheel $name $how: Settings $se, Playlist $pl"
-    "$W/box" key 43 cmd; sleep 2
+    if ! setopen; then echo "RESULT wheel $name $how: Settings did not open; Playlist $pl"; continue; fi
+    set -- $(setwin); local r="$(( $1 + 20 )),$(( $2 + 90 )),$(( $3 - 60 )),$(( $4 - 170 ))"
+    se=""
+    # (two places on the page: its middle, and its left margin beside a row's name, where no control is under the mouse)
+    for where in middle margin; do
+      if [ $where = middle ]; then x=$(( $1 + $3 / 2 )); else x=$(( $1 + 40 )); fi; y=$(( $2 + $4 / 2 ))
+      "$W/box" scroll $x $y 0 $how; sleep 0.7; screencapture -x -R "$r" "$d/settings-$how-$where-a.png"
+      for k in 1 2 3; do "$W/box" scroll $x $y $n $how; done; sleep 1
+      screencapture -x -R "$r" "$d/settings-$how-$where-b.png"; screencapture -x "$d/settings-$how-$where-full.png"
+      cmp -s "$d/settings-$how-$where-a.png" "$d/settings-$how-$where-b.png" && se="$se $where still" || se="$se $where moved"
+    done
+    echo "RESULT wheel $name $how: Settings$se; Playlist $pl"
   done
-  # Settings' search as a user does it (command + F, the words typed with real keys): does "Check now" come into view?
-  "$W/box" key 43 cmd; sleep 3
+  # Settings' search as a user does it (command + F in Settings, the words typed with real keys): does "Check now" come into view?
   for word in "check now" "update" "check"; do
-    "$W/box" key 3 cmd; sleep 0.3; "$W/box" key 0 cmd; sleep 0.3; "$W/box" type "$word"; sleep 2; f="$d/search-${word// /-}"
+    setclose; if ! setopen; then echo "RESULT search $name \"$word\": Settings did not open"; continue; fi
+    "$W/box" key 3 cmd; sleep 0.5; "$W/box" type "$word"; sleep 2; f="$d/search-${word// /-}"
     screencapture -x "$f.png"
     if BOX="$W/box" python3 mac2/real.py inview "Check now"; then echo "RESULT search $name \"$word\": Check now in view (typed)"
     else "$W/box" key 36; sleep 2; screencapture -x "$f-return.png"
       BOX="$W/box" python3 mac2/real.py inview "Check now" && echo "RESULT search $name \"$word\": Check now in view after Return" || echo "RESULT search $name \"$word\": Check now NOT in view (typed, and after Return)"
     fi
   done
-  "$W/box" key 43 cmd; sleep 1
   stop
 }
 wheel 0.1.35.1 "$W/0.1.35.1.app"; wheel this-build "$N"
@@ -75,10 +82,14 @@ printf '0 25 1024 700\n' > "$S/main-window.txt"
 /usr/bin/open -n "$A"; sleep 12; first=$(procs | awk '{print $1}' | head -1); echo "  the first window: process $first"
 /usr/bin/open -n --env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json" "$A" --args "$P" --demo; sleep 8; procs
 BOX="$W/box" python3 mac2/drive.py "$out/two" || bad "drive.py"
-if BOX="$W/box" python3 mac2/real.py shown "Another LYNX SHARE window is still open" 15; then
+# (the box is a window of its own, named "Update": LYNX's ui.find only looks in the main window, so run 52252053003 did not see it
+# although it was there (two/5-clicked.png); it is found in macOS's window list, and OK is its default button: Return)
+upbox() { "$W/box" list | grep -q 'layer [0-9]* on screen .*"Update"'; }
+for k in $(seq 15); do upbox && break; sleep 1; done
+if upbox; then
   screencapture -x "$out/two/box.png"; "$W/box" list; procs
   [ "$(sum "$A")" = "$(sum "$N")" ] && [ ! -e "$S/update-swap.log" ] || bad "swapped, or the script started, all the same"
-  BOX="$W/box" python3 mac2/real.py click OK 10 || bad "the box's OK"
+  "$W/box" key 36; sleep 2; upbox && bad "the box's OK (Return) did not close it"
   kill -9 "$first"; sleep 4; echo "  the first window is closed" # (as the user does it)
   BOX="$W/box" python3 mac2/real.py click "Restart now" 20 || bad "Restart now, the second time"
   BOX="$W/box" python3 mac2/real.py click Discard 4 || true
