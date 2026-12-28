@@ -11203,9 +11203,15 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // callback that started just as it did must not overwrite that with its own end position: the block's position stores
     // go through storePosition, a compare-exchange from the value this block last saw, and once the position changed under
     // it the block stores none (the timer's seek wins; the next block plays from it).
-    if (patternPassReset.exchange (false, std::memory_order_acq_rel))
-        rtPatternPass = 0; // (the timer moved the position: a new one in the pattern as it is now)
-    auto seenPosition = transport.positionTicks.load (std::memory_order_acquire);
+    // (192d: the position first, then the timer's flag: it stores the flag before the position, so a position of the
+    // timer's seen here comes with its flag; read again wherever the block takes the position as its own)
+    auto seenPosition = 0.0;
+    const auto seePosition = [this, &seenPosition] {
+        seenPosition = transport.positionTicks.load (std::memory_order_acquire);
+        if (patternPassReset.exchange (false, std::memory_order_acq_rel))
+            rtPatternPass = 0; // (the timer moved the position: a new one in the pattern as it is now)
+    };
+    seePosition();
     auto positionMovedUnder = false;
     auto storePosition = [this, &seenPosition, &positionMovedUnder] (double to) {
         if (positionMovedUnder)
@@ -11216,13 +11222,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         else
             positionMovedUnder = true;
     };
-    auto takePositionRequests = [this, &seenPosition, &positionMovedUnder] {
+    auto takePositionRequests = [this, &seePosition, &positionMovedUnder] {
         // (round 193c: the engine's timer may be applying them right now, with no callback before this one for a while:
         // then they are its, and anything newer waits for the next block; the callback never waits)
         if (positionMovedUnder || positionTaker.exchange (true, std::memory_order_acquire))
             return;
         applyPositionRequests();
-        seenPosition = transport.positionTicks.load (std::memory_order_acquire);
+        seePosition();
         positionTaker.store (false, std::memory_order_release);
     };
     takePositionRequests();
@@ -11238,7 +11244,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // phase starts at `linkStart` (a sample of this block; -1 = none), to the sample like the count-in's end
     const auto linkStart = abletonLink.beginBlock (transport, numSamples, heardLatencyMs()); // (round 190hq: + the Master's PDC)
     if (! positionMovedUnder) // (a MIDI clock or Link moved it in this block: that is this block's own)
-        seenPosition = transport.positionTicks.load (std::memory_order_acquire);
+        seePosition();
 
     // With the loop region on, the block is split at the loop end and the position jumps back to
     // its start (the nodes see a jump and release their notes, as in FL).
@@ -11264,6 +11270,16 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
     for (int done = 0; done < numSamples;)
     {
+        // (round 193c, 192d: the timer's seek landed while this block ran, so the block's own position is stale: the rest of
+        // it stays silent and the next block plays from the new place. The timer only moves it with no device playing and no
+        // callback for 250 ms; its seek counts as a jump (userJumps), so render-ahead starts over there too)
+        if (positionMovedUnder)
+        {
+            for (int ch = 0; ch < numOutputChannels; ++ch)
+                if (outputChannelData[ch] != nullptr)
+                    juce::FloatVectorOperations::clear (outputChannelData[ch] + done, numSamples - done);
+            break;
+        }
         auto n = numSamples - done;
         if (countInSamples > done)
             n = juce::jmin (n, countInSamples - done);
