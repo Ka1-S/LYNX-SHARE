@@ -63,7 +63,8 @@ try:
     ctrl_s("as LYNX started")
 
     def use_instrument():
-        click(m[1] + 713, m[2] + 164)
+        if not instrument():  # (a click on the channel closes a window that is open)
+            click(m[1] + 713, m[2] + 164)
         if not until(instrument, 20):
             print("FAIL the instrument's window did not open"); win.shot(out / "no-instrument.png"); sys.exit(2)
         time.sleep(1.5); w = instrument(); click(w[1] + 42, w[2] + 22)  # (its first tab: it has the keyboard now)
