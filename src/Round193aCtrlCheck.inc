@@ -395,6 +395,16 @@
                                 end = juce::jmax (end, title->getRight());
                             const auto& search = ui.paletteButtonForSnapshot();
                             ++places;
+                            // (round 193a, R5's Mac self-test: with the menus in macOS's own menu bar, issue #322, the window's
+                            // menu row is hidden and 0 wide; then only that row being out of the way is checked: hidden, and
+                            // the Search button inside the window)
+                            if (ui.menuRowHiddenForCheck())
+                            {
+                                if (menus.isVisible() || (search.isVisible() && search.getRight() > width))
+                                    bad.add (juce::String (lang.id) + " " + juce::String (width) + ": macOS menu bar, the window's menu row "
+                                             + (menus.isVisible() ? "shows" : "hidden") + ", Search ends at " + juce::String (search.getRight()));
+                                continue;
+                            }
                             if (menus.getNumChildComponents() != 7 || end > menus.getWidth() || menus.getRight() > width
                                 || (search.isVisible() && search.getBounds().intersects (menus.getBounds())))
                                 bad.add (juce::String (lang.id) + " " + juce::String (width) + ": " + juce::String (menus.getNumChildComponents()) + " menus, "
