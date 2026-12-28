@@ -392,6 +392,21 @@ class AaNoiseFloorTests(unittest.TestCase):
         self.assertIn("A/A", text)
         self.assertRegex(self.row(text, "bench/big200@256/cpu_norm"), r"A/A [+-][0-9.]+%")
 
+    def test_a_cell_in_timer_steps_is_not_measurable_never_inconclusive(self):
+        # (the user-like check 52210740458 on Windows: paint_norm takes 0 or one 15.6 ms clock step (0.987 after the
+        # calibration), so base / base2 read 0.987 / 0 and the run ended inconclusive although the machine was steady)
+        top = tempfile.mkdtemp()
+        for name, ms in (("base", [15.625, 0, 15.625]), ("base2", [0, 0, 15.625]), ("new", [15.625, 15.625, 0])):
+            d = os.path.join(top, name)
+            os.makedirs(d)
+            write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=15.830\n")
+            for i, v in enumerate(ms, 1):
+                write(d, "paint-big200-%d.txt" % i, paint_report(v))
+        rc = perf_gate.ab(top)
+        text = open(os.path.join(top, "summary-ab.md")).read()
+        self.assertEqual(rc, 0, text)
+        self.assertIn("not measurable", self.row(text, "paint/big200/mixer/paint_norm"))
+
     def test_the_recorded_windows_control_run_finds_no_regression(self):
         # (control run 52207098225: 0.1.35.1's perfbench against its copy, 9 rounds, and R5's from the same runner; the
         # stream +1.6..1.9 % and inserts50 import -1.5 % lie inside the A/A spread; the files keep their GATE lines only)
