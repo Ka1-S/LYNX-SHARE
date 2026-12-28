@@ -165,8 +165,11 @@ function NumpadChecks($main, $video) {
     if (([U]::NumLockOn() -and $lock -eq 'off') -or (-not [U]::NumLockOn() -and $lock -eq 'on')) { [U]::Press(0x90, $false); Start-Sleep -Milliseconds 400 }
     Say ("pad numlock {0}: asked {1}, Windows says {2}" -f $lock, $lock, $(if ([U]::NumLockOn()) { 'on' } else { 'off' }))
     & $focus
-    $p0 = Area $patternBox "pattern0-$lock"; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 700
-    $p1 = Area $patternBox "pattern1-$lock"; [U]::Press(0x6D, $false); Start-Sleep -Milliseconds 700
+    $metroArea = New-Object Drawing.Rectangle ($mc.X + 690), ($mc.Y + 8), 40, 42
+    $p0 = Area $patternBox "pattern0-$lock"; $n0 = Area $metroArea "padmetro0-$lock"; [U]::Press(0x6B, $false); Start-Sleep -Milliseconds 700
+    $p1 = Area $patternBox "pattern1-$lock"; $n1 = Area $metroArea "padmetro1-$lock"; [U]::Press(0x6D, $false); Start-Sleep -Milliseconds 700
+    # (the negative of the old-binding row: keys.json binds only Ctrl++ to the metronome, so plain Numpad + stays the next pattern)
+    Say ("pad negative numlock {0}: plain Numpad + with the old Ctrl++ binding saved changed {1} pixels of the metronome button (want 0)" -f $lock, [U]::Differ($n0, $n1))
     $p2 = Area $patternBox "pattern2-$lock"
     Say ("pad numlock {0}: Numpad + (next pattern) changed {1} pixels of the pattern box, then Numpad - (previous) left {2} different from the start" -f $lock, [U]::Differ($p0, $p1), [U]::Differ($p0, $p2))
     # the Browser's search: typed with the numeric keypad's * and +, then emptied (Ctrl+A, Delete)
