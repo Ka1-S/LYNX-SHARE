@@ -1955,19 +1955,22 @@ public:
                 return;
         }
 
-        if (args.contains ("--exportparitytest") || args.contains ("--midihotplugtest"))
+        if (args.contains ("--exportparitytest") || args.contains ("--midihotplugtest") || args.contains ("--exporttwicetest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
             // LYNX --exportparitytest report.txt (round 190gh, B7): the export against playback through a stand-in audio
             // device, stems adding up to the mix with one length, the PDC trim. LYNX --midihotplugtest report.txt (B8):
             // MIDI devices plugged in and out (stand-in device lists) while messages arrive. No window.
             const auto parity = args.contains ("--exportparitytest");
-            const auto i = args.indexOf (parity ? "--exportparitytest" : "--midihotplugtest");
+            // LYNX --exporttwicetest report.txt [every] (round 192b): real-time exports one after the other, always the same file
+            const auto twice = args.contains ("--exporttwicetest");
+            const auto i = args.indexOf (twice ? "--exporttwicetest" : parity ? "--exportparitytest" : "--midihotplugtest");
             const juce::File report (args[i + 1].unquoted());
             juce::String text;
-            const auto result = parity ? lynx::AudioEngine::exportParitySelfTest ([&text] (const juce::String& line) { text << line << "\n"; })
+            const auto result = twice ? lynx::AudioEngine::exportTwiceSelfTest (args.contains ("every"), [&text, &report] (const juce::String& line) { text << line << "\n"; report.replaceWithText (text); })
+                              : parity ? lynx::AudioEngine::exportParitySelfTest ([&text] (const juce::String& line) { text << line << "\n"; })
                                        : lynx::AudioEngine::midiHotplugSelfTest();
-            text << (parity ? "export_parity=" : "midi_hotplug=") << result << "\nresult=" << (result.startsWith ("OK") ? "OK" : "FAILED") << "\n";
+            text << (twice ? "export_twice=" : parity ? "export_parity=" : "midi_hotplug=") << result << "\nresult=" << (result.startsWith ("OK") ? "OK" : "FAILED") << "\n";
             report.replaceWithText (text);
             setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
             quit();

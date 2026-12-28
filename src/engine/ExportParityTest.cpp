@@ -23,6 +23,7 @@
 #include "core/EdisonFx.h"
 #include "core/FmSynth.h"
 #include "core/LynxBanks.h"
+#include "core/NativeEngines.h"
 #include "core/WavetableSynth.h"
 #include "engine/AudioEngine.h"
 #include "engine/SafeText.h"
@@ -899,6 +900,184 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
     return errors;
 }
 
+// Round 192b: "exporting twice in real time gives the same file". One engine on the stand-in device, the song exported in real time
+// five times one after the other, with pauses of different lengths and once with a piece of playback before it: every file is the
+// first one, sample for sample. `everyUnit`: each of LYNX's own instruments and effects alone (minutes), else all of them at once.
+juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::function<void (const juce::String&)>& log)
+{
+    const auto say = [&log] (const juce::String& line) {
+        if (log)
+            log (line);
+    };
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("lynx-exporttwice-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
+    folder.createDirectory();
+    const auto sample = folder.getChildFile ("parity-1.wav");
+    if (! writeSample (sample, 1))
+        return "ERROR can't write the test sample in " + folder.getFullPathName();
+    ParityDevice::block = 441;
+    juce::StringArray errors;
+    int seen = 0, silent = 0;
+
+    const auto check = [&] (const Song& song, const juce::String& what) {
+        ParityDevice::beforeBlock = nullptr;
+        ParityDevice::afterBlock = nullptr;
+        AudioEngine live (false);
+        live.player.setProcessor (&live.graph);
+        live.deviceManager.addAudioDeviceType (std::make_unique<ParityType>());
+        if (const auto e = live.deviceManager.initialise (0, 2, nullptr, true); e.isNotEmpty())
+        {
+            errors.add (what + ": open the stand-in device: " + e);
+            return;
+        }
+        live.deviceManager.addAudioCallback (&live);
+        live.setSong (song);
+        const auto wait = [&live] (int times) {
+            for (int i = 0; i < times; ++i)
+            {
+                live.timerCallback();
+                juce::Thread::sleep (10);
+            }
+        };
+        wait (12);
+        const auto record = [&] {
+            Audio a;
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
+            {
+                a.error = e;
+                return std::pair { a, 0.0 };
+            }
+            const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+            const auto wanted = (std::size_t) (live.bounceLatency() + 2.5 * ppq / live.transport.ticksPerSample());
+            const auto since = juce::Time::getMillisecondCounter();
+            while (a.l.size() < wanted && juce::Time::getMillisecondCounter() - since < 20000)
+            {
+                juce::Thread::sleep (5);
+                live.pullRealtimeBounce (a.l, a.r);
+            }
+            live.finishRealtimeBounce();
+            if (a.l.size() < wanted)
+                a.error = juce::String ((int) a.l.size()) + " frames recorded of " + juce::String ((int) wanted);
+            a.l.resize (wanted);
+            a.r.resize (wanted);
+            return std::pair { a, took };
+        };
+        const auto first = record().first;
+        auto problem = first.error;
+        auto loud = 0.0f, worst = 0.0f;
+        auto longest = 0.0;
+        for (std::size_t i = 0; i < first.l.size(); ++i)
+            loud = juce::jmax (loud, std::abs (first.l[i]), std::abs (first.r[i]));
+        juce::StringArray each;
+        for (int n = 1; n < 5 && problem.isEmpty(); ++n)
+        {
+            wait (n * 3 - 2);
+            if (n == 3) // (as somebody who listens to it in between)
+            {
+                live.seek (0.75 * ppq);
+                live.play();
+                wait (9);
+            }
+            const auto [again, took] = record();
+            problem = again.error;
+            const auto d = again.error.isNotEmpty() || again.l.size() != first.l.size() ? 1.0f : maxDiff (first, again, first.l.size());
+            worst = juce::jmax (worst, d);
+            longest = juce::jmax (longest, took);
+            each.add (d == 0.0f ? juce::String ("same") : db (d));
+        }
+        live.stop();
+        live.deviceManager.removeAudioCallback (&live);
+        live.deviceManager.closeAudioDevice();
+        ++seen;
+        silent += loud < 1.0e-4f ? 1 : 0;
+        say ((problem.isNotEmpty() || worst > 0.0f ? "FAIL " : "ok   ") + what + ": the first " + db (loud) + ", the others " + each.joinIntoString (", ") + "; started in "
+             + juce::String (longest, 0) + " ms at most" + (problem.isNotEmpty() ? "; " + problem : juce::String()));
+        if (problem.isNotEmpty())
+            errors.add (what + ": " + problem);
+        else if (worst > 0.0f)
+            errors.add (what + ": another file (" + db (worst) + ")");
+    };
+
+    Song empty;
+    empty.mixer = Song::defaultMixer (2);
+    empty.mixer[0].effects.clear();
+    empty.patterns.emplace_back();
+    Clip clip;
+    clip.length = 4 * ppq;
+    empty.playlist.push_back (clip);
+    empty.mode = PlayMode::song;
+    const auto addChannel = [] (Song& s, ChannelDef c) {
+        c.mixerTrack = 1;
+        for (const int key : { 60, 36, 48 }) // (a drum kit's own keys too)
+            s.patterns[0].notes.push_back ({ (key == 60 ? 0 : key == 36 ? 2 : 4) * ppq / 4, ppq / 2, (int) s.channels.size(), key, 0.8f });
+        s.channels.push_back (c);
+        s.patterns[0].sortNotes();
+    };
+    ChannelDef sampler;
+    sampler.instrument = InstrumentKind::sampler;
+    sampler.samplePath = sample.getFullPathName().toStdString();
+    sampler.name = "Sample";
+    auto together = empty;
+    addChannel (together, sampler);
+    for (int k = 0; k <= (int) InstrumentKind::lynxModel; ++k)
+    {
+        const auto kind = (InstrumentKind) k;
+        if (kind == InstrumentKind::plugin || kind == InstrumentKind::layer || kind == InstrumentKind::videoplayer || kind == InstrumentKind::midiOut)
+            continue;
+        ChannelDef c;
+        if (auto made = banks::defaultChannel (kind, {}))
+            c = *made;
+        else if (auto native = natives::makeChannel (kind, flStudioAccess()))
+            c = *native;
+        c.instrument = kind;
+        if (c.samplePath.empty()
+            && (kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer || kind == InstrumentKind::wavetraveller
+                || kind == InstrumentKind::fruityslicer || kind == InstrumentKind::slicex))
+            c.samplePath = sampler.samplePath;
+        c.volume = 0.3f;
+        if (everyUnit)
+        {
+            auto s = empty;
+            addChannel (s, c);
+            check (s, "instrument " + juce::String (k) + " " + utf8text::toJuce (c.name));
+        }
+        else
+            addChannel (together, c);
+    }
+    for (int k = 0; k <= (int) lastEffectKind; ++k)
+    {
+        const auto kind = (EffectKind) k;
+        if (kind == EffectKind::plugin || kind == EffectKind::parallel || kind == EffectKind::hardwareInsert || kind == EffectKind::edison)
+            continue;
+        const auto slot = natives::newEffect (kind, flStudioAccess());
+        if (! slot)
+            continue;
+        const auto name = "effect " + juce::String (k) + " " + juce::String::fromUTF8 (effectInfo (kind).name != nullptr ? effectInfo (kind).name : "?");
+        if (everyUnit)
+        {
+            for (const auto moved : { false, true }) // (as it is added, and with every knob past its middle, so that what is off by itself runs)
+            {
+                auto s = empty;
+                addChannel (s, sampler);
+                s.mixer[1].effects.push_back (*slot);
+                if (moved)
+                    for (auto& p : s.mixer[1].effects.back().params)
+                        p = 0.6f;
+                check (s, name + (moved ? ", knobs moved" : ""));
+            }
+        }
+        else if (kind == EffectKind::fruityFlanger || kind == EffectKind::chorus || kind == EffectKind::lofi || kind == EffectKind::reeverb2 || kind == EffectKind::pocketTapeDelay
+                 || kind == EffectKind::vintagePhaser || kind == EffectKind::orbit || kind == EffectKind::geminiDoubler)
+            together.mixer[1].effects.push_back (*slot);
+    }
+    if (! everyUnit)
+        check (together, "all of LYNX's own instruments through eight moving effects");
+    folder.deleteRecursively();
+    say (juce::String (seen) + " songs, " + juce::String (errors.size()) + " not the same again, " + juce::String (silent) + " silent");
+    return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");
+}
+
 juce::String AudioEngine::exportParitySelfTest (const std::function<void (const juce::String&)>& log)
 {
     auto say = [&log] (const juce::String& line) {
@@ -1264,6 +1443,10 @@ juce::String AudioEngine::exportParitySelfTest (const std::function<void (const 
 
     // --- 4. round 192a: what the UI does inside a block --------------------------------------------------------------------
     errors.addArray (insideBlockChecks (paritySong (folder), folder, say));
+
+    // --- 5. round 192b: exported in real time again, the same file ---------------------------------------------------------
+    if (const auto again = exportTwiceSelfTest (false, say); ! again.startsWith ("OK"))
+        errors.add (again);
 
     if (! errors.isEmpty())
         return "ERROR " + errors.joinIntoString ("; ");

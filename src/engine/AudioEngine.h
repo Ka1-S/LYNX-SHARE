@@ -1690,6 +1690,8 @@ public:
     // (its part 4, round 192a) the end and the start of a real-time export, a loop region switched on during a take and the end
     // of a Pattern mode take, each made to land inside one block of the device callback: what went wrong
     static juce::StringArray insideBlockChecks (Song song, const juce::File& folder, const std::function<void (const juce::String&)>& say);
+    // (its part 5, round 192b; --exporttwicetest <report> [every]) exported in real time several times, always the same file
+    static juce::String exportTwiceSelfTest (bool everyUnit, const std::function<void (const juce::String&)>& log = {});
     // Round 190ub (issue #371): armed inserts record the audio routed into them with no input device, each take equal to its
     // insert's export and placed to the sample (src/engine/InsertRecord190ubTest.cpp; --round190ubtest, --selftest "round190ub")
     static juce::String insertRecord190ubSelfTest (const std::function<void (const juce::String&)>& log = {});
