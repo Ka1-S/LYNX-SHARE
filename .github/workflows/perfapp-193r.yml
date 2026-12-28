@@ -1,0 +1,97 @@
+# Job branch of round 193r only (rule 3 after the crash of 27 Dec: in no row worse than 0.1.35.1): the app-level cells of
+# scripts/perf-gate.sh on ONE Windows runner, this commit's LYNX.exe against v0.1.35.1-beta's, 3 runs a side alternating:
+# the start-up with a project (--opentime), the open time and memory and the paint cost per view (--paintbench), the .lynx save
+# and load (--perfgen). LYNX.exe of 19e67b28e5 = the artifact LYNX-selftest-bin of Windows self-test run 52179948780 (built as
+# release.yml builds); v0.1.35.1-beta's = its published windows-x64 zip; perfbench.exe (the calibration only, the same binary for
+# both sides) = perf-xos run 52195105285's. Runs on a push to extra/193r-perfapp**; nothing else runs on extra/**.
+name: Perf app cells against 0.1.35.1 (Windows, 193r)
+
+on:
+  push:
+    branches: ['extra/193r-perfapp**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    name: App cells, 19e67b28e5 against v0.1.35.1-beta (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          path: new
+          run-id: 52179948780
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: pb
+          run-id: 52195105285
+          github-token: ${{ github.token }}
+      - name: v0.1.35.1-beta's LYNX.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir base-zip
+          7z x -y -obase base-zip/*.zip > /dev/null
+          echo "BASE_EXE=$(find "$PWD/base" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+          echo "NEW_EXE=$(find "$PWD/new" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: App cells, 3 runs a side alternating
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          echo "new: $NEW_EXE"; echo "base: $BASE_EXE"; ls -la "$NEW_EXE" "$BASE_EXE" pb/
+          mkdir -p perfapp
+          for n in 1 2 3; do
+            order="base new"; [ $((n % 2)) = 1 ] || order="new base"
+            for who in $order; do
+              exe="$NEW_EXE"; [ $who = new ] || exe="$BASE_EXE"
+              PROFILE=ci-windows BLOCKS="" OPENTIME=1 LYNX_APP="$exe" PERFBENCH=pb/perfbench.exe scripts/perf-gate.sh measure "$PWD/perfapp/app-$who-$n" > "perfapp/app-$who-$n.log" 2>&1
+              echo "app $who $n exit $?"; cat "perfapp/app-$who-$n/errors.txt" 2> /dev/null || true
+            done
+          done
+      - name: Compare (every metric lower is better)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          python - perfapp scripts << 'PY' | tee perfapp/compare.txt
+          import json, statistics, sys, pathlib
+          out = pathlib.Path(sys.argv[1]); rows = {}
+          for p in sorted(out.glob("app-*-*/results.json")):
+              who = p.parent.name.split("-")[1]
+              for k, v in json.load(open(p)).get("metrics", {}).items():
+                  if v is not None and v == v: rows.setdefault(k, {}).setdefault(who, []).append(float(v))
+          lines = ["metric\tbase (0.1.35.1) median\tnew median\tnew/base\tn base\tn new"]; worse = []
+          for k in sorted(rows):
+              b, n = rows[k].get("base"), rows[k].get("new")
+              if not b or not n:
+                  lines.append(f"{k}\t{statistics.median(b) if b else '-'}\t{statistics.median(n) if n else '-'}\t-\t{len(b or [])}\t{len(n or [])}"); continue
+              mb, mn = statistics.median(b), statistics.median(n); r = mn / mb if mb else (float("inf") if mn else 1.0)
+              lines.append(f"{k}\t{mb:.6g}\t{mn:.6g}\t{r:.4f}\t{len(b)}\t{len(n)}")
+              if mn > mb: worse.append(f"{k}\tbase {mb:.6g}\tnew {mn:.6g}\t{(r - 1) * 100:+.2f} %\t(base {min(b):.6g}..{max(b):.6g}, new {min(n):.6g}..{max(n):.6g})")
+          (out / "compare.tsv").write_text("\n".join(lines) + "\n"); (out / "worse.txt").write_text("\n".join(worse) + "\n")
+          print("\n".join(lines)); print(f"\nROWS WHERE NEW IS HIGHER (worse): {len(worse)}"); print("\n".join(worse))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perfapp-windows
+          retention-days: 30
+          path: |
+            perfapp/**/*.txt
+            perfapp/**/*.json
+            perfapp/**/*.md
+            perfapp/**/*.tsv
+            perfapp/*.log
