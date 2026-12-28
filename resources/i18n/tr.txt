@@ -16265,4 +16265,4 @@ countries: tr
 "Another automation clip of this control plays here" = "Burada bu kontrolün başka bir otomasyon klibi çalıyor"
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist ölçü {1}, iz {2} (şarkı konumunda)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist ölçü {1}, iz {2} (pattern'in en erken klibi)"
-"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used" = "Otomasyon klibi: [LMB] nokta ekler veya taşır  halkayı sürükle: büker  noktada [Alt][LMB]: siler  noktada [RMB]: menü. Klibi kullanıldığı her yerde değiştirir"
+"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "Otomasyon klibi: [LMB] nokta ekler veya taşır  halkayı sürükle: büker  noktada [Alt][LMB]: siler, veya [RMB] > Sil. Klibi kullanıldığı her yerde değiştirir"

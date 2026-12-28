@@ -16273,4 +16273,4 @@ countries: id
 "Another automation clip of this control plays here" = "Klip otomasi lain untuk kontrol ini diputar di sini"
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist bar {1}, track {2} (di posisi song)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist bar {1}, track {2} (clip paling awal dari pattern)"
-"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used" = "Clip otomasi: [LMB] menambah atau memindahkan titik  seret cincin: melengkungkan  [Alt][LMB] pada titik: menghapusnya  [RMB] pada titik: menu. Mengubah clip di semua tempat ia dipakai"
+"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "Clip otomasi: [LMB] menambah atau memindahkan titik  seret cincin: melengkungkan  [Alt][LMB] pada titik: menghapusnya, atau [RMB] > Hapus. Mengubah clip di semua tempat ia dipakai"

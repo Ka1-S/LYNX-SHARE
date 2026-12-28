@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """lanesuser192c.py <LYNX> <out folder>: the Piano roll's clip lane as a user has it: the real program with a window manager, the mouse and the
 keys of the X server (xdotool). Nothing in LYNX is asked; places are counted from the main window. After each step the project is saved with Ctrl+S,
-rendered by the same program, and the level of every kick is measured: what is drawn in the lane has to be what is heard."""
+rendered by the same program, and the level of every kick is measured: what is drawn in the lane has to be what is heard.
+ALT_TAKEN=1: the window manager keeps Alt + the mouse for itself (openbox as it comes, KDE): only how a point is deleted then."""
 import ctypes, json, os, shutil, struct, subprocess, sys, time
 from pathlib import Path
 
@@ -15,8 +16,8 @@ PPQ, BEATS = 960, 8
 project = out / "lanes.lynx"
 bad = []
 # in a main window of 1690 x 950 (pictures 0-roll and 1-chooser): the grid's left edge, the lane's floor, the width of the pattern's
-# eight beats and the height from 0 to 1; the lane's chooser; its entry "Kick volume"
-ROLL, CHOOSER, ENTRY = (368, 527, 1273, 55), (335, 480), (361, 837)
+# eight beats and the height from 0 to 1; the lane's chooser; its entry "Kick volume"; "Delete" in a point's menu, from the menu's corner
+ROLL, CHOOSER, ENTRY, DELETE = (368, 527, 1273, 55), (335, 480), (361, 837), (40, 40)
 
 
 def check(what, ok, told=""):
@@ -90,15 +91,16 @@ def points(which=0):
 
 
 def save():
-    """Ctrl+S; the lane keeps the keyboard. True when the file was written"""
+    """Ctrl+S; the lane keeps the keyboard. The project is written behind the window: on a disk that stands still for a while that takes as long, and
+    without the file nothing can be said about what was drawn"""
     before = project.stat().st_mtime_ns
     xdo("key", "ctrl+s")
-    for _ in range(40):
+    for _ in range(480):
         time.sleep(0.25)
         if project.stat().st_mtime_ns != before:
             time.sleep(0.5)
-            return True
-    return False
+            return
+    shot("not-saved"); print("FAIL the project was not written within 2 minutes: nothing after this is tested", flush=True); raise SystemExit(2)
 
 
 def levels(name, of=None):
@@ -154,6 +156,14 @@ def main_window():
     return None
 
 
+def named(what):
+    for w in subprocess.run(["xdotool", "search", "--onlyvisible", "--name", what], stdout=subprocess.PIPE, text=True).stdout.split():
+        r = place(w)
+        if r[2] > 60:
+            return w, *r
+    return None
+
+
 write_project()
 proc = subprocess.Popen([app, str(project)], env=env, stdout=open(out / "app.log", "w"), stderr=subprocess.STDOUT)
 try:
@@ -175,6 +185,19 @@ try:
     click(mx + ENTRY[0], my + ENTRY[1]); time.sleep(0.8); shot("2-lane")
     save(); start = points(); heard("as opened: each beat sounds as drawn", "render-start")
 
+    if os.environ.get("ALT_TAKEN") == "1":
+        drag([(x(1), y(0.5)), (x(1), y(0.9))]); save(); one = points()
+        check("a press and a drag on the second beat: one point there", len(one) == len(start) + 1, one)
+        click(x(1), y(dict(one).get(PPQ, 0.9)), key="alt"); save()
+        check("the window manager keeps the Alt+click: the point is still there", points() == one, points())
+        click(x(1), y(dict(one).get(PPQ, 0.9)), button=3); time.sleep(0.8); shot("6-menu")
+        menu = named("^menu$")
+        check("a right-click on the point opens its menu", menu is not None)
+        if menu:
+            click(menu[1] + DELETE[0], menu[2] + DELETE[1]); shot("7-deleted"); save()
+        check("Delete in that menu takes the point away", points() == start, points())
+        heard("...and it is heard", "render-deleted")
+        raise SystemExit(1 if bad else 0)
     drag([(x(1), y(0.5)), (x(1), y(0.9))]); shot("3-drawn"); save(); one = points()
     check("a press and a drag on the second beat: one point there", len(one) == len(start) + 1 and sum(t == PPQ for t, _ in one) == 1 and dict(one).get(PPQ, 0) > 0.7, one)
     heard("...and it is heard", "render-drawn")
@@ -188,10 +211,11 @@ try:
     check("a press where the other automation decides changes neither", (points(0), points(1)) == before, points(0))
     heard("...and the sound is as before", "render-covered")
 
+    last = one if points() == two else two  # (the state before the last change; a build that draws here made one more)
     xdo("key", "ctrl+z"); time.sleep(0.8); save()
-    check("Ctrl+Z takes the last change back", points() == one, points())
-    click(x(1), y(dict(one).get(PPQ, 0.9)), key="alt"); shot("5-alt"); save(); gone = points()
-    check("Alt+click takes the point away", gone == start, gone)
+    there = points(); check("Ctrl+Z takes the last change back", there == last, there)
+    click(x(1), y(dict(there).get(PPQ, 0.9)), key="alt"); shot("5-alt"); save(); gone = points()
+    check("Alt+click takes the point away", gone in [there[:i] + there[i + 1:] for i, p in enumerate(there) if p[0] == PPQ], gone)
     heard("...and it is heard", "render-gone")
 finally:
     proc.terminate()

@@ -16266,4 +16266,4 @@ countries: cn sg
 "Another automation clip of this control plays here" = "此处播放的是该控件的另一个自动化片段"
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - 播放列表第 {1} 小节，轨道 {2}（歌曲位置处）"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - 播放列表第 {1} 小节，轨道 {2}（该样式最早的片段）"
-"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete  [RMB] on a point: menu. Changes the clip wherever it is used" = "自动化片段：[LMB] 添加或移动点  拖动圆环：弯曲  在点上 [Alt][LMB]：删除  在点上 [RMB]：菜单。会改变所有使用该片段的地方"
+"Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "自动化片段：[LMB] 添加或移动点  拖动圆环：弯曲  在点上 [Alt][LMB]：删除，或 [RMB] > 删除。会改变所有使用该片段的地方"
