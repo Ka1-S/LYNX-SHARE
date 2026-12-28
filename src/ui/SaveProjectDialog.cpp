@@ -259,25 +259,26 @@ private:
         bool ownFolder = false, folder = false;
         juce::String freeName;
     };
-    static Looked lookAt (const juce::String& typed, const juce::String& base, bool own)
+    static Looked lookAt (const juce::String& typed, const juce::String& base, bool own, const std::function<void()>& answered)
     {
         Looked l { typed, own, false, {} };
         const auto path = typedPath (typed);
         l.folder = path != juce::File() && (endsAsFolder (typed) || path.isDirectory());
+        answered();
         if (l.folder)
             l.freeName = fromStd (freeProjectName (path.getFullPathName().toStdString(), base.toStdString(), own, ProjectFile::extension));
         return l;
     }
     bool lookedAtThis() const { return looked.typed == typedName() && looked.ownFolder == ownFolder.getToggleState(); }
-    // `then` on the message thread, unless something else is typed by then; `answer` empty: the disk did not answer in that time (ui/DiskQuestion.h: one question
+    // `then` on the message thread, unless something else is typed by then (`always`: also then); `answer` empty: the disk did not answer in that time (ui/DiskQuestion.h: one question
     // per disk at most, however often it is asked for)
-    void lookLater (int timeoutMs, std::function<void (SaveProjectPanel&, const std::optional<Looked>&)> then)
+    void lookLater (int timeoutMs, bool always, std::function<void (SaveProjectPanel&, const std::optional<Looked>&)> then)
     {
         const auto typed = typedName();
         const auto own = ownFolder.getToggleState();
         const juce::Component::SafePointer<SaveProjectPanel> safe (this);
-        ui::askTheDisk<Looked> (*this, typedPath (typed), timeoutMs, [typed, own, base = setup.name] { return lookAt (typed, base, own); },
-                                [safe, typed, own] { return safe != nullptr && (safe->busy || (safe->typedName() == typed && safe->ownFolder.getToggleState() == own)); },
+        ui::askTheDisk<Looked> (*this, typedPath (typed), "save as\n" + typed + "\n" + setup.name + (own ? "\n1" : "\n0"), timeoutMs, [typed, own, base = setup.name] (const std::function<void()>& answered) { return lookAt (typed, base, own, answered); },
+                                [safe, typed, own, always] { return safe != nullptr && (always || (safe->typedName() == typed && safe->ownFolder.getToggleState() == own)); },
                                 [safe, then = std::move (then)] (std::optional<Looked> answer) {
                                     if (safe != nullptr)
                                         then (*safe, answer);
@@ -291,7 +292,7 @@ private:
         juce::Timer::callAfterDelay (200, [safe = juce::Component::SafePointer<SaveProjectPanel> (this), typed = typedName()] {
             if (safe == nullptr || safe->busy || safe->typedName() != typed || safe->lookedAtThis())
                 return;
-            safe->lookLater (30000, [] (SaveProjectPanel& p, const std::optional<Looked>& answer) {
+            safe->lookLater (30000, false, [] (SaveProjectPanel& p, const std::optional<Looked>& answer) {
                 if (! answer)
                     return;
                 p.looked = *answer;
@@ -395,7 +396,7 @@ private:
             return;
         }
         busy = true;
-        lookLater (5000, [folder = typedPath (typedName()).getFullPathName()] (SaveProjectPanel& p, const std::optional<Looked>& answer) {
+        lookLater (5000, true, [folder = typedPath (typedName()).getFullPathName()] (SaveProjectPanel& p, const std::optional<Looked>& answer) {
             p.busy = false;
             if (! answer)
             {

@@ -862,31 +862,44 @@ private:
             return;
         }
         busy = true;
-        struct Made
+        struct Looked
         {
             Typed there;
-            NewProjectSetup setup;
+            NewProjectSetup made; // (its folder, name and ownFolder)
         };
+        const auto now = setup();
+        const auto key = "new project\n" + typed + "\n" + lynx::utf8text::toJuce (now.folder) + (now.ownFolder ? "\n1" : "\n0");
         const juce::Component::SafePointer<NewProjectPanel> safe (this);
-        lynx::ui::askTheDisk<Made> (*this, lynx::ui::typedPath (typed), 5000,
-                                    [typed, s = setup()] {
-                                        Made m { typedPlace (typed, lynx::ui::typedPath (typed).isDirectory()), s };
-                                        putThere (m.setup, m.there);
-                                        m.setup.name = freeProjectName (m.setup.folder, m.setup.name, m.setup.ownFolder, ProjectFile::extension);
-                                        return m;
-                                    },
-                                    [] { return true; },
-                                    [safe, typed] (std::optional<Made> made) {
-                                        if (safe == nullptr)
-                                            return;
-                                        safe->busy = false;
-                                        if (! made)
-                                            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New project"),
-                                                                                    tr ("{0} does not answer. Check the drive or the network, or choose another folder.",
-                                                                                        { typedPlace (typed).place.getFullPathName() }));
-                                        else if (safe->nameBase() == typed) // (not when something else was typed meanwhile)
-                                            safe->createThere (made->there, made->setup);
-                                    });
+        lynx::ui::askTheDisk<Looked> (*this, lynx::ui::typedPath (typed), key, 5000,
+                                      [typed, folder = now.folder, own = now.ownFolder] (const std::function<void()>& answered) {
+                                          Looked l { typedPlace (typed, lynx::ui::typedPath (typed).isDirectory()), {} };
+                                          answered();
+                                          l.made.folder = folder;
+                                          l.made.ownFolder = own;
+                                          putThere (l.made, l.there);
+                                          l.made.name = freeProjectName (l.made.folder, l.made.name, l.made.ownFolder, ProjectFile::extension);
+                                          return l;
+                                      },
+                                      [] { return true; },
+                                      [safe, typed] (std::optional<Looked> looked) {
+                                          if (safe == nullptr)
+                                              return;
+                                          safe->busy = false;
+                                          if (! looked)
+                                          {
+                                              juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New project"),
+                                                                                      tr ("{0} does not answer. Check the drive or the network, or choose another folder.",
+                                                                                          { typedPlace (typed).place.getFullPathName() }));
+                                              return;
+                                          }
+                                          auto s = safe->setup();
+                                          if (safe->nameBase() != typed || s.folder.empty() != looked->made.folder.empty()) // (something else was typed or ticked meanwhile)
+                                              return;
+                                          s.folder = looked->made.folder;
+                                          s.name = looked->made.name;
+                                          s.ownFolder = looked->made.ownFolder;
+                                          safe->createThere (looked->there, s);
+                                      });
     }
     bool busy = false;
 

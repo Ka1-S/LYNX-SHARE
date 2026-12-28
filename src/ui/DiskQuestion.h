@@ -5,15 +5,18 @@
 // one per disk at most, and the thread touches only its own values and a table that is never deleted, so it may wake up at any time, also while LYNX ends.
 // The answer is fetched by the message thread.
 
+#include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <string>
 #include <thread>
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include "engine/SafeText.h"
 
 namespace lynx::ui
 {
@@ -21,8 +24,14 @@ namespace diskquestion
 {
 struct Open
 {
+    struct Entry
+    {
+        std::string key;                // what is asked there
+        std::shared_ptr<void> question; // (a Waiting<...>::Question; the same key, the same type)
+        std::shared_ptr<std::atomic<juce::uint32>> alive; // (when the disk answered something last; 0: nothing yet)
+    };
     std::mutex lock;
-    std::set<std::string> places; // (with a question that has no answer yet)
+    std::map<std::string, Entry> places; // (with a question that has no answer yet)
 };
 inline Open& open()
 {
@@ -55,6 +64,17 @@ inline juce::String placeOf (const juce::File& file)
    #endif
 }
 
+// the folder a place stands for
+inline juce::File rootOf (const std::string& place)
+{
+    const auto text = lynx::utf8text::toJuce (place);
+   #if JUCE_WINDOWS
+    return juce::File (text.containsChar (':') ? text : "\\\\" + text);
+   #else
+    return juce::File (text);
+   #endif
+}
+
 template <typename Answer>
 struct Waiting
 {
@@ -64,13 +84,14 @@ struct Waiting
         std::optional<Answer> answer;
     };
     juce::Component::SafePointer<juce::Component> owner;
-    std::string place;
+    std::string place, key;
     juce::uint32 since = 0;
     int timeoutMs = 0;
-    std::function<Answer()> ask;
+    std::function<Answer (const std::function<void()>&)> ask;
     std::function<bool()> wanted;
     std::function<void (std::optional<Answer>)> then;
     std::shared_ptr<Question> question; // (null: not asked yet)
+    std::shared_ptr<std::atomic<juce::uint32>> alive; // (of the question this one waits for, its own or an earlier one)
 };
 
 template <typename Answer>
@@ -78,14 +99,25 @@ void start (Waiting<Answer>& w)
 {
     auto& table = open();
     const std::lock_guard<std::mutex> l (table.lock);
-    if (! table.places.insert (w.place).second)
-        return; // (an earlier question to this disk is still open: this one waits for it)
-    auto question = std::make_shared<typename Waiting<Answer>::Question>();
+    using Question = typename Waiting<Answer>::Question;
+    if (const auto earlier = table.places.find (w.place); earlier != table.places.end())
+    {
+        w.alive = earlier->second.alive;
+        if (! w.key.empty() && earlier->second.key == w.key) // (the same question: its answer is this one's too)
+            w.question = std::static_pointer_cast<Question> (earlier->second.question);
+        return; // (another question to this disk is still open: this one waits for it)
+    }
+    auto question = std::make_shared<Question>();
+    w.alive = std::make_shared<std::atomic<juce::uint32>> (0);
+    table.places[w.place] = { w.key, question, w.alive };
     try
     {
-        std::thread ([ask = w.ask, place = w.place, question] {
+        std::thread ([ask = w.ask, place = w.place, question, alive = w.alive] {
             juce::Thread::setCurrentThreadName ("LYNX disk");
-            auto answer = ask();
+            const auto answered = [alive] { *alive = juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter()); };
+            rootOf (place).exists();
+            answered();
+            auto answer = ask (answered);
             {
                 const std::lock_guard<std::mutex> q (question->lock);
                 question->answer = std::move (answer);
@@ -95,6 +127,7 @@ void start (Waiting<Answer>& w)
             t.places.erase (place);
         }).detach();
         w.question = std::move (question);
+        w.since = juce::Time::getMillisecondCounter(); // (the earlier question had its answer: the disk works, and this one has its whole time)
     }
     catch (...)
     {
@@ -110,26 +143,32 @@ void look (const std::shared_ptr<Waiting<Answer>>& w)
     if (w->question == nullptr)
         start (*w);
     std::optional<Answer> answer;
+    const auto last = w->alive != nullptr ? w->alive->load() : 0;
+    const auto silent = last != 0 ? juce::Time::getMillisecondCounter() - juce::jmax (last, w->since) >= (juce::uint32) (3 * w->timeoutMs)
+                                  : juce::Time::getMillisecondCounter() - w->since >= (juce::uint32) w->timeoutMs;
     if (w->question != nullptr)
     {
         const std::lock_guard<std::mutex> l (w->question->lock);
         answer = w->question->answer;
     }
-    if (answer || juce::Time::getMillisecondCounter() - w->since >= (juce::uint32) w->timeoutMs)
+    if (answer || silent)
         w->then (std::move (answer));
     else
         juce::Timer::callAfterDelay (30, [w] { look (w); });
 }
 } // namespace diskquestion
 
-// `ask` runs on a thread of its own and must hold only values of its own; `then` runs on the message thread, with the answer, or with none after `timeoutMs`:
-// the disk is silent. It does not run when `owner` is gone or `wanted` says no by then. A disk that owes an answer gets no second question: this one waits for it
+// `ask` runs on a thread of its own and must hold only values of its own. `then` runs on the message thread, with the answer, or with none when the disk has not
+// answered anything after `timeoutMs`, or nothing more for three times that (`ask` says when it has had an answer; a slow disk that works is not called silent); it does not run when `owner` is gone
+// or `wanted` says no by then. A disk that owes an answer gets no second question: with the same `key` (the kind of question and everything `ask` depends on;
+// empty: never the same) its answer is taken, else this one waits for it and is asked then
 template <typename Answer>
-void askTheDisk (juce::Component& owner, const juce::File& file, int timeoutMs, std::function<Answer()> ask, std::function<bool()> wanted, std::function<void (std::optional<Answer>)> then)
+void askTheDisk (juce::Component& owner, const juce::File& file, const juce::String& key, int timeoutMs, std::function<Answer (const std::function<void()>& answered)> ask, std::function<bool()> wanted, std::function<void (std::optional<Answer>)> then)
 {
     auto w = std::make_shared<diskquestion::Waiting<Answer>>();
     w->owner = &owner;
     w->place = diskquestion::placeOf (file).toStdString();
+    w->key = key.toStdString();
     w->since = juce::Time::getMillisecondCounter();
     w->timeoutMs = timeoutMs;
     w->ask = std::move (ask);
