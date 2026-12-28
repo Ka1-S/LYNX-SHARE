@@ -7415,18 +7415,27 @@ void RackRenderer::process (const RackState* state,
         reshapeCount = 0;
         if (steps > 0 && path[(std::size_t) steps - 1]->from == lastSerial)
         {
-            // (the newest step's carried clips: their indices are this snapshot's)
-            for (const auto n : path[0]->match.carried)
-                if (reshapeCount < (int) reshapeClips.size())
-                    reshapeClips[(std::size_t) reshapeCount++] = n;
             for (int k = steps - 1; k >= 0; --k)
-                if (const auto& m = path[(std::size_t) k]->match; m.moved)
+            {
+                // (the carried clips of the steps before, as numbered after this one, then this step's own: a voice an older
+                // step carried keeps its whole clip's edges also when a second snapshot came before this block, 192d)
+                const auto& step = path[(std::size_t) k]->match;
+                int still = 0;
+                for (int r = 0; r < reshapeCount; ++r)
+                    if (const auto n = reshapeClips[(std::size_t) r]; n >= 0 && (std::size_t) n < step.to.size() && step.to[(std::size_t) n] >= 0)
+                        reshapeClips[(std::size_t) still++] = step.to[(std::size_t) n];
+                reshapeCount = still;
+                for (const auto n : step.carried)
+                    if (reshapeCount < (int) reshapeClips.size())
+                        reshapeClips[(std::size_t) reshapeCount++] = n;
+                if (const auto& m = step; m.moved)
                 {
                     const auto clips = (int) m.to.size();
                     for (std::size_t c = 0; c < state->instruments.size(); ++c)
                         if (! foreignChannel ((int) c) && state->instruments[c] != nullptr)
                             state->instruments[c]->moveClipKeys (m.to.data(), clips);
                 }
+            }
         }
         // Every new snapshot looks once at the clips in progress, also one whose audio clips are as they were: a channel built
         // again (a clip pitched, another sample, keep pitch off, a precomputed effect, its file read late or again) has a new
