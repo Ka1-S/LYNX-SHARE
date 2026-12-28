@@ -8,8 +8,10 @@ with a window manager; any build). The real program, the export through File > E
 even rounds click "Keep waiting" first, and the offer has to come again. Then the copy: LYNX ends by itself with code 0, no crash file, nothing under
 the chosen name, and the next start offers the copy.
 "works": a disk that is slow but works, about 60 s for the package (a song with a 60 MB sample). The box shows how far it is and offers nothing for 45 s;
-the package is whole at the end."""
-import json, struct, sys, time, zipfile
+the package is whole at the end.
+"decodes" (--long <file.wv>): a DAWproject file from a song with a twenty-minute WavPack sample, which has to be decoded and packed again (FLAC), on a computer so
+slow that this takes a minute and more (LYNX is stopped nine tenths of the time, by signals). The box names the sample and offers nothing; the file is whole at the end."""
+import json, os, signal, struct, sys, threading, time, zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(sys.argv[1]).resolve() / "tests/round"))
@@ -124,9 +126,61 @@ def works(n):
     return {**r, "right": offered is None}
 
 
+def decodes(n):
+    folder = pk.out / f"decodes{n}"
+    target = folder / "files/Kept.dawproject"
+    target.parent.mkdir(parents=True)
+    song = folder / "Late Bus long.lynx"
+    project = json.loads(pk.song.read_text())
+    project["channels"].append({**project["channels"][0], "name": "Long", "instrument": "sampler", "sample": str(long)})
+    song.write_text(json.dumps(project))
+    pk.song, before = song, pk.song
+    r, slow = {}, threading.Event()
+    try:
+        x = pk.Lynx(folder, "A")
+    finally:
+        pk.song = before
+
+    def throttle():
+        while not slow.is_set() and x.p.poll() is None:
+            os.kill(x.p.pid, signal.SIGSTOP)
+            time.sleep(0.18)
+            os.kill(x.p.pid, signal.SIGCONT)
+            time.sleep(0.02)
+    try:
+        time.sleep(15)  # (the song's own load of that sample is over)
+        if why := pk.export(x, "dawproject", target):
+            return {**r, "problem": why}
+        threading.Thread(target=throttle, daemon=True).start()
+        t, offered, picture = time.time(), None, False
+        while time.time() - t < 600 and not target.exists() and x.p.poll() is None:
+            if offered is None and x.shows(OFFER):
+                offered = round(time.time() - t, 1)
+                pk.picture(folder, "A-offered")
+            if not picture and time.time() - t > 35:
+                picture = True
+                pk.picture(folder, "A-35s")
+            time.sleep(1)
+        slow.set()
+        time.sleep(1)
+        r.update({"written after s": round(time.time() - t, 1), "offered after s": offered})
+        time.sleep(3)
+        r["whole"] = target.exists() and zipfile.is_zipfile(target) and zipfile.ZipFile(target).testzip() is None
+    finally:
+        slow.set()
+        time.sleep(0.3)
+        if x.p.poll() is None:
+            os.kill(x.p.pid, signal.SIGCONT)
+        x.end()
+    if not r["whole"] or r["written after s"] < 45:
+        return {**r, "problem": "the file was not written slowly: nothing is proven"}
+    return {**r, "right": offered is None}
+
+
+long = Path(pk.option("--long")).resolve() if pk.option("--long") else None
 results = []
-for row, do in [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [("works", works)]:
-    for n in range(1, (pk.rounds if row != "works" else 2) + 1):
+for row, do in [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [("works", works)] + ([("decodes", decodes)] if long else []):
+    for n in range(1, (pk.rounds if row.startswith("still") else 2) + 1):
         try:
             r = do(n)
         except Exception as e:
