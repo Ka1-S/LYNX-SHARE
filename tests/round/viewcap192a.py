@@ -12,12 +12,6 @@ def peak(L): # MB: the most memory LYNX and its plug-ins' processes ever had
         except (OSError, TypeError): pass
     return o
 
-def answers(L, k): # LYNX's File menu by a click: seconds until its window is there
-    m = L.main()
-    if m is None: return None
-    r = Tree(); before = set(r.kids()); Screen.now.click(m['x'] + 24 * k, m['y'] + 20 * k); t = time.time()
-    came = until(lambda: any(g[2] > 100 and g[3] > 200 for g in map(r.geo, set(r.kids()) - before) if g), 10); s = round(time.time() - t, 2); L.shot('menu'); Screen.now.keys('Escape'); return s if came else None
-
 def most(side, k): return max(2 * side, 4096) + 60 * k # (core/HostedSize.h, and LYNX's own header above the view)
 
 def row(build, kind, fmt, plugin, sep, scale):

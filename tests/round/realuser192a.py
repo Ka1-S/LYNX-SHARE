@@ -171,3 +171,9 @@ class Tree: # the root's own windows (a menu is none the window manager knows)
         a = Tree.Attr(); return (a.x, a.y, a.w, a.h) if X.XGetWindowAttributes(s.d, w, C.byref(a)) else None
     def visible(s, w): # the same, only while it is on the screen
         a = Tree.Attr(); return (a.x, a.y, a.w, a.h) if X.XGetWindowAttributes(s.d, w, C.byref(a)) and a.state == 2 else None
+
+def answers(L, k=1): # LYNX's File menu by a click: seconds until its window is there
+    m = L.main()
+    if m is None: return None
+    r = Tree(); before = set(r.kids()); Screen.now.click(m['x'] + 24 * k, m['y'] + 20 * k); t = time.time()
+    came = until(lambda: any(g[2] > 100 and g[3] > 200 for g in map(r.geo, set(r.kids()) - before) if g), 10); s = round(time.time() - t, 2); L.shot('menu'); Screen.now.keys('Escape'); return s if came else None
