@@ -104,6 +104,35 @@ TEST (ws195o_broken_streams_are_refused)
     longPing.resize (204, 0);
     CHECK (broken (longPing));                            // a control frame over 125 bytes
     CHECK (broken ({ 0x82, 127, 0, 0, 0, 1, 0, 0, 0, 0 }, 1u << 20)); // more than the limit (here 1 MiB)
+    {
+        Decoder flood (1u << 20); // (a frame that says it is bigger than the limit is refused at its header: nothing is kept)
+        const std::uint8_t head[] = { 0x82, 127, 0, 0, 0, 0, 0x7F, 0xFF, 0xFF, 0xFF };
+        flood.feed (head, sizeof (head));
+        CHECK (! flood.next() && flood.broken() && flood.tooBig());
+        Decoder bits;
+        const std::uint8_t rsv[] = { 0xC1, 0x00 };
+        bits.feed (rsv, 2);
+        CHECK (! bits.next() && bits.broken() && ! bits.tooBig());
+    }
+    {
+        Decoder d (1u << 20); // (whole frames taken one after the other leave nothing behind)
+        const std::array<std::uint8_t, 4> m { 9, 8, 7, 6 };
+        std::vector<std::uint8_t> data (1000, 0x55);
+        std::size_t taken = 0;
+        for (int i = 0; i < 2000; ++i)
+        {
+            auto f = clientFrame (binary, data.data(), data.size(), m);
+            f[1] &= 0x7F;
+            f.erase (f.begin() + 4, f.begin() + 8);
+            for (std::size_t k = 4; k < f.size(); ++k)
+                f[k] = 0x55;
+            d.feed (f.data(), f.size());
+            while (auto got = d.next())
+                taken += got->payload.size();
+            CHECK (d.buffered() == 0);
+        }
+        CHECK (taken == 2000u * 1000u);
+    }
     Decoder fine;
     const std::uint8_t half[] = { 0x82, 126, 0x01 };
     fine.feed (half, 3);

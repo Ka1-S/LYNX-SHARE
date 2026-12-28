@@ -16,7 +16,7 @@ H=:99; G=:98; [[ "$mode" == calib ]] || G=:99
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host || "$mode" == stock ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == flood ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
@@ -199,6 +199,26 @@ pair_guest() {
 }
 
 case "$mode" in
+flood) # a relay that floods: LYNX must close the link and keep its memory (coordinator's must 3, round 195o)
+    for kind in giant fragments; do
+        log "flood: $kind"
+        python3 -I "$here/live195o_floodrelay.py" 18195 "$kind" "$OUT/flood-$kind.log" & fp=$!; helpers+=($fp); sleep 1
+        hh="$WORK/flood-$kind"; LYNX_ENV="LYNX_RELAY_URL=http://127.0.0.1:18195" host_up
+        rss0="$(awk '/VmRSS/ { print $2 }' /proc/"$hp"/status)"
+        menu "$H" File "Online session" "Start live session" && wait_window "$H" '^Start live session$' 10 > /dev/null && { key "$H" Return; t0="$(now)"; }
+        peak="$rss0"; ended=""
+        for i in $(seq 90); do
+            r="$(awk '/VmRSS/ { print $2 }' /proc/"$hp"/status 2> /dev/null)"; [[ -n "$r" ]] || { ended="LYNX ended"; break; }
+            ((r > peak)) && peak="$r"; echo "$(now) $r" >> "$OUT/flood-$kind-rss.tsv"
+            if [[ -z "$ended" ]] && grep -q "client closed\|client sent close" "$OUT/flood-$kind.log" 2> /dev/null; then ended="link closed by LYNX after $(since "$t0") s"; fi
+            sleep 0.5
+        done
+        shot "$H" "flood-$kind" > /dev/null
+        row "flood_$kind" "rss start $((rss0 / 1024)) MiB, peak $((peak / 1024)) MiB (+$(((peak - rss0) / 1024)) MiB); ${ended:-the link stayed open}; relay: $(tail -n 1 "$OUT/flood-$kind.log" | cut -d' ' -f2-)"
+        (((peak - rss0) / 1024 < 200)) || log "FAIL flood $kind: memory grew by $(((peak - rss0) / 1024)) MiB"
+        kill "$hp" "$fp" 2> /dev/null; sleep 2; kill -9 "$hp" 2> /dev/null
+    done
+    ;;
 stock) # only: can a user on this system start a live session?
     host_up
     menu "$H" File "Online session" "Start live session" || log "FAIL stock: no Start live session in the File menu"

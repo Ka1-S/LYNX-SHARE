@@ -31,6 +31,7 @@ jobs:
       app_run: ${{ steps.p.outputs.app_run }}
       versions: ${{ steps.p.outputs.versions }}
       stock: ${{ steps.p.outputs.stock }}
+      mac: ${{ steps.p.outputs.mac }}
     steps:
       - uses: actions/checkout@v5
       - id: p
@@ -44,8 +45,10 @@ jobs:
           # "<version>@stock": the same on a stock Ubuntu 24.04 machine (its libcurl 8.5 has no WebSockets), no container
           jobs = [{"version": v.split("@")[0], "role": x, "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
                   for v in versions for x in roles]
+          jobs += [{"version": v.split("@")[0], "role": "flood", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("flood", [])]
           versions = sorted({v.split("@")[0] for v in versions})
-          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false"))
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false"))
           print("build=" + ("true" if any(v.startswith("head") for v in versions) and not app_run else "false"))
           PY
 
@@ -121,6 +124,45 @@ jobs:
             ${{ runner.temp }}/out/
             ${{ runner.temp }}/system.txt
 
+  mac:
+    name: macOS system libcurl and a session of 0.1.35.1
+    needs: plan
+    if: needs.plan.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: The system's libcurl (what LYNX loads on macOS)
+        run: |
+          mkdir -p out; { sw_vers; curl -V; } | tee out/mac.txt
+          python3 -I -c "
+          import ctypes
+          class V(ctypes.Structure):
+              _fields_ = [('age', ctypes.c_int), ('version', ctypes.c_char_p), ('num', ctypes.c_uint), ('host', ctypes.c_char_p), ('features', ctypes.c_int),
+                          ('ssl', ctypes.c_char_p), ('sslnum', ctypes.c_long), ('libz', ctypes.c_char_p), ('protocols', ctypes.POINTER(ctypes.c_char_p))]
+          c = ctypes.CDLL('/usr/lib/libcurl.4.dylib'); c.curl_version_info.restype = ctypes.POINTER(V)
+          v = c.curl_version_info(0).contents; p = []; i = 0
+          while v.protocols[i]: p.append(v.protocols[i].decode()); i += 1
+          print('libcurl.4.dylib', v.version.decode(), 'wss' if 'wss' in p else 'NO wss', ' '.join(p))
+          print('curl_ws_recv present:', hasattr(c, 'curl_ws_recv'))
+          " | tee -a out/mac.txt
+      - name: 0.1.35.1 opens a live session on the real relay (--livepeer host, no window)
+        run: |
+          gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" --pattern '*-macos-universal.dmg' -D dl
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/lynxdmg dl/*.dmg > /dev/null
+          app="$(find /tmp/lynxdmg -maxdepth 2 -name '*.app' | head -n 1)"; mkdir -p peer
+          ( "$app/Contents/MacOS/LYNX" --livepeer host "$PWD/peer" > out/peer-stdout.txt 2>&1 & echo $! > pid; wait ) &
+          sleep 60; kill "$(cat pid)" 2> /dev/null || true; sleep 2
+          grep -v -i "code" peer/host.txt > out/host.txt 2> /dev/null || echo "no report" > out/host.txt
+          cat out/host.txt | head -40
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-mac
+          retention-days: 5
+          path: out/
+
   run:
     name: ${{ matrix.job.role }} (${{ matrix.job.version }}, ${{ matrix.job.where }})
     needs: [plan, build]
@@ -168,7 +210,7 @@ jobs:
           tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP"/dl/*.tar.gz
           echo "APP=$(find "$RUNNER_TEMP/app" -name LYNX -type f -perm -u+x | head -n 1)" >> "$GITHUB_ENV"
       - name: LYNX Test Synth (VST3, the host's plug-in the guest lacks)
-        if: matrix.job.role != 'guest'
+        if: matrix.job.role == 'host' || matrix.job.role == 'calib'
         shell: bash
         run: |
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
@@ -183,6 +225,10 @@ jobs:
         run: |
           for i in 1 2 3; do curl -4 -s -o /dev/null --connect-timeout 15 -m 30 -w "relay: %{http_code} connect %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n" https://relay.lynx-share.com/health || echo "relay: failed ($?)"; done | tee net.txt
           curl -s -m 10 https://ipinfo.io/json | grep -E '"(region|country|org)"' | tee -a net.txt || true
+      - name: A relay that floods (LYNX must close the link and keep its memory)
+        if: matrix.job.role == 'flood'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh flood
       - name: Calibration (host and guest on this machine)
         if: matrix.job.role == 'calib'
         shell: bash

@@ -263,7 +263,10 @@ public:
         if (op >= 8 && (size > 125 || ! fin))
             return fail(); // (control frames: short and whole, §5.5)
         if (size > limit)
+        {
+            big = true;
             return fail();
+        }
         const std::size_t maskAt = head;
         if (masked)
             head += 4;
@@ -286,6 +289,8 @@ public:
     }
 
     bool broken() const { return bad; }
+    bool tooBig() const { return big; }                          // (broken by a frame over the limit: close 1009)
+    std::size_t buffered() const { return buffer.size() - start; } // (bytes held: at most one frame and its header)
 
 private:
     std::optional<Frame> fail()
@@ -295,6 +300,6 @@ private:
     }
     std::vector<std::uint8_t> buffer;
     std::size_t start = 0, limit;
-    bool bad = false;
+    bool bad = false, big = false;
 };
 } // namespace lynx::wsframes

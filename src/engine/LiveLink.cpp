@@ -250,6 +250,13 @@ void Connection::run (std::string url, std::string token, std::string userAgent)
             closed.text = stopping ? "closed" : "connection lost (" + std::to_string (err) + ")";
             break;
         }
+        if (message.size() + read > (4u << 20)) // (round 195o: at most 4 MiB a message, as on Linux and macOS)
+        {
+            WinHttpWebSocketShutdown (socket, 1009, nullptr, 0);
+            closed.code = 1009;
+            closed.text = "message too big";
+            break;
+        }
         message.insert (message.end(), buffer.begin(), buffer.begin() + read);
         if (type == WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE)
         {
@@ -558,6 +565,18 @@ void Connection::run (std::string url, std::string token, std::string userAgent)
             if ((meta->flags & (wsText | wsBinary)) == 0)
                 continue; // (pings: curl answers them)
             messageFlags = meta->flags;
+            // round 195o: one message holds at most 4 MiB (the relay passes 1 MiB frames, LYNX sends 512 KiB parts): a
+            // server that sends more is closed with 1009 before memory grows with it (0.1.35.1 kept appending)
+            if (message.size() + got > (4u << 20))
+            {
+                std::size_t sent = 0;
+                const std::uint8_t code[2] = { 0x03, 0xF1 }; // 1009
+                c.wsSend (h, code, 2, &sent, 0, wsClose);
+                closed.code = 1009;
+                closed.text = "message too big";
+                done = true;
+                break;
+            }
             message.insert (message.end(), buffer.begin(), buffer.begin() + (long) got);
             if (meta->bytesleft == 0 && (meta->flags & wsCont) == 0)
             {
@@ -646,8 +665,8 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         out.insert (out.end(), f.begin(), f.end());
     };
     // writes what is queued; false when the connection broke. Waits (50 ms at a time) while the socket is full
-    auto flush = [&] (bool wait, bool evenWhenStopping = false) {
-        while (outAt < out.size() && (evenWhenStopping || ! stopping.load()))
+    auto flush = [&] (bool wait) {
+        while (outAt < out.size() && ! stopping.load())
         {
             std::size_t sent = 0;
             const auto r = c.easySend (h, out.data() + outAt, out.size() - outAt, &sent);
@@ -666,6 +685,27 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         if (outAt == out.size())
             out.clear(), outAt = 0;
         return true;
+    };
+    // the same until a moment (also while stopping); true when everything went
+    auto flushUntil = [&] (std::chrono::steady_clock::time_point until) {
+        while (outAt < out.size() && std::chrono::steady_clock::now() < until)
+        {
+            std::size_t sent = 0;
+            const auto r = c.easySend (h, out.data() + outAt, out.size() - outAt, &sent);
+            outAt += sent;
+            if (r == curlAgain || (r == curlOk && sent == 0))
+            {
+                pollfd p { fd, POLLOUT, 0 };
+                ::poll (&p, 1, 20);
+                continue;
+            }
+            if (r != curlOk)
+                return false;
+        }
+        const bool all = outAt == out.size();
+        if (all)
+            out.clear(), outAt = 0;
+        return all;
     };
 
     // the upgrade
@@ -702,25 +742,105 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         c.cleanup (h);
         return closedEvent (status, answer ? (status != 0 ? "the relay refused the connection" : "the relay's answer is not a WebSocket") : "no answer from the relay");
     }
-    wsframes::Decoder decoder;
-    if (answerBytes.size() > answer->headerEnd) // (frames that came with the answer: the relay's welcome)
-        decoder.feed ((const std::uint8_t*) answerBytes.data() + answer->headerEnd, answerBytes.size() - answer->headerEnd);
-    state = 2;
-    push ({ Event::Type::opened, {}, {}, 0 });
-
+    // round 195o (192d, coordinator): nothing from the relay may grow memory past one message. The relay passes frames of
+    // 1 MiB at most and LYNX splits its messages at 512 KiB; a server that sends more is refused (close 1009) as soon as
+    // a frame's header says so, and what waits in the decoder never holds more than one message
+    constexpr std::size_t messageLimit = 4u << 20;
+    wsframes::Decoder decoder (messageLimit);
     std::vector<std::uint8_t> message;
     bool messageBinary = false, inMessage = false;
     Event closed;
     closed.type = Event::Type::closed;
-    bool done = false;
-    auto closeWith = [&] (int code, const char* text) {
+    bool done = false, closeSent = false, closeReceived = false;
+    using Clock = std::chrono::steady_clock;
+    auto sendClose = [&] (int code, Clock::time_point until) {
+        if (closeSent || outAt != out.size())
+            return; // (never after a half-sent frame: see the stop below)
         const std::uint8_t body[2] = { (std::uint8_t) (code >> 8), (std::uint8_t) (code & 0xff) };
         queueFrame (wsframes::close, body, 2);
-        flush (true);
+        closeSent = true;
+        flushUntil (until);
+    };
+    auto closeWith = [&] (int code, const char* text) {
+        sendClose (code, Clock::now() + std::chrono::seconds (1));
         closed.code = code;
         closed.text = text;
         done = true;
     };
+    // every whole frame the decoder holds: messages to the session, pings answered, the relay's close
+    auto handleFrames = [&] {
+        while (! done)
+        {
+            auto f = decoder.next();
+            if (! f)
+            {
+                if (decoder.broken())
+                    closeWith (decoder.tooBig() ? 1009 : 1002, decoder.tooBig() ? "message too big" : "protocol error");
+                return;
+            }
+            if (f->op == wsframes::ping)
+            {
+                queueFrame (wsframes::pong, f->payload.data(), f->payload.size());
+                continue;
+            }
+            if (f->op == wsframes::pong)
+                continue;
+            if (f->op == wsframes::close)
+            {
+                closeReceived = true;
+                closed.code = f->payload.size() >= 2 ? (f->payload[0] << 8 | f->payload[1]) : 1000;
+                if (f->payload.size() > 2)
+                    closed.text.assign ((const char*) f->payload.data() + 2, f->payload.size() - 2);
+                sendClose (closed.code == 1005 ? 1000 : closed.code, Clock::now() + std::chrono::seconds (1)); // (the answer to it)
+                done = true;
+                return;
+            }
+            if ((f->op == wsframes::continuation) != inMessage) // (a continuation with no message, or a new message inside one)
+                return closeWith (1002, "protocol error");
+            if (f->op != wsframes::continuation)
+            {
+                messageBinary = f->op == wsframes::binary;
+                inMessage = true;
+            }
+            if (message.size() + f->payload.size() > messageLimit)
+                return closeWith (1009, "message too big");
+            message.insert (message.end(), f->payload.begin(), f->payload.end());
+            if (! f->fin)
+                continue;
+            inMessage = false;
+            if (messageBinary)
+                push ({ Event::Type::binary, std::move (message), {}, 0 });
+            else if (! textIsUtf8 (message))
+                return closeWith (invalidTextCode, invalidTextReason);
+            else
+                push ({ Event::Type::text, {}, std::string (message.begin(), message.end()), 0 });
+            message.clear();
+        }
+    };
+    // what arrived, read and decoded piece by piece (never all of it first: a flood stays one message deep)
+    auto receive = [&] {
+        while (! done)
+        {
+            std::size_t got = 0;
+            const auto r = c.easyRecv (h, buffer.data(), buffer.size(), &got);
+            if (r == curlAgain)
+                return;
+            if (r != curlOk || got == 0)
+            {
+                closed.text = "connection lost";
+                done = true;
+                return;
+            }
+            decoder.feed (buffer.data(), got);
+            handleFrames();
+        }
+    };
+    if (answerBytes.size() > answer->headerEnd) // (frames that came with the answer: the relay's welcome)
+        decoder.feed ((const std::uint8_t*) answerBytes.data() + answer->headerEnd, answerBytes.size() - answer->headerEnd);
+    state = 2;
+    push ({ Event::Type::opened, {}, {}, 0 });
+    handleFrames();
+
     while (! done && ! stopping.load())
     {
         // writes first (everything queued), then whatever arrived (as the curl WebSocket loop above)
@@ -734,86 +854,27 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
         }
         pollfd p { fd, POLLIN, 0 };
         ::poll (&p, 1, 10);
-        for (;;)
-        {
-            std::size_t got = 0;
-            const auto r = c.easyRecv (h, buffer.data(), buffer.size(), &got);
-            if (r == curlAgain)
-                break;
-            if (r != curlOk || got == 0)
-            {
-                closed.text = "connection lost";
-                done = true;
-                break;
-            }
-            decoder.feed (buffer.data(), got);
-        }
-        while (! done)
-        {
-            auto f = decoder.next();
-            if (! f)
-            {
-                if (decoder.broken())
-                    closeWith (1002, "protocol error");
-                break;
-            }
-            if (f->op == wsframes::ping)
-            {
-                queueFrame (wsframes::pong, f->payload.data(), f->payload.size());
-                continue;
-            }
-            if (f->op == wsframes::pong)
-                continue;
-            if (f->op == wsframes::close)
-            {
-                closed.code = f->payload.size() >= 2 ? (f->payload[0] << 8 | f->payload[1]) : 1000;
-                if (f->payload.size() > 2)
-                    closed.text.assign ((const char*) f->payload.data() + 2, f->payload.size() - 2);
-                queueFrame (wsframes::close, f->payload.data(), std::min<std::size_t> (2, f->payload.size()));
-                flush (true);
-                done = true;
-                break;
-            }
-            if ((f->op == wsframes::continuation) != inMessage) // (a continuation with no message, or a new message inside one)
-            {
-                closeWith (1002, "protocol error");
-                break;
-            }
-            if (f->op != wsframes::continuation)
-            {
-                messageBinary = f->op == wsframes::binary;
-                inMessage = true;
-            }
-            message.insert (message.end(), f->payload.begin(), f->payload.end());
-            if (message.size() > (64u << 20))
-            {
-                closeWith (1009, "message too big");
-                break;
-            }
-            if (! f->fin)
-                continue;
-            inMessage = false;
-            if (messageBinary)
-                push ({ Event::Type::binary, std::move (message), {}, 0 });
-            else if (! textIsUtf8 (message))
-            {
-                closeWith (invalidTextCode, invalidTextReason);
-                break;
-            }
-            else
-                push ({ Event::Type::text, {}, std::string (message.begin(), message.end()), 0 });
-            message.clear();
-        }
+        receive();
+        flush (true); // (pongs)
     }
-    if (stopping.load())
+    if (stopping.load() && ! done)
     {
-        // (only when no frame is half sent: a TLS write cut off by the stop must not be retried with other bytes)
-        if (outAt == out.size())
+        // round 195o (192d, coordinator): a stop finishes a frame that is half on its way (at most 1 s; else the connection
+        // is dropped without another byte, never a close frame in the middle of one), says 1000 and waits at most the
+        // same second for the relay's close
+        const auto until = Clock::now() + std::chrono::seconds (1);
+        if (flushUntil (until))
         {
-            const std::uint8_t normal[2] = { 0x03, 0xE8 }; // 1000
-            queueFrame (wsframes::close, normal, 2);
-            flush (false, true);
+            sendClose (1000, until);
+            while (closeSent && ! closeReceived && ! done && Clock::now() < until)
+            {
+                pollfd p { fd, POLLIN, 0 };
+                ::poll (&p, 1, 10);
+                receive();
+            }
         }
+        closed = Event {};
+        closed.type = Event::Type::closed;
         closed.text = "closed";
     }
     c.cleanup (h);
