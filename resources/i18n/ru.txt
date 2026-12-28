@@ -781,6 +781,7 @@ countries: ru by kz
 "Arpeggiate..." = "Арпеджировать..."
 "Strum..." = "Страм..."
 "Flip..." = "Отразить..."
+"Randomize..." = "Рандом..."
 "Scale levels..." = "Масштабировать уровни..."
 "Limit to a range..." = "Ограничить диапазоном..."
 "Zoom in" = "Приблизить"
@@ -908,6 +909,7 @@ countries: ru by kz
 "Strum" = "Страм"
 "Arpeggiate" = "Арпеджировать"
 "Flip" = "Отразить"
+"Randomize" = "Случайно"
 "Scale levels" = "Масштаб уровней"
 "Limit" = "Ограничить"
 "Tools" = "Сервис"
@@ -4636,6 +4638,13 @@ countries: ru by kz
 "LYNX SHARE was updated to {0}" = "LYNX SHARE обновлён до версии {0}"
 "This release has no release notes." = "Для этого выпуска нет примечаний к выпуску."
 "Open on GitHub" = "Открыть на GitHub"
+"Flatpak has an update for LYNX SHARE." = "Во Flatpak есть обновление LYNX SHARE."
+"Install update" = "Установить обновление"
+"Installing the update: {0}%. You can keep working." = "Установка обновления: {0}%. Можно продолжать работу."
+"Installing the update. You can keep working." = "Установка обновления. Можно продолжать работу."
+"The update is installed. Restart LYNX SHARE when you're ready." = "Обновление установлено. Перезапустите LYNX SHARE, когда будете готовы."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Обновление не установлено. Если вы обновили LYNX SHARE отдельно, перезапустите его, когда будете готовы."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Используйте центр приложений или выполните flatpak update com.lynx_share.LYNX."
 "What's new in LYNX SHARE {0}" = "Что нового в LYNX SHARE {0}"
 "Crash reports" = "Отчеты о сбоях"
 "Ask after a crash or freeze" = "Спрашивать после сбоя или зависания"
@@ -5657,7 +5666,6 @@ countries: ru by kz
 "Step levels (each point = a step; drag to 0 for a break)" = "Уровни шагов (точка = шаг; до 0 — пауза)"
 "8 steps" = "8 шагов"
 "Ping-pong" = "Пинг-понг"
-"Randomize" = "Случайно"
 "Writes a gated step pattern into the envelope ({0} beats)." = "Записывает в огибающую гейт-паттерн из шагов (долей: {0})."
 "Load an impulse response" = "Загрузить импульсную характеристику"
 "loaded: {0} (the curve is not used)" = "загружено: {0} (кривая не используется)"
@@ -7812,6 +7820,7 @@ countries: ru by kz
 "Back to Playlist" = "Вернуться к Playlist"
 "Tracks that launched a clip stay silent in the Playlist until this is pressed" = "Дорожки, запустившие клип, остаются беззвучными в Playlist, пока не нажата эта кнопка"
 "Launch quantization: when a launched clip starts" = "Квантизация запуска: когда начинается запущенный клип"
+"Launch quantization" = "Квантизация запуска"
 "Put a pattern here" = "Поместить сюда паттерн"
 "Legato (keep the position)" = "Легато (сохранять позицию)"
 "Insert scene" = "Вставить сцену"
@@ -12812,7 +12821,6 @@ countries: ru by kz
 "reconnect the MIDI inputs" = "переподключить MIDI-входы"
 "Nudge the tempo down" = "Подтолкнуть темп вниз"
 "Nudge the tempo up" = "Подтолкнуть темп вверх"
-"Launch quantization" = "Квантизация запуска"
 "Stop the MIDI preview" = "Остановить MIDI-прослушивание"
 "Play the MIDI file on the selected channel" = "Воспроизвести MIDI-файл на выбранном канале"
 "No notes" = "Нет нот"
@@ -13433,10 +13441,6 @@ countries: ru by kz
 "More pinned actions: the ones this row has no room for" = "Ещё закреплённые действия: те, для которых в этом ряду нет места"
 "Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu" = "Закреплённые действия: щёлкните правой кнопкой по строке палитры команд › Закрепить на панели, чтобы добавить  [RMB] меню закреплённых действий"
 "Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin" = "Закреплено: {0}  [LMB] выполнить  перетащите, чтобы переместить  [RMB] переименовать, открепить"
-
-# --- Not in pt-BR.txt (yet)
-"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] открыть/закрыть редактор  [Alt]+[LMB] не закрывать другие  [Ctrl]+[LMB] прослушать  [2xLMB] Piano Roll  [LMB] перетаскивание вверх/вниз меняет порядок  [RMB] меню канала"
-"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Пиковый индикатор (левый/правый) с удержанием пика  [LMB] сбрасывает индикатор клиппинга"
 "Slice cancelled" = "Разрез отменён"
 "Slicing at the line  [Shift] slanted  [Alt] no snap" = "Разрез по линии  [Shift] наклонно  [Alt] без привязки"
 "[Esc] cancels" = "[Esc] отмена"
@@ -13534,8 +13538,6 @@ countries: ru by kz
 "Right arrow: scroll right (FL), or shift the selected notes right" = "Стрелка вправо: прокрутить вправо (FL) или сдвинуть выделенные ноты вправо"
 "Up arrow: scroll up a track (FL)" = "Стрелка вверх: прокрутить на дорожку вверх (FL)"
 "Down arrow: scroll down a track (FL)" = "Стрелка вниз: прокрутить на дорожку вниз (FL)"
-
-# round 190ta (the 0.1.33 REA gap-hunt): FL's Channel rack / Browser / chord tool / Emphasizer items, Live's Select on Launch
 "Color selected" = "Окрасить выбранные"
 "Mute selected" = "Заглушить выбранные"
 "Unmute selected" = "Включить звук выбранных"
@@ -13722,8 +13724,6 @@ countries: ru by kz
 "LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:" = "LYNX SHARE читает файлы {0} в Linux через ffmpeg, который не установлен. Установите его (бесплатно), затем загрузите файл снова:"
 "the audio in this file could not be decoded (convert it to WAV, then try again)" = "не удалось декодировать звук из этого файла (преобразуйте его в WAV и попробуйте еще раз)"
 "Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)." = "Сэмплы: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw и M4A / AAC (в Linux через ffmpeg)."
-
-# round 190ue (PR #373): FL's Save as window for a new project
 "Create new project folder" = "Создать новую папку проекта"
 "Copy used samples to the project folder" = "Копировать используемые сэмплы в папку проекта"
 "Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "Сэмплы вне папки проекта копируются в Samples/Imported, и проект использует копии"
@@ -13773,15 +13773,11 @@ countries: ru by kz
 "Exit LYNX SHARE (asks to save the changes first)" = "Выйти из LYNX SHARE (сначала спросит, сохранить ли изменения)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} — системная клавиша для «{1}»: система перехватывает её раньше LYNX, так что она может никогда не дойти до этого действия."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} — системная клавиша для «{1}». Если назначить её здесь, в LYNX она будет выполнять это действие."
-
-# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
 "Shift selects with the Draw tool too, and only adds (LYNX)" = "Shift выделяет и инструментом «Рисование», только добавляя (LYNX)"
 "In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "В Piano Roll Shift становится клавишей выделения и в инструменте «Рисование», как в инструменте «Выделение» (Shift+перетаскивание рисует рамку выделения, Shift+щелчок выделяет ноту), а Shift+щелчок или рамка с Shift только добавляют ноты к выделению; Ctrl+Shift+щелчок по-прежнему убирает ноту. Выключено, как в FL Studio: Shift в инструменте «Рисование» добавляет ноту в режиме растяжения или перетаскивает копию, а Shift в инструменте «Выделение» добавляет ноту или убирает её. Также в меню «Вид» Piano Roll."
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift выделяет и инструментом «Рисование», только добавляя, вкл./выкл. (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] перетаскивание рисует рамку выделения  [Shift] добавляет или убирает"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Выделение  [Shift] добавляет ноты или убирает их (решает первая)"
-
-# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
 "Selecting  [Shift] adds clips or takes them out (the first one decides)" = "Выделение  [Shift] добавляет клипы или убирает их (решает первый)"
 "(every selected channel follows)" = "(все выбранные каналы следуют)"
 "[Shift][LMB] drag: every selected channel" = "[Shift][LMB] перетаскивание: все выбранные каналы"
@@ -13794,11 +13790,13 @@ countries: ru by kz
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "Создать цепочку следующих действий"
+
 # --- round 190ug: auto-warp on drop (owner decision)
 "Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "Аудио, брошенное на Playlist, следует темпу (раскладка Pattern, LYNX)"
 "A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "Луп или длинная запись, брошенные на Playlist, сразу получают варп-маркеры (темп из имени, иначе из звука), поэтому играют в такт и следуют темпу проекта, как в Ableton Live. Короткие ван-шоты сохраняют свою скорость. FL Studio вставляет аудио с его собственной скоростью, поэтому в раскладке Pattern это выключено. Единственный переключатель здесь."
 "Audio dropped in the Clip-launch layout follows the tempo" = "Аудио, брошенное в раскладке Clip-launch, следует темпу"
 "The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "То же в раскладке Clip-launch, в сетке клипов и на Playlist: брошенный луп или длинная запись сразу подгоняется под темп проекта, как Live делает по умолчанию. Короткие ван-шоты сохраняют свою скорость. Единственный переключатель здесь."
+
 # --- round 190vg: the Tools guide's built-in plugins (tools/gen_tools_guide.py, from the site's catalogue)
 "Samplers" = "Сэмплеры"
 "EQ and filters" = "EQ и фильтры"
@@ -14010,6 +14008,7 @@ countries: ru by kz
 "A Patcher note processor that turns held notes into arpeggios and step sequences, using a bank of 128 programs with six lanes of 64 steps." = "Обработчик нот Patcher, который превращает удерживаемые ноты в арпеджио и шаговые последовательности, используя банк из 128 программ с шестью дорожками по 64 шага."
 "Turns notes into control voltages and clock pulses for modular gear, through a DC-coupled audio interface. It makes no audible sound itself." = "Превращает ноты в управляющие напряжения и тактовые импульсы для модульного оборудования через аудиоинтерфейс с DC-связью. Сам не издает слышимого звука."
 "Plays a loaded sample by moving a read position along a drawn curve, with a second curve for volume. It plays imported FL Studio Wave Traveller channels." = "Играет загруженный сэмпл, двигая позицию чтения по нарисованной кривой, со второй кривой для громкости. Играет импортированные каналы FL Studio Wave Traveller."
+
 # --- round 190vg: the Tools guide (Help › Tools guide..., Show me, the tour of the main windows)
 "Tools guide..." = "Руководство по инструментам..."
 "Tour of the main windows" = "Обзор главных окон"
@@ -14165,6 +14164,7 @@ countries: ru by kz
 "New audio in Downloads: {0}" = "Новое аудио в «Загрузках»: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "Новых аудиофайлов в «Загрузках»: {0}, самый новый: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Найдите темп и тональность и примените в проекте. Также в «Недавних загрузках» Browser."
+
 # --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
 "The project has the sample's tempo and key, and the sample is on the Playlist." = "В проекте есть темп и тон сэмпла, а сэмпл лежит в Playlist."
 "{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "{0} на канале микшера сэмпла может следовать его тону: Тон {1}, Гамма {2}"
@@ -14194,7 +14194,6 @@ countries: ru by kz
 "Keep existing pattern names when cloning" = "Сохранять имена существующих паттернов при клонировании"
 "On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here." = "Включено по умолчанию: «Клонировать» (меню Patterns, меню паттерна в Picker, Ctrl+Shift+C) называет копию по исходному паттерну (\"Pattern 3 #2\") и не меняет имена остальных паттернов. Выключено, как в FL Studio: копия паттерна с именем по умолчанию получает следующий номер, а паттерны с именами по умолчанию после неё сдвигаются на один (Pattern 4 становится Pattern 5). Переключатель есть только здесь."
 "FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay." = "Клавиши FL Studio или Ctrl+D для дублирования, как в Ableton Live и REAPER (снятие выделения переходит на Ctrl+Shift+A). Сочетания, изменённые вами, сохраняются."
-# round 190vt: the 0.1.34 REA quick wins
 "Delete file in Browser warning" = "Предупреждение при удалении файла в Browser"
 "Select in playlist" = "Выделить в Playlist"
 "Open in project browser" = "Открыть в Browser проекта"
@@ -14205,7 +14204,6 @@ countries: ru by kz
 "Include the Master track when splitting mixer tracks" = "Включать дорожку Master при разделении каналов микшера"
 "Include the Current track when splitting mixer tracks" = "Включать дорожку Current при разделении каналов микшера"
 "Add a new track after the selected track" = "Добавить новую дорожку после выбранной"
-"Randomize..." = "Рандом..."
 "@piano roll tools: Glue" = "Склеить"
 "Work as effect on the existing score" = "Работать как эффект над существующими нотами"
 "Creates the progression" = "Создаёт последовательность"
@@ -14247,11 +14245,8 @@ countries: ru by kz
 "To shape the song's structure quickly." = "Чтобы быстро выстроить структуру песни."
 "Ready-made beats of many genres that start a song in one click." = "Готовые биты разных жанров, с которых песня начинается одним щелчком."
 "When the project is empty and you want a quick start." = "Когда проект пуст и хочется быстро начать."
-# round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Открывает палитру команд: выбранное действие (Enter или двойной щелчок) закрепляется"
 "Deselected. Duplicate the selection: {0}" = "Выделение снято. Дублировать выделение: {0}"
-
-# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
 "Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Перетаскивать выделение времени на линейке: сдвигать его или менять размер за края (LYNX)"
 "On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "На линейке Playlist простое перетаскивание внутри выделения времени сдвигает его, а левый и правый края — ручки, которые делают его длиннее или короче. Выключено, как в FL Studio: простой щелчок по линейке задаёт позицию песни; Shift+перетаскивание сдвигает выделение, а перетаскивание правой кнопкой двигает его ближний край. Всегда включено в раскладках Clip-launch и Simple. Единственный переключатель — здесь."
 "Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Выделение времени: [LMB] перетаскивание: сдвинуть  [LMB] щелчок: позиция песни  [Alt] без привязки"
@@ -14304,7 +14299,8 @@ countries: ru by kz
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "В этой версии экспорт может играть эти каналы в режиме воспроизведения, а не в режиме рендера, с которым их экспортирует FL: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "В этой версии задержка Pitch shift не компенсируется (его звук запаздывает примерно на половину Window): {0}"
 "Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "В этой версии изменения темпа держатся на каждый аудиоблок, а не на каждый тик, как в FL: на плавном изменении темпа доли могут сместиться на несколько миллисекунд"
-# --- round 190wr: audio clip tools in the palette and the Tools guide, the smart jobs, Extract stems, Convert to MIDI
+
+# --- Audio clip tools: stems, MIDI, slicing, tempo, key, chords, warp
 "Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks" = "Извлечь стемы из выбранного аудиоклипа: ударные, бас, инструменты и вокал на новые дорожки"
 "Convert the selected audio clip to MIDI notes" = "Преобразовать выбранный аудиоклип в MIDI-ноты"
 "Slice the selected audio clip to a new MIDI track" = "Нарезать выбранный аудиоклип в новую MIDI-дорожку"
@@ -14372,7 +14368,6 @@ countries: ru by kz
 "Rendered" = "Отрендерено"
 "Recent files" = "Недавние файлы"
 "Recent files: the projects you opened lately, newest first (File > Recent projects)" = "Недавние файлы: проекты, которые вы недавно открывали, сначала новые (Файл > Недавние проекты)"
-# round 190xd: update bar, crash dialog's update offer, save read-back, single instance, latency ping offer
 "Hide until LYNX SHARE starts again" = "Скрыть до следующего запуска LYNX SHARE"
 "Fixed in LYNX SHARE {0}. Update now to get the fix." = "Исправлено в LYNX SHARE {0}. Обновитесь сейчас, чтобы получить исправление."
 "LYNX SHARE {0} is available. Updating may fix this crash." = "Доступна версия LYNX SHARE {0}. Обновление может устранить этот сбой."
@@ -14387,6 +14382,7 @@ countries: ru by kz
 "The ping stays in Settings > Audio > Recording; this note does not come back for these devices" = "Пинг остаётся в Настройки > Аудио > Запись; это уведомление больше не появится для этих устройств"
 "New audio devices" = "Новые аудиоустройства"
 "{0}: measure the recording latency once, so takes land in time?" = "{0}: измерить задержку записи один раз, чтобы дубли ложились точно?"
+
 # --- round 190xj: Tools guide rows for every window, How-to cards (machine-translated, for native review)
 "A mixer strip under each clip grid column: in / out, sends, volume, pan, solo and arm, with the returns and Main." = "Полоса микшера под каждым столбцом сетки клипов: вход / выход, посылы, громкость, панорама, solo и запись, плюс возвраты и Основное."
 "A note can be Plain, Slide or Porta: a Slide or Porta note glides up or down from the note before it." = "Нота может быть Plain, Slide или Porta: нота Slide или Porta скользит вверх или вниз от предыдущей ноты."
@@ -14474,7 +14470,6 @@ countries: ru by kz
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Открытие сета Live (.als) превращает каждое устройство Live в собственное устройство LYNX, например EQ Eight в Facet EQ, а Operator в Tetra; остальные перечислены в отчёте импорта."
 "When an opened set sounds different from Live: check the report." = "Когда открытый сет звучит иначе, чем в Live: проверьте отчёт."
 "The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "Другая половина — вид Клип: ноты или аудио выбранного клипа с его настройками запуска."
-# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Этот файл повреждён или неполон, поэтому LYNX не открыл его, и ничего не изменилось. Откройте резервную или более раннюю копию либо запросите файл заново."
 "Detail: {0}" = "Подробно: {0}"
 "Technical detail (in English): {0}" = "Технические подробности (на английском): {0}"
@@ -14491,8 +14486,6 @@ countries: ru by kz
 "The LYNX SHARE relay restarted: the session goes on." = "Ретранслятор LYNX SHARE перезапущен: сессия продолжается."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Ретранслятор LYNX SHARE перезапустился, пока вы подключались. Попробуйте ещё раз чуть позже."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} использует LYNX SHARE {1}: обновите его, чтобы сессия получила новое шифрование (новые ключи для каждого подключения)"
-
-# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
 "Auto name playlist tracks" = "Автоматически называть дорожки Playlist"
 "Group loop recorded takes" = "Группировать дубли записи по циклу"
 "Step edit: skip forward a step (a rest; held notes get longer)" = "Пошаговый ввод: пропустить шаг (пауза; удерживаемые ноты удлиняются)"
@@ -14509,14 +14502,11 @@ countries: ru by kz
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Автономный режим включён, поэтому LYNX SHARE не открыл браузер. Ссылка скопирована, её можно вставить куда угодно:"
 "PipeWire did not connect LYNX SHARE to {0}" = "PipeWire не подключил LYNX SHARE к {0}"
 "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "Ничего не играет и не записывается. Запущен ли менеджер сессий (WirePlumber)? Запустите его или выберите ALSA в Настройки › Аудио."
-# round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
 "Count sessions (anonymous, helps measure stability)" = "Считать сеансы (анонимно, помогает измерять стабильность)"
 "When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "Когда сеанс заканчивается, LYNX SHARE отправляет только свою версию, семейство системы (Windows, macOS или Linux), тип процессора, как сеанс завершился (закрыт, сбой, зависание или иная остановка) и его примерную длительность. Без ID, без имени, без файлов; ваш адрес не сохраняется. По умолчанию выключено."
-# round 190xv: pro-audit details (Master loudness M / LRA, the CPU hint's buffer, the backup line)
 "M = momentary (400 ms, LUFS), LRA = loudness range (LU)" = "M = мгновенная (400 мс, LUFS), LRA = диапазон громкости (LU)"
 "Audio buffer: {0} samples = {1} ms at {2} Hz" = "Аудиобуфер: {0} сэмплов = {1} мс при {2} Гц"
 "Backup saved {0}" = "Резервная копия сохранена {0}"
-# round 190xy (#367): the audio clip tools Tame sibilance / Level the clip
 "Tame sibilance..." = "Смягчить шипящие..."
 "Level the clip..." = "Выровнять клип..."
 "Tame sibilance" = "Смягчить шипящие"
@@ -14541,8 +14531,6 @@ countries: ru by kz
 "Nothing to level: the clip is silent." = "Нечего выравнивать: клип беззвучен."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Громкость меняется от {0} до {1} дБ; громкость звучания с {2} до {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Громкость клипа поднимается на {0} дБ (огибающая только приглушает)."
-
-# round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "Индикатор громкости рядом с Master в раскладке Simple (LYNX)"
 "The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "Та же панель громкости рядом с Master, пока показана раскладка Simple: там включена по умолчанию. Пункт меню микшера переключает панель показанной раскладки."
 "Phase meter beside the Master (LYNX)" = "Индикатор фазы рядом с Master (LYNX)"
@@ -14564,8 +14552,6 @@ countries: ru by kz
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Shift+колесо над аудиоклипом)"
 "Shift+Alt+wheel" = "Shift+Alt+колесо"
 "Nudge the selected clips, or the content of the clip under the mouse" = "Сдвинуть выделенные клипы или содержимое клипа под мышью"
-
-# round 190ya (issue #289): the N-channel Master, the fold-down, the Surround Panner
 "Azimuth" = "Азимут"
 "Channels 1-2 are the Master's own pair (its effects and EQ); the others pass its fader and go to the next outputs" = "Каналы 1-2 — собственная пара мастера (его эффекты и EQ); остальные проходят через его фейдер и идут на следующие выходы"
 "Fold down to stereo for monitoring" = "Сводить в стерео для прослушивания"
@@ -14594,7 +14580,6 @@ countries: ru by kz
 "{0} inserts now play into the Master's channels 1 to {0} (named, colored, in one VCA)" = "{0} инсертов теперь идут в каналы мастера с 1 по {0} (с именами, цветами, в одном VCA)"
 "The Surround Panner is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Surround Panner нет в этой версии: он становится выключенным Utility в своём слоте, а его автоматизация ничего не делает ({0})"
 "The Master's channels (5.1 / 7.1) are not in this release: every insert plays into the Master's stereo pair ({0})" = "Каналов мастера (5.1 / 7.1) нет в этой версии: каждый инсерт идёт в стереопару мастера ({0})"
-# round 190yd (0.1.35): ARA key / chords, read back, Stop editing asks, analysis progress; Newtone Sibilant balance and Center law
 "Center keeps small detunes" = "Center сохраняет небольшие расстройки"
 "Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}" = "Баланс сибилянтов Newtone и закон Center, сохраняющий небольшие расстройки, не сохраняются (ноты сохраняют высоту): {0}"
 "Notes from {0} to a new pattern" = "Ноты из {0} в новый паттерн"
@@ -14615,6 +14600,7 @@ countries: ru by kz
 "{0} notes from {1} in a new pattern" = "{0} нот из {1} в новом паттерне"
 "Keep the timbre on pitch edits" = "Сохранять тембр при правке высоты"
 "Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Параметр Newtone «Сохранять тембр при правке высоты» не сохраняется (изменённые ноты звучат немного темнее): {0}"
+
 # --- round 190xs: Braid's modulation matrix page
 "Amp Env" = "Огиб. Amp"
 "Mod Env" = "Огиб. Mod"
@@ -14635,7 +14621,6 @@ countries: ru by kz
 "Every target is listed" = "Все цели уже в списке"
 "Modulation matrix" = "Матрица модуляции"
 "Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much" = "Какая огибающая, LFO или MIDI-источник двигает какую ручку Braid и насколько"
-# round 190xm (0.1.35 GitHub issues batch)
 "Enable envelope" = "Включить огибающую"
 "Raw MIDI port" = "Raw MIDI-порт"
 "Add raw device" = "Добавить raw-устройство"
@@ -14696,11 +14681,7 @@ countries: ru by kz
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here." = "Alt+колесо над Playlist меняет высоту дорожек, а верх дорожки под мышью остаётся на месте, так что эта дорожка растёт вниз. Выключено, как в FL Studio: масштаб центрируется на мыши. Единственный переключатель здесь."
 "Right-click deletes Playlist clips in every layout (FL)" = "Правый щелчок удаляет клипы Playlist в любой раскладке (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "В раскладках Clip-launch и Simple правый щелчок по клипу Playlist удаляет его, а перетаскивание правой кнопкой удаляет все клипы на пути, как в FL Studio и раскладке Pattern. Меню клипа остаётся на маленьком значке меню в левом верхнем углу клипа. Сетка клипов сохраняет своё меню. Выключено: правый щелчок по клипу открывает его меню. Единственный переключатель здесь."
-
-# round 190xm (0.1.35 GitHub issues batch)
 "On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "Вкл.: raw MIDI-порты показываются, даже когда секвенсор ALSA показывает те же устройства"
-
-# round 190xt (0.1.35 FL-exact UX texts, batch B13)
 "Export a Wave file" = "Экспорт файла WAV"
 "More options..." = "Другие параметры..."
 "The Export window: sample rate, bit depth, quality and more" = "Окно экспорта: частота дискретизации, разрядность, качество и прочее"
@@ -14771,14 +14752,6 @@ countries: ru by kz
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Экспорт аудио: WAV, MP3, OGG, FLAC, AIFF или M4A"
 "No mixer track: click to give this track a new one, right-click to pick a mixer track" = "Нет канала микшера: щёлкните, чтобы дать этой дорожке новый, правый щелчок — выбрать канал микшера"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Этого файла там больше нет (перемещён, переименован или удалён). Найти новые плагины найдёт его на новом месте; правый клик > Убрать из списка удаляет эту строку."
-# Flatpak updates (PR #394; filled by rollup round 190yj)
-"Flatpak has an update for LYNX SHARE." = "Во Flatpak есть обновление LYNX SHARE."
-"Install update" = "Установить обновление"
-"Installing the update: {0}%. You can keep working." = "Установка обновления: {0}%. Можно продолжать работу."
-"Installing the update. You can keep working." = "Установка обновления. Можно продолжать работу."
-"The update is installed. Restart LYNX SHARE when you're ready." = "Обновление установлено. Перезапустите LYNX SHARE, когда будете готовы."
-"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Обновление не установлено. Если вы обновили LYNX SHARE отдельно, перезапустите его, когда будете готовы."
-"Use your software center or run flatpak update com.lynx_share.LYNX." = "Используйте центр приложений или выполните flatpak update com.lynx_share.LYNX."
 "@Live monitor switch: In" = "In"
 "@Live monitor switch: Auto" = "Auto"
 "@Live monitor switch: Off" = "Off"
@@ -14883,7 +14856,6 @@ countries: ru by kz
 "half note" = "половинная"
 "eighth note" = "восьмая"
 "sixteenth note" = "шестнадцатая"
-# round 190yv
 "Insert spacer right" = "Вставить промежуток справа"
 "Paste shows where the clips land first" = "Вставка сначала показывает, куда лягут клипы"
 "In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here." = "В раскладке Simple Ctrl+V сначала показывает контур скопированных клипов, который следует за мышью по таймлайну, как в FL Studio Mobile; щелчок кладёт их туда, Enter — туда, где контур, а Esc отменяет. Клипы остаются на своих дорожках. Выкл.: Ctrl+V сразу вставляет в позицию курсора воспроизведения. Раскладка Pattern (паттерны) сохраняет вставку FL Studio. Единственный переключатель здесь."
@@ -14988,9 +14960,11 @@ countries: ru by kz
 "Time|Notes|16th|16th T|16th D" = "Время|Ноты|1/16|1/16 Т|1/16 П"
 "Low|Mid|High|Ultra" = "Низкое|Среднее|Высокое|Ультра"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
 "Bass Mono" = "Моно-бас"
 "Live balance" = "Баланс Live"
+
 # --- round 190yz: FL Studio Mobile module pages (Pocket editors)
 "Asym" = "Асимметрия"
 "Auto Gain" = "Автогейн"
@@ -15054,6 +15028,96 @@ countries: ru by kz
 "input phase" = "фаза входа"
 "output phase" = "фаза выхода"
 "Stereo Spread" = "Стереоразброс"
+"Song position {0} of {1}" = "Позиция песни {0} из {1}"
+"about {0} left" = "осталось около {0}"
+"A bar across the whole song or pattern: click or drag it to move the playhead." = "Полоса на всю песню или паттерн: щёлкните или потяните, чтобы переместить курсор."
+"A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "Дорожка над Playlist с аккордами песни: двойной щелчок добавляет аккорд, а Определить аккорды заполнит её по аудио или нотам."
+"Before you record, to record only notes or only audio." = "Перед записью, чтобы записывать только ноты или только аудио."
+"Brings back the change Undo took back." = "Возвращает изменение, которое отменила команда Отменить."
+"Click it for the next format; right-click for the frame rate." = "Щёлкните для следующего формата; правый щелчок — частота кадров."
+"Each click in the Piano roll writes a whole chord of the chosen kind, the clicked note as its root." = "Каждый щелчок в Piano Roll пишет целый аккорд выбранного типа, нажатая нота — его основной тон."
+"Names the chord you play on a MIDI or typing keyboard, or the notes selected in the Piano roll." = "Называет аккорд, который вы играете на MIDI-клавиатуре или клавиатуре ПК, или выделенные ноты в Piano Roll."
+"Opens a project: LYNX's own, or one from FL Studio, Live, BandLab and more." = "Открывает проект: свой проект LYNX или проект FL Studio, Live, BandLab и других."
+"Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Выделите аккорд в Piano Roll: помощник предложит аккорды после него — из родственных тональностей и заимствованные."
+"To find the name of a chord you found by ear." = "Чтобы узнать название аккорда, подобранного на слух."
+"To see the song's chords while you write or play along." = "Чтобы видеть аккорды песни, пока вы пишете или подыгрываете."
+"To sketch chords fast." = "Чтобы быстро набросать аккорды."
+"Use it for beats: kicks, snares, hats and percussion." = "Для битов: бочки, малые барабаны, хэты и перкуссия."
+"Use it for echoes that repeat in time with the song." = "Для эха, которое повторяется в темпе песни."
+"Use it for leads, basses, pads and keys." = "Для лидов, басов, пэдов и клавишных."
+"Use it for movement and width: chorus, flanger, phaser or tremolo." = "Для движения и ширины: хорус, флэнджер, фейзер или тремоло."
+"Use it for warmth, grit and crunch." = "Для теплоты, грязи и хруста."
+"Use it for width, panning, gain and other small jobs on a track." = "Для ширины, панорамы, усиления и других мелких задач на дорожке."
+"Use it on a mixer track to change its sound." = "Ставится на канал микшера, чтобы изменить его звук."
+"Use it to control the level: even it out, add punch or stop the peaks." = "Для управления уровнем: выровнять, добавить напора или сдержать пики."
+"Use it to move other knobs by itself: LFOs, envelopes and followers." = "Чтобы двигать другие ручки автоматически: LFO, огибающие и повторители."
+"Use it to play the notes of a pattern or a clip." = "Чтобы играть ноты паттерна или клипа."
+"Use it to play your own samples across the keys or on pads." = "Чтобы играть свои сэмплы на клавишах или пэдах."
+"Use it to put a sound in a room, a hall or a space of its own." = "Чтобы поместить звук в комнату, зал или собственное пространство."
+"Use it to see the sound: levels, spectrum, loudness and more." = "Чтобы видеть звук: уровни, спектр, громкость и другое."
+"Use it to shape the tone: cut the mud, add air or sweep a filter." = "Для формы тембра: убрать муть, добавить воздуха или провести фильтром."
+"Use it to split, send or combine sounds." = "Чтобы разделять, посылать или объединять звуки."
+"Use it to tune, shift, double or reshape a voice or an instrument." = "Чтобы подстроить, сдвинуть, удвоить или переделать голос или инструмент."
+"What Record records (audio, notes, automation, launched clips) and how recording starts and stops." = "Что записывает Запись (аудио, ноты, автоматизацию, запущенные клипы) и как запись начинается и останавливается."
+"When you know a chord and look for the next one." = "Когда вы знаете аккорд и ищете следующий."
+"Where the playhead is: in bars and steps, in minutes and seconds, or as SMPTE time code." = "Где курсор: в тактах и шагах, в минутах и секундах или в тайм-коде SMPTE."
+"Where: Add track." = "Где: Добавить дорожку."
+"Where: an effect slot of a Mixer track." = "Где: слот эффекта канала микшера."
+"Where: the Plugin picker, or + add channel under the Channel rack." = "Где: Выбор плагина или + добавить канал под Channel rack."
+"Where: the Plugin picker, or the Browser: drag it onto a track." = "Где: Выбор плагина или Browser: перетащите на дорожку."
+"Where: the track dock's effects." = "Где: эффекты на панели дорожки."
+"(none yet: download a sample or loop, or use Get from a link)" = "(пока пусто: скачайте сэмпл или луп либо используйте Загрузить по ссылке)"
+"All actions" = "Все действия"
+"Auto smoothing" = "Автосглаживание"
+"Check that the folder exists and is not read-only (or choose another place), then export again." = "Убедитесь, что папка существует и доступна для записи (или выберите другое место), затем экспортируйте снова."
+"Check that the place exists and is not read-only (or choose another folder), then save again." = "Убедитесь, что место существует и доступно для записи (или выберите другую папку), затем сохраните снова."
+"Choose a look first: this works on the chosen look." = "Сначала выберите вид: это действует на выбранный вид."
+"Choose another .mid file, or export the MIDI again from the program that made it." = "Выберите другой файл .mid или заново экспортируйте MIDI из программы, которая его создала."
+"Copy name and keys" = "Копировать имя и клавиши"
+"Cut, copy, paste or delete events; Relocate events and Auto smoothing" = "Вырезать, копировать, вставить или удалить события; Сместить события и Автосглаживание"
+"Edit on: typing writes into the pattern" = "Правка включена: ввод пишет в паттерн"
+"Export shortcuts" = "Экспорт горячих клавиш"
+"Export the lyrics" = "Экспорт текста песни"
+"Extracting the sound needs ffmpeg." = "Для извлечения звука нужен ffmpeg."
+"Import shortcuts" = "Импорт горячих клавиш"
+"Load shortcuts saved with Export... (they replace the current ones)" = "Загрузить горячие клавиши, сохранённые через Экспорт... (они заменят текущие)"
+"Loop Starter menu of this channel: sound, steps, lock and one-shot category" = "Меню Loop Starter этого канала: звук, шаги, замок и категория one-shot"
+"Mastering" = "Мастеринг"
+"Move the playhead to an empty part of the Playlist (or clear a track there), then send again." = "Переместите курсор воспроизведения в пустое место Playlist (или очистите там дорожку), затем отправьте снова."
+"No effects found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Эффекты пока не найдены. Нажмите Искать новые плагины или добавьте папки плагинов в Управление плагинами..."
+"No instruments found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Инструменты пока не найдены. Нажмите Искать новые плагины или добавьте папки плагинов в Управление плагинами..."
+"No instruments or effects to measure yet: add a channel or an effect, then play the song." = "Пока нечего измерять: добавьте канал или эффект, затем воспроизведите песню."
+"No third-party plugins in this project. Switch off Plugins only to see LYNX SHARE's own." = "В этом проекте нет сторонних плагинов. Выключите Только плагины, чтобы увидеть собственные плагины LYNX SHARE."
+"Nothing in this group. Pick All on the left, or star a plugin to make it a favorite." = "В этой группе ничего нет. Выберите Все слева или отметьте плагин звёздочкой, чтобы сделать его избранным."
+"Nothing matches \"{0}\". Check the spelling, or clear the search to see every plugin." = "Ничего не найдено по запросу «{0}». Проверьте написание или очистите поиск, чтобы увидеть все плагины."
+"Nothing matches \"{0}\". Clear Find to see every plugin." = "Ничего не найдено по запросу «{0}». Очистите поле Найти, чтобы увидеть все плагины."
+"Open a .fsc file saved with Save automation as, or a .mid file." = "Откройте файл .fsc, сохранённый через Сохранить автоматизацию как, или файл .mid."
+"Or drop an audio file on this panel to use it as the reference." = "Или перетащите аудиофайл на эту панель, чтобы использовать его как эталон."
+"Paste from MIDI clipboard" = "Вставить из буфера обмена MIDI"
+"Relocate events" = "Сместить события"
+"Remove effects from the Master's slots in the Mixer, then choose the look again." = "Уберите эффекты из слотов Мастера в Микшере, затем выберите вид снова."
+"Save your shortcuts to a file, to use them on another computer" = "Сохраните горячие клавиши в файл, чтобы использовать их на другом компьютере"
+"Shortcuts imported; {0} lines were skipped (unknown actions or keys from another LYNX version)." = "Горячие клавиши импортированы; пропущено строк: {0} (неизвестные действия или клавиши из другой версии LYNX)."
+"Show in Mixer" = "Показать в Микшере"
+"Show or hide the Lyrics panel (the song's words, beside the Playlist)" = "Показать или скрыть панель «Текст песни» (слова песни, рядом с Playlist)"
+"Show the Master" = "Показать Мастер"
+"The current pattern is not a Loop Starter pattern: click New loop, or pick a \"Loop Starter #\" pattern." = "Текущий паттерн не является паттерном Loop Starter: нажмите Новый луп или выберите паттерн «Loop Starter #»."
+"The templates folder {0} could not be made. Check that its parent folder exists and is not read-only, then save the template again." = "Не удалось создать папку шаблонов {0}. Убедитесь, что родительская папка существует и доступна для записи, затем сохраните шаблон снова."
+"There are no events to save: draw some first." = "Нет событий для сохранения: сначала нарисуйте их."
+"Type a name for the project first." = "Сначала введите имя проекта."
+"empty: audio files you download show up here" = "пусто: скачанные аудиофайлы появятся здесь"
+"ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again." = "ffmpeg не запустился. Убедитесь, что он установлен, или снова выберите Указать ffmpeg... в видеоплеере."
+"it holds no notes or controllers" = "в нём нет нот и контроллеров"
+"it is not a standard MIDI file" = "это не стандартный MIDI-файл"
+"not available now" = "сейчас недоступно"
+"the file is damaged" = "файл повреждён"
+"{0} could not be imported: {1}." = "Не удалось импортировать {0}: {1}."
+"{0} could not be written. Check that the folder exists and is not read-only, or choose another place." = "Не удалось записать {0}. Убедитесь, что папка существует и доступна для записи, или выберите другое место."
+"{0} failed to load: right-click it > Try again, or rescan all." = "Не удалось загрузить {0}: щёлкните правой кнопкой > Повторить или заново просканируйте всё."
+"{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} не является файлом горячих клавиш. Выберите файл, сохранённый через Экспорт... в Горячие клавиши."
+"{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: файл пропал. Найти новые плагины найдёт его, если он перемещён; правая кнопка > Убрать из списка убирает строку."
+"Slower animation while LYNX SHARE is in the background (saves CPU)" = "Замедлять анимацию, когда LYNX SHARE в фоне (экономит ЦП)"
+"Off: the playhead and meters keep the Animation rate while another program has the focus" = "Выкл.: курсор воспроизведения и индикаторы сохраняют частоту анимации, пока фокус у другой программы"
 
 # --- round 190yz rackcmd (rack variation commands)
 "Variation Launch" = "Запуск вариации"
@@ -15062,7 +15126,6 @@ countries: ru by kz
 "Variation Select" = "Выбор вариации"
 "Latest Variation Launch" = "Запуск последней вариации"
 "Latest" = "Посл."
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 "Absolute" = "Абсолютный"
 "14-bit (CC + CC 32 higher)" = "14 бит (CC + CC на 32 выше)"
 "Endless (1 up, 127 down)" = "Бесконечный (1 вверх, 127 вниз)"
@@ -15164,98 +15227,6 @@ countries: ru by kz
 "{0} copies found (right-click to choose):" = "Найдено копий: {0} (щёлкните правой кнопкой, чтобы выбрать):"
 "Copies found, best match first" = "Найденные копии, лучшая первой"
 "Refresh plugin list (fast scan)" = "Обновить список плагинов (быстрое сканирование)"
-"Song position {0} of {1}" = "Позиция песни {0} из {1}"
-"about {0} left" = "осталось около {0}"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
-"A bar across the whole song or pattern: click or drag it to move the playhead." = "Полоса на всю песню или паттерн: щёлкните или потяните, чтобы переместить курсор."
-"A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "Дорожка над Playlist с аккордами песни: двойной щелчок добавляет аккорд, а Определить аккорды заполнит её по аудио или нотам."
-"Before you record, to record only notes or only audio." = "Перед записью, чтобы записывать только ноты или только аудио."
-"Brings back the change Undo took back." = "Возвращает изменение, которое отменила команда Отменить."
-"Click it for the next format; right-click for the frame rate." = "Щёлкните для следующего формата; правый щелчок — частота кадров."
-"Each click in the Piano roll writes a whole chord of the chosen kind, the clicked note as its root." = "Каждый щелчок в Piano Roll пишет целый аккорд выбранного типа, нажатая нота — его основной тон."
-"Names the chord you play on a MIDI or typing keyboard, or the notes selected in the Piano roll." = "Называет аккорд, который вы играете на MIDI-клавиатуре или клавиатуре ПК, или выделенные ноты в Piano Roll."
-"Opens a project: LYNX's own, or one from FL Studio, Live, BandLab and more." = "Открывает проект: свой проект LYNX или проект FL Studio, Live, BandLab и других."
-"Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Выделите аккорд в Piano Roll: помощник предложит аккорды после него — из родственных тональностей и заимствованные."
-"To find the name of a chord you found by ear." = "Чтобы узнать название аккорда, подобранного на слух."
-"To see the song's chords while you write or play along." = "Чтобы видеть аккорды песни, пока вы пишете или подыгрываете."
-"To sketch chords fast." = "Чтобы быстро набросать аккорды."
-"Use it for beats: kicks, snares, hats and percussion." = "Для битов: бочки, малые барабаны, хэты и перкуссия."
-"Use it for echoes that repeat in time with the song." = "Для эха, которое повторяется в темпе песни."
-"Use it for leads, basses, pads and keys." = "Для лидов, басов, пэдов и клавишных."
-"Use it for movement and width: chorus, flanger, phaser or tremolo." = "Для движения и ширины: хорус, флэнджер, фейзер или тремоло."
-"Use it for warmth, grit and crunch." = "Для теплоты, грязи и хруста."
-"Use it for width, panning, gain and other small jobs on a track." = "Для ширины, панорамы, усиления и других мелких задач на дорожке."
-"Use it on a mixer track to change its sound." = "Ставится на канал микшера, чтобы изменить его звук."
-"Use it to control the level: even it out, add punch or stop the peaks." = "Для управления уровнем: выровнять, добавить напора или сдержать пики."
-"Use it to move other knobs by itself: LFOs, envelopes and followers." = "Чтобы двигать другие ручки автоматически: LFO, огибающие и повторители."
-"Use it to play the notes of a pattern or a clip." = "Чтобы играть ноты паттерна или клипа."
-"Use it to play your own samples across the keys or on pads." = "Чтобы играть свои сэмплы на клавишах или пэдах."
-"Use it to put a sound in a room, a hall or a space of its own." = "Чтобы поместить звук в комнату, зал или собственное пространство."
-"Use it to see the sound: levels, spectrum, loudness and more." = "Чтобы видеть звук: уровни, спектр, громкость и другое."
-"Use it to shape the tone: cut the mud, add air or sweep a filter." = "Для формы тембра: убрать муть, добавить воздуха или провести фильтром."
-"Use it to split, send or combine sounds." = "Чтобы разделять, посылать или объединять звуки."
-"Use it to tune, shift, double or reshape a voice or an instrument." = "Чтобы подстроить, сдвинуть, удвоить или переделать голос или инструмент."
-"What Record records (audio, notes, automation, launched clips) and how recording starts and stops." = "Что записывает Запись (аудио, ноты, автоматизацию, запущенные клипы) и как запись начинается и останавливается."
-"When you know a chord and look for the next one." = "Когда вы знаете аккорд и ищете следующий."
-"Where the playhead is: in bars and steps, in minutes and seconds, or as SMPTE time code." = "Где курсор: в тактах и шагах, в минутах и секундах или в тайм-коде SMPTE."
-"Where: Add track." = "Где: Добавить дорожку."
-"Where: an effect slot of a Mixer track." = "Где: слот эффекта канала микшера."
-"Where: the Plugin picker, or + add channel under the Channel rack." = "Где: Выбор плагина или + добавить канал под Channel rack."
-"Where: the Plugin picker, or the Browser: drag it onto a track." = "Где: Выбор плагина или Browser: перетащите на дорожку."
-"Where: the track dock's effects." = "Где: эффекты на панели дорожки."
-
-# round 190zc-W
-"(none yet: download a sample or loop, or use Get from a link)" = "(пока пусто: скачайте сэмпл или луп либо используйте Загрузить по ссылке)"
-"All actions" = "Все действия"
-"Auto smoothing" = "Автосглаживание"
-"Check that the folder exists and is not read-only (or choose another place), then export again." = "Убедитесь, что папка существует и доступна для записи (или выберите другое место), затем экспортируйте снова."
-"Check that the place exists and is not read-only (or choose another folder), then save again." = "Убедитесь, что место существует и доступно для записи (или выберите другую папку), затем сохраните снова."
-"Choose a look first: this works on the chosen look." = "Сначала выберите вид: это действует на выбранный вид."
-"Choose another .mid file, or export the MIDI again from the program that made it." = "Выберите другой файл .mid или заново экспортируйте MIDI из программы, которая его создала."
-"Copy name and keys" = "Копировать имя и клавиши"
-"Cut, copy, paste or delete events; Relocate events and Auto smoothing" = "Вырезать, копировать, вставить или удалить события; Сместить события и Автосглаживание"
-"Edit on: typing writes into the pattern" = "Правка включена: ввод пишет в паттерн"
-"Export shortcuts" = "Экспорт горячих клавиш"
-"Export the lyrics" = "Экспорт текста песни"
-"Extracting the sound needs ffmpeg." = "Для извлечения звука нужен ffmpeg."
-"Import shortcuts" = "Импорт горячих клавиш"
-"Load shortcuts saved with Export... (they replace the current ones)" = "Загрузить горячие клавиши, сохранённые через Экспорт... (они заменят текущие)"
-"Loop Starter menu of this channel: sound, steps, lock and one-shot category" = "Меню Loop Starter этого канала: звук, шаги, замок и категория one-shot"
-"Mastering" = "Мастеринг"
-"Move the playhead to an empty part of the Playlist (or clear a track there), then send again." = "Переместите курсор воспроизведения в пустое место Playlist (или очистите там дорожку), затем отправьте снова."
-"No effects found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Эффекты пока не найдены. Нажмите Искать новые плагины или добавьте папки плагинов в Управление плагинами..."
-"No instruments found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Инструменты пока не найдены. Нажмите Искать новые плагины или добавьте папки плагинов в Управление плагинами..."
-"No instruments or effects to measure yet: add a channel or an effect, then play the song." = "Пока нечего измерять: добавьте канал или эффект, затем воспроизведите песню."
-"No third-party plugins in this project. Switch off Plugins only to see LYNX SHARE's own." = "В этом проекте нет сторонних плагинов. Выключите Только плагины, чтобы увидеть собственные плагины LYNX SHARE."
-"Nothing in this group. Pick All on the left, or star a plugin to make it a favorite." = "В этой группе ничего нет. Выберите Все слева или отметьте плагин звёздочкой, чтобы сделать его избранным."
-"Nothing matches \"{0}\". Check the spelling, or clear the search to see every plugin." = "Ничего не найдено по запросу «{0}». Проверьте написание или очистите поиск, чтобы увидеть все плагины."
-"Nothing matches \"{0}\". Clear Find to see every plugin." = "Ничего не найдено по запросу «{0}». Очистите поле Найти, чтобы увидеть все плагины."
-"Open a .fsc file saved with Save automation as, or a .mid file." = "Откройте файл .fsc, сохранённый через Сохранить автоматизацию как, или файл .mid."
-"Or drop an audio file on this panel to use it as the reference." = "Или перетащите аудиофайл на эту панель, чтобы использовать его как эталон."
-"Paste from MIDI clipboard" = "Вставить из буфера обмена MIDI"
-"Relocate events" = "Сместить события"
-"Remove effects from the Master's slots in the Mixer, then choose the look again." = "Уберите эффекты из слотов Мастера в Микшере, затем выберите вид снова."
-"Save your shortcuts to a file, to use them on another computer" = "Сохраните горячие клавиши в файл, чтобы использовать их на другом компьютере"
-"Shortcuts imported; {0} lines were skipped (unknown actions or keys from another LYNX version)." = "Горячие клавиши импортированы; пропущено строк: {0} (неизвестные действия или клавиши из другой версии LYNX)."
-"Show in Mixer" = "Показать в Микшере"
-"Show or hide the Lyrics panel (the song's words, beside the Playlist)" = "Показать или скрыть панель «Текст песни» (слова песни, рядом с Playlist)"
-"Show the Master" = "Показать Мастер"
-"The current pattern is not a Loop Starter pattern: click New loop, or pick a \"Loop Starter #\" pattern." = "Текущий паттерн не является паттерном Loop Starter: нажмите Новый луп или выберите паттерн «Loop Starter #»."
-"The templates folder {0} could not be made. Check that its parent folder exists and is not read-only, then save the template again." = "Не удалось создать папку шаблонов {0}. Убедитесь, что родительская папка существует и доступна для записи, затем сохраните шаблон снова."
-"There are no events to save: draw some first." = "Нет событий для сохранения: сначала нарисуйте их."
-"Type a name for the project first." = "Сначала введите имя проекта."
-"empty: audio files you download show up here" = "пусто: скачанные аудиофайлы появятся здесь"
-"ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again." = "ffmpeg не запустился. Убедитесь, что он установлен, или снова выберите Указать ffmpeg... в видеоплеере."
-"it holds no notes or controllers" = "в нём нет нот и контроллеров"
-"it is not a standard MIDI file" = "это не стандартный MIDI-файл"
-"not available now" = "сейчас недоступно"
-"the file is damaged" = "файл повреждён"
-"{0} could not be imported: {1}." = "Не удалось импортировать {0}: {1}."
-"{0} could not be written. Check that the folder exists and is not read-only, or choose another place." = "Не удалось записать {0}. Убедитесь, что папка существует и доступна для записи, или выберите другое место."
-"{0} failed to load: right-click it > Try again, or rescan all." = "Не удалось загрузить {0}: щёлкните правой кнопкой > Повторить или заново просканируйте всё."
-"{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} не является файлом горячих клавиш. Выберите файл, сохранённый через Экспорт... в Горячие клавиши."
-"{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: файл пропал. Найти новые плагины найдёт его, если он перемещён; правая кнопка > Убрать из списка убирает строку."
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
 "Memory" = "Память"
 "Cache settings..." = "Настройки кэша..."
 "Total" = "Всего"
@@ -15276,24 +15247,17 @@ countries: ru by kz
 "Over it, audio clip samples are read from the disk cache instead" = "Сверх него сэмплы аудиоклипов читаются из дискового кэша"
 "[LMB] what the memory is made of" = "[LMB] из чего состоит память"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Декодированные сэмплы в памяти. Сверх этого сэмплы, которые играют только аудиоклипы, читаются из дискового кэша, как всегда длинные сэмплы: тот же звук, меньше памяти. Автоматически: четверть памяти этого компьютера"
-# round 190zo-D: the .lynx open behind the progress panel
 "Loading samples..." = "Загрузка сэмплов..."
 "Loading samples... {1} of {2}" = "Загрузка сэмплов... {1} из {2}"
 "Play starts once the project has loaded" = "Воспроизведение начнётся, когда проект загрузится"
 "Plugin format in plugin window titles (LYNX)" = "Формат плагина в заголовке его окон (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "В заголовке окна стороннего плагина после имени указан его формат, например «Compressor [VST3]» (VST2, VST3, CLAP, LV2 или AU; «32-bit» для плагина в 32-битном мосте). FL Studio формат не показывает: выключите для заголовков как в FL. Единственный переключатель — здесь."
 "Delta: hear only what this effect changes" = "Дельта: слышать только то, что меняет этот эффект"
-"Slower animation while LYNX SHARE is in the background (saves CPU)" = "Замедлять анимацию, когда LYNX SHARE в фоне (экономит ЦП)"
-"Off: the playhead and meters keep the Animation rate while another program has the focus" = "Выкл.: курсор воспроизведения и индикаторы сохраняют частоту анимации, пока фокус у другой программы"
-
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
-# round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Слоты эффектов, переключаемые автоматизацией, плавно переходят (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Включено по умолчанию: когда клип автоматизации включает или выключает слот эффекта в микшере, слот плавно переходит примерно за 3 мс, как при его собственном переключателе, поэтому переключение никогда не щёлкает. Выключено, как в FL Studio: слот включается или выключается сразу. Переключатель есть только здесь."
 "Sleeping effect slots show a dim LED (LYNX)" = "Спящие слоты эффектов показывают тусклый индикатор (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Включено по умолчанию: в слотах эффектов микшера индикатор эффекта, который Умное отключение исключило, пока на входе тишина, становится тусклым, и подсказка объясняет почему; он снова загорается, как только возвращается звук. FL Studio ничего не показывает. Переключатель есть только здесь."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Спит: на входе уже какое-то время тишина, поэтому эффект исключён, пока не вернётся звук (Умное отключение)"
-# round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Щёлкните фрагмент, чтобы прослушать"
 "Higher: more slices (softer hits too)" = "Выше: больше фрагментов (и тихие удары)"
 "{0} slices" = "Фрагментов: {0}"
@@ -15326,6 +15290,7 @@ countries: ru by kz
 "Fix generate seed" = "Зафиксировать зерно генерации"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} назначение(я) клавиш / MIDI для команд вариаций рэка не сохраняются"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Регуляторов Live в Utility (Фаза L / R, Ширина, Моно-бас, баланс Live) нет в этой версии: Utility применяет только свою матрицу и баланс: {0}"
+
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Ур. wet"
 "Filter cut" = "Срез фильтра"
@@ -15339,7 +15304,6 @@ countries: ru by kz
 "Low bass" = "Низкий бас"
 "Upper mid" = "Верх. середина"
 "@band ruler: Low mid" = "Ниж. сред."
-# round 190zg-a
 "Starter kits (FL Studio's packs)" = "Стартовые наборы (паки FL Studio)"
 "Clip View" = "Вид клипа"
 "Device View" = "Вид устройств"
@@ -15353,7 +15317,6 @@ countries: ru by kz
 "Select an audio input and start recording in the Playlist." = "Выбрать аудиовход и начать запись в Playlist."
 "Remix" = "Ремикс"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "ПРИМЕЧАНИЕ: делать ремиксы для личного использования можно свободно.\nНо не публикуйте их без разрешения автора."
-# round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Править следующую огибающую (волна, громкость, панорама, стереоразделение)"
 "Cursor to the start" = "Курсор в начало"
 "Cursor to the end" = "Курсор в конец"
@@ -15386,20 +15349,16 @@ countries: ru by kz
 "Paste at the cursor, or over the selection" = "Вставить у курсора или поверх выделения"
 "Delete the selection" = "Удалить выделение"
 "Add a marker at the cursor" = "Добавить маркер у курсора"
-# round 190zg-c
 "A high-resolution screen: Interface size {0} % may read better" = "Экран высокого разрешения: размер интерфейса {0} % может читаться лучше"
 "A small screen: Interface size {0} % shows more" = "Маленький экран: при размере интерфейса {0} % видно больше"
 "Change it any time in Settings › General › Interface size." = "Можно изменить в любой момент: Настройки › Общие › Размер интерфейса."
 "Use {0} %" = "Использовать {0} %"
-# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "Быстрая привязка ожидающих регуляторов (LYNX)"
 "Quick global link the queued controls (LYNX)" = "Быстрая глобальная привязка ожидающих регуляторов (LYNX)"
-# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
 "@channel header: Pan" = "Пан."
 "@arpeggiator knob: Repeat" = "Повтор"
 "@cut group knob: Cut group" = "Группа обрезки"
 "@time stretching: Mode" = "Режим"
-# round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "Клавиши отмены следуют альтернативному режиму отмены (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "В аудиоредакторе Ctrl+Z и Ctrl+Alt+Z делают то, что им задаёт альтернативный режим отмены везде в LYNX (вкл.: Ctrl+Z — шаг назад). Выкл., как в Edison из FL Studio: Ctrl+Z переключает между отменой и повтором. Переключатель только здесь."
 "Undo for large samples on at start (LYNX)" = "Отмена для больших сэмплов включена при запуске (LYNX)"
@@ -15413,19 +15372,15 @@ countries: ru by kz
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Для постоянно подключенной петли: круговая задержка может немного меняться при каждом запуске драйвера. Играет щелчки (и шум) на выходе пинга через секунду после открытия устройства."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Не измерено: драйверы часто сообщают меньшую задержку, чем есть, поэтому дубли могут ложиться на несколько мс позже. Измерьте круговую задержку кабелем (или петлей) с выхода на вход."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL работает с любым устройством, но запоминает устройство для каждой программы: если ничего не слышно, откройте \"Настройки драйвера...\" и включите там свой интерфейс (а остальные выключите)."
-# round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Показать скрытые плагины"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Карандаш: перетаскивание рисует кривую от руки  (Linux: если Alt+перетаскивание двигает окно, назначьте Super клавишей перемещения в оконном менеджере)"
-# round 190zp (lead): context keys
 "@ADR cue: Notes" = "Заметки"
 "The same text as the Lyrics panel and Notes › Project." = "Тот же текст, что в панели «Текст песни» и в «Заметки › Проект»."
-# round 190zp (lead): issue #520 Reduce motion
 "Reduce motion" = "Уменьшить движение"
 "Follow the system" = "Как в системе"
 "@reduce motion: On" = "Вкл."
 "@reduce motion: Off" = "Выкл."
 "On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Вкл.: панели и кнопки меняются сразу, колесо мыши прокручивает шагами. Курсор воспроизведения и индикаторы продолжают двигаться."
-# round 190zp-a
 "Render minimized" = "Рендеринг в свёрнутом окне"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Начать рендеринг со свёрнутым главным окном; оно вернётся, когда рендеринг закончится"
 "How to use the Event editor" = "Как пользоваться редактором событий"
@@ -15434,7 +15389,6 @@ countries: ru by kz
 "Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "Масштаб, Смещение, Случайно и LFO меняют выделение (или весь паттерн); Очистить удаляет его события."
 "To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "В автоматизацию... превращает события в клип автоматизации в Playlist; Файл открывает их или сохраняет как партитуру .fsc."
 "MAIN|TUNE" = "ОСНОВНОЕ|НАСТРОЙКА"
-# round 190zp-a: short forms of plugin editors' captions, shown only where the whole caption does not fit
 "@knob caption: Slave playback to host" = "За хостом"
 "@knob caption: Maximum recording time" = "Макс. запись"
 "@knob caption: Ignore own selection" = "Игнор. выдел."
@@ -15455,7 +15409,6 @@ countries: ru by kz
 "@knob caption: Split balance" = "Бал. разд."
 "@knob caption: Makeup ref" = "Опора комп."
 "@knob caption: Sawtooth" = "Пила"
-# round 190zp-b: Live's Link Tracks / Overview / Back to Arrangement, per-layout Settings words, BandLab's MIDI Editor
 "Link Tracks" = "Связать дорожки"
 "Unlink Track(s)" = "Отвязать дорожки"
 "{0} linked track(s) are not linked there (Link Tracks)" = "{0} связанных дорожек там не связаны (Связать дорожки)"
@@ -15484,7 +15437,6 @@ countries: ru by kz
 "Linked: the envelope follows the clip's loop and length" = "Связано: огибающая следует за петлёй и длиной клипа"
 "Starter kit: {0}" = "Стартовый набор: {0}"
 "A Sampler track with 16 sounds of this genre on its pads" = "Дорожка Sampler с 16 звуками этого жанра на пэдах"
-# round 190zp-c (sub-round C: Touch pads, Custom actions, keys, a11y)
 "A key for it: Manage shortcuts, \"Custom action {0}\"" = "Клавиша: Управление сочетаниями, «Своё действие {0}»"
 "Add here" = "Добавить сюда"
 "Add step" = "Добавить шаг"
@@ -15578,8 +15530,6 @@ countries: ru by kz
 "Show in Explorer" = "Показать в проводнике"
 "Show Similar Files" = "Показать похожие файлы"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] показать сохранённый поиск  [RMB] переименовать, убрать, значок"
-
-# round 190zp-c (catch-up: patterns, control menu)
 "New pattern (find first / next empty)" = "Новый паттерн (найти первый / следующий пустой)"
 "Edit patterns in" = "Редактировать паттерны в"
 "Scroll to position" = "Прокрутить к позиции"
@@ -15606,14 +15556,11 @@ countries: ru by kz
 "Time segments" = "Временные сегменты"
 "Helpers" = "Помощники"
 "Time signature change" = "Смена размера"
-# round 190zt (audit J-updater 7bb084): signed update metadata
 "the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "выпуск не подписан (у него нет SHA256SUMS.txt.minisig), а LYNX SHARE устанавливает только подписанные выпуски: скачайте его с lynx-share.com"
 "the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "подпись выпуска (SHA256SUMS.txt.minisig) не читается, поэтому LYNX SHARE его не устанавливает"
 "the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "выпуск подписан не ключом LYNX SHARE, поэтому LYNX SHARE его не устанавливает"
 "the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "контрольные суммы выпуска (SHA256SUMS.txt) не совпадают с подписью, поэтому LYNX SHARE его не устанавливает"
 "the release's signature belongs to another release, so LYNX SHARE does not install it" = "подпись выпуска относится к другому выпуску, поэтому LYNX SHARE его не устанавливает"
-
-# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Точка отбора"
 "Pre FX" = "До FX"
 "Post FX" = "После FX"
@@ -15674,7 +15621,6 @@ countries: ru by kz
 "1 Voice" = "1 голос"
 "{0} St" = "{0} пт"
 "{0} Oct" = "{0} окт."
-# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
 "Tracing Model" = "Модель трекинга"
 "Pinch" = "Пинч"
 "Crackle" = "Треск"
@@ -15779,7 +15725,6 @@ countries: ru by kz
 "Your first clip" = "Ваш первый клип"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Перетащите луп из Browser в пустой слот сетки клипов, затем нажмите кнопку воспроизведения слота: клип стартует в такт."
 "In a new set, to hear something in the first minute." = "В новом сете, чтобы услышать что-то в первую же минуту."
-# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
 "Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Деление времени: долей в такте и шагов на долю. Размер: традиционные музыкальные размеры (числитель / знаменатель)."
 "The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Свинг сдвигает слабые восьмые («и» каждой доли) вместо слабых шестнадцатых. Выключено: свингуют только шестнадцатые."
 "Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Фейды и кроссфейды клипов (при всех выключенных переключателях клипы играют без фейдов и кроссфейдов)"
@@ -15790,13 +15735,12 @@ countries: ru by kz
 "Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Выкл.: части соединяются без шва. Также в Настройки › Дополнения LYNX"
 "Every switch off and the lengths and shapes back to their defaults" = "Все переключатели выключены, длины и формы возвращены к значениям по умолчанию"
 "BPM counts quarter notes: {0} = {1}" = "BPM считается в четвертях: {0} = {1}"
-# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
 "By mixer track number" = "По номеру канала микшера"
-# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Щёлкните Карандашом ({0}), чтобы поставить редактируемый паттерн; поле паттерна на панели инструментов показывает, какой именно."
 "Shortcuts work while a menu is open (LYNX)" = "Горячие клавиши работают при открытом меню (LYNX)"
 "A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Горячая клавиша с Ctrl, Alt или Cmd или функциональная клавиша, нажатая при открытом меню или контекстном меню, закрывает меню и выполняется, как в большинстве приложений. Выключено, как в FL Studio: открытое меню забирает эти клавиши, и ничего не происходит. Единственный переключатель здесь."
 "A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Нота без длительности, как длительность «Infinite» в FL Studio (Duration на 0): у неё нет собственного конца, как у шага Channel rack. Подходит для нот slide и porta"
+
 # --- Round 191m: #468 the input loop guard, #422 the area dots and plugin title tones
 "The input is no longer heard: LYNX's own sound came back on the audio input and went round in a loop" = "Вход больше не слышен: собственный звук LYNX вернулся на аудиовход и пошёл по кругу"
 "The input is a monitor of the output, a loopback or a microphone at the speakers. Choose another input in Settings › Audio, or use headphones. The switch: Settings › LYNX extras › Input loop guard." = "Вход — это монитор выхода, loopback или микрофон перед динамиками. Выберите другой вход в Настройки › Аудио или используйте наушники. Переключатель: Настройки › Дополнения LYNX › Защита от петли на входе."
@@ -15809,8 +15753,6 @@ countries: ru by kz
 "The title strip of effect windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Полоса заголовка окон эффектов. Щелчок: изменить этот цвет в палитре. Двойной щелчок: тон, который LYNX вычисляет из темы."
 "This area's color. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Цвет этой области. Щелчок: изменить этот цвет в палитре. Двойной щелчок: тон, который LYNX вычисляет из темы."
 "Areas (LYNX): the top bar, the Browser, the Mixer and the plugin windows' title strips" = "Области (LYNX): верхняя панель, Browser, Микшер и полосы заголовков окон плагинов"
-
-# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
 "Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Выкл.: быстрое сканирование добавляет новые файлы плагинов без проверки (плагины VST3 с собственным описанием и плагины CLAP можно использовать сразу)."
 "A plugin scan is running: try again when it ends." = "Идёт сканирование плагинов: попробуйте снова, когда оно закончится."
 "Verifying {0}..." = "Проверка {0}..."
@@ -15824,7 +15766,6 @@ countries: ru by kz
 "{0} samples used in project, {1} missing, {2} unused recordings" = "Сэмплов в проекте: {0}, отсутствует: {1}, неиспользуемых записей: {2}"
 "Play a step's sound when it is turned on (LYNX)" = "Проигрывать звук шага при его включении (LYNX)"
 "Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Щелчок, включающий шаг в пошаговом секвенсоре Channel Rack, один раз проигрывает его канал через дорожку микшера канала, когда композиция остановлена. Выключенный шаг остаётся беззвучным, и в историю отмены ничего не добавляется. В FL Studio щелчки по шагам беззвучны. Единственный переключатель — здесь."
-# round 191k-C
 "Automation points with FL's curve types bend as this release's simple curves: {0}" = "Точки автоматизации с типами кривых FL изгибаются как простые кривые этой версии: {0}"
 "Clip: velocities outside the range take its nearest end" = "Clip: velocity вне диапазона становятся ближайшей границей"
 "Comp." = "Комп."
@@ -15881,6 +15822,7 @@ countries: ru by kz
 "Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Ноты (MIDI и клавиатура ПК) в новый клип на подготовленной к записи дорожке"
 "Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Ноты (MIDI и клавиатура ПК) в новый клип на выбранной дорожке"
 "Notes recorded into a new clip on {0}" = "Ноты записаны в новый клип на дорожке {0}"
+
 # --- Round 191s: a refused recording / save / export explains itself (core/WriteBlock.h)
 "The recording could not be written" = "Не удалось записать запись"
 "The project could not be saved" = "Не удалось сохранить проект"
@@ -15898,8 +15840,10 @@ countries: ru by kz
 "On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here." = "Включено по умолчанию: когда система не даёт LYNX записать запись, проект или экспорт, окно простыми словами объясняет причину и что делать. В Windows оно называет контролируемый доступ к папкам (Безопасность Windows › Защита от программ-шантажистов), обычную причину, и даёт кнопки, чтобы открыть «Безопасность Windows» или выбрать другую папку. Выключено: короткое сообщение с причиной, как раньше. Единственный переключатель — здесь."
 "Recordings go to {0} until LYNX SHARE closes" = "Записи сохраняются в {0}, пока LYNX SHARE не закроется"
 "Record again to use it" = "Запишите снова, чтобы использовать её"
+
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "Зациклить всё"
+
 # --- Round 191u: Work like, Layout in View, What's new (FeatureMap), pop-out button
 "Work like" = "Работать как"
 "Where are you coming from?..." = "Откуда вы пришли?..."
@@ -15986,6 +15930,7 @@ countries: ru by kz
 "Now working like {0}: the {1} layout, and plugin windows stay docked." = "Теперь работаем как {0}: раскладка {1}, и окна плагинов остаются пристыкованными."
 "Dock back: put this window back in the LYNX workspace" = "Пристыковать обратно: вернуть это окно в рабочую область LYNX"
 "Detach: move this window anywhere, even outside LYNX" = "Отстыковать: переместить это окно куда угодно, даже за пределы LYNX"
+
 # --- Round 191u round 2: palette field, LYNX SHARE groups, Did you know, What LYNX can do
 "What LYNX can do..." = "Что умеет LYNX..."
 "Choose a layout" = "Выбрать раскладку"
@@ -16008,6 +15953,7 @@ countries: ru by kz
 "Show suggestions on the start page" = "Показывать советы на стартовой странице"
 "Did you know" = "Знаете ли вы"
 "Don't show this one again" = "Больше не показывать это"
+
 # --- Round 191u round 3: layout switch, Live suggestion, Keep my setup, Did you know tips, menu sections
 "Switch to Clip-launch" = "Перейти на Clip-launch"
 "Keep my setup" = "Оставить мои настройки"
@@ -16031,6 +15977,7 @@ countries: ru by kz
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "Вставить {0} перед {1}"
 "Replace {0} with {1}" = "Заменить {0} на {1}"
+
 # --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
 "Attack time" = "Время атаки"
 "Hold time" = "Время удержания"
@@ -16042,14 +15989,17 @@ countries: ru by kz
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Тяните вверх или вниз над участком, чтобы изменить его время; правой кнопкой — его натяжение"
 "Drag up or down to change the LFO's amount" = "Тяните вверх или вниз, чтобы изменить глубину LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Этот канал играет огибающие и LFO своей вкладки «Огибающая / инструмент» (как в FL); эти снова действуют, когда его огибающая или фильтр задаётся в «Дополнениях LYNX»."
+
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "Редактор плагина"
 "Miscellaneous functions" = "Разные функции"
+
 # --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
 "@cut group: Cut" = "Режет"
 "@cut group: By" = "Режется"
 "Envelope / instrument settings" = "Настройки огибающей / инструмента"
 "Arpeggiator direction: {0}" = "Направление арпеджиатора: {0}"
+
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} не отвечает вовремя, поэтому прочитать настройки не удалось. Повторите попытку чуть позже."
 "No answer in time from: {0}" = "Нет ответа вовремя: {0}"
@@ -16128,8 +16078,6 @@ countries: ru by kz
 "Stacked voices" = "Голоса в стеке"
 "Link envelopes" = "Связать огибающие"
 "@knob caption: Reset" = "Сброс"
-
-# round 192f (#550): Align to a lead vocal
 "The voice the others follow. It does not change." = "Голос, за которым следуют остальные. Он не меняется."
 "Lead vocal" = "Основной вокал"
 "Tightness" = "Точность"
@@ -16188,6 +16136,7 @@ countries: ru by kz
 "Select the tracks first (click their headers)" = "Сначала выберите дорожки (щёлкните их заголовки)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "Новая версия заняла место и имя старого файла, поэтому пункт меню и ярлыки запускают её. Файл можно переименовать самому: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Сначала включите «Связать дорожки Playlist с каналами микшера» (меню Playlist)"
+
 # --- Round 193c: Convert audio files (issue #548)
 "not an audio format LYNX SHARE reads" = "LYNX SHARE не читает такой аудиоформат"
 "Convert..." = "Преобразовать..."
@@ -16294,3 +16243,78 @@ countries: ru by kz
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist, такт {1}, дорожка {2} (на позиции песни)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist, такт {1}, дорожка {2} (самый ранний клип паттерна)"
 "Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "Клип автоматизации: [LMB] добавить или переместить точку  перетащить кольцо: изогнуть  [Alt][LMB] по точке: удалить, или [RMB] > Удалить. Меняет клип везде, где он используется"
+"Audio thread" = "Аудиопоток"
+"Runs with real-time priority." = "Работает с приоритетом реального времени."
+"Runs at normal priority, so the sound breaks up more easily under load. RealtimeKit is installed but did not allow it: allow real-time priority through the audio group (commands below)." = "Работает с обычным приоритетом, поэтому под нагрузкой звук прерывается легче. RealtimeKit установлен, но не разрешил его: разрешите приоритет реального времени через группу audio (команды ниже)."
+"Runs at normal priority, so the sound breaks up more easily under load. Install RealtimeKit (the package is usually called rtkit), or allow real-time priority through the audio group (commands below)." = "Работает с обычным приоритетом, поэтому под нагрузкой звук прерывается легче. Установите RealtimeKit (пакет обычно называется rtkit) или разрешите приоритет реального времени через группу audio (команды ниже)."
+"Not known yet: no audio device has played since LYNX SHARE started. Open an audio device in Settings › Audio, play a moment, then check again." = "Пока неизвестно: с запуска LYNX SHARE ни одно аудиоустройство ничего не воспроизводило. Откройте аудиоустройство в Настройки › Аудио, воспроизведите немного звука и проверьте снова."
+"Real-time limit" = "Лимит реального времени"
+"Could not be read." = "Не удалось прочитать."
+"Programs you start may ask for real-time priority themselves (as JACK does)." = "Запускаемые вами программы могут сами запрашивать приоритет реального времени (как это делает JACK)."
+"No limit of your own, but the audio thread got real-time priority another way (RealtimeKit, the desktop portal or the driver): nothing to do." = "Собственного лимита нет, но аудиопоток получил приоритет реального времени другим путём (RealtimeKit, портал рабочего стола или драйвер): ничего делать не нужно."
+"You are in the audio group, but it has no real-time limit (or you have not logged in again since joining it)." = "Вы в группе audio, но у неё нет лимита реального времени (или вы не входили в систему заново после вступления в неё)."
+"Your account may not ask for real-time priority. The usual way (as for JACK) is the audio group with an rtprio limit. Some systems name it differently: Arch's realtime-privileges package uses the realtime group, and Debian / Ubuntu ask \"Enable realtime process priority?\" in sudo dpkg-reconfigure jackd2." = "Ваша учётная запись не может запрашивать приоритет реального времени. Обычный способ (как для JACK) — группа audio с лимитом rtprio. В некоторых системах она называется иначе: пакет realtime-privileges в Arch использует группу realtime, а Debian / Ubuntu спрашивают \"Enable realtime process priority?\" в sudo dpkg-reconfigure jackd2."
+"Locked-memory limit" = "Лимит заблокированной памяти"
+"Large sample libraries can be kept locked in RAM." = "Большие библиотеки сэмплов можно держать заблокированными в RAM."
+"Small: large sample libraries are read into RAM instead of being locked there. They sound the same; with little free RAM the system may swap them out and playback can stutter. Raise it with the audio group's memlock line." = "Мал: большие библиотеки сэмплов читаются в RAM, но не блокируются там. Звучат они так же; при нехватке свободной RAM система может выгрузить их в своп, и воспроизведение может заикаться. Увеличьте лимит строкой memlock для группы audio."
+"CPU frequency governor" = "Регулятор частоты CPU"
+"This system does not show one (a virtual machine, or a fixed clock)." = "Эта система его не показывает (виртуальная машина или фиксированная частота)."
+"The CPU speeds up quickly when the audio needs it." = "CPU быстро ускоряется, когда это нужно звуку."
+"The CPU's own driver raises the clock under load, which suits most work. If small buffers still drop out, the performance governor (or the Performance power profile) while making music can help." = "Собственный драйвер CPU поднимает частоту под нагрузкой, и этого хватает для большинства задач. Если на малых буферах звук всё ещё прерывается, может помочь регулятор performance (или профиль питания «Производительность») на время работы над музыкой."
+"The CPU may stay slow while the audio needs it, which causes dropouts at small buffers. Use the performance governor (or the Performance power profile) while making music." = "CPU может оставаться медленным, когда он нужен звуку, и это вызывает пропадание звука на малых буферах. Используйте регулятор performance (или профиль питания «Производительность») на время работы над музыкой."
+"PipeWire" = "PipeWire"
+"No PipeWire daemon answered." = "Ни одна служба PipeWire не ответила."
+"No audio device of LYNX SHARE is open, so there is nothing to compare." = "Ни одно аудиоустройство LYNX SHARE не открыто, так что сравнивать нечего."
+"PipeWire runs, but LYNX SHARE uses ALSA directly: the sound card may be busy, and other programs go silent while LYNX SHARE holds it. Choose the PipeWire driver in Settings › Audio unless you need ALSA on purpose." = "PipeWire работает, но LYNX SHARE использует ALSA напрямую: звуковая карта может быть занята, и другие программы замолкают, пока её держит LYNX SHARE. Выберите драйвер PipeWire в Настройки › Аудио, если ALSA вам не нужен специально."
+"LYNX SHARE does not use PipeWire now (driver {0})." = "LYNX SHARE сейчас не использует PipeWire (драйвер {0})."
+"PipeWire is forced to {0} frames (clock.force-quantum), so LYNX SHARE's buffer of {1} has no effect. Clear the forced value, or set it to the buffer you want." = "Размер цикла PipeWire принудительно задан: {0} кадров (clock.force-quantum), поэтому буфер LYNX SHARE ({1}) не действует. Сбросьте принудительное значение или задайте в нём нужный буфер."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes below {1} (clock.min-quantum): the sound comes later than the buffer says. Lower PipeWire's minimum, or choose a buffer of {1} or more." = "LYNX SHARE запрашивает буфер {0}, но PipeWire никогда не опускается ниже {1} (clock.min-quantum): звук приходит позже, чем указывает буфер. Уменьшите минимум PipeWire или выберите буфер {1} или больше."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes above {1} (clock.max-quantum): it runs smaller cycles than the buffer you chose. Raise PipeWire's maximum, or choose a buffer of {1} or less." = "LYNX SHARE запрашивает буфер {0}, но PipeWire никогда не поднимается выше {1} (clock.max-quantum): он работает циклами меньше выбранного буфера. Увеличьте максимум PipeWire или выберите буфер {1} или меньше."
+"PipeWire runs {0} frames while LYNX SHARE asks for {1}: another program asks for a different size, and PipeWire runs the smallest one asked. LYNX SHARE works in its own block size either way." = "PipeWire работает с буфером {0}, а LYNX SHARE запрашивает {1}: другая программа запрашивает другой размер, и PipeWire использует наименьший из запрошенных. LYNX SHARE в любом случае работает со своим размером блока."
+"Runs the buffer LYNX SHARE asks for ({0} frames)." = "Работает с буфером, который запрашивает LYNX SHARE (кадров: {0})."
+"PipeWire sample rate" = "Частота дискретизации PipeWire"
+"PipeWire runs at {0} Hz and LYNX SHARE at {1} Hz, so PipeWire converts the rate (a little more CPU and latency). Let PipeWire switch to {1} Hz, or choose {0} Hz in Settings › Audio." = "PipeWire работает на {0} Hz, а LYNX SHARE на {1} Hz, поэтому PipeWire преобразует частоту (чуть больше нагрузки на CPU и задержки). Позвольте PipeWire переключиться на {1} Hz или выберите {0} Hz в Настройки › Аудио."
+"Swappiness" = "Swappiness"
+"The system moves idle memory to disk early. With little RAM a low value (10) keeps samples and plugins in memory." = "Система рано переносит неиспользуемую память на диск. При малом объёме RAM низкое значение (10) удерживает сэмплы и плагины в памяти."
+"Memory stays in RAM as long as it can." = "Память остаётся в RAM как можно дольше."
+"Kernel" = "Ядро"
+"Preempts quickly: good for small buffers." = "Быстро вытесняет задачи: хорошо для малых буферов."
+"Most work runs fine on this kernel. For very small buffers (64 frames or less) a low-latency kernel, or preempt=full on the kernel command line, answers the audio sooner." = "Большинство задач на этом ядре работает нормально. Для очень малых буферов (64 кадра или меньше) ядро с низкой задержкой или preempt=full в командной строке ядра быстрее отвечает звуку."
+"@system check: OK" = "OK"
+"@system check: Advice" = "Совет"
+"@system check: Note" = "Примечание"
+"Copies these commands. LYNX SHARE never runs them: run them in a terminal if you want this change." = "Копирует эти команды. LYNX SHARE никогда их не выполняет: выполните их в терминале, если хотите это изменить."
+"LYNX SHARE only reads these settings; it changes nothing. Each fix is shown for you to copy and run yourself, if you want it." = "LYNX SHARE только читает эти настройки и ничего не меняет. Каждое исправление показано, чтобы вы могли сами скопировать и выполнить его, если захотите."
+"Check again" = "Проверить снова"
+"Copy report" = "Копировать отчёт"
+"Copies every finding as plain text (in English), for a forum post or a bug report." = "Копирует все результаты простым текстом (на английском) для сообщения на форуме или отчёта об ошибке."
+"Checking..." = "Проверка..."
+"Nothing to improve was found for audio on this system." = "Для звука в этой системе не найдено ничего, что можно улучшить."
+"1 thing could work better for audio on this system." = "Для звука в этой системе можно улучшить 1 пункт."
+"{0} things could work better for audio on this system." = "Для звука в этой системе можно улучшить пунктов: {0}."
+"Linux system check" = "Проверка системы Linux"
+"Check this Linux system..." = "Проверить эту систему Linux..."
+"Reads how this Linux system is set up for audio (real-time limits, CPU governor, PipeWire's buffer) and shows plain fixes. Changes nothing." = "Читает, как эта система Linux настроена для звука (лимиты реального времени, регулятор CPU, буфер PipeWire), и показывает простые исправления. Ничего не меняет."
+"Check this system..." = "Проверить эту систему..."
+"PipeWire runs {0}/{1}, as asked" = "PipeWire работает с {0}/{1}, как запрошено"
+"PipeWire runs {0}/{1}, asked {2}: Help › Check this Linux system... says why" = "PipeWire работает с {0}/{1}, запрошено {2}: причину объясняет Справка › Проверить эту систему Linux..."
+"Your desktop is set to {0} %: Interface size {1} % matches it" = "Масштаб рабочего стола — {0} %: Размер интерфейса {1} % ему соответствует"
+"yabridge..." = "yabridge..."
+"Windows plugins through yabridge: its status, the plugins it made, and Sync." = "Плагины Windows через yabridge: его состояние, созданные им плагины и синхронизация."
+"A Windows plugin, through yabridge: {0}" = "Плагин Windows через yabridge: {0}"
+"yabridge: Windows plugins on Linux" = "yabridge: плагины Windows в Linux"
+"Found {0}. LYNX SHARE runs only the yabridgectl commands you confirm here." = "Найден {0}. LYNX SHARE выполняет только те команды yabridgectl, которые вы подтвердите здесь."
+"Sync..." = "Синхронизировать..."
+"Runs yabridgectl sync after you confirm: it makes a Linux plugin for each Windows plugin in yabridge's folders." = "После вашего подтверждения выполняет yabridgectl sync: создаёт плагин Linux для каждого плагина Windows в папках yabridge."
+"Scans the plugin folders, as the Plugin manager's button does, so the plugins the sync made are listed." = "Сканирует папки плагинов, как кнопка в Менеджере плагинов, чтобы созданные синхронизацией плагины появились в списке."
+"Plugins of LYNX SHARE's list that yabridge made: {0}" = "Плагины из списка LYNX SHARE, созданные yabridge: {0}"
+"Run yabridgectl sync?" = "Выполнить yabridgectl sync?"
+"LYNX SHARE will run this command:" = "LYNX SHARE выполнит эту команду:"
+"It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)." = "Подготавливает плагины Windows из папок yabridge для Linux (работу выполняет собственная программа yabridge)."
+"Sync finished. Press Find new plugins to list what it added." = "Синхронизация завершена. Нажмите «Найти новые плагины», чтобы увидеть, что она добавила."
+"yabridgectl sync ended with exit code {0}: see its words above." = "yabridgectl sync завершилась с кодом {0}: см. её сообщения выше."
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again." = "Поток LYNX SHARE ещё не воспроизводился, поэтому неизвестно, с какими параметрами PipeWire его обрабатывает. Воспроизведите немного звука и проверьте снова."
+
+# --- Not in pt-BR.txt (yet)
+"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] открыть/закрыть редактор  [Alt]+[LMB] не закрывать другие  [Ctrl]+[LMB] прослушать  [2xLMB] Piano Roll  [LMB] перетаскивание вверх/вниз меняет порядок  [RMB] меню канала"
+"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Пиковый индикатор (левый/правый) с удержанием пика  [LMB] сбрасывает индикатор клиппинга"

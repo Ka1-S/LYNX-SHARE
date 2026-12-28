@@ -217,6 +217,20 @@ std::string pipewireLatency (int frames, int sampleRate)
     return std::to_string (std::max (1, frames)) + "/" + std::to_string (std::max (1, sampleRate));
 }
 
+PipeWireNames pipewireNames (const std::string& project, bool playback)
+{
+    // (a name of spaces or control characters only counts as none; control characters become spaces)
+    std::string name;
+    for (const char c : project)
+        name += (unsigned char) c < 0x20 || c == 0x7f ? ' ' : c;
+    const auto first = name.find_first_not_of (' ');
+    name = first == std::string::npos ? std::string() : name.substr (first, name.find_last_not_of (' ') - first + 1);
+    if (name.empty())
+        return playback ? PipeWireNames { "LYNX", "LYNX output" } : PipeWireNames { "LYNX (input)", "LYNX input" };
+    const std::string suffix = playback ? "" : " (input)";
+    return { "LYNX SHARE \xe2\x80\x93 " + name + suffix, name + suffix };
+}
+
 std::string pipewireChannelName (const std::string& position, int index)
 {
     if (position.empty())

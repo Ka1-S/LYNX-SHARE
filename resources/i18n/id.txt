@@ -4638,6 +4638,13 @@ countries: id
 "LYNX SHARE was updated to {0}" = "LYNX SHARE diperbarui ke {0}"
 "This release has no release notes." = "Rilis ini tidak memiliki catatan rilis."
 "Open on GitHub" = "Buka di GitHub"
+"Flatpak has an update for LYNX SHARE." = "Flatpak memiliki pembaruan untuk LYNX SHARE."
+"Install update" = "Pasang pembaruan"
+"Installing the update: {0}%. You can keep working." = "Memasang pembaruan: {0}%. Anda bisa terus bekerja."
+"Installing the update. You can keep working." = "Memasang pembaruan. Anda bisa terus bekerja."
+"The update is installed. Restart LYNX SHARE when you're ready." = "Pembaruan sudah terpasang. Mulai ulang LYNX SHARE saat Anda siap."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Tidak ada pembaruan yang dipasang. Jika Anda memperbarui LYNX SHARE secara terpisah, mulai ulang saat Anda siap."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Gunakan pusat perangkat lunak Anda atau jalankan flatpak update com.lynx_share.LYNX."
 "What's new in LYNX SHARE {0}" = "Yang baru di LYNX SHARE {0}"
 "Crash reports" = "Laporan crash"
 "Ask after a crash or freeze" = "Tanya setelah crash atau freeze"
@@ -12085,7 +12092,6 @@ countries: id
 "A mobile or simple app. Simple layout: tracks, loops, a drum machine and quick recording." = "Aplikasi seluler atau sederhana. Tata letak sederhana: track, loop, drum machine, dan rekaman cepat."
 "Pattern layout: Channel Rack, Piano roll, Playlist and Mixer, with FL's shortcuts. Your .flp projects open." = "Tata letak Pattern: Channel Rack, Piano roll, Playlist, dan Mixer, dengan pintasan FL. Proyek .flp Anda bisa dibuka."
 "Clip-launch layout: a clip grid with scenes beside the arrangement. Your .als sets open." = "Tata letak peluncuran clip: kisi clip dengan scene di samping aransemen. Set .als Anda bisa dibuka."
-"Simple layout with the Mixer at hand: one track per instrument on a timeline." = "Tata letak sederhana dengan Mixer di dekat Anda: satu track per instrumen pada lini masa."
 "Timeline layout with the Mixer at hand: one track per instrument." = "Tata letak lini masa dengan Mixer di dekat Anda: satu track per instrumen."
 "Simple layout and a short first-song tour (about five minutes)." = "Tata letak sederhana dan tur singkat lagu pertama (sekitar lima menit)."
 "Press Space to hear the starter beat" = "Tekan Space untuk mendengar beat awal"
@@ -12586,7 +12592,6 @@ countries: id
 "Automation write mode (LYNX)" = "Mode tulis otomasi (LYNX)"
 "Read: FL Studio's Record automation (a moved control writes while you hold or move it)" = "Read: Record automation FL Studio (kontrol yang digerakkan menulis selama Anda menahan atau menggerakkannya)"
 "Range edits on chosen tracks (Ctrl+Alt+drag)" = "Edit rentang pada track terpilih (Ctrl+Alt+seret)"
-"Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes, and a drag inside it moves it. The other tracks stay as they are. Also always on in the Clip-launch layout's Arrangement." = "Ctrl+Alt+seret di Playlist menggambar rentang waktu hanya di atas track (atau satu jalur otomasi) yang dilewatinya: Delete, Potong, Salin, Tempel, Duplikat, Pisah, dan Render ke audio lalu hanya bekerja pada bagian itu, clip dan jalur otomasi, dan menyeret di dalamnya memindahkannya. Track lain tidak berubah. Selalu aktif di aransemen tata letak peluncuran clip."
 "Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes; a drag inside it moves it, Ctrl+drag copies it. The tool strip also gets the Razor switch: while it is on, any drag draws a range (REAPER's razor edits). Alt+drag of a range's edge stretches what it holds, and Shift+drag adds another range: the commands then act on every range. The other tracks stay as they are. Also always on in the Simple layout and in the Clip-launch layout's Arrangement." = "Ctrl+Alt+seret di Playlist menggambar rentang waktu hanya di atas track (atau satu jalur otomasi) yang dilewatinya: Delete, Potong, Salin, Tempel, Duplikat, Pisah, dan Render ke audio lalu hanya bekerja pada bagian itu, clip dan jalur otomasi; menyeret di dalamnya memindahkannya, Ctrl+seret menyalinnya. Strip alat juga mendapat sakelar Razor: selama aktif, setiap seretan menggambar rentang (edit razor REAPER). Alt+seret tepi rentang meregangkan isinya, dan Shift+seret menambahkan rentang lain: perintah lalu berlaku untuk semua rentang. Track lain tidak berubah. Selalu aktif di tata letak Simple dan di aransemen tata letak peluncuran clip."
 "The automation write mode ({0}) goes back to FL's Record automation (Read)" = "Mode tulis otomasi ({0}) kembali ke Record automation FL (Read)"
 "The range selected on some Playlist tracks is left out" = "Rentang yang dipilih di beberapa track Playlist tidak ikut"
@@ -12898,10 +12903,9 @@ countries: id
 "Select automation clips first (with Automation lanes on)" = "Pilih clip otomasi dulu (dengan Jalur otomasi aktif)"
 "Make a time selection and select a track with automation lanes first" = "Buat pilihan waktu dan pilih track yang memiliki jalur otomasi dulu"
 "Show the drop strip under the tracks when the project has tracks" = "Tampilkan strip lepas di bawah track saat proyek sudah memiliki track"
-"The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks and + Add track in the title bar add a track. Also in the Playlist menu of the Simple layout." = "Tata letak Sederhana menampilkan strip \"Letakkan loop, audio, atau berkas MIDI di sini\" di bawah track hanya selama proyek kosong; jika aktif, strip tetap di bawah track. Berkas tetap bisa dilepas di bawah track, dan + bulat di bawah track serta + Tambah track di bilah judul menambahkan track. Juga ada di menu Playlist tata letak Sederhana."
+"The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks adds a track. Also in the Playlist menu of the Simple layout." = "Tata letak Sederhana menampilkan strip \"Letakkan loop, audio, atau berkas MIDI di sini\" di bawah track hanya selama proyek kosong; jika aktif, strip tetap di bawah track. Berkas tetap bisa dilepas di bawah track, dan + bulat di bawah track menambahkan track. Juga ada di menu Playlist tata letak Sederhana."
 "Add track..." = "Tambah track..."
 "Select a clip in the clip grid or the Arrangement to see it here" = "Pilih clip di kisi clip atau di Aransemen untuk melihatnya di sini"
-"The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks adds a track. Also in the Playlist menu of the Simple layout." = "Tata letak Sederhana menampilkan strip \"Letakkan loop, audio, atau berkas MIDI di sini\" di bawah track hanya selama proyek kosong; jika aktif, strip tetap di bawah track. Berkas tetap bisa dilepas di bawah track, dan + bulat di bawah track menambahkan track. Juga ada di menu Playlist tata letak Sederhana."
 "Convert project to Track-only..." = "Ubah proyek ke mode hanya track..."
 "Convert project to Track-only" = "Ubah proyek ke mode hanya track"
 "Every pattern clip of the arrangement is split by channel (Patterns › Split by channel) and each part goes onto its instrument's own track, at the same place. The song sounds the same; one step: Edit › Undo takes it back. Track-only mode is switched on." = "Setiap clip pattern di aransemen dipisah per channel (Pattern › Pisah per channel) dan setiap bagian pindah ke track milik instrumennya, di tempat yang sama. Lagu terdengar sama; satu langkah: Edit › Urungkan mengembalikannya. Mode hanya track dinyalakan."
@@ -13437,10 +13441,6 @@ countries: id
 "More pinned actions: the ones this row has no room for" = "Aksi tersemat lainnya: yang tidak muat di baris ini"
 "Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu" = "Aksi tersemat: klik kanan sebuah baris palet perintah › Sematkan ke toolbar untuk menambah  [RMB] menu aksi tersemat"
 "Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin" = "Tersemat: {0}  [LMB] jalankan  seret untuk memindah  [RMB] ganti nama, lepas sematan"
-
-# --- Not in pt-BR.txt (yet)
-"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] buka/tutup editor  [Alt]+[LMB] biarkan yang lain terbuka  [Ctrl]+[LMB] dengarkan  [2xLMB] Piano Roll  [LMB] seret naik/turun mengubah urutan  [RMB] menu channel"
-"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak meter (kiri/kanan) dengan peak hold  [LMB] mematikan lampu clip"
 "Slice cancelled" = "Potongan dibatalkan"
 "Slicing at the line  [Shift] slanted  [Alt] no snap" = "Memotong di garis  [Shift] miring  [Alt] tanpa snap"
 "[Esc] cancels" = "[Esc] membatalkan"
@@ -13538,8 +13538,6 @@ countries: id
 "Right arrow: scroll right (FL), or shift the selected notes right" = "Panah kanan: gulir ke kanan (FL), atau geser not yang dipilih ke kanan"
 "Up arrow: scroll up a track (FL)" = "Panah atas: gulir naik satu track (FL)"
 "Down arrow: scroll down a track (FL)" = "Panah bawah: gulir turun satu track (FL)"
-
-# round 190ta (the 0.1.33 REA gap-hunt): FL's Channel rack / Browser / chord tool / Emphasizer items, Live's Select on Launch
 "Color selected" = "Warnai yang dipilih"
 "Mute selected" = "Bisukan yang dipilih"
 "Unmute selected" = "Bunyikan lagi yang dipilih"
@@ -13726,8 +13724,6 @@ countries: id
 "LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:" = "LYNX SHARE membaca berkas {0} di Linux dengan ffmpeg, yang belum terpasang. Pasang (gratis), lalu muat ulang berkasnya:"
 "the audio in this file could not be decoded (convert it to WAV, then try again)" = "audio dalam berkas ini tidak dapat didekode (ubah ke WAV, lalu coba lagi)"
 "Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)." = "Sample: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw dan M4A / AAC (di Linux dengan ffmpeg)."
-
-# round 190ue (PR #373): FL's Save as window for a new project
 "Create new project folder" = "Buat folder proyek baru"
 "Copy used samples to the project folder" = "Salin sample yang dipakai ke folder proyek"
 "Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "Sample dari luar folder proyek disalin ke Samples/Imported dan proyek memakai salinannya"
@@ -13777,15 +13773,11 @@ countries: id
 "Exit LYNX SHARE (asks to save the changes first)" = "Keluar dari LYNX SHARE (bertanya dulu apakah perubahan disimpan)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} adalah tombol sistem untuk \"{1}\": sistem mengambilnya sebelum LYNX, jadi tombol ini mungkin tidak pernah sampai ke aksi ini."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} adalah tombol sistem untuk \"{1}\". Jika ditetapkan di sini, tombol ini menjalankan aksi ini di LYNX sebagai gantinya."
-
-# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
 "Shift selects with the Draw tool too, and only adds (LYNX)" = "Shift juga memilih dengan alat Gambar, dan hanya menambah (LYNX)"
 "In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "Di Piano Roll, Shift menjadi tombol pemilihan dengan alat Gambar seperti dengan alat Pilih (Shift+seret menggambar kotak pilihan, Shift+klik memilih satu not), dan Shift+klik atau kotak dengan Shift hanya menambahkan not ke pilihan; Ctrl+Shift+klik tetap mengeluarkan satu not. Mati, seperti di FL Studio: Shift dengan alat Gambar menambahkan not dalam mode regang atau menyeret salinan, dan Shift dengan alat Pilih menambahkan not atau mengeluarkannya. Juga di menu Tampilan Piano Roll."
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift juga memilih dengan alat Gambar, dan hanya menambah, nyala/mati (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] seret menggambar kotak pilihan  [Shift] menambah atau mengeluarkan"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Memilih  [Shift] menambah not atau mengeluarkannya (not pertama yang menentukan)"
-
-# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
 "Selecting  [Shift] adds clips or takes them out (the first one decides)" = "Memilih  [Shift] menambah clip atau mengeluarkannya (clip pertama yang menentukan)"
 "(every selected channel follows)" = "(semua channel yang dipilih ikut)"
 "[Shift][LMB] drag: every selected channel" = "[Shift][LMB] seret: semua channel yang dipilih"
@@ -13798,11 +13790,13 @@ countries: id
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "Buat rantai aksi lanjutan"
+
 # --- round 190ug: auto-warp on drop (owner decision)
 "Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "Audio yang dijatuhkan ke Playlist mengikuti tempo (tata letak Pattern, LYNX)"
 "A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "Loop atau rekaman panjang yang dijatuhkan ke Playlist langsung mendapat marker warp (tempo dari namanya, jika tidak dari audionya), sehingga bermain tepat ketukan dan mengikuti tempo proyek, seperti di Ableton Live. One-shot pendek tetap pada kecepatannya sendiri. FL Studio menaruh audio pada kecepatannya sendiri, jadi ini mati di tata letak Pattern. Satu-satunya saklarnya ada di sini."
 "Audio dropped in the Clip-launch layout follows the tempo" = "Audio yang dijatuhkan di tata letak Clip-launch mengikuti tempo"
 "The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "Sama di tata letak Clip-launch, pada grid clip dan di Playlist: loop atau rekaman panjang yang dijatuhkan langsung di-warp ke tempo proyek, seperti bawaan Live. One-shot pendek tetap pada kecepatannya sendiri. Satu-satunya saklarnya ada di sini."
+
 # --- round 190vg: the Tools guide's built-in plugins (tools/gen_tools_guide.py, from the site's catalogue)
 "Samplers" = "Sampler"
 "EQ and filters" = "EQ dan filter"
@@ -14014,6 +14008,7 @@ countries: id
 "A Patcher note processor that turns held notes into arpeggios and step sequences, using a bank of 128 programs with six lanes of 64 steps." = "Prosesor not Patcher yang mengubah not yang ditahan menjadi arpeggio dan sekuens step, memakai bank 128 program dengan enam lane berisi 64 step."
 "Turns notes into control voltages and clock pulses for modular gear, through a DC-coupled audio interface. It makes no audible sound itself." = "Mengubah not menjadi control voltage dan pulsa clock untuk gear modular, lewat audio interface DC-coupled. Ia sendiri tidak menghasilkan suara yang terdengar."
 "Plays a loaded sample by moving a read position along a drawn curve, with a second curve for volume. It plays imported FL Studio Wave Traveller channels." = "Memutar sample yang dimuat dengan menggerakkan posisi baca di sepanjang kurva yang digambar, dengan kurva kedua untuk volume. Memutar channel Wave Traveller FL Studio yang diimpor."
+
 # --- round 190vg: the Tools guide (Help › Tools guide..., Show me, the tour of the main windows)
 "Tools guide..." = "Panduan alat..."
 "Tour of the main windows" = "Tur jendela utama"
@@ -14169,6 +14164,7 @@ countries: id
 "New audio in Downloads: {0}" = "Audio baru di Unduhan: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "{0} file audio baru di Unduhan, yang terbaru: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Temukan tempo dan kunci nadanya, lalu gunakan di proyek. Juga ada di Unduhan terbaru pada Browser."
+
 # --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
 "The project has the sample's tempo and key, and the sample is on the Playlist." = "Proyek memiliki tempo dan kunci nada sample, dan sample ada di Playlist."
 "{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "{0} pada track mixer sample dapat mengikuti kunci nadanya: Kunci nada {1}, Tangga nada {2}"
@@ -14198,7 +14194,6 @@ countries: id
 "Keep existing pattern names when cloning" = "Pertahankan nama pattern yang ada saat mengkloning"
 "On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here." = "Aktif secara bawaan: Klon (menu Patterns, menu pattern di Picker, Ctrl+Shift+C) menamai salinan sesuai sumbernya (\"Pattern 3 #2\") dan membiarkan nama semua pattern lain apa adanya. Nonaktif, seperti di FL Studio: salinan pattern bernama bawaan mendapat nomor berikutnya dan pattern bernama bawaan sesudahnya bergeser satu (Pattern 4 menjadi Pattern 5). Satu-satunya sakelarnya ada di sini."
 "FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay." = "Tombol FL Studio, atau Ctrl+D milik Ableton Live dan REAPER untuk Duplikat (Batalkan pilihan pindah ke Ctrl+Shift+A). Pintasan yang Anda ubah sendiri tetap."
-# round 190vt: the 0.1.34 REA quick wins
 "Delete file in Browser warning" = "Peringatan hapus file di Browser"
 "Select in playlist" = "Pilih di playlist"
 "Open in project browser" = "Buka di browser proyek"
@@ -14250,11 +14245,8 @@ countries: id
 "To shape the song's structure quickly." = "Untuk membentuk struktur lagu dengan cepat."
 "Ready-made beats of many genres that start a song in one click." = "Beat siap pakai dari berbagai genre yang memulai lagu dengan satu klik."
 "When the project is empty and you want a quick start." = "Saat proyek masih kosong dan Anda ingin mulai cepat."
-# round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Membuka palet perintah: aksi yang Anda pilih (Enter atau klik dua kali) disematkan"
 "Deselected. Duplicate the selection: {0}" = "Pilihan dihapus. Duplikat pilihan: {0}"
-
-# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
 "Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Seret pilihan waktu di penggaris: pindahkan, atau ubah ukurannya dari tepinya (LYNX)"
 "On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Di penggaris Playlist, seret biasa di dalam pilihan waktu memindahkannya, dan tepi kiri serta kanannya adalah pegangan yang membuatnya lebih panjang atau lebih pendek. Mati, seperti di FL Studio: klik biasa di penggaris menetapkan posisi lagu; Shift+seret memindahkan pilihan dan seret dengan tombol kanan memindahkan tepi terdekatnya. Selalu aktif di tata letak Clip-launch dan Simple. Satu-satunya sakelarnya ada di sini."
 "Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Pilihan waktu: [LMB] seret: pindahkan  [LMB] klik: posisi lagu  [Alt] tanpa snap"
@@ -14307,7 +14299,8 @@ countries: id
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "Di rilis ini, ekspor dapat memainkan channel ini dalam mode playback, bukan dalam mode render yang dipakai FL saat mengekspornya: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "Delay Pitch shift tidak dikompensasi di rilis ini (suaranya terlambat sekitar setengah Window-nya): {0}"
 "Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "Di rilis ini, perubahan tempo berlaku per blok audio, bukan per tick seperti di FL: pada ramp tempo, ketukan bisa meleset beberapa milidetik"
-# --- round 190wr: audio clip tools in the palette and the Tools guide, the smart jobs, Extract stems, Convert to MIDI
+
+# --- Audio clip tools: stems, MIDI, slicing, tempo, key, chords, warp
 "Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks" = "Ekstrak stem dari clip audio terpilih: drum, bass, instrumen, dan vokal ke track baru"
 "Convert the selected audio clip to MIDI notes" = "Konversi clip audio terpilih menjadi not MIDI"
 "Slice the selected audio clip to a new MIDI track" = "Iris clip audio terpilih ke track MIDI baru"
@@ -14375,7 +14368,6 @@ countries: id
 "Rendered" = "Hasil render"
 "Recent files" = "File terbaru"
 "Recent files: the projects you opened lately, newest first (File > Recent projects)" = "File terbaru: proyek yang baru-baru ini Anda buka, terbaru dulu (File > Proyek terbaru)"
-# round 190xd: update bar, crash dialog's update offer, save read-back, single instance, latency ping offer
 "Hide until LYNX SHARE starts again" = "Sembunyikan sampai LYNX SHARE dimulai lagi"
 "Fixed in LYNX SHARE {0}. Update now to get the fix." = "Diperbaiki di LYNX SHARE {0}. Perbarui sekarang untuk mendapatkan perbaikannya."
 "LYNX SHARE {0} is available. Updating may fix this crash." = "LYNX SHARE {0} sudah tersedia. Memperbarui mungkin memperbaiki crash ini."
@@ -14390,6 +14382,7 @@ countries: id
 "The ping stays in Settings > Audio > Recording; this note does not come back for these devices" = "Ping tetap ada di Pengaturan > Audio > Rekaman; catatan ini tidak muncul lagi untuk perangkat ini"
 "New audio devices" = "Perangkat audio baru"
 "{0}: measure the recording latency once, so takes land in time?" = "{0}: ukur latensi rekaman sekali agar take tepat waktu?"
+
 # --- round 190xj: Tools guide rows for every window, How-to cards (machine-translated, for native review)
 "A mixer strip under each clip grid column: in / out, sends, volume, pan, solo and arm, with the returns and Main." = "Sebuah strip mixer di bawah tiap kolom grid clip: masuk / keluar, send, volume, pan, solo dan arm, beserta return dan Utama."
 "A note can be Plain, Slide or Porta: a Slide or Porta note glides up or down from the note before it." = "Sebuah not bisa Plain, Slide, atau Porta: not Slide atau Porta meluncur naik atau turun dari not sebelumnya."
@@ -14477,7 +14470,6 @@ countries: id
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Membuka set Live (.als) mengubah setiap device Live menjadi device milik LYNX sendiri, seperti EQ Eight menjadi Facet EQ dan Operator menjadi Tetra; laporan impor mencantumkan sisanya."
 "When an opened set sounds different from Live: check the report." = "Saat set yang dibuka terdengar berbeda dari Live: periksa laporannya."
 "The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "Separuh lainnya adalah tampilan Clip: not atau audio clip terpilih, beserta pengaturan peluncurannya."
-# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "File ini rusak atau tidak lengkap, jadi LYNX tidak membukanya dan tidak ada yang diubah. Buka cadangan atau salinan sebelumnya, atau minta file itu lagi."
 "Detail: {0}" = "Detail: {0}"
 "Technical detail (in English): {0}" = "Detail teknis (dalam bahasa Inggris): {0}"
@@ -14494,8 +14486,6 @@ countries: id
 "The LYNX SHARE relay restarted: the session goes on." = "Relay LYNX SHARE telah dimulai ulang: sesi berlanjut."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Relay LYNX SHARE dimulai ulang saat Anda bergabung. Coba lagi sebentar lagi."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} memakai LYNX SHARE {1}: perbarui agar sesi mendapat enkripsi yang lebih baru (kunci baru untuk setiap koneksi)"
-
-# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
 "Auto name playlist tracks" = "Beri nama track playlist otomatis"
 "Group loop recorded takes" = "Kelompokkan take rekaman loop"
 "Step edit: skip forward a step (a rest; held notes get longer)" = "Input per langkah: lompat satu langkah (jeda; not yang ditahan jadi lebih panjang)"
@@ -14512,14 +14502,11 @@ countries: id
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Mode offline aktif, jadi LYNX SHARE tidak membuka browser web. Tautan sudah disalin untuk ditempel di mana saja:"
 "PipeWire did not connect LYNX SHARE to {0}" = "PipeWire tidak menghubungkan LYNX SHARE ke {0}"
 "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "Tidak ada yang diputar atau direkam. Apakah pengelola sesi (WirePlumber) berjalan? Jalankan, atau pilih ALSA di Pengaturan › Audio."
-# round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
 "Count sessions (anonymous, helps measure stability)" = "Hitung sesi (anonim, membantu mengukur stabilitas)"
 "When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "Saat sesi berakhir, LYNX SHARE hanya mengirim versinya, keluarga sistem (Windows, macOS, atau Linux), jenis prosesor, cara sesi berakhir (ditutup, crash, macet, atau berhenti dengan cara lain) dan perkiraan lamanya. Tanpa ID, tanpa nama, tanpa file; alamat Anda tidak disimpan. Nonaktif secara bawaan."
-# round 190xv: pro-audit details (Master loudness M / LRA, the CPU hint's buffer, the backup line)
 "M = momentary (400 ms, LUFS), LRA = loudness range (LU)" = "M = momentary (400 ms, LUFS), LRA = rentang loudness (LU)"
 "Audio buffer: {0} samples = {1} ms at {2} Hz" = "Buffer audio: {0} sample = {1} ms pada {2} Hz"
 "Backup saved {0}" = "Cadangan disimpan {0}"
-# round 190xy (#367): the audio clip tools Tame sibilance / Level the clip
 "Tame sibilance..." = "Jinakkan desis..."
 "Level the clip..." = "Ratakan clip..."
 "Tame sibilance" = "Jinakkan desis"
@@ -14544,8 +14531,6 @@ countries: id
 "Nothing to level: the clip is silent." = "Tidak ada yang perlu diratakan: clip hening."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Volume bergerak dari {0} sampai {1} dB; kenyaringan dari {2} ke {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Volume clip naik {0} dB (envelope hanya bisa menurunkan)."
-
-# round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "Pengukur kenyaringan di samping Master pada tata letak Sederhana (LYNX)"
 "The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "Panel kenyaringan yang sama di samping Master saat tata letak Sederhana ditampilkan: aktif secara bawaan di sana. Item menu Mixer mengganti panel tata letak yang ditampilkan."
 "Phase meter beside the Master (LYNX)" = "Pengukur fase di samping Master (LYNX)"
@@ -14567,8 +14552,6 @@ countries: id
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Shift+roda di atas clip audio)"
 "Shift+Alt+wheel" = "Shift+Alt+roda"
 "Nudge the selected clips, or the content of the clip under the mouse" = "Geser clip terpilih, atau isi clip di bawah mouse"
-
-# round 190ya (issue #289): the N-channel Master, the fold-down, the Surround Panner
 "Azimuth" = "Azimut"
 "Channels 1-2 are the Master's own pair (its effects and EQ); the others pass its fader and go to the next outputs" = "Channel 1-2 adalah pasangan milik Master (efek dan EQ-nya); yang lain melewati fader-nya dan menuju output berikutnya"
 "Fold down to stereo for monitoring" = "Lipat ke stereo untuk monitoring"
@@ -14597,7 +14580,6 @@ countries: id
 "{0} inserts now play into the Master's channels 1 to {0} (named, colored, in one VCA)" = "{0} insert kini masuk ke channel 1 sampai {0} Master (diberi nama, warna, dalam satu VCA)"
 "The Surround Panner is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Surround Panner tidak ada di rilis ini: ia menjadi Utility yang dimatikan di slotnya, dan otomasinya tidak berbuat apa-apa ({0})"
 "The Master's channels (5.1 / 7.1) are not in this release: every insert plays into the Master's stereo pair ({0})" = "Channel Master (5.1 / 7.1) tidak ada di rilis ini: setiap insert masuk ke pasangan stereo Master ({0})"
-# round 190yd (0.1.35): ARA key / chords, read back, Stop editing asks, analysis progress; Newtone Sibilant balance and Center law
 "Center keeps small detunes" = "Center mempertahankan detune kecil"
 "Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}" = "Keseimbangan sibilan Newtone dan hukum Center yang mempertahankan detune kecil dihilangkan (nada tetap pada tingginya): {0}"
 "Notes from {0} to a new pattern" = "Not dari {0} ke pattern baru"
@@ -14618,6 +14600,7 @@ countries: id
 "{0} notes from {1} in a new pattern" = "{0} not dari {1} di pattern baru"
 "Keep the timbre on pitch edits" = "Pertahankan timbre saat mengedit nada"
 "Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Opsi Newtone \"Pertahankan timbre saat mengedit nada\" dihilangkan (not yang diedit terdengar sedikit lebih gelap): {0}"
+
 # --- round 190xs: Braid's modulation matrix page
 "Amp Env" = "Env Amp"
 "Mod Env" = "Env Mod"
@@ -14638,7 +14621,6 @@ countries: id
 "Every target is listed" = "Semua target sudah terdaftar"
 "Modulation matrix" = "Matriks modulasi"
 "Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much" = "Envelope, LFO, atau sumber MIDI mana yang menggerakkan kenop Braid yang mana, dan seberapa besar"
-# round 190xm (0.1.35 GitHub issues batch)
 "Enable envelope" = "Aktifkan envelope"
 "Raw MIDI port" = "Port MIDI raw"
 "Add raw device" = "Tambah perangkat raw"
@@ -14699,11 +14681,7 @@ countries: id
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here." = "Alt+roda di atas Playlist mengubah tinggi track sementara bagian atas track di bawah mouse tetap di tempatnya, jadi track itu membesar ke bawah. Mati, seperti di FL Studio: zoom berpusat pada mouse. Satu-satunya saklarnya ada di sini."
 "Right-click deletes Playlist clips in every layout (FL)" = "Klik kanan menghapus clip Playlist di setiap tata letak (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "Di tata letak Clip-launch dan Simple, klik kanan pada clip Playlist menghapusnya, dan menyeret dengan tombol kanan menghapus setiap clip yang dilewati, seperti di FL Studio dan tata letak Pattern. Menu clip tetap ada di ikon menu kecil di kiri atas clip. Grid clip tetap memakai menunya sendiri. Mati: klik kanan pada clip membuka menunya. Satu-satunya saklarnya ada di sini."
-
-# round 190xm (0.1.35 GitHub issues batch)
 "On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "Aktif: port MIDI raw tetap didaftar meski sequencer ALSA mendaftar perangkat yang sama"
-
-# round 190xt (0.1.35 FL-exact UX texts, batch B13)
 "Export a Wave file" = "Ekspor file Wave"
 "More options..." = "Opsi lainnya..."
 "The Export window: sample rate, bit depth, quality and more" = "Jendela Ekspor: sample rate, bit depth, kualitas, dan lainnya"
@@ -14774,14 +14752,6 @@ countries: id
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Ekspor audio: WAV, MP3, OGG, FLAC, AIFF atau M4A"
 "No mixer track: click to give this track a new one, right-click to pick a mixer track" = "Tanpa track mixer: klik untuk memberi track ini track mixer baru, klik kanan untuk memilih track mixer"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "File ini sudah tidak ada di sana (dipindah, diganti nama, atau dicopot). Cari plugin baru menemukannya di tempat barunya; klik kanan > Hapus dari daftar membuang baris ini."
-# Flatpak updates (PR #394; filled by rollup round 190yj)
-"Flatpak has an update for LYNX SHARE." = "Flatpak memiliki pembaruan untuk LYNX SHARE."
-"Install update" = "Pasang pembaruan"
-"Installing the update: {0}%. You can keep working." = "Memasang pembaruan: {0}%. Anda bisa terus bekerja."
-"Installing the update. You can keep working." = "Memasang pembaruan. Anda bisa terus bekerja."
-"The update is installed. Restart LYNX SHARE when you're ready." = "Pembaruan sudah terpasang. Mulai ulang LYNX SHARE saat Anda siap."
-"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Tidak ada pembaruan yang dipasang. Jika Anda memperbarui LYNX SHARE secara terpisah, mulai ulang saat Anda siap."
-"Use your software center or run flatpak update com.lynx_share.LYNX." = "Gunakan pusat perangkat lunak Anda atau jalankan flatpak update com.lynx_share.LYNX."
 "@Live monitor switch: In" = "In"
 "@Live monitor switch: Auto" = "Auto"
 "@Live monitor switch: Off" = "Off"
@@ -14886,7 +14856,6 @@ countries: id
 "half note" = "not setengah"
 "eighth note" = "not seperdelapan"
 "sixteenth note" = "not seperenambelas"
-# round 190yv
 "Insert spacer right" = "Sisipkan spacer di kanan"
 "Paste shows where the clips land first" = "Tempel menunjukkan dulu tempat clip mendarat"
 "In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here." = "Di tata letak Simple, Ctrl+V lebih dulu menampilkan bayangan clip yang disalin yang mengikuti mouse di sepanjang timeline, seperti FL Studio Mobile; klik menaruhnya di sana, Enter menaruhnya di posisi bayangan dan Esc membatalkan. Clip tetap di track-nya. Mati: Ctrl+V langsung menempel di playhead. Tata letak Pattern tetap memakai tempel FL Studio. Satu-satunya sakelarnya ada di sini."
@@ -14991,9 +14960,11 @@ countries: id
 "Time|Notes|16th|16th T|16th D" = "Waktu|Not|16th|16th T|16th D"
 "Low|Mid|High|Ultra" = "Rendah|Sedang|Tinggi|Ultra"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
 "Bass Mono" = "Bass mono"
 "Live balance" = "Balance Live"
+
 # --- round 190yz: FL Studio Mobile module pages (Pocket editors)
 "Asym" = "Asimetri"
 "Auto Gain" = "Gain otomatis"
@@ -15059,7 +15030,6 @@ countries: id
 "Stereo Spread" = "Sebaran Stereo"
 "Song position {0} of {1}" = "Posisi song {0} dari {1}"
 "about {0} left" = "sisa sekitar {0}"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 "A bar across the whole song or pattern: click or drag it to move the playhead." = "Bilah sepanjang seluruh song atau pattern: klik atau seret untuk memindahkan playhead."
 "A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "Lajur di atas Playlist berisi akor song: klik dua kali untuk menambah, atau biarkan Deteksi akor mengisinya dari audio atau not."
 "Before you record, to record only notes or only audio." = "Sebelum merekam, untuk merekam hanya not atau hanya audio."
@@ -15096,8 +15066,6 @@ countries: id
 "Where: the Plugin picker, or + add channel under the Channel rack." = "Di mana: Pemilih plugin, atau + tambah channel di bawah Channel Rack."
 "Where: the Plugin picker, or the Browser: drag it onto a track." = "Di mana: Pemilih plugin, atau Browser: seret ke sebuah track."
 "Where: the track dock's effects." = "Di mana: efek di dok track."
-
-# round 190zc-W
 "(none yet: download a sample or loop, or use Get from a link)" = "(belum ada: unduh sample atau loop, atau gunakan Ambil dari tautan)"
 "All actions" = "Semua aksi"
 "Auto smoothing" = "Penghalusan otomatis"
@@ -15158,7 +15126,6 @@ countries: id
 "Variation Select" = "Pilih variasi"
 "Latest Variation Launch" = "Luncurkan variasi terakhir"
 "Latest" = "Akhir"
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 "Absolute" = "Absolut"
 "14-bit (CC + CC 32 higher)" = "14-bit (CC + CC 32 lebih tinggi)"
 "Endless (1 up, 127 down)" = "Tanpa batas (1 naik, 127 turun)"
@@ -15260,10 +15227,6 @@ countries: id
 "{0} copies found (right-click to choose):" = "{0} salinan ditemukan (klik kanan untuk memilih):"
 "Copies found, best match first" = "Salinan yang ditemukan, terbaik lebih dulu"
 "Refresh plugin list (fast scan)" = "Segarkan daftar plugin (pemindaian cepat)"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
-
-# round 190zc-W
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
 "Memory" = "Memori"
 "Cache settings..." = "Pengaturan cache..."
 "Total" = "Total"
@@ -15284,22 +15247,17 @@ countries: id
 "Over it, audio clip samples are read from the disk cache instead" = "Di atasnya, sample clip audio dibaca dari cache disk"
 "[LMB] what the memory is made of" = "[LMB] memori terdiri dari apa"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Sample terdekode yang disimpan di memori. Di atas ini, sample yang hanya dimainkan clip audio dibaca dari cache disk, seperti sample panjang selalu: suara sama, memori lebih sedikit. Otomatis: seperempat memori komputer ini"
-# round 190zo-D: the .lynx open behind the progress panel
 "Loading samples..." = "Memuat sample..."
 "Loading samples... {1} of {2}" = "Memuat sample... {1} dari {2}"
 "Play starts once the project has loaded" = "Pemutaran dimulai setelah proyek selesai dimuat"
 "Plugin format in plugin window titles (LYNX)" = "Format plugin di judul jendela plugin (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Judul jendela plugin pihak ketiga menyebut formatnya setelah namanya, seperti \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2, atau AU; \"32-bit\" untuk plugin di jembatan 32-bit). FL Studio tidak menampilkan format: matikan untuk judul seperti FL. Satu-satunya sakelarnya ada di sini."
 "Delta: hear only what this effect changes" = "Delta: dengar hanya yang diubah efek ini"
-
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
-# round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Slot efek yang dialihkan oleh otomasi memudar (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Aktif secara default: saat clip otomasi menyalakan atau mematikan slot efek di Mixer, slot melakukan crossfade sekitar 3 ms, seperti sakelar slot itu sendiri, sehingga peralihan tidak pernah berbunyi klik. Nonaktif, seperti di FL Studio: slot langsung menyala atau mati. Satu-satunya sakelarnya ada di sini."
 "Sleeping effect slots show a dim LED (LYNX)" = "Slot efek yang tidur menampilkan LED redup (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Aktif secara default: di slot efek Mixer, LED efek yang dikeluarkan oleh Smart disable selama inputnya hening menjadi redup, dan petunjuknya menjelaskan; LED menyala lagi begitu suara kembali. FL Studio tidak menampilkan apa pun. Satu-satunya sakelarnya ada di sini."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Tidur: inputnya sudah hening beberapa saat, jadi efek ini dikeluarkan sampai suara kembali (Smart disable)"
-# round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Klik potongan untuk mendengarnya"
 "Higher: more slices (softer hits too)" = "Lebih tinggi: lebih banyak potongan (pukulan lembut juga)"
 "{0} slices" = "{0} potongan"
@@ -15332,6 +15290,7 @@ countries: id
 "Fix generate seed" = "Kunci seed pembuatan"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} pemetaan tombol / MIDI untuk perintah variasi rack tidak disertakan"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Kontrol Live milik Utility (Fase L / R, Lebar, Bass mono, balance Live) tidak ada di rilis ini: Utility hanya memakai matriks dan balance-nya: {0}"
+
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Volume wet"
 "Filter cut" = "Potong filter"
@@ -15345,7 +15304,6 @@ countries: id
 "Low bass" = "Bass rendah"
 "Upper mid" = "Mid atas"
 "@band ruler: Low mid" = "Mid rendah"
-# round 190zg-a
 "Starter kits (FL Studio's packs)" = "Kit pemula (pack FL Studio)"
 "Clip View" = "Tampilan clip"
 "Device View" = "Tampilan perangkat"
@@ -15359,7 +15317,6 @@ countries: id
 "Select an audio input and start recording in the Playlist." = "Pilih input audio dan mulai merekam di Playlist."
 "Remix" = "Remix"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "CATATAN: Anda bebas me-remix lagu untuk penggunaan pribadi.\nNamun jangan menerbitkannya tanpa izin pemiliknya."
-# round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Edit envelope berikutnya (gelombang, volume, panning, separasi stereo)"
 "Cursor to the start" = "Kursor ke awal"
 "Cursor to the end" = "Kursor ke akhir"
@@ -15392,20 +15349,16 @@ countries: id
 "Paste at the cursor, or over the selection" = "Tempel di kursor, atau menimpa pilihan"
 "Delete the selection" = "Hapus pilihan"
 "Add a marker at the cursor" = "Tambah marker di kursor"
-# round 190zg-c
 "A high-resolution screen: Interface size {0} % may read better" = "Layar resolusi tinggi: ukuran antarmuka {0} % mungkin lebih mudah dibaca"
 "A small screen: Interface size {0} % shows more" = "Layar kecil: ukuran antarmuka {0} % menampilkan lebih banyak"
 "Change it any time in Settings › General › Interface size." = "Ubah kapan saja di Pengaturan › Umum › Ukuran antarmuka."
 "Use {0} %" = "Pakai {0} %"
-# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "Tautan cepat untuk kontrol dalam antrean (LYNX)"
 "Quick global link the queued controls (LYNX)" = "Tautan global cepat untuk kontrol dalam antrean (LYNX)"
-# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
 "@channel header: Pan" = "Pan"
 "@arpeggiator knob: Repeat" = "Ulang"
 "@cut group knob: Cut group" = "Grup cut"
 "@time stretching: Mode" = "Mode"
-# round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "Tombol urungkan mengikuti mode urungkan alternatif (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "Di editor audio, Ctrl+Z dan Ctrl+Alt+Z melakukan apa yang diberikan mode urungkan alternatif di tempat lain di LYNX (aktif: Ctrl+Z mundur satu langkah). Nonaktif, seperti di Edison FL Studio: Ctrl+Z berganti antara urungkan dan ulangi. Satu-satunya saklarnya ada di sini."
 "Undo for large samples on at start (LYNX)" = "Urungkan untuk sampel besar aktif saat mulai (LYNX)"
@@ -15419,19 +15372,15 @@ countries: id
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Untuk loopback yang tetap tersambung: round trip bisa sedikit berubah setiap kali driver mulai. Memainkan klik (dan noise) di output ping satu detik setelah perangkat dibuka."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Belum diukur: driver sering melaporkan delay lebih kecil dari yang sebenarnya, jadi take bisa mendarat beberapa ms terlambat. Ukur round trip dengan kabel (atau loopback) dari output ke input."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL bekerja dengan perangkat apa pun, tetapi mengingat perangkatnya untuk tiap program: jika tidak terdengar apa-apa, buka \"Pengaturan driver...\" dan nyalakan interface Anda di sana (dan matikan yang lain)."
-# round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Tampilkan plugin tersembunyi"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pena: seret menggambar kurva bebas  (Linux: jika Alt+seret memindahkan jendela, atur tombol pindah window manager ke Super)"
-# round 190zp (lead): context keys
 "@ADR cue: Notes" = "Catatan"
 "The same text as the Lyrics panel and Notes › Project." = "Teks yang sama dengan panel Lirik dan Catatan › Proyek."
-# round 190zp (lead): issue #520 Reduce motion
 "Reduce motion" = "Kurangi gerakan"
 "Follow the system" = "Ikuti sistem"
 "@reduce motion: On" = "Aktif"
 "@reduce motion: Off" = "Nonaktif"
 "On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Aktif: panel dan tombol berubah seketika dan roda mouse menggulir per langkah. Playhead dan meter tetap bergerak."
-# round 190zp-a
 "Render minimized" = "Render diminimalkan"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Mulai render dengan jendela utama diminimalkan; jendela kembali saat render selesai"
 "How to use the Event editor" = "Cara memakai editor event"
@@ -15440,7 +15389,6 @@ countries: id
 "Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "Skala, Offset, Acak, dan LFO mengubah pilihan (atau seluruh pattern); Bersihkan menghapus event-nya."
 "To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "Ke otomasi... mengubah event menjadi clip otomasi di Playlist; File membuka atau menyimpannya sebagai partitur .fsc."
 "MAIN|TUNE" = "UTAMA|SETEL"
-# round 190zp-a: short forms of plugin editors' captions, shown only where the whole caption does not fit
 "@knob caption: Slave playback to host" = "Ikuti host"
 "@knob caption: Maximum recording time" = "Waktu rek. maks."
 "@knob caption: Ignore own selection" = "Abaikan pilihan"
@@ -15461,7 +15409,6 @@ countries: id
 "@knob caption: Split balance" = "Imbang. split"
 "@knob caption: Makeup ref" = "Ref. makeup"
 "@knob caption: Sawtooth" = "Gergaji"
-# round 190zp-b: Live's Link Tracks / Overview / Back to Arrangement, per-layout Settings words, BandLab's MIDI Editor
 "Link Tracks" = "Tautkan track"
 "Unlink Track(s)" = "Lepas tautan track"
 "{0} linked track(s) are not linked there (Link Tracks)" = "{0} track tertaut tidak tertaut di sana (Tautkan track)"
@@ -15490,7 +15437,6 @@ countries: id
 "Linked: the envelope follows the clip's loop and length" = "Tertaut: envelope mengikuti loop dan panjang clip"
 "Starter kit: {0}" = "Kit awal: {0}"
 "A Sampler track with 16 sounds of this genre on its pads" = "Track Sampler dengan 16 suara genre ini pada pad-nya"
-# round 190zp-c (sub-round C: Touch pads, Custom actions, keys, a11y)
 "A key for it: Manage shortcuts, \"Custom action {0}\"" = "Tombolnya: Kelola pintasan, \"Aksi kustom {0}\""
 "Add here" = "Tambah di sini"
 "Add step" = "Tambah langkah"
@@ -15584,8 +15530,6 @@ countries: id
 "Show in Explorer" = "Tampilkan di Explorer"
 "Show Similar Files" = "Tampilkan file serupa"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] tampilkan pencarian tersimpan  [RMB] ganti nama, hapus, ikon"
-
-# round 190zp-c (catch-up: patterns, control menu)
 "New pattern (find first / next empty)" = "Pattern baru (cari kosong pertama / berikutnya)"
 "Edit patterns in" = "Edit pattern di"
 "Scroll to position" = "Gulir ke posisi"
@@ -15612,14 +15556,11 @@ countries: id
 "Time segments" = "Segmen waktu"
 "Helpers" = "Bantuan"
 "Time signature change" = "Perubahan tanda birama"
-# round 190zt (audit J-updater 7bb084): signed update metadata
 "the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "rilis ini tidak ditandatangani (tidak ada SHA256SUMS.txt.minisig), dan LYNX SHARE hanya memasang rilis yang ditandatangani: unduh dari lynx-share.com"
 "the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "tanda tangan rilis (SHA256SUMS.txt.minisig) tidak dapat dibaca, jadi LYNX SHARE tidak memasangnya"
 "the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "rilis ini tidak ditandatangani dengan kunci LYNX SHARE, jadi LYNX SHARE tidak memasangnya"
 "the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "checksum rilis (SHA256SUMS.txt) tidak cocok dengan tanda tangannya, jadi LYNX SHARE tidak memasangnya"
 "the release's signature belongs to another release, so LYNX SHARE does not install it" = "tanda tangan rilis ini milik rilis lain, jadi LYNX SHARE tidak memasangnya"
-
-# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Titik ambil"
 "Pre FX" = "Sebelum FX"
 "Post FX" = "Setelah FX"
@@ -15680,7 +15621,6 @@ countries: id
 "1 Voice" = "1 suara"
 "{0} St" = "{0} st"
 "{0} Oct" = "{0} okt"
-# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
 "Tracing Model" = "Model tracing"
 "Pinch" = "Pinch"
 "Crackle" = "Kresek"
@@ -15785,7 +15725,6 @@ countries: id
 "Your first clip" = "Clip pertama Anda"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Seret loop dari Browser ke slot kosong di kisi clip, lalu klik tombol putar slot itu: clip mulai tepat pada ketukan."
 "In a new set, to hear something in the first minute." = "Di set baru, untuk mendengar sesuatu di menit pertama."
-# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
 "Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Pembagian waktu: ketukan per bar dan step per ketukan. Birama: tanda birama tradisional (pembilang / penyebut)."
 "The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Swing menggeser not 1/8 off-beat (\"and\" di tiap ketukan) alih-alih not 1/16 off-beat. Mati: hanya not 1/16 yang swing."
 "Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Fade dan crossfade clip (dengan semua sakelar mati, clip diputar tanpa fade atau crossfade)"
@@ -15796,13 +15735,12 @@ countries: id
 "Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Mati: potongan menyambung mulus. Juga di Pengaturan › Ekstra LYNX"
 "Every switch off and the lengths and shapes back to their defaults" = "Semua sakelar mati dan panjang serta bentuk kembali ke default"
 "BPM counts quarter notes: {0} = {1}" = "BPM menghitung not seperempat: {0} = {1}"
-# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
 "By mixer track number" = "Menurut nomor track mixer"
-# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Klik dengan Pensil ({0}) untuk menaruh pattern yang sedang Anda edit; kotak pattern di bilah alat menyebut yang mana."
 "Shortcuts work while a menu is open (LYNX)" = "Pintasan berfungsi saat menu terbuka (LYNX)"
 "A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Pintasan dengan Ctrl, Alt, atau Cmd, atau tombol fungsi, yang ditekan saat menu atau menu klik kanan terbuka akan menutup menu dan dijalankan, seperti di kebanyakan aplikasi. Mati, seperti di FL Studio: menu yang terbuka menahan tombol itu dan tidak terjadi apa-apa. Satu-satunya sakelarnya ada di sini."
 "A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Not tanpa panjang, seperti durasi \"Infinite\" di FL Studio (Duration di 0): tidak punya akhir sendiri, seperti langkah di Channel Rack. Cocok untuk not slide dan porta"
+
 # --- Round 191m: #468 the input loop guard, #422 the area dots and plugin title tones
 "The input is no longer heard: LYNX's own sound came back on the audio input and went round in a loop" = "Input tidak lagi terdengar: suara LYNX sendiri kembali ke input audio dan berputar dalam loop"
 "The input is a monitor of the output, a loopback or a microphone at the speakers. Choose another input in Settings › Audio, or use headphones. The switch: Settings › LYNX extras › Input loop guard." = "Input itu adalah monitor dari output, loopback, atau mikrofon di depan speaker. Pilih input lain di Pengaturan › Audio, atau pakai headphone. Sakelarnya: Pengaturan › Ekstra LYNX › Pelindung loop input."
@@ -15815,8 +15753,6 @@ countries: id
 "The title strip of effect windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Strip judul jendela efek. Klik: sunting warna ini dengan pemilih. Klik ganda: nada yang dihitung LYNX dari tema."
 "This area's color. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Warna area ini. Klik: sunting warna ini dengan pemilih. Klik ganda: nada yang dihitung LYNX dari tema."
 "Areas (LYNX): the top bar, the Browser, the Mixer and the plugin windows' title strips" = "Area (LYNX): bilah atas, Browser, Mixer, dan strip judul jendela plugin"
-
-# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
 "Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Mati: pemindaian cepat mencantumkan file plugin baru tanpa memverifikasinya (plugin VST3 yang membawa deskripsinya sendiri dan plugin CLAP langsung bisa dipakai)."
 "A plugin scan is running: try again when it ends." = "Pemindaian plugin sedang berjalan: coba lagi setelah selesai."
 "Verifying {0}..." = "Memverifikasi {0}..."
@@ -15830,7 +15766,6 @@ countries: id
 "{0} samples used in project, {1} missing, {2} unused recordings" = "{0} sample dipakai di proyek, {1} hilang, {2} rekaman tidak dipakai"
 "Play a step's sound when it is turned on (LYNX)" = "Putar suara step saat dinyalakan (LYNX)"
 "Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Mengklik untuk menyalakan step di step sequencer Channel Rack memutar channel-nya sekali, lewat track mixer channel itu, saat lagu berhenti. Step yang dimatikan tetap diam, dan tidak ada yang ditambahkan ke riwayat undo. Di FL Studio klik step tidak bersuara. Satu-satunya sakelarnya ada di sini."
-# round 191k-C
 "Automation points with FL's curve types bend as this release's simple curves: {0}" = "Titik otomasi dengan jenis kurva FL melengkung seperti kurva sederhana rilis ini: {0}"
 "Clip: velocities outside the range take its nearest end" = "Clip: velocity di luar rentang mengambil ujung terdekatnya"
 "Comp." = "Komp."
@@ -15887,6 +15822,7 @@ countries: id
 "Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Not (MIDI dan keyboard PC) ke clip baru di track yang disiagakan"
 "Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Not (MIDI dan keyboard PC) ke clip baru di track terpilih"
 "Notes recorded into a new clip on {0}" = "Not direkam ke clip baru di {0}"
+
 # --- Round 191s: a refused recording / save / export explains itself (core/WriteBlock.h)
 "The recording could not be written" = "Rekaman tidak dapat ditulis"
 "The project could not be saved" = "Proyek tidak dapat disimpan"
@@ -15904,8 +15840,10 @@ countries: id
 "On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here." = "Aktif secara bawaan: saat sistem tidak membiarkan LYNX menulis rekaman, proyek, atau ekspor, sebuah jendela menjelaskan alasannya dengan kata-kata sederhana dan apa yang harus dilakukan. Di Windows jendela ini menyebut Akses folder terkontrol (Keamanan Windows › Perlindungan ransomware), penyebab umumnya, dan punya tombol untuk membuka Keamanan Windows atau memilih folder lain. Nonaktif: pesan singkat beserta alasannya, seperti sebelumnya. Satu-satunya sakelarnya ada di sini."
 "Recordings go to {0} until LYNX SHARE closes" = "Rekaman masuk ke {0} sampai LYNX SHARE ditutup"
 "Record again to use it" = "Rekam lagi untuk menggunakannya"
+
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "Jadikan semua loop"
+
 # --- Round 191u: Work like, Layout in View, What's new (FeatureMap), pop-out button
 "Work like" = "Bekerja seperti"
 "Where are you coming from?..." = "Anda berasal dari mana?..."
@@ -15992,6 +15930,7 @@ countries: id
 "Now working like {0}: the {1} layout, and plugin windows stay docked." = "Sekarang bekerja seperti {0}: tata letak {1}, dan jendela plugin tetap tertambat."
 "Dock back: put this window back in the LYNX workspace" = "Tambatkan kembali: kembalikan jendela ini ke ruang kerja LYNX"
 "Detach: move this window anywhere, even outside LYNX" = "Lepas: pindahkan jendela ini ke mana saja, bahkan ke luar LYNX"
+
 # --- Round 191u round 2: palette field, LYNX SHARE groups, Did you know, What LYNX can do
 "What LYNX can do..." = "Apa yang bisa dilakukan LYNX..."
 "Choose a layout" = "Pilih tata letak"
@@ -16014,6 +15953,7 @@ countries: id
 "Show suggestions on the start page" = "Tampilkan saran di halaman awal"
 "Did you know" = "Tahukah kamu"
 "Don't show this one again" = "Jangan tampilkan yang ini lagi"
+
 # --- Round 191u round 3: layout switch, Live suggestion, Keep my setup, Did you know tips, menu sections
 "Switch to Clip-launch" = "Beralih ke Peluncuran clip"
 "Keep my setup" = "Pertahankan setelan saya"
@@ -16037,6 +15977,7 @@ countries: id
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "Sisipkan {0} sebelum {1}"
 "Replace {0} with {1}" = "Ganti {0} dengan {1}"
+
 # --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
 "Attack time" = "Waktu attack"
 "Hold time" = "Waktu hold"
@@ -16048,14 +15989,17 @@ countries: id
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Seret ke atas atau ke bawah di atas suatu bagian untuk mengubah waktunya; dengan tombol kanan, tegangannya"
 "Drag up or down to change the LFO's amount" = "Seret ke atas atau ke bawah untuk mengubah jumlah LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Kanal ini memainkan envelope dan LFO dari tab Envelope / instrumen (milik FL); ini berlaku lagi setelah envelope atau filternya diatur di Ekstra LYNX."
+
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "Editor plugin"
 "Miscellaneous functions" = "Fungsi lain-lain"
+
 # --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
 "@cut group: Cut" = "Potong"
 "@cut group: By" = "Oleh"
 "Envelope / instrument settings" = "Pengaturan envelope / instrumen"
 "Arpeggiator direction: {0}" = "Arah arpeggiator: {0}"
+
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} tidak menjawab tepat waktu, jadi pengaturannya tidak dapat dibaca. Coba lagi sebentar lagi."
 "No answer in time from: {0}" = "Tidak ada jawaban tepat waktu dari: {0}"
@@ -16133,10 +16077,7 @@ countries: id
 "Glide time" = "Waktu glide"
 "Stacked voices" = "Suara bertumpuk"
 "Link envelopes" = "Tautkan envelope"
-"@knob caption: Sync" = "Sink."
 "@knob caption: Reset" = "Reset"
-
-# round 192f (#550): Align to a lead vocal
 "The voice the others follow. It does not change." = "Suara yang diikuti yang lain. Suara ini tidak berubah."
 "Lead vocal" = "Vokal utama"
 "Tightness" = "Kerapatan"
@@ -16195,6 +16136,7 @@ countries: id
 "Select the tracks first (click their headers)" = "Pilih track-nya dulu (klik kepala track)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "Versi baru mengambil tempat dan nama file lama, jadi entri menu dan pintasan Anda menjalankannya. Anda dapat mengganti nama file sendiri: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Aktifkan dulu \"Tautkan track Playlist ke track mixer\" (menu Playlist)"
+
 # --- Round 193c: Convert audio files (issue #548)
 "not an audio format LYNX SHARE reads" = "bukan format audio yang dibaca LYNX SHARE"
 "Convert..." = "Ubah..."
@@ -16301,3 +16243,82 @@ countries: id
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist bar {1}, track {2} (di posisi song)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist bar {1}, track {2} (clip paling awal dari pattern)"
 "Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "Clip otomasi: [LMB] menambah atau memindahkan titik  seret cincin: melengkungkan  [Alt][LMB] pada titik: menghapusnya, atau [RMB] > Hapus. Mengubah clip di semua tempat ia dipakai"
+"Audio thread" = "Thread audio"
+"Runs with real-time priority." = "Berjalan dengan prioritas real-time."
+"Runs at normal priority, so the sound breaks up more easily under load. RealtimeKit is installed but did not allow it: allow real-time priority through the audio group (commands below)." = "Berjalan dengan prioritas normal, jadi suara lebih mudah putus-putus saat beban tinggi. RealtimeKit terpasang tetapi tidak mengizinkannya: izinkan prioritas real-time melalui grup audio (perintah di bawah)."
+"Runs at normal priority, so the sound breaks up more easily under load. Install RealtimeKit (the package is usually called rtkit), or allow real-time priority through the audio group (commands below)." = "Berjalan dengan prioritas normal, jadi suara lebih mudah putus-putus saat beban tinggi. Pasang RealtimeKit (paketnya biasanya bernama rtkit), atau izinkan prioritas real-time melalui grup audio (perintah di bawah)."
+"Not known yet: no audio device has played since LYNX SHARE started. Open an audio device in Settings › Audio, play a moment, then check again." = "Belum diketahui: belum ada perangkat audio yang berbunyi sejak LYNX SHARE dimulai. Buka perangkat audio di Pengaturan › Audio, putar sebentar, lalu periksa lagi."
+"Real-time limit" = "Batas real-time"
+"Could not be read." = "Tidak dapat dibaca."
+"Programs you start may ask for real-time priority themselves (as JACK does)." = "Program yang Anda jalankan boleh meminta prioritas real-time sendiri (seperti yang dilakukan JACK)."
+"No limit of your own, but the audio thread got real-time priority another way (RealtimeKit, the desktop portal or the driver): nothing to do." = "Anda tidak punya batas sendiri, tetapi thread audio mendapat prioritas real-time dengan cara lain (RealtimeKit, portal desktop, atau driver): tidak perlu melakukan apa pun."
+"You are in the audio group, but it has no real-time limit (or you have not logged in again since joining it)." = "Anda ada di grup audio, tetapi grup itu tidak punya batas real-time (atau Anda belum login ulang sejak bergabung)."
+"Your account may not ask for real-time priority. The usual way (as for JACK) is the audio group with an rtprio limit. Some systems name it differently: Arch's realtime-privileges package uses the realtime group, and Debian / Ubuntu ask \"Enable realtime process priority?\" in sudo dpkg-reconfigure jackd2." = "Akun Anda tidak boleh meminta prioritas real-time. Cara yang umum (seperti untuk JACK) adalah grup audio dengan batas rtprio. Beberapa sistem menamainya berbeda: paket realtime-privileges di Arch memakai grup realtime, dan Debian / Ubuntu menanyakan \"Enable realtime process priority?\" di sudo dpkg-reconfigure jackd2."
+"Locked-memory limit" = "Batas memori terkunci"
+"Large sample libraries can be kept locked in RAM." = "Pustaka sample besar dapat tetap terkunci di RAM."
+"Small: large sample libraries are read into RAM instead of being locked there. They sound the same; with little free RAM the system may swap them out and playback can stutter. Raise it with the audio group's memlock line." = "Kecil: pustaka sample besar dibaca ke RAM alih-alih dikunci di sana. Suaranya sama; jika RAM kosong sedikit, sistem dapat memindahkannya ke swap dan pemutaran bisa tersendat. Naikkan dengan baris memlock untuk grup audio."
+"CPU frequency governor" = "Governor frekuensi CPU"
+"This system does not show one (a virtual machine, or a fixed clock)." = "Sistem ini tidak menampilkannya (mesin virtual, atau clock tetap)."
+"The CPU speeds up quickly when the audio needs it." = "CPU cepat menaikkan kecepatan saat audio membutuhkannya."
+"The CPU's own driver raises the clock under load, which suits most work. If small buffers still drop out, the performance governor (or the Performance power profile) while making music can help." = "Driver CPU sendiri menaikkan clock saat ada beban, dan itu cocok untuk sebagian besar pekerjaan. Jika buffer kecil masih putus-putus, governor performance (atau profil daya Performa) saat membuat musik dapat membantu."
+"The CPU may stay slow while the audio needs it, which causes dropouts at small buffers. Use the performance governor (or the Performance power profile) while making music." = "CPU bisa tetap lambat saat audio membutuhkannya, sehingga suara putus-putus pada buffer kecil. Gunakan governor performance (atau profil daya Performa) saat membuat musik."
+"PipeWire" = "PipeWire"
+"No PipeWire daemon answered." = "Tidak ada layanan PipeWire yang menjawab."
+"No audio device of LYNX SHARE is open, so there is nothing to compare." = "Tidak ada perangkat audio LYNX SHARE yang terbuka, jadi tidak ada yang bisa dibandingkan."
+"PipeWire runs, but LYNX SHARE uses ALSA directly: the sound card may be busy, and other programs go silent while LYNX SHARE holds it. Choose the PipeWire driver in Settings › Audio unless you need ALSA on purpose." = "PipeWire berjalan, tetapi LYNX SHARE memakai ALSA langsung: kartu suara bisa sibuk, dan program lain menjadi senyap selama LYNX SHARE memegangnya. Pilih driver PipeWire di Pengaturan › Audio, kecuali Anda memang membutuhkan ALSA."
+"LYNX SHARE does not use PipeWire now (driver {0})." = "LYNX SHARE sedang tidak memakai PipeWire (driver {0})."
+"PipeWire is forced to {0} frames (clock.force-quantum), so LYNX SHARE's buffer of {1} has no effect. Clear the forced value, or set it to the buffer you want." = "PipeWire dipaksa ke {0} frame (clock.force-quantum), jadi buffer {1} milik LYNX SHARE tidak berpengaruh. Hapus nilai paksa itu, atau atur ke buffer yang Anda inginkan."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes below {1} (clock.min-quantum): the sound comes later than the buffer says. Lower PipeWire's minimum, or choose a buffer of {1} or more." = "LYNX SHARE meminta {0} frame, tetapi PipeWire tidak pernah turun di bawah {1} (clock.min-quantum): suara datang lebih lambat daripada yang ditunjukkan buffer. Turunkan nilai minimum PipeWire, atau pilih buffer {1} atau lebih."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes above {1} (clock.max-quantum): it runs smaller cycles than the buffer you chose. Raise PipeWire's maximum, or choose a buffer of {1} or less." = "LYNX SHARE meminta {0} frame, tetapi PipeWire tidak pernah naik di atas {1} (clock.max-quantum): siklusnya lebih kecil daripada buffer yang Anda pilih. Naikkan nilai maksimum PipeWire, atau pilih buffer {1} atau kurang."
+"PipeWire runs {0} frames while LYNX SHARE asks for {1}: another program asks for a different size, and PipeWire runs the smallest one asked. LYNX SHARE works in its own block size either way." = "PipeWire berjalan dengan {0} frame sementara LYNX SHARE meminta {1}: program lain meminta ukuran berbeda, dan PipeWire memakai permintaan terkecil. Bagaimanapun, LYNX SHARE bekerja dengan ukuran bloknya sendiri."
+"Runs the buffer LYNX SHARE asks for ({0} frames)." = "Berjalan dengan buffer yang diminta LYNX SHARE ({0} frame)."
+"PipeWire sample rate" = "Sample rate PipeWire"
+"PipeWire runs at {0} Hz and LYNX SHARE at {1} Hz, so PipeWire converts the rate (a little more CPU and latency). Let PipeWire switch to {1} Hz, or choose {0} Hz in Settings › Audio." = "PipeWire berjalan pada {0} Hz dan LYNX SHARE pada {1} Hz, jadi PipeWire mengonversi rate-nya (sedikit lebih banyak CPU dan latensi). Biarkan PipeWire beralih ke {1} Hz, atau pilih {0} Hz di Pengaturan › Audio."
+"Swappiness" = "Swappiness"
+"The system moves idle memory to disk early. With little RAM a low value (10) keeps samples and plugins in memory." = "Sistem memindahkan memori yang menganggur ke disk lebih awal. Jika RAM sedikit, nilai rendah (10) menjaga sample dan plugin tetap di memori."
+"Memory stays in RAM as long as it can." = "Memori tetap di RAM selama mungkin."
+"Kernel" = "Kernel"
+"Preempts quickly: good for small buffers." = "Preemption cepat: bagus untuk buffer kecil."
+"Most work runs fine on this kernel. For very small buffers (64 frames or less) a low-latency kernel, or preempt=full on the kernel command line, answers the audio sooner." = "Sebagian besar pekerjaan berjalan baik di kernel ini. Untuk buffer yang sangat kecil (64 frame atau kurang), kernel low-latency, atau preempt=full di baris perintah kernel, melayani audio lebih cepat."
+"@system check: OK" = "OK"
+"@system check: Advice" = "Saran"
+"@system check: Note" = "Catatan"
+"Copies these commands. LYNX SHARE never runs them: run them in a terminal if you want this change." = "Menyalin perintah ini. LYNX SHARE tidak pernah menjalankannya: jalankan di terminal jika Anda menginginkan perubahan ini."
+"LYNX SHARE only reads these settings; it changes nothing. Each fix is shown for you to copy and run yourself, if you want it." = "LYNX SHARE hanya membaca pengaturan ini; tidak ada yang diubah. Setiap perbaikan ditampilkan agar Anda bisa menyalin dan menjalankannya sendiri, jika mau."
+"Check again" = "Periksa lagi"
+"Copy report" = "Salin laporan"
+"Copies every finding as plain text (in English), for a forum post or a bug report." = "Menyalin semua temuan sebagai teks biasa (dalam bahasa Inggris), untuk postingan forum atau laporan bug."
+"Checking..." = "Memeriksa..."
+"Nothing to improve was found for audio on this system." = "Tidak ditemukan hal yang perlu diperbaiki untuk audio di sistem ini."
+"1 thing could work better for audio on this system." = "1 hal bisa bekerja lebih baik untuk audio di sistem ini."
+"{0} things could work better for audio on this system." = "{0} hal bisa bekerja lebih baik untuk audio di sistem ini."
+"Linux system check" = "Pemeriksaan sistem Linux"
+"Check this Linux system..." = "Periksa sistem Linux ini..."
+"Reads how this Linux system is set up for audio (real-time limits, CPU governor, PipeWire's buffer) and shows plain fixes. Changes nothing." = "Membaca cara sistem Linux ini diatur untuk audio (batas real-time, governor CPU, buffer PipeWire) dan menampilkan perbaikan sederhana. Tidak mengubah apa pun."
+"Check this system..." = "Periksa sistem ini..."
+"PipeWire runs {0}/{1}, as asked" = "PipeWire berjalan pada {0}/{1}, sesuai permintaan"
+"PipeWire runs {0}/{1}, asked {2}: Help › Check this Linux system... says why" = "PipeWire berjalan pada {0}/{1}, diminta {2}: Bantuan › Periksa sistem Linux ini... menjelaskan alasannya"
+"Your desktop is set to {0} %: Interface size {1} % matches it" = "Desktop Anda diatur ke {0} %: Ukuran antarmuka {1} % sudah sesuai"
+"yabridge..." = "yabridge..."
+"Windows plugins through yabridge: its status, the plugins it made, and Sync." = "Plugin Windows melalui yabridge: statusnya, plugin yang dibuatnya, dan Sinkronkan."
+"A Windows plugin, through yabridge: {0}" = "Plugin Windows, melalui yabridge: {0}"
+"yabridge: Windows plugins on Linux" = "yabridge: plugin Windows di Linux"
+"Found {0}. LYNX SHARE runs only the yabridgectl commands you confirm here." = "Ditemukan {0}. LYNX SHARE hanya menjalankan perintah yabridgectl yang Anda konfirmasi di sini."
+"Sync..." = "Sinkronkan..."
+"Runs yabridgectl sync after you confirm: it makes a Linux plugin for each Windows plugin in yabridge's folders." = "Menjalankan yabridgectl sync setelah Anda konfirmasi: perintah ini membuat plugin Linux untuk setiap plugin Windows di folder yabridge."
+"Scans the plugin folders, as the Plugin manager's button does, so the plugins the sync made are listed." = "Memindai folder plugin, seperti tombol di Pengelola plugin, agar plugin hasil sinkronisasi masuk ke daftar."
+"Plugins of LYNX SHARE's list that yabridge made: {0}" = "Plugin di daftar LYNX SHARE yang dibuat yabridge: {0}"
+"Run yabridgectl sync?" = "Jalankan yabridgectl sync?"
+"LYNX SHARE will run this command:" = "LYNX SHARE akan menjalankan perintah ini:"
+"It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)." = "Perintah ini menyiapkan plugin Windows di folder yabridge untuk Linux (program yabridge sendiri yang mengerjakannya)."
+"Sync finished. Press Find new plugins to list what it added." = "Sinkronisasi selesai. Klik Cari plugin baru untuk menampilkan apa saja yang ditambahkan."
+"yabridgectl sync ended with exit code {0}: see its words above." = "yabridgectl sync berakhir dengan kode keluar {0}: lihat pesannya di atas."
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again." = "Stream LYNX SHARE belum berbunyi, jadi belum diketahui apa yang dijalankan PipeWire untuknya. Putar sebentar, lalu periksa lagi."
+
+# --- Not in pt-BR.txt (yet)
+"Simple layout with the Mixer at hand: one track per instrument on a timeline." = "Tata letak sederhana dengan Mixer di dekat Anda: satu track per instrumen pada lini masa."
+"Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes, and a drag inside it moves it. The other tracks stay as they are. Also always on in the Clip-launch layout's Arrangement." = "Ctrl+Alt+seret di Playlist menggambar rentang waktu hanya di atas track (atau satu jalur otomasi) yang dilewatinya: Delete, Potong, Salin, Tempel, Duplikat, Pisah, dan Render ke audio lalu hanya bekerja pada bagian itu, clip dan jalur otomasi, dan menyeret di dalamnya memindahkannya. Track lain tidak berubah. Selalu aktif di aransemen tata letak peluncuran clip."
+"The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks and + Add track in the title bar add a track. Also in the Playlist menu of the Simple layout." = "Tata letak Sederhana menampilkan strip \"Letakkan loop, audio, atau berkas MIDI di sini\" di bawah track hanya selama proyek kosong; jika aktif, strip tetap di bawah track. Berkas tetap bisa dilepas di bawah track, dan + bulat di bawah track serta + Tambah track di bilah judul menambahkan track. Juga ada di menu Playlist tata letak Sederhana."
+"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] buka/tutup editor  [Alt]+[LMB] biarkan yang lain terbuka  [Ctrl]+[LMB] dengarkan  [2xLMB] Piano Roll  [LMB] seret naik/turun mengubah urutan  [RMB] menu channel"
+"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak meter (kiri/kanan) dengan peak hold  [LMB] mematikan lampu clip"
+"@knob caption: Sync" = "Sink."

@@ -1029,6 +1029,9 @@ if(LYNX_BUILD_APP)
         src/ui/MacUpdateInstall.cpp
         src/ui/PortableUpdateInstall.cpp
         src/ui/AudioCheck.cpp
+        src/ui/LinuxSystemCheck.cpp
+        src/ui/YabridgeWindow.cpp
+        src/ui/NsmClient.cpp
         src/ui/StemExtract.cpp
         src/ui/AudioToMidi.cpp
         src/ui/PolyEditor.cpp)

@@ -18697,3 +18697,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
 #include "Lanes192cTests.inc" // round 192c (Discussion 534): the controls the Piano roll's lane chooser lists, an automation clip under the notes
+#include "LinuxSystemCheck197aTests.inc" // round 197a: the Linux system check's rules (core/LinuxSystemCheck.h)
+#include "DesktopScale197aTests.inc" // round 197a: the Linux desktop's scale at the first start (core/ScaleAdvice.h)
+#include "Yabridge197aTests.inc" // round 197a: the yabridge helper's rules (core/Yabridge.h)
+#include "Nsm197aTests.inc" // round 197a: LYNX as an NSM client, the protocol (core/NsmProtocol.h)

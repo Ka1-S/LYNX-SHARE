@@ -19,13 +19,41 @@ void MainComponent::offerInterfaceSize (bool force)
     // the screen in device pixels: the logical width times the system's scale (the global Interface size is not in it)
     const auto systemScale = display->scale / (double) juce::Desktop::getInstance().getGlobalScaleFactor();
     const auto physicalWidth = juce::roundToInt (display->totalArea.getWidth() * display->scale);
-    const auto percent = scaleadvice::suggested (physicalWidth, systemScale, toolbarLayout.uiScale);
+    auto percent = scaleadvice::suggested (physicalWidth, systemScale, toolbarLayout.uiScale);
+    // round 197a (research row 12): on Linux, the desktop's own scale (GNOME / KDE under Wayland) when JUCE did not take it
+    // through XWayland: the step nearest to it, named as the desktop's
+    int desktopPercent = 0;
+   #if JUCE_LINUX
+    {
+        const auto env = [] (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}).toStdString(); };
+        const auto config = [] (const char* name) {
+            const auto base = juce::SystemStats::getEnvironmentVariable ("XDG_CONFIG_HOME", {});
+            const auto dir = juce::File::isAbsolutePath (base) ? juce::File (base)
+                                                               : juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".config");
+            const auto f = dir.getChildFile (name);
+            return f.existsAsFile() && f.getSize() < 1024 * 1024 ? f.loadFileAsString().toStdString() : std::string();
+        };
+        scaleadvice::DesktopScaleSources sources;
+        sources.gdkScale = env ("GDK_SCALE");
+        sources.gdkDpiScale = env ("GDK_DPI_SCALE");
+        sources.qtScaleFactor = env ("QT_SCALE_FACTOR");
+        sources.kdeglobals = config ("kdeglobals");
+        sources.kwinrc = config ("kwinrc");
+        sources.monitorsXml = config ("monitors.xml");
+        const auto desktop = scaleadvice::desktopScale (sources);
+        if (const auto step = scaleadvice::suggestedForDesktop (desktop, systemScale, toolbarLayout.uiScale); step > 0)
+        {
+            percent = step;
+            desktopPercent = juce::roundToInt (desktop * 100.0);
+        }
+    }
+   #endif
     if (! force)
         safewrite::saveSetting (flag, "1");
     if (percent == 0)
         return;
     auto safe = juce::Component::SafePointer<MainComponent> (this);
-    ui::notify (ui::interfaceSizeNotice (percent, [safe, percent] {
+    ui::notify (ui::interfaceSizeNotice (percent, desktopPercent, [safe, percent] {
         if (safe == nullptr)
             return;
         auto layout = safe->toolbarLayout;

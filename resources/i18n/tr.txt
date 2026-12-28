@@ -781,6 +781,7 @@ countries: tr
 "Arpeggiate..." = "Arpej yap..."
 "Strum..." = "Strum..."
 "Flip..." = "Çevir..."
+"Randomize..." = "Rastgele..."
 "Scale levels..." = "Seviyeleri ölçekle..."
 "Limit to a range..." = "Bir aralıkla sınırla..."
 "Zoom in" = "Yakınlaştır"
@@ -908,6 +909,7 @@ countries: tr
 "Strum" = "Strum"
 "Arpeggiate" = "Arpej"
 "Flip" = "Çevir"
+"Randomize" = "Rastgele yap"
 "Scale levels" = "Seviyeleri ölçekle"
 "Limit" = "Sınırla"
 "Tools" = "Araçlar"
@@ -4636,6 +4638,13 @@ countries: tr
 "LYNX SHARE was updated to {0}" = "LYNX SHARE {0} sürümüne güncellendi"
 "This release has no release notes." = "Bu sürümün sürüm notları yok."
 "Open on GitHub" = "GitHub'da aç"
+"Flatpak has an update for LYNX SHARE." = "Flatpak'te LYNX SHARE için bir güncelleme var."
+"Install update" = "Güncellemeyi yükle"
+"Installing the update: {0}%. You can keep working." = "Güncelleme yükleniyor: %{0}. Çalışmaya devam edebilirsiniz."
+"Installing the update. You can keep working." = "Güncelleme yükleniyor. Çalışmaya devam edebilirsiniz."
+"The update is installed. Restart LYNX SHARE when you're ready." = "Güncelleme yüklendi. Hazır olduğunuzda LYNX SHARE'i yeniden başlatın."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Hiçbir güncelleme yüklenmedi. LYNX SHARE'i ayrıca güncellediyseniz hazır olduğunuzda yeniden başlatın."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Yazılım merkezinizi kullanın ya da flatpak update com.lynx_share.LYNX komutunu çalıştırın."
 "What's new in LYNX SHARE {0}" = "LYNX SHARE {0} yenilikleri"
 "Crash reports" = "Çökme raporları"
 "Ask after a crash or freeze" = "Çökme veya donmadan sonra sor"
@@ -5657,7 +5666,6 @@ countries: tr
 "Step levels (each point = a step; drag to 0 for a break)" = "Step seviyeleri (her nokta = bir step; ara için 0'a sürükleyin)"
 "8 steps" = "8 step"
 "Ping-pong" = "Ping-pong"
-"Randomize" = "Rastgele yap"
 "Writes a gated step pattern into the envelope ({0} beats)." = "Envelope'a gate'li bir step pattern'i yazar ({0} vuruş)."
 "Load an impulse response" = "İmpuls yanıtı yükle"
 "loaded: {0} (the curve is not used)" = "yüklendi: {0} (eğri kullanılmaz)"
@@ -13433,10 +13441,6 @@ countries: tr
 "More pinned actions: the ones this row has no room for" = "Daha fazla sabitlenen eylem: bu satırda yeri olmayanlar"
 "Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu" = "Sabitlenen eylemler: eklemek için komut paletindeki bir satıra sağ tıklayın › Araç çubuğuna sabitle  [RMB] sabitlenen eylemler menüsü"
 "Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin" = "Sabitlendi: {0}  [LMB] çalıştır  taşımak için sürükle  [RMB] yeniden adlandır, sabitlemeyi kaldır"
-
-# --- Not in pt-BR.txt (yet)
-"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] editörü aç/kapat  [Alt]+[LMB] diğerlerini açık tut  [Ctrl]+[LMB] dinle  [2xLMB] Piano Roll  [LMB] yukarı/aşağı sürükle sıralar  [RMB] kanal menüsü"
-"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak hold'lu tepe ölçer (sol/sağ)  [LMB] clip ışığını temizler"
 "Slice cancelled" = "Kesme iptal edildi"
 "Slicing at the line  [Shift] slanted  [Alt] no snap" = "Çizgide kesiliyor  [Shift] eğik  [Alt] yapışmasız"
 "[Esc] cancels" = "[Esc] iptal eder"
@@ -13534,8 +13538,6 @@ countries: tr
 "Right arrow: scroll right (FL), or shift the selected notes right" = "Sağ ok: sağa kaydır (FL) ya da seçili notaları sağa kaydır"
 "Up arrow: scroll up a track (FL)" = "Yukarı ok: bir iz yukarı kaydır (FL)"
 "Down arrow: scroll down a track (FL)" = "Aşağı ok: bir iz aşağı kaydır (FL)"
-
-# round 190ta (the 0.1.33 REA gap-hunt): FL's Channel rack / Browser / chord tool / Emphasizer items, Live's Select on Launch
 "Color selected" = "Seçilenleri renklendir"
 "Mute selected" = "Seçilenlerin sesini kapat"
 "Unmute selected" = "Seçilenlerin sesini aç"
@@ -13722,8 +13724,6 @@ countries: tr
 "LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:" = "LYNX SHARE, Linux'ta {0} dosyalarını ffmpeg ile okur, ancak ffmpeg kurulu değil. Kurun (ücretsiz), sonra dosyayı yeniden yükleyin:"
 "the audio in this file could not be decoded (convert it to WAV, then try again)" = "bu dosyadaki ses çözülemedi (WAV'a dönüştürüp yeniden deneyin)"
 "Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)." = "Örnekler: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw ve M4A / AAC (Linux'ta ffmpeg ile)."
-
-# round 190ue (PR #373): FL's Save as window for a new project
 "Create new project folder" = "Yeni proje klasörü oluştur"
 "Copy used samples to the project folder" = "Kullanılan sample'ları proje klasörüne kopyala"
 "Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "Proje klasörünün dışındaki örnekler Samples/Imported içine kopyalanır ve proje kopyaları kullanır"
@@ -13773,15 +13773,11 @@ countries: tr
 "Exit LYNX SHARE (asks to save the changes first)" = "LYNX SHARE'dan çık (önce değişikliklerin kaydedilip kaydedilmeyeceğini sorar)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0}, sistemin \"{1}\" tuşudur: sistem onu LYNX'ten önce alır, bu yüzden bu eyleme hiç ulaşmayabilir."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0}, sistemin \"{1}\" tuşudur. Buraya atanırsa LYNX'te bunun yerine bu eylemi çalıştırır."
-
-# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
 "Shift selects with the Draw tool too, and only adds (LYNX)" = "Shift, Çiz aracıyla da seçer ve yalnızca ekler (LYNX)"
 "In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "Piano Roll'da Shift, Seç aracında olduğu gibi Çiz aracında da bir seçim tuşudur (Shift+sürükleme bir seçim kutusu çizer, Shift+tıklama bir notayı seçer) ve Shift+tıklama ya da Shift kutusu seçime yalnızca nota ekler; Ctrl+Shift+tıklama yine bir notayı çıkarır. Kapalı, FL Studio'daki gibi: Çiz aracında Shift esnetme kipinde bir nota ekler ya da bir kopya sürükler, Seç aracında Shift bir nota ekler ya da onu çıkarır. Piano Roll'un Görünüm menüsünde de var."
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift, Çiz aracıyla da seçer ve yalnızca ekler, açık/kapalı (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] sürükleme bir seçim kutusu çizer  [Shift] ekler ya da çıkarır"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Seçiliyor  [Shift] notaları ekler ya da çıkarır (ilk nota karar verir)"
-
-# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
 "Selecting  [Shift] adds clips or takes them out (the first one decides)" = "Seçiliyor  [Shift] klipleri ekler ya da çıkarır (ilk klip karar verir)"
 "(every selected channel follows)" = "(seçili tüm kanallar izler)"
 "[Shift][LMB] drag: every selected channel" = "[Shift][LMB] sürükle: seçili tüm kanallar"
@@ -13794,11 +13790,13 @@ countries: tr
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "Takip eylemi zinciri oluştur"
+
 # --- round 190ug: auto-warp on drop (owner decision)
 "Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "Playlist'e bırakılan ses tempoyu izler (Pattern düzeni, LYNX)"
 "A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "Playlist'e bırakılan bir döngü ya da uzun kayıt hemen warp işaretleri alır (tempo adından, yoksa sesinden), böylece Ableton Live'daki gibi zamanında çalar ve projenin temposunu izler. Kısa one-shot'lar kendi hızlarını korur. FL Studio sesi kendi hızında yerleştirdiği için Pattern düzeninde bu kapalıdır. Tek anahtarı buradadır."
 "Audio dropped in the Clip-launch layout follows the tempo" = "Clip-launch düzeninde bırakılan ses tempoyu izler"
 "The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "Clip-launch düzeninde, klip ızgarasında ve Playlist'te de aynı: bırakılan döngü ya da uzun kayıt, Live'ın varsayılanı gibi hemen projenin temposuna warp edilir. Kısa one-shot'lar kendi hızlarını korur. Tek anahtarı buradadır."
+
 # --- round 190vg: the Tools guide's built-in plugins (tools/gen_tools_guide.py, from the site's catalogue)
 "Samplers" = "Sampler'lar"
 "EQ and filters" = "EQ ve filtreler"
@@ -13818,6 +13816,7 @@ countries: tr
 "Simple echo with time, feedback, damping, mix and a ping-pong switch. Time can follow the song tempo, and the display shows the repeats." = "Time, feedback, damping, mix ve ping-pong anahtarlı basit echo. Time şarkı temposunu izleyebilir ve ekran tekrarları gösterir."
 "Drive-based distortion with tone, mix and output level, and a graph of the input to output curve." = "Drive tabanlı distorsiyon; tone, mix ve çıkış seviyesi ile girişten çıkışa eğrinin grafiği vardır."
 "Chain of up to four modules, distortion, filter, chorus or amp and cabinet, each with in, mix and out controls, followed by a soft clipper." = "En fazla dört modüllük bir zincir (distorsiyon, filtre, chorus ya da amp ve kabin); her birinde in, mix ve out kontrolleri vardır, sonunda bir soft clipper gelir."
+"Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent." = "Bant, bucket brigade, analog, dijital, shifter, pitch ve reverse karakterli çok modlu echo; tempo senkronu, wow ve flutter, yüzde 100'ün üzerinde feedback."
 "Audio editor in a mixer slot, as in FL Studio: it records the slot's input, passes it on and can play its audio back in time with the song. Its window is the LYNX SHARE audio editor." = "FL Studio'daki gibi bir mixer yuvasında ses editörü: yuvanın girişini kaydeder, sinyali geçirir ve sesini şarkıyla zamanında çalabilir. Penceresi LYNX SHARE ses editörüdür."
 "Twelve effect types on one XY pad, each with two parameters, an LFO that follows the song tempo, and input and output gain." = "Tek bir XY pad üzerinde on iki efekt türü, her birinin iki parametresi, şarkı temposunu izleyen bir LFO ile giriş ve çıkış gain'i."
 "Saturator with tube, tape, transistor and fuzz styles, tone tilt, auto gain and oversampling, which can split the signal into up to four bands with their own style and drive." = "Tüp, bant, transistör ve fuzz stilleri, ton eğimi, otomatik gain ve oversampling'li satüratör; sinyali her biri kendi stili ve drive'ı olan en fazla dört banda bölebilir."
@@ -14009,6 +14008,7 @@ countries: tr
 "A Patcher note processor that turns held notes into arpeggios and step sequences, using a bank of 128 programs with six lanes of 64 steps." = "Basılı tutulan notaları arpej ve step dizilerine çeviren Patcher nota işlemcisi; her biri 64 adımlık altı şeritli 128 programlık bir bank kullanır."
 "Turns notes into control voltages and clock pulses for modular gear, through a DC-coupled audio interface. It makes no audible sound itself." = "Notaları, DC-coupled bir ses arayüzü üzerinden modüler donanım için kontrol voltajlarına ve clock darbelerine çevirir. Kendisi duyulur ses çıkarmaz."
 "Plays a loaded sample by moving a read position along a drawn curve, with a second curve for volume. It plays imported FL Studio Wave Traveller channels." = "Yüklü bir sample'ı, okuma konumunu çizilmiş bir eğri boyunca hareket ettirerek çalar; volume için ikinci bir eğri vardır. İçe aktarılan FL Studio Wave Traveller kanallarını çalar."
+
 # --- round 190vg: the Tools guide (Help › Tools guide..., Show me, the tour of the main windows)
 "Tools guide..." = "Araç rehberi..."
 "Tour of the main windows" = "Ana pencerelerin turu"
@@ -14098,7 +14098,6 @@ countries: tr
 "Enter or a double-click: Show me" = "Enter veya çift tık: Göster"
 "No tool matches \"{0}\"" = "“{0}” ile eşleşen araç yok"
 "Tools guide" = "Araç rehberi"
-"Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent." = "Bant, bucket brigade, analog, dijital, shifter, pitch ve reverse karakterli çok modlu echo; tempo senkronu, wow ve flutter, yüzde 100'ün üzerinde feedback."
 "It is in the » menu: the toolbar has no room for it at this window size." = "» menüsünde: bu pencere boyutunda araç çubuğunda ona yer yok."
 
 # --- round 190vj: the Analyse sample panel, Recent downloads, Get from a link (0.1.34 block C)
@@ -14165,6 +14164,7 @@ countries: tr
 "New audio in Downloads: {0}" = "İndirilenler'de yeni ses: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "İndirilenler'de {0} yeni ses dosyası, en yenisi: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Temposunu ve tonunu bulun, sonra projede kullanın. Browser'daki Son indirilenler'de de var."
+
 # --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
 "The project has the sample's tempo and key, and the sample is on the Playlist." = "Projede sample'ın temposu ve tonu var, sample de Playlist'te."
 "{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "Sample'ın mixer kanalındaki {0} onun tonunu izleyebilir: Ton {1}, Gam {2}"
@@ -14194,7 +14194,6 @@ countries: tr
 "Keep existing pattern names when cloning" = "Klonlarken mevcut pattern adlarını koru"
 "On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here." = "Varsayılan olarak açık: Klonla (Patterns menüsü, Picker'daki pattern menüsü, Ctrl+Shift+C) kopyayı kaynağına göre adlandırır (\"Pattern 3 #2\") ve diğer tüm pattern'lerin adını olduğu gibi bırakır. Kapalı, FL Studio'daki gibi: varsayılan adlı bir pattern'in kopyası sıradaki numarayı alır ve ondan sonraki varsayılan adlı pattern'ler bir aşağı kayar (Pattern 4, Pattern 5 olur). Tek anahtarı buradadır."
 "FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay." = "FL Studio'nun tuşları ya da Çoğalt için Ableton Live ve REAPER'ın Ctrl+D'si (Seçimi kaldır Ctrl+Shift+A'ya geçer). Kendi değiştirdiğiniz kısayollar kalır."
-# round 190vt: the 0.1.34 REA quick wins
 "Delete file in Browser warning" = "Browser'da dosya silme uyarısı"
 "Select in playlist" = "Playlist'te seç"
 "Open in project browser" = "Proje Browser'ında aç"
@@ -14205,7 +14204,6 @@ countries: tr
 "Include the Master track when splitting mixer tracks" = "Mixer kanallarını ayırırken Master kanalını da dahil et"
 "Include the Current track when splitting mixer tracks" = "Mixer kanallarını ayırırken Current kanalını da dahil et"
 "Add a new track after the selected track" = "Seçili kanaldan sonra yeni kanal ekle"
-"Randomize..." = "Rastgele..."
 "@piano roll tools: Glue" = "Yapıştır"
 "Work as effect on the existing score" = "Mevcut notalar üzerinde efekt olarak çalış"
 "Creates the progression" = "Diziyi oluşturur"
@@ -14247,11 +14245,8 @@ countries: tr
 "To shape the song's structure quickly." = "Şarkının yapısını hızlıca şekillendirmek için."
 "Ready-made beats of many genres that start a song in one click." = "Tek tıklamayla şarkı başlatan birçok türde hazır ritimler."
 "When the project is empty and you want a quick start." = "Proje boşken ve hızlı başlamak istediğinizde."
-# round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Komut paletini açar: seçtiğiniz eylem (Enter veya çift tık) sabitlenir"
 "Deselected. Duplicate the selection: {0}" = "Seçim kaldırıldı. Seçimi çoğalt: {0}"
-
-# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
 "Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Cetveldeki zaman seçimini sürükle: taşı ya da kenarlarından yeniden boyutlandır (LYNX)"
 "On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Playlist cetvelinde zaman seçiminin içinde düz sürükleme onu taşır; sol ve sağ kenarları onu uzatan veya kısaltan tutamaçlardır. Kapalı, FL Studio'daki gibi: cetvele düz tıklama şarkı konumunu ayarlar; Shift+sürükleme seçimi taşır ve sağ tuşla sürükleme yakın kenarını taşır. Clip-launch ve Simple düzenlerinde her zaman açık. Tek anahtarı buradadır."
 "Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Zaman seçimi: [LMB] sürükle: taşı  [LMB] tıkla: şarkı konumu  [Alt] snap yok"
@@ -14304,7 +14299,8 @@ countries: tr
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "Bu sürümde dışa aktarmalar bu kanalları FL'nin dışa aktarırken kullandığı render modunda değil, çalma modunda çalabilir: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "Bu sürümde Pitch shift'in gecikmesi telafi edilmez (sesi Window'unun yaklaşık yarısı kadar geç gelir): {0}"
 "Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "Bu sürümde tempo değişiklikleri FL'deki gibi her tick için değil, her ses bloğu için geçerlidir: bir tempo rampasında vuruşlar birkaç milisaniye kayabilir"
-# --- round 190wr: audio clip tools in the palette and the Tools guide, the smart jobs, Extract stems, Convert to MIDI
+
+# --- Audio clip tools: stems, MIDI, slicing, tempo, key, chords, warp
 "Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks" = "Seçili ses klibinden stem'leri çıkar: davul, bas, enstrümanlar ve vokal yeni izlere"
 "Convert the selected audio clip to MIDI notes" = "Seçili ses klibini MIDI notalarına dönüştür"
 "Slice the selected audio clip to a new MIDI track" = "Seçili ses klibini yeni bir MIDI izine dilimle"
@@ -14372,7 +14368,6 @@ countries: tr
 "Rendered" = "Dışa aktarılanlar"
 "Recent files" = "Son dosyalar"
 "Recent files: the projects you opened lately, newest first (File > Recent projects)" = "Son dosyalar: son açtığınız projeler, en yenisi önce (Dosya > Son projeler)"
-# round 190xd: update bar, crash dialog's update offer, save read-back, single instance, latency ping offer
 "Hide until LYNX SHARE starts again" = "LYNX SHARE yeniden başlayana kadar gizle"
 "Fixed in LYNX SHARE {0}. Update now to get the fix." = "LYNX SHARE {0} sürümünde düzeltildi. Düzeltmeyi almak için şimdi güncelleyin."
 "LYNX SHARE {0} is available. Updating may fix this crash." = "LYNX SHARE {0} çıktı. Güncellemek bu çökmeyi düzeltebilir."
@@ -14387,6 +14382,7 @@ countries: tr
 "The ping stays in Settings > Audio > Recording; this note does not come back for these devices" = "Ping, Ayarlar > Ses > Kayıt altında kalır; bu not bu aygıtlar için bir daha çıkmaz"
 "New audio devices" = "Yeni ses aygıtları"
 "{0}: measure the recording latency once, so takes land in time?" = "{0}: Kayıtlar zamanında otursun diye kayıt gecikmesini bir kez ölçelim mi?"
+
 # --- round 190xj: Tools guide rows for every window, How-to cards (machine-translated, for native review)
 "A mixer strip under each clip grid column: in / out, sends, volume, pan, solo and arm, with the returns and Main." = "Klip ızgarasının her sütununun altında bir mixer şeridi: giriş / çıkış, send'ler, ses, pan, solo ve kayıt, return'ler ve Ana ile birlikte."
 "A note can be Plain, Slide or Porta: a Slide or Porta note glides up or down from the note before it." = "Bir nota Plain, Slide veya Porta olabilir: Slide ya da Porta notası, önceki notadan yukarı veya aşağı kayar."
@@ -14474,7 +14470,6 @@ countries: tr
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Bir Live set'ini (.als) açmak, her Live aygıtını LYNX'in kendi aygıtına çevirir; örneğin EQ Eight Facet EQ'ya, Operator Tetra'ya dönüşür; geri kalanı içe aktarma raporunda listelenir."
 "When an opened set sounds different from Live: check the report." = "Açılan bir set Live'dan farklı ses verdiğinde: raporu kontrol et."
 "The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "Diğer yarı Klip görünümüdür: seçili klibin notaları veya sesi ve başlatma ayarları."
-# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Bu dosya hasarlı veya eksik, bu yüzden LYNX onu açmadı ve hiçbir şey değişmedi. Bir yedeği veya daha eski bir kopyasını açın ya da dosyayı yeniden isteyin."
 "Detail: {0}" = "Ayrıntı: {0}"
 "Technical detail (in English): {0}" = "Teknik ayrıntı (İngilizce): {0}"
@@ -14491,8 +14486,6 @@ countries: tr
 "The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE aktarıcısı yeniden başlatıldı: oturum devam ediyor."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Siz katılırken LYNX SHARE aktarıcısı yeniden başlatıldı. Birazdan tekrar deneyin."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0}, LYNX SHARE {1} kullanıyor: oturumun daha yeni şifrelemeyi alması için güncelleyin (her bağlantı için yeni anahtarlar)"
-
-# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
 "Auto name playlist tracks" = "Playlist izlerini otomatik adlandır"
 "Group loop recorded takes" = "Döngü kaydı çekimlerini grupla"
 "Step edit: skip forward a step (a rest; held notes get longer)" = "Adım adım giriş: bir adım atla (es; basılı tutulan notalar uzar)"
@@ -14509,14 +14502,11 @@ countries: tr
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Çevrimdışı mod açık, bu yüzden LYNX SHARE web tarayıcısını açmadı. Bağlantı kopyalandı, istediğiniz yere yapıştırabilirsiniz:"
 "PipeWire did not connect LYNX SHARE to {0}" = "PipeWire, LYNX SHARE'i {0} ile bağlamadı"
 "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "Hiçbir şey çalmıyor veya kaydetmiyor. Oturum yöneticisi (WirePlumber) çalışıyor mu? Başlatın ya da Ayarlar › Ses'te ALSA'yı seçin."
-# round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
 "Count sessions (anonymous, helps measure stability)" = "Oturumları say (anonim, kararlılığı ölçmeye yardım eder)"
 "When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "Bir oturum bittiğinde LYNX SHARE yalnızca sürümünü, sistem ailesini (Windows, macOS veya Linux), işlemci türünü, nasıl bittiğini (kapatıldı, çöktü, dondu veya başka şekilde durdu) ve yaklaşık süresini gönderir. Kimlik yok, ad yok, dosya yok; adresiniz saklanmaz. Varsayılan olarak kapalı."
-# round 190xv: pro-audit details (Master loudness M / LRA, the CPU hint's buffer, the backup line)
 "M = momentary (400 ms, LUFS), LRA = loudness range (LU)" = "M = anlık (400 ms, LUFS), LRA = ses yüksekliği aralığı (LU)"
 "Audio buffer: {0} samples = {1} ms at {2} Hz" = "Ses arabelleği: {0} sample = {2} Hz'de {1} ms"
 "Backup saved {0}" = "Yedek kaydedildi {0}"
-# round 190xy (#367): the audio clip tools Tame sibilance / Level the clip
 "Tame sibilance..." = "Tıslamaları yumuşat..."
 "Level the clip..." = "Klibi dengele..."
 "Tame sibilance" = "Tıslamaları yumuşat"
@@ -14541,8 +14531,6 @@ countries: tr
 "Nothing to level: the clip is silent." = "Dengelenecek bir şey yok: klip sessiz."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Ses düzeyi {0} ile {1} dB arasında değişir; ses yüksekliği {2} → {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Klip ses düzeyi {0} dB yükselir (zarf yalnızca kısar)."
-
-# round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "Basit düzende Master'ın yanında ses yüksekliği ölçer (LYNX)"
 "The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "Basit düzen gösterilirken Master'ın yanındaki aynı ses yüksekliği paneli: orada varsayılan olarak açık. Mixer menüsündeki öğe gösterilen düzenin panelini açıp kapatır."
 "Phase meter beside the Master (LYNX)" = "Master'ın yanında faz ölçer (LYNX)"
@@ -14564,8 +14552,6 @@ countries: tr
 "{0} % (Alt+Shift+wheel over an audio clip)" = "%{0} (bir ses klibinin üzerinde Alt+Shift+tekerlek)"
 "Shift+Alt+wheel" = "Shift+Alt+tekerlek"
 "Nudge the selected clips, or the content of the clip under the mouse" = "Seçili klipleri veya farenin altındaki klibin içeriğini kaydır"
-
-# round 190ya (issue #289): the N-channel Master, the fold-down, the Surround Panner
 "Azimuth" = "Azimut"
 "Channels 1-2 are the Master's own pair (its effects and EQ); the others pass its fader and go to the next outputs" = "Kanal 1-2 Master'ın kendi çiftidir (efektleri ve EQ'su); diğerleri onun fader'ından geçip sonraki çıkışlara gider"
 "Fold down to stereo for monitoring" = "Dinleme için stereoya indir"
@@ -14594,7 +14580,6 @@ countries: tr
 "{0} inserts now play into the Master's channels 1 to {0} (named, colored, in one VCA)" = "{0} insert artık Master'ın 1 - {0} kanallarına çalıyor (adlandırıldı, renklendirildi, tek VCA'da)"
 "The Surround Panner is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Surround Panner bu sürümde yok: kendi slotunda kapalı bir Utility olur ve otomasyonu hiçbir şey yapmaz ({0})"
 "The Master's channels (5.1 / 7.1) are not in this release: every insert plays into the Master's stereo pair ({0})" = "Master kanalları (5.1 / 7.1) bu sürümde yok: her insert Master'ın stereo çiftine çalar ({0})"
-# round 190yd (0.1.35): ARA key / chords, read back, Stop editing asks, analysis progress; Newtone Sibilant balance and Center law
 "Center keeps small detunes" = "Center küçük akort sapmalarını korur"
 "Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}" = "Newtone'un ıslıklı ses dengesi ve küçük akort sapmalarını koruyan Center yasası atlanır (notalar perdelerini korur): {0}"
 "Notes from {0} to a new pattern" = "{0} notaları yeni bir pattern'e"
@@ -14615,6 +14600,7 @@ countries: tr
 "{0} notes from {1} in a new pattern" = "{1} kaynaklı {0} nota yeni bir pattern'de"
 "Keep the timbre on pitch edits" = "Perde düzenlemelerinde tınıyı koru"
 "Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Newtone'un \"Perde düzenlemelerinde tınıyı koru\" seçeneği atlanır (düzenlenen notalar biraz daha koyu tınlar): {0}"
+
 # --- round 190xs: Braid's modulation matrix page
 "Amp Env" = "Amp Zrf"
 "Mod Env" = "Mod Zrf"
@@ -14635,7 +14621,6 @@ countries: tr
 "Every target is listed" = "Tüm hedefler listede"
 "Modulation matrix" = "Modülasyon matrisi"
 "Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much" = "Hangi zarf, LFO veya MIDI kaynağının Braid'in hangi düğmesini ne kadar oynattığı"
-# round 190xm (0.1.35 GitHub issues batch)
 "Enable envelope" = "Zarfı etkinleştir"
 "Raw MIDI port" = "Ham MIDI portu"
 "Add raw device" = "Ham aygıt ekle"
@@ -14696,11 +14681,7 @@ countries: tr
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here." = "Playlist üzerinde Alt+tekerlek iz yüksekliklerini değiştirir; farenin altındaki izin üstü olduğu yerde kalır, yani o iz aşağı doğru büyür. Kapalı, FL Studio'daki gibi: yakınlaştırma fareyi merkez alır. Tek anahtarı buradadır."
 "Right-click deletes Playlist clips in every layout (FL)" = "Sağ tık her düzende Playlist kliplerini siler (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "Clip-launch ve Simple düzenlerinde bir Playlist klibine sağ tık onu siler, sağ tuşla sürüklemek de geçtiği her klibi siler; FL Studio'da ve Pattern düzeninde olduğu gibi. Klip menüsü klibin sol üstündeki küçük menü simgesinde kalır. Klip ızgarası kendi menüsünü korur. Kapalı: bir klibe sağ tık onun menüsünü açar. Tek anahtarı buradadır."
-
-# round 190xm (0.1.35 GitHub issues batch)
 "On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "Açık: ALSA sıralayıcısı aynı aygıtları listelese de ham MIDI portları listelenir"
-
-# round 190xt (0.1.35 FL-exact UX texts, batch B13)
 "Export a Wave file" = "Wave dosyası dışa aktar"
 "More options..." = "Daha fazla seçenek..."
 "The Export window: sample rate, bit depth, quality and more" = "Dışa aktarma penceresi: örnekleme hızı, bit derinliği, kalite ve daha fazlası"
@@ -14771,14 +14752,6 @@ countries: tr
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Ses dışa aktar: WAV, MP3, OGG, FLAC, AIFF veya M4A"
 "No mixer track: click to give this track a new one, right-click to pick a mixer track" = "Mixer kanalı yok: bu ize yeni bir tane vermek için tıklayın, bir mixer kanalı seçmek için sağ tıklayın"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Bu dosya artık orada değil (taşındı, yeniden adlandırıldı veya kaldırıldı). Yeni plugin bul onu yeni yerinde bulur; sağ tık > Listeden kaldır bu satırı siler."
-# Flatpak updates (PR #394; filled by rollup round 190yj)
-"Flatpak has an update for LYNX SHARE." = "Flatpak'te LYNX SHARE için bir güncelleme var."
-"Install update" = "Güncellemeyi yükle"
-"Installing the update: {0}%. You can keep working." = "Güncelleme yükleniyor: %{0}. Çalışmaya devam edebilirsiniz."
-"Installing the update. You can keep working." = "Güncelleme yükleniyor. Çalışmaya devam edebilirsiniz."
-"The update is installed. Restart LYNX SHARE when you're ready." = "Güncelleme yüklendi. Hazır olduğunuzda LYNX SHARE'i yeniden başlatın."
-"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Hiçbir güncelleme yüklenmedi. LYNX SHARE'i ayrıca güncellediyseniz hazır olduğunuzda yeniden başlatın."
-"Use your software center or run flatpak update com.lynx_share.LYNX." = "Yazılım merkezinizi kullanın ya da flatpak update com.lynx_share.LYNX komutunu çalıştırın."
 "@Live monitor switch: In" = "In"
 "@Live monitor switch: Auto" = "Auto"
 "@Live monitor switch: Off" = "Off"
@@ -14883,7 +14856,6 @@ countries: tr
 "half note" = "ikilik"
 "eighth note" = "sekizlik"
 "sixteenth note" = "on altılık"
-# round 190yv
 "Insert spacer right" = "Sağına boşluk ekle"
 "Paste shows where the clips land first" = "Yapıştırma önce kliplerin nereye ineceğini gösterir"
 "In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here." = "Simple düzeninde Ctrl+V önce kopyalanan kliplerin, FL Studio Mobile'daki gibi fareyi zaman çizelgesi boyunca izleyen bir hayaletini gösterir; tıklama onları oraya bırakır, Enter hayaletin olduğu yere bırakır ve Esc iptal eder. Klipler izlerini korur. Kapalı: Ctrl+V hemen çalma kafasına yapıştırır. Pattern düzeni FL Studio'nun yapıştırmasını korur. Tek anahtarı burada."
@@ -14988,9 +14960,11 @@ countries: tr
 "Time|Notes|16th|16th T|16th D" = "Süre|Notalar|16'lık|16'lık T|16'lık N"
 "Low|Mid|High|Ultra" = "Düşük|Orta|Yüksek|Ultra"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
 "Bass Mono" = "Mono bas"
 "Live balance" = "Live dengesi"
+
 # --- round 190yz: FL Studio Mobile module pages (Pocket editors)
 "Asym" = "Asimetri"
 "Auto Gain" = "Otomatik gain"
@@ -15054,6 +15028,96 @@ countries: tr
 "input phase" = "giriş fazı"
 "output phase" = "çıkış fazı"
 "Stereo Spread" = "Stereo Yayılım"
+"Song position {0} of {1}" = "Şarkı konumu {0} / {1}"
+"about {0} left" = "yaklaşık {0} kaldı"
+"A bar across the whole song or pattern: click or drag it to move the playhead." = "Tüm şarkı veya pattern boyunca bir çubuk: çalma imlecini taşımak için tıklayın veya sürükleyin."
+"A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "Playlist'in üstünde şarkının akorlarını gösteren bir şerit: eklemek için çift tıklayın ya da Akorları algıla ses veya notalardan doldursun."
+"Before you record, to record only notes or only audio." = "Kayıttan önce, yalnızca nota veya yalnızca ses kaydetmek için."
+"Brings back the change Undo took back." = "Geri al'ın geri aldığı değişikliği geri getirir."
+"Click it for the next format; right-click for the frame rate." = "Sonraki biçim için tıklayın; kare hızı için sağ tıklayın."
+"Each click in the Piano roll writes a whole chord of the chosen kind, the clicked note as its root." = "Piano Roll'daki her tıklama, seçilen türde tam bir akor yazar; tıklanan nota akorun köküdür."
+"Names the chord you play on a MIDI or typing keyboard, or the notes selected in the Piano roll." = "MIDI klavyede veya bilgisayar klavyesinde çaldığınız akorun ya da Piano Roll'da seçili notaların adını söyler."
+"Opens a project: LYNX's own, or one from FL Studio, Live, BandLab and more." = "Bir proje açar: LYNX'in kendi projesini ya da FL Studio, Live, BandLab ve diğerlerinden birini."
+"Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Piano Roll'da bir akor seçin: ardından gelebilecek akorları yakın tonlardan ve ödünç akorlardan önerir."
+"To find the name of a chord you found by ear." = "Kulaktan bulduğunuz bir akorun adını öğrenmek için."
+"To see the song's chords while you write or play along." = "Yazarken veya eşlik ederken şarkının akorlarını görmek için."
+"To sketch chords fast." = "Akorları hızlıca taslak hâline getirmek için."
+"Use it for beats: kicks, snares, hats and percussion." = "Ritimler için: kick, snare, hi-hat ve perküsyon."
+"Use it for echoes that repeat in time with the song." = "Şarkının temposunda yinelenen ekolar için."
+"Use it for leads, basses, pads and keys." = "Lead, bas, pad ve klavyeler için."
+"Use it for movement and width: chorus, flanger, phaser or tremolo." = "Hareket ve genişlik için: chorus, flanger, phaser veya tremolo."
+"Use it for warmth, grit and crunch." = "Sıcaklık, kirlilik ve çıtırlık için."
+"Use it for width, panning, gain and other small jobs on a track." = "Bir izde genişlik, pan, kazanç ve diğer küçük işler için."
+"Use it on a mixer track to change its sound." = "Sesini değiştirmek için bir mixer kanalında kullanın."
+"Use it to control the level: even it out, add punch or stop the peaks." = "Seviyeyi denetlemek için: dengelemek, vuruş katmak veya tepeleri durdurmak."
+"Use it to move other knobs by itself: LFOs, envelopes and followers." = "Diğer düğmeleri kendiliğinden oynatmak için: LFO'lar, zarflar ve izleyiciler."
+"Use it to play the notes of a pattern or a clip." = "Bir pattern'in veya klibin notalarını çalmak için."
+"Use it to play your own samples across the keys or on pads." = "Kendi sample'larınızı tuşlarda veya pad'lerde çalmak için."
+"Use it to put a sound in a room, a hall or a space of its own." = "Bir sesi bir odaya, bir salona veya kendine ait bir alana yerleştirmek için."
+"Use it to see the sound: levels, spectrum, loudness and more." = "Sesi görmek için: seviyeler, spektrum, ses yüksekliği ve dahası."
+"Use it to shape the tone: cut the mud, add air or sweep a filter." = "Tınıyı şekillendirmek için: bulanıklığı kesmek, hava katmak veya filtre süpürmek."
+"Use it to split, send or combine sounds." = "Sesleri bölmek, göndermek veya birleştirmek için."
+"Use it to tune, shift, double or reshape a voice or an instrument." = "Bir sesi veya enstrümanı akort etmek, kaydırmak, çiftlemek ya da yeniden biçimlendirmek için."
+"What Record records (audio, notes, automation, launched clips) and how recording starts and stops." = "Kayıt'ın neyi kaydettiği (ses, notalar, otomasyon, başlatılan klipler) ve kaydın nasıl başlayıp durduğu."
+"When you know a chord and look for the next one." = "Bir akoru bildiğinizde ve sonrakini aradığınızda."
+"Where the playhead is: in bars and steps, in minutes and seconds, or as SMPTE time code." = "Çalma imlecinin yeri: ölçü ve adım, dakika ve saniye ya da SMPTE zaman kodu olarak."
+"Where: Add track." = "Nerede: İz ekle."
+"Where: an effect slot of a Mixer track." = "Nerede: bir mixer kanalının efekt yuvası."
+"Where: the Plugin picker, or + add channel under the Channel rack." = "Nerede: Plugin seçici ya da Channel Rack'in altındaki + kanal ekle."
+"Where: the Plugin picker, or the Browser: drag it onto a track." = "Nerede: Plugin seçici ya da Browser: bir izin üzerine sürükleyin."
+"Where: the track dock's effects." = "Nerede: İz panelinin efektleri."
+"(none yet: download a sample or loop, or use Get from a link)" = "(henüz boş: bir sample veya loop indirin ya da Bağlantıdan indir seçeneğini kullanın)"
+"All actions" = "Tüm eylemler"
+"Auto smoothing" = "Otomatik yumuşatma"
+"Check that the folder exists and is not read-only (or choose another place), then export again." = "Klasörün var olduğunu ve salt okunur olmadığını kontrol edin (ya da başka bir yer seçin), sonra yeniden dışa aktarın."
+"Check that the place exists and is not read-only (or choose another folder), then save again." = "Konumun var olduğunu ve salt okunur olmadığını kontrol edin (ya da başka bir klasör seçin), sonra yeniden kaydedin."
+"Choose a look first: this works on the chosen look." = "Önce bir görünüm seçin: bu, seçilen görünüm üzerinde çalışır."
+"Choose another .mid file, or export the MIDI again from the program that made it." = "Başka bir .mid dosyası seçin ya da MIDI'yi onu oluşturan programdan yeniden dışa aktarın."
+"Copy name and keys" = "Adı ve tuşları kopyala"
+"Cut, copy, paste or delete events; Relocate events and Auto smoothing" = "Olayları kes, kopyala, yapıştır veya sil; Olayları yeniden konumlandır ve Otomatik yumuşatma"
+"Edit on: typing writes into the pattern" = "Düzenleme açık: yazı yazmak pattern'e işler"
+"Export shortcuts" = "Kısayolları dışa aktar"
+"Export the lyrics" = "Şarkı sözlerini dışa aktar"
+"Extracting the sound needs ffmpeg." = "Sesi çıkarmak için ffmpeg gerekir."
+"Import shortcuts" = "Kısayolları içe aktar"
+"Load shortcuts saved with Export... (they replace the current ones)" = "Dışa aktar... ile kaydedilen kısayolları yükler (mevcut olanların yerini alır)"
+"Loop Starter menu of this channel: sound, steps, lock and one-shot category" = "Bu kanalın Loop Starter menüsü: ses, step'ler, kilit ve one-shot kategorisi"
+"Mastering" = "Mastering"
+"Move the playhead to an empty part of the Playlist (or clear a track there), then send again." = "Oynatma imlecini Playlist'in boş bir yerine taşıyın (ya da orada bir izi temizleyin), sonra yeniden gönderin."
+"No effects found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Henüz efekt bulunamadı. Yeni plugin tara düğmesine tıklayın ya da plugin klasörlerini şuradan ekleyin: Plugin'leri yönet..."
+"No instruments found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Henüz enstrüman bulunamadı. Yeni plugin tara düğmesine tıklayın ya da plugin klasörlerini şuradan ekleyin: Plugin'leri yönet..."
+"No instruments or effects to measure yet: add a channel or an effect, then play the song." = "Henüz ölçülecek enstrüman veya efekt yok: bir kanal ya da efekt ekleyin, sonra şarkıyı çalın."
+"No third-party plugins in this project. Switch off Plugins only to see LYNX SHARE's own." = "Bu projede üçüncü taraf plugin yok. LYNX SHARE'in kendi plugin'lerini görmek için Yalnızca plugin'ler seçeneğini kapatın."
+"Nothing in this group. Pick All on the left, or star a plugin to make it a favorite." = "Bu grupta hiçbir şey yok. Solda Tümü'nü seçin ya da favori yapmak için bir plugin'e yıldız verin."
+"Nothing matches \"{0}\". Check the spelling, or clear the search to see every plugin." = "\"{0}\" ile eşleşen yok. Yazımı kontrol edin ya da tüm plugin'leri görmek için aramayı temizleyin."
+"Nothing matches \"{0}\". Clear Find to see every plugin." = "\"{0}\" ile eşleşen yok. Tüm plugin'leri görmek için Bul alanını temizleyin."
+"Open a .fsc file saved with Save automation as, or a .mid file." = "Otomasyonu farklı kaydet ile kaydedilmiş bir .fsc dosyası ya da bir .mid dosyası açın."
+"Or drop an audio file on this panel to use it as the reference." = "Ya da referans olarak kullanmak için bu panele bir ses dosyası bırakın."
+"Paste from MIDI clipboard" = "MIDI panosundan yapıştır"
+"Relocate events" = "Olayları yeniden konumlandır"
+"Remove effects from the Master's slots in the Mixer, then choose the look again." = "Mixer'de Master'ın slotlarındaki efektleri kaldırın, sonra görünümü yeniden seçin."
+"Save your shortcuts to a file, to use them on another computer" = "Kısayollarınızı başka bir bilgisayarda kullanmak için bir dosyaya kaydedin"
+"Shortcuts imported; {0} lines were skipped (unknown actions or keys from another LYNX version)." = "Kısayollar içe aktarıldı; {0} satır atlandı (başka bir LYNX sürümünden gelen bilinmeyen eylemler veya tuşlar)."
+"Show in Mixer" = "Mixer'de göster"
+"Show or hide the Lyrics panel (the song's words, beside the Playlist)" = "Şarkı sözleri panelini (şarkının sözleri, Playlist'in yanında) göster veya gizle"
+"Show the Master" = "Master'ı göster"
+"The current pattern is not a Loop Starter pattern: click New loop, or pick a \"Loop Starter #\" pattern." = "Geçerli pattern bir Loop Starter pattern'i değil: Yeni loop düğmesine tıklayın ya da \"Loop Starter #\" pattern'i seçin."
+"The templates folder {0} could not be made. Check that its parent folder exists and is not read-only, then save the template again." = "{0} şablon klasörü oluşturulamadı. Üst klasörün var olduğunu ve salt okunur olmadığını kontrol edin, sonra şablonu yeniden kaydedin."
+"There are no events to save: draw some first." = "Kaydedilecek olay yok: önce birkaç tane çizin."
+"Type a name for the project first." = "Önce proje için bir ad yazın."
+"empty: audio files you download show up here" = "boş: indirdiğiniz ses dosyaları burada görünür"
+"ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again." = "ffmpeg başlamadı. Kurulu olup olmadığını kontrol edin ya da Video oynatıcıda yeniden ffmpeg'i bul... seçin."
+"it holds no notes or controllers" = "hiç nota veya kontrolcü içermiyor"
+"it is not a standard MIDI file" = "standart bir MIDI dosyası değil"
+"not available now" = "şu an kullanılamıyor"
+"the file is damaged" = "dosya hasarlı"
+"{0} could not be imported: {1}." = "{0} içe aktarılamadı: {1}."
+"{0} could not be written. Check that the folder exists and is not read-only, or choose another place." = "{0} yazılamadı. Klasörün var olduğunu ve salt okunur olmadığını kontrol edin ya da başka bir yer seçin."
+"{0} failed to load: right-click it > Try again, or rescan all." = "{0} yüklenemedi: sağ tıklayın > Yeniden dene ya da hepsini yeniden tarayın."
+"{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} bir kısayol dosyası değil. Kısayolları yönet içinde Dışa aktar... ile kaydedilmiş bir dosya seçin."
+"{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: dosya kayıp. Yeni plugin bul taşınmışsa onu bulur; sağ tıklayın > Listeden kaldır satırı siler."
+"Slower animation while LYNX SHARE is in the background (saves CPU)" = "LYNX SHARE arka plandayken daha yavaş animasyon (CPU tasarrufu)"
+"Off: the playhead and meters keep the Animation rate while another program has the focus" = "Kapalı: başka bir program odaktayken çalma imleci ve göstergeler animasyon hızını korur"
 
 # --- round 190yz rackcmd (rack variation commands)
 "Variation Launch" = "Varyasyonu başlat"
@@ -15062,7 +15126,6 @@ countries: tr
 "Variation Select" = "Varyasyon seç"
 "Latest Variation Launch" = "Son varyasyonu başlat"
 "Latest" = "Son"
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 "Absolute" = "Mutlak"
 "14-bit (CC + CC 32 higher)" = "14 bit (CC + 32 üstü CC)"
 "Endless (1 up, 127 down)" = "Sonsuz (1 yukarı, 127 aşağı)"
@@ -15164,98 +15227,6 @@ countries: tr
 "{0} copies found (right-click to choose):" = "{0} kopya bulundu (seçmek için sağ tıklayın):"
 "Copies found, best match first" = "Bulunan kopyalar, en iyisi önce"
 "Refresh plugin list (fast scan)" = "Plugin listesini yenile (hızlı tarama)"
-"Song position {0} of {1}" = "Şarkı konumu {0} / {1}"
-"about {0} left" = "yaklaşık {0} kaldı"
-# round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
-"A bar across the whole song or pattern: click or drag it to move the playhead." = "Tüm şarkı veya pattern boyunca bir çubuk: çalma imlecini taşımak için tıklayın veya sürükleyin."
-"A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes." = "Playlist'in üstünde şarkının akorlarını gösteren bir şerit: eklemek için çift tıklayın ya da Akorları algıla ses veya notalardan doldursun."
-"Before you record, to record only notes or only audio." = "Kayıttan önce, yalnızca nota veya yalnızca ses kaydetmek için."
-"Brings back the change Undo took back." = "Geri al'ın geri aldığı değişikliği geri getirir."
-"Click it for the next format; right-click for the frame rate." = "Sonraki biçim için tıklayın; kare hızı için sağ tıklayın."
-"Each click in the Piano roll writes a whole chord of the chosen kind, the clicked note as its root." = "Piano Roll'daki her tıklama, seçilen türde tam bir akor yazar; tıklanan nota akorun köküdür."
-"Names the chord you play on a MIDI or typing keyboard, or the notes selected in the Piano roll." = "MIDI klavyede veya bilgisayar klavyesinde çaldığınız akorun ya da Piano Roll'da seçili notaların adını söyler."
-"Opens a project: LYNX's own, or one from FL Studio, Live, BandLab and more." = "Bir proje açar: LYNX'in kendi projesini ya da FL Studio, Live, BandLab ve diğerlerinden birini."
-"Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Piano Roll'da bir akor seçin: ardından gelebilecek akorları yakın tonlardan ve ödünç akorlardan önerir."
-"To find the name of a chord you found by ear." = "Kulaktan bulduğunuz bir akorun adını öğrenmek için."
-"To see the song's chords while you write or play along." = "Yazarken veya eşlik ederken şarkının akorlarını görmek için."
-"To sketch chords fast." = "Akorları hızlıca taslak hâline getirmek için."
-"Use it for beats: kicks, snares, hats and percussion." = "Ritimler için: kick, snare, hi-hat ve perküsyon."
-"Use it for echoes that repeat in time with the song." = "Şarkının temposunda yinelenen ekolar için."
-"Use it for leads, basses, pads and keys." = "Lead, bas, pad ve klavyeler için."
-"Use it for movement and width: chorus, flanger, phaser or tremolo." = "Hareket ve genişlik için: chorus, flanger, phaser veya tremolo."
-"Use it for warmth, grit and crunch." = "Sıcaklık, kirlilik ve çıtırlık için."
-"Use it for width, panning, gain and other small jobs on a track." = "Bir izde genişlik, pan, kazanç ve diğer küçük işler için."
-"Use it on a mixer track to change its sound." = "Sesini değiştirmek için bir mixer kanalında kullanın."
-"Use it to control the level: even it out, add punch or stop the peaks." = "Seviyeyi denetlemek için: dengelemek, vuruş katmak veya tepeleri durdurmak."
-"Use it to move other knobs by itself: LFOs, envelopes and followers." = "Diğer düğmeleri kendiliğinden oynatmak için: LFO'lar, zarflar ve izleyiciler."
-"Use it to play the notes of a pattern or a clip." = "Bir pattern'in veya klibin notalarını çalmak için."
-"Use it to play your own samples across the keys or on pads." = "Kendi sample'larınızı tuşlarda veya pad'lerde çalmak için."
-"Use it to put a sound in a room, a hall or a space of its own." = "Bir sesi bir odaya, bir salona veya kendine ait bir alana yerleştirmek için."
-"Use it to see the sound: levels, spectrum, loudness and more." = "Sesi görmek için: seviyeler, spektrum, ses yüksekliği ve dahası."
-"Use it to shape the tone: cut the mud, add air or sweep a filter." = "Tınıyı şekillendirmek için: bulanıklığı kesmek, hava katmak veya filtre süpürmek."
-"Use it to split, send or combine sounds." = "Sesleri bölmek, göndermek veya birleştirmek için."
-"Use it to tune, shift, double or reshape a voice or an instrument." = "Bir sesi veya enstrümanı akort etmek, kaydırmak, çiftlemek ya da yeniden biçimlendirmek için."
-"What Record records (audio, notes, automation, launched clips) and how recording starts and stops." = "Kayıt'ın neyi kaydettiği (ses, notalar, otomasyon, başlatılan klipler) ve kaydın nasıl başlayıp durduğu."
-"When you know a chord and look for the next one." = "Bir akoru bildiğinizde ve sonrakini aradığınızda."
-"Where the playhead is: in bars and steps, in minutes and seconds, or as SMPTE time code." = "Çalma imlecinin yeri: ölçü ve adım, dakika ve saniye ya da SMPTE zaman kodu olarak."
-"Where: Add track." = "Nerede: İz ekle."
-"Where: an effect slot of a Mixer track." = "Nerede: bir mixer kanalının efekt yuvası."
-"Where: the Plugin picker, or + add channel under the Channel rack." = "Nerede: Plugin seçici ya da Channel Rack'in altındaki + kanal ekle."
-"Where: the Plugin picker, or the Browser: drag it onto a track." = "Nerede: Plugin seçici ya da Browser: bir izin üzerine sürükleyin."
-"Where: the track dock's effects." = "Nerede: İz panelinin efektleri."
-
-# round 190zc-W
-"(none yet: download a sample or loop, or use Get from a link)" = "(henüz boş: bir sample veya loop indirin ya da Bağlantıdan indir seçeneğini kullanın)"
-"All actions" = "Tüm eylemler"
-"Auto smoothing" = "Otomatik yumuşatma"
-"Check that the folder exists and is not read-only (or choose another place), then export again." = "Klasörün var olduğunu ve salt okunur olmadığını kontrol edin (ya da başka bir yer seçin), sonra yeniden dışa aktarın."
-"Check that the place exists and is not read-only (or choose another folder), then save again." = "Konumun var olduğunu ve salt okunur olmadığını kontrol edin (ya da başka bir klasör seçin), sonra yeniden kaydedin."
-"Choose a look first: this works on the chosen look." = "Önce bir görünüm seçin: bu, seçilen görünüm üzerinde çalışır."
-"Choose another .mid file, or export the MIDI again from the program that made it." = "Başka bir .mid dosyası seçin ya da MIDI'yi onu oluşturan programdan yeniden dışa aktarın."
-"Copy name and keys" = "Adı ve tuşları kopyala"
-"Cut, copy, paste or delete events; Relocate events and Auto smoothing" = "Olayları kes, kopyala, yapıştır veya sil; Olayları yeniden konumlandır ve Otomatik yumuşatma"
-"Edit on: typing writes into the pattern" = "Düzenleme açık: yazı yazmak pattern'e işler"
-"Export shortcuts" = "Kısayolları dışa aktar"
-"Export the lyrics" = "Şarkı sözlerini dışa aktar"
-"Extracting the sound needs ffmpeg." = "Sesi çıkarmak için ffmpeg gerekir."
-"Import shortcuts" = "Kısayolları içe aktar"
-"Load shortcuts saved with Export... (they replace the current ones)" = "Dışa aktar... ile kaydedilen kısayolları yükler (mevcut olanların yerini alır)"
-"Loop Starter menu of this channel: sound, steps, lock and one-shot category" = "Bu kanalın Loop Starter menüsü: ses, step'ler, kilit ve one-shot kategorisi"
-"Mastering" = "Mastering"
-"Move the playhead to an empty part of the Playlist (or clear a track there), then send again." = "Oynatma imlecini Playlist'in boş bir yerine taşıyın (ya da orada bir izi temizleyin), sonra yeniden gönderin."
-"No effects found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Henüz efekt bulunamadı. Yeni plugin tara düğmesine tıklayın ya da plugin klasörlerini şuradan ekleyin: Plugin'leri yönet..."
-"No instruments found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..." = "Henüz enstrüman bulunamadı. Yeni plugin tara düğmesine tıklayın ya da plugin klasörlerini şuradan ekleyin: Plugin'leri yönet..."
-"No instruments or effects to measure yet: add a channel or an effect, then play the song." = "Henüz ölçülecek enstrüman veya efekt yok: bir kanal ya da efekt ekleyin, sonra şarkıyı çalın."
-"No third-party plugins in this project. Switch off Plugins only to see LYNX SHARE's own." = "Bu projede üçüncü taraf plugin yok. LYNX SHARE'in kendi plugin'lerini görmek için Yalnızca plugin'ler seçeneğini kapatın."
-"Nothing in this group. Pick All on the left, or star a plugin to make it a favorite." = "Bu grupta hiçbir şey yok. Solda Tümü'nü seçin ya da favori yapmak için bir plugin'e yıldız verin."
-"Nothing matches \"{0}\". Check the spelling, or clear the search to see every plugin." = "\"{0}\" ile eşleşen yok. Yazımı kontrol edin ya da tüm plugin'leri görmek için aramayı temizleyin."
-"Nothing matches \"{0}\". Clear Find to see every plugin." = "\"{0}\" ile eşleşen yok. Tüm plugin'leri görmek için Bul alanını temizleyin."
-"Open a .fsc file saved with Save automation as, or a .mid file." = "Otomasyonu farklı kaydet ile kaydedilmiş bir .fsc dosyası ya da bir .mid dosyası açın."
-"Or drop an audio file on this panel to use it as the reference." = "Ya da referans olarak kullanmak için bu panele bir ses dosyası bırakın."
-"Paste from MIDI clipboard" = "MIDI panosundan yapıştır"
-"Relocate events" = "Olayları yeniden konumlandır"
-"Remove effects from the Master's slots in the Mixer, then choose the look again." = "Mixer'de Master'ın slotlarındaki efektleri kaldırın, sonra görünümü yeniden seçin."
-"Save your shortcuts to a file, to use them on another computer" = "Kısayollarınızı başka bir bilgisayarda kullanmak için bir dosyaya kaydedin"
-"Shortcuts imported; {0} lines were skipped (unknown actions or keys from another LYNX version)." = "Kısayollar içe aktarıldı; {0} satır atlandı (başka bir LYNX sürümünden gelen bilinmeyen eylemler veya tuşlar)."
-"Show in Mixer" = "Mixer'de göster"
-"Show or hide the Lyrics panel (the song's words, beside the Playlist)" = "Şarkı sözleri panelini (şarkının sözleri, Playlist'in yanında) göster veya gizle"
-"Show the Master" = "Master'ı göster"
-"The current pattern is not a Loop Starter pattern: click New loop, or pick a \"Loop Starter #\" pattern." = "Geçerli pattern bir Loop Starter pattern'i değil: Yeni loop düğmesine tıklayın ya da \"Loop Starter #\" pattern'i seçin."
-"The templates folder {0} could not be made. Check that its parent folder exists and is not read-only, then save the template again." = "{0} şablon klasörü oluşturulamadı. Üst klasörün var olduğunu ve salt okunur olmadığını kontrol edin, sonra şablonu yeniden kaydedin."
-"There are no events to save: draw some first." = "Kaydedilecek olay yok: önce birkaç tane çizin."
-"Type a name for the project first." = "Önce proje için bir ad yazın."
-"empty: audio files you download show up here" = "boş: indirdiğiniz ses dosyaları burada görünür"
-"ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again." = "ffmpeg başlamadı. Kurulu olup olmadığını kontrol edin ya da Video oynatıcıda yeniden ffmpeg'i bul... seçin."
-"it holds no notes or controllers" = "hiç nota veya kontrolcü içermiyor"
-"it is not a standard MIDI file" = "standart bir MIDI dosyası değil"
-"not available now" = "şu an kullanılamıyor"
-"the file is damaged" = "dosya hasarlı"
-"{0} could not be imported: {1}." = "{0} içe aktarılamadı: {1}."
-"{0} could not be written. Check that the folder exists and is not read-only, or choose another place." = "{0} yazılamadı. Klasörün var olduğunu ve salt okunur olmadığını kontrol edin ya da başka bir yer seçin."
-"{0} failed to load: right-click it > Try again, or rescan all." = "{0} yüklenemedi: sağ tıklayın > Yeniden dene ya da hepsini yeniden tarayın."
-"{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} bir kısayol dosyası değil. Kısayolları yönet içinde Dışa aktar... ile kaydedilmiş bir dosya seçin."
-"{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: dosya kayıp. Yeni plugin bul taşınmışsa onu bulur; sağ tıklayın > Listeden kaldır satırı siler."
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
 "Memory" = "Bellek"
 "Cache settings..." = "Önbellek ayarları..."
 "Total" = "Toplam"
@@ -15276,23 +15247,17 @@ countries: tr
 "Over it, audio clip samples are read from the disk cache instead" = "Bunun üzerinde ses klibi sample'ları disk önbelleğinden okunur"
 "[LMB] what the memory is made of" = "[LMB] belleğin neyden oluştuğu"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Bellekte tutulan çözülmüş sample'lar. Bunun üzerinde, yalnızca ses kliplerinin çaldığı sample'lar uzun sample'lar gibi disk önbelleğinden okunur: aynı ses, daha az bellek. Otomatik: bu bilgisayarın belleğinin dörtte biri"
-# round 190zo-D: the .lynx open behind the progress panel
 "Loading samples..." = "Sample'lar yükleniyor..."
 "Loading samples... {1} of {2}" = "Sample'lar yükleniyor... {1}/{2}"
 "Play starts once the project has loaded" = "Proje yüklenince çalma başlar"
 "Plugin format in plugin window titles (LYNX)" = "Plugin pencere başlığında plugin biçimi (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Üçüncü taraf bir pluginin pencere başlığı, adından sonra biçimini gösterir: \"Compressor [VST3]\" gibi (VST2, VST3, CLAP, LV2 veya AU; 32 bit köprüdeki bir plugin için \"32-bit\"). FL Studio biçim göstermez: FL başlıkları için kapatın. Tek anahtarı buradadır."
 "Delta: hear only what this effect changes" = "Delta: yalnızca bu efektin değiştirdiğini dinle"
-"Slower animation while LYNX SHARE is in the background (saves CPU)" = "LYNX SHARE arka plandayken daha yavaş animasyon (CPU tasarrufu)"
-"Off: the playhead and meters keep the Animation rate while another program has the focus" = "Kapalı: başka bir program odaktayken çalma imleci ve göstergeler animasyon hızını korur"
-# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
-# round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Otomasyonla açılıp kapanan efekt yuvaları geçişli olur (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Varsayılan olarak açık: bir otomasyon klip Mixer'daki bir efekt yuvasını açıp kapattığında yuva, kendi anahtarında olduğu gibi yaklaşık 3 ms'lik bir çapraz geçiş yapar, böylece geçiş hiç tıklamaz. Kapalı, FL Studio'daki gibi: yuva anında açılır ya da kapanır. Tek anahtarı buradadır."
 "Sleeping effect slots show a dim LED (LYNX)" = "Uyuyan efekt yuvaları sönük bir LED gösterir (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Varsayılan olarak açık: Mixer'ın efekt yuvalarında, girişi sessizken Smart disable'ın devre dışı bıraktığı bir efektin LED'i sönükleşir ve ipucu bunu söyler; ses geri gelir gelmez yeniden yanar. FL Studio hiçbir şey göstermez. Tek anahtarı buradadır."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Uyuyor: girişi bir süredir sessiz, bu yüzden ses geri gelene kadar bu efekt devre dışı (Smart disable)"
-# round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Dinlemek için bir dilime tıklayın"
 "Higher: more slices (softer hits too)" = "Yüksek: daha çok dilim (yumuşak vuruşlar da)"
 "{0} slices" = "{0} dilim"
@@ -15325,6 +15290,7 @@ countries: tr
 "Fix generate seed" = "Üretim tohumunu sabitle"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "Rack varyasyon komutları için {0} tuş / MIDI eşlemesi dışarıda kalır"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility'nin Live kontrolleri (Faz L / R, Genişlik, Mono bas, Live dengesi) bu sürümde yok: Utility yalnızca matrisini ve dengesini uygular: {0}"
+
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Wet seviyesi"
 "Filter cut" = "Filtre kesim"
@@ -15338,7 +15304,6 @@ countries: tr
 "Low bass" = "Alçak bas"
 "Upper mid" = "Üst orta"
 "@band ruler: Low mid" = "Alt orta"
-# round 190zg-a
 "Starter kits (FL Studio's packs)" = "Başlangıç kitleri (FL Studio paketleri)"
 "Clip View" = "Klip görünümü"
 "Device View" = "Cihaz görünümü"
@@ -15352,7 +15317,6 @@ countries: tr
 "Select an audio input and start recording in the Playlist." = "Bir ses girişi seçin ve Playlist'te kayda başlayın."
 "Remix" = "Remiks"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "NOT: Şarkıları kişisel kullanım için serbestçe remiksleyebilirsiniz.\nAncak sahibinin izni olmadan yayımlamayın."
-# round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Sonraki envelope'u düzenle (dalga, ses, pan, stereo ayrımı)"
 "Cursor to the start" = "İmleç başa"
 "Cursor to the end" = "İmleç sona"
@@ -15385,20 +15349,16 @@ countries: tr
 "Paste at the cursor, or over the selection" = "İmlece veya seçimin üzerine yapıştır"
 "Delete the selection" = "Seçimi sil"
 "Add a marker at the cursor" = "İmlece işaretçi ekle"
-# round 190zg-c
 "A high-resolution screen: Interface size {0} % may read better" = "Yüksek çözünürlüklü ekran: arayüz boyutu %{0} daha okunaklı olabilir"
 "A small screen: Interface size {0} % shows more" = "Küçük ekran: arayüz boyutu %{0} daha fazlasını gösterir"
 "Change it any time in Settings › General › Interface size." = "İstediğiniz zaman Ayarlar › Genel › Arayüz boyutu'ndan değiştirin."
 "Use {0} %" = "%{0} kullan"
-# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "Sıradaki kontrolleri hızlı bağla (LYNX)"
 "Quick global link the queued controls (LYNX)" = "Sıradaki kontrolleri hızlı genel bağla (LYNX)"
-# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
 "@channel header: Pan" = "Pan"
 "@arpeggiator knob: Repeat" = "Tekrar"
 "@cut group knob: Cut group" = "Kesme grubu"
 "@time stretching: Mode" = "Mod"
-# round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "Geri alma tuşları alternatif geri alma modunu izler (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "Ses editöründe Ctrl+Z ve Ctrl+Alt+Z, alternatif geri alma modunun LYNX'in başka her yerinde onlara verdiği işi yapar (açık: Ctrl+Z bir adım geri gider). Kapalı, FL Studio'nun Edison'undaki gibi: Ctrl+Z geri al ile yinele arasında geçiş yapar. Tek anahtarı buradadır."
 "Undo for large samples on at start (LYNX)" = "Büyük sample'lar için geri alma başlangıçta açık (LYNX)"
@@ -15412,19 +15372,15 @@ countries: tr
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Bağlı kalan bir loopback için: gidiş-dönüş, sürücü her başladığında biraz değişebilir. Aygıt açıldıktan bir saniye sonra ping çıkışında tıkları (ve gürültüyü) çalar."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Ölçülmedi: sürücüler genellikle gerçek gecikmeden daha azını bildirir, bu yüzden kayıtlar birkaç ms geç yerleşebilir. Gidiş-dönüşü bir çıkıştan bir girişe kablo (veya loopback) ile ölçün."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL her aygıtla çalışır, ancak her program için aygıtını hatırlar: hiçbir şey duymuyorsanız \"Sürücü ayarları...\" penceresini açın ve arayüzünüzü orada açın (diğerlerini kapatın)."
-# round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Gizli plugin'leri göster"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Kalem: sürükle eğriyi serbest çizer  (Linux: Alt+sürükle pencereyi taşıyorsa, pencere yöneticisinin taşıma tuşunu Super yapın)"
-# round 190zp (lead): context keys
 "@ADR cue: Notes" = "Notlar"
 "The same text as the Lyrics panel and Notes › Project." = "Söz paneli ve Notlar › Proje ile aynı metin."
-# round 190zp (lead): issue #520 Reduce motion
 "Reduce motion" = "Hareketi azalt"
 "Follow the system" = "Sistemi izle"
 "@reduce motion: On" = "Açık"
 "@reduce motion: Off" = "Kapalı"
 "On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Açık: paneller ve düğmeler anında değişir, fare tekerleği adım adım kaydırır. Çalma imleci ve göstergeler hareket etmeye devam eder."
-# round 190zp-a
 "Render minimized" = "Simge durumunda işle"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Ana pencere simge durumuna küçültülmüş olarak işlemeyi başlatır; işleme bitince geri gelir"
 "How to use the Event editor" = "Olay editörü nasıl kullanılır"
@@ -15433,7 +15389,6 @@ countries: tr
 "Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "Ölçek, Ofset, Rastgele yap ve LFO seçimi (ya da tüm pattern'i) değiştirir; Temizle olaylarını kaldırır."
 "To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "Otomasyona... olayları Playlist'te bir otomasyon klibine çevirir; Dosya onları açar ya da .fsc notası olarak kaydeder."
 "MAIN|TUNE" = "ANA|AYAR"
-# round 190zp-a: short forms of plugin editors' captions, shown only where the whole caption does not fit
 "@knob caption: Slave playback to host" = "Host'a bağlı"
 "@knob caption: Maximum recording time" = "Maks. kayıt"
 "@knob caption: Ignore own selection" = "Seçimi yok say"
@@ -15454,7 +15409,6 @@ countries: tr
 "@knob caption: Split balance" = "Böl. dengesi"
 "@knob caption: Makeup ref" = "Makeup ref."
 "@knob caption: Sawtooth" = "Testere"
-# round 190zp-b: Live's Link Tracks / Overview / Back to Arrangement, per-layout Settings words, BandLab's MIDI Editor
 "Link Tracks" = "İzleri bağla"
 "Unlink Track(s)" = "İz bağını kaldır"
 "{0} linked track(s) are not linked there (Link Tracks)" = "{0} bağlı iz orada bağlı olmaz (İzleri bağla)"
@@ -15483,7 +15437,6 @@ countries: tr
 "Linked: the envelope follows the clip's loop and length" = "Bağlı: zarf klibin döngüsünü ve uzunluğunu izler"
 "Starter kit: {0}" = "Başlangıç kiti: {0}"
 "A Sampler track with 16 sounds of this genre on its pads" = "Pedlerinde bu türün 16 sesi olan bir Sampler izi"
-# round 190zp-c (sub-round C: Touch pads, Custom actions, keys, a11y)
 "A key for it: Manage shortcuts, \"Custom action {0}\"" = "Kısayol için: Kısayolları yönet, \"Özel eylem {0}\""
 "Add here" = "Buraya ekle"
 "Add step" = "Adım ekle"
@@ -15577,8 +15530,6 @@ countries: tr
 "Show in Explorer" = "Gezginde göster"
 "Show Similar Files" = "Benzer dosyaları göster"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] kayıtlı aramayı göster  [RMB] yeniden adlandır, kaldır, simge"
-
-# round 190zp-c (catch-up: patterns, control menu)
 "New pattern (find first / next empty)" = "Yeni pattern (ilk / sonraki boş olanı bul)"
 "Edit patterns in" = "Pattern'leri şurada düzenle"
 "Scroll to position" = "Konuma kaydır"
@@ -15605,14 +15556,11 @@ countries: tr
 "Time segments" = "Zaman bölümleri"
 "Helpers" = "Yardımcılar"
 "Time signature change" = "Ölçü değişikliği"
-# round 190zt (audit J-updater 7bb084): signed update metadata
 "the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "sürüm imzalı değil (SHA256SUMS.txt.minisig dosyası yok) ve LYNX SHARE yalnızca imzalı sürümleri kurar: lynx-share.com adresinden indirin"
 "the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "sürümün imzası (SHA256SUMS.txt.minisig) okunamıyor, bu yüzden LYNX SHARE onu kurmuyor"
 "the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "sürüm LYNX SHARE anahtarıyla imzalanmamış, bu yüzden LYNX SHARE onu kurmuyor"
 "the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "sürümün sağlama toplamları (SHA256SUMS.txt) imzasıyla uyuşmuyor, bu yüzden LYNX SHARE onu kurmuyor"
 "the release's signature belongs to another release, so LYNX SHARE does not install it" = "sürümün imzası başka bir sürüme ait, bu yüzden LYNX SHARE onu kurmuyor"
-
-# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Alma noktası"
 "Pre FX" = "FX öncesi"
 "Post FX" = "FX sonrası"
@@ -15673,7 +15621,6 @@ countries: tr
 "1 Voice" = "1 ses"
 "{0} St" = "{0} yt"
 "{0} Oct" = "{0} okt"
-# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
 "Tracing Model" = "İz modeli"
 "Pinch" = "Pinch"
 "Crackle" = "Cızırtı"
@@ -15778,7 +15725,6 @@ countries: tr
 "Your first clip" = "İlk klibiniz"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Browser'dan bir loop'u klip ızgarasının boş bir slotuna sürükleyin, sonra slotun çal düğmesine tıklayın: klip tempoda başlar."
 "In a new set, to hear something in the first minute." = "Yeni bir sette, ilk dakikada bir şey duymak için."
-# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
 "Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Zaman bölümü: ölçü başına vuruş ve vuruş başına adım. Ölçü birimi: geleneksel ölçü birimleri (pay / payda)."
 "The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Swing, zayıf zamandaki onaltılıklar yerine zayıf zamandaki sekizlikleri (her vuruşun \"ve\"si) kaydırır. Kapalı: yalnızca onaltılıklar swing yapar."
 "Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Klip fade'leri ve crossfade'leri (tüm anahtarlar kapalıyken klipler fade ve crossfade olmadan çalar)"
@@ -15789,13 +15735,12 @@ countries: tr
 "Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Kapalı: parçalar kesintisiz birleşir. Ayrıca Ayarlar › LYNX ekstraları içinde"
 "Every switch off and the lengths and shapes back to their defaults" = "Tüm anahtarlar kapalı, uzunluklar ve şekiller varsayılana döndü"
 "BPM counts quarter notes: {0} = {1}" = "BPM dörtlükleri sayar: {0} = {1}"
-# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
 "By mixer track number" = "Mixer kanalı numarasına göre"
-# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Düzenlediğiniz pattern'i yerleştirmek için Kalem ({0}) ile tıklayın; araç çubuğundaki pattern kutusu hangisi olduğunu söyler."
 "Shortcuts work while a menu is open (LYNX)" = "Bir menü açıkken kısayollar çalışır (LYNX)"
 "A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Bir menü veya sağ tık menüsü açıkken basılan Ctrl, Alt ya da Cmd içeren bir kısayol veya bir işlev tuşu menüyü kapatır ve çalışır, çoğu uygulamada olduğu gibi. Kapalı, FL Studio'daki gibi: açık menü bu tuşları alır ve hiçbir şey olmaz. Tek anahtarı burada."
 "A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Uzunluğu olmayan bir nota, FL Studio'nun \"Infinite\" süresi gibi (Duration 0'da): kendi sonu yoktur, bir Channel Rack adımı gibi. Slide ve porta notaları için uygundur"
+
 # --- Round 191m: #468 the input loop guard, #422 the area dots and plugin title tones
 "The input is no longer heard: LYNX's own sound came back on the audio input and went round in a loop" = "Giriş artık duyulmuyor: LYNX'in kendi sesi ses girişine geri geldi ve döngüye girdi"
 "The input is a monitor of the output, a loopback or a microphone at the speakers. Choose another input in Settings › Audio, or use headphones. The switch: Settings › LYNX extras › Input loop guard." = "Giriş, çıkışın bir monitörü, bir loopback ya da hoparlörlerin önündeki bir mikrofon. Ayarlar › Ses bölümünden başka bir giriş seçin ya da kulaklık kullanın. Anahtar: Ayarlar › LYNX ekstraları › Giriş döngüsü koruması."
@@ -15808,8 +15753,6 @@ countries: tr
 "The title strip of effect windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Efekt pencerelerinin başlık şeridi. Tıklama: bu rengi seçiciyle düzenle. Çift tıklama: LYNX'in temadan hesapladığı ton."
 "This area's color. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme." = "Bu alanın rengi. Tıklama: bu rengi seçiciyle düzenle. Çift tıklama: LYNX'in temadan hesapladığı ton."
 "Areas (LYNX): the top bar, the Browser, the Mixer and the plugin windows' title strips" = "Alanlar (LYNX): üst çubuk, Browser, Mixer ve plugin pencerelerinin başlık şeritleri"
-
-# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
 "Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Kapalı: hızlı tarama yeni plugin dosyalarını doğrulamadan listeler (kendi açıklamasını taşıyan VST3 pluginleri ve CLAP pluginleri hemen kullanılabilir)."
 "A plugin scan is running: try again when it ends." = "Bir plugin taraması sürüyor: bittiğinde yeniden deneyin."
 "Verifying {0}..." = "{0} doğrulanıyor..."
@@ -15823,7 +15766,6 @@ countries: tr
 "{0} samples used in project, {1} missing, {2} unused recordings" = "Projede kullanılan {0} sample, {1} eksik, {2} kullanılmayan kayıt"
 "Play a step's sound when it is turned on (LYNX)" = "Bir adımı açınca sesini çal (LYNX)"
 "Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Channel Rack'in adım sıralayıcısında bir adımı tıklayarak açmak, şarkı durmuşken kanalını kanalın mixer kanalı üzerinden bir kez çalar. Kapatılan adım sessiz kalır ve geri alma geçmişine bir şey eklenmez. FL Studio'da adım tıklamaları sessizdir. Tek anahtarı buradadır."
-# round 191k-C
 "Automation points with FL's curve types bend as this release's simple curves: {0}" = "FL eğri türlerine sahip otomasyon noktaları bu sürümün basit eğrileri gibi bükülür: {0}"
 "Clip: velocities outside the range take its nearest end" = "Clip: aralık dışındaki velocity değerleri en yakın uca eşitlenir"
 "Comp." = "Komp."
@@ -15880,6 +15822,7 @@ countries: tr
 "Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Kayda hazır izde yeni bir klibe notalar (MIDI ve PC klavyesi)"
 "Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Seçili izde yeni bir klibe notalar (MIDI ve PC klavyesi)"
 "Notes recorded into a new clip on {0}" = "Notalar {0} üzerinde yeni bir klibe kaydedildi"
+
 # --- Round 191s: a refused recording / save / export explains itself (core/WriteBlock.h)
 "The recording could not be written" = "Kayıt yazılamadı"
 "The project could not be saved" = "Proje kaydedilemedi"
@@ -15897,8 +15840,10 @@ countries: tr
 "On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here." = "Varsayılan olarak açık: sistem LYNX'in bir kaydı, projeyi veya dışa aktarmayı yazmasına izin vermediğinde, bir pencere nedenini sade sözcüklerle ve ne yapılacağını söyler. Windows'ta olağan neden olan Denetimli klasör erişimini (Windows Güvenliği › Fidye yazılımına karşı koruma) adıyla belirtir ve Windows Güvenliği'ni açmak veya başka bir klasör seçmek için düğmeleri vardır. Kapalı: önceki gibi nedeni içeren kısa bir ileti. Tek anahtarı buradadır."
 "Recordings go to {0} until LYNX SHARE closes" = "Kayıtlar LYNX SHARE kapanana kadar {0} klasörüne gider"
 "Record again to use it" = "Kullanmak için yeniden kaydedin"
+
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "Tümünü döngü yap"
+
 # --- Round 191u: Work like, Layout in View, What's new (FeatureMap), pop-out button
 "Work like" = "Şunun gibi çalış"
 "Where are you coming from?..." = "Nereden geliyorsunuz?..."
@@ -15985,6 +15930,7 @@ countries: tr
 "Now working like {0}: the {1} layout, and plugin windows stay docked." = "Artık {0} gibi çalışıyorsun: {1} yerleşimi ve plugin pencereleri yerleşik kalır."
 "Dock back: put this window back in the LYNX workspace" = "Geri yerleştir: bu pencereyi LYNX çalışma alanına geri koy"
 "Detach: move this window anywhere, even outside LYNX" = "Ayır: bu pencereyi her yere, LYNX'in dışına bile taşı"
+
 # --- Round 191u round 2: palette field, LYNX SHARE groups, Did you know, What LYNX can do
 "What LYNX can do..." = "LYNX neler yapabilir..."
 "Choose a layout" = "Yerleşim seç"
@@ -16007,6 +15953,7 @@ countries: tr
 "Show suggestions on the start page" = "Başlangıç sayfasında öneri göster"
 "Did you know" = "Biliyor muydun"
 "Don't show this one again" = "Bunu bir daha gösterme"
+
 # --- Round 191u round 3: layout switch, Live suggestion, Keep my setup, Did you know tips, menu sections
 "Switch to Clip-launch" = "Klip başlatmaya geç"
 "Keep my setup" = "Kurulumumu koru"
@@ -16030,6 +15977,7 @@ countries: tr
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "{0} öğesini {1} öncesine ekle"
 "Replace {0} with {1}" = "{0} öğesini {1} ile değiştir"
+
 # --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
 "Attack time" = "Atak süresi"
 "Hold time" = "Tutma süresi"
@@ -16041,14 +15989,17 @@ countries: tr
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Süresini değiştirmek için bir bölümün üzerinde yukarı veya aşağı sürükleyin; sağ tuşla gerilimini"
 "Drag up or down to change the LFO's amount" = "LFO miktarını değiştirmek için yukarı veya aşağı sürükleyin"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Bu kanal Envelope / enstrüman sekmesinin (FL'ninkiler) zarflarını ve LFO'larını çalar; bunlar, zarfı veya filtresi LYNX ekstralarında ayarlandığında yeniden geçerli olur."
+
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "Plugin editörü"
 "Miscellaneous functions" = "Çeşitli fonksiyonlar"
+
 # --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
 "@cut group: Cut" = "Keser"
 "@cut group: By" = "Kesen"
 "Envelope / instrument settings" = "Envelope / enstrüman ayarları"
 "Arpeggiator direction: {0}" = "Arpeggiator yönü: {0}"
+
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} zamanında yanıt vermedi, bu yüzden ayarları okunamadı. Biraz sonra yeniden deneyin."
 "No answer in time from: {0}" = "Zamanında yanıt vermeyen: {0}"
@@ -16127,8 +16078,6 @@ countries: tr
 "Stacked voices" = "Yığılmış sesler"
 "Link envelopes" = "Envelope'ları bağla"
 "@knob caption: Reset" = "Sıfırla"
-
-# round 192f (#550): Align to a lead vocal
 "The voice the others follow. It does not change." = "Diğerlerinin izlediği ses. Değişmez."
 "Lead vocal" = "Ana vokal"
 "Tightness" = "Sıkılık"
@@ -16187,6 +16136,7 @@ countries: tr
 "Select the tracks first (click their headers)" = "Önce izleri seçin (başlıklarına tıklayın)"
 "The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}" = "Yeni sürüm eski dosyanın yerini ve adını aldı, bu yüzden menü girişiniz ve kısayollarınız onu başlatır. Dosyanın adını kendiniz değiştirebilirsiniz: {0}"
 "Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)" = "Önce \"Playlist izlerini mixer kanallarına bağla\" seçeneğini açın (Playlist menüsü)"
+
 # --- Round 193c: Convert audio files (issue #548)
 "not an audio format LYNX SHARE reads" = "LYNX SHARE'in okuduğu bir ses biçimi değil"
 "Convert..." = "Dönüştür..."
@@ -16293,3 +16243,78 @@ countries: tr
 "{0} - Playlist bar {1}, track {2} (at the song position)" = "{0} - Playlist ölçü {1}, iz {2} (şarkı konumunda)"
 "{0} - Playlist bar {1}, track {2} (the pattern's earliest clip)" = "{0} - Playlist ölçü {1}, iz {2} (pattern'in en erken klibi)"
 "Automation clip: [LMB] add or move a point  drag a ring: bend  [Alt][LMB] on a point: delete, or [RMB] > Delete. Changes the clip wherever it is used" = "Otomasyon klibi: [LMB] nokta ekler veya taşır  halkayı sürükle: büker  noktada [Alt][LMB]: siler, veya [RMB] > Sil. Klibi kullanıldığı her yerde değiştirir"
+"Audio thread" = "Ses iş parçacığı"
+"Runs with real-time priority." = "Gerçek zamanlı öncelikle çalışıyor."
+"Runs at normal priority, so the sound breaks up more easily under load. RealtimeKit is installed but did not allow it: allow real-time priority through the audio group (commands below)." = "Normal öncelikle çalışıyor, bu yüzden yük altında ses daha kolay kesilir. RealtimeKit kurulu ama izin vermedi: gerçek zamanlı önceliğe audio grubu üzerinden izin verin (aşağıdaki komutlar)."
+"Runs at normal priority, so the sound breaks up more easily under load. Install RealtimeKit (the package is usually called rtkit), or allow real-time priority through the audio group (commands below)." = "Normal öncelikle çalışıyor, bu yüzden yük altında ses daha kolay kesilir. RealtimeKit'i kurun (paketin adı genelde rtkit'tir) ya da gerçek zamanlı önceliğe audio grubu üzerinden izin verin (aşağıdaki komutlar)."
+"Not known yet: no audio device has played since LYNX SHARE started. Open an audio device in Settings › Audio, play a moment, then check again." = "Henüz bilinmiyor: LYNX SHARE açıldığından beri hiçbir ses aygıtı çalmadı. Ayarlar › Ses bölümünde bir ses aygıtı açın, biraz çalın ve yeniden kontrol edin."
+"Real-time limit" = "Gerçek zamanlı sınır"
+"Could not be read." = "Okunamadı."
+"Programs you start may ask for real-time priority themselves (as JACK does)." = "Başlattığınız programlar gerçek zamanlı önceliği kendileri isteyebilir (JACK'in yaptığı gibi)."
+"No limit of your own, but the audio thread got real-time priority another way (RealtimeKit, the desktop portal or the driver): nothing to do." = "Size ait bir sınır yok, ama ses iş parçacığı gerçek zamanlı önceliği başka bir yolla aldı (RealtimeKit, masaüstü portalı ya da sürücü): yapılacak bir şey yok."
+"You are in the audio group, but it has no real-time limit (or you have not logged in again since joining it)." = "audio grubundasınız, ama bu grubun gerçek zamanlı sınırı yok (ya da gruba katıldıktan sonra yeniden oturum açmadınız)."
+"Your account may not ask for real-time priority. The usual way (as for JACK) is the audio group with an rtprio limit. Some systems name it differently: Arch's realtime-privileges package uses the realtime group, and Debian / Ubuntu ask \"Enable realtime process priority?\" in sudo dpkg-reconfigure jackd2." = "Hesabınız gerçek zamanlı öncelik isteyemiyor. Olağan yol (JACK için olduğu gibi) rtprio sınırı olan audio grubudur. Bazı sistemlerde adı farklıdır: Arch'ın realtime-privileges paketi realtime grubunu kullanır, Debian / Ubuntu ise sudo dpkg-reconfigure jackd2 sırasında \"Enable realtime process priority?\" diye sorar."
+"Locked-memory limit" = "Kilitli bellek sınırı"
+"Large sample libraries can be kept locked in RAM." = "Büyük sample kütüphaneleri RAM'de kilitli tutulabilir."
+"Small: large sample libraries are read into RAM instead of being locked there. They sound the same; with little free RAM the system may swap them out and playback can stutter. Raise it with the audio group's memlock line." = "Küçük: büyük sample kütüphaneleri RAM'de kilitlenmek yerine RAM'e okunur. Ses aynıdır; boş RAM azsa sistem onları takas alanına atabilir ve çalma takılabilir. audio grubunun memlock satırıyla yükseltin."
+"CPU frequency governor" = "CPU frekans düzenleyicisi"
+"This system does not show one (a virtual machine, or a fixed clock)." = "Bu sistem bir düzenleyici göstermiyor (sanal makine ya da sabit saat hızı)."
+"The CPU speeds up quickly when the audio needs it." = "Ses ihtiyaç duyduğunda CPU hızla hızlanır."
+"The CPU's own driver raises the clock under load, which suits most work. If small buffers still drop out, the performance governor (or the Performance power profile) while making music can help." = "CPU'nun kendi sürücüsü yük altında saat hızını yükseltir; bu çoğu iş için uygundur. Küçük arabelleklerde ses hâlâ kesiliyorsa, müzik yaparken performance düzenleyicisi (ya da Performans güç profili) yardımcı olabilir."
+"The CPU may stay slow while the audio needs it, which causes dropouts at small buffers. Use the performance governor (or the Performance power profile) while making music." = "Ses ihtiyaç duyarken CPU yavaş kalabilir, bu da küçük arabelleklerde kesilmelere yol açar. Müzik yaparken performance düzenleyicisini (ya da Performans güç profilini) kullanın."
+"PipeWire" = "PipeWire"
+"No PipeWire daemon answered." = "Hiçbir PipeWire servisi yanıt vermedi."
+"No audio device of LYNX SHARE is open, so there is nothing to compare." = "LYNX SHARE'in hiçbir ses aygıtı açık değil, bu yüzden karşılaştırılacak bir şey yok."
+"PipeWire runs, but LYNX SHARE uses ALSA directly: the sound card may be busy, and other programs go silent while LYNX SHARE holds it. Choose the PipeWire driver in Settings › Audio unless you need ALSA on purpose." = "PipeWire çalışıyor, ama LYNX SHARE ALSA'yı doğrudan kullanıyor: ses kartı meşgul olabilir ve LYNX SHARE onu tuttuğu sürece diğer programların sesi kesilir. Bilerek ALSA'ya ihtiyacınız yoksa Ayarlar › Ses bölümünde PipeWire sürücüsünü seçin."
+"LYNX SHARE does not use PipeWire now (driver {0})." = "LYNX SHARE şu anda PipeWire kullanmıyor (sürücü {0})."
+"PipeWire is forced to {0} frames (clock.force-quantum), so LYNX SHARE's buffer of {1} has no effect. Clear the forced value, or set it to the buffer you want." = "PipeWire {0} frame'e zorlanmış (clock.force-quantum), bu yüzden LYNX SHARE'in {1} arabelleğinin etkisi yok. Zorlanan değeri temizleyin ya da istediğiniz arabelleğe ayarlayın."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes below {1} (clock.min-quantum): the sound comes later than the buffer says. Lower PipeWire's minimum, or choose a buffer of {1} or more." = "LYNX SHARE {0} frame istiyor, ama PipeWire hiçbir zaman {1} altına inmiyor (clock.min-quantum): ses, arabelleğin söylediğinden daha geç geliyor. PipeWire'ın en düşük değerini azaltın ya da {1} veya daha büyük bir arabellek seçin."
+"LYNX SHARE asks for {0} frames, but PipeWire never goes above {1} (clock.max-quantum): it runs smaller cycles than the buffer you chose. Raise PipeWire's maximum, or choose a buffer of {1} or less." = "LYNX SHARE {0} frame istiyor, ama PipeWire hiçbir zaman {1} üstüne çıkmıyor (clock.max-quantum): seçtiğiniz arabellekten daha küçük döngülerle çalışıyor. PipeWire'ın en yüksek değerini artırın ya da {1} veya daha küçük bir arabellek seçin."
+"PipeWire runs {0} frames while LYNX SHARE asks for {1}: another program asks for a different size, and PipeWire runs the smallest one asked. LYNX SHARE works in its own block size either way." = "LYNX SHARE {1} isterken PipeWire {0} frame ile çalışıyor: başka bir program farklı bir boyut istiyor ve PipeWire istenenlerin en küçüğüyle çalışıyor. LYNX SHARE her durumda kendi blok boyutunda çalışır."
+"Runs the buffer LYNX SHARE asks for ({0} frames)." = "LYNX SHARE'in istediği arabellekle çalışıyor ({0} frame)."
+"PipeWire sample rate" = "PipeWire örnekleme hızı"
+"PipeWire runs at {0} Hz and LYNX SHARE at {1} Hz, so PipeWire converts the rate (a little more CPU and latency). Let PipeWire switch to {1} Hz, or choose {0} Hz in Settings › Audio." = "PipeWire {0} Hz'de, LYNX SHARE {1} Hz'de çalışıyor, bu yüzden PipeWire hızı dönüştürüyor (biraz daha fazla CPU ve gecikme). PipeWire'ın {1} Hz'e geçmesine izin verin ya da Ayarlar › Ses bölümünde {0} Hz'i seçin."
+"Swappiness" = "Swappiness"
+"The system moves idle memory to disk early. With little RAM a low value (10) keeps samples and plugins in memory." = "Sistem boştaki belleği erkenden diske taşır. RAM azsa düşük bir değer (10) sample'ları ve plugin'leri bellekte tutar."
+"Memory stays in RAM as long as it can." = "Bellek olabildiğince uzun süre RAM'de kalır."
+"Kernel" = "Çekirdek"
+"Preempts quickly: good for small buffers." = "Görevleri hızla keser (preemption): küçük arabellekler için iyi."
+"Most work runs fine on this kernel. For very small buffers (64 frames or less) a low-latency kernel, or preempt=full on the kernel command line, answers the audio sooner." = "Çoğu iş bu çekirdekte sorunsuz çalışır. Çok küçük arabellekler için (64 frame veya daha az) düşük gecikmeli bir çekirdek ya da çekirdek komut satırında preempt=full, sese daha erken yanıt verir."
+"@system check: OK" = "Tamam"
+"@system check: Advice" = "Öneri"
+"@system check: Note" = "Not"
+"Copies these commands. LYNX SHARE never runs them: run them in a terminal if you want this change." = "Bu komutları kopyalar. LYNX SHARE onları asla çalıştırmaz: bu değişikliği istiyorsanız bir terminalde çalıştırın."
+"LYNX SHARE only reads these settings; it changes nothing. Each fix is shown for you to copy and run yourself, if you want it." = "LYNX SHARE bu ayarları yalnızca okur; hiçbir şeyi değiştirmez. Her düzeltme, isterseniz kendiniz kopyalayıp çalıştırmanız için gösterilir."
+"Check again" = "Yeniden kontrol et"
+"Copy report" = "Raporu kopyala"
+"Copies every finding as plain text (in English), for a forum post or a bug report." = "Tüm bulguları düz metin olarak (İngilizce) kopyalar; bir forum gönderisi ya da hata raporu için."
+"Checking..." = "Kontrol ediliyor..."
+"Nothing to improve was found for audio on this system." = "Bu sistemde ses için iyileştirilecek bir şey bulunamadı."
+"1 thing could work better for audio on this system." = "Bu sistemde ses için 1 şey daha iyi çalışabilir."
+"{0} things could work better for audio on this system." = "Bu sistemde ses için {0} şey daha iyi çalışabilir."
+"Linux system check" = "Linux sistem kontrolü"
+"Check this Linux system..." = "Bu Linux sistemini kontrol et..."
+"Reads how this Linux system is set up for audio (real-time limits, CPU governor, PipeWire's buffer) and shows plain fixes. Changes nothing." = "Bu Linux sisteminin ses için nasıl ayarlandığını okur (gerçek zamanlı sınırlar, CPU düzenleyicisi, PipeWire arabelleği) ve basit düzeltmeler gösterir. Hiçbir şeyi değiştirmez."
+"Check this system..." = "Bu sistemi kontrol et..."
+"PipeWire runs {0}/{1}, as asked" = "PipeWire istendiği gibi {0}/{1} çalışıyor"
+"PipeWire runs {0}/{1}, asked {2}: Help › Check this Linux system... says why" = "PipeWire {0}/{1} çalışıyor, istenen {2}: nedenini Yardım › Bu Linux sistemini kontrol et... gösterir"
+"Your desktop is set to {0} %: Interface size {1} % matches it" = "Masaüstünüz %{0} olarak ayarlı: Arayüz boyutu %{1} buna uyuyor"
+"yabridge..." = "yabridge..."
+"Windows plugins through yabridge: its status, the plugins it made, and Sync." = "yabridge üzerinden Windows plugin'leri: durumu, oluşturduğu plugin'ler ve Eşitle."
+"A Windows plugin, through yabridge: {0}" = "yabridge üzerinden bir Windows plugin'i: {0}"
+"yabridge: Windows plugins on Linux" = "yabridge: Linux'ta Windows plugin'leri"
+"Found {0}. LYNX SHARE runs only the yabridgectl commands you confirm here." = "{0} bulundu. LYNX SHARE yalnızca burada onayladığınız yabridgectl komutlarını çalıştırır."
+"Sync..." = "Eşitle..."
+"Runs yabridgectl sync after you confirm: it makes a Linux plugin for each Windows plugin in yabridge's folders." = "Onayladıktan sonra yabridgectl sync komutunu çalıştırır: yabridge klasörlerindeki her Windows plugin'i için bir Linux plugin'i oluşturur."
+"Scans the plugin folders, as the Plugin manager's button does, so the plugins the sync made are listed." = "Eşitlemenin oluşturduğu plugin'lerin listelenmesi için plugin klasörlerini, Plugin yöneticisindeki düğmenin yaptığı gibi tarar."
+"Plugins of LYNX SHARE's list that yabridge made: {0}" = "LYNX SHARE listesinde yabridge'in oluşturduğu plugin'ler: {0}"
+"Run yabridgectl sync?" = "yabridgectl sync çalıştırılsın mı?"
+"LYNX SHARE will run this command:" = "LYNX SHARE şu komutu çalıştıracak:"
+"It sets up the Windows plugins in yabridge's folders for Linux (yabridge's own program does the work)." = "yabridge klasörlerindeki Windows plugin'lerini Linux için hazırlar (işi yabridge'in kendi programı yapar)."
+"Sync finished. Press Find new plugins to list what it added." = "Eşitleme bitti. Eklenenleri listelemek için Yeni plugin bul'a basın."
+"yabridgectl sync ended with exit code {0}: see its words above." = "yabridgectl sync {0} çıkış koduyla bitti: yukarıdaki mesajlarına bakın."
+"LYNX SHARE's stream has not played yet, so what PipeWire runs for it is not known. Play a moment, then check again." = "LYNX SHARE'in akışı henüz çalmadı, bu yüzden PipeWire'ın onun için ne çalıştırdığı bilinmiyor. Biraz çalın ve yeniden kontrol edin."
+
+# --- Not in pt-BR.txt (yet)
+"[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] editörü aç/kapat  [Alt]+[LMB] diğerlerini açık tut  [Ctrl]+[LMB] dinle  [2xLMB] Piano Roll  [LMB] yukarı/aşağı sürükle sıralar  [RMB] kanal menüsü"
+"Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak hold'lu tepe ölçer (sol/sağ)  [LMB] clip ışığını temizler"
