@@ -16,6 +16,11 @@
  *               that ends only on WIFEXITED, so once the helper died of the signal the loop spun for ever (100 % CPU in
  *               kill + waitpid, the #359 hang). Here the loop is cut after 3 s and reported as "spin".
  * Each line is "<name>=OK ..." or "<name>=FAIL ...". LYNX_TEST_CHILD=<name> runs only that one.
+ * hide=        (round 196h, QUEUE-0.1.37 Q12, LYNX_TEST_CHILD=hide only) its gui.hide asks for the host's main thread from
+ *              another thread (request_callback) and waits for on_main_thread, as a plugin run through yabridge can (its
+ *              hide is a plain main-thread message, and a main-thread host call made meanwhile goes through
+ *              request_callback): a host that calls hide on its main thread cannot answer. Waits 5 s at most (a bridged
+ *              plugin waits for ever), reports how long, and "hide=none" at destroy when hide was never called.
  */
 #define _GNU_SOURCE
 #include <clap/clap.h>
@@ -31,6 +36,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include <pthread.h>
 #ifdef LYNX_TEST_VIEW
  #include "lynx_test_view.h"
 #endif
@@ -267,8 +273,41 @@ static void run_juce (void)
     report (line);
 }
 
+static const clap_host_t* the_host; /* (Q12: the host of the one instance) */
+static volatile int main_thread_ran, hide_called;
+static void* ask_main_thread (void* arg)
+{
+    (void) arg;
+    the_host->request_callback (the_host);
+    for (int i = 0; i < 500 && ! main_thread_ran; ++i)
+        sleep_ms (10);
+    return NULL;
+}
+static void hide_waits_for_main_thread (void)
+{
+    char line[160];
+    pthread_t t;
+    const double from = now_ms();
+    hide_called = 1;
+    main_thread_ran = 0;
+    if (the_host == NULL || pthread_create (&t, NULL, ask_main_thread, NULL) != 0)
+        return;
+    pthread_join (t, NULL);
+    snprintf (line, sizeof (line), "hide=%s on_main_thread after %.0f ms", main_thread_ran ? "OK" : "FAIL (never came:", now_ms() - from);
+    if (! main_thread_ran)
+        strncat (line, ", a bridged plugin would wait for ever)", sizeof (line) - strlen (line) - 1);
+    report (line);
+}
+
 static void on_editor_closed (void)
 {
+    if (getenv ("LYNX_TEST_CHILD") != NULL && strcmp (getenv ("LYNX_TEST_CHILD"), "hide") == 0)
+    {
+        if (! hide_called)
+            report ("hide=none (not called before destroy)");
+        report ("done=1");
+        return;
+    }
     if (wanted ("probe"))  run_probe();
     if (wanted ("term"))   run_term();
     if (wanted ("eof"))    run_eof();
@@ -361,7 +400,13 @@ static bool g_parent (const clap_plugin_t* p, const clap_window_t* window) { (vo
 static bool g_transient (const clap_plugin_t* p, const clap_window_t* w) { (void) p; (void) w; return false; }
 static void g_title (const clap_plugin_t* p, const char* t) { (void) p; (void) t; }
 static bool g_show (const clap_plugin_t* p) { (void) p; return true; }
-static bool g_hide (const clap_plugin_t* p) { (void) p; return true; }
+static bool g_hide (const clap_plugin_t* p)
+{
+    (void) p;
+    if (getenv ("LYNX_TEST_CHILD") != NULL && strcmp (getenv ("LYNX_TEST_CHILD"), "hide") == 0)
+        hide_waits_for_main_thread();
+    return true;
+}
 static const clap_plugin_gui_t gui = { g_api, g_preferred, g_create, g_destroy, g_scale, g_size, g_can_resize, g_hints, g_adjust,
                                        g_set_size, g_parent, g_transient, g_title, g_show, g_hide };
 
@@ -380,13 +425,14 @@ static const void* p_extension (const clap_plugin_t* p, const char* id)
         return &gui;
     return strcmp (id, CLAP_EXT_AUDIO_PORTS) == 0 ? &audio_ports : NULL;
 }
-static void p_main_thread (const clap_plugin_t* p) { (void) p; }
+static void p_main_thread (const clap_plugin_t* p) { (void) p; main_thread_ran = 1; }
 
 static uint32_t f_count (const clap_plugin_factory_t* f) { (void) f; return 1; }
 static const clap_plugin_descriptor_t* f_descriptor (const clap_plugin_factory_t* f, uint32_t i) { (void) f; return i == 0 ? &descriptor : NULL; }
 static const clap_plugin_t* f_create (const clap_plugin_factory_t* f, const clap_host_t* host, const char* id)
 {
     (void) f; (void) host;
+    the_host = host;
 #ifdef LYNX_TEST_VIEW
     view_host = host;
 #endif

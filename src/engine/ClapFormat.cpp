@@ -1861,7 +1861,10 @@ public:
 
         if (created && ! faulted) // (round 190gg: under the crash guard; after a fault in it, never called again)
             crashguard::run ([this] {
-                owner.gui->hide (owner.plugin);
+                // QUEUE-0.1.37 Q12 (round 196h): no hide() right before destroy(). The CLAP spec's GUI steps end with destroy()
+                // "when done with the gui" (hide is for showing it again later), and destroy frees everything. A plugin run
+                // through yabridge gets hide as a plain main-thread message: a main-thread host call it makes meanwhile
+                // waits for LYNX's main thread, which waits for hide (destroy is sent so that such calls are served)
                 owner.gui->destroy (owner.plugin);
             });
     }
