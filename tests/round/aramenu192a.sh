@@ -8,8 +8,8 @@ for b in base head; do
     mkdir -p "$OUT/$b" "$TMPDIR/ara-$b"
     LYNX_OFFLINE=1 LYNX_NO_FL=1 LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$TMPDIR/ara-$b" timeout 600 xvfb-run -a -s "-screen 0 1920x1080x24" "$app" --issuesshot190oq "$OUT/$b/menu" > "$OUT/$b/out.txt" 2>&1
     echo "$b: exit $?"
-    lines="$(grep -rhE "#556 " "$OUT/$b" --include=*.txt | sort -u)"; echo "$lines"
-    good="$(grep -cE "^ *ok .*#556 " <<< "$lines")"
+    lines="$(grep -rhE "#556 " "$OUT/$b" --include=*.txt | tr -d '\r' | sed -E 's/^ +//; s/ +$//' | sort -u)"; echo "$lines"
+    good="$(grep -cE "^ok .*#556 " <<< "$lines")"
     if [[ $b == base ]]; then [[ $good == 0 ]] || { echo "FAIL the check is not red without the change"; bad=1; }; [[ -n "$lines" ]] || echo "base: a build without this check (its pictures show the menus without the line)"
     else [[ $good == 2 ]] || { echo "FAIL $good of 2"; bad=1; }; fi
 done

@@ -28,9 +28,9 @@ def history(L):
 
 def end(L, sig): # as the system does it, or a crash
     os.kill(L.p.pid, sig); L.p.wait(60); time.sleep(.5)
-def early(L, b): # another start in the same home, ended by force before it was through: the main window is not there yet, or just came
+def early(L, b): # another start in the same home, ended by force before it was through: it has begun its session file and is not through (True: ended in that moment)
     L.env.pop('LYNX_TEST_MODE', None); p = P.Popen([BUILDS[b]], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); L.p = p
-    n = until(lambda: any('audio device' in s for s in steps(L)), 30, .005); os.kill(p.pid, signal.SIGKILL); p.wait(30); return bool(n)
+    n = until(lambda: any(l.startswith('info.startMode=') for l in session(L)), 30, .002); os.kill(p.pid, signal.SIGKILL); p.wait(30); return bool(n) and 'start-up finished' not in steps(L)
 
 def start(L, b): # LYNX by its icon, in the home of L; what kind of start it was
     L.env.pop('LYNX_TEST_MODE', None)
