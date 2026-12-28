@@ -39,8 +39,10 @@ inline bool ownJuceWindow (HWND h)
 
 // A window the plugin put up over its view, in this thread: a popup menu or a list of its own drawing (JUCE's PopupMenu leaves
 // the keyboard focus in the view and takes the keys from there). A visible popup window that is not the view's own window and
-// not one of ours; one that lets clicks through (a tooltip, a shadow: JUCE's answer HTTRANSPARENT, or WS_EX_TRANSPARENT) or an
-// input method's window doesn't count. (Same thread: the hit test is a plain call.)
+// not one of ours; one that lets clicks through by its style (WS_EX_TRANSPARENT) or an input method's window doesn't count.
+// Nothing here calls into the plugin's code: no message is sent to its windows (192d's reading; GitHub's Windows, round 196h:
+// a window procedure that faults on a message sent from LYNX's key hook ends LYNX with 0xC000041D, a fault in a user callback,
+// which no crash guard catches). So a tooltip of a JUCE plugin, shown, counts as a popup: Space goes to the plugin meanwhile.
 struct PopupLook
 {
     HWND root;
@@ -59,10 +61,6 @@ inline BOOL CALLBACK lookForPopup (HWND h, LPARAM data)
     wchar_t cls[64] = {};
     GetClassNameW (h, cls, 63);
     if (std::wcsstr (cls, L"tooltips") != nullptr || std::wcsstr (cls, L"IME") != nullptr)
-        return TRUE;
-    RECT r {};
-    GetWindowRect (h, &r);
-    if (SendMessageW (h, WM_NCHITTEST, 0, MAKELPARAM ((r.left + r.right) / 2, (r.top + r.bottom) / 2)) == HTTRANSPARENT)
         return TRUE;
     l.found = true;
     return FALSE;
@@ -91,7 +89,7 @@ inline juce::String windowText (HWND h)
 {
     wchar_t cls[64] = {}, title[128] = {};
     if (h != nullptr)
-        GetClassNameW (h, cls, 63), GetWindowTextW (h, title, 127);
+        GetClassNameW (h, cls, 63), InternalGetWindowText (h, title, 127); // (no WM_GETTEXT into a plugin's window)
     return juce::String::toHexString ((juce::pointer_sized_int) h) + " '" + juce::String (cls) + "' \"" + juce::String (title) + "\"";
 }
 
