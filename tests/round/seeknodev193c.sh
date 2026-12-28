@@ -32,8 +32,9 @@ verdict() { [[ $2 -gt 10 && $1 -ge $(($2 * 6 / 10)) ]] && echo ok || echo RED; }
 project="$OUT/marker.lynx"
 python3 -I - "$project" << 'EOF'
 import json, sys
-# 960 ticks a quarter note: bar 3 = 2 bars of 4 beats
-json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0,
+# 960 ticks a quarter note: bar 3 = 2 bars of 4 beats. Song mode: in Pattern mode the first ruler click only switches to Song
+# (the runner's pictures: the mode switched, the position stayed at 1:01:00 in every build)
+json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "mode": "song",
            "arrangements": [{"name": "Arrangement 1", "markers": [[2 * 4 * 960, "Bar 3", 0, 4]]}]}, open(sys.argv[1], "w"))
 EOF
 one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
