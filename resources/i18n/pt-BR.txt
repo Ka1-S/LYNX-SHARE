@@ -4664,6 +4664,7 @@ countries: br
 "appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com" = "o appimageupdatetool não conseguiu atualizar o AppImage: baixe o novo AppImage em lynx-share.com"
 "Update" = "Atualizar"
 "The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}." = "Não foi possível instalar a atualização ({0}). Esta versão do LYNX SHARE continua instalada; detalhes em {1}."
+"LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}." = "O LYNX SHARE {0} está instalado, mas não abriu de novo sozinho depois da atualização. Detalhes em {1}."
 "Hide" = "Ocultar"
 "LYNX SHARE {0} is available" = "O LYNX SHARE {0} está disponível"
 "What's new" = "Novidades"
@@ -16441,3 +16442,5 @@ countries: br
 "The crash was in the graphics driver ({0})." = "A falha foi no driver de vídeo ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "A janela de {0} já tinha travado antes nessa sessão. Isso não quer dizer que ela seja a causa."
 "The last call was into the graphics driver ({0})." = "A última chamada foi para o driver de vídeo ({0})."
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Outra janela do LYNX SHARE ainda está aberta. Feche-a e clique de novo em “Reiniciar agora”."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Outra janela do LYNX SHARE ainda está aberta ({0}). Feche-a e clique de novo em “Reiniciar agora”."

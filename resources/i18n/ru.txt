@@ -4605,6 +4605,7 @@ countries: ru by kz
 "appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com" = "appimageupdatetool не смог обновить AppImage: скачайте новый AppImage с lynx-share.com"
 "Update" = "Обновить"
 "The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}." = "Не удалось установить обновление ({0}). Эта версия LYNX SHARE остаётся установленной; подробности в {1}."
+"LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}." = "LYNX SHARE {0} установлен, но после обновления не открылся снова сам. Подробности в {1}."
 "Hide" = "Скрыть"
 "LYNX SHARE {0} is available" = "Доступна версия LYNX SHARE {0}"
 "What's new" = "Что нового"
@@ -16268,3 +16269,5 @@ countries: ru by kz
 "The crash was in the graphics driver ({0})." = "Сбой произошел в графическом драйвере ({0})."
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "Окно {0} уже давало сбой раньше в этом сеансе. Причина не обязательно в нём."
 "The last call was into the graphics driver ({0})." = "Последний вызов был обращён к графическому драйверу ({0})."
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "Другое окно LYNX SHARE ещё открыто. Закройте его, затем снова нажмите «Перезапустить»."
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "Другое окно LYNX SHARE ещё открыто ({0}). Закройте его, затем снова нажмите «Перезапустить»."

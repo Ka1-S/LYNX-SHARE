@@ -4606,6 +4606,7 @@ countries: jp
 "appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com" = "appimageupdatetool で AppImage を更新できませんでした：lynx-share.com から新しい AppImage をダウンロードしてください"
 "Update" = "アップデート"
 "The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}." = "アップデートをインストールできませんでした（{0}）。この LYNX SHARE はそのままインストールされています。詳細：{1}"
+"LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}." = "LYNX SHARE {0} はインストールされましたが、アップデート後に自動で開き直しませんでした。詳細：{1}"
 "Hide" = "隠す"
 "LYNX SHARE {0} is available" = "LYNX SHARE {0} が利用できます"
 "What's new" = "新機能"
@@ -16271,3 +16272,5 @@ countries: jp
 "The crash was in the graphics driver ({0})." = "クラッシュはグラフィックドライバー ({0}) で発生しました。"
 "The window of {0} had crashed earlier in that session. That needn't be the cause." = "{0}のウィンドウは、そのセッション中にすでに一度クラッシュしていました。原因とは限りません。"
 "The last call was into the graphics driver ({0})." = "最後の呼び出しはグラフィックドライバー ({0}) に対するものでした。"
+"Another LYNX SHARE window is still open. Close it, then click Restart now again." = "LYNX SHARE の別のウィンドウがまだ開いています。そのウィンドウを閉じてから、もう一度「今すぐ再起動」をクリックしてください。"
+"Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again." = "LYNX SHARE の別のウィンドウがまだ開いています（{0}）。そのウィンドウを閉じてから、もう一度「今すぐ再起動」をクリックしてください。"
