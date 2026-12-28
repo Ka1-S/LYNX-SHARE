@@ -31,6 +31,8 @@ def option(name, default):
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
 middle, last, killed = option("--middle", 0), option("--last", 0), option("--killed", 0)
+insert_on = option("--insert-on", 2)  # (the mixer track of the hardware insert; one that no channel plays through: real time, and nothing of the music comes back through the card)
+repeat = option("--repeat", 0)  # (whole exports one after the other in one LYNX, no Cancel in between: what a Cancel is compared with)
 plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
@@ -133,7 +135,7 @@ class Lynx:
         print(f"  LYNX {self.proc.pid} is up, bpm {r.get('bpm', r)}", flush=True)
         if realtime:
             h = (self.m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
-            print(f"  hardware insert {json.dumps(self.edit('effect.load', {'mixerIndex': 2, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
+            print(f"  hardware insert {json.dumps(self.edit('effect.load', {'mixerIndex': insert_on, 'effectId': h[0]['effectId']}))[:200]}", flush=True)
         if plugin:
             print(f"  {json.dumps(self.edit('effect.load', {'mixerIndex': 1, 'effectId': effect['effectId']}) if effect else 'plugin not found')[:200]}", flush=True)
 
@@ -331,7 +333,45 @@ def compared(path, other):
     d = int(np.abs(a[:n] - b[:n]).max()) if n else 0
     loud = int(np.abs(a).max()) if len(a) else 0
     dB = lambda v: round(float(20 * np.log10(v / 8388608)), 1) if v else None
-    return {"frames": len(a), "frames more than the reference": len(a) - len(b), "loudest dB": dB(loud), "largest difference dB": dB(d)}
+    out = {"frames": len(a), "frames more than the reference": len(a) - len(b), "loudest dB": dB(loud), "largest difference dB": dB(d)}
+    if d and realtime:  # (parts that run freely, or come back through the sound card a block later, are other samples but the same music)
+        out["loudness apart dB"] = apart(a[:n], b[:n])
+        out["aligned"] = aligned(a, b)
+    return out
+
+
+def aligned(a, b, most=24000):
+    """`a` moved to where it fits `b` best (cross-correlation, up to half a second either way): by how many frames, and what is left of the difference then:
+    its peak in dB of full scale, its loudness against the music's, and that per second of the song (the quietest and the loudest second)"""
+    import numpy as np
+    x, y = (np.asarray(v, dtype=np.float64) / 8388608 for v in (a, b))
+    mx, my = x.mean(axis=1), y.mean(axis=1)
+    size = 1 << int(np.ceil(np.log2(len(mx) + len(my))))
+    c = np.fft.irfft(np.fft.rfft(mx, size) * np.conj(np.fft.rfft(my, size)), size)
+    lags = np.concatenate([np.arange(0, most + 1), np.arange(-most, 0)])
+    lag = int(lags[np.argmax(c[lags])])  # (> 0: `a` comes later)
+    x, y = (x[lag:], y) if lag >= 0 else (x, y[-lag:])
+    n = min(len(x), len(y))
+    x, y = x[:n], y[:n]
+    d = x - y
+    rms = lambda v: float(np.sqrt((v ** 2).mean() + 1e-20))  # noqa: E731
+    dB = lambda v: round(20 * float(np.log10(max(v, 1e-10))), 1)  # noqa: E731
+    seconds = [dB(rms(d[i:i + 48000]) / max(rms(y[i:i + 48000]), 1e-6)) for i in range(0, n - 48000, 48000) if rms(y[i:i + 48000]) > 10 ** (-45 / 20)]
+    return {"frames later": lag, "left: peak dBFS": dB(np.abs(d).max()), "left against the music dB": dB(rms(d) / rms(y)), "per second": [min(seconds), max(seconds)] if seconds else None}
+
+
+def apart(a, b):
+    """how far the loudness of two takes differs, in the quietest-to-loudest 100 ms windows (every 50 ms) that are above -45 dB in either: the largest and the 95th percentile"""
+    import numpy as np
+    x, y = (np.asarray(v, dtype=np.float64) / 8388608 for v in (a, b))
+    if x.ndim > 1:
+        x, y = np.sqrt((x ** 2).mean(axis=1)), np.sqrt((y ** 2).mean(axis=1))
+    size, step = 4800, 2400
+    power = lambda v: np.array([np.sqrt((v[i:i + size] ** 2).mean() + 1e-12) for i in range(0, len(v) - size, step)])  # noqa: E731
+    p, q = power(x), power(y)
+    loud = np.maximum(p, q) > 10 ** (-45 / 20)
+    d = np.abs(20 * np.log10(p[loud] / q[loud]))
+    return {"largest": round(float(d.max()), 1), "95 %": round(float(np.percentile(d, 95)), 1), "windows": int(loud.sum())} if loud.any() else None
 
 
 reference = {}  # the uninterrupted exports: file, control (how much a second one differs), seconds
@@ -383,7 +423,10 @@ def round_of(kind, x, n):
         r.update({"file": target.stat().st_size if target.exists() else 0, "answers": time.time() - x.last < 1})
         if kind == "whole" and r["file"]:
             r["sound"] = compared(target, reference["file"])
-            target.unlink()
+            if realtime and (repeat or n <= 3):
+                target.replace(out / f"{label}-whole-{len(results)}.wav")  # (kept: to be looked at)
+            else:
+                target.unlink()
         return r
     if kind in ("cancel-middle", "cancel-last"):
         left = 1.0 if kind == "cancel-last" else reference["seconds"] / 2
@@ -573,8 +616,16 @@ def right(r):
 debug, results = DebugOutput(), []
 driver = wininput.Driver("Default")
 x = None
-if cancels or middle or last:
+if cancels or middle or last or repeat:
     references()
+if repeat:
+    y = Lynx()
+    for n in range(1, repeat + 1):
+        r = round_of("whole", y, n)
+        r.update(row="repeated, no Cancel", right=r.get("file", 0) > 1000000)
+        results.append(r)
+        print(f"{label} {json.dumps(r)}", flush=True)
+    y.end()
 for kind, n in [(k, i + 1) for k, times in (("cancel", cancels), ("cancel-middle", middle), ("cancel-last", last)) for i in range(times)] + [("altf4", i + 1) for i in range(altf4)] + [("quit", i + 1) for i in range(quits)]:
     if x is None or x.proc.poll() is not None:
         if x:
@@ -607,7 +658,7 @@ for n in range(1, killed + 1):
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
+for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "

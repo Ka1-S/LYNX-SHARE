@@ -199,7 +199,7 @@ TEST (stability190gg_ui_calls_into_plugins_are_guarded)
     // every adapter registers its plugin (a UI crash switches that adapter off) and leaves as it goes
     const auto hostCpp = readFile ("src/engine/PluginHost.cpp");
     std::size_t registrations = 0, at = 0;
-    while ((at = hostCpp.find ("registerAdapter (*plugin, crashed, name);", at)) != std::string::npos)
+    while ((at = hostCpp.find ("registerAdapter (*plugin, crashed, name", at)) != std::string::npos)
         ++registrations, ++at;
     CHECK (registrations == 2);
     std::size_t leaves = 0;
