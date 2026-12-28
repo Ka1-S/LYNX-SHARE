@@ -282,7 +282,7 @@ def rows(app, out):
         check("Versions says the copy was sent", good, line)
         lx.shot("3-versions")
         lx.click("versions.cloud")
-        good, line = wait_text(lx, "cloud.status", "1 copies", 20)
+        good, line = wait_text(lx, "cloud.status", "1 copy,", 20)
         check("the Cloud copies window lists the copy", good, line)
         lx.shot("4-cloud-list")
 
@@ -346,7 +346,7 @@ def rows(app, out):
         lx.click("cloudSetup.ok")
         time.sleep(1)
         lx.click("cloud.refresh")
-        good, line = wait_text(lx, "cloud.status", "1 copies", 20)
+        good, line = wait_text(lx, "cloud.status", "1 copy,", 20)
         check("the right code on another computer lists the copy", good, line)
         lx.shot("7-right-code")
         close_settings()

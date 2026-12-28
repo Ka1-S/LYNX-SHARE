@@ -16334,3 +16334,5 @@ countries: jp
 "After each save, an encrypted copy of the project file (not its samples) goes to LYNX SHARE's server, which keeps the newest 10 of each project for 14 days, 200 MB in all. It is locked on this computer with your recovery code: the server cannot read it, and without the code no one can. Off by default; nothing is sent in Offline mode." = "保存のたびに、プロジェクトファイル (サンプルは含みません) の暗号化されたコピーがLYNX SHAREのサーバーに送られます。サーバーはプロジェクトごとに新しい10件を14日間、合計200 MBまで保管します。コピーはあなたの復旧コードでこのコンピューター上でロックされるため、サーバーは読み取れず、コードがなければ誰も読み取れません。デフォルトはオフで、オフラインモードでは何も送信されません。"
 "Cloud copies..." = "クラウドコピー..."
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "LYNX SHAREのサーバーにある、保存したプロジェクトの暗号化されたコピー: 復元または削除できます"
+"Cloud: 1 copy of this project" = "クラウド: このプロジェクトのコピー1件"
+"1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "コピー1件、{1}中{0}を使用。各コピーは14日間保管され、プロジェクトごとに新しい10件が残ります。"

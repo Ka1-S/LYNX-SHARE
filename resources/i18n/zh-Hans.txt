@@ -16331,3 +16331,5 @@ countries: cn sg
 "After each save, an encrypted copy of the project file (not its samples) goes to LYNX SHARE's server, which keeps the newest 10 of each project for 14 days, 200 MB in all. It is locked on this computer with your recovery code: the server cannot read it, and without the code no one can. Off by default; nothing is sent in Offline mode." = "每次保存后，工程文件（不含采样）的加密副本会发送到LYNX SHARE的服务器，服务器为每个工程保留最新的10个，保留14天，总计200 MB。副本在这台电脑上用你的恢复码加锁：服务器无法读取，没有恢复码任何人都无法读取。默认关闭；离线模式下不会发送任何内容。"
 "Cloud copies..." = "云端副本..."
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "LYNX SHARE服务器上已保存工程的加密副本：可还原或删除"
+"Cloud: 1 copy of this project" = "云端：此工程有1个副本"
+"1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1个副本，已使用{0}，共{1}。每个副本保留14天；每个工程保留最新的10个。"

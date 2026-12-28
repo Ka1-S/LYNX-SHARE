@@ -16334,3 +16334,5 @@ countries: kr
 "After each save, an encrypted copy of the project file (not its samples) goes to LYNX SHARE's server, which keeps the newest 10 of each project for 14 days, 200 MB in all. It is locked on this computer with your recovery code: the server cannot read it, and without the code no one can. Off by default; nothing is sent in Offline mode." = "저장할 때마다 프로젝트 파일(샘플 제외)의 암호화된 사본이 LYNX SHARE 서버로 전송되며, 서버는 프로젝트마다 최신 10개를 14일 동안, 총 200 MB까지 보관합니다. 사본은 복구 코드로 이 컴퓨터에서 잠기므로 서버는 읽을 수 없고, 코드가 없으면 누구도 읽을 수 없습니다. 기본적으로 꺼져 있으며 오프라인 모드에서는 아무것도 전송되지 않습니다."
 "Cloud copies..." = "클라우드 사본..."
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "LYNX SHARE 서버에 있는 저장한 프로젝트의 암호화된 사본: 복원하거나 삭제합니다"
+"Cloud: 1 copy of this project" = "클라우드: 이 프로젝트의 사본 1개"
+"1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "사본 1개, {1} 중 {0} 사용. 각 사본은 14일 동안 보관되며 프로젝트마다 최신 10개가 유지됩니다."

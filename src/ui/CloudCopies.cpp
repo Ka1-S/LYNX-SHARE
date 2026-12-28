@@ -760,7 +760,7 @@ juce::String statusLine (const juce::File& file)
     }
     juce::String line = tr ("Cloud copies on");
     if (k.copies >= 0)
-        line = tr ("Cloud: {0} copies of this project", { juce::String (k.copies) });
+        line = k.copies == 1 ? tr ("Cloud: 1 copy of this project") : tr ("Cloud: {0} copies of this project", { juce::String (k.copies) });
     if (k.waiting)
         line << "  ·  " << tr ("a copy is waiting to be sent");
     else if (k.sentMs > 0)
@@ -1021,8 +1021,10 @@ private:
         if (shown.copies.empty())
             line = tr ("No cloud copies for this recovery code.") + " " + tr ("A copy is sent after each save while the switch is on (Settings > General > Backup).");
         else
-            line = tr ("{0} copies, {1} of {2} used. Each copy is kept 14 days; a project keeps its newest 10.",
-                       { juce::String ((int) shown.copies.size()), sizeText (shown.used), sizeText (shown.quota) });
+            line = shown.copies.size() == 1
+                       ? tr ("1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10.", { sizeText (shown.used), sizeText (shown.quota) })
+                       : tr ("{0} copies, {1} of {2} used. Each copy is kept 14 days; a project keeps its newest 10.",
+                             { juce::String ((int) shown.copies.size()), sizeText (shown.used), sizeText (shown.quota) });
         if (! cloud::enabled())
             line << " " << tr ("The switch is off: no new copies are sent (this window still asks the server for the list).");
         status.setText (line, juce::dontSendNotification);
@@ -1337,6 +1339,8 @@ void showWindow (std::function<void (const juce::File&)> openFile)
 
 void showSetup (std::function<void (bool)> done)
 {
-    openToolWindow (std::make_unique<SetupWindow> (std::move (done)), tr ("Cloud copies"), "cloudSetup");
+    // (it shows the recovery code: marked private, so a screen timelapse or stream leaves it out; 192d)
+    if (auto* w = openToolWindow (std::make_unique<SetupWindow> (std::move (done)), tr ("Cloud copies"), "cloudSetup"))
+        w->getProperties().set ("lynxPrivateWindow", true);
 }
 } // namespace lynx::cloud
