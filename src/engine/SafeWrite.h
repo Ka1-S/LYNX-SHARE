@@ -60,7 +60,9 @@ inline juce::String reasonOfShortWrite (const juce::File& file, const juce::Resu
 
 // Writes `target` through `write` (which writes to the stream and returns false on its own failure): temporary file,
 // checks, flush, size check, then the move. False with `error` = the reason; the target is then untouched.
-inline bool writeWith (const juce::File& target, const std::function<bool (juce::OutputStream&)>& write, juce::String& error)
+// (round 192a: `onTemporaryFile` is told that file, for an end of the process in the middle of the write: LaterWriter)
+inline bool writeWith (const juce::File& target, const std::function<bool (juce::OutputStream&)>& write, juce::String& error,
+                       const std::function<void (const juce::File&)>& onTemporaryFile = {})
 {
     if (! target.getParentDirectory().isDirectory() && ! target.getParentDirectory().createDirectory())
     {
@@ -68,6 +70,8 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
         return false;
     }
     juce::TemporaryFile temp (target, juce::TemporaryFile::useHiddenFile);
+    if (onTemporaryFile)
+        onTemporaryFile (temp.getFile());
     juce::int64 written = 0;
     {
         juce::FileOutputStream out (temp.getFile());
@@ -280,6 +284,24 @@ public:
         return ok;
     }
 
+    // Round 192a: the process ends now without its destructors, with writes this disk did not get done. A file to be removed
+    // goes all the same (no sync needed: the mark of a running session stayed, and the next start said that LYNX had not closed
+    // properly), and so does the half-written copy beside its file. Each file itself stays whole, as it was before.
+    void leaveUnfinished()
+    {
+        juce::Array<juce::File> gone;
+        {
+            const std::lock_guard<std::mutex> lock (mutex);
+            for (const auto& [path, l] : latest)
+                if (l.removed)
+                    gone.add (juce::File (juce::String::fromUTF8 (path.c_str())));
+            if (writing != juce::File())
+                gone.add (writing);
+        }
+        for (const auto& f : gone)
+            f.deleteFile();
+    }
+
     ~LaterWriter()
     {
         {
@@ -360,9 +382,14 @@ private:
                 if (job.remove)
                     job.target.deleteFile();
                 else
-                    writeText (job.target, job.text, error, job.asUnicode, job.writeHeaderBytes, job.lineFeed);
+                    writeWith (job.target, [&job] (juce::OutputStream& out) { return out.writeText (job.text, job.asUnicode, job.writeHeaderBytes, job.lineFeed); }, error,
+                               [this] (const juce::File& temporary) {
+                                   const std::lock_guard<std::mutex> guard (mutex);
+                                   writing = temporary;
+                               });
             }
             lock.lock();
+            writing = juce::File();
             for (auto& [path, job] : jobs) // (on the disk now, unless a newer text for it waits)
                 if (! pending.contains (path))
                     latest.erase (path);
@@ -375,6 +402,7 @@ private:
     std::condition_variable wake, done;
     std::map<std::string, Job> pending;
     std::map<std::string, Latest> latest; // (round 190zs-B: asked for, not yet on the disk)
+    juce::File writing; // (round 192a: the temporary file of the write under way)
     std::uint64_t requested = 0, written = 0;
     bool quit = false, hurry = false, urgent = false;
     std::thread worker;
