@@ -175,7 +175,7 @@ def last(n):
     r["copies"] = {c: round((backups / c).stat().st_mtime, 1) for c in copies(backups)}
     c = Window(folder, "C", a_song)
     r["Ignore"] = c.press("text:Ignore", 20)
-    r["File"] = c.press("text:File")
+    r["File"] = c.press("menu:File")
     r["Revert to last backup"] = c.press("menu:Revert to last backup...")
     time.sleep(1)
     picture(folder, "revert")
@@ -191,7 +191,7 @@ def theme(n):
     folder, _, songs = setup("theme", n, 5)
     themes = folder / "profile/LYNX/Themes"
     c = Window(folder, "C", songs[0])
-    r = {"Options": c.press("text:Options"), "Theme": c.press("menu:Theme (colors, background)...")}
+    r = {"Options": c.press("menu:Options"), "Theme": c.press("menu:Theme (colors, background)...")}
     time.sleep(1.5)
     seen = []
     for i in (1, 2):
@@ -214,12 +214,17 @@ def theme(n):
 
 
 def save_with_keys(w):
-    """Ctrl+S in the main window (a click on its title bar's middle first, as a hand makes it the window in use)"""
+    """Ctrl+S in the main window (a click on the Playlist's title first, so that LYNX has the keyboard)"""
     ids = sh("xdotool", "search", "--onlyvisible", "--pid", w.p.pid).split()
     main = max(ids, key=lambda i: (lambda g: int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0)))(
         dict(x.split("=", 1) for x in sh("xdotool", "getwindowgeometry", "--shell", i).split() if "=" in x)))
     sh("xdotool", "windowactivate", "--sync", main)
     time.sleep(0.3)
+    c, k = w.shows("panelmenu:playlist"), (w.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+    if c:  # (the Playlist's title, beside its menu button)
+        sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k))
+        sh("xdotool", "click", 1)
+        time.sleep(0.4)
     sh("xdotool", "keydown", "ctrl", "keydown", "s")
     time.sleep(0.08)
     sh("xdotool", "keyup", "s", "keyup", "ctrl")
@@ -286,7 +291,7 @@ def second(n):
         return round(time.time() - t, 1) if done else None
 
     def settings(w, press):
-        w.press("text:Options")
+        w.press("menu:Options")
         w.press("menu:General settings...")
         time.sleep(1.5)
         box = next((i for i, t in ids().items() if "Settings" in t), None)

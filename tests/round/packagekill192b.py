@@ -90,7 +90,7 @@ def picture(folder, name):
 def export(x, kind, target):
     """"" when the name was given and the dialog is gone"""
     before = windows()
-    for t in ("text:File", "menu:Export", KINDS[kind][0]):
+    for t in ("menu:File", "menu:Export", KINDS[kind][0]):
         if not x.press(t):
             picture(x.folder, f"{x.name}-no-entry")
             return f"no {t}"

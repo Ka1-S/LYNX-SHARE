@@ -296,6 +296,15 @@ def dialog_main():  # (only while the project is unchanged: else a question box 
     return ""
 
 
+def keys_to_lynx():
+    """a click on the Playlist's title: LYNX's main window has the keyboard, not only the window manager's focus"""
+    c = (m.call("ui.find", {"target": "panelmenu:playlist"}) or {}).get("control")
+    if not c:
+        return click(*quiet_place(main_window()))
+    s, k = c["screen"], (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+    click(int((s["x"] + s["width"] / 2 + 45) * k), int((s["y"] + s["height"] / 2) * k))
+
+
 def quiet_place(main):
     """a free point in the main window's title bar: a click there only makes it the window in use"""
     a, order = main["rect"], windows()
@@ -1128,13 +1137,13 @@ def case_path():
             time.sleep(2)
         old = saved_projects()
         before = {x["id"] for x in windows()}
-        click(*quiet_place(main_window()))
+        keys_to_lynx()
         key("ctrl+s")
         box = new_window(before)
         if box is None:  # (seen and said; then the same window through the menu)
             picture(f"path-{i}-0-no-box")
             r.setdefault("Ctrl+S opened nothing", []).append({"windows": [[x["title"], x["rect"], x["enabled"]] for x in windows()], "Save as window": m.call("ui.find", {"target": "location"}, timeout_ok=True)})
-            why = press_text("text:File") or press_text("menu:Save as...")
+            why = press_text("menu:File") or press_text("menu:Save as...")
             box = new_window(before)
             if why or box is None:
                 picture(f"path-{i}-0-no-box-menu")
@@ -1180,7 +1189,7 @@ def case_several():
 
     def choose(how, wanted):
         before = {x["id"] for x in windows()}
-        why = press_text("text:File") or press_text("menu:Import") or press_text("menu:Audio file...")
+        why = press_text("menu:File") or press_text("menu:Import") or press_text("menu:Audio file...")
         d = None if why else new_dialog(before)
         if d is None:
             picture(f"several-{len(r['seen'])}-none")
