@@ -1,0 +1,64 @@
+# Job branch of round 193r only: the user-like check of wip/193r-perf-aa (perf-gate ab with an A/A noise floor) on real
+# binaries, the release's way: R5 (19e67b28e5) against v0.1.35.1-beta on one Windows runner, perfbench's cells AND the app's
+# (BASE_LYNX_APP, LYNX_APP), three sides in rotating order. Binaries as control run 52207098225 used them. Runs on a push to
+# extra/193r-perfaa-check**; nothing else runs on extra/**.
+name: perf-gate ab with A/A, R5 against 0.1.35.1 (Windows, 193r)
+
+on:
+  push:
+    branches: ['extra/193r-perfaa-check**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    name: perf-gate.sh ab with base2, perfbench + app (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: pb
+          run-id: 52195105285
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          path: new
+          run-id: 52179948780
+          github-token: ${{ github.token }}
+      - name: v0.1.35.1-beta's LYNX.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir base-zip
+          7z x -y -obase base-zip/*.zip > /dev/null
+          echo "BASE_EXE=$(find "$PWD/base" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+          echo "NEW_EXE=$(find "$PWD/new" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: perf-gate.sh ab, 7 rounds of three sides
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          SCENARIOS="stream inserts50 synth100" BLOCKS="128 256" PROFILE=ci-windows PERFBENCH=pb/perfbench.exe BASE_PERFBENCH=pb/perfbench-base.exe \
+            LYNX_APP="$NEW_EXE" BASE_LYNX_APP="$BASE_EXE" OPENTIME=0 scripts/perf-gate.sh ab "$PWD/abaa"; rc=$?
+          echo "perf-gate ab exit $rc" | tee abaa/exit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perfaa-check
+          retention-days: 30
+          path: |
+            abaa/**/*.txt
+            abaa/**/*.md
+            abaa/**/*.json
