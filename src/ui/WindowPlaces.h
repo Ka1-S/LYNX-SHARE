@@ -55,7 +55,7 @@ struct Place
 
 // Round 192c, LYNX extra "plugins.drawnSizes" (Settings › LYNX extras, on by default, off in FL-exact): a channel's window of its own opens at the
 // size it was drawn to. Off: where it was, at its page's own size at the channel's Scaling (FL 2026 keeps a plug-in window's place with the
-// project, not its drawn size: docs/analise/REA_rodada192c.md). While a window is open its size stays, also over its tabs
+// project, not its drawn size: docs/analise/REA_rodada192c.md), and a size drawn meanwhile is not noted. While a window is open its size stays, also over its tabs
 inline bool rememberDrawnSizes = true; // ("rememberDrawnSizes" in ui-options.txt)
 
 namespace detail
@@ -170,6 +170,14 @@ private:
         {
             if (known)
                 keepSize();
+            return;
+        }
+        // (the extra is off: the place alone is noted; the size stays the one kept before, and whose it was. Else a size drawn now would come back once
+        // the extra is on again, or on another computer. A size chosen in LYNX, its Scaling, is none that was drawn)
+        if (! rememberDrawnSizes && known && ! chosen && before.kind == page.kind && ! before.page.isOrigin())
+        {
+            place.page = before.page;
+            keepSize();
             return;
         }
         place.page = page.size;
