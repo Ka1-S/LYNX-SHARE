@@ -240,6 +240,41 @@ def watchdog():
     except Exception as e: say('watchdog: %r' % (e,))
 threading.Thread(target=watchdog, daemon=True).start()
 
+# (round 192e) a lost runner left no log twice: every 15 s what is known so far (these notes, LYNX's test-mode.log with every
+# device start, stop, loss and reopen, the end of ui.log and of lynx-usage.txt) goes to devlog/<job>.txt on the throw-away
+# branch screen/192e-devlog, through the GitHub API, so it is there whatever happens to the runner
+def uploader():
+    import base64, json as js, urllib.request
+    token, repo = os.environ.get('GH_TOKEN'), os.environ.get('GITHUB_REPOSITORY', 'Ka1-S/LYNX-SHARE')
+    if not token: say('uploader: no token'); return
+    branch, path = 'screen/192e-devlog', 'devlog/%s.txt' % os.path.basename(OUT)
+    def api(method, url, body=None):
+        req = urllib.request.Request('https://api.github.com/repos/%s/%s' % (repo, url), method=method, data=js.dumps(body).encode() if body is not None else None,
+                                     headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'User-Agent': 'devchange-192e'})
+        with urllib.request.urlopen(req, timeout=20) as r: return js.loads(r.read() or b'{}')
+    try: api('GET', 'git/ref/heads/' + branch)
+    except Exception:
+        try: api('POST', 'git/refs', {'ref': 'refs/heads/' + branch, 'sha': os.environ['GITHUB_SHA']})
+        except Exception as e: say('uploader: branch: %r' % (e,)); return
+    sha = None
+    def tail(f, n):
+        try: return ''.join(open(f, errors='replace').readlines()[-n:])
+        except OSError: return '(none)\n'
+    while not os.path.exists(STOP):
+        text = ('== %s, %.0f s after start\n== notes\n%s\n== test-mode.log\n%s== ui.log (end)\n%s== lynx-usage.txt (end)\n%s' % (
+            os.path.basename(OUT), pc() - t_launch, '\n'.join(notes), tail(os.path.join(PROF, 'LYNX', 'test-mode.log'), 200), tail(UILOG, 60),
+            tail(os.path.join(OUT, 'lynx-usage.txt'), 30)))
+        try:
+            if sha is None:
+                try: sha = api('GET', 'contents/%s?ref=%s' % (path, branch)).get('sha')
+                except Exception: sha = None
+            body = {'message': 'devlog %s' % os.path.basename(OUT), 'branch': branch, 'content': base64.b64encode(text.encode()).decode()}
+            if sha: body['sha'] = sha
+            sha = api('PUT', 'contents/' + path, body)['content']['sha']
+        except Exception as e: print('uploader: %r' % (e,), flush=True); sha = None
+        time.sleep(15)
+threading.Thread(target=uploader, daemon=True).start()
+
 say('LYNX pid %d: %s %s' % (app.pid, APP, PROJECT))
 events, probe, failed = [], None, None
 try:

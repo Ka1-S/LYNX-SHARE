@@ -18,7 +18,7 @@ on:
     branches: ['screen/192e-devchange']
 
 permissions:
-  contents: read
+  contents: write   # (round 192e: devchange.py writes its log to screen/192e-devlog while it runs)
   actions: read
 
 env:
@@ -32,7 +32,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build:
+    name: LYNX.exe (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      matrix:
+        include:
+          - { name: repair2, ref: '59c77a86149fc3edd995d840de987162d4cb3159' }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+      - id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - env:
+          LYNX_WIN_OPT: -O2 -Xclang -O3
+          LYNX_WIN_LTO: thin
+        run: |
+          set -o pipefail
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          ./scripts/fetch-onnxruntime.sh windows build-win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: win-${{ matrix.name }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            build-win/LYNX.exe
+            build-win/*.dll
   devchange:
+    needs: build
     name: Device change (${{ matrix.name }})
     runs-on: windows-latest
     timeout-minutes: 55
@@ -40,26 +88,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # (0.1.35.1 red already shown in run 52292922386; this run: the repair alone, with the watchdog)
-          - name: repair
-            source: artifact
-            run: '52254533596'
-            artifact: win-repair
-            skip: default,readd
+          # (round 192e, 59c77a8614: the device played instead is named, a restless device is closed; built above)
+          - name: repair2
+            source: build
+            artifact: win-repair2
+            skip: ''
             noscream: '0'
-          # (run 52308071966: the repair alone lost its runner again, the watchdog said nothing: without Scream, a network card)
-          - name: repair-no-scream
-            source: artifact
-            run: '52254533596'
-            artifact: win-repair
-            skip: default,readd
+          - name: repair2-no-scream
+            source: build
+            artifact: win-repair2
+            skip: ''
             noscream: '1'
-          - name: release-no-scream
+          # 0.1.35.1 with Scream, the base cases (it kept its runner in run 52292922386)
+          - name: release-0.1.35.1
             source: release
             tag: v0.1.35.1-beta
             asset: LYNX-0.1.35.1-beta-windows-x64.zip
             skip: default,readd
-            noscream: '1'
+            noscream: '0'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -95,6 +141,7 @@ jobs:
         shell: pwsh
         env:
           DEVCHANGE_SKIP: ${{ matrix.skip }}
+          GH_TOKEN: ${{ github.token }}
         run: python .github\devchange\devchange.py "$env:LYNX_EXE" devchange-out\devices.json "devchange-out\${{ matrix.name }}"
       - name: The verdicts (0.1.35.1 has to be red, the repair green)
         if: always()
