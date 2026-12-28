@@ -725,8 +725,13 @@ void ChordHelperPanel::paint (juce::Graphics& g)
         const auto k = keyChip(), m = modeChip();
         g.setFont (font (p.small));
         g.setColour (p.dim);
-        g.drawText (tr ("Key"), juce::Rectangle<int> (h.getX() + 8, h.getY(), k.getX() - h.getX() - 12, h.getHeight()), juce::Justification::centredRight);
-        g.drawText (tr ("Mode"), juce::Rectangle<int> (k.getRight() + 4, h.getY(), m.getX() - k.getRight() - 10, h.getHeight()), juce::Justification::centredRight);
+        // issue #598 (round 193d): the names of the two chips only with the chips; with no chord the hint below takes the header,
+        // and the names were drawn over its first words
+        if (result.valid)
+        {
+            g.drawText (tr ("Key"), juce::Rectangle<int> (h.getX() + 8, h.getY(), k.getX() - h.getX() - 12, h.getHeight()), juce::Justification::centredRight);
+            g.drawText (tr ("Mode"), juce::Rectangle<int> (k.getRight() + 4, h.getY(), m.getX() - k.getRight() - 10, h.getHeight()), juce::Justification::centredRight);
+        }
         const auto chip = [&] (juce::Rectangle<int> r, const juce::String& text, bool forced) {
             box (r, look == Look::live ? theme::livelook::well : p.hover, forced ? p.accent : juce::Colour());
             g.setColour (p.text);
@@ -994,9 +999,9 @@ juce::String ChordHelperPanel::hintText() const
 juce::String ChordHelperPanel::getTooltip()
 {
     const auto m = getMouseXYRelative();
-    if (keyChip().contains (m))
+    if (keyChip().contains (m) && result.valid) // (#598: no chips, no chip tooltips, over the hint)
         return tr ("The tonic the chords imply, with the scale set in the Piano roll, a key marker or the project's key as a strong hint (click to choose another)");
-    if (modeChip().contains (m))
+    if (modeChip().contains (m) && result.valid)
         return tr ("The mode the chord and the chords before it imply (click to choose another)");
     if (const auto row = chordRowAt (m); row >= 0 && starOf (chordsArea(), row, chordScroll).contains (m))
         return isPinnedChord (row) ? tr ("Unpin this relationship") : tr ("Pin this relationship: highlighted in every key, first with \"Pinned first\"");
