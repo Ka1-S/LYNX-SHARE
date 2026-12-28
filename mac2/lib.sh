@@ -27,6 +27,7 @@ route() { # <name> <the old app> <project or ""> <dirty or ""> <back | gone>: op
   local name=$1 pid k rc watcher now want
   echo; echo "== $name"; stop; rm -rf "$S" "$A"*; mkdir -p "$out/$name" "$(dirname "$A")"
   ditto "$2" "$A"
+  if [ -n "${PROFILE:-}" ]; then mkdir -p "$S"; cp "$here"/profile/* "$S/"; printf '%s\n' "$PROFILE" > "$S/whats-new-shown.txt"; printf '%s\n' "$PROFILE" > "$S/defaults-seen.txt"; fi # (a used profile)
   local env=(--env "LYNX_UPDATE_URL=http://127.0.0.1:8765/releases.json"); [ -n "${WAY:-}" ] && env+=(--env "DYLD_INSERT_LIBRARIES=$W/way.dylib" --env "WAY=$WAY" --env "WAY_LOG=$out/$name/way.txt")
   [ -n "${LYNX_PROFILE_DIR:-}" ] && { mkdir -p "$LYNX_PROFILE_DIR"; env+=(--env "LYNX_PROFILE_DIR=$LYNX_PROFILE_DIR"); }
   [ -n "${TRACE:-}" ] && trace "$out/$name/trace.txt"

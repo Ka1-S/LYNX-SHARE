@@ -86,7 +86,7 @@ def into_view(text, p):
     seen = lambda q: q and top <= q[1] <= bottom
     if seen(p):
         return p
-    box("click", s[0] + 200, s[1] + s[3] - 28)  # (the search field at the bottom of Settings)
+    box("key", 3, "cmd"); time.sleep(0.3); box("key", 0, "cmd")  # (command + F: Settings' search field, as its hint says; command + A)
     time.sleep(0.3); box("type", text); time.sleep(1.5)
     p = place(text)[2]
     if seen(p):
@@ -145,6 +145,11 @@ def settings():
 if __name__ == "__main__":
     what, text = sys.argv[1], sys.argv[2]
     seconds = float(sys.argv[3]) if len(sys.argv) > 3 else 20
+    if what == "inview":  # exit 0 = the control is inside Settings' window (below the tabs, above the search bar)
+        p, st = place(text)[2], settings_window()
+        ok = bool(p and st and st[0] <= p[0] <= st[0] + st[2] and st[1] + 90 <= p[1] <= st[1] + st[3] - 60)
+        say("in view: " + text, ok, p, st)
+        sys.exit(0 if ok else 1)
     if what == "click":
         sys.exit(0 if click(text, seconds) else 1)
     sys.exit(0 if until("shown: " + text, "ui.find", seconds, target="text:" + text) else 1)

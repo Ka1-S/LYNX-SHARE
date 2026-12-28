@@ -13,6 +13,7 @@ wheel() { # <name> <app>
   /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
   "$W/box" list; screencapture -x "$d/0-start.png"
   "$W/box" key 53; sleep 2; screencapture -x "$d/0-no-start-page.png" # (Esc: the Start page keeps the current project, as it says)
+  if BOX="$W/box" python3 mac2/real.py shown "Show the start page when LYNX starts" 2; then echo "RESULT wheel $name: INVALID (the Start page did not close)"; stop; return; fi
   for how in line pixel; do n=-5; [ $how = pixel ] && n=-120
     # (the Playlist's track names and grid, left of the "small screen" tip; the mouse is put there first, with no turn, so a
     # hover look is in both pictures)
@@ -30,6 +31,17 @@ wheel() { # <name> <app>
     echo "RESULT wheel $name $how: Settings $se, Playlist $pl"
     "$W/box" key 43 cmd; sleep 2
   done
+  # Settings' search as a user does it (command + F, the words typed with real keys): does "Check now" come into view?
+  "$W/box" key 43 cmd; sleep 3
+  for word in "check now" "update" "check"; do
+    "$W/box" key 3 cmd; sleep 0.3; "$W/box" key 0 cmd; sleep 0.3; "$W/box" type "$word"; sleep 2; f="$d/search-${word// /-}"
+    screencapture -x "$f.png"
+    if BOX="$W/box" python3 mac2/real.py inview "Check now"; then echo "RESULT search $name \"$word\": Check now in view (typed)"
+    else "$W/box" key 36; sleep 2; screencapture -x "$f-return.png"
+      BOX="$W/box" python3 mac2/real.py inview "Check now" && echo "RESULT search $name \"$word\": Check now in view after Return" || echo "RESULT search $name \"$word\": Check now NOT in view (typed, and after Return)"
+    fi
+  done
+  "$W/box" key 43 cmd; sleep 1
   stop
 }
 wheel 0.1.35.1 "$W/0.1.35.1.app"; wheel this-build "$N"
@@ -37,6 +49,11 @@ wheel 0.1.35.1 "$W/0.1.35.1.app"; wheel this-build "$N"
 # 1 the good way, through LYNX's own bar
 cp mac2/song.lynx "$P"; route good "$N" "$P" "" back
 grep -q 'try 2' "$S/update-swap.log" && echo "RESULT good-once: FAIL (opened more than once)" || echo "RESULT good-once: ok"; ls -d "$A".* 2>/dev/null && echo "RESULT good-clean: FAIL (a copy is left)" || echo "RESULT good-clean: ok"
+
+# 1b a used profile, as a real 0.1.35 user has it (set up, its "what's new" seen): after the update, does 0.1.35.1 show the
+# Welcome / setup wizard again? (in "good" the profile is new, and only --demo had skipped it)
+cp mac2/song.lynx "$P"; PROFILE=0.1.35 route used "$N" "$P" "" back
+screencapture -x "$out/used/after-20s.png"; ls "$S" | tr '\n' ' '; echo
 
 # 2 the same with the app in a folder with an umlaut
 keepA=$A; A="/Applications/Töne ü/LYNX.app"; cp mac2/song.lynx "$P"; route umlaut "$N" "$P" "" back
