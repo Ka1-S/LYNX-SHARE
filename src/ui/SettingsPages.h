@@ -68,6 +68,7 @@ struct GeneralOptions
     // FL's "Ask for data folder ... when saving unsaved projects" (round 190ue, PR #373): the first save of a new project
     // opens the Save as window (off: the file dialog; the window's "Don't show this in the future" turns it off)
     bool askSaveWindow = true;
+    juce::File secondBackupFolder; // round 192b: "Also copy backups to" (none: off)
     bool keepOlderCopy = true; // round 192b: before the first save over a project of an older LYNX, a copy in the backup folder
     bool backupWaitsForQuiet = true; // round 177d: a backup waits while playing and right after MIDI input too
     int backupLongestWaitMinutes = prefs::defaultBackupLongestWaitMinutes; // ...and is written anyway after this long

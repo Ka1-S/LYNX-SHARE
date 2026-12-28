@@ -1,4 +1,5 @@
 #include <cstring> // (round 190xw: alsSavedView)
+#include <deque> // (round 192b: SecondBackups)
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
@@ -5834,6 +5835,11 @@ void MainComponent::loadUiSettings()
             autosaveBeforeRisky = on;
         else if (key == "askUnusedRecordings")
             askUnusedRecordings = on;
+        else if (key == "secondBackupFolder") // round 192b (written only when one is chosen)
+        {
+            const auto path = line.fromFirstOccurrenceOf ("=", false, false).trim();
+            secondBackupFolder = juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
+        }
         else if (key == "keepOlderCopy") // round 192b
             keepOlderCopy = on;
         else if (key == "askSaveWindow") // round 190ue (PR #373)
@@ -6212,6 +6218,7 @@ void MainComponent::saveUiSettings()
                                       + (autosaveBeforeRisky ? juce::String ("\nautosaveBeforeRisky=1") : juce::String()) // (round 190yw)
                                       + (PlaylistComponent::editPatternsScroll ? juce::String ("\neditPatternsScroll=1") : juce::String()) // (round 190zp-c)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
+                                      + (secondBackupFolder != juce::File() ? "\nsecondBackupFolder=" + secondBackupFolder.getFullPathName() : juce::String())
                                       + "\nkeepOlderCopy=" + juce::String (keepOlderCopy ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
@@ -12283,6 +12290,111 @@ juce::File newBackupFile (const juce::File& folder, const juce::String& stem, sa
     return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
 
+// Round 192b (LYNX extra, off: no folder): Settings › General › Backup "Also copy backups to": every backup is copied there once it is
+// written, into a folder of this computer's own (a synced folder may be shared by several), with the same number kept. On one
+// thread of its own that nothing waits for: a drive that is gone or slow holds neither the song, a save nor the quit.
+constexpr const char* secondFolderPrefix = "LYNX SHARE backups - "; // + the computer's name
+
+class SecondBackups
+{
+public:
+    static juce::File placeIn (const juce::File& chosen)
+    {
+        const auto computer = juce::File::createLegalFileName (juce::SystemStats::getComputerName()).trim();
+        return chosen.getChildFile (secondFolderPrefix + (computer.isNotEmpty() ? computer : juce::String ("computer")));
+    }
+
+    // `keep` 0: never rotated (the copy of an older version's project). `failed` runs on the message thread, once until one works
+    static void add (const juce::File& backup, const juce::File& chosen, const juce::String& stem, int keep, std::function<void (juce::String)> failed)
+    {
+        if (chosen == juce::File())
+            return;
+        auto& q = queue();
+        const std::scoped_lock guard (q.mutex);
+        if (q.jobs.size() >= 20) // (a drive that does not answer: the newest are what counts)
+            q.jobs.pop_front();
+        q.jobs.push_back ({ backup, chosen, stem, keep, std::move (failed) });
+        if (std::exchange (q.running, true))
+            return;
+        if (! juce::Thread::launch ([&q] { work (q); }))
+            q.running = false;
+    }
+
+private:
+    struct Job
+    {
+        juce::File backup, chosen;
+        juce::String stem;
+        int keep = 0;
+        std::function<void (juce::String)> failed;
+    };
+    struct Queue
+    {
+        std::mutex mutex;
+        std::deque<Job> jobs;
+        bool running = false, told = false;
+    };
+    static Queue& queue()
+    {
+        static auto* const q = new Queue(); // (never freed: the thread may outlive the window at the exit)
+        return *q;
+    }
+    static void work (Queue& q)
+    {
+        for (;;)
+        {
+            Job job;
+            {
+                const std::scoped_lock guard (q.mutex);
+                if (q.jobs.empty())
+                {
+                    q.running = false;
+                    return;
+                }
+                job = std::move (q.jobs.front());
+                q.jobs.pop_front();
+            }
+            if (! job.backup.existsAsFile()) // (rotated away since: a newer one is on its way)
+                continue;
+            juce::String error;
+            // (the chosen folder has to be there: a drive that is not connected leaves an empty mount point's parent, never a new folder)
+            const auto folder = placeIn (job.chosen);
+            const auto target = folder.getChildFile (job.backup.getFileName());
+            auto ok = job.chosen.isDirectory() && (folder.isDirectory() || folder.createDirectory().wasOk());
+            if (! ok)
+                error = job.chosen.getFullPathName();
+            else if ((ok = safewrite::copyFile (job.backup, target, error)))
+            {
+                target.setLastModificationTime (job.backup.getLastModificationTime());
+                if (job.keep > 0)
+                    MainComponent::rotateBackupsForTest (folder, job.stem, job.keep, target.getFileNameWithoutExtension());
+            }
+            else if (error.isEmpty())
+                error = target.getFullPathName();
+            if (const auto tell = ! ok && ! q.told; std::exchange (q.told, ! ok), tell) // (only this thread reads it)
+                juce::MessageManager::callAsync ([failed = job.failed, error] { failed (error); });
+        }
+    }
+};
+
+void secondBackupFailed (juce::String error)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = "backup.secondFailed";
+    n.text = tr ("The backup could not be copied to the second folder");
+    n.detail = trKeys ("{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup.", { error.trimCharactersAtEnd (".") });
+    n.holdMs = 10 * 60 * 1000;
+    ui::notify (std::move (n));
+}
+
+// A project opened from a backup folder is saved somewhere else: the copies there are deleted in time. (Another computer's second
+// folder counts as well.)
+bool inBackupFolder (const juce::File& file)
+{
+    return file.isAChildOf (autosaveFolder()) || file.getParentDirectory().getFileName().startsWith (secondFolderPrefix);
+}
+
 // Round 192b: before this LYNX first saves over a project an older one wrote, that file is kept in the backup folder as "Song (as
 // saved by 0.1.34)": what the older version did with it stays there to go back to (the copy of every save goes with the rotation,
 // ten saves later). The save stamps the project with this version, so it happens once. True: nothing went wrong.
@@ -12333,7 +12445,7 @@ void MainComponent::autosave()
     autosaveRunning->store (true);
     // (round 192b: the name, the file and the deletion of the oldest copies on that thread: on a busy disk one deletion held
     // the window for 2 s. What it needs is fixed here: another project may be open before it is done)
-    juce::Thread::launch ([copy, layout = std::move (layout), folder = autosaveFolder(), stem, keep = autosaveKeep, running = autosaveRunning,
+    juce::Thread::launch ([copy, layout = std::move (layout), folder = autosaveFolder(), second = secondBackupFolder, stem, keep = autosaveKeep, running = autosaveRunning,
                            asOf = juce::Time::getCurrentTime(), beforeWrite = backupWriteForTest, safe = juce::Component::SafePointer<MainComponent> (this)] {
         juce::String error;
         bool ok = false;
@@ -12346,7 +12458,10 @@ void MainComponent::autosave()
             if (ok) // (dated when the project was copied, not when the disk was done: one that finishes after a newer copy, a close's, is not the last backup)
                 file.setLastModificationTime (asOf);
             if (ok) // (only after a good copy; LYNX ended before this: one copy too many until the next one)
+            {
                 rotateBackupsIn (folder, stem, keep, file.getFileNameWithoutExtension());
+                SecondBackups::add (file, second, stem, keep, secondBackupFailed);
+            }
         }
         running->store (false);
         juce::MessageManager::callAsync ([safe, ok, error, project = copy->projectId] {
@@ -12897,7 +13012,7 @@ void MainComponent::collectAllAndSave()
     // Live's File › Collect All and Save (issue #251, round 190oq; LYNX extra): every file outside the project's folder is
     // copied into <project folder>/Samples/Imported, the project uses the copies, then it is saved. A project never saved
     // is first saved to a new project folder (FL's command), then collected.
-    if (currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder()) || ! currentFile.hasFileExtension (ProjectFile::extension))
+    if (currentFile == juce::File() || inBackupFolder (currentFile) || ! currentFile.hasFileExtension (ProjectFile::extension))
     {
         save (true, [safe = juce::Component::SafePointer<MainComponent> (this)] {
             if (safe != nullptr && safe->currentFile != juce::File())
@@ -14394,6 +14509,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.askUnusedRecordings = safe->askUnusedRecordings;
         o.askSaveWindow = safe->askSaveWindow;
         o.keepOlderCopy = safe->keepOlderCopy;
+        o.secondBackupFolder = safe->secondBackupFolder;
         o.backupWaitsForQuiet = safe->backupWaitsForQuiet;
         o.backupLongestWaitMinutes = safe->backupLongestWaitMinutes;
         o.hoverValues = safe->hoverValues;
@@ -14528,6 +14644,7 @@ SettingsHooks MainComponent::settingsHooks()
         self.askUnusedRecordings = o.askUnusedRecordings;
         self.askSaveWindow = o.askSaveWindow;
         self.keepOlderCopy = o.keepOlderCopy;
+        self.secondBackupFolder = o.secondBackupFolder;
         self.backupWaitsForQuiet = o.backupWaitsForQuiet;
         self.backupLongestWaitMinutes = prefs::clampBackupLongestWait (o.backupLongestWaitMinutes);
         if (self.hoverValues && ! o.hoverValues && self.hoverTipShown)
@@ -15169,7 +15286,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     job->hadChanges = engine.isModified();
     engine.markSaved();
     pendingSave = job;
-    juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, keepOlder = keepOlderCopy, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
+    juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, keepOlder = keepOlderCopy, second = secondBackupFolder, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
         if (job->stem.isNotEmpty() && job->file.existsAsFile()) // (round 190zu-C: asked here; else nothing to copy)
         {
             if (keepOlder && ! keepOlderVersion (job->file, folder, job->stem, job->olderCopy, job->olderError) && job->olderError.isEmpty())
@@ -15185,7 +15302,10 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
         {
             rotateBackupsIn (folder, job->stem, keep, job->backup.getFileNameWithoutExtension());
             job->rotated = true;
+            SecondBackups::add (job->backup, second, job->stem, keep, secondBackupFailed);
         }
+        if (job->olderCopy != juce::File() && job->olderError.isEmpty())
+            SecondBackups::add (job->olderCopy, second, job->stem, 0, secondBackupFailed);
         copy.reset(); // (the song's copy is freed here, not on the message thread)
         juce::MessageManager::callAsync ([safe, job] {
             if (safe != nullptr)
@@ -15256,7 +15376,7 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
 
     // a project opened from the backup folder is saved somewhere else (old backups there are deleted)
-    if (! askForFile && currentFile != juce::File() && ! currentFile.isAChildOf (autosaveFolder()))
+    if (! askForFile && currentFile != juce::File() && ! inBackupFolder (currentFile))
     {
         writeProjectFile (ProjectFile::withProjectExtension (currentFile), afterSaved, true);
         return;
@@ -15277,7 +15397,7 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
     // ticked (Settings › General › Backup brings it back); a saved project's Save as... is the regular file dialog, as in
     // FL, or the window too with the LYNX extra "file.saveWindowAlways". (A check that gives the dialog's answer itself,
     // round 190sq, keeps the file dialog's way.)
-    const auto neverSaved = currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder());
+    const auto neverSaved = currentFile == juce::File() || inBackupFolder (currentFile);
     if (saveChoiceForCheck == juce::File() && saveOpensWindow (neverSaved, askSaveWindow, saveextras::saveWindowAlways()))
     {
         openSaveProjectDialog (afterSaved, false);
@@ -15290,12 +15410,12 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 {
     // the regular file dialog (FL's Save as... of a saved project, and the Save as window's Skip)
     auto write = [this, afterSaved] (const juce::File& file) { writeProjectFile (file, afterSaved, true); };
-    const auto startFolder = currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+    const auto startFolder = inBackupFolder (currentFile) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                                        : currentFile.getParentDirectory();
     // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never
     // saved as a .lynx: untitled, from a template, imported, or a backup being looked at) makes a folder named after it,
     // as Live does, and the dialog's title says so. Off: saved where the dialog says (FL).
-    const auto ownFolder = saveextras::alwaysCollect() && (currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder()));
+    const auto ownFolder = saveextras::alwaysCollect() && (currentFile == juce::File() || inBackupFolder (currentFile));
     // (issue #251: FL's Save as also offers its zipped loop package, "Zipped song file (*.zip)")
     fileChooser = lynx::ui::makeFileChooser (ownFolder ? tr ("Save project (a folder named after it is created)") : tr ("Save project"), startFolder,
                                              juce::String ("*") + ProjectFile::extension + ";*.zip");
@@ -15338,7 +15458,7 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
                                                                               tr ("{0} already exists. Choose another name or folder.", { file.getFullPathName() }));
                                       return;
                                   }
-                                  if (! file.isAChildOf (autosaveFolder()))
+                                  if (! inBackupFolder (file))
                                   {
                                       write (file);
                                       return;
@@ -15403,7 +15523,7 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
     engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
     // issue #251 (round 190qo, LYNX extra "Always collect and save"): the files from outside the project's folder are
     // copied into <folder>/Samples/Imported and the project uses them, before it is written
-    if (collectSamples && saveextras::alwaysCollect() && ! file.isAChildOf (autosaveFolder()))
+    if (collectSamples && saveextras::alwaysCollect() && ! inBackupFolder (file))
     {
         std::map<std::string, std::string> relink;
         ProjectPackage::Result collected;
@@ -15449,7 +15569,7 @@ void MainComponent::openSaveProjectDialog (std::function<void()> afterSaved, boo
     // PR #373 (DERALKERAL; round 190ue): FL 2026's Save as window. A project never saved starts at LYNX's projects folder
     // with FL's "Project_N" (or the name it has: an imported or templated project); a saved one (the LYNX extra) starts
     // where its folder is, offering its own name (FL's "_2" when that is taken).
-    const auto neverSaved = currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder());
+    const auto neverSaved = currentFile == juce::File() || inBackupFolder (currentFile);
     SaveProjectSetup setup;
     setup.folder = neverSaved ? (saveWindowFolderForCheck != juce::File() ? saveWindowFolderForCheck : defaultProjectsFolder())
                               : currentFile.getParentDirectory();
@@ -15545,7 +15665,7 @@ void MainComponent::saveFromWindow (const SaveProjectRequest& request, std::func
         }
         self.writeProjectFile (request.file, afterSaved, false); // (the samples were copied above, or the window said not to)
     };
-    if (! file.isAChildOf (autosaveFolder()))
+    if (! inBackupFolder (file))
     {
         write();
         return;

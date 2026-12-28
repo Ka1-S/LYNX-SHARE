@@ -1108,6 +1108,7 @@ private:
     juce::File recordingFolderOverride; // (round 191s: none, or the folder "Choose another folder" picked)
     std::vector<std::string> savedSamples;            // samples of the project as it is on disk (when last unmodified)
     bool askUnusedRecordings = true;                  // Settings › General › Backup
+    juce::File secondBackupFolder;                    // round 192b: "Also copy backups to" (none: off)
     bool keepOlderCopy = true;                        // round 192b: a copy before the first save over an older LYNX's project
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
