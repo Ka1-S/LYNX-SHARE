@@ -142,9 +142,19 @@ def case(app, out, name, ident, listed, sep, env_extra):
         time.sleep(2)
         lynx.call("ui.open", file=str(home / "p.lynx"))
         time.sleep(3)
+        lynx.call("ui.show", panel="channelRack")  # (the project opens on the Playlist: the rack shown, as F6 would)
+        time.sleep(1)
         step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
         place = (step.get("control") or {}).get("screen")
         click(place["x"] - 60, place["y"] + place["height"] // 2)  # (the channel button: left of the first step)
+        r["opened by"] = "a click on the channel button"
+        end = time.time() + 20
+        while time.time() < end and not [f for f in frames(name) if f[3] >= 100]:
+            time.sleep(0.3)
+        if not [f for f in frames(name) if f[3] >= 100]:
+            sh("import", "-window", "root", str(out / (tag + "-click.png")))
+            lynx.call("ui.editor", channel=0)
+            r["opened by"] = "remote (ui.editor): the click opened nothing"
         end, mine = time.time() + 30, []
         while time.time() < end and not mine:
             mine = [f for f in frames(name) if f[3] >= 100]
