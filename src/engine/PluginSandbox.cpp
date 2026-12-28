@@ -41,6 +41,13 @@
 #include "engine/SandboxWorker.h"
 #include "engine/TimedParameters.h"
 
+// JUCE fix 668 (cmake/LynxPatchJuce.cmake). Declared here: on Windows LYNX's own code is compiled with JUCE's headers as they come
+namespace juce
+{
+const std::atomic<bool>*& lynxPipeGiveUp() noexcept;
+void lynxAbandonWorkerProcess (ChildProcessCoordinator&);
+}
+
 static_assert (lynx::PluginHost::maxBlockSize == 4096, "SandboxShared.h: SharedBlock::maxFrames");
 
 namespace lynx
@@ -677,7 +684,7 @@ public:
         }
         if (startGivenUp) // (round 192a2: it was asked for nothing yet, and may not even listen: ended by force)
         {
-            lynxAbandonWorkerProcess();
+            juce::lynxAbandonWorkerProcess (*this);
             return;
         }
         // round 192a: JUCE's kill message is only looked at by the child's message thread; this one starts the child's own
@@ -691,7 +698,7 @@ public:
     // `giveUp` (round 192a2): turns true when nobody wants the plugin any more, and this ends at once (false; wasGivenUp())
     bool start (const juce::File& executable, const std::atomic<bool>* giveUp = nullptr)
     {
-        const juce::ScopedValueSetter<const std::atomic<bool>*> waits (juce::NamedPipe::lynxGiveUp(), giveUp);
+        const juce::ScopedValueSetter<const std::atomic<bool>*> waits (juce::lynxPipeGiveUp(), giveUp);
         // no stream flags: JUCE's default sends the child's stdout and stderr into a pipe nobody reads here, and a plugin that
         // printed more than the pipe holds (64 KB on Linux) stopped for good in write(), its process with it (round 191o)
         // (round 192a: a patient connection. Lost means closed; that the process ended is the watch's to see, and that a plugin

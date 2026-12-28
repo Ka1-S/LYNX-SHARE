@@ -788,6 +788,8 @@
 #    (engine/PluginLoads.h), so the list changed under the timer. It has a lock now, and the manager is made once.
 # 668. (round 192a) juce_NamedPipe, juce_Files_windows.cpp, juce_ConnectedChildProcess: starting a plugin's process waits up to 10 s
 #    until that opens its pipe. A start that is not wanted any more (LYNX closes, the slot is gone) ends at once, its process too.
+#    LYNX calls it by two functions it declares itself (src/engine/PluginSandbox.cpp): scripts/build-windows-zig.sh compiles LYNX's
+#    own code with JUCE's headers unpatched, so nothing LYNX uses may stand in a patched header alone.
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
@@ -921,7 +923,7 @@ function(lynx_patch_juce_file file)
         # --- fix 668 (round 192a): see 668. above
         lynx_juce_fix("a start that is given up ends at once (fix 668): one per thread" "NamedPipe::lynxGiveUp()"
             "NamedPipe::NamedPipe() {}|NL|"
-            "// LYNX patch (round 192a, fix 668)|NL|const std::atomic<bool>*& NamedPipe::lynxGiveUp() noexcept|NL|{|NL|    static thread_local const std::atomic<bool>* flag = nullptr;|NL|    return flag;|NL|}|NL||NL|NamedPipe::NamedPipe() {}|NL|")
+            "// LYNX patch (round 192a, fix 668)|NL|const std::atomic<bool>*& NamedPipe::lynxGiveUp() noexcept|NL|{|NL|    static thread_local const std::atomic<bool>* flag = nullptr;|NL|    return flag;|NL|}|NL||NL|// (for LYNX, which declares it itself: on Windows its own code is compiled with JUCE's headers as they come)|NL|const std::atomic<bool>*& lynxPipeGiveUp() noexcept    { return NamedPipe::lynxGiveUp(); }|NL||NL|NamedPipe::NamedPipe() {}|NL|")
     elseif(file MATCHES "juce_ConnectedChildProcess.h$")
         # --- fix 668 (round 192a): see 668. above
         lynx_juce_fix("a start that is given up ends its process (fix 668): declared" "lynxAbandonWorkerProcess"
@@ -2010,7 +2012,7 @@ function(lynx_patch_juce_file file)
         # --- fix 668 (round 192a): see 668. above
         lynx_juce_fix("a start that is given up ends its process (fix 668)" "LYNX patch (round 192a, fix 668)"
             "//==============================================================================|NL|struct ChildProcessWorker::Connection final"
-            "// LYNX patch (round 192a, fix 668): the start is not wanted any more: no message (it would wait for the process to open its pipe),|NL|// and the process, which was asked for nothing yet, ends by force|NL|void ChildProcessCoordinator::lynxAbandonWorkerProcess()|NL|{|NL|    if (connection != nullptr)|NL|    {|NL|        connection->disconnect();|NL|        connection.reset();|NL|    }|NL||NL|    if (childProcess != nullptr)|NL|    {|NL|        if ((SystemStats::getOperatingSystemType() & SystemStats::Linux) != 0)|NL|        {|NL|            ChildProcessManager::getInstance()->lynxEnd (*childProcess);|NL|        }|NL|        else if (childProcess->isRunning())|NL|        {|NL|            childProcess->kill();|NL|            childProcess->waitForProcessToFinish (500);|NL|        }|NL|    }|NL||NL|    childProcess.reset();|NL|}|NL||NL|//==============================================================================|NL|struct ChildProcessWorker::Connection final")
+            "// LYNX patch (round 192a, fix 668): the start is not wanted any more: no message (it would wait for the process to open its pipe),|NL|// and the process, which was asked for nothing yet, ends by force|NL|void ChildProcessCoordinator::lynxAbandonWorkerProcess()|NL|{|NL|    if (connection != nullptr)|NL|    {|NL|        connection->disconnect();|NL|        connection.reset();|NL|    }|NL||NL|    if (childProcess != nullptr)|NL|    {|NL|        if ((SystemStats::getOperatingSystemType() & SystemStats::Linux) != 0)|NL|        {|NL|            ChildProcessManager::getInstance()->lynxEnd (*childProcess);|NL|        }|NL|        else if (childProcess->isRunning())|NL|        {|NL|            childProcess->kill();|NL|            childProcess->waitForProcessToFinish (500);|NL|        }|NL|    }|NL||NL|    childProcess.reset();|NL|}|NL||NL|// (for LYNX, as lynxPipeGiveUp in juce_NamedPipe.cpp)|NL|void lynxAbandonWorkerProcess (ChildProcessCoordinator& c)    { c.lynxAbandonWorkerProcess(); }|NL||NL|//==============================================================================|NL|struct ChildProcessWorker::Connection final")
         # --- fix 660 (round 192a): the connection between LYNX and a plugin's own process. JUCE calls it lost after a time without
         #    a ping, whose thread has a low priority, or without any data: a healthy plugin was cut off when every core was busy
         #    for 10 s. engine/PluginSandbox.cpp and SandboxWorker.cpp ask for a patient one (a negative timeout) and watch the
