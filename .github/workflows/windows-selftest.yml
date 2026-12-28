@@ -283,6 +283,23 @@ jobs:
           "Refused picture pages: $(Get-Content d2d-refuse.txt -Tail 1)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           if ($code -ne 0) { throw "refused picture pages: exit $code" }
 
+      # Round 193b (JUCE fix 732): the self-test's private bytes grew by 1.6 GB in round193b2Check and stayed at 3.2-3.8 GB. The
+      # user's side: a real window, GPU drawing, 4 minutes of Ctrl+wheel / wheel / Shift+wheel over the Playlist of a demo song,
+      # this build and the published 0.1.35.1, private bytes and handles every 10 s (scripts/d2d-soak-check.ps1). Report only.
+      - name: Zoom and scroll soak (report only)
+        id: d2d-soak
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\rel.zip"
+          Invoke-WebRequest -Uri 'https://github.com/Ka1-S/LYNX-SHARE/releases/download/v0.1.35.1-beta/LYNX-0.1.35.1-beta-windows-x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '32DBAF03E396A42DFD5945A21AAEBF6F5E12026699DB197646D35885A9724764') { throw 'another 0.1.35.1 than the published one' }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\rel"
+          $rel = Get-ChildItem "$env:RUNNER_TEMP\rel" -Recurse -Filter LYNX.exe | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\d2d-soak-check.ps1 -Out d2d-soak -Song 'resources\demos\LYNX Demo - Sunrise.lynx' -Exe bin\LYNX.exe -Other $rel.FullName -OtherName 0.1.35.1 -Minutes 4 | Tee-Object d2d-soak.txt
+          Get-Content d2d-soak.txt | Select-String -Pattern 'MB a minute|DIED|could not run' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
       - name: Window scale pictures
         continue-on-error: true # (an upload is no check: round 192d)
         if: ${{ !cancelled() }}
@@ -298,6 +315,8 @@ jobs:
             d2d-refuse.txt
             d2d-refuse/*.png
             d2d-refuse/refuse.flag.count
+            d2d-soak.txt
+            d2d-soak/*.csv
 
       # Round 191k-2 (audit M-pdcReplan 7ab162): the audio callbacks while PDC is re-planned. A song plays an audio clip
       # through LYNX Test Heavy (512 samples of latency, real work per frame) on insert 1; the clip is moved 10 times and an
