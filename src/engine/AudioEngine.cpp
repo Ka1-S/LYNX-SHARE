@@ -11174,8 +11174,27 @@ bool AudioEngine::takeLoadedPlugins()
     {
         auto* unit = w.track < 0 ? lynx::loadingUnit (lastPublishedShape.instruments[(std::size_t) w.channel].get())
                                  : lynx::loadingUnit (lastPublishedShape.effects[(std::size_t) w.track][(std::size_t) w.slot].get());
-        if (unit != nullptr && unit->load->done)
-            arrived.push_back ({ w, unit->load, unit->changes });
+        if (unit == nullptr || ! unit->load->done)
+            continue;
+        // (round 192a: undone or redone meanwhile, a knob's step for example: it gets the settings the project holds now, on the
+        // load's own thread: a large sampler takes seconds for them. Its slot goes on loading)
+        const Song& seen = song;
+        const PluginRef* now = nullptr;
+        if (w.track < 0 && (std::size_t) w.channel < seen.channels.size())
+            now = &seen.channels[(std::size_t) w.channel].plugin;
+        else if (w.track >= 0 && (std::size_t) w.track < seen.mixer.size() && (std::size_t) w.slot < seen.mixer[(std::size_t) w.track].effects.size())
+            now = &seen.mixer[(std::size_t) w.track].effects[(std::size_t) w.slot].plugin;
+        if (now != nullptr && unit->load->instance != nullptr && ! now->state.empty() && ! (now->state == unit->load->state))
+        {
+            {
+                const ShareCopies share;
+                unit->load->state = now->state;
+            }
+            unit->load->done = false;
+            loadSandboxedStateAside (unit->load, now->state.str());
+            continue;
+        }
+        arrived.push_back ({ w, unit->load, unit->changes });
     }
     if (arrived.empty())
         return false;
@@ -11197,17 +11216,6 @@ bool AudioEngine::takeLoadedPlugins()
         const auto effect = a.where.track < 0 ? nullptr : getEffect (a.where.track, a.where.slot);
         auto* i = dynamic_cast<PluginInstrument*> (instrument.get());
         auto* e = dynamic_cast<PluginEffect*> (effect.get());
-        // (round 192a: undone or redone meanwhile, a knob's step for example: the settings the project holds now)
-        const Song& seen = song;
-        if (const auto& wanted = a.where.track < 0 ? seen.channels[(std::size_t) a.where.channel].plugin.state
-                                                   : seen.mixer[(std::size_t) a.where.track].effects[(std::size_t) a.where.slot].plugin.state;
-            ! (wanted == a.load->state))
-        {
-            if (i != nullptr)
-                i->restoreState (wanted.str());
-            else if (e != nullptr)
-                e->restoreState (wanted.str());
-        }
         for (const auto& [index, value] : a.changes)
             if (i != nullptr)
                 i->setParameterFromUi (index, value);

@@ -909,18 +909,18 @@ public:
             const auto sofar = now() - start;
             if (whileWaiting)
                 whileWaiting (sofar / 1000.0);
-            if (! working)
-            {
-                if (sofar >= timeoutMs)
-                    break;
-                continue;
-            }
             if (giveUp != nullptr && giveUp->load())
             {
                 const std::scoped_lock l (requestsLock);
                 waiters.erase (seq);
                 book.cancel (seq);
                 return { {}, false, own >= 0.0, true };
+            }
+            if (! working)
+            {
+                if (sofar >= timeoutMs)
+                    break;
+                continue;
             }
             auto stuckInLine = false;
             auto busySlot = -1;
@@ -1385,7 +1385,8 @@ public:
             values (*block, (int) answer["load"]);
     }
 
-    void loadState (const juce::String& s, int number, const std::function<void (double)>& whileWaiting)
+    // `giveUp` (round 192a): on a load's own thread, which has the longer time; true: nobody wants the plugin any more
+    void loadState (const juce::String& s, int number, const std::function<void (double)>& whileWaiting, const std::atomic<bool>* giveUp = nullptr)
     {
         process->dropLateState (slot); // (an answer still owed is the state before this one)
         stateOwed = false;
@@ -1394,9 +1395,9 @@ public:
         if (dead)
             return;
         // (round 192a: background patience: it is sent, in its order, and nobody waits for it)
-        const auto limit = currentStatePatience() == StatePatience::background ? 0 : process->stateLimit (stateWaitMs);
+        const auto limit = giveUp != nullptr ? stateWaitMaxMs : currentStatePatience() == StatePatience::background ? 0 : process->stateLimit (stateWaitMs);
         valuesCame (process->ask (juce::ValueTree ("setState").setProperty ("state", s, nullptr).setProperty ("load", number, nullptr), slot,
-                                  hostrequests::Kind::loadState, limit, whileWaiting).message);
+                                  hostrequests::Kind::loadState, limit, whileWaiting, {}, {}, giveUp).message);
     }
 
     // --- Round 192a: the plugin set up again: another sample rate, an export's mode and back ---
@@ -2101,6 +2102,12 @@ public:
         pending.clear();
         session->loadState (block.toBase64Encoding(), ++loads, stateWatch());
     }
+    // round 192a: the same on the thread that loads the plugin, before a slot has it
+    void loadStateAside (const std::string& stateBase64, const std::atomic<bool>& giveUp)
+    {
+        pending.clear();
+        session->loadState (lynx::utf8text::toJuce (stateBase64), ++loads, {}, &giveUp);
+    }
     int statesLoaded() const noexcept { return loads.load(); }
     bool settingUp() const { return session->owner().isSettingUp(); }
     bool settingUpWell() const { return session->owner().isSettingUpWell(); }
@@ -2587,6 +2594,7 @@ LoadsAside& loadsAside()
     static auto* l = new LoadsAside(); // (never destroyed, as retirements())
     return *l;
 }
+void startAside (std::function<void()> work);
 } // namespace
 
 void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::PluginDescription& description, double sampleRate, int blockSize,
@@ -2607,6 +2615,25 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
         load->instance = std::move (instance);
         load->done = true;
     };
+    startAside (std::move (work));
+}
+
+void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string stateBase64)
+{
+    startAside ([load, state = std::move (stateBase64)] {
+        if (load->cancelled)
+            return;
+        if (auto* p = dynamic_cast<RemotePlugin*> (load->instance.get()))
+            p->loadStateAside (state, load->cancelled);
+        if (! load->cancelled)
+            load->done = true;
+    });
+}
+
+namespace
+{
+void startAside (std::function<void()> work)
+{
     auto& q = loadsAside();
     {
         const std::scoped_lock l (q.lock);
@@ -2635,6 +2662,7 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
     if (! runAside (run))
         run(); // (no thread to be had: here, as before)
 }
+} // namespace
 
 bool finishPluginLoads (int timeoutMs)
 {
@@ -2932,6 +2960,7 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
     load->hereInstead = here;
     load->done = true;
 }
+void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string) { load->done = true; }
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
 void noteSandboxedPluginTaken (const juce::AudioPluginInstance&) {}
 bool isSandboxedPluginCutOff (const juce::AudioPluginInstance&) { return false; }
