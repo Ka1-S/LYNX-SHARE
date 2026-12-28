@@ -79,11 +79,14 @@ $json = @{ format = 'lynx-project'; version = 1; bpm = 120.0; mode = 'pattern'; 
            mixer = @(@{ name = 'Master'; effects = @(@{ kind = 'plugin'; on = $true; params = @(); plugin = @{ id = $id; name = 'LYNX Test Crash'; state = '' } }) }) }
 [IO.File]::WriteAllText($project, ($json | ConvertTo-Json -Depth 8))
 $keyLog = "$Out\plugin-keys.txt"; Remove-Item $keyLog -ErrorAction SilentlyContinue; $env:LYNX_TEST_KEYLOG = $keyLog
-$p = Start-Process $Exe -ArgumentList '--demo', ('"' + $project + '"') -PassThru
+$p = Start-Process $Exe -ArgumentList '--demo' -PassThru
 try {
   $conn = $null; for ($i = 0; $i -lt 120 -and -not $conn; $i++) { Start-Sleep -Milliseconds 500; $conn = Get-ChildItem $prof -Recurse -Filter connection.json -ErrorAction SilentlyContinue | Select-Object -First 1 }
   if (-not $conn) { Say "plug-in keys: no control API"; exit 2 }
   Start-Sleep -Seconds 12
+  # (a project after --demo on the command line is not opened: opened through the control API, as File > Open would)
+  $openArg = (@{ file = $project } | ConvertTo-Json -Compress) -replace '"', '\"'
+  $opened = python tests\round\ctl193c.py $conn.FullName ui.open $openArg; Say "plug-in keys: opened the project: $opened"; Start-Sleep -Seconds 6
   python tests\round\ctl193c.py $conn.FullName ui.show '{\"panel\":\"mixer\"}' | Out-Null; Start-Sleep -Seconds 2
   $cell = python tests\round\ctl193c.py $conn.FullName ui.find '{\"target\":\"mixer.slots\",\"cell\":{\"row\":0,\"column\":0}}' | ConvertFrom-Json
   $r = $cell.result.cell; if (-not $r) { $r = $cell.result.control.screen }
