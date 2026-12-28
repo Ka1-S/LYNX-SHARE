@@ -903,6 +903,7 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
 // Round 192b: "exporting twice in real time gives the same file". One engine on the stand-in device, the song exported in real time
 // five times one after the other, with pauses of different lengths and once with a piece of playback before it: every file is the
 // first one, sample for sample. `everyUnit`: each of LYNX's own instruments and effects alone (minutes), else all of them at once.
+// LYNX_EXPORTTWICE_PROJECT=<project.lynx>: that project alone (its start takes how long?).
 juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::function<void (const juce::String&)>& log)
 {
     const auto say = [&log] (const juce::String& line) {
@@ -1014,6 +1015,16 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         s.channels.push_back (c);
         s.patterns[0].sortNotes();
     };
+    if (const auto own = juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_PROJECT", {}); own.isNotEmpty())
+    {
+        juce::String loadError;
+        const auto loaded = ProjectFile::load (juce::File (own), loadError);
+        if (! loaded)
+            return "ERROR " + own + ": " + loadError;
+        check (*loaded, juce::File (own).getFileName());
+        folder.deleteRecursively();
+        return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");
+    }
     ChannelDef sampler;
     sampler.instrument = InstrumentKind::sampler;
     sampler.samplePath = sample.getFullPathName().toStdString();
