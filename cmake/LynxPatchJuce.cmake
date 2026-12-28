@@ -729,7 +729,9 @@
 # 724. (round 193c, Q57: FFmpeg that crashes while reading a film; number to be confirmed by the coordinator) Linux and
 #    macOS, juce_core/native/juce_SharedCode_posix.h: a program LYNX started that ended by a signal (a crash: SIGSEGV,
 #    SIGABRT; or killed) gave ChildProcess::getExitCode() 0, the same as a clean end, because only WIFEXITED was looked at.
-#    It now gives 128 + the signal, as a shell says it (a crash in FFmpeg: 139), in isRunning() and getExitCode() both.
+#    It now gives 128 + the signal, as a shell says it (a crash in FFmpeg: 139), in isRunning() and getExitCode() both; and
+#    an isRunning() after the child was reaped keeps the stored code (waitpid failed, its childState 0 read as "exited
+#    with 0" and overwrote it, 192d). Self-test round193cv ("Q57: a program ended by a signal...").
 #    Windows was right already (an exception's code). Callers that took 0 for "fine" now see the crash: the plugin scan
 #    child (PluginHost.cpp "crashed while it was examined"), FFmpeg (VideoMedia.cpp, VideoWriter.cpp), the downloader.
 
@@ -1961,8 +1963,8 @@ function(lynx_patch_juce_file file)
             "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));")
     elseif(file MATCHES "juce_SharedCode_posix.h$")
         lynx_juce_fix("a child ended by a signal says so (fix 724)" "LYNX patch (round 193c, fix 724)"
-            "        if (WIFEXITED (childState))|NL|        {|NL|            exitCode = WEXITSTATUS (childState);|NL|            return false;|NL|        }|NL||NL|        return ! WIFSIGNALED (childState);"
-            "        if (WIFEXITED (childState))|NL|        {|NL|            exitCode = WEXITSTATUS (childState);|NL|            return false;|NL|        }|NL||NL|        // LYNX patch (round 193c, fix 724): a program that ended by a signal (a crash) has 128 + the signal, as a shell says|NL|        if (WIFSIGNALED (childState))|NL|        {|NL|            exitCode = 128 + WTERMSIG (childState);|NL|            return false;|NL|        }|NL||NL|        return true;")
+            "        if (pid == 0)|NL|            return true;|NL||NL|        if (WIFEXITED (childState))|NL|        {|NL|            exitCode = WEXITSTATUS (childState);|NL|            return false;|NL|        }|NL||NL|        return ! WIFSIGNALED (childState);"
+            "        if (pid == 0)|NL|            return true;|NL||NL|        // LYNX patch (round 193c, fix 724): a child reaped by an earlier call keeps the code that call stored (waitpid then|NL|        // fails and leaves childState 0, which reads as \"exited with 0\" and overwrote it)|NL|        if (pid < 0)|NL|            return false;|NL||NL|        if (WIFEXITED (childState))|NL|        {|NL|            exitCode = WEXITSTATUS (childState);|NL|            return false;|NL|        }|NL||NL|        // LYNX patch (round 193c, fix 724): a program that ended by a signal (a crash) has 128 + the signal, as a shell says|NL|        if (WIFSIGNALED (childState))|NL|        {|NL|            exitCode = 128 + WTERMSIG (childState);|NL|            return false;|NL|        }|NL||NL|        return true;")
         lynx_juce_fix("a child ended by a signal says so, asked later (fix 724)" "LYNX patch (round 193c, fix 724, getExitCode)"
             "            if (pid >= 0 && WIFEXITED (childState))|NL|            {|NL|                exitCode = WEXITSTATUS (childState);|NL|                return (uint32) exitCode;|NL|            }"
             "            if (pid >= 0 && WIFEXITED (childState))|NL|            {|NL|                exitCode = WEXITSTATUS (childState);|NL|                return (uint32) exitCode;|NL|            }|NL||NL|            if (pid > 0 && WIFSIGNALED (childState)) // LYNX patch (round 193c, fix 724, getExitCode): a crash, as a shell says it|NL|            {|NL|                exitCode = 128 + WTERMSIG (childState);|NL|                return (uint32) exitCode;|NL|            }")
