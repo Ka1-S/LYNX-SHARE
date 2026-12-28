@@ -1,4 +1,4 @@
-== release-readd-no-scream, 50 s after start
+== release-readd-no-scream, 66 s after start
 == notes
 LYNX pid 8232: D:\a\LYNX-SHARE\LYNX-SHARE\lynx\LYNX-0.1.35.1-beta-windows-x64\LYNX.exe D:\a\LYNX-SHARE\LYNX-SHARE\devchange-out\release-readd-no-scream\devchange.lynx
 window after 2.0 s; windows: [(765440, 131604, 'LYNX SHARE - devchange (offline)', 'JUCE_1a2be5f0f64', (-8, -8, 1032, 728))]
@@ -17,40 +17,14 @@ cases left out: default
 no other output endpoint: the default-switch cases are skipped
 lynx-hide            SetEndpointVisibility({0.0.0.00000000}.{873ACE9F-3BF7-4D70-ACC6-2E5058B8BBDD}, 0): 9 ms: hr 0x00000000
 lynx-show            SetEndpointVisibility({0.0.0.00000000}.{873ACE9F-3BF7-4D70-ACC6-2E5058B8BBDD}, 1): 6 ms: hr 0x00000000
+ref-after-show: 1002 ms on 'CABLE Input (VB-Audio Virtual Cable)'
+other-off-2          pnputil /disable-device SWD\MMDEVAPI\{0.0.0.00000000}.{CB4C7C8D-FB49-43C8-97C9-1CCD77D2AC07}: 14 ms: exit 0: Microsoft PnP Utility Disabling device: SWD\MMDEVAPI\{0.0.0.00000000}.{cb4c7c8d-fb49-43c8-97c9-1ccd77d2ac07} Device disabled successfully.
+other-on-2           pnputil /enable-device SWD\MMDEVAPI\{0.0.0.00000000}.{CB4C7C8D-FB49-43C8-97C9-1CCD77D2AC07}: 16 ms: exit 0: Microsoft PnP Utility Enabling device: SWD\MMDEVAPI\{0.0.0.00000000}.{cb4c7c8d-fb49-43c8-97c9-1ccd77d2ac07} Device enabled successfully.
 == test-mode.log
 2026-12-28T20:37:11.697Z | skipped: opening devchange.lynx behind the progress panel
 2026-12-28T20:37:52.734Z | skipped: audio device lost: CABLE Input (VB-Audio Virtual Cable)
 2026-12-28T20:37:56.309Z | skipped: audio device back: CABLE Input (VB-Audio Virtual Cable)
 == ui.log (end)
-380.285  second: worst stall 0.9 ms, frames 12 (longest gap 130.7 ms), paints 20, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 4.1%, cpu 1.0%
-381.287  second: worst stall 0.4 ms, frames 11 (longest gap 131.8 ms), paints 19, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 4.1%, cpu 0.9%
-382.289  second: worst stall 0.1 ms, frames 13 (longest gap 131.3 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 4.1%, cpu 1.1%
-383.290  second: worst stall 1.8 ms, frames 11 (longest gap 130.6 ms), paints 19, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 4.1%, cpu 1.0%
-384.292  second: worst stall 0.7 ms, frames 13 (longest gap 131.9 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 101, over deadline 0, late 0, max load since start 4.1%, cpu 1.0%
-384.501  windows, last 5 s:
-  window "LYNX SHARE": 61 frames, 12.2 fps, gap p50 97.2 / p95 131.8 / p99 132.3 / max 132.3 ms, > 33 ms 48, > 50 ms 42, missed vblanks 113 of 154 (73.4 %), painted 0.23 Mpx/s
-  window "docked PanelFrame (ChannelRackViewport)": 40 frames, 8.0 fps, gap p50 129.7 / p95 132.8 / p99 134.6 / max 134.6 ms, > 33 ms 39, > 50 ms 39, missed vblanks 35 of 42 (83.3 %), painted 0.12 Mpx/s
-  window "docked PanelFrame (PlaylistArea)": 12 frames, 2.4 fps, gap p50 422.0 / p95 426.6 / p99 426.6 / max 426.6 ms, > 33 ms 11, > 50 ms 11, painted 0.00 Mpx/s
-385.293  second: worst stall 1.4 ms, frames 11 (longest gap 132.3 ms), paints 19, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 4.1%, cpu 1.0%
-386.293  second: worst stall 2.1 ms, frames 12 (longest gap 130.0 ms), paints 20, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.1%
-387.294  second: worst stall 1.1 ms, frames 14 (longest gap 132.5 ms), paints 22, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.1%
-388.297  second: worst stall 0.6 ms, frames 12 (longest gap 131.2 ms), paints 21, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.0%
-389.301  second: worst stall 2.0 ms, frames 11 (longest gap 130.7 ms), paints 19, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 1.0%
-389.517  windows, last 5 s:
-  window "LYNX SHARE": 59 frames, 11.8 fps, gap p50 97.4 / p95 131.2 / p99 132.5 / max 132.5 ms, > 33 ms 45, > 50 ms 42, missed vblanks 115 of 154 (74.7 %), painted 0.23 Mpx/s
-  window "docked PanelFrame (ChannelRackViewport)": 40 frames, 8.0 fps, gap p50 129.6 / p95 132.3 / p99 132.7 / max 132.7 ms, > 33 ms 39, > 50 ms 39, missed vblanks 30 of 36 (83.3 %), painted 0.12 Mpx/s
-  window "docked PanelFrame (PlaylistArea)": 13 frames, 2.6 fps, gap p50 421.4 / p95 426.3 / p99 426.3 / max 426.3 ms, > 33 ms 12, > 50 ms 12, painted 0.00 Mpx/s
-390.303  second: worst stall 2.4 ms, frames 11 (longest gap 131.5 ms), paints 18, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.0%
-391.307  second: worst stall 1.1 ms, frames 11 (longest gap 133.8 ms), paints 19, slowest scope 0.3 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.0%
-392.307  second: worst stall 0.7 ms, frames 11 (longest gap 130.6 ms), paints 20, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.9%
-393.308  second: worst stall 0.7 ms, frames 8 (longest gap 130.8 ms), paints 15, slowest scope 0.4 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.0%
-394.310  second: worst stall 0.9 ms, frames 13 (longest gap 130.9 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.0%
-394.527  windows, last 5 s:
-  window "LYNX SHARE": 56 frames, 11.2 fps, gap p50 98.7 / p95 132.1 / p99 133.8 / max 133.8 ms, > 33 ms 45, > 50 ms 43, missed vblanks 90 of 122 (73.8 %), painted 0.24 Mpx/s
-  window "docked PanelFrame (ChannelRackViewport)": 40 frames, 8.0 fps, gap p50 130.0 / p95 132.7 / p99 133.9 / max 133.9 ms, > 33 ms 39, > 50 ms 39, missed vblanks 25 of 30 (83.3 %), painted 0.12 Mpx/s
-  window "docked PanelFrame (PlaylistArea)": 12 frames, 2.4 fps, gap p50 419.4 / p95 427.6 / p99 427.6 / max 427.6 ms, > 33 ms 11, > 50 ms 11, painted 0.00 Mpx/s
-395.310  second: worst stall 1.6 ms, frames 13 (longest gap 132.6 ms), paints 22, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.9%
-396.314  second: worst stall 0.2 ms, frames 10 (longest gap 131.6 ms), paints 18, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 1.0%
 397.315  second: worst stall 1.2 ms, frames 11 (longest gap 131.1 ms), paints 19, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 1.0%
 398.320  second: worst stall 1.9 ms, frames 12 (longest gap 132.8 ms), paints 20, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.9%
 399.322  second: worst stall 2.0 ms, frames 10 (longest gap 132.5 ms), paints 18, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 1.0%
@@ -82,24 +56,36 @@ lynx-show            SetEndpointVisibility({0.0.0.00000000}.{873ACE9F-3BF7-4D70-
 411.352  second: worst stall 0.5 ms, frames 12 (longest gap 130.2 ms), paints 20, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
 412.355  second: worst stall 1.6 ms, frames 11 (longest gap 131.3 ms), paints 19, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
 413.359  second: worst stall 1.6 ms, frames 13 (longest gap 129.6 ms), paints 21, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 0.6%
+414.362  second: worst stall 1.6 ms, frames 15 (longest gap 130.8 ms), paints 23, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+414.595  windows, last 5 s:
+  window "LYNX SHARE": 65 frames, 12.9 fps, gap p50 69.5 / p95 130.8 / p99 131.3 / max 131.3 ms, > 33 ms 47, > 50 ms 41, missed vblanks 127 of 175 (72.6 %), painted 0.30 Mpx/s
+  window "docked PanelFrame (ChannelRackViewport)": 40 frames, 8.0 fps, gap p50 129.9 / p95 132.7 / p99 179.4 / max 179.4 ms, > 33 ms 39, > 50 ms 39, missed vblanks 30 of 36 (83.3 %), painted 0.11 Mpx/s
+  window "docked PanelFrame (PlaylistArea)": 12 frames, 2.4 fps, gap p50 422.0 / p95 472.4 / p99 472.4 / max 472.4 ms, > 33 ms 11, > 50 ms 11, painted 0.00 Mpx/s
+  window "docked NoticeCard": 2 frames, 0.4 fps, gap p50 20.8 / p95 20.8 / p99 20.8 / max 20.8 ms, > 33 ms 0, > 50 ms 0, missed vblanks 0 of 1 (0.0 %), painted 0.01 Mpx/s
+415.365  second: worst stall 1.8 ms, frames 12 (longest gap 130.7 ms), paints 20, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.4%
+416.370  second: worst stall 1.2 ms, frames 13 (longest gap 130.9 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 0.6%
+417.372  second: worst stall 1.1 ms, frames 11 (longest gap 131.3 ms), paints 19, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+418.373  second: worst stall 0.7 ms, frames 13 (longest gap 129.9 ms), paints 21, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+419.374  second: worst stall 1.0 ms, frames 15 (longest gap 131.3 ms), paints 23, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+419.610  windows, last 5 s:
+  window "LYNX SHARE": 64 frames, 12.8 fps, gap p50 67.9 / p95 130.5 / p99 131.3 / max 131.3 ms, > 33 ms 49, > 50 ms 41, missed vblanks 127 of 174 (73.0 %), painted 0.21 Mpx/s
+  window "docked PanelFrame (ChannelRackViewport)": 40 frames, 8.0 fps, gap p50 129.3 / p95 131.7 / p99 132.7 / max 132.7 ms, > 33 ms 39, > 50 ms 39, missed vblanks 30 of 36 (83.3 %), painted 0.13 Mpx/s
+  window "docked PanelFrame (PlaylistArea)": 12 frames, 2.4 fps, gap p50 417.8 / p95 424.9 / p99 424.9 / max 424.9 ms, > 33 ms 11, > 50 ms 11, painted 0.00 Mpx/s
+420.376  second: worst stall 1.5 ms, frames 13 (longest gap 130.2 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.4%
+421.379  second: worst stall 2.0 ms, frames 14 (longest gap 130.5 ms), paints 22, slowest scope 0.4 ms ChannelRackComponent paint  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+422.379  second: worst stall 2.2 ms, frames 11 (longest gap 131.2 ms), paints 19, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.4%
+423.379  second: worst stall 3.3 ms, frames 13 (longest gap 130.6 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+424.380  second: worst stall 3.0 ms, frames 13 (longest gap 128.7 ms), paints 21, slowest scope 0.2 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.6%
+424.621  windows, last 5 s:
+  window "LYNX SHARE": 64 frames, 12.8 fps, gap p50 66.4 / p95 130.5 / p99 131.2 / max 131.2 ms, > 33 ms 49, > 50 ms 46, missed vblanks 145 of 194 (74.7 %), painted 0.22 Mpx/s
+  window "docked PanelFrame (ChannelRackViewport)": 40 frames, 8.0 fps, gap p50 129.2 / p95 131.3 / p99 131.5 / max 131.5 ms, > 33 ms 39, > 50 ms 39, missed vblanks 25 of 30 (83.3 %), painted 0.11 Mpx/s
+  window "docked PanelFrame (PlaylistArea)": 13 frames, 2.6 fps, gap p50 420.0 / p95 424.7 / p99 424.7 / max 424.7 ms, > 33 ms 12, > 50 ms 12, painted 0.00 Mpx/s
+425.384  second: worst stall 1.9 ms, frames 9 (longest gap 131.8 ms), paints 17, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.4%
+426.385  second: worst stall 2.0 ms, frames 13 (longest gap 131.5 ms), paints 21, slowest scope 0.3 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+427.387  second: worst stall 1.5 ms, frames 11 (longest gap 131.6 ms), paints 19, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 101, over deadline 0, late 0, max load since start 6%, cpu 0.5%
+428.387  second: worst stall 1.5 ms, frames 13 (longest gap 131.2 ms), paints 21, slowest scope 0.2 ms ChannelRackComponent paint  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.6%
+429.389  second: worst stall 1.2 ms, frames 12 (longest gap 130.9 ms), paints 20, slowest scope 0.3 ms MainComponent timer  audio: callbacks 100, over deadline 0, late 0, max load since start 6%, cpu 0.6%
 == lynx-usage.txt (end)
-20.1 start-up 9 182 33 659
-21.1 start-up 6 182 33 659
-22.1 other-off 0 182 33 659
-23.1 other-off 9 182 33 659
-24.1 other-off 6 183 33 659
-25.1 other-off 11 183 33 659
-26.1 other-on 8 183 33 659
-27.1 other-on 8 183 33 659
-28.1 other-on 5 183 33 659
-29.1 other-on 2 183 33 659
-30.1 other-on 2 183 33 659
-31.1 other-on 11 183 33 659
-32.1 other-on 6 183 33 659
-33.1 other-on 6 183 33 659
-34.1 lynx-endpoint-off 5 183 33 659
-35.1 lynx-endpoint-off 9 183 33 659
-36.1 lynx-endpoint-off 11 183 33 659
 37.1 lynx-endpoint-on 9 183 33 659
 38.1 lynx-endpoint-on 11 183 33 659
 39.1 lynx-endpoint-on 8 183 33 659
@@ -113,3 +99,20 @@ lynx-show            SetEndpointVisibility({0.0.0.00000000}.{873ACE9F-3BF7-4D70-
 47.2 lynx-show 9 188 34 677
 48.2 lynx-show 8 188 34 677
 49.2 lynx-show 8 188 34 677
+50.2 lynx-show 8 188 34 677
+51.2 lynx-show 8 188 34 677
+52.2 lynx-show 8 188 34 677
+53.2 lynx-show 8 187 34 667
+54.2 lynx-show 3 187 34 667
+55.2 lynx-show 3 187 34 667
+56.2 other-off-2 6 187 34 667
+57.2 other-off-2 3 187 34 667
+58.2 other-off-2 6 187 34 667
+59.2 other-off-2 5 187 34 667
+60.2 other-on-2 5 187 31 667
+61.2 other-on-2 5 187 31 667
+62.2 other-on-2 6 187 31 667
+63.2 other-on-2 9 187 31 667
+64.2 audiosrv-restart 3 187 31 667
+65.2 audiosrv-restart 3 187 31 667
+66.2 audiosrv-restart 11 188 31 669
