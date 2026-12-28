@@ -1576,7 +1576,7 @@ Chord KeyMap::numpadFallback (const Chord& c) const
         return plain;
     const auto boundAnywhere = [this] (const Chord& chord) {
         for (std::size_t i = 0; i < chords.size(); ++i)
-            if (isShown (actions()[i]) && std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
+            if (std::find (chords[i].begin(), chords[i].end(), chord) != chords[i].end())
                 return true;
         return false;
     };
