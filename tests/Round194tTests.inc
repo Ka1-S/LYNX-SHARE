@@ -1,6 +1,7 @@
 // Round 194t (0.1.36): the JUCE-free parts of the fixes the real-use sweep asked for.
 
 #include "core/PatternRename.h"
+#include "core/StepText.h"
 
 // --- #563 / #557: renaming a pattern renames the track that holds only its clips, unless the user named that track
 TEST (round194t_pattern_rename_follows_to_its_track)
@@ -44,4 +45,20 @@ TEST (round194t_pattern_rename_follows_to_its_track)
     // a pattern no track holds alone
     CHECK (patternrename::rename (s, 1, "Lead") == 0);
     CHECK (patternrename::rename (s, 7, "Nothing") == 0);
+}
+
+// --- QUEUE-0.1.37 Q98: the crash notice's last step, split into a translatable start and the name it carries
+TEST (round194t_crash_step_is_split_for_translation)
+{
+    using namespace lynx;
+    auto p = steptext::split ("loaded plugin Serum 2");
+    CHECK (p.format != nullptr && std::string (p.format) == "loaded the plugin {0}" && p.name == "Serum 2");
+    p = steptext::split ("opening project without plugins Song.lynx");
+    CHECK (p.format != nullptr && std::string (p.format) == "opening the project {0} without plugins" && p.name == "Song.lynx");
+    p = steptext::split ("opening project Song.lynx");
+    CHECK (p.format != nullptr && std::string (p.format) == "opening the project {0}" && p.name == "Song.lynx");
+    p = steptext::split ("closing");
+    CHECK (p.format != nullptr && p.name.empty());
+    CHECK (steptext::split ("closing the editor of ").format == nullptr); // (no name: as written)
+    CHECK (steptext::split ("something new").format == nullptr);
 }
