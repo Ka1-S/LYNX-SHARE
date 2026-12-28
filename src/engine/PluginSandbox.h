@@ -149,6 +149,8 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
 // A plugin that is loaded and in no slot yet gets other settings (an undo step changed them meanwhile): the caller sets `load->done`
 // back first, and it is true again once the plugin has them
 void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string stateBase64);
+// A few load at a time, the others wait for their turn (Q84): the name of the one that has loaded for the longest; "" once `load` has its turn
+juce::String sandboxedLoadAheadOf (const PluginLoad& load);
 // FL's wrapper Settings › GUI for a proxy (round 190oh, P3): the child makes the editor's window DPI-unaware (Windows) and
 // takes the editor's reported size in logical pixels, as ui/PluginWindow.cpp does in LYNX's own process
 void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware, bool scaleEditorDimensions);

@@ -2586,8 +2586,14 @@ namespace
 struct LoadsAside
 {
     static constexpr int atOnce = 3;
+    struct Job
+    {
+        std::shared_ptr<PluginLoad> load;
+        std::function<void()> work;
+    };
     std::mutex lock;
-    std::deque<std::function<void()>> waiting;
+    std::deque<Job> waiting;
+    std::vector<std::shared_ptr<const PluginLoad>> loading; // (their turn has come, the first one first)
     int running = 0;
 };
 LoadsAside& loadsAside()
@@ -2595,7 +2601,7 @@ LoadsAside& loadsAside()
     static auto* l = new LoadsAside(); // (never destroyed, as retirements())
     return *l;
 }
-void startAside (std::function<void()> work);
+void startAside (std::shared_ptr<PluginLoad> load, std::function<void()> work);
 } // namespace
 
 void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::PluginDescription& description, double sampleRate, int blockSize,
@@ -2616,12 +2622,12 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
         load->instance = std::move (instance);
         load->done = true;
     };
-    startAside (std::move (work));
+    startAside (load, std::move (work));
 }
 
 void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string stateBase64)
 {
-    startAside ([load, state = std::move (stateBase64)] {
+    startAside (load, [load, state = std::move (stateBase64)] {
         if (load->cancelled)
             return;
         if (auto* p = dynamic_cast<RemotePlugin*> (load->instance.get()))
@@ -2633,12 +2639,12 @@ void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string stat
 
 namespace
 {
-void startAside (std::function<void()> work)
+void startAside (std::shared_ptr<PluginLoad> load, std::function<void()> work)
 {
     auto& q = loadsAside();
     {
         const std::scoped_lock l (q.lock);
-        q.waiting.push_back (std::move (work));
+        q.waiting.push_back ({ std::move (load), std::move (work) });
         if (q.running >= LoadsAside::atOnce)
             return;
         ++q.running;
@@ -2646,7 +2652,7 @@ void startAside (std::function<void()> work)
     const auto run = [&q] {
         for (;;)
         {
-            std::function<void()> next;
+            LoadsAside::Job next;
             {
                 const std::scoped_lock l (q.lock);
                 if (q.waiting.empty())
@@ -2656,14 +2662,26 @@ void startAside (std::function<void()> work)
                 }
                 next = std::move (q.waiting.front());
                 q.waiting.pop_front();
+                q.loading.push_back (next.load);
             }
-            next();
+            next.work();
+            const std::scoped_lock l (q.lock);
+            if (const auto it = std::find (q.loading.begin(), q.loading.end(), next.load); it != q.loading.end())
+                q.loading.erase (it);
         }
     };
     if (! runAside (run))
         run(); // (no thread to be had: here, as before)
 }
 } // namespace
+
+juce::String sandboxedLoadAheadOf (const PluginLoad& load)
+{
+    auto& q = loadsAside();
+    const std::scoped_lock l (q.lock);
+    const auto waits = std::any_of (q.waiting.begin(), q.waiting.end(), [&load] (const LoadsAside::Job& j) { return j.load.get() == &load; });
+    return waits && ! q.loading.empty() ? q.loading.front()->name : juce::String();
+}
 
 bool finishPluginLoads (int timeoutMs)
 {
@@ -2968,6 +2986,7 @@ void loadSandboxedPluginAside (std::shared_ptr<PluginLoad> load, const juce::Plu
     load->done = true;
 }
 void loadSandboxedStateAside (std::shared_ptr<PluginLoad> load, std::string) { load->done = true; }
+juce::String sandboxedLoadAheadOf (const PluginLoad&) { return {}; }
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
 bool sandboxedChangesWaiting (const juce::AudioPluginInstance&) { return false; }
 void noteSandboxedPluginTaken (const juce::AudioPluginInstance&) {}

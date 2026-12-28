@@ -1,6 +1,7 @@
 #include "ui/PluginLoadingWindow.h"
 
 #include "engine/PluginLoads.h"
+#include "engine/PluginSandbox.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
@@ -10,6 +11,12 @@ namespace lynx
 namespace
 {
 juce::String loadingText (const juce::String& plugin) { return tr ("Loading {0}...", { plugin }); }
+// round 192a (Q84): why nothing seems to happen: a few load at a time, and this one waits for its turn
+juce::String waitingText (const PluginLoad* load)
+{
+    const auto ahead = load != nullptr ? sandboxedLoadAheadOf (*load) : juce::String();
+    return ahead.isNotEmpty() ? tr ("Waiting for {0} to get ready...", { ahead }) : juce::String();
+}
 
 class LoadingPanel final : public juce::Component, private juce::Timer
 {
@@ -18,7 +25,8 @@ public:
         : name (std::move (plugin)), load (std::move (l)), open (std::move (whenThere))
     {
         setSize (360, 110);
-        setTitle (loadingText (name)); // (screen readers)
+        waits = waitingText (load.get());
+        setTitle ((loadingText (name) + " " + waits).trim()); // (screen readers)
         if (load != nullptr)
             startTimerHz (25);
     }
@@ -28,14 +36,22 @@ public:
         g.fillAll (theme::colour::bg1);
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::px (14.0f)));
-        g.drawFittedText (loadingText (name), getLocalBounds().reduced (12), juce::Justification::centred, 2);
+        g.drawFittedText (waits.isEmpty() ? loadingText (name) : loadingText (name) + "\n" + waits, getLocalBounds().reduced (12), juce::Justification::centred, 4);
     }
 
 private:
     void timerCallback() override
     {
         if (! load->taken && ! load->cancelled)
+        {
+            if (const auto now = waitingText (load.get()); now != waits)
+            {
+                waits = now;
+                setTitle ((loadingText (name) + " " + waits).trim());
+                repaint();
+            }
             return;
+        }
         stopTimer();
         const auto there = load->taken;
         const auto next = std::move (open);
@@ -47,6 +63,7 @@ private:
     const juce::String name;
     const std::shared_ptr<const PluginLoad> load;
     std::function<void()> open;
+    juce::String waits;
 };
 
 juce::String keyOf (const PluginLoad& load) { return "pluginloading:" + juce::String::toHexString ((juce::int64) (juce::pointer_sized_int) &load); }
@@ -96,7 +113,7 @@ juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where
 juce::String loadingOr (const AudioEngine& engine, AudioEngine::HostedSlot where)
 {
     const auto load = engine.loadingPlugin (where);
-    return load != nullptr ? loadingText (load->name) : juce::String();
+    return load != nullptr ? (loadingText (load->name) + " " + waitingText (load.get())).trim() : juce::String();
 }
 } // namespace ui
 } // namespace lynx

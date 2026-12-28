@@ -896,6 +896,13 @@
             });
             check ("quit: five load", rig->engine->loadingPlugins().size() == 5);
             juce::Thread::sleep (2000);
+            auto turn = 0, line = 0;
+            for (const auto& w : rig->engine->loadingPlugins())
+                if (const auto said = ui::loadingOr (*rig->engine, w); said == tr ("Loading {0}...", { host.type->name }))
+                    ++turn;
+                else if (said.contains (tr ("Waiting for {0} to get ready...", { host.type->name })))
+                    ++line;
+            check ("quit: ... the two that wait for their turn say so", turn == 3 && line == 2, juce::String (turn) + " load, " + juce::String (line) + " wait");
             const auto during = runningChildrenForTest();
             const auto closed = timed ([&] { rig = nullptr; });
             check ("quit: LYNX closes at once", closed < 1000.0, ms (closed));
