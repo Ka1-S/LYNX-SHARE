@@ -63,7 +63,7 @@ PluginRecords collectPluginRecords (const Song& song, PluginHost& host)
 }
 
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error);
+                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64)>& read = {}); // (`read`: the samples' bytes so far)
 } // namespace
 
 bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& target, juce::StringArray& notes, juce::String& error)
@@ -77,7 +77,7 @@ bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& 
 namespace
 {
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error)
+                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64)>& read)
 {
     juce::AudioFormatManager formats;
     registerAudioFormats (formats);
@@ -114,7 +114,13 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         }
         return it->second;
     };
-    options.readFile = [decodedFor] (const std::string& path) {
+    juce::int64 bytesRead = 0;
+    options.readFile = [decodedFor, &bytesRead, &read] (const std::string& path) {
+        const auto tell = [&] (std::size_t n) {
+            bytesRead += (juce::int64) n;
+            if (read)
+                read (bytesRead);
+        };
         const juce::File file (fromUtf8 (path));
         if (auto& d = decodedFor (path); d.needs)
         {
@@ -123,12 +129,14 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
             const auto* bytes = static_cast<const std::uint8_t*> (d.wav.getData());
             std::vector<std::uint8_t> out (bytes, bytes + d.wav.getSize());
             d.wav.reset(); // (embedded once: the export keeps the entry's path)
+            tell (out.size());
             return out;
         }
         juce::MemoryBlock data;
         if (! file.existsAsFile() || file.getSize() > maxEmbeddedBytes || ! file.loadFileAsData (data))
             return std::vector<std::uint8_t> {};
         const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
+        tell (data.getSize());
         return std::vector<std::uint8_t> (bytes, bytes + data.getSize());
     };
     options.embeddedName = [decodedFor] (const std::string& path) {
@@ -207,7 +215,9 @@ public:
                             const auto it = records.find (recordKey (ref, instrument));
                             return it != records.end() ? it->second : std::nullopt;
                         },
-                        target, notes, error);
+                        target, notes, error, [this] (juce::int64 bytes) {
+                            setStatusMessage (tr ("Writing {0}...", { target.getFileName() }) + " " + juce::String (bytes >> 20) + " MB"); // (round 192b: it goes on)
+                        });
     }
     void threadComplete (bool) override
     {

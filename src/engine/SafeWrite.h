@@ -114,6 +114,29 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
     return true;
 }
 
+// Round 192b: `out`, and `told` hears about every further megabyte written, on the writer's own thread: a box that shows it is
+// seen to be working (ui/WindowOwner.h, watchProgressWindows)
+class CountedStream final : public juce::OutputStream
+{
+public:
+    CountedStream (juce::OutputStream& out, std::function<void (juce::int64)> told) : to (out), tell (std::move (told)) {}
+    void flush() override { to.flush(); }
+    bool setPosition (juce::int64 pos) override { return to.setPosition (pos); }
+    juce::int64 getPosition() override { return to.getPosition(); }
+    bool write (const void* data, size_t n) override
+    {
+        const auto ok = to.write (data, n);
+        if (const auto now = to.getPosition(); tell && now - said >= (1 << 20))
+            tell (said = now);
+        return ok;
+    }
+
+private:
+    juce::OutputStream& to;
+    std::function<void (juce::int64)> tell;
+    juce::int64 said = 0;
+};
+
 // writeWith for a writer that takes its stream and deletes it (juce::AudioFormatWriter, the zip builder; rollup 0.1.32
 // step 6): `write` gets `stream` to hand over (release() it once the writer owns it) and must have destroyed that writer
 // before it returns. The furthest byte written is the file's end (a WAV writer seeks back to its header when it closes).

@@ -31,7 +31,8 @@ juce::StringArray flDataUsed (const Song& song)
     return lines;
 }
 
-bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error)
+bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error,
+                const std::function<void (juce::int64)>& written)
 {
     result = {};
     result.flData = flDataUsed (song);
@@ -64,7 +65,10 @@ bool exportZip (const Song& song, const juce::String& projectName, const juce::F
 
     // (round 190rm: engine/SafeWrite.h: checked before the swap; a full disk left a cut .zip that "saved" before)
     juce::String why;
-    if (! safewrite::writeWith (zip, [&builder] (juce::OutputStream& out) { return builder.writeToStream (out, nullptr); }, why))
+    if (! safewrite::writeWith (zip, [&builder, &written] (juce::OutputStream& out) {
+            safewrite::CountedStream counted (out, written);
+            return builder.writeToStream (counted, nullptr);
+        }, why))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), zip.getFileName() });
         return false;

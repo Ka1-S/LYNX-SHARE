@@ -1142,10 +1142,15 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         seen.set (textSeen, text);
     }
     const auto standsStill = now - (juce::int64) seen[shownSince] >= askAfterMs;
+    static const juce::Identifier asked ("lynxAsked");
+    // (a box without a Cancel, a zipped loop package or a DAWproject file being written: nobody can tell it to stop, so it is over the
+    // time as soon as nothing has moved in it for that long)
+    if (stoppedForMs == 0 && progressEnd.end != nullptr && (seen.contains (asked) || (box->getNumButtons() == 0 && standsStill)))
+        stoppedForMs = (juce::uint32) askAfterMs;
     if (stoppedForMs < (juce::uint32) askAfterMs)
     {
-        if (notSaved.isNotEmpty()) // (after the export's own line, which its thread may still write)
-            say (notSaved);
+        if (notSaved.isNotEmpty()) // (below the export's own line)
+            say (text.isNotEmpty() ? text + "\n\n" + notSaved : notSaved);
         return;
     }
     const auto who = (plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : stuck.withPlugins ? tr ("A plugin isn't answering, so this can't be stopped.") : tr ("This can't be stopped at the moment.")) + (notSaved.isNotEmpty() ? "\n\n" + notSaved : juce::String());
@@ -1154,7 +1159,7 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         say (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
         return;
     }
-    static const juce::Identifier asked ("lynxAsked"), waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
+    static const juce::Identifier waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
     auto& state = box->getProperties();
     // (an export that has not stopped after half a minute will not; other work, packing files or scanning plugins, may only be slow as long as its box
     // shows that it goes on: then the offer comes later)

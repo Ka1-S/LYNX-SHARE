@@ -12824,7 +12824,9 @@ public:
         setProgress (-1.0); // (the copy has no steps to show: a moving bar)
         try
         {
-            ok = ProjectPackage::exportZip (song, zip.getFileNameWithoutExtension(), zip, result, error);
+            ok = ProjectPackage::exportZip (song, zip.getFileNameWithoutExtension(), zip, result, error, [this] (juce::int64 bytes) {
+                setStatusMessage (tr ("Writing the package...") + " " + juce::String (bytes >> 20) + " MB"); // (round 192b: it goes on)
+            });
         }
         catch (const std::exception& e)
         {
