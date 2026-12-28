@@ -32,13 +32,15 @@ void saveShortcutSet (keys::ShortcutSet set)
     safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("keys-set.txt"), keys::shortcutSetId (set));
 }
 
-keys::Chord chordFromKeyPress (const juce::KeyPress& key)
+keys::Chord chordFromKeyPress (const juce::KeyPress& key, keys::Context focus)
 {
    #if JUCE_WINDOWS
     // (round 193c) only Windows ever saved a numpad key as the plain character (JUCE 8.0.4 never sent numberPad* there);
-    // on Linux and macOS the numpad always came as itself, and a main '+' bound on a German layout must not take Numpad +
-    return ui::keytext::map().numpadFallback (recordedChordFromKeyPress (key));
+    // on Linux and macOS the numpad always came as itself, and a main '+' bound on a German layout must not take Numpad +.
+    // Q91: looked up in the place that has the keys (its own actions and the global ones)
+    return ui::keytext::map().numpadFallback (recordedChordFromKeyPress (key), focus);
    #else
+    juce::ignoreUnused (focus);
     return recordedChordFromKeyPress (key);
    #endif
 }

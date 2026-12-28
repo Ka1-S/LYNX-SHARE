@@ -78,7 +78,7 @@ std::function<void (oskeys::Job)> performedForCheck;
 
 oskeys::Raw rawOf (const juce::KeyPress& key)
 {
-    const auto chord = chordFromKeyPress (key);
+    const auto chord = chordFromKeyPress (key, keys::Context::global); // (the system's keys: no place of their own)
     const auto mods = key.getModifiers();
     oskeys::Raw r;
     r.key = chord.key;

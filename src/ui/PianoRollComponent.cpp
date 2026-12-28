@@ -7549,7 +7549,7 @@ bool PianoRollComponent::keyForTests (const juce::KeyPress& key)
     if (handleKey (key))
         return true;
     static const keys::KeyMap defaults;
-    const auto id = defaults.find (chordFromKeyPress (key), keys::Context::pianoRoll, false);
+    const auto id = defaults.find (chordFromKeyPress (key, keys::Context::pianoRoll), keys::Context::pianoRoll, false);
     return ! id.empty() && runAction (id);
 }
 
