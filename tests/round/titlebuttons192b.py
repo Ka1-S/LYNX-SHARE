@@ -112,9 +112,12 @@ class Lynx:
         time.sleep(0.4)
         self.front(h)
         r = rect(k)
-        p = (r[0] + r[2]) // 2, (r[1] + r[3]) // 2
-        if kind(u.WindowFromPoint(w.POINT(*p))) != "PlainView192b":
-            raise Problem(f"the plugin's view is covered at {p}")
+        at = lambda q: u.WindowFromPoint(w.POINT(*q))
+        points = [(r[0] + (r[2] - r[0]) * i // 8, r[1] + (r[3] - r[1]) * j // 8) for j in (4, 2, 6, 1, 7) for i in (4, 2, 6, 1, 7)]
+        p = next((q for q in points if at(q) == k), None)
+        if p is None:
+            over = at(points[0])
+            raise Problem(f"the plugin's view {r} (its window {rect(h)}) is covered at {points[0]} by {kind(over)} '{title(u.GetAncestor(over, 2))}' {rect(over)}; windows {[(title(x), rect(x)) for x in self.windows()]}")
         self.plugin_window = h
         return h, p
 
@@ -578,16 +581,16 @@ def alt_f4():
 me = Path(__file__).resolve()
 print(f"{label}: test script sha256 {hashlib.sha256(me.read_bytes().replace(bytes([13, 10]), bytes([10]))).hexdigest()}, LYNX.exe sha256 "
       f"{hashlib.sha256(Path(app).read_bytes()).hexdigest()}, LYNX_FIX711={os.environ.get('LYNX_FIX711', '(not set)')}, screen {screen}", flush=True)
+def style(name, h):
+    # (JUCE's two code paths: with the system's title bar the window is no WS_POPUP; one that JUCE draws is)
+    v = u.GetWindowLongW(h, -16) & 0xFFFFFFFF
+    print(f"{label}: window style of {name}: {v:08x} ({'JUCE draws the title bar' if v & 0x80000000 else 'the title bar is the system one'})", flush=True)
+
+
 x = fresh()
 h = x.manager()
-if plugins:
-    pw, _ = x.plugin()
-    # (JUCE's two code paths: with the system's title bar the window is no WS_POPUP; one that JUCE draws is)
-    print(f"{label}: window styles: " + ", ".join(f"{n} {u.GetWindowLongW(k, -16) & 0xFFFFFFFF:08x} ({'JUCE draws the title bar' if u.GetWindowLongW(k, -16) & 0x80000000 else 'the title bar is the system one'})"
-                                                  for n, k in (("main", x.main), ("Plugin manager", h), ("plugin", pw))), flush=True)
-    lynx.end()
-    x = fresh()
-    h = x.manager()
+style("the main window", x.main)
+style("the Plugin manager", h)
 print(f"{label}: title bars drawn by Windows: main {bool(u.GetWindowLongW(x.main, -16) & 0xC00000 == 0xC00000)}, Plugin manager {bool(u.GetWindowLongW(h, -16) & 0xC00000 == 0xC00000)}", flush=True)
 attempt("pull", 5, pull(False, True))
 attempt("pull without shift", 3, pull(False, False))
@@ -609,6 +612,11 @@ attempt("works: Alt+F4", 2, alt_f4)
 attempt("double click: main's maximise", 2, double(MAXIMISE))
 attempt("double click: main's title", 2, double(CAPTION))
 if plugins:
+    lynx.end()  # (without the Plugin manager, which stays above the other windows)
+    try:
+        style("the plugin's window", fresh().plugin()[0])
+    except Problem as e:
+        print(f"{label}: {e}", flush=True)
     attempt("plugin's editor > main's X", 3, drag_from_plugin())
     attempt("stale, main's X let go over the content; plugin's editor > main's X", 5, drag_from_plugin("content"))
     attempt("stale, main's X let go outside LYNX; plugin's editor > main's X", 3, drag_from_plugin("outside"))
@@ -623,9 +631,10 @@ if plugins:
 print(f"{label}: the buttons' places, and what Windows calls them there (8 minimise, 9 maximise, 20 X): {json.dumps(places)}", flush=True)
 lynx.end()
 mouse.close()
-bad = sum(r["ok"] is False for r in results)
+broken = sum("problem" in r for r in results)  # (the try itself did not come about: no result)
+bad = sum(r["ok"] is False for r in results) - broken
 (out / f"titlebuttons-{label}.json").write_text(json.dumps(results, indent=1))
-print(f"{label}: {bad} of {len(results)} tries wrong", flush=True)
+print(f"{label}: {bad} of {len(results)} tries wrong, {broken} did not come about", flush=True)
 for i in range(1, runs + 1):  # (profiles are not part of the result)
     shutil.rmtree(out / f"run{i}" / "profile", ignore_errors=True)
-sys.exit(0 if report_only or not bad else 1)
+sys.exit(0 if report_only else 1 if broken else 3 if bad else 0)  # (3: tries wrong; 1: the script or a try broke, so nothing is proven)
