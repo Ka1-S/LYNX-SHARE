@@ -16277,3 +16277,4 @@ countries: tw hk mo
 "the audio device opened" = "音訊裝置已開啟"
 "closing" = "正在關閉"
 "start-up" = "啟動"
+"@gain: Trim" = "增益"

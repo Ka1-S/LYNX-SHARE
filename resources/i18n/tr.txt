@@ -16277,3 +16277,4 @@ countries: tr
 "the audio device opened" = "ses aygıtı açıldı"
 "closing" = "kapanıyor"
 "start-up" = "başlangıç"
+"@gain: Trim" = "Kazanç"

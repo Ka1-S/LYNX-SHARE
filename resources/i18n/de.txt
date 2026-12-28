@@ -16284,3 +16284,4 @@ countries: de at ch li lu
 "the audio device opened" = "Audiogerät geöffnet"
 "closing" = "wird geschlossen"
 "start-up" = "Start"
+"@gain: Trim" = "Pegel"

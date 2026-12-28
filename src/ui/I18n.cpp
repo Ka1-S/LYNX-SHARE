@@ -124,6 +124,10 @@ juce::String tr (const char* englishUtf8)
     if (const auto it = cache.texts.find (englishUtf8); it != cache.texts.end() && std::strcmp (it->second.first.c_str(), englishUtf8) == 0)
         return it->second.second;
     auto text = translated (juce::String::fromUTF8 (englishUtf8));
+    // QUEUE-0.1.37 Q46b (round 194t): a key with a context ("@gain: Trim") untranslated shows its text without the context,
+    // as trc() does; a layout caption reaches here through tr() too
+    if (englishUtf8[0] == '@' && text == juce::String::fromUTF8 (englishUtf8) && text.contains (": "))
+        text = text.fromFirstOccurrenceOf (": ", false, false);
     cache.texts.insert_or_assign (englishUtf8, std::pair<std::string, juce::String> { std::string (englishUtf8), text });
     return text;
 }

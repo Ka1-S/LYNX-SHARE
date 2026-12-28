@@ -16281,3 +16281,4 @@ countries: it ch sm
 "the audio device opened" = "dispositivo audio aperto"
 "closing" = "chiusura"
 "start-up" = "avvio"
+"@gain: Trim" = "Guadagno"

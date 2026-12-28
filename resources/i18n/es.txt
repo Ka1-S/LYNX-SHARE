@@ -16281,3 +16281,4 @@ countries: es mx ar co cl pe ve
 "the audio device opened" = "el dispositivo de audio se abrió"
 "closing" = "cerrando"
 "start-up" = "inicio"
+"@gain: Trim" = "Ganancia"

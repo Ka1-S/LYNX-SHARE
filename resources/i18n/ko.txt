@@ -16281,3 +16281,4 @@ countries: kr
 "the audio device opened" = "오디오 장치가 열림"
 "closing" = "닫는 중"
 "start-up" = "시작"
+"@gain: Trim" = "게인"

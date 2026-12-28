@@ -16277,3 +16277,4 @@ countries: fr be ch ca lu
 "the audio device opened" = "périphérique audio ouvert"
 "closing" = "fermeture"
 "start-up" = "démarrage"
+"@gain: Trim" = "Gain"

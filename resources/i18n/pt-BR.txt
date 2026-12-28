@@ -16451,3 +16451,4 @@ countries: br
 "the audio device opened" = "o dispositivo de áudio abriu"
 "closing" = "fechando"
 "start-up" = "inicialização"
+"@gain: Trim" = "Ganho"

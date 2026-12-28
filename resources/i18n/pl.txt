@@ -16277,3 +16277,4 @@ countries: pl
 "the audio device opened" = "urządzenie audio otwarte"
 "closing" = "zamykanie"
 "start-up" = "uruchamianie"
+"@gain: Trim" = "Poziom"

@@ -16281,3 +16281,4 @@ countries: jp
 "the audio device opened" = "オーディオデバイスを開きました"
 "closing" = "終了中"
 "start-up" = "起動"
+"@gain: Trim" = "ゲイン"

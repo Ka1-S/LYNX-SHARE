@@ -16281,3 +16281,4 @@ countries: nl be
 "the audio device opened" = "audioapparaat geopend"
 "closing" = "afsluiten"
 "start-up" = "opstarten"
+"@gain: Trim" = "Gain"

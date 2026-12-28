@@ -16278,3 +16278,4 @@ countries: cn sg
 "the audio device opened" = "音频设备已打开"
 "closing" = "正在关闭"
 "start-up" = "启动"
+"@gain: Trim" = "增益"

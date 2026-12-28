@@ -16285,3 +16285,4 @@ countries: id
 "the audio device opened" = "perangkat audio terbuka"
 "closing" = "menutup"
 "start-up" = "memulai"
+"@gain: Trim" = "Gain"
