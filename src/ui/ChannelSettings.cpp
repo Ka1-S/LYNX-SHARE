@@ -10124,8 +10124,11 @@ public:
                     fitWindowOnScreen (*this);
         };
         scaled->onPageChanged = [this, fitsThePage] {
-            sizeOfThisPageAgain();
-            fitsThePage();
+            // (back on a page as the user left it, also partly under the taskbar or past the edge: it stays there, as in 0.1.35.1)
+            if (sizeOfThisPageAgain())
+                noteFitted (*this, { getWidth(), getHeight() }, { getWidth(), getHeight() }); // (its own size, asked for)
+            else
+                fitsThePage();
             given = getBounds();
             givenPage = scaled->pageSize();
         };
@@ -10381,15 +10384,16 @@ public:
 
 private:
     // A window of its own, another tab and back: the size it had on that page, to the pixel, unless somebody sized it in between
-    // (then the scale goes along, as to a tab not seen yet); and the place it had, when a larger tab had to move it into the screen
-    void sizeOfThisPageAgain()
+    // (then the scale goes along, as to a tab not seen yet); and the place it had, when a larger tab had to move it into the screen.
+    // True: it is as the user left it on that page, the place too
+    bool sizeOfThisPageAgain()
     {
         const auto before = scaled->windowBefore;
         if (captionized || ! isOnDesktop() || nativechild::isAttached (*this))
         {
             pagesSeen.clear();
             home = before.getPosition();
-            return;
+            return false;
         }
         const juce::Point<int> was (before.getWidth(), before.getHeight());
         if (std::abs (was.x - given.getWidth()) > 2 || std::abs (was.y - given.getHeight()) > 2) // (a window manager may round by a pixel or two)
@@ -10400,8 +10404,10 @@ private:
         const auto seen = [this, &kind] (juce::Point<int> page) {
             return std::find_if (pagesSeen.begin(), pagesSeen.end(), [&] (const PageSeen& p) { return p.page == page && p.kind == kind; });
         };
-        if (const auto it = seen (givenPage); it == pagesSeen.end() && ! scaled->fittedBefore)
-            pagesSeen.push_back ({ givenPage, was, kind });
+        if (const auto it = seen (givenPage); it != pagesSeen.end())
+            it->at = before.getPosition();
+        else if (! scaled->fittedBefore)
+            pagesSeen.push_back ({ givenPage, was, before.getPosition(), kind });
         auto to = getBounds();
         if (std::abs (to.getX() - home.x) > 2 || std::abs (to.getY() - home.y) > 2)
             to.setPosition (home);
@@ -10413,6 +10419,7 @@ private:
             setBounds (to);
         if (sizeBack)
             windowplaces::sizeChosen (*this);
+        return it != pagesSeen.end() && std::abs (it->at.x - home.x) <= 2 && std::abs (it->at.y - home.y) <= 2;
     }
 
     void remember (int stored)
@@ -10443,10 +10450,10 @@ private:
     juce::Point<int> fullSize;     // (the whole window's size, for the way back)
     struct PageSeen
     {
-        juce::Point<int> page, size;
+        juce::Point<int> page, size, at; // (`at`: where the window was when that page was left)
         juce::String kind;
     };
-    std::vector<PageSeen> pagesSeen;     // (the size the window had on each page, sizeOfThisPageAgain)
+    std::vector<PageSeen> pagesSeen;     // (the size and place the window had on each page, sizeOfThisPageAgain)
     juce::Rectangle<int> given { -100000, -100000, 0, 0 }; // (its bounds since the page last changed)
     juce::Point<int> givenPage, home;    // (that page; where the window was before a larger tab moved it)
     static constexpr int captionWidth = 22;
