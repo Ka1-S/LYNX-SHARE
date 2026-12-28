@@ -57,7 +57,7 @@ one() { # <who> <app> <mode>: prints its row; 0 green, 1 red, 2 could not tell
     O="$OUT/$who"; mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     echo "$mode" > "$W/mode"; : > "$W/crashes"
     echo "$W/bin/ffmpeg" > "$prof/LYNX/ffmpeg-location.txt"
-    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window)
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt"; printf 'choice=keep\ntipsOff=1\n' > "$prof/LYNX/onboarding.txt" # (the welcome card answered once) # (no start page over the window)
     wav="$W/out-$who.wav"; rm -f "$wav"
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$W/project.lynx" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done

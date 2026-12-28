@@ -23,7 +23,7 @@ one() { # <who> <app>: 0 green, 1 red
     local who="$1" app="$2" prof log first second listed row=ok
     mkdir -p "$OUT/$who"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     echo "$W/plugins" > "$prof/LYNX/plugin-folders.txt"
-    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt" # (no start page over the window)
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt"; printf 'choice=keep\ntipsOff=1\n' > "$prof/LYNX/onboarding.txt" # (the welcome card answered once) # (no start page over the window)
     log="$prof/LYNX/scan-failures.log"
     start "$who" "$app" "$prof" 1
     first="$(grep -c 'LYNX Test Crash' "$log" 2> /dev/null || echo 0)"
