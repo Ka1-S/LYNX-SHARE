@@ -50,7 +50,7 @@ public static class Win {
     var d = b.LockBits (new Rectangle (0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb); var p = new byte[d.Stride * b.Height]; Marshal.Copy (d.Scan0, p, 0, p.Length); b.UnlockBits (d);
     w = b.Width; h = b.Height; var g = new float[w * h]; for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { int i = y * d.Stride + x * 3; g[y * w + x] = p[i] * 0.11f + p[i + 1] * 0.59f + p[i + 2] * 0.3f; } return g; } }
   // { standard deviation of a's area, correlation of a's area with b's (b may be null: -2) }
-  public static double[] Look (string fa, string fb, Rectangle r) { int w, h; var a = Grey (fa, out w, out h); float[] b = null; int w2 = 0, h2 = 0; if (fb != null) b = Grey (fb, out w2, out h2);
+  public static double[] Look (string fa, string fb, Rectangle r) { int w, h; var a = Grey (fa, out w, out h); float[] b = null; int w2 = 0, h2 = 0; if (!String.IsNullOrEmpty (fb)) b = Grey (fb, out w2, out h2); // (PowerShell passes $null as "")
     r.Intersect (new Rectangle (0, 0, w, h)); if (b != null) r.Intersect (new Rectangle (0, 0, w2, h2));
     double n = 0, A = 0, B = 0, AA = 0, BB = 0, AB = 0; for (int y = r.Top; y < r.Bottom; y += 2) for (int x = r.Left; x < r.Right; x += 2) { double p = a[y * w + x], q = b != null ? b[y * w2 + x] : 0; n++; A += p; AA += p * p; B += q; BB += q * q; AB += p * q; }
     if (n < 1) return new double[] { 0, -2 }; double va = AA - A * A / n, vb = BB - B * B / n;
@@ -111,7 +111,8 @@ try {
   if ($script:area.Width -lt 200 -or $script:area.Height -lt 100) { "could not run: the Playlist is too small"; exit 2 }
   if (([Win]::Look($start.file, $null, $script:area))[0] -lt 6) { "could not run: the Playlist is one even colour at the start (a black capture?)"; exit 2 }
   Judge 'start' $start $null
-  $cx = $start.client.X + $script:area.X + [int]($script:area.Width * 0.6); $cy = $start.client.Y + $script:area.Y + [int]($script:area.Height * 0.45)
+  # (over the grid's lower left: an empty song has its welcome card in the middle)
+  $cx = $start.client.X + $script:area.X + [int]($script:area.Width * 0.25); $cy = $start.client.Y + $script:area.Y + [int]($script:area.Height * 0.85)
   $wheel = { param($n) [Win]::SetForegroundWindow($top) | Out-Null; [Win]::SetCursorPos($cx, $cy) | Out-Null; Start-Sleep -Milliseconds 150; [Win]::CtrlWheel($n); Start-Sleep -Milliseconds 400 }
 
   # refused: zoom in and out, minimise and restore, zoom again
