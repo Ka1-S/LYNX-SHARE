@@ -37,6 +37,9 @@ on:
       check:
         description: 'Optional: one check to run alone after the self-test, with its shots (e.g. round190us runs --round190ustest)'
         default: ''
+      previous:
+        description: 'Tag of the previous release: also run the GUI checks (the "gui" job) against it (job branch 193r only)'
+        default: ''
   # (round 192d) release-checks.yml calls it with the commit it checks
   workflow_call:
     inputs:
