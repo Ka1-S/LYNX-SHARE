@@ -1,0 +1,1102 @@
+#!/usr/bin/env python3
+"""Round 194t: the real-use sweep of 0.1.36's fixes. One scenario per issue, a user's steps through the X server (xdotool),
+pictures and measured values; Remote Control only reads where controls are and what the project holds.
+    sweep194t.py <scenario> <folder of pictures>      LYNX runs already (--demo, private profile); "ok"/"FAIL" lines, exit 1 on FAIL
+    sweep194t.py list                                  the scenarios
+A scenario prints "OLD-FAULT" lines for what it measured of the reported fault, so a red run on 0.1.35.1 says why."""
+import json, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sweep194t_lib as L
+
+SC = {}
+
+
+def scenario(fn):
+    SC[fn.__name__.replace("i", "", 1) if fn.__name__.startswith("i") and fn.__name__[1:2].isdigit() else fn.__name__] = fn
+    return fn
+
+
+def start():
+    """The first start of a fresh profile, as a user: the welcome card's Skip and the audio question's Continue without audio."""
+    L.wait_ready()
+    time.sleep(2)
+    for _ in range(3):
+        skip = L.find("Skip: keep the FL-style Pattern layout")
+        if skip:
+            L.click(skip["screen"]["x"] + skip["screen"]["width"] / 2, skip["screen"]["y"] + skip["screen"]["height"] / 2); time.sleep(1.5)
+        noaudio = L.find("setup.withoutAudio")
+        if noaudio:
+            L.click_target("setup.withoutAudio"); time.sleep(1)
+        if not skip and not noaudio:
+            break
+    time.sleep(1)
+    tips()
+    maximize()
+
+
+def tips():
+    """A tip card on screen: its "Got it", as a user does."""
+    for _ in range(3):
+        g = L.find("tip.gotIt")
+        if not g:
+            return
+        L.click(*center(g["screen"])); time.sleep(0.6)
+
+
+def maximize():
+    w = L.call("ui.window")["screen"]
+    print(f"main window {w['x']},{w['y']} {w['width']}x{w['height']}")
+    return w
+
+
+PREP = {}
+OPENS = {"558", "558range"}  # scenarios that start with a project file (prepare writes open.lynx)
+
+
+def prepare(name, profile):
+    """Before LYNX starts: the user's saved state a scenario begins from (the same files for every version). Every scenario:
+    the main window's place and size, as a user left it last time."""
+    folder = Path(profile) / "LYNX"; folder.mkdir(parents=True, exist_ok=True)
+    import os
+    (folder / "main-window.txt").write_text(os.environ.get("SWEEP_WINDOW", "40 60 2400 1300"))
+    if name in OPENS:  # (a user who has used LYNX before opens a file: no welcome card, no audio question)
+        (folder / "onboarding.txt").write_text("choice=skip\npending=0\nnext3Hidden=0\nticked=0\ntipsOff=0\n")
+        (folder / "setup-done.txt").write_text("2026-12-27T19:58:44.453-03:00")
+        (folder / "ui-options.txt").write_text("uiScale=100\n")
+    if name in PREP:
+        PREP[name](folder)
+
+
+def center(r):
+    return r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+
+
+def cell(target, row, col):
+    a = L.call("ui.find", _tries=3, target=target, cell={"row": row, "column": col})
+    return a["control"]["screen"] if a.get("found") else None
+
+
+# ---------------------------------------------------------------- #505
+@scenario
+def i505(shots):
+    """Channel rack › select channels › ≡ › Transpose selected... : the box stays open, a number + Enter moves their notes."""
+    start()
+    rack = L.rect("channelRack")
+    if not rack:
+        L.click_target("empty.channelRack"); time.sleep(1); rack = L.rect("channelRack")
+    if not L.check("505 the Channel rack is on screen", rack):
+        return
+    # steps on Kick, Clap, Hat (rows 0..2), the reporter's "a few channels"
+    for row in range(3):
+        for col in (0, 4, 8, 12):
+            r = cell("channelRack", row, col)
+            if r:
+                L.click(*center(r))
+    before = {(n[2], n[0]): n[3] for n in L.song()["patterns"][0]["notes"]}
+    L.check("505 steps placed by clicks", len(before) >= 12, f"{len(before)} notes")
+    # select the three channels: their select switches, Ctrl for the second and third
+    sel = []
+    for row in range(3):
+        r = cell("channelRack", row, 0)
+        sel.append((r["x"] - 12, r["y"] + r["height"] / 2))
+    L.click(*sel[0]); L.click(*sel[1], mods=["ctrl"]); L.click(*sel[2], mods=["ctrl"])
+    L.shot(shots, "505-1-selected", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 300})
+    # the rack's menu button (top left of its window) and the item
+    L.click(rack["x"] + 10, rack["y"] - 17)
+    L.shot(shots, "505-2-menu", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 600, "height": 760})
+    item = L.call("ui.hover", target="menu:Transpose selected...")
+    r = item.get("control", {}).get("screen") if item.get("hovered") or item.get("control") else None
+    if not L.check("505 menu item 'Transpose selected...' found", r, json.dumps(item)[:200]):
+        return
+    L.click(*center(r))
+    time.sleep(0.4)
+    L.shot(shots, "505-3-after-click-0.4s", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 400})
+    time.sleep(1.2)
+    L.shot(shots, "505-4-after-click-1.6s", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 400})
+    L.typ("5"); L.key("Return"); time.sleep(0.8)
+    after = {(n[2], n[0]): n[3] for n in L.song()["patterns"][0]["notes"]}
+    moved = [k for k in before if after.get(k) == before[k] + 5]
+    L.shot(shots, "505-5-after-enter", crop={"x": rack["x"] - 20, "y": rack["y"] - 40, "width": 900, "height": 400})
+    L.check("505 typed 5 + Enter moved the selected channels' notes up 5 semitones", len(moved) == len(before) and moved,
+            f"{len(moved)} of {len(before)} moved; keys before {sorted(set(before.values()))} after {sorted(set(after.values()))}")
+
+
+# ---------------------------------------------------------------- #561 / #553
+def keys_two(folder):
+    (folder / "keys.json").write_text(json.dumps({"playlist.markerAdd": ["Alt+T", "M"]}))
+
+
+def keys_two_150(folder):
+    keys_two(folder)
+    (folder / "ui-options.txt").write_text("uiScale=150\n")
+
+
+def menu_item(text, region=None):
+    """An item of the open menu, clicked: its place from Remote Control's view of the menu, else read on screen."""
+    a = L.call("ui.hover", _tries=2, target="menu:" + text)
+    r = a.get("control", {}).get("screen") if a.get("hovered") else None
+    if r:
+        L.click(*center(r))
+        return r
+    p = L.find_text(text.rstrip("."), region, tries=2)
+    if p:
+        L.click(*p)
+        return {"x": p[0], "y": p[1], "width": 1, "height": 1}
+    return None
+
+
+def norm_keys(text):
+    """OCR's readings of a shortcut chip back to the keys (AlteT, Alt-T, AIt+T: Alt+T)."""
+    import re
+    return re.sub(r"A[lI1][tf][^A-Za-z0-9 ]?[+e]?T\b", "Alt+T", text)
+
+
+def pins(shots, tag):
+    start()
+    w = L.call("ui.window")["screen"]
+    L.click(w["x"] + w["width"] * 0.6, w["y"] + 40)  # (the toolbar's empty part: the main window has the keyboard)
+    L.key("ctrl+shift+y"); time.sleep(1)
+    L.typ("Time markers: Add one"); time.sleep(1)
+    # (the row under the search field, which holds the same words)
+    row = L.find_text("Time markers: Add one", {"x": w["x"], "y": w["y"], "width": w["width"], "height": w["height"] // 2}, last=True)
+    if not L.check(f"{tag} palette row 'Time markers: Add one...'", row):
+        L.shot(shots, f"{tag}-palette"); return
+    L.shot(shots, f"{tag}-1-palette-two-keys", crop={"x": w["x"], "y": w["y"], "width": w["width"], "height": 500})
+    L.click(*row, button=3); time.sleep(0.6)
+    if not L.check(f"{tag} row menu › Pin to toolbar", menu_item("Pin to toolbar")):
+        return
+    time.sleep(0.8); L.key("Escape"); time.sleep(0.6)
+    bar = L.rect("toolbar.pinned")
+    if not bar:
+        L.shot(shots, f"{tag}-1b-after-pin")
+        print("controls now:", [c["id"] for c in L.call("ui.list")["controls"]])
+    if not L.check(f"{tag} the pinned row shows", bar):
+        return
+    region = {"x": bar["x"], "y": bar["y"] - 4, "width": bar["width"] // 2, "height": bar["height"] + 8}
+    L.shot(shots, f"{tag}-2-pin", crop=region)
+    lines = L.ocr_lines(region)
+    chip = norm_keys(" | ".join(l[0] for l in lines))
+    print("pin as read:", chip)
+    # #561: both keys on the pin, or the first and "..." where narrow (then the tooltip has them all)
+    both = "Alt+T" in chip and (" M" in chip or "..." in chip.split("Alt+T", 1)[-1] or "…" in chip)
+    L.check(f"{tag} #561 the pin shows more than its first shortcut (Alt+T M, or Alt+T ...)", both, chip)
+    pos = L.find_text("Time markers", region) or L.find_text("Add one", region)
+    if not L.check(f"{tag} the pin's text found", pos):
+        return
+    L.move(pos[0], pos[1]); L.move(pos[0] + 2, pos[1]); time.sleep(2.5)
+    tipregion = {"x": max(0, int(pos[0]) - 300), "y": bar["y"] + bar["height"] - 2, "width": 1200, "height": 220}
+    L.shot(shots, f"{tag}-3-tooltip", crop=tipregion)
+    tip = norm_keys(" | ".join(l[0] for l in L.ocr_lines(tipregion)))
+    print("tooltip as read:", tip)
+    L.check(f"{tag} #553/#561 resting on the pin shows a tooltip under it: its name and both shortcuts",
+            "Time markers" in tip and "Alt+T" in tip and " M" in tip.replace("Time markers", ""), tip)
+    # #553 (the reporter's follow-up): a name of one's own and a note; the tooltip keeps the function's name, the keys, the note
+    L.click(pos[0], pos[1], button=3); time.sleep(0.6)
+    L.shot(shots, f"{tag}-4-pin-menu", crop={"x": max(0, int(pos[0]) - 100), "y": int(pos[1]) - 20, "width": 700, "height": 400})
+    item = menu_item("Name and info...") or menu_item("Rename...")
+    if not L.check(f"{tag} #553 the pin's menu has 'Name and info...'", item and L.find_text("Info", None, tries=1) is not None):
+        L.key("Escape"); return
+    time.sleep(0.8)
+    L.shot(shots, f"{tag}-5-name-and-info")
+    L.key("ctrl+a"); L.typ("Marker")
+    L.key("Tab"); L.typ("Drops a marker where the song plays")
+    L.key("Return"); time.sleep(0.8)
+    pos = L.find_text("Marker", region) or pos
+    L.move(pos[0], pos[1]); L.move(pos[0] + 2, pos[1]); time.sleep(2.5)
+    L.shot(shots, f"{tag}-6-tooltip-renamed", crop=tipregion)
+    tip = norm_keys(" | ".join(l[0] for l in L.ocr_lines(tipregion)))
+    print("tooltip as read:", tip)
+    L.check(f"{tag} #553 renamed pin's tooltip: function's name, shortcut and the note", "Time markers" in tip and "Alt+T" in tip and "song plays" in tip, tip)
+
+
+@scenario
+def i561(shots):
+    pins(shots, "561-100%")
+
+
+@scenario
+def i561s150(shots):
+    pins(shots, "561-150%")
+
+
+PREP.update({"561": keys_two, "561s150": keys_two_150})
+
+
+# ---------------------------------------------------------------- projects a scenario opens
+BAR = 3840  # ticks of a 4/4 bar (960 a beat)
+
+
+def project(folder, notes, name="Synth", extra=None):
+    song = {"format": "lynx-project", "version": 1, "savedBy": "0.1.35", "bpm": 120.0, "beatsPerBar": 4, "currentPattern": 0,
+            "channels": [{"name": name, "instrument": "synth", "volume": 0.78, "pan": 0.0, "muted": False, "mixer": 0}],
+            "patterns": [{"name": "Pattern 1", "notes": notes}], "playlist": [], "currentArrangement": 0, "mode": "pattern",
+            "arrangements": [{"name": "Arrangement 1"}]}
+    song.update(extra or {})
+    (folder / "open.lynx").write_text(json.dumps(song, indent=1))
+
+
+def notes_of(pattern=0):
+    return sorted((n[0], n[1], n[3]) for n in L.song()["patterns"][pattern]["notes"])
+
+
+# ---------------------------------------------------------------- #558
+def two_short_notes(folder):
+    project(folder, [[0, 480, 0, 60, 0.8], [960, 480, 0, 64, 0.8]])
+
+
+def menubar(title, *items):
+    """A menu of the main window's menu bar and items in it, clicked as a user does (each one's place read on screen)."""
+    a = L.call("ui.hover", target="menu:" + title)
+    if not a.get("hovered"):
+        return None
+    L.click(*center(a["control"]["screen"])); time.sleep(0.5)
+    r = None
+    for it in items:
+        r = menu_item(it); time.sleep(0.5)
+        if not r:
+            return None
+    return r
+
+
+def show_rack():
+    rack = L.rect("channelRack")
+    if not rack:
+        menubar("View", "Channel rack"); time.sleep(1); rack = L.rect("channelRack")
+    return rack
+
+
+def hide_rack():
+    """The Channel rack out of the way of the Playlist (View › Channel rack, as it floats over the Playlist's left part)."""
+    if L.rect("channelRack"):
+        menubar("View", "Channel rack"); time.sleep(0.8)
+    return not L.rect("channelRack")
+
+
+def open_piano_roll(row=0):
+    """The channel's Piano roll, as a user opens it: a right-click on its name in the Channel rack › Piano roll."""
+    if not show_rack():
+        return None
+    c = cell("channelRack", row, 0)
+    L.click(c["x"] - 102, c["y"] + c["height"] / 2, button=3); time.sleep(0.6)
+    menu_item("Piano roll"); time.sleep(1.2)
+    tips()
+    pr = L.rect("pianoRoll")
+    if pr:  # (its title: the panel comes to the front, over the Playlist)
+        t = L.find_text("Piano roll", {"x": pr["x"], "y": max(0, pr["y"] - 30), "width": 400, "height": 90})
+        if t:
+            L.click(*t); time.sleep(0.6)
+            pr["title_y"] = t[1]
+    return pr
+
+
+def select_box(pr, keys_lo=59, keys_hi=66, step_hi=7):
+    """Ctrl+drag a box over the notes from an empty spot (the Piano roll's select box; no time selection made)."""
+    lo, hi = cell("pianoRoll", keys_hi, 0), cell("pianoRoll", keys_lo, step_hi)
+    L.drag(lo["x"] + 2, lo["y"] + 2, hi["x"] + hi["width"] - 2, hi["y"] + hi["height"] - 2, steps=16, mods=("ctrl",))
+    time.sleep(0.5)
+
+
+def clean_grid(pr, before):
+    """The grid gets the keyboard by a click on an empty spot (a Draw click that drew a note is undone, as a user would)."""
+    L.click(pr["x"] + pr["width"] * 0.7, pr["y"] + pr["height"] * 0.5)
+    if notes_of() != before:
+        L.key("ctrl+z"); time.sleep(0.5)
+
+
+@scenario
+def i558(shots):
+    """#558 part 1 (the reporter's 1): notes shorter than a bar, no range on the ruler, the notes selected (a select box),
+    Ctrl+B: the copy starts where the last selected note ends (FL, REA 192e fact 8), not at the next bar."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("558 the Piano roll is open on the channel", pr):
+        L.shot(shots, "558-0"); return
+    before = notes_of()
+    clean_grid(pr, before)
+    select_box(pr)
+    L.shot(shots, "558-1-selected-by-box", crop=pr)
+    L.key("ctrl+b"); time.sleep(0.8)
+    starts = sorted(n[0] for n in notes_of())
+    L.shot(shots, "558-2-ctrl-b", crop=pr)
+    print("OLD-FAULT check 1: note starts after a select box + Ctrl+B", starts)
+    L.check("558 part 1: the copies start right after the selected notes (1440, 2400), not at the next bar (3840, 4800)",
+            1440 in starts and 2400 in starts and 3840 not in starts, f"starts {starts}")
+    L.key("ctrl+z"); time.sleep(0.6)
+    L.check("558 Ctrl+Z puts the notes back", notes_of() == before, f"{notes_of()}")
+    # Ctrl+A (FL: also a time selection over the whole pattern, a bar here, REA 192e fact 15), Ctrl+B: by a bar in FL too
+    clean_grid(pr, before)
+    L.key("ctrl+a"); L.key("ctrl+b"); time.sleep(0.8)
+    starts = sorted(n[0] for n in notes_of())
+    print("info: Ctrl+A, Ctrl+B (FL: by the pattern's bar, as Ctrl+A makes a time selection):", starts)
+    L.key("ctrl+z"); time.sleep(0.5)
+
+
+@scenario
+def i558range(shots):
+    """#558 part 2 (the reporter's 2): a range of two beats drawn on the Piano roll's ruler over the notes, nothing selected,
+    Ctrl+B: the notes it touches are copied two beats on (FL, REA 192e facts 11-12): starts 1920 and 2880."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("558r the Piano roll is open on the channel", pr):
+        L.shot(shots, "558r-0"); return
+    before = notes_of()
+    clean_grid(pr, before)
+    a, b = cell("pianoRoll", 60, 0), cell("pianoRoll", 60, 8)
+    ruler_y = pr.get("title_y", pr["y"] + 14) + 38  # (the ruler: the row with the bar numbers under the title strip)
+    # (FL and LYNX: a right-button drag on the ruler draws a time range; a left one moves the position)
+    L.drag(a["x"] + 1, ruler_y, b["x"] + 1, ruler_y, steps=16, button=3, hold_shot=lambda: L.shot(shots, "558r-1-range-while-dragging", crop=pr))
+    L.shot(shots, "558r-2-range", crop=pr)
+    L.key("ctrl+b"); time.sleep(0.8)
+    starts = sorted(n[0] for n in notes_of())
+    L.shot(shots, "558r-3-range-ctrl-b", crop=pr)
+    print("OLD-FAULT check 2: note starts after a ruler range + Ctrl+B", starts)
+    L.check("558r part 2: a range of two beats copies the notes it touches two beats on (1920, 2880)",
+            1920 in starts and 2880 in starts and 3840 not in starts, f"starts {starts}")
+
+
+PREP.update({"558": two_short_notes, "558range": two_short_notes})
+
+
+# ---------------------------------------------------------------- #573
+def tracks_state():
+    s = L.song()
+    return {k: s.get(k) for k in ("playlistTracks", "linkTracksToMixer") if k in s}, len(s.get("mixer", []))
+
+
+@scenario
+def i573(shots):
+    start()
+    h0 = cell("playlist", 0, 0)
+    if not L.check("573 the Playlist is on screen", h0):
+        return
+    header = lambda row: (cell("playlist", row, 0)["x"] - 55, center(cell("playlist", row, 0))[1])
+    # the reporter's setup: Track mode › Link Playlist tracks to mixer tracks
+    L.click(*header(0), button=3); time.sleep(0.6)
+    L.shot(shots, "573-1-track-menu")
+    ok = menu_item("Track mode") and (time.sleep(0.5) or True) and menu_item("Link Playlist tracks to mixer tracks (current project)")
+    L.check("573 Track mode › Link Playlist tracks to mixer tracks (current project)", ok)
+    time.sleep(0.6)
+    song0 = L.song()
+    names0 = [m.get("name", "") for m in song0.get("mixer", [])[1:4]]
+    L.click(*header(0)); L.click(*header(1), mods=["ctrl"]); L.click(*header(2), mods=["ctrl"])
+    L.shot(shots, "573-2-three-selected", crop={"x": h0["x"] - 140, "y": h0["y"] - 60, "width": 900, "height": 300})
+    L.key("ctrl+l"); time.sleep(1)
+    song1 = L.song()
+    names1 = [m.get("name", "") for m in song1.get("mixer", [])[1:4]]
+    changed = song_diff(song0, song1)
+    print(f"Song keys changed by Ctrl+L: {changed}; inserts 1-3 named {names0} -> {names1}")
+    modes0, modes1 = song0.get("playlistTrackModes"), song1.get("playlistTrackModes")
+    print("playlistTrackModes before:", json.dumps(modes0)[:400], "| after:", json.dumps(modes1)[:400])
+    L.shot(shots, "573-3-after-ctrl-l", crop={"x": h0["x"] - 140, "y": h0["y"] - 60, "width": 900, "height": 300})
+    open_mixer(); time.sleep(0.8)
+    L.shot(shots, "573-4-mixer")
+    linked = json.dumps(modes1) if modes1 is not None else ""
+    L.check("573 Ctrl+L on three selected empty tracks gives each its mixer track (their track modes now name inserts 1, 2, 3)",
+            "playlistTrackModes" in changed and sorted((m[0], m[2]) for m in (modes1 or []) if len(m) > 2) == [(0, 1), (1, 2), (2, 3)],
+            f"changed {changed}; modes after {linked[:300]}")
+
+
+# ---------------------------------------------------------------- #569
+def a_vst3(folder):
+    """A free effect plugin in the user's VST3 folder (SWEEP_VST3: its .vst3 bundle; CI installs DPF's)."""
+    import os, shutil
+    src = os.environ.get("SWEEP_VST3")
+    home = Path(os.environ.get("SWEEP_HOME", str(folder.parent / "home")))
+    if src and Path(src).exists():
+        (home / ".vst3").mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, home / ".vst3" / Path(src).name, dirs_exist_ok=True)
+
+
+def open_mixer():
+    if not cell("mixer.slots", 0, 0):
+        menubar("View", "Mixer"); time.sleep(1.2); tips()
+    return cell("mixer.slots", 0, 0)
+
+
+def add_effect(slot, query):
+    """Middle-click on an empty mixer slot, type the effect's name, Enter (Find an effect)."""
+    r = cell("mixer.slots", 0, slot)
+    L.click(r["x"] + 100, r["y"] + r["height"] / 2, button=2); time.sleep(0.8)
+    L.typ(query); time.sleep(0.8); L.key("Return"); time.sleep(3)
+
+
+@scenario
+def i569(shots):
+    """An effect's window (a hosted plugin): FL's MIX LEVEL knob turns while the mouse drags it, not only on release."""
+    import os
+    start()
+    if not L.check("569 the Mixer's slots are on screen", open_mixer()):
+        return
+    add_effect(2, os.environ.get("SWEEP_VST3_NAME", "Amplitude Imposer"))
+    wins = [w for w in L.windows() if "slot" in w[1].lower() or "insert" in w[1].lower()]
+    if not L.check("569 the plugin's window opened", wins, str(L.windows())):
+        L.shot(shots, "569-0"); return
+    wid, name, x, y, w, h = wins[-1]
+    # the knob: the strip at the window's top right (FL's ON and MIX LEVEL), read on screen
+    strip = {"x": x + w - 260, "y": max(0, y - 40), "width": 260, "height": 110}
+    L.shot(shots, "569-1-window", crop={"x": x - 10, "y": max(0, y - 40), "width": w + 20, "height": min(h + 60, 400)})
+    lab = L.find_text("MIX", strip) or L.find_text("LEVEL", strip)
+    if not L.check("569 the MIX LEVEL knob is in the window's strip", lab):
+        return
+    kx, ky = lab[0], lab[1] - 16  # (the knob above its label)
+    knob = {"x": int(kx) - 22, "y": int(ky) - 20, "width": 44, "height": 40}
+    from PIL import Image, ImageChops
+    def grab(n):
+        return Image.open(L.shot(shots, n, crop=knob)).convert("RGB")
+    before = grab("569-2-knob-before")
+    mix = lambda: [e.get("mix") for t in L.song()["mixer"] for e in t.get("effects", [])]
+    m0 = mix()
+    # a drag down with a fast mouse (moves every 4 ms, as a 250 Hz mouse sends them while the hand keeps moving); the
+    # picture is taken in the middle of the stream, the button held and the mouse still moving
+    import subprocess
+    L.move(kx, ky); L.xdo("mousedown", 1); time.sleep(0.2)
+    chain = []
+    for i in range(1, 801):
+        chain += ["mousemove", str(int(kx) + (i % 2)), str(int(ky) + i // 5), "sleep", "0.004"]
+    # a slower machine than this one (SWEEP_SLOW=1): LYNX on one core that two busy programs share with it during the drag
+    hogs = []
+    if os.environ.get("SWEEP_SLOW") == "1" and os.environ.get("SWEEP_PID"):
+        subprocess.run(["taskset", "-a", "-p", "-c", "0", os.environ["SWEEP_PID"]], capture_output=True)
+        hogs = [subprocess.Popen(["taskset", "-c", "0", "sh", "-c", "while :; do :; done"]) for _ in range(2)]
+    stream = subprocess.Popen(["xdotool", *chain], env=dict(os.environ, DISPLAY=os.environ.get("INPUT_DISPLAY") or os.environ["DISPLAY"]))
+    time.sleep(2.0)
+    during = grab("569-3-knob-while-held-and-moving")
+    m1 = mix()
+    stream.wait(timeout=60)
+    for h in hogs:
+        h.kill()
+    time.sleep(0.3)
+    held_still = grab("569-3b-knob-held-mouse-still")
+    L.xdo("mouseup", 1); time.sleep(0.6)
+    after = grab("569-4-knob-after-release")
+    diff = lambda a, b: sum(ImageChops.difference(a, b).convert("L").histogram()[30:])
+    print(f"569 mix values: before {m0}, while moving {m1}, after {mix()}; changed pixels while moving {diff(before, during)}, "
+          f"held still {diff(before, held_still)}, after release {diff(before, after)}")
+    L.check("569 the value changes during the drag", m1 != m0, f"{m0} -> {m1}")
+    L.check("569 the knob's picture changes while the button is held (not only on release)", diff(before, during) > 20,
+            f"{diff(before, during)} pixels changed while held, {diff(before, after)} after release")
+
+
+PREP.update({"569": a_vst3})
+
+
+# ---------------------------------------------------------------- #244 (the reporter's COSMIC: run by 194t-cosmic.sh)
+def window_named(part, tries=10):
+    for _ in range(tries):
+        for w in L.windows():
+            if part.lower() in w[1].lower():
+                return w
+        time.sleep(0.5)
+    return None
+
+
+@scenario
+def i244(shots):
+    """Mixer › middle-click an empty slot › "Find an effect" opens; typing at once goes into its search box."""
+    start()
+    if not L.check("244 the Mixer's slots are on screen", open_mixer()):
+        L.shot(shots, "244-0"); return
+    r = cell("mixer.slots", 0, 2)
+    L.click(r["x"] + 100, r["y"] + r["height"] / 2, button=2); time.sleep(0.15)
+    L.typ("reverb"); time.sleep(1.0)
+    w = window_named("Find an effect")
+    focus = L.xdo("getwindowfocus", check=False).strip()
+    fname = L.xdo("getwindowname", focus, check=False).strip() if focus else ""
+    L.shot(shots, "244-1-typed-at-once")
+    if not L.check("244 'Find an effect' opened", w, str(L.windows())):
+        return
+    wid, name, x, y, ww, wh = w
+    whole = {"x": x, "y": max(0, y - 40), "width": ww, "height": wh + 40}
+    lines = [l[0] for l in L.ocr_lines(whole)]
+    read = " | ".join(lines)
+    hits = sum("reverb" in t.lower() for t in lines)
+    print("window as read:", read, "| focused window:", fname)
+    L.shot(shots, "244-2-find-an-effect", crop={"x": max(0, x - 10), "y": max(0, y - 40), "width": ww + 20, "height": wh + 50})
+    L.check("244 the typed word went into its search box: the field and the list show 'reverb' (3 lines or more)", hits >= 3,
+            f"{hits} lines with 'reverb'; focus '{fname}'")
+
+
+# ---------------------------------------------------------------- #562 (a title bar the desktop adds: COSMIC)
+@scenario
+def i562(shots):
+    """Patterns › Rename and color... (F2): with the system's title bar the dialog names itself once."""
+    start()
+    if not menubar("Patterns", "Rename and color..."):
+        L.check("562 Patterns › Rename and color...", False); return
+    time.sleep(1.2)
+    w = window_named("Rename")
+    if not L.check("562 the Rename dialog opened", w, str(L.windows())):
+        L.shot(shots, "562-0"); return
+    wid, name, x, y, ww, wh = w
+    region = {"x": max(0, x - 10), "y": max(0, y - 50), "width": ww + 20, "height": 140}
+    L.shot(shots, "562-1-dialog", crop={"x": max(0, x - 10), "y": max(0, y - 50), "width": ww + 20, "height": wh + 60})
+    read = [l[0] for l in L.ocr_lines(region)]
+    n = sum(t.lower().count("rename pattern") for t in read)
+    print("dialog top as read:", " | ".join(read))
+    L.check("562 'Rename pattern' is written once (the system's title bar, not again inside)", n == 1, f"{n} times: {read}")
+    L.key("Escape")
+
+
+# ---------------------------------------------------------------- group B: Playlist, Piano roll, pins
+def one_long_note(folder):
+    project(folder, [[0, 1920, 0, 60, 0.8]])
+
+
+@scenario
+def i551(shots):
+    """Piano roll: a note longer than the magnet, selected, Shift+D (Discard lengths, typing keyboard on as by default)."""
+    start()
+    pr = open_piano_roll()
+    if not L.check("551 the Piano roll is open", pr):
+        return
+    before = notes_of()
+    L.click(pr["x"] + pr["width"] * 0.7, pr["y"] + pr["height"] * 0.85)
+    if notes_of() != before:
+        L.key("ctrl+z"); time.sleep(0.5)
+    L.key("ctrl+a"); L.key("shift+d"); time.sleep(0.8)
+    got = notes_of()
+    L.shot(shots, "551-1-after-shift-d", crop=pr)
+    print("OLD-FAULT lengths before/after:", before, got)
+    L.check("551 Shift+D gives the selected note the magnet's length (shorter than its 2 beats)", got and got[0][1] < 1920, f"{before} -> {got}")
+
+
+def a_wav(folder):
+    import math, os, struct, wave
+    home = Path(os.environ.get("SWEEP_HOME", str(folder.parent / "home")))
+    music = home / "Music"; music.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(music / "oneshot kick.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+        w.writeframes(b"".join(struct.pack("<h", int(20000 * math.exp(-k / 2500) * math.sin(k * 0.01))) for k in range(11025)))
+
+
+@scenario
+def i554(shots):
+    """Pattern layout: drag a one-shot from the Browser onto the Playlist, then click beside it: the sample again, not Pattern 1."""
+    start()
+    hide_rack()
+    tree = L.rect("browser.tree")
+    if not L.check("554 the Browser is on screen", tree):
+        return
+    region = {"x": tree["x"], "y": tree["y"], "width": tree["width"], "height": min(600, tree["height"])}
+    music = L.find_text("Music", region)
+    if not L.check("554 the Browser's Music folder", music):
+        L.shot(shots, "554-0"); return
+    L.click(*music); time.sleep(1.0)
+    kick = L.find_text("oneshot kick", region) or L.find_text("oneshot", region)
+    L.shot(shots, "554-1-browser", crop=region)
+    if not L.check("554 the sample in the Browser", kick):
+        return
+    c4, c8 = cell("playlist", 0, 4), cell("playlist", 0, 12)
+    L.drag(kick[0], kick[1], *center(c4), steps=30)
+    time.sleep(1.0)
+    first = L.song()["playlist"]
+    L.click(*center(c8)); time.sleep(1.0)
+    after = L.song()["playlist"]
+    new = [c for c in after if c not in first]
+    L.shot(shots, "554-2-after-click", crop={"x": c4["x"] - 200, "y": c4["y"] - 60, "width": 1400, "height": 300})
+    kinds = [(c[5] if len(c) > 5 else 0) for c in new]
+    print("clips after the drop:", first, "| new by the click:", new)
+    L.check("554 the drop placed the sample", any((c[5] if len(c) > 5 else 0) == 1 for c in first), str(first))
+    L.check("554 the next click places the sample again (an audio clip), not Pattern 1", new and kinds[0] == 1, f"new clip kinds {kinds} (0 = pattern, 1 = audio)")
+
+
+@scenario
+def i563(shots):
+    """An action "Rename, color and icon of the selected Playlist track" exists (for a key of one's own) and renames that track."""
+    start()
+    c = cell("playlist", 1, 0)
+    L.click(c["x"] - 55, center(c)[1])  # (track 2 selected by its header)
+    w = L.call("ui.window")["screen"]
+    L.shot(shots, "563-0-track-2-selected", crop={"x": c["x"] - 140, "y": c["y"] - 80, "width": 700, "height": 260})
+    L.key("ctrl+shift+y"); time.sleep(1); L.typ("Rename, color and icon of the selected"); time.sleep(1)
+    region = {"x": w["x"], "y": w["y"], "width": w["width"], "height": w["height"] // 2}
+    L.shot(shots, "563-1-palette", crop={"x": w["x"], "y": w["y"], "width": w["width"], "height": 600})
+    row = L.find_text("Rename, color and icon of the selected", region, last=True)
+    if not L.check("563 the command palette lists 'Rename, color and icon of the selected Playlist track'", row):
+        return
+    # (the palette runs its first row with Enter; the words typed make it the only one, as a user narrows it down)
+    lit = row_lit("Rename, color and icon of the selected", region)
+    print("palette row lit:", lit)
+    L.key("Return"); time.sleep(0.5)
+    L.shot(shots, "563-1b-hint-after-enter", crop={"x": w["x"], "y": w["y"] + 40, "width": 1300, "height": 40})
+    time.sleep(0.7)
+    dlg = window_named("Rename track") or window_named("Rename") or window_named("Track 2")
+    L.shot(shots, "563-2-dialog")
+    if not dlg:
+        print("windows:", L.windows(), "| text near track 2:", " | ".join(l[0] for l in L.ocr_lines({"x": c["x"] - 140, "y": c["y"] - 80, "width": 1400, "height": 600}))[:400])
+    L.check("563 running it opens the track's Rename window", dlg, str(L.windows()))
+
+
+VOLATILE = {"savedBy", "nextUid", "projectId"}
+
+
+def song_diff(a, b):
+    """The Song's top-level keys that differ between two read_project results."""
+    return sorted(k for k in set(a) | set(b) if k not in VOLATILE and json.dumps(a.get(k), sort_keys=True) != json.dumps(b.get(k), sort_keys=True))
+
+
+def row_lit(text, region=None):
+    """Is the menu row with this text highlighted (its background brighter than the menu's)? (x, y, lit, contrast)"""
+    from PIL import Image
+    at = L.find_text(text, region, tries=2)
+    if not at:
+        return None
+    img = Image.open(L.shot(L.SCRATCH, "row-lit")).convert("L")
+    x, y = int(at[0]), int(at[1])
+    row = [img.getpixel((x - 60 + i, y)) for i in range(0, 20)]  # (left of the text, inside its row)
+    off = [img.getpixel((x - 60 + i, y + 60)) for i in range(0, 20)]
+    return x, y, sum(row) / 20 - sum(off) / 20
+
+
+@scenario
+def i182(shots):
+    """A track's menu: P, P goes from "Performance settings" on to "Pin to top" (FL's letter jumps in a menu)."""
+    start()
+    c = cell("playlist", 0, 0)
+    before = L.song()
+    L.click(c["x"] - 55, center(c)[1], button=3); time.sleep(0.7)
+    L.shot(shots, "182-1-menu")
+    L.key("p"); time.sleep(0.5); L.key("p"); time.sleep(0.6)
+    L.shot(shots, "182-2-after-p-p")
+    sub = L.find_text("Retrigger", None, tries=1)  # (the Performance settings submenu's first item)
+    lit = row_lit("Pin to top")
+    print("after P, P: Performance settings submenu open:", bool(sub), "| 'Pin to top' row lit (contrast):", lit)
+    L.check("182 P, P does not stay in the Performance settings submenu", not sub)
+    L.check("182 P, P highlights 'Pin to top' (its row lighter than the menu)", lit and lit[2] > 4, str(lit))
+    L.key("Return"); time.sleep(1.0)
+    changed = song_diff(before, L.song())
+    L.shot(shots, "182-3-after-enter")
+    print("Song keys changed by Enter:", changed)
+    L.key("Escape"); L.key("Escape")
+
+
+@scenario
+def i294(shots):
+    """A track's right-click menu has "Master and return rows at the bottom of the Playlist"; menu and setting agree."""
+    start()
+    c = cell("playlist", 0, 0)
+    L.click(c["x"] - 55, center(c)[1], button=3); time.sleep(0.7)
+    L.shot(shots, "294-1-track-menu")
+    item = L.find_text("Master and return rows", None, tries=2)
+    L.check("294 the track menu has 'Master and return rows at the bottom of the Playlist'", item)
+    L.key("Escape")
+
+
+@scenario
+def i296(shots):
+    """Hold Shift+F1 with the mouse on a control: its full hint shows in a bubble; let go and it is gone."""
+    start()
+    tempo = L.rect("toolbar.tempo")
+    x, y = center(tempo)
+    L.move(x, y); L.move(x + 1, y); time.sleep(1.0)
+    region = {"x": max(0, int(x) - 500), "y": max(0, int(y) - 40), "width": 1400, "height": 300}
+    from PIL import Image, ImageChops
+    a = Image.open(L.shot(shots, "296-1-hover", crop=region)).convert("L")
+    L.xdo("keydown", "shift"); L.xdo("keydown", "F1"); time.sleep(1.2)
+    b = Image.open(L.shot(shots, "296-2-holding-shift-f1", crop=region)).convert("L")
+    held = " | ".join(l[0] for l in L.ocr_lines(region))
+    L.xdo("keyup", "F1"); L.xdo("keyup", "shift"); time.sleep(0.8)
+    c2 = Image.open(L.shot(shots, "296-3-released", crop=region)).convert("L")
+    changed = sum(ImageChops.difference(a, b).histogram()[40:])
+    gone = sum(ImageChops.difference(a, c2).histogram()[40:])
+    print("while held, read:", held, f"| pixels changed while held {changed}, after release {gone}")
+    L.check("296 holding Shift+F1 shows a bubble with the hint by the mouse", changed > 500, f"{changed} pixels")
+    L.check("296 letting go hides it", gone < changed / 3 + 50, f"{gone} pixels")
+
+
+def key_for_rename(folder):
+    """The user's own key for the new action (Manage shortcuts writes keys.json): Ctrl+Alt+R."""
+    (folder / "keys.json").write_text(json.dumps({"playlist.renameTrack": ["Ctrl+Alt+R"]}))
+
+
+@scenario
+def i563key(shots):
+    """#563 the way the reporter asked: the action on a key of their own (Ctrl+Alt+R), track 2 selected by its header."""
+    start()
+    c = cell("playlist", 1, 0)
+    L.click(c["x"] - 55, center(c)[1]); time.sleep(0.4)
+    L.key("ctrl+alt+r"); time.sleep(1.2)
+    dlg = window_named("Rename") or window_named("Track 2")
+    L.shot(shots, "563k-1-after-key")
+    if not dlg:
+        print("windows:", L.windows())
+    L.check("563k the user's key for 'Rename, color and icon of the selected Playlist track' opens the track's Rename window", dlg)
+    if dlg:
+        L.typ("Bass"); L.key("Return"); time.sleep(0.8)
+        print("Song after typing Bass + Enter:", json.dumps({k: v for k, v in L.song().items() if "rack" in k.lower()})[:400])
+
+
+PREP.update({"551": one_long_note, "554": a_wav, "563key": key_for_rename})
+OPENS.update({"551"})
+
+
+# ---------------------------------------------------------------- Discord (veleaky, 0.1.34 -> claimed fixed in 0.1.35)
+def a_synth_vst3(folder):
+    import os
+    os.environ.setdefault("SWEEP_VST3", os.environ.get("SWEEP_SYNTH_VST3", ""))
+    a_vst3(folder)
+    project(folder, [[k * 3840, 3840, 0, 48 + (k % 3) * 4, 0.8] for k in range(16)], name="Synth")
+
+
+def tempo_value(bpm):
+    return round((bpm - 10.0) / 512.0, 6)  # (an automation's value for the tempo: FL's 10-522 BPM)
+
+
+def tempo_song(folder):
+    """A long held note over a tempo jump 120 -> 180 BPM at bar 3, as veleaky's oboe (Discord, 12-22): a pattern of 8 bars
+    with one note, and a tempo automation clip under it (Song mode)."""
+    import json as _j
+    song = {"format": "lynx-project", "version": 1, "bpm": 120, "beatsPerBar": 4,
+            "channels": [{"name": "Synth", "instrument": "synth", "volume": 0.78, "pan": 0.0}],
+            "patterns": [{"name": "Pattern 1", "notes": [[0, 8 * 3840, 0, 60, 0.8]]}],
+            "automations": [{"name": "Tempo", "target": ["tempo", 0, 0, 0],
+                             "points": [[0, tempo_value(120), 0], [2 * 3840, tempo_value(120), 0], [2 * 3840, tempo_value(180), 0],
+                                        [8 * 3840, tempo_value(180), 0]]}],
+            "playlist": [[0, 0, 0, 8 * 3840, 0, 0, 0], [0, 1, 0, 8 * 3840, 0, 2, 0]]}
+    (folder / "open.lynx").write_text(_j.dumps(song))
+
+
+@scenario
+def tempo_display(shots):
+    """veleaky's 4: the toolbar's BPM follows a tempo automation while the song plays (120 -> 180 at bar 3)."""
+    start()
+    s0 = L.song()
+    L.check("tempo the project has its tempo automation and clip", any(a.get("target", [None])[0] == "tempo" for a in s0.get("automations", [])),
+            json.dumps(s0.get("automations"))[:200])
+    L.click_target("toolbar.songMode"); time.sleep(0.5)
+    tempo = L.rect("toolbar.tempo")
+    box = {"x": tempo["x"], "y": tempo["y"], "width": tempo["width"], "height": tempo["height"]}
+    def bpm_read(n):
+        L.shot(shots, n, crop=box)
+        import re
+        words, m = "", None
+        for psm in ("7", "6", "11"):
+            words = " ".join(w[1] for w in L.ocr_words(box, scale=3, psm=psm))
+            m = re.search(r"(\d{2,3})", words)
+            if m:
+                break
+        return (int(m.group(1)) if m else None), words
+    clock = {"x": tempo["x"] + 140, "y": tempo["y"], "width": 150, "height": tempo["height"]}
+    def where(n):
+        L.shot(shots, n, crop=clock)
+        return " ".join(w[1] for w in L.ocr_words(clock, scale=4, psm="7"))
+    first = bpm_read("tempo-0-stopped")
+    L.key("space"); t0 = time.time()
+    time.sleep(1.5); early = bpm_read("tempo-1-bar1-playing")
+    while time.time() - t0 < 6.5:
+        time.sleep(0.1)
+    late = bpm_read("tempo-2-bar4-playing")
+    pos = where("tempo-3-song-position")
+    L.key("space")
+    print(f"tempo display: stopped {first}, at 1.5 s {early}, at 6.5 s (bar 4, after the jump) {late}; song position then: {pos}")
+    L.check("tempo the song played past the jump (position bar 3 or later)", pos[:1].isdigit() and int(pos.split(":")[0] or 0) >= 3, pos)
+    L.check("tempo the BPM reads 120 before the jump", early[0] == 120, str(early))
+    L.check("tempo the BPM reads 180 after the jump (follows the automation)", late[0] == 180, str(late))
+
+
+def hosted_synth_song(folder):
+    a_synth_vst3(folder)
+
+
+@scenario
+def knob_playing(shots):
+    """veleaky's 3 (video 12-23): the Channel rack VOLUME knob of a hosted plugin's channel turns during a drag while the song
+    plays, not only on release."""
+    import os, subprocess
+    from PIL import Image, ImageChops
+    start()
+    rack = show_rack()
+    if not L.check("knob the Channel rack is on screen", rack):
+        return
+    name = os.environ.get("SWEEP_SYNTH_NAME", "Nekobi")
+    menubar("Add"); time.sleep(0.8)
+    ok = menu_item("Plugin (VST") and (time.sleep(0.8) or True) and menu_item("More plugins")
+    time.sleep(1.5)
+    picker = window_named("Plugin picker")
+    if picker:  # (Add › Plugin › More plugins...: the Plugin picker; its Find field has the keyboard)
+        L.typ(name); time.sleep(0.8)
+        L.shot(shots, "knob-0-picker", crop={"x": picker[2] - 10, "y": picker[3] - 40, "width": picker[4] + 20, "height": picker[5] + 50})
+        hit = L.find_text(name, {"x": picker[2] + 200, "y": picker[3] + 60, "width": picker[4] - 200, "height": picker[5] - 120})
+        if hit:
+            L.click(*hit, double=True)
+        else:
+            L.key("Return")
+    ok = ok and picker
+    time.sleep(4); tips()
+    chans = L.song()["channels"]
+    row = len(chans) - 1
+    L.check("knob Add › Plugin › " + name + " made a channel", ok and row >= 1 and "nekobi" in json.dumps(chans[-1]).lower(), json.dumps(chans[-1])[:200])
+    for w in L.windows():  # (the plugin's window opened over the rack: closed by its title bar's close button)
+        if name.lower() in w[1].lower():
+            L.click(w[2] + w[4] - 12, w[3] - 12); time.sleep(0.8)
+    rack = show_rack()
+    for st in (0, 4, 8, 12):
+        L.click(*center(cell("channelRack", row, st)))
+    L.key("space"); time.sleep(1.5)
+    c = cell("channelRack", row, 0)
+    kx, ky = c["x"] - 223, center(c)[1]
+    knob = {"x": int(kx) - 16, "y": int(ky) - 16, "width": 32, "height": 32}
+    grab = lambda n: Image.open(L.shot(shots, n, crop=knob)).convert("RGB")
+    vol = lambda: L.song()["channels"][row].get("volume")
+    L.key("space"); v0 = vol(); L.key("space"); time.sleep(1.0)  # (Remote control reads the Song only while it is stopped)
+    before = grab("knob-1-before")
+    L.move(kx, ky); L.xdo("mousedown", 1); time.sleep(0.2)
+    chain = []
+    for i in range(1, 501):
+        chain += ["mousemove", str(int(kx) + (i % 2)), str(int(ky) - i // 6), "sleep", "0.004"]
+    stream = subprocess.Popen(["xdotool", *chain], env=dict(os.environ, DISPLAY=os.environ.get("INPUT_DISPLAY") or os.environ["DISPLAY"]))
+    time.sleep(1.2)
+    during = grab("knob-2-while-held-and-moving")
+    stream.wait(timeout=60)
+    L.xdo("mouseup", 1); time.sleep(0.5)
+    after = grab("knob-3-after-release")
+    L.key("space"); time.sleep(0.6)
+    v1 = v2 = vol()
+    diff = lambda a, b: sum(ImageChops.difference(a, b).convert("L").histogram()[30:])
+    print(f"knob volume: before {v0}, while moving {v1}, after {v2}; pixels changed while moving {diff(before, during)}, after {diff(before, after)}")
+    L.check("knob the drag changed the volume", v1 is not None and v0 is not None and v1 != v0, f"{v0} -> {v1}")
+    L.check("knob the knob's picture turns while the button is held", diff(before, during) > 20, f"{diff(before, during)} px")
+
+
+def volume_song(folder):
+    """The held note with a channel volume automation that jumps (0.78 -> 0.5) at bar 3, tempo steady."""
+    import json as _j
+    tempo_song(folder)
+    song = _j.loads((folder / "open.lynx").read_text())
+    song["automations"] = [{"name": "Volume", "target": ["channelVolume", 0, 0, 0],
+                            "points": [[0, 0.78, 0], [2 * 3840, 0.78, 0], [2 * 3840, 0.5, 0], [8 * 3840, 0.5, 0]]}]
+    (folder / "open.lynx").write_text(_j.dumps(song))
+
+
+def held_note_audio(shots, tag, jump_s, seconds=8.0):
+    """Song mode, Space; what LYNX plays is recorded from the sound server's monitor (parec) as a listener hears it. The note
+    is held from 0 to past the end: each 1024-sample window after the attack is compared with the median."""
+    import os, subprocess, wave, array, statistics
+    start()
+    L.click_target("toolbar.songMode"); time.sleep(0.5)
+    wav = Path(shots) / f"{tag}-heard.wav"
+    Path(shots).mkdir(parents=True, exist_ok=True)
+    rec = subprocess.Popen(["parec", "--device=@DEFAULT_MONITOR@", "--file-format=wav", "--channels=1", "--rate=44100", str(wav)])
+    time.sleep(0.5)
+    L.key("space"); time.sleep(seconds); L.key("space"); time.sleep(0.4)
+    rec.terminate(); rec.wait(timeout=10)
+    if not L.check(f"{tag} the sound was recorded", wav.exists() and wav.stat().st_size > 44100, str(wav)):
+        return
+    with wave.open(str(wav)) as w:
+        a = array.array("h", w.readframes(w.getnframes()))
+    rms = [(sum(x * x for x in a[i:i + 1024]) / 1024) ** 0.5 for i in range(0, len(a) - 1024, 1024)]
+    loud = [i for i, r in enumerate(rms) if r > 200]
+    if not L.check(f"{tag} the note sounds", len(loud) > 20, f"{len(loud)} loud windows of {len(rms)}"):
+        return
+    body = rms[loud[0] + 4: loud[0] + int((seconds - 1.0) * 44100 / 1024)]
+    med = statistics.median(body)
+    worst = min(range(len(body)), key=lambda i: body[i])
+    at = (loud[0] + 4 + worst) * 1024 / 44100 - loud[0] * 1024 / 44100
+    print(f"{tag}: median window {med:.0f}, quietest {body[worst]:.0f} ({body[worst] / med:.2f} of it) at {at:.2f} s after the note began (the jump at {jump_s} s)")
+    return body[worst] / med, at
+
+
+@scenario
+def notes_cut_tempo(shots):
+    """veleaky's 1 (video 12-22): a held note goes on through a tempo jump up (120 -> 180 at bar 3, 4 s in)."""
+    r = held_note_audio(shots, "cut-tempo", 4.0)
+    if r:
+        L.check("cut-tempo the held note never drops below a third of its level (no cut at the jump)", r[0] > 0.33, f"{r[0]:.2f} at {r[1]:.2f} s")
+
+
+@scenario
+def notes_cut_volume(shots):
+    """veleaky's 1, the volume case: a held note goes on through a volume automation jump (0.78 -> 0.5 at bar 3)."""
+    r = held_note_audio(shots, "cut-volume", 4.0)
+    if r:
+        L.check("cut-volume the held note never drops below a quarter of its level (0.5/0.78 by the automation; no cut)", r[0] > 0.25, f"{r[0]:.2f} at {r[1]:.2f} s")
+
+
+def slow_clap(folder):
+    """LYNX's own slow test plugin (tools/testplugin/lynx_test_slow.c, SWEEP_SLOW_CLAP) in the user's CLAP folder, and
+    "Run plugins in a separate process" on (sandbox.txt, as Settings writes it). SWEEP_CARRY: a project the first part saved."""
+    import os, shutil
+    home = Path(os.environ.get("SWEEP_HOME", str(folder.parent / "home")))
+    (home / ".clap").mkdir(parents=True, exist_ok=True)
+    src = os.environ.get("SWEEP_SLOW_CLAP", "")
+    if src and Path(src).exists():
+        shutil.copy(src, home / ".clap" / Path(src).name)
+    (folder / "sandbox.txt").write_text("1")
+    carry = Path(os.environ.get("SWEEP_CARRY", "/nonexistent"))
+    if (carry / "slow.lynx").exists():
+        shutil.copy(carry / "slow.lynx", folder / "open.lynx")
+        # (the same user's second session: the plugin list part 1's scan made, as LYNX keeps it between starts)
+        for f in carry.glob("profile-*"):
+            shutil.copy(f, folder / f.name[len("profile-"):])
+
+
+def juce_base64(data):
+    """JUCE's MemoryBlock::toBase64Encoding ("<size>.<6-bit groups, low bits first>"), as LYNX keeps a plugin's state."""
+    table = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
+    bits = int.from_bytes(data, "little")
+    return str(len(data)) + "." + "".join(table[(bits >> (6 * i)) & 63] for i in range((len(data) * 8 + 5) // 6))
+
+
+def add_plugin_from_picker(shots, name, tag):
+    menubar("Add"); time.sleep(0.8)
+    ok = menu_item("Plugin (VST") and (time.sleep(0.8) or True)
+    L.shot(shots, f"{tag}-submenu")
+    ok = ok and menu_item("More plugins")
+    time.sleep(1.5)
+    picker = window_named("Plugin picker")
+    if not (ok and picker):
+        L.shot(shots, f"{tag}-no-picker"); return False
+    L.typ(name); time.sleep(0.8)
+    L.shot(shots, f"{tag}-picker", crop={"x": picker[2] - 10, "y": picker[3] - 40, "width": picker[4] + 20, "height": picker[5] + 50})
+    hit = L.find_text(name, {"x": picker[2] + 200, "y": picker[3] + 60, "width": picker[4] - 200, "height": picker[5] - 120})
+    L.click(*hit, double=True) if hit else L.key("Return")
+    return True
+
+
+@scenario
+def slow_prep(shots):
+    """Part 1 of veleaky's 2: the slow plugin added (Add › Plugin › More plugins...), its project kept with a state that takes
+    45 s to load while the plugin works (busy=1), as Kontakt reading a large library."""
+    import os, base64
+    start()
+    show_rack()
+    time.sleep(8)  # (the first start's plugin scan)
+    start()  # (the welcome card can come late)
+    if not L.check("slow-prep Add › Plugin › LYNX Test Slow", add_plugin_from_picker(shots, "LYNX Test Slow", "slow-prep")):
+        return
+    time.sleep(5); tips()
+    song = L.song()
+    ch = song["channels"][-1]
+    if not L.check("slow-prep the channel hosts the plugin", "plugin" in ch and "slow" in json.dumps(ch).lower(), json.dumps(ch)[:300]):
+        return
+    print("plugin block:", json.dumps({k: v for k, v in ch["plugin"].items() if k != "state"})[:500])
+    ch["plugin"]["state"] = juce_base64(b"load=45000 save=0 block=0 value=0.7000 busy=1")
+    song["patterns"][0]["notes"] = [[k * 960, 480, len(song["channels"]) - 1, 60, 0.8] for k in range(16)]
+    carry = Path(os.environ["SWEEP_CARRY"]); carry.mkdir(parents=True, exist_ok=True)
+    (carry / "slow.lynx").write_text(json.dumps(song))
+    import shutil
+    prof = Path(os.environ["LYNX_PROFILE_DIR"]) / "LYNX"
+    for f in list(prof.glob("plugin*")) + list(prof.glob("scan-*")):
+        if f.is_file():
+            shutil.copy(f, carry / ("profile-" + f.name))
+    L.check("slow-prep the project for part 2 is written", (carry / "slow.lynx").exists())
+
+
+@scenario
+def sandbox_slow(shots):
+    """Part 2 of veleaky's 2: that project opened with plugins in a separate process; the plugin works for 45 s loading its
+    state. LYNX must wait (a working plugin gets up to 5 minutes) and not give up at 30 s: after the load it plays notes."""
+    import os
+    log = Path(os.environ["SWEEP_SLOW_LOG"])
+    t0 = time.time()
+    start()
+    while time.time() < t0 + 80:  # (45 s of loading, then a margin)
+        time.sleep(2)
+    L.shot(shots, "slow-1-after-80s")
+    hosts = []
+    for d in Path("/proc").iterdir():  # (LYNX's own children: a plugin in a separate process runs as "LYNX --plugin-host")
+        try:
+            stat = (d / "stat").read_text().split()
+            if stat[3] == os.environ.get("SWEEP_PID") and b"--plugin-host" in (d / "cmdline").read_bytes():
+                hosts.append(d.name)
+        except Exception:
+            pass
+    L.check("slow the plugin runs in a separate process (a LYNX --plugin-host child)", hosts, str(hosts))
+    words = " | ".join(l[0] for l in L.ocr_lines())
+    gave_up = any(w in words.lower() for w in ("gave up", "not responding", "timed out", "time out", "did not load", "couldn't load", "could not load", "will not sound", "missing files"))
+    L.key("space"); time.sleep(3); L.key("space"); time.sleep(0.5)
+    heard = log.read_text() if log.exists() else ""
+    ons = heard.count("on 60")
+    print(f"after 80 s: notice of giving up on screen: {gave_up}; the plugin's log: {len(heard.splitlines())} lines, {ons} note-ons; last lines: {heard.splitlines()[-3:]}")
+    L.check("slow no notice that LYNX gave up on the plugin", not gave_up, words[:300])
+    L.check("slow after its 45 s load the plugin, in its own process, gets the song's notes", ons > 0, f"{ons} note-ons in its log")
+
+
+# ---------------------------------------------------------------- Discord (yester_morrow, 0.1.34 -> claimed in 0.1.35)
+def rows(n=8):
+    return [cell("playlist", r, 0) for r in range(n)]
+
+
+@scenario
+def track_lock(shots):
+    """yester_morrow: "locking track states does not work". Track 2's menu › Lock to this size, then Alt+wheel over the
+    Playlist (FL: track height): the locked track keeps its height while the others change."""
+    start()
+    hide_rack()
+    c = cell("playlist", 1, 0)
+    L.click(c["x"] - 55, center(c)[1], button=3); time.sleep(0.7)
+    ok = menu_item("Lock to this size")
+    L.check("lock Track 2's menu › Lock to this size", ok)
+    time.sleep(0.6)
+    h0 = [r["height"] for r in rows(4)]
+    g = cell("playlist", 4, 20)
+    L.wheel(*center(g), up=False, n=3, mods=("alt",)); time.sleep(0.6)
+    h1 = [r["height"] for r in rows(4)]
+    L.shot(shots, "lock-1-after-alt-wheel-down")
+    L.wheel(*center(cell("playlist", 4, 20)), up=True, n=6, mods=("alt",)); time.sleep(0.6)
+    h2 = [r["height"] for r in rows(4)]
+    L.shot(shots, "lock-2-after-alt-wheel-up")
+    print(f"track heights (tracks 1-4): start {h0}, after 3 Alt+wheel notches down {h1}, after 6 up {h2}")
+    L.check("lock the other tracks change height with Alt+wheel", h1[0] != h0[0] or h2[0] != h0[0], f"{h0} {h1} {h2}")
+    L.check("lock the locked Track 2 keeps its height", h1[1] == h0[1] and h2[1] == h0[1], f"{h0[1]} -> {h1[1]} -> {h2[1]}")
+
+
+@scenario
+def alt_wheel_burst(shots):
+    """yester_morrow: Alt+scroll to make tracks thinner is "weirdly buggy, on trackpad at least". On Linux (X11) a trackpad's
+    scroll reaches an app as wheel notches, many and fast: here bursts of notches 15 ms apart. The track under the pointer must
+    stay under it, and the height must move in steps, the same each burst."""
+    start()
+    hide_rack()
+    g = cell("playlist", 5, 20)
+    px, py = center(g)
+    py = g["y"] + g["height"] * 0.3
+    def under():
+        for r in range(0, 40):
+            c = cell("playlist", r, 20)
+            if not c:
+                break
+            if c["y"] <= py < c["y"] + c["height"]:
+                return r, round((py - c["y"]) / c["height"], 2), c["height"]
+        return None
+    trace = [under()]
+    L.move(px, py)
+    for burst in range(4):
+        L.xdo("keydown", "alt")
+        for _ in range(4):
+            L.xdo("click", 5); time.sleep(0.015)
+        L.xdo("keyup", "alt"); time.sleep(0.6)
+        trace.append(under())
+    L.shot(shots, "altwheel-1-thinner")
+    for burst in range(4):
+        L.xdo("keydown", "alt")
+        for _ in range(4):
+            L.xdo("click", 4); time.sleep(0.015)
+        L.xdo("keyup", "alt"); time.sleep(0.6)
+        trace.append(under())
+    L.shot(shots, "altwheel-2-back")
+    print("under the pointer (track, place in it, height) after each burst:", trace)
+    tracks = {t[0] for t in trace if t}
+    drift = max(abs(t[1] - trace[0][1]) for t in trace if t) if trace[0] else 9
+    L.check("altwheel the same track stays under the pointer through every burst", len(tracks) == 1, str(trace))
+    L.check("altwheel the pointer's place in that track drifts less than a fifth of its height", drift < 0.2, f"{drift:.2f}")
+    L.check("altwheel thinner, then back to the same height", trace[0] and trace[-1] and trace[-1][2] == trace[0][2] and trace[4][2] < trace[0][2],
+            str(trace))
+
+
+PREP.update({"tempo_display": tempo_song, "knob_playing": hosted_synth_song, "notes_cut_tempo": tempo_song, "notes_cut_volume": volume_song})
+OPENS.update({"tempo_display", "knob_playing", "notes_cut_tempo", "notes_cut_volume"})
+PREP.update({"slow_prep": slow_clap, "sandbox_slow": slow_clap})
+OPENS.update({"sandbox_slow"})
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "list":
+        print(" ".join(SC)); sys.exit(0)
+    if sys.argv[1] == "prepare":
+        prepare(sys.argv[2], sys.argv[3]); sys.exit(0)
+    SC[sys.argv[1]](sys.argv[2])
+    bad = [r for r in L.results if not r[1]]
+    print(f"{sys.argv[1]}: {len(L.results) - len(bad)} ok, {len(bad)} FAIL")
+    sys.exit(1 if bad or not L.results else 0)
