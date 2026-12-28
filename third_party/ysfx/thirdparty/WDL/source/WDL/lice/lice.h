@@ -134,6 +134,9 @@ private:
   unsigned int m_linealign;
 };
 
+#ifndef _LICE_NO_SYSBITMAPS_ // LYNX (round 193a): without system bitmaps the class is not declared at all. Its constructor,
+// destructor and __resize are then defined nowhere (lice.cpp leaves them out), while its inline virtual resize() still calls
+// __resize: GCC 16.2's build of LYNX (Freedesktop 26.08 SDK) emitted that inline function and failed to link
 class LICE_SysBitmap : public LICE_IBitmap
 {
 public:
@@ -204,6 +207,7 @@ private:
 #endif
   int m_draw_scaling, m_adv_scaling;
 };
+#endif // _LICE_NO_SYSBITMAPS_ (LYNX)
 
 class LICE_WrapperBitmap : public LICE_IBitmap 
 {
