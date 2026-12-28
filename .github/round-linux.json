@@ -1,0 +1,12 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/fxsize192c.sh",
+  "tests/round/ownsizes192c.sh",
+  "tests/round/windowrule192c.sh"
+ ],
+ "suite": "all",
+ "base": "54946556e68c8fd2f0fe496b3fc387bf334bff80",
+ "targets": "",
+ "minutes": 120
+}
