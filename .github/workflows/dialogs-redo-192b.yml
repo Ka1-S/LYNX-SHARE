@@ -1,0 +1,71 @@
+# Throw-away (round 192b), never merge: file dialogs of 0.1.35.1 (red) and of this branch (green), real mouse and keys
+name: File dialogs, 0.1.35.1 and the repair (192b)
+on:
+  push:
+    branches: ['wip/192b-dialogs-redo']
+permissions:
+  contents: read
+  actions: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  linux:
+    name: Linux, ${{ matrix.wm }}, ${{ matrix.dialog }}, ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        wm: [openbox, kwin_x11]
+        dialog: [builtin, native]
+        part: [redo]
+    steps:
+      - uses: actions/checkout@v5
+      - name: The test's commit and checksum
+        run: git log -1 --format='test from %H, on top of %P' && sha256sum tests/round/dialogs192b.py
+      - name: Window manager and zenity
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox kwin-x11 zenity xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 dbus-daemon \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          zenity --version
+      - name: Dialogs
+        env:
+          WM: ${{ matrix.wm }}
+          PART: ${{ matrix.part }}
+          LYNX_FILE_DIALOG: ${{ matrix.dialog }}
+        run: |
+          mkdir -p old out
+          gh release download "$TAG" -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D old
+          (cd old && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          for w in both alone; do gh run download 52185905194 -n "LYNX-linux-$w" -D "$w" && tar xzf "$w/LYNX-linux.tar.gz" -C "$w"; done # (the builds of 71ecc83ff7 + 6bff5e8b73, and of 71ecc83ff7)
+          mkdir -p plugins && cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_gain.c -o "plugins/LYNX Test Gain.clap"
+          export LYNX_DLG_PLUGINS="$PWD/plugins"
+          n=90
+          run() { # name, LYNX, X server arguments, test arguments
+            n=$((n + 1)); echo "== $1"
+            Xvfb ":$n" $3 > "out/xvfb-$n.log" 2>&1 & x=$!
+            sleep 2
+            # (LYNX, the window manager and zenity in one D-Bus session, as on a desktop)
+            if [[ "$3" == *-crtcs* ]]; then # (one screen, two outputs side by side)
+              DISPLAY=":$n" bash -c 'xrandr --newmode two 148.5 1920 2008 2052 2200 1080 1084 1089 1125; for o in $(xrandr | awk "/connected/ { print \$1 }"); do xrandr --addmode $o two; done
+                set -- $(xrandr | awk "/connected/ { print \$1 }"); xrandr --output $1 --mode two --pos 0x0 --output $2 --mode two --pos 1920x0; xrandr | grep connected' || true
+            fi
+            DISPLAY=":$n" KWIN_COMPOSE=N GDK_BACKEND=x11 dbus-run-session -- bash -c '"$WM" > "$0" 2>&1 & w=$!; sleep 4; timeout 2400 "$@"; r=$?; kill $w; exit $r' \
+              "out/wm-$1.log" python3 tests/round/dialogs192b.py . "$2" "$RUNNER_TEMP/$1" "$1" $4; rc=$?
+            mkdir -p "out/$1"; cp -r "$RUNNER_TEMP/$1/pictures" "$RUNNER_TEMP/$1"/*.json "$RUNNER_TEMP/$1"/lynx.out "out/$1/" || true
+            kill "$x" 2> /dev/null; wait "$x" 2> /dev/null || true
+            return $rc
+          }
+          one="-screen 0 1920x1080x24"; two="-screen 0 3840x1080x24 -crtcs 2"; bad=0
+          echo "test script $(sha256sum tests/round/dialogs192b.py)"
+          for which in old both alone; do
+            bin=$(find "$which" -type f -name LYNX -perm -u+x | head -1); report=; [ $which = old ] && report=--report-only
+            for part in closes again; do run "$which-$part" "$bin" "$one" "--cases $part $report" || bad=1; done
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'dialogs-${{ matrix.wm }}-${{ matrix.dialog }}-${{ matrix.part }}', retention-days: 14, path: out/ }
