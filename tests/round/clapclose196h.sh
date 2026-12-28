@@ -3,7 +3,7 @@
 # through yabridge can) must not hold LYNX (ci-round-linux.sh tests/round/clapclose196h.sh, with LYNX_CI_BASE for R5; 0.1.35.1 is
 # downloaded). Real input on openbox (tools/clapclose196h.py). Red before: the window stays ~5 s (the test plug-in gives up then;
 # a bridged one waits for ever).
-set -u
+set -u -o pipefail
 mkdir -p "$TMPDIR/plugins" "$TMPDIR/old"
 cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_child.c -o "$TMPDIR/plugins/LYNX Test Child.clap" -ldl -lpthread || exit 2
 curl -fsSL -o "$TMPDIR/old.tar.gz" https://github.com/Ka1-S/LYNX-SHARE/releases/download/v0.1.35.1-beta/LYNX-0.1.35.1-beta-linux-x86_64.tar.gz \
