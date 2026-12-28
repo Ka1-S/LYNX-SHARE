@@ -16282,3 +16282,4 @@ countries: pl
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. Ta w folderze kopii zapasowych jest kompletna. LYNX SHARE spróbuje ponownie przy następnej kopii."
 "Also copy backups to" = "Kopiuj kopie zapasowe także do"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Drugi folder na każdą kopię zapasową, na przykład synchronizowany lub na innym dysku"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} nie odpowiada. Sprawdź dysk lub sieć albo wybierz inny folder."

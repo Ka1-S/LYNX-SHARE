@@ -16282,3 +16282,4 @@ countries: tw hk mo
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}。備份資料夾中的備份是完整的。LYNX SHARE 會在下次備份時重試。"
 "Also copy backups to" = "同時將備份複製到"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "用於存放每份備份副本的第二個資料夾，例如同步資料夾或其他磁碟機上的資料夾"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} 沒有回應。請檢查磁碟機或網路，或選擇其他資料夾。"

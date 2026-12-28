@@ -16286,3 +16286,4 @@ countries: nl be
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. Die in de back-upmap is volledig. LYNX SHARE probeert het opnieuw bij de volgende back-up."
 "Also copy backups to" = "Back-ups ook kopiëren naar"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Een tweede map voor elke back-upkopie, bijvoorbeeld een gesynchroniseerde map of een map op een andere schijf"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} reageert niet. Controleer de schijf of het netwerk, of kies een andere map."

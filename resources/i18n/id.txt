@@ -16290,3 +16290,4 @@ countries: id
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. Cadangan di folder cadangan lengkap. LYNX SHARE mencoba lagi pada cadangan berikutnya."
 "Also copy backups to" = "Salin juga cadangan ke"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Folder kedua untuk setiap salinan cadangan, misalnya folder yang disinkronkan atau di drive lain"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} tidak merespons. Periksa drive atau jaringan, atau pilih folder lain."

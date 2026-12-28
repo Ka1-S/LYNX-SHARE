@@ -16286,3 +16286,4 @@ countries: jp
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}。バックアップフォルダーのものは完全です。次のバックアップのときに LYNX SHARE がもう一度試します。"
 "Also copy backups to" = "バックアップのコピー先"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "すべてのバックアップコピーを入れる 2 つ目のフォルダー (同期フォルダーや別のドライブなど)"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} が応答しません。ドライブまたはネットワークを確認するか、別のフォルダーを選んでください。"

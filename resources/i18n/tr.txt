@@ -16282,3 +16282,4 @@ countries: tr
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. Yedek klasöründeki yedek eksiksiz. LYNX SHARE bir sonraki yedekte yeniden dener."
 "Also copy backups to" = "Yedekleri şuraya da kopyala"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Her yedek kopya için ikinci bir klasör, örneğin eşitlenen veya başka bir sürücüdeki bir klasör"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} yanıt vermiyor. Sürücüyü veya ağı denetleyin ya da başka bir klasör seçin."

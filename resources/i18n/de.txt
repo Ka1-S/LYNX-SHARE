@@ -16289,3 +16289,4 @@ countries: de at ch li lu
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. Die Sicherung im Sicherungsordner ist vollständig. LYNX SHARE versucht es mit der nächsten Sicherung erneut."
 "Also copy backups to" = "Sicherungen auch kopieren nach"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Ein zweiter Ordner für jede Sicherungskopie, zum Beispiel ein synchronisierter oder einer auf einem anderen Laufwerk"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} antwortet nicht. Prüfen Sie das Laufwerk oder das Netzwerk, oder wählen Sie einen anderen Ordner."

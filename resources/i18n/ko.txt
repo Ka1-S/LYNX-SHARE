@@ -16286,3 +16286,4 @@ countries: kr
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. 백업 폴더에 있는 백업은 온전합니다. LYNX SHARE가 다음 백업 때 다시 시도합니다."
 "Also copy backups to" = "백업을 다음에도 복사"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "모든 백업 사본을 위한 두 번째 폴더(예: 동기화 폴더나 다른 드라이브)"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0}이(가) 응답하지 않습니다. 드라이브나 네트워크를 확인하거나 다른 폴더를 선택하세요."

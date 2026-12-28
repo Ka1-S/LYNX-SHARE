@@ -16286,3 +16286,4 @@ countries: it ch sm
 "{0}. The one in the backup folder is complete. LYNX SHARE tries again with the next backup." = "{0}. Quello nella cartella dei backup è completo. LYNX SHARE riprova con il prossimo backup."
 "Also copy backups to" = "Copia i backup anche in"
 "A second folder for every backup copy, such as one that is synced or on another drive" = "Una seconda cartella per ogni copia di backup, ad esempio sincronizzata o su un'altra unità"
+"{0} does not answer. Check the drive or the network, or choose another folder." = "{0} non risponde. Controlla l'unità o la rete, oppure scegli un'altra cartella."
