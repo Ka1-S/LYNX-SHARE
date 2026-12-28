@@ -11209,8 +11209,6 @@ public:
             return; // the copy that ran owns the session (its crash notes stay for the next start; round 190xd: the window that took the file)
 
         lynx::crashguard::note ("closing");
-        lynx::stopNsmClient(); // (round 197a: before the window it talks to)
-        lynx::waitForLinuxSystemChecks (3500); // (round 197a, 192d: a system check still reading PipeWire's settings ends first)
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) {
@@ -11227,6 +11225,10 @@ public:
         lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own, not in this one, which nobody sees)
         lynx::safewrite::waitsAtTheEnd() = true; // (below: "settings written")
         quitMark ("quit: windows gone");
+        // (R6, after the merge of 197a + 192a: LYNX waits only once its windows are gone, 192a's rule. The NSM client's thread can take
+        // up to 2 s to stop, a system check still reading PipeWire's settings up to 3.5 s; both go before the main window they talk to)
+        lynx::stopNsmClient(); // (round 197a: before the window it talks to)
+        lynx::waitForLinuxSystemChecks (3500); // (round 197a, 192d: a system check still reading PipeWire's settings ends first)
         while (blockedCloseForTest)
             juce::Thread::sleep (1000);
         lynx::shutdownPluginSandboxWorker();
