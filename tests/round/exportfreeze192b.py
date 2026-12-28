@@ -151,7 +151,7 @@ def stop_export(r, watch, target):
             key("alt", "F4")
         asked, only_cancelled, worst = False, None, 0.0
         while time.time() - t < 90 and m.proc.poll() is None:
-            if not asked and time.time() - watch.last < 1 and press("text:Discard"):
+            if time.time() - watch.last < 1 and there("text:Discard") and press("text:Discard"):  # (again while the question is still there: a click can come before its box is ready)
                 asked = True
             worst = max(worst, time.time() - watch.last)
             if then == "quit" and not asked and only_cancelled is None and time.time() - watch.last < 1 and not any(x["title"].startswith("Exporting") for x in windows()):
