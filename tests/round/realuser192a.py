@@ -146,7 +146,7 @@ def seed():
     for f, t in (('setup-done.txt', '1'), ('language.txt', 'en'), ('support-note.txt', 'next=1000\nshow=0\n'),
                  ('onboarding.txt', 'choice=\npending=0\nnext3Hidden=1\nticked=0\ntipsOff=1\ntipsSeen=9\nhintsOff=0\nenlaunches=9\n')):
         open(d + '/prof/LYNX/' + f, 'w').write(t)
-    L = Lynx('rel', 'seed'); x = L.prof + '/plugins.xml'; found = lambda: known(open(x, errors='replace').read()) if os.path.exists(x) else {}
+    L = Lynx(next(iter(BUILDS)), 'seed'); x = L.prof + '/plugins.xml'; found = lambda: known(open(x, errors='replace').read()) if os.path.exists(x) else {}
     until(lambda: len(found()) == 4, 90, .5); f = found(); L.shot('scan'); L.stop()
     # (the plug-ins stay where that start found them)
     shutil.copy(x, d + '/prof/LYNX/plugins.xml'); open(d + '/prof/LYNX/scan-at-start.txt', 'w').write('0')
