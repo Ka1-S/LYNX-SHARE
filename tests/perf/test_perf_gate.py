@@ -324,3 +324,82 @@ class StrictAbTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("No instruction counter on this machine", text)
         self.assertNotIn("No instruction counter", self.ab(10000, 9980, strict=True)[1])
+
+
+class AaNoiseFloorTests(unittest.TestCase):
+    """Round 193r (27 Dec 2026, coordinator's approved design): `perf-gate.sh ab` measures a third side, base2, a byte-identical
+    copy of the base binary, in rotating order, and `perf_gate.py ab` judges every row against that A/A spread. A Windows run
+    (52204440084) measured the SAME perfbench on both sides and still read stream@256 +2.8 % and automation@64 +6.4 % with no
+    overlap, so a two-sided A/B can be fooled by the runner either way."""
+
+    def side(self, top, name, cpus, instr=-1, rss=100.0):
+        d = os.path.join(top, name)
+        os.makedirs(d)
+        write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=10.000\n")
+        for i, cpu in enumerate(cpus, 1):
+            write(d, "bench-big200@256-%d.txt" % i, "load 1\n" + bench_line(cpu, instr=instr, rss=rss))
+
+    def run_ab(self, base, base2, new, **kw):
+        top = tempfile.mkdtemp()
+        self.side(top, "base", base, **kw.get("b", {}))
+        self.side(top, "base2", base2, **kw.get("b2", {}))
+        self.side(top, "new", new, **kw.get("n", {}))
+        rc = perf_gate.ab(top)
+        return rc, open(os.path.join(top, "summary-ab.md")).read()
+
+    def row(self, text, key):
+        return next((l for l in text.splitlines() if l.startswith("| " + key + " |")), "")
+
+    def test_an_order_shift_the_aa_pair_shows_too_is_within_noise(self):
+        rc, text = self.run_ab([50.0, 50.5, 50.0], [51.5, 51.0, 51.5], [51.5, 52.0, 51.5])
+        self.assertEqual(rc, 0)
+        self.assertIn("within noise", self.row(text, "bench/big200@256/cpu_norm"))
+
+    def test_a_real_ten_percent_is_a_regression_although_under_the_old_limit(self):
+        # (the old A/B's limit for cpu_norm is +20 %: it said "ok" here)
+        rc, text = self.run_ab([50.0, 50.2, 49.9], [50.1, 50.0, 50.2], [55.0, 55.2, 55.1])
+        self.assertEqual(rc, 1)
+        self.assertIn("regression", self.row(text, "bench/big200@256/cpu_norm"))
+
+    def test_a_real_gain_is_an_improvement(self):
+        rc, text = self.run_ab([50.0, 50.2, 49.9], [50.1, 50.0, 50.2], [45.0, 45.2, 45.1])
+        self.assertEqual(rc, 0)
+        self.assertIn("improvement", self.row(text, "bench/big200@256/cpu_norm"))
+
+    def test_an_unsteady_machine_is_inconclusive_never_passed(self):
+        rc, text = self.run_ab([50.0, 50.2, 49.9], [65.0, 66.0, 64.0], [50.0, 50.1, 50.2])
+        self.assertEqual(rc, 3)
+        self.assertIn("INCONCLUSIVE", text.splitlines()[0])
+        self.assertNotIn("passed", text.splitlines()[0])
+
+    def test_counted_instructions_must_be_equal_in_aa(self):
+        rc, text = self.run_ab([50.0] * 3, [50.0] * 3, [50.0] * 3, b={"instr": 10000}, b2={"instr": 10010}, n={"instr": 10000})
+        self.assertEqual(rc, 3)
+        self.assertIn("measurement broken", self.row(text, "bench/big200@256/instr_per_sample"))
+
+    def test_one_more_counted_instruction_than_one_is_a_regression(self):
+        rc, text = self.run_ab([50.0] * 3, [50.0] * 3, [50.0] * 3, b={"instr": 10000}, b2={"instr": 10000}, n={"instr": 10020})
+        self.assertEqual(rc, 1)
+        self.assertIn("regression", self.row(text, "bench/big200@256/instr_per_sample"))
+
+    def test_memory_under_half_a_megabyte_is_within_noise(self):
+        rc, text = self.run_ab([50.0] * 3, [50.0] * 3, [50.0] * 3, b={"rss": 135.1}, b2={"rss": 135.1}, n={"rss": 135.3})
+        self.assertEqual(rc, 0)
+        self.assertIn("within noise", self.row(text, "bench/big200@256/rss_mb"))
+
+    def test_the_summary_shows_the_aa_difference_beside_each_row(self):
+        rc, text = self.run_ab([50.0, 50.5, 50.0], [51.5, 51.0, 51.5], [51.5, 52.0, 51.5])
+        self.assertIn("A/A", text)
+        self.assertRegex(self.row(text, "bench/big200@256/cpu_norm"), r"A/A [+-][0-9.]+%")
+
+    def test_the_recorded_windows_control_run_finds_no_regression(self):
+        # (control run 52207098225: 0.1.35.1's perfbench against its copy, 9 rounds, and R5's from the same runner; the
+        # stream +1.6..1.9 % and inserts50 import -1.5 % lie inside the A/A spread; the files keep their GATE lines only)
+        top = tempfile.mkdtemp()
+        import shutil
+        shutil.copytree(os.path.join(HERE, "data", "aa-windows-193r"), top, dirs_exist_ok=True)
+        rc = perf_gate.ab(top)
+        text = open(os.path.join(top, "summary-ab.md")).read()
+        self.assertEqual(rc, 0, text)
+        self.assertNotIn("| regression", text)
+        self.assertIn("within noise", self.row(text, "bench/stream@256/cpu_norm"))
