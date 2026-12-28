@@ -92,7 +92,7 @@ inline juce::String windowText (HWND h)
     wchar_t cls[64] = {}, title[128] = {};
     if (h != nullptr)
         GetClassNameW (h, cls, 63), GetWindowTextW (h, title, 127);
-    return juce::String ((juce::pointer_sized_int) h, 16) + " '" + juce::String (cls) + "' \"" + juce::String (title) + "\"";
+    return juce::String::toHexString ((juce::pointer_sized_int) h) + " '" + juce::String (cls) + "' \"" + juce::String (title) + "\"";
 }
 
 struct PopupName
