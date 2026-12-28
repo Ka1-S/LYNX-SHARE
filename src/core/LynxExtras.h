@@ -569,6 +569,10 @@ inline constexpr Item items[] = {
     { "plugins.popOutButton", TR_NOOP ("Plugins"), TR_NOOP ("Pop-out button on docked plugin windows (LYNX)"),
       TR_NOOP ("A docked plugin window's title strip has a button that pops it out into a window of its own, which you can move anywhere, even outside LYNX; a popped-out window's header has one to dock it back. FL Studio has only its menu's Detached item, which stays. Its only switch is here."),
       "ui-options.txt:pluginPopOutButton" },
+    // round 192c (the coordinator's decision, 28 Dec; ui/WindowPlaces.h): on by default, off in FL-exact
+    { "plugins.drawnSizes", TR_NOOP ("Plugins"), TR_NOOP ("Remember drawn plugin window sizes (LYNX)"),
+      TR_NOOP ("The window of one of LYNX's instruments that you drew larger or smaller opens at that size again, also after the project is saved and opened. Off: it opens where it was, at its usual size, as Patcher does in FL Studio. Its only switch is here."),
+      "ui-options.txt:rememberDrawnSizes" },
     // round 191u (items c1, c2, e1; owner decision O6, core/Discover.h): off by default, on in FL-exact
     { "menus.flExact", TR_NOOP ("Windows"), TR_NOOP ("FL-exact menus"),
       TR_NOOP ("Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here."),

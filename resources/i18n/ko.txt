@@ -15970,6 +15970,8 @@ countries: kr
 "A shortcut pressed while a menu is open closes it and runs." = "메뉴가 열려 있을 때 누른 단축키는 메뉴를 닫고 실행됩니다."
 "Pop-out button on docked plugin windows (LYNX)" = "도킹된 플러그인 창의 분리 버튼 (LYNX)"
 "A docked plugin window's title strip has a button that pops it out into a window of its own, which you can move anywhere, even outside LYNX; a popped-out window's header has one to dock it back. FL Studio has only its menu's Detached item, which stays. Its only switch is here." = "도킹된 플러그인 창의 제목 표시줄에 별도 창으로 분리하는 버튼이 있어, LYNX 밖을 포함해 어디로든 옮길 수 있습니다. 분리된 창의 헤더에는 다시 도킹하는 버튼이 있습니다. FL Studio에는 메뉴의 '분리됨' 항목만 있으며, 그 항목은 그대로 남습니다. 스위치는 여기에만 있습니다."
+"Remember drawn plugin window sizes (LYNX)" = "끌어서 바꾼 플러그인 창 크기 기억 (LYNX)"
+"The window of one of LYNX's instruments that you drew larger or smaller opens at that size again, also after the project is saved and opened. Off: it opens where it was, at its usual size, as Patcher does in FL Studio. Its only switch is here." = "끌어서 크게 또는 작게 만든 LYNX 악기의 창이 프로젝트를 저장하고 연 뒤에도 그 크기로 다시 열립니다. 끄면 FL Studio의 Patcher처럼 있던 자리에 평소 크기로 열립니다. 스위치는 여기에만 있습니다."
 "FL-exact menus" = "FL과 동일한 메뉴"
 "Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here." = "메뉴 막대를 LYNX 자체 섹션 이전으로 되돌립니다: 보기 중간에 레이아웃 스타일, 도움말에는 작업 방식과 LYNX로 할 수 있는 일 없이 시작 화면..., 추가, 옵션, 도구, 파일 › 내보내기에는 LYNX SHARE 그룹 없음. 'FL과 동일' 버튼으로 켜집니다. 스위치는 여기에만 있습니다."
 "Plugin windows float. Change it: Settings › General." = "플러그인 창이 떠 있는 창으로 열립니다. 변경: 설정 › 일반."

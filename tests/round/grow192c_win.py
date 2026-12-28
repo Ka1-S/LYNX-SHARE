@@ -63,13 +63,8 @@ def told(*a):
                 break
             u.SetForegroundWindow(a[-1])
             time.sleep(0.25)
-    elif a[0] == "key" and "+" in a[-1]:  # (held as a hand holds it: sent in one go, LYNX saw F4 without its Alt)
-        *mods, last = a[-1].split("+")
-        for m in mods:
-            driver.run(["keydown", m]); time.sleep(0.12)
-        driver.run(["key", last]); time.sleep(0.12)
-        for m in reversed(mods):
-            driver.run(["keyup", m])
+    elif a[0] == "key":  # (as a hand holds them, with their scan codes: without, shortcuts reached LYNX as plain keys or not at all)
+        driver.press(*a[-1].split("+"))
     elif a[0] in ("mousemove", "click", "mousedown", "mouseup", "keydown", "keyup", "key"):
         driver.run(a)
     return ""
@@ -83,6 +78,12 @@ def main_size(h):
     u.GetWindowRect(h, c.byref(r))
     u.MoveWindow(h, 100, 40, 1689 + r.right - r.left - wide, 950 + r.bottom - r.top - high, True)
     time.sleep(2)
+
+
+def lower_edge():
+    """the free screen's lower edge: above the taskbar"""
+    r = w.RECT(); u.SystemParametersInfoW(0x30, 0, c.byref(r), 0)
+    return r.bottom
 
 
 def shot(path):

@@ -15967,6 +15967,8 @@ countries: cn sg
 "A shortcut pressed while a menu is open closes it and runs." = "菜单打开时按下的快捷键会关闭菜单并执行。"
 "Pop-out button on docked plugin windows (LYNX)" = "停靠插件窗口上的弹出按钮（LYNX）"
 "A docked plugin window's title strip has a button that pops it out into a window of its own, which you can move anywhere, even outside LYNX; a popped-out window's header has one to dock it back. FL Studio has only its menu's Detached item, which stays. Its only switch is here." = "停靠的插件窗口标题栏上有一个按钮，可把它分离到独立窗口，移到任何地方，包括 LYNX 之外；已分离窗口的标题处有一个按钮可将其停靠回去。FL Studio 只有其菜单中的“已分离”项，该项保留。唯一的开关在这里。"
+"Remember drawn plugin window sizes (LYNX)" = "记住拖动后的插件窗口大小（LYNX）"
+"The window of one of LYNX's instruments that you drew larger or smaller opens at that size again, also after the project is saved and opened. Off: it opens where it was, at its usual size, as Patcher does in FL Studio. Its only switch is here." = "您拉大或缩小过的 LYNX 乐器窗口会再次以该大小打开，保存并重新打开工程后也是如此。关闭时：窗口在原来的位置以通常的大小打开，与 FL Studio 中的 Patcher 一样。唯一的开关在这里。"
 "FL-exact menus" = "与 FL 相同的菜单"
 "Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here." = "把菜单栏恢复为 LYNX 自有部分之前的样子：布局样式位于视图中间，帮助中只有欢迎...（没有工作方式和 LYNX 能做什么），添加、选项、工具和文件 › 导出中没有 LYNX SHARE 分组。“与 FL 相同”按钮会打开它。唯一的开关在这里。"
 "Plugin windows float. Change it: Settings › General." = "插件窗口为浮动窗口。更改：设置 › 常规。"
