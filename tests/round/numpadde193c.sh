@@ -36,7 +36,7 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     local who="$1" app="$2" O="$OUT/$1" prof pid win p0 m0 p1 m1 p2 m2 pad main
     mkdir -p "$O"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     printf '{\n  "transport.metronome": ["+"]\n}\n' > "$prof/LYNX/keys.json"
-    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 > "$prof/LYNX/ui-options.txt" # (no welcome card or start page over the window)
+    date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 > "$prof/LYNX/ui-options.txt"; printf 'choice=keep\ntipsOff=1\n' > "$prof/LYNX/onboarding.txt" # (the welcome card answered once) # (no welcome card or start page over the window)
     LYNX_PROFILE_DIR="$prof" "$app" --demo "$project" > "$O/lynx.log" 2>&1 & pid=$!
     conn=""; for _ in $(seq 1 120); do conn="$(find "$prof" -name connection.json 2> /dev/null | head -n 1)"; [[ -n "$conn" ]] && break; sleep 0.5; done
     [[ -n "$conn" ]] || { echo "$who: LYNX's control API did not start"; kill "$pid" 2> /dev/null; return 2; }
