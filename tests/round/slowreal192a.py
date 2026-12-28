@@ -22,13 +22,6 @@ def seed(): # what a user has before: LYNX set up, both plug-ins found by its ow
     open(d + '/prof/LYNX/scan-at-start.txt', 'w').write('0')
     return bool(n)
 
-def look(b):
-    L = Lynx(b, 'look', env=dict(LYNX_TEST_SLOW_CREATE=6000)); print(b, windows(), flush=True); L.shot('start'); m = L.main(); o = (m['x'], m['y'])
-    SC.keys('F6'); time.sleep(1); L.shot('F6'); SC.keys('F6'); time.sleep(.6); SC.keys('F9'); time.sleep(1); L.shot('F9')
-    SC.keys('ctrl+f'); time.sleep(.6); SC.type('Test Slow'); time.sleep(1.5); L.shot('search'); SC.keys('Escape'); time.sleep(.5)
-    SC.click(o[0] + 24, o[1] + 20); time.sleep(1); L.shot('File'); SC.keys('Escape'); time.sleep(.5)
-    SC.click(o[0] + 1149 if False else 1149, 86); time.sleep(.8); L.shot('metronome-area'); print(b, 'end', close(L), L.notes(), flush=True)
-
 # --- an export after a plug-in's process ended (192d's row: a set-up given up on refused every later export, or the plug-in was silent)
 def level(f): # the loudest sample of a WAV file (24 bit), 0..1, in 0..0.5 s (the kick through the effect) and 1.2..1.8 s (the synth); None: no file
     try: b = open(f, 'rb').read()
@@ -80,17 +73,95 @@ def lost(b, row): # a kick through the effect, then the synth; both processes ar
     # no file, and LYNX says so (the picture <n>-two-end shows whether it names the plug-in)
     whole = r.get('before', {}).get('level'); as_first = lambda e: e.get('level') == whole; told = lambda e: e.get('file') is False and any('Could not export' in w for w in e.get('windows', []))
     r['ok'] = isinstance(whole, list) and min(whole) > 0 and all((told if row == 'lost-gone' else as_first)(r.get(k, {})) for k in ('after', 'again')) and r.get('exit') == 0
-    print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True); return r['ok']
+    return r
 
+# --- a plug-in dragged from the Browser onto a mixer slot, and what the user does while it loads
+PLUGIN = (160, 399) # (its line under Plugin database > Effects > Installed, once those are open; from the main window's corner)
+def desk(b, row, **env): # LYNX with that folder and the mixer open
+    L = Lynx(b, row, test_mode=True, env=env); m = L.main()
+    for p in ((95, 231), (81, 279), (98, 375)): SC.click(m['x'] + p[0], m['y'] + p[1]); time.sleep(.8)
+    SC.keys('F9'); time.sleep(1.2); SC.click(m['x'] + NOTIPS[0], m['y'] + NOTIPS[1]); time.sleep(.6); return L
+def drop(L): # returns when it was let go
+    m = L.main(); return SC.drag((m['x'] + PLUGIN[0], m['y'] + PLUGIN[1]), (m['x'] + SLOT[0], m['y'] + SLOT[1]))
+def since(t): return round(time.time() - t, 2)
+
+def loading(b): # a load of 6 s: LYNX answers meanwhile; undo and redo; the slot's window; then the end
+    L = desk(b, 'loading', LYNX_TEST_SLOW_CREATE=6000); r = {}
+    try:
+        t = drop(L); r['answers_s'] = answers(L); L.shot('loads'); r['menu_after_s'] = since(t); r['loaded'] = bool(until(lambda: L.made() >= 1, 20)); r['loaded_s'] = since(t); time.sleep(1); L.shot('loaded')
+        t = time.time(); SC.keys('ctrl+z'); r['undone'] = bool(until(lambda: not hosts(), 20)); r['undone_s'] = since(t)
+        t = time.time(); SC.keys('ctrl+y'); r['redone'] = bool(until(lambda: L.made() >= 2, 20)); r['redone_s'] = since(t); time.sleep(1); r['processes'] = len(hosts())
+        m = L.main(); SC.click(m['x'] + SLOT[0], m['y'] + SLOT[1]); r['window'] = bool(until(lambda: any('Slow' in w['name'] for w in L.others()), 8, .05)); L.shot('window'); r.update(close(L))
+        r['ok'] = r['answers_s'] is not None and r['answers_s'] < 1 and r['loaded'] and r['undone'] and r['undone_s'] < 10 and r['redone'] and r['processes'] == 1 and r['window'] and r['exit'] == 0 and r['outlived_s'] < 10
+    finally: L.stop()
+    return r
+
+def undo(b): # a load of 20 s undone after 1.5 s: its process does not go on for nothing
+    L = desk(b, 'undo', LYNX_TEST_SLOW_CREATE=20000); r = {}
+    try:
+        drop(L); time.sleep(1.5); r['processes'] = len(hosts()); t = time.time(); SC.keys('ctrl+z'); r['gone'] = bool(until(lambda: not hosts(), 40)); r['gone_s'] = since(t); r['made'] = L.made()
+        r['answers_s'] = answers(L); r.update(close(L)); r['ok'] = r['processes'] == 1 and r['gone_s'] < 10 and r['exit'] == 0
+    finally: L.stop()
+    return r
+
+def edge(b): # undone at the moment its load ends, 30 times, 20 ms before to 20 ms after; and the plug-in then hangs while it closes
+    L = desk(b, 'edge', LYNX_TEST_SLOW_CREATE=1500, LYNX_TEST_SLOW_DESTROY=30000); r = dict(times=0, longest_s=0, left=0)
+    try:
+        t = drop(L); until(lambda: L.made() >= 1, 20, .002); takes = time.time() - t; time.sleep(.5); SC.keys('ctrl+z'); until(lambda: not hosts(), 45)
+        n = L.made(); t = time.time(); SC.keys('ctrl+y'); until(lambda: L.made() > n, 20, .002); takes = time.time() - t; time.sleep(.5); SC.keys('ctrl+z'); until(lambda: not hosts(), 45); r['load_s'] = round(takes, 2)
+        for i in range(30):
+            if not L.alive(): break
+            t = time.time(); SC.keys('ctrl+y'); time.sleep(max(0, takes + (i % 9 - 4) * .005 - (time.time() - t))); t = time.time(); SC.keys('ctrl+z'); time.sleep(.3)
+            gone = until(lambda: not hosts(), 12, .02); r['times'] = i + 1; r['longest_s'] = max(r['longest_s'], since(t)); r['left'] += not gone
+            if not gone: until(lambda: not hosts(), 40)
+        r['alive'] = L.alive(); r.update(close(L)); r['ok'] = r['times'] == 30 and r['left'] == 0 and r['exit'] == 0 and r['outlived_s'] < 10
+    finally: L.stop()
+    return r
+
+def quit_(b, wait, start=0): # Alt+F4 while it loads (a load of 20 s), `wait` s after it was let go; start: the plug-in's process itself needs that long to start
+    L = desk(b, 'quit-%s%d' % ('start-' if start else '', wait * 1000), LYNX_TEST_SLOW_CREATE=20000, **(dict(LD_PRELOAD=W + '/slowexec.so', SLOWEXEC_MS=start) if start else {})); r = {}
+    try:
+        t = drop(L); time.sleep(max(0, wait - (time.time() - t))); t = time.time(); SC.keys('alt+F4'); r['window_s'] = since(t) if until(lambda: not windows(), 40, .02) else None; r.update(L.ended())
+        r['ok'] = r['exit'] == 0 and r['close_s'] < 3 and r['outlived_s'] < 10 and not r['left_after_40s'] and not r['notes']
+    finally: L.stop()
+    return r
+
+def reload_(b): # its process dies; Reload in LYNX's own question
+    L = desk(b, 'reload', LYNX_TEST_SLOW_CREATE=2000); r = {}
+    try:
+        drop(L); until(lambda: L.made() >= 1, 20); time.sleep(1.5)
+        for p in hosts(): kill(p)
+        w = until(lambda: next((w for w in L.others() if w['name'] == 'Plugin crashed'), None), 10, .05); r['asked'] = bool(w); time.sleep(.8)
+        if w: SC.click(w['x'] + 398, w['y'] + 175)
+        t = time.time(); r['answers_s'] = answers(L); r['again'] = bool(until(lambda: L.made() >= 2, 20)); r['again_s'] = since(t); time.sleep(1); r['processes'] = len(hosts()); L.shot('reloaded'); r.update(close(L))
+        r['ok'] = r['asked'] and r['again'] and r['processes'] == 1 and r['exit'] == 0 and r['outlived_s'] < 10
+    finally: L.stop()
+    return r
+
+def other(b): # another project double-clicked while it loads
+    song('two'); L = desk(b, 'other', LYNX_TEST_SLOW_CREATE=20000, LYNX_WINDOWS=1); r = {}
+    try:
+        shutil.copy(W + '/two.lynx', L.home + '/two.lynx'); drop(L); time.sleep(1.5); t = time.time(); P.run([BUILDS[b], L.home + '/two.lynx'], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL, timeout=60)
+        r['opened'] = bool(until(lambda: L.main() and '- two' in L.main()['name'], 40, .02)); r['opened_s'] = since(t); r['gone'] = bool(until(lambda: not hosts(), 40)); r['gone_s'] = since(t); L.shot('two'); r.update(close(L))
+        r['ok'] = r['opened'] and r['opened_s'] < 5 and r['gone_s'] < 13 and r['exit'] == 0
+    finally: L.stop()
+    return r
+
+ROWS = [(n, lambda b, n=n: lost(b, n)) for n in ('lost-idle', 'lost-setup', 'lost-gone')] + [('loading', loading), ('undo', undo), ('edge', edge), ('reload', reload_), ('other', other)] \
+    + [('quit-%d' % (w * 1000), lambda b, w=w: quit_(b, w)) for w in (0, .1, .2, 2)] + [('quit-start', lambda b: quit_(b, 1, 10000))]
 def main():
     global SC
+    song('one'); song('two')
     with Desk(1920, 1080) as SC:
-        song('one'); song('two')
-        if not seed(): return 1
-        rows = os.environ.get('ROWS', 'lost-idle lost-setup lost-gone').split()
-        for b in BUILDS if 'look' in rows else (): look(b)
-        bad = {b: 0 for b in BUILDS}
-        for name in ('lost-idle', 'lost-setup', 'lost-gone'):
-            for b in BUILDS if name in rows else (): bad[b] += not lost(b, name)
-        print('red: %s' % bad); return 1 if bad.get('head') else 0
+        if not seed(): return 2
+    only = os.environ.get('ROWS', '').split(); bad = {b: 0 for b in BUILDS}; n = 0
+    for name, row in ROWS:
+        if only and name not in only: continue
+        n += 1
+        for b in BUILDS:
+            with Desk(1920, 1080) as SC:
+                try: r = row(b)
+                except Exception as e: r = dict(ok=False, error=repr(e))
+            bad[b] += not r.get('ok'); print('ok  ' if r.get('ok') else 'FAIL', name, b, json.dumps(r), flush=True)
+    print('rows %d; red: %s' % (n, bad)); return 1 if bad.get('head') else 0
 sys.exit(main())
