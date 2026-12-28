@@ -15412,7 +15412,11 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 {
     // the regular file dialog (FL's Save as... of a saved project, and the Save as window's Skip)
     auto write = [this, afterSaved] (const juce::File& file) { writeProjectFile (file, afterSaved, true); };
-    const auto startFolder = currentFile == juce::File() && firstSaveFolder != juce::File() ? firstSaveFolder // (round 192b: chosen in the New project window)
+    // (round 192b: a project never saved starts where the New project window said, or in the projects folder. It had no folder at all here, and the
+    // dialog then showed the one LYNX itself was started from)
+    if (currentFile == juce::File() && firstSaveFolder == juce::File())
+        defaultProjectsFolder().createDirectory();
+    const auto startFolder = currentFile == juce::File() ? (firstSaveFolder != juce::File() ? firstSaveFolder : defaultProjectsFolder())
                              : currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                                        : currentFile.getParentDirectory();
     // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never

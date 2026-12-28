@@ -11,6 +11,7 @@
 #include "engine/ProjectFile.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
+#include "ui/SaveProjectDialog.h" // (defaultProjectsFolder)
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
@@ -519,7 +520,7 @@ public:
         name.onTextChange = [this] { updatePath(); };
         label (folderLabel, tr ("Folder"));
         folder = juce::File::isAbsolutePath (remembered.folder) ? juce::File (remembered.folder)
-                                                                 : lynx::platform::documentsFolder().getChildFile ("LYNX Projects");
+                                                                 : defaultProjectsFolder(); // (round 192b: where the first save puts projects too; it was Documents/LYNX Projects)
         usersFolder = persistent && juce::File::isAbsolutePath (remembered.folder); // (chosen the last time)
         if (! persistent)
             folderText = remembered.folder;
