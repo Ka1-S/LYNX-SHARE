@@ -7655,7 +7655,7 @@ void RackRenderer::process (const RackState* state,
     const auto tps = ticksPerSample (bpm, sampleRate);
     expectedTick = tempoSegs > 0 ? tempoEndTick : startTick + numSamples * tps;
 
-    auto playedLive = false; // (round 192b: a note on in this block)
+    auto playedLive = false; // (round 192b: something played live in this block: a note, a bend, a controller)
     for (auto* queue : { live, moreLive })
     {
         if (queue == nullptr)
@@ -7683,7 +7683,7 @@ void RackRenderer::process (const RackState* state,
                 cleanKey = e.key;
                 continue;
             }
-            playedLive = playedLive || e.type == NoteEvent::Type::on; // (round 192b)
+            playedLive = playedLive || (e.type != NoteEvent::Type::choke && e.type != NoteEvent::Type::off); // (round 192b)
             if (e.type == NoteEvent::Type::choke && e.channel < 0) // panic: every channel stops sounding
             {
                 for (std::size_t c = 0; c < state->instruments.size(); ++c)

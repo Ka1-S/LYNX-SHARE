@@ -856,7 +856,7 @@ public:
     // nothing runs. So the units made anew for the export (AudioEngine::startFromSilence) begin with its first sample, as an offline
     // export's do; however many blocks the start took, a free-running noise or LFO is not further on. The start clears it, and so
     // does an export that does not come about.
-    // Playing, or a note played live, ends it too (`blocksRun` then tells that the units are no longer new).
+    // Playing, or anything played live, ends it too (`blocksRun` then tells that the units are no longer new).
     void waitForStart (bool on) noexcept { startWaits.store (on, std::memory_order_release); }
     // the blocks in which units ran so far: the same number, and none has moved since
     std::uint64_t blocksRun() const noexcept { return ran.load (std::memory_order_acquire); }

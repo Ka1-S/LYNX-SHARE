@@ -1043,6 +1043,7 @@ AudioEngine::~AudioEngine()
     previewAlive->store (false); // (round 190aq: a preview still being prepared ends without touching the engine)
     previewJobs.stop();
     stopLazySamples(); // (round 190xe: its reader is joined before the engine goes)
+    bounceAhead = nullptr;   // (round 192b: it may hold the rack, which goes with the graph below; its thread reads the sample library)
     stretchWorker = nullptr; // (round 190un: its render reads the sample library; it is cancelled and joined first)
     stopTimer();
     rackExchange.dispose = nullptr; // (from here the racks are freed at once)
