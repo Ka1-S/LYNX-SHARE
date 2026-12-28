@@ -9150,19 +9150,17 @@ void AudioEngine::watchAudioDevice()
     // round 192e (issue #493): Windows Audio after its service restarted: the endpoint is listed again at once, so this was
     // no loss and LYNX stayed on a closed device, silent until it was restarted (0.1.35.1: its audio thread spun 21,000
     // times a second, juce_WASAPI_windows.cpp, patched (fix 735) to close it instead). It is reopened as after an unplug.
-    // (round 192e, issue #493: a device that stops and starts again and again — 8 starts within 10 s, or 3 stops by itself
-    // within a minute — is closed and nothing more is opened by itself: no loop between the chosen device and the one
-    // the system put in its place. Settings › Audio opens one again)
+    // (round 192e, issue #493: a device that stops by itself again and again — 3 times within a minute, each time after
+    // LYNX opened it again — is closed and nothing more is opened by itself: LYNX's own reopening must not become a loop.
+    // Settings > Audio opens one again. Starts as such are not counted: switches the user makes, devices unplugged and
+    // plugged in are no loop — 192a's run of the self-test's device changes ended 'restless' with a start count)
     const auto nowMs = juce::Time::getMillisecondCounter();
-    deviceStartsSeen[(std::size_t) deviceStartsAt] = deviceStarts.load (std::memory_order_relaxed);
-    const auto oldest = deviceStartsSeen[(std::size_t) ((deviceStartsAt + 1) % (int) deviceStartsSeen.size())];
-    deviceStartsAt = (deviceStartsAt + 1) % (int) deviceStartsSeen.size();
-    auto restless = deviceStartsSeen[(std::size_t) ((deviceStartsAt + (int) deviceStartsSeen.size() - 1) % (int) deviceStartsSeen.size())] - oldest >= 8;
+    auto restless = false;
     if (device != nullptr && ! open && deviceWatch.lost().empty() && ! deviceRestless)
     {
         std::rotate (deviceClosedAt.begin(), deviceClosedAt.begin() + 1, deviceClosedAt.end());
         deviceClosedAt.back() = juce::jmax<juce::uint32> (1, nowMs);
-        restless = restless || (deviceClosedAt.front() != 0 && nowMs - deviceClosedAt.front() < 60000);
+        restless = deviceClosedAt.front() != 0 && nowMs - deviceClosedAt.front() < 60000;
     }
     if (restless && ! deviceRestless)
     {
