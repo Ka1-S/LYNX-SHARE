@@ -12577,6 +12577,7 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
     rememberProjectView(); // (round 190zc)
     engine.setSong (std::move (*song));
     currentFile = juce::File();
+    firstSaveFolder = juce::File();
     importedFlpFile = juce::File();
     viewProjectFile = juce::File(); // (round 190zc: a copy has no view of its own)
     projectName = name;
@@ -13459,7 +13460,7 @@ void MainComponent::newProject (bool askAlways)
         showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
             if (safe == nullptr)
                 return;
-            safe->startNewProject (std::move (song), file);
+            safe->startNewProject (std::move (song), file, takeOfferedProjectFolder());
             // round 190zp-B (20e675): a starter kit template adds its Sampler track (Simple layout)
             if (const auto kit = takeChosenStarterKit(); ! kit.empty() && safe->simpleWorkflow != nullptr && safe->layoutStyle == layoutstyle::Style::simple)
                 safe->simpleWorkflow->addStarterKit (kit);
@@ -13568,7 +13569,7 @@ bool MainComponent::isLynxNewProject (const Song& song)
     return std::all_of (song.patterns.begin(), song.patterns.end(), [] (const Pattern& p) { return p.notes.empty() && p.events.empty(); });
 }
 
-void MainComponent::startNewProject (Song song, const juce::File& file)
+void MainComponent::startNewProject (Song song, const juce::File& file, const juce::File& offered)
 {
     forgetSeekMark();
     engine.stop();
@@ -13579,6 +13580,7 @@ void MainComponent::startNewProject (Song song, const juce::File& file)
     gridViewNewSong = true; // (round 190y0: so it shows Session, as Live's new set)
     projectGridViewChanged();
     currentFile = juce::File();
+    firstSaveFolder = offered; // (round 192b)
     viewProjectFile = juce::File(); // (round 190zc)
     projectName = {};
     importedSuffix = {};
@@ -13943,6 +13945,7 @@ void MainComponent::openFile (const juce::File& file)
         engine.rewind();
         engine.setSong (std::move (*song));
         currentFile = juce::File(); // imported: "Save" asks where to write the .lynx
+        firstSaveFolder = juce::File();
         projectName = file.getFileNameWithoutExtension();
         rememberRecent (file);
 
@@ -14015,6 +14018,7 @@ void MainComponent::flpImported (const juce::File& file)
     }
     {
         currentFile = juce::File(); // imported: "Save" asks where to write the .lynx
+        firstSaveFolder = juce::File();
         importedFlpFile = file;
         importedFileName = file.getFileName(); // (round 190xw: the Simple save status)
         // round 190xw (B8): a Live set opens in the view it was saved in (its SelectedDocumentViewInMainWindow); other
@@ -14202,6 +14206,7 @@ void MainComponent::finishLynxOpen (const juce::File& file, Song song, bool with
         engine.setSong (std::move (song)); // (its samples, plugins and rack trace their own phases)
     }
     currentFile = file;
+    firstSaveFolder = juce::File();
     // round 190xd: the temporary files interrupted saves of this project left beside it
     sweepSaveTemps (file.getParentDirectory(), file.getFileNameWithoutExtension());
     // issue #231 (round 190ns): a project saved without a date (the start-up song before 0.1.31) shows the file's
@@ -15144,6 +15149,7 @@ void MainComponent::importMidiFile (const juce::File& file, const MidiFileIo::Im
             engine.rewind();
             engine.setSong (std::move (song));
             currentFile = juce::File();
+            firstSaveFolder = juce::File();
             projectName = file.getFileNameWithoutExtension();
             importedSuffix = " " + tr ("(imported from MIDI)");
             importedFileName = file.getFileName(); // (round 190xw: the Simple save status)
@@ -15406,7 +15412,8 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 {
     // the regular file dialog (FL's Save as... of a saved project, and the Save as window's Skip)
     auto write = [this, afterSaved] (const juce::File& file) { writeProjectFile (file, afterSaved, true); };
-    const auto startFolder = currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+    const auto startFolder = currentFile == juce::File() && firstSaveFolder != juce::File() ? firstSaveFolder // (round 192b: chosen in the New project window)
+                             : currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                                        : currentFile.getParentDirectory();
     // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never
     // saved as a .lynx: untitled, from a template, imported, or a backup being looked at) makes a folder named after it,
@@ -15567,12 +15574,13 @@ void MainComponent::openSaveProjectDialog (std::function<void()> afterSaved, boo
     // where its folder is, offering its own name (FL's "_2" when that is taken).
     const auto neverSaved = currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder());
     SaveProjectSetup setup;
-    setup.folder = neverSaved ? (saveWindowFolderForCheck != juce::File() ? saveWindowFolderForCheck : defaultProjectsFolder())
+    setup.folder = neverSaved ? (saveWindowFolderForCheck != juce::File() ? saveWindowFolderForCheck : firstSaveFolder != juce::File() ? firstSaveFolder : defaultProjectsFolder())
                               : currentFile.getParentDirectory();
     // a project in a folder of its own: offer the folder it sits in, so the new project folder is not made inside it
     if (! neverSaved && setup.folder.getFileName() == currentFile.getFileNameWithoutExtension())
         setup.folder = setup.folder.getParentDirectory();
-    setup.folder.createDirectory();
+    if (setup.folder != firstSaveFolder) // (that one was there when it was chosen; the save makes it again when it is gone)
+        setup.folder.createDirectory();
     if (saveWindowFolderForCheck != juce::File())
         setup.defaultFolder = saveWindowFolderForCheck;
     setup.name = neverSaved ? (currentFile == juce::File() ? projectName : juce::String()) : currentFile.getFileNameWithoutExtension();

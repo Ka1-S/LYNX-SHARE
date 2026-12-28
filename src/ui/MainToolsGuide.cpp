@@ -173,9 +173,9 @@ void MainComponent::openGuideTarget (const std::string& what)
         // (the window only: the project is replaced when its Create is clicked, after the usual "save changes?")
         showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
             if (safe != nullptr)
-                safe->confirmDiscard ([safe, song = std::move (song), file]() mutable {
+                safe->confirmDiscard ([safe, song = std::move (song), file, offered = takeOfferedProjectFolder()]() mutable {
                     if (safe != nullptr)
-                        safe->startNewProject (std::move (song), file);
+                        safe->startNewProject (std::move (song), file, offered);
                 });
         });
 }

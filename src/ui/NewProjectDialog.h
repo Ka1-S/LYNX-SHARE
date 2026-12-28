@@ -23,6 +23,9 @@ void showNewProjectDialog (NewProjectCallback onCreate);
 // picked ("" = none; taking it clears it). The main window then adds a Sampler track with the kit on its 16 pads.
 inline std::function<std::vector<std::pair<std::string, juce::String>>()> starterKitTemplates;
 std::string takeChosenStarterKit();
+// Round 192b (Discussion #601): the folder the user chose in the window when the last Create left the project unsaved ("Save it there now" off): the
+// first File › Save offers it. An invalid file: none chosen; taking it clears it.
+juce::File takeOfferedProjectFolder();
 
 // Whether File › New opens the window (the "Don't show this again" choice), and the user templates' folder.
 bool newProjectDialogEnabled();

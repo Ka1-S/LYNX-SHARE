@@ -16279,3 +16279,4 @@ countries: jp
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "このまま待つか、プロジェクトのコピーを保存して終了できます。コピーには LYNX SHARE が最後に読み取ったプラグインの設定が入ります。次回の起動時に、開くかどうかを確認します。"
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "{2} が応答しなかったため、LYNX SHARE は終了しました。終了前にプロジェクトのコピーを保存しました。コピーを開きますか？\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "エクスポートなどの処理を停止できなかったため、LYNX SHARE は終了しました。終了前にプロジェクトのコピーを保存しました。コピーを開きますか？\n{0}  ({1})"
+"Saved here when you choose File › Save" = "ファイル › 保存 を選ぶとここに保存されます"

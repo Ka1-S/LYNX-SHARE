@@ -16276,3 +16276,4 @@ countries: cn sg
 "You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it." = "您可以继续等待，或保存工程副本并退出。副本包含 LYNX SHARE 最后读取的插件设置；下次启动时会提示打开它。"
 "LYNX SHARE was closed because {2} wasn't answering. A copy of your project was saved first. Open it?\n{0}  ({1})" = "由于 {2} 没有响应，LYNX SHARE 已关闭。关闭前已保存工程副本。要打开副本吗？\n{0}  ({1})"
 "LYNX SHARE was closed because an export or another task could not be stopped. A copy of your project was saved first. Open it?\n{0}  ({1})" = "由于无法停止导出或其他任务，LYNX SHARE 已关闭。关闭前已保存工程副本。要打开副本吗？\n{0}  ({1})"
+"Saved here when you choose File › Save" = "选择“文件 › 保存”时会保存在这里"

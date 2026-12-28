@@ -242,6 +242,12 @@ std::string& chosenStarterKit() // (round 190zp-B, 20e675)
     return kit;
 }
 
+juce::File& offeredProjectFolder() // (round 192b, takeOfferedProjectFolder)
+{
+    static juce::File folder;
+    return folder;
+}
+
 struct TemplateItem
 {
     juce::String name, description;
@@ -514,6 +520,7 @@ public:
         label (folderLabel, tr ("Folder"));
         folder = juce::File::isAbsolutePath (remembered.folder) ? juce::File (remembered.folder)
                                                                  : lynx::platform::documentsFolder().getChildFile ("LYNX Projects");
+        usersFolder = persistent && juce::File::isAbsolutePath (remembered.folder); // (chosen the last time)
         if (! persistent)
             folderText = remembered.folder;
         folderValue.setFont (theme::font (theme::type::body));
@@ -780,10 +787,14 @@ private:
         auto shown = setup();
         shown.name = freeProjectName (shown.folder, nameBase().toStdString(), shown.ownFolder, ProjectFile::extension);
         const auto path = newProjectPath (shown, ProjectFile::extension);
-        pathNote.setText (path.empty() ? tr ("Not saved until you choose File › Save") : lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()),
+        pathNote.setText (path.empty() ? (offersFolder() ? tr ("Saved here when you choose File › Save") : tr ("Not saved until you choose File › Save")) : lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()),
                           juce::dontSendNotification);
         create.setEnabled (true);
     }
+
+    // with the tick off, the first File › Save offers the folder the user chose here
+    bool usersFolder = false;
+    bool offersFolder() const { return ! saveNow.getToggleState() && usersFolder; }
 
     void pickFolder()
     {
@@ -792,6 +803,7 @@ private:
             if (fc.getResult() == juce::File())
                 return;
             folder = fc.getResult();
+            usersFolder = true;
             folderText = {};
             // (round 192b, Discussion #601: "Save it there now" stays as the user has it. It was switched on here and remembered, so every
             // later new project was saved at once, still empty)
@@ -828,6 +840,7 @@ private:
                               ownFolder.getToggleState(), loadRemembered().defaultTemplate, loadRemembered().startupProject });
 
         chosenStarterKit() = templates.items[(std::size_t) row].builtIn == -3 ? templates.items[(std::size_t) row].kitId : std::string(); // (round 190zp-B)
+        offeredProjectFolder() = offersFolder() ? folder : juce::File();
         auto callback = onCreate;
         closeToolWindowOf (*this); // deletes this panel
         if (callback)
@@ -1124,6 +1137,11 @@ bool saveUserTemplate (const Song& song, const juce::String& name, juce::String&
 std::string takeChosenStarterKit()
 {
     return std::exchange (chosenStarterKit(), std::string());
+}
+
+juce::File takeOfferedProjectFolder()
+{
+    return std::exchange (offeredProjectFolder(), juce::File());
 }
 
 void showNewProjectDialog (NewProjectCallback onCreate)

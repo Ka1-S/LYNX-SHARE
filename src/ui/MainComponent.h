@@ -990,7 +990,8 @@ private:
     toolbar::EditOverlay::Bounds panelBounds {}; // each shown toolbar panel (for the edit mode)
     juce::Rectangle<int> fixedToolbarArea;       // the menu and the hint bar
     void newProject (bool askAlways = false); // File › New: the New project window unless turned off
-    void startNewProject (Song song, const juce::File& file);
+    void startNewProject (Song song, const juce::File& file, const juce::File& offered = {}); // (`offered`: the first save's folder)
+    juce::File firstSaveFolder; // round 192b (Discussion #601): chosen in the New project window for this project, not saved yet
     static Song withClipLaunchStrips (Song song); // round 190oo (CS O-2)
     static bool isLynxNewProject (const Song& song); // round 190ye: File > New's own song, untouched (Clip-launch: Live's default set)
     void saveAsTemplate();
