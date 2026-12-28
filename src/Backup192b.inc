@@ -257,14 +257,17 @@
                         // another window goes on with a project of that name and keeps one backup
                         const auto mark = platform::settingsFile ("closed-by-system.txt");
                         const auto was = mark.existsAsFile() ? mark.loadFileAsString() : juce::String();
-                        mark.replaceWithText (offered.getFileName());
+                        // (a copy of an earlier session's: this process holds the name of the one it has just written until it ends)
+                        const auto earlier = folder.getChildFile (stem + " (autosaved on 2020-01-02 at 10h09)" + ext);
+                        offered.copyFileTo (earlier);
+                        mark.replaceWithText (earlier.getFileName());
                         const auto later = folder.getChildFile (stem + " (autosaved on 2099-01-01 at 10h00)" + ext);
                         offered.copyFileTo (later);
                         MainComponent::rotateBackupsForTest (folder, stem, 1, later.getFileNameWithoutExtension());
-                        check ("backup: another window's rotation leaves the copy the next start offers", offered.existsAsFile() && later.existsAsFile(), copiesOf (stem).joinIntoString (", "));
+                        check ("backup: another window's rotation leaves the copy the next start offers", earlier.existsAsFile() && later.existsAsFile(), copiesOf (stem).joinIntoString (", "));
                         mark.deleteFile();
                         MainComponent::rotateBackupsForTest (folder, stem, 1, later.getFileNameWithoutExtension());
-                        check ("backup: once offered it is a backup as any other", ! offered.existsAsFile() && later.existsAsFile(), copiesOf (stem).joinIntoString (", "));
+                        check ("backup: once offered it is a backup as any other", ! earlier.existsAsFile() && later.existsAsFile(), copiesOf (stem).joinIntoString (", "));
                         if (was.isNotEmpty())
                             mark.replaceWithText (was);
                     }
