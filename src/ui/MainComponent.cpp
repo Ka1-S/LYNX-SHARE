@@ -13620,7 +13620,7 @@ void MainComponent::newProject (bool askAlways)
         showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
             if (safe == nullptr)
                 return;
-            safe->startNewProject (std::move (song), file, takeOfferedProjectFolder());
+            safe->startNewProject (std::move (song), file, takeOfferedPlace());
             // round 190zp-B (20e675): a starter kit template adds its Sampler track (Simple layout)
             if (const auto kit = takeChosenStarterKit(); ! kit.empty() && safe->simpleWorkflow != nullptr && safe->layoutStyle == layoutstyle::Style::simple)
                 safe->simpleWorkflow->addStarterKit (kit);
@@ -13729,7 +13729,7 @@ bool MainComponent::isLynxNewProject (const Song& song)
     return std::all_of (song.patterns.begin(), song.patterns.end(), [] (const Pattern& p) { return p.notes.empty() && p.events.empty(); });
 }
 
-void MainComponent::startNewProject (Song song, const juce::File& file, const juce::File& offered)
+void MainComponent::startNewProject (Song song, const juce::File& file, const OfferedPlace& offered)
 {
     forgetSeekMark();
     engine.stop();
@@ -13740,7 +13740,8 @@ void MainComponent::startNewProject (Song song, const juce::File& file, const ju
     gridViewNewSong = true; // (round 190y0: so it shows Session, as Live's new set)
     projectGridViewChanged();
     currentFile = juce::File();
-    firstSaveFolder = offered; // (round 192b)
+    firstSaveFolder = offered.folder; // (round 192b)
+    firstSaveName = offered.name;
     viewProjectFile = juce::File(); // (round 190zc)
     projectName = {};
     importedSuffix = {};
@@ -15592,7 +15593,7 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
     const auto unsaved = currentFile == juce::File();
     if (unsaved && firstSaveFolder == juce::File() && (lynx::ui::filechooser::quickFailMeansBroken || ! lynx::ui::filechooser::nativeDialogs())) // (Linux: it may still come in the other's place)
         defaultProjectsFolder().createDirectory();
-    const auto startFolder = unsaved && firstSaveFolder != juce::File() ? firstSaveFolder
+    const auto startFolder = unsaved && firstSaveFolder != juce::File() ? (firstSaveName.isEmpty() ? firstSaveFolder : firstSaveFolder.getChildFile (lynx::utf8text::toJuce (legalProjectName (firstSaveName.toStdString())) + ProjectFile::extension))
                              : inBackupFolder (currentFile) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                                        : currentFile.getParentDirectory();
     // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never
@@ -15764,7 +15765,7 @@ void MainComponent::openSaveProjectDialog (std::function<void()> afterSaved, boo
         setup.folder.createDirectory();
     if (saveWindowFolderForCheck != juce::File())
         setup.defaultFolder = saveWindowFolderForCheck;
-    setup.name = neverSaved ? (currentFile == juce::File() ? projectName : juce::String()) : currentFile.getFileNameWithoutExtension();
+    setup.name = neverSaved ? (currentFile != juce::File() ? juce::String() : projectName.isEmpty() && firstSaveFolder != juce::File() ? firstSaveName : projectName) : currentFile.getFileNameWithoutExtension();
     setup.ownFolder = true;
     // FL's default is on (its Settings › Project › Data folder › "Copy used samples to the project folder")
     setup.copySamples = true;

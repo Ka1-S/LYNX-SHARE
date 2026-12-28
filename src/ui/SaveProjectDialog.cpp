@@ -9,6 +9,7 @@
 #include "ui/Icons.h"
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
+#include "ui/TypedPath.h"
 #include "ui/ToolWindow.h"
 
 namespace lynx
@@ -246,19 +247,9 @@ private:
     static constexpr int width = 485, foldedHeight = 380, openHeight = 590;
 
     juce::String typedName() const { return name.getText().trim(); }
-    // Round 192b: a whole path typed as the name ("/home/me/Songs/Track", "C:/Songs/Track.lynx", "~/Songs/") says the place and the
-    // name; it became a folder called "_home_me_Songs_Track" in the projects folder. A folder that is there, or one written with a
-    // separator at its end, is the place alone. A name with a slash in it ("AC/DC") stays a name. Nothing else: no file
-    static juce::File typedPath (const juce::String& typed)
-    {
-       #if JUCE_WINDOWS
-        const auto whole = typed.startsWith ("\\\\") || (typed.length() > 2 && typed[1] == ':' && (typed[2] == '\\' || typed[2] == '/'));
-       #else
-        const auto whole = typed.startsWithChar ('/') || typed.startsWith ("~/");
-       #endif
-        return whole ? juce::File (typed.replaceCharacter ('/', juce::File::getSeparatorChar())) : juce::File();
-    }
-    static bool endsAsFolder (const juce::String& typed) { return typed.endsWithChar ('/') || typed.endsWithChar (juce::File::getSeparatorChar()); }
+    // (round 192b: a whole path typed as the name: ui/TypedPath.h. A folder that is there, or one written with a separator at its end, is the place alone)
+    static juce::File typedPath (const juce::String& typed) { return ui::typedPath (typed); }
+    static bool endsAsFolder (const juce::String& typed) { return ui::endsAsFolder (typed); }
     // What the disk says about a typed path: whether it is a folder, and the first free name in it. Asked on another thread while
     // it is typed and before it is written to: a server or a drive that is gone answers after seconds, or never
     struct Looked

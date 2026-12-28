@@ -24,8 +24,14 @@ void showNewProjectDialog (NewProjectCallback onCreate);
 inline std::function<std::vector<std::pair<std::string, juce::String>>()> starterKitTemplates;
 std::string takeChosenStarterKit();
 // Round 192b (Discussion #601): the folder the user chose in the window when the last Create left the project unsaved ("Save it there now" off): the
-// first File › Save offers it. An invalid file: none chosen; taking it clears it.
-juce::File takeOfferedProjectFolder();
+// first File › Save offers it, with the name typed in the window. An invalid folder: none chosen; taking it clears it. (A whole path typed as the name is
+// both, ui/TypedPath.h.)
+struct OfferedPlace
+{
+    juce::File folder;
+    juce::String name;
+};
+OfferedPlace takeOfferedPlace();
 // ... and whether that save puts the project in a folder of its own there (the Save as window does, unless the user takes its tick off; so does "Always
 // collect and save"): the line under the folder says which. Set by the main window; unset: no.
 inline std::function<bool()> firstSaveMakesFolder;

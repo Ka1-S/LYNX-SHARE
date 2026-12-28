@@ -14,6 +14,7 @@
 #include "ui/SaveProjectDialog.h" // (defaultProjectsFolder)
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
+#include "ui/TypedPath.h"
 #include "ui/ToolWindow.h"
 
 #include <algorithm>
@@ -243,10 +244,10 @@ std::string& chosenStarterKit() // (round 190zp-B, 20e675)
     return kit;
 }
 
-juce::File& offeredProjectFolder() // (round 192b, takeOfferedProjectFolder)
+OfferedPlace& offeredPlace() // (round 192b, takeOfferedPlace)
 {
-    static juce::File folder;
-    return folder;
+    static OfferedPlace place;
+    return place;
 }
 
 struct TemplateItem
@@ -779,14 +780,42 @@ private:
         name.setText (autoName, juce::dontSendNotification);
     }
 
+    // Round 192b: a whole path typed as the name (ui/TypedPath.h) is the place and the name; it became a project called "_home_me_Songs_Track" in the folder
+    // above. `folderThere`: it is a folder that is there (the disk's answer, asked when the project is made), so it is the place alone.
+    struct Typed
+    {
+        juce::File place;  // invalid: only a name
+        juce::String name; // empty: "Project_N"
+    };
+    static Typed typedPlace (const juce::String& typed, bool folderThere = false)
+    {
+        const auto path = lynx::ui::typedPath (typed);
+        if (path == juce::File() || folderThere || lynx::ui::endsAsFolder (typed))
+            return { path, {} };
+        return { path.getParentDirectory(), path.hasFileExtension (ProjectFile::extension) ? path.getFileNameWithoutExtension() : path.getFileName() };
+    }
+    static void putThere (NewProjectSetup& s, const Typed& there)
+    {
+        if (! s.folder.empty())
+            s.folder = there.place.getFullPathName().toStdString();
+        s.name = there.name.toStdString();
+        if (there.name.isNotEmpty() && there.place.getFileName() == lynx::utf8text::toJuce (legalProjectName (s.name))) // (".../Track/Track.lynx": in its own folder already)
+            s.ownFolder = false;
+    }
+
     void updatePath()
     {
         if (persistent)
             refreshAutoName();
         ownFolder.setEnabled (saveNow.getToggleState());
-        folderValue.setText ("  " + (folderText.isNotEmpty() ? folderText : folder.getFullPathName()), juce::dontSendNotification);
+        const auto there = typedPlace (nameBase());
+        const auto typed = there.place != juce::File();
+        folderValue.setText ("  " + (typed ? there.place.getFullPathName() : folderText.isNotEmpty() ? folderText : folder.getFullPathName()), juce::dontSendNotification);
         auto shown = setup();
-        shown.name = freeProjectName (shown.folder, nameBase().toStdString(), shown.ownFolder, ProjectFile::extension);
+        if (typed) // (the disk is not asked while a path is typed: a drive that is gone never answers. Where that name is taken the project gets the next free one)
+            putThere (shown, there);
+        else
+            shown.name = freeProjectName (shown.folder, nameBase().toStdString(), shown.ownFolder, ProjectFile::extension);
         const auto path = newProjectPath (shown, ProjectFile::extension);
         pathNote.setText (path.empty() ? unsavedNote() : lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()),
                           juce::dontSendNotification);
@@ -795,7 +824,7 @@ private:
 
     // with the tick off, the first File › Save offers the folder the user chose here
     bool usersFolder = false;
-    bool offersFolder() const { return ! saveNow.getToggleState() && usersFolder; }
+    bool offersFolder() const { return ! saveNow.getToggleState() && (usersFolder || typedPlace (nameBase()).place != juce::File()); }
 
     juce::String unsavedNote() const
     {
@@ -820,16 +849,54 @@ private:
         });
     }
 
+    // With a typed path the disk is asked on another thread first, and a drive that does not answer in five seconds is said to be so (as in the Save as window)
     void createProject()
+    {
+        const auto typed = nameBase();
+        if (busy)
+            return;
+        if (lynx::ui::typedPath (typed) == juce::File())
+        {
+            createThere ({}, setup());
+            return;
+        }
+        busy = true;
+        const auto over = std::make_shared<bool> (false);
+        const juce::Component::SafePointer<NewProjectPanel> safe (this);
+        juce::Thread::launch ([safe, over, typed, s = setup()]() mutable {
+            const auto there = typedPlace (typed, lynx::ui::typedPath (typed).isDirectory());
+            putThere (s, there);
+            s.name = freeProjectName (s.folder, s.name, s.ownFolder, ProjectFile::extension);
+            juce::MessageManager::callAsync ([safe, over, typed, there, s = std::move (s)] {
+                if (std::exchange (*over, true) || safe == nullptr)
+                    return;
+                safe->busy = false;
+                if (safe->nameBase() == typed) // (not when something else was typed meanwhile)
+                    safe->createThere (there, s);
+            });
+        });
+        juce::Timer::callAfterDelay (5000, [safe, over, place = typedPlace (typed).place.getFullPathName()] {
+            if (std::exchange (*over, true) || safe == nullptr)
+                return;
+            safe->busy = false;
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New project"),
+                                                    tr ("{0} does not answer. Check the drive or the network, or choose another folder.", { place }));
+        });
+    }
+    bool busy = false;
+
+    // `there`: the typed place, `s` is made for it then
+    void createThere (const Typed& there, NewProjectSetup s)
     {
         const auto row = templates.getSelectedRow();
         if (row < 0 || row >= (int) templates.items.size())
             return;
-        auto s = setup();
-        s.name = freeProjectName (s.folder, nameBase().toStdString(), s.ownFolder, ProjectFile::extension); // (never "already exists")
+        const auto typed = there.place != juce::File();
+        if (! typed)
+            s.name = freeProjectName (s.folder, nameBase().toStdString(), s.ownFolder, ProjectFile::extension); // (never "already exists")
         auto song = makeSong (templates.items[(std::size_t) row]);
         applySetup (song, s);
-        if (s.info.title.empty() && nameBase().isEmpty()) // (FL: a filled-in name is no title)
+        if (s.info.title.empty() && (typed ? there.name : nameBase()).isEmpty()) // (FL: a filled-in name is no title)
             song.info.title.clear();
 
         juce::File file;
@@ -849,7 +916,7 @@ private:
                               ownFolder.getToggleState(), loadRemembered().defaultTemplate, loadRemembered().startupProject });
 
         chosenStarterKit() = templates.items[(std::size_t) row].builtIn == -3 ? templates.items[(std::size_t) row].kitId : std::string(); // (round 190zp-B)
-        offeredProjectFolder() = offersFolder() ? folder : juce::File();
+        offeredPlace() = offersFolder() ? OfferedPlace { typed ? there.place : folder, typed ? there.name : nameBase() } : OfferedPlace();
         auto callback = onCreate;
         closeToolWindowOf (*this); // deletes this panel
         if (callback)
@@ -1148,9 +1215,9 @@ std::string takeChosenStarterKit()
     return std::exchange (chosenStarterKit(), std::string());
 }
 
-juce::File takeOfferedProjectFolder()
+OfferedPlace takeOfferedPlace()
 {
-    return std::exchange (offeredProjectFolder(), juce::File());
+    return std::exchange (offeredPlace(), OfferedPlace());
 }
 
 void showNewProjectDialog (NewProjectCallback onCreate)
