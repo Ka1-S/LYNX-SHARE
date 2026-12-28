@@ -502,7 +502,9 @@ public:
         g.fillRect (head);
         g.setFont (smallFont());
         g.setColour (theme::colour::textSecondary);
-        const auto c = columns (head.getWidth());
+        // round 193c (Q36): the rows' own width (without the list's scroll bar when it shows), as paintListBoxItem lays them
+        // out: with the full width the headings stood 4-6 px right of their columns' texts
+        const auto c = columns (list.getVisibleRowWidth());
         g.drawText (tr ("File"), head.withX (head.getX() + 10).withWidth (c[0] - 14), juce::Justification::centredLeft);
         g.drawText (tr ("Source"), head.withX (head.getX() + c[0]).withWidth (c[1] - 8), juce::Justification::centredLeft);
         g.drawText (tr ("New file"), head.withX (head.getX() + c[0] + c[1]).withWidth (c[2] - 10), juce::Justification::centredLeft);
