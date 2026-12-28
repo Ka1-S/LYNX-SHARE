@@ -157,7 +157,10 @@ foreach ($film in $films) {
     [U]::OnTop($video); $vr = [U]::Rect($video); Say "note $($film.name): video window $($vr.Width)x$($vr.Height) at $($vr.X),$($vr.Y); film found at $($at.X),$($at.Y)"
     [void](Look $film $video 'the song start' 0)
     # the main window gets the keys: a click on its title bar
-    $mr = [U]::Rect($main); [U]::Click($mr.X + [int]($mr.Width * 0.62), $mr.Y + 8, 1); Start-Sleep -Milliseconds 600
+    # (a click on the Browser's empty sample-preview strip, bottom left, left of the video window: the title bar click left
+    # the keys with the video window in the fifth try)
+    $mc = [U]::Client($main); [U]::Click($mc.X + 110, $mc.Bottom - 30, 1); Start-Sleep -Milliseconds 600
+    $fg = [U]::Foreground(); Say ("note {0}: after the click on the main window the keys go to {1}" -f $film.name, $(if ($fg -eq $main) { 'the main window' } elseif ($fg -eq $video) { 'the video window' } else { "another window ($fg)" }))
     foreach ($m in $film.markers) { [U]::Press(0x6A, $true); [void](Look $film $video ("Alt+Numpad*, the next marker: " + $m.label) $m.frame) }
     if ($Steps) {
       # back to the third marker (inside the long frame of phone.mp4), then the keys and the buttons of the video window

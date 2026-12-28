@@ -37,6 +37,21 @@ jobs:
             "$env:LOCALAPPDATA\Microsoft\WinGet\Links" | Out-File -Append $env:GITHUB_PATH
           }
           if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe")) { choco install ffmpeg --yes --no-progress | Select-Object -Last 3 }
+      - name: A sound card (the runner has none, and LYNX moves the song position in its audio callback)
+        shell: pwsh
+        run: |
+          # VB-CABLE, from its maker's site, on this throw-away runner; devcon from the Windows Driver Kit on the image
+          $devcon = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Tools" -Recurse -Filter devcon.exe -ErrorAction SilentlyContinue | ? { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $devcon) { throw "no devcon.exe in the Windows Driver Kit" }
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile vbcable.zip
+          Expand-Archive vbcable.zip vbcable -Force
+          $inf = Get-ChildItem vbcable -Filter 'vbMmeCable64_win10.inf' -Recurse | Select-Object -First 1
+          if (-not $inf) { $inf = Get-ChildItem vbcable -Filter 'vbMmeCable64_win7.inf' -Recurse | Select-Object -First 1 }
+          & $devcon.FullName install $inf.FullName VBAudioVACWDM | Out-Host
+          foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') { Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+          Get-CimInstance Win32_SoundDevice | Format-Table -AutoSize Name, Status | Out-String | Write-Host
+          if (-not (Get-CimInstance Win32_SoundDevice | ? { $_.Name -match 'CABLE|VB-Audio' })) { throw "no sound device after the install" }
       - name: Films
         shell: pwsh
         run: |
