@@ -109,15 +109,8 @@ std::optional<juce::String> trEntry (const juce::String& english)
 // the code marks for translation); read once, on the first untranslated "@" key
 static bool ownContextKey (std::string_view key)
 {
-    static const std::unordered_set<std::string> keys = [] {
-        std::unordered_set<std::string> found;
-        const auto text = i18n::tableText ("pt-BR");
-        juce::StringArray lines;
-        lines.addLines (text);
-        for (const auto& line : lines)
-            if (line.startsWith ("\"@"))
-                found.insert (line.substring (1).upToFirstOccurrenceOf ("\" = \"", false, false).toStdString());
-        return found;
+    static const auto keys = [] {
+        return contextkey::ownKeysFromTable (i18n::tableText ("pt-BR").toStdString()); // (escapes undone: 192d's read)
     }();
     return keys.count (std::string (key)) > 0;
 }

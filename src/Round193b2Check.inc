@@ -353,6 +353,16 @@
                 i18n::apply ("en");
                 kit.check ("Q46b our own key \"@gain: Trim\" shows \"Trim\" in English", tr ("@gain: Trim") == "Trim", tr ("@gain: Trim"));
                 kit.check ("Q46b an outside name \"@home: mix\" shows as written", tr ("@home: mix") == "@home: mix", tr ("@home: mix"));
+                {
+                    // (192d's read) every own "@" key through tr() in English: none keeps its "@context: "
+                    juce::StringArray kept;
+                    const auto own = lynx::contextkey::ownKeysFromTable (i18n::tableText ("pt-BR").toStdString());
+                    for (const auto& k : own)
+                        if (tr (k.c_str()).startsWith ("@"))
+                            kept.add (juce::String::fromUTF8 (k.c_str()));
+                    kit.check ("Q46b every own \"@\" key (" + juce::String ((int) own.size()) + ") shows without its context in English",
+                               own.size() > 100 && kept.isEmpty(), kept.joinIntoString (" | ").substring (0, 300));
+                }
                 i18n::apply ("pt-BR");
                 kit.check ("Q46b \"@gain: Trim\" is translated in pt-BR", tr ("@gain: Trim") == juce::String::fromUTF8 ("Ganho"), tr ("@gain: Trim"));
                 kit.check ("Q46b an outside name stays as written in pt-BR too", tr ("@home: mix") == "@home: mix", tr ("@home: mix"));

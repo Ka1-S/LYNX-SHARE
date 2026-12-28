@@ -97,4 +97,17 @@ TEST (round194t_own_context_keys_are_compiled_in)
     const std::string table ((const char*) text->data(), text->size());
     CHECK (table.find ("\n\"@gain: Trim\" = ") != std::string::npos);
     CHECK (table.find ("\"@home: mix\"") == std::string::npos);
+    // (192d's read) every own "@" key, as tr() is handed it, loses its "@context: " in English: none keeps an "@"
+    const auto own = lynx::contextkey::ownKeysFromTable (table);
+    CHECK (own.size() > 100);
+    const auto isOwn = [&own] (std::string_view k) { return own.count (std::string (k)) > 0; };
+    int kept = 0;
+    for (const auto& k : own)
+        if (k.find (": ") != std::string::npos && ! lynx::contextkey::shownUntranslated (k, isOwn).empty()
+            && lynx::contextkey::shownUntranslated (k, isOwn).front() == '@')
+            ++kept;
+    CHECK (kept == 0);
+    // an escaped key matches its raw form
+    const auto escaped = lynx::contextkey::ownKeysFromTable ("\"@q: say \\\"hi\\\"\\nthere\" = \"x\"\n\"plain\" = \"y\"\n");
+    CHECK (escaped.size() == 1 && escaped.count ("@q: say \"hi\"\nthere") == 1);
 }

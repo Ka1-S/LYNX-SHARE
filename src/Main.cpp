@@ -29,6 +29,7 @@
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
 #include "core/StepText.h" // QUEUE-0.1.37 Q98 (round 194t)
+#include "core/ContextKey.h" // round 194t (Round193b2Check.inc)
 #include "core/Utf8Path.h"
 #include "core/PluginTitle.h" // round 190zs (src/Issues190zsCheck.inc, #521 / #522)
 #if JUCE_LINUX // round 191c (src/Issues191cCheck.inc, #530): JUCE fix 421's stand-in display list

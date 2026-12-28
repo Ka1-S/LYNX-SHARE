@@ -12,6 +12,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 namespace lynx::contextkey
 {
@@ -24,5 +25,44 @@ inline std::string shownUntranslated (std::string_view key, const std::function<
     if (colon == std::string_view::npos || ! isOwnKey || ! isOwnKey (key))
         return std::string (key);
     return std::string (key.substr (colon + 2));
+}
+
+// LYNX's own context keys from a table's text (lines `"<key>" = "<text>"`): every key that starts with "@", as tr() is
+// handed it, so with the table's escapes undone (\" \\ \n \t \'; 192d's read: an escaped key would not match itself)
+inline std::unordered_set<std::string> ownKeysFromTable (std::string_view table)
+{
+    std::unordered_set<std::string> keys;
+    std::size_t at = 0;
+    while (at < table.size())
+    {
+        auto end = table.find ('\n', at);
+        if (end == std::string_view::npos)
+            end = table.size();
+        const auto line = table.substr (at, end - at);
+        at = end + 1;
+        if (line.size() < 3 || line[0] != '"' || line[1] != '@')
+            continue;
+        std::string key;
+        auto closed = false;
+        for (std::size_t i = 1; i < line.size(); ++i)
+        {
+            const auto c = line[i];
+            if (c == '\\' && i + 1 < line.size())
+            {
+                const auto e = line[++i];
+                key += e == 'n' ? '\n' : e == 't' ? '\t' : e == 'r' ? '\r' : e;
+                continue;
+            }
+            if (c == '"')
+            {
+                closed = true;
+                break;
+            }
+            key += c;
+        }
+        if (closed)
+            keys.insert (std::move (key));
+    }
+    return keys;
 }
 } // namespace lynx::contextkey
