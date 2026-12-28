@@ -21,8 +21,11 @@ repo, app, out, label, plugs = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]
 times = int(sys.argv[sys.argv.index("--times") + 1]) if "--times" in sys.argv else 2
 LOAD_S, NAMES = 60, ("LYNX Test Slow", "LYNX Test Slow FX")
 sys.path.insert(0, str(repo / "tools"))
-import numpy, psutil, sounddevice  # noqa: E402,E401
+import numpy, psutil  # noqa: E402,E401
 import ui_monkey, wininput  # noqa: E402,E401
+
+driver = wininput.Driver("Default")  # (first of all: sounddevice opens a window on this thread, and Windows then refuses it another desktop)
+import sounddevice  # noqa: E402
 
 out.mkdir(parents=True, exist_ok=True)
 u = c.WinDLL("user32", use_last_error=True)
@@ -437,7 +440,7 @@ def judge(r):
     return "right" if ok else "WRONG"
 
 
-driver, cable = wininput.Driver("Default"), Cable()
+cable = Cable()
 seed()
 results = []
 for n in range(1, times + 1):
