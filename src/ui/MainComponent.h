@@ -227,6 +227,8 @@ public:
     // round 192a: every question is answered and only the disk holds the quit up: Main.cpp takes the windows off the screen and calls
     // finishPendingSave (never given up on), which ends with the quit, or with a save that failed: then the windows come back
     std::function<void()> onQuitWaitsForSave;
+    // round 192a: a quit has been answered and waits for the save being written: nothing else is opened any more
+    bool quitWaits() const noexcept { return quitAfterSave || (waitingRequest.then != nullptr && waitingRequest.quitting); }
     // the entry and inbox other LYNX SHARE windows and a double-clicked project find this one by (again after windows::stop)
     void startWindowLink();
     // round 190vl (#408): the open "save changes?" question (one at a time) and what runs after its answer
@@ -1058,6 +1060,7 @@ private:
         std::function<void()> then;
         bool quitting = false, asksAgain = false;
     } waitingRequest;
+    bool quitAfterSave = false; // (the other way: "Save" was the answer to the quit's question, and the quit follows that save)
     // Writes the project to `file` (plugin states, the overwritten copy, the project clock, the recent list; on a worker,
     // round 190sp); with `collectSamples` and the "Always collect and save" setting on, the used files are copied in first.
     void writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples);

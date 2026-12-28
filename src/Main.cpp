@@ -11233,6 +11233,7 @@ public:
             if (startupTrace.eachStep)
                 startupTrace.mark (step);
             lynx::crashguard::setSessionInfo ("closing", juce::String (step).fromFirstOccurrenceOf ("quit: ", false, false).toStdString()); // (round 192a)
+            lynx::crashguard::heartbeat(); // (no messages run any more, so no timer gives it: each step has the hang watch's 2 s for itself)
         };
         quitMark ("quit: starts");
         // round 192a: the windows go first, then LYNX ends in peace: its settings files, a plugin that writes its own, a project still
@@ -11273,7 +11274,8 @@ public:
         quitMark ("quit: engine deleted");
         // separate-process plugins end on threads of their own (issue #159): a moment for them, never the 10 s a dead
         // child's pipe can take
-        lynx::finishSandboxTeardowns (2000);
+        for (int i = 0; i < 10 && ! lynx::finishSandboxTeardowns (200); ++i)
+            lynx::crashguard::heartbeat(); // (round 192a: 2 s are the hang watch's own limit)
         // CLAP plugins whose instance another thread deleted while this one was busy: deactivated and destroyed now
         lynx::ClapPluginFormat::finishPendingTeardowns();
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);

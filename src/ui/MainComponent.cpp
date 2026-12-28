@@ -11959,6 +11959,8 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeConfirmDiscardWindow()
 
 void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
 {
+    if (quitWaits() && ! quitting)
+        return; // (round 192a, 192d's reading: the user has closed LYNX; a project that comes just then does not take that back)
     rememberProjectView(); // (round 190zc: before a new project, an open or a quit replaces the view)
     // Issue #408 (round 190vl, yannikthegenius: a crash after the toolbar's Open project asked to save): the question is
     // asynchronous, and its answer (and the save, and the recordings question after it) ran on a raw `this`, as did most
@@ -11979,8 +11981,8 @@ void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
                 return;
             }
             const auto alreadyWaits = safe->waitingRequest.then != nullptr;
-            if (alreadyWaits && safe->waitingRequest.quitting && ! quitting)
-                return; // (192d's reading: the user has closed LYNX; a project double-clicked just then does not take that back)
+            if (safe->quitWaits() && ! quitting)
+                return; // (a quit has come since this one was asked for)
             safe->waitingRequest = { next, quitting, asksAgain };
             if (! alreadyWaits)
                 safe->afterPendingSave ([safe] (bool ok) {
@@ -12040,8 +12042,17 @@ void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
                                                  if (safe != nullptr)
                                                      safe->offerToDeleteUnusedRecordings (true, go);
                                              });
-                                             if (safe != nullptr && quitting && safe->pendingSave != nullptr && safe->onQuitWaitsForSave)
-                                                 safe->onQuitWaitsForSave(); // (round 192a)
+                                             if (safe != nullptr && quitting && safe->pendingSave != nullptr)
+                                             {
+                                                 // (round 192a; the mark goes with the save, also when that failed and LYNX stays)
+                                                 safe->quitAfterSave = true;
+                                                 safe->afterPendingSave ([safe] (bool) {
+                                                     if (safe != nullptr)
+                                                         safe->quitAfterSave = false;
+                                                 });
+                                                 if (safe->onQuitWaitsForSave)
+                                                     safe->onQuitWaitsForSave();
+                                             }
                                          }
                                          else
                                          {

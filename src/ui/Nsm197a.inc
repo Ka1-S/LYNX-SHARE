@@ -27,11 +27,15 @@ void MainComponent::nsmOpen (const juce::File& file, std::function<void (bool, j
     whenReady (safe, [] (MainComponent&) { return ! projectLoadRunning(); }, until, [safe, file, done, until] (bool idle) {
         if (safe == nullptr || ! idle)
             return done (false, "LYNX SHARE was busy loading another project");
+        if (safe->quitWaits()) // (round 192a: the user has closed LYNX, and only the disk still writes: the session manager gets its answer)
+            return done (false, "LYNX SHARE is closing");
         if (file.existsAsFile())
         {
             safe->openFile (file);
-            whenReady (safe, [file] (MainComponent& ui) { return ! projectLoadRunning() && ui.currentFile == file; }, until, [done, file] (bool opened) {
-                done (opened, opened ? "Opened " + file.getFileName() : "Could not open " + file.getFullPathName());
+            whenReady (safe, [file] (MainComponent& ui) { return ui.quitWaits() || (! projectLoadRunning() && ui.currentFile == file); }, until, [safe, done, file] (bool inTime) {
+                const auto closing = safe == nullptr || safe->quitWaits();
+                const auto opened = inTime && ! closing;
+                done (opened, opened ? "Opened " + file.getFileName() : closing ? juce::String ("LYNX SHARE is closing") : "Could not open " + file.getFullPathName());
             });
             return;
         }
