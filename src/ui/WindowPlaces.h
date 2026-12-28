@@ -237,7 +237,10 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
                     room = frame->subtractedFrom (room);
             const auto fitted = sizeWithin (window, size, { room.getWidth(), room.getHeight() }, ! exact);
             noteFitted (window, size, fitted);
-            r = r.withSize (fitted.x, fitted.y).constrainedWithin (room);
+            // (as large as asked for: its page inside the screen, as in 0.1.35.1, the frame's sides may go past it. On Windows they are 8 px
+            // that nobody sees: a window at the screen's edge opened 8 px further in. The title bar counts, and all of the frame where the
+            // window had to be made smaller)
+            r = r.withSize (fitted.x, fitted.y).constrainedWithin (fitted == size ? d->userArea.withTop (juce::jmin (room.getY(), d->userArea.getBottom() - fitted.y)) : room);
         }
     }
     else if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
