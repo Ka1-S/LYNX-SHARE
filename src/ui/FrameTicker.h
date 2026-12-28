@@ -229,9 +229,19 @@ private:
         const auto frameMs = seconds * 1000.0;
         // round 192f (issue #575): the grid of this display's blanks (core/FramePacing.h): a view on another display
         // gets that display's own blanks, with their own stamps and maybe another refresh
-        auto& grid = framepace::gridForClock (clockKey());
+        auto* peer = owner.getPeer();
+        auto& grid = framepace::gridForClock (clockKey (peer));
         const auto fresh = framepace::measure (grid, lastFrameMs, frameMs);
-        framePeriodMs() = grid.periodMs; // (the diagnostics' and FL's FPS readout's period: the last display measured)
+        // the diagnostics' and FL's FPS readout's period: the main window's display (the first desktop window), else the
+        // display of whichever ticker runs while none of the main window's has for half a second (a steady number with
+        // views on two displays; with one display it is that display's, as before)
+        static double mainSeenMs = -1.0e9;
+        auto& desktop = juce::Desktop::getInstance();
+        const auto* first = desktop.getNumComponents() > 0 ? desktop.getComponent (0) : nullptr;
+        if (first != nullptr && (owner.getTopLevelComponent() == first || (peer != nullptr && &peer->getComponent() == first)))
+            mainSeenMs = nowMs, framePeriodMs() = grid.periodMs;
+        else if (nowMs - mainSeenMs > 500.0)
+            framePeriodMs() = grid.periodMs;
         if (! fresh)
             return; // (the same frame again)
         framepace::Caps caps;
@@ -259,9 +269,8 @@ private:
     // round 192f (issue #575): which display's vertical blanks the view gets: the display its window (its peer: a floating
     // window, the main window, or a docked view's native child window) lies on most, as JUCE picks the window's blanks
     // (Windows: MonitorFromWindow); one key for every view on one display, so one grid
-    std::uintptr_t clockKey() const
+    std::uintptr_t clockKey (juce::ComponentPeer* peer) const
     {
-        const auto* peer = owner.getPeer();
         const auto area = peer != nullptr ? peer->getComponent().getScreenBounds() : owner.getScreenBounds();
         const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (area);
         if (display == nullptr)
