@@ -4,7 +4,7 @@
 set -uo pipefail
 drive() { # <name> <app>
     local d="$OUT/$1" p="$TMPDIR/$1" pid; mkdir -p "$d" "$p/home" "$p/tmp"
-    export LYNX_PROFILE_DIR="$p" HOME="$p/home" LYNX_TRACE_EDITS=1
+    export LYNX_PROFILE_DIR="$p" HOME="$p/home" LYNX_TRACE_EDITS=1 LYNX_TRACE_UI=1
     TMPDIR="$p/tmp" "$2" --demo > "$d/app.log" 2>&1 & pid=$!
     timeout 400 python3 tests/round/dragedits196n.py run "$TMPDIR/proj/a.lynx" "$d" "$p/LYNX/edits.log" | tee "$d/report.txt"; local rc=${PIPESTATUS[0]}
     kill -0 "$pid" 2> /dev/null || { echo "FAIL $1: LYNX has ended"; rc=1; }

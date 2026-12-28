@@ -70,13 +70,27 @@ def run(first, shots, trace):
     xdo = lambda *a: subprocess.run(["xdotool", *map(str, a)], check=True, timeout=60, stdout=subprocess.PIPE, text=True).stdout
     snapshots = lambda: trace.read_text(errors="replace").count(" ms publish") if trace.exists() else 0
 
+    app_pid = [None]
+
+    def window_thread_cpu():  # (the message thread's processor time, seconds: the paint and edit cost of a drag)
+        if app_pid[0] is None:
+            try:
+                wid = xdo("search", "--name", "^(\\* )?LYNX SHARE").split()[0]
+                app_pid[0] = int(xdo("getwindowpid", wid).strip())
+            except Exception:
+                app_pid[0] = 0
+        if not app_pid[0]:
+            return 0.0
+        f = open(f"/proc/{app_pid[0]}/task/{app_pid[0]}/stat").read().rsplit(")", 1)[1].split()
+        return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
+
     def drag(x0, y0, x1, y1, xm=None, ym=None):
         """press at (x0, y0), ~250 moves/s to the middle (xm, ym) in 1.2 s, rest 0.4 s, on to (x1, y1) in 0.8 s, release.
         Answers (moves, seconds held, snapshots while held, snapshots after the release)"""
         xm = (x0 + x1) // 2 if xm is None else xm
         ym = (y0 + y1) // 2 if ym is None else ym
         xdo("mousemove", x0, y0); time.sleep(0.3)
-        n0 = snapshots(); xdo("mousedown", 1); t0 = time.time()
+        n0 = snapshots(); c0 = window_thread_cpu(); xdo("mousedown", 1); t0 = time.time(); m0 = time.monotonic()
         steps = []
         for (a, b, c, d, n) in ((x0, y0, xm, ym, 300), (xm, ym, x1, y1, 200)):
             seg = []
@@ -87,7 +101,18 @@ def run(first, shots, trace):
         time.sleep(0.4)
         subprocess.run(["xdotool", *steps[1]], check=True, timeout=60)
         held = time.time() - t0
-        n1 = snapshots(); xdo("mouseup", 1); time.sleep(0.6)
+        n1 = snapshots(); cpu = 100 * (window_thread_cpu() - c0) / (time.time() - t0); m1 = time.monotonic()
+        # LYNX_TRACE_UI's once-a-second lines (its clock is the monotonic one): main-window frames and big views' paints
+        time.sleep(1.2)
+        secs = []
+        ui = trace.parent / "ui.log"
+        for line in (ui.read_text(errors="replace").splitlines() if ui.exists() else []):
+            m = re.match(r"([\d.]+)  second: .*?frames (\d+) .*?paints (\d+)", line)
+            if m and m0 + 1.0 <= float(m.group(1)) <= m1:
+                secs.append((int(m.group(2)), int(m.group(3))))
+        fr = sum(f for f, _ in secs) / len(secs) if secs else -1; pa = sum(p for _, p in secs) / len(secs) if secs else -1
+        print(f"PAINTCOST window thread {cpu:.0f} % of a core, main-window frames {fr:.1f}/s, paints {pa:.1f}/s over {len(secs)} s", flush=True)
+        xdo("mouseup", 1); time.sleep(0.6)
         return 500, held, n1 - n0, snapshots() - n1
 
     def judge(name, moves, held, during, after):
