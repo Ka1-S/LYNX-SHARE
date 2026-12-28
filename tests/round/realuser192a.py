@@ -75,7 +75,7 @@ def until(f, limit, step=.01):
 
 class Lynx:
     n = 0
-    def __init__(s, build, row, project='one', env={}, pictures=True, scale=100, test_mode=False):
+    def __init__(s, build, row, project='one', env={}, pictures=True, scale=100, test_mode=False, ready=None):
         Lynx.n += 1; s.build, s.row, s.pictures = build, row, pictures; s.home = '%s/run-%03d-%s-%s' % (W, Lynx.n, row, build); s.shots = 0
         shutil.copytree(W + '/seed', s.home, symlinks=True); s.prof = s.home + '/prof/LYNX'; s.log = s.home + '/slow.log'
         s.project = s.home + '/%s.lynx' % project; shutil.copy(W + '/%s.lynx' % project, s.project)
@@ -83,6 +83,7 @@ class Lynx:
         e.update(DISPLAY=DN, HOME=s.home, XDG_CONFIG_HOME=s.home + '/.config', LYNX_PROFILE_DIR=s.home + '/prof', LYNX_OFFLINE='1', LYNX_NO_FL='1', LYNX_UI_SCALE=str(scale),
                  LYNX_TEST_SLOW_LOG=s.log, LYNX_SANDBOX_LOG=s.home + '/sandbox.log', **{k: str(v) for k, v in env.items()})
         if test_mode: e['LYNX_TEST_MODE'] = '1' # (a window of a fixed size, no questions)
+        if ready: ready(s) # (its folders are there, LYNX does not run yet)
         s.env = e; s.p = P.Popen([BUILDS[build], s.project], env=e, cwd=s.home, stdout=open(s.home + '/out.txt', 'w'), stderr=P.STDOUT)
         if not until(lambda: s.main(), 60, .2): s.shot('no-window'); raise Exception('no main window')
         time.sleep(6); Screen.now.keys('Escape'); time.sleep(.6)
