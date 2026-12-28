@@ -3266,7 +3266,10 @@ void open (AudioEngine& engine, int track, int slot)
     openWindow (VisualTarget::mixerSlot (engine, track, slot), kind, title,
                 windowKey);
     if (auto it = visualWindows().find (windowKey); it != visualWindows().end()) // (round 190oa, DF-130: its place kept with the project)
+    {
+        windowplaces::belongsToSlot (*it->second, engine, track, slot);
         windowplaces::tag (*it->second, windowplaces::slotKey (track, slot));
+    }
 }
 
 void openNode (const VisualTarget& target, const juce::String& title, const juce::String& key)

@@ -2377,6 +2377,7 @@ public:
         keepViewWaiting(); // (round 190xd)
         setResizable (editorResizable, false);
         centreWithSize (getWidth(), getHeight());
+        windowplaces::belongsTo (*this, p.getPluginDescription().createIdentifierString()); // (the slot's place may be another plugin's)
         windowhints::show (*this, placeKeyFor (getContext())); // (round 190xm, issue #487: placed and sized before it is shown)
         windowhints::setTitle (*this, getName(), true); // (round 190zs, #521: EWMH's _NET_WM_NAME too, from the start)
         revealEditorWhenReady (*this); // (round 190xd: the VST3 view attaches once this window is on the screen)

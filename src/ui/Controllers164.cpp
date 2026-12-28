@@ -952,6 +952,7 @@ public:
         setContentOwned (content.release(), true);
         setResizable (true, false);
         centreWithSize (getWidth(), getHeight());
+        windowplaces::belongsToSlot (*this, engine, track, slot);
         windowhints::prepare (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev) (PR #509: shown once, docked or not)
     }

@@ -21,6 +21,7 @@
 
 namespace lynx
 {
+class AudioEngine;
 juce::Component* editorDockArea(); // (ui/WindowOwner.h)
 juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept); // (ui/WindowOwner.h)
 juce::Point<int> wantedSize (const juce::Component& window);                                                    // (ui/WindowOwner.h)
@@ -47,7 +48,7 @@ struct Place
     bool open = false;
     bool docked = false;
     // A channel's window of its own: the page that size belongs to. Drawn by hand it comes back as it was, but only for that
-    // instrument (none: a project of 0.1.35.1 or older)
+    // instrument (none: a project of 0.1.35.1 or older). An effect's and a plugin's window: whose size it is (belongsTo)
     juce::Point<int> page {};
     juce::String kind {};
 };
@@ -94,6 +95,12 @@ inline void setHeaderHidden (const juce::String& key, bool hidden)
 }
 
 inline juce::String channelKey (std::uint64_t uid, int index) { return uid != 0 ? "ch:" + juce::String ((juce::int64) uid) : "chi:" + juce::String (index); }
+// Whose window this is: a mixer slot's or a channel's place may be another effect's by now (replaced, moved up or down). The next
+// one opens there with its own size, not with that of the one before
+inline void belongsTo (juce::Component& window, const juce::String& effect) { window.getProperties().set ("lynxPlaceOf", effect); }
+void belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page = {}); // (ui/WindowOwner.cpp: the slot's effect now)
+inline juce::String ownerOf (const juce::Component& window) { return window.getProperties()["lynxPlaceOf"].toString(); }
+
 inline juce::String slotKey (int track, int slot) { return "fx:" + juce::String (track) + ":" + juce::String (slot); }
 
 namespace detail
@@ -146,7 +153,11 @@ private:
     {
         const auto before = std::exchange (place, Place { ownBounds (c), place.open, false, place.page, place.kind });
         if (! (bool) c.getProperties().getWithDefault ("lynxPageGivesSize", false))
+        {
+            place.page = {};
+            place.kind = ownerOf (c);
             return;
+        }
         const auto keepSize = [&] { place.bounds.setSize (before.bounds.getWidth(), before.bounds.getHeight()); };
         const auto known = ! before.docked && ! before.bounds.isEmpty();
         const auto page = shownPage (c);
@@ -209,7 +220,7 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
         auto exact = false; // (the user's own size of this page: a strip they left beside it is theirs too)
         if (page.size.x > 0 && page.size.y > 0)
         {
-            if (place.page.isOrigin()) // (an older project's: as large as there, without the strip that a small screen left)
+            if (place.page.isOrigin() && place.kind.isEmpty()) // (an older project's: as large as there, without the strip that a small screen left)
                 size = sizeWithin (window, had, had, true);
             else if (place.kind == page.kind && place.page == page.size)
                 size = had, exact = true;
@@ -241,8 +252,13 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
             r = r.withSize (fitted.x, fitted.y).constrainedWithin (room);
         }
     }
-    else if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
-        r = r.constrainedWithin (d->userArea);
+    else
+    {
+        if (const auto owner = ownerOf (window); owner.isNotEmpty() && it->second.kind.isNotEmpty() && owner != it->second.kind)
+            r.setSize (window.getWidth(), window.getHeight()); // (another effect's place: its corner alone)
+        if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
+            r = r.constrainedWithin (d->userArea);
+    }
     window.setBounds (r);
     return true;
 }
@@ -300,7 +316,7 @@ inline juce::var toVar()
             if (place.docked)
                 e.add ("docked");
             list.add (e);
-            if (! place.docked && ! place.page.isOrigin()) // (an entry of its own: 0.1.35.1 and older skip one of this length)
+            if (! place.docked && (! place.page.isOrigin() || place.kind.isNotEmpty())) // (an entry of its own: 0.1.35.1 and older skip one of this length)
                 list.add (juce::Array<juce::var> { key, "page", place.page.x, place.page.y, place.kind });
         }
     for (const auto& key : hiddenHeaders())

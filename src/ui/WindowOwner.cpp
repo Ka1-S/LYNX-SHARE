@@ -8,6 +8,9 @@
 #include "ui/Workspace.h"
 #include "core/DockStack.h"
 #include "core/LayoutStyle.h"
+#include "core/Effects.h"
+#include "engine/AudioEngine.h"
+#include "engine/SafeText.h"
 
 #include "core/WindowFit.h"
 
@@ -1333,6 +1336,15 @@ ShownPage shownPage (const juce::Component& window)
     if (auto* resizable = dynamic_cast<const juce::ResizableWindow*> (&window))
         border = resizable->getContentComponentBorder();
     return { { page.width, page.height }, { border.getLeftAndRight(), border.getTopAndBottom() + page.fixedHeight }, page.kind };
+}
+
+void windowplaces::belongsToSlot (juce::Component& window, AudioEngine& engine, int track, int slot, const juce::String& page)
+{
+    const auto& mixer = engine.getSong().mixer;
+    if (track < 0 || slot < 0 || track >= (int) mixer.size() || slot >= (int) mixer[(std::size_t) track].effects.size())
+        return;
+    const auto name = lynx::utf8text::toJuce (effectInfo (mixer[(std::size_t) track].effects[(std::size_t) slot].kind).name);
+    belongsTo (window, page.isEmpty() ? name : name + " " + page);
 }
 
 juce::Point<int> wantedSize (const juce::Component& window)

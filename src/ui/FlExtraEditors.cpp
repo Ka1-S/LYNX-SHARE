@@ -1377,7 +1377,10 @@ void open (AudioEngine& engine, int track, int slot)
     const auto windowKey = "mixer-" + juce::String (track) + "-" + juce::String (slot) + "-" + juce::String ((int) kind);
     openWindow (slotTarget (engine, track, slot), kind, title, windowKey);
     if (auto it = extraWindows().find (windowKey); it != extraWindows().end()) // (round 190oa, DF-130: its place kept with the project)
+    {
+        windowplaces::belongsToSlot (*it->second, engine, track, slot);
         windowplaces::tag (*it->second, windowplaces::slotKey (track, slot));
+    }
 }
 
 void openNode (const VisualTarget& target, const juce::String& title, const juce::String& key)

@@ -147,6 +147,74 @@
             check ("a project of 0.1.35.1 with floating windows: each opens as large as there, at its page's size and Scaling, where it was, on a screen that is there", wrong.isEmpty(), wrong.joinIntoString ("; "));
             windowplaces::fromVar (juce::var());
         }
+        // an effect's window: the slot keeps the place, the effect its size. Another effect in that slot (replaced, moved up or down)
+        // opens at its own size where the one before was; the same one comes back with the size the user gave it, from a project too
+        {
+            const auto placesBefore = windowplaces::all();
+            const auto key = windowplaces::slotKey (1, 0);
+            const auto shown = [] {
+                std::set<juce::TopLevelWindow*> list;
+                for (int i = juce::TopLevelWindow::getNumTopLevelWindows(); --i >= 0;)
+                    if (auto* w = juce::TopLevelWindow::getTopLevelWindow (i); w != nullptr && w->isVisible())
+                        list.insert (w);
+                return list;
+            };
+            const auto openEffect = [&] (EffectKind kind, juce::Rectangle<int> to) {
+                AudioEngine engine (false);
+                auto song = Song::makeDefault();
+                song.mixer.resize (2);
+                song.mixer[1].effects.assign (1, makeEffectSlot (kind));
+                engine.setSong (std::move (song));
+                engine.dispatchPendingMessages();
+                const auto before = shown();
+                NativeEffectWindows::open (engine, 1, 0);
+                juce::Rectangle<int> bounds;
+                for (auto* w : shown())
+                    if (before.count (w) == 0)
+                    {
+                        bounds = w->getBounds();
+                        if (! to.isEmpty())
+                            w->setBounds (to);
+                    }
+                NativeEffectWindows::closeAll();
+                return bounds;
+            };
+            const EffectKind effects[] { EffectKind::fruityBalance, EffectKind::fruityDelay3, EffectKind::compressor, EffectKind::facetEq, EffectKind::fruityBalance };
+            juce::StringArray other;
+            std::vector<juce::Rectangle<int>> own;
+            for (const auto kind : effects)
+            {
+                windowplaces::all().erase (key);
+                own.push_back (openEffect (kind, {}));
+            }
+            windowplaces::all().erase (key);
+            for (int k = 0; k < (int) std::size (effects); ++k)
+            {
+                const auto after = openEffect (effects[k], {});
+                const auto alone = own[(std::size_t) k];
+                const juce::String name = juce::String::fromUTF8 (effectInfo (effects[k]).name);
+                log << "     " << name << ": alone " << alone.toString() << ", in the slot of the one before " << after.toString() << "\n";
+                if (alone.isEmpty() || after.getWidth() != alone.getWidth() || after.getHeight() != alone.getHeight())
+                    other.add (name + " opens at " + juce::String (after.getWidth()) + " x " + juce::String (after.getHeight()) + " for " + juce::String (alone.getWidth()) + " x " + juce::String (alone.getHeight()));
+            }
+            check ("an effect's window has its own size after another effect in its slot", other.isEmpty(), other.joinIntoString ("; "));
+            const juce::Rectangle<int> drawn (150, 120, 640, 260);
+            openEffect (EffectKind::fruityDelay3, drawn);
+            const auto same = openEffect (EffectKind::fruityDelay3, {});
+            check ("the same effect's window keeps the size the user gave it", same.getWidth() == drawn.getWidth() && same.getHeight() == drawn.getHeight(), same.toString());
+            const auto saved = windowplaces::toVar();
+            windowplaces::fromVar (saved);
+            const auto loaded = openEffect (EffectKind::fruityDelay3, {});
+            check ("... out of a project too", loaded.getWidth() == drawn.getWidth() && loaded.getHeight() == drawn.getHeight(), loaded.toString());
+            windowplaces::fromVar (saved);
+            const auto replaced = openEffect (EffectKind::fruityBalance, {});
+            check ("... and out of a project another effect has its own", replaced.getWidth() == own[0].getWidth() && replaced.getHeight() == own[0].getHeight(), replaced.toString());
+            // (a project of 0.1.35.1 does not say whose size it is: as there)
+            windowplaces::fromVar (juce::var (juce::Array<juce::var> { juce::var (juce::Array<juce::var> { key, 150, 120, 640, 260, false }) }));
+            const auto older = openEffect (EffectKind::fruityDelay3, {});
+            check ("... a project of 0.1.35.1 opens it as large as there", older.getWidth() == 640 && older.getHeight() == 260, older.toString());
+            windowplaces::all() = placesBefore;
+        }
         for (auto it = windowplaces::all().begin(); it != windowplaces::all().end();) // (nothing of this in a project saved later)
             it = it->first.startsWith ("ch:") && it->first.substring (3).getLargeIntValue() >= 0x192c000000ll && it->first.substring (3).getLargeIntValue() <= (juce::int64) fresh ? windowplaces::all().erase (it) : std::next (it);
         return result;

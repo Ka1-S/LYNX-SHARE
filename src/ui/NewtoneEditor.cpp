@@ -3400,6 +3400,7 @@ public:
         setResizable (true, false);
         setResizeLimits (600, 400, 4000, 2000); // (round 190kj: FL's Newtone window is 735 px wide)
         centreWithSize (getWidth(), getHeight());
+        windowplaces::belongsToSlot (*this, engine, track, slot);
         windowhints::prepare (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev) (PR #509: shown once, docked or not)
     }

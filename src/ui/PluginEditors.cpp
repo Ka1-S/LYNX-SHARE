@@ -8403,6 +8403,8 @@ public:
             c->setMaximumSize (design.x * 3, design.y * 3 + 200);
         }
         centreWithSize (getWidth(), getHeight());
+        // (Ember's Classic panel and the three-band EQ's face are other windows than their Pro editors, with other sizes)
+        windowplaces::belongsToSlot (*this, engine, track, slot, ProEditorWindows::handles (engine.getSong().mixer[(std::size_t) track].effects[(std::size_t) slot].kind) ? "Classic" : "");
         windowhints::prepare (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         markLinkedWindow (*this, -1, track); // FL's Auto select linked modules (round 187a)
         dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
