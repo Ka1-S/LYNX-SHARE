@@ -78,6 +78,7 @@ dismiss() { # <display>: what stands between a fresh profile and work, answered 
         p="$(shot "$d" "dismiss-${d#:}")"
         if DISPLAY="$d" xdotool search --onlyvisible --name 'closed unexpectedly' > /dev/null 2>&1; then log "dismiss $d: closed-unexpectedly notice"; click_text "$d" "Don't send" || key "$d" Escape
         elif DISPLAY="$d" xdotool search --onlyvisible --name '^Missing files$' > /dev/null 2>&1; then log "dismiss $d: Missing files"; cp "$p" "$OUT/shots/missing-${d#:}-$i.png"; click_text "$d" "Close" || key "$d" Escape
+        elif ocr find "$p" "Esc: keep the current" > /dev/null; then log "dismiss $d: start page"; key "$d" Escape
         elif at="$(ocr find "$p" "Skip: keep")"; then log "dismiss $d: welcome card"; read -r cx cy _ <<< "$at"; click_at "$d" "$cx" "$cy"
         else return 0
         fi

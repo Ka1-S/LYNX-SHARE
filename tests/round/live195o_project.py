@@ -27,7 +27,7 @@ def plugin_id():
             tag = m.group(0); a = dict(re.findall(r'(\w+)="([^"]*)"', tag))
             if a.get("name") == "LYNX Test Synth" and a.get("format") == "VST3":
                 h = 0
-                for ch in a["fileOrIdentifier"]: h = (31 * h + ord(ch)) & 0xffffffff
+                for ch in a.get("file", a.get("fileOrIdentifier", "")): h = (31 * h + ord(ch)) & 0xffffffff
                 return f"VST3-LYNX Test Synth-{h:x}-{int(a['uniqueId'], 16):x}"
     return "VST3-LYNX Test Synth-0-40cc1abb"
 kick = wav("kick.wav", 0.3, 1, 2, lambda t, c: math.sin(2 * math.pi * (50 + 120 * math.exp(-t * 30)) * t) * math.exp(-t * 9))
