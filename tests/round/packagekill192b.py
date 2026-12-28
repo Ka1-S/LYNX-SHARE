@@ -60,6 +60,7 @@ class Lynx:
         self.m.call("ui.welcome", {"choice": "skip"}, timeout_ok=True)
         time.sleep(2)
         if name == "B":  # (the box about the last session first, as a user would)
+            self.press("text:Don't send", 5)
             self.press("text:Ignore", 3)
         self.m.call("ui.open", {"file": str(song)})
         if not until(lambda: "Late Bus" in " ".join(windows().values()), 30, 0.5):
