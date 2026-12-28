@@ -638,11 +638,21 @@ def case_under():
     return {**r, "ok": r["dialog closed"], "note": "where it lies is reported, not judged"}
 
 
+def free_the_x(host, d):
+    """a dialog that lies over the X in its window's title bar is moved down first; false: it still covers it"""
+    d = get(d) or d
+    if not WIN and d["rect"][2] > host["rect"][2] - 40:
+        move(d, d["rect"][0], host["rect"][1] + 60)
+        d = get(d) or d
+    return d["rect"][1] > host["rect"][1] or d["rect"][2] < host["rect"][2] - 30
+
+
 def case_closes():
     host, d, why = dialog_from("channel")
     if d is None:
         return {"problem": why}
     r = {"owner before": hex(d["owner"])}
+    r["the X is free"] = free_the_x(host, d)
     close_window(host)
     time.sleep(1.5)
     now = get(d)
@@ -747,12 +757,14 @@ def case_again():
         first, d, why = dialog_from("settings")
         if d is None:
             return {**r, "problem": f"the first dialog: {why}"}
+        free = free_the_x(first, d)
         close_window(first)
         end = time.time() + 5
         while time.time() < end and get(d) is not None:
             time.sleep(0.1)
         if get(d) is not None:
-            return {**r, "problem": "the first dialog is still open"}
+            picture("again-problem")
+            return {**r, "problem": f"the first dialog is still open; its window is {'there' if get(first) else 'gone'}, the X was {'free' if free else 'covered'}"}
         time.sleep(2 + 0.13 * i)  # (two searches for the dialog's window, ten times a second each: either could be the last one)
         host, d, why = dialog_from("channel" if i % 2 else "plugin")
         if d is None:
