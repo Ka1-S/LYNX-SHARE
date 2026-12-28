@@ -4499,7 +4499,9 @@ bool MainComponent::runAction (const std::string& id)
         // FL's Add › Automation for last tweaked parameter (round 143) from a key (round 190an): LYNX's own controls
         // and a hosted plugin's parameters alike (AudioEngine::noteTweaked keeps the last moved one)
         if (const auto t = engine.getLastTweaked (0); t && ! automationMoves (engine.getSong(), *t)) // (round 193d: no clip that does nothing)
-            ui::postHint ({ tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *t) }), tr ("not for this control") }, 3000);
+            // (round 193d: in the hint's text, not its value pill: the pill keeps a third of the bar and cut "not for this
+            // control" to "not for this …" in every language; the Last tweaked box beside the bar names the control)
+            ui::postHint ({ tr ("Automation for last tweaked parameter") + ": " + tr ("not for this control"), {}, false, false, ui::Hint::Mark::warning }, 3000);
         else if (t)
             createAutomationClip (engine, *t);
         else
