@@ -6,6 +6,8 @@
 #include <memory>
 #include <optional>
 
+#include "engine/ProjectFile.h"
+
 namespace lynx
 {
 struct Song;
@@ -25,6 +27,7 @@ struct Source
 {
     std::function<const Song*()> unsaved; // message thread, as a close begins: the project if it has something to lose, else null
     juce::File folder;
+    std::function<ProjectFile::WindowLayout()> layout; // message thread, with it: where the windows are, for the copy
 };
 // Message thread. The main window's project; nullopt: none (it goes, or LYNX quits and was told what to do with it)
 void setSource (std::optional<Source> source);
