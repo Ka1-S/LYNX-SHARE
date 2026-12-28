@@ -7,21 +7,21 @@ permissions:
   actions: read
 jobs:
   grow192c:
-    name: Ctrl+S, ${{ matrix.version }}
+    name: Drawn windows, ${{ matrix.version }}, ${{ matrix.kind }}
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { version: [released, repair] }
+      matrix: { version: [released, repair], kind: [kick, threeosc] }
     steps:
       - uses: actions/checkout@v5
       - name: Drawn with the mouse
         shell: bash
-        env: { V: "${{ matrix.version }}", GH_TOKEN: "${{ github.token }}", PYTHONUTF8: 1 }
+        env: { V: "${{ matrix.version }}", KIND: "${{ matrix.kind }}", GH_TOKEN: "${{ github.token }}", PYTHONUTF8: 1 }
         run: |
           python -m pip install -q pillow || true
-          if [ "$V" = released ]; then gh release download v0.1.35.1-beta -p LYNX.exe -D bin; else gh run download 52261844128 -n LYNX-selftest-bin -D bin; fi
-          python tests/round/ctrls192c_win.py bin/LYNX.exe "out/$V"
+          if [ "$V" = released ]; then gh release download v0.1.35.1-beta -p LYNX.exe -D bin; else gh run download 52299503710 -n LYNX-selftest-bin -D bin; fi
+          python tests/round/grow192c.py bin/LYNX.exe "out/$V-$KIND" 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: 'ctrls-${{ matrix.version }}', retention-days: 14, path: "out/*/*.png" }
+        with: { name: 'drawn-${{ matrix.version }}-${{ matrix.kind }}', retention-days: 14, path: "out/*/*.png" }

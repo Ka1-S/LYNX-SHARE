@@ -137,16 +137,6 @@ def start():
 
 
 proc = start()
-def title(h):
-    if windows:
-        t = win.c.create_unicode_buffer(300); win.u.GetWindowTextW(h, t, 300); return t.value
-    return told("getwindowname", h).strip()
-
-
-def front():
-    return title(win.u.GetForegroundWindow()) if windows else title(told("getactivewindow").strip())
-
-
 code = 2
 try:
     main_window = lambda: named("LYNX SHARE")
@@ -164,7 +154,7 @@ try:
     print("opened", first[3], "x", first[4], "-", hints(first[0]), flush=True); shot("opened")
     allow_resize(first[0]); first = window()
     x, y = first[1] + first[3], first[2] + first[4]
-    grabbed = None
+    grabbed, not_drawn = None, False
     # the frame's edge where the window manager's theme gives one to take, else its own gesture (Alt and the right button)
     for how, dx, dy in (("corner", -6, 3), ("corner", 0, 0), ("right edge", 0, -40), ("alt and the right button", -30, -20), ("super and the right button", -30, -20)):
         key = how.split()[0] if "button" in how else ""
@@ -174,7 +164,7 @@ try:
         told("mousedown", 3 if key else 1); time.sleep(0.3)
         for k in range(1, 21):
             told("mousemove", x + dx + 12 * k, y + dy + 5 * k); time.sleep(0.04)
-        time.sleep(0.3); w = window(); print("   the button still held at the", how, "-", w[3] if w else 0, "x", w[4] if w else 0, flush=True); shot("held-" + how.split()[0]); told("mouseup", 3 if key else 1)
+        time.sleep(0.3); told("mouseup", 3 if key else 1)
         if key:
             told("keyup", key)
         time.sleep(2.5)
@@ -182,9 +172,9 @@ try:
         if w and w[3] > first[3] + 100:
             grabbed = w; print("drawn by the", how, flush=True); break
     if not grabbed:
-        print("FAIL the mouse did not make the window larger:", window(), "- the restart is tried with the size it has"); shot("not-drawn"); grabbed = window()
+        # (0.1.35.1 on Windows: no edge can be drawn there. The rows that need no drawn size are run all the same, the end is red)
+        print("FAIL the mouse did not make the window larger:", window(), "- the rest with the size it has"); shot("not-drawn"); not_drawn = True; grabbed = window()
     print("drawn", grabbed[3], "x", grabbed[4], flush=True); shot("drawn")
-    print("the main window's title after it:", title(main_window()[0]), flush=True)
     # its second tab and the first again, five times: clicked where a page not scaled has them (0.1.35.1; on a scaled one that is the first
     # tab, or the second one already), then at the scale of the window's smaller side
     def other_tab():
@@ -208,13 +198,11 @@ try:
     shot("tab-back")
     # the project saved with the window open, LYNX closed and started again
     m = main_window()
-    old_time = project.stat().st_mtime_ns
-    told("windowactivate", "--sync", m[0]); time.sleep(0.5); print("in front before Ctrl+S:", front(), flush=True); told("key", "ctrl+s"); time.sleep(3)
-    if windows and project.stat().st_mtime_ns == old_time:  # (its Save button, then: which of the two does not work)
-        print("Ctrl+S wrote nothing: the toolbar's Save button", flush=True); told("mousemove", m[1] + 1640, m[2] + 21); time.sleep(0.5); told("click", 1); time.sleep(3)
-    saved = json.load(open(project, encoding="utf-8")); shot("saved")
-    print("the file", "written" if project.stat().st_mtime_ns != old_time else "NOT written", "- savedBy", saved.get("savedBy"), "- Scaling", saved["channels"][0].get("editorScale"),
-          "- its windows", saved.get("windowPlaces"), "- title", title(main_window()[0]), flush=True)
+    unsaved = project.stat().st_mtime_ns
+    told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "ctrl+s")
+    if not until(lambda: project.stat().st_mtime_ns != unsaved, 15):
+        print("FAIL Ctrl+S did not write the project: nothing after this is tested"); shot("not-saved"); raise SystemExit(2)
+    time.sleep(2); print("saved with its windows", json.load(open(project, encoding="utf-8")).get("windowPlaces"), flush=True)
     told("windowactivate", "--sync", m[0]); time.sleep(0.5); told("key", "alt+F4")
     try:
         proc.wait(90)  # (it waits for its last files to be on the disk: long on a busy one)
@@ -251,9 +239,39 @@ try:
     after = other_tab()[3:]; first_tab()
     others = {t[3:] for t, _ in tabs} | {after}
     print("the other tab's size, each time and after the new start:", *sorted(others))
-    code = 0 if not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
+    code = 0 if not not_drawn and not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
     print("the window is", "NOT where it was" if moved else "where it was", "after the other tab")
     print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "another tab and back", sorted({b[3:] for _, b in tabs}), "restarted", restarted, "then", sorted(set(sizes)))
+    # flush with the screen's left edge, then its lower one: closed and opened twice, it is at the same place (0.1.35.1 kept it there; the
+    # frame beside the page, 8 px that nobody sees on Windows, was counted for a while and moved it in by them)
+    def to(x, y):
+        w = window()
+        if windows:  # (by its title, as a hand does it; the move begins with the mouse's first step, which the window does not go along with)
+            for _ in range(3):
+                w = window()
+                if w[1:3] == (x, y):
+                    break
+                a, b = w[1] + 200, w[2] - 15
+                told("mousemove", a, b); time.sleep(0.4); told("mousedown", 1); time.sleep(0.2); told("mousemove", a + 6, b); time.sleep(0.3)
+                for k in range(1, 21):
+                    told("mousemove", a + 6 + (x - w[1]) * k // 20, b + (y - w[2]) * k // 20); time.sleep(0.04)
+                time.sleep(0.3); told("mouseup", 1); time.sleep(1)
+        else:
+            told("windowmove", w[0], x - 1, y - 20)  # (openbox: the frame's corner)
+        time.sleep(1.5); return window()[1:]
+    lower = win.lower_edge() if windows else 1080
+    for edge in ("left", "lower"):
+        w = window(); there = to(0, 300 if w[4] < 700 else w[2]) if edge == "left" else to(400, lower - w[4])
+        flush = there[0] == 0 if edge == "left" else there[1] + there[3] in (lower, lower - 1)
+        if there[0] < 0 or there[1] + there[3] > lower:  # (a frame of another width: the page itself is not on the screen, it may be moved)
+            print(f"{edge} edge: put at {there}, past the screen: nothing told", flush=True); continue
+        if not flush:  # (the rows below would be green without a word about the edge)
+            code = 1; print(f"FAIL the window could not be put at the {edge} edge: {there}", flush=True)
+        for k in range(2):
+            close_it(); time.sleep(0.8); open_it(); now = window()[1:]
+            same = now == there
+            print(f"{edge} edge: closed at {there}, opened at {now} -", "same place" if same else "MOVED", flush=True)
+            code = code if same else 1
 finally:
     proc.terminate()
     try:
