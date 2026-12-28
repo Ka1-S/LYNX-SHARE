@@ -36,7 +36,7 @@ launch() { # <who> <app> <profile> <project>
 rowtop() { local x y w h; read -r x y w h <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":0}}')")"; echo "$y"; }
 open() { op ui.open "{\"file\":\"$1\"}" > /dev/null; sleep 3; op ui.show '{"panel":"playlist"}' > /dev/null; sleep 1; }
 one() { # <who> <app>: 0 green, 1 red, 2 could not tell
-    local who="$1" app="$2" prof yS yE yOff yKept mx my mw mh vx vy vw vh ix iy iw ih r1=ok r2=ok r3=ok r4=ok
+    local who="$1" app="$2" prof yS yE yE2 yOff yKept mx my mw mh vx vy vw vh ix iy iw ih r1=ok r2=ok r3=ok r4=ok
     mkdir -p "$OUT/$who"; prof="$(mktemp -d)"; mkdir -p "$prof/LYNX"
     date > "$prof/LYNX/setup-done.txt"; echo en > "$prof/LYNX/language.txt"; echo startPage=0 >> "$prof/LYNX/ui-options.txt"; printf 'choice=keep\ntipsOff=1\n' > "$prof/LYNX/onboarding.txt" # (the welcome card answered once) # (no start page over the window)
     touch "$OUT/$who/stamp"; sleep 1
@@ -56,11 +56,14 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     touch "$OUT/$who/stamp"; sleep 1
     launch "$who" "$app" "$prof" "$W/sections.lynx" || { echo "$who: no control API the second time"; kill "$pid" 2> /dev/null; return 2; }
     yKept="$(rowtop)"; import -window root "$OUT/$who/kept.png"
+    # (the same start's own reference: the empty project in this second start; the first start's rows sat 20 px lower for
+    # other reasons, the runner's pictures)
+    open "$W/empty.lynx"; yE2="$(rowtop)"; import -window root "$OUT/$who/kept-empty.png"
     kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
     [[ "$yS" -gt "$yE" ]] || r1=RED
     [[ "$ix" -ge 0 && "$yOff" -eq "$yE" ]] || r3=RED
-    [[ "$yKept" -eq "$yE" ]] || r4=RED
-    echo "$who: first row's top with sections $yS, without $yE -> sections $r1; set off by hand $yOff (menu item found: $([[ $ix -ge 0 ]] && echo yes || echo no)) -> $r3; after a restart $yKept -> $r4" | tee -a "$OUT/table.txt"
+    [[ "$yKept" -eq "$yE2" ]] || r4=RED
+    echo "$who: first row's top with sections $yS, without $yE -> sections $r1; set off by hand $yOff (menu item found: $([[ $ix -ge 0 ]] && echo yes || echo no)) -> $r3; after a restart $yKept (the empty project then $yE2) -> $r4" | tee -a "$OUT/table.txt"
     [[ $r1 == ok && $r3 == ok && $r4 == ok ]]
 }
 : > "$OUT/table.txt"
