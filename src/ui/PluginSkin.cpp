@@ -819,6 +819,14 @@ float titleMinWidth (const juce::String& name, float height)
     return std::ceil (most) + 2.0f;
 }
 
+float titleFullWidth (const juce::String& name, float height)
+{
+    auto most = 0.0f;
+    for (const auto st : { Style::glow, Style::neon, Style::hardware, Style::vivid })
+        most = juce::jmax (most, titleWidth (titleLook (st, height), name, titleLook (st, height).nominal));
+    return std::ceil (most) + 2.0f;
+}
+
 float titleText (juce::Graphics& g, juce::Rectangle<float> a, const juce::String& name, juce::Colour accent, bool underline)
 {
     const BaseScope base;

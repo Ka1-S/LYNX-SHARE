@@ -199,7 +199,10 @@
                     for (int k = 0; k < 40 && std::any_of (closed.begin(), closed.end(), [] (const auto& w) { return w != nullptr; }); ++k)
                         pumpFor (30);
                     if (std::any_of (closed.begin(), closed.end(), [] (const auto& w) { return w != nullptr; }))
+                    {
                         stayed = true;
+                        std::fprintf (stderr, "window gate: %s: the window closed with its button is still there\n", name.toRawUTF8());
+                    }
                 };
                 measure (name, [&engine] { NativeEffectWindows::open (engine, 1, 0); }, [] { NativeEffectWindows::closeAll(); }, atBase);
                 if (atBase)
@@ -215,9 +218,7 @@
                 for (auto* c : shownWindows())
                     if (before.count (c) == 0 && (own == nullptr || c->getWidth() * c->getHeight() > own->getWidth() * own->getHeight()))
                         own = c;
-                if (stayed) // (no "# own" line: the gate fails it as "no size")
-                    std::fprintf (stderr, "window gate: %s: the window closed with its button is still there\n", name.toRawUTF8());
-                else if (own != nullptr)
+                if (own != nullptr && ! stayed) // (without its line the gate fails it as "no size")
                     tsv << "# own\t" << name.replaceCharacters ("\t\n", "  ") << "\t" << own->getWidth() << "\t" << own->getHeight() << "\n";
                 NativeEffectWindows::closeAll();
                 closeToolWindows();
