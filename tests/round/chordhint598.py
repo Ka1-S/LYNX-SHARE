@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""chordhint598.py <name> <app> <folder>: issue #598 by a user's own input (chordhint598.sh).
+
+The Chord helper with no chord selected, in the Pattern, Clip-launch and Simple layouts: the hint "Select a chord in the Piano
+roll: two or more notes that play together" must read whole, with no "Key" / "Mode" drawn over it (0.1.35.1 drew both names).
+
+Set-up by files and --demo operations (none of them the action under test): a fresh profile of a user who has answered the
+first start, and the layout (ui.layout). The action under test is real X input from outside LYNX (xdotool): a click on the
+menu bar's "Tools", the popup's "Chord helper..." entry found by OCR (tesseract) of the new X window and clicked. The Chord
+helper's header is then read by OCR from the screen's picture. Writes <folder>/result.json and the pictures."""
+import difflib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples"))
+from remote_control import Client  # noqa: E402
+
+from PIL import Image, ImageOps  # noqa: E402
+
+HINT = "Select a chord in the Piano roll: two or more notes that play together"
+name, app, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3]).resolve()
+folder.mkdir(parents=True, exist_ok=True)
+result = {"name": name, "layouts": {}, "errors": []}
+
+
+def say(*parts):
+    print(f"[{name}] " + " ".join(str(p) for p in parts), flush=True)
+
+
+def run(*args):
+    return subprocess.run([str(a) for a in args], capture_output=True, text=True)
+
+
+def xdo(*args):
+    r = run("xdotool", *args)
+    if r.returncode != 0:
+        say("xdotool", *args, "failed:", r.stderr.strip())
+    return r.stdout.strip()
+
+
+def shot(path):
+    run("import", "-window", "root", path)
+    return Image.open(path).convert("RGB")
+
+
+def norm(s):
+    return re.sub(r"[^a-z]", "", s.lower())
+
+
+def prep(img):
+    g = ImageOps.grayscale(img)
+    if sum(g.resize((1, 1), Image.BILINEAR).getdata()) < 128:
+        g = ImageOps.invert(g)
+    return ImageOps.autocontrast(g).resize((g.width * 3, g.height * 3), Image.LANCZOS)
+
+
+def ocr(img, psm=6):
+    tmp = folder / "ocr-tmp.png"
+    prep(img).save(tmp)
+    return run("tesseract", tmp, "stdout", "--psm", str(psm)).stdout
+
+
+def ocr_lines(img):
+    """[(text, (x0, y0, x1, y1))] of a picture's lines"""
+    tmp = folder / "ocr-tmp.png"
+    prep(img).save(tmp)
+    lines = {}
+    for row in run("tesseract", tmp, "stdout", "--psm", "6", "tsv").stdout.splitlines()[1:]:
+        c = row.split("\t")
+        if len(c) < 12 or not c[11].strip():
+            continue
+        key = (c[2], c[3], c[4])
+        x, y, w_, h_ = (int(v) // 3 for v in c[6:10])
+        t, b = lines.get(key, ("", None))
+        box = (x, y, x + w_, y + h_) if b is None else (min(b[0], x), min(b[1], y), max(b[2], x + w_), max(b[3], y + h_))
+        lines[key] = ((t + " " + c[11]).strip(), box)
+    return sorted(lines.values(), key=lambda l: l[1][1])
+
+
+def windows():
+    out = run("xwininfo", "-root", "-children").stdout
+    found = {}
+    for m in re.finditer(r"^\s+(0x[0-9a-f]+) .*?\s(\d+)x(\d+)\+(-?\d+)\+(-?\d+)\s", out, re.M):
+        info = run("xwininfo", "-id", m.group(1)).stdout
+        if "IsViewable" in info:
+            ax = re.search(r"Absolute upper-left X:\s+(-?\d+)", info)
+            ay = re.search(r"Absolute upper-left Y:\s+(-?\d+)", info)
+            found[m.group(1)] = (int(ax.group(1)), int(ay.group(1)), int(m.group(2)), int(m.group(3)))
+    return found
+
+
+def ratio(a, b):
+    return round(difflib.SequenceMatcher(None, norm(a), norm(b)).ratio(), 3)
+
+
+profile = folder / "profile"
+settings = profile / "LYNX"
+settings.mkdir(parents=True, exist_ok=True)
+(folder / "home/.config").mkdir(parents=True, exist_ok=True)
+(settings / "setup-done.txt").write_text("")
+(settings / "onboarding.txt").write_text("choice=skip\npending=0\n")
+(settings / "updates.txt").write_text("automatic=0\n")
+(settings / "ui-options.txt").write_text("startPage=0\n")
+discovery = profile / "control/connection.json"
+env = dict(os.environ, LYNX_PROFILE_DIR=str(profile), HOME=str(folder / "home"), XDG_CONFIG_HOME=str(folder / "home/.config"),
+           LYNX_CONTROL_ENABLED="1", LYNX_CONTROL_DISCOVERY=str(discovery), LYNX_OFFLINE="1", LYNX_NO_FL="1")
+proc = subprocess.Popen([app, "--demo"], env=env, stdin=subprocess.DEVNULL, stdout=open(folder / "app.log", "wb"),
+                        stderr=subprocess.STDOUT, cwd=str(folder))
+client = None
+try:
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"LYNX ended at the start (exit {proc.returncode})")
+        if discovery.exists():
+            try:
+                client = Client(discovery)
+                client.call("ui.window")
+                break
+            except Exception:
+                client = None
+        time.sleep(0.5)
+    if client is None:
+        raise RuntimeError("no Remote Control answer in 120 s")
+    time.sleep(3)
+    try:
+        client.call("ui.welcome", {"choice": "skip"})
+    except Exception as e:  # (no welcome card: fine)
+        say("ui.welcome:", e)
+    for layout in ("pattern", "clipLaunch", "simple"):
+        row = {"layout": layout}
+        result["layouts"][layout] = row
+        try:
+            say("layout", layout, client.call("ui.layout", {"style": layout}))
+        except Exception as e:
+            row["error"] = f"ui.layout {layout}: {e}"
+            say(row["error"])
+            continue
+        time.sleep(2.5)
+        # the menu bar's "Tools", by a real click
+        t = client.call("ui.find", {"target": "menu:Tools"})
+        r = (t.get("control") or {}).get("screen") if t.get("found", True) else None
+        if not r:
+            row["error"] = "no Tools in the menu bar"
+            say(row["error"], t)
+            shot(folder / f"{layout}-x-no-tools.png")
+            continue
+        xdo("mousemove", r["x"] + r["width"] // 2, r["y"] + r["height"] // 2)
+        time.sleep(0.4)
+        before = windows()
+        xdo("click", 1)
+        time.sleep(1.5)
+        new = {k: v for k, v in windows().items() if (k not in before or before[k] != v) and v[2] > 40 and v[3] > 40}
+        img = shot(folder / f"{layout}-1-tools.png")
+        if not new:
+            row["error"] = "the Tools menu did not open"
+            say(row["error"])
+            continue
+        x0, y0 = min(v[0] for v in new.values()), min(v[1] for v in new.values())
+        x1, y1 = max(v[0] + v[2] for v in new.values()), max(v[1] + v[3] for v in new.values())
+        crop = img.crop((x0, y0, x1, y1))
+        crop.save(folder / f"{layout}-1-tools-crop.png")
+        best = max(((ratio("Chord helper...", l[0][:16]), l) for l in ocr_lines(crop)), key=lambda b: b[0], default=(0, None))
+        if best[0] < 0.85:
+            row["error"] = "no 'Chord helper...' in the Tools menu"
+            say(row["error"], [l[0] for l in ocr_lines(crop)])
+            xdo("key", "Escape")
+            continue
+        b = best[1][1]
+        xdo("mousemove", x0 + (b[0] + b[2]) // 2, y0 + (b[1] + b[3]) // 2)
+        time.sleep(0.4)
+        xdo("click", 1)
+        time.sleep(2.5)
+        # the Chord helper: its window (Pattern layout) or its panel; the header is the strip with the hint
+        w = client.call("ui.find", {"target": "window:chordHelper"})
+        cr = (w.get("control") or {}).get("screen") if w.get("found", True) else None
+        img = shot(folder / f"{layout}-2-helper.png")
+        if not cr:
+            row["error"] = "the Chord helper did not open"
+            say(row["error"], w)
+            continue
+        header = img.crop((cr["x"], cr["y"], cr["x"] + min(cr["width"], 900), cr["y"] + 56))
+        header.save(folder / f"{layout}-3-header.png")
+        text = " ".join(ocr(header).split())
+        row["header"] = text
+        # the hint's words as read, against the hint; the two names are words that are not in the hint
+        row["hintRatio"] = ratio(HINT, text[:len(HINT) + 12])
+        words = set(re.findall(r"[A-Za-z]+", text))
+        row["keyOrModeSeen"] = sorted(w_ for w_ in words if w_ in ("Key", "Mode"))
+        row["whole"] = row["hintRatio"] >= 0.93 and not row["keyOrModeSeen"]
+        say(f"{layout}: header reads {text!r}; against the hint {row['hintRatio']}; Key/Mode words {row['keyOrModeSeen']}")
+        xdo("key", "Escape")  # (closes the helper's window; a next layout opens it again)
+        time.sleep(0.8)
+except Exception as e:
+    result["errors"].append(repr(e))
+    say("error:", repr(e))
+finally:
+    (folder / "result.json").write_text(json.dumps(result, indent=1))
+    proc.terminate()
+    try:
+        proc.wait(10)
+    except Exception:
+        proc.kill()
