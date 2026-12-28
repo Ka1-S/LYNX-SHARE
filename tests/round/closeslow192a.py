@@ -69,6 +69,60 @@ def cut(b, plugin): # each fsync takes 25 s: LYNX ends before its files are thro
     slow['old'] = [f for f in now if now[f] == old.get(f) != fast.get(f)]; slow['broken'] = [f for f in set(old) | set(now) if not (same(f, now.get(f), old.get(f)) or same(f, now.get(f), fast.get(f)))]
     slow['mark_left'] = [f for f in now if f.startswith('session-running')]; slow['ok'] = slow['exit'] == 0 and not slow['broken'] and not slow['mark_left'] and slow['gone_s'] is not None and slow['gone_s'] <= MOST; return slow, now, old, fast
 
+class Disk: # a disk of its own under LYNX's settings folder, which can be pulled: from then on every read and write of it fails (dmsetup's "error" target; needs sudo)
+    NAME = 'lynxpull192a'
+    def __init__(s): s.file = W + '/pulled.img'; s.loop = None
+    def root(s, *a): return P.run(['sudo', '-n', *a], capture_output=True, text=True)
+    def must(s, *a):
+        r = s.root(*a)
+        if r.returncode: raise Exception('%s: %s' % (' '.join(a), r.stderr.strip()[-300:]))
+        return r.stdout.strip()
+    def under(s, L): # (Lynx's `ready`)
+        with open(s.file, 'wb') as f: f.truncate(256 << 20)
+        s.loop = s.must('losetup', '-f', '--show', s.file); s.size = s.must('blockdev', '--getsz', s.loop); s.dev = '/dev/mapper/' + s.NAME; s.place = L.home + '/prof'
+        s.must('dmsetup', 'create', s.NAME, '--table', '0 %s linear %s 0' % (s.size, s.loop)); s.must('mkfs.ext4', '-q', s.dev); keep = L.home + '/prof-kept'; os.rename(s.place, keep); os.mkdir(s.place)
+        s.must('mount', s.dev, s.place); s.must('cp', '-a', keep + '/.', s.place); s.must('chown', '-R', '%d:%d' % (os.getuid(), os.getgid()), s.place)
+        s.hand = P.Popen(['sudo', '-n', 'sh', '-c', "read x; dmsetup suspend --noflush --nolockfs %s; dmsetup load %s --table '0 %s error'; dmsetup resume %s; echo pulled" % (s.NAME, s.NAME, s.size, s.NAME)], stdin=P.PIPE, stdout=P.PIPE, text=True)
+    def pull(s): s.hand.stdin.write('now\n'); s.hand.stdin.flush(); return s.hand.stdout.readline().strip() == 'pulled'
+    def back(s): # plugged in again, checked as a system does it
+        s.must('umount', s.place); s.must('dmsetup', 'load', s.NAME, '--table', '0 %s linear %s 0' % (s.size, s.loop)); s.must('dmsetup', 'resume', s.NAME); r = s.root('e2fsck', '-p', s.dev); s.must('mount', s.dev, s.place); return r.returncode
+    def gone(s):
+        if s.loop:
+            if s.hand.poll() is None: s.hand.stdin.close(); s.hand.wait(20)
+            s.root('umount', '-l', s.place); s.root('dmsetup', 'remove', '--retry', s.NAME); s.root('losetup', '-d', s.loop)
+
+DEAD = 75 # s: LYNX waits 60 s for its settings files, then it ends
+def dead(b, name): # no plug-in was loaded; the disk with the settings goes as LYNX is closed by Alt+F4: LYNX is gone within DEAD, not left running without a window, and the next start (the disk is back) is an ordinary one
+    #   hangs       no file sync comes back any more (a network drive that is gone)
+    #   pulled      every read and write fails (a USB drive pulled out)
+    project(); r = dict(build=b, row='dead-' + name); start = W + '/slow-from-now'; disk = Disk() if name == 'pulled' else None
+    if os.path.exists(start): os.remove(start)
+    with Desk(1920, 1080) as SC:
+        L = None
+        try:
+            slow = dict(LD_PRELOAD=W + '/slowfsync.so', SLOWFSYNC_MS=4000000, SLOWFSYNC_FROM=start, SLOWFSYNC_LOG=OUT + '/%s-%s.fsync' % (r['row'], b)) if name == 'hangs' else {}
+            L = Lynx(b, r['row'], env=slow, ready=disk.under if disk else None); tree = Tree(); m = L.main(); ask(m['id'], '_NET_ACTIVE_WINDOW'); time.sleep(.6); before = set(os.listdir(L.prof))
+            if not disk: open(start, 'w').close()
+            SC.keys('F9'); SC.keys('F9'); time.sleep(.2); t = time.time(); SC.keys('alt+F4'); r['pulled'] = disk.pull() if disk else True
+            r['gone_s'] = round(time.time() - t, 2) if until(lambda: not windows(), 90, .02) else None
+            try: L.p.wait(max(1, DEAD + 25 - (time.time() - t)))
+            except P.TimeoutExpired: L.stacks('still-there')
+            r['exit'] = L.p.poll(); r['ended_s'] = round(time.time() - t, 1) if r['exit'] is not None else None
+            if r['exit'] is None: L.p.kill(); L.p.wait()
+            if disk: r['fsck'] = disk.back()
+            else: os.remove(start)
+            r['half'] = sorted(f for f in set(os.listdir(L.prof)) - before if '_temp' in f); r['marks'] = sorted(f for f in os.listdir(L.prof) if f.startswith('session-running'))
+            L.p = P.Popen([BUILDS[b], L.project], env=L.env, cwd=L.home, stdout=P.DEVNULL, stderr=P.DEVNULL); r['next'] = bool(until(lambda: L.main(), 60, .2)); time.sleep(6); L.shot('next')
+            try: r['mode'] = next((l.strip()[15:] for l in open(L.prof + '/sessions/session-%d.txt' % L.p.pid, errors='replace') if l.startswith('info.startMode=')), None)
+            except OSError as e: r['mode'] = repr(e)
+            r['boxes'] = [w['name'] for w in L.others()]; SC.keys('Escape'); time.sleep(.6); r['next_exit'] = close(L).get('exit'); r['notes'] = [n[:5] for n in L.notes()]
+        except Exception as e: r['error'] = repr(e)
+        finally:
+            if L: L.stop()
+            if disk: disk.gone()
+    r['ok'] = 'error' not in r and r['pulled'] and r['gone_s'] is not None and r['exit'] == 0 and r['ended_s'] <= DEAD and not r['half'] and r['next'] and r['mode'] == 'normal' and r['next_exit'] == 0 and not r['notes'] and (bool(disk) or not r['boxes'] and not r['marks'])
+    return r # (pulled: LYNX can't take the mark of its running session off a disk that is not there; what the next start says is in `boxes`)
+
 def notes(f):
     try: return sum(len(p['notes']) for p in json.load(open(f))['patterns'])
     except (OSError, ValueError, KeyError): return None
@@ -136,7 +190,7 @@ def first(b): # LYNX's first start on a slow disk (its JSFX scripts are being wr
 def main():
     with Desk(1920, 1080): plugins = seed()
     if 'CLAP' not in plugins: print('no plug-in was found'); return 2
-    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first save-twice save-quit save-twice-quit save-long save-fails cut').split()
+    bad = {b: 0 for b in BUILDS}; n = 0; rows = os.environ.get('ROWS', 'alone inside apart again first save-twice save-quit save-twice-quit save-long save-fails cut dead-hangs dead-pulled').split()
     for name, plugin, sep in (('alone', None, False), ('inside', plugins['CLAP'], False), ('apart', plugins['CLAP'], True)):
         if name not in rows: continue
         for b in BUILDS:
@@ -153,5 +207,7 @@ def main():
     for b in BUILDS if 'cut' in rows else ():
         r, now, old, fast = cut(b, plugins['CLAP']); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
         for f in r['broken'][:4]: print('     ', f, repr(old.get(f, 'NONE')[:200]), '|', repr(now.get(f, 'NONE')[:200]), '|', repr(fast.get(f, 'NONE')[:200]))
+    for name in ('hangs', 'pulled'):
+        for b in BUILDS if 'dead-' + name in rows else (): r = dead(b, name); n += 1; bad[b] += not r['ok']; print('ok  ' if r['ok'] else 'FAIL', json.dumps(r), flush=True)
     print('rows %d; red: %s' % (n, bad)); return 1 if bad['head'] else 0
 sys.exit(main())
