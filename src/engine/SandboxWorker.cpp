@@ -946,6 +946,9 @@ bool runPluginSandboxWorker (const juce::String& commandLine)
         return false;
     trace ("child: " + commandLine);
     printAsATest();
+   #if JUCE_LINUX || JUCE_BSD
+    ::setenv ("LYNX_FIX661", "0", 1); // (round 192a, #567: an LV2 view in this process's own window is sized as in 0.1.35.1)
+   #endif
     // (macOS: kept out of the Dock and ⌘Tab by initialise()'s first call, platform/HelperDock.h, issue #385; it replaces
     // the TransformProcessType to a UI element that was here, which the launch's finishing could undo)
     worker() = std::make_unique<SandboxWorker>();

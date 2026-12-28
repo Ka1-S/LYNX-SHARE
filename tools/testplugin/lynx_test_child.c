@@ -31,6 +31,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef LYNX_TEST_VIEW
+ #include "lynx_test_view.h"
+#endif
 
 static const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, NULL };
 
@@ -307,6 +310,43 @@ static clap_process_status p_process (const clap_plugin_t* p, const clap_process
     return CLAP_PROCESS_CONTINUE;
 }
 
+#ifdef LYNX_TEST_VIEW /* (LYNX --viewsizetest: a view that chooses its size and asks the host for it, see lynx_test_view.h; one instance) */
+static TestView view;
+static const clap_host_t* view_host;
+static clap_id view_timer = CLAP_INVALID_ID;
+static int view_w = 240, view_h = 120;
+static void t_timer (const clap_plugin_t* p, clap_id id)
+{
+    (void) p;
+    int w = 0, h = 0;
+    const clap_host_gui_t* host = (const clap_host_gui_t*) view_host->get_extension (view_host, CLAP_EXT_GUI);
+    if (id != view_timer || ! view_asked (&view, &w, &h)) return;
+    view_w = w; view_h = h;
+    view_size (&view, w, h);
+    if (host != NULL) host->request_resize (view_host, (uint32_t) w, (uint32_t) h);
+}
+static const clap_plugin_timer_support_t timer_support = { t_timer };
+static bool v_create (const clap_plugin_t* p, const char* api, bool floating) { (void) p; view_w = 240; view_h = 120; return ! floating && strcmp (api, CLAP_WINDOW_API_X11) == 0; }
+static void v_destroy (const clap_plugin_t* p)
+{
+    (void) p;
+    const clap_host_timer_support_t* timers = (const clap_host_timer_support_t*) view_host->get_extension (view_host, CLAP_EXT_TIMER_SUPPORT);
+    if (timers != NULL && view_timer != CLAP_INVALID_ID) timers->unregister_timer (view_host, view_timer);
+    view_timer = CLAP_INVALID_ID;
+    view_close (&view);
+}
+static bool v_size (const clap_plugin_t* p, uint32_t* w, uint32_t* h) { (void) p; *w = (uint32_t) view_w; *h = (uint32_t) view_h; return true; }
+static bool v_can_resize (const clap_plugin_t* p) { (void) p; return ! view_is ("fixed"); }
+static bool v_adjust (const clap_plugin_t* p, uint32_t* w, uint32_t* h) { (void) p; (void) w; (void) h; return true; }
+static bool v_set_size (const clap_plugin_t* p, uint32_t w, uint32_t h) { (void) p; view_w = (int) w; view_h = (int) h; view_size (&view, view_w, view_h); return true; }
+static bool v_parent (const clap_plugin_t* p, const clap_window_t* window)
+{
+    (void) p;
+    const clap_host_timer_support_t* timers = (const clap_host_timer_support_t*) view_host->get_extension (view_host, CLAP_EXT_TIMER_SUPPORT);
+    if (timers != NULL) timers->register_timer (view_host, 30, &view_timer);
+    return view_open (&view, (unsigned long) window->x11, view_w, view_h) != 0;
+}
+#endif
 static bool g_api (const clap_plugin_t* p, const char* api, bool floating) { (void) p; return ! floating && strcmp (api, CLAP_WINDOW_API_X11) == 0; }
 static bool g_preferred (const clap_plugin_t* p, const char** api, bool* floating) { (void) p; *api = CLAP_WINDOW_API_X11; *floating = false; return true; }
 static bool g_create (const clap_plugin_t* p, const char* api, bool floating) { return g_api (p, api, floating); }
@@ -328,6 +368,14 @@ static const clap_plugin_gui_t gui = { g_api, g_preferred, g_create, g_destroy, 
 static const void* p_extension (const clap_plugin_t* p, const char* id)
 {
     (void) p;
+#ifdef LYNX_TEST_VIEW
+    static const clap_plugin_gui_t sized = { g_api, g_preferred, v_create, v_destroy, g_scale, v_size, v_can_resize, g_hints, v_adjust,
+                                             v_set_size, v_parent, g_transient, g_title, g_show, g_hide };
+    if (strcmp (id, CLAP_EXT_GUI) == 0)
+        return &sized;
+    if (strcmp (id, CLAP_EXT_TIMER_SUPPORT) == 0)
+        return &timer_support;
+#endif
     if (strcmp (id, CLAP_EXT_GUI) == 0)
         return &gui;
     return strcmp (id, CLAP_EXT_AUDIO_PORTS) == 0 ? &audio_ports : NULL;
@@ -339,6 +387,9 @@ static const clap_plugin_descriptor_t* f_descriptor (const clap_plugin_factory_t
 static const clap_plugin_t* f_create (const clap_plugin_factory_t* f, const clap_host_t* host, const char* id)
 {
     (void) f; (void) host;
+#ifdef LYNX_TEST_VIEW
+    view_host = host;
+#endif
     if (strcmp (id, descriptor.id) != 0) return NULL;
     clap_plugin_t* p = (clap_plugin_t*) calloc (1, sizeof (clap_plugin_t));
     p->desc = &descriptor;

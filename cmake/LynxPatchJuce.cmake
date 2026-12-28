@@ -748,6 +748,41 @@
 #    LYNX painted. A window has it now until its first whole paint, and again when it is hidden and shown. While a window
 #    grows, its old picture stays until the new one is painted.
 
+# 661. (round 192a, issue #567) Linux / BSD only, juce_gui_extra/native/juce_XEmbedComponent_linux.cpp: an XEmbedComponent whose
+#    client is a window of this program's own (JUCE's LV2 view: the outer one holds a JUCE window, which holds the plugin's)
+#    kept that window's ConfigureNotify for itself. The JUCE window was resized on the screen and its component never heard of
+#    it, so what it holds stayed 1 x 1: an LV2 plugin whose UI does not resize itself (no ui:resize of its own) showed an empty
+#    window, always in a separate process. The event now reaches the window's own peer as well. LYNX_FIX661=0 turns it off (A/B).
+
+# 662. (round 192a, issue #567) Linux / BSD only, the same file: a window embedded in LYNX that chooses its own size (an LV2
+#    plugin's) had its pixels divided by the platform's scale only, while the way back multiplies by the UI scale (Settings ›
+#    UI scale) too. At any UI scale but 100 % the two never agreed: the component took the size again and again, each time the
+#    plugin's window was resized and answered, thousands of times a second. Both ways use both scales now, and a window that
+#    already has its component's size changes nothing. Only LV2 views get here: every other XEmbedComponent of LYNX and JUCE
+#    (VST3, and VST2 / CLAP through platform/NativeEmbed) keeps the size its component has. LYNX_FIX662=0 turns it off (A/B).
+#    The same in juce_audio_processors/format_types/juce_LV2PluginFormat.cpp, one step further: the view's size, told to the
+#    editor "in physical pixels", left the UI scale out as well (Displays::logicalToPhysical takes coordinates that have it
+#    already), so each size a plugin chose came back divided by it until the view was a few pixels large. The two faults worked
+#    against each other; with only the first one put right every view shrank.
+#    Two more places showed once these agreed, both while an LV2 window opens:
+#    - juce_gui_basics/native/juce_XWindowSystem_linux.cpp: a JUCE window told that it is embedded (XEMBED_EMBEDDED_NOTIFY; in
+#      LYNX only the LV2 view's inner window) gave its component the peer's bounds, which have the UI scale in them, so the
+#      window opened 1.5 times as large at 150 %, twice at 200 %. It takes its size as after any ConfigureNotify now.
+#    - juce_LV2PluginFormat.cpp: the first size a view asked for was kept divided by the UI scale and read as pixels later, so
+#      the view was first told two thirds of its size at 150 %. (Linux / BSD only here: not looked at on the other systems.)
+
+# 663. (round 192a) Linux / BSD only, juce_gui_basics/native/juce_Windowing_linux.cpp: a window that painted nothing for 3 s gives
+#    its picture back, and with the next paint JUCE sent the window's place and size to X again, which it needs only right after
+#    the window is made (JUCE's own comment there). Each time the window's size limits went with it (setBounds writes the size
+#    hints without them), and LYNX writes them again only after a move, a resize or when the window is shown
+#    (src/ui/WindowHints.cpp): a window of one size could be resized after a short rest, and the others lost their least size.
+#    A window's place is sent by its first paint after it is shown only. LYNX_FIX663=0 turns it off (A/B). JUCE sends it since
+#    2c2c21ebc9 ("Linux: Fix sporadic positioning error after window creation", May 2022): a new window told some default place
+#    until it was sent its own, and the next ConfigureNotify would have put that in. "Only right after peer creation, when the
+#    image is null", says its comment; that a resting window gives its picture back was not thought of. The other half, a call that
+#    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
+#    call", June 2026): with a JUCE that has it, see whether this fix can go.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1041,6 +1076,16 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a size asked for is not undone by the first paint (fix 640): the members" "LYNX patch (round 191o, fix 640): the last size"
             "    bool inConfigureNotifyHandler = false;|NL|"
             "    bool inConfigureNotifyHandler = false;|NL|    // LYNX patch (round 191o, fix 640): the last size asked of the window manager and the sizes before it (5 s at most;|NL|    // LYNX_FIX640=0: off)|NL|    std::pair<int, int> lynxAskedSize;|NL|    std::vector<std::pair<int, int>> lynxOlderSizes;|NL|    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    bool lynxSizeStillOpen() const|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX640\", {}) == \"0\";|NL|        return ! off && lynxSizeOpen && Time::getMillisecondCounter() - lynxAskedAt < 5000;|NL|    }|NL|")
+        # --- fix 663 (round 192a): see 663. above
+        lynx_juce_fix("a window at rest keeps its size limits (fix 663): the first paint only" "LYNX patch (round 192a, fix 663): once"
+            "                        if (! peer.lynxSizeStillOpen())|NL|                            peer.forceSetBounds (detail::ScalingHelpers"
+            "                        // LYNX patch (round 192a, fix 663): once after the window is shown, not each time a window at rest paints again|NL|                        static const bool lynxFix663 = SystemStats::getEnvironmentVariable (\"LYNX_FIX663\", {}) != \"0\";|NL|                        const auto lynxPlaced = std::exchange (peer.lynxPlacedByPaint, true); // (counted also when the window manager still owes its answer: fix 640 sends no size then)|NL|                        if (! peer.lynxSizeStillOpen() && ! (lynxPlaced && lynxFix663))|NL|                            peer.forceSetBounds (detail::ScalingHelpers")
+        lynx_juce_fix("a window at rest keeps its size limits (fix 663): shown again" "LYNX patch (round 192a, fix 663): shown"
+            "    void setVisible (bool shouldBeVisible) override|NL|    {|NL|"
+            "    void setVisible (bool shouldBeVisible) override|NL|    {|NL|        lynxPlacedByPaint = lynxPlacedByPaint && ! shouldBeVisible; // LYNX patch (round 192a, fix 663): shown again, placed again|NL|")
+        lynx_juce_fix("a window at rest keeps its size limits (fix 663): the member" "LYNX patch (round 192a, fix 663): whether"
+            "    bool inConfigureNotifyHandler = false;|NL|"
+            "    bool inConfigureNotifyHandler = false;|NL|    bool lynxPlacedByPaint = false; // LYNX patch (round 192a, fix 663): whether a paint has sent the window's place since it was shown|NL|")
         lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a window's scale" "LYNX patch (round 192b, fix 680): the UI scale out"
             "        if (auto* display = desktop.getDisplays().getDisplayForRect (newBounds.translated (translation.x, translation.y),|NL|                                                                     isPhysical))"
             "        // LYNX patch (round 192b, fix 680): the UI scale out of a window's own bounds before the lookup (juce_Displays.cpp)|NL|        Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>);|NL|        const auto lynxPlace = newBounds.translated (translation.x, translation.y);|NL||NL|        if (auto* display = desktop.getDisplays().getDisplayForRect (isPhysical ? lynxPlace : lynxPeerBoundsForLookup (lynxPlace),|NL|                                                                     isPhysical))")
@@ -1082,6 +1127,9 @@ function(lynx_patch_juce_file file)
             "        xchangeProperty (windowH, hints, hints, 32, &motifHints, 4);|NL|    }|NL||NL|    hints = XWindowSystemUtilities::Atoms::getIfExists (display, \"_WIN_HINTS\");"
             "        // LYNX patch (fix 722, issue #562): all five items; Smithay (COSMIC) and wlroots don't read a shorter hint|NL|        xchangeProperty (windowH, hints, hints, 32, &motifHints, 5);|NL|    }|NL||NL|    hints = XWindowSystemUtilities::Atoms::getIfExists (display, \"_WIN_HINTS\");")
 
+        lynx_juce_fix("an embedded JUCE window's size at any UI scale (fix 662)" "LYNX patch (fix 662"
+            "            peer->getComponent().setBounds (peer->getBounds());|NL|"
+            "            // LYNX patch (fix 662, round 192a, issue #567): without the UI scale, as after a ConfigureNotify (0: off, A/B)|NL|            if (SystemStats::getEnvironmentVariable (\"LYNX_FIX662\", {}) != \"0\")|NL|                peer->handleMovedOrResized();|NL|            else|NL|                peer->getComponent().setBounds (peer->getBounds());|NL|")
         lynx_juce_fix("X11 icon: one BitmapData for the _NET_WM_ICON pixels (fix 397)" "LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON"
             "    for (int y = 0; y < newIcon.getHeight(); ++y)|NL|        for (int x = 0; x < newIcon.getWidth(); ++x)|NL|            data[index++] = (unsigned long) newIcon.getPixelAt (x, y).getARGB();|NL|"
             "    // LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON's pixels from one BitmapData (getPixelAt made one per pixel)|NL|    {|NL|        const Image::BitmapData lynxPixels (newIcon, Image::BitmapData::readOnly);|NL||NL|        for (int y = 0; y < newIcon.getHeight(); ++y)|NL|            for (int x = 0; x < newIcon.getWidth(); ++x)|NL|                data[index++] = (unsigned long) lynxPixels.getPixelColour (x, y).getARGB();|NL|    }|NL|")
@@ -1641,6 +1689,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("LV2 folders by their real path (fix 472)" "LYNX patch (round 191j, fix 472, issue #532)"
             "    void loadAllPluginsFromPaths (const FileSearchPath& path)|NL|    {|NL|        const auto joined = path.toStringWithSeparator (LILV_PATH_SEP);|NL|        world->loadAllFromPaths (world->newString (joined.toRawUTF8()));|NL|    }"
             "    // LYNX patch (round 191j, fix 472, issue #532): a folder is named to lilv the way it was first named in this world. The|NL|    // constructor loads JUCE's default folders (/usr/lib64/lv2 where that exists) and LYNX then loads its own (/usr/lib/lv2):|NL|    // on Arch, CachyOS, Manjaro and Fedora-style systems /usr/lib64 is a link to /usr/lib, so lilv took the same bundles|NL|    // under a second name and read every one of them again (\"Duplicate plugin\" for each, twice the start-up scan on the|NL|    // message thread: the reporter's hang files). A folder met twice in one list is passed once.|NL|    void loadAllPluginsFromPaths (const FileSearchPath& path)|NL|    {|NL|        StringArray folders;|NL||NL|        for (int i = 0; i < path.getNumPaths(); ++i)|NL|        {|NL|            auto spelling = path[i].getFullPathName();|NL|           #if JUCE_LINUX || JUCE_BSD || JUCE_MAC|NL|            auto real = spelling;|NL||NL|            if (char* resolved = ::realpath (spelling.toRawUTF8(), nullptr))|NL|            {|NL|                real = String::fromUTF8 (resolved);|NL|                ::free (resolved);|NL|            }|NL||NL|            if (const auto known = lynxLoadedFolders.find (real); known != lynxLoadedFolders.end())|NL|                spelling = known->second;|NL|            else|NL|                lynxLoadedFolders.emplace (real, spelling);|NL|           #endif|NL||NL|            folders.addIfNotAlreadyThere (spelling);|NL|        }|NL||NL|        const auto joined = folders.joinIntoString (LILV_PATH_SEP);|NL|        world->loadAllFromPaths (world->newString (joined.toRawUTF8()));|NL|    }|NL||NL|    std::map<String, String> lynxLoadedFolders; // LYNX patch (fix 472): real folder -> the name lilv got it under")
+        lynx_juce_fix("an LV2 view's size in pixels at any UI scale (fix 662)" "LYNX patch (fix 662"
+            "                                                            .logicalToPhysical (getComponent()->localAreaToGlobal (getComponent()->getLocalBounds()));"
+            "                                                            .logicalToPhysical (getComponent()->localAreaToGlobal (getComponent()->getLocalBounds()).toFloat()|NL|                                                                                    // LYNX patch (fix 662, round 192a, issue #567): with the UI scale (see cmake/LynxPatchJuce.cmake; 0: off, A/B)|NL|                                                                                    * (SystemStats::getEnvironmentVariable (\"LYNX_FIX662\", {}) != \"0\" ? Desktop::getInstance().getGlobalScaleFactor() : 1.0f))|NL|                                                            .toNearestInt();")
+        lynx_juce_fix("an LV2 view's first size stays in pixels (fix 662)" "LYNX patch (fix 662, round 192a, issue #567): in pixels"
+            "        lastWidth  = scaled.getWidth();|NL|        lastHeight = scaled.getHeight();|NL|        setSize (lastWidth, lastHeight);|NL|"
+            "        lastWidth  = scaled.getWidth();|NL|        lastHeight = scaled.getHeight();|NL|        setSize (lastWidth, lastHeight);|NL|       #if JUCE_LINUX || JUCE_BSD|NL|        // LYNX patch (fix 662, round 192a, issue #567): in pixels, as applyLastRequestedPhysicalSize() reads them|NL|        if (SystemStats::getEnvironmentVariable (\"LYNX_FIX662\", {}) != \"0\")|NL|        {|NL|            lastWidth  = boundsToUse.getWidth();|NL|            lastHeight = boundsToUse.getHeight();|NL|        }|NL|       #endif|NL|")
         lynx_juce_fix("LV2 UI extension a UI lists but does not give (fix 54)" "LYNX patch (fix 54): a UI that lists"
             "        if (auto* lv2Descriptor = get())|NL|            if (auto* extension = lv2Descriptor->extension_data)|NL|                return OptionalExtension<Extension> (readUnaligned<Extension> (extension (uid)));"
             "        if (auto* lv2Descriptor = get())|NL|            if (auto* extension = lv2Descriptor->extension_data)|NL|                if (const auto* data = extension (uid)) // LYNX patch (fix 54): a UI that lists an extension may still give none|NL|                    return OptionalExtension<Extension> (readUnaligned<Extension> (data));")
@@ -1721,6 +1775,13 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("directory names that are not UTF-8: the check (fix 470)" "LYNX patch (round 191j, fix 470, issue #532): RFC 3629"
             "private:|NL|    String parentDir, wildCard;|NL|    DIR* dir;"
             "    // LYNX patch (round 191j, fix 470, issue #532): RFC 3629 UTF-8 (no overlong forms, no surrogates, nothing past U+10FFFF)|NL|    static bool lynxIsValidUtf8Name (const char* name) noexcept|NL|    {|NL|        auto* p = reinterpret_cast<const unsigned char*> (name);|NL||NL|        while (*p != 0)|NL|        {|NL|            const auto c = *p;|NL||NL|            if (c < 0x80)|NL|            {|NL|                ++p;|NL|                continue;|NL|            }|NL||NL|            int extra = 0;|NL|            unsigned char low = 0x80, high = 0xbf;|NL||NL|            if (c >= 0xc2 && c <= 0xdf)       extra = 1;|NL|            else if (c >= 0xe0 && c <= 0xef)  { extra = 2; low = c == 0xe0 ? 0xa0 : 0x80; high = c == 0xed ? 0x9f : 0xbf; }|NL|            else if (c >= 0xf0 && c <= 0xf4)  { extra = 3; low = c == 0xf0 ? 0x90 : 0x80; high = c == 0xf4 ? 0x8f : 0xbf; }|NL|            else                              return false;|NL||NL|            if (p[1] < low || p[1] > high) // (the text's end fails here too)|NL|                return false;|NL||NL|            for (int i = 2; i <= extra; ++i)|NL|                if ((p[i] & 0xc0) != 0x80)|NL|                    return false;|NL||NL|            p += extra + 1;|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|private:|NL|    String parentDir, wildCard;|NL|    DIR* dir;")
+    elseif(file MATCHES "juce_XEmbedComponent_linux.cpp$")
+        lynx_juce_fix("an embedded JUCE window hears of its own size (fix 661)" "LYNX patch (fix 661"
+            "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL||NL|                    return true;"
+            "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL||NL|                    // LYNX patch (fix 661, round 192a, issue #567): a client that is a JUCE window of this program (the LV2 view's|NL|                    // inner one) hears of its new size itself too, else what it holds keeps the old one|NL|                    static const bool lynxFix661 = SystemStats::getEnvironmentVariable (\"LYNX_FIX661\", {}) != \"0\"; // (0: off, A/B)|NL|                    for (int i = lynxFix661 ? ComponentPeer::getNumPeers() : 0; --i >= 0;)|NL|                        if (auto* peer = ComponentPeer::getPeer (i); peer != nullptr && reinterpret_cast<Window> (peer->getNativeHandle()) == client)|NL|                            return false;|NL||NL|                    return true;")
+        lynx_juce_fix("an embedded window's own size at any UI scale (fix 662)" "LYNX patch (fix 662"
+            "            const double scale = (peer != nullptr ? peer->getPlatformScaleFactor()|NL|                                                  : displays.getPrimaryDisplay()->scale);|NL|"
+            "            // LYNX patch (fix 662, round 192a, issue #567): the UI scale too, as getX11BoundsFromJuce has it (see cmake/LynxPatchJuce.cmake)|NL|            static const bool lynxFix662 = SystemStats::getEnvironmentVariable (\"LYNX_FIX662\", {}) != \"0\"; // (0: off, A/B)|NL|            if (const auto shown = getX11BoundsFromJuce(); lynxFix662 && peer != nullptr && shown.getWidth() == attr.width && shown.getHeight() == attr.height)|NL|                return;|NL||NL|            const double scale = (peer != nullptr ? peer->getPlatformScaleFactor() * (lynxFix662 ? peer->getComponent().getDesktopScaleFactor() : 1.0f)|NL|                                                  : displays.getPrimaryDisplay()->scale);|NL|")
     elseif(file MATCHES "juce_NamedPipe_posix.cpp$")
         # --- fix 63 (rollup 0.1.33 step 23, issue #359 follow-up)
         lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
@@ -1979,6 +2040,7 @@ function(lynx_patch_juce juce_dir)
     # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
     if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_gui_extra/native/juce_XEmbedComponent_linux.cpp") # (fix 661)
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_Fonts_freetype.cpp") # (fix 670)
     endif()
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)

@@ -567,6 +567,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/WindowOwner.h"
 #include "engine/SandboxBuses.h" // (round 190wp: the selftest of #478's guard, src/Bugs190wpCheck.inc)
 #include "ui/PluginKeysTest.h"
+#include "ui/Lv2WindowTest.h"
 #include "ui/ZOrder191Test.h"
 #include "ui/Toolbar.h"
 #include "ui/ToolWindow.h"
@@ -3486,7 +3487,8 @@ public:
         {
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); // (the pictures as the program draws them)
             const auto i = args.indexOf ("--fulldisk192etest");
-            setApplicationReturnValue (fullDisk192e (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), args.size() > i + 3 ? args[i + 3].unquoted() : juce::String()) ? 0 : 1);
+            setApplicationReturnValue (fullDisk192e (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), args.size() > i + 3 ? args[i + 3].unquoted() : juce::String(),
+                                                     args.size() > i + 4 ? args[i + 4].unquoted() : juce::String()) ? 0 : 1);
             quit();
             return;
         }
@@ -3730,7 +3732,9 @@ public:
             if (keep != juce::File())
                 keep.createDirectory();
             juce::String log;
-            const auto result = lynx::realtimeRates192fSelfTest (log, keep);
+            auto result = lynx::realtimeRates192fSelfTest (log, keep);
+            if (const auto offline = lynx::dxdRates192fSelfTest (log); ! offline.startsWith ("OK"))
+                result = "ERROR " + offline + " | " + result;
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "rates192f=" + result + "\n");
             setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
             quit();
@@ -6707,6 +6711,38 @@ public:
                 if (args[k].containsOnly ("0123456789"))
                     seconds = args[k].getIntValue();
             runPlugWinTest (args[i + 1].unquoted(), args[i + 2].unquoted(), only, seconds);
+            return;
+            wentOn = true; }))
+                return;
+        }
+
+        if (args.contains ("--lv2windowtest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --lv2windowtest plugin.lv2 report.txt [pictures folder]: issue #567 (round 192a), ui/Lv2WindowTest.h
+            const auto i = args.indexOf ("--lv2windowtest");
+            const auto shots = i + 3 < args.size() && ! args[i + 3].startsWith ("--") ? juce::File (args[i + 3].unquoted()) : juce::File();
+            lynx::runLv2WindowTest (args[i + 1].unquoted(), args[i + 2].unquoted(), shots, &lookAndFeel, [this] (bool ok) {
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
+            return;
+            wentOn = true; }))
+                return;
+        }
+
+        if (args.contains ("--viewsizetest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --viewsizetest report.txt plugin...: issue #567 (round 192a), ui/Lv2WindowTest.h
+            const auto i = args.indexOf ("--viewsizetest");
+            juce::StringArray plugins;
+            for (int k = i + 2; k < args.size() && ! args[k].startsWith ("--"); ++k)
+                plugins.add (args[k].unquoted());
+            lynx::runViewSizeTest (plugins, args[i + 1].unquoted(), &lookAndFeel, [this] (bool ok) {
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
             return;
             wentOn = true; }))
                 return;
@@ -16261,7 +16297,9 @@ private:
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String rates192fLog; // round 192f: a real-time export carries the device's rate (engine/RealtimeRates192fTest.cpp)
-        const auto rates192fResult = LYNX_SELFTEST_CHECK (lynx::realtimeRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
+        const auto rates192fLive = LYNX_SELFTEST_CHECK (lynx::realtimeRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
+        const auto rates192fFiles = LYNX_SELFTEST_CHECK (lynx::dxdRates192fSelfTest (rates192fLog)).upToFirstOccurrenceOf (" (", false, false);
+        const auto rates192fResult = rates192fLive == "OK" ? rates192fFiles : rates192fLive;
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
         juce::String round193cvLog; // round 193c: #579 the video with the mix (src/Round193cvCheck.inc)

@@ -171,13 +171,18 @@ void applySizeHints (juce::Component& window)
 
 // JUCE writes WM_NORMAL_HINTS again (position and size only) on every move or resize it asks for, and once more after
 // the window's first paint (LinuxRepaintManager's forceSetBounds when it makes its image, no move message then): the
-// limits follow the moves, and are checked a while after the window is shown
+// limits follow the moves, and are checked a while after the window is shown or resized
 class SizeHintFollower final : public juce::ComponentListener,
                                private juce::Timer
 {
 public:
     explicit SizeHintFollower (juce::Component& w) : window (w) {}
-    void componentMovedOrResized (juce::Component& c, bool, bool) override { applySizeHints (c); }
+    void componentMovedOrResized (juce::Component& c, bool, bool resized) override
+    {
+        applySizeHints (c);
+        if (resized && c.isVisible())
+            watchAWhile(); // (round 192a: a paint after the resize could send the place again, without the limits; since JUCE fix 663 only the first one)
+    }
     void componentVisibilityChanged (juce::Component& c) override
     {
         if (c.isVisible())
@@ -263,6 +268,12 @@ void markSecondaryWindow (juce::Component& window)
     followSize (window);
 }
 
+void resizableChanged (juce::Component& window)
+{
+    if (x11::available())
+        applySizeHints (window);
+}
+
 void prepare (juce::Component& window, const juce::String& placeKey)
 {
     if (! x11::available())
@@ -322,6 +333,7 @@ std::vector<MapSeen> stopMapSpyForTest()
 bool startMapSpyForTest() { return false; }
 std::vector<MapSeen> stopMapSpyForTest() { return {}; }
 void markSecondaryWindow (juce::Component&) {}
+void resizableChanged (juce::Component&) {}
 void prepare (juce::Component&, const juce::String&) {}
 Seen seenForTest (juce::Component&) { return {}; }
 #endif

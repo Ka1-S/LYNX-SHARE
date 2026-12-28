@@ -281,6 +281,22 @@
             check ("C a picture that starts with the mix is copied, byte for byte as before", seen.error.isEmpty() && error.isEmpty() && mine.getSize() > 0 && mine == plain,
                    seen.error + error + " " + juce::String (mine.getSize()) + " and " + juce::String (plain.getSize()) + " bytes");
         }
+        {
+            auto s = song (6.0); // (round 192f, #577: a mix at 384 kHz; ffmpeg gives the video's AAC sound the highest rate that has)
+            addClip (s.videoTracks[0], "main.mp4", 0.0, 6.0);
+            exportopts::Options o;
+            o.sampleRate = 384000.0;
+            together ("C a mix at 384 kHz", make ("rate-384", s, o), { 1, 2, 4 }, 6.0);
+            // (the sound's rate as ffmpeg reports it: "Audio: aac (LC) (mp4a / 0x6134706D), 96000 Hz, ...")
+            const auto rateOf = [&] (const char* name) {
+                juce::ChildProcess p;
+                if (! p.start (juce::StringArray { ffmpeg.getFullPathName(), "-hide_banner", "-nostdin", "-i", folder.getChildFile (name).getFullPathName() }, juce::ChildProcess::wantStdErr))
+                    return 0;
+                return p.readAllProcessOutput().fromFirstOccurrenceOf ("Audio: ", false, false).upToFirstOccurrenceOf (" Hz", false, false).fromLastOccurrenceOf (" ", false, false).getIntValue();
+            };
+            const auto mixed = rateOf ("rate-384.wav"), made = rateOf ("rate-384-made.mp4");
+            check ("C the mix has 384 kHz, the video's sound 96", mixed == 384000 && made == 96000, juce::String (mixed) + " and " + juce::String (made) + " Hz");
+        }
         check ("C nothing unfinished is left", folder.findChildFiles (juce::File::findFilesAndDirectories, true, "*unfinished*").isEmpty());
         {
             auto s = song (6.0);
