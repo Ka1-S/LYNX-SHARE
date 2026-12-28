@@ -1219,8 +1219,17 @@ def case_several():
     choose([str(here / "one.wav")], ["one"])
     choose([str(here), "two.wav"], ["two"])
     choose([str(here), "more", "three.wav"], ["three"])
+
+    def said(d):  # (a name that is not there: a box says so, the dialog stays)
+        box = [x for x in windows() if x["title"] == "File not found"]
+        r["not there: said"] = bool(box) and get(d) is not None
+        picture("several-not-found")
+        key("Return")
+        time.sleep(0.6)
+        name_field(d)
+    choose([str(here), "not there.wav", said, "one.wav"], ["one"])
     choose([str(here), both], ["one", "two"])
-    return {**r, "ok": r["right"] == 4}
+    return {**r, "ok": r["right"] == 5 and r.get("not there: said", False)}
 
 
 EXTRA = {"several": case_several, "path": case_path, "typed": case_typed, "monitor": case_monitor, "two": case_two, "escape": case_escape, "overwrite": case_overwrite, "ontop": case_ontop, "under": case_under, "closes": case_closes, "again": case_again, "escapes": case_escapes, "run": case_run, "quit": case_quit}
