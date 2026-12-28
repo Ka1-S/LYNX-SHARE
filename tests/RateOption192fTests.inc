@@ -149,3 +149,86 @@ TEST (rateopt192f_toxic_minisynth_slayer_keep_their_level_at_192_khz_with_the_sw
         CHECK (std::abs (onFall) < tolerance);
     }
 }
+
+// 192d's reading: the switch is each project's own. Two projects in one process (two windows), their racks rendered one
+// block after the other on the same thread at 96 kHz: A has the switch on, B off. B sounds exactly as B alone (FL's sound),
+// A exactly as A alone, and they differ.
+namespace rateopt192f
+{
+inline lynx::Song poizoneSong (bool same)
+{
+    using namespace lynx;
+    auto state = poizoneDefaultState();
+    for (const auto& [param, v] : std::vector<std::pair<int, float>> { { 31, 1.0f }, { 34, 0.9f }, { 36, 0.0f }, { 37, 1.0f }, { 38, 1.0f } })
+        if (const auto at = poizoneParamOffset (state, param); at >= 0)
+            std::memcpy (state.data() + at, &v, 4);
+    Song song;
+    song.bpm = 120.0;
+    song.mixer = Song::defaultMixer (2);
+    ChannelDef c;
+    c.instrument = InstrumentKind::poizone;
+    c.pluginState = state;
+    c.mixerTrack = 1;
+    song.channels = { c };
+    Pattern p;
+    p.lengthTicks = 8 * 4 * ppq;
+    Note n;
+    n.start = 0, n.length = 2 * ppq, n.key = 45, n.velocity = 1.0f, n.channel = 0;
+    p.notes = { n };
+    song.patterns = { p };
+    Clip clip;
+    clip.pattern = 0, clip.track = 0, clip.start = 0, clip.length = p.lengthTicks;
+    song.playlist = { clip };
+    song.mode = PlayMode::song;
+    song.sameSoundAtEveryRate = same;
+    return song;
+}
+} // namespace rateopt192f
+
+TEST (rateopt192f_the_switch_is_each_projects_own_in_one_process)
+{
+    using namespace rateopt192f;
+    using namespace lynx;
+    const double rate = 96000.0;
+    const auto noSamples = [] (const std::string&) { return std::shared_ptr<const SampleData>(); };
+    struct Run
+    {
+        std::unique_ptr<const RackState> state;
+        RackRenderer renderer;
+        std::uint64_t hash = 1469598103934665603ull;
+        double tail = 0.0;
+    };
+    const auto make = [&] (bool same) {
+        auto r = std::make_unique<Run>();
+        r->state = RackState::build (poizoneSong (same), nullptr, rate, noSamples);
+        r->renderer.prepare (rate, 512);
+        return r;
+    };
+    const auto step = [&] (Run& r, int b) {
+        std::vector<float> l (512), rr (512);
+        const auto tps = ticksPerSample (120.0, rate);
+        r.renderer.process (r.state.get(), true, (double) b * 512.0 * tps, 512, l.data(), rr.data());
+        for (int i = 0; i < 512; ++i)
+        {
+            std::uint32_t bits;
+            std::memcpy (&bits, &l[(std::size_t) i], 4);
+            r.hash = (r.hash ^ bits) * 1099511628211ull;
+            if ((double) b * 512.0 / rate >= 15.0)
+                r.tail += (double) l[(std::size_t) i] * l[(std::size_t) i];
+        }
+    };
+    const auto blocks = (int) (16.0 * rate / 512.0);
+    auto aloneA = make (true), aloneB = make (false);
+    for (int b = 0; b < blocks; ++b)
+        step (*aloneA, b);
+    for (int b = 0; b < blocks; ++b)
+        step (*aloneB, b);
+    auto a = make (true), bb = make (false);
+    for (int b = 0; b < blocks; ++b)
+        step (*a, b), step (*bb, b); // (one window's block, then the other's)
+    std::printf ("  rateopt192f two projects at 96 kHz: A (on) tail %.6f alone %.6f; B (off) tail %.6f alone %.6f\n", a->tail, aloneA->tail, bb->tail,
+                 aloneB->tail);
+    CHECK (bb->hash == aloneB->hash);
+    CHECK (a->hash == aloneA->hash);
+    CHECK (a->hash != bb->hash && a->tail < bb->tail * 0.1);
+}
