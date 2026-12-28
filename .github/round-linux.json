@@ -1,0 +1,12 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/childlist192a.sh",
+  "tests/round/loadaside192a.sh",
+  "tests/round/slowreal192a.sh"
+ ],
+ "suite": "all",
+ "base": "da404d187132b093fd2b70ed7621bad8207f97b5",
+ "targets": "",
+ "minutes": 180
+}
