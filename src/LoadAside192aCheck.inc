@@ -586,7 +586,7 @@
                        before.isEmpty() && on == juce::StringArray { "LYNX not on this PC" } && e.pluginsNotThere().isEmpty(), before.joinIntoString (", ") + " | " + on.joinIntoString (", "));
                 // the same inside a Patcher, and inside a Patcher in that one; the plugin that is there is not named
                 const auto inside = [&] (bool enabled) {
-                    std::ignore = e.editSongOrCancel ([enabled, there = slowChannel (load, 0.3).plugin] (Song& song) {
+                    std::ignore = e.editSongOrCancel ([enabled, there = slowChannel (300, 0.3).plugin] (Song& song) {
                         const auto node = [] (const char* name) {
                             PatchNode n;
                             n.effect.kind = EffectKind::plugin;
