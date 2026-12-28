@@ -2301,6 +2301,10 @@ void MainComponent::resized()
     const auto room = toolbar.getWidth();
     // room for most hints on two lines; on a very wide window the hint bar takes more (round 170e3)
     auto minHint = juce::jmax (menuWidth + 8, 320);
+    // issue #322 (round 193d, coordinator's option 2): the narrowest the hint column goes when the window is short of room:
+    // the menus' width under them, or with the menus in macOS's menu bar FL's two-line hint (240 px), so on a Mac a narrow
+    // window gives its panels the room before the hint, as 0.1.35.1 did, and the hint still reads whole (0.1.35.1: "…")
+    const auto columnFloor = menuRowHidden ? 240 : menuWidth + 8;
     const auto maxHint = room >= 3000 ? 1000 : 620;
     // round 190ss (nynsai): the widths set by hand in the edit mode. A panel made narrower gives its room back before the
     // toolbar is fitted; one made wider takes only the room left over once every panel and the hint column have their
@@ -2486,7 +2490,7 @@ void MainComponent::resized()
             tempoWidth -= 6;
             timeWidth -= 8;
             widths[(std::size_t) Group::transport] -= 14;
-            minHint = menuWidth + 8;
+            minHint = columnFloor;
             gap = 11;
             visible = toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint);
         }
@@ -2510,7 +2514,7 @@ void MainComponent::resized()
     }
     // round 190nr: a panel that 0.1.29 kept still dropped (1280 px: the window buttons) while the menu bar sets the hint
     // column's width (0.1.30's FL-look menu text is wider): the menu's tight item padding, if that keeps more panels
-    if (toolbarLayout.visible && ! (bool) menuBar.getProperties().getWithDefault ("lynxTightMenuBar", false) && minHint >= menuWidth + 8
+    if (toolbarLayout.visible && ! menuRowHidden && ! (bool) menuBar.getProperties().getWithDefault ("lynxTightMenuBar", false) && minHint >= menuWidth + 8
         && minHint > 320 && std::any_of (toolbarLayout.entries.begin(), toolbarLayout.entries.end(),
                                          [&] (const auto& e) { return e.shown && ! visible[(std::size_t) e.group]; }))
     {
@@ -2560,7 +2564,7 @@ void MainComponent::resized()
     listOverflow();
     // (the hint column may give the overflow its room down to the menus' own width: at 1920 px the default keeps every
     // panel it kept before; only where the menus set the column's width does a panel go)
-    const auto menuMin = juce::jmin (minHint, menuWidth + 8);
+    const auto menuMin = juce::jmin (minHint, columnFloor);
     // round 191u (review): the Search field and the layout switch get their room before the optional panels. The hint
     // column's floor is then the menus with the switch beside them (its first row) and FL's 240 px hint with the field
     // (its second row). For it the output monitor shrinks and the display-only panels (Chord, output, working time,
@@ -2656,7 +2660,7 @@ void MainComponent::resized()
     if (grouped && ! handHint)
         hintWidth = juce::jmin (hintWidth, juce::jmax (juce::jmax (minHint, 400), discoverFloor));
     if (handHint) // round 190ss: the width set by hand (the spare room then sits before the right-end panels)
-        hintWidth = juce::jlimit (juce::jmin (menuWidth + 8, layoutRoom - used), juce::jmax (menuWidth + 8, layoutRoom - used), toolbarLayout.hintWidth);
+        hintWidth = juce::jlimit (juce::jmin (columnFloor, layoutRoom - used), juce::jmax (columnFloor, layoutRoom - used), toolbarLayout.hintWidth);
     // round 170e3: the spare room goes to useful things first (a wider output monitor, snap and pattern boxes, song
     // position and hint bar), then a little air between the panels, so no dead zone opens anywhere on a wide window
     auto spare = juce::jmax (0, layoutRoom - used - hintWidth);
@@ -2696,7 +2700,7 @@ void MainComponent::resized()
     {
         const auto need = 4 + secondaryWanted;
         // (the second readout is asked for by hand: it may take the Search field's and the switch's room, round 191u)
-        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (160, menuWidth + 8)); };
+        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (160, columnFloor)); };
         if (spare + fromHint() < need && visible[(std::size_t) Group::chord] && ! overflowList.empty()
             && spare + fromHint() + widths[(std::size_t) Group::chord] + gap >= need)
         {

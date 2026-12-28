@@ -652,7 +652,7 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
     auto shown = sb::fit (widths, sb::gap, toolbar.getWidth() - minHint);
     if (! shown[(std::size_t) P::tempo] || ! shown[(std::size_t) P::status])
     {
-        minHint = menuWidth + 8;
+        minHint = menuRowHidden ? 240 : menuWidth + 8; // (issue #322: with the menus in macOS's menu bar, FL's two-line hint)
         shown = sb::fit (widths, sb::gap, toolbar.getWidth() - minHint);
     }
     for (int i = 0; i < sb::partCount; ++i) // (round 190qg: what "⋯" must list)
