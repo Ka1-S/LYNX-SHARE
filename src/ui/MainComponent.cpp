@@ -1345,7 +1345,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             browser.leaveSearchBox();
     };
     workspace.onKeyInDetachedWindow = [this] (const juce::KeyPress& key) { return keyPressed (key); };
-    closerescue::setSource (closerescue::Source { [this] { return engine.isModified() ? &engine.getSong() : nullptr; }, autosaveFolder() }); // (round 192a, #556)
+    closerescue::setSource (closerescue::Source { [this] { return engine.isModified() ? &engine.getSong() : nullptr; }, autosaveFolder(),
+                                                 [this] { return currentWindowLayout(); } }); // (round 192a, #556)
     PluginWindows::setDockWorkspace (&workspace); // FL's docked plugin windows float there (issue #116, developer switch)
     // round 190xt (audit UX-pluginWrapper-C02): the wrapper menu's key captions from this key map, not literals
     wrappermenu::keyCaptionLookup() = [this] (const char* actionId) {

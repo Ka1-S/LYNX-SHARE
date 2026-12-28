@@ -5,6 +5,8 @@
 #include "engine/ProjectFile.h"
 #include "platform/CrashGuard.h"
 
+#include <mutex>
+
 namespace lynx::closerescue
 {
 namespace
@@ -18,6 +20,18 @@ std::optional<Source>& source() // message thread only
 }
 int depth = 0; // message thread only
 
+// the window layout as the close began (the message thread writes it, the watch's thread reads it)
+struct Layout
+{
+    std::mutex lock;
+    ProjectFile::WindowLayout now;
+};
+Layout& layoutAtClose()
+{
+    static auto* l = new Layout(); // (never destroyed, as the watch)
+    return *l;
+}
+
 // the watch's thread
 std::function<void()> keep (const juce::File& folder, const Song& song, const std::string& name)
 {
@@ -25,7 +39,11 @@ std::function<void()> keep (const juce::File& folder, const Song& song, const st
     const auto file = folder.getNonexistentChildFile ("recovered " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"), ProjectFile::extension, false);
     folder.createDirectory();
     juce::String error;
-    if (! ProjectFile::save (song, file, error))
+    const auto layout = [] {
+        const std::scoped_lock hold (layoutAtClose().lock);
+        return layoutAtClose().now;
+    }();
+    if (! ProjectFile::save (song, file, error, layout))
     {
         crashguard::note (("the window of " + plugin + " does not finish closing, and the project could not be kept: " + error).toStdString());
         return nullptr;
@@ -55,6 +73,11 @@ Closing::Closing (const juce::String& plugin)
     const auto* song = source()->unsaved();
     if (song == nullptr)
         return;
+    if (source()->layout)
+    {
+        const std::scoped_lock hold (layoutAtClose().lock);
+        layoutAtClose().now = source()->layout();
+    }
     watched = true;
     watch().begin (CloseWatch::snapshotOf (*song), plugin.toStdString());
 }
