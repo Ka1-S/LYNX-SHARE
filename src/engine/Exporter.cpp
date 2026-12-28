@@ -631,7 +631,11 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
 
     constexpr float silence = 3.0e-5f; // ~ -90 dB, as the offline render's tail
     std::int64_t quiet = 0, checked = 0;
-    auto cancelled = false, stopped = false;
+    auto cancelled = false, stopped = false, deviceGone = false;
+    // (round 192e, issue #493: the audio device stopped on the way, or sends nothing for 3 s while the song plays: the
+    // export ends with a word and no file, instead of waiting for frames that never come)
+    std::int64_t framesBefore = -1;
+    auto stillSince = juce::Time::getMillisecondCounterHiRes();
     auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
     juce::String lost;   // (round 192a: a plugin whose process went down on the way: silence in the file)
     auto deaths = pluginSandboxDeathCount();
@@ -666,6 +670,13 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
             stopped = true;
             break;
         }
+        if (frames != framesBefore || live->getTransport().linkWaiting.load()) // (a start waiting for a Link session's phase sends nothing yet)
+            framesBefore = frames, stillSince = juce::Time::getMillisecondCounterHiRes();
+        if (live->bounceDeviceStopped() || juce::Time::getMillisecondCounterHiRes() - stillSince > 3000.0)
+        {
+            deviceGone = true;
+            break;
+        }
     }
     const auto dropouts = live->bounceDropouts();
     onMessageThread ([this] { live->finishRealtimeBounce(); });
@@ -683,6 +694,11 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     if (stopped)
     {
         error = tr ("Playback was stopped during the real-time export");
+        return false;
+    }
+    if (deviceGone)
+    {
+        error = tr ("The audio device stopped during the real-time export, so the export was stopped and no file was written.");
         return false;
     }
 

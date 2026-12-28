@@ -9241,8 +9241,11 @@ juce::String AudioEngine::retryHungAudioDevice()
 void AudioEngine::watchAudioDevice()
 {
     auto* device = deviceManager.getCurrentAudioDevice();
-    const deviceloss::Device now { device != nullptr ? device->getTypeName().toStdString() : std::string(),
-                                   device != nullptr ? device->getName().toStdString() : std::string() };
+    // (round 192e, issue #493: a device JUCE closed by itself, still the current one, is no device open; closedByItself
+    // below. Choosing "none" in Settings › Audio deletes the device instead: that choice stays)
+    const auto open = device != nullptr && device->isOpen();
+    const deviceloss::Device now { open ? device->getTypeName().toStdString() : std::string(),
+                                   open ? device->getName().toStdString() : std::string() };
     auto listed = [this] (const deviceloss::Device& d) {
         for (auto* type : deviceManager.getAvailableDeviceTypes())
             if (type->getTypeName().toStdString() == d.type)
@@ -9257,7 +9260,54 @@ void AudioEngine::watchAudioDevice()
                              juce::Time::getMillisecondCounterHiRes())
         && now.type == "PipeWire" && onAudioDeviceNoCallbacks)
         onAudioDeviceNoCallbacks (lynx::utf8text::toJuce (now.name));
-    switch (deviceWatch.update (now, listed))
+    // round 192e (issue #493): Windows Audio after its service restarted: the endpoint is listed again at once, so this was
+    // no loss and LYNX stayed on a closed device, silent until it was restarted (0.1.35.1: its audio thread spun 21,000
+    // times a second, juce_WASAPI_windows.cpp, patched (fix 735) to close it instead). It is reopened as after an unplug.
+    // (round 192e, issue #493: a device that stops and starts again and again — 8 starts within 10 s, or 3 stops by itself
+    // within a minute — is closed and nothing more is opened by itself: no loop between the chosen device and the one
+    // the system put in its place. Settings › Audio opens one again)
+    const auto nowMs = juce::Time::getMillisecondCounter();
+    deviceStartsSeen[(std::size_t) deviceStartsAt] = deviceStarts.load (std::memory_order_relaxed);
+    const auto oldest = deviceStartsSeen[(std::size_t) ((deviceStartsAt + 1) % (int) deviceStartsSeen.size())];
+    deviceStartsAt = (deviceStartsAt + 1) % (int) deviceStartsSeen.size();
+    auto restless = deviceStartsSeen[(std::size_t) ((deviceStartsAt + (int) deviceStartsSeen.size() - 1) % (int) deviceStartsSeen.size())] - oldest >= 8;
+    if (device != nullptr && ! open && deviceWatch.lost().empty() && ! deviceRestless)
+    {
+        std::rotate (deviceClosedAt.begin(), deviceClosedAt.begin() + 1, deviceClosedAt.end());
+        deviceClosedAt.back() = juce::jmax<juce::uint32> (1, nowMs);
+        restless = restless || (deviceClosedAt.front() != 0 && nowMs - deviceClosedAt.front() < 60000);
+    }
+    if (restless && ! deviceRestless)
+    {
+        deviceRestless = true;
+        const auto name = device != nullptr ? device->getName() : lynx::utf8text::toJuce (deviceWatch.lost().name);
+        platform::testModeLog ("audio device restless, closed: " + name);
+        deviceManager.closeAudioDevice();
+        deviceWatch.reopened ({}); // (nothing is reopened by itself)
+        if (onAudioDeviceRestless)
+            onAudioDeviceRestless (name);
+        return;
+    }
+    if (deviceRestless)
+    {
+        if (open) // (a device opened by hand in Settings › Audio: watched again from here)
+        {
+            deviceRestless = false;
+            deviceClosedAt = {};
+        }
+        else
+            return;
+    }
+    auto event = deviceloss::Event::none;
+    if (device != nullptr && ! open)
+    {
+        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() });
+        if (event != deviceloss::Event::none)
+            platform::testModeLog ("audio device stopped by itself: " + device->getName());
+    }
+    if (event == deviceloss::Event::none)
+        event = deviceWatch.update (now, listed);
+    switch (event)
     {
         case deviceloss::Event::none:
             if (! now.empty() && deviceWatch.lost().empty())
@@ -9275,8 +9325,10 @@ void AudioEngine::watchAudioDevice()
                 setRecording (false); // (the takes close with what reached them: kept, as the record button keeps them)
                 stop();
             }
+            const auto instead = lynx::utf8text::toJuce (deviceWatch.fallback().name);
+            platform::testModeLog ("audio device lost: " + name + (instead.isNotEmpty() ? ", playing on " + instead : juce::String()));
             if (onAudioDeviceLost)
-                onAudioDeviceLost (name, recordingStopped);
+                onAudioDeviceLost (name, recordingStopped, instead);
             return;
         }
         case deviceloss::Event::reopen:
@@ -9289,10 +9341,16 @@ void AudioEngine::watchAudioDevice()
             const auto name = lynx::utf8text::toJuce (wanted.name);
             if (deviceManager.getCurrentAudioDeviceType().toStdString() != wanted.type)
                 deviceManager.setCurrentAudioDeviceType (lynx::utf8text::toJuce (wanted.type), true);
+            // (round 192e: a device closed by itself is still the current one with the same set-up, and JUCE's
+            // setAudioDeviceSetup does nothing for the set-up it already has: it is let go first, so it is opened anew)
+            if (auto* stale = deviceManager.getCurrentAudioDevice(); stale != nullptr && ! stale->isOpen())
+                deviceManager.closeAudioDevice();
+            platform::testModeLog ("audio device reopen try " + juce::String (deviceReopenTries + 1) + ": " + name);
             const auto error = deviceManager.setAudioDeviceSetup (lostDeviceSetup, true);
             auto* opened = deviceManager.getCurrentAudioDevice();
-            const deviceloss::Device after { opened != nullptr ? opened->getTypeName().toStdString() : std::string(),
-                                             opened != nullptr ? opened->getName().toStdString() : std::string() };
+            const auto reopened = opened != nullptr && opened->isOpen();
+            const deviceloss::Device after { reopened ? opened->getTypeName().toStdString() : std::string(),
+                                             reopened ? opened->getName().toStdString() : std::string() };
             if (error.isEmpty() && after == wanted)
             {
                 deviceWatch.reopened (after);
@@ -11970,6 +12028,9 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     loopGuard.resume(); // (issue #468, round 191m: another device or input set-up: the input is heard again)
     liveInput.monitorHeld.store (false, std::memory_order_relaxed);
     rtStats.deviceRestarted();
+    deviceStarts.fetch_add (1, std::memory_order_relaxed); // (round 192e: watchAudioDevice counts them)
+    platform::testModeLog ("audio device started: " + device->getTypeName() + " / " + device->getName() + ", "
+                           + juce::String (device->getCurrentSampleRate(), 0) + " Hz, " + juce::String (device->getCurrentBufferSizeSamples()) + " samples");
     deviceOpenedMs.store (juce::jmax<juce::uint32> (1, juce::Time::getMillisecondCounter())); // (round 190zn: measureOnOpen)
     steadyClock.reset(); // (round 190zn: the live clock follows this device's pace from its first callback; no callback runs now)
     // (round 190ok: LYNX_SAFE_OVERLOADS="share=…,max=…,window=…,late=…,ui=0|1": the guard's numbers for an A/B)
@@ -12026,6 +12087,8 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 
 void AudioEngine::audioDeviceStopped()
 {
+    platform::testModeLog ("audio device stopped"); // (round 192e, issue #493: every start and stop in test-mode.log)
+    deviceStops.fetch_add (1, std::memory_order_relaxed); // (round 192e: a real-time bounce ends on it)
     hwOutput.active.store (false);
     player.audioDeviceStopped();
     joinDeviceWorkgroup (nullptr);
@@ -12574,6 +12637,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick, BounceWait* wai
     updateLinearSong(); // (plays on past the song's end and through the loop region, like a linear recording)
     bounceStartLatency = getLatencySamples();
     bounceStartXruns = device->getXRunCount();
+    bounceStartStops = deviceStops.load (std::memory_order_relaxed);
     meters.bounceTap.setSource (0); // (pushed only while the song plays: the first frame is the start's)
     transport.positionTicks.store (juce::jmax (0.0, startTick));
     transport.seekRequest.store (juce::jmax (0.0, startTick));

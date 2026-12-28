@@ -16291,3 +16291,7 @@ countries: kr
 
 # round 192a: after "The last call was into the graphics driver ({0})."
 "LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "이제 LYNX SHARE는 GPU 없이 창을 그립니다. 옵션 > 일반 설정에서 GPU 렌더링을 다시 켤 수 있습니다(예: 드라이버 업데이트 후)."
+"Playing on {0} while {1} is away" = "{1}이(가) 없는 동안 {0}에서 재생합니다"
+"The audio device {0} kept stopping and starting" = "오디오 장치 {0}이(가) 계속 멈췄다가 다시 시작했습니다"
+"LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio." = "LYNX SHARE가 장치를 닫고 다시 시도하지 않습니다. 설정 > 오디오에서 장치를 선택하세요."
+"The audio device stopped during the real-time export, so the export was stopped and no file was written." = "실시간 내보내기 중 오디오 장치가 멈춰 내보내기를 중단했습니다. 파일은 기록되지 않았습니다."

@@ -790,6 +790,12 @@
 #    image is null", says its comment; that a resting window gives its picture back was not thought of. The other half, a call that
 #    writes the size hints without the limits, JUCE has repaired since (df761c1192, "X11: Write WM_NORMAL_HINTS in a single
 #    call", June 2026): with a JUCE that has it, see whether this fix can go.
+# 735. (round 192e, issue #493; found on a GitHub Windows runner with VB-CABLE, the Windows Audio service restarted while
+#    LYNX played) Windows only, juce_audio_devices/native/juce_WASAPI_windows.cpp: when the endpoint is invalidated
+#    (AUDCLNT_E_DEVICE_INVALIDATED) every GetCurrentPadding / GetBuffer fails at once, copyBuffers never waits and the
+#    audio thread calls back without pause (21,000-22,500 times a second on 0.1.35.1, silent, no word of a loss). The output
+#    device's GetBuffer answering that error now sets shouldShutdown: the thread ends and JUCE closes the device, and
+#    LYNX opens it again when it is listed (AudioEngine::watchAudioDevice, core/DeviceLoss.h Watch::closed).
 
 # 667. (round 192a) juce_events/interprocess/juce_ChildProcessManager.h / .cpp: Linux keeps the processes it started in a list that a
 #    timer of the message thread goes through every second. LYNX starts plugin processes on several threads at once
@@ -1483,6 +1489,9 @@ function(lynx_patch_juce_file file)
             "static void sendASIODeviceChangeToListeners (ASIOAudioIODeviceType*);|NL|"
             "static void sendASIODeviceChangeToListeners (ASIOAudioIODeviceType*);|NL||NL|// LYNX patch (round 190hd): the quick init flag (cmake/LynxPatchJuce.cmake, fix 31)|NL|std::atomic<bool> lynxAsioQuickInit { false };|NL|")
     elseif(file MATCHES "juce_WASAPI_windows.cpp$")
+        lynx_juce_fix("a Windows Audio endpoint invalidated shuts the device down (fix 735)" "LYNX patch (round 192e, fix 735)"
+            "            uint8* outputData = nullptr;|NL|            if (check (renderClient->GetBuffer ((UINT32) samplesToDo, &outputData)))|NL|            {"
+            "            uint8* outputData = nullptr;|NL|            // LYNX patch (round 192e, fix 735): the endpoint went away under the device (the audio service restarted:|NL|            // AUDCLNT_E_DEVICE_INVALIDATED); without this every GetBuffer failed at once, nothing waited and the thread|NL|            // called back some 21,000 times a second, silent. The device shuts down instead (run, handleAsyncUpdate):|NL|            // closed, LYNX opens it again (AudioEngine::watchAudioDevice)|NL|            const auto lynxGot = renderClient->GetBuffer ((UINT32) samplesToDo, &outputData);|NL||NL|            if (lynxGot == (HRESULT) MAKE_HRESULT (1, 0x889, 0x004))|NL|            {|NL|                shouldShutdown = true;|NL|                break;|NL|            }|NL||NL|            if (check (lynxGot))|NL|            {")
         lynx_juce_fix("shared mode keeps the mix format's channels" "LYNX patch (issue #134): shared mode"
             "        if (fallbackNumChannels >= maxNumChannelsToQuery)|NL|            return fallbackNumChannels;|NL|"
             "        if (fallbackNumChannels >= maxNumChannelsToQuery)|NL|            return fallbackNumChannels;|NL||NL|        // LYNX patch (issue #134): shared mode never answers with more channels than its mix format, so the|NL|        // 434+ IsFormatSupported round trips below only cost time (85 s on a Realtek), on the message thread|NL|        if (! isExclusiveMode (deviceMode))|NL|            return fallbackNumChannels;|NL|")

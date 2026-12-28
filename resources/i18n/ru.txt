@@ -16288,3 +16288,7 @@ countries: ru by kz
 
 # round 192a: after "The last call was into the graphics driver ({0})."
 "LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "Теперь LYNX SHARE рисует окна без GPU; GPU-рендеринг можно снова включить в Параметры > Общие настройки (например, после обновления драйвера)."
+"Playing on {0} while {1} is away" = "Воспроизведение через {0}, пока {1} недоступно"
+"The audio device {0} kept stopping and starting" = "Аудиоустройство {0} снова и снова останавливалось и запускалось"
+"LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio." = "LYNX SHARE закрыл его и больше не пытается. Выберите устройство в Настройки > Аудио."
+"The audio device stopped during the real-time export, so the export was stopped and no file was written." = "Аудиоустройство остановилось во время экспорта в реальном времени, поэтому экспорт прерван и файл не записан."

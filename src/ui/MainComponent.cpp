@@ -1791,12 +1791,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
     // round 190rp (0.1.32 Q4, decision O-4 (a)): the audio device in use went away / came back (AudioEngine::watchAudioDevice).
     // FL shows nothing; LYNX says so, as a notice that stays (a recording that stopped must not go unnoticed)
-    engine.onAudioDeviceLost = [] (const juce::String& device, bool recordingStopped) {
+    engine.onAudioDeviceLost = [] (const juce::String& device, bool recordingStopped, const juce::String& playingOn) {
         platform::testModeLog ("audio device lost: " + device + (recordingStopped ? " (recording stopped)" : ""));
         ui::Notice n;
         n.kind = ui::Notice::Kind::problem;
         n.id = "audio.deviceLost";
-        n.text = tr ("The audio device {0} stopped", { device });
+        // (round 192e, issue #493: the system's default device plays in its place: said, not done silently)
+        n.text = playingOn.isNotEmpty() ? tr ("Playing on {0} while {1} is away", { playingOn, device }) : tr ("The audio device {0} stopped", { device });
         n.detail = recordingStopped ? tr ("Recording stopped and the take is kept. LYNX SHARE opens {0} again when it is back.", { device })
                                     : tr ("LYNX SHARE opens {0} again when it is back.", { device });
         n.holdMs = recordingStopped ? 10 * 60 * 1000 : 0;
@@ -1851,6 +1852,16 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                                     platform::testModeLog ("audio device opened on the second try: " + device);
                             }),
                             true);
+    };
+    // round 192e (issue #493): the device stopped and started again and again; LYNX closed it
+    engine.onAudioDeviceRestless = [] (const juce::String& device) {
+        platform::testModeLog ("audio device restless: " + device);
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "audio.deviceLost";
+        n.text = tr ("The audio device {0} kept stopping and starting", { device });
+        n.detail = tr ("LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio.");
+        ui::notify (std::move (n));
     };
     engine.onAudioDeviceBack = [] (const juce::String& device) {
         platform::testModeLog ("audio device back: " + device);
@@ -2015,6 +2026,7 @@ MainComponent::~MainComponent()
     engine.onAraProgress = nullptr; // (round 190yd)
     engine.onMidiDevicesChanged = nullptr;
     engine.onAudioDeviceLost = nullptr;
+    engine.onAudioDeviceRestless = nullptr;
     engine.onAudioDeviceNoCallbacks = nullptr;
     engine.onAudioDeviceBack = nullptr;
     engine.onAudioDeviceHung = nullptr;

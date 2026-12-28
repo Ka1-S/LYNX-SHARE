@@ -16287,3 +16287,7 @@ countries: fr be ch ca lu
 
 # round 192a: after "The last call was into the graphics driver ({0})."
 "LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE dessine désormais ses fenêtres sans le GPU ; vous pouvez réactiver le rendu GPU dans Options > Réglages généraux (après une mise à jour du pilote, par exemple)."
+"Playing on {0} while {1} is away" = "Lecture sur {0} tant que {1} est absent"
+"The audio device {0} kept stopping and starting" = "Le périphérique audio {0} s'arrêtait et redémarrait sans cesse"
+"LYNX SHARE closed it and stopped trying. Choose a device in Settings > Audio." = "LYNX SHARE l'a fermé et a cessé d'essayer. Choisissez un périphérique dans Réglages > Audio."
+"The audio device stopped during the real-time export, so the export was stopped and no file was written." = "Le périphérique audio s'est arrêté pendant l'export en temps réel : l'export a été arrêté et aucun fichier n'a été écrit."

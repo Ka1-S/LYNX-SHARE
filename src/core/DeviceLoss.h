@@ -64,6 +64,19 @@ public:
         running = now;
         return Event::lost;
     }
+    // Round 192e (issue #493): the device in use stopped by itself and is still the one chosen (JUCE closed it: a Windows
+    // Audio endpoint invalidated when the audio service restarted, AUDCLNT_E_DEVICE_INVALIDATED). It is still listed, so
+    // update() alone took it for a switch to "no device" and never opened it again: LYNX stayed silent until restarted.
+    // Here it counts as lost (no fallback); update() then reopens it while it is listed, as after an unplug.
+    Event closed (const Device& device)
+    {
+        if (! gone.empty() || device.empty() || device != running)
+            return Event::none;
+        gone = running;
+        fallbackDevice = {};
+        running = {};
+        return Event::lost;
+    }
     // the reopen worked (`now` is the device again) or was given up
     void reopened (const Device& now)
     {
