@@ -8,14 +8,15 @@
 set -uo pipefail
 mode="$1"; : "${APP:?}" "${OUT:?}"; WORK="${WORK:-$OUT/work}"; mkdir -p "$WORK" "$OUT"
 . "$(dirname "$0")/live195o-lib.sh"
-trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null' EXIT
+trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh/lynx.log" "$OUT/host-lynx.log" 2> /dev/null; cp "$gh/lynx.log" "$OUT/guest-lynx.log" 2> /dev/null' EXIT
+SUDO=""; [[ "$(id -u)" == 0 ]] || SUDO=sudo
 unset LYNX_OFFLINE
 pids=""
 H=:99; G=:98; [[ "$mode" == calib ]] || G=:99
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
-if [[ "$mode" == calib || "$mode" == host ]]; then
+if [[ "$mode" == calib || "$mode" == host || "$mode" == stock ]]; then
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
@@ -31,7 +32,7 @@ host_up() {
     fi
     hp="$(start_lynx "$H" "$hh" "$proj")"; pids+=" $hp"
     wait_window "$H" 'LYNX' 60 > /dev/null || log "FAIL host: no window"
-    sleep 10; dismiss "$H"; key "$H" F6; sleep 1.5; shot "$H" host-start > /dev/null; windows "$H" > "$OUT/windows-host-start.txt"
+    sleep 10; dismiss "$H"; rack "$H"; shot "$H" host-start > /dev/null; windows "$H" > "$OUT/windows-host-start.txt"
     log "host title: $(title "$H")"
 }
 guest_up() {
@@ -39,6 +40,16 @@ guest_up() {
     wait_window "$G" 'LYNX' 60 > /dev/null || log "FAIL guest: no window"
     sleep 10; dismiss "$G"; shot "$G" guest-start > /dev/null; windows "$G" > "$OUT/windows-guest-start.txt"
     log "guest title: $(title "$G")"
+}
+rack() { # <display>: the Channel rack open (F6, else View > Channel rack), as a user opens it
+    local d="$1"
+    DISPLAY="$d" xdotool windowactivate --sync "$(main_window "$d")" 2> /dev/null; sleep 0.3
+    find_text "$d" "Channel rack" 0 140 1920 940 > /dev/null && return 0
+    key "$d" F6; sleep 1.5
+    find_text "$d" "Channel rack" 0 140 1920 940 > /dev/null && return 0
+    log "rack $d: F6 showed no Channel rack, trying View"
+    menu "$d" View "Channel rack"; sleep 1.5
+    find_text "$d" "Channel rack" 0 140 1920 940 > /dev/null || { log "rack $d: no Channel rack"; return 1; }
 }
 host_start_session() {
     menu "$H" File "Online session" "Start live session" || { log "FAIL host: no Start live session"; return 1; }
@@ -75,7 +86,7 @@ guest_arrive() {
     done
     if ((n >= 4)); then row samples_all_s "$(since "$tjoin")"; else log "FAIL guest: $n of 4 samples after 240 s"; fi
     find "$gh/profile" -path '*Live sessions*' -type f -printf '%s %P\n' > "$OUT/guest-media.txt" 2> /dev/null
-    sleep 3; dismiss "$G"; shot "$G" guest-media-0 > /dev/null; key "$G" F6; sleep 1.5; shot "$G" guest-media > /dev/null; shot "$H" host-after-join > /dev/null
+    sleep 3; dismiss "$G"; shot "$G" guest-media-0 > /dev/null; rack "$G"; shot "$G" guest-media > /dev/null; shot "$H" host-after-join > /dev/null
 }
 
 steps_of() { # <display> <who>: the step buttons of the four sampler rows -> $OUT/cells-<who>.json
@@ -164,16 +175,30 @@ pair_guest() {
     at 107; DISPLAY="$G" xdotool windowactivate --sync "$(main_window "$G")" 2> /dev/null; echo "$(now) ctrl+z" >> "$OUT/clicks-guest.tsv"; key "$G" ctrl+z
     at 115; DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-undo.txt"; shot "$G" guest-undo > /dev/null
     local ip; ip="$(getent ahostsv4 relay.lynx-share.com | awk 'NR == 1 { print $1 }')"
-    at 120; sudo iptables -I OUTPUT -d "$ip" -j DROP && sudo iptables -I INPUT -s "$ip" -j DROP && echo "$(now) cut" >> "$OUT/clicks-guest.tsv"   # P5
+    at 120; $SUDO iptables -I OUTPUT -d "$ip" -j DROP && $SUDO iptables -I INPUT -s "$ip" -j DROP && echo "$(now) cut" >> "$OUT/clicks-guest.tsv"   # P5
     at 140; clicklog "$G" guest Noise 14
     at 160; shot "$G" guest-cut > /dev/null
-    at 170; sudo iptables -D OUTPUT -d "$ip" -j DROP; sudo iptables -D INPUT -s "$ip" -j DROP; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
+    at 170; $SUDO iptables -D OUTPUT -d "$ip" -j DROP; $SUDO iptables -D INPUT -s "$ip" -j DROP; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
     at 265; journals "$gh"; shot "$G" guest-before-end > /dev/null
     DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-end.txt"
     at 300; touch "$WORK/stop"; shot "$G" guest-ended > /dev/null; windows "$G" > "$OUT/windows-guest-end.txt"
 }
 
 case "$mode" in
+stock) # only: can a user on this system start a live session?
+    host_up
+    menu "$H" File "Online session" "Start live session" || log "FAIL stock: no Start live session in the File menu"
+    if wait_window "$H" '^Start live session$' 10 > /dev/null; then
+        key "$H" ctrl+a; type_text "$H" Hosty; t0="$(now)"; key "$H" Return; sleep 1
+        for i in $(seq 300); do
+            DISPLAY="$H" xdotool search --onlyvisible --name '^Invite code$' > /dev/null 2>&1 && { row stock_start "invite code after $(since "$t0") s"; break; }
+            w="$(DISPLAY="$H" xdotool search --onlyvisible --name '^Start live session$' 2> /dev/null | tail -n 1)"
+            if [[ -n "$w" ]]; then sleep 1; p="$(shot "$H" stock-answer)"; row stock_start "refused after $(since "$t0") s: $(ocr text "$p" 500 350 920 400 | cut -d' ' -f3- | tr '\n' ' ')"; log "FAIL stock: no session"; break; fi
+            sleep 0.2
+        done
+    fi
+    shot "$H" stock-end > /dev/null
+    ;;
 host) export DISPLAY="$H"; pair_host || log "FAIL host: stopped early" ;;
 guest) export DISPLAY="$G"; pair_guest || log "FAIL guest: stopped early" ;;
 calib)
