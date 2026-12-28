@@ -44,7 +44,7 @@ inline constexpr Table tables[] = {
     { "pt-BR", t_pt_BR, 489625, 1494765 },
     { "ru", t_ru, 568528, 1958529 },
     { "tr", t_tr, 488384, 1475570 },
-    { "zh-Hans", t_zh_Hans, 504579, 1386436 },
-    { "zh-Hant", t_zh_Hant, 506312, 1392763 },
+    { "zh-Hans", t_zh_Hans, 504573, 1386436 },
+    { "zh-Hant", t_zh_Hant, 506309, 1392763 },
 };
 } // namespace lynx::i18n::data
