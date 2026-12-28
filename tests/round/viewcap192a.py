@@ -16,7 +16,7 @@ def peak(L): # MB: the most memory LYNX and its plug-ins' processes ever had
 def most(side, k): return max(2 * side, 4096) + 60 * k # (core/HostedSize.h, and LYNX's own header above the view)
 
 def row(build, kind, fmt, plugin, sep, scale):
-    k = scale / 100; size = (1920, 1080) if scale == 100 else (3840, 2160); tag = '%s-%s-%s-%d' % (kind, fmt, 'apart' if sep else 'inside', scale)
+    k = scale / 100; size = (1920 * scale // 100, 1080 * scale // 100); tag = '%s-%s-%s-%d' % (kind, fmt, 'apart' if sep else 'inside', scale)
     project(plugin, sep); r = dict(build=build, row=tag, largest=(0, 0), opened=False, trips=0); big = [0, 0]
     with Desk(*size) as SC:
         L = None
@@ -28,7 +28,7 @@ def row(build, kind, fmt, plugin, sep, scale):
                 while time.time() - t < sec and L.alive():
                     for w in mine(): r['opened'] = True; big[0] = max(big[0], w['w']); big[1] = max(big[1], w['h'])
                     time.sleep(.05)
-            m = L.main(); SC.keys('F9'); time.sleep(1.5); SC.click(m['x'] + NOTIPS[0] * k, m['y'] + NOTIPS[1] * k); time.sleep(.7)
+            r['mixer'] = mixer(L, k); m = L.main(); SC.click(m['x'] + NOTIPS[0] * k, m['y'] + NOTIPS[1] * k); time.sleep(.7)
             m = L.main(); SC.click(m['x'] + SLOT[0] * k, m['y'] + SLOT[1] * k); watch(10 if kind == 'greedy' else 6 if kind == 'handoff' else 4); L.shot('open')
             if kind == 'closing':
                 for i in range(40):
@@ -45,6 +45,10 @@ def row(build, kind, fmt, plugin, sep, scale):
                     if not (L.alive() and mine()): break
                     w = mine()[0]; SC.click(w['x'] + 43 * k, w['y'] + 23 * k); watch(3); r['trips'] = i + 1
                 L.shot('after')
+            if kind == 'closing' and L.alive(): # (its view goes on changing: a menu of LYNX does not stay open beside it, in 0.1.35.1 either)
+                L.shot('last')
+                for w in mine(): ask(w['id'], '_NET_CLOSE_WINDOW')
+                until(lambda: not mine(), 5, .05); time.sleep(.5)
             if kind == 'greedy' and L.alive() and mine(): # (it covers the screen: the user closes it, as from its icon's menu or a taskbar)
                 for w in mine(): ask(w['id'], '_NET_CLOSE_WINDOW')
                 r['closed'] = bool(until(lambda: not mine(), 5, .05)); time.sleep(.5)

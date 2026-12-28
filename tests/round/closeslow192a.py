@@ -64,10 +64,10 @@ def again(b): # a project double-clicked 0.4 s after Alt+F4, while the first LYN
             if L: L.stop()
     r['ok'] = r.get('opened_s') is not None and r['second_alive'] and r['exit'] == 0; return r
 
-def cut(b, plugin): # each fsync takes 25 s: LYNX ends before its files are through (it waits 60 s at most). Each file is whole: the old one or the new one
+def cut(b, plugin): # each fsync takes 25 s: LYNX ends before its files are through (it waits 60 s at most). Each file is whole: the old one or the new one, nothing half-written lies beside them, and the mark of a running session is gone
     fast = row(b, 'cut-fast', 0, plugin).get('files', {}); slow = row(b, 'cut-slow', 25000, plugin, limit=300); old, now = slow.pop('old', {}), slow.pop('files', {})
     slow['old'] = [f for f in now if now[f] == old.get(f) != fast.get(f)]; slow['broken'] = [f for f in set(old) | set(now) if not (same(f, now.get(f), old.get(f)) or same(f, now.get(f), fast.get(f)))]
-    slow['ok'] = slow['exit'] == 0 and not slow['broken'] and slow['gone_s'] is not None and slow['gone_s'] <= MOST; return slow, now, old, fast
+    slow['mark_left'] = [f for f in now if f.startswith('session-running')]; slow['ok'] = slow['exit'] == 0 and not slow['broken'] and not slow['mark_left'] and slow['gone_s'] is not None and slow['gone_s'] <= MOST; return slow, now, old, fast
 
 def notes(f):
     try: return sum(len(p['notes']) for p in json.load(open(f))['patterns'])

@@ -11231,7 +11231,8 @@ public:
 
         // round 192b: the small settings files are written by a thread of their own (safewrite::saveSetting): all of them are on
         // the disk before LYNX ends, also when it ends without the static objects' destructors (below)
-        if (! lynx::safewrite::flushPendingWrites (60000))
+        const auto settingsWritten = lynx::safewrite::flushPendingWrites (60000);
+        if (! settingsWritten)
             lynx::crashguard::note ("settings still being written at the end, after 60 s");
         quitMark ("quit: settings written");
 
@@ -11240,7 +11241,11 @@ public:
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
         // process whose static data is gone)
         if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
+        {
+            if (! settingsWritten) // (round 192a; without such a plugin LYNX waits for them, ~LaterWriter)
+                lynx::safewrite::LaterWriter::get().leaveUnfinished();
             lynx::crashguard::exitNow (getApplicationReturnValue());
+        }
     }
 
     // Round 192b: an export's thread that never ends (a plugin that does not come back from its block; ui/WindowOwner.cpp). It still
