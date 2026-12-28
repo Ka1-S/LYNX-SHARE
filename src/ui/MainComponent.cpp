@@ -5834,6 +5834,8 @@ void MainComponent::loadUiSettings()
             autosaveBeforeRisky = on;
         else if (key == "askUnusedRecordings")
             askUnusedRecordings = on;
+        else if (key == "keepOlderCopy") // round 192b
+            keepOlderCopy = on;
         else if (key == "askSaveWindow") // round 190ue (PR #373)
             askSaveWindow = on;
         else if (key == "messagesHidden") // FL's "Manage messages" (round 186c)
@@ -6210,6 +6212,7 @@ void MainComponent::saveUiSettings()
                                       + (autosaveBeforeRisky ? juce::String ("\nautosaveBeforeRisky=1") : juce::String()) // (round 190yw)
                                       + (PlaylistComponent::editPatternsScroll ? juce::String ("\neditPatternsScroll=1") : juce::String()) // (round 190zp-c)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
+                                      + "\nkeepOlderCopy=" + juce::String (keepOlderCopy ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
                                       + "\nbackupWaitsForQuiet=" + juce::String (backupWaitsForQuiet ? 1 : 0)
@@ -12279,6 +12282,34 @@ juce::File newBackupFile (const juce::File& folder, const juce::String& stem, sa
     });
     return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
+
+// Round 192b: before this LYNX first saves over a project an older one wrote, that file is kept in the backup folder as "Song (as
+// saved by 0.1.34)": what the older version did with it stays there to go back to (the copy of every save goes with the rotation,
+// ten saves later). The save stamps the project with this version, so it happens once. True: nothing went wrong.
+bool keepOlderVersion (const juce::File& project, const juce::File& folder, const juce::String& stem, juce::File& copy, juce::String& error)
+{
+    juce::MemoryBlock head;
+    if (juce::FileInputStream in (project); in.openedOk())
+        in.readIntoMemoryBlock (head, 4096); // (the stamp is written at the head: ProjectFile::toJson)
+    const auto text = head.toString().toStdString();
+    if (text.find ("\"lynx-project\"") == std::string::npos && text.find ("\"daw-project\"") == std::string::npos)
+        return true; // (no project, or not to be read)
+    const auto savedBy = live::savedByOf (text);
+    if (! safety::savedByOlderVersion (savedBy, JUCE_APPLICATION_VERSION_STRING))
+        return true;
+    folder.createDirectory();
+    const auto fileOf = [&folder] (const std::string& name) { return folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension); };
+    bool there = false; // (the same file kept already: a save that failed after its copy, tried again)
+    const auto name = safety::uniqueName (safety::olderVersionCopyName (stem.toStdString(), savedBy), [&] (const std::string& n) {
+        const auto file = fileOf (n);
+        there = there || (file.existsAsFile() && file.hasIdenticalContentTo (project));
+        return ! there && file.exists();
+    });
+    if (there)
+        return true;
+    copy = fileOf (name);
+    return safewrite::copyFile (project, copy, error);
+}
 } // namespace
 
 void MainComponent::autosave()
@@ -14362,6 +14393,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.autosaveKeep = safe->autosaveKeep;
         o.askUnusedRecordings = safe->askUnusedRecordings;
         o.askSaveWindow = safe->askSaveWindow;
+        o.keepOlderCopy = safe->keepOlderCopy;
         o.backupWaitsForQuiet = safe->backupWaitsForQuiet;
         o.backupLongestWaitMinutes = safe->backupLongestWaitMinutes;
         o.hoverValues = safe->hoverValues;
@@ -14495,6 +14527,7 @@ SettingsHooks MainComponent::settingsHooks()
         self.autosaveKeep = prefs::clampAutosaveKeep (o.autosaveKeep);
         self.askUnusedRecordings = o.askUnusedRecordings;
         self.askSaveWindow = o.askSaveWindow;
+        self.keepOlderCopy = o.keepOlderCopy;
         self.backupWaitsForQuiet = o.backupWaitsForQuiet;
         self.backupLongestWaitMinutes = prefs::clampBackupLongestWait (o.backupLongestWaitMinutes);
         if (self.hoverValues && ! o.hoverValues && self.hoverTipShown)
@@ -15136,9 +15169,11 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     job->hadChanges = engine.isModified();
     engine.markSaved();
     pendingSave = job;
-    juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
+    juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, keepOlder = keepOlderCopy, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
         if (job->stem.isNotEmpty() && job->file.existsAsFile()) // (round 190zu-C: asked here; else nothing to copy)
         {
+            if (keepOlder && ! keepOlderVersion (job->file, folder, job->stem, job->olderCopy, job->olderError) && job->olderError.isEmpty())
+                job->olderError = job->olderCopy.getFullPathName();
             HeldBackupName held; // (until the copy is there)
             job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten, held);
             // (a copy that fails keeps the older backups: no rotation, as before; finishSave says so, round 190xu)
@@ -15186,17 +15221,20 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
     }
     // round 190xu (audit J-saveSafety row 1336): the copy of the version this save replaced could not be written. The
     // project itself is saved; say so once, as a failed autosave does, instead of losing the copy silently
-    if (job->backup != juce::File() && ! job->backupOk)
+    const auto copyFailed = job->backup != juce::File() && ! job->backupOk;
+    if (copyFailed || job->olderError.isNotEmpty())
     {
         ui::Notice n;
         n.kind = ui::Notice::Kind::problem;
         n.id = "save.copyFailed";
         n.text = tr ("The backup copy could not be written");
         n.detail = trKeys ("{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept.",
-                           { (job->backupError.isNotEmpty() ? job->backupError : job->backup.getFullPathName()).trimCharactersAtEnd (".") });
+                           { (! copyFailed ? job->olderError : job->backupError.isNotEmpty() ? job->backupError : job->backup.getFullPathName()).trimCharactersAtEnd (".") });
         n.holdMs = 10 * 60 * 1000;
         ui::notify (std::move (n));
     }
+    else if (job->olderCopy != juce::File()) // round 192b
+        ui::postHint ({ tr ("The project as the older version saved it is kept in the backup folder"), job->olderCopy.getFileName(), false, false }, 8000);
     if (job->onSaved)
     {
         pendingSaveBytes = job->bytes; // (round 190zu-C: for warnIfProjectTooBig in onSaved)

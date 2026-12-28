@@ -82,6 +82,29 @@ TEST (safety_crash_recovery_candidate)
     CHECK (crashRecoveryCandidate (files, 200).empty()); // nothing written in that session
 }
 
+TEST (safety_older_version_copy) // round 192b: kept before a newer LYNX first saves over a project
+{
+    using namespace lynx::safety;
+    const auto copy = olderVersionCopyName ("Song", "0.1.34"), unknown = olderVersionCopyName ("Song", "");
+    CHECK (copy == "Song (as saved by 0.1.34)" && unknown == "Song (as saved by an older version)");
+    for (const auto& c : { copy, unknown, copy + "_2" })
+        CHECK (isOlderVersionCopy (c) && isOlderVersionCopyOf (c, "Song") && ! isOlderVersionCopyOf (c, "Son") && ! isOlderVersionCopyOf (c, "Song_2")
+               && ! isBackupOf (c, "Song") && backupKind (c) == BackupKind::overwritten);
+    for (const auto& c : { std::string ("Song"), std::string (" (as saved by 0.1.34)"), std::string ("Song (as saved by Bob)"), std::string ("Song (as saved by )"),
+                           copy + " (autosaved on 2026-12-28 at 10h00)" })
+        CHECK (! isOlderVersionCopy (c));
+    // never rotated, never the last backup, never offered after a crash; a backup of the opened copy itself is
+    const std::vector<BackupFile> files { { "Song (autosaved on 2026-12-28 at 10h00)", 1 }, { "Song (autosaved on 2026-12-28 at 10h02)", 2 }, { copy, 3 } };
+    CHECK (backupsToRemove (files, "Song", 1) == std::vector<std::string> { "Song (autosaved on 2026-12-28 at 10h00)" });
+    CHECK (newestBackup (files, "Song") == "Song (autosaved on 2026-12-28 at 10h02)" && crashRecoveryCandidate (files, 1) == "Song (autosaved on 2026-12-28 at 10h02)");
+    CHECK (crashRecoveryCandidate ({ { copy + " (autosaved on 2026-12-28 at 10h05)", 5 } }, 1) == copy + " (autosaved on 2026-12-28 at 10h05)");
+    CHECK (savedByOlderVersion ("0.1.34", "0.1.35.1") && savedByOlderVersion ("0.1.35.1", "0.1.36") && savedByOlderVersion ("", "0.1.36")
+           && ! savedByOlderVersion ("0.1.36", "0.1.36") && ! savedByOlderVersion ("0.1.36-beta", "0.1.36") && ! savedByOlderVersion ("0.1.37", "0.1.36"));
+    // listed in the Versions panel with the project's other backups
+    const auto listed = versions::list ({ { "Song", 9, 1 } }, { { copy, 3, 1 }, { "Other (as saved by 0.1.34)", 4, 1 } }, "Song", true, {}, {});
+    CHECK (listed.size() == 2 && listed[1].name == copy && listed[1].kind == versions::Kind::overwritten);
+}
+
 TEST (safety_unique_and_version_names)
 {
     using namespace lynx::safety;

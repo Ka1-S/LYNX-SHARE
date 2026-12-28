@@ -1013,6 +1013,8 @@ private:
         juce::String error, backupError; // (backupError: why the copy failed; round 190xu, audit J-saveSafety row 1336)
         std::int64_t bytes = -1; // round 190zu-C: the written file's size, known on the worker (-1: not written)
         bool hadChanges = false; // round 192e: the project had changes when the save began
+        juce::File olderCopy;    // round 192b: the copy of a project an older LYNX wrote, made by this save (none: not made)
+        juce::String olderError; // (why that copy failed)
         bool rotated = false;    // round 190zu-C: the worker rotated the backups after a good copy
         juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
     };
@@ -1106,6 +1108,7 @@ private:
     juce::File recordingFolderOverride; // (round 191s: none, or the folder "Choose another folder" picked)
     std::vector<std::string> savedSamples;            // samples of the project as it is on disk (when last unmodified)
     bool askUnusedRecordings = true;                  // Settings › General › Backup
+    bool keepOlderCopy = true;                        // round 192b: a copy before the first save over an older LYNX's project
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
