@@ -34,12 +34,28 @@ for f in pos-valid.lynx pos-minus.lynx pos-nan.lynx pos-valid.als pos-minus.als;
     [[ -n "${BASE_APP:-}" ]] && run base "$BASE_APP" "$f"
     run head "$APP" "$f"
 done
-# the wave display of -0.5 against the valid file's, in one build: changed pixels (ImageMagick, colours within 10 % alike)
+# the wave display of -0.5 against the valid file's, in one build: changed pixels (ImageMagick AE, colours within 10 % alike)
+how="AE, fuzz 10%"
 wave() { # <build> <ext>: the count, or "none"
     local a="$OUT/$1/pos-valid-$2/wave.png" b="$OUT/$1/pos-minus-$2/wave.png"
     [[ -f "$a" && -f "$b" ]] || { echo none; return; }
     compare -metric AE -fuzz 10% "$a" "$b" "$OUT/$1/wave-$2-diff.png" 2>&1 > /dev/null | cut -d' ' -f1
 }
+# what is drawn in a crop: the pixels unlike its most common colour (the display's background), so that two blank crops
+# (the display not drawn yet, the box beside it, a window over it) never pass as "the same wave"
+drawn() { # <png>: the count, or "none"
+    [[ -f "$1" ]] || { echo none; return; }
+    local bg size; bg="$(convert "$1" -format %c histogram:info:- | sort -rn | head -1 | grep -oE '#[0-9A-Fa-f]{6}')"
+    size="$(identify -format %wx%h "$1")"; convert -size "$size" "xc:$bg" "${1%.png}-bg.png"
+    compare -metric AE -fuzz 10% "$1" "${1%.png}-bg.png" null: 2>&1 | cut -d' ' -f1
+}
+for build in head ${BASE_APP:+base}; do
+    for f in pos-valid-lynx pos-minus-lynx pos-valid-als pos-minus-als; do
+        [[ $build == base && ${got["base ${f%-*}.${f##*-}"]} == 3 ]] && continue # (LYNX gone: no picture)
+        n=$(drawn "$OUT/$build/$f/wave.png"); echo "$build, ${f%-*}.${f##*-}: $n pixels of the wave display drawn ($how, against its background)"
+        [[ "$n" =~ ^[0-9]+$ && $n -gt 300 ]] || bad "$build, ${f%-*}.${f##*-}: no wave drawn in the crop ($n pixels): the comparison would say nothing"
+    done
+done
 for f in pos-valid.lynx pos-minus.lynx pos-nan.lynx pos-valid.als pos-minus.als; do
     [[ ${got["head $f"]} == 0 ]] || bad "head, $f: Helix's window did not open with LYNX running (${got["head $f"]})"
     [[ -n "${BASE_APP:-}" ]] || continue
@@ -50,12 +66,12 @@ for f in pos-valid.lynx pos-minus.lynx pos-nan.lynx pos-valid.als pos-minus.als;
 done
 # -0.5: the base reads a frame before the table (it crashes, or draws a wrong wave); the head draws frame 0, as at position 0
 for ext in lynx als; do
-    h=$(wave head "$ext"); echo "head, pos-minus.$ext: $h pixels of the wave display differ from pos-valid.$ext's"
+    h=$(wave head "$ext"); echo "head, pos-minus.$ext: $h pixels of the wave display differ from pos-valid.$ext's ($how; green: at most 20)"
     [[ "$h" =~ ^[0-9]+$ && $h -le 20 ]] || bad "head, pos-minus.$ext: the wave display is not the one of position 0 ($h pixels)"
     [[ -n "${BASE_APP:-}" ]] || continue
     if [[ ${got["base pos-minus.$ext"]} == 3 ]]; then echo "base, pos-minus.$ext: LYNX is gone"
     else
-        b=$(wave base "$ext"); echo "base, pos-minus.$ext: $b pixels of the wave display differ from pos-valid.$ext's"
+        b=$(wave base "$ext"); echo "base, pos-minus.$ext: $b pixels of the wave display differ from pos-valid.$ext's ($how; red: more than 500)"
         [[ "$b" =~ ^[0-9]+$ && $b -gt 500 ]] || { echo "the base is not red for pos-minus.$ext"; rc=1; }
     fi
 done
