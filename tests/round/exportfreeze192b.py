@@ -21,7 +21,10 @@ close button, "Discard": LYNX ends the same way after a minute, and the next sta
 killed: LYNX is ended by signal 9 as it writes the file; the next start deletes the half-written one and says so in its log. Right (else exit 1): no thread
 killed by force, no file left, the window gone within 3 s (--allow) and LYNX alive and answering; ended with code 0 within 15 s. --realtime: a hardware insert sits on
 insert 2 and the export plays through the audio device ("Render through the hardware in real time"); needs a running jackd (its dummy backend will do). Needs $DISPLAY with a window manager,
-xdotool, xprop, xwininfo; LYNX_FILE_DIALOG=builtin."""
+xdotool, xprop, xwininfo; LYNX_FILE_DIALOG=builtin.
+--save (round 192a, with --then close): the question is answered with "Save"; --project has to be a file of this test's own. --slow-from FILE: made at that
+moment, the disk is slow from then on (tests/round/slowfsync192a.c, preloaded by the caller). Right: the export's box goes first, then every window of LYNX, within
+1.5 s of it; LYNX ends with code 0; the project has the tempo set before, the settings are written, no half-written export, no crash file."""
 import json, os, shutil, signal, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -33,6 +36,7 @@ def option(name, default=None):
 
 
 plugins, plugin, rounds, project, detached, patience, then, after, every, allow, turn, realtime = option("--plugins"), option("--plugin"), int(option("--rounds", "20")), option("--project", ""), "--detached" in sys.argv, float(option("--patience", "10")), option("--then"), float(option("--after", "1.5")), int(option("--every", "1")), float(option("--allow", "3")), int(option("--turn", "1")), "--realtime" in sys.argv
+saves, slow_from = "--save" in sys.argv, option("--slow-from")
 sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
 import ui_monkey  # noqa: E402
@@ -162,6 +166,39 @@ def stop_export(r, watch, target):
                   "files left": [f"{x.name} {x.stat().st_size}" for x in out.glob(f"{label}-{r['round']}*.wav")],
                   "crash files": [x.name for x in (m.profile / "LYNX/autosave").glob("crash 2*.txt")]})
     r["thread killed by force"] = forced() - kills
+
+
+def saved_end(r, watch):
+    """round 192a: the main window's close button during an export, "Save", on a disk that is slow from then on"""
+    a, kills = main_window()["rect"], forced()
+    if slow_from:
+        Path(slow_from).touch()
+    t = time.time()
+    click(a[0] + 150, a[1] - 9)
+    click(a[2] - 10, a[1] - 9)
+    r["asked"] = bool(until(lambda: there("text:Discard"), 15))
+    sh("import", "-window", "root", out / f"{label}-question.png")
+    r["Save clicked"] = r["asked"] and press("text:Save")
+    said, box, gone, shots = time.time(), None, None, 0
+    while time.time() - said < 240 and m.proc.poll() is None:
+        titles = [x["title"] for x in windows()]
+        if box is None and not any(x.startswith("Exporting") for x in titles):
+            box = time.time() - said
+        if gone is None and not any("LYNX SHARE" in x and x != "LYNX SHARE" for x in titles):
+            gone = time.time() - said
+        if time.time() - said > (1, 4, 14, 60)[min(shots, 3)] and shots < 4:
+            shots += 1
+            sh("import", "-window", "root", out / f"{label}-saved-{shots}.png")
+        time.sleep(0.03)
+    profile, song = m.profile / "LYNX", {}
+    try:
+        song = json.loads(Path(project).read_text())
+    except (OSError, ValueError) as e:
+        r["project"] = repr(e)
+    settings = {n: (profile / n).stat() for n in ("main-window.txt", "workspace.txt") if (profile / n).exists()}
+    r.update({"box gone after s": box and round(box, 2), "windows gone after s": gone and round(gone, 2), "LYNX gone after s": round(time.time() - said, 1), "code": m.proc.poll(),
+              "saved bpm": song.get("bpm"), "settings": {n: x.st_size for n, x in settings.items() if x.st_mtime >= t - 1}, "thread killed by force": forced() - kills, "files left": left(r),
+              "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")], "saved": True})
 
 
 def there(target):
@@ -311,6 +348,9 @@ def right(r):
         if then == "stuck-quit":
             return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
+    if "saved" in r:
+        return bool(r["Save clicked"] and r["code"] == 0 and not r["crash files"] and not r["files left"] and r["saved bpm"] == 10 and len(r["settings"]) == 2 and min(r["settings"].values()) > 0
+                    and r["box gone after s"] is not None and r["windows gone after s"] is not None and -0.1 <= r["windows gone after s"] - r["box gone after s"] <= 1.5 and r["box gone after s"] <= allow)
     if "code" in r:
         return r["code"] == 0 and not r["crash files"] and r["quit: ended after s"] <= 15 and not r["files left"] and r.get("a copy for the next start", True)
     if "LYNX ended" in r:
@@ -418,6 +458,12 @@ for i in range(rounds):
             stopping = then is not None and i % every == 0
             if stopping and then == "killed":
                 killed(r)
+            elif stopping and saves:
+                if until(exporting, 20):
+                    time.sleep(1.5)
+                    saved_end(r, watch)
+                else:
+                    r["problem"] = "no export window to stop"
             elif stopping and then == "term":
                 term(r)
             elif stopping and then == "elsewhere":
