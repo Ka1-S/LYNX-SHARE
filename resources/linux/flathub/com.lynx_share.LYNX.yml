@@ -73,6 +73,7 @@ modules:
       # (child processes, restart): with a bare name those starts fail (the self-test in Flatpak showed exit code 255
       # for every child, round 197a). So /app/bin/LYNX is a two-line launcher that runs the program by its full path.
       - install -Dm755 build/LYNX_artefacts/Release/LYNX /app/lib/lynx/LYNX
+      - install -d /app/bin
       - printf '#!/bin/sh\nexec /app/lib/lynx/LYNX "$@"\n' > /app/bin/LYNX
       - chmod 755 /app/bin/LYNX
       # Exported files must start with the app ID; the upstream files keep their names in the source.
