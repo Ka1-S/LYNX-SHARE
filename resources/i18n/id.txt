@@ -16323,3 +16323,6 @@ countries: id
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] buka/tutup editor  [Alt]+[LMB] biarkan yang lain terbuka  [Ctrl]+[LMB] dengarkan  [2xLMB] Piano Roll  [LMB] seret naik/turun mengubah urutan  [RMB] menu channel"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak meter (kiri/kanan) dengan peak hold  [LMB] mematikan lampu clip"
 "@knob caption: Sync" = "Sink."
+"Open the automation editor when creating automation" = "Buka editor otomasi saat membuat otomasi"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Buat clip otomasi langsung membuka jendela editor clip baru. Mati, seperti di FL Studio: clip muncul terpilih di Playlist, dan klik ganda padanya membuka editor. Juga di Opsi."
+"Automation clip added to the Playlist" = "Clip otomasi ditambahkan ke Playlist"

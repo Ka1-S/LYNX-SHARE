@@ -16322,3 +16322,6 @@ countries: nl be
 "@knob caption: Transpose" = "Transp."
 "@knob caption: Retrigger" = "Retrig."
 "@knob caption: Stacked voices" = "Stapel"
+"Open the automation editor when creating automation" = "Automatiseringseditor openen bij het maken van automatisering"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Automatiseringsclip maken opent meteen het editorvenster van de nieuwe clip. Uit, zoals in FL Studio: de clip verschijnt geselecteerd in de Playlist en dubbelklikken erop opent de editor. Ook in Opties."
+"Automation clip added to the Playlist" = "Automatiseringsclip toegevoegd aan de Playlist"

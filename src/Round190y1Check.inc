@@ -168,8 +168,9 @@
                    autos.empty() ? juce::String ("none") : juce::String (autos[0].name));
             const auto clips = std::count_if (song.playlist.begin(), song.playlist.end(), [] (const Clip& c) { return c.kind == ClipKind::automation; });
             check ("its clip in the Playlist, where FL's Create automation clip puts one", clips == 1);
+            // (issue #594, round 194t: FL opens no window on Create automation clip; the LYNX extra off by default)
             auto* editor = targetLinksPanelOf (0);
-            check ("the clip's editor is open", editor != nullptr);
+            check ("the clip's editor stays closed, as FL's", editor == nullptr);
             if (shots.isNotEmpty())
             {
                 // the Mixer's Effects panel with the Balance in slot 1, and the Playlist with the clip

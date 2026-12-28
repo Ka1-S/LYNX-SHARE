@@ -16319,3 +16319,6 @@ countries: ru by kz
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] открыть/закрыть редактор  [Alt]+[LMB] не закрывать другие  [Ctrl]+[LMB] прослушать  [2xLMB] Piano Roll  [LMB] перетаскивание вверх/вниз меняет порядок  [RMB] меню канала"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Пиковый индикатор (левый/правый) с удержанием пика  [LMB] сбрасывает индикатор клиппинга"
+"Open the automation editor when creating automation" = "Открывать редактор автоматизации при её создании"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "«Создать клип автоматизации» сразу открывает окно редактора нового клипа. Выключено, как в FL Studio: клип появляется выделенным в Playlist, а двойной щелчок по нему открывает редактор. Также в меню «Параметры»."
+"Automation clip added to the Playlist" = "Клип автоматизации добавлен в Playlist"

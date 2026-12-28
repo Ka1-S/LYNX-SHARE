@@ -31,6 +31,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/WindowPlaces.h" // (round 190oa, DF-130)
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/ExportDone.h" // round 190qr (#280)
+#include "core/AutomationCreate.h" // round 194t (#594)
 #include "core/Sections.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/ChordLane.h"
@@ -1072,6 +1073,24 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             showPanel (Panel::playlist);
         playlist.selectClipsForSnapshot (clips);
     };
+    // issue #594 (round 194t; core/AutomationCreate.h): FL after Create automation clip: no editor window (a double-click on
+    // the clip opens it), the new clip selected and the Picker / pencil on it, and no view switch: the window in front stays
+    // in front (FL 2026.1.7, live 12-28 13:13, gui-batch-fl/594/c-pan-after.png: the Mixer stays over the Playlist)
+    autocreate::reveal = [this] (int automation) {
+        const auto& song = engine.getSong();
+        if (automation < 0 || automation >= (int) song.automations.size())
+            return;
+        std::vector<int> clips;
+        for (int i = 0; i < (int) song.playlist.size(); ++i)
+            if (song.playlist[(std::size_t) i].kind == ClipKind::automation && song.playlist[(std::size_t) i].automation == automation)
+                clips.push_back (i);
+        // (no layout switches a view: FL's Pattern layout keeps its front window, Live makes automation without a view switch
+        // either. When the Playlist panel is hidden a hint says where the clip went)
+        if (! workspace.isPanelVisible (Panel::playlist))
+            ui::postHint ({ tr ("Automation clip added to the Playlist"), lynx::utf8text::toJuce (song.automations[(std::size_t) automation].name) }, 3000);
+        playlist.paintSource (ClipKind::automation, automation);
+        playlist.selectClipsForSnapshot (clips);
+    };
     channelWrapperItemsHandler() = [this] (int channel, wrappermenu::Spec& spec) { rack.fillWindowMenu (channel, spec); }; // (round 190in, R8)
     wrappermenu::browseParametersHandler() = [this] (bool effect, int index, int slot) { // (round 190oa, DF-120)
         if (! workspace.isPanelVisible (Panel::browser))
@@ -1975,6 +1994,7 @@ MainComponent::~MainComponent()
         ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
     NotesPanel::openFor = nullptr; // (round 190tj)
+    autocreate::reveal = nullptr; // (round 194t, issue #594)
     setPluginCreationWatch (nullptr); // (round 190zo)
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
@@ -16761,6 +16781,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // draws steps at the grid width, or freehand without a grid (core/DrawMode.h)
         if (layoutStyle == layoutstyle::Style::clipLaunch)
             menu.addItem (tr ("Draw Mode") + sessionkeys::menuKey (sessionkeys::Command::drawMode), true, drawmode::isOn(), [] { drawmode::toggle(); });
+        // issue #594 (round 194t, LYNX extra, off as in FL): Create automation clip opens the clip's editor too
+        menu.addItem (tr ("Open the automation editor when creating automation") + " (LYNX)", true, autocreate::opensEditor(),
+                      [] { workflowextras::setExtra ("windows.automationEditorOnCreate", ! autocreate::opensEditor()); });
         {
             juce::PopupMenu recording;
             addRecordOptions (recording);

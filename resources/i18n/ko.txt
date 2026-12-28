@@ -16319,3 +16319,6 @@ countries: kr
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] 에디터 열기/닫기  [Alt]+[LMB] 다른 에디터 유지  [Ctrl]+[LMB] 미리 듣기  [2xLMB] 피아노 롤  [LMB] 위/아래 드래그로 순서 변경  [RMB] 채널 메뉴"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "피크 홀드 기능이 있는 피크 미터(좌/우)  [LMB] 클립 표시등 지우기"
+"Open the automation editor when creating automation" = "오토메이션을 만들 때 오토메이션 편집기 열기"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "오토메이션 클립 만들기를 하면 새 클립의 편집기 창이 바로 열립니다. 끄면 FL Studio처럼 클립이 선택된 채로 플레이리스트에 나타나고, 클립을 더블클릭하면 편집기가 열립니다. 옵션에도 있습니다."
+"Automation clip added to the Playlist" = "오토메이션 클립을 플레이리스트에 추가했습니다"

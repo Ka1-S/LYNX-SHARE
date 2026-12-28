@@ -16319,3 +16319,6 @@ countries: tr
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] editörü aç/kapat  [Alt]+[LMB] diğerlerini açık tut  [Ctrl]+[LMB] dinle  [2xLMB] Piano Roll  [LMB] yukarı/aşağı sürükle sıralar  [RMB] kanal menüsü"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak hold'lu tepe ölçer (sol/sağ)  [LMB] clip ışığını temizler"
+"Open the automation editor when creating automation" = "Otomasyon oluştururken otomasyon düzenleyicisini aç"
+"Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options." = "Otomasyon klibi oluştur, yeni klibin düzenleyici penceresini hemen açar. Kapalı, FL Studio'daki gibi: klip Playlist'te seçili olarak görünür ve üzerine çift tıklamak düzenleyiciyi açar. Seçenekler'de de var."
+"Automation clip added to the Playlist" = "Otomasyon klibi Playlist'e eklendi"
