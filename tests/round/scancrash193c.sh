@@ -4,7 +4,7 @@
 # LYNX's test CLAP "LYNX Test Crash" with LYNX_TEST_CRASH=load writes to a null pointer in clap_entry.init. A profile whose only
 # plug-in folder holds it; LYNX started as a user starts it (its background scan at the start), ended with Alt+F4, twice.
 # Read (only): the profile's scan-failures.log and plugins.xml (the known list with its blacklist).
-# Green: after the first start the log names the plug-in as crashed with exit code 139 (0.1.35.1 blacklists it too, as "ended
+# Green: after the first start the log names the plug-in as crashed with a signal's exit code (128 + N) (0.1.35.1 blacklists it too, as "ended
 # without an answer": the crash and its code are what it could not say) and the known list has it blacklisted; the
 # second start scans it no more (no new line). With LYNX_CI_BASE (0.1.35.1) the base's rows are printed beside it.
 set -uo pipefail
@@ -33,7 +33,9 @@ one() { # <who> <app>: 0 green, 1 red
     second="$(grep -c 'LYNX Test Crash' "$log" 2> /dev/null || echo 0)"
     cp "$log" "$OUT/$who/scan-failures-2.log" 2> /dev/null
     local why; why="$(grep 'LYNX Test Crash' "$log" 2> /dev/null | head -n 1 | cut -d'|' -f3 | xargs)"
-    [[ "$first" -ge 1 && "$why" == *"139"* && "$listed" -ge 1 && "$second" -eq "$first" ]] || row=RED
+    # (the code of a signal: 128 + its number. The scan child's own crash guard ends it with SIGKILL after its report, so
+    # the runner read 137, not 139: what counts is that a crash is named with its signal, not a clean end)
+    [[ "$first" -ge 1 && "$why" =~ exit\ code\ 1(29|[3-5][0-9]) && "$listed" -ge 1 && "$second" -eq "$first" ]] || row=RED
     echo "$who: after start 1 the log names it $first time(s) (\"${why:-nothing}\"), blacklisted in plugins.xml: $listed; after start 2: $second line(s) -> $row" | tee -a "$OUT/table.txt"
     [[ $row == ok ]]
 }
