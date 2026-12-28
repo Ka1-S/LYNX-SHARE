@@ -2432,6 +2432,8 @@ public:
             getProperties().set ("lynxIconLater", true); // (round 190zy-C: its icon after the loading frame: finishLoading)
         keepAboveMainWindow (*this);
         startHost();
+        if (! isLoading()) // (Q18: its editor is in it from the start)
+            attachedAtMs = juce::Time::getMillisecondCounter();
         // round 190ao: LYNX's "Pin on top", remembered with the plugin in the project
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent))
         {
@@ -2465,6 +2467,40 @@ public:
         setResizable (editorResizable, false);
         windowhints::resizableChanged (*this); // (round 192a: it opened with "Loading <plugin>...", which has one size)
         keepViewWaiting(); // (round 190xd)
+        attachedAtMs = juce::Time::getMillisecondCounter();
+        moveOntoScreen();
+    }
+
+    // QUEUE-0.1.37 Q18 (round 196h; GitHub's Windows, 1024 x 768: Surge XT's first window reached 130 px under the work area
+    // and 68 px past its right edge, in 0.1.35.1 and R5): the window opens with "Loading <plugin>..." and is placed for that
+    // size; the plugin's editor comes, or sizes itself, after it. A size the editor gives the window in its first seconds
+    // keeps the window on the screen; later, a window the user placed stays where it is.
+    void childBoundsChanged (juce::Component* child) override
+    {
+        juce::DocumentWindow::childBoundsChanged (child);
+        if (attachedAtMs != 0 && juce::Time::getMillisecondCounter() - attachedAtMs < 4000)
+            moveOntoScreen();
+    }
+
+    // moved, never sized (a plugin that answers a smaller size with its own would start a tug of war): all of the window on
+    // its screen's work area, or its top-left corner there when it is larger
+    void moveOntoScreen()
+    {
+        if (! isOnDesktop() || ! isVisible() || isMinimised() || isFullScreen())
+            return;
+        juce::BorderSize<int> frame;
+        if (auto* peer = getPeer())
+            if (const auto size = peer->getFrameSizeIfPresent())
+                frame = *size;
+        const auto outer = frame.addedTo (getBounds());
+        const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (outer);
+        if (display == nullptr)
+            return;
+        const auto area = display->userArea;
+        auto x = juce::jmin (outer.getX(), area.getRight() - outer.getWidth()), y = juce::jmin (outer.getY(), area.getBottom() - outer.getHeight());
+        x = juce::jmax (x, area.getX()), y = juce::jmax (y, area.getY());
+        if (x != outer.getX() || y != outer.getY())
+            setTopLeftPosition (x + frame.getLeft(), y + frame.getTop());
     }
 
     // A plugin in a separate process shows its editor in a window of that process: LYNX can't keep that one in front.
@@ -2552,6 +2588,7 @@ public:
     void retitle (const juce::String& newTitle, bool again) override { windowhints::setTitle (*this, newTitle, again); }
 
     juce::Component& hostComponent() override { return *this; }
+    juce::uint32 attachedAtMs = 0; // (Q18: when the plugin's editor came into this window)
     bool hostActive() override { return isActiveWindow(); }
     bool hostMinimised() override { return isMinimised(); }
     void bringToFront() override { toFront (true); }
@@ -3150,6 +3187,37 @@ void finishClosing (EditorHost* host)
         noteEditorCloseFault (closing.name, code);
 }
 
+// QUEUE-0.1.37 Q18 (round 196h; GitHub's Windows: after Esc closed Surge XT's window, Notepad, open behind LYNX, came to
+// the front, in 0.1.35.1 and R5): the window being closed is the one in front (it or a window it owns)
+bool hasTheFront (juce::Component& window)
+{
+   #if JUCE_WINDOWS
+    auto* own = (HWND) window.getWindowHandle();
+    const auto front = GetForegroundWindow();
+    return own != nullptr && front != nullptr && (front == own || GetAncestor (front, GA_ROOT) == own || GetAncestor (front, GA_ROOTOWNER) == own);
+   #else
+    juce::ignoreUnused (window);
+    return false;
+   #endif
+}
+
+// ... then LYNX's main window takes the front, unless another of LYNX's windows has it (as Windows gives it to the owner of a
+// closed owned window; the plugin's view, going, may hand it to another program)
+void giveTheFrontBack()
+{
+   #if JUCE_WINDOWS
+    auto* main = mainWindowComponent();
+    if (main == nullptr || ! main->isShowing())
+        return;
+    DWORD pid = 0;
+    const auto front = GetForegroundWindow();
+    if (front != nullptr)
+        GetWindowThreadProcessId (front, &pid);
+    if (front == nullptr || pid != GetCurrentProcessId())
+        main->toFront (true);
+   #endif
+}
+
 void destroyHost (const juce::AudioPluginInstance* key, bool windowLater = false)
 {
     auto& open = windows();
@@ -3161,6 +3229,10 @@ void destroyHost (const juce::AudioPluginInstance* key, bool windowLater = false
     open.erase (it);
     const closerescue::Closing watched (name); // (round 192a, #556: a close that never ends does not take the project along)
     closingHosts().push_back ({ raw, raw->keepAlive(), name });
+    const auto wasFront = hasTheFront (raw->hostComponent());
+    if (wasFront) // (Q18: before its view goes. The main window owns it, so the window being closed stays above it meanwhile)
+        if (auto* main = mainWindowComponent(); main != nullptr && main->isShowing())
+            main->toFront (true);
     if (const auto code = crashguard::run ([raw] {
             JUCE_AUTORELEASEPOOL
             {
@@ -3180,9 +3252,17 @@ void destroyHost (const juce::AudioPluginInstance* key, bool windowLater = false
         return;
     }
     if (windowLater)
-        juce::MessageManager::callAsync ([raw] { finishClosing (raw); });
+        juce::MessageManager::callAsync ([raw, wasFront] {
+            finishClosing (raw);
+            if (wasFront)
+                giveTheFrontBack();
+        });
     else
+    {
         finishClosing (raw);
+        if (wasFront)
+            giveTheFrontBack();
+    }
 }
 
 // every window whose second closing step is still to come (the project closes)
