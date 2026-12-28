@@ -46,6 +46,9 @@ one() { # <who> <app>: 0 all green, 1 any red, 2 could not tell
     sleep 10
     echo "$who: the log's audio device lines: $(grep -iE 'audio device|no device|alsa|jack|pipewire|pulse' "$O/lynx.log" | head -n 4 | tr '\n' '|')" | tee -a "$OUT/table.txt"
     win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
+    # the Channel rack floats over the Playlist's ruler where the click goes (the runner's pictures: the click opened its
+    # pattern menu): F6 hides it, as a user does
+    xdotool mousemove 2 2; xdotool key F6; sleep 1
     for _ in 1 2 3; do read -r cx _ cw _ <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":16}}')")"; [[ "$cx" -ge 0 && "$cw" -gt 0 ]] && break; xdotool key F5; sleep 1.5; done
     read -r lx ly _ _ <<< "$(rect "$(op ui.find '{"target":"playlist"}')")"
     read -r cx cy cw ch <<< "$(rect "$(op ui.find '{"target":"playlist","cell":{"row":0,"column":16}}')")"; x16=$((cx + cw / 2))
