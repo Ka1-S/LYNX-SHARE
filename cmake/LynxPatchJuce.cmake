@@ -726,6 +726,13 @@
 #    drawLineWithThickness: JUCE allowed one pixel around a line of any thickness, so one thicker than two pixels lost some too.
 #    Guarded by the self-test (round192c, 19).
 
+# 723. (round 193c) Windows only, juce_gui_basics/native/juce_Windowing_windows.cpp: the numeric keypad's * + - / came as the
+#    plain characters, never as KeyPress::numberPadMultiply / Add / Subtract / Divide (Linux and macOS give those), so every
+#    LYNX key on them did nothing on Windows: Alt+Numpad* / Alt+Numpad/ (FL's next / previous song marker), Numpad + / -
+#    (next / previous pattern), Numpad * / / (step edit, the tracker's octave). doKeyChar knows them by the key's scan code
+#    (0x37 *, 0x4E +, 0x4A -, 0x35 with the extended bit /), the hand-made key press of doKeyDown (Alt or Ctrl held: no
+#    WM_CHAR) by its virtual key. The typed character stays the same, so a text field still gets "*".
+
 # 722. (round 193b, issue #562: "Rename pattern" with its name twice on COSMIC)
 #    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: removeWindowDecorations writes _MOTIF_WM_HINTS with all
 #    five items (JUCE: four). Smithay (COSMIC) reads the hint only with exactly five, wlroots (Sway, labwc) with five or
@@ -1573,6 +1580,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("title bar buttons need their own press: kept (fix 711)" "LYNX patch (round 192c, fix 711): the last press"
             "    std::optional<LRESULT> onNcLButtonDown (WPARAM wParam, LPARAM lParam)|NL|"
             "    // LYNX patch (round 192c, fix 711): the last press outside a window's content, its window and the part it was on|NL|    static std::pair<HWND, WPARAM>& lynxTitleBarPress()|NL|    {|NL|        static std::pair<HWND, WPARAM> press {};|NL|        return press;|NL|    }|NL||NL|    std::optional<LRESULT> onNcLButtonDown (WPARAM wParam, LPARAM lParam)|NL|")
+        lynx_juce_fix("numpad operators as numpad keys: typed (fix 723)" "LYNX patch (round 193c, fix 723): the numeric keypad's"
+            "            keyChar = LOWORD (keyChar);|NL|"
+            "            keyChar = LOWORD (keyChar);|NL||NL|            // LYNX patch (round 193c, fix 723): the numeric keypad's * + - / by the key's scan code (/ with the|NL|            // extended bit), as KeyPress::numberPad... (the typed character stays the same)|NL|            const auto lynxPadDivide = virtualScanCode == 0x35 && (flags & (1 << 24)) != 0;|NL|            const int lynxPad = virtualKey == VK_MULTIPLY ? KeyPress::numberPadMultiply : virtualKey == VK_ADD ? KeyPress::numberPadAdd|NL|                              : virtualKey == VK_SUBTRACT ? KeyPress::numberPadSubtract : lynxPadDivide ? KeyPress::numberPadDivide : 0;|NL|            if (lynxPad != 0)|NL|                keyChar = (UINT) lynxPad;|NL|")
+        lynx_juce_fix("numpad operators as numpad keys: with Alt or Ctrl (fix 723)" "LYNX patch (round 193c, fix 723): with Alt or Ctrl"
+            "                        used = handleKeyPress ((int) LOWORD (keyChar), (juce_wchar) text[0]) || used;"
+            "                        // LYNX patch (round 193c, fix 723): with Alt or Ctrl held (no WM_CHAR) the numeric keypad's * + - /|NL|                        // by their virtual keys, as KeyPress::numberPad...|NL|                        const int lynxPad = key == VK_MULTIPLY ? KeyPress::numberPadMultiply : key == VK_ADD ? KeyPress::numberPadAdd|NL|                                          : key == VK_SUBTRACT ? KeyPress::numberPadSubtract : key == VK_DIVIDE ? KeyPress::numberPadDivide : 0;|NL|                        used = handleKeyPress (lynxPad != 0 ? lynxPad : (int) LOWORD (keyChar), (juce_wchar) text[0]) || used;")
         lynx_juce_fix("virtual desktop manager made once (fix 69)" "LYNX patch (round 190wv, fix 69): the virtual desktop manager"
             "    ComSmartPtr<JuceIVirtualDesktopManager> manager;|NL||NL|    JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE (\"-Wlanguage-extension-token\")|NL|    manager.CoCreateInstance (__uuidof (JuceVirtualDesktopManager), CLSCTX_ALL);|NL|    JUCE_END_IGNORE_WARNINGS_GCC_LIKE|NL|"
             "    // LYNX patch (round 190wv, fix 69): the virtual desktop manager is made once on the message thread (kept for the|NL|    // process), not at every check: each window with JUCE's drop shadow (every menu) asks at once and then 5 times a|NL|    // second, and CoCreateInstance was 13 % of a menu opening on Windows (W4 item 1). Other threads: made each time.|NL|    ComSmartPtr<JuceIVirtualDesktopManager> manager;|NL||NL|    if (MessageManager::existsAndIsCurrentThread())|NL|    {|NL|        static auto* const kept = []|NL|        {|NL|            auto* made = new ComSmartPtr<JuceIVirtualDesktopManager>();|NL|            JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE (\"-Wlanguage-extension-token\")|NL|            made->CoCreateInstance (__uuidof (JuceVirtualDesktopManager), CLSCTX_ALL);|NL|            JUCE_END_IGNORE_WARNINGS_GCC_LIKE|NL|            return made;|NL|        }();|NL|        manager = *kept;|NL|    }|NL|    else|NL|    {|NL|    JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE (\"-Wlanguage-extension-token\")|NL|    manager.CoCreateInstance (__uuidof (JuceVirtualDesktopManager), CLSCTX_ALL);|NL|    JUCE_END_IGNORE_WARNINGS_GCC_LIKE|NL|    }|NL|")
