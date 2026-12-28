@@ -185,6 +185,24 @@
             };
             const auto there = valueIn (other);
             check ("add: ... and the plugin has them, with the parameter moved while it loaded", Slow::pluginOf (other, 1) != nullptr && std::abs (there - 0.8f) < 1.0e-3f, juce::String (there, 3));
+            // opened without a sound device: no block takes the parameter to the plugin, and a save has it all the same
+            AudioEngine silent (false);
+            silent.getPluginHost().addPluginFile (plugin);
+            silent.setSong (Song (read));
+            silent.capturePluginStates();
+            const auto kept = ProjectFile::save (silent.getSong(), file, error);
+            const auto reopened = ProjectFile::load (file, error);
+            AudioEngine heard (false);
+            heard.getPluginHost().addPluginFile (plugin);
+            if (reopened)
+                heard.setSong (Song (*reopened));
+            const auto after = valueIn (heard);
+            check ("add: ... and a save made without a sound device keeps that parameter", kept && reopened.has_value() && std::abs (after - 0.8f) < 1.0e-3f, juce::String (after, 3));
+            // ... but not over settings loaded since
+            silent.setHostedParameter ({ 1, -1, -1 }, 0, 0.7f);
+            silent.capturePluginStates();
+            const auto& moved = std::as_const (silent.getSong()).channels[1].plugin.moved;
+            check ("add: ... moved again there, the new place is kept", moved.size() == 1 && std::abs (moved[0].second - 0.7f) < 1.0e-3f, juce::String (moved.empty() ? -1.0f : moved[0].second, 3));
             // once the plugin's own settings are read, they alone count: the parameter moved again, saved, opened
             e.setHostedParameter ({ 1, -1, -1 }, 0, 0.6f);
             for (int i = 0; i < 20; ++i)
