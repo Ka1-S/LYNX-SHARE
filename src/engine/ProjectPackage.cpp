@@ -3,6 +3,7 @@
 #include "core/SafeLimits.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
+#include "engine/Exporter.h"
 #include "engine/ProjectPackage.h"
 
 #include "core/MissingFiles.h"
@@ -64,7 +65,9 @@ bool exportZip (const Song& song, const juce::String& projectName, const juce::F
 
     // (round 190rm: engine/SafeWrite.h: checked before the swap; a full disk left a cut .zip that "saved" before)
     juce::String why;
-    if (! safewrite::writeWith (zip, [&builder] (juce::OutputStream& out) { return builder.writeToStream (out, nullptr); }, why))
+    std::shared_ptr<void> listed; // (round 192b: LYNX ended by force in the middle: the next start deletes the temporary file)
+    if (! safewrite::writeWith (zip, [&builder] (juce::OutputStream& out) { return builder.writeToStream (out, nullptr); }, why,
+                                [&listed] (const juce::File& temporary) { listed = ExportJob::listUnfinishedFile (temporary); }))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), zip.getFileName() });
         return false;

@@ -1,6 +1,7 @@
 #include "ui/DawProjectExport.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
+#include "engine/Exporter.h"
 
 #include <map>
 #include <thread>
@@ -181,7 +182,9 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         return false;
     }
     // (round 190rm: the checked writer: a full disk left a cut .dawproject that "exported" before)
-    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why))
+    std::shared_ptr<void> listed; // (round 192b: LYNX ended by force in the middle: the next start deletes the temporary file)
+    if (juce::String why; ! safewrite::writeWith (target, [&result] (juce::OutputStream& out) { return out.write (result.bytes.data(), result.bytes.size()); }, why,
+                                                  [&listed] (const juce::File& temporary) { listed = ExportJob::listUnfinishedFile (temporary); }))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), target.getFileName() });
         return false;
