@@ -326,9 +326,10 @@ try:
             print(f"{edge} edge: put at {there}, past the screen: nothing told", flush=True); continue
         if not flush:  # (the rows below would be green without a word about the edge)
             code = 1; print(f"FAIL the window could not be put at the {edge} edge: {there}", flush=True)
-        for k in range(2):
+        for k in range(int(os.environ.get("EDGE_OPENS", "2"))):
             close_it(); time.sleep(0.8); open_it(); now = window()[1:]
             same = now == there
+            print("move:", "none" if same else f"{drift} px lower" if drift and now == (there[0], there[1] + drift, *there[2:]) else "another place" if now[2:] == there[2:] else "another size", flush=True)
             known = not same and pending and drift > 0 and now == (there[0], there[1] + drift, *there[2:])
             print(f"{edge} edge: closed at {there}, opened at {now} -", "same place" if same else cause if known else "MOVED", flush=True)
             code = code if same or known else 1
