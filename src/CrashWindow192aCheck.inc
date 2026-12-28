@@ -39,24 +39,28 @@
         {
             juce::String name;
             juce::StringArray steps, says;
+            int gpu = -1; // (Q41) afterwards LYNX draws with the GPU: 1 as before, 0 no more, -1 not looked at
             int tick = -1; // (Q35) "Run Fresh Synth in a separate process": 1 ticked, 0 not ticked, -1 not looked at
         };
         const std::vector<Case> cases {
-            { "opening", { hour, opening }, { lastStep (opening), wasOpening ({}) }, 1 },
+            { "opening", { hour, opening }, { lastStep (opening), wasOpening ({}) }, 1, 1 },
             { "opening, made but not on the screen", { opening, made }, { wasOpening ({}) } },
             { "opening, its frame says Loading", { opening, shown, "09:00:02 making the editor of Fresh Synth" }, { wasOpening ({}) } },
             { "opening, in the graphics driver", { opening, made, driver }, { wasOpening (tr (" (in the graphics driver, {0})", { "nvoglv64.dll" })) } },
             { "opening, the graphics driver only called last", { opening, made, call }, { lastCall, wasOpening ({}) } },
             { "open for an hour, the graphics driver only called last", { opening, made, shown, call }, { lastCall, wasOpen } },
             { "open for an hour, the graphics driver called what crashed", { opening, made, shown, caller }, { wasOpen } },
-            { "open for an hour", { opening, made, shown, hour }, { lastStep (hour), dontKnow + " " + wasOpen }, 0 },
+            { "open for an hour", { opening, made, shown, hour }, { lastStep (hour), dontKnow + " " + wasOpen }, 1, 0 },
             { "open for an hour, loaded in its frame", { opening, shown, made, hour }, { dontKnow + " " + wasOpen } },
             { "open for an hour, its opening no longer on file", { made, shown, hour }, { dontKnow + " " + wasOpen } },
             { "open for an hour, in the graphics driver", { opening, made, shown, driver }, { inDriver, wasOpen } },
             { "closed before", { opening, made, shown, "09:30:00 closing the editor of Fresh Synth" }, { dontKnow } },
             { "a library named, the window open", { opening, made, shown, library }, { lastStep (library), wasOpen } },
             { "a library named, no window", { hour, library }, { lastStep (library) } },
-            { "its window crashed earlier", { "09:00:03 plugin editor crashed: Fresh Synth (access violation at made-up), trace in autosave\\none.txt", hour, hour, hour, hour }, { dontKnow + " " + hadCrashed }, 1 },
+            { "its window crashed earlier", { "09:00:03 plugin editor crashed: Fresh Synth (access violation at made-up), trace in autosave\\none.txt", hour, hour, hour, hour }, { dontKnow + " " + hadCrashed }, 1, 1 },
+            { "no window, in the graphics driver", { hour, driver }, { inDriver }, 0 },
+            { "no window, the graphics driver only called last", { hour, call }, { lastCall }, 0 },
+            { "no window, the graphics driver called what crashed", { hour, caller }, { lastStep (caller) }, 1 },
             { "a step only", { hour }, { lastStep (hour), dontKnow } },
             { "nothing on file", {}, { tr ("The last session ended without closing normally. Backup copies of your project are in LYNX SHARE's autosave folder; details in crash-history.log."), dontKnow } },
         };
@@ -70,6 +74,7 @@
                     return text;
             return {};
         };
+        const juce::ScopeGuard gpuBack { [was = gpuRenderingEnabled()] { setGpuRenderingEnabled (was); } };
         const std::function<juce::ToggleButton* (juce::Component&)> tickOf = [&] (juce::Component& c) -> juce::ToggleButton* {
             if (auto* t = dynamic_cast<juce::ToggleButton*> (&c); t != nullptr && t->getButtonText().contains (fresh))
                 return t;
@@ -83,6 +88,7 @@
         {
             ++number;
             forgetPluginCrash (fresh); // (each case on its own)
+            setGpuRenderingEnabled (true);
             PluginHost::settingsFolder().getChildFile ("open-at-the-end.txt").deleteFile();
             juce::String text ("LYNX session\nversion=0.1.36\npid=999999999\nstart=1\nplugin=Fresh Synth|Made up|VST3|1.0\n");
             for (const auto& step : one.steps)
@@ -111,6 +117,8 @@
                 check (one.name + ": the word \"unknown\" is not shown as a step", ! said.contains (uncleansession::unknownStep));
             if (one.says.size() > 1)
                 check (one.name + ": in this order", said.indexOf (one.says[0]) < said.indexOf (one.says[1]));
+            if (one.gpu >= 0)
+                check (one.name + (one.gpu == 1 ? ": LYNX goes on drawing with the GPU" : ": LYNX draws without the GPU from now on"), gpuRenderingEnabled() == (one.gpu == 1));
             if (one.tick >= 0)
             {
                 auto* tick = juce::Component::getCurrentlyModalComponent() != nullptr ? tickOf (*juce::Component::getCurrentlyModalComponent()) : nullptr;
