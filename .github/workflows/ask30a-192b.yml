@@ -1,0 +1,156 @@
+# Throw-away (rounds 192a, 192b), never merge: every way to end LYNX during an export, on wip/192a-quit ("repair"), and beside it wip/192a-sizecap alone and 0.1.35.1
+name: An export that waits for ever, the offer after half a minute (192b)
+on:
+  push:
+    branches: ['wip/192b-ask30a']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [repair, red] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: The test's hang alone, on the behaviour before
+        if: matrix.what == 'red'
+        run: git checkout --detach e526a41dd3 && git log --oneline -2
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  repaired: # head and repair only, several parts in one job (few places on GitHub); the builds are run 52194445529's
+    needs: build
+    if: ${{ !cancelled() }}
+    name: ${{ matrix.version }}, ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 220
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: repair, part: 'hung stuck' }
+          - { version: red, part: 'hung' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: matrix.version == 'red' || matrix.version == 'repair'
+        with: { name: "LYNX-linux-${{ matrix.version }}", path: bin }
+      - name: Window manager, plugin, probe
+        env: { V: "${{ matrix.version }}" }
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick jackd2 lv2-dev \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          if [ "$V" = red ] || [ "$V" = repair ]; then tar xzf bin/LYNX-linux.tar.gz -C bin; else
+            gh release download "v$V-beta" -p "LYNX-$V-beta-linux-x86_64.tar.gz" -p SHA256SUMS.txt -D bin
+            (cd bin && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz); fi
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -D demo && tar xzf demo/*.tar.gz -C demo --wildcards '*Demo.lynx'
+          curl -fsSL -o zl.zip "https://github.com/ZL-Audio/ZLEqualizer/releases/download/1.4.2/ZL.Equalizer.2-1.4.2-Linux-x86-64.zip"
+          echo "2484e7c6037c1e2d2409e5c6cc37c7ae4bbeadc8ec5ab6d1fbbb4084002a5963  zl.zip" | sha256sum -c -
+          mkdir zl lv2 && unzip -q zl.zip -d zl && find zl -type d -name '*.lv2' -exec cp -r {} lv2/ ';' && ls lv2
+          tests/round/stuckplug192b.sh /usr/include "$PWD/lv2s"
+          gcc -O2 -fPIC -shared tests/round/xwaits192b.c -o xwaits.so -ldl -lpthread
+      - name: Exports
+        env:
+          V: ${{ matrix.version }}
+          PARTS: ${{ matrix.part }}
+          LYNX_FILE_DIALOG: builtin
+          LYNX_OFFLINE: 1
+          LYNX_NO_FL: 1
+        run: |
+          mkdir -p out; export LV2_PATH="$PWD/lv2"; bin=$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1); demo=$(find "$PWD/demo" -name Demo.lynx | head -1)
+          n=90; bad=0; plug='--plugins lv2 --plugin ZL'
+          case "$PARTS" in *cancel-realtime*|*quit*|*elsewhere*|*term*)
+            jackd --no-realtime -d dummy -r 48000 -p 512 > jackd.log 2>&1 & sleep 3; tail -3 jackd.log;; esac
+          run() { # name, probe or none, the window thread's busy times, UI scale, test arguments
+            n=$((n + 1)); echo "== $1"; mkdir -p "out/$1"
+            { echo '#!/bin/bash'; [ "$2" = probe ] && echo "export LD_PRELOAD=$PWD/xwaits.so"; [ -n "$3" ] && echo "export XR_BUSY=$3"; [ -n "$4" ] && echo "export LYNX_UI_SCALE=$4"; echo "exec '$bin' \"\$@\""; } > "out/$1/lynx.sh"; chmod +x "out/$1/lynx.sh"
+            Xvfb ":$n" -screen 0 1920x1080x24 > "out/$1/xvfb.log" 2>&1 & x=$!
+            sleep 2; DISPLAY=":$n" openbox > "out/$1/wm.log" 2>&1 & w=$!
+            sleep 2
+            [ "$2" = probe ] && export XR_LOG="$PWD/out/$1/xr" || unset XR_LOG
+            DISPLAY=":$n" timeout 2000 python3 tests/round/exportfreeze192b.py . "out/$1/lynx.sh" "out/$1" "$1" $plug --project "$demo" $5 || bad=1
+            kill $w $x 2> /dev/null || true; wait $x 2> /dev/null || true
+          }
+          case "$V" in head) ks="1 2 3";; *) ks="1 2 3 4 5 6 7 8 9 10";; esac
+          for PART in $PARTS; do
+          export LV2_PATH="$PWD/lv2"; plug='--plugins lv2 --plugin ZL'
+          if [ "$PART" = busy ]; then
+            run busy probe 0 "" "--rounds 25 --patience 45"
+            run busy-again probe 0 "" "--rounds 25 --patience 45"
+            run busy-detached probe 0 "" "--rounds 12 --patience 45 --detached"
+          elif [ "$PART" = cancel ]; then
+            for k in $ks; do run "cancel-plugin-$k" none "" "" "--rounds 2 --every 2 --then cancel"; done; plug=
+            for k in $ks; do run "cancel-plain-$k" none "" "" "--rounds 2 --every 2 --then cancel"; done
+          elif [ "$PART" = cancel-realtime ]; then
+            for k in $ks; do run "cancel-realtime-$k" none "" "" "--rounds 1 --then cancel --realtime"; done
+          elif [ "$PART" = quit ]; then
+            for k in $ks; do run "quit-offline-$k" none "" "" "--rounds 1 --then quit"; run "quit-realtime-$k" none "" "" "--rounds 1 --then quit --realtime"; done
+          elif [ "$PART" = close ]; then
+            for k in $ks; do run "close-offline-$k" none "" "" "--rounds 1 --then close"; run "close-realtime-$k" none "" "" "--rounds 1 --then close --realtime"; done
+          elif [ "$PART" = term ]; then
+            for k in $ks; do run "term-offline-$k" none "" "" "--rounds 1 --then term"; run "term-realtime-$k" none "" "" "--rounds 1 --then term --realtime"; done
+          elif [ "$PART" = elsewhere ]; then
+            for k in 1 2 3; do run "elsewhere-$k" none "" "" "--rounds 1 --then elsewhere --realtime"; done
+          elif [ "$PART" = hung ]; then
+            for k in 1 2 3; do for how in named unnamed; do
+              export LYNX_TEST_MODE=1 LYNX_TEST_WAIT_HANGS=$how; run "hung-$how-$k" none "" "" "--rounds 1 --then stuck-cancel --turn $k"; unset LYNX_TEST_MODE LYNX_TEST_WAIT_HANGS
+            done; done
+          elif [ "$PART" = stuck ]; then
+            export LV2_PATH="$PWD/lv2s"; plug='--plugins lv2s --plugin Never'
+            for k in $ks; do run "stuck-cancel-$k" none "" "" "--rounds 1 --then stuck-cancel --turn $k"; run "stuck-quit-$k" none "" "" "--rounds 1 --then stuck-quit"; done; plug=
+            for k in $ks; do run "killed-$k" none "" "" "--rounds 1 --then killed"; done
+          elif [ "$PART" = stop-busy ]; then
+            for k in $ks; do run "busy-cancel-$k" probe 5000 "" "--rounds 1 --then cancel --allow 8"; run "busy-quit-$k" probe 5000 "" "--rounds 1 --then quit"; done
+          elif [ "$V" = 0.1.34 ]; then
+            for k in 1 2 3; do run "probe-$k" probe "" "" "--rounds 20"; run "plain-$k" none "" "" "--rounds 20"; done
+          else
+            run plain none "" "" "--rounds 20"
+            run detached probe "" "" "--rounds 20 --detached"
+            run scale150 probe "" 150 "--rounds 20"
+          fi
+          done
+          if [ "$V" = repair ]; then # the rule for other work behind such a box: a unit check
+            Xvfb :80 -screen 0 1920x1080x24 > out/xvfb80.log 2>&1 & sleep 2
+            DISPLAY=:80 LYNX_PROFILE_DIR="$RUNNER_TEMP/p" LYNX_OFFLINE=1 timeout 1500 "$bin" --round192btest "$PWD/out/round192b.txt" || true
+            grep -E "^(ok|FAIL) +P " out/round192b.txt; [ "$(grep -cE "^ok +P " out/round192b.txt)" = 5 ] || bad=1
+          fi
+          case "$V" in red) [ $bad = 1 ] && echo "red, as expected"; exit $((1 - bad));; *) exit $bad;; esac
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'freeze-${{ matrix.version }}-r-${{ strategy.job-index }}', retention-days: 14, path: "out/\n!out/*/profile/\n!out/**/*.wav" }
