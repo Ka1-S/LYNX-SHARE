@@ -19,6 +19,7 @@ namespace lynx::videowriter
 namespace
 {
 std::atomic<bool> stopping { false };
+std::atomic<bool> cancelling { false }; // (round 193c, Q61: the user's Cancel)
 std::atomic<int> writing { 0 };
 std::atomic<int> askingDisk { 0 }; // (a network drive that is gone may never answer)
 std::mutex runningLock;
@@ -28,7 +29,7 @@ std::vector<juce::ChildProcess*> running; // (stopAll ends them: reading from an
 juce::String run (const juce::StringArray& args, int& code)
 {
     code = -1;
-    if (stopping)
+    if (stopping || cancelling)
         return {};
     juce::ChildProcess p;
     if (! p.start (args, juce::ChildProcess::wantStdErr | juce::ChildProcess::wantStdOut))
@@ -47,7 +48,7 @@ juce::String run (const juce::StringArray& args, int& code)
     char buffer[4096];
     while (p.isRunning())
     {
-        if (stopping)
+        if (stopping || cancelling)
         {
             p.kill();
             p.waitForProcessToFinish (2000);
@@ -294,14 +295,25 @@ juce::String write (const Song& song, const exportopts::Options& o, const Mix& m
     ++writing;
     const auto to = out.getSiblingFile (out.getFileNameWithoutExtension() + "-unfinished" + out.getFileExtension()).getNonexistentSibling();
     auto error = writeTo (song, o, mix, to);
-    if (error.isEmpty() && ! stopping && ! to.replaceFileIn (out)) // (the older file goes only when the new one takes its place)
+    if (error.isEmpty() && ! stopping && ! cancelling && ! to.replaceFileIn (out)) // (the older file goes only when the new one takes its place)
         error = tr ("Could not write {0}", { out.getFullPathName() });
     to.deleteFile();
     if (stopped != nullptr)
-        *stopped = stopping;
+        *stopped = stopping || cancelling;
     --writing;
     return error;
 }
+
+void cancel()
+{
+    cancelling = true;
+    const std::scoped_lock lock (runningLock);
+    for (auto* p : running)
+        p->kill();
+}
+
+bool cancelled() noexcept { return cancelling; }
+void resetCancel() noexcept { cancelling = false; }
 
 bool stopAll()
 {

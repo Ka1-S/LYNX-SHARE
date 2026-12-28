@@ -16275,3 +16275,6 @@ countries: tw hk mo
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此處沒有影片：{0}"
 "No video was made for this section. Export it again." = "沒有為此段落寫出影片。請重新匯出。"
+
+# --- Round 193c: the video being written can be cancelled (Q61)
+"Video export cancelled" = "影片匯出已取消"

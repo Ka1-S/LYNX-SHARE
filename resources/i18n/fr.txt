@@ -16275,3 +16275,6 @@ countries: fr be ch ca lu
 "MIDI: {0}" = "MIDI : {0}"
 "No video there: {0}" = "Pas de vidéo à cet endroit : {0}"
 "No video was made for this section. Export it again." = "Aucune vidéo n'a été écrite pour cette section. Exportez-la de nouveau."
+
+# --- Round 193c: the video being written can be cancelled (Q61)
+"Video export cancelled" = "Export de la vidéo annulé"

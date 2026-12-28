@@ -16279,3 +16279,6 @@ countries: jp
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "ビデオなし：{0}"
 "No video was made for this section. Export it again." = "このセクションのビデオは書き出されませんでした。もう一度エクスポートしてください。"
+
+# --- Round 193c: the video being written can be cancelled (Q61)
+"Video export cancelled" = "動画の書き出しを中止しました"

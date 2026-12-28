@@ -16283,3 +16283,6 @@ countries: id
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Tidak ada video di sana: {0}"
 "No video was made for this section. Export it again." = "Tidak ada video yang ditulis untuk bagian ini. Ekspor sekali lagi."
+
+# --- Round 193c: the video being written can be cancelled (Q61)
+"Video export cancelled" = "Ekspor video dibatalkan"

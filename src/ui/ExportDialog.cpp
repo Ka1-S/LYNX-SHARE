@@ -96,6 +96,24 @@ struct VideoToWrite
     videowriter::Mix mix;
     juce::File out;
 };
+// Round 193c (Q61): "Writing the video..." until it is done, with Cancel (one note, replaced for each video of a batch)
+const juce::String writingVideoId { "video.writing" };
+juce::String lastWritingNote; // (the checks: what the note says now)
+void showWritingVideo (const juce::String& name)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::info;
+    n.id = writingVideoId;
+    n.text = tr ("Writing the video...");
+    n.detail = name;
+    n.actionText = tr ("Cancel");
+    n.action = [] { videowriter::cancel(); };
+    n.holdMs = -1;
+    lastWritingNote = n.text + " " + name;
+    juce::Logger::writeToLog ("LYNX notice: " + lastWritingNote); // (the checks read it in the log)
+    ui::notify (std::move (n));
+}
+
 // `without`: the sections that show no clip, for the finished message. `lost`: videos that should be there and can't be written
 void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray without = {}, const juce::StringArray& lost = {})
 {
@@ -104,21 +122,33 @@ void writeVideosWithMix (std::vector<VideoToWrite> videos, juce::StringArray wit
     juce::StringArray notMade;
     for (const auto& name : lost)
         notMade.add (name + ": " + tr ("No video was made for this section. Export it again."));
+    videowriter::resetCancel();
     std::thread ([videos = std::move (videos), without = std::move (without), notMade] {
         auto errors = notMade;
         for (std::size_t i = 0; i < videos.size(); ++i)
         {
             const auto& v = videos[i];
             const auto place = videos.size() > 1 ? "  (" + juce::String ((int) i + 1) + " / " + juce::String ((int) videos.size()) + ")" : juce::String();
-            juce::MessageManager::callAsync ([name = v.out.getFileName() + place] { ui::postHint ({ tr ("Writing the video..."), name }, 4000); });
+            // round 193c (Q61): the note stays until the video is written (it was a 4 s hint however long the writing took), with
+            // Cancel: the video being written stops and its unfinished file goes, the ones after it are not made
+            juce::MessageManager::callAsync ([name = v.out.getFileName() + place] { showWritingVideo (name); });
             auto stopped = false;
             const auto error = videowriter::write (v.song, v.options, v.mix, v.out, &stopped);
+            if (stopped && videowriter::cancelled())
+            {
+                juce::MessageManager::callAsync ([] {
+                    ui::dismiss (writingVideoId);
+                    ui::postHint ({ tr ("Video export cancelled"), {} }, 6000);
+                });
+                return;
+            }
             if (stopped)
                 return; // (LYNX is going)
             if (error.isNotEmpty()) // (the other sections' videos are written all the same)
                 errors.add (videos.size() > 1 || ! notMade.isEmpty() ? v.out.getFileName() + ": " + error : error);
         }
         juce::MessageManager::callAsync ([errors, without, out = videos.empty() ? juce::File() : videos.front().out, count = (int) videos.size()] {
+            ui::dismiss (writingVideoId);
             constexpr int most = 8;
             auto missing = without;
             missing.removeRange (most, missing.size());

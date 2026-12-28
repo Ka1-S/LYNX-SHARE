@@ -16276,3 +16276,6 @@ countries: cn sg
 "MIDI: {0}" = "MIDI：{0}"
 "No video there: {0}" = "此处没有视频：{0}"
 "No video was made for this section. Export it again." = "没有为此段落写出视频。请重新导出。"
+
+# --- Round 193c: the video being written can be cancelled (Q61)
+"Video export cancelled" = "视频导出已取消"

@@ -16275,3 +16275,6 @@ countries: tr
 "MIDI: {0}" = "MIDI: {0}"
 "No video there: {0}" = "Orada video yok: {0}"
 "No video was made for this section. Export it again." = "Bu bölüm için video yazılmadı. Yeniden dışa aktarın."
+
+# --- Round 193c: the video being written can be cancelled (Q61)
+"Video export cancelled" = "Video dışa aktarma iptal edildi"
