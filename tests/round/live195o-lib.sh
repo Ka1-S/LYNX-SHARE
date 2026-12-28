@@ -57,7 +57,7 @@ click_text() { # <display> <phrase> [box]
 menu() { # <display> <item> <item> ...: the main menu bar's first item, then submenus by hover, the last one clicked
     local d="$1"; shift
     DISPLAY="$d" xdotool windowactivate --sync "$(main_window "$d")" 2> /dev/null; sleep 0.3
-    click_text "$d" "$1" 0 0 700 60 || return 1; sleep 0.8; shift
+    click_text "$d" "$1" 0 0 900 160 || return 1; sleep 0.8; shift
     while (($# > 1)); do
         local p; p="$(find_text "$d" "$1")" || { log "menu: no '$1'"; DISPLAY="$d" xdotool key Escape Escape; return 1; }
         read -r cx cy _ <<< "$p"; DISPLAY="$d" xdotool mousemove "$cx" "$cy"; sleep 0.9; shift
@@ -71,4 +71,16 @@ start_lynx() { # <display> <home> [args...]: prints the pid
     env DISPLAY="$d" HOME="$h" XDG_CONFIG_HOME="$h/.config" LYNX_PROFILE_DIR="$h/profile" TMPDIR="$h/tmp" ${LYNX_ENV:-} \
         "$APP" "$@" > "$h/lynx.log" 2>&1 &
     echo $!
+}
+dismiss() { # <display>: what stands between a fresh profile and work, answered as a user would (welcome card, notices)
+    local d="$1" i p
+    for i in 1 2 3 4 5 6; do
+        p="$(shot "$d" "dismiss-${d#:}")"
+        if DISPLAY="$d" xdotool search --onlyvisible --name 'closed unexpectedly' > /dev/null 2>&1; then log "dismiss $d: closed-unexpectedly notice"; click_text "$d" "Don't send" || key "$d" Escape
+        elif DISPLAY="$d" xdotool search --onlyvisible --name '^Missing files$' > /dev/null 2>&1; then log "dismiss $d: Missing files"; cp "$p" "$OUT/shots/missing-${d#:}-$i.png"; click_text "$d" "Close" || key "$d" Escape
+        elif at="$(ocr find "$p" "Skip: keep")"; then log "dismiss $d: welcome card"; read -r cx cy _ <<< "$at"; click_at "$d" "$cx" "$cy"
+        else return 0
+        fi
+        sleep 1.5
+    done
 }

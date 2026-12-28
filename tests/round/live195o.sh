@@ -23,19 +23,21 @@ start_x "$H"; [[ "$mode" == calib ]] && start_x "$G"
 
 host_up() {
     if [[ -n "${PLUGIN:-}" ]]; then # a first start without a project: the background scan finds the plug-in in ~/.vst3
-        local p; p="$(start_lynx "$H" "$hh")"; sleep 25; shot "$H" host-first >/dev/null; windows "$H" > "$OUT/windows-host-first.txt"
-        kill "$p"; sleep 3; kill -9 "$p" 2> /dev/null
-        ls -la "$hh/profile" "$hh/profile/LYNX" > "$OUT/host-profile.txt" 2>&1
+        local p; p="$(start_lynx "$H" "$hh")"; wait_window "$H" 'LYNX' 60 > /dev/null; sleep 8; dismiss "$H"; sleep 30; shot "$H" host-first >/dev/null
+        DISPLAY="$H" xdotool windowactivate --sync "$(main_window "$H")" 2> /dev/null; key "$H" alt+F4; sleep 6
+        kill -0 "$p" 2> /dev/null && { shot "$H" host-first-quit > /dev/null; key "$H" Return; sleep 4; }
+        kill -0 "$p" 2> /dev/null && { log "host: first start did not quit"; kill "$p"; sleep 3; }
+        { ls -laR "$hh/profile" | head -80; grep -rl "Test Synth" "$hh/profile" "$hh/.config"; } > "$OUT/host-profile.txt" 2>&1
     fi
     hp="$(start_lynx "$H" "$hh" "$proj")"; pids+=" $hp"
     wait_window "$H" 'LYNX' 60 > /dev/null || log "FAIL host: no window"
-    sleep 10; shot "$H" host-start > /dev/null; windows "$H" > "$OUT/windows-host-start.txt"
+    sleep 10; dismiss "$H"; key "$H" F6; sleep 1.5; shot "$H" host-start > /dev/null; windows "$H" > "$OUT/windows-host-start.txt"
     log "host title: $(title "$H")"
 }
 guest_up() {
     gp="$(start_lynx "$G" "$gh")"; pids+=" $gp"
     wait_window "$G" 'LYNX' 60 > /dev/null || log "FAIL guest: no window"
-    sleep 10; shot "$G" guest-start > /dev/null; windows "$G" > "$OUT/windows-guest-start.txt"
+    sleep 10; dismiss "$G"; shot "$G" guest-start > /dev/null; windows "$G" > "$OUT/windows-guest-start.txt"
     log "guest title: $(title "$G")"
 }
 host_start_session() {
@@ -73,7 +75,7 @@ guest_arrive() {
     done
     if ((n >= 4)); then row samples_all_s "$(since "$tjoin")"; else log "FAIL guest: $n of 4 samples after 240 s"; fi
     find "$gh/profile" -path '*Live sessions*' -type f -printf '%s %P\n' > "$OUT/guest-media.txt" 2> /dev/null
-    sleep 3; shot "$G" guest-media > /dev/null; shot "$H" host-after-join > /dev/null
+    sleep 3; dismiss "$G"; shot "$G" guest-media-0 > /dev/null; key "$G" F6; sleep 1.5; shot "$G" guest-media > /dev/null; shot "$H" host-after-join > /dev/null
 }
 
 steps_of() { # <display> <who>: the step buttons of the four sampler rows -> $OUT/cells-<who>.json

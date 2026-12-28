@@ -119,8 +119,13 @@ jobs:
       - name: Clock and network
         run: |
           (chronyc tracking || timedatectl timesync-status || true) 2>&1 | tee clock.txt
-          curl -s -o /dev/null -w 'relay https: connect %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n' https://relay.lynx-share.com/health | tee -a clock.txt
-          ping -c 5 relay.lynx-share.com 2>&1 | tail -n 2 | tee -a clock.txt || true
+          sudo apt-get install -y -q traceroute > /dev/null 2>&1 || true
+          for u in https://relay.lynx-share.com/health https://api.lynx-share.com/health http://relay.lynx-share.com/ https://lynx-share.com/ https://github.com/; do
+            for i in 1 2 3; do curl -4 -s -o /dev/null --connect-timeout 15 -m 30 -w "$u: %{http_code} connect %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n" "$u" || echo "$u: failed ($?)"; done
+          done 2>&1 | tee -a clock.txt
+          getent ahosts relay.lynx-share.com | head -n 2 | tee -a clock.txt
+          curl -s -m 10 https://ipinfo.io/json | grep -E '"(region|country|org)"' | tee -a clock.txt || true
+          sudo traceroute -T -p 443 -n -m 25 -w 2 relay.lynx-share.com 2>&1 | tail -n 12 | tee -a clock.txt || true
       - name: Calibration (host and guest on this machine)
         if: matrix.job.role == 'calib'
         run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh calib
