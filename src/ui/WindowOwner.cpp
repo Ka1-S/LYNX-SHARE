@@ -2237,6 +2237,111 @@ void escapeCancels (juce::Component& part, juce::FileChooserDialogBox& box)
             escapeCancels (*child, box);
 }
 
+// The name field of a built-in dialog that opens several files: JUCE makes it read-only (it lists what is chosen in the file list),
+// though it looks like any other. A name or a path can be typed here too; choosing in the list goes back to listing.
+class TypedName final : private juce::KeyListener, private juce::FileBrowserListener
+{
+public:
+    static std::unique_ptr<TypedName> forDialog (juce::Component& part)
+    {
+        for (auto* child : part.getChildren())
+        {
+            if (auto* b = dynamic_cast<juce::FileBrowserComponent*> (child))
+            {
+                for (auto* c : b->getChildren())
+                    if (auto* editor = dynamic_cast<juce::TextEditor*> (c); editor != nullptr && editor->isReadOnly())
+                        return std::unique_ptr<TypedName> (new TypedName (*b, *editor));
+                return {};
+            }
+            if (auto found = forDialog (*child))
+                return found;
+        }
+        return {};
+    }
+
+    ~TypedName() override
+    {
+        if (field != nullptr)
+        {
+            field->removeKeyListener (this);
+            field->onReturnKey = returnKey;
+            field->onFocusLost = focusLost;
+        }
+        if (browser != nullptr)
+            browser->removeListener (this);
+    }
+
+private:
+    TypedName (juce::FileBrowserComponent& b, juce::TextEditor& f) : browser (&b), field (&f), returnKey (f.onReturnKey), focusLost (f.onFocusLost)
+    {
+        f.addKeyListener (this);
+        b.addListener (this);
+        f.onReturnKey = [this] {
+            if (field->isReadOnly())
+                return;
+            const auto folder = isFolder();
+            take();
+            if (! folder && returnKey)
+                returnKey(); // (as a double click on it: opened, when it is there)
+        };
+        f.onFocusLost = [this] {
+            if (field->isReadOnly())
+                focusLost();
+            else
+                take();
+        };
+    }
+
+    juce::File typed() const { return browser->getRoot().getChildFile (field->getText().trim().unquoted()); }
+    bool isFolder() const { return typed().isDirectory(); }
+
+    // what is typed is the one chosen file, or the folder to show (JUCE does so with a text that has a separator in it)
+    void take()
+    {
+        if (field->getText().trim().isEmpty() || ! returnKey)
+            return;
+        const juce::ScopedValueSetter<bool> guard (taking, true);
+        field->setText (typed().getFullPathName(), false);
+        returnKey();
+    }
+
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
+    {
+        const auto mods = key.getModifiers();
+        const auto writes = key.getTextCharacter() >= 32 && key.getTextCharacter() != 127 && mods.isCtrlDown() == mods.isAltDown() && ! mods.isCommandDown();
+        const auto altGr = key.getTextCharacter() >= 32 && mods.isCtrlDown() && mods.isAltDown();
+        if (field != nullptr && field->isReadOnly()
+            && (writes || altGr || key == juce::KeyPress::backspaceKey || key == juce::KeyPress::deleteKey || key == juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0)))
+        {
+            field->setReadOnly (false);
+            field->selectAll();
+        }
+        return false; // (the field takes the key itself)
+    }
+
+    void selectionChanged() override
+    {
+        // (a choice in the list writes the names into the field while the list, or its mouse click, is what the user works with)
+        if (! taking && field != nullptr && ! field->hasKeyboardFocus (true) && ! browser->isSaveMode())
+        {
+            const auto several = browser->getNumSelectedFiles() != 1 || field->getText().contains (", ");
+            if (several == field->isReadOnly())
+                return;
+            field->setReadOnly (several);
+            if (field->onTextChange) // (what is chosen reads differently now: the dialog looks at its Open button again)
+                field->onTextChange();
+        }
+    }
+    void fileClicked (const juce::File&, const juce::MouseEvent&) override {}
+    void fileDoubleClicked (const juce::File&) override {}
+    void browserRootChanged (const juce::File&) override {}
+
+    juce::Component::SafePointer<juce::FileBrowserComponent> browser;
+    juce::Component::SafePointer<juce::TextEditor> field;
+    std::function<void()> returnKey, focusLost; // JUCE's own
+    bool taking = false;
+};
+
 #if JUCE_LINUX || JUCE_BSD
 // The window a dialog opened now belongs to: the dialog that blocks the others, else the one with the keyboard focus, the
 // active one, the main window (no menus, tooltips or minimised windows; a docked window's is the main window). May be null.
@@ -2332,6 +2437,16 @@ private:
 
 void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback)
 {
+    std::shared_ptr<std::unique_ptr<TypedName>> typedName; // (lives as long as the chooser keeps the callback)
+    if ((flags & juce::FileBrowserComponent::canSelectMultipleItems) != 0 && (flags & juce::FileBrowserComponent::filenameBoxIsReadOnly) == 0)
+    {
+        typedName = std::make_shared<std::unique_ptr<TypedName>>();
+        callback = [typedName, callback = std::move (callback)] (const juce::FileChooser& done) {
+            typedName->reset();
+            if (callback)
+                callback (done);
+        };
+    }
    #if JUCE_LINUX || JUCE_BSD
     static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_DIALOG_OWNER", {}) == "0";
     if (auto* owner = off ? nullptr : fileDialogOwner())
@@ -2350,6 +2465,8 @@ void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void
     if (auto* box = openBuiltInDialog())
     {
         escapeCancels (*box, *box);
+        if (typedName != nullptr)
+            *typedName = TypedName::forDialog (*box);
         // a dialog that saves starts in its name field, the name selected, as the system's do: the keys went to the file list, a
         // typed name was lost and Return opened a folder
         if ((flags & juce::FileBrowserComponent::saveMode) != 0)
