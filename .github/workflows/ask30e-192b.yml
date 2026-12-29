@@ -1,0 +1,218 @@
+# Throw-away (round 192b), never merge: every box whose work can't be stopped offers a way out after half a minute
+name: Boxes that stand still offer a way out, Cancel, a slow and a full disk (192b)
+on:
+  push:
+    branches: ['wip/192b-ask30e']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [repair] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: matrix.what == 'before' # (the offer without the second look at the button and the processor time)
+        run: git checkout --detach 7598dc38f3 && git log --oneline -2
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  still:
+    needs: build
+    if: ${{ !cancelled() }}
+    name: A box that stands still, ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { what: [0.1.35.1, before, previous, repair] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: matrix.what == 'repair'
+        with: { name: LYNX-linux-repair, path: app }
+      - uses: actions/download-artifact@v7
+        if: matrix.what == 'before' # (the builds of run ask30b: the first form of the offer, and 9828763975)
+        with: { name: LYNX-linux-before, path: app, run-id: 52377519785, github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v7
+        if: matrix.what == 'previous'
+        with: { name: LYNX-linux-repair, path: app, run-id: 52377519785, github-token: '${{ github.token }}' }
+      - env: { V: "${{ matrix.what }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          mkdir -p app out
+          if [ "$V" != 0.1.35.1 ]; then tar xzf app/LYNX-linux.tar.gz -C app; else
+            gh release download "v$V-beta" -p "LYNX-$V-beta-linux-x86_64.tar.gz" -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz); fi
+          bin=$(find "$PWD/app" -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          Xvfb :77 -screen 0 1920x1080x24 > xvfb.log 2>&1 & sleep 2; export DISPLAY=:77; openbox > wm.log 2>&1 & sleep 2
+          sudo apt-get install -y -q wavpack > /dev/null; mkdir -p long
+          python3 -c "
+          import os, struct
+          n = 20 * 60 * 48000 * 4
+          with open('long/Long.wav', 'wb') as f:
+              f.write(b'RIFF' + struct.pack('<I', 36 + n) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 2, 48000, 192000, 4, 16) + b'data' + struct.pack('<I', n))
+              for _ in range(n // 1200000): f.write(os.urandom(1200000))"
+          wavpack -f -q -d long/Long.wav -o long/Long.wv; ls -la long
+          n=4; want=0; [ "$V" = repair ] || { n=2; want=3; }
+          r=0; /usr/bin/python3 tests/round/boxstill192b.py . "$bin" out "$V" --slow slow.so --rounds $n --long long/Long.wv || r=$?; echo "exit $r, expected $want"; [ $r = $want ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "still-${{ matrix.what }}", retention-days: 14, path: "out/**/*.png\nout/*.json\nout/**/*.out\nout/**/crash*" }
+  cancel:
+    needs: build
+    if: ${{ !cancelled() }}
+    name: Cancel in the boxes, ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { what: [0.1.35.1, repair] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: matrix.what == 'repair'
+        with: { name: LYNX-linux-repair, path: app }
+      - uses: actions/download-artifact@v7
+        if: matrix.what == 'before' # (the builds of run ask30b: the first form of the offer, and 9828763975)
+        with: { name: LYNX-linux-before, path: app, run-id: 52377519785, github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v7
+        if: matrix.what == 'previous'
+        with: { name: LYNX-linux-repair, path: app, run-id: 52377519785, github-token: '${{ github.token }}' }
+      - env: { V: "${{ matrix.what }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          mkdir -p app out
+          if [ "$V" != 0.1.35.1 ]; then tar xzf app/LYNX-linux.tar.gz -C app; else
+            gh release download "v$V-beta" -p "LYNX-$V-beta-linux-x86_64.tar.gz" -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz); fi
+          bin=$(find "$PWD/app" -type f -name LYNX -perm -u+x | head -1); cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          Xvfb :77 -screen 0 1920x1080x24 > xvfb.log 2>&1 & sleep 2; export DISPLAY=:77; openbox > wm.log 2>&1 & sleep 2
+          sudo apt-get install -y -q wavpack > /dev/null; mkdir -p long
+          python3 -c "
+          import os, struct
+          n = 20 * 60 * 48000 * 4
+          with open('long/Long.wav', 'wb') as f:
+              f.write(b'RIFF' + struct.pack('<I', 36 + n) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 2, 48000, 192000, 4, 16) + b'data' + struct.pack('<I', n))
+              for _ in range(n // 1200000): f.write(os.urandom(1200000))"
+          wavpack -f -q -d long/Long.wav -o long/Long.wv; ls -la long
+          n=4; want=0; [ "$V" = repair ] || { n=2; want=3; }
+          r=0; /usr/bin/python3 tests/round/boxstill192b.py . "$bin" out "$V" --slow slow.so --rows cancel --rounds $n --long long/Long.wv || r=$?; echo "exit $r, expected $want"; [ $r = $want ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "cancel-${{ matrix.what }}", retention-days: 14, path: "out/**/*.png\nout/*.json\nout/**/*.out\nout/**/crash*" }
+  cost: # what the waits for the drive cost: 500 MB, three builds in turn on one machine
+    needs: build
+    name: How long 500 MB take, and a full drive, beside 0.1.35.1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: repair }
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: previous, run-id: 52377519785, github-token: '${{ github.token }}' }
+      - env: { LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          mkdir -p released out; for v in repair previous; do tar xzf "$v/LYNX-linux.tar.gz" -C "$v"; done
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D released
+          (cd released && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl
+          Xvfb :77 -screen 0 1920x1080x24 > xvfb.log 2>&1 & sleep 2; export DISPLAY=:77; openbox > wm.log 2>&1 & sleep 2
+          n=0; bad=0
+          for v in released previous repair repair previous released; do
+            n=$((n + 1)); bin=$(find "$PWD/$v" -type f -name LYNX -perm -u+x | head -1)
+            /usr/bin/python3 tests/round/boxstill192b.py . "$bin" "out/$n-$v" "$v" --slow slow.so --rows fast --rounds 2 | tee -a rows.txt; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
+            rm -rf out/*/fast-*/profile
+          done
+          # a drive without room for the file: said no later than by 0.1.35.1
+          mkdir small && sudo mount -t tmpfs -o size=300m,uid=$(id -u),gid=$(id -g) tmpfs small
+          for v in released repair released repair released repair; do # (0.1.35.1 again and again: its own spread is the only allowance)
+            n=$((n + 1)); bin=$(find "$PWD/$v" -type f -name LYNX -perm -u+x | head -1)
+            /usr/bin/python3 tests/round/boxstill192b.py . "$bin" "out/$n-$v" "$v" --slow slow.so --rows full --small "small" --rounds 2 | tee -a rows.txt; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
+            find small -mindepth 1 -delete
+            rm -rf out/*/full-*/profile
+          done
+          python3 - <<'E'
+          import json, re
+          from statistics import median
+          t = {}
+          for l in open("rows.txt"):
+              if m := re.match(r"(\S+) (\{.*\})\s*$", l):
+                  r = json.loads(m[2]); t.setdefault(r["row"], {}).setdefault(m[1], []).append(r.get("write, s", r.get("said after s")))
+          later = 0
+          for row, b in t.items():
+              print(row, "|", "; ".join(f"{v} {median(x for x in s if x) if any(s) else None} s {s}" for v, s in b.items()))
+              m = {v: median(x for x in s if x) for v, s in b.items() if any(s)}
+              if row.startswith("full") and not (all(b.get("repair", [None])) and all(b.get("released", [None])) and m["repair"] <= max(b["released"])):
+                  later = 1; print("  LATER than the slowest of 0.1.35.1's own rounds, or a round without an answer")
+          if later: raise SystemExit(1)
+          E
+          [ $bad = 0 ]
+  core:
+    name: Core suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env: { CCACHE_DIR: "${{ github.workspace }}/.ccache", CCACHE_MAXSIZE: 1500M, CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: sudo apt-get install -y -q ccache > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ccache; }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-core-ubuntu-24.04-g++-${{ github.sha }}", restore-keys: "ccache-core-ubuntu-24.04-g++-" }
+      - env: { CXX: ccache g++, LYNX_TEST_JOBS: auto }
+        run: set -o pipefail; ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      - if: always()
+        run: tail -15 "$RUNNER_TEMP/suite.txt"; grep -nE "FAILED|FAIL " "$RUNNER_TEMP/suite.txt" | head -20 || true
+  selftest:
+    needs: build
+    name: Self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: bin }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          scripts/selftest-ci.sh "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$PWD"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: selftest, retention-days: 14, path: "*.txt" }
