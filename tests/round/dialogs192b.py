@@ -1360,7 +1360,7 @@ def case_places():
         picture(f"places-{r['tries']}-{answer}")
         if answer == "no":
             if asked:
-                key("Escape")
+                key("alt+n" if WIN and asked != "LYNX" else "Escape")  # (Windows' own question has Yes and No only: Escape does nothing in it)
                 time.sleep(2.0)
             picture(f"places-{r['tries']}-answered")
             r["closed"] = {"the dialog is there after the answer": get(d) is not None, "closed": bool(close_dialog(d)), "windows": [x["title"] for x in windows()]}
