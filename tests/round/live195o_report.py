@@ -82,6 +82,12 @@ if cut and back:
     ht = [(float(l.split()[0]), " ".join(l.split()[1:])) for l in lines(H, "titles-host.tsv") if l.strip()]
     print(f"| host's titles during the session | {'; '.join(x for _, x in ht)} |")
     print(f"| guest's titles during the session | {'; '.join(x for _, x in ts)} |")
+# P7: ten undos, each 2 s after its clip: from Ctrl+Z to the clip's going on the host
+uz = []
+for t, w in gc:
+    m = re.match(r"undo (T6:\d+)", w)
+    if m: a = first(hs, m.group(1), t); uz.append(None if a is None else a - t)
+if uz: print(f"| undo reached the host (10 tries) | {med(uz)} |")
 # P6: a 5 s hiccup must pass without a notice or a reconnect
 hic = next((t for t, w in gc if w == "hiccup"), None)
 if hic:

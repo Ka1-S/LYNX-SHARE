@@ -187,10 +187,10 @@ pair_host() {
     at 115; DISPLAY="$H" python3 -I "$here/live195o_steps.py" state "$OUT/cells-host.json" > "$OUT/state-host-undo.txt"; shot "$H" host-undo > /dev/null
     at 135; clicklog "$H" host T7 44                                                                  # P5: while the guest is cut off
     at 150; shot "$H" host-guest-away > /dev/null
-    at 265; journals "$hh"; shot "$H" host-before-end > /dev/null
+    at 290; journals "$hh"; shot "$H" host-before-end > /dev/null
     DISPLAY="$H" python3 -I "$here/live195o_steps.py" state "$OUT/cells-host.json" > "$OUT/state-host-end.txt"
-    at 275; menu "$H" File "Online session" "End live session" && sleep 1 && key "$H" Return && echo "$(now) end" >> "$OUT/clicks-host.tsv"
-    at 300; touch "$WORK/stop-host"; shot "$H" host-ended > /dev/null
+    at 300; menu "$H" File "Online session" "End live session" && sleep 1 && key "$H" Return && echo "$(now) end" >> "$OUT/clicks-host.tsv"
+    at 330; touch "$WORK/stop-host"; shot "$H" host-ended > /dev/null
 }
 pair_guest() {
     guest_up
@@ -241,9 +241,14 @@ pair_guest() {
     sleep 5; $SUDO iptables -D "${cut[@]}"; echo "$(now) hiccup over" >> "$OUT/clicks-guest.tsv"
     if [[ -n "${LYNX_RUN_AS:-}" ]]; then for hp in "${hports[@]}"; do $SUDO iptables -D INPUT -s "$ip" -p tcp --dport "$hp" -j DROP; done
     else $SUDO iptables -D INPUT -s "$ip" -j DROP; fi
-    at 265; journals "$gh"; shot "$G" guest-before-end > /dev/null
+    # P7: undo per user ten times, 5 s apart: a clip on Track 6, 2 s later Ctrl+Z (when it reaches the host: steps-host.tsv)
+    local k; for k in 0 1 2 3 4 5 6 7 8 9; do
+        at $((230 + 5 * k)); clicklog "$G" guest T6 $((30 + k)); sleep 2
+        DISPLAY="$G" xdotool windowactivate --sync "$(main_window "$G")" 2> /dev/null; echo "$(now) undo T6:$((30 + k))" >> "$OUT/clicks-guest.tsv"; key "$G" ctrl+z
+    done
+    at 290; journals "$gh"; shot "$G" guest-before-end > /dev/null
     DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-end.txt"
-    at 300; touch "$WORK/stop-guest"; shot "$G" guest-ended > /dev/null; windows "$G" > "$OUT/windows-guest-end.txt"
+    at 330; touch "$WORK/stop-guest"; shot "$G" guest-ended > /dev/null; windows "$G" > "$OUT/windows-guest-end.txt"
 }
 
 proxy_up() { # tinyproxy on 127.0.0.1:18888; every direct connection to the relay refused but the proxy's
