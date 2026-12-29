@@ -26,7 +26,7 @@ one() { # <name> <app> <width>
   "$W/box" key 53; sleep 2
   for style in pattern simple; do
     BOX="$W/box" PYTHONPATH="$here" python3 -c 'import sys, real; print(real.call("ui.layout", style=sys.argv[1]))' "$style"; sleep 3
-    "$W/box" scroll 5 700 0; sleep 0.5 # (the mouse away from the toolbar: the same hint in both builds)
+    "$W/box" scroll 1700 900 0; sleep 0.8 # (the mouse outside the window: the idle hint, "Point at anything for help", in both builds)
     screencapture -x "$d/$style-full.png"
     BOX="$W/box" PYTHONPATH="$here" python3 - "$d/$style-full.png" "$d/$style.json" "$name" "$width" "$style" << 'PY'
 import json, re, subprocess, sys, real
@@ -79,19 +79,26 @@ import json, re, sys
 from pathlib import Path
 out = Path(sys.argv[1])
 hint = "Pointatanythingforhelp"
+from PIL import Image, ImageChops
+def differ(pa, pb, box):
+    a = Image.open(pa).convert("RGB").crop(box); b = Image.open(pb).convert("RGB").crop(box)
+    d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 40 else 0)
+    return sum(1 for v in d.getdata() if v), d.getbbox()
 for w in (820, 1024, 1100, 1280, 1440):
     for style in ("pattern", "simple"):
+        pa, pb = out / f"0.1.35.1-{w}" / f"{style}-full.png", out / f"this-build-{w}" / f"{style}-full.png"
         try:
-            a = json.load(open(out / f"0.1.35.1-{w}" / f"{style}.json"))
-            b = json.load(open(out / f"this-build-{w}" / f"{style}.json"))
+            jb = json.load(open(out / f"this-build-{w}" / f"{style}.json"))
         except Exception as e:
             print(f"RESULT {style} {w}: not read ({e})"); continue
-        # the panels: the runs right of the hint column (x >= 40 pt: 0.1.35.1's "..." box and this build's empty column left out)
-        sa = [s for s in a["segments"] if s[0] >= 40]
-        sb = [s for s in b["segments"] if s[0] >= 40]
-        same = len(sa) == len(sb) and all(abs(p[0] - q[0]) <= 2 and abs(p[1] - q[1]) <= 2 for p, q in zip(sa, sb))
-        whole = hint.lower() in re.sub(r"[^a-z]", "", b["ocr"].lower())
-        print(f"RESULT {style} {w}: window {a['window'].get('width')} / {b['window'].get('width')} pt; panels 0.1.35.1 {sa} | this build {sb} -> {'same' if same else 'DIFFERENT'};"
-              f" hint read whole in this build: {whole}")
+        # the toolbar band right of 0.1.35.1's hint column (x 40 on): the panels, pixel for pixel
+        n, where = differ(pa, pb, (40, 53, w, 128))
+        whole = "pointatanythingforhelp" in re.sub(r"[^a-z]", "", jb["ocr"].lower())
+        if w <= 1024:
+            ok = n == 0 and whole
+            print(f"RESULT {style} {w}: panels' pixels that differ from 0.1.35.1: {n} {where or ''}; the hint read whole (in its strip): {whole} -> {'ok' if ok else 'FAIL'}")
+        else:
+            m, wm = differ(pa, pb, (0, 25, w, 200))  # (the toolbar, the banner and what is under it: nothing may move)
+            print(f"RESULT {style} {w}: the window's top 175 pt differ from 0.1.35.1 in {m} pixels {wm or ''} -> {'ok' if m == 0 else 'FAIL'}")
 PY
 echo; echo "== all"; grep '^RESULT' "$out/macui3.log"
