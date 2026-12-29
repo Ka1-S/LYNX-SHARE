@@ -188,6 +188,10 @@ def last(n):
     r["copies"] = {c: round((backups / c).stat().st_mtime, 1) for c in copies(backups)}
     c = Window(folder, "C", a_song)
     r["Ignore"] = c.press("text:Ignore", 20)
+    r["Keep my setup"] = c.press("text:Keep my setup", 4)  # (the first start's window comes after that box, over the menus; then the start page)
+    if until(lambda: c.shows("text:Show the start page when LYNX starts"), 4, 0.3):
+        sh("xdotool", "key", "Escape")
+        time.sleep(1)
     r["File"] = c.press("menu:File")
     r["Revert to last backup"] = c.press("menu:Revert to last backup...")
     time.sleep(1)
@@ -292,6 +296,7 @@ def second(n):
     r, wrong = {}, []
     ids = lambda: {i: sh("xdotool", "getwindowname", i).strip() for i in sh("xdotool", "search", "--onlyvisible", "--name", ".").split()}  # noqa: E731
     names = lambda d: {p.name: p.read_bytes() for p in d.glob("*.lynx")}  # noqa: E731
+    tempos = lambda d: sorted(json.loads(t)["bpm"] for t in names(d).values())  # noqa: E731  (the name of a copy that was rotated away is used again)
     there = lambda: next(iter(other.glob("LYNX SHARE backups - *")), other / "none")  # noqa: E731
     options = folder / "profile/LYNX/ui-options.txt"
 
@@ -316,7 +321,7 @@ def second(n):
         sh("xdotool", "mousemove", x + wide * 3 // 5, y + high // 2)
         for _ in range(80):  # (the page is longer than the window: the wheel, until the control is well inside)
             c = w.shows(press)
-            if not c or c["screen"]["y"] + 60 < y + high:
+            if not c or c["screen"]["y"] + 120 < y + high:  # (the page ends above the search line)
                 break
             sh("xdotool", "click", 5)
             time.sleep(0.15)
@@ -339,8 +344,8 @@ def second(n):
     if box in ids():
         sh("xdotool", "mousemove", x + wide - 45, y + high - 24)
         sh("xdotool", "click", 1)
-    time.sleep(1.5)
-    r["chosen"] = next((x for x in options.read_text().splitlines() if x.startswith("secondBackupFolder=")), None)
+    chosen = lambda: next((x for x in options.read_text().splitlines() if x.startswith("secondBackupFolder=")), None)  # noqa: E731
+    r["chosen"] = until(chosen, 10, 0.3)  # (the options are written a moment later)
     picture(folder, "3-chosen")
     if r["chosen"] != f"secondBackupFolder={other}":
         return {**r, "problem": "the folder was not taken"}
@@ -348,18 +353,20 @@ def second(n):
     time.sleep(3)
     a, b = names(backups), names(there())
     r["backups"], r["in the second folder"] = sorted(a), sorted(b)
-    if a != b or len(b) != 3:
+    older = [n for n in b if "(as saved by " in n]  # (the copy of an older version's project is kept beside the three)
+    if a != b or len(b) - len(older) != 3 or len(older) > 1:
         wrong.append("not the same three")
+    r["a notice before"] = bool(w.shows("notice"))
     other.rename(folder / "gone")
     r["folder gone: save, s"] = save(w, 110)
-    r["notice"] = bool(until(lambda: w.shows("text:The backup could not be copied to the second folder"), 10, 0.5))
+    r["notice"] = bool(until(lambda: w.shows("notice"), 10, 0.5))  # (its words are painted: see the picture)
     picture(folder, "4-notice")
-    if not r["notice"] or r["folder gone: save, s"] is None or other.exists():
+    if r["a notice before"] or not r["notice"] or r["folder gone: save, s"] is None or other.exists():
         wrong.append("folder gone")
     (folder / "gone").rename(other)
     save(w, 111)
     time.sleep(3)
-    r["folder back"] = len(names(there()).keys() - b.keys())
+    r["folder back"] = 110 in tempos(there())  # (the save at 111 keeps the file as it was, at 110)
     if not r["folder back"]:
         wrong.append("folder back")
     r["Off"] = settings(w, "general.secondBackupOff")

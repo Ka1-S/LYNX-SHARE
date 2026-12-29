@@ -11,7 +11,8 @@ import json, os, subprocess, sys, time
 from pathlib import Path
 
 repo, app, out, label, plugins = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4], Path(sys.argv[5]).resolve()
-option = lambda n, d: int(sys.argv[sys.argv.index(n) + 1]) if n in sys.argv else d  # noqa: E731
+given = sys.argv[:]  # (sys.argv is another one below)
+option = lambda n, d: int(given[given.index(n) + 1]) if n in given else d  # noqa: E731
 opens, minutes, own = option("--opens", 150), option("--minutes", 25), "--own-process" in sys.argv
 sys.path.insert(0, str(repo / "tools"))
 os.umask(0o077)  # (LYNX opens its control connection only in a folder that is this user's alone)

@@ -94,6 +94,11 @@ class Lynx:
             raise RuntimeError(f"LYNX did not start (exit {self.p.poll()})")
         self.m.call("ui.welcome", {"choice": "skip"})
         time.sleep(2)
+        if song:  # (named on the command line it is only shown, in a demo: opened, it is a project with a file)
+            self.m.call("ui.open", {"file": str(song)})
+            if not until(lambda: any(song.stem in t for t in windows().values()), 30, 0.5):
+                raise RuntimeError(f"the song did not open: {windows()}")
+            time.sleep(3)
 
     def bpm(self, value):
         x = self.m.call("session.inspect")
@@ -214,6 +219,16 @@ def typed(n):
     return {**r, "right": worst <= 1 and (r["said after, s"] or 99) <= 8 and r["saved there when it is back"]}
 
 
+def ended(x):
+    """LYNX is over: it has ended, or all that is left of it are threads that wait in the kernel for the dead drive (nothing can end those before it answers)"""
+    if x.p.poll() is not None:
+        return True
+    try:
+        return Path(f"/proc/{x.p.pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z"
+    except OSError:
+        return True
+
+
 def second(n, how):
     folder = out / f"second-{how}{n}"
     drive = Drive(folder)
@@ -249,10 +264,11 @@ def second(n, how):
         picture(folder, "dead")
         t = time.time()
         x.m.call("app.quit", {"discard": True}, timeout_ok=True)
-        until(lambda: x.p.poll() is not None, 40)
-        r["ended after, s"] = round(time.time() - t, 1) if x.p.poll() is not None else None
-        r["exit code"] = x.p.poll()
+        r["ended after, s"] = round(time.time() - t, 1) if until(lambda: ended(x), 40) else None
         r["the drive was dead until then"] = drive.switch.exists()
+        drive.back()  # (the exit code comes when the last thread is let go)
+        until(lambda: x.p.poll() is not None, 10)
+        r["exit code"] = x.p.poll()
     finally:
         drive.back()
         x.end()
@@ -276,7 +292,7 @@ def click(x, y):
         time.sleep(0.15)
 
 
-def close_and_end(x, w, box, r):
+def close_and_end(x, w, box, r, drive):
     left, top, wide, high = place(box)
     t = time.time()
     click(left + wide - 125, top + high - 24)  # (its Cancel)
@@ -290,8 +306,10 @@ def close_and_end(x, w, box, r):
         x.m.call("app.quit", {"discard": True}, timeout_ok=True)
     except (OSError, RuntimeError):  # (a window that does not answer: how it ends is measured below)
         r["the quit was not answered"] = True
-    until(lambda: x.p.poll() is not None, 40)
-    r["ended after, s"], r["exit code"] = round(time.time() - t, 1) if x.p.poll() is not None else None, x.p.poll()
+    r["ended after, s"] = round(time.time() - t, 1) if until(lambda: ended(x), 40) else None
+    drive.back()  # (the exit code comes when the last thread is let go)
+    until(lambda: x.p.poll() is not None, 10)
+    r["exit code"] = x.p.poll()
     return (r["Cancel: gone after, s"] or 99) <= 2 and r["Cancel: longest without an answer, s"] <= 1 and (r["ended after, s"] or 99) <= 5 and r["exit code"] == 0
 
 
@@ -450,7 +468,7 @@ def dialog(n, listing=False):
         time.sleep(3)
         r["longest without an answer, s"] = w.longest()
         picture(folder, "dead")
-        ok = close_and_end(x, w, box, r)
+        ok = close_and_end(x, w, box, r, drive)
         picture(folder, "after")
     finally:
         drive.back()
