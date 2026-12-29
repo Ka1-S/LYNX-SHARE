@@ -474,8 +474,8 @@ def stop_stuck(r, watch):
         click_close(a)
         until(lambda: there("text:Discard"), 15)
         look = Quitting(m.proc)
+        t = look.start_at = time.time()  # (before the click: 0.1.35.1 has ended before the click's own pause is over)
         r["Discard clicked"] = press("text:Discard")
-        t = look.start_at = time.time()
         quit_watched(r, look, t)
     until(lambda: m.proc.poll() is not None, 90)
     log = profile / "crash-history.log"
