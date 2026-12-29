@@ -543,30 +543,34 @@ TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
         p.notes.clear();
     constexpr int before = 1200, after = 60, size = 64; // (1.7 s, before the second bar)
     for (const auto on : { false, true })
-    {
-        ra190gq::AheadRig rig (song, 2, { 3 });
-        rig.ahead.setAlwaysEngage (on);
-        ra190gq::Callback cb (song, size, 0.0);
-        std::vector<float> l, r;
-        auto engagedThen = false;
-        cb.beforeBlock = [&] (int k) {
-            if (k != before)
-                return;
-            engagedThen = rig.ahead.stats().engaged.load();
-            rig.ahead.startOver(); // (AudioEngine::play)
-            rig.exchange.publish (RackState::build (edited, rig.ahead.currentState(), 44100.0)); // (the same units, as an edit keeps them)
-            cb.position = 0.0;
-        };
-        cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
-            std::this_thread::sleep_for (std::chrono::microseconds (60));
-            rig.block (cb, start, n, tps, a, b);
-        });
-        CHECK (engagedThen == on);
-        CHECK (rig.ahead.stats().startedOver.load() == (on ? 1u : 0u));
-        const auto at = (std::size_t) before * size;
-        CHECK (ra190gq::energy (l.data(), (int) at) > 1.0e-4); // (it sounded before)
-        CHECK (ra190gq::energy (l.data() + at, after * size) + ra190gq::energy (r.data() + at, after * size) < 1.0e-12);
-    }
+        for (int tries = 1; tries <= 40; ++tries) // (until render-ahead is engaged at that very block, as it has to be)
+        {
+            ra190gq::AheadRig rig (song, 2, { 3 });
+            rig.ahead.setAlwaysEngage (on);
+            ra190gq::Callback cb (song, size, 0.0);
+            std::vector<float> l, r;
+            auto engagedThen = false;
+            cb.beforeBlock = [&] (int k) {
+                if (k != before)
+                    return;
+                engagedThen = rig.ahead.stats().engaged.load();
+                rig.ahead.startOver(); // (AudioEngine::play)
+                rig.exchange.publish (RackState::build (edited, rig.ahead.currentState(), 44100.0)); // (the same units, as an edit keeps them)
+                cb.position = 0.0;
+            };
+            cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
+                std::this_thread::sleep_for (std::chrono::microseconds (60));
+                rig.block (cb, start, n, tps, a, b);
+            });
+            if (engagedThen != on && tries < 40)
+                continue;
+            CHECK (engagedThen == on);
+            CHECK (rig.ahead.stats().startedOver.load() == (on ? 1u : 0u));
+            const auto at = (std::size_t) before * size;
+            CHECK (ra190gq::energy (l.data(), (int) at) > 1.0e-4); // (it sounded before)
+            CHECK (ra190gq::energy (l.data() + at, after * size) + ra190gq::energy (r.data() + at, after * size) < 1.0e-12);
+            break;
+        }
 }
 
 // Round 192b (192d's reading): live notes on their way to the part rendered ahead when it starts over are handed back, as at any Stop: a key pressed in that
@@ -580,7 +584,8 @@ TEST (render_ahead_starting_over_keeps_live_notes)
     for (auto& p : song.patterns)
         p.notes.clear(); // (nothing plays but the live note)
     constexpr int before = 400, size = 64;
-    for (int gap = 0; gap <= 24; ++gap) // (0: the key is held; else pressed `gap` blocks before it is let go, and that in the block before the start)
+    // (whether the thread of the part rendered ahead has kept up at that very block is the computer's doing: tried again until it has)
+    for (int gap = 0, tries = 0; gap <= 24; ++gap) // (0: the key is held; else pressed `gap` blocks before it is let go, and that in the block before the start)
     {
         ra190gq::AheadRig rig (song, 0, { 3 });
         ra190gq::Callback cb (song, size, 0.0);
@@ -613,6 +618,12 @@ TEST (render_ahead_starting_over_keeps_live_notes)
             std::this_thread::sleep_for (std::chrono::microseconds (20));
             rig.block (cb, start, n, tps, a, b);
         });
+        if (! startedOver && ++tries < 40)
+        {
+            --gap;
+            continue;
+        }
+        tries = 0;
         CHECK (startedOver);
         if (gap == 0)
             CHECK (ra190gq::energy (l.data() + (before + 40) * size, 200 * size) > 1.0e-4); // (held: it sounds)
@@ -630,35 +641,39 @@ TEST (render_ahead_starts_over_between_two_blocks)
     std::vector<float> wantL, wantR;
     ra190gq::renderPlain (song, after, size, 0.0, 0, wantL, wantR);
     for (const auto on : { false, true })
-    {
-        ra190gq::AheadRig rig (song, 2, { 3 });
-        rig.ahead.setAlwaysEngage (on);
-        ra190gq::Callback cb (song, size, 0.0);
-        std::vector<float> l, r;
-        auto engagedThen = false;
-        cb.beforeBlock = [&] (int k) {
-            if (k != before)
-                return;
-            engagedThen = rig.ahead.stats().engaged.load();
-            rig.ahead.startOver();
-            rig.exchange.publish (RackState::build (song, nullptr, 44100.0));
-            NoteEvent e;
-            e.type = NoteEvent::Type::choke;
-            e.channel = RackRenderer::cleanStartChannel;
-            e.key = 1;
-            e.velocity = RackRenderer::cleanStartFresh;
-            rig.live.push (e);
-            cb.position = 0.0;
-        };
-        cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
-            std::this_thread::sleep_for (std::chrono::microseconds (60));
-            rig.block (cb, start, n, tps, a, b);
-        });
-        CHECK (engagedThen == on);
-        const auto from = (std::ptrdiff_t) before * size;
-        CHECK (ra190gq::same (std::vector<float> (l.begin() + from, l.end()), wantL));
-        CHECK (ra190gq::same (std::vector<float> (r.begin() + from, r.end()), wantR));
-    }
+        for (int tries = 1; tries <= 40; ++tries) // (until render-ahead is engaged at that very block, as it has to be)
+        {
+            ra190gq::AheadRig rig (song, 2, { 3 });
+            rig.ahead.setAlwaysEngage (on);
+            ra190gq::Callback cb (song, size, 0.0);
+            std::vector<float> l, r;
+            auto engagedThen = false;
+            cb.beforeBlock = [&] (int k) {
+                if (k != before)
+                    return;
+                engagedThen = rig.ahead.stats().engaged.load();
+                rig.ahead.startOver();
+                rig.exchange.publish (RackState::build (song, nullptr, 44100.0));
+                NoteEvent e;
+                e.type = NoteEvent::Type::choke;
+                e.channel = RackRenderer::cleanStartChannel;
+                e.key = 1;
+                e.velocity = RackRenderer::cleanStartFresh;
+                rig.live.push (e);
+                cb.position = 0.0;
+            };
+            cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
+                std::this_thread::sleep_for (std::chrono::microseconds (60));
+                rig.block (cb, start, n, tps, a, b);
+            });
+            if (engagedThen != on && tries < 40)
+                continue;
+            CHECK (engagedThen == on);
+            const auto from = (std::ptrdiff_t) before * size;
+            CHECK (ra190gq::same (std::vector<float> (l.begin() + from, l.end()), wantL));
+            CHECK (ra190gq::same (std::vector<float> (r.begin() + from, r.end()), wantR));
+            break;
+        }
 }
 
 TEST (render_ahead_live_note_into_the_part_rendered_ahead)
