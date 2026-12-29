@@ -811,6 +811,7 @@ juce::String AudioEngine::deviceLostSelfTest()
         restless.clear();
         lost.clear();
         back.clear();
+        engine.deviceClosedAt = {}; // (the stops of the rows before count toward a minute too)
         expect (choose ("Interface").isEmpty(), "Interface did not open (8)");
         run (700, {});
         state.refuses = "Interface";
@@ -820,6 +821,7 @@ juce::String AudioEngine::deviceLostSelfTest()
         state.refuses = {};
         state.stopsItself = {};
         restless.clear();
+        engine.deviceClosedAt = {};
         expect (choose ("Interface").isEmpty(), "Interface did not open (8b)");
         run (700, {});
         state.stopsItself = "Speakers";
