@@ -124,6 +124,9 @@ public:
     std::function<juce::PopupMenu()> onMenu;
     // Round 190jo (design190ia FM-7, the Pattern toolbar only): the hint a step larger and brighter, as FL's (cap 8 on one
     // line, cap 7 on two; FL cap 11 / 9); the other toolbars and windows keep the smaller text
+    // issue #322 (round 193d): whether `text` (an idle hint, no marks or value) shows whole in a bar `width` px wide, by the
+    // same rules as paint(): one line, or two smaller lines, or two lines one step smaller
+    bool textFits (const juce::String& text, int width) const;
     void setLarger (bool shouldBeLarger)
     {
         if (larger != shouldBeLarger)
