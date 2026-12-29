@@ -57,6 +57,9 @@ stop_app() {
     kill -9 "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
 }
 focus() { xdotool windowactivate --sync "$win" 2> /dev/null; sleep 0.4; }
+winrect() { # <window id> -> "x y w h" on the screen (xdotool: the runners have no xwininfo)
+    xdotool getwindowgeometry --shell "$1" 2> /dev/null | awk -F= '/^X=/{x=$2} /^Y=/{y=$2} /^WIDTH=/{w=$2} /^HEIGHT=/{h=$2} END{if (w) print x, y, w, h}'
+}
 click_at() { xdotool mousemove $1 $2; sleep 0.3; xdotool click 1; sleep 1; }
 click() { # <control name>: a real click on a control the panel logged
     local xy; xy="$("${rows[@]}" place "$LOG" "$1" "${2:-20}")" || { echo "no place for $1"; return 1; }
@@ -77,7 +80,7 @@ setup_key() { # <who> <key>: View > AI assistant by its key (Alt+F1), the panel'
     xdotool key ctrl+a; typein "$2"; click setup-save; sleep 1; shot "$1-setup-saved"
 }
 settings_shot() { # <who>: Settings > General with the AI assistant section in view (a picture for the review)
-    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Off until you enter"; sleep 2.5; shot "$1-settings-ai"
+    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Set up the AI assistant"; sleep 2.5; shot "$1-settings-ai"
     xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 1
 }
 
@@ -112,8 +115,12 @@ one() { # <who> <app>
     if [[ -n "$ixy" ]]; then xdotool mousemove $ixy; sleep 0.3; pw="$(xdotool getmouselocation --shell 2> /dev/null | sed -n 's/^WINDOW=//p')"; fi
     if [[ -n "$pw" ]]; then
         xdotool windowsize "$pw" 360 420; sleep 1.5; shot "$who-panel-smallest"
-        xwininfo -id "$pw" > "$OUT/$who-panel-smallest.txt" 2>&1
+        winrect "$pw" > "$OUT/$who-panel-smallest.txt" 2>&1
         xdotool windowsize "$pw" 460 640; sleep 1
+    fi
+    local early uxy; early="$("${rows[@]}" lastid "$LOG" action 'Notes')" # (the greyed Undo and its tooltip: a picture)
+    if [[ -n "$early" ]] && uxy="$("${rows[@]}" place "$LOG" "undo $early" 5)"; then
+        xdotool mousemove $uxy; sleep 2.5; shot "$who-undo-tooltip"; xdotool mousemove 5 5; sleep 0.5
     fi
     save
     row "$who" edit "${rows[@]}" project "$T/song.lynx" 128 0 $(( notes0 + 4 ))
@@ -194,7 +201,7 @@ one() { # <who> <app>
     focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Export settings"; sleep 2.5; shot "$who-export-found"
     local sw geo xy zip="$T/settings-export.zip"
     sw="$(xdotool search --onlyvisible --pid "$pid" --name '^Settings$' 2> /dev/null | head -n 1)"; [[ -n "$sw" ]] || sw="$(xdotool getactivewindow 2> /dev/null)"
-    geo="$(xwininfo -id "$sw" 2> /dev/null | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')"
+    geo="$(winrect "$sw")"
     if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
         read -r ex ey <<< "$xy"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
     fi
