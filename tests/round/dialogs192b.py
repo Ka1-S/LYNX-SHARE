@@ -1286,7 +1286,15 @@ def case_places():
 
     def copy_dialog():
         before = {x["id"] for x in windows()}
-        why = press_text("menu:File") or press_text("menu:Save a copy for an older LYNX...")
+        entry = "menu:Save a copy for an older LYNX..."
+        for _ in range(3):  # (the first click after a dialog may only bring LYNX's window forward)
+            why = press_text("menu:File")
+            end = time.time() + 3
+            while not why and time.time() < end and not (m.call("ui.find", {"target": entry}, timeout_ok=True) or {}).get("found"):
+                time.sleep(0.2)
+            why = why or press_text(entry)
+            if not why:
+                break
         box = None if why else new_window(before)
         if box is None:
             return None, why or "no window for the copy"
@@ -1339,7 +1347,8 @@ def case_places():
         there_were = len(windows())
         d, why = copy_dialog()
         if d is None:
-            return {**r, "problem": why}
+            picture(f"places-{r['tries']}-no-dialog")
+            return {**r, "problem": why, "windows": [(x["title"], x.get("class"), x.get("enabled")) for x in windows()], "after the answer no": r.get("closed")}
         with_dialog = {x["id"] for x in windows()}
         typed(d, str(place / "Song"))
         ours = lambda: (m.call("ui.find", {"target": "text:Replace"}, timeout_ok=True) or {}).get("found")  # noqa: E731
@@ -1351,9 +1360,11 @@ def case_places():
         picture(f"places-{r['tries']}-{answer}")
         if answer == "no":
             if asked:
-                key("Escape")
+                key("alt+n" if WIN and asked != "LYNX" else "Escape")  # (Windows' own question has Yes and No only: Escape does nothing in it)
                 time.sleep(2.0)
-            close_dialog(d)
+            picture(f"places-{r['tries']}-answered")
+            r["closed"] = {"the dialog is there after the answer": get(d) is not None, "closed": bool(close_dialog(d)), "windows": [x["title"] for x in windows()]}
+            picture(f"places-{r['tries']}-closed")
             good = bool(asked) and untouched and kept.read_bytes() == b"not to be replaced"
         else:
             if asked == "LYNX":
