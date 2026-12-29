@@ -23,8 +23,8 @@ typed, Return: the question whether to overwrite it comes, the file is untouched
 thread answers within a second until the question is there.
 "unanswered" (--cases unanswered): "Save as" of an opened project in JUCE's own dialog, a file that is there chosen, the drive dies, "Save" clicked twice at once: within eight
 seconds LYNX asks once whether to overwrite it, since nobody can tell whether it is there. Escape: the dialog is still there and no second question
-comes. Five more clicks, each with its question: LYNX has no more than three threads more than before. "Overwrite": LYNX says that it could not save.
-The drive back: the file is as it was."""
+comes. Five more clicks, each with its question: LYNX has no more than three threads more than before. "Overwrite": the file is untouched while
+the drive is silent, LYNX goes on answering, and within ten seconds of the drive's return the whole project is there under that name."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -558,20 +558,30 @@ def unanswered(n):
             click(*save)
             asks(12)
             x.press("text:Overwrite")
-            r["said"] = next(iter(until(lambda: [t for t in windows().values() if t.startswith("Could not save")], 12, 0.3) or []), None)
-            picture(folder, "said")
+            time.sleep(12)
+            r["untouched while the drive is silent"] = (drive.real / "Songs/Kept.lynx").read_bytes() == b"the file that was there"
+            picture(folder, "waits")
         r["asked in vain"] = x.frozen
         r["longest without an answer, s"] = w.longest()
         w.stop = True
         drive.back()
-        time.sleep(3)
-        r["the file is as it was"] = kept.read_bytes() == b"the file that was there"
+        t = time.time()
+
+        def whole():
+            try:
+                return json.loads(kept.read_text())["bpm"] == json.loads((folder / "Opened.lynx").read_text())["bpm"]
+            except (OSError, ValueError, KeyError):
+                return False
+        r["saved after the drive's return, s"] = round(time.time() - t, 1) if until(whole, 10, 0.2) else None
+        r["its name in the title"] = bool(until(lambda: [w for w in windows().values() if "Kept" in w], 5, 0.2))
+        picture(folder, "saved")
     finally:
         drive.back()
         x.end()
         drive.end()
     return {**r, "right": (r["asked after, s"] or 99) <= 8 and r["the dialog is there"] and not r["asked again by itself"] and r["questions"] == 5 and r["threads more"] <= 3
-            and bool(r["said"]) and r["longest without an answer, s"] <= 1 and r["the file is as it was"]}
+            and r["untouched while the drive is silent"] and r["longest without an answer, s"] <= 1 and r["saved after the drive's return, s"] is not None
+            and r["its name in the title"]}
 
 
 def dialog(n, listing=False):
