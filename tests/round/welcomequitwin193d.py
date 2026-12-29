@@ -13,7 +13,8 @@ Rows in <out>/rows.txt, for <b> = base and head, each on a fresh profile without
              and the card is still up, unanswered (no onboarding choice), LYNX running
   <b>-altspace-nocard  the same Alt+Space after Esc skipped the card: the window menu opens (both builds: the control)
   <b>-docked  (the coordinator) the card gone, a plug-in's window docked in the main window (an effect loaded and its editor
-             opened by --demo, the setup only), a real click in it, Alt+F4: LYNX runs on (Alt+F4 there must not quit LYNX)
+             opened by --demo, the setup only), a real click in it, Alt+F4: LYNX runs on (Alt+F4 there must not quit LYNX); the
+             clicked point must be a native child window of the main window (WindowFromPoint, GA_ROOT: the docked route)
 Builds: "rel" = 0.1.35.1, "base" = the second base (the welcome-quit head without the Alt+Space fix), "head". Each row is
 judged on its own: the head's rows all PASS; base-altspace FAILs (the fix's red); <b>-docked PASSes on all three; rel-altf4's
 red is printed. Exit 0 when that holds."""
@@ -33,7 +34,7 @@ Enum = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 for f, args, res in (("EnumWindows", [Enum, w.LPARAM], w.BOOL), ("GetForegroundWindow", [], w.HWND), ("GetWindowTextW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
                      ("IsWindowVisible", [w.HWND], w.BOOL), ("SetForegroundWindow", [w.HWND], w.BOOL),
                      ("GetWindowThreadProcessId", [w.HWND, c.POINTER(w.DWORD)], w.DWORD), ("GetWindowRect", [w.HWND, c.POINTER(w.RECT)], w.BOOL),
-                     ("GetWindowLongW", [w.HWND, c.c_int], c.c_long), ("GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int)):
+                     ("GetWindowLongW", [w.HWND, c.c_int], c.c_long), ("GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int), ("WindowFromPoint", [w.POINT], w.HWND), ("GetAncestor", [w.HWND, c.c_uint], w.HWND)):
     getattr(u, f).argtypes, getattr(u, f).restype = args, res
 driver = wininput.Driver("Default")
 rows = []
@@ -226,7 +227,13 @@ def docked(tag, exe, work):
         r = ed["control"]["screen"]
     except Exception as e:
         row(f"{tag}-docked", False, f"no docked editor: {e!r}"[:200]); a.stop(); return
-    a.front(); click(r["x"] + r["width"] // 2, r["y"] + 8); a.picture("1-docked")
+    px, py = r["x"] + r["width"] // 2, r["y"] + 8
+    a.front(); click(px, py); a.picture("1-docked")
+    # (192d) the guard counts only when the editor is a native window of its own inside the main window (the docked
+    # windows' key forwarder, where Alt+F4 closes that window), not a plain part of the main window's own native window
+    hit = u.WindowFromPoint(w.POINT(px, py))
+    root = u.GetAncestor(hit, 2) if hit else None  # (GA_ROOT)
+    native = bool(hit) and hit != a.main and root == a.main
     t0 = time.time(); chord("alt", "f4"); time.sleep(3)
     a.picture("2-after-altf4")
     alive = a.proc.poll() is None
@@ -235,7 +242,8 @@ def docked(tag, exe, work):
         still = bool(m.call("ui.find", {"target": "editor"}).get("found")) if alive else False
     except Exception:
         pass
-    row(f"{tag}-docked", alive and not crash_files(a.profile, t0), f"effect {effect.get('name')!r}; editor at {r}; after Alt+F4: LYNX running {alive}, editor still open {still}")
+    row(f"{tag}-docked", native and alive and not crash_files(a.profile, t0),
+        f"effect {effect.get('name')!r}; editor at {r}; the click's window {'a native child of the main window' if native else 'NOT a native child (hit ' + str(hit) + ', root ' + str(root) + ', main ' + str(a.main) + ')'}; after Alt+F4: LYNX running {alive}, editor still open {still}")
     a.stop()
 
 
