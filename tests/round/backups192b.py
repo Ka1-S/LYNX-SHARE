@@ -164,6 +164,18 @@ def offered(n):
     return {**r, "right": r["offered"] and r.get("opened, bpm") == 111}
 
 
+def answer_start(w, killed=True):
+    """the boxes of a start, answered as a user does: after a kill the report and the last session; the first start's window, the start page"""
+    if killed:
+        w.press("text:Don't send", 3)
+    asked = killed and w.press("text:Ignore", 20)
+    w.press("text:Keep my setup", 4)
+    if until(lambda: w.shows("text:Show the start page when LYNX starts"), 4, 0.3):
+        sh("xdotool", "key", "Escape")
+        time.sleep(1)
+    return asked
+
+
 def last(n):
     folder, backups, (a_song, b_song) = setup("last", n, 5)
     r = {}
@@ -187,11 +199,7 @@ def last(n):
     time.sleep(1)
     r["copies"] = {c: round((backups / c).stat().st_mtime, 1) for c in copies(backups)}
     c = Window(folder, "C", a_song)
-    r["Ignore"] = c.press("text:Ignore", 20)
-    r["Keep my setup"] = c.press("text:Keep my setup", 4)  # (the first start's window comes after that box, over the menus; then the start page)
-    if until(lambda: c.shows("text:Show the start page when LYNX starts"), 4, 0.3):
-        sh("xdotool", "key", "Escape")
-        time.sleep(1)
+    r["Ignore"] = answer_start(c)
     r["File"] = c.press("menu:File")
     r["Revert to last backup"] = c.press("menu:Revert to last backup...")
     time.sleep(1)
@@ -309,9 +317,10 @@ def second(n):
         return round(time.time() - t, 1) if done else None
 
     def settings(w, press):
-        w.press("menu:Options")
-        w.press("menu:General settings...")
-        time.sleep(1.5)
+        if not any("Settings" in t for t in ids().values()):  # (still open from the last time: it may cover the menus)
+            w.press("menu:Options")
+            w.press("menu:General settings...")
+            time.sleep(1.5)
         box = next((i for i, t in ids().items() if "Settings" in t), None)
         if not box:
             picture(folder, "no-settings")
@@ -376,12 +385,16 @@ def second(n):
     r["after Off"] = names(there()) == b and "secondBackupFolder" not in options.read_text()
     if not r["Off"] or not r["after Off"]:
         wrong.append("Off")
+    w.m.call("app.quit", {"discard": True}, timeout_ok=True)
+    until(lambda: w.p.poll() is not None, 20)
     w.end()
     if slow:
         with open(options, "a") as f:
             f.write(f"\nsecondBackupFolder={other}\n")
         w = Window(folder, "B", song, slow, "LYNX SHARE backups")
+        answer_start(w, False)
         r["slow disk: save, s"] = save(w, 120)
+        picture(folder, "5-slow-disk")
         r["slow disk was used"] = bool(until(lambda: "slow192b:" in (folder / "B.out").read_text(errors="replace"), 5))
         t = time.time()
         w.m.call("app.quit", {"discard": True}, timeout_ok=True)
