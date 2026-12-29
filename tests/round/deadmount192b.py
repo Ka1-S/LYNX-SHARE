@@ -109,13 +109,24 @@ class Lynx:
         x = self.m.call("session.inspect")
         self.m.call("tempo.set", {"bpm": value, "expectedProjectId": x["project"]["id"], "expectedEpoch": x["controlEpoch"], "expectedRevision": x["revision"]})
 
+    frozen = 0  # how often LYNX did not answer when it was asked where a control is
+
     def shows(self, target):
-        r = self.m.call("ui.find", {"target": target}, timeout_ok=True)
+        try:
+            r = self.m.call("ui.find", {"target": target}, timeout_ok=True)
+        except (OSError, RuntimeError):  # (a window that stands still: what a user sees then is what the row is about, not a try that did not come about)
+            self.frozen += 1
+            try:
+                self.m.client = ui_monkey.Client(self.disc)  # (an answer that comes late would be taken for the next one's)
+            except (OSError, RuntimeError, ValueError):
+                pass
+            return None
         return r["control"] if isinstance(r, dict) and r.get("found") else None
 
     def press(self, target):
-        c, k = self.shows(target), (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        c = self.shows(target)
         if c:
+            k = (self.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
             click(int((c["screen"]["x"] + c["screen"]["width"] / 2) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k))
         return bool(c)
 
@@ -484,6 +495,7 @@ def slowdrive(n):
             r["asked"] = bool(until(lambda: x.shows("text:Overwrite"), 9, 0.3))
             if r["asked"] or box not in windows():
                 break
+        r["asked in vain"] = x.frozen
         r["longest without an answer, s"] = w.longest()
         r["untouched until the answer"] = kept.read_bytes() == b"the file that was there"
         picture(folder, "asked")
@@ -548,6 +560,7 @@ def unanswered(n):
             x.press("text:Overwrite")
             r["said"] = next(iter(until(lambda: [t for t in windows().values() if t.startswith("Could not save")], 12, 0.3) or []), None)
             picture(folder, "said")
+        r["asked in vain"] = x.frozen
         r["longest without an answer, s"] = w.longest()
         w.stop = True
         drive.back()
