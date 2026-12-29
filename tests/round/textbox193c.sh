@@ -40,7 +40,7 @@ descend() { # (192d, fix 741) the Browser search with "gjpqy": the text's full i
     xdotool key ctrl+a BackSpace Escape; sleep 0.3
 }
 measure() { # <place> <shown text> [left logical px not read: an icon at the box's left]: both pictures of that box
-    local place="$1" text="$2" icon="${3:-30}" x y w h s px py pw ph f found focused
+    local place="$1" text="$2" icon="${3:-0}" x y w h s px py pw ph f found focused
     found="$(op ui.find "{\"target\":\"text:$text\"}")"; echo "$found" > "$O/find-$pct-$place.json"
     read -r x y w h <<< "$(rect "$found")"
     if [[ "$x" -lt 0 || "$w" -le 0 ]]; then echo "$who $pct% $place: \"$text\" not found" | tee -a "$OUT/table.txt"; return; fi
