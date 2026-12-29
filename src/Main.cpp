@@ -11327,7 +11327,8 @@ public:
         // (round 192a: and without a plugin when the disk has not taken the settings by now, one that is gone never will: ~LaterWriter
         // waited for it for good, and LYNX stayed as a process without a window)
         if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0
-            || lynx::cloud::leftBehind() || ! settingsWritten)
+            || lynx::cloud::leftBehind() || ! settingsWritten
+            || lynx::platform::relaunchWanted()) // (round 192b: the new LYNX runs already: nothing of this one may write after it)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 
