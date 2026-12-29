@@ -2075,7 +2075,9 @@ private:
                 options.resampling = resamplingBox.getSelectedId();
         }
         realtime = realtimeToggle.isVisible() && realtimeToggle.getToggleState();
-        if (realtime) // (round 192b: made while the window is open, so that the export starts at once)
+        // (round 192b: made while the window is open, so that the export starts at once; as soon as it offers the switch, which somebody
+        // with the keyboard ticks and confirms faster than the units are made)
+        if (realtimeToggle.isVisible())
             engine.prepareBounceUnits();
         else
             engine.dropBounceUnits();

@@ -9969,7 +9969,7 @@ bool AudioEngine::resetKeptUnits (double until)
 struct AudioEngine::BounceAhead final : juce::Timer
 {
     enum class Way { none, held, aside };
-    static constexpr std::size_t group = 16;
+    static constexpr std::size_t group = 48; // (small ones: the effects with much memory are reset in place)
 
     explicit BounceAhead (AudioEngine& e) : engine (e) { begin(); }
     ~BounceAhead() override
