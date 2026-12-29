@@ -1191,11 +1191,11 @@ def case_sending():
 
 
 def saved_projects():
-    """every .lynx in the user's folder, the profile and this test's folder"""
+    """every .lynx in the user's folder (not in Windows' AppData: minutes for each look on a GitHub computer), the profile and this test's folder"""
     found = set()
     for top in {Path.home(), Path(out).resolve(), Path(m.profile).resolve()}:
         for folder, inside_it, files in os.walk(top):
-            inside_it[:] = [x for x in inside_it if x not in ("Backup", "Backups", "node_modules", "juce") and (x[:1] != "." or folder != str(Path.home()))]
+            inside_it[:] = [x for x in inside_it if x not in ("Backup", "Backups", "node_modules", "juce", "AppData") and (x[:1] != "." or folder != str(Path.home()))]
             found |= {str(Path(folder, f)) for f in files if f.endswith(".lynx")}
     return found
 
