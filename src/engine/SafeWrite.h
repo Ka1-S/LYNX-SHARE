@@ -118,11 +118,12 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
 // seen to be working (ui/WindowOwner.h, watchProgressWindows). A big sample comes in one call, and what the system takes at once
 // may be long on its way to a slow drive: so it is handed on in pieces, and now and then it waits for the drive: after 4 MB,
 // then after what the drive takes in ten seconds at the speed just seen, 256 MB at most (each wait costs a hard disk some 25 ms:
-// 500 MB took 0.2 s longer with a wait for every 64 MB)
+// 500 MB took 0.2 s longer with a wait for every 64 MB). Not on a drive without room for the `expected` size: there the sooner the
+// write fails, the sooner LYNX can say so
 class CountedStream final : public juce::OutputStream
 {
 public:
-    CountedStream (juce::OutputStream& out, std::function<void (juce::int64)> told) : to (out), tell (std::move (told)) {}
+    CountedStream (juce::OutputStream& out, std::function<void (juce::int64)> told, juce::int64 expected = 0) : to (out), tell (std::move (told)), size (expected) {}
     void flush() override { to.flush(); }
     bool setPosition (juce::int64 pos) override { return to.setPosition (pos); }
     juce::int64 getPosition() override { return to.getPosition(); }
@@ -136,7 +137,7 @@ public:
             if (! to.write (static_cast<const char*> (data) + at, std::min (piece, n - at)))
                 return false;
             const auto now = to.getPosition();
-            if (now - synced >= step)
+            if (now - synced >= step && roomFor (size - now))
             {
                 const auto from = juce::Time::getMillisecondCounterHiRes();
                 to.flush();
@@ -153,9 +154,16 @@ public:
     }
 
 private:
+    bool roomFor (juce::int64 rest) const
+    {
+        auto* file = dynamic_cast<juce::FileOutputStream*> (&to);
+        const auto free = file != nullptr && rest > 0 ? file->getFile().getBytesFreeOnVolume() : 0;
+        return free <= 0 || free >= rest; // (0: the system does not say)
+    }
+
     juce::OutputStream& to;
     std::function<void (juce::int64)> tell;
-    juce::int64 said = 0, synced = 0, step = 4 << 20;
+    juce::int64 size = 0, said = 0, synced = 0, step = 4 << 20;
 };
 
 // writeWith for a writer that takes its stream and deletes it (juce::AudioFormatWriter, the zip builder; rollup 0.1.32
@@ -190,7 +198,7 @@ inline bool writeWithHandedStream (const juce::File& target, const std::function
 
 inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error, const std::function<void (juce::int64)>& told = {})
 {
-    return writeWith (target, [data, size, &told] (juce::OutputStream& out) { return size == 0 || CountedStream (out, told).write (data, size); }, error);
+    return writeWith (target, [data, size, &told] (juce::OutputStream& out) { return size == 0 || CountedStream (out, told, (juce::int64) size).write (data, size); }, error);
 }
 
 // File::replaceWithText's arguments and bytes (JUCE's defaults: no BOM, "\r\n" line endings; nullptr = as they are)

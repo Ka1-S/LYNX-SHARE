@@ -9,6 +9,8 @@ even rounds click "Keep waiting" first, and the offer has to come again. Then th
 the chosen name, and the next start offers the copy.
 "works, package" / "works, dawproject": a disk that is slow but works, about 60 s for the file (a song with a 60 MB sample): in even rounds the system takes the
 writes at once and the wait for the disk is long. The box shows how far it is and offers nothing; the file is whole at the end.
+"full" (--rows full --small <a drive with 300 MB free>, and only that): 500 MB of samples on a drive without room for them: how long until LYNX says so (its box
+"Could not save", or the DAWproject export's own), nothing left on the drive, the old file under the name untouched.
 "fast" (--rows fast, and only that): how long the write of 500 MB takes.
 "decodes" (--long <file.wv>): a DAWproject file from a song with a twenty-minute WavPack sample, which has to be decoded and packed again (FLAC), on a computer so
 slow that this takes a minute and more (LYNX is stopped nine tenths of the time, by signals). The box names the sample and offers nothing; the file is whole at the end."""
@@ -227,10 +229,63 @@ def fast(kind, disk, n):
     return {"right": good, "write, s": round(whole[0] - first[0], 2)}
 
 
+def full(kind, n):
+    small = Path(pk.option("--small")).resolve() / f"full-{kind}{n}"
+    small.mkdir()
+    folder, target = pk.out / f"full-{kind}{n}", small / f"Kept{pk.KINDS[kind][1]}"
+    folder.mkdir(parents=True)
+    target.write_bytes(b"the file that was there")
+    song, data = folder / "Late Bus long.lynx", 100 * 1000 * 1000
+    wavs = [folder / f"long{i}.wav" for i in range(5)]
+    for wav in wavs:
+        with wav.open("wb") as f:
+            f.write(b"RIFF" + struct.pack("<I", 36 + data) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, 48000, 192000, 4, 16) + b"data" + struct.pack("<I", data))
+            for _ in range(100):
+                f.write(os.urandom(1000000))
+    song.write_text(json.dumps(with_samples(json.loads(pk.song.read_text()), wavs)))
+    pk.song, before = song, pk.song
+    try:
+        x = pk.Lynx(folder, "A", preload={"SLOW192B_US": "164", "SLOW192B_CACHED": "1", "SLOW192B_SYNC_MS": "25"})
+    finally:
+        pk.song = before
+    first, said, done, there = [], [], threading.Event(), set()
+    call, one = x.m.call, threading.Lock()  # (two threads ask LYNX here: one question at a time)
+
+    def asked(*what, **how):
+        with one:
+            return call(*what, **how)
+    x.m.call = asked
+
+    def watch():
+        while not done.is_set() and not said:
+            if not first and any(p.name.startswith(".Kept_temp") for p in small.iterdir()):
+                first.append(time.time())
+            if first and x.shows("text:OK"):  # (the box that says it has one; the box of the write has no button)
+                said.append((time.time(), next((t for i, t in pk.windows().items() if i not in there and t), "")))
+            time.sleep(0.02)
+    try:
+        time.sleep(8)
+        there.update(pk.windows())
+        threading.Thread(target=watch, daemon=True).start()
+        why = pk.export(x, kind, target)
+        if not pk.until(lambda: said, 120):
+            pk.picture(folder, "A-nothing-said")
+            return {"problem": why or "nothing said after 120 s, or the write's beginning was not seen"}
+        time.sleep(0.5)
+        pk.picture(folder, "A-said")
+        left = sorted(p.name for p in small.iterdir() if p != target)
+        return {"said after s": round(said[0][0] - first[0], 2), "said": said[0][1], "left on the drive": left, "right": not left and target.read_bytes() == b"the file that was there"}
+    finally:
+        done.set()
+        x.end()
+        for p in (*wavs, target):
+            p.unlink(missing_ok=True)
+
+
 long = Path(pk.option("--long")).resolve() if pk.option("--long") else None
 results = []
-for row, do in [(f"fast, {k}, {d}", lambda n, k=k, d=d: fast(k, d, n)) for k in pk.KINDS for d in ("own disk", "hard disk")] if pk.option("--rows") == "fast" else [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [(f"works, {k}", lambda n, k=k: works(k, n)) for k in pk.KINDS] + ([("decodes", decodes)] if long else []):
-    for n in range(1, (pk.rounds if row.startswith(("still", "fast")) else 2) + 1):
+for row, do in [(f"full, {k}", lambda n, k=k: full(k, n)) for k in pk.KINDS] if pk.option("--rows") == "full" else [(f"fast, {k}, {d}", lambda n, k=k, d=d: fast(k, d, n)) for k in pk.KINDS for d in ("own disk", "hard disk")] if pk.option("--rows") == "fast" else [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [(f"works, {k}", lambda n, k=k: works(k, n)) for k in pk.KINDS] + ([("decodes", decodes)] if long else []):
+    for n in range(1, (pk.rounds if row.startswith(("still", "fast", "full")) else 2) + 1):
         try:
             r = do(n)
         except Exception as e:
