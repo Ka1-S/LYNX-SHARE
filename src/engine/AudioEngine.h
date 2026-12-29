@@ -1508,6 +1508,8 @@ public:
     bool bounceUnitsReady() const noexcept;
     bool finishBounceUnits (int timeoutMs); // (a test: until they are ready)
     bool bounceRackHeldForTest() const noexcept;
+    int bounceUnitsForTest() const noexcept; // how many are made ahead
+    std::array<double, 6> bounceStepsForTest {}; // when the last start's steps were done, ms since it was asked: the stop, the units taken stock of, the new rack, its first event, all
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
     void finishRealtimeBounce();

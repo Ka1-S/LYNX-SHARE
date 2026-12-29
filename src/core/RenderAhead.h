@@ -248,6 +248,10 @@ public:
     // Round 190jb: after a halt() while the engine lives on (an export rendered with its plugins): the thread may
     // render again. The device callback must not be running (the engine's export hold keeps it out).
     void resume() noexcept { halted.store (false, std::memory_order_seq_cst); }
+    // Round 192b, any thread, before the new state and the start reach the callback: everything begins anew (a real-time export's start). The next block
+    // drops what was rendered ahead and the notes on their way to it, and the live renderer renders that block alone, as after a Stop. A Stop, the new units
+    // and the start may all come between two blocks: then no block told of the Stop, and the part rendered ahead went on, its first block with the old units
+    void startOver() noexcept { startsOver.store (true, std::memory_order_seq_cst); }
 
     // the partition of a state (tests): [channel] / [track] 1 = rendered ahead; false = nothing to render ahead.
     // `editors` (optional): the open editors' wants (levelWanted, metersWanted, the analyser's key) to partition with
@@ -327,6 +331,7 @@ private:
     double cpuOff = 0.0, cpuOn = 0.0, secondsOff = 0.0, secondsOn = 0.0;
     int overOff = 0, overOn = 0;
     std::uint64_t decidedState = 0;
+    std::atomic<bool> startsOver { false }; // (startOver)
     std::atomic<std::uint64_t> aheadCpuNs { 0 }; // the render-ahead thread's CPU time (the thread adds per block)
     std::uint64_t lastWorkersCpu = 0, lastAheadCpu = 0;
     void threadLoop (std::function<void()> onStart);

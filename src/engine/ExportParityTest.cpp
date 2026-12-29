@@ -920,7 +920,10 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
     juce::StringArray errors;
     int seen = 0, silent = 0;
 
-    const auto check = [&] (const Song& song, const juce::String& what, bool whole = false) {
+    // (round 192b: the part of the rack rendered ahead is on only under load: these checks are done with it always on as well, else a fast computer says nothing)
+    auto renderAhead = false;
+    const auto check = [&] (const Song& song, const juce::String& name, bool whole = false) {
+        const auto what = name + (renderAhead ? ", rendered ahead" : "");
         ParityDevice::beforeBlock = nullptr;
         ParityDevice::afterBlock = nullptr;
         AudioEngine live (false);
@@ -933,6 +936,8 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         }
         live.deviceManager.addAudioCallback (&live);
         live.setSong (song);
+        live.rackProcessor->setRenderAheadAlways (renderAhead);
+        juce::String how; // (each start: from where, with how many units made ahead, render ahead on or off)
         const auto wait = [&live] (int times) {
             for (int i = 0; i < times; ++i)
             {
@@ -951,6 +956,9 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
                 if (! live.finishBounceUnits (20000))
                     a.error = "the units were not made ahead";
             }
+            how = (live.transport.playing.load() ? "started while the song played at beat " : "started from a stop at beat ") + juce::String (live.transport.positionTicks.load() / ppq, 2) + ", "
+                  + juce::String (live.bounceUnitsForTest()) + " units made ahead" + (live.bounceRackHeldForTest() ? " (in the rack, held)" : "") + ", render ahead "
+                  + (live.rackProcessor->renderAheadStats().engaged.load() ? "on" : "off");
             const auto start = juce::Time::getMillisecondCounterHiRes();
             if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
             {
@@ -973,7 +981,9 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
                 a.error = juce::String ((int) a.l.size()) + " frames recorded of " + juce::String ((int) wanted);
             a.l.resize (wanted);
             a.r.resize (wanted);
-            juce::ignoreUnused (took);
+            const auto& steps = live.bounceStepsForTest;
+            how << "; stopped after " << juce::String (steps[1], 1) << ", units " << juce::String (steps[2], 1) << ", rack " << juce::String (steps[3], 1) << ", event " << juce::String (steps[4], 1)
+                << ", started " << juce::String (steps[5], 1) << " (" << juce::String (took, 1) << "), heard " << juce::String (firstMs, 1) << " ms";
             return std::pair { a, firstMs };
         };
         // the export itself, as the Export window runs it: in real time twice, and offline with the same settings. All three files are equally long;
@@ -1062,6 +1072,21 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
             const auto d = again.error.isNotEmpty() || again.l.size() != first.l.size() ? 1.0f : maxDiff (first, again, first.l.size());
             worst = juce::jmax (worst, d);
             each.add (d == 0.0f ? juce::String ("same") : db (d));
+            if (d > 0.0f || renderAhead || juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_PROJECT", {}).isNotEmpty())
+            {
+                std::size_t from = 0, wrong = 0, last = 0;
+                for (std::size_t i = juce::jmin (first.l.size(), again.l.size()); i-- > 0;)
+                    if (first.l[i] != again.l[i] || first.r[i] != again.r[i])
+                    {
+                        from = i;
+                        last = juce::jmax (last, i);
+                        ++wrong;
+                    }
+                say ("     " + what + ", again " + juce::String (n) + ": " + how + ": "
+                     + (d == 0.0f ? juce::String ("the same")
+                                  : db (d) + ", " + juce::String ((int) wrong) + " frames differ, from frame " + juce::String ((int) from) + " (" + juce::String ((double) from * 1000.0 / live.transport.sampleRate.load(), 1)
+                                        + " ms) to " + juce::String ((int) last)));
+            }
         }
         live.stop();
         live.deviceManager.removeAudioCallback (&live);
@@ -1097,7 +1122,11 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         const auto loaded = ProjectFile::load (juce::File (own), loadError);
         if (! loaded)
             return "ERROR " + own + ": " + loadError;
-        check (*loaded, juce::File (own).getFileName(), juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_FILES", {}) == "1");
+        for (const auto on : { false, true })
+        {
+            renderAhead = on;
+            check (*loaded, juce::File (own).getFileName(), juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_FILES", {}) == "1");
+        }
         folder.deleteRecursively();
         return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");
     }
@@ -1228,7 +1257,11 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         check (s, "a sample whose insert's level and pan and whose own pan move by automation");
     }
     if (! everyUnit)
-        check (together, "all of LYNX's own instruments through eight moving effects");
+        for (const auto on : { false, true })
+        {
+            renderAhead = on;
+            check (together, "all of LYNX's own instruments through eight moving effects");
+        }
     folder.deleteRecursively();
     say (juce::String (seen) + " songs, " + juce::String (errors.size()) + " not the same again, " + juce::String (silent) + " silent");
     return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");

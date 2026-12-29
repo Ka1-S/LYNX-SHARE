@@ -1385,6 +1385,24 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
     // (a device that changes its block size now and then: render-ahead starts again once it has held for half a second)
     const auto steady = stableSamples >= (int) (sampleRate * 0.5) || counters.engagements.load (std::memory_order_relaxed) == 0;
 
+    const auto over = startsOver.load (std::memory_order_relaxed) && startsOver.exchange (false, std::memory_order_seq_cst); // (round 192b: startOver)
+    if (over)
+    {
+        claimForCallback();
+        for (NoteEvent e; aheadEvents.pop (e) || forward->pop (e);)
+            ;
+        for (std::int64_t stamp; forwardClock->pop (stamp);)
+            ;
+        aheadWaitHead = aheadWaitCount = 0;
+        aheadLastSet = false;
+        deferredHead = deferredCount = 0;
+        if (engagedNow.load (std::memory_order_relaxed))
+            disengage (liveState, writeIndex.load (std::memory_order_relaxed) != readIndex.load (std::memory_order_relaxed));
+        releaseClaim();
+        promotedCount = 0;
+        stickyOn = false;
+    }
+
     if (! engagedNow.load (std::memory_order_relaxed))
     {
         const auto* state = exchange.acquire();
@@ -1401,7 +1419,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
             backoffLeft = state != nullptr && state->serial != backoffState ? 0.0 : std::max (0.0, backoffLeft - b.samples / sampleRate);
         // (the probe's "on" window or its verdict; tests: whenever it can)
         const auto needed = renderAheadAllowed() && (alwaysEngage || backoffLeft <= 0.0);
-        if (want && steady && needed && state != nullptr && ! state->launchers && held == nullptr)
+        if (want && steady && needed && state != nullptr && ! state->launchers && held == nullptr && ! over)
         {
             // (a state with nothing to render ahead is not looked at again until it, or the live targets, change)
             const auto blocked = engageBlocked && blockedSerial == state->serial && blockedTargets == targetVersion && blockedLiveSeed == promotedCount;

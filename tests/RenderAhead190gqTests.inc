@@ -526,6 +526,47 @@ TEST (render_ahead_stop_and_jumps_leave_no_note_sounding)
     CHECK (rig.renderer.scheduledNotesSounding() == 0);
 }
 
+// Round 192b: a real-time export started while the song plays: Stop, a rack of new units and the start from the beginning all come between two blocks, so no
+// block is told of the Stop. What is heard is the song from its start, as from a rack that never played: with render-ahead and without
+TEST (render_ahead_starts_over_between_two_blocks)
+{
+    using namespace lynx;
+    const auto song = ra190gq::makeSong (4);
+    constexpr int before = 400, after = 700, size = 64;
+    std::vector<float> wantL, wantR;
+    ra190gq::renderPlain (song, after, size, 0.0, 0, wantL, wantR);
+    for (const auto on : { false, true })
+    {
+        ra190gq::AheadRig rig (song, 2, { 3 });
+        rig.ahead.setAlwaysEngage (on);
+        ra190gq::Callback cb (song, size, 0.0);
+        std::vector<float> l, r;
+        auto engagedThen = false;
+        cb.beforeBlock = [&] (int k) {
+            if (k != before)
+                return;
+            engagedThen = rig.ahead.stats().engaged.load();
+            rig.ahead.startOver();
+            rig.exchange.publish (RackState::build (song, nullptr, 44100.0));
+            NoteEvent e;
+            e.type = NoteEvent::Type::choke;
+            e.channel = RackRenderer::cleanStartChannel;
+            e.key = 1;
+            e.velocity = RackRenderer::cleanStartFresh;
+            rig.live.push (e);
+            cb.position = 0.0;
+        };
+        cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
+            std::this_thread::sleep_for (std::chrono::microseconds (60));
+            rig.block (cb, start, n, tps, a, b);
+        });
+        CHECK (engagedThen == on);
+        const auto from = (std::ptrdiff_t) before * size;
+        CHECK (ra190gq::same (std::vector<float> (l.begin() + from, l.end()), wantL));
+        CHECK (ra190gq::same (std::vector<float> (r.begin() + from, r.end()), wantR));
+    }
+}
+
 TEST (render_ahead_live_note_into_the_part_rendered_ahead)
 {
     using namespace lynx;

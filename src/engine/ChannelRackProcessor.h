@@ -87,6 +87,7 @@ public:
     void setStoppedSleep (bool on) noexcept { ahead->setStoppedSleep (on); } // round 190ts (RackRenderer::setStoppedSleep)
     bool renderAheadOwnsWorkers() const noexcept { return ahead->ownsWorkers(); }
     void haltRenderAhead() noexcept { ahead->halt(); }
+    void startRenderAheadOver() noexcept { ahead->startOver(); } // (round 192b)
     // round 190px: render-ahead paces its catch-up while the UI starves (core/RenderAhead.h setUiGuard)
     void setUiGuard (OverloadGuard* guard, double (*clockMs)() noexcept) noexcept { ahead->setUiGuard (guard, clockMs); }
     void resumeRenderAhead() noexcept { ahead->resume(); } // (round 190jb: after an export's hold)

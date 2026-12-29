@@ -10111,6 +10111,7 @@ bool AudioEngine::finishBounceUnits (int timeoutMs)
     return bounceUnitsReady();
 }
 
+int AudioEngine::bounceUnitsForTest() const noexcept { return bounceAhead == nullptr ? 0 : (int) (bounceAhead->units.channels.size() + bounceAhead->units.effects.size() + bounceAhead->installed.size()); }
 bool AudioEngine::bounceRackHeldForTest() const noexcept { return bounceAhead != nullptr && bounceAhead->way == BounceAhead::Way::held; }
 bool AudioEngine::bounceUnitsReady() const noexcept { return bounceAhead != nullptr && bounceAhead->ready(); }
 
@@ -10129,6 +10130,7 @@ bool AudioEngine::startBounceFresh (double until)
         ahead->stopTimer();
     letKeysGo();
     midiSync.requestTransportNotesOff();
+    rackProcessor->startRenderAheadOver();
     markUnitsFresh();
     if (ahead != nullptr)
     {
@@ -10142,11 +10144,13 @@ bool AudioEngine::startBounceFresh (double until)
         }
     }
     rack.waitForStart (true);
+    bounceStepsForTest[2] = juce::Time::getMillisecondCounterHiRes() - bounceStepsForTest[0];
     if (bounceRestoreMode)
         editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
     else if (! remoteFreshInstances.empty())
         publishSong();
     aheadNow = nullptr;
+    bounceStepsForTest[3] = juce::Time::getMillisecondCounterHiRes() - bounceStepsForTest[0];
     remoteFreshInstances.clear();
     if (ahead != nullptr)
         ahead->way = BounceAhead::Way::none; // (the start holds the rack now)
@@ -12568,6 +12572,9 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     if (bouncing)
         return tr ("A real-time bounce is already running");
 
+    const auto asked = juce::Time::getMillisecondCounterHiRes();
+    bounceStepsForTest = {};
+    bounceStepsForTest[0] = asked;
     // Round 192a: the song may be playing. A block that began before the stop still plays its part, and the recording
     // opened below took it as its first frames: a piece of what played before at the file's start, and everything after
     // it a block late. So that block ends first; if it does not in time, nothing is recorded and nothing else changes.
@@ -12584,11 +12591,13 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     } while (transport.playing.load()); // (a start waiting for a Link session can land in that very block)
     // ... and what still rings (echoes, reverbs, released notes) ends too: the file starts as an offline export's does
     bounceRestoreMode = song.mode != PlayMode::song;
+    bounceStepsForTest[1] = juce::Time::getMillisecondCounterHiRes() - asked;
     if (! startBounceFresh (until))
     {
         bounceRestoreMode = false;
         return notStarted();
     }
+    bounceStepsForTest[4] = juce::Time::getMillisecondCounterHiRes() - asked;
     if (beforeBounceStarts) // (a test)
         beforeBounceStarts();
     bounceReturnTick = transport.positionTicks.load();
@@ -12602,6 +12611,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     transport.positionTicks.store (juce::jmax (0.0, startTick));
     transport.seekRequest.store (juce::jmax (0.0, startTick));
     play();
+    bounceStepsForTest[5] = juce::Time::getMillisecondCounterHiRes() - asked;
     sendChangeMessage();
     return {};
 }
