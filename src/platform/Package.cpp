@@ -122,28 +122,27 @@ juce::File packagedSettingsFolder()
 #if JUCE_WINDOWS
 namespace
 {
-juce::Result lastWindowsError()
+juce::Result windowsError (DWORD code)
 {
-    const auto code = GetLastError();
     WCHAR text[512] {};
     FormatMessageW (FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, text, (DWORD) std::size (text) - 1, nullptr);
     return juce::Result::fail (text[0] != 0 ? juce::String (text).trim() : "Windows error " + juce::String ((int) code));
 }
 } // namespace
 
-DeletableFileStream::DeletableFileStream (const juce::File& file)
+DeletableFileStream::DeletableFileStream (const juce::File& file) : path (file.getFullPathName())
 {
-    const auto h = CreateFileW (file.getFullPathName().toWideCharPointer(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    LARGE_INTEGER end {}, zero {};
-    if (h == INVALID_HANDLE_VALUE || SetFilePointerEx (h, zero, &end, FILE_END) == 0)
+    const auto h = CreateFileW (path.toWideCharPointer(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    LARGE_INTEGER length {}, zero {};
+    if (h == INVALID_HANDLE_VALUE || SetFilePointerEx (h, zero, &length, FILE_END) == 0)
     {
-        status = lastWindowsError();
+        status = windowsError (GetLastError());
         if (h != INVALID_HANDLE_VALUE)
             CloseHandle (h);
         return;
     }
     handle = h;
-    at = end.QuadPart;
+    at = end = length.QuadPart;
     buffer.malloc (size);
 }
 
@@ -162,12 +161,14 @@ bool DeletableFileStream::put (const void* data, size_t bytes)
     {
         DWORD written = 0;
         const auto part = (DWORD) std::min (bytes, (size_t) (64 * 1024 * 1024));
-        if (WriteFile ((HANDLE) handle, from, part, &written, nullptr) == 0 || written == 0)
+        const auto ok = WriteFile ((HANDLE) handle, from, part, &written, nullptr) != 0;
+        if (! ok || written == 0)
         {
-            status = lastWindowsError();
+            status = windowsError (ok ? ERROR_WRITE_FAULT : GetLastError()); // (nothing written and no error: Windows would say that all went well)
             return false;
         }
         at += (juce::int64) written;
+        end = std::max (end, at);
         from += written;
         bytes -= written;
     }
@@ -192,10 +193,26 @@ bool DeletableFileStream::write (const void* data, size_t bytes)
     return true;
 }
 
+bool DeletableFileStream::stillThere() const
+{
+    FILE_STANDARD_INFO info {};
+    if (GetFileInformationByHandleEx ((HANDLE) handle, FileStandardInfo, &info, sizeof (info)) != 0 && (info.DeletePending || info.NumberOfLinks == 0 || info.EndOfFile.QuadPart < end))
+        return false;
+    if (GetFileAttributesW (path.toWideCharPointer()) != INVALID_FILE_ATTRIBUTES)
+        return true;
+    const auto code = GetLastError(); // (another answer than "not there", from a network drive say, proves nothing)
+    return code != ERROR_FILE_NOT_FOUND && code != ERROR_PATH_NOT_FOUND;
+}
+
 void DeletableFileStream::flush()
 {
-    if (handle != nullptr && empty() && FlushFileBuffers ((HANDLE) handle) == 0)
-        status = lastWindowsError();
+    if (handle == nullptr || ! empty())
+        return;
+    if (FlushFileBuffers ((HANDLE) handle) == 0)
+        status = windowsError (GetLastError());
+    // (another program may delete or move it too while it is open: then the export has no file, and it is no success)
+    else if (! stillThere())
+        status = windowsError (ERROR_FILE_NOT_FOUND);
 }
 
 bool DeletableFileStream::setPosition (juce::int64 position)

@@ -31,11 +31,14 @@ void begin();
 
 // A clean quit (Main.cpp shutdown): starts the "clean" send of this session on a worker at once...
 void endStart();
-// ...and gives it the rest of at most 2 s, later in the quit; never blocks for longer
-void endFinish();
+// ...and gives it the rest of at most 2 s, later in the quit; never blocks for longer. `mostMs`: nor for longer than that from now
+// (round 192a: LYNX closed beside a stuck export is gone within a second; what isn't sent by then is not sent)
+void endFinish (int mostMs = 2000);
 
 // The selftest's view: the body this session would send now, and whether it would be sent
 juce::String bodyForTest (const juce::String& ended, double minutes);
 // Sends `body` the way the counter does (blocking, the caller's thread); "" when sent, else why not
 juce::String sendForTest (const juce::String& body);
+// How long endFinish (mostMs) waits for a server that never answers, in ms (round 192a)
+int endWaitForTest (int mostMs);
 } // namespace lynx::sessioncounter

@@ -240,10 +240,10 @@ void endStart()
     startJob ({ body ("clean", minutesBetween (began, nowMs())) }, 2);
 }
 
-void endFinish()
+void endFinish (int mostMs)
 {
     const auto deadline = std::chrono::steady_clock::now()
-                        + std::chrono::milliseconds (std::clamp<std::int64_t> (2000 - (endStartedMs != 0 ? nowMs() - endStartedMs : 0), 0, 2000));
+                        + std::chrono::milliseconds (std::clamp<std::int64_t> (2000 - (endStartedMs != 0 ? nowMs() - endStartedMs : 0), 0, std::max (0, mostMs)));
     std::vector<std::shared_ptr<Job>> all;
     {
         const std::lock_guard<std::mutex> l (lock());
@@ -265,5 +265,22 @@ juce::String sendForTest (const juce::String& b)
     if (quiet())
         return "quiet";
     return post (b, 10) ? juce::String() : juce::String ("not sent");
+}
+
+int endWaitForTest (int mostMs)
+{
+    const auto job = std::make_shared<Job>(); // (never done)
+    {
+        const std::lock_guard<std::mutex> l (lock());
+        jobs().push_back (job);
+    }
+    const auto before = std::exchange (endStartedMs, nowMs());
+    const auto began = juce::Time::getMillisecondCounterHiRes();
+    endFinish (mostMs);
+    const auto took = juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - began);
+    endStartedMs = before;
+    const std::lock_guard<std::mutex> l (lock());
+    std::erase (jobs(), job);
+    return took;
 }
 } // namespace lynx::sessioncounter

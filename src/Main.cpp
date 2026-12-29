@@ -11459,6 +11459,8 @@ public:
                 return;
             }
         }
+        lynx::sessioncounter::endStart(); // (LYNX does end from here on)
+        const auto began = juce::Time::getMillisecondCounterHiRes();
         const auto what = "ended while an export could not be stopped" + (plugin.isNotEmpty() ? ": " + plugin + " did not come back from its block" : juce::String());
         lynx::crashguard::note (what.toStdString());
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + what + "\n");
@@ -11467,8 +11469,8 @@ public:
         if (mainWindow != nullptr)
             mainWindow->getContent().sessionClosed();
         lynx::ExportJob::deleteUnfinishedFiles();
-        lynx::sessioncounter::endStart();
-        lynx::sessioncounter::endFinish();
+        // (the counter gets what is left of the second in which LYNX is gone after the click, less a tenth for the rest here)
+        lynx::sessioncounter::endFinish (900 - (int) std::min (900.0, juce::Time::getMillisecondCounterHiRes() - (awayFromScreen ? leftAtMs : began)));
         lynx::crashguard::stopHangWatch();
         if (! lynx::safewrite::flushPendingWrites (10000))
             lynx::crashguard::note ("settings still being written at the end");
@@ -11544,6 +11546,7 @@ public:
         if (mainWindow->isVisible() && ! placeSaved)
             mainWindow->saveState();
         placeSaved = awayFromScreen = true;
+        leftAtMs = juce::Time::getMillisecondCounterHiRes();
         takenAway = lynx::takeWindowsOffScreen();
         lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own)
         lynx::platform::shownInDock (false, [this] { openedAgain ({}); });
@@ -11581,6 +11584,7 @@ public:
         });
     }
     std::vector<juce::Component::SafePointer<juce::Component>> takenAway;
+    double leftAtMs = 0.0; // (when the windows went)
     bool awayFromScreen = false, startsAgain = false;
     juce::File opensThen;
     struct SaveWatch final : juce::Timer

@@ -17,8 +17,15 @@ for the close button: it does nothing while the export's window is there (as in 
 --killed N: LYNX ended by force while it writes the file: the next start deletes the half-written one and nothing else.
 --stuck N: N rounds each with the plugin of stuckclap192b.c ("Never Returns", in <folder>) on insert 1. Cancel: half a minute later the box has to offer
 "Keep waiting" (clicked in every second round, then half a minute more) and "Save a copy and quit" (clicked): code 0, no crash file, the plugin's name in
-the log, and the next start offers the copy, which has the tempo and the plugin, and deletes the half-written file."""
-import ctypes as c, ctypes.wintypes as w, json, os, subprocess, sys, threading, time
+the log, and the next start offers the copy, which has the tempo and the plugin; no half-written file is left, already before that start.
+Round 192a (an export's file can be deleted while it is written, so that LYNX can take a half one with it):
+--signout N: the same plugin; Windows asks LYNX to end (WM_QUERYENDSESSION, as at a sign-out; the close button is shut off while the export's box is up),
+"Discard" is clicked: windows and process gone within a second of the click, no half file, code 0, and a LYNX started a second after the click is one to work with.
+--files N: N times each WAV, FLAC, Ogg and MP3, the first into a new file, the others over it (Windows' own question answered with Yes), the folder watched by
+another program that opens and reads whatever changes there; the files' sums are printed, to be compared between builds (--sums <file> of another run).
+--removed N: another program deletes the file while it is written: refused, and the export is whole; or LYNX says that nothing was written, and the
+older file of that name is as it was. Never an export that seems done and has no file."""
+import hashlib, ctypes as c, ctypes.wintypes as w, json, os, subprocess, sys, threading, time
 from pathlib import Path
 
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
@@ -33,8 +40,10 @@ hung = option("--hung", 0)  # (as --stuck, but the wait for the plug-ins before 
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
 middle, last, killed = option("--middle", 0), option("--last", 0), option("--killed", 0)
 insert_on = option("--insert-on", 2)  # (the mixer track of the hardware insert; one that no channel plays through: real time, and nothing of the music comes back through the card)
+signout, files, removed = option("--signout", 0), option("--files", 0), option("--removed", 0)
+sums = json.loads(Path(sys.argv[sys.argv.index("--sums") + 1]).read_text()) if "--sums" in sys.argv else None
 repeat = option("--repeat", 0)  # (whole exports one after the other in one LYNX, no Cancel in between: what a Cancel is compared with)
-plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck or hung else ""
+plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck or hung or signout else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
 
@@ -47,6 +56,7 @@ Enum = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 for lib, f, args, res in ((u, "EnumWindows", [Enum, w.LPARAM], w.BOOL), (u, "GetForegroundWindow", [], w.HWND), (u, "GetWindowTextW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
                           (u, "GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int), (u, "GetWindowRect", [w.HWND, c.POINTER(w.RECT)], w.BOOL),
                           (u, "IsWindowVisible", [w.HWND], w.BOOL), (u, "SetForegroundWindow", [w.HWND], w.BOOL),
+                          (u, "SendMessageTimeoutW", [w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, c.POINTER(w.DWORD)], c.c_ssize_t),
                           (u, "GetWindowThreadProcessId", [w.HWND, c.POINTER(w.DWORD)], w.DWORD),
                           (k, "CreateFileMappingW", [w.HANDLE, c.c_void_p, w.DWORD, w.DWORD, w.DWORD, w.LPCWSTR], w.HANDLE),
                           (k, "MapViewOfFile", [w.HANDLE, w.DWORD, w.DWORD, w.DWORD, c.c_size_t], c.c_void_p),
@@ -103,6 +113,7 @@ def until(f, seconds, step=0.05):
 
 class Lynx:
     runs = 0
+    over = asked = False  # (the next export goes over a file that is there; Windows asked)
 
     def __init__(self, plugin=False):
         Lynx.runs += 1
@@ -173,13 +184,13 @@ class Lynx:
                 client = None
             time.sleep(0.1)
 
-    def windows(self, untitled=False):
-        found = []
+    def windows(self, untitled=False, of=None):
+        found, mine = [], of or self.proc.pid
 
         def one(h, _):
             pid = w.DWORD()
             u.GetWindowThreadProcessId(h, c.byref(pid))
-            if pid.value == self.proc.pid and u.IsWindowVisible(h) and (untitled or text(h) not in ("", "tooltip")):
+            if pid.value == mine and u.IsWindowVisible(h) and (untitled or text(h) not in ("", "tooltip")):
                 found.append(h)
             return True
         u.EnumWindows(Enum(one), 0)
@@ -206,12 +217,16 @@ class Lynx:
         self.log.close()
 
 
+clicked = [0.0]  # (when the last click was made)
+
+
 def click(x, y):
     driver.move(int(x), int(y))
     time.sleep(0.1)
     driver.button(1, True, False)
     time.sleep(0.08)
     driver.button(1, False, True)
+    clicked.append(time.time())
     time.sleep(0.3)
 
 
@@ -261,7 +276,7 @@ def menu_click(x, name):
     return bool(at)
 
 
-def start_export(x, name):
+def start_export(x, name, format=None):
     main = x.main()
     x.front(main)
     r = rect(main)
@@ -283,6 +298,10 @@ def start_export(x, name):
         if not switch():
             return "no real-time switch"
         picture(x, f"{name}-real-time")
+    if format:
+        if not press(x, f"export.format.{format}"):
+            return f"no button for {format}"
+        time.sleep(0.4)
     f = found(x, "text:Export...")
     s, scale = f["control"]["screen"], (x.m.call("ui.window") or {}).get("scale", 1.0) or 1.0
     before = set(x.windows())
@@ -298,6 +317,11 @@ def start_export(x, name):
     time.sleep(0.3)
     chord("return")
     time.sleep(0.7)
+    if x.over:  # (a file of that name is there: Windows asks)
+        x.asked = len([h for h in x.windows() if text(h, u.GetClassNameW) == "#32770"]) > 1
+        if x.asked:
+            chord("alt", "y")
+        return target
     if len([h for h in x.windows() if text(h, u.GetClassNameW) == "#32770"]) > 1:  # (a box over the file dialog: the name came out wrong)
         picture(x, f"{name}-typed-again")
         for keys in (("return",), ("alt", "n"), ("ctrl", "a")):
@@ -548,6 +572,164 @@ def stuck_round(kind, n):
     return r
 
 
+def signout_round(n):
+    x = Lynx(plugin=True)
+    r = {"row": "signout", "round": n}
+    target = start_export(x, f"signout{n}.wav")
+    if isinstance(target, str) or not until(lambda: x.named("Exporting"), 20):
+        r["problem"] = target if isinstance(target, str) else "no export window"
+        x.end()
+        return r
+    time.sleep(6)
+    left = lambda: [f"{p.name} {p.stat().st_size}" for p in x.out.glob(f"signout{n}*")]  # noqa: E731
+    r["half file"] = left()
+    answer = w.DWORD()
+    u.SendMessageTimeoutW(x.main(), 0x11, 0, 0, 0, 10000, c.byref(answer))
+    r["asked"] = bool(until(lambda: x.proc.poll() is not None or found(x, "text:Discard"), 15)) and x.proc.poll() is None
+    picture(x, f"signout{n}-asked")
+    seen, stop, before, old = [], [False], len(clicked), x.proc
+
+    def look():
+        while not stop[0]:
+            seen.append((time.time(), len(x.windows(of=old.pid)), old.poll()))
+            time.sleep(0.04)
+    threading.Thread(target=look, daemon=True).start()
+    r["Discard clicked"] = r["asked"] and press(x, "text:Discard")
+    if not r["Discard clicked"]:
+        r["problem"], stop[0] = "nothing to click", True
+        x.end()
+        return r
+    t = clicked[before]
+    time.sleep(max(0.0, t + 1.0 - time.time()))
+    r["files left a second later"] = left()
+    log = x.m.profile / "LYNX/crash-history.log"
+    if old.poll() is not None:  # (started again at once, as a user would)
+        r["log"] = log.read_text(errors="replace").splitlines()[-1:] if log.exists() else []
+        x.launch()
+        r["a new LYNX answers"] = bool(until(lambda: x.m.call("ui.window"), 20))
+        r["it offers a copy"] = bool(found(x, "text:Open backup"))
+    until(lambda: any(s[2] is not None for s in seen), 100)
+    stop[0] = True
+    after = [s for s in seen if s[0] >= t]
+    first = lambda what: next((round(s[0] - t, 2) for i, s in enumerate(after) if all(what(q) for q in after[i:])), None)  # noqa: E731
+    r.update({"windows gone after s": first(lambda s: s[2] is not None or not s[1]), "ended after s": first(lambda s: s[2] is not None), "code": old.poll(), "files left": left(),
+              "crash files": [p.name for p in (x.m.profile / "LYNX/autosave").glob("crash 2*.txt")], "thread killed by force": debug.kills(old.pid)})
+    x.end()
+    return r
+
+
+class Watcher(threading.Thread):
+    """another program that watches a folder, as Explorer, an indexer or a virus scanner: whatever changes is opened (shared for everything) and read"""
+
+    def __init__(self, folder):
+        super().__init__(daemon=True)
+        k.CreateFileW.argtypes, k.CreateFileW.restype = [w.LPCWSTR, w.DWORD, w.DWORD, c.c_void_p, w.DWORD, w.DWORD, w.HANDLE], w.HANDLE
+        k.ReadDirectoryChangesW.argtypes = [w.HANDLE, c.c_void_p, w.DWORD, w.BOOL, w.DWORD, c.POINTER(w.DWORD), c.c_void_p, c.c_void_p]
+        k.ReadFile.argtypes, k.CloseHandle.argtypes = [w.HANDLE, c.c_void_p, w.DWORD, c.POINTER(w.DWORD), c.c_void_p], [w.HANDLE]
+        self.folder, self.changes, self.opened, self.names = folder, 0, 0, set()
+        self.h = k.CreateFileW(str(folder), 1, 7, None, 3, 0x02000000, None)
+        if self.h == w.HANDLE(-1).value:
+            sys.exit("exportstopwin192b: the folder can't be watched")
+        self.start()
+
+    def run(self):
+        buffer, got, few = c.create_string_buffer(65536), w.DWORD(), c.create_string_buffer(65536)
+        while k.ReadDirectoryChangesW(self.h, buffer, 65536, False, 0x1F, c.byref(got), None, None):
+            at, raw = 0, buffer.raw
+            while got.value:
+                after, _, size = (int.from_bytes(raw[at + i:at + i + 4], "little") for i in (0, 4, 8))
+                name = raw[at + 12:at + 12 + size].decode("utf-16-le")
+                self.changes += 1
+                self.names.add(name)
+                f = k.CreateFileW(str(self.folder / name), 0x80000000, 7, None, 3, 0, None)
+                if f != w.HANDLE(-1).value:
+                    n = w.DWORD()
+                    k.ReadFile(f, few, 65536, c.byref(n), None)
+                    self.opened += 1
+                    time.sleep(0.03)
+                    k.CloseHandle(f)
+                if not after:
+                    break
+                at += after
+
+
+def said(x):
+    return next((text(h) for h in x.windows() if text(h).startswith("Could not export")), None)
+
+
+def content(f):
+    """a file's bytes; of an Ogg file without its stream's random number and the check sums that have it in (JUCE draws a new one for every file)"""
+    b, at = bytearray(f.read_bytes()), 0
+    while f.suffix == ".ogg" and b[at:at + 4] == b"OggS":
+        b[at + 14:at + 18] = b[at + 22:at + 26] = bytes(4)
+        at += 27 + b[at + 26] + sum(b[at + 27:at + 27 + b[at + 26]])
+    return bytes(b)
+
+
+def export_over(x, name, format):
+    """one export by the window and Windows' own file dialog, to its end; the file's sum, or what LYNX said"""
+    x.over = (x.out / name).exists()
+    x.asked = False
+    target = start_export(x, name, format)
+    r = {"over an older file": x.over, "Windows asked": x.asked}
+    x.over = False
+    if isinstance(target, str):
+        return {**r, "problem": target}
+    until(lambda: x.named("Exporting") or said(x), 10, 0.02)
+    until(lambda: not x.named("Exporting"), 240, 0.05)
+    time.sleep(1.5)
+    r["LYNX said"] = said(x)
+    if target.exists():
+        r.update({"bytes": target.stat().st_size, "written s ago": round(time.time() - target.stat().st_mtime, 1), "sum": hashlib.sha256(content(target)).hexdigest()})
+    r["others left"] = [p.name for p in x.out.glob("*_temp*")]
+    return r
+
+
+def files_rounds():
+    x = Lynx()
+    x.edit("tempo.set", {"bpm": 240})
+    watcher, rows = Watcher(x.out), []
+    for format in ("wav", "flac", "ogg", "mp3"):
+        for n in range(1, files + 1):
+            changes = watcher.changes, watcher.opened
+            r = {"row": "file", "round": n, "format": format, **export_over(x, f"whole.{format}", format)}
+            r.update({"the watcher saw": watcher.changes - changes[0], "and opened": watcher.opened - changes[1], "answers": time.time() - x.last < 1})
+            if r.get("LYNX said") or "problem" in r:
+                picture(x, f"file-{format}-{n}")
+                chord("escape")
+            rows.append(r)
+    x.end()
+    return rows
+
+
+def removed_round(n):
+    x = Lynx()
+    r = {"row": "removed", "round": n}
+    target = x.out / f"removed{n}.wav"
+    target.write_bytes(b"older" * 100)
+    x.over = True
+    start = start_export(x, target.name)
+    x.over = False
+    half = None if isinstance(start, str) else until(lambda: next(iter(x.out.glob(f"removed{n}_temp*")), None), 20)
+    if not half:
+        r["problem"] = start if isinstance(start, str) else "no file is being written"
+        x.end()
+        return r
+    time.sleep(3)
+    try:
+        half.unlink()
+        r["the other program"] = "deleted it"
+    except OSError as e:
+        r["the other program"] = f"was refused: {e.strerror}"
+    until(lambda: not x.named("Exporting"), 240, 0.05)
+    time.sleep(1.5)
+    r.update({"LYNX said": said(x), "bytes": target.stat().st_size if target.exists() else None, "the older file is as it was": target.exists() and target.read_bytes() == b"older" * 100,
+              "others left": [p.name for p in x.out.glob("*_temp*")], "answers": time.time() - x.last < 1})
+    picture(x, f"removed{n}")
+    x.end()
+    return r
+
+
 def killed_round(n):
     """LYNX is ended by force (as the Task Manager does it) while it writes the file, beside a whole export with a name like it; the next start"""
     x = Lynx()
@@ -598,6 +780,16 @@ def picture(x, name):
 def right(r):
     if "problem" in r:
         return False
+    if r["row"] == "signout":
+        return bool(r["half file"] and r["windows gone after s"] is not None and r["windows gone after s"] <= 1 and r["ended after s"] is not None and r["ended after s"] <= 1 and r["code"] == 0
+                    and not r["files left a second later"] and not r["files left"] and not r["crash files"] and not r["thread killed by force"] and r["a new LYNX answers"] and not r["it offers a copy"])
+    if r["row"] == "file":  # (over an older file: Windows asked, and the file is a new one; the same sum in every round, and as in the other run)
+        others = [q.get("sum") for q in results if q["row"] == "file" and q["format"] == r["format"]] + [s["sum"] for s in sums or [] if s["format"] == r["format"]]
+        return bool(not r["LYNX said"] and r.get("bytes", 0) > 100000 and r["written s ago"] < 60 and r["over an older file"] == (r["round"] > 1) == r["Windows asked"] and not r["others left"]
+                    and r["and opened"] > 0 and r["answers"] and all(s == r["sum"] for s in others))
+    if r["row"] == "removed":
+        whole = not r["LYNX said"] and (r["bytes"] or 0) > 1000000
+        return bool(r["answers"] and not r["others left"] and (whole if r["the other program"] != "deleted it" else r["LYNX said"] and r["the older file is as it was"]))
     if r["row"] == "whole":
         return r["file"] > 1000000 and r["answers"] and same_sound(r["sound"])
     if r["thread killed by force"] or r["crash files"]:
@@ -611,7 +803,7 @@ def right(r):
                     and r.get("the copy") == {"bpm": 10, "plugin": True})
     if r["row"].startswith("stuck"):
         ok = r["code"] == 0 and "Never Returns" in " ".join(r["log"]) and r.get("files left after the next start") == []
-        return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
+        return bool(ok and not r["files left"] and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
     if r["row"] == "cancel-last" and len(r["files left"]) == 1 and "_temp" not in r["files left"][0]:  # (the export was through: its file is whole)
         return r["LYNX ended"] is None and r["answers"] and (r["window gone after s"] or 99) <= 3 and abs(int(r["files left"][0].split()[-1]) - reference["bytes"]) < 100000
     if r["row"].startswith("cancel") or r["row"] == "altf4":
@@ -668,13 +860,25 @@ for n in range(1, hung + 1):
         r["right"] = right(r)
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
+for make, times in ((signout_round, signout), (removed_round, removed)):
+    for n in range(1, times + 1):
+        r = make(n)
+        r["right"] = right(r)
+        results.append(r)
+        print(f"{label} {json.dumps(r)}", flush=True)
+for r in files_rounds() if files else []:
+    r["right"] = right(r)
+    results.append(r)
+    print(f"{label} {json.dumps(r)}", flush=True)
+if files:
+    (out / "sums.json").write_text(json.dumps([{"format": r["format"], "sum": r["sum"]} for r in results if r["row"] == "file" and r.get("sum")]))
 for n in range(1, killed + 1):
     r = killed_round(n)
     r["right"] = right(r)
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "hung-named", "hung-unnamed", "killed"):
+for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "hung-named", "hung-unnamed", "signout", "removed", "file", "killed"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "

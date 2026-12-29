@@ -24,9 +24,11 @@ public:
 private:
     bool put (const void* data, size_t bytes); // to the file, whole or not at all
     bool empty();                              // what is in the buffer
+    bool stillThere() const;                   // at its place, with everything that was written
     void* handle = nullptr;
+    const juce::String path;
     juce::Result status { juce::Result::ok() };
-    juce::int64 at = 0; // the file's own position, the buffer after it
+    juce::int64 at = 0, end = 0; // the file's own position, the buffer after it; how long the file has to be
     juce::HeapBlock<char> buffer;
     size_t used = 0;
     static constexpr size_t size = 32768;

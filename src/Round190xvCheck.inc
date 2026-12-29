@@ -75,6 +75,10 @@
             // offline mode wins over the switch
             const auto offlineWas = offline::fromSettings();
             offline::setFromSettings (true);
+            // round 192a: LYNX closed beside a stuck export is gone within a second, whatever the counter's server does
+            const auto rest = sessioncounter::endWaitForTest (300), none = sessioncounter::endWaitForTest (0), more = sessioncounter::endWaitForTest (900);
+            check ("the quit waits no longer for the counter than it is told", rest >= 250 && rest < 700 && none < 200 && more >= 850 && more < 1300,
+                   juce::String (rest) + ", " + juce::String (none) + ", " + juce::String (more) + " ms for 300, 0 and 900");
             check ("offline mode is quiet", sessioncounter::quiet() && sessioncounter::sendForTest (sessioncounter::bodyForTest ("crash", 1.0)) == "quiet");
             offline::setFromSettings (offlineWas);
             sessioncounter::setEnabled (false);
