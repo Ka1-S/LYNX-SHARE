@@ -3,6 +3,7 @@
 // box key <code> [cmd] a key press (43 = the comma), with the command key held
 // box scroll <x> <y> <lines> [pixel]  the mouse moved there, then the wheel turned (lines < 0: towards the end; pixel: in pixels, as a trackpad or a smooth mouse sends it)
 // box type <text>     the text typed, one key press per character
+// box drag <x1> <y1> <x2> <y2>   a press there, the mouse moved in steps to the second place, a release
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +23,21 @@ int main (int argc, char** argv)
         CGPoint p = CGPointMake (atof (argv[2]), atof (argv[3]));
         CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, p, 0), w = CGEventCreateScrollWheelEvent (NULL, argc > 5 && ! strcmp (argv[5], "pixel") ? kCGScrollEventUnitPixel : kCGScrollEventUnitLine, 1, atoi (argv[4]));
         CGEventSetFlags (m, 0); CGEventSetFlags (w, 0); CGEventPost (kCGHIDEventTap, m); usleep (100000); CGEventSetLocation (w, p); CGEventPost (kCGHIDEventTap, w); usleep (150000); return 0;
+    }
+    if (argc > 5 && ! strcmp (argv[1], "drag"))
+    {
+        const double x1 = atof (argv[2]), y1 = atof (argv[3]), x2 = atof (argv[4]), y2 = atof (argv[5]);
+        CGEventRef m = CGEventCreateMouseEvent (NULL, kCGEventMouseMoved, CGPointMake (x1, y1), 0);
+        CGEventSetFlags (m, 0); CGEventPost (kCGHIDEventTap, m); usleep (150000);
+        CGEventRef d = CGEventCreateMouseEvent (NULL, kCGEventLeftMouseDown, CGPointMake (x1, y1), 0);
+        CGEventSetFlags (d, 0); CGEventPost (kCGHIDEventTap, d); usleep (120000);
+        for (int i = 1; i <= 12; ++i)
+        {
+            CGEventRef g = CGEventCreateMouseEvent (NULL, kCGEventLeftMouseDragged, CGPointMake (x1 + (x2 - x1) * i / 12.0, y1 + (y2 - y1) * i / 12.0), 0);
+            CGEventSetFlags (g, 0); CGEventPost (kCGHIDEventTap, g); usleep (40000);
+        }
+        CGEventRef u = CGEventCreateMouseEvent (NULL, kCGEventLeftMouseUp, CGPointMake (x2, y2), 0);
+        CGEventSetFlags (u, 0); CGEventPost (kCGHIDEventTap, u); return 0;
     }
     if (argc > 2 && ! strcmp (argv[1], "type"))
     {

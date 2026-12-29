@@ -74,6 +74,35 @@ PY
   stop
 }
 for w in 820 1024 1100 1280 1440; do one 0.1.35.1 "$W/0.1.35.1.app" $w; one this-build "$1" $w; done
+# (192d) a passing hint and a resize by the mouse: Pattern at 1440, a plug-in scan started (set-up), the window's bottom right
+# corner dragged 30 pt in and back out by real mouse events while "Scanning for plugins..." shows; the strip must not appear
+passing() { # <name> <app>
+  local name=$1 d="$out/$1-passing"; mkdir -p "$d"
+  stop; rm -rf "$S" "$A"*; mkdir -p "$S"; ditto "$2" "$A"; cp mac2/profile/* "$S/"
+  printf '0 25 1440 700\n' > "$S/main-window.txt"
+  /usr/bin/open -n "$A" --args --demo; sleep 25; /usr/bin/osascript -e 'tell application id "com.ka1-s.lynx" to activate'; sleep 2
+  "$W/box" key 53; sleep 2
+  BOX="$W/box" PYTHONPATH="$here" python3 -c 'import real; print(real.call("ui.layout", style="pattern")); print(real.call("plugin.scan"))'; sleep 0.5
+  "$W/box" scroll 1700 900 0; screencapture -x "$d/1-scan.png"
+  "$W/box" drag 1439 724 1409 724; sleep 0.8; "$W/box" drag 1409 724 1439 724; sleep 1.2
+  "$W/box" scroll 1700 900 0; screencapture -x "$d/2-resized.png"
+  BOX="$W/box" PYTHONPATH="$here" python3 -c 'import real; print("scan:", real.call("plugin.scan", status=True)); print("window:", real.call("ui.window").get("screen"))'
+  sleep 20; screencapture -x "$d/3-later.png"
+  stop
+}
+passing 0.1.35.1 "$W/0.1.35.1.app"; passing this-build "$1"
+python3 - "$out" << 'PY'
+import sys
+from pathlib import Path
+from PIL import Image, ImageChops
+out = Path(sys.argv[1])
+def under(p):  # the area under the banner (a strip shows there), against the same area of 0.1.35.1's picture
+    return Image.open(p).convert("RGB").crop((0, 145, 1440, 200))
+for pic in ("1-scan", "2-resized", "3-later"):
+    a, b = under(out / f"0.1.35.1-passing/{pic}.png"), under(out / f"this-build-passing/{pic}.png")
+    n = sum(1 for v in ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 40 else 0).getdata() if v)
+    print(f"RESULT passing {pic}: under the banner {n} px differ from 0.1.35.1 -> {'no strip' if n <= 200 else 'STRIP'}")
+PY
 python3 - "$out" << 'PY'
 import json, re, sys
 from pathlib import Path
