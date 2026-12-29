@@ -10550,7 +10550,17 @@ public:
         const auto action = lynx::onboarding::startAction (lynx::setupWizardDone(), lynx::onboardui::profileExistedAtStart(), onboardState.pending,
                                                            ! onboardState.choice.empty() || fileToOpen != juce::File() || lynx::startupguard::active());
         using StartAction = lynx::onboarding::StartAction;
-        if (action != StartAction::none && lynx::platform::testMode())
+        // (195o, round 193d) started with a file to open (a project double-clicked, "Open with"): the project is what the
+        // user asked for, so no welcome card, card asked again or setup wizard over it; the first run's card waits for the
+        // next start (0.1.35.1 put the card over the opened project, under its "Missing files" box)
+        if (action != StartAction::none && fileToOpen != juce::File())
+        {
+            if (action == StartAction::welcomeCard)
+                mainWindow->getContent().deferWelcomeCard();
+            lynx::platform::testModeLog ("setup wizard: waits, a file was given to open");
+            startupTrace.mark ("after the window: welcome card waits (a file was given to open)");
+        }
+        else if (action != StartAction::none && lynx::platform::testMode())
             lynx::platform::testModeLog (action == StartAction::welcomeCard ? "setup wizard: welcome card"
                                          : action == StartAction::reask   ? "setup wizard: welcome card asked again"
                                                                           : "setup wizard");

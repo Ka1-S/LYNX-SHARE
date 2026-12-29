@@ -395,6 +395,8 @@ public:
     // reask (round 191u c5): the card asked once more of a profile set up before it existed ("Keep my setup" first); the
     // start page follows any answer when it is on
     void showWelcomeCard (bool firstRun, bool reask = false);
+    // (195o, round 193d) LYNX started with a file to open: the first run's card waits for the next start, nothing over the project
+    void deferWelcomeCard();
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
