@@ -531,7 +531,8 @@ def rows(app, out):
         rc_, took, gone, t0 = timed_quit(lx)
         lx = None
         crashes = [str(p.relative_to(work / "pc1")) for p in (work / "pc1").rglob("*")
-                   if p.is_file() and (p.name.lower().startswith(("crash ", "hang ")) or (p.name.startswith("session-") and p.parent.name == "sessions"))]
+                   if p.is_file() and p.stat().st_mtime >= t0 - 1  # (made by this quit: not a slow first Settings page earlier in the rows)
+                   and (p.name.lower().startswith(("crash ", "hang ")) or (p.name.startswith("session-") and p.parent.name == "sessions"))]
         said = [l for l in (work / "pc1/LYNX/test-mode.log").read_text(errors="replace").splitlines() if "cloud copies: the quit waited" in l] \
             if (work / "pc1/LYNX/test-mode.log").exists() else []
         check("the quit took the 'still under way' path after the windows were gone, and said so",

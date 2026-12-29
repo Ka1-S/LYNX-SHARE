@@ -11299,7 +11299,7 @@ public:
         lynx::crashreporter::shutdown(); // (an upload in flight gets a moment, never long)
         lynx::sessioncounter::endFinish(); // (round 190xv: at most 2 s after the quit began, never longer)
         lynx::crashguard::stopHangWatch();
-        lynx::cloud::shutdown(); // (round 197c: after the windows and the hang watch; at most 1 s, then left to exitNow)
+        lynx::cloud::shutdown(); // (round 197c: after the windows and the hang watch; at most 50 ms, then left to exitNow)
         lynx::crashguard::stopMainProfiler();
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind
         quitMark ("quit: done");

@@ -101,7 +101,7 @@
         const auto waited = line.getIntValue();
         say (line.isNotEmpty() && line.contains ("left to the process's end") && line.contains ("windows gone"),
              "the quit took the 'still under way' path after the windows were gone, and said so (" + line.upToFirstOccurrenceOf (";", false, false) + ")");
-        say (line.isNotEmpty() && waited <= 1100, "the quit waited at most ~1 s for the cloud copy, late in the quit (" + juce::String (waited) + " ms)");
+        say (line.isNotEmpty() && waited <= 150, "the quit waited at most ~50 ms for the cloud copy, late in the quit (" + juce::String (waited) + " ms)");
         // the child is asked to quit 2.5 s after its upload starts; the upload must be cut then, not waited for
         const auto cutAfter = closedAt.load() != 0 && acceptedAt.load() != 0 ? (int) (closedAt.load() - acceptedAt.load()) : -1;
         say (cutAfter >= 0 && cutAfter <= 3500, "the upload's connection was cut by the quit (" + juce::String (cutAfter) + " ms after it opened; the quit came at ~2500)");
