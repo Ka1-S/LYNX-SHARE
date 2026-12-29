@@ -191,6 +191,9 @@ void MainComponent::showWelcomeCard (bool firstRun, bool reask)
             });
         };
     }
+    host.systemKey = [safe] (const juce::KeyPress& key) { // (round 193d: Alt+F4 with the card up, as without it)
+        return safe != nullptr && safe->keyPressed (key);
+    };
     setupOverlay = onboardui::makeWelcomeOverlay (std::move (host));
     addAndMakeVisible (*setupOverlay);
     setupOverlay->setBounds (getLocalBounds());

@@ -407,6 +407,9 @@ public:
         }
     }
 
+    // A key the system keeps, for the main window (WelcomeHost::systemKey; false: nothing took it)
+    bool systemKey (const juce::KeyPress& key) { return host.systemKey != nullptr && host.systemKey (key); }
+
     bool keyPressed (const juce::KeyPress& key) override
     {
         if (key == juce::KeyPress::escapeKey)
@@ -571,11 +574,12 @@ public:
 
     bool keyPressed (const juce::KeyPress& key) override
     {
-        // (round 193d, 197d's Windows pictures) a key the system keeps (Alt+F4, the window manager's own) goes on to the main
-        // window as without the card: Alt+F4 quits LYNX (File › Exit) on the first start too; the card stays unanswered and
-        // comes back at the next start
+        // (round 193d, 197d's Windows pictures) a key the system keeps (Alt+F4, the window manager's own) goes to the main
+        // window's own key handling as without the card: Alt+F4 quits LYNX (File › Exit) on the first start too; the card
+        // stays unanswered and comes back at the next start. (Not by returning false: on Windows the card's native child
+        // window hands its unused keys on as a secondary window's, and there Alt+F4 is not File › Exit; run 52438562655.)
         if (oskeys::reserved (oskeysui::rawOf (key), oskeys::hostPlatform()) != nullptr)
-            return false;
+            return card.systemKey (key);
         card.keyPressed (key);
         return true; // (the window's keys stay with the card while it shows)
     }

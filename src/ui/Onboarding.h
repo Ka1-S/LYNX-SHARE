@@ -45,6 +45,10 @@ struct WelcomeHost
     // Round 191u (round 3, item c5; owner decision O3): the card asked once more of a profile set up before it existed:
     // Skip reads "Keep my setup" and it, × and Esc call `keep` (nothing changes) instead of choosing Skip
     std::function<void()> keep;
+    // (round 193d) a key the system keeps (Alt+F4) pressed while the card is up: the main window's own handling of that key,
+    // as without the card (Alt+F4: File › Exit). The card sits in a native child window of its own on Windows (issue #116),
+    // whose unused keys reach the main window as a secondary window's, where Alt+F4 only closes that window. true = used.
+    std::function<bool (const juce::KeyPress&)> systemKey;
 };
 
 // The card over a dimmed window (the caller adds it over its whole area); Esc = Skip
