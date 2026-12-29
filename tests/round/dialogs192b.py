@@ -1347,7 +1347,8 @@ def case_places():
         there_were = len(windows())
         d, why = copy_dialog()
         if d is None:
-            return {**r, "problem": why}
+            picture(f"places-{r['tries']}-no-dialog")
+            return {**r, "problem": why, "windows": [(x["title"], x.get("class"), x.get("enabled")) for x in windows()], "after the answer no": r.get("closed")}
         with_dialog = {x["id"] for x in windows()}
         typed(d, str(place / "Song"))
         ours = lambda: (m.call("ui.find", {"target": "text:Replace"}, timeout_ok=True) or {}).get("found")  # noqa: E731
@@ -1361,7 +1362,9 @@ def case_places():
             if asked:
                 key("Escape")
                 time.sleep(2.0)
-            close_dialog(d)
+            picture(f"places-{r['tries']}-answered")
+            r["closed"] = {"the dialog is there after the answer": get(d) is not None, "closed": bool(close_dialog(d)), "windows": [x["title"] for x in windows()]}
+            picture(f"places-{r['tries']}-closed")
             good = bool(asked) and untouched and kept.read_bytes() == b"not to be replaced"
         else:
             if asked == "LYNX":
