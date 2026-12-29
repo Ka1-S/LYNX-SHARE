@@ -1,0 +1,60 @@
+# Throw-away (round 192b), never merge: does Windows start a second LYNX of the Store package beside a running one (Restart now)
+name: The Store package, a second start beside the first (192b)
+on:
+  push:
+    branches: ['wip/192b-store1']
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  store:
+    name: Two starts of the Store package
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - shell: pwsh
+        run: |
+          gh release download v0.1.35.1-beta -R $env:GITHUB_REPOSITORY -p LYNX-0.1.35.1-beta-store.msix -p SHA256SUMS.txt
+          $want = (Select-String -Path SHA256SUMS.txt -Pattern 'store.msix$').Line.Split(' ')[0]; $is = (Get-FileHash LYNX-0.1.35.1-beta-store.msix).Hash.ToLower()
+          "checksum: $is, listed: $want"; if ($want -and $want -ne $is) { throw "not the released package" }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          & $sdk.FullName unpack /p LYNX-0.1.35.1-beta-store.msix /d layout /o | Select-Object -Last 2
+          Get-ChildItem layout -Force -File | Where-Object { $_.Name -in 'AppxBlockMap.xml', 'AppxSignature.p7x', '[Content_Types].xml' } | Remove-Item -Force
+          # (as the release's own install test: Windows' "unsigned" publisher, so that it installs without a certificate; nothing else changes)
+          $m = [xml](Get-Content layout\AppxManifest.xml -Raw); $m.Package.Identity.Publisher += ', OID.2.25.311729368913984317654407730594956997722=1'; $m.Save("$PWD\layout\AppxManifest.xml")
+          "entry point: $($m.Package.Applications.Application.EntryPoint); SupportsMultipleInstances: '$($m.Package.Applications.Application.SupportsMultipleInstances)'"
+          & $sdk.FullName pack /d layout /p test.msix /o | Select-Object -Last 2
+          Invoke-WebRequest https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx -OutFile vclibs.appx
+          Add-AppxPackage -Path test.msix -AllowUnsigned -DependencyPath vclibs.appx
+          $pkg = Get-AppxPackage | Where-Object { $_.Name -eq $m.Package.Identity.Name } | Select-Object -First 1
+          if (-not $pkg) { throw "package not installed" }
+          $target = "shell:AppsFolder\$($pkg.PackageFamilyName)!LYNX"
+          # LYNX's windows, not its helpers (their command lines have arguments that begin with --)
+          function Mains { @(Get-CimInstance Win32_Process -Filter "Name='LYNX.exe'" | Where-Object { $_.CommandLine -notmatch ' --' } | ForEach-Object { $_.ProcessId }) }
+          function Wait-For($n, $s) { $e = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $e) { if ((Mains).Count -ge $n) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
+          $bad = 0
+          try {
+            for ($r = 1; $r -le 5; $r++) {
+              Start-Process $target; if (-not (Wait-For 1 60)) { "round ${r}: no first LYNX"; $bad++; continue }
+              Start-Sleep 12; $one = Mains
+              # as LYNX's own restart (platform/Package.cpp): the shell target is started while this process still exists, which ends right after it
+              Start-Process $target; $second = Wait-For 2 20; $both = Mains
+              Stop-Process -Id $one -Force -ErrorAction SilentlyContinue; Start-Sleep 8; $left = Mains
+              $ok = $second -and $left.Count -eq 1 -and ($left[0] -notin $one)
+              "round ${r}: first $one; a second process beside it: $second ($both); after the first has ended: $left -> $(if ($ok) { 'ok' } else { 'WRONG' })"
+              if (-not $ok) { $bad++ }
+              Mains | ForEach-Object { Stop-Process -Id $_ -Force }; Start-Sleep 3
+            }
+            # and the first one ending at the very moment
+            for ($r = 1; $r -le 5; $r++) {
+              Start-Process $target; if (-not (Wait-For 1 60)) { "moment ${r}: no first LYNX"; $bad++; continue }
+              Start-Sleep 12; $one = Mains
+              Start-Process $target; Stop-Process -Id $one -Force -ErrorAction SilentlyContinue; Start-Sleep 15; $left = Mains
+              $ok = $left.Count -eq 1 -and ($left[0] -notin $one)
+              "moment ${r}: first $one, ended at once; then: $left -> $(if ($ok) { 'ok' } else { 'WRONG' })"
+              if (-not $ok) { $bad++ }
+              Mains | ForEach-Object { Stop-Process -Id $_ -Force }; Start-Sleep 3
+            }
+          } finally { Remove-AppxPackage -Package $pkg.PackageFullName }
+          "wrong: $bad"; if ($bad) { exit 1 }
