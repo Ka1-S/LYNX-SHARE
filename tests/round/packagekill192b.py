@@ -12,7 +12,8 @@ import json, os, signal, subprocess, sys, time, zipfile
 from pathlib import Path
 
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
-option = lambda n, d=None: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d  # noqa: E731
+given = sys.argv[:]  # (sys.argv is another one below: a script that imports this one asks later)
+option = lambda n, d=None: given[given.index(n) + 1] if n in given else d  # noqa: E731
 rounds, slow, report_only = int(option("--rounds", "4")), str(Path(option("--slow")).resolve()), "--report-only" in sys.argv
 sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
