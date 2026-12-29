@@ -1,0 +1,113 @@
+diff --git a/src/Main.cpp b/src/Main.cpp
+index 0111bab7fa..133ec40eba 100644
+--- a/src/Main.cpp
++++ b/src/Main.cpp
+@@ -37222,8 +37222,11 @@ private:
+             // (round perfgate190id) the time to open it headless, and the memory after
+             const auto open0 = juce::Time::getMillisecondCounterHiRes();
+             const auto cpu0 = lynx::threadCpuSeconds();
++            lynx::loadtrace::begin (project.getFullPathName().toStdString());
+             ui.openFile (project);
+             offline.dispatchPendingMessages();
++            text << juce::String (lynx::loadtrace::reportLines());
++            lynx::loadtrace::end();
+             text << "open: " << juce::String (juce::Time::getMillisecondCounterHiRes() - open0, 1) << " ms wall, "
+                  << juce::String (1000.0 * (lynx::threadCpuSeconds() - cpu0), 1) << " ms message thread CPU, working set "
+                  << juce::String ((double) lynx::toolbar::PerformanceMeter::processMemoryBytes() / 1048576.0, 0) << " MB\n";
+diff --git a/src/engine/SampleLibrary.cpp b/src/engine/SampleLibrary.cpp
+index 2def2be91c..87147a8eb5 100644
+--- a/src/engine/SampleLibrary.cpp
++++ b/src/engine/SampleLibrary.cpp
+@@ -1513,12 +1513,25 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
+     if (mapped->left == nullptr || (channels > 1 && ! rightIsLeft && mapped->right == nullptr))
+     {
+         // decode once, in chunks, straight into the cache files
++        // (round 192b, measure only: each step's time; a step over 20 ms is counted apart, with its longest)
++        const auto step = [] (const char* name, auto&& f) {
++            struct T
++            {
++                const char* n;
++                double from = juce::Time::getMillisecondCounterHiRes();
++                ~T()
++                {
++                    const auto ms = juce::Time::getMillisecondCounterHiRes() - from;
++                    loadtrace::add (std::string ("t_") + n, ms);
++                    if (ms > 20.0)
++                        loadtrace::add (std::string ("slow_") + n + "_" + std::to_string ((int) (ms / 100.0)) + "00", ms);
++                }
++            } t { name };
++            return f();
++        };
+         mapped->left = nullptr;
+         mapped->right = nullptr;
+-        leftFile.deleteFile();
+-        rightFile.deleteFile();
+-        sameFile.deleteFile();
+-        diffFile.deleteFile();
++        step ("delete", [&] { leftFile.deleteFile(); rightFile.deleteFile(); sameFile.deleteFile(); return diffFile.deleteFile(); });
+         rightIsLeft = false;
+         bool same = channels > 1, writeFailed = false;
+         // round 190zo-C (audit 190zl finding 4): written under temporary names and renamed once complete, so a write cut
+@@ -1529,11 +1542,12 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
+         // session checks them against their hash anyway (round 190tg).
+         const auto tempLeft = pcmTempFor (leftFile), tempRight = pcmTempFor (rightFile);
+         {
+-            juce::FileOutputStream outL (tempLeft);
+-            std::unique_ptr<juce::FileOutputStream> outR;
++            std::unique_ptr<juce::FileOutputStream> outLp, outR;
++            step ("create", [&] { outLp = std::make_unique<juce::FileOutputStream> (tempLeft); return 0; });
++            auto& outL = *outLp;
+ 
+             if (channels > 1)
+-                outR = std::make_unique<juce::FileOutputStream> (tempRight);
++                step ("create", [&] { outR = std::make_unique<juce::FileOutputStream> (tempRight); return 0; });
+ 
+             // round 190tg: the header's first 24 bytes now, its hash (of them and of the samples, as they are decoded) at the end
+             char header[cacheHeader];
+@@ -1552,10 +1566,10 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
+             for (juce::int64 done = 0; ! writeFailed && done < frames; done += block)
+             {
+                 const auto n = (int) juce::jmin<juce::int64> (block, frames - done);
+-                reader.read (&buffer, 0, n, done, true, channels > 1);
++                step ("read", [&] { return reader.read (&buffer, 0, n, done, true, channels > 1); });
+                 // round 190wx (L-1): a failed write (a full disk) stops the decode; it went on to the claimed length
+-                if (! outL.write (buffer.getReadPointer (0), (size_t) n * sizeof (float))
+-                    || (outR != nullptr && ! outR->write (buffer.getReadPointer (1), (size_t) n * sizeof (float))))
++                if (! step ("write", [&] { return outL.write (buffer.getReadPointer (0), (size_t) n * sizeof (float)); })
++                    || (outR != nullptr && ! step ("write", [&] { return outR->write (buffer.getReadPointer (1), (size_t) n * sizeof (float)); })))
+                 {
+                     writeFailed = true;
+                     break;
+@@ -1581,7 +1595,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
+             };
+             loadtrace::add ("cache_seal", sealMs);
+             if (! writeFailed)
+-                writeFailed = ! sealed (outL, hashL.value()) || (outR != nullptr && ! sealed (*outR, hashR.value()));
++                writeFailed = step ("seal", [&] { return ! sealed (outL, hashL.value()) || (outR != nullptr && ! sealed (*outR, hashR.value())); });
++            step ("close", [&] { outLp.reset(); outR.reset(); return 0; });
+         }
+         if (writeFailed) // (the streams are closed: the partial files go, the sample is not loaded)
+         {
+@@ -1592,8 +1607,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
+         // complete: under the cache's names now. The right file is written as it decodes (whether the channels match is
+         // only known at the end) and dropped then; the marker is made once the left file is in place, so a crash between
+         // the steps leaves a copy the next load decodes again, never a wrong one.
+-        const auto placed = [] (const juce::File& temp, const juce::File& target) {
+-            if (temp.moveFileTo (target))
++        const auto placed = [&step] (const juce::File& temp, const juce::File& target) {
++            if (step ("rename", [&] { return temp.moveFileTo (target); }))
+                 return true;
+             temp.deleteFile(); // (another LYNX placed its copy meanwhile and maps it (Windows): that one is used below)
+             return false;
+@@ -1607,9 +1622,9 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
+         }
+         else if (channels > 1)
+         {
+-            if (same && sameFile.create().wasOk())
++            if (same && step ("mark", [&] { return sameFile.create().wasOk(); }))
+             {
+-                tempRight.deleteFile();
++                step ("delete", [&] { return tempRight.deleteFile(); });
+                 rightIsLeft = true;
+             }
+             else
