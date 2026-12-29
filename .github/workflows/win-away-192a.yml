@@ -1,0 +1,94 @@
+# Throw-away (round 192a), never merge: LYNX closed with a stuck export, and every export's file on Windows
+name: Closed with a stuck export, exports' files, on Windows (192a)
+on:
+  push:
+    branches: ['ci-win/192a-away**']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  winbuild:
+    name: Build for Windows, ${{ matrix.what }}
+    strategy: { fail-fast: false, matrix: { what: [head, r6] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: matrix.what == 'r6'
+        run: git checkout --detach 4753ae629e && git log --oneline -2
+      - if: matrix.what == 'head'
+        run: git log --oneline -2 && git diff --stat 699d2fe7fc20133afb277df7884e3a884dcb663c HEAD
+      - run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh 2>&1 | tee build.log
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-windows-${{ matrix.what }}', retention-days: 7, path: "build-win/*.exe\nbuild-win/*.dll\nbuild-win/*.pdb" }
+  windows:
+    needs: winbuild
+    if: ${{ !cancelled() }}
+    name: Windows, ${{ matrix.mode }}
+    runs-on: windows-latest
+    timeout-minutes: 200
+    strategy: { fail-fast: false, matrix: { mode: [quit, files, selftest] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows-head, path: head }
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows-r6, path: r6 }
+      - uses: actions/download-artifact@v8
+        if: matrix.mode == 'quit'
+        with: { name: stuck-plugin, path: plug, run-id: 52194726566, github-token: '${{ github.token }}' }
+      - shell: bash
+        if: matrix.mode != 'selftest'
+        env: { MODE: '${{ matrix.mode }}', LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          mkdir -p out rel; python -m pip install -q pillow uiautomation numpy || true
+          gh release download v0.1.35.1-beta -p LYNX.exe -p SHA256SUMS.txt -D rel; (cd rel && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+          sha256sum rel/LYNX.exe r6/LYNX.exe head/LYNX.exe; bad=0; t=tests/round/exportstopwin192b.py
+          if [ "$MODE" = quit ]; then a="--cancels 0 --quits 0 --signout 5 --stuck 2 --plugins plug"; else a="--cancels 0 --quits 0 --removed 2 --files 3"; fi
+          for b in rel r6; do python $t . $b/LYNX.exe out/$b $b $a --report-only || { echo "$b: no rows"; bad=1; }; done
+          s=; [ "$MODE" = files ] && s="--sums out/r6/sums.json"
+          python $t . head/LYNX.exe out/head head $a $s || bad=1
+          exit $bad
+      - shell: pwsh
+        if: matrix.mode == 'selftest'
+        env: { LYNX_OFFLINE: 1 }
+        run: |
+          $p = Start-Process head\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'away-${{ matrix.mode }}'
+          retention-days: 14
+          path: |
+            out/**/*.png
+            out/**/*.json
+            out/**/lynx.out
+            out/**/crash*.txt
+            out/**/crash-history.log
+            selftest.txt
