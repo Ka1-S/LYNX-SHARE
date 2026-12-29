@@ -6465,6 +6465,7 @@ bool asNewAfterReset (EffectKind kind) noexcept
         case EffectKind::fruityLimiter:
         case EffectKind::fruityWaveShaper:
         case EffectKind::reeverb2:
+        case EffectKind::reeverb1:
         case EffectKind::stereoShaper:
         case EffectKind::stereoEnhancer:
         case EffectKind::transientProcessor:

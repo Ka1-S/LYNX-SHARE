@@ -48,6 +48,10 @@ struct SilenceGate
     void prepare (double fs, double seconds) noexcept
     {
         tail = (long long) (fs * seconds);
+        reset();
+    }
+    void reset() noexcept // (round 192b: a unit after its reset() stands as a fresh one, stopped)
+    {
         count = tail + 1;
         pendingReset = false;
     }
@@ -172,6 +176,7 @@ public:
     void reset() noexcept override
     {
         restGuard.reset(); // round 190yf
+        gate.reset();
         for (auto& ch : st)
             ch = {};
         dirty = true;
@@ -287,6 +292,7 @@ public:
     void reset() noexcept override
     {
         restGuard.reset(); // round 190yf
+        gate.reset();
         for (auto& ch : st)
             ch = {};
         dirty = true;
@@ -382,6 +388,7 @@ public:
     void reset() noexcept override
     {
         restGuard.reset(); // round 190yf
+        gate.reset();
         for (auto& ch : st)
             ch = {};
         dirty = true;
