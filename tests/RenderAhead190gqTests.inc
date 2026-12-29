@@ -543,7 +543,7 @@ TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
         p.notes.clear();
     constexpr int before = 1200, after = 60, size = 64; // (1.7 s, before the second bar)
     for (const auto on : { false, true })
-        for (int tries = 1; tries <= 40; ++tries) // (until render-ahead is engaged at that very block, as it has to be)
+        for (int tries = 1; tries <= 40; ++tries) // (again only while render-ahead was not as wanted at that very block; what is heard is checked every time)
         {
             ra190gq::AheadRig rig (song, 2, { 3 });
             rig.ahead.setAlwaysEngage (on);
@@ -562,13 +562,14 @@ TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
                 std::this_thread::sleep_for (std::chrono::microseconds (60));
                 rig.block (cb, start, n, tps, a, b);
             });
+            const auto at = (std::size_t) before * size;
+            CHECK (ra190gq::energy (l.data(), (int) at) > 1.0e-4); // (it sounded before)
+            CHECK (ra190gq::energy (l.data() + at, after * size) + ra190gq::energy (r.data() + at, after * size) < 1.0e-12);
             if (engagedThen != on && tries < 40)
                 continue;
             CHECK (engagedThen == on);
             CHECK (rig.ahead.stats().startedOver.load() == (on ? 1u : 0u));
-            const auto at = (std::size_t) before * size;
-            CHECK (ra190gq::energy (l.data(), (int) at) > 1.0e-4); // (it sounded before)
-            CHECK (ra190gq::energy (l.data() + at, after * size) + ra190gq::energy (r.data() + at, after * size) < 1.0e-12);
+            std::printf ("  render ahead %s at that block: at try %d\n", on ? "engaged" : "off", tries);
             break;
         }
 }
@@ -584,8 +585,10 @@ TEST (render_ahead_starting_over_keeps_live_notes)
     for (auto& p : song.patterns)
         p.notes.clear(); // (nothing plays but the live note)
     constexpr int before = 400, size = 64;
-    // (whether the thread of the part rendered ahead has kept up at that very block is the computer's doing: tried again until it has)
-    for (int gap = 0, tries = 0; gap <= 24; ++gap) // (0: the key is held; else pressed `gap` blocks before it is let go, and that in the block before the start)
+    // (whether the thread of the part rendered ahead has kept up at that very block is the computer's doing: again only while it had not; what is heard is
+    // checked every time)
+    auto more = 0, most = 1;
+    for (int gap = 0, tries = 1; gap <= 24; ++gap) // (0: the key is held; else pressed `gap` blocks before it is let go, and that in the block before the start)
     {
         ra190gq::AheadRig rig (song, 0, { 3 });
         ra190gq::Callback cb (song, size, 0.0);
@@ -618,17 +621,21 @@ TEST (render_ahead_starting_over_keeps_live_notes)
             std::this_thread::sleep_for (std::chrono::microseconds (20));
             rig.block (cb, start, n, tps, a, b);
         });
-        if (! startedOver && ++tries < 40)
-        {
-            --gap;
-            continue;
-        }
-        tries = 0;
-        CHECK (startedOver);
         if (gap == 0)
             CHECK (ra190gq::energy (l.data() + (before + 40) * size, 200 * size) > 1.0e-4); // (held: it sounds)
         CHECK (ra190gq::energy (l.data() + (before + 1400) * size, 200 * size) < 1.0e-12); // (let go: silent two seconds later)
+        if (! startedOver && tries < 40)
+        {
+            ++tries;
+            ++more;
+            most = std::max (most, tries);
+            --gap;
+            continue;
+        }
+        tries = 1;
+        CHECK (startedOver);
     }
+    std::printf ("  render ahead engaged at that block: %d passes for 25 starts, at most %d for one\n", 25 + more, most);
 }
 
 // Round 192b: a real-time export started while the song plays: Stop, a rack of new units and the start from the beginning all come between two blocks, so no
@@ -641,7 +648,7 @@ TEST (render_ahead_starts_over_between_two_blocks)
     std::vector<float> wantL, wantR;
     ra190gq::renderPlain (song, after, size, 0.0, 0, wantL, wantR);
     for (const auto on : { false, true })
-        for (int tries = 1; tries <= 40; ++tries) // (until render-ahead is engaged at that very block, as it has to be)
+        for (int tries = 1; tries <= 40; ++tries) // (again only while render-ahead was not as wanted at that very block; what is heard is checked every time)
         {
             ra190gq::AheadRig rig (song, 2, { 3 });
             rig.ahead.setAlwaysEngage (on);
@@ -666,12 +673,13 @@ TEST (render_ahead_starts_over_between_two_blocks)
                 std::this_thread::sleep_for (std::chrono::microseconds (60));
                 rig.block (cb, start, n, tps, a, b);
             });
-            if (engagedThen != on && tries < 40)
-                continue;
-            CHECK (engagedThen == on);
             const auto from = (std::ptrdiff_t) before * size;
             CHECK (ra190gq::same (std::vector<float> (l.begin() + from, l.end()), wantL));
             CHECK (ra190gq::same (std::vector<float> (r.begin() + from, r.end()), wantR));
+            if (engagedThen != on && tries < 40)
+                continue;
+            CHECK (engagedThen == on);
+            std::printf ("  render ahead %s at that block: at try %d\n", on ? "engaged" : "off", tries);
             break;
         }
 }
