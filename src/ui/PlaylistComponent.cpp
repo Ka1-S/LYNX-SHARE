@@ -7594,6 +7594,7 @@ void PlaylistComponent::seekTo (int x, bool snapOn)
     // while playing, FL's "Quantize song jumps" makes the jump wait for the next beat / bar
     const auto waits = engine.getTransport().playing.load() && engine.quantizeSongJumps.load() > 0;
     engine.jumpTo (tick);
+    seekWaitUntil = juce::Time::getMillisecondCounterHiRes() + 250.0;
     EditorGlobals::get().markSeek ((std::int64_t) tick, true); // FL: Stop goes back here (issue #169)
     // continuous scrolling holds the playhead where it was dropped, and a drop resumes a paused follow
     if (const auto width = gridArea().getWidth(); width > 0)
@@ -20032,9 +20033,10 @@ bool PlaylistComponent::liveFrame (double nowMs)
                                          : transportedit::followViewStart (scrollTicks, grid.getWidth() / pixelsPerTick, tick, 20.0 / pixelsPerTick,
                                                                            20.0 / pixelsPerTick);
 
-        // the view holds still while the playhead is dragged, and until the audio engine has taken the seek                                                                   
+        // the view holds still while the playhead is dragged, and until the audio engine has taken the seek
         if (EditorGlobals::get().followsNow (EditorGlobals::FollowView::playlist) && playing && newStart != scrollTicks
-            && drag != Drag::seek && transport.seekRequest.load() < 0.0)
+            && drag != Drag::seek
+            && (transport.seekRequest.load() < 0.0 || juce::Time::getMillisecondCounterHiRes() >= seekWaitUntil)) 
         {
             scrollTicks = newStart;
             followSeenScroll = scrollTicks; // (round 190im: not a scroll by hand)
