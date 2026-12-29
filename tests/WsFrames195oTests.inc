@@ -41,6 +41,17 @@ TEST (ws195o_url_and_upgrade_request)
     CHECK (r.size() >= 4 && r.substr (r.size() - 4) == "\r\n\r\n");
 }
 
+TEST (ws195o_no_relay_headers_without_a_token)
+{
+    using namespace lynx::wsframes;
+    const auto u = parseUrl ("wss://eventsub.wss.twitch.tv/ws");
+    const auto plain = upgradeRequest (*u, "K==", relayHeaders (""), "LYNX");
+    CHECK (plain.find ("Authorization") == std::string::npos && plain.find ("Sec-WebSocket-Protocol") == std::string::npos);
+    CHECK (plain.find ("Upgrade: websocket\r\n") != std::string::npos && plain.find ("Host: eventsub.wss.twitch.tv\r\n") != std::string::npos);
+    const auto relay = upgradeRequest (*u, "K==", relayHeaders ("tok"), "LYNX");
+    CHECK (relay.find ("Authorization: Bearer tok\r\n") != std::string::npos && relay.find ("Sec-WebSocket-Protocol: lynx-relay.v1\r\n") != std::string::npos);
+}
+
 TEST (ws195o_upgrade_answer)
 {
     using namespace lynx::wsframes;

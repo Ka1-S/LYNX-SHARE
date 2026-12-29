@@ -745,7 +745,7 @@ void Connection::runOwn (std::string url, std::string token, std::string userAge
     for (auto& b : nonce)
         b = (std::uint8_t) random();
     const auto key = wsframes::base64 (nonce, sizeof (nonce));
-    const auto request = wsframes::upgradeRequest (*parsed, key, { "Authorization: Bearer " + token, "Sec-WebSocket-Protocol: lynx-relay.v1" }, userAgent);
+    const auto request = wsframes::upgradeRequest (*parsed, key, wsframes::relayHeaders (token), userAgent);
     out.emplace_back (request.begin(), request.end());
     std::string answerBytes;
     std::optional<wsframes::UpgradeAnswer> answer;

@@ -121,6 +121,15 @@ inline std::optional<Url> parseUrl (const std::string& url)
     return u;
 }
 
+// the relay's two headers, only with a token: a connection without one (Twitch's EventSub chat, round 195s) asks for no
+// subprotocol and sends no empty Bearer
+inline std::vector<std::string> relayHeaders (const std::string& token)
+{
+    if (token.empty())
+        return {};
+    return { "Authorization: Bearer " + token, "Sec-WebSocket-Protocol: lynx-relay.v1" };
+}
+
 inline std::string upgradeRequest (const Url& u, const std::string& key, const std::vector<std::string>& headers, const std::string& userAgent)
 {
     std::string r = "GET " + u.target + " HTTP/1.1\r\nHost: " + u.host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " + key
