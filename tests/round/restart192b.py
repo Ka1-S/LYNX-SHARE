@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Round 192b: "Restart now" (Settings, General: a text setting changed) on a slow disk. The real program, real mouse and keys (Linux, on $DISPLAY with a window manager).
 
-  python3 restart192b.py <repo> <LYNX> <out folder> <label> --slow <slowfsync192a.so> [--ms 1500] [--rounds N] [--report-only]
+  python3 restart192b.py <repo> <LYNX> <out folder> <label> --slow <slowfsync192a.so> --writes <writes192b.so> [--ms 1500] [--rounds N] [--report-only]
 
 The main window is moved; from then on each sync of a file takes --ms longer; "Condensed labels" is ticked, then "Restart now" pressed. Right: the old window is gone within a
-second, no hang file, the old LYNX ends with code 0, one new LYNX starts, and it starts with what the old one had: the window's new place and the ticked setting."""
+second, no hang file, the old LYNX ends with code 0, one new LYNX starts, and it starts with what the old one had: the window's new place and the ticked setting; and once the new one runs, the old process changes no file in
+the settings folder any more."""
 import json, os, subprocess, sys, time
 from pathlib import Path
 
 given = sys.argv[:]
 option = lambda n, d=None: given[given.index(n) + 1] if n in given else d  # noqa: E731
 repo, app, out, label = Path(given[1]).resolve(), str(Path(given[2]).resolve()), Path(given[3]).resolve(), given[4]
-slow, ms, rounds, report_only = str(Path(option("--slow")).resolve()), option("--ms", "1500"), int(option("--rounds", "3")), "--report-only" in given
+slow, ms, rounds, report_only = f"{Path(option('--slow')).resolve()}:{Path(option('--writes')).resolve()}", option("--ms", "1500"), int(option("--rounds", "3")), "--report-only" in given
 sys.path.insert(0, str(repo / "tools"))
 sys.argv = ["ui_monkey.py", "--app", app, "--out", str(out), "--display", os.environ["DISPLAY"]]
 import ui_monkey  # noqa: E402
@@ -100,7 +101,7 @@ def one(n):
     start, r = folder / "slow-from-now", {}
     c = Control(folder)
     env = {**c.m.env(), "LYNX_CONTROL_ENABLED": "1", "LYNX_CONTROL_DISCOVERY": str(c.disc), "LYNX_NO_FL": "1", "LD_PRELOAD": slow, "SLOWFSYNC_MS": ms, "SLOWFSYNC_FROM": str(start),
-           "SLOWFSYNC_LOG": str(folder / "fsync.txt")}
+           "SLOWFSYNC_LOG": str(folder / "fsync.txt"), "WRITES192B": "/LYNX/", "WRITES192B_LOG": str(folder / "writes.txt")}
     env.pop("LYNX_TEST_MODE", None)
     settings = Path(env["LYNX_PROFILE_DIR"]) / "LYNX"
     settings.mkdir(parents=True, exist_ok=True)
@@ -159,6 +160,11 @@ def one(n):
         if len(fresh) != 1:
             return {**r, "right": False}
         pid = next(iter(fresh))
+        began = time.time() - (float(Path("/proc/uptime").read_text().split()[0]) - fresh[pid] / os.sysconf("SC_CLK_TCK"))
+        lines = [q.split(" ", 3) for q in (folder / "writes.txt").read_text(errors="replace").splitlines() if q.count(" ") >= 3]
+        late = [q for q in lines if int(q[1]) == p.pid and float(q[0]) > began]
+        r["old LYNX's writes, before and after the new one began"] = [sum(int(q[1]) == p.pid for q in lines) - len(late), len(late)]
+        r["late"] = sorted({Path(q[3]).name for q in late})[:6]
         r["new window after, s"] = round(time.time() - t, 1) if until(lambda: shown(pid), 60, 0.1) else None
         time.sleep(3)
         now = max(shown(pid), key=lambda w: (place(w) or (0, 0, 0, 0))[2], default=None)
@@ -169,7 +175,7 @@ def one(n):
         os.kill(pid, 15)
         until(lambda: pid not in programs(folder), 20, 0.2)
         same = r["new place"] and all(abs(a - b) <= 30 for a, b in zip(r["place"], r["new place"]))
-        return {**r, "right": bool(same) and r["ticked in the new one"] and (r["window gone after, s"] or 99) <= 1 and not r["hang or crash files"] and r["exit code"] == 0}
+        return {**r, "right": bool(same) and r["ticked in the new one"] and not late and (r["window gone after, s"] or 99) <= 1 and not r["hang or crash files"] and r["exit code"] == 0}
     finally:
         start.unlink(missing_ok=True)
         for i in (*programs(folder), p.pid):
