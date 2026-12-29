@@ -1,0 +1,366 @@
+# Throw-away (round 192b), never merge: a song exported in real time several times: the same file each time
+name: Real-time export, the same file, the start and the callback (192b)
+on:
+  push:
+    branches: ['wip/192b-twice3']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [red, repair, old] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: matrix.what == 'red'
+        run: git checkout c5d81a6459 -- src/engine/Exporter.cpp && git diff --cached --stat # (the checks of this branch, the real-time export's end as in 0.1.35.1)
+      - if: matrix.what == 'old' # (0.1.35.1 built as the repair is: the released program was built with other settings, so its CPU time can't be compared)
+        run: |
+          git checkout --detach v0.1.35.1-beta && git log --oneline -1
+          echo "$BENCH" | base64 -d | gunzip | git apply -v # (the timing check alone, ExportParityTest.cpp and its switch in Main.cpp)
+        env: { BENCH: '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' }
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  twice:
+    needs: build
+    name: Exported again, ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { what: [red, repair] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: "LYNX-linux-${{ matrix.what }}", path: bin }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin; bin=$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1); mkdir -p out
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          export LYNX_PROFILE_DIR="$RUNNER_TEMP/p" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 LYNX_NO_FL=1; bad=0
+          if [ "${{ matrix.what }}" = red ]; then
+            timeout 900 xvfb-run -a "$bin" --exporttwicetest out/red.txt || true; cut -c1-400 out/red.txt
+            grep -q "the files are not equally long" out/red.txt; exit $?
+          fi
+          timeout 3600 xvfb-run -a "$bin" --exporttwicetest out/every.txt every && r=0 || r=$?; echo "every exit $r"
+          grep "offline" out/every.txt | cut -c1-400; grep -oE "^\w+ +[^:]*|slowest unit made in [0-9.]+" out/every.txt | paste - - | sort -t' ' -k1 | awk '{print $NF, $0}' | sort -rn | head -25; grep -v "^ok" out/every.txt | cut -c1-260 || true; grep -c "^ok" out/every.txt || true
+          for i in 1 2 3; do
+            timeout 900 xvfb-run -a "$bin" --exporttwicetest out/twice$i.txt && r=0 || r=$?; echo "twice $i exit $r"; grep "offline" out/twice$i.txt | cut -c1-400 || true; grep -q "result=OK" out/twice$i.txt || bad=1
+            timeout 900 xvfb-run -a "$bin" --exportparitytest out/parity$i.txt && r=0 || r=$?; echo "parity $i exit $r"; grep -E "eight moving|export_parity|result=" out/parity$i.txt | cut -c1-600 || true; grep -q "result=OK" out/parity$i.txt || bad=1; done
+          grep -q "result=OK" out/every.txt || bad=1
+          [ $bad = 0 ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "twice-${{ matrix.what }}", retention-days: 14, path: out/ }
+  callback:
+    needs: build
+    name: The audio callback during a real-time export, beside 0.1.35.1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: repair }
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-old, path: old }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q gcc binutils xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick jackd2 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          mkdir -p released out songs; for v in old repair; do tar xzf "$v/LYNX-linux.tar.gz" -C "$v"; done
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D released
+          (cd released && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          cp -r old old2 # (the same program once more: how far two runs of one program are apart)
+          app() { find "$PWD/$1" -type f -name LYNX -perm -u+x | head -1; }
+          for v in old old2 repair released; do sha256sum "$(app $v)"; done
+          gcc -O2 -fPIC -shared tests/round/rtcallback192b.c -o rtcallback192b.so -ldl -lpthread
+          cp "resources/demos/LYNX Demo - Late Bus.lynx" songs/latebus.lynx
+          LYNX_PROFILE_DIR="$RUNNER_TEMP/g" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 timeout 900 xvfb-run -a "$(app old)" --perfgen "$PWD/songs" big.txt big200
+          jackd --no-realtime -t 5000 -d dummy -r 48000 -p 512 > jackd.log 2>&1 & sleep 3; tail -3 jackd.log
+          export LYNX_FILE_DIALOG=builtin LYNX_OFFLINE=1 LYNX_NO_FL=1; n=90
+          # one <version> <song> <rounds> <name=value>...
+          one() {
+            v=$1; song=$2; rounds=$3; shift 3; n=$((n + 1)); l="$v-$song-$n"; mkdir -p "out/$l"
+            Xvfb ":$n" -screen 0 1920x1080x24 > "out/$l/xvfb.log" 2>&1 & x=$!
+            sleep 2; DISPLAY=":$n" openbox > "out/$l/wm.log" 2>&1 & w=$!
+            sleep 2; env DISPLAY=":$n" "$@" RTCB_OUT="$PWD/out/$l/calls.bin" LD_PRELOAD="$PWD/rtcallback192b.so" timeout 1200 python3 -u tests/round/exportfreeze192b.py . "$(app $v)" "out/$l" "$l" \
+              --project "$PWD/songs/$song.lynx" --rounds "$rounds" --realtime --patience 60 | while IFS= read -r t; do echo "$(date +%s.%N) $t"; done | tee "out/$l/rows.txt" || true
+            kill $w $x 2> /dev/null || true; wait $x 2> /dev/null || true
+          }
+          one repair latebus 1 RTCB_PROVE=1
+          python3 tests/round/rtcallback192b.py --proved "out/$l/calls.bin"
+          bad=0
+          # LYNX_WORKERS=0: every unit runs on the audio thread itself, so the probe sees all of them and the CPU time is the whole of it
+          for v in old repair old2 old2 repair old old2 old repair released; do one $v latebus 1 LYNX_WORKERS=0; done
+          for v in old repair old2 old2 repair old old2 old repair; do one $v big200 1 X=1; done
+          for song in latebus big200; do
+            a=(); for f in out/*-$song-*/calls.bin; do d=$(dirname "$f"); v=$(basename "$d"); v=${v%%-*}; [ "$d" = "out/repair-latebus-91" ] && continue; a+=("$v=$f=$d/rows.txt=$(app $v)"); done
+            echo "== $song"; python3 tests/round/rtcallback192b.py old repair "${a[@]}" 2>&1 | tee "out/$song.txt"; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
+          done
+          [ $bad = 0 ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: callback, retention-days: 14, path: "out/\n!out/*/profile/\n!out/**/*.wav" }
+  bench:
+    needs: build
+    name: The start of a real-time export, 0.1.35.1 beside this
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: repair }
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-old, path: old }
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick jackd2 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          mkdir -p released out songs; for v in old repair; do tar xzf "$v/LYNX-linux.tar.gz" -C "$v"; done
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D released
+          (cd released && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          app() { find "$PWD/$1" -type f -name LYNX -perm -u+x | head -1; }
+          cp "resources/demos/LYNX Demo - Late Bus.lynx" songs/latebus.lynx
+          LYNX_PROFILE_DIR="$RUNNER_TEMP/g" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 timeout 900 xvfb-run -a "$(app old)" --perfgen "$PWD/songs" big.txt big200
+          python3 tests/round/samplesongs192b.py songs/big200.lynx songs
+          export LYNX_OFFLINE=1 LYNX_NO_FL=1
+          for i in 1 2 3; do for v in old repair repair old; do for song in all big200; do
+            [ $song = all ] && p= || p="$PWD/songs/big200.lynx"
+            LYNX_EXPORTTWICE_PROJECT="$p" LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$RUNNER_TEMP/p" timeout 600 xvfb-run -a "$(app $v)" --exporttwicetest "$PWD/one.txt" > /dev/null 2>&1 || true
+            sed "s/^/$v $song: /" one.txt | grep "first sound" | tee -a out/first-sound.txt | cut -c1-300
+          done; done; done
+          jackd --no-realtime -t 5000 -d dummy -r 48000 -p 512 > jackd.log 2>&1 & sleep 3; n=90
+          for v in released repair repair released; do for song in latebus big200 samples stretch; do n=$((n + 1)); l="$v-$song-$n"; mkdir -p "out/$l"
+            Xvfb ":$n" -screen 0 1920x1080x24 > "out/$l/xvfb.log" 2>&1 & x=$!
+            sleep 2; DISPLAY=":$n" openbox > "out/$l/wm.log" 2>&1 & w=$!
+            sleep 2; DISPLAY=":$n" timeout 900 python3 tests/round/exportstart192b.py . "$(app $v)" "out/$l" "$l" --project "$PWD/songs/$song.lynx" --rounds 6 2>&1 | tee -a out/user.txt || true
+            kill $w $x 2> /dev/null || true; wait $x 2> /dev/null || true
+          done; done
+          # the whole export as a user has it, Return to the end: one export per LYNX
+          for v in released repair repair released released repair; do n=$((n + 1)); l="whole-$v-$n"; mkdir -p "out/$l"
+            Xvfb ":$n" -screen 0 1920x1080x24 > "out/$l/xvfb.log" 2>&1 & x=$!
+            sleep 2; DISPLAY=":$n" openbox > "out/$l/wm.log" 2>&1 & w=$!
+            sleep 2; DISPLAY=":$n" timeout 900 python3 tests/round/exportfreeze192b.py . "$(app $v)" "out/$l" "$l" --project "$PWD/songs/big200.lynx" --rounds 1 --realtime --patience 60 2>&1 | grep "$l {" | tee -a out/whole.txt || true
+            kill $w $x 2> /dev/null || true; wait $x 2> /dev/null || true
+          done
+          python3 tests/round/exportstartcompare192b.py out
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: start, retention-days: 14, path: "out/\n!out/*/profile/\n!out/**/*.wav" }
+  asanbuild:
+    name: Build with a memory checker, ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy: { fail-fast: false, matrix: { what: [before, repair] } }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: matrix.what == 'before' # (quitting with the rack held wrote into the renderer that was gone)
+        run: git checkout --detach f116af7fea && git log --oneline -1
+      - run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ninja-build pkg-config libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev clang-18 libclang-rt-18-dev && break; [ $i = 6 ] && exit 1; sleep 30; done
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"; echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+          sudo fallocate -l 10G /lynx-swap && sudo chmod 600 /lynx-swap && sudo mkswap /lynx-swap > /dev/null && sudo swapon /lynx-swap || echo "no extra swap"
+          BUILD=build-san NOBUILD=1 scripts/build-sanitize.sh -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O1 -gline-tables-only -DNDEBUG -fsanitize-recover=address" "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O1 -gline-tables-only -DNDEBUG -fsanitize-recover=address"
+          cmake --build build-san --target LYNX -- -j 3
+          tar -C build-san/LYNX_artefacts/RelWithDebInfo -cf LYNX-asan.tar .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-asan-${{ matrix.what }}', retention-days: 3, path: LYNX-asan.tar }
+  asanquit:
+    needs: asanbuild
+    name: Quit with the Export window open, memory checker, ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { what: [before, repair] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: 'LYNX-asan-${{ matrix.what }}', path: san }
+      - env: { V: '${{ matrix.what }}' }
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick jackd2 llvm-18 \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          tar xf san/LYNX-asan.tar -C san; rm san/LYNX-asan.tar; mkdir -p out songs; cp "resources/demos/LYNX Demo - Late Bus.lynx" songs/latebus.lynx
+          jackd --no-realtime -t 5000 -d dummy -r 48000 -p 2048 > jackd.log 2>&1 & sleep 3
+          Xvfb :91 -screen 0 1920x1080x24 > xvfb.log 2>&1 & sleep 2; export DISPLAY=:91; openbox > wm.log 2>&1 & sleep 2
+          export LYNX_OFFLINE=1 LYNX_NO_FL=1 HELD_S=40 ASAN_SYMBOLIZER_PATH=/usr/bin/llvm-symbolizer-18 UBSAN_OPTIONS=halt_on_error=0
+          export ASAN_OPTIONS="log_path=$PWD/out/san:detect_leaks=0:abort_on_error=0:halt_on_error=0"
+          ulimit -s 1048576 2> /dev/null || true
+          timeout 2400 python3 tests/round/exportstart192b.py . "$(find "$PWD/san" -type f -name LYNX -perm -u+x | head -1)" out/quit "$V-latebus-1" --project "$PWD/songs/latebus.lynx" --rounds 0 | tee out/rows.txt || true
+          grep -h "ERROR: AddressSanitizer" out/san* || echo "no report"; grep -h -A6 "ERROR: AddressSanitizer: heap-use-after-free" out/san* | head -30 || true
+          grep -c '"on": true' out/rows.txt
+          n=$(cat out/san* 2> /dev/null | grep -A12 "heap-use-after-free" | grep -cE "waitForStart|BounceAhead" || true); echo "use after free in the held rack: $n lines"
+          if [ "$V" = before ]; then [ "$n" -gt 0 ]; else [ "$n" = 0 ] && ! grep -hq "ERROR: AddressSanitizer" out/san* ; fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'asanquit-${{ matrix.what }}', retention-days: 14, path: "out/\n!out/*/profile/" }
+  core:
+    name: Core suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env: { CCACHE_DIR: "${{ github.workspace }}/.ccache", CCACHE_MAXSIZE: 1500M, CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: sudo apt-get install -y -q ccache > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ccache; }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-core-ubuntu-24.04-g++-${{ github.sha }}", restore-keys: "ccache-core-ubuntu-24.04-g++-" }
+      - env: { CXX: ccache g++, LYNX_TEST_JOBS: auto }
+        run: set -o pipefail; ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      - if: always()
+        run: tail -15 "$RUNNER_TEMP/suite.txt"; grep -nE "FAILED|FAIL " "$RUNNER_TEMP/suite.txt" | head -20 || true
+  selftest:
+    needs: build
+    name: Self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: bin }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          scripts/selftest-ci.sh "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$PWD"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: selftest, retention-days: 14, path: "*.txt" }
+  winbuild:
+    name: Build for Windows, repair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 8 }
+      - run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh 2>&1 | tee build.log
+          exit "${PIPESTATUS[0]}"
+      - run: grep -n "fix 682\|re-check" build.log || true
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-windows-repair', retention-days: 7, path: "build-win/*.exe\nbuild-win/*.dll\nbuild-win/*.pdb" }
+  windows:
+    needs: winbuild
+    name: Windows, ${{ matrix.version }}, ${{ matrix.mode }}
+    runs-on: windows-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: repair, mode: realtime-repeat }
+          - { version: repair, mode: realtime-empty }
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        if: ${{ startsWith(matrix.version, '0.1.3') }}
+        run: |
+          mkdir -p app
+          gh release download "v${{ matrix.version }}-beta" -p LYNX.exe -p SHA256SUMS.txt -D app
+          (cd app && grep -E ' \*?LYNX.exe$' SHA256SUMS.txt | sha256sum -c -)
+      - uses: actions/download-artifact@v8
+        if: ${{ !startsWith(matrix.version, '0.1.3') }}
+        with: { name: LYNX-windows-repair, path: app }
+      - uses: actions/download-artifact@v8
+        if: ${{ matrix.mode == 'stuck' }}
+        with: { name: stuck-plugin, path: plug, run-id: 52194726566, github-token: '${{ github.token }}' }
+      - name: A sound card (the runner has none)
+        if: ${{ startsWith(matrix.mode, 'realtime') }}
+        shell: pwsh
+        run: |
+          # VB-CABLE, from its maker's site, on this throw-away runner, with its own installer (-i install, -h no window); as round 193c does it
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile vbcable.zip
+          Expand-Archive vbcable.zip vbcable -Force
+          $setup = Get-ChildItem vbcable -Filter 'VBCABLE_Setup_x64.exe' -Recurse | Select-Object -First 1
+          if (-not $setup) { throw "no VBCABLE_Setup_x64.exe in the pack" }
+          $p = Start-Process $setup.FullName -ArgumentList '-i', '-h' -Wait -PassThru; "installer exit: $($p.ExitCode)"
+          foreach ($svc in 'AudioEndpointBuilder', 'Audiosrv') { Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+          Get-PnpDevice -Class AudioEndpoint -Status OK | Format-Table -AutoSize FriendlyName, Status | Out-String | Write-Host
+          if (-not (Get-CimInstance Win32_SoundDevice | ? { $_.Name -match 'CABLE|VB-Audio' })) { throw "no sound device after the install" }
+      - shell: bash
+        env: { V: "${{ matrix.version }}", MODE: "${{ matrix.mode }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          sha256sum tests/round/exportstopwin192b.py app/LYNX.exe; mkdir -p out; python -m pip install -q pillow uiautomation numpy || true
+          r=--report-only; if [ "$V" = repair ]; then r=; fi
+          if [ "$V" = before ]; then r=; fi; W=$V; [ "$V" = before ] && W=repair
+          case "$MODE-$W" in
+            altf4-*) a="--cancels 0 --quits 0 --altf4 4" ;;
+            realtime-empty-0*) a="--cancels 0 --quits 0 --repeat 8 --realtime --insert-on 10" ;;
+            realtime-empty-*) a="--cancels 0 --middle 4 --quits 0 --repeat 8 --realtime --insert-on 10 --same-file --offline-too" ;;
+            realtime-repeat-0*) a="--cancels 0 --quits 0 --repeat 8 --realtime" ;;
+            realtime-repeat-*) a="--cancels 0 --middle 4 --quits 0 --repeat 8 --realtime --same-file" ;;
+            realtime-altf4-*) a="--cancels 0 --quits 0 --altf4 3 --realtime" ;;
+            killed-*) a="--cancels 0 --quits 0 --killed 5" ;;
+            offline-repair) a="--cancels 10 --middle 10 --last 10 --altf4 5 --quits 3" ;;
+            offline-0.1.34) a="--cancels 5 --middle 5 --last 5 --quits 0" ;;
+            offline-*) a="--cancels 3 --middle 3 --last 3 --quits 3" ;;
+            realtime-repair) a="--cancels 10 --middle 10 --last 10 --altf4 3 --quits 0 --realtime" ;;
+            realtime-*) a="--cancels 3 --middle 3 --last 3 --quits 0 --realtime" ;;
+            stuck-repair) a="--cancels 0 --quits 0 --stuck 10 --plugins plug" ;;
+            stuck-*) a="--cancels 0 --quits 0 --stuck 3 --plugins plug" ;;
+          esac
+          python tests/round/exportstopwin192b.py . app/LYNX.exe "out/$V-$MODE" "$V-$MODE" $a $r
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: 'exportstop-${{ matrix.version }}-${{ matrix.mode }}'
+          retention-days: 14
+          path: |
+            out/**/*.png
+            out/**/*-whole-*.wav
+            out/**/*-offline.wav
+            out/**/reference*.wav
+            out/**/*.json
+            out/**/lynx.out
+            out/**/crash*.txt
+            out/**/crash-history.log
