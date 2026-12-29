@@ -234,6 +234,14 @@ pair_guest() {
     base_cut 50; $SUDO iptables -D "${cut[@]}"; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
     if [[ -n "${LYNX_RUN_AS:-}" ]]; then for pt in "${ports[@]}"; do $SUDO iptables -D INPUT -s "$ip" -p tcp --dport "$pt" -j DROP; done
     else $SUDO iptables -D INPUT -s "$ip" -j DROP; fi
+    # P6: a hiccup of 5 s, then the line again: no notice, no reconnect (coordinator, round 195o)
+    at 215; $SUDO iptables -I "${cut[@]}" && echo "$(now) hiccup" >> "$OUT/clicks-guest.tsv"
+    local hp; local -a hports=()
+    if [[ -n "${LYNX_RUN_AS:-}" ]]; then for hp in $($SUDO ss -tnpeH dst "$ip" 2> /dev/null | awk -v u="uid:$(id -u "$LYNX_RUN_AS")" 'index($0, u) { n = split($4, a, ":"); print a[n] }'); do hports+=("$hp"); $SUDO iptables -I INPUT -s "$ip" -p tcp --dport "$hp" -j DROP; done
+    else $SUDO iptables -I INPUT -s "$ip" -j DROP; fi
+    sleep 5; $SUDO iptables -D "${cut[@]}"; echo "$(now) hiccup over" >> "$OUT/clicks-guest.tsv"
+    if [[ -n "${LYNX_RUN_AS:-}" ]]; then for hp in "${hports[@]}"; do $SUDO iptables -D INPUT -s "$ip" -p tcp --dport "$hp" -j DROP; done
+    else $SUDO iptables -D INPUT -s "$ip" -j DROP; fi
     at 265; journals "$gh"; shot "$G" guest-before-end > /dev/null
     DISPLAY="$G" python3 -I "$here/live195o_steps.py" state "$OUT/cells-guest.json" > "$OUT/state-guest-end.txt"
     at 300; touch "$WORK/stop"; shot "$G" guest-ended > /dev/null; windows "$G" > "$OUT/windows-guest-end.txt"

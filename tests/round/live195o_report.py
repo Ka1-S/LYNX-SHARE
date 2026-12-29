@@ -82,6 +82,12 @@ if cut and back:
     ht = [(float(l.split()[0]), " ".join(l.split()[1:])) for l in lines(H, "titles-host.tsv") if l.strip()]
     print(f"| host's titles during the session | {'; '.join(x for _, x in ht)} |")
     print(f"| guest's titles during the session | {'; '.join(x for _, x in ts)} |")
+# P6: a 5 s hiccup must pass without a notice or a reconnect
+hic = next((t for t, w in gc if w == "hiccup"), None)
+if hic:
+    ts = [(float(l.split()[0]), " ".join(l.split()[1:])) for l in lines(G, "titles-guest.tsv") if l.strip()]
+    bad = [x for t, x in ts if hic <= t < hic + 25 and ("Reconnecting" in x or "Waiting" in x)]
+    print(f"| a 5 s hiccup: notices or reconnects in the 25 s after it | {len(bad)} ({'none' if not bad else bad[0]}) |")
 # media
 m = [l.split(None, 2) for l in lines(G, "media-guest.tsv") if l.strip()]
 j = float(gr.get("guest_join_at", "0") or 0)
