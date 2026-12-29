@@ -122,27 +122,12 @@ class App:
         time.sleep(12)
 
     def skip_welcome(self):
-        """The first start's Welcome overlay (without test mode) takes Alt+F4: its "Skip" button clicked for real, found
-        through UI Automation (JUCE's accessibility); returns what happened"""
-        try:
-            import uiautomation as auto
-        except Exception as e:
-            return f"no uiautomation ({e})"
+        """The first start's Welcome card (without test mode) takes Alt+F4: Esc skips it (a real key press; the card goes,
+        LYNX runs on). UI Automation was tried first and threw COMError on the runner."""
         self.front()
-        for _ in range(20):
-            win = auto.ControlFromHandle(self.main)
-            hit = None
-            for ctrl, _depth in auto.WalkControl(win, maxDepth=12):
-                if (ctrl.Name or "").startswith("Skip"):
-                    hit = ctrl
-                    break
-            if hit is not None:
-                r = hit.BoundingRectangle
-                click((r.left + r.right) // 2, (r.top + r.bottom) // 2)
-                time.sleep(2)
-                return f"clicked '{hit.Name}'"
-            time.sleep(1)
-        return "no Skip button found"
+        chord("escape")
+        time.sleep(2)
+        return "Esc pressed, LYNX " + ("running" if self.proc.poll() is None else f"ended ({self.proc.poll()})")
 
     def front(self):
         for _ in range(10):
