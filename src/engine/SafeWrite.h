@@ -115,7 +115,8 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
 }
 
 // Round 192b: `out`, and `told` hears about every further megabyte written, on the writer's own thread: a box that shows it is
-// seen to be working (ui/WindowOwner.h, watchProgressWindows)
+// seen to be working (ui/WindowOwner.h, watchProgressWindows). A big sample comes in one call, and what the system takes at once
+// may be long on its way to a slow drive: so it is handed on in pieces, and every fourth megabyte waits for the drive
 class CountedStream final : public juce::OutputStream
 {
 public:
@@ -125,16 +126,29 @@ public:
     juce::int64 getPosition() override { return to.getPosition(); }
     bool write (const void* data, size_t n) override
     {
-        const auto ok = to.write (data, n);
-        if (const auto now = to.getPosition(); tell && now - said >= (1 << 20))
-            tell (said = now);
-        return ok;
+        if (! tell)
+            return to.write (data, n);
+        constexpr size_t piece = 1 << 18;
+        for (size_t at = 0; at < n; at += piece)
+        {
+            if (! to.write (static_cast<const char*> (data) + at, std::min (piece, n - at)))
+                return false;
+            const auto now = to.getPosition();
+            if (now - synced >= (4 << 20))
+            {
+                to.flush();
+                synced = now;
+            }
+            if (now - said >= (1 << 20))
+                tell (said = now);
+        }
+        return true;
     }
 
 private:
     juce::OutputStream& to;
     std::function<void (juce::int64)> tell;
-    juce::int64 said = 0;
+    juce::int64 said = 0, synced = 0;
 };
 
 // writeWith for a writer that takes its stream and deletes it (juce::AudioFormatWriter, the zip builder; rollup 0.1.32
@@ -167,9 +181,9 @@ inline bool writeWithHandedStream (const juce::File& target, const std::function
     }, error);
 }
 
-inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error)
+inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error, const std::function<void (juce::int64)>& told = {})
 {
-    return writeWith (target, [data, size] (juce::OutputStream& out) { return size == 0 || out.write (data, size); }, error);
+    return writeWith (target, [data, size, &told] (juce::OutputStream& out) { return size == 0 || CountedStream (out, told).write (data, size); }, error);
 }
 
 // File::replaceWithText's arguments and bytes (JUCE's defaults: no BOM, "\r\n" line endings; nullptr = as they are)

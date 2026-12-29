@@ -64,7 +64,7 @@ PluginRecords collectPluginRecords (const Song& song, PluginHost& host)
 }
 
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64, const juce::String&)>& read = {}); // (`read`: the samples' bytes so far, the sample at hand)
+                juce::StringArray& notes, juce::String& error, const std::function<void (juce::int64, const juce::String&)>& read = {}); // (`read`: the samples' bytes so far, the sample at hand; then the file's own, no sample)
 } // namespace
 
 bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& target, juce::StringArray& notes, juce::String& error)
@@ -192,7 +192,8 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         return false;
     }
     // (round 190rm: the checked writer: a full disk left a cut .dawproject that "exported" before)
-    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why))
+    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why,
+                                                      read ? [&read] (juce::int64 bytes) { read (bytes, {}); } : std::function<void (juce::int64)>()))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), target.getFileName() });
         return false;
@@ -220,7 +221,7 @@ public:
                             return it != records.end() ? it->second : std::nullopt;
                         },
                         target, notes, error, [this] (juce::int64 bytes, const juce::String& sample) {
-                            setStatusMessage (tr ("Writing {0}...", { target.getFileName() }) + " " + juce::String (bytes >> 20) + " MB, " + sample); // (round 192b: it goes on)
+                            setStatusMessage (tr ("Writing {0}...", { target.getFileName() }) + " " + juce::String (bytes >> 20) + " MB" + (sample.isNotEmpty() ? ", " + sample : juce::String())); // (round 192b: it goes on)
                         });
     }
     void threadComplete (bool) override
