@@ -389,6 +389,10 @@ inline constexpr Item items[] = {
       TR_NOOP ("The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here."),
       "ui-options.txt:trackerShown" },
     // #305: FL 2026 does nothing on a double-click on its empty workspace (live check 190so, w2-w4)
+    // round 194t (issue #594): FL 2026.1.7 opens no window on Create automation clip (checked 12-27); LYNX always did
+    { "windows.automationEditorOnCreate", TR_NOOP ("Windows"), TR_NOOP ("Open the automation editor when creating automation"),
+      TR_NOOP ("Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options."),
+      "ui-options.txt:automationEditorOnCreate" },
     { "general.emptyDoubleClick", TR_NOOP ("Windows"), TR_NOOP ("Double-click the empty workspace to show the Playlist (LYNX)"),
       TR_NOOP ("A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here."),
       "ui-options.txt:emptyDoubleClick" },

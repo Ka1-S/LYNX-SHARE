@@ -65,6 +65,8 @@ struct AutomationPointMemory
     float tension = 0.0f;
 };
 AutomationPointMemory& automationPointMemory();
+// The menu of point `point` of an automation (round 192c: the Playlist's clip and the Piano roll's lane show the same one).
+juce::PopupMenu automationPointMenu (AudioEngine& engine, int automation, int point);
 // The header of FL's automation point menu: the point's number and the clip's point count, "Point 2/14" (`point` is
 // 0-based) [live FL check 190cq, shot curves190bw-01].
 juce::String automationPointMenuHeader (int point, int count);

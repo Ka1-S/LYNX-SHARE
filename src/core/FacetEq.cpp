@@ -917,6 +917,11 @@ public:
                 st = {};
         for (auto& d : det) { d.filter.clear(); d.ms = 0.0; d.gain = 0.0; d.top = autoLaw().floorDb; }
         solo.clear();
+        solo2.clear(); // (round 192b: with what follows, as a new one)
+        gEq = 1.0f;
+        gSrc = gTgt = 0.0f;
+        sinceDesign = 0;
+        cached.fill (-1.0f); // (the dynamic bands' sections stand at their last gain: designed again)
         conv.reset();
         firLoaded = false;
         for (auto& d : delay) std::fill (d.begin(), d.end(), 0.0f);

@@ -1,5 +1,6 @@
 #include "engine/ProjectFile.h"
 #include "core/FlpExport.h"
+#include "core/WavetableSynth.h"
 #include "core/NoteFinePitch.h"
 
 #include <cstring>
@@ -2538,6 +2539,8 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         const auto values = juce::StringArray::fromTokens (c.getProperty ("modelParams", "").toString(), " ", "");
         for (int k = 0; k < values.size() && k < 8192; ++k) // (DrumSynth Live: 4562)
             def.modelParams.push_back (values[k].getFloatValue());
+        if (def.instrument == InstrumentKind::helix) // (a file's -0.5 or NaN: Helix's window crashed as it painted, 195r)
+            wt::safePositions (def.modelParams);
     }
     def.engineRev = (int) c.getProperty ("engineRev", 0);
     if (const auto encoded = c["pluginState"].toString(); encoded.isNotEmpty())

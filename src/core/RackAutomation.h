@@ -121,7 +121,7 @@ inline std::vector<Entry> order (const Song& song)
 // that name from an imported .flp, whose channels are FL's automation clips). Every other view lists channels only.
 inline bool shownUnder (const Song& song, int filter)
 {
-    if (filter == rackfilter::all)
+    if (filter == rackfilter::all || filter == rackfilter::automation) // (round 194t: FL's "Automation" view)
         return true;
     return filter >= 0 && filter < (int) song.channelGroups.size() && song.channelGroups[(std::size_t) filter] == groupName;
 }

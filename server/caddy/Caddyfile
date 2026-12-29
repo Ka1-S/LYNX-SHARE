@@ -45,6 +45,14 @@ api.lynx-share.com {
 		}
 		reverse_proxy 127.0.0.1:8083
 	}
+	# round 197c: the opt-in cloud copies (server/app/lynx_cloud.py): one sealed copy is at most 32 MiB
+	@cloud path /v1/cloud /v1/cloud/*
+	handle @cloud {
+		request_body {
+			max_size 40MB
+		}
+		reverse_proxy 127.0.0.1:8081
+	}
 	handle {
 		# share uploads: at most 2 GiB per file (the service checks the declared size too)
 		request_body {

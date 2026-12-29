@@ -106,6 +106,16 @@ jobs:
       SUITE: ${{ needs.plan.outputs.suite }}
     steps:
       - uses: actions/checkout@v5
+      # (round 193r, ROUND-RULES 12-28: every word needs the five lints of tests.yml's "Server limits" job green on its exact
+      # head; read only, safe_fromutf8 with --check; a few seconds, before the build so a red one costs nothing)
+      - name: The five lints (as tests.yml's Server limits)
+        run: |
+          python3 tools/safe_fromutf8.py --check
+          python3 tools/paint_alloc_lint.py
+          python3 tools/i18n_tool.py lint all
+          python3 scripts/check-zig-sources.py
+          bash scripts/check-file-types.sh
+          test -z "$(git status --short)" || { git status --short; echo '::error::a lint changed the tree'; exit 1; }
       - run: sudo apt-get install -y -q ccache > /dev/null || for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ccache && break; [ $i = 6 ] && exit 1; sleep 30; done
       - uses: actions/cache/restore@v4
         with:

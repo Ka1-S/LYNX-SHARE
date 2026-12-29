@@ -53,8 +53,14 @@ const std::vector<double>& sampleRates()
 {
     // round 190yw (audit G-audioExport:3.0): 22.05 / 32 / 176.4 kHz added in order (the window lists them; settings saved
     // with the old five keep their rate)
-    // (round 192f, discussion #577: 352.8 / 384 kHz at the end, for the formats of carriesRate)
-    static const std::vector<double> list { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0 };
+    // (round 192f, discussion #577: not yet 352.8 / 384 kHz, where some built-in effects and instruments sound different)
+    static const std::vector<double> list { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
+    return list;
+}
+
+const std::vector<double>& fileRates()
+{
+    static const std::vector<double> list = [] { auto l = sampleRates(); l.insert (l.end(), { 352800.0, 384000.0 }); return l; }();
     return list;
 }
 
@@ -296,7 +302,7 @@ Options clamped (Options o)
     if (o.mp3Vbr < -1 || o.mp3Vbr > 9) o.mp3Vbr = d.mp3Vbr; // (round 190yw)
     o.oggKbps = nearest (oggBitrates(), o.oggKbps);
     o.aacKbps = nearest (aacBitrates(), o.aacKbps);
-    o.sampleRate = nearest (sampleRates(), o.sampleRate);
+    o.sampleRate = nearest (fileRates(), o.sampleRate);
     if ((int) o.dither < 0 || (int) o.dither > (int) DitherMode::psycho) o.dither = d.dither; // (round 190zu-C: + rectangular, psycho)
     if (o.resampling < 1 || o.resampling > 9) o.resampling = d.resampling; // (round 190zb_c)
     if ((int) o.tail < 0 || (int) o.tail > 2) o.tail = d.tail;
@@ -313,6 +319,13 @@ Options clamped (Options o)
     if (o.midiFile < 0 || o.midiFile > 2) o.midiFile = d.midiFile; // (round 190zz-b)
     if (! (o.masterLufs >= -30.0 && o.masterLufs <= -5.0)) o.masterLufs = d.masterLufs;
     return o;
+}
+
+Options clampedOffline (Options o)
+{
+    if (o.sampleRate > sampleRates().back())
+        o.sampleRate = sampleRates().back(); // (then clamped() picks what 0.1.35.1 picked: the nearest of sampleRates())
+    return clamped (o);
 }
 
 std::int64_t leadFrames (const Options& o, double sampleRate) noexcept
@@ -661,7 +674,7 @@ Options fromText (const std::string& text)
     o.oggKbps = toInt (kv, "oggKbps", d.oggKbps);
     o.aiffBits = toInt (kv, "aiffBits", d.aiffBits);
     o.aacKbps = toInt (kv, "aacKbps", d.aacKbps);
-    o.sampleRate = toDouble (kv, "sampleRate", d.sampleRate);
+    o.sampleRate = nearest (sampleRates(), toDouble (kv, "sampleRate", d.sampleRate)); // (the window's rates: clamped() takes those of fileRates() too)
     o.dither = (DitherMode) toInt (kv, "dither", (int) d.dither);
     // round 190zb_c: before "ditherV", every save wrote the old default (TPDF + noise shaping) whether or not it was
     // chosen: that value reads as the new default (off, FL's); TPDF alone was a choice and stays

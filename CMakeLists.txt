@@ -80,6 +80,8 @@ add_library(lynx_core STATIC
     src/core/TrackerGrid.cpp
     src/core/ModuleImport.cpp
     src/core/LmmsImport.cpp
+    src/core/CnpFormat.cpp
+    src/core/CnpImport.cpp
     src/core/CrossPaste.cpp
     src/core/TrackVersions.cpp
     src/core/TrackImport.cpp
@@ -161,6 +163,7 @@ add_library(lynx_core STATIC
     src/core/StandIns.cpp
     src/core/LiveSession.cpp
     src/core/LiveCrypto.cpp
+    src/core/CloudCrypto.cpp
     src/core/RemotePlugins.cpp
     src/core/PluginSubstitutes.cpp
     src/core/Preferences.cpp
@@ -942,6 +945,7 @@ if(LYNX_BUILD_APP)
     list(APPEND LYNX_APP_SOURCES
         src/ui/NoteToolDialogs.cpp
         src/ui/PianoRollScripts.cpp
+        src/ui/PianoRollClipLanes.cpp
         src/ui/MidiClipboard.cpp
         src/ui/WindowClipboard.cpp
         src/ui/LynxWindows.cpp
@@ -1024,10 +1028,14 @@ if(LYNX_BUILD_APP)
         src/ui/PluginPicker.cpp
         src/ui/CrashReporter.cpp
         src/ui/SessionCounter.cpp
+        src/ui/CloudCopies.cpp
         src/ui/Updater.cpp
         src/ui/MacUpdateInstall.cpp
         src/ui/PortableUpdateInstall.cpp
         src/ui/AudioCheck.cpp
+        src/ui/LinuxSystemCheck.cpp
+        src/ui/YabridgeWindow.cpp
+        src/ui/NsmClient.cpp
         src/ui/StemExtract.cpp
         src/ui/AudioToMidi.cpp
         src/ui/PolyEditor.cpp)

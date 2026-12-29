@@ -1,0 +1,2 @@
+load 1.02
+GATE scenario=inserts50 block=256 threads=0 seconds=4.00 cpu_pct=20.953 ns_per_sample=4751.33 instr_per_sample=-1 import_ms=0.58 build_ms=65.60 rebuild_ms=68.69 edit_ms=0.16 rss_mb=242.3 hash=37612f5630f10d20 hash_stable=1 out_rms_db=-3.78244 out_peak_db=-0.13596 edit_cycles=426783 cycles_per_sample=12304

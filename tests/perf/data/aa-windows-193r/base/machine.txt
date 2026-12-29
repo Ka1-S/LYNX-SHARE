@@ -1,0 +1,1 @@
+MINGW64_NT-10.0-26100 x86_64, AMD EPYC 9V45 96-Core Processor, 4 threads, b49b14c

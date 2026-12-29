@@ -45,6 +45,32 @@
                 const auto got = ran (c.asked);
                 check (c.what, got == c.right, "ran: " + got);
             }
+            // the other way to wait: "Save" was answered to the question of the quit, and that save is being written
+            {
+                const auto done = std::make_shared<juce::String>();
+                auto waits = false;
+                for (int i = 0; i < 20 && ! waits; ++i) // (a save that is through before it is seen: again)
+                {
+                    done->clear();
+                    offline.editSong ([i] (Song& s) { s.bpm = 100.0 + i; });
+                    ui.confirmDiscard ([done] { *done << "q"; }, true);
+                    pumpFor192b (200);
+                    if (auto* question = juce::Component::getCurrentlyModalComponent())
+                        question->exitModalState (1);
+                    pumpFor192b (5000, [&ui, done] { return ui.isSaveWriting() || done->isNotEmpty(); });
+                    waits = ui.isSaveWriting() && done->isEmpty();
+                }
+                check ("a quit answered with Save waits for that save", waits, "ran: " + *done);
+                ui.confirmDiscard ([done] { *done << "o"; }, false);
+                pumpFor192b (20000, [done, &ui] { return done->isNotEmpty() && ! ui.isSaveWriting(); });
+                pumpFor192b (300);
+                check ("... then a project, during it: the quit alone", *done == "q", "ran: " + *done);
+                while (auto* left = juce::Component::getCurrentlyModalComponent())
+                {
+                    left->exitModalState (0);
+                    pumpFor192b (50);
+                }
+            }
         }
         folder.deleteRecursively();
         return result;

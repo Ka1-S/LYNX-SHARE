@@ -39,6 +39,8 @@
 #include "engine/PluginHost.h"
 #include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include "platform/LinuxRealtime.h"
+#include "ui/LinuxSystemCheck.h"
+#include "engine/PipeWireDevice.h"
 #include "ui/AutomationUi.h"
 #include "ui/DetailView.h"
 #include "ui/Dialogs.h"
@@ -58,6 +60,7 @@
 #include "ui/ThemeSettings.h" // round 190qw (the Soft look on the LYNX extras page)
 #include "ui/TouchInput.h" // round 190pm (P23)
 #include "ui/Updater.h"
+#include "ui/CloudCopies.h" // round 197c
 
 #include <algorithm>
 #include <array>
@@ -246,7 +249,7 @@ public:
                                                                  &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox, &macMenuLabel, &macMenuBox,
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &reduceMotionLabel, &reduceMotionBox, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &openInRunning, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
-                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
+                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &cloudCopies, &cloudCopiesButton, &cloudCopiesNote, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &sessionCounter, &sessionCounterNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &channelLabel, &channelBox,
                                                                  &previousLabel, &goBack, &lastCheckNote, &offlineTitle, &offlineMode, &offlineNote, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
@@ -587,6 +590,35 @@ public:
             lynx::openWithSystem (autosaveFolder());
         };
 
+        // round 197c: the opt-in cloud copies (ui/CloudCopies.h), off by default. The first switch-on asks for a recovery code
+        styleToggle (cloudCopies, tr ("Cloud copies of projects (encrypted, kept 14 days)"));
+        cloudCopies.setComponentID ("settings.cloudCopies");
+        cloudCopiesButton.setComponentID ("settings.cloudCopiesWindow");
+        cloudCopies.setToggleState (persistent && cloud::enabled(), juce::dontSendNotification);
+        cloudCopies.onClick = [this] {
+            const auto on = cloudCopies.getToggleState();
+            if (! persistent)
+                return;
+            if (! on || cloud::hasCode())
+            {
+                cloud::setEnabled (on);
+                return;
+            }
+            cloudCopies.setToggleState (false, juce::dontSendNotification); // (on once a code is chosen)
+            cloud::showSetup ([safe = juce::Component::SafePointer<juce::ToggleButton> (&cloudCopies)] (bool turnedOn) {
+                if (safe != nullptr)
+                    safe->setToggleState (turnedOn && cloud::enabled(), juce::dontSendNotification);
+            });
+        };
+        cloudCopiesButton.onClick = [this] {
+            if (hooks.openCloudCopies)
+                hooks.openCloudCopies();
+        };
+        styleNote (cloudCopiesNote, tr ("After each save, an encrypted copy of the project file (not its samples) goes to LYNX SHARE's server, which keeps "
+                                        "the newest 10 of each project for 14 days, 200 MB in all. It is locked on this computer with your recovery code: the "
+                                        "server cannot read it, and without the code no one can. Off by default; nothing is sent in Offline mode."));
+        cloudCopies.setTooltip (cloudCopiesNote.getText());
+
         // round 190zb_b (audit J-profile fc6946): the settings to another computer (ui/SettingsTransferUi.h)
         exportSettings.onClick = [] {
             settingstransfer::chooseExport (PluginHost::settingsFolder(), [] (int files, const juce::File& zip, const juce::String& error) {
@@ -883,6 +915,8 @@ public:
             words (openBackups, "autosave folder backups recover");
             words (exportSettings, "export import settings backup move new computer migrate transfer profile");
             words (importSettings, "export import settings backup move new computer migrate transfer profile");
+            words (cloudCopies, "cloud backup online copy encrypted restore recovery code server");
+            words (cloudCopiesButton, "cloud backup online copies restore delete recovery code");
             backupQuiet.setTooltip (tr ("A backup waits while the song plays or you play a MIDI keyboard, up to the longest wait below"));
             longestWaitBox.setTooltip (tr ("A backup that is waiting is written anyway after this long"));
             unusedTakes.setTooltip (tr ("When a project closes, its recorded takes that no clip uses are listed, with an offer to delete them"));
@@ -1024,6 +1058,13 @@ private:
         longestWaitBox.setBounds (r.row (longestWaitLabel, 120));
         unusedTakes.setBounds (r.full (24));
         saveWindow.setBounds (r.full (24));
+        {
+            auto row = r.full (24); // (round 197c: the opt-in cloud copies)
+            cloudCopiesButton.setBounds (row.removeFromRight (juce::jmin (row.getWidth() / 3, 150)));
+            row.removeFromRight (8);
+            cloudCopies.setBounds (row);
+            cloudCopiesNote.setBounds (r.note (cloudCopiesNote, 46));
+        }
         {
             auto row = r.full (24); // (round 190zb_b)
             exportSettings.setBounds (row.removeFromLeft (juce::jmin (row.getWidth() / 2 - 4, 190)));
@@ -1394,6 +1435,9 @@ private:
     juce::TextButton openBackups { tr ("Open backup folder") }, managePlugins { tr ("Plugin manager...") }, manageShortcuts { tr ("Manage shortcuts...") },
         checkNow { tr ("Check now") }, manageMessages { tr ("Manage messages") }, goBack;
     juce::TextButton exportSettings { tr ("Export settings...") }, importSettings { tr ("Import settings...") }; // round 190zb_b
+    juce::ToggleButton cloudCopies;                                     // round 197c
+    juce::TextButton cloudCopiesButton { tr ("Cloud copies...") };
+    juce::Label cloudCopiesNote;
     juce::Label messagesNote, settingsTransferNote;
     // round 190zb_b (audit J-cleanup 140259 / c4daa9): Cache, its sizes, budget and Clear (ui/CacheViewUi.h)
     SectionTitle cacheTitle { tr ("Cache") };
@@ -1550,6 +1594,9 @@ public:
         }
         ioLatency.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         ioLatency.setVisible (false);
+        addChildComponent (graphLine);
+        styleLabel (graphLine, {}, false);
+        graphLine.setJustificationType (juce::Justification::centredLeft);
         for (auto* b : { &driverBox, &outputBox, &inputBox, &rateBox, &bufferBox })
         {
             styleCombo (*b);
@@ -1638,6 +1685,14 @@ public:
             words (renderAhead, "performance CPU anticipative processing");
         }
 
+       #if JUCE_LINUX
+        // round 197a (research row 2): Help › Check this Linux system... from here too
+        addAndMakeVisible (systemCheckButton);
+        systemCheckButton.setTooltip (tr ("Reads how this Linux system is set up for audio (real-time limits, CPU governor, PipeWire's buffer) and shows "
+                                          "plain fixes. Changes nothing."));
+        systemCheckButton.getProperties().set ("lynxSearchText", "Linux system check realtime rtprio memlock audio group governor PipeWire quantum");
+        systemCheckButton.onClick = [this] { showLinuxSystemCheck (engine); };
+       #endif
         devices.addChangeListener (this);
         refresh();
         startTimerHz (2);
@@ -1674,10 +1729,14 @@ private:
         status.setBounds (r.full (22));
         if (ioLatencyShown) // (round 190xr: only with an input open)
             ioLatency.setBounds (r.full (22));
+        if (graphLineShown) // (round 197a: only with a PipeWire device that has played)
+            graphLine.setBounds (r.full (22));
         load.setBounds (r.full (22));
         outputChannels.setBounds (r.full (22));
        #if JUCE_LINUX
         realtime.setBounds (r.full (realtimeDenied ? 50 : 22));
+        // round 197a: the whole check (limits, governor, PipeWire's quantum...), read only
+        systemCheckButton.setBounds (r.full (28).withWidth (theme::buttonWidth (systemCheckButton, 190, 320)));
        #endif
         r.section (recordTitle);
         inputChannels.setBounds (r.full (34));
@@ -1930,6 +1989,12 @@ private:
             load.setText ({}, juce::dontSendNotification);
             ioLatency.setText ({}, juce::dontSendNotification);
             showIoLatency();
+            if (graphLineShown) // (round 197a)
+            {
+                graphLineShown = false;
+                graphLine.setVisible (false);
+                resized();
+            }
             return;
         }
         const auto rate = device->getCurrentSampleRate();
@@ -1941,6 +2006,23 @@ private:
                             { device->getName(), juce::String ((int) rate), juce::String (latency, 1) }),
                         juce::dontSendNotification);
         status.setColour (juce::Label::textColourId, theme::colour::textPrimary);
+        // round 197a (research row 11): what PipeWire's graph really runs, beside what LYNX asked for (PipeWire runs the smallest
+        // quantum any program asks for, or a forced one)
+        {
+            const auto running = pipeWireRunningQuantum (device), asked = device->getCurrentBufferSizeSamples();
+            graphLine.setText (running <= 0     ? juce::String()
+                               : running == asked ? tr ("PipeWire runs {0}/{1}, as asked", { juce::String (running), juce::String ((int) rate) })
+                                                  : tr ("PipeWire runs {0}/{1}, asked {2}: Help › Check this Linux system... says why",
+                                                        { juce::String (running), juce::String ((int) rate), juce::String (asked) }),
+                               juce::dontSendNotification);
+            graphLine.setColour (juce::Label::textColourId, running > 0 && running != asked ? theme::colour::warning : theme::colour::textSecondary);
+            if (graphLine.getText().isNotEmpty() != graphLineShown)
+            {
+                graphLineShown = ! graphLineShown;
+                graphLine.setVisible (graphLineShown);
+                resized();
+            }
+        }
         // round 190xr (audit F-asio): the input side and the round trip too, measured when Recording latency has a ping for
         // this setup (and "Use the measured round trip" is on), else the sum of the driver's input and output figures
         if (device->getActiveInputChannels().countNumberOfSetBits() > 0)
@@ -2271,9 +2353,12 @@ private:
     juce::Label driverLabel, driverNote, outputLabel, inputLabel, rateLabel, bufferLabel, bufferNote, status, load, outputChannels, realtime, recordNote, inputChannels;
     juce::Label ioLatency; // round 190xr: input latency and the round trip, under the status
     bool ioLatencyShown = false;
+    juce::Label graphLine; // round 197a: the quantum PipeWire's graph runs, under the status (PipeWire devices only)
+    bool graphLineShown = false;
     bool realtimeDenied = false;
     juce::ComboBox driverBox, outputBox, inputBox, rateBox, bufferBox;
     juce::TextButton panelButton { tr ("Driver settings...") }, testButton { tr ("Play a test sound") };
+    juce::TextButton systemCheckButton { tr ("Check this system...") }; // (round 197a, Linux only)
     juce::ToggleButton recordInput;
     // recording format and latency compensation (round 163)
     SectionTitle latencyTitle { tr ("Recording latency compensation") };

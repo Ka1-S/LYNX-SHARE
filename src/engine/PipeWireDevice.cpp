@@ -13,6 +13,8 @@
  #include <cstring>
  #include <dlfcn.h>
  #include <map>
+ #include <mutex>
+ #include <string>
  #include <tuple>
  #include <unistd.h>
  #include <vector>
@@ -78,6 +80,7 @@ struct Api
     decltype (&::pw_stream_dequeue_buffer) streamDequeueBuffer = nullptr;
     decltype (&::pw_stream_queue_buffer) streamQueueBuffer = nullptr;
     decltype (&::pw_stream_get_time_n) streamGetTimeN = nullptr; // since 0.3.50 (optional)
+    decltype (&::pw_stream_update_properties) streamUpdateProperties = nullptr; // (optional; round 197a: the project's name)
 
     bool atLeast (int ma, int mi, int mc) const
     {
@@ -127,6 +130,7 @@ struct Api
             load (a->streamDequeueBuffer, "pw_stream_dequeue_buffer");
             load (a->streamQueueBuffer, "pw_stream_queue_buffer");
             load (a->streamGetTimeN, "pw_stream_get_time_n", false);
+            load (a->streamUpdateProperties, "pw_stream_update_properties", false);
             if (! ok)
             {
                 dlclose (lib);
@@ -185,6 +189,8 @@ struct Connection
     std::map<std::uint32_t, Port> ports;
     std::string defaultSink, defaultSource;
     int clockRate = 0;
+    // round 197a: the rest of the graph's clock.* settings, for the Linux system check (0 = not set)
+    int clockQuantum = 0, clockMinQuantum = 0, clockMaxQuantum = 0, clockForceQuantum = 0, clockForceRate = 0;
     int pendingSeq = -1;
     bool synced = false;
     std::atomic<bool> broken { false };
@@ -382,8 +388,17 @@ struct Connection
                 return;
             ++generation;
         }
-        else if (which == "settings" && key != nullptr && std::strcmp (key, "clock.rate") == 0)
-            clockRate = std::atoi (text (value).c_str());
+        else if (which == "settings" && key != nullptr)
+        {
+            const std::pair<const char*, int*> clock[] = { { "clock.rate", &clockRate }, { "clock.quantum", &clockQuantum },
+                                                           { "clock.min-quantum", &clockMinQuantum }, { "clock.max-quantum", &clockMaxQuantum },
+                                                           { "clock.force-quantum", &clockForceQuantum }, { "clock.force-rate", &clockForceRate } };
+            for (const auto& [name, into] : clock)
+                if (std::strcmp (key, name) == 0)
+                    *into = std::atoi (text (value).c_str());
+        }
+        else if (which == "settings" && key == nullptr) // everything cleared
+            clockQuantum = clockMinQuantum = clockMaxQuantum = clockForceQuantum = clockForceRate = 0;
     }
 
     // the channel positions of a node's ports in one direction (playback: the sink's inputs; capture: the source's outputs)
@@ -481,6 +496,20 @@ std::uint32_t channelPosition (const std::string& p, std::size_t index)
 class PipeWireDevice;
 
 // The devices a type created and that still exist (message thread), so a restarted daemon can take them back
+// round 197a (research row 11): the project's name for the streams' description and media.name (core: prefs::pipewireNames)
+namespace sessionname
+{
+std::mutex lock;
+std::string project;
+std::atomic<std::uint32_t> generation { 0 };
+
+std::string get()
+{
+    const std::scoped_lock l (lock);
+    return project;
+}
+} // namespace sessionname
+
 struct DeviceRegistry
 {
     std::vector<PipeWireDevice*> devices;
@@ -617,6 +646,37 @@ public:
     }
     int getInputLatencyInSamples() override { return inputDelay.load() + (capture.stream != nullptr ? block : 0); }
     int getXRunCount() const noexcept override { return xruns.load(); }
+    // round 197a: frames of the last playback cycle (0 before the first)
+    int runningQuantum() const noexcept { return playbackQuantum.load (std::memory_order_relaxed); }
+
+    // round 197a: the project's name changed (message thread, the device type's timer): the open streams take it at once
+    void applySessionName()
+    {
+        const auto now = sessionname::generation.load();
+        if (now == nameGeneration || ! isOpenFlag || connection->broken) // (a broken connection: the streams are named again when they reopen)
+            return;
+        nameGeneration = now;
+        auto& api = connection->api;
+        if (api.streamUpdateProperties == nullptr)
+            return;
+        const auto project = sessionname::get();
+        connection->lock();
+        for (auto* st : { &playback, &capture })
+            if (st->stream != nullptr)
+            {
+                const auto n = prefs::pipewireNames (project, st->isPlayback);
+                spa_dict_item items[2] {};
+                items[0].key = PW_KEY_NODE_DESCRIPTION;
+                items[0].value = n.description.c_str();
+                items[1].key = PW_KEY_MEDIA_NAME;
+                items[1].value = n.mediaName.c_str();
+                spa_dict dict {};
+                dict.n_items = 2;
+                dict.items = items;
+                api.streamUpdateProperties (st->stream, &dict);
+            }
+        connection->unlock();
+    }
 
 private:
     static constexpr int maxFrames = 8192;
@@ -702,12 +762,15 @@ private:
         s.error.clear();
         s.position = nullptr;
 
+        nameGeneration = sessionname::generation.load();
+        const auto streamNames = prefs::pipewireNames (sessionname::get(), isPlayback);
         auto* props = api.propertiesNew (PW_KEY_MEDIA_TYPE, "Audio",
                                          PW_KEY_MEDIA_CATEGORY, isPlayback ? "Playback" : "Capture",
                                          PW_KEY_MEDIA_ROLE, "Production",
                                          PW_KEY_APP_NAME, "LYNX",
                                          PW_KEY_NODE_NAME, "LYNX",
-                                         PW_KEY_NODE_DESCRIPTION, isPlayback ? "LYNX" : "LYNX (input)",
+                                         PW_KEY_NODE_DESCRIPTION, streamNames.description.c_str(),
+                                         PW_KEY_MEDIA_NAME, streamNames.mediaName.c_str(),
                                          nullptr);
         api.propertiesSet (props, PW_KEY_NODE_LATENCY, prefs::pipewireLatency (block, rate).c_str());
         api.propertiesSet (props, "node.rate", ("1/" + std::to_string (rate)).c_str());
@@ -958,6 +1021,7 @@ private:
     std::atomic<bool> captureStarted { false };
     std::atomic<int> xruns { 0 }, outputDelay { 0 }, inputDelay { 0 };
     std::atomic<int> playbackQuantum { 0 }; // (round 190xd) frames of the last playback cycle
+    std::uint32_t nameGeneration = 0;        // (round 197a) sessionname::generation the streams were named at
 };
 
 std::shared_ptr<Connection> connectToDaemon();
@@ -1014,6 +1078,8 @@ public:
 private:
     void timerCallback() override
     {
+        for (auto* d : registry->devices) // (round 197a: the project's name, to the open streams)
+            d->applySessionName();
         // the daemon went away (restart, update): reconnect every 2 s and take the open devices along
         if (connection->broken)
         {
@@ -1064,6 +1130,44 @@ std::unique_ptr<juce::AudioIODeviceType> makePipeWireDeviceType()
     return nullptr;
 }
 
+void setPipeWireSessionName (const juce::String& project)
+{
+    const auto name = project.toStdString();
+    {
+        const std::scoped_lock l (sessionname::lock);
+        if (sessionname::project == name)
+            return;
+        sessionname::project = name;
+    }
+    ++sessionname::generation;
+}
+
+PipeWireGraph readPipeWireGraph()
+{
+    PipeWireGraph g;
+    if (Api::get() == nullptr)
+        return g;
+    auto c = connectToDaemon();
+    if (c == nullptr)
+        return g;
+    c->lock();
+    g.answered = true;
+    g.rate = c->clockRate;
+    g.quantum = c->clockQuantum;
+    g.minQuantum = c->clockMinQuantum;
+    g.maxQuantum = c->clockMaxQuantum;
+    g.forceQuantum = c->clockForceQuantum;
+    g.forceRate = c->clockForceRate;
+    c->unlock();
+    return g;
+}
+
+int pipeWireRunningQuantum (juce::AudioIODevice* device)
+{
+    auto* d = dynamic_cast<PipeWireDevice*> (device);
+    return d != nullptr ? d->runningQuantum() : 0;
+}
+
 juce::String describePipeWire()
 {
     auto* api = Api::get();
@@ -1088,6 +1192,9 @@ namespace lynx
 {
 std::unique_ptr<juce::AudioIODeviceType> makePipeWireDeviceType() { return nullptr; }
 juce::String describePipeWire() { return "PipeWire: Linux only"; }
+void setPipeWireSessionName (const juce::String&) {}
+PipeWireGraph readPipeWireGraph() { return {}; }
+int pipeWireRunningQuantum (juce::AudioIODevice*) { return 0; }
 } // namespace lynx
 
 #endif

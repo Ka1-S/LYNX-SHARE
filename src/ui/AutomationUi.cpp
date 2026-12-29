@@ -1,5 +1,6 @@
 #include "core/SlicexInstrument.h"
 #include "engine/SafeText.h"
+#include "core/AutomationCreate.h" // issue #594 (round 194t): no editor window after Create automation clip, as FL
 #include "core/ClipLinks.h"
 #include "core/FlCurve.h"
 #include "ui/FlMods.h"
@@ -1203,7 +1204,8 @@ public:
     void takeTweaked()
     {
         const auto last = engine.getLastTweaked (0);
-        if (! last || (ignored && *ignored == *last) || last->kind == AutomationTargetKind::none || last->kind == AutomationTargetKind::tempo)
+        if (! last || (ignored && *ignored == *last) || last->kind == AutomationTargetKind::none || last->kind == AutomationTargetKind::tempo
+            || ! automationMoves (engine.getSong(), *last)) // (round 193d: the clip wouldn't move it)
             return;
         ignored = last;
         engine.editSong ([a = automation, t = *last] (Song& s) { cliplinks::link (s, a, t, false); });
@@ -1492,6 +1494,45 @@ void addAutomationModeItems (juce::PopupMenu& menu, int current, bool enabled, s
     }
 }
 
+// FL's point menu [RES FLEngine TFruityLoopsMainForm.EEACPointMenu], then LYNX's own commands: the Playlist's clip and the
+// Piano roll's lane (round 192c)
+juce::PopupMenu automationPointMenu (AudioEngine& engine, int a, int point)
+{
+    const auto& song = engine.getSong();
+    if (a < 0 || a >= (int) song.automations.size() || point < 0 || point >= (int) song.automations[(std::size_t) a].points.size())
+        return {};
+    const auto& automation = song.automations[(std::size_t) a];
+    const auto value = automation.points[(std::size_t) point].value;
+    juce::PopupMenu menu;
+    menu.addSectionHeader (automationPointMenuHeader (point, (int) automation.points.size())); // FL: "Point 2/14"
+    menu.addItem (tr ("Delete"), automation.points.size() > 1, false, [&engine, a, point] {
+        engine.editSong ([a, point] (Song& s) {
+            auto& points = s.automations[(std::size_t) a].points;
+            if (points.size() > 1)
+                eraseAutomationPoint (points.edit(), point);
+        });
+    });
+    addAutomationModeItems (menu, automationPointMode (automation.points, point), point > 0, [&engine, a, point] (int mode) {
+        engine.editSong ([a, point, mode] (Song& s) { setAutomationPointMode (s.automations[(std::size_t) a].points.edit(), point, mode); });
+    });
+    menu.addSeparator();
+    menu.addItem (tr ("Copy value"), [value] { copiedAutomationValue() = value; });
+    menu.addItem (tr ("Paste value"), copiedAutomationValue() >= 0.0f, false, [&engine, a, point] {
+        engine.editSong ([a, point, v = copiedAutomationValue()] (Song& s) {
+            auto& points = s.automations[(std::size_t) a].points;
+            if (point < (int) points.size())
+                points[(std::size_t) point].value = v;
+        });
+    });
+    menu.addItem (tr ("Type in value..."), [&engine, a, point] { typeAutomationPointValue (engine, a, point); });
+    menu.addSeparator();
+    menu.addItem (tr ("Straight segment (reset the curve)"), point + 1 < (int) automation.points.size(), false, [&engine, a, point] {
+        engine.editSong ([a, point] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points.edit(), point, 0.0f); });
+    });
+    menu.addItem (tr ("Edit points..."), [&engine, a] { openAutomationEditor (engine, a); });
+    return menu;
+}
+
 void typeAutomationPointValue (AudioEngine& engine, int automation, int point, bool lfoAmplitude)
 {
     const auto& song = engine.getSong();
@@ -1757,8 +1798,10 @@ LastTweakedItem automateLastTweakedItem (AudioEngine& engine, const AutomationTa
     if (! last || last->index != owner.index
         || ! (onSlot (owner) ? onSlot (*last) && last->slot == owner.slot : onChannel (owner) && onChannel (*last)))
         return { tr ("Automation for last tweaked parameter"), nullptr };
-    return { tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) }),
-             [&engine, t = *last] { createAutomationClip (engine, t); } };
+    const auto text = tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) });
+    if (! automationMoves (engine.getSong(), *last)) // round 193d: it can be linked, a clip would do nothing
+        return { text, nullptr };
+    return { text, [&engine, t = *last] { createAutomationClip (engine, t); } };
 }
 
 void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, int track)
@@ -1779,6 +1822,21 @@ void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, 
         howto::windowShown (howto::Window::automation, nullptr); // (round 190qx: the one-time tip)
 }
 
+namespace
+{
+// Issue #594 (round 194t; core/AutomationCreate.h): FL opens no window when it makes an automation clip; it shows the clip
+// in the Playlist. The editor still opens when the LYNX extra asks for it, and for a clip linked to nothing yet.
+void showCreatedAutomation (AudioEngine& engine, int automation, bool linked)
+{
+    if (automation < 0 || automation >= (int) engine.getSong().automations.size())
+        return;
+    if (autocreate::opensEditor() || ! linked)
+        openAutomationEditor (engine, automation);
+    else if (autocreate::reveal)
+        autocreate::reveal (automation);
+}
+} // namespace
+
 void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, const std::string& name, float value)
 {
     // FL's placement (round 177b, REA FUN_01191a50): the time selection, else the playback position (Options › General
@@ -1786,7 +1844,7 @@ void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, con
     const auto playTick = engine.getSong().mode == PlayMode::song ? (std::int64_t) engine.getTransport().positionTicks.load() : 0;
     engine.editSong ([&] (Song& s) { prefx::appendAutomationClip (s, target, name, value, autoclipplace::atPlayback(), playTick); });
 
-    openAutomationEditor (engine, (int) engine.getSong().automations.size() - 1);
+    showCreatedAutomation (engine, (int) engine.getSong().automations.size() - 1, target.kind != AutomationTargetKind::none);
 }
 
 juce::String preFxVolumeItemText (const AudioEngine& engine, const AutomationTarget& target)
@@ -1835,7 +1893,7 @@ int createPreFxVolumeAutomation (AudioEngine& engine, int track)
                     : made.balance.added ? tr ("Fruity Balance put in slot 1 of {0}. Its Volume is automated before every other effect.", { trackName })
                                          : tr ("The Fruity Balance in slot {0} of {1} is automated before every other effect.", { slot, trackName }) },
                   5000);
-    openAutomationEditor (engine, made.automation);
+    showCreatedAutomation (engine, made.automation, true);
     return made.automation;
 }
 
@@ -2958,12 +3016,15 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     const juce::ScopeGuard hinted { [&menu] { hintAutomationItems (menu); } };
     if (headers)
         menu.addSectionHeader (tr ("Automation"));
+    const auto moves = automationMoves (engine.getSong(), target); // round 193d: else no entry that would make a dead clip
     // (the tempo too, issue #86: "Edit events" as in FL; "Edit events in piano roll" is a LYNX addition, FL greyed it in our tests)
-    menu.addItem (tr ("Edit events in the pattern"), [&engine, target] { openEventEditor (engine, target); });
+    if (moves)
+        menu.addItem (tr ("Edit events in the pattern"), [&engine, target] { openEventEditor (engine, target); });
     // round 190zp-c (C-controlMenu 04b814, ledger wrapper_wheel-0028): FL's Param_EditNewMenu "Edit events in new window"
     // (WheelMenu, right under Edit events): the same editor in a window of its own
-    menu.addItem (tr ("Edit events in new window"), [&engine, target] { openEventEditor (engine, target, true); });
-    if (onEditEventsInPianoRoll)
+    if (moves)
+        menu.addItem (tr ("Edit events in new window"), [&engine, target] { openEventEditor (engine, target, true); });
+    if (moves && onEditEventsInPianoRoll)
         menu.addItem (tr ("Edit events in piano roll"), [target] {
             if (onEditEventsInPianoRoll)
                 onEditEventsInPianoRoll (target);
@@ -2978,11 +3039,12 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     menu.addItem (tr ("Delete initial value"), initial >= 0, false, [&engine, target] {
         engine.editSong ([target] (Song& s) { s.removeInitialValue (target); });
     });
-    menu.addItem (tr ("Create automation clip"), [&engine, target] { createAutomationClip (engine, target); });
+    if (moves)
+        menu.addItem (tr ("Create automation clip"), [&engine, target] { createAutomationClip (engine, target); });
     // issue #315 (round 190y1, LYNX extra): right under FL's item, as the issue asked: the same clip, but before the effects
     if (const auto preFx = preFxVolumeItemText (engine, target); preFx.isNotEmpty())
         menu.addItem (preFx, [&engine, track = preFxVolumeTrackOf (engine, target)] { createPreFxVolumeAutomation (engine, track); });
-    if (autolanes::shown()) // round 177b: only while Playlist › Automation lanes is on (FL's menu is unchanged otherwise)
+    if (moves && autolanes::shown()) // round 177b: only while Playlist › Automation lanes is on (FL's menu is unchanged otherwise)
         menu.addItem (tr ("Automate in lane"), [&engine, target] { createAutomationLane (engine, target); });
     {
         // FL's "Edit automation clip..." (the clip that automates this control)
@@ -2991,7 +3053,8 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
         for (int a = 0; a < (int) automations.size(); ++a)
             if (automations[(std::size_t) a].target == target && ! automations[(std::size_t) a].isLive())
                 clip = a;
-        menu.addItem (tr ("Edit automation clip..."), clip >= 0, false, [&engine, clip] { openAutomationEditor (engine, clip); });
+        if (moves || clip >= 0) // (one from before can be opened and removed)
+            menu.addItem (tr ("Edit automation clip..."), clip >= 0, false, [&engine, clip] { openAutomationEditor (engine, clip); });
     }
     if (headers)
         menu.addSectionHeader (tr ("Remote control"));
@@ -3009,7 +3072,7 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
         engine.learnGlobalLink (target);
     });
 
-    if (target.kind != AutomationTargetKind::tempo)
+    if (moves && target.kind != AutomationTargetKind::tempo)
         addControllerLinkItems (menu, engine, target);
 
     const auto& links = engine.getSong().midiLinks;
@@ -3025,7 +3088,8 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     if (const auto global = engine.globalLinkOf (target))
         menu.addItem (tr ("Remove global link (CC {0})", { juce::String (global->cc) }), [&engine, target] { engine.removeGlobalLink (target); });
 
-    addModulationItems (menu, engine, target); // round 177b: LYNX's modulators (after FL's items; LYNX's own controls only)
+    if (moves)
+        addModulationItems (menu, engine, target); // round 177b: LYNX's modulators (after FL's items; LYNX's own controls only)
 }
 
 juce::String midiParamLabel (int param)

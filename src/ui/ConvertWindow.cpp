@@ -387,7 +387,7 @@ public:
                 format.addItem (exportopts::formatName ((exportopts::Format) f), f + 1);
         combo (qualityLabel, {}, quality, {}, {}, "quality");
         juce::StringArray rates { same };
-        for (const auto r : exportopts::sampleRates())
+        for (const auto r : exportopts::fileRates())
             rates.add (juce::String ((int) r) + " Hz");
         combo (rateLabel, tr ("Sample rate"), rate, rates, {}, "rate");
         combo (channelsLabel, tr ("Channels"), channels, { same, tr ("Mono (both sides mixed)"), tr ("Stereo") }, {}, "channels");
@@ -744,7 +744,7 @@ private:
                 (o.format == F::ogg ? o.oggKbps : o.aacKbps) = q;
         }
         const auto r = rate.getSelectedId();
-        s.rate = r <= 1 ? 0 : (int) exportopts::sampleRates()[(std::size_t) r - 2];
+        s.rate = r <= 1 ? 0 : (int) exportopts::fileRates()[(std::size_t) r - 2];
         s.channels = channels.getSelectedId() - 1;
         o.dither = (exportopts::DitherMode) (dither.getSelectedId() - 1);
         s.besideSource = beside.getToggleState();
@@ -996,7 +996,7 @@ private:
                     quality.addItem (tr ("VBR (quality {0})", { juce::String (q) }), 1000 + q);
             quality.setSelectedId (o.format == F::mp3 ? (o.mp3Vbr >= 0 ? 1000 + o.mp3Vbr : o.mp3Kbps) : o.format == F::ogg ? o.oggKbps : o.aacKbps, quiet);
         }
-        const auto& rs = exportopts::sampleRates();
+        const auto& rs = exportopts::fileRates();
         const auto at = std::find (rs.begin(), rs.end(), (double) settings.rate);
         rate.setSelectedId (settings.rate == 0 || at == rs.end() ? 1 : 2 + (int) (at - rs.begin()), quiet);
         channels.setSelectedId (settings.channels + 1, quiet);

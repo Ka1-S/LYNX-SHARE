@@ -31,6 +31,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/WindowPlaces.h" // (round 190oa, DF-130)
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/ExportDone.h" // round 190qr (#280)
+#include "core/AutomationCreate.h" // round 194t (#594)
 #include "core/Sections.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/ChordLane.h"
@@ -133,6 +134,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/NotesPanel.h"
 #include "ui/ReferenceMatchPanel.h"
 #include "ui/VersionsPanel.h"
+#include "ui/CloudCopies.h"
 #include "ui/PluginsOffPanel.h"
 #include "ui/MissingFilesDialog.h"
 #include "ui/SettingsDialog.h"
@@ -200,6 +202,8 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/ExportDialog.h"
 #include "engine/AacEncoder.h"
 #include "ui/AudioCheck.h"
+#include "ui/LinuxSystemCheck.h"
+#include "engine/PipeWireDevice.h"
 #include "ui/AlsExportDialog.h"
 #include "ui/ActionSearch.h" // round 190nq (#228)
 #include "ui/HowTo.h" // round 190qx
@@ -1070,6 +1074,30 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             showPanel (Panel::playlist);
         playlist.selectClipsForSnapshot (clips);
     };
+    // issue #594 (round 194t; core/AutomationCreate.h): FL after Create automation clip: no editor window (a double-click on
+    // the clip opens it), the new clip selected and the Picker / pencil on it, and no view switch: the window in front stays
+    // in front (FL 2026.1.7, live 12-28 13:13, gui-batch-fl/594/c-pan-after.png: the Mixer stays over the Playlist)
+    autocreate::reveal = [this] (int automation) {
+        const auto& song = engine.getSong();
+        if (automation < 0 || automation >= (int) song.automations.size())
+            return;
+        std::vector<int> clips;
+        for (int i = 0; i < (int) song.playlist.size(); ++i)
+            if (song.playlist[(std::size_t) i].kind == ClipKind::automation && song.playlist[(std::size_t) i].automation == automation)
+                clips.push_back (i);
+        // (no layout switches a view: FL's Pattern layout keeps its front window, Live makes automation without a view switch
+        // either. When the Playlist panel is hidden a hint says where the clip went)
+        if (! workspace.isPanelVisible (Panel::playlist))
+            ui::postHint ({ tr ("Automation clip added to the Playlist"), lynx::utf8text::toJuce (song.automations[(std::size_t) automation].name) }, 3000);
+        playlist.paintSource (ClipKind::automation, automation);
+        playlist.selectClipsForSnapshot (clips);
+        // round 194t (FL 2026.1.7, live 12-28, gui-batch-fl/594/c-vol-after.png): after a Channel rack knob's Create automation
+        // clip FL's rack switches to its "Automation" group, where the new clip's row is. Only the rack's own knobs (volume,
+        // pan): what FL's rack does after a Mixer knob's or a plugin's is not checked yet, so the filter stays there
+        const auto kind = song.automations[(std::size_t) automation].target.kind;
+        if (kind == AutomationTargetKind::channelVolume || kind == AutomationTargetKind::channelPan)
+            rack.setFilterGroup (rackfilter::automation);
+    };
     channelWrapperItemsHandler() = [this] (int channel, wrappermenu::Spec& spec) { rack.fillWindowMenu (channel, spec); }; // (round 190in, R8)
     wrappermenu::browseParametersHandler() = [this] (bool effect, int index, int slot) { // (round 190oa, DF-120)
         if (! workspace.isPanelVisible (Panel::browser))
@@ -1674,8 +1702,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     installDialogTextFocus(); // dialogs open with their text field focused (round 165q)
     // issue #218 (round 190ng): the toolbar's drop-downs (Pattern, snap) never keep the PC keyboard; any drop-down or button
     // of this window or a panel window that gets it hands it back (ui/KeyFocus.h)
-    // (LYNX_FIX218=0: as before, for the before / after check of --focus218shot190ng)
-    if (juce::SystemStats::getEnvironmentVariable ("LYNX_FIX218", "1") != "0")
+    // (LYNX_FIX218=0 with LYNX_TEST_MODE=1: as before, for the before / after check of --focus218shot190ng)
+    if (! juce::lynxSwitchedOff ("LYNX_FIX218"))
     {
         for (auto* box : std::initializer_list<juce::Component*> { &patternBox, &gridBox })
         {
@@ -1973,6 +2001,7 @@ MainComponent::~MainComponent()
         ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
     NotesPanel::openFor = nullptr; // (round 190tj)
+    autocreate::reveal = nullptr; // (round 194t, issue #594)
     setPluginCreationWatch (nullptr); // (round 190zo)
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
@@ -4584,7 +4613,12 @@ bool MainComponent::runAction (const std::string& id)
     {
         // FL's Add › Automation for last tweaked parameter (round 143) from a key (round 190an): LYNX's own controls
         // and a hosted plugin's parameters alike (AudioEngine::noteTweaked keeps the last moved one)
-        if (const auto t = engine.getLastTweaked (0))
+        if (const auto t = engine.getLastTweaked (0); t && ! automationMoves (engine.getSong(), *t)) // (round 193d: no clip that does nothing)
+            // (round 193d: in the hint's text, not its value pill: the pill keeps a third of the bar and cut "not for this
+            // control" to "not for this …" in every language; the Last tweaked box beside the bar names the control. One
+            // template, so that each language places its own colon: French " : ", Chinese and Japanese "：")
+            ui::postHint ({ tr ("Automation for last tweaked parameter: {0}", { tr ("not for this control") }), {}, false, false, ui::Hint::Mark::warning }, 3000);
+        else if (t)
             createAutomationClip (engine, *t);
         else
             ui::postHint ({ tr ("Automation for last tweaked parameter"), tr ("Last tweaked: none") }, 3000);
@@ -11907,6 +11941,8 @@ void MainComponent::updateTitle()
     jsfx::setProjectFolder (currentFile != juce::File() ? currentFile.getParentDirectory() : juce::File());
     // issue #232 stage 2 (round 190nz): what the other windows' Window menu and a pasted copy call this project
     windowclip::setProjectName (projectName);
+    if (persistent) // round 197a (research row 11): PipeWire's node description "LYNX SHARE – <project>" (node.name stays "LYNX")
+        setPipeWireSessionName (projectName);
     windows::update ([this] (windows::Entry& e) {
         e.project = projectName;
         e.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw, J-multiWindow)
@@ -11955,6 +11991,8 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeConfirmDiscardWindow()
 
 void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
 {
+    if (quitWaits() && ! quitting)
+        return; // (round 192a, 192d's reading: the user has closed LYNX; a project that comes just then does not take that back)
     rememberProjectView(); // (round 190zc: before a new project, an open or a quit replaces the view)
     // Issue #408 (round 190vl, yannikthegenius: a crash after the toolbar's Open project asked to save): the question is
     // asynchronous, and its answer (and the save, and the recordings question after it) ran on a raw `this`, as did most
@@ -11975,8 +12013,8 @@ void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
                 return;
             }
             const auto alreadyWaits = safe->waitingRequest.then != nullptr;
-            if (alreadyWaits && safe->waitingRequest.quitting && ! quitting)
-                return; // (192d's reading: the user has closed LYNX; a project double-clicked just then does not take that back)
+            if (safe->quitWaits() && ! quitting)
+                return; // (a quit has come since this one was asked for)
             safe->waitingRequest = { next, quitting, asksAgain };
             if (! alreadyWaits)
                 safe->afterPendingSave ([safe] (bool ok) {
@@ -12036,8 +12074,17 @@ void MainComponent::confirmDiscard (std::function<void()> then, bool quitting)
                                                  if (safe != nullptr)
                                                      safe->offerToDeleteUnusedRecordings (true, go);
                                              });
-                                             if (safe != nullptr && quitting && safe->pendingSave != nullptr && safe->onQuitWaitsForSave)
-                                                 safe->onQuitWaitsForSave(); // (round 192a)
+                                             if (safe != nullptr && quitting && safe->pendingSave != nullptr)
+                                             {
+                                                 // (round 192a; the mark goes with the save, also when that failed and LYNX stays)
+                                                 safe->quitAfterSave = true;
+                                                 safe->afterPendingSave ([safe] (bool) {
+                                                     if (safe != nullptr)
+                                                         safe->quitAfterSave = false;
+                                                 });
+                                                 if (safe->onQuitWaitsForSave)
+                                                     safe->onQuitWaitsForSave();
+                                             }
                                          }
                                          else
                                          {
@@ -12557,6 +12604,13 @@ void MainComponent::showVersions()
     actions.saveNewVersion = [safe] {
         if (safe != nullptr)
             safe->saveNewVersion();
+    };
+    actions.cloudStatus = [safe] { return safe != nullptr ? cloud::statusLine (safe->currentFile) : juce::String(); }; // (round 197c)
+    actions.openCloudCopies = [safe] {
+        cloud::showWindow ([safe] (const juce::File& restored) {
+            if (safe != nullptr)
+                safe->openFileRequest (restored);
+        });
     };
     if (auto* window = openToolWindow (makeVersionsPanel (std::move (actions)), tr ("Versions"), "versions"))
         window->setResizable (true, false);
@@ -13821,7 +13875,7 @@ void MainComponent::chooseFileToOpenNow()
 {
     fileChooser = lynx::ui::makeFileChooser (tr ("Open project"), currentFile.getParentDirectory(),
                                                        juce::String ("*") + ProjectFile::extension
-                                                           + ";*.dawproj;*.dawproject;*.flp;*.als;*.flm;*.band;projectData;ProjectData;*.blx;*.zip;*.lynxpack;*.mid;*.midi;*.mod;*.xm;*.s3m;*.it;*.mmp;*.mmpz");
+                                                           + ";*.dawproj;*.dawproject;*.flp;*.als;*.flm;*.band;projectData;ProjectData;*.blx;*.zip;*.lynxpack;*.mid;*.midi;*.mod;*.xm;*.s3m;*.it;*.mmp;*.mmpz;*.cnp");
 
     // (a GarageBand .band is a folder: macOS's dialog shows it as one file; elsewhere its "projectData" is picked)
     lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -13963,7 +14017,7 @@ void MainComponent::openFile (const juce::File& file)
 
     // (a Live set takes the .flp import's path, round 175a; an FL Studio Mobile project too, round 182c; a GarageBand
     // project too, round 190ic)
-    if (file.hasFileExtension ("flp;als;flm;songtmpl;dawproject;blx;mod;xm;s3m;it;mmp;mmpz") || ProjectPackage::garageBandPackage (file) == file)
+    if (file.hasFileExtension ("flp;als;flm;songtmpl;dawproject;blx;mod;xm;s3m;it;mmp;mmpz;cnp") || ProjectPackage::garageBandPackage (file) == file)
     {
         if (! persistent) // (command-line modes open synchronously, without scanning)
         {
@@ -14033,6 +14087,7 @@ void MainComponent::flpImported (const juce::File& file)
                                 : file.hasFileExtension ("blx")          ? tr ("(imported from BandLab)")
                                 : file.hasFileExtension ("mod;xm;s3m;it") ? tr ("(imported from a tracker module)")
                                 : file.hasFileExtension ("mmp;mmpz")      ? tr ("(imported from LMMS)")
+                                : file.hasFileExtension ("cnp")           ? tr ("(imported from Cakewalk Next)")
                                                                          : tr ("(imported from FL Studio)"));
         updateTitle();
         playlist.showSongAfterOpen();
@@ -14088,7 +14143,7 @@ void MainComponent::chooseFileToOpenInNewWindow()
 {
     fileChooser = lynx::ui::makeFileChooser (tr ("Open in new window"), currentFile.getParentDirectory(),
                                              juce::String ("*") + ProjectFile::extension
-                                                 + ";*.dawproj;*.dawproject;*.flp;*.als;*.flm;*.band;projectData;ProjectData;*.blx;*.zip;*.lynxpack;*.mid;*.midi;*.mod;*.xm;*.s3m;*.it;*.mmp;*.mmpz");
+                                                 + ";*.dawproj;*.dawproject;*.flp;*.als;*.flm;*.band;projectData;ProjectData;*.blx;*.zip;*.lynxpack;*.mid;*.midi;*.mod;*.xm;*.s3m;*.it;*.mmp;*.mmpz;*.cnp");
     lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                              [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& chooser) {
                                  if (const auto result = chooser.getResult(); safe != nullptr && (result.existsAsFile() || result.isDirectory()))
@@ -14628,6 +14683,12 @@ SettingsHooks MainComponent::settingsHooks()
     hooks.offlineChanged = [safe] { // round 190xr: the title says "(offline)"
         if (safe != nullptr)
             safe->updateTitle();
+    };
+    hooks.openCloudCopies = [safe] { // round 197c
+        cloud::showWindow ([safe] (const juce::File& restored) {
+            if (safe != nullptr)
+                safe->openFileRequest (restored);
+        });
     };
     hooks.linkToggleShown = [safe] { return safe != nullptr && safe->toolbarLayout.isShown (toolbarlayout::Group::link); };
     hooks.toolbarGrouped = [safe] { return safe != nullptr && safe->toolbarLayout.grouped; }; // (rollup 0.1.32 step 2: the extras page)
@@ -15339,6 +15400,9 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
         n.holdMs = 10 * 60 * 1000;
         ui::notify (std::move (n));
     }
+    // round 197c: the opt-in cloud copy of a save that worked (a worker sends it later; nothing here when the switch is off)
+    if (! job->file.isAChildOf (autosaveFolder()))
+        cloud::noteSaved (job->file);
     if (job->onSaved)
     {
         pendingSaveBytes = job->bytes; // (round 190zu-C: for warnIfProjectTooBig in onSaved)
@@ -16137,7 +16201,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem ((last ? tr ("Automation for last tweaked parameter ({0})", { describeAutomationTarget (engine, *last) })
                             : tr ("Automation for last tweaked parameter"))
                           + shortcutText ("automation.lastTweaked"),
-                      last.has_value(), false, [this] { runAction ("automation.lastTweaked"); });
+                      last && automationMoves (engine.getSong(), *last), false, [this] { runAction ("automation.lastTweaked"); });
         menu.addItem (tr ("Pattern"), [this] { appendNewPattern(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
         // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
@@ -16758,6 +16822,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // draws steps at the grid width, or freehand without a grid (core/DrawMode.h)
         if (layoutStyle == layoutstyle::Style::clipLaunch)
             menu.addItem (tr ("Draw Mode") + sessionkeys::menuKey (sessionkeys::Command::drawMode), true, drawmode::isOn(), [] { drawmode::toggle(); });
+        // issue #594 (round 194t, LYNX extra, off as in FL): Create automation clip opens the clip's editor too
+        menu.addItem (tr ("Open the automation editor when creating automation") + " (LYNX)", true, autocreate::opensEditor(),
+                      [] { workflowextras::setExtra ("windows.automationEditorOnCreate", ! autocreate::opensEditor()); });
         {
             juce::PopupMenu recording;
             addRecordOptions (recording);
@@ -16882,6 +16949,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             lynx::openWebLink ("https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md");
         });
         menu.addItem (tr ("Test audio output..."), [this] { showAudioCheck (engine); }); // (round 190gh, B23)
+       #if JUCE_LINUX
+        menu.addItem (tr ("Check this Linux system..."), [this] { showLinuxSystemCheck (engine); }); // (round 197a: reads only)
+       #endif
         menu.addItem (tr ("Report a problem..."), [this] { crashreporter::showManualReport (&engine.getDeviceManager()); });
         if (updater::offered()) // (not in the Store build: the Store updates it)
         {
@@ -17238,7 +17308,7 @@ void MainComponent::showLanguageChoice (const juce::String& id)
 
 bool MainComponent::isProjectFile (const juce::File& file)
 {
-    return file.hasFileExtension (juce::String (ProjectFile::extension) + ";dawproj;dawproject;flp;als;flm;blx;zip;mod;xm;s3m;it;mmp;mmpz;" + sessionpack::extension);
+    return file.hasFileExtension (juce::String (ProjectFile::extension) + ";dawproj;dawproject;flp;als;flm;blx;zip;mod;xm;s3m;it;mmp;mmpz;cnp;" + sessionpack::extension);
 }
 
 bool MainComponent::isInterestedInFileDrag (const juce::StringArray& files)
@@ -18037,3 +18107,4 @@ juce::Component* MainComponent::menuKeyPanel()
 } // namespace lynx
 
 #include "ui/ScaleHint190zg.inc" // round 190zg-c: the one-time Interface size hint
+#include "ui/Nsm197a.inc" // round 197a: NSM's open and save (ui/NsmClient.cpp talks to the session manager)

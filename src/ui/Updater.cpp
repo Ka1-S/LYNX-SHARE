@@ -1219,6 +1219,19 @@ void swapMacUpdate()
     auto& c = controller();
     if (! c.host.confirmDiscard || workRunning())
         return;
+    // round 193d: another LYNX window from the same app would go on from files that are gone; it has to be closed first
+    if (const auto others = macupdate::otherWindows (macupdate::installedApp()); ! others.isEmpty())
+    {
+        juce::StringArray named;
+        for (const auto& n : others)
+            if (n.isNotEmpty())
+                named.addIfNotAlreadyThere (n);
+        log ("Restart now: " + juce::String (others.size()) + " other LYNX window(s) from this app: " + named.joinIntoString (", "));
+        message (juce::MessageBoxIconType::WarningIcon, tr ("Update"),
+                 named.isEmpty() ? tr ("Another LYNX SHARE window is still open. Close it, then click Restart now again.")
+                                 : tr ("Another LYNX SHARE window is still open ({0}). Close it, then click Restart now again.", { named.joinIntoString (", ") }));
+        return;
+    }
     c.host.confirmDiscard ([] {
         auto& c = controller();
         const auto project = c.host.currentProject ? c.host.currentProject() : juce::File();
@@ -1434,7 +1447,8 @@ void startUpdate()
 void readyAction()
 {
     auto& c = controller();
-    if (macupdate::isStaged (c.result)) // issue #441 (round 190xm)
+    // issue #441 (round 190xm). By the name alone: another window may have swapped it in already, and the script then opens LYNX again
+    if (c.result.getFileName().endsWith (".app.update"))
     {
         swapMacUpdate();
         return;
@@ -1939,6 +1953,82 @@ void shutdown()
     }
 }
 
+// Issue #441 (round 193d): what the Mac's swap script could not do. Not swapped: this is the version from before. Swapped but
+// not opened again: somebody just opened it by hand
+// Issue #441 (round 193d): 0.1.35 and 0.1.35.1 staged the new app and never swapped it in: "LYNX.app.update" stayed beside the
+// app, and still does once the user has installed a version by hand. It goes at the start when it is a LYNX bundle that isn't
+// newer than this one; not while a switch is pending (the note: going back stages an older version, for another window's
+// "Restart now").
+static void removeStagedLeftover()
+{
+    const auto app = macupdate::installedApp();
+    if (app == juce::File() || appImageNotePath().existsAsFile())
+        return;
+    const auto left = app.getSiblingFile (app.getFileName() + ".update");
+    if (! macupdate::isStaged (left) || left.isSymbolicLink())
+        return;
+    const auto version = macupdate::lynxBundleVersion (utf8 (left.getChildFile ("Contents/Info.plist").loadFileAsString()));
+    const auto parsed = update::parseVersion (version);
+    if (! parsed.valid || update::compare (parsed, runningVersion()) > 0)
+    {
+        log ("after start: " + left.getFullPathName() + " stays (" + (version.empty() ? juce::String ("not LYNX") : fromUtf8 (version)) + ")");
+        return;
+    }
+    const auto ok = left.deleteRecursively();
+    log (juce::String ("after start: ") + (ok ? "removed " : "could not remove ") + left.getFullPathName() + " (" + fromUtf8 (version) + ", never swapped in)");
+}
+
+ui::Notice macSwapNotice (const macupdate::SwapResult& r, const juce::File& logFile)
+{
+    ui::Notice n;
+    n.id = "update.macSwap";
+    n.text = tr ("Update");
+    n.holdMs = 10 * 60 * 1000;
+    if (r.kind == macupdate::SwapResult::Kind::notSwapped)
+    {
+        n.kind = ui::Notice::Kind::problem;
+        n.detail = tr ("The update could not be installed ({0}). This version of LYNX SHARE is still installed; details in {1}.",
+                       { fromUtf8 (r.detail), logFile.getFullPathName() });
+        // (the dmg is gone once its app was staged: the page has it, to install it by hand)
+        n.actionText = tr ("Open the release page");
+        n.action = [] {
+            if (platform::testMode())
+                platform::testModeLog (juce::String ("update: open ") + update::releasesPage);
+            else
+                lynx::openLinkWithSystem (update::releasesPage);
+        };
+    }
+    else if (r.kind == macupdate::SwapResult::Kind::notStarted)
+        n.detail = tr ("LYNX SHARE {0} is installed, but it did not open again by itself after the update. Details in {1}.",
+                       { fromUtf8 (runningVersion().text()), logFile.getFullPathName() });
+    return n;
+}
+
+static void afterMacSwap()
+{
+    if (flavour() != update::Flavour::macos)
+        return;
+    removeStagedLeftover();
+    const auto logFile = platform::settingsFile ("update-swap.log");
+    const auto file = macupdate::swapResultFile (logFile);
+    if (! file.existsAsFile())
+        return;
+    // A card in the main window, not a box: LYNX's first start fills the screen, on a Mac as a desktop (Space) of its own, and a
+    // box that opens during that change could stay on the desktop before, unseen, while LYNX took no clicks. A second later, so
+    // that it lies over the start page and at the window's final size; it stays until it is closed (10 minutes at most)
+    juce::Timer::callAfterDelay (1000, [file, logFile] {
+        const auto r = macupdate::parseSwapResult (utf8 (file.loadFileAsString()));
+        file.deleteFile();
+        log ("after start: the app swap left " + fromUtf8 (r.detail));
+        if (auto n = macSwapNotice (r, logFile); n.detail.isNotEmpty())
+        {
+            if (platform::testMode())
+                platform::testModeLog ("update: " + n.text + ": " + n.detail);
+            ui::notify (std::move (n));
+        }
+    });
+}
+
 void afterStart()
 {
     recoverPortable(); // issue #441 (round 193d)
@@ -2001,6 +2091,7 @@ void afterStart()
     folder.getChildFile ("installing.txt").deleteFile();
     folder.getChildFile ("installing-notes.md").deleteFile();
     afterAppImageUpdate(); // (round 190sr)
+    afterMacSwap();
     // the installer and the helper copy of LYNX.exe go (nothing has been downloaded yet in this session)
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.exe;*.part;*.tmp;*-windows-x64.zip"))
         f.deleteFile();

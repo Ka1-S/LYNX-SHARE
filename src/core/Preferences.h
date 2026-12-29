@@ -143,6 +143,16 @@ std::string preferredLinuxDriver (const std::vector<std::pair<std::string, bool>
 // PipeWire's node.latency request for a buffer: "256/48000".
 std::string pipewireLatency (int frames, int sampleRate);
 
+// Round 197a (research row 11): the names LYNX's PipeWire streams show in pavucontrol / qpwgraph / Helvum. node.name stays "LYNX"
+// always (saved pw-link / qpwgraph patchbays find LYNX:output_FL as before); with a project name, node.description becomes
+// "LYNX SHARE – <project>" ("... (input)" for the input) and media.name "<project>" / "<project> (input)". Without one: exactly
+// 0.1.35.1's "LYNX" / "LYNX (input)" and "LYNX output" / "LYNX input".
+struct PipeWireNames
+{
+    std::string description, mediaName;
+};
+PipeWireNames pipewireNames (const std::string& project, bool playback);
+
 // A readable channel name for a PipeWire audio position: "FL" -> "Left", "FR" -> "Right", "MONO" -> "Mono",
 // "AUX3" -> "Aux 4", "RL" -> "Rear left"...; unknown positions stay as they are; empty -> "Channel <index + 1>".
 std::string pipewireChannelName (const std::string& position, int index);

@@ -1,0 +1,244 @@
+# Checks the Flathub package in resources/linux/flathub (round 197a, item #25; docs/FLATHUB.md). LYNX SHARE is not on
+# Flathub yet and this publishes nothing: no remote, no bundle, no release asset.
+#
+#   1. flatpak-builder-lint (Flathub's own linter, from Flathub's org.flatpak.Builder) on the old tarball manifest, which
+#      must fail (the check is real), and on the Flathub manifest, which must pass
+#   2. builds the Flathub manifest offline with flatpak-builder, LYNX from this commit (input "pinned": exactly as
+#      written, at its release tag), with the screenshots mirrored as Flathub's builders do, and lints the built repo
+#   3. installs the build, looks inside the sandbox (no ONNX Runtime, no downloader, the tools LYNX looks for), and runs
+#      `LYNX --selftest` under Xvfb inside Flatpak (result=OK, as release-linux.yml checks it)
+# Every output goes into the run's "flathub-check" artifact; a failed check fails the last step, so one run shows all.
+name: Flathub check
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'checkout: build LYNX from this commit; pinned: build the manifest exactly as written (its release tag)'
+        type: choice
+        options: [checkout, pinned]
+        default: checkout
+  push:
+    branches: ['wip/**']
+    paths:
+      - 'resources/linux/flathub/**'
+      - '.github/workflows/flathub-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flathub-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flathub:
+    name: Flathub lint, build and self-test (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      APP_ID: com.lynx_share.LYNX
+      MANIFEST: resources/linux/flathub/com.lynx_share.LYNX.yml
+      OLD_MANIFEST: resources/linux/com.lynx_share.LYNX.flatpak.yml
+      SOURCE: ${{ inputs.source || 'checkout' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space (the SDK build keeps debug info)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
+      - name: Install flatpak, flatpak-builder, the 26.08 runtime and Flathub's linter
+        # (elfutils: flatpak-builder runs eu-strip on the host to split the debug info)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flatpak flatpak-builder elfutils ostree xvfb xauth x11-utils dbus
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub \
+            org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.flatpak.Builder
+          flatpak --version; flatpak-builder --version
+          flatpak info --user org.flatpak.Builder | grep -E 'Version|Commit' || true
+          mkdir -p "$RUNNER_TEMP/out"
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
+          echo "W=$RUNNER_TEMP/fb" >> "$GITHUB_ENV"
+
+      - name: 'Lint, red first: the old tarball manifest must fail'
+        run: |
+          set +e
+          dbus-run-session -- flatpak run --filesystem="$GITHUB_WORKSPACE" --command=flatpak-builder-lint org.flatpak.Builder \
+            manifest "$GITHUB_WORKSPACE/$OLD_MANIFEST" > "$OUT/lint-old-tarball-manifest.txt" 2>&1
+          rc=$?
+          cat "$OUT/lint-old-tarball-manifest.txt"
+          echo "exit code $rc" | tee -a "$OUT/lint-old-tarball-manifest.txt"
+          if [ "$rc" = 0 ]; then echo "::error::the linter passed the old tarball manifest: the lint check proves nothing"; echo "RED_OK=0" >> "$GITHUB_ENV"
+          else echo "RED_OK=1" >> "$GITHUB_ENV"; fi
+
+      - name: Lint the Flathub manifest
+        run: |
+          set +e
+          dbus-run-session -- flatpak run --filesystem="$GITHUB_WORKSPACE" --command=flatpak-builder-lint org.flatpak.Builder \
+            manifest "$GITHUB_WORKSPACE/$MANIFEST" > "$OUT/lint-manifest.txt" 2>&1
+          rc=$?
+          cat "$OUT/lint-manifest.txt"
+          echo "exit code $rc" | tee -a "$OUT/lint-manifest.txt"
+          echo "LINT_MANIFEST=$rc" >> "$GITHUB_ENV"
+          [ "$rc" = 0 ] || echo "::error::flatpak-builder-lint manifest failed"
+
+      - name: The manifest to build (${{ env.SOURCE }})
+        run: |
+          mkdir -p "$W/manifest"
+          cp resources/linux/flathub/* "$W/manifest/"
+          if [ "$SOURCE" = checkout ]; then
+            # LYNX from this checkout (still a git source with a commit, as Flathub wants) instead of the release tag;
+            # everything else stays as written
+            python3 -I - "$W/manifest/$APP_ID.yml" "file://$GITHUB_WORKSPACE" "$(git rev-parse HEAD)" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          text, n = re.subn(r"      - type: git\n        url: https://github\.com/Ka1-S/LYNX-SHARE\.git\n        tag: [^\n]+\n        commit: [^\n]+\n",
+                            "      - type: git\n        url: " + sys.argv[2] + "\n        commit: " + sys.argv[3] + "\n", path.read_text())
+          if n != 1:
+              raise SystemExit("the LYNX git source was not found in the manifest")
+          path.write_text(text)
+          PY
+          fi
+          git diff --no-index "$MANIFEST" "$W/manifest/$APP_ID.yml" || true
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/fb-state/ccache
+          key: flathub-ccache-${{ github.run_id }}
+          restore-keys: flathub-ccache-
+
+      - name: Build (offline sources, screenshots mirrored as on Flathub)
+        run: |
+          cd "$RUNNER_TEMP"
+          set +e
+          # Flathub's own flatpak-builder (org.flatpak.Builder) composes the AppStream data with full media URLs
+          # (--compose-url-policy=full), as Flathub's builders do; Ubuntu's 1.4.2 has no such option. The host's
+          # flatpak-builder is only a fallback for a sandboxed builder that cannot start at all.
+          # (ninja's progress lines stay in build.log only)
+          args=(--user --disable-rofiles-fuse --force-clean --ccache --default-branch=stable
+                --state-dir="$HOME/fb-state" --mirror-screenshots-url=https://dl.flathub.org/media/
+                --repo="$W/repo" "$W/build" "$W/manifest/$APP_ID.yml")
+          dbus-run-session -- flatpak run --filesystem=home --filesystem="$RUNNER_TEMP" org.flatpak.Builder \
+            --compose-url-policy=full "${args[@]}" 2>&1 | tee "$OUT/build.log" | grep --line-buffered -vE '^\[[0-9]+/[0-9]+\] '
+          rc=${PIPESTATUS[0]}
+          echo "builder: org.flatpak.Builder" > "$OUT/builder.txt"
+          if [ "$rc" != 0 ] && ! grep -q '^Building module' "$OUT/build.log"; then
+            echo "org.flatpak.Builder did not start a build (exit $rc): the host's flatpak-builder instead (no --compose-url-policy)"
+            echo "builder: host flatpak-builder $(flatpak-builder --version)" > "$OUT/builder.txt"
+            flatpak-builder "${args[@]}" 2>&1 | tee -a "$OUT/build.log" | grep --line-buffered -vE '^\[[0-9]+/[0-9]+\] '
+            rc=${PIPESTATUS[0]}
+          fi
+          set -e
+          echo "flatpak-builder exit code $rc"
+          if [ "$rc" != 0 ]; then grep -nE 'error|Error|FAILED' "$OUT/build.log" | tail -60; exit 1; fi
+          mkdir -p "$W/build/files/share/app-info/media"
+          ostree commit --repo="$W/repo" --canonical-permissions --branch=screenshots/x86_64 "$W/build/files/share/app-info/media"
+          ls -la "$W/build/files/bin" "$W/build/files/lib/lynx" "$W/build/files/share/app-info/media" || true
+          df -h / | tail -1
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/fb-state/ccache
+          key: flathub-ccache-${{ github.run_id }}
+
+      - name: Lint the built repo
+        run: |
+          set +e
+          dbus-run-session -- flatpak run --filesystem="$W" --command=flatpak-builder-lint org.flatpak.Builder \
+            repo "$W/repo" > "$OUT/lint-repo.txt" 2>&1
+          rc=$?
+          cat "$OUT/lint-repo.txt"
+          echo "exit code $rc" | tee -a "$OUT/lint-repo.txt"
+          echo "LINT_REPO=$rc" >> "$GITHUB_ENV"
+          [ "$rc" = 0 ] || echo "::error::flatpak-builder-lint repo failed"
+          cp "$W/build/files/share/app-info/xmls/"*.xml.gz "$OUT/" 2>/dev/null || true
+          dbus-run-session -- flatpak run --filesystem="$W" --command=appstreamcli org.flatpak.Builder validate --explain \
+            "$W/build/files/share/metainfo/$APP_ID.metainfo.xml" > "$OUT/appstreamcli-validate.txt" 2>&1
+          echo "exit code $?" >> "$OUT/appstreamcli-validate.txt"
+          cat "$OUT/appstreamcli-validate.txt"
+
+      - name: Install the build (from the local repo only)
+        run: |
+          flatpak --user remote-add --no-gpg-verify lynx-ci-local "$W/repo"
+          flatpak --user install -y --noninteractive lynx-ci-local "$APP_ID"
+          flatpak info --user --show-permissions "$APP_ID" | tee "$OUT/permissions.txt"
+
+      - name: Inside the sandbox (no ONNX Runtime, no downloader, the tools LYNX looks for)
+        run: |
+          set +e
+          fr() { dbus-run-session -- flatpak run "$@"; }
+          {
+            echo "== /app/bin, /app/lib/lynx"; fr --command=ls "$APP_ID" -la /app/bin /app/lib/lynx; fr --command=cat "$APP_ID" /app/bin/LYNX
+            echo "== ONNX Runtime (expected: none)"; fr --command=sh "$APP_ID" -c 'ls /app/bin/libonnxruntime* /app/lib/libonnxruntime* 2>&1'
+            echo "== programs on PATH"
+            fr --command=sh "$APP_ID" -c 'for p in curl zenity kdialog ffmpeg git; do printf "%s: %s\n" "$p" "$(command -v $p || echo missing)"; done'
+            echo "== libraries LYNX loads at run time"
+            fr --command=sh "$APP_ID" -c 'for l in libjack.so.0 libpipewire-0.3.so.0 libcurl.so.4 libgio-2.0.so.0 libdbus-1.so.3 libGL.so.1 libX11.so.6 libXrender.so.1 libasound.so.2; do printf "%s: " "$l"; ldconfig -p | grep -m1 -F "$l" || echo missing; done'
+            echo "== ldd /app/lib/lynx/LYNX"; fr --command=ldd "$APP_ID" /app/lib/lynx/LYNX
+            echo "== licences"; fr --command=ls "$APP_ID" /app/share/licenses/"$APP_ID" /app/share/licenses/"$APP_ID"/licenses | head -80
+          } 2>&1 | tee "$OUT/sandbox.txt"
+          marks=0
+          for m in yt-dlp SHA2-256SUMS LYNX_FAKE_DOWNLOADER "Install the downloader" denoland/deno "Install a JavaScript runtime"; do
+            if grep -aqF "$m" "$W/build/files/lib/lynx/LYNX"; then echo "downloader mark in the binary: $m"; marks=1; fi
+          done
+          grep -qF 'downloader:start' "$W/build/files/share/licenses/$APP_ID/PRIVACY.md" && { echo "PRIVACY.md keeps the downloader rows"; marks=1; }
+          echo "DOWNLOADER_MARKS=$marks" | tee -a "$OUT/sandbox.txt" >> "$GITHUB_ENV"
+          ls "$W/build/files/bin" "$W/build/files/lib/lynx" | grep -q libonnxruntime && echo "ONNX=present" >> "$GITHUB_ENV" || echo "ONNX=absent" >> "$GITHUB_ENV"
+
+      - name: Self-test inside Flatpak under Xvfb
+        run: |
+          set +e
+          mkdir -p "$HOME/lynx-ci"
+          dbus-run-session -- timeout -k 30 2700 xvfb-run -a -s '-screen 0 1920x1080x24' \
+            flatpak run "$APP_ID" --selftest "$HOME/lynx-ci/selftest.txt" "$HOME/lynx-ci/selftest-demo.lynx" > "$OUT/selftest-console.txt" 2>&1
+          rc=$?
+          echo "exit code $rc" | tee -a "$OUT/selftest-console.txt"
+          tail -40 "$OUT/selftest-console.txt"
+          cp "$HOME/lynx-ci/selftest.txt" "$OUT/" 2>/dev/null
+          test -f "$OUT/selftest.txt" && tail -60 "$OUT/selftest.txt"
+          scripts/ended.sh "$rc" "the self-test in Flatpak" "$OUT/selftest.txt"; ended=$?
+          if [ "$ended" = 0 ] && grep -q '^result=OK' "$OUT/selftest.txt" 2>/dev/null; then echo "SELFTEST=OK" >> "$GITHUB_ENV"
+          else echo "SELFTEST=FAILED" >> "$GITHUB_ENV"; echo "::error::the self-test in Flatpak did not end with result=OK"; fi
+
+      - name: 'Diagnostics: the crash-handling items alone, with their console output'
+        if: env.SELFTEST != 'OK'
+        run: |
+          set +e
+          mkdir -p "$HOME/lynx-ci/rf"
+          {
+            echo "== LYNX --qa190rfchild exit (qa190rb expects exit code 3)"
+            dbus-run-session -- timeout -k 10 120 xvfb-run -a flatpak run "$APP_ID" --qa190rfchild exit "$HOME/lynx-ci/rf" 2>&1 | tail -40
+            echo "exit code ${PIPESTATUS[0]}"
+            ls -la "$HOME/lynx-ci/rf"; cat "$HOME/lynx-ci/rf/session.txt" 2>/dev/null | tail -20
+            echo "== LYNX --recoverytest (stab190rp)"
+            dbus-run-session -- timeout -k 30 900 xvfb-run -a flatpak run "$APP_ID" --recoverytest "$HOME/lynx-ci/recovery.txt" 2>&1 | grep -v 'snd_seq_hw_open' | tail -60
+            echo "exit code ${PIPESTATUS[0]}"
+            tail -80 "$HOME/lynx-ci/recovery.txt"
+            echo "== settings and crash folders the sandbox wrote"
+            find "$HOME/.var/app/$APP_ID" -maxdepth 4 | head -80
+          } > "$OUT/diagnostics.txt" 2>&1
+          cat "$OUT/diagnostics.txt"
+
+      - name: Upload the outputs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flathub-check
+          path: ${{ runner.temp }}/out
+          if-no-files-found: warn
+
+      - name: Verdict
+        run: |
+          echo "red first (old manifest fails the lint): $RED_OK"
+          echo "lint manifest exit: $LINT_MANIFEST"
+          echo "lint repo exit: $LINT_REPO"
+          echo "downloader marks: $DOWNLOADER_MARKS  ONNX Runtime: $ONNX"
+          echo "self-test: $SELFTEST"
+          [ "$RED_OK" = 1 ] && [ "$LINT_MANIFEST" = 0 ] && [ "$LINT_REPO" = 0 ] && [ "$DOWNLOADER_MARKS" = 0 ] \
+            && [ "$ONNX" = absent ] && [ "$SELFTEST" = OK ]

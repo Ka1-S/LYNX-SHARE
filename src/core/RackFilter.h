@@ -29,6 +29,16 @@ namespace lynx::rackfilter
 constexpr int all = -1;
 constexpr int audioClips = -2;
 constexpr int unsorted = -3;
+// Round 194t (after #594; FL 2026.1.7 live 12-28, gui-batch-fl/594/c-vol-after.png): FL's "Automation" group, the automation
+// clips' channels. FL creates it with the first automation clip and switches its rack to it on a knob's Create automation
+// clip. LYNX lists its automation clips as rows of their own (core/RackAutomation.h): this view shows those rows and
+// hides the channels (but for the channels of a group named like FL's, from an imported .flp)
+constexpr int automation = -4;
+
+inline bool isAutomationName (const std::string& name)
+{
+    return name == "Automation" || name == "Automation clips";
+}
 
 inline bool isBuiltinName (const std::string& name)
 {
@@ -60,6 +70,11 @@ inline bool shows (const Song& song, int channel, int filter)
         return true;
     if (filter == audioClips)
         return isAudioClipChannel (song, channel);
+    if (filter == automation)
+    {
+        const auto* name = groupName (song, channel);
+        return name != nullptr && isAutomationName (*name);
+    }
     if (filter == unsorted)
     {
         const auto* name = groupName (song, channel);
@@ -94,7 +109,7 @@ inline std::string shownName (const std::string& name)
 // A valid filter for this song (a group index that no longer exists falls back to all).
 inline int clamp (const Song& song, int filter)
 {
-    if (filter == audioClips || filter == unsorted)
+    if (filter == audioClips || filter == unsorted || filter == automation)
         return filter;
     return filter >= 0 && filter < (int) song.channelGroups.size() ? filter : all;
 }

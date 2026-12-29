@@ -1204,7 +1204,7 @@ PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& fr
     else // (#193, round 190nq: from the clip tracks' top, not the ruler's foot: the pinned video lanes between them stay put;
          // from headerHeight the picture slid them down with the tracks, and the rows at the bottom were never shifted)
     {
-        static const bool fix193 = [] { const auto* v = std::getenv ("LYNX_FIX193"); return v == nullptr || juce::String (v) != "0"; }(); // (0: the old area, A/B)
+        static const bool fix193 = ! juce::lynxSwitchedOff ("LYNX_FIX193"); // (0: the old area, A/B)
         shift.area = { 0, fix193 ? grid.getY() : headerHeight, grid.getRight(), grid.getHeight() };
     }
     shift.dx = dx;
@@ -6425,7 +6425,7 @@ void PlaylistComponent::showAddLaneMenu (int track)
     }
     const auto before = targets.size();
     for (int which = 0; which < 2; ++which)
-        if (const auto last = engine.getLastTweaked (which); last.has_value() && std::find (targets.begin(), targets.end(), *last) == targets.end())
+        if (const auto last = engine.getLastTweaked (which); last && automationMoves (song, *last) && std::find (targets.begin(), targets.end(), *last) == targets.end())
         {
             if (targets.size() == before)
                 menu.addSectionHeader (tr ("Last tweaked"));
@@ -6898,39 +6898,7 @@ juce::PopupMenu PlaylistComponent::getAutomationPointMenuForSnapshot (int clip, 
         });
         return menu;
     }
-    const auto a = song.playlist[(std::size_t) clip].automation;
-    if (a < 0 || a >= (int) song.automations.size() || point < 0 || point >= (int) song.automations[(std::size_t) a].points.size())
-        return {};
-    const auto& automation = song.automations[(std::size_t) a];
-    const auto value = automation.points[(std::size_t) point].value;
-    juce::PopupMenu menu;
-    menu.addSectionHeader (automationPointMenuHeader (point, (int) automation.points.size())); // FL: "Point 2/14"
-    menu.addItem (tr ("Delete"), automation.points.size() > 1, false, [this, a, point] {
-        engine.editSong ([a, point] (Song& s) {
-            auto& points = s.automations[(std::size_t) a].points;
-            if (points.size() > 1)
-                eraseAutomationPoint (points.edit(), point);
-        });
-    });
-    addAutomationModeItems (menu, automationPointMode (automation.points, point), point > 0, [this, a, point] (int mode) {
-        engine.editSong ([a, point, mode] (Song& s) { setAutomationPointMode (s.automations[(std::size_t) a].points.edit(), point, mode); });
-    });
-    menu.addSeparator();
-    menu.addItem (tr ("Copy value"), [value] { copiedAutomationValue() = value; });
-    menu.addItem (tr ("Paste value"), copiedAutomationValue() >= 0.0f, false, [this, a, point] {
-        engine.editSong ([a, point, v = copiedAutomationValue()] (Song& s) {
-            auto& points = s.automations[(std::size_t) a].points;
-            if (point < (int) points.size())
-                points[(std::size_t) point].value = v;
-        });
-    });
-    menu.addItem (tr ("Type in value..."), [this, a, point] { typeAutomationPointValue (engine, a, point); });
-    menu.addSeparator();
-    menu.addItem (tr ("Straight segment (reset the curve)"), point + 1 < (int) automation.points.size(), false, [this, a, point] {
-        engine.editSong ([a, point] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points.edit(), point, 0.0f); });
-    });
-    menu.addItem (tr ("Edit points..."), [this, a] { openAutomationEditor (engine, a); });
-    return menu;
+    return automationPointMenu (engine, song.playlist[(std::size_t) clip].automation, point);
 }
 
 double PlaylistComponent::clipFileSeconds (int index) const

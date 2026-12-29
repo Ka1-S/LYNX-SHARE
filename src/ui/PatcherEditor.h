@@ -2,7 +2,8 @@
 
 #include "engine/AudioEngine.h"
 
-#include <cstdlib>
+
+namespace juce { bool lynxSwitchedOff (const char* name); } // (a fix's LYNX_FIX<n>=0, in a test only; cmake/LynxPatchJuce.cmake)
 
 namespace lynx
 {
@@ -29,7 +30,7 @@ void openNodeEditor (AudioEngine& engine, bool channel, int index, int slot, int
 // whose editor needs a mixer slot of its own: Edison, Newtone / Newtime, the Formula Controller, Facet EQ).
 bool nodeOpensNativeEditor (const EffectSlot& fx);
 // the switch of that change (LYNX_FIX191AD=0: every built-in effect node opens the parameter list, as in 0.1.34)
-inline bool fix191adNodeEditors = [] { const auto* v = std::getenv ("LYNX_FIX191AD"); return v == nullptr || v[0] != '0'; }();
+inline bool fix191adNodeEditors = ! juce::lynxSwitchedOff ("LYNX_FIX191AD");
 // --patchershot: the Add plugin menu and the I/O nodes' menus (Events) of a Patcher, as images (round 162)
 void shootMenus (AudioEngine& engine, bool channel, int index, int slot, std::function<void (const juce::Image&, const juce::String&)> save);
 // --patchershot: every built-in node's editor (double-click / Open editor), as images by node index (round 165c)

@@ -77,6 +77,8 @@
 #include "core/PianoKeys.h"
 #include "core/PianoRollTools.h"
 #include "core/EventEdit.h"
+#include "core/LaneTargets.h"
+#include "core/RollClips.h"
 #include "core/Preferences.h"
 #include "core/MidiSync.h"
 #include "core/ControllerSession.h"
@@ -17870,6 +17872,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Collab190xfTests.inc" // round 190xf: live sessions — forward secrecy, admission, delivery / order, trim, chat
 #include "Hotfix01313Tests.inc" // round 190rj: hotfix 0.1.31.3 (Online Sessions, PipeWire channel order)
 #include "Live169jTests.inc"
+#include "Cloud197cTests.inc" // round 197c: cloud copies, the encryption on the user's computer
 #include "Live190ahTests.inc"
 #include "Remote190aiTests.inc"
 #include "StemSplitTests.inc"
@@ -17921,6 +17924,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Typing168tTests.inc"
 #include "TypingPlace190bmTests.inc"
 #include "GrossBeat168mTests.inc"
+#include "GrossBeat195gTests.inc"
 #include "Maximus168xTests.inc"
 #include "Rec168xTests.inc"
 #include "Design168oTests.inc"
@@ -17962,6 +17966,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Audit173d3Tests.inc"
 #include "Vocodex173d3Tests.inc"
 #include "Fluid174eTests.inc"
+#include "Rack575Tests.inc" // round 192f: issue #575, views on two displays (core/FramePacing.h)
 #include "Comp177Tests.inc"
 #include "AlsImport175aTests.inc"
 #include "Als190kaTests.inc" // round als190ka (issue #193): .als automation laws, sends, device on / off, Main devices, video clips
@@ -18557,6 +18562,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Downloader190xaTests.inc" // round 190xa (0.1.35 "Get from a link" part C): the user's downloader, its logic and translation tables
 #include "Opus190xcTests.inc" // round 190xc: LYNX's Opus / WebM reader (damaged files too), the downloader's JavaScript runtime
 #include "Lmms190txTests.inc" // round 190tx (issue #362, queue 0.1.34 item 9): LMMS .mmp / .mmpz import (core/LmmsImport.h)
+#include "Cnp192fTests.inc" // round 192f (issue #545): Cakewalk Next .cnp import (core/CnpImport.h)
 #include "Crashes190vlTests.inc" // round 190vl (issues #401, #403, #402): the quick tip never asks its own scale; dialogs scroll above the buttons
 #include "Round190vqTests.inc" // round 190vq (issues #411, #407, #412): Chopper Group notes, Clone keeps names, the shortcut set
 #include "QuickWins190vtTests.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
@@ -18692,3 +18698,10 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note
 #include "FastestTempo192fTests.inc" // round 192f: the shifter plan's fastest tempo = the scan of every 16th, to the last bit
 #include "AlsPoints192fTests.inc" // round 192f: the .als import finds an envelope's points as the scan of all of them did
+#include "Lanes192cTests.inc" // round 192c (Discussion 534): the controls the Piano roll's lane chooser lists, an automation clip under the notes
+#include "LinuxSystemCheck197aTests.inc" // round 197a: the Linux system check's rules (core/LinuxSystemCheck.h)
+#include "DesktopScale197aTests.inc" // round 197a: the Linux desktop's scale at the first start (core/ScaleAdvice.h)
+#include "Yabridge197aTests.inc" // round 197a: the yabridge helper's rules (core/Yabridge.h)
+#include "Nsm197aTests.inc" // round 197a: LYNX as an NSM client, the protocol (core/NsmProtocol.h)
+#include "AutoFilter194tTests.inc" // round 194t: FL's "Automation" view in the Channel rack
+#include "EffectsAsNew192bTests.inc" // round 192b: an effect's reset() leaves it as a new one, every kind

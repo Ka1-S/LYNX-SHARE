@@ -235,6 +235,7 @@ public:
             b->reset();
         sxy = sxx = syy = 0.0;
         designed = false;
+        listenShown = 0; // (round 192b: EQ Auto listen's filter starts from rest, as in a new one)
     }
     int latencySamples() const noexcept override { return fret::baseDelaySamples (sr) + ridge::DriveStage::latency(); }
     float controlOutput (int k) const noexcept override

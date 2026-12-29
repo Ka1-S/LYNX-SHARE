@@ -71,6 +71,7 @@ python3 ../tests/smoke.py http://127.0.0.1:8081 ws://127.0.0.1:8082
 | `/opt/lynx/app`, `/opt/lynx/ops` | installed code (from `/opt/lynx/src`, the last deployed copy of this folder) |
 | `/etc/lynx/lynx.env` | settings + secrets (root, 600). Never in the repo. Edit, then `systemctl restart lynx-api lynx-relay` |
 | `/var/lib/lynx/shares/<id>/` | share metadata + file (user `lynx`, 700) |
+| `/var/lib/lynx/cloud/<aa>/<account>/` | cloud copies (round 197c): `account.json` (token hash, times) and `<project>/<copy>.blob` + `.json` (sealed copy, sizes, times, sealed description). Opaque: the keys stay on the users' computers |
 | `/var/backups/lynx/` | daily archives, 14 kept (root, 700) |
 | `/var/log/lynx/monitor.log`, `backup.log` | one line per check / backup (logrotate weekly, 8 kept) |
 | `/var/log/caddy/lynx-access.log` | access log without client addresses or headers (rolled at 20 MB, 10 kept, 30 days) |
@@ -89,7 +90,10 @@ an off-machine copy is still open (see below).
 **Limits** (all in `lynx.env`): share files ≤ 2 GiB, 1–30 days (7 default), 60 GiB of shares in total, 10 GiB disk
 always left free, 20 shares/hour and 8 GiB/day per client, unfinished uploads dropped after 24 h; relay 4 peers per
 room, 200 rooms, 10 rooms/hour per client, 1 MiB per frame, 4 MiB/s per peer. Clients are told apart only by a salted
-hash of their address kept in memory (never stored or logged). Services are bound to 127.0.0.1 and sandboxed
+hash of their address kept in memory (never stored or logged). Cloud copies (round 197c, `lynx_cloud.py`): 32 MiB per
+copy, 200 MB per account, the newest 10 copies of a project, each kept 14 days, accounts without copies forgotten after 14
+days, 40 GiB in all, no upload while the disk is 80 % full; 5 new accounts a day, 30 uploads an hour per account and 60 per
+client, 120 reads a minute per client; not in the daily backup archives. Services are bound to 127.0.0.1 and sandboxed
 (`ProtectSystem=strict`, own user, memory caps 768 / 512 MB).
 
 ## Open items

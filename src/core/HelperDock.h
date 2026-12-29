@@ -39,6 +39,22 @@ inline const char* name (Policy p)
     return "?";
 }
 
+// The options that start a helper, each with its policy (one list: forArgs below and the macOS update, core/MacUpdateSwap.h,
+// which skips these processes when it looks for other LYNX windows: a helper left behind by a session that crashed has no
+// window to close, round 193d)
+struct HelperOption
+{
+    std::string option;
+    Policy policy;
+};
+inline const std::vector<HelperOption>& helperOptions()
+{
+    static const std::vector<HelperOption> all { { "--scan-one", Policy::accessory }, { "--pluginthumbs", Policy::accessory },
+                                                 { "--apply-update", Policy::accessory }, { "--browser-indexer", Policy::prohibited },
+                                                 { "--faulttest", Policy::prohibited }, { "--recoverychild", Policy::prohibited } };
+    return all;
+}
+
 // The helper a command line starts and its policy. `sandboxId` is JUCE's worker id of the plugin sandboxes
 // (engine/PluginSandbox.h pluginSandboxId): JUCE passes "--<id>:<pipe name>".
 inline Policy forArgs (const std::vector<std::string>& args, const std::string& sandboxId)
@@ -48,10 +64,9 @@ inline Policy forArgs (const std::vector<std::string>& args, const std::string& 
     {
         if (! sandboxId.empty() && a.compare (0, sandboxPrefix.size(), sandboxPrefix) == 0)
             return Policy::accessory;
-        if (a == "--scan-one" || a == "--pluginthumbs" || a == "--apply-update")
-            return Policy::accessory;
-        if (a == "--browser-indexer" || a == "--faulttest" || a == "--recoverychild")
-            return Policy::prohibited;
+        for (const auto& h : helperOptions())
+            if (a == h.option)
+                return h.policy;
     }
     return Policy::regular;
 }

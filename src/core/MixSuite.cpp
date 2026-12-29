@@ -1374,6 +1374,8 @@ public:
     {
         restGuard.reset(); // round 190yf
         drive.reset();
+        noiseL = noiseSeedL; // (round 192b: as a new one)
+        noiseR = noiseSeedR;
     }
     int latencySamples() const noexcept override { return DriveStage::latency(); }
     // 0..3 = the suite's meters (2 / 3: input / output peaks), 4..7 = input L / R and output L / R (the side columns)
@@ -1451,7 +1453,8 @@ private:
     DriveStage drive;
     Meters meters;
     std::array<std::atomic<float>, 4> sides {};
-    std::uint32_t noiseL = 0x9e3779b9u, noiseR = 0x7f4a7c15u;
+    static constexpr std::uint32_t noiseSeedL = 0x9e3779b9u, noiseSeedR = 0x7f4a7c15u;
+    std::uint32_t noiseL = noiseSeedL, noiseR = noiseSeedR;
     int votedGroup = 0;
     bool votedOn = false;
 };
@@ -1521,6 +1524,8 @@ public:
         gateGr = 0.0;
         levelEnv = 0.0;
         gateOpen = false;
+        noiseL = noiseSeedL; // (round 192b: as a new one)
+        noiseR = noiseSeedR;
     }
 
     float controlOutput (int k) const noexcept override { return meters.read (k); }
@@ -1712,7 +1717,8 @@ private:
             r[i] += sigma * gauss (noiseR);
         }
     }
-    std::uint32_t noiseL = 0x9e3779b9u, noiseR = 0x85ebca6bu;
+    static constexpr std::uint32_t noiseSeedL = 0x9e3779b9u, noiseSeedR = 0x85ebca6bu;
+    std::uint32_t noiseL = noiseSeedL, noiseR = noiseSeedR;
 
 
     // round tp172c6: the DRIVE section after a voicing (their output trims are inside them)
@@ -1823,6 +1829,11 @@ public:
         classicEngine.reset();
         panel = cellFast = cellSlow = memory = autoGr = 0.0;
         lastL = lastR = 0.0f;
+        seed[0] = noiseSeedL; // (round 192b: the noise and the hum as a new one's)
+        seed[1] = noiseSeedR;
+        for (auto& channel : pink)
+            std::fill (std::begin (channel), std::end (channel), 0.0f);
+        humPhase = 0.0;
     }
 
     float controlOutput (int k) const noexcept override { return meters.read (k); }
@@ -1968,7 +1979,8 @@ private:
             r[i] += (float) hum;
         }
     }
-    std::uint32_t seed[2] { 0x9e3779b9u, 0x85ebca6bu };
+    static constexpr std::uint32_t noiseSeedL = 0x9e3779b9u, noiseSeedR = 0x85ebca6bu;
+    std::uint32_t seed[2] { noiseSeedL, noiseSeedR };
     float pink[2][3] {};
     double humPhase = 0.0, humAmp[12] {};
     int humHz = 0;
@@ -3123,6 +3135,7 @@ public:
         pre.reset();
         post.reset();
         dynEngine.reset();
+        vitOn = false; // (round 192b: the enhancer law starts from rest at the next block, as in a new one)
     }
 
     // the dynamic model has no latency (as the measured reference); the exciter path is oversampled

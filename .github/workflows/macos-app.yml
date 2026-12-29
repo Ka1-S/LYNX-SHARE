@@ -389,6 +389,23 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      # Round 193d (issue #441: 0.1.35 swapped the app and LYNX did not come back): the in-place update's own script with the real
+      # `open` and the app from the dmg. After the upload, so a red one leaves the package to look at.
+      - name: In-place update (LYNX is back after the swap)
+        id: in-place-update
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: scripts/ci-mac-swap.sh dist/*.dmg mac-swap
+
+      - name: Upload the in-place update's logs
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-swap-${{ env.LABEL }}
+          path: mac-swap
+          retention-days: 30
+          if-no-files-found: warn
+
       # (round 192d) a check GitHub skipped because of something else must not go unseen
       - name: Every check ran
         if: ${{ !cancelled() }}

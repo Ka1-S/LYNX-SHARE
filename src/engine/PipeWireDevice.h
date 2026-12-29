@@ -18,4 +18,21 @@ std::unique_ptr<juce::AudioIODeviceType> makePipeWireDeviceType();
 
 // What the PipeWire client found, for diagnostics (--audiodevices, the Settings page): library version, daemon.
 juce::String describePipeWire();
+
+// Round 197a (research row 11): the open project's name (empty: none). LYNX's streams keep node.name "LYNX"; their description
+// becomes "LYNX SHARE – <project>" and media.name "<project>" (prefs::pipewireNames), at once for open streams (within half a
+// second) and for every stream opened later. Any thread.
+void setPipeWireSessionName (const juce::String& project);
+
+// Round 197a: PipeWire's graph clock (the "settings" metadata's clock.*), read over a short connection of its own; 0 = not set.
+// answered false: no libpipewire or no daemon.
+struct PipeWireGraph
+{
+    bool answered = false;
+    int rate = 0, quantum = 0, minQuantum = 0, maxQuantum = 0, forceQuantum = 0, forceRate = 0;
+};
+PipeWireGraph readPipeWireGraph();
+
+// Round 197a: the frames of the last cycle of a PipeWire device's playback stream; 0 for another device or before the first cycle.
+int pipeWireRunningQuantum (juce::AudioIODevice* device);
 } // namespace lynx

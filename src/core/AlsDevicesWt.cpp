@@ -102,6 +102,7 @@ bool wavetableToHelix (const Element& device, ChannelDef& channel, Notes& notes)
         if (read (device, names[(std::size_t) i], v))
             state[(std::size_t) i] = (float) v;
     }
+    wt::safePositions (state); // (a set's -0.5 or NaN: Helix's window drew frames below the first and crashed, 195r)
     // filter types above Morph (an older set) play as Morph's neighbour [DATA: 1 of 271 presets stores Type 5]
     for (int k = 0; k < 2; ++k)
         if (auto& t = state[(std::size_t) (wt::filterBase (k) + wt::flt::type)]; t > 4.0f)

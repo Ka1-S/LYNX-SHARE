@@ -112,6 +112,8 @@ public:
     bool endedBySilence() const noexcept { return endedInTail; } // (not by reaching the total)
     float getPeak() const noexcept { return peak; }
     double getWriteMs() const noexcept { return writeMs; }
+    // round 192f: `output` refused a block, without a fault of the disk: JUCE's AIFF writer stops at 4 GB. The file is cut off
+    bool outputFailed() const noexcept { return writeFailed; }
     const Setup& getSetup() const noexcept { return setup; }
 
     static constexpr float silence = 3.0e-5f; // ~ -90 dB
@@ -136,7 +138,7 @@ private:
             const auto skip = (int) std::max<std::int64_t> (0, setup.trim - done);
             const auto beforeWrite = juce::Time::getMillisecondCounterHiRes();
             if (setup.output != nullptr)
-                setup.output->writeFromAudioSampleBuffer (view, skip, n - skip);
+                writeFailed = ! setup.output->writeFromAudioSampleBuffer (view, skip, n - skip) || writeFailed;
             if (setup.capture)
                 setup.capture (view.getReadPointer (0, skip), view.getReadPointer (1, skip), n - skip);
             writeMs += juce::Time::getMillisecondCounterHiRes() - beforeWrite;
@@ -164,7 +166,7 @@ private:
     std::optional<Dither> dither;
     float peak = 0.0f;
     std::int64_t quietSamples = 0;
-    bool ended = false, endedInTail = false;
+    bool ended = false, endedInTail = false, writeFailed = false;
     double writeMs = 0.0;
 };
 } // namespace lynx
