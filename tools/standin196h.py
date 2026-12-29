@@ -162,7 +162,8 @@ def main():
             time.sleep(1)
             step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
             place = (step.get("control") or {}).get("screen")
-            sh("xdotool", "mousemove", str(place["x"] - 60), str(place["y"] + place["height"] // 2))
+            k = a.scale / 100.0  # (ui.find gives LYNX's logical pixels: LYNX_UI_SCALE scales them onto the screen)
+            sh("xdotool", "mousemove", str(int((place["x"] - 60) * k)), str(int((place["y"] + place["height"] // 2) * k)))
             time.sleep(0.2)
             sh("xdotool", "click", "1")
             r["opened by"] = "a click on the channel button"

@@ -233,6 +233,8 @@ def case(app, out, name, ident, listed, sep, hands, other):
         r["main window"] = windows("LYNX SHARE")[0][3] if windows("LYNX SHARE") else None
         for attempt in ("first", "again"):
             try:
+                lynx.call("ui.show", panel="channelRack")  # (at 150 % and more the project opened on the Playlist alone)
+                time.sleep(1)
                 step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
                 place = (step.get("control") or {}).get("screen")
             except Exception as e:
@@ -240,7 +242,8 @@ def case(app, out, name, ident, listed, sep, hands, other):
             if not isinstance(place, dict):
                 r["error"] = "no channel row"
                 break
-            hands.click(place["x"] - 60, place["y"] + place["height"] // 2)
+            k = SCALE / 100.0  # (ui.find gives LYNX's logical pixels: LYNX_UI_SCALE scales them onto the screen)
+            hands.click(int((place["x"] - 60) * k), int((place["y"] + place["height"] // 2) * k))
             if not wait_window(40):
                 r[attempt + ": error"] = "no window"
                 shot(out / ("%s-%s-none.png" % (tag, attempt)))
@@ -259,7 +262,18 @@ def case(app, out, name, ident, listed, sep, hands, other):
                     r[attempt + ": stand-in over the window"] = overlap and z.index(stand[0][0]) < z.index(child[0][0])
                 wa = work_area()
                 r[attempt + ": window on the work area"] = cf[0] >= wa[0] and cf[1] >= wa[1] and cf[0] + cf[2] <= wa[0] + wa[2] and cf[1] + cf[3] <= wa[1] + wa[3]
-            shot(out / ("%s-%s.png" % (tag, attempt)))
+                shot(out / ("%s-%s.png" % (tag, attempt)))
+                # a person clicks LYNX's plug-in window (the stand-in) where the plug-in's window leaves it free
+                spots = [(sf[0] + 20, sf[1] + sf[3] - 20), (sf[0] + sf[2] - 20, sf[1] + sf[3] - 20), (sf[0] + 20, sf[1] + 45)]
+                free = [q for q in spots if not (cf[0] <= q[0] < cf[0] + cf[2] and cf[1] <= q[1] < cf[1] + cf[3])]
+                if free:
+                    hands.click(*free[0])
+                    time.sleep(1.5)
+                    z = z_order()
+                    if child[0][0] in z and stand[0][0] in z:
+                        r[attempt + ": stand-in over the window after a click on it"] = overlap and z.index(stand[0][0]) < z.index(child[0][0])
+                    r[attempt + ": clicked the stand-in at"] = list(free[0])
+                    shot(out / ("%s-%s-stand-in-clicked.png" % (tag, attempt)))
             h = mine[0][0]
             frame = rect_of(h)
             hands.click(frame[0] + frame[2] // 2, frame[1] + min(frame[3] // 2, 200))  # (into the plug-in, as before closing it)
