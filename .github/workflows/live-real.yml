@@ -1,0 +1,467 @@
+# Round 195o: live sessions checked as a user uses them, between two of GitHub's machines over the real relay
+# (tests/round/live195o.sh). Request: .github/live-real.json
+#   {"mode": "calib" | "pair", "versions": ["v0.1.35.1-beta", "head"], "app_run": "<run id with linux-head, or empty>"}
+# head = this commit, built here (or taken from app_run). In pair mode the host's invite code goes to the guest machine as
+# an artifact of this run (never into a log). Only people who may push to this repository can start it.
+# The sessions run in an Ubuntu 26.04 container: Ubuntu 24.04's libcurl (8.5) has no WebSockets, which LYNX's Linux build
+# needs; the job "stock" records what a user on a stock Ubuntu 24.04 sees.
+name: Live sessions, real world (round 195o)
+
+on:
+  push:
+    branches: ['extra/195o-live**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev libcurl4-openssl-dev openbox xsettingsd xauth xdotool imagemagick xclip tesseract-ocr
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.p.outputs.mode }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      build: ${{ steps.p.outputs.build }}
+      app_run: ${{ steps.p.outputs.app_run }}
+      versions: ${{ steps.p.outputs.versions }}
+      stock: ${{ steps.p.outputs.stock }}
+      mac: ${{ steps.p.outputs.mac }}
+      machead: ${{ steps.p.outputs.machead }}
+      winflood: ${{ steps.p.outputs.winflood }}
+      winapprun: ${{ steps.p.outputs.winapprun }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: p
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          r = json.load(open(".github/live-real.json"))
+          mode, versions, app_run = r["mode"], r["versions"], str(r.get("app_run", "") or "")
+          every = versions + r.get("flood", []) + r.get("backlog", []) + r.get("firstquit", []) + r.get("proxy", []) + r.get("pair1", []) + r.get("openjoin", [])
+          assert mode in ("calib", "pair", "both") and all(v.split("@")[0] == "head" or v.startswith("v0.") for v in every)
+          roles = {"calib": ["calib"], "pair": ["host", "guest"], "both": ["calib", "host", "guest"]}[mode]
+          # "<version>@stock": the same on a stock Ubuntu 24.04 machine (its libcurl 8.5 has no WebSockets), no container
+          jobs = [{"version": v.split("@")[0], "role": x, "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                  for v in versions for x in roles]
+          jobs += [{"version": v.split("@")[0], "role": "flood", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("flood", [])]
+          jobs += [{"version": v.split("@")[0], "role": "backlog", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("backlog", [])]
+          jobs += [{"version": v.split("@")[0], "role": "firstquit", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("firstquit", [])]
+          jobs += [{"version": "head", "role": x, "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("openjoin", []) for x in ("openjoin", "openjoinproxy")]
+          jobs += [{"version": v.split("@")[0], "role": "pair1", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("pair1", [])]
+          jobs += [{"version": v.split("@")[0], "role": "proxy", "image": "" if v.endswith("@stock") else "ubuntu:26.04", "where": "stock-24.04" if v.endswith("@stock") else "26.04"}
+                   for v in r.get("proxy", [])]
+          versions = sorted({v.split("@")[0] for v in every})
+          print("mode=" + mode); print("jobs=" + json.dumps(jobs)); print("app_run=" + app_run); print("versions=" + json.dumps(versions)); print("stock=" + ("true" if r.get("stock", True) else "false")); print("mac=" + ("true" if r.get("mac", False) else "false")); print("machead=" + ("true" if r.get("mac_head", False) else "false")); print("winflood=" + ("true" if r.get("win_flood", False) else "false")); print("winapprun=" + str(r.get("win_app_run", "") or ""))
+          print("build=" + ("true" if any(v.startswith("head") for v in every) and not app_run else "false"))
+          PY
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -k 0 -j 3
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-head
+          retention-days: 3
+          compression-level: 0
+          path: LYNX-linux.tar.gz
+
+  stock:
+    name: stock Ubuntu 24.04 (${{ matrix.version }})
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.stock == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.versions) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ matrix.version }}
+      APP_RUN: ${{ needs.plan.outputs.app_run }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - name: The app
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          if [[ "$VERSION" == head ]]; then gh run download "${APP_RUN:-$GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" -n linux-head -D "$RUNNER_TEMP/dl"
+          else gh release download "$VERSION" -R "$GITHUB_REPOSITORY" --pattern '*-linux-x86_64.tar.gz' -D "$RUNNER_TEMP/dl"; fi
+          tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP"/dl/*.tar.gz
+          echo "APP=$(find "$RUNNER_TEMP/app" -name LYNX -type f -perm -u+x | head -n 1)" >> "$GITHUB_ENV"
+      - name: Start a live session as a user on a stock Ubuntu 24.04
+        run: |
+          (. /etc/os-release; echo "$PRETTY_NAME"; curl --version | head -n 3; dpkg -l 'libcurl4*' | tail -n 2) | tee "$RUNNER_TEMP/system.txt"
+          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh stock
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-stock-${{ matrix.version }}
+          retention-days: 5
+          path: |
+            ${{ runner.temp }}/out/
+            ${{ runner.temp }}/system.txt
+
+  mac:
+    name: macOS system libcurl and a session of 0.1.35.1
+    needs: plan
+    if: needs.plan.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: The system's libcurl (what LYNX loads on macOS)
+        run: |
+          mkdir -p out; { sw_vers; curl -V; } | tee out/mac.txt
+          python3 -I -c "
+          import ctypes
+          class V(ctypes.Structure):
+              _fields_ = [('age', ctypes.c_int), ('version', ctypes.c_char_p), ('num', ctypes.c_uint), ('host', ctypes.c_char_p), ('features', ctypes.c_int),
+                          ('ssl', ctypes.c_char_p), ('sslnum', ctypes.c_long), ('libz', ctypes.c_char_p), ('protocols', ctypes.POINTER(ctypes.c_char_p))]
+          c = ctypes.CDLL('/usr/lib/libcurl.4.dylib'); c.curl_version_info.restype = ctypes.POINTER(V)
+          v = c.curl_version_info(0).contents; p = []; i = 0
+          while v.protocols[i]: p.append(v.protocols[i].decode()); i += 1
+          print('libcurl.4.dylib', v.version.decode(), 'wss' if 'wss' in p else 'NO wss', ' '.join(p))
+          print('curl_ws_recv present:', hasattr(c, 'curl_ws_recv'))
+          " | tee -a out/mac.txt
+      - name: 0.1.35.1 opens a live session on the real relay (--livepeer host, no window)
+        run: |
+          gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" --pattern '*-macos-universal.dmg' -D dl
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/lynxdmg dl/*.dmg > /dev/null
+          app="$(find /tmp/lynxdmg -maxdepth 2 -name '*.app' | head -n 1)"; mkdir -p peer
+          ( "$app/Contents/MacOS/LYNX" --livepeer host "$PWD/peer" > out/peer-stdout.txt 2>&1 & echo $! > pid; wait ) &
+          sleep 60; kill "$(cat pid)" 2> /dev/null || true; sleep 2
+          grep -v -i "code" peer/host.txt > out/host.txt 2> /dev/null || echo "no report" > out/host.txt
+          cat out/host.txt | head -40
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-mac
+          retention-days: 5
+          path: out/
+
+  build-win:
+    name: Build the head for Windows (zig, as round-build.yml)
+    needs: plan
+    if: needs.plan.outputs.winflood == 'true' && needs.plan.outputs.winapprun == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ZIG_VERSION: 0.14.1
+      ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zig and JUCE (checksums verified)
+        run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          ulimit -s 1048576 || true
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-win
+          retention-days: 3
+          compression-level: 6
+          path: |
+            build-win/*.exe
+            build-win/*.dll
+
+  win-flood:
+    name: Windows (WinHTTP), a relay that floods, 0.1.35.1 and the head (--livepeer host, no window)
+    needs: [plan, build-win]
+    if: ${{ !cancelled() && needs.plan.outputs.winflood == 'true' && (needs.build-win.result == 'success' || needs.build-win.result == 'skipped') }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-win
+          path: head
+          run-id: ${{ needs.plan.outputs.winapprun || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: 0.1.35.1
+        shell: pwsh
+        run: |
+          gh release download v0.1.35.1-beta -R "$env:GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' -D dl
+          Expand-Archive -Path (Get-ChildItem dl/*.zip | Select-Object -First 1).FullName -DestinationPath old
+      - name: Floods
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $old = (Get-ChildItem old -Recurse -Filter LYNX.exe | Select-Object -First 1).FullName
+          $head = (Resolve-Path head/LYNX.exe).Path
+          foreach ($v in @(@{n='old'; app=$old}, @{n='head'; app=$head})) {
+            foreach ($kind in @('giant', 'fragments', 'pings')) {
+              $log = "$PWD/out/flood-$($v.n)-$kind.log"
+              $relay = Start-Process python -ArgumentList "tests/round/live195o_floodrelay.py", "18195", $kind, $log -PassThru -WindowStyle Hidden
+              Start-Sleep 2
+              $dir = "$PWD/peer-$($v.n)-$kind"; New-Item -ItemType Directory -Force $dir | Out-Null
+              $env:LYNX_PROFILE_DIR = "$dir/profile"
+              $p = Start-Process $v.app -ArgumentList "--livepeer", "host", $dir, "--relay", "http://127.0.0.1:18195" -PassThru
+              # (sampled every 50 ms from the start: a flood can end LYNX's link, and --livepeer then quits, within a second)
+              $start = 0; $peak = 0
+              for ($i = 0; $i -lt 900; $i++) {
+                $p.Refresh()
+                if ($p.HasExited) { break }
+                try { $ws = $p.PeakWorkingSet64; if ($start -eq 0 -and $i -ge 10) { $start = $p.WorkingSet64 }; if ($ws -gt $peak) { $peak = $ws } } catch {}
+                Start-Sleep -Milliseconds 50
+              }
+              if ($start -eq 0) { $start = $peak }
+              $ended = if ($p.HasExited) { "LYNX ended" } else { "running" }
+              if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+              Stop-Process -Id $relay.Id -Force -ErrorAction SilentlyContinue
+              $grow = [int](($peak - $start) / 1MB)
+              $line = "$($v.n) $kind working set after 0.5 s $([int]($start / 1MB)) MiB, peak $([int]($peak / 1MB)) MiB (+$grow MiB), $ended; relay: " + ((Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 2) -join ' | ')
+              Write-Output $line; Add-Content out/rows.txt $line
+              Get-Content "$dir/host.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'LYNX-[A-Z0-9]{4}-' } | Add-Content "out/host-$($v.n)-$kind.txt"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-win-flood
+          retention-days: 5
+          path: out/
+
+  mac-head:
+    name: macOS, the head and 0.1.35.1, host and guest on the real relay (--livepeer, no window)
+    needs: plan
+    if: needs.plan.outputs.machead == 'true'
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew list ninja > /dev/null 2>&1 || brew install ninja; brew list ccache > /dev/null 2>&1 || brew install ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-macos-15-${{ github.sha }}
+          restore-keys: ccache-app-macos-15-
+      - name: Build the head
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2 || true
+          cmake --build build --target LYNX -- -k 0 -j 2
+      - name: Host and guest of each version on this Mac, over the real relay
+        run: |
+          mkdir -p out
+          gh release download v0.1.35.1-beta -R "$GITHUB_REPOSITORY" --pattern '*-macos-universal.dmg' -D dl
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/lynxdmg dl/*.dmg > /dev/null
+          old="$(find /tmp/lynxdmg -maxdepth 2 -name '*.app' | head -n 1)/Contents/MacOS/LYNX"
+          head="$(find build -path '*LYNX.app/Contents/MacOS/LYNX' -type f | head -n 1)"
+          for v in head old; do
+            app="${!v}"; d="$PWD/peer-$v"; mkdir -p "$d"
+            LYNX_PROFILE_DIR="$d/host-profile" "$app" --livepeer host "$d" > "out/$v-host-stdout.txt" 2>&1 & hp=$!
+            for i in $(seq 60); do [[ -s "$d/code.txt" ]] && break; sleep 1; done
+            if [[ -s "$d/code.txt" ]]; then
+              LYNX_PROFILE_DIR="$d/guest-profile" "$app" --livepeer guest "$d" --code "@$d/code.txt" > "out/$v-guest-stdout.txt" 2>&1 & gp=$!
+              for i in $(seq 600); do kill -0 "$gp" 2> /dev/null || break; sleep 1; done; kill "$gp" 2> /dev/null || true
+            fi
+            for i in $(seq 120); do kill -0 "$hp" 2> /dev/null || break; sleep 1; done; kill "$hp" 2> /dev/null || true
+            for f in host guest rejoin; do [[ -f "$d/$f.txt" ]] && { echo "== $v $f"; grep -v -i "LYNX-[A-Z0-9]\{4\}-" "$d/$f.txt"; }; done > "out/$v.txt"
+            cat "out/$v.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-mac-head
+          retention-days: 5
+          path: out/
+
+  run:
+    name: ${{ matrix.job.role }} (${{ matrix.job.version }}, ${{ matrix.job.where }})
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.jobs != '[]' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.job.image }}
+      options: --cap-add=NET_ADMIN --cap-add=SYS_PTRACE
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ matrix.job.version }}
+      ROLE: ${{ matrix.job.role }}
+      WHERE: ${{ matrix.job.where }}
+      APP_RUN: ${{ needs.plan.outputs.app_run }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Packages
+        shell: bash
+        run: |
+          S=""; [[ "$(id -u)" == 0 ]] || S=sudo
+          for i in 1 2 3 4 5 6; do $S apt-get update -q && $S apt-get install -y -q --no-install-recommends git ca-certificates curl unzip python3 xvfb openbox xdotool imagemagick xclip tesseract-ocr tesseract-ocr-eng \
+            iptables iproute2 procps python3-aiohttp gdb tinyproxy g++ libasound2t64 libfreetype6 libfontconfig1 fonts-dejavu-core fonts-noto-core libgl1 libglx-mesa0 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libcurl4t64 libglib2.0-0t64 libjack-jackd2-0 \
+            && break; [ $i = 6 ] && exit 1; sleep 30; done
+          (. /etc/os-release; echo "$PRETTY_NAME"; curl --version | head -n 3)
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        if: matrix.job.version == 'head'
+        with:
+          name: linux-head
+          path: ${{ runner.temp }}/dl
+          run-id: ${{ needs.plan.outputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: The app
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/dl"
+          if [[ "$VERSION" != head ]]; then
+            curl -fsSL -o "$RUNNER_TEMP/dl/app.tar.gz" "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/LYNX-${VERSION#v}-linux-x86_64.tar.gz"
+          fi
+          tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP"/dl/*.tar.gz
+          echo "APP=$(find "$RUNNER_TEMP/app" -name LYNX -type f -perm -u+x | head -n 1)" >> "$GITHUB_ENV"
+      - name: LYNX Test Synth (VST3, the host's plug-in the guest lacks)
+        if: matrix.job.role == 'host' || matrix.job.role == 'calib' || matrix.job.role == 'firstquit' || matrix.job.role == 'pair1'
+        shell: bash
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+          V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
+          B="$RUNNER_TEMP/plug/LYNX Test Synth.vst3/Contents/x86_64-linux"; mkdir -p "$B"
+          c++ -shared -fPIC -O2 -std=c++17 -I"$V" tools/testplugin/lynx_test_synth_vst3.cpp "$V/pluginterfaces/base/funknown.cpp" -o "$B/LYNX Test Synth.so"
+          echo "PLUGIN=$RUNNER_TEMP/plug/LYNX Test Synth.vst3" >> "$GITHUB_ENV"
+      - name: Network
+        shell: bash
+        run: |
+          for i in 1 2 3; do curl -4 -s -o /dev/null --connect-timeout 15 -m 30 -w "relay: %{http_code} connect %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n" https://relay.lynx-share.com/health || echo "relay: failed ($?)"; done | tee net.txt
+          curl -s -m 10 https://ipinfo.io/json | grep -E '"(region|country|org)"' | tee -a net.txt || true
+      - name: A slow upload longer than the relay's heartbeat (a local copy of the relay; the link must stay up)
+        if: matrix.job.role == 'backlog'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh backlog
+      - name: Opening and joining, 0.1.35.1 against the head on this machine, rounds interleaved
+        if: matrix.job.role == 'openjoin' || matrix.job.role == 'openjoinproxy'
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/old.tar.gz" "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.35.1-beta/LYNX-0.1.35.1-beta-linux-x86_64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/old" && tar -C "$RUNNER_TEMP/old" -xzf "$RUNNER_TEMP/old.tar.gz"
+          export OLD_APP="$(find "$RUNNER_TEMP/old" -name LYNX -type f -perm -u+x | head -n 1)"
+          [[ "$ROLE" == openjoinproxy ]] && export PROXY=1
+          ROUNDS="$(python3 -I -c 'import json; print(json.load(open(".github/live-real.json")).get("openjoin_rounds", 8))')"
+          VARIANTS="$(python3 -I -c 'import json; print(" ".join(json.load(open(".github/live-real.json")).get("openjoin_variants", [])))')"
+          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" ROUNDS="$ROUNDS" VARIANTS="$VARIANTS" tests/round/live195o.sh openjoin
+      - name: Host and guest on this machine over the real relay (the guest as its own user)
+        if: matrix.job.role == 'pair1'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh pair1
+      - name: A session through an HTTP proxy (tinyproxy; the relay only reachable through it)
+        if: matrix.job.role == 'proxy'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh proxy
+      - name: A first start closed during its plug-in scan (thread stacks when it stays)
+        if: matrix.job.role == 'firstquit'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh firstquit
+      - name: A relay that floods (LYNX must close the link and keep its memory)
+        if: matrix.job.role == 'flood'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh flood
+      - name: Calibration (host and guest on this machine)
+        if: matrix.job.role == 'calib'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" tests/round/live195o.sh calib
+      - name: Host (in the background; the invite code goes to the guest machine as an artifact)
+        if: matrix.job.role == 'host'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/invite"
+          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" CODE_OUT="$RUNNER_TEMP/invite/code.txt" setsid nohup tests/round/live195o.sh host > "$RUNNER_TEMP/host.out" 2>&1 &
+          echo $! > "$RUNNER_TEMP/host.pid"
+          for i in $(seq 600); do [[ -s "$RUNNER_TEMP/invite/code.txt" ]] && break; kill -0 "$(cat "$RUNNER_TEMP/host.pid")" 2> /dev/null || break; sleep 1; done
+          [[ -s "$RUNNER_TEMP/invite/code.txt" ]] || { cat "$RUNNER_TEMP/host.out"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: matrix.job.role == 'host'
+        with:
+          name: invite-${{ matrix.job.version }}-${{ matrix.job.where }}
+          retention-days: 1
+          path: ${{ runner.temp }}/invite/code.txt
+      - name: Host goes on
+        if: matrix.job.role == 'host'
+        shell: bash
+        run: |
+          while kill -0 "$(cat "$RUNNER_TEMP/host.pid")" 2> /dev/null; do sleep 2; done
+          cat "$RUNNER_TEMP/host.out"; exit "$(cat "$RUNNER_TEMP/out/exit" 2> /dev/null || echo 1)"
+      - name: Invite code (from the host machine's artifact)
+        if: matrix.job.role == 'guest'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/invite"; api="https://api.github.com/repos/$GITHUB_REPOSITORY/actions"; auth="Authorization: Bearer $GH_TOKEN"
+          for i in $(seq 360); do
+            id="$(curl -fsS -H "$auth" "$api/runs/$GITHUB_RUN_ID/artifacts" | python3 -I -c "import json,sys; print(next((str(a['id']) for a in json.load(sys.stdin)['artifacts'] if a['name'] == 'invite-$VERSION-$WHERE'), ''))" 2> /dev/null)"
+            [[ -n "$id" ]] && break; sleep 10
+          done
+          [[ -n "$id" ]] || { echo "::error::no invite code from the host machine"; exit 1; }
+          curl -fsSL -H "$auth" -o "$RUNNER_TEMP/invite.zip" "$api/artifacts/$id/zip" && unzip -q -o "$RUNNER_TEMP/invite.zip" -d "$RUNNER_TEMP/invite"
+          echo "code arrived at $(date -u +%T.%N)"
+      - name: Guest
+        if: matrix.job.role == 'guest'
+        shell: bash
+        run: OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" CODE_IN="$RUNNER_TEMP/invite/code.txt" tests/round/live195o.sh guest
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.job.role }}-${{ matrix.job.version }}-${{ matrix.job.where }}
+          retention-days: 5
+          path: |
+            ${{ runner.temp }}/out/
+            net.txt
