@@ -15,9 +15,13 @@ out = Path(sys.argv[1])
 ok = True
 for b in ("base", "head"):
     r = json.loads((out / b / "result.json").read_text())["cases"]
-    for case in ("altf4", "close", "esc"):
+    for case in ("altf4", "close", "esc", "second"):
         c = r.get(case, {})
-        if case == "esc":
+        if case == "second":  # (192d) without the card: Alt+F4 quits once, with one save question for a changed project
+            good = (c.get("noChangeExit") == 0 and c.get("changed") is True and c.get("alive1") and c.get("asked1")
+                    and c.get("windowsAsked", 0) - c.get("windowsBefore", 0) <= 1 and c.get("aliveAfterCancel") and not c.get("askedAfterCancel")
+                    and c.get("asked2") and c.get("exit") == 0 and c.get("crashFiles") == 0)
+        elif case == "esc":
             good = c.get("cardShown") and c.get("running") and c.get("choice") == "skip"
         else:
             good = c.get("cardShown") and c.get("exit") == 0 and c.get("crashFiles") == 0
