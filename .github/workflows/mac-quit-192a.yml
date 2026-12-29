@@ -1,0 +1,36 @@
+# Round 192a, throw-away: Cmd+Q, "Discard", with an export that a plug-in holds up, on a Mac: 0.1.35.1 and ours in one run
+name: Quit on the Mac (192a)
+on: { push: { branches: ['ci-mac/192a-quit-*'] } }
+permissions: { contents: read, actions: read }
+jobs:
+  rows:
+    name: Mac quit (${{ matrix.build }})
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { build: [ours, rel] } }
+    env: { APP_RUN: '52464458597', APP_COMMIT: 'f34780de74c3fa909942f3859fd50426bc00e79a', GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ours
+        if: matrix.build == 'ours'
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$APP_RUN" --jq .head_sha)" = "$APP_COMMIT" ] || { echo "that run built another commit"; exit 2; }
+          gh run download "$APP_RUN" -R "$GITHUB_REPOSITORY" -n macos-app-arm64 -D dl && mkdir app && tar -C app -xf dl/LYNX-app-arm64.tar
+          echo "built from $APP_COMMIT (run $APP_RUN)"
+      - name: The published 0.1.35.1
+        if: matrix.build == 'rel'
+        run: |
+          gh release download v0.1.35.1-beta -p 'LYNX-0.1.35.1-beta-macos-universal.dmg' -p SHA256SUMS.txt -D dl
+          (cd dl && grep -E ' \*?LYNX-0.1.35.1-beta-macos-universal.dmg$' SHA256SUMS.txt | shasum -a 256 -c -)
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dl/LYNX-0.1.35.1-beta-macos-universal.dmg
+          ditto "$RUNNER_TEMP/dmg/LYNX.app" app/LYNX.app; hdiutil detach "$RUNNER_TEMP/dmg"
+      - name: Rows
+        run: |
+          xattr -dr com.apple.quarantine app/LYNX.app || true; codesign -v app/LYNX.app || codesign --force --deep --sign - app/LYNX.app; shasum -a 256 app/LYNX.app/Contents/MacOS/LYNX
+          python3 -m venv v && ./v/bin/pip install -q pyobjc-framework-Quartz pyobjc-framework-Cocoa
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -D demo && tar xzf demo/*.tar.gz -C demo --include '*Demo.lynx'
+          export PY="$PWD/v/bin/python" DEMO="$(find "$PWD/demo" -name Demo.lynx | head -1)" TIMES=3; ls -l "$DEMO"
+          tests/round/exportmac192a.sh app/LYNX.app out ${{ matrix.build }} "stuck-quit stuck-quit-again" 2>&1 | tee rows.log; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'mac-quit-${{ matrix.build }}', retention-days: 14, path: "rows.log\nout/\n!out/*/profile/\n!out/**/*.wav" }
