@@ -491,10 +491,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                 platform::testModeLog ("safe start: restart normally");
                 if (platform::testMode()) // (tests: no second program is started)
                     return;
-                stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
-                    lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
-                    juce::JUCEApplication::quit();
-                });
+                stopProgressWindowsThen ([] { lynx::platform::quitAndRelaunch(); }); // (the start after a safe one is a normal one; round 192b: a running export ends first)
             });
         };
         safeStartBar->onClose = [this] {
@@ -17283,10 +17280,7 @@ void MainComponent::showLanguageChoice (const juce::String& id)
     i18n::save (id);
     const auto restart = [this] {
         confirmDiscard ([] {
-            stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
-                lynx::platform::relaunchApp(); // through the package in the Store build (platform/Package.h)
-                juce::JUCEApplication::quit();
-            });
+            stopProgressWindowsThen ([] { lynx::platform::quitAndRelaunch(); }); // (through the package in the Store build; round 192b: a running export ends first)
         });
     };
 

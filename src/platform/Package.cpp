@@ -1,4 +1,7 @@
 #include "platform/Package.h"
+
+#include <juce_events/juce_events.h>
+
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
@@ -118,9 +121,21 @@ juce::File packagedSettingsFolder()
     return folder;
 }
 
+namespace
+{
+bool relaunchAsked = false; // (message thread)
+}
+
+void quitAndRelaunch()
+{
+    relaunchAsked = true;
+    juce::JUCEApplicationBase::quit();
+}
+
+bool relaunchWanted() { return relaunchAsked; }
+
 bool relaunchApp()
 {
-    safewrite::flushPendingWrites (30000); // (round 192b: the new LYNX reads the settings that may still wait for the disk)
    #if JUCE_WINDOWS
     if (runningPackaged() && ! identity().simulated)
     {

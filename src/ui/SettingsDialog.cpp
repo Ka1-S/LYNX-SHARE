@@ -2681,10 +2681,7 @@ void restartForSettings()
             if (auto* main = dynamic_cast<MainComponent*> (window->getContentComponent()))
             {
                 main->confirmDiscard ([] {
-                    stopProgressWindowsThen ([] { // (round 192b: a running export ends first)
-                        lynx::platform::relaunchApp();
-                        juce::JUCEApplication::quit();
-                    });
+                    stopProgressWindowsThen ([] { lynx::platform::quitAndRelaunch(); }); // (round 192b: a running export ends first)
                 });
                 return;
             }

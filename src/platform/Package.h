@@ -29,8 +29,13 @@ juce::String packageFullName();
 // The settings folder of a packaged LYNX (created, migrated on first use); an empty File when not packaged.
 juce::File packagedSettingsFolder();
 
-// Starts LYNX again (after a language change): through the package when packaged, else this exe. False when it
-// could not be started.
+// Ends LYNX and starts it again (after a change of the language or the text, or a safe start): the new one starts at the very end of
+// the quit (LynxApplication::shutdown), when this one's windows are gone and its settings are on the disk (round 192b). The caller has
+// asked about the project before.
+void quitAndRelaunch();
+bool relaunchWanted(); // (quitAndRelaunch was called)
+
+// Starts LYNX again now: through the package when packaged, else this exe. False when it could not be started.
 bool relaunchApp();
 
 // A text report for `LYNX.exe --packageinfo <out.txt>`: identity, folders, and a write/read check of the settings

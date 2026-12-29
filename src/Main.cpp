@@ -11311,6 +11311,10 @@ public:
             lynx::crashguard::note ("settings still being written at the end, after 60 s");
         quitMark ("quit: settings written");
 
+        // round 192b: "Restart now": the new LYNX starts here, not while this one still had its window and its last settings to write
+        if (lynx::platform::relaunchWanted() && ! lynx::platform::relaunchApp())
+            lynx::crashguard::note ("LYNX could not be started again");
+
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
         // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
