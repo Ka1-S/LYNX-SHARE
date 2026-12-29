@@ -13,7 +13,8 @@ python3 "$here/altheld192c.py" "$APP" "$OUT/now" | tee "$OUT/now.txt"; [[ "${PIP
 echo "== before"
 python3 "$here/altheld192c.py" "$BASE_APP" "$OUT/before" > "$OUT/before.txt"; sed 's/^/before: /' "$OUT/before.txt"
 for l in "ok   from the start: F10 opens Settings" "FAIL Settings closed with a quick Alt+F4: F10 opens Settings again" "FAIL Alt+Tab to another program and back: F10 opens Settings" \
-         "ok   Ctrl+O opens File > Open" "ok   Alt+F7 with Alt held opens the Touch keyboard"; do
+         "ok   Ctrl+O opens File > Open" "ok   Alt+F7 with Alt held opens the Touch keyboard" \
+         "ok   Num Lock on: Ctrl+O, and digits typed on the keypad open that project"; do
     grep -qF "$l" "$OUT/before.txt" || { echo "FAIL the build before does not say: $l"; rc=1; }
 done
 kill "$wm" "$x" 2> /dev/null
