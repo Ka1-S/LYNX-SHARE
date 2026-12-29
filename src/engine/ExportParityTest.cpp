@@ -1101,6 +1101,43 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         folder.deleteRecursively();
         return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");
     }
+    // LYNX ends while the rack is held for a start (its Export window was open a moment before). What went wrong here, a flag written into the
+    // rack that was gone, shows only under a memory checker: tests/round/exportheld192b.sh; LYNX_EXPORTTWICE_ONLY=held: nothing else
+    {
+        auto one = empty;
+        ChannelDef c;
+        c.instrument = InstrumentKind::synth;
+        addChannel (one, c);
+        auto held = false;
+        {
+            ParityDevice::beforeBlock = nullptr;
+            ParityDevice::afterBlock = nullptr;
+            AudioEngine live (false);
+            live.player.setProcessor (&live.graph);
+            live.deviceManager.addAudioDeviceType (std::make_unique<ParityType>());
+            if (live.deviceManager.initialise (0, 2, nullptr, true).isEmpty())
+            {
+                live.deviceManager.addAudioCallback (&live);
+                live.setSong (one);
+                for (int i = 0; i < 60; ++i) // (silent for a while: only then the rack itself is held)
+                {
+                    live.timerCallback();
+                    juce::Thread::sleep (10);
+                }
+                live.prepareBounceUnits();
+                held = live.finishBounceUnits (20000) && live.bounceRackHeldForTest();
+                live.dropBounceUnits();
+            }
+        }
+        say ((held ? "ok   " : "FAIL ") + juce::String ("the engine goes while its rack is held for a start") + (held ? "" : ": it was not held"));
+        if (! held)
+            errors.add ("the rack was not held");
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_ONLY", {}) == "held")
+        {
+            folder.deleteRecursively();
+            return errors.isEmpty() ? juce::String ("OK (the engine goes while its rack is held)") : "ERROR " + errors.joinIntoString ("; ");
+        }
+    }
     ChannelDef sampler;
     sampler.instrument = InstrumentKind::sampler;
     sampler.samplePath = sample.getFullPathName().toStdString();

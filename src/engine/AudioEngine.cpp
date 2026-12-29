@@ -10111,6 +10111,7 @@ bool AudioEngine::finishBounceUnits (int timeoutMs)
     return bounceUnitsReady();
 }
 
+bool AudioEngine::bounceRackHeldForTest() const noexcept { return bounceAhead != nullptr && bounceAhead->way == BounceAhead::Way::held; }
 bool AudioEngine::bounceUnitsReady() const noexcept { return bounceAhead != nullptr && bounceAhead->ready(); }
 
 // Round 192b: a real-time export's start, playback stopped and no block running. Every unit of LYNX's own is a new one, so nothing of them

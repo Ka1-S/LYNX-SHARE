@@ -1507,6 +1507,7 @@ public:
     void dropBounceUnits();
     bool bounceUnitsReady() const noexcept;
     bool finishBounceUnits (int timeoutMs); // (a test: until they are ready)
+    bool bounceRackHeldForTest() const noexcept;
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
     void finishRealtimeBounce();
