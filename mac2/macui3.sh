@@ -84,21 +84,23 @@ def differ(pa, pb, box):
     a = Image.open(pa).convert("RGB").crop(box); b = Image.open(pb).convert("RGB").crop(box)
     d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 40 else 0)
     return sum(1 for v in d.getdata() if v), d.getbbox()
+norm = lambda t: re.sub(r"[^a-z]", "", t.lower())
+whole = lambda t: "pointatanythingforhelp" in norm(t) and "playstop" in norm(t)  # (the idle hint, its first words and its last)
 for w in (820, 1024, 1100, 1280, 1440):
     for style in ("pattern", "simple"):
         pa, pb = out / f"0.1.35.1-{w}" / f"{style}-full.png", out / f"this-build-{w}" / f"{style}-full.png"
         try:
-            jb = json.load(open(out / f"this-build-{w}" / f"{style}.json"))
+            ja = json.load(open(out / f"0.1.35.1-{w}" / f"{style}.json")); jb = json.load(open(out / f"this-build-{w}" / f"{style}.json"))
         except Exception as e:
             print(f"RESULT {style} {w}: not read ({e})"); continue
-        # the toolbar band right of 0.1.35.1's hint column (x 40 on): the panels, pixel for pixel
-        n, where = differ(pa, pb, (40, 53, w, 128))
-        whole = "pointatanythingforhelp" in re.sub(r"[^a-z]", "", jb["ocr"].lower())
-        if w <= 1024:
-            ok = n == 0 and whole
-            print(f"RESULT {style} {w}: panels' pixels that differ from 0.1.35.1: {n} {where or ''}; the hint read whole (in its strip): {whole} -> {'ok' if ok else 'FAIL'}")
+        wa, wb = whole(ja["ocr"]), whole(jb["ocr"])
+        n, where = differ(pa, pb, (40, 53, w, 128))   # the toolbar band right of the hint column: the panels
+        m, wm = differ(pa, pb, (0, 25, w, 200))       # the window's whole top: toolbar, banner, strip
+        if wa:
+            ok = wb and m == 0
+            print(f"RESULT {style} {w}: 0.1.35.1's hint whole; this build's whole: {wb}; the top differs in {m} px {wm or ''} -> {'ok' if ok else 'FAIL'}")
         else:
-            m, wm = differ(pa, pb, (0, 25, w, 200))  # (the toolbar, the banner and what is under it: nothing may move)
-            print(f"RESULT {style} {w}: the window's top 175 pt differ from 0.1.35.1 in {m} pixels {wm or ''} -> {'ok' if m == 0 else 'FAIL'}")
+            ok = wb and n == 0
+            print(f"RESULT {style} {w}: 0.1.35.1's hint cut; this build's whole (strip): {wb}; the panels differ in {n} px {where or ''} -> {'ok' if ok else 'FAIL'}")
 PY
 echo; echo "== all"; grep '^RESULT' "$out/macui3.log"
