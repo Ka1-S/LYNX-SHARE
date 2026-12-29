@@ -2078,7 +2078,7 @@ private:
         // (round 192b: made while the window is open, so that the export starts at once; as soon as it offers the switch, which somebody
         // with the keyboard ticks and confirms faster than the units are made)
         if (realtimeToggle.isVisible())
-            engine.prepareBounceUnits();
+            engine.prepareBounceUnits (realtime);
         else
             engine.dropBounceUnits();
         if (videoShown) // (a project without a video leaves the choice as it was)

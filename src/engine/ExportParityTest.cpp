@@ -946,8 +946,11 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
             }
         };
         wait (12);
+        const auto timed = juce::SystemStats::getEnvironmentVariable ("LYNX_EXPORTTWICE_PROJECT", {}).isNotEmpty(); // (its starts are measured)
+        auto tries = 0;
         const auto record = [&] (bool ahead = false, bool playing = false) {
             Audio a;
+            live.noHelpersForTest = ! timed && ++tries % 2 == 0; // (every second start as when the system has no thread left for the resets: the same file)
             if (ahead) // (as with the Export window open for a while)
             {
                 if (playing) // (pressed while the song plays: a second set beside the one that plays)

@@ -1501,10 +1501,11 @@ public:
     bool bounceWaitsForLink() const noexcept { return transport.linkWaiting.load(); } // (round 192b: nothing recorded yet is no fault then)
     int bounceLatency() const noexcept { return bounceStartLatency; }
     // Round 192b: a real-time export plays every unit of LYNX's own anew. They are made here ahead of it, a few milliseconds at a time on
-    // the message thread, while the Export window is open with "in real time" on, so that the start itself makes none. An edit starts
+    // the message thread, while the Export window that offers "in real time" is open, so that the start itself makes none (`chosen`: it is
+    // ticked; before that, nothing is made beside a song that plays, which would take the memory of a second set). An edit starts
     // it over. While the song is stopped and silent they take the old ones' places at once and the rack is held until something plays
     // (no second set in memory). `dropBounceUnits`: the window is gone; two seconds later all is as before, unless the export has begun
-    void prepareBounceUnits();
+    void prepareBounceUnits (bool chosen = true);
     void dropBounceUnits();
     bool bounceUnitsReady() const noexcept;
     bool finishBounceUnits (int timeoutMs); // (a test: until they are ready)
@@ -2483,6 +2484,7 @@ private:
     bool resetInPlace (std::size_t track, std::size_t slot) const;
     // resets them all, on a few threads, while the rack stands still. False: a block did not end by `until`
     bool resetKeptUnits (double until);
+    bool noHelpersForTest = false; // (a second thread can't be had: resetKeptUnits goes on with what it has)
     // the settings (their hash) the running units of those kinds were made with (keepsWhatItWasMadeWith)
     std::unordered_map<const Effect*, std::uint64_t> effectsMadeWith;
     void letKeysGo();

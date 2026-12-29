@@ -9,6 +9,8 @@ used; "Render through the hardware in real time" clicked; Export..., a path type
 pressed; in every third one Return follows as fast as a hand can (the switch, Export..., Return, with the name the dialog offers): the time from the click on the
 switch. While the window is open the control interface is asked all the time: the longest time without an answer. LYNX's peak memory from the window's opening until
 three seconds after the start.
+Then four times ("window only", every second time while the song plays): the Export window open for four seconds without the switch, closed with Escape: LYNX's peak
+memory from its opening until four seconds after it has gone, what it holds then, and its processor time in those eight seconds (0.1.35.1 makes nothing for it).
 At the end: LYNX quits, and is ended as at a log-out, while the Export window is open with the switch on: code 0, no crash file."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
@@ -185,6 +187,43 @@ for n in range(1, rounds + 1):  # (--rounds 0: only LYNX's end below)
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
     time.sleep(1)
+# the window is opened and closed again, the switch untouched
+def cpu():
+    a = Path(f"/proc/{m.proc.pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return (int(a[11]) + int(a[12])) / os.sysconf("SC_CLK_TCK")
+
+
+for n in range(1, 5 if rounds else 1):
+    r = {"round": f"window only {n}", "playing before": n % 2 == 0}
+    try:
+        main = begin()
+        sh("xdotool", "windowactivate", "--sync", main)
+        c, k = control("panelmenu:playlist"), (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
+        sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k), "click", 1)
+        time.sleep(0.4)
+        if n % 2 == 0:
+            m.call("ui.action", {"id": "transport.playStop"})
+        time.sleep(3)
+        Path(f"/proc/{m.proc.pid}/clear_refs").write_text("5")
+        r["memory before, MB"], used = round(memory("VmRSS"), 1), cpu()
+        sh("xdotool", "key", "ctrl+r")
+        if not until(lambda: control(SWITCH), 20, 0.05):
+            raise RuntimeError("no Export window with the switch")
+        time.sleep(4)
+        r["on"] = bool((control(SWITCH) or {}).get("on"))
+        sh("xdotool", "key", "Escape")
+        r["the window is gone"] = bool(until(lambda: not control(SWITCH), 5, 0.05))
+        time.sleep(4)
+        how = "playing" if n % 2 == 0 else "stopped"
+        r[f"window only, {how}: peak memory, MB"] = round(memory("VmHWM"), 1)
+        r[f"window only, {how}: memory after, MB"] = round(memory("VmRSS"), 1)
+        r[f"window only, {how}: processor, s"] = round(cpu() - used, 2)
+        r["ends right"] = r["the window is gone"] and not r["on"]
+    except Exception as e:
+        r["problem"] = f"{type(e).__name__}: {e}"
+        sh("import", "-window", "root", out / f"{label}-window{n}-problem.png")
+    results.append(r)
+    print(f"{label} {json.dumps(r)}", flush=True)
 # LYNX ends while the Export window is open with the switch on (the units are made, the rack is held): by its own quit, and as the system ends it at a log-out
 import signal  # noqa: E402
 for how in ("quit", "log-out"):

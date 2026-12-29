@@ -75,6 +75,7 @@
 #include <set>
 #include <filesystem>
 #include <bit>
+#include <system_error>
 #include <thread>
 #include <unordered_map>
 #if defined(__GLIBC__)
@@ -9942,6 +9943,8 @@ bool AudioEngine::resetKeptUnits (double until)
     auto& rack = rackProcessor->getRenderer();
     rack.lendUnits (true);
     const juce::ScopeGuard back { [&rack] { rack.lendUnits (false); } };
+    // (Nobody else runs a unit meanwhile: this thread, which draws the editors and publishes, waits here; no built-in effect has a thread of
+    // its own, and no reset() writes anything but its own unit.)
     // (a block that runs now may have looked before that; then the part rendered ahead, whose thread may be in a block of its own)
     if (! waitForBlockEnd (until))
         return false;
@@ -9953,8 +9956,18 @@ bool AudioEngine::resetKeptUnits (double until)
             units[i]->reset();
     };
     std::vector<std::thread> helpers;
-    for (auto n = std::min<std::size_t> ({ units.size() / 16, 3, (std::size_t) std::max (1u, std::thread::hardware_concurrency()) - 1 }); n > 0; --n)
-        helpers.emplace_back (work);
+    try
+    {
+        for (auto n = std::min<std::size_t> ({ units.size() / 16, 3, (std::size_t) std::max (1u, std::thread::hardware_concurrency()) - 1 }); n > 0; --n)
+        {
+            if (noHelpersForTest && helpers.size() == 1) // (as when the system has no thread left)
+                throw std::system_error (std::make_error_code (std::errc::resource_unavailable_try_again));
+            helpers.emplace_back (work);
+        }
+    }
+    catch (const std::system_error&) // (no thread to be had: this one does what the others don't)
+    {
+    }
     work();
     for (auto& t : helpers)
         t.join();
@@ -10007,6 +10020,13 @@ struct AudioEngine::BounceAhead final : juce::Timer
                 if (now.mixer[t].effects[s].instance.id != 0 && RackRenderer::renewable (now.mixer[t].effects[s]) && ! engine.resetInPlace (t, s))
                     todo.emplace_back ((int) t, (int) s);
         startTimer (2);
+    }
+
+    // whether the export will be one in real time: until that is chosen no second set is made beside a playing one (its memory)
+    void choose (bool on)
+    {
+        if (std::exchange (chosen, on) && ! on && way == Way::aside)
+            begin();
     }
 
     void letGo()
@@ -10062,7 +10082,7 @@ struct AudioEngine::BounceAhead final : juce::Timer
             }
             ranThen = rack().blocksRun();
         }
-        else if (way == Way::none && now - begunAt > 500.0)
+        else if (way == Way::none && chosen && now - begunAt > 500.0)
             way = Way::aside;
         if (way == Way::none)
             return;
@@ -10173,17 +10193,19 @@ struct AudioEngine::BounceAhead final : juce::Timer
     std::unordered_map<std::uint64_t, std::vector<std::shared_ptr<const SampleData>>> worked;
     std::unique_ptr<Work> work;
     Way way = Way::none;
+    bool chosen = true;
     std::uint64_t stamp = 0, seen = 0, ranThen = 0;
     double begunAt = 0.0, changedAt = 0.0, installedAt = 0.0, letGoAt = 0.0;
 };
 
-void AudioEngine::prepareBounceUnits()
+void AudioEngine::prepareBounceUnits (bool chosen)
 {
     if (bouncing || rackProcessor == nullptr || transport.sampleRate.load() <= 0.0)
         return;
     if (bounceAhead == nullptr)
         bounceAhead = std::make_shared<BounceAhead> (*this);
     bounceAhead->letGoAt = 0.0;
+    bounceAhead->choose (chosen);
 }
 
 void AudioEngine::dropBounceUnits()
