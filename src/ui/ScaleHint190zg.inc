@@ -49,7 +49,7 @@ void MainComponent::offerInterfaceSize (bool force)
     }
    #endif
     if (! force)
-        safewrite::saveSetting (flag, "1");
+        safewrite::saveWithoutSync (flag, "1");
     if (percent == 0)
         return;
     auto safe = juce::Component::SafePointer<MainComponent> (this);

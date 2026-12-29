@@ -38,6 +38,24 @@
         // under --selftest-group, where fewer checks run before this one. Written first, then nothing is pending)
         lynx::safewrite::flushPendingWrites();
         check ("a flush with nothing pending returns at once", lynx::safewrite::flushPendingWrites (50));
+        // Round 192b: a log or a place that 0.1.35.1 wrote without waiting for the disk is written without that again; the bytes are
+        // the same, and nothing half-written stays beside the file. A setting saved the checked way still waits.
+        {
+            const auto light = dir.getChildFile ("light.txt"), checked = dir.getChildFile ("checked.txt");
+            const auto text = juce::String::fromUTF8 ("first line\nsecond line \xe2\x82\xac\n");
+            const auto syncs = lynx::safewrite::syncsForTest.load();
+            lynx::safewrite::saveWithoutSync (light, "older and longer than what follows, by a good deal");
+            lynx::safewrite::saveWithoutSync (light, text);
+            lynx::safewrite::flushPendingWrites();
+            check ("a file without a sync: written, and the disk is not waited for", light.existsAsFile() && lynx::safewrite::syncsForTest.load() == syncs,
+                   juce::String (lynx::safewrite::syncsForTest.load() - syncs));
+            lynx::safewrite::saveSetting (checked, text);
+            lynx::safewrite::flushPendingWrites();
+            juce::MemoryBlock a, b;
+            check ("a setting still waits for the disk", lynx::safewrite::syncsForTest.load() == syncs + 1);
+            check ("both ways write the same bytes", light.loadFileAsData (a) && checked.loadFileAsData (b) && a == b && a.getSize() > 0);
+            check ("no temporary file is left beside them", dir.getNumberOfChildFiles (juce::File::findFiles) == 3);
+        }
         dir.deleteRecursively();
 
         // the copy for 0.1.33 (File > Save a copy for an older LYNX): the two revisions this round adds are named, and the

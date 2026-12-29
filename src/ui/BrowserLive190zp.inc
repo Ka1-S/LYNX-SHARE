@@ -32,7 +32,7 @@ void BrowserComponent::saveLiveState()
     if (! readPrefs) // (--shots / checks: the profile's file is not written either)
         return;
     liveStateFile().getParentDirectory().createDirectory();
-    safewrite::saveSetting (liveStateFile(), lynx::utf8text::toJuce (browserlabels::toText (liveState())));
+    safewrite::saveWithoutSync (liveStateFile(), lynx::utf8text::toJuce (browserlabels::toText (liveState())));
 }
 
 void BrowserComponent::liveStateChanged()
