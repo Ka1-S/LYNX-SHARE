@@ -52,6 +52,7 @@ struct StandInState
     juce::StringArray plugged;
     juce::String refuses; // a device whose open() fails
     std::atomic<bool> paced { false }; // round 192e: the devices keep real time (the export row; else they play as fast as rendered)
+    juce::String opensLate; // round 192e: a device that is open (and starts) only 2 s after open() returned, as a slow driver
     juce::String stopsItself; // round 192e: a device that stops by itself 200 blocks after each start (an endpoint invalidated)
     // what the device threads saw since the last reset
     std::atomic<std::int64_t> blocks { 0 }, frames { 0 }, nonFinite { 0 };
@@ -109,20 +110,27 @@ struct StandInDevice final : juce::AudioIODevice, private juce::Thread
         const auto longest = sizeNow + spec.extra;
         data.setSize (juce::jmax (1, outsNow.countNumberOfSetBits()), longest);
         opened = true;
+        openedAtMs = juce::Time::getMillisecondCounterHiRes();
         startThread();
         return {};
     }
+    bool late() const { return standInState().opensLate == spec.name && juce::Time::getMillisecondCounterHiRes() - openedAtMs < 2000.0; }
     void close() override
     {
         stop();
         stopThread (10000);
         opened = false;
     }
-    bool isOpen() override { return opened; }
+    bool isOpen() override { return opened && ! late(); }
     void start (juce::AudioIODeviceCallback* cb) override
     {
         if (! opened || cb == nullptr)
             return;
+        if (late()) // (round 192e: started by the device's thread once it is open)
+        {
+            pendingStart = cb;
+            return;
+        }
         cb->audioDeviceAboutToStart (this); // (as JUCE's own devices: before the callbacks begin)
         const juce::ScopedLock sl (callbackLock);
         callback = cb;
@@ -155,6 +163,13 @@ private:
         int sinceStart = 0;
         while (! threadShouldExit())
         {
+            if (auto* cb = pendingStart.load(); cb != nullptr && ! late())
+            {
+                pendingStart = nullptr;
+                cb->audioDeviceAboutToStart (this);
+                const juce::ScopedLock sl (callbackLock);
+                callback = cb;
+            }
             // (round 192e: as JUCE's WASAPI device with fix 735 when its endpoint is invalidated: the callback stops, the
             // device closes itself and is no longer open)
             if (state.stopsItself == spec.name && callback != nullptr && ++sinceStart > 200)
@@ -201,6 +216,8 @@ private:
     }
     double pacedSince = 0.0;
     std::int64_t pacedFrames = 0;
+    double openedAtMs = 0.0;
+    std::atomic<juce::AudioIODeviceCallback*> pendingStart { nullptr };
 
     const StandIn spec;
     double rateNow = 0.0;
@@ -806,6 +823,70 @@ juce::String AudioEngine::deviceLostSelfTest()
         expect (restless.isEmpty(), "(b) a device chosen by hand that stopped by itself at once was called restless");
         state.stopsItself = {};
         expect (choose ("Interface").isEmpty(), "Interface did not open after (8)");
+        run (1500, {});
+    }
+
+    // 9. (round 192e, 192a's reading) a recording running when the device is closed as restless ends there: the third stop
+    // by itself comes while it records (the loss's own branch, which stops a recording, is skipped for a restless device)
+    {
+        restless.clear();
+        lost.clear();
+        back.clear();
+        engine.deviceClosedAt = {}; // (the stops of the rows before count toward a minute too)
+        state.paced = true;          // (200 blocks after each start: about 2.3 s, room to start the recording)
+        expect (choose ("Interface").isEmpty(), "Interface did not open (9)");
+        run (700, {});
+        engine.play();
+        run (300, {});
+        state.stopsItself = "Interface";
+        expect (run (20000, [&] { return back.size() >= 2 && restless.isEmpty(); }), "(9) not reopened twice: back " + juce::String (back.size())
+                                                                                       + ", restless " + juce::String (restless.size()));
+        engine.play();
+        engine.setRecording (true);
+        expect (engine.isRecording(), "(9) the recording did not start");
+        expect (run (15000, [&] { return ! restless.isEmpty(); }), "(9) the device was not closed as restless");
+        expect (! engine.isRecording() && ! engine.transport.playing.load(), "(9) still recording / playing after the device was closed as restless");
+        state.stopsItself = {};
+        state.paced = false;
+        engine.setRecording (false);
+        engine.stop();
+        expect (choose ("Interface").isEmpty(), "Interface did not open after (9)");
+        run (1500, {});
+    }
+
+    // 10. (round 192e, coordinator's decision (c)) a device chosen by hand that stops by itself before the watch saw it play
+    // is a lost device like any other: the same notice and the same bounded reopen (0.1.35.1 and before: silent, no word)
+    {
+        restless.clear();
+        lost.clear();
+        back.clear();
+        engine.deviceClosedAt = {};
+        expect (choose ("Interface").isEmpty(), "Interface did not open (10)");
+        run (700, {});
+        state.stopsItself = "Speakers";
+        expect (choose ("Speakers").isEmpty(), "Speakers did not open (10)");
+        expect (run (3000, [&] { return lost.contains ("Speakers"); }), "(10) a device chosen by hand that stopped at once: no word (lost: "
+                                                                        + lost.joinIntoString (",") + ")");
+        state.stopsItself = {};
+        expect (run (6000, [&] { return back.contains ("Speakers") && name() == "Speakers"; }), "(10) not opened again (device " + name() + ", back: "
+                                                                                              + back.joinIntoString (",") + ")");
+        expect (restless.isEmpty(), "(10) called restless");
+    }
+    // 11. (round 192e, a guard for 10) a device still opening (a slow driver: open 2 s after its open() returned) is no lost
+    // one: no notice while it opens, and it plays when it is open
+    {
+        restless.clear();
+        lost.clear();
+        expect (choose ("Interface").isEmpty(), "Interface did not open (11)");
+        run (700, {});
+        state.opensLate = "Speakers";
+        expect (choose ("Speakers").isEmpty(), "Speakers did not open (11)");
+        run (1500, {});
+        expect (lost.isEmpty(), "(11) a device still opening was taken for lost: " + lost.joinIntoString (","));
+        expect (run (3000, [&] { return devices.getCurrentAudioDevice() != nullptr && devices.getCurrentAudioDevice()->isOpen(); }) && lost.isEmpty(),
+                "(11) the slow device did not open, or was taken for lost: " + lost.joinIntoString (","));
+        state.opensLate = {};
+        expect (choose ("Interface").isEmpty(), "Interface did not open after (11)");
         run (1500, {});
     }
 
