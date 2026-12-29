@@ -340,6 +340,17 @@ public:
         notify();
     }
 
+    // The quit (192a): the saves still waiting whose "pending" mark the thread had no time to write; marked as written now
+    std::vector<juce::File> takeUnkept()
+    {
+        std::vector<juce::File> out;
+        const std::lock_guard<std::mutex> l (m);
+        for (auto& [path, p] : pending)
+            if (! std::exchange (p.kept, true))
+                out.push_back (p.file);
+        return out;
+    }
+
     // the quit's first step: nothing waits here
     void requestStop()
     {
@@ -703,7 +714,10 @@ void noteSaved (const juce::File& projectFile)
         return;
     const std::lock_guard<std::mutex> l (uploaderLock);
     if (quitting)
+    {
+        setPending (projectFile, true); // (a save answered during the quit: never sent now, so it goes at the next start; 192a)
         return;
+    }
     if (uploader() == nullptr)
         uploader() = std::make_unique<Uploader>();
     uploader()->add (projectFile);
@@ -777,6 +791,10 @@ void shutdown()
         if (auto& u = uploader(); u != nullptr)
         {
             hadUploader = true;
+            // (192a: project B saved while A's upload was still under way waits in the queue unmarked; the thread is stopped
+            // now, so its mark is written here, after the windows are gone and before the settings are flushed)
+            for (const auto& f : u->takeUnkept())
+                setPending (f, true);
             const auto now = juce::Time::getMillisecondCounter();
             if (u->stopFor ((int) juce::jmax (20u, until > now ? until - now : 0u)))
                 u.reset();

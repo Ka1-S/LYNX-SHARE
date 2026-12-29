@@ -593,6 +593,66 @@ class Stall:
         self.sock.close()
 
 
+def pendingquit(app, out):
+    """192a's case: project A's upload hangs, the user saves project B and quits. B's copy must be marked pending at the quit
+    and sent at the next start (before the fix only the upload thread wrote the mark, and the quit stopped it first)."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    work = out / "work-pendingquit"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    a = make_project(work / "projects")
+    b = a.with_name("Second Song.lynx")
+    b.write_text(a.read_text())
+    secret = work / "pc" / "LYNX" / "cloud-copies-secret.txt"
+    secret.parent.mkdir(parents=True, exist_ok=True)
+    secret.write_text("on=1\ncode=" + "".join(secrets.choice(ALPHA) for _ in range(26)) + "\n")
+    os.chmod(secret, 0o600)
+    stall = Stall()
+    lx = Lynx(app, work / "pc", stall.port, out, "pendingquit")
+    try:
+        lx.call("ui.open", file=str(a))
+        time.sleep(3)
+        key("ctrl+s")
+        end = time.time() + 20
+        while time.time() < end and stall.accepted == 0:
+            time.sleep(0.3)
+        check("project A's upload reached the hanging server", stall.accepted > 0)
+        lx.call("ui.open", file=str(b))
+        time.sleep(3)
+        key("ctrl+s")
+        time.sleep(1.0)
+        lx.call("app.quit", discard=True, _tries=2)
+        try:
+            lx.proc.wait(60)
+        except subprocess.TimeoutExpired:
+            lx.proc.kill()
+        lx.log.close()
+        lx = None
+    finally:
+        if lx is not None:
+            lx.quit()
+        stall.stop()
+    text = secret.read_text(encoding="utf-8") if secret.exists() else ""
+    check("after the quit, project B (saved during A's hanging upload) is marked pending", f"pending={b}" in text,
+          ", ".join(l for l in text.splitlines() if l.startswith("pending=")) or "no pending line")
+    check("... and project A too", f"pending={a}" in text)
+    port = free_port()
+    server = Server(work / "srv", port)
+    try:
+        lx = Lynx(app, work / "pc", port, out, "pendingquit-next")
+        end = time.time() + 60
+        while time.time() < end and len(server.blobs()) < 2:
+            time.sleep(0.5)
+        check("the next start sends both copies", len(server.blobs()) >= 2, f"{len(server.blobs())} copies on the server")
+        time.sleep(2)
+        lx.quit()
+    finally:
+        server.stop()
+    text = secret.read_text(encoding="utf-8") if secret.exists() else ""
+    check("... and nothing stays pending", "pending=" not in text, str(text.count("pending=")))
+
+
 def off(app, out, tag):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -637,6 +697,8 @@ if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "rows":
         rows(sys.argv[2], sys.argv[3])
+    elif mode == "pendingquit":
+        pendingquit(sys.argv[2], sys.argv[3])
     elif mode == "off":
         off(sys.argv[2], sys.argv[3], sys.argv[4])
     elif mode == "compare":
