@@ -4,6 +4,7 @@
 # window manager (openbox) may close the window itself on Alt+F4, so the base may be green here; the Windows rows decide.
 set -uo pipefail
 here="$(cd "$(dirname "$0")/../.." && pwd)"
+command -v xprop > /dev/null || { for i in 1 2 3; do sudo -n apt-get install -y -q x11-utils > "$OUT/apt.log" 2>&1 && break; sudo -n apt-get update -q >> "$OUT/apt.log" 2>&1; sleep 10; done; }
 [[ -n "${BASE_APP:-}" ]] || { echo "welcomequit193d: no base build (BASE_APP)"; exit 2; }
 python3 "$here/tests/round/welcomequit193d.py" base "$BASE_APP" "$OUT/base"
 python3 "$here/tests/round/welcomequit193d.py" head "$APP" "$OUT/head"
