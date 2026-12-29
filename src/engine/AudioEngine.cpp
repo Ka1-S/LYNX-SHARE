@@ -1751,6 +1751,10 @@ void AudioEngine::preparePlay() noexcept
     stopClipPreview(); // (live check 190ew PL-3: transport start ends a clip preview)
     if (! transport.playing.load())
     {
+        // (round 192b: a Stop, an edit and Play may all come between two blocks: no block is told of the Stop then, and the part of the rack rendered ahead
+        // played its first block from the song as it was before the edit, a deleted note among it; 0.1.35.1 too)
+        if (rackProcessor != nullptr)
+            rackProcessor->startRenderAheadOver();
         resetToInitialValues();
         // Performance mode: the song plays from its Start marker (the zone before it is launched, not played)
         if (const auto zone = song.mode == PlayMode::song ? song.performanceZoneEnd() : 0; zone > 0 && transport.positionTicks.load() < (double) zone)

@@ -144,6 +144,7 @@ struct Stats
     std::atomic<std::uint64_t> blocks { 0 }, fromRing { 0 }, waited { 0 }, inline_ { 0 }, flushes { 0 }, drains { 0 },
         engagements { 0 }, partitionChanges { 0 }, promoted { 0 }, splitMismatches { 0 }, statesSwapped { 0 }, backoffs { 0 },
         probes { 0 }, keptOn { 0 }, keptOff { 0 },
+        startedOver { 0 },     // (round 192b: startOver found it engaged: no block had told it of a Stop)
         keptForOverruns { 0 }, // (perfgate190id: kept on by favourFewerOverruns alone, not by a CPU win)
         waitSleeps { 0 }; // (round 190wv: waits for the thread that slept on ownerFree after the spin budget)
     // the last probe: the rack's CPU (% of a core) and overruns per minute, render-ahead off and on
@@ -248,7 +249,7 @@ public:
     // Round 190jb: after a halt() while the engine lives on (an export rendered with its plugins): the thread may
     // render again. The device callback must not be running (the engine's export hold keeps it out).
     void resume() noexcept { halted.store (false, std::memory_order_seq_cst); }
-    // Round 192b, any thread, before the new state and the start reach the callback: everything begins anew (a real-time export's start). The next block
+    // Round 192b, any thread, before the new state and the start reach the callback: everything begins anew (Play from a Stop, a real-time export's start). The next block
     // drops what was rendered ahead and the notes on their way to it, and the live renderer renders that block alone, as after a Stop. A Stop, the new units
     // and the start may all come between two blocks: then no block told of the Stop, and the part rendered ahead went on, its first block with the old units
     void startOver() noexcept { startsOver.store (true, std::memory_order_seq_cst); }

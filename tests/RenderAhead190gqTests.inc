@@ -526,6 +526,49 @@ TEST (render_ahead_stop_and_jumps_leave_no_note_sounding)
     CHECK (rig.renderer.scheduledNotesSounding() == 0);
 }
 
+// Round 192b: Stop, an edit and Play between two blocks: what Play begins with is the edited song. Here every note is deleted, so not a sample may sound (the
+// part rendered ahead played its first block from the song before the edit: the deleted notes began)
+TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
+{
+    using namespace lynx;
+    auto song = ra190gq::makeSong (4);
+    for (auto& t : song.mixer)
+        t.effects.clear();
+    for (auto& p : song.patterns)
+        std::erase_if (p.notes, [] (const Note& n) { return n.start > 0; }); // (one note on each bar's first beat: silent long before the edit)
+    for (auto& p : song.patterns)
+        CHECK (p.notes.size() <= 1);
+    auto edited = song;
+    for (auto& p : edited.patterns)
+        p.notes.clear();
+    constexpr int before = 1200, after = 60, size = 64; // (1.7 s, before the second bar)
+    for (const auto on : { false, true })
+    {
+        ra190gq::AheadRig rig (song, 2, { 3 });
+        rig.ahead.setAlwaysEngage (on);
+        ra190gq::Callback cb (song, size, 0.0);
+        std::vector<float> l, r;
+        auto engagedThen = false;
+        cb.beforeBlock = [&] (int k) {
+            if (k != before)
+                return;
+            engagedThen = rig.ahead.stats().engaged.load();
+            rig.ahead.startOver(); // (AudioEngine::play)
+            rig.exchange.publish (RackState::build (edited, nullptr, 44100.0));
+            cb.position = 0.0;
+        };
+        cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
+            std::this_thread::sleep_for (std::chrono::microseconds (60));
+            rig.block (cb, start, n, tps, a, b);
+        });
+        CHECK (engagedThen == on);
+        CHECK (rig.ahead.stats().startedOver.load() == (on ? 1u : 0u));
+        const auto at = (std::size_t) before * size;
+        CHECK (ra190gq::energy (l.data(), (int) at) > 1.0e-4); // (it sounded before)
+        CHECK (ra190gq::energy (l.data() + at, after * size) + ra190gq::energy (r.data() + at, after * size) < 1.0e-12);
+    }
+}
+
 // Round 192b: a real-time export started while the song plays: Stop, a rack of new units and the start from the beginning all come between two blocks, so no
 // block is told of the Stop. What is heard is the song from its start, as from a rack that never played: with render-ahead and without
 TEST (render_ahead_starts_over_between_two_blocks)

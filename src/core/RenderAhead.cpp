@@ -1397,7 +1397,10 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         aheadLastSet = false;
         deferredHead = deferredCount = 0;
         if (engagedNow.load (std::memory_order_relaxed))
+        {
             disengage (liveState, writeIndex.load (std::memory_order_relaxed) != readIndex.load (std::memory_order_relaxed));
+            counters.startedOver.fetch_add (1, std::memory_order_relaxed);
+        }
         releaseClaim();
         promotedCount = 0;
         stickyOn = false;
