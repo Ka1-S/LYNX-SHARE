@@ -258,7 +258,7 @@ openjoin) # opening a session and joining it, 0.1.35.1 against the head, on this
           # WebSocket against head on curl's (LYNX_WS_CURL=1), the same code otherwise (coordinator, round 195o)
     [[ -n "${PROXY:-}" ]] && { proxy_up; PX="https_proxy=http://127.0.0.1:18888 HTTPS_PROXY=http://127.0.0.1:18888"; } || PX=""
     : "${OLD_APP:?}"; rounds="${ROUNDS:-8}"; export KEEP_DEFAULT_PERMS=1
-    variants=(old head headtm headcurl); n=0
+    read -r -a variants <<< "${VARIANTS:-old head headtm headcurl}"; n=0
     declare -A hd gd envs apps hpid
     for v in "${variants[@]}"; do
         hd[$v]=":$((90 + 2 * n))"; gd[$v]=":$((91 + 2 * n))"; n=$((n + 1)); start_x "${hd[$v]}"; start_x "${gd[$v]}"
@@ -275,6 +275,9 @@ openjoin) # opening a session and joining it, 0.1.35.1 against the head, on this
             gpid="$(start_lynx "$G" "$gh")"; wait_window "$G" 'LYNX' 60 > /dev/null; sleep 8; dismiss "$G"
             if guest_join "$code"; then
                 host_let_in && if wait_title "$G" "[LIVE]" 60; then row join_live_s "$(since "$tjoin")"; else log "FAIL $v r$r: guest never [LIVE]"; fi
+                local_t=$((SECONDS + 120)); nw=0
+                while ((SECONDS < local_t)); do nw="$(find "$gh/profile" -path '*Live sessions*' -type f -name '*.wav' 2> /dev/null | wc -l)"; ((nw >= 4)) && break; sleep 0.1; done
+                ((nw >= 4)) && row samples_all_s "$(since "$tjoin")" || log "FAIL $v r$r: $nw of 4 samples"
             fi
             menu "$H" File "Online session" "End live session" && sleep 0.8 && key "$H" Return
             wait_window "$G" '^Live session$' 15 > /dev/null && key "$G" Return
@@ -289,7 +292,7 @@ import statistics, sys, collections
 v = collections.defaultdict(list)
 for l in open(sys.argv[1]):
     f = l.split()
-    if len(f) >= 4 and f[1].startswith("r") and f[2] in ("host_room_open_s", "knock_s", "join_live_s"):
+    if len(f) >= 4 and f[1].startswith("r") and f[2] in ("host_room_open_s", "knock_s", "join_live_s", "samples_all_s"):
         v[(f[0], f[2])].append(float(f[3]))
 print("| build | step | n | median | min | max |\n|---|---|---|---|---|---|")
 for (b, step), xs in sorted(v.items()):

@@ -397,7 +397,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/old" && tar -C "$RUNNER_TEMP/old" -xzf "$RUNNER_TEMP/old.tar.gz"
           export OLD_APP="$(find "$RUNNER_TEMP/old" -name LYNX -type f -perm -u+x | head -n 1)"
           [[ "$ROLE" == openjoinproxy ]] && export PROXY=1
-          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" ROUNDS=8 tests/round/live195o.sh openjoin
+          ROUNDS="$(python3 -I -c 'import json; print(json.load(open(".github/live-real.json")).get("openjoin_rounds", 8))')"
+          VARIANTS="$(python3 -I -c 'import json; print(" ".join(json.load(open(".github/live-real.json")).get("openjoin_variants", [])))')"
+          OUT="$RUNNER_TEMP/out" WORK="$RUNNER_TEMP/work" ROUNDS="$ROUNDS" VARIANTS="$VARIANTS" tests/round/live195o.sh openjoin
       - name: Host and guest on this machine over the real relay (the guest as its own user)
         if: matrix.job.role == 'pair1'
         shell: bash
