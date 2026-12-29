@@ -9,10 +9,12 @@ cd "$(dirname "$0")/../.." || exit 2
 root="$PWD"
 # OCR; free plugins (DPF's VST3: Amplitude Imposer, Nekobi); a sound server with a null sink, ALSA through it, and parec
 for i in 1 2 3; do
-    sudo apt-get install -y -q tesseract-ocr dpf-plugins-vst3 pulseaudio pulseaudio-utils libasound2-plugins > /dev/null 2>&1 && break
+    sudo apt-get install -y -q python3-pil tesseract-ocr dpf-plugins-vst3 pulseaudio pulseaudio-utils libasound2-plugins > /dev/null 2>&1 && break
     sudo apt-get update -q > /dev/null 2>&1
 done
 command -v tesseract > /dev/null || { echo "194t: skipped, because tesseract did not install" > "$OUT/skipped.txt"; exit 8; }
+/usr/bin/python3 -c "import PIL" 2> /dev/null || { echo "194t: skipped, because python3-pil did not install" > "$OUT/skipped.txt"; exit 8; }
+export PATH="/usr/bin:$PATH" # (the system python, which has python3-pil)
 ls -d /usr/lib/vst3/AmplitudeImposer.vst3 /usr/lib/vst3/Nekobi.vst3 2> /dev/null
 export SWEEP_VST3=/usr/lib/vst3/AmplitudeImposer.vst3 SWEEP_SYNTH_VST3=/usr/lib/vst3/Nekobi.vst3
 if command -v pulseaudio > /dev/null; then
@@ -26,6 +28,21 @@ fi
 mkdir -p "$TMPDIR/clap194t"
 cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_slow.c -o "$TMPDIR/clap194t/LYNX Test Slow.clap" \
     && export SWEEP_SLOW_CLAP="$TMPDIR/clap194t/LYNX Test Slow.clap"
+# SWEEP_WM=xfwm4|kwin: the scenarios on a display of their own under that window manager instead of the check's openbox
+# (coordinator 12-28: Alt+wheel never reached LYNX under openbox)
+if [[ -n "${SWEEP_WM:-}" ]]; then
+    case "$SWEEP_WM" in xfwm4) pkg=xfwm4;; kwin) pkg=kwin-x11;; *) echo "194t: unknown SWEEP_WM $SWEEP_WM" > "$OUT/skipped.txt"; exit 8;; esac
+    for i in 1 2 3; do sudo apt-get install -y -q "$pkg" > /dev/null 2>&1 && break; sudo apt-get update -q > /dev/null 2>&1; done
+    Xvfb :98 -screen 0 2560x1440x24 -nolisten tcp > "$OUT/xvfb98.log" 2>&1 &
+    xvfb=$!; sleep 2
+    if [[ $SWEEP_WM == xfwm4 ]]; then DISPLAY=:98 xfwm4 --compositor=off > "$OUT/wm.log" 2>&1 &
+    else DISPLAY=:98 kwin_x11 --replace > "$OUT/wm.log" 2>&1 & fi
+    wm=$!; sleep 4
+    kill -0 "$wm" 2> /dev/null || { echo "194t: $SWEEP_WM did not start ($(tail -n 3 "$OUT/wm.log" | tr '\n' ' '))" > "$OUT/skipped.txt"; exit 8; }
+    export DISPLAY=:98
+    trap 'kill "$wm" "$xvfb" 2> /dev/null' EXIT
+    echo "194t: scenarios under $SWEEP_WM on :98"
+fi
 scenarios="${SWEEP_SCENARIOS:-505 558 558range 561 561s150 573}"
 printf '%-18s %-10s %-10s %s\n' scenario 0.1.35.1 head verdict > "$OUT/table.txt"
 bad=0
