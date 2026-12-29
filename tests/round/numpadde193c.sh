@@ -43,6 +43,11 @@ one() { # <who> <app>: 0 green, 1 red, 2 could not tell
     op ui.open "{\"file\":\"$project\"}" > /dev/null; sleep 3 # (opened as File > Open does: a project after --demo on the command line was not opened)
     sleep 10
     win="$(xdotool search --onlyvisible --name 'LYNX SHARE' 2> /dev/null | head -n 1)"; [[ -n "$win" ]] && xdotool windowactivate --sync "$win" 2> /dev/null
+    # (the Channel rack floats over the Playlist and had the keys: Numpad + played a note, "Note off: G6" in the runner's
+    # picture. F6 hides it and a click on the Playlist's header gives the Playlist the keys, as a user does)
+    xdotool mousemove 2 2; xdotool key F6; sleep 1
+    local hx hy hw hh; read -r hx hy hw hh <<< "$(python3 -I -c 'import json, sys; r = ((json.loads(sys.argv[1]).get("result") or {}).get("control") or {}).get("screen") or {}; print(r.get("x", -1), r.get("y", -1), r.get("width", 0), r.get("height", 0))' "$(op ui.find '{"target":"text:Playlist"}')")"
+    [[ "$hx" -ge 0 ]] && { xdotool mousemove $((hx + hw / 2)) $((hy + hh / 2)) click 1; sleep 0.6; }
     xdotool mousemove 2 2; sleep 1
     p0="$(pattern "$O/s0.lynx")"; m0="$(metronome)"
     xdotool key KP_Add; sleep 1.2
