@@ -16260,7 +16260,7 @@ countries: jp
 "Large sample libraries can be kept locked in RAM." = "大きなサンプルライブラリを RAM にロックしておけます。"
 "Small: large sample libraries are read into RAM instead of being locked there. They sound the same; with little free RAM the system may swap them out and playback can stutter. Raise it with the audio group's memlock line." = "小さい：大きなサンプルライブラリは RAM にロックされず、読み込まれるだけです。音は同じですが、空き RAM が少ないとシステムがスワップアウトし、再生が途切れることがあります。audio グループの memlock 行で引き上げてください。"
 "CPU frequency governor" = "CPU 周波数ガバナー"
-"This system does not show one (a virtual machine, or a fixed clock)." = "このシステムでは表示されません（仮想マシン、または固定クロック）。"
+"This system does not show one (a virtual machine, or a fixed clock)." = "このシステムでは表示されません（VM、または固定クロック）。"
 "The CPU speeds up quickly when the audio needs it." = "オーディオが必要とするとき、CPU はすぐに速くなります。"
 "The CPU's own driver raises the clock under load, which suits most work. If small buffers still drop out, the performance governor (or the Performance power profile) while making music can help." = "CPU 自身のドライバーが負荷に応じてクロックを上げるため、ほとんどの作業に適しています。小さいバッファーでまだ音が途切れる場合は、音楽制作中に performance ガバナー（または「パフォーマンス」電源プロファイル）を使うと改善することがあります。"
 "The CPU may stay slow while the audio needs it, which causes dropouts at small buffers. Use the performance governor (or the Performance power profile) while making music." = "オーディオが必要としているのに CPU が低速のままになることがあり、小さいバッファーで音切れの原因になります。音楽制作中は performance ガバナー（または「パフォーマンス」電源プロファイル）を使ってください。"
