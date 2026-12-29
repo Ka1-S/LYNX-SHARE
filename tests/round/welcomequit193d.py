@@ -71,9 +71,15 @@ for case in ("altf4", "close", "esc"):
         # the frame's extents (left, right, top, bottom) from the window manager; the close button is the title bar's right end
         ext = run("xprop", "-id", w, "_NET_FRAME_EXTENTS").stdout
         m = re.search(r"=\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)", ext)
-        g = dict(l.split("=", 1) for l in run("xdotool", "getwindowgeometry", "--shell", w).stdout.splitlines() if "=" in l)
+        # (run 52463138858: xdotool's geometry of a reparented window was off by the frame, the click landed in LYNX's
+        # toolbar) the client's absolute place from xwininfo; the close button sits in the frame's title bar above it
+        info = run("xwininfo", "-id", w).stdout
+        num = lambda label: int((re.search(label + r":\s*(-?\d+)", info) or [0, "0"])[1])  # noqa: E731
+        ax, ay, width = num("Absolute upper-left X"), num("Absolute upper-left Y"), num("Width")
         top = int(m.group(3)) if m else 20
-        x, y = int(g["X"]) + int(g["WIDTH"]) - 10, int(g["Y"]) - top // 2
+        right = int(m.group(2)) if m else 0
+        x, y = ax + width + right - 10, ay - top // 2
+        row["frame"] = {"client": [ax, ay, width], "extents": m.groups() if m else None}
         row["closeAt"] = [x, y]
         xdo("mousemove", x, y)
         time.sleep(0.4)
