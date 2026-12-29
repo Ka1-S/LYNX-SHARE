@@ -144,8 +144,20 @@ def main():
             time.sleep(2)
             lynx.call("ui.open", file=str(home / "p.lynx"))
             time.sleep(3)
-            sh("xdotool", "key", "Escape")  # (the start page)
-            time.sleep(1)
+            # (the start page lies over the window: LYNX's main window activated, then Esc, as a person would close it)
+            for _ in range(3):
+                mains = sh("xdotool", "search", "--onlyvisible", "--name", "LYNX SHARE").split()
+                if mains:
+                    sh("xdotool", "windowactivate", "--sync", mains[0])
+                time.sleep(0.4)
+                sh("xdotool", "key", "Escape")
+                time.sleep(0.8)
+                try:
+                    if not lynx.call("ui.find", target="text:Start page").get("found"):
+                        break
+                except Exception:
+                    break
+            r["start page closed"] = not (lynx.call("ui.find", target="text:Start page") or {}).get("found")
             lynx.call("ui.show", panel="channelRack")
             time.sleep(1)
             step = lynx.call("ui.find", target="channelRack", cell={"row": 0, "column": 0})
@@ -170,25 +182,48 @@ def main():
             dpy = x.XOpenDisplay(None)
             root = x.XDefaultRootWindow(dpy)
             screen = [x.XDisplayWidth(dpy, 0), x.XDisplayHeight(dpy, 0)]
-            _, order = tree(dpy, root)
-            rows = []
-            for w in wins:
-                pid = sh("xdotool", "getwindowpid", str(w))
-                frame = frame_of(dpy, root, w)
-                rows.append({"window": w, "process": "LYNX" if pid == str(lynx.p.pid) else "its process" if pid else "?",
-                             "client": geometry(w), "frame": geometry(frame), "stack": order.index(frame) if frame in order else -1})
-            r["screen"], r["windows"] = screen, rows
-            sh("import", "-window", "root", str(out / "sep-open.png"))
-            child = [w for w in rows if w["process"] == "its process"]
-            stand = [w for w in rows if w["process"] == "LYNX"]
-            if child and stand and child[0]["frame"] and stand[0]["frame"]:
+            r["screen"] = screen
+
+            def look(when):
+                _, order = tree(dpy, root)
+                rows = []
+                for w in wins:
+                    pid = sh("xdotool", "getwindowpid", str(w))
+                    frame = frame_of(dpy, root, w)
+                    rows.append({"window": w, "process": "LYNX" if pid == str(lynx.p.pid) else "its process" if pid else "?",
+                                 "client": geometry(w), "frame": geometry(frame), "stack": order.index(frame) if frame in order else -1})
+                r["windows " + when] = rows
+                sh("import", "-window", "root", str(out / ("sep-%s.png" % when.replace(" ", "-"))))
+                child = [w for w in rows if w["process"] == "its process"]
+                stand = [w for w in rows if w["process"] == "LYNX"]
+                if not (child and stand and child[0]["frame"] and stand[0]["frame"]):
+                    r["error"] = "the two windows were not found %s: %s" % (when, rows)
+                    return None
                 cf, sf = child[0]["frame"], stand[0]["frame"]
                 overlap = cf[0] < sf[0] + sf[2] and sf[0] < cf[0] + cf[2] and cf[1] < sf[1] + sf[3] and sf[1] < cf[1] + cf[3]
-                r["stand-in over the window"] = overlap and stand[0]["stack"] > child[0]["stack"]
+                r["stand-in over the window " + when] = overlap and stand[0]["stack"] > child[0]["stack"]
                 cc = child[0]["client"]
-                r["window on the screen"] = cc[0] >= 0 and cc[1] >= 0 and cc[0] + cc[2] <= screen[0] and cc[1] + cc[3] <= screen[1]
-            else:
-                r["error"] = "the two windows were not found: %s" % rows
+                r["window on the screen " + when] = cc[0] >= 0 and cc[1] >= 0 and cc[0] + cc[2] <= screen[0] and cc[1] + cc[3] <= screen[1]
+                return stand[0], child[0]
+
+            pair = look("at open")
+            if pair is not None:
+                # a person clicks LYNX's plug-in window (the stand-in), at a point of its body the plug-in's window leaves free
+                sc, cc = pair[0]["client"], pair[1]["frame"]
+                spots = [(sc[0] + 20, sc[1] + sc[3] - 20), (sc[0] + sc[2] - 20, sc[1] + sc[3] - 20), (sc[0] + 20, sc[1] + 60)]
+                free = [p for p in spots if not (cc[0] <= p[0] < cc[0] + cc[2] and cc[1] <= p[1] < cc[1] + cc[3])]
+                if free:
+                    sh("xdotool", "mousemove", str(free[0][0]), str(free[0][1]))
+                    time.sleep(0.2)
+                    sh("xdotool", "click", "1")
+                    r["clicked the stand-in at"] = list(free[0])
+                    time.sleep(1.5)
+                    look("after a click on the stand-in")
+                else:
+                    r["clicked the stand-in at"] = None
+            # (the old keys, for the summary: true if either look found it)
+            r["stand-in over the window"] = any(r.get(k) for k in ("stand-in over the window at open", "stand-in over the window after a click on the stand-in"))
+            r["window on the screen"] = r.get("window on the screen at open")
         except Exception as e:
             r["error"] = "%s: %s" % (type(e).__name__, e)
         finally:
