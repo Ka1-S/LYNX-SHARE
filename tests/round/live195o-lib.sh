@@ -9,10 +9,18 @@ now() { date +%s.%N; }
 since() { python3 -c "import sys; print(f'{float(sys.argv[2]) - float(sys.argv[1]):.3f}')" "$1" "${2:-$(now)}"; }
 ocr() { python3 -I "$here/live195o_ocr.py" "$@"; }
 shot() { DISPLAY="$1" import -window root "$OUT/shots/$2.png" 2> /dev/null; echo "$OUT/shots/$2.png"; }
-start_x() { # <display>
+free_display() { # [first number]: the first display number from there that no X server holds (its lock file)
+    local n; for n in $(seq "${1:-90}" 199); do [[ -e /tmp/.X$n-lock || -e /tmp/.X11-unix/X$n ]] || { echo ":$n"; return 0; }; done
+    return 1
+}
+start_x() { # <display>: our own X server there (never someone else's: a taken display is an error) and openbox
+    if [[ -e /tmp/.X${1#:}-lock || -e /tmp/.X11-unix/X${1#:} ]]; then log "FAIL display $1 is taken by another X server (use free_display)"; return 1; fi
     Xvfb "$1" -screen 0 1920x1080x24 -nolisten tcp -ac > "$OUT/xvfb${1#:}.log" 2>&1 & helpers+=($!) # (-ac: the guest may run as another user)
     sleep 2; DISPLAY="$1" openbox > "$OUT/openbox${1#:}.log" 2>&1 & helpers+=($!)
     sleep 1
+    local size; size="$(DISPLAY="$1" xdotool getdisplaygeometry 2> /dev/null)"
+    log "display $1: our Xvfb, ${size:-no answer}"
+    [[ "$size" == "1920 1080" ]] || { log "FAIL display $1 is ${size:-not there}, not 1920 1080 (the checks' places assume it)"; return 1; }
 }
 windows() { # <display>: every visible window's id and name
     local w; for w in $(DISPLAY="$1" xdotool search --onlyvisible --name '' 2> /dev/null); do

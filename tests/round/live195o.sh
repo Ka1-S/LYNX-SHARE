@@ -12,7 +12,7 @@ trap 'kill "${helpers[@]}" ${pids:-} 2> /dev/null; cp "$hh.log" "$OUT/host-lynx.
 SUDO=""; [[ "$(id -u)" == 0 ]] || SUDO=sudo
 unset LYNX_OFFLINE
 pids=""
-H=:99; G=:98; [[ "$mode" == calib || "$mode" == backlog || "$mode" == proxy || "$mode" == pair1 ]] || G=:99
+H="$(free_display 90)"; G="$H" # (the guest's own screen is picked after the host's is up)
 hh="$WORK/host-home"; gh="$WORK/guest-home"
 log "mode $mode, app $("$APP" --version 2> /dev/null | head -n 1)"
 
@@ -20,7 +20,8 @@ if [[ "$mode" == calib || "$mode" == host || "$mode" == stock || "$mode" == floo
     proj="$(python3 -I "$here/live195o_project.py" "$WORK/project" ${PLUGIN:+--plugin})"
     if [[ -n "${PLUGIN:-}" ]]; then mkdir -p "$hh/.vst3"; cp -r "$PLUGIN" "$hh/.vst3/"; fi
 fi
-start_x "$H"; [[ "$G" != "$H" ]] && start_x "$G"
+start_x "$H" || exit 2
+if [[ "$mode" == calib || "$mode" == backlog || "$mode" == proxy || "$mode" == pair1 ]]; then G="$(free_display $(( ${H#:} + 1 )))"; start_x "$G" || exit 2; fi
 
 host_up() {
     if [[ -n "${PLUGIN:-}" ]]; then # a first start without a project: the background scan finds the plug-in in ~/.vst3
@@ -273,7 +274,7 @@ openjoin) # opening a session and joining it, 0.1.35.1 against the head, on this
     read -r -a variants <<< "${VARIANTS:-old head headtm headcurl}"; n=0
     declare -A hd gd envs apps hpid
     for v in "${variants[@]}"; do
-        hd[$v]=":$((90 + 2 * n))"; gd[$v]=":$((91 + 2 * n))"; n=$((n + 1)); start_x "${hd[$v]}"; start_x "${gd[$v]}"
+        hd[$v]="$(free_display 100)"; start_x "${hd[$v]}" || exit 2; gd[$v]="$(free_display 100)"; start_x "${gd[$v]}" || exit 2; n=$((n + 1))
         apps[$v]="$APP"; [[ "$v" == old ]] && apps[$v]="$OLD_APP"
         envs[$v]="$PX"; [[ "$v" == headtm ]] && envs[$v]="$PX LYNX_TEST_MODE=1"; [[ "$v" == headcurl ]] && envs[$v]="$PX LYNX_TEST_MODE=1 LYNX_WS_CURL=1"
         H="${hd[$v]}"; hh="$WORK/h-$v"; hpid[$v]="$(APP="${apps[$v]}" LYNX_ENV="${envs[$v]}" start_lynx "$H" "$hh" "$proj")"; pids+=" ${hpid[$v]}"
