@@ -159,6 +159,33 @@ TEST (hotfix190qp_imported_fl_volume_send_and_filter_automation_play)
     }
 }
 
+TEST (hotfix190qp_imported_send_saved_at_zero_opens_with_automation)
+{
+    using namespace lynx;
+    const auto bar = 4 * ppq;
+    Song song;
+    song.mode = PlayMode::song;
+    song.mixer = Song::defaultMixer (3);
+    song.mixer[1].toMaster = false; // the signal can reach the Master only through the bus
+    song.setRoute (1, 2, true, 0.0f);
+    song.setRoute (1, 3, true, 0.0f);
+    const AutomationTarget send { AutomationTargetKind::mixerSend, 1, 2 };
+    hotfix190qp::twoClips (song, send, "Send", 0.0f, 0.0f, unityFader, bar);
+    const auto imported = hotfix190qp::throughFl (song);
+    CHECK (imported.targetValue (send) == 0.0f);
+    CHECK (! imported.routes (1, 3)); // the unused zero-level route is still omitted
+
+    auto state = RackState::build (imported, nullptr, 48000);
+    RackRenderer renderer;
+    renderer.prepare (48000, 512);
+    std::vector<float> signal (512, 0.125f), l (512), r (512);
+    renderer.setMetronomeInput (signal.data(), nullptr, 1);
+    renderer.process (state.get(), true, ppq, 512, l.data(), r.data());
+    CHECK (l.back() == 0.0f);
+    renderer.process (state.get(), true, bar + ppq, 512, l.data(), r.data());
+    CHECK (std::abs (l.back() - 0.125f) < 1.0e-4f);
+}
+
 TEST (hotfix190qp_controls_show_a_clip_linked_to_several_controls)
 {
     using namespace lynx;

@@ -4096,11 +4096,6 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             song.channels[(std::size_t) g.children[k]].mixerTrack = g.childPart[k] < 0 ? rackInsert : first + g.childPart[k];
     }
 
-    // the FL template routes every insert to the send tracks at level 0; that makes no sound, only wastes CPU
-    for (auto& t : song.mixer)
-        t.sends.erase (std::remove_if (t.sends.begin(), t.sends.end(), [] (const MixerSend& s) { return s.level <= 0.0f; }),
-                       t.sends.end());
-
     const auto filePpq = project.header.ppq > 0 ? (std::int64_t) project.header.ppq : 96;
     auto rescale = [filePpq] (std::int64_t ticks) { return ticks * ppq / filePpq; };
     auto importMarker = [&rescale] (const flp::TimeMarker& m) {
@@ -4905,6 +4900,18 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             ++options.report->converted[newController ? std::string (effectInfo (sourceSlot.kind).name) + " (link)"
                                         : formulaSource ? "Formula Controller (link)" : "Peak Controller (link)"];
     }
+
+    // Drop unused zero-level template and sidechain routes only after importing song-start values and automation.
+    // A send saved at zero can open later, and its automation needs the route to bind to.
+    std::set<std::pair<int, int>> targetedSends;
+    song.forEachTarget ([&] (const AutomationTarget& t) {
+        if (t.kind == AutomationTargetKind::mixerSend)
+            targetedSends.emplace (t.index, t.slot);
+    });
+    for (int from = 1; from < (int) song.mixer.size(); ++from)
+        std::erase_if (song.mixer[(std::size_t) from].sends, [&] (const MixerSend& s) {
+            return s.level <= 0.0f && ! targetedSends.count ({ from, s.target });
+        });
 
     // Playlist: all arrangements (the first stays open); pattern, audio and automation clips.
     std::vector<const std::vector<flp::PlaylistTrackInfo>*> importedTracks;
