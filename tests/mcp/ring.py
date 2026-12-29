@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Round 196m: where Settings' search outlined its match (the accent ring around the found row), in a screen picture.
 
-  python3 -I tests/mcp/ring.py <shot.png> [<x> <y> <w> <h>]  ->  "<x> <y>" (a point inside the row, at its left: the
-  switch, in screen coordinates), or exit 1. The optional rectangle (the Settings window) limits the search.
+  python3 -I tests/mcp/ring.py <shot.png> <x> <y> <w> <h>  ->  "<x> <y>" (a point inside the row, at its left: the
+  switch, in screen coordinates), or exit 1 (no ring). The rectangle (the Settings window) is required: without it,
+  exit 2 ("nothing is proven"; round 197d).
 
 Reads the picture through ImageMagick (`convert ... ppm:-`). The ring is the accent colour (#e5383b): two long horizontal
 runs (top and bottom edge) over the same columns, 14 to 80 px apart; the widest such ring (the Find box's outline is
@@ -15,10 +16,13 @@ ACCENT = (0xE5, 0x38, 0x3B)
 
 
 def main():
-    ox, oy, crop = 0, 0, []
-    if len(sys.argv) >= 6:
-        ox, oy, cw, chh = (int(v) for v in sys.argv[2:6])
-        crop = ["-crop", f"{cw}x{chh}+{ox}+{oy}", "+repage"]
+    # round 197d: the window's rectangle is required. Without it (the runners have no xwininfo: the callers passed an
+    # empty rectangle) the whole screen was searched and the widest outline anywhere won, so a click proved nothing.
+    if len(sys.argv) < 6 or not all(v.lstrip("-").isdigit() for v in sys.argv[2:6]) or int(sys.argv[4]) <= 0 or int(sys.argv[5]) <= 0:
+        print("ring.py: no window rectangle (x y w h): nothing is proven", file=sys.stderr)
+        return 2
+    ox, oy, cw, chh = (int(v) for v in sys.argv[2:6])
+    crop = ["-crop", f"{cw}x{chh}+{ox}+{oy}", "+repage"]
     data = subprocess.run(["convert", sys.argv[1], *crop, "ppm:-"], capture_output=True, check=True).stdout
     parts, pos = [], 0
     while len(parts) < 4:  # P6 <w> <h> <max>

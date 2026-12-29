@@ -202,15 +202,16 @@ one() { # <who> <app>
     local sw geo xy zip="$T/settings-export.zip"
     sw="$(xdotool search --onlyvisible --pid "$pid" --name '^Settings$' 2> /dev/null | head -n 1)"; [[ -n "$sw" ]] || sw="$(xdotool getactivewindow 2> /dev/null)"
     geo="$(winrect "$sw")"
+    # (the Settings window without its bottom strip: the Find box there has an accent outline too, wider than a button)
+    local gx gy gw gh; read -r gx gy gw gh <<< "${geo:-0 0 0 0}"; geo="$gx $gy $gw $(( gh > 90 ? gh - 90 : 0 ))"
+    echo "$who export: Settings window ${sw:-none}, searched rectangle $geo" | tee -a "$OUT/clicks.txt"
     if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
-        read -r ex ey <<< "$xy"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
+        read -r ex ey <<< "$xy"; echo "$who export: click $((ex + 60)) $ey" >> "$OUT/clicks.txt"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
     fi
     xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
     stop_app
     local listing; listing="$(unzip -l "$zip" 2> /dev/null)"
-    # (INFO, not a verdict: the click on "Export settings..." has not opened the file window under Xvfb in three runs; the
-    #  rule itself is the core suite's ai197d_settings_export_leaves_the_assistant_files_out)
-    note "$who" export-ui "$([[ -s "$zip" ]] && ! grep -qi 'ai-assistant' <<< "$listing" && echo PASS || echo INFO) zip $(stat -c %s "$zip" 2> /dev/null || echo none) bytes, $(grep -c '' <<< "$listing") lines, ai-assistant entries: $(grep -ci 'ai-assistant' <<< "$listing")"
+    note "$who" export "$([[ -s "$zip" ]] && ! grep -qi 'ai-assistant' <<< "$listing" && echo PASS || echo FAIL) [rectangle $geo] zip $(stat -c %s "$zip" 2> /dev/null || echo none) bytes, $(grep -c '' <<< "$listing") lines, ai-assistant entries: $(grep -ci 'ai-assistant' <<< "$listing")"
     local leaks; leaks="$(grep -rl --binary-files=text -e "$KEY" -e "sk-ant-wrong-197d" "$T" "$OUT"/*-app.log 2> /dev/null | grep -v 'ai-assistant-secret.bin' | head -n 5)"
     note "$who" secret "$([[ -z "$leaks" ]] && echo PASS || echo FAIL) files holding a key outside the key file: ${leaks:-none}"
 
