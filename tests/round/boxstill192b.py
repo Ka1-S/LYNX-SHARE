@@ -7,8 +7,8 @@ with a window manager; any build). The real program, the export through File > E
 "still": the disk does not come back for 200 s. Half a minute after the box stands still it has to offer "Save a copy and quit" and "Keep waiting";
 even rounds click "Keep waiting" first, and the offer has to come again. Then the copy: LYNX ends by itself with code 0, no crash file, nothing under
 the chosen name, and the next start offers the copy.
-"works": a disk that is slow but works, about 60 s for the package (a song with a 60 MB sample). The box shows how far it is and offers nothing for 45 s;
-the package is whole at the end.
+"works, package" / "works, dawproject": a disk that is slow but works, about 60 s for the file (a song with a 60 MB sample): in even rounds the system takes the
+writes at once and the wait for the disk is long. The box shows how far it is and offers nothing; the file is whole at the end.
 "decodes" (--long <file.wv>): a DAWproject file from a song with a twenty-minute WavPack sample, which has to be decoded and packed again (FLAC), on a computer so
 slow that this takes a minute and more (LYNX is stopped nine tenths of the time, by signals). The box names the sample and offers nothing; the file is whole at the end."""
 import json, os, signal, struct, sys, threading, time, zipfile
@@ -87,26 +87,26 @@ class Next(pk.Lynx):
             raise RuntimeError(f"the next start did not come up (exit {self.p.poll()})")
 
 
-def works(n):
-    folder = pk.out / f"works{n}"
-    target = folder / "files/Kept.zip"
+def works(kind, n):
+    folder = pk.out / f"works-{kind}{n}"
+    target = folder / f"files/Kept{pk.KINDS[kind][1]}"
     target.parent.mkdir(parents=True)
     wav, song = folder / "long.wav", folder / "Late Bus long.lynx"
     data = 60 * 1000 * 1000
     with wav.open("wb") as f:
         f.write(b"RIFF" + struct.pack("<I", 36 + data) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, 48000, 192000, 4, 16) + b"data" + struct.pack("<I", data))
-        f.write(bytes(range(256)) * (data // 256) + bytes(data % 256))
+        f.write(os.urandom(data))  # (nothing a zip can make smaller)
     project = json.loads(pk.song.read_text())
     project["channels"].append({**project["channels"][0], "name": "Long", "instrument": "sampler", "sample": str(wav)})
     song.write_text(json.dumps(project))
     pk.song, before = song, pk.song
     r = {}
     try:
-        x = pk.Lynx(folder, "A", preload={"SLOW192B_US": "16000", "SLOW192B_S": "0"})
+        x = pk.Lynx(folder, "A", preload={"SLOW192B_US": "16000", "SLOW192B_S": "0", **({} if n % 2 else {"SLOW192B_CACHED": "1"})})
     finally:
         pk.song = before
     try:
-        if why := pk.export(x, "package", target):
+        if why := pk.export(x, kind, target):
             return {**r, "problem": why}
         t, offered, picture = time.time(), None, False
         while time.time() - t < 150 and not target.exists():
@@ -179,7 +179,7 @@ def decodes(n):
 
 long = Path(pk.option("--long")).resolve() if pk.option("--long") else None
 results = []
-for row, do in [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [("works", works)] + ([("decodes", decodes)] if long else []):
+for row, do in [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [(f"works, {k}", lambda n, k=k: works(k, n)) for k in pk.KINDS] + ([("decodes", decodes)] if long else []):
     for n in range(1, (pk.rounds if row.startswith("still") else 2) + 1):
         try:
             r = do(n)
