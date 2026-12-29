@@ -1,7 +1,8 @@
 /* Round 192b, for backups192b.py (Linux): a disk that takes its time over one file. The first fsync of a file whose name contains
    $SLOW192B sleeps $SLOW192B_S seconds; every other write goes as usual. With $SLOW192B_US each 16 KB written to such a file take that many
    microseconds longer (however large the pieces are that they come in): a disk that is slow but works. With $SLOW192B_CACHED=1 too the
-   write is taken at once, as the system's cache does, and the fsync after it takes that time. Build: cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl */
+   write is taken at once, as the system's cache does, and the fsync after it takes that time; $SLOW192B_SYNC_MS: and each fsync that
+   many milliseconds more (a hard disk's head). Build: cc -shared -fPIC -O2 tests/round/fsync192b.c -o slow.so -ldl */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdatomic.h>
@@ -31,7 +32,11 @@ int fsync (int fd)
     if (n > 0)
     {
         path[n] = 0;
-        if (strstr (path, part) != NULL) take (atomic_exchange (&waiting, 0));
+        if (strstr (path, part) != NULL)
+        {
+            take (atomic_exchange (&waiting, 0));
+            if (getenv ("SLOW192B_SYNC_MS") != NULL) usleep (1000 * (useconds_t) atoi (getenv ("SLOW192B_SYNC_MS")));
+        }
         if (strstr (path, part) != NULL && atomic_exchange (&done, 1) == 0)
         {
             fprintf (stderr, "slow192b: %s\n", path);
