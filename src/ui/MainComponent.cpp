@@ -2811,7 +2811,7 @@ void MainComponent::resized()
         // round 190on (P2): the command palette's magnifier at the hint bar's right end (FL's help line: "Point at
         // anything for help"); the menus' row keeps FL's look
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1);
-        if (menuRowHidden && hintRow.getWidth() < 160) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
+        if (menuRowHidden && hintRow.getWidth() < 80) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
         {
             hintStripRow = h + 4;
             hintStripSwitch = ! switchUp;

@@ -681,7 +681,7 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
         if (titleArea.getWidth() < 60)
             titleArea = {};
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1); // (round 190on: the palette's magnifier at its right end)
-        if (menuRowHidden && hintRow.getWidth() < 160) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
+        if (menuRowHidden && hintRow.getWidth() < 80) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
         {
             hintStripRow = h + 4;
             hintStripSwitch = ! switchUp;
