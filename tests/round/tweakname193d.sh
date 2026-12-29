@@ -33,7 +33,9 @@ def caption(lang):
         if m:
             return m.group(1)
     return "?"
-norm = lambda s: re.sub(r"\W", "", s.lower())
+import unicodedata
+# (accents off: OCR reads "ULTIMO AJUSTADO" for "ÚLTIMO AJUSTADO", "MODIFIE" for "MODIFIÉ"; run 52419162032)
+norm = lambda s: re.sub(r"\W", "", "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c)))
 ok, red = True, False
 for lang in langs:
     for b in ("base", "head"):

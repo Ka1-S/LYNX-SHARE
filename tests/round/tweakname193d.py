@@ -500,8 +500,8 @@ try:
         ro.save(folder / "readout.png")
         langs = {"ru": "rus+eng"}.get(lang, "eng")
         g = ImageOps.grayscale(ro)
-        g = ImageOps.autocontrast(ImageOps.invert(g)).resize((g.width * 3, g.height * 3), Image.LANCZOS)
-        g.save(folder / "readout-ocr.png")
+        g = ImageOps.autocontrast(ImageOps.invert(g)).resize((g.width * 4, g.height * 4), Image.LANCZOS)
+        g.save(folder / "readout-ocr.png")  # (4x: at 3x "1 Attack" beside the caption was missed in Indonesian, run 52419162032)
         result["readout"] = " ".join(run("tesseract", folder / "readout-ocr.png", "stdout", "-l", langs, "--psm", "6").stdout.split())
         say("Last tweaked read-out reads:", repr(result["readout"]))
         tries = []
