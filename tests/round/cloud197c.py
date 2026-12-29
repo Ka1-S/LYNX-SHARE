@@ -545,11 +545,11 @@ def rows(app, out):
         check("the quit took the 'still under way' path after the windows were gone, and said so",
               bool(said) and "left to the process's end" in said[-1] and "windows gone" in said[-1],
               said[-1].split("skipped: ")[-1][:90] if said else "no line")
-        limit = (base_took + 0.05) if base_took is not None else 6.0  # (the slowest of 0.1.35.1's three, plus the 20 ms polling step)
+        limit = (base_took + 0.02) if base_took is not None else 6.0  # (the slowest of 0.1.35.1's three, plus one 20 ms polling step)
         check("quit during a hanging upload: exit 0, no crash or hang file, no later than 0.1.35.1's slowest of three quits", rc_ == 0 and took <= limit and not crashes,
               f"exit {rc_}, this build {took:.2f} s, 0.1.35.1 {'%.2f s' % base_took if base_took is not None else 'not measured'}, limit {limit:.2f} s, crash/hang files {crashes or 'none'}")
         if base_gone is not None:
-            check("quit during a hanging upload: the window is gone as fast as 0.1.35.1's without an upload (+0.1 s at most)", gone <= base_gone + 0.1,
+            check("quit during a hanging upload: the window is gone no later than 0.1.35.1's slowest of three (+ one 20 ms polling step)", gone <= base_gone + 0.02,
                   f"this build {gone:.2f} s, 0.1.35.1 {base_gone:.2f} s")
         closed = [c - t0 for c in stall.closed if c >= t0]
         check("quit during a hanging upload: the upload is cut at once, not waited for (its connection closed within 0.5 s)",
