@@ -60,6 +60,20 @@ focus() { xdotool windowactivate --sync "$win" 2> /dev/null; sleep 0.4; }
 winrect() { # <window id> -> "x y w h" on the screen (xdotool: the runners have no xwininfo)
     xdotool getwindowgeometry --shell "$1" 2> /dev/null | awk -F= '/^X=/{x=$2} /^Y=/{y=$2} /^WIDTH=/{w=$2} /^HEIGHT=/{h=$2} END{if (w) print x, y, w, h}'
 }
+settings_win() { # <who> -> the Settings window's id: the visible window of LYNX named "Settings" with the smallest area
+    # (round 197d: `search --name '^Settings$' | head -n 1` gave a window as big as the main one on the runner, so ring.py
+    #  searched the main window and picked the Find box; every candidate is now logged to clicks.txt)
+    local id name r best="" area barea=0 w h
+    for id in $(xdotool getactivewindow 2> /dev/null) $(xdotool search --onlyvisible --pid "$pid" "" 2> /dev/null); do
+        name="$(xdotool getwindowname "$id" 2> /dev/null)"; r="$(winrect "$id")"
+        echo "$1 window candidate $id '$name' $r" >> "$OUT/clicks.txt"
+        [[ "$name" == "Settings" && -n "$r" ]] || continue
+        read -r _ _ w h <<< "$r"; area=$(( w * h ))
+        (( w > 200 && h > 200 )) || continue
+        if [[ -z "$best" ]] || (( area < barea )); then best="$id"; barea=$area; fi
+    done
+    echo "$best"
+}
 click_at() { xdotool mousemove $1 $2; sleep 0.3; xdotool click 1; sleep 1; }
 click() { # <control name>: a real click on a control the panel logged
     local xy; xy="$("${rows[@]}" place "$LOG" "$1" "${2:-20}")" || { echo "no place for $1"; return 1; }
@@ -200,10 +214,10 @@ one() { # <who> <app>
     settings_shot "$who"
     focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Export settings"; sleep 2.5; shot "$who-export-found"
     local sw geo xy zip="$T/settings-export.zip"
-    sw="$(xdotool search --onlyvisible --pid "$pid" --name '^Settings$' 2> /dev/null | head -n 1)"; [[ -n "$sw" ]] || sw="$(xdotool getactivewindow 2> /dev/null)"
-    geo="$(winrect "$sw")"
+    sw="$(settings_win "$who")"; geo=""; [[ -n "$sw" ]] && geo="$(winrect "$sw")"
     # (the Settings window without its bottom strip: the Find box there has an accent outline too, wider than a button)
     local gx gy gw gh; read -r gx gy gw gh <<< "${geo:-0 0 0 0}"; geo="$gx $gy $gw $(( gh > 90 ? gh - 90 : 0 ))"
+    (( gw > 0 && gw < 2000 )) || geo="" # (no Settings window found, or one as wide as the main window: nothing is proven)
     echo "$who export: Settings window ${sw:-none}, searched rectangle $geo" | tee -a "$OUT/clicks.txt"
     if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
         read -r ex ey <<< "$xy"; echo "$who export: click $((ex + 60)) $ey" >> "$OUT/clicks.txt"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
