@@ -118,11 +118,12 @@ juce::File packagedSettingsFolder()
     return folder;
 }
 
-bool relaunchApp()
+bool relaunchApp (const juce::File& fileToOpen)
 {
+    const auto file = fileToOpen == juce::File() ? juce::String() : fileToOpen.getFullPathName();
     safewrite::flushPendingWrites (30000); // (round 192b: the new LYNX reads the settings that may still wait for the disk)
    #if JUCE_WINDOWS
-    if (runningPackaged() && ! identity().simulated)
+    if (runningPackaged() && ! identity().simulated && file.isEmpty())
     {
         const auto target = juce::String (store::appsFolderTarget (packageFamilyName().toStdString()));
         const auto result = (INT_PTR) ShellExecuteW (nullptr, L"open", target.toWideCharPointer(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -136,11 +137,18 @@ bool relaunchApp()
     if (const auto app = juce::File::getSpecialLocation (juce::File::currentApplicationFile); app.isDirectory())
     {
         juce::ChildProcess open;
-        if (open.start (juce::StringArray { "/usr/bin/open", "-n", app.getFullPathName() }, 0) && open.waitForProcessToFinish (10000) && open.getExitCode() == 0)
+        juce::StringArray command { "/usr/bin/open", "-n" };
+        for (const auto* name : { "LYNX_PROFILE_DIR", "LYNX_OFFLINE", "LYNX_NO_FL" }) // (round 192a: `open` starts it without this program's surroundings: another profile)
+            if (const auto value = juce::SystemStats::getEnvironmentVariable (name, {}); value.isNotEmpty())
+                command.addArray ({ "--env", juce::String (name) + "=" + value });
+        command.add (app.getFullPathName());
+        if (file.isNotEmpty())
+            command.addArray ({ "--args", file });
+        if (open.start (command, 0) && open.waitForProcessToFinish (10000) && open.getExitCode() == 0)
             return true;
     }
    #endif
-    return juce::File::getSpecialLocation (juce::File::currentExecutableFile).startAsProcess();
+    return juce::File::getSpecialLocation (juce::File::currentExecutableFile).startAsProcess (file.isEmpty() ? file : file.quoted());
 }
 
 juce::String packageReport()

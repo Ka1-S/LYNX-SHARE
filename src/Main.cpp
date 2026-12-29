@@ -1285,6 +1285,8 @@ public:
             fileToOpen = file;
             return;
         }
+        if (awayFromScreen) // (round 192a: this LYNX has been closed; a new one opens it)
+            return openedAgain (file);
         if (mainWindow != nullptr)
         {
             mainWindow->toFront (true);
@@ -10854,7 +10856,8 @@ public:
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
         windowToClose = &mainWindow->getContent();
         lynx::watchProgressWindows ({ [this] (juce::String& error, const juce::String& plugin) { return mainWindow == nullptr || mainWindow->getContent().saveCopyBesideStuck (error, plugin); },
-                                      [this] (const juce::String& plugin) { endBesideStuckThread (plugin); } });
+                                      [this] (const juce::String& plugin) { endBesideStuckThread (plugin); },
+                                      [this] { leaveScreen(); }, [this] { backOnScreen(); } });
         lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
         endingsForTest();
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
@@ -11344,6 +11347,7 @@ public:
             if (juce::String error; ui.lastSaveFailed() && ! ui.saveCopyBesideStuck (error, plugin))
             {
                 lynx::crashguard::note (("LYNX stays: the project could not be saved, nor a copy of it: " + error).toStdString());
+                backOnScreen();
                 if (! lynx::sayInProgressBox (error)) // (round 192b)
                     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, lynx::tr ("Could not save: see the reason below, then try again"), error);
                 return;
@@ -11352,7 +11356,7 @@ public:
         const auto what = "ended while an export could not be stopped" + (plugin.isNotEmpty() ? ": " + plugin + " did not come back from its block" : juce::String());
         lynx::crashguard::note (what.toStdString());
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + what + "\n");
-        if (mainWindow != nullptr && mainWindow->isVisible())
+        if (mainWindow != nullptr && mainWindow->isVisible() && ! placeSaved)
             mainWindow->saveState();
         if (mainWindow != nullptr)
             mainWindow->getContent().sessionClosed();
@@ -11363,6 +11367,8 @@ public:
         if (! lynx::safewrite::flushPendingWrites (10000))
             lynx::crashguard::note ("settings still being written at the end");
         lynx::crashguard::endSession();
+        if (startsAgain) // (all of this LYNX's own is written)
+            lynx::platform::relaunchApp (opensThen);
         lynx::crashguard::exitNow (0);
     }
 
@@ -11385,7 +11391,7 @@ public:
         auto& ui = mainWindow->getContent();
         if (engine != nullptr && engine->getTransport().playing.load())
             engine->stop();
-        if (mainWindow->isVisible())
+        if (mainWindow->isVisible() && ! placeSaved)
             mainWindow->saveState(); // (its place, while the window manager still knows it)
         waitingOutOfSight = true;
         const auto taken = lynx::takeWindowsOffScreen();
@@ -11413,10 +11419,47 @@ public:
         if (juce::MessageManager::getInstance()->hasStopMessageBeenSent() || mainWindow == nullptr)
             return;
         placeSaved = false;
+        if (std::exchange (awayFromScreen, false))
+            lynx::platform::shownInDock (true);
         lynx::putWindowsBack (taken);
         mainWindow->getContent().startWindowLink();
         mainWindow->toFront (true);
     }
+
+    // Round 192a: LYNX has been closed while an export runs, and every question is answered. Its windows go at the click, the export's box
+    // with them, and the Mac's Dock no longer shows it as open: a plugin that does not come back from its block can hold the end up for a
+    // minute (ui/WindowOwner.cpp). Opened again meanwhile, it ends there and then, and a new LYNX starts
+    void leaveScreen()
+    {
+        if (mainWindow == nullptr || awayFromScreen)
+            return;
+        if (engine != nullptr && engine->getTransport().playing.load())
+            engine->stop();
+        if (mainWindow->isVisible() && ! placeSaved)
+            mainWindow->saveState();
+        placeSaved = awayFromScreen = true;
+        takenAway = lynx::takeWindowsOffScreen();
+        lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own)
+        lynx::platform::shownInDock (false, [this] { openedAgain ({}); });
+    }
+    void backOnScreen() // (something could not be saved: LYNX stays, and says so)
+    {
+        if (awayFromScreen && mainWindow != nullptr)
+            endOfSaveOutOfSight (std::exchange (takenAway, {}));
+    }
+    void openedAgain (const juce::File& file)
+    {
+        if (! awayFromScreen || startsAgain)
+            return;
+        startsAgain = true;
+        opensThen = file;
+        lynx::crashguard::note ("opened again while it still ended");
+        endBesideStuckThread (lynx::pluginStuckInBlock (1.0));
+        startsAgain = false; // (it stays: the project is nowhere on the disk)
+    }
+    std::vector<juce::Component::SafePointer<juce::Component>> takenAway;
+    bool awayFromScreen = false, startsAgain = false;
+    juce::File opensThen;
     struct SaveWatch final : juce::Timer
     {
         std::function<void()> look;

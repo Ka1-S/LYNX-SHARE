@@ -1202,6 +1202,8 @@ bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> la
     auto& state = progressBox->getProperties();
     if (whyNotSaved.isEmpty())
         return state.remove ("lynxUnsaved");
+    if (progressEnd.back)
+        progressEnd.back(); // (round 192a: a quit had taken it off the screen)
     state.set ("lynxUnsaved", whyNotSaved);
     for (auto* window : { mainWindow().getComponent(), (juce::Component*) progressBox.getComponent() }) // ("Render minimized": it has to be seen)
         if (auto* peer = window != nullptr ? window->getPeer() : nullptr; peer != nullptr && peer->isMinimised())
@@ -1237,6 +1239,8 @@ void stopProgressWindowsThen (std::function<void()> then, double waitedMs, doubl
     if (lookedMs <= 0.0)
         minuteUp = false;
     quitting = juce::lynxStopProgressWindows() > 0;
+    if (quitting && lookedMs <= 0.0 && progressEnd.away)
+        progressEnd.away(); // (the user has closed LYNX: whatever its end still waits for, there is nothing to see of it)
     if (! quitting)
         then();
     else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)

@@ -124,6 +124,8 @@ struct ProgressEnd
 {
     std::function<bool (juce::String& error, const juce::String& plugin)> saveCopy; // the project, offered by the next start
     std::function<void (const juce::String& plugin)> end;   // the process ends now: no destructor, no crash file, a line in the log
+    // round 192a: a quit has begun to wait for that work: LYNX leaves the screen at once, the box too. `back`: it stays after all
+    std::function<void()> away, back;
 };
 void watchProgressWindows (ProgressEnd how);
 // Round 192b: a save that failed while such a box is up: the box says why, as a line of its own. A message window of its own blocked the

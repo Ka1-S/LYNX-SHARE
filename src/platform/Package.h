@@ -31,7 +31,7 @@ juce::File packagedSettingsFolder();
 
 // Starts LYNX again (after a language change): through the package when packaged, else this exe. False when it
 // could not be started.
-bool relaunchApp();
+bool relaunchApp (const juce::File& fileToOpen = {});
 
 // A text report for `LYNX.exe --packageinfo <out.txt>`: identity, folders, and a write/read check of the settings
 // folder on the real disk (what Explorer sees). "result=OK" on the last line when everything checks out.

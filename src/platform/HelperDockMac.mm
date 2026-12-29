@@ -7,6 +7,7 @@
 #include "engine/PluginSandbox.h"
 
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 namespace lynx::platform
 {
@@ -42,6 +43,41 @@ const char* applyHelperDockPolicy (const juce::String& commandLine)
         }
     });
     return helperdock::name (policy);
+}
+
+namespace
+{
+std::function<void()>& openedAgainThen()
+{
+    static std::function<void()> f;
+    return f;
+}
+// (NSApplication's own question to its delegate, which JUCE's has no answer to: YES = what it does without one)
+BOOL shouldHandleReopen (id, SEL, NSApplication*, BOOL)
+{
+    if (const auto then = openedAgainThen())
+    {
+        juce::MessageManager::callAsync (then);
+        return NO;
+    }
+    return YES;
+}
+} // namespace
+
+void shownInDock (bool shown, std::function<void()> openedAgain)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    openedAgainThen() = shown ? std::function<void()>() : std::move (openedAgain);
+    @autoreleasepool
+    {
+        if (id delegate = [NSApp delegate]; delegate != nil && ! [delegate respondsToSelector: @selector (applicationShouldHandleReopen:hasVisibleWindows:)])
+        {
+            class_addMethod ([delegate class], @selector (applicationShouldHandleReopen:hasVisibleWindows:), (IMP) shouldHandleReopen, "c@:@c");
+            [NSApp setDelegate: nil]; // (it asks a delegate once what it can answer: set again, it asks again)
+            [NSApp setDelegate: delegate];
+        }
+        [NSApp setActivationPolicy: shown ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory];
+    }
 }
 
 int activationPolicyOf (int pid)
