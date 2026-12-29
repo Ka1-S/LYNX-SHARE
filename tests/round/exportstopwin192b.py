@@ -26,8 +26,11 @@ from pathlib import Path
 repo, app, out, label = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve(), sys.argv[4]
 
 
+given = sys.argv[:]  # (each LYNX started below replaces sys.argv: what this check was asked is kept)
+
+
 def option(name, default):
-    return int(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else default
+    return int(given[given.index(name) + 1]) if name in given else default
 
 
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
@@ -428,7 +431,7 @@ def references():
 
 def same_sound(q):
     """as near to the reference as a second uninterrupted export (6 dB more at most; never looser than -60 dB)"""
-    if "--same-file" in sys.argv:  # (exported again, the same file: as many frames, and every sample the same)
+    if "--same-file" in given:  # (exported again, the same file: as many frames, and every sample the same)
         return q["frames more than the reference"] == 0 and q["loudest dB"] is not None and q["loudest dB"] > -40 and q["largest difference dB"] is None
     control = reference["control"]["largest difference dB"]
     limit = -90.0 if control is None else min(-60.0, max(-90.0, control + 6))
@@ -657,7 +660,7 @@ driver = wininput.Driver("Default")
 x = None
 if cancels or middle or last or repeat:
     references()
-if realtime and "--offline-too" in sys.argv:
+if realtime and "--offline-too" in given:
     y = Lynx()
     r = round_of("offline", y, 1)
     r["right"] = "problem" not in r and r.get("file", 0) > 1000000 and r["sound"]["frames more than the reference"] == 0
@@ -668,7 +671,7 @@ if repeat:
     y = Lynx()
     for n in range(1, repeat + 1):
         r = round_of("whole", y, n)
-        r.update(row="repeated, no Cancel", right=r.get("file", 0) > 1000000 and ("--same-file" not in sys.argv or same_sound(r["sound"])))
+        r.update(row="repeated, no Cancel", right=r.get("file", 0) > 1000000 and ("--same-file" not in given or same_sound(r["sound"])))
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
     y.end()
