@@ -1,0 +1,57 @@
+# Round 193c, throw-away branch (JUCE fix 743): what the numeric keypad's keys do on Windows, by real keys
+# (tests/round/numpadkeys193c.py: SendInput with scan codes), 0.1.35.1 beside the build of the Windows self-test run named
+# in RUN_NEW. The same rows as tests/round/numpadkeys193c.sh on Linux.
+name: Windows numpad keys by hand (throw-away)
+on:
+  push:
+    branches: ['screen/193c-numpadkeys']
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN_NEW: '52416954647' # (Q91's head c348fb6fb4)
+jobs:
+  keys:
+    name: Numpad keys by hand (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: new
+          run-id: ${{ env.RUN_NEW }}
+          github-token: ${{ github.token }}
+      - name: 0.1.35.1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.35.1-beta --repo $env:GITHUB_REPOSITORY --pattern '*-windows-x64.zip' --dir dl
+          Expand-Archive (Get-ChildItem dl\*.zip | Select-Object -First 1).FullName old
+          $exe = Get-ChildItem old -Recurse -Filter LYNX.exe | Select-Object -First 1
+          "OLD_EXE=$($exe.FullName)" | Out-File -Append $env:GITHUB_ENV
+          $new = Get-ChildItem new -Recurse -Filter LYNX.exe | Select-Object -First 1
+          "NEW_EXE=$($new.FullName)" | Out-File -Append $env:GITHUB_ENV
+      - name: The build of RUN_NEW
+        shell: pwsh
+        run: |
+          python -I tests/round/numpadkeys193c.py "$env:NEW_EXE" "$PWD\out\new" new
+          "exit $LASTEXITCODE"
+          exit 0
+      - name: 0.1.35.1
+        shell: pwsh
+        run: |
+          python -I tests/round/numpadkeys193c.py "$env:OLD_EXE" "$PWD\out\old" old
+          "exit $LASTEXITCODE"
+          exit 0
+      - name: Table
+        if: always()
+        shell: pwsh
+        run: Get-Content out\new\table.txt, out\old\table.txt -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: numpadkeys-win
+          path: out
