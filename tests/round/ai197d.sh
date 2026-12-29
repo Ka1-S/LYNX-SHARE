@@ -43,7 +43,7 @@ BASE_URL="http://127.0.0.1:$(cat "$OUT/port.txt")"
 
 envfor() { echo "HOME=$1/home" "XDG_CONFIG_HOME=$1/home/.config" "LYNX_PROFILE_DIR=$1" "LYNX_TEST_MODE=1" "LYNX_AI_BASE_URL=$BASE_URL" "LYNX_FILE_DIALOG=juce"; }
 start_app() { # <who> <app> <profile> [project]
-    mkdir -p "$3/home/.config"
+    mkdir -p "$3/home/.config" "$3/home/Documents" # (a home as desktops have it: Export settings starts in ~/Documents)
     env -u LYNX_OFFLINE $(envfor "$3") ${EXTRA_ENV:-} "$2" ${4:+"$4"} > "$OUT/$1-app.log" 2>&1 & pid=$!
     win=""
     for _ in $(seq 90); do
@@ -74,6 +74,14 @@ settings_win() { # <who> -> the Settings window's id: the visible window of LYNX
         if [[ -z "$best" ]] || (( area < barea )); then best="$id"; barea=$area; fi
     done
     echo "$best"
+}
+close_named() { # <who> <window name>: each visible LYNX window of that name gets the keyboard and an Escape (logged)
+    local id n
+    for id in $(xdotool search --onlyvisible --pid "$pid" "" 2> /dev/null); do
+        n="$(xdotool getwindowname "$id" 2> /dev/null)"; [[ "$n" == "$2" ]] || continue
+        xdotool windowactivate --sync "$id" 2> /dev/null; sleep 0.4; xdotool key Escape; sleep 0.8
+        echo "$1 closed '$2' ($id) with Escape" >> "$OUT/clicks.txt"
+    done
 }
 click_at() { xdotool mousemove $1 $2; sleep 0.3; xdotool click 1; sleep 1; }
 click() { # <control name>: a real click on a control the panel logged
@@ -109,7 +117,11 @@ settings_shot() { # <who>: Settings > General with the AI assistant section in v
     n1="$(grep -c 'aiui setup-key ' "$LOG" 2> /dev/null)"
     note "$who" settings-find "$( (( n1 > n0 )) && echo PASS || echo FAIL) hit 1 for \"Set up the AI assistant...\" clicked: Setup window $( (( n1 > n0 )) && echo opened || echo 'not opened') [rectangle $geo]"
     shot "$who-settings-find-clicked"
-    xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 1
+    # (the Setup window that click opened, then Settings: each closed with the keyboard on it; a stray Escape went to the
+    #  main window before, and the export step's typing then played notes there)
+    close_named "$who" "Set up the AI assistant"
+    close_named "$who" "Settings"; close_named "$who" "Settings"
+    [[ -z "$(settings_win "$who")" ]] || echo "$who settings-find: Settings still open" >> "$OUT/clicks.txt"
 }
 
 one() { # <who> <app>
@@ -239,15 +251,23 @@ one() { # <who> <app>
 
     # --- secret: logs, project, a real Settings > Export ----------------------------------------------------------------
     settings_shot "$who"
-    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Export settings"; sleep 2.5; shot "$who-export-found"
     local sw geo xy zip="$T/settings-export.zip"
-    sw="$(settings_win "$who")"; geo=""; [[ -n "$sw" ]] && geo="$(winrect "$sw")"
+    focus; xdotool key ctrl+comma; sleep 3; sw="$(settings_win "$who")"
+    [[ -n "$sw" ]] || { echo "$who export: no Settings window after Ctrl+, (once more)" >> "$OUT/clicks.txt"; focus; xdotool key ctrl+comma; sleep 3; sw="$(settings_win "$who")"; }
+    [[ -n "$sw" ]] && { xdotool windowactivate --sync "$sw" 2> /dev/null; sleep 0.4; xdotool key ctrl+f; sleep 0.4; xdotool type --delay 80 "Export settings"; sleep 2.5; }
+    shot "$who-export-found"
+    geo=""; [[ -n "$sw" ]] && geo="$(winrect "$sw")"
     # (the Settings window without its bottom strip: the Find box there has an accent outline too, wider than a button)
     local gx gy gw gh; read -r gx gy gw gh <<< "${geo:-0 0 0 0}"; geo="$gx $gy $gw $(( gh > 90 ? gh - 90 : 0 ))"
     (( gw > 0 && gw < 2000 )) || geo="" # (no Settings window found, or one as wide as the main window: nothing is proven)
     echo "$who export: Settings window ${sw:-none}, searched rectangle $geo" | tee -a "$OUT/clicks.txt"
     if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-export-found.png" $geo)"; then
-        read -r ex ey <<< "$xy"; echo "$who export: click $((ex + 60)) $ey" >> "$OUT/clicks.txt"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"; typein "$zip"; xdotool key Return; sleep 4; shot "$who-export-done"
+        read -r ex ey <<< "$xy"; echo "$who export: click $((ex + 60)) $ey" >> "$OUT/clicks.txt"; click_at $((ex + 60)) "$ey"; sleep 3; shot "$who-export-dialog"
+        # the Export window's own name and folder (~/Documents) taken as they are: Return saves there
+        xdotool key Return; sleep 4; shot "$who-export-done"
+        local made; made="$(ls -t "$T/p1/home/Documents/"*.zip 2> /dev/null | head -n 1)"
+        [[ -n "$made" ]] && cp "$made" "$zip"
+        echo "$who export: file ${made:-none}" >> "$OUT/clicks.txt"
     fi
     xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
     stop_app
