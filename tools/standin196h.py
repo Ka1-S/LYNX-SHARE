@@ -222,8 +222,33 @@ def main():
                     look("after a click on the stand-in")
                 else:
                     r["clicked the stand-in at"] = None
-            # (the old keys, for the summary: true if either look found it)
-            r["stand-in over the window"] = any(r.get(k) for k in ("stand-in over the window at open", "stand-in over the window after a click on the stand-in"))
+            # 192d's picture (run 52428472512, old/sep-after.png): after the plug-in's window was resized, the stand-in lay over it.
+            # The same as there: Alt + right drag from near its bottom-right corner (openbox), then the window manager's own
+            # resize when that did nothing (xdotool windowsize)
+            if pair is not None:
+                cf = pair[1]["frame"]
+                child_id = pair[1]["window"]
+                x0, y0 = cf[0] + cf[2] - 12, cf[1] + cf[3] - 12
+                sh("xdotool", "mousemove", str(x0), str(y0))
+                time.sleep(0.3)
+                sh("xdotool", "keydown", "alt")
+                sh("xdotool", "mousedown", "3")
+                for i in range(1, 11):
+                    sh("xdotool", "mousemove", str(x0 + 20 * i), str(y0 + 12 * i))
+                    time.sleep(0.05)
+                sh("xdotool", "mouseup", "3")
+                sh("xdotool", "keyup", "alt")
+                time.sleep(1.5)
+                if geometry(child_id) == pair[1]["client"]:
+                    sh("xdotool", "windowsize", str(child_id), str(pair[1]["client"][2] + 200), str(pair[1]["client"][3] + 120))
+                    r["resized by"] = "the window manager (xdotool windowsize)"
+                    time.sleep(1.5)
+                else:
+                    r["resized by"] = "Alt + right drag (openbox)"
+                look("after resizing the window")
+            # (the old keys, for the summary: true if any look found it)
+            r["stand-in over the window"] = any(r.get(k) for k in ("stand-in over the window at open", "stand-in over the window after a click on the stand-in",
+                                                                    "stand-in over the window after resizing the window"))
             r["window on the screen"] = r.get("window on the screen at open")
         except Exception as e:
             r["error"] = "%s: %s" % (type(e).__name__, e)

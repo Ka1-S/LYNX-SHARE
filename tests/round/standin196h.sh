@@ -25,11 +25,11 @@ for name in ("old", "base", "head"):
         if not os.path.exists(p):
             print(name, scale, "no results"); bad |= name == "head"; continue
         r = json.load(open(p))
-        ok = (r.get("stand-in over the window at open") is False and r.get("stand-in over the window after a click on the stand-in") is False
-              and r.get("window on the screen") is True)
-        print("%-5s %3d %%  stand-in over the plug-in's window: at open %s, after a click on the stand-in %s; window on the screen %s; opened by %s %s"
-              % (name, scale, r.get("stand-in over the window at open"), r.get("stand-in over the window after a click on the stand-in"),
-                 r.get("window on the screen"), r.get("opened by"), r.get("error", "")))
+        looks = ("at open", "after a click on the stand-in", "after resizing the window")
+        ok = all(r.get("stand-in over the window " + k) is False for k in looks) and r.get("window on the screen") is True
+        print("%-5s %3d %%  stand-in over the plug-in's window: %s; window on the screen %s; opened by %s; resized by %s %s"
+              % (name, scale, ", ".join("%s %s" % (k, r.get("stand-in over the window " + k)) for k in looks),
+                 r.get("window on the screen"), r.get("opened by"), r.get("resized by"), r.get("error", "")))
         if name == "head" and not ok: bad = 1
 print("standin196h:", "OK" if not bad else "FAIL")
 sys.exit(bad)
