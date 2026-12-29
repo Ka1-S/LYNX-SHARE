@@ -281,6 +281,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "core/AlsExport.h"
 #include "core/AlsImport.h"
 #include "core/LmmsImport.h" // round 190tx
+#include "core/PoiZone.h"    // round 192f: --rateopt192fsong
 #include "core/Inflate.h"     // round 190tx (zlibStored: the check's .mmpz)
 #include "core/LiveScaleControl.h" // round 190oo (--design190ooshot)
 #include "core/PlaylistViewOptions.h"
@@ -3758,6 +3759,41 @@ public:
             }
             juce::File (args[args.indexOf ("--round191kctest") + 1].unquoted()).replaceWithText (log + "round191kc=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        // --rateopt192fsong <out.lynx> (round 192f, Q73: tests/round/rateopt192f.sh): writes the check's song: PoiZone with
+        // issue #577's delay (on, feedback 0.9, low cut 0, high cut 1, wet 1), one note at the start, 9 bars at 120 BPM
+        if (args.contains ("--rateopt192fsong"))
+        {
+            const auto i = args.indexOf ("--rateopt192fsong");
+            auto state = lynx::poizoneDefaultState();
+            for (const auto& [param, v] : std::vector<std::pair<int, float>> { { 31, 1.0f }, { 34, 0.9f }, { 36, 0.0f }, { 37, 1.0f }, { 38, 1.0f } })
+                if (const auto at = lynx::poizoneParamOffset (state, param); at >= 0)
+                    std::memcpy (state.data() + at, &v, 4);
+            lynx::Song song;
+            song.bpm = 120.0;
+            song.mixer = lynx::Song::defaultMixer (2);
+            lynx::ChannelDef c;
+            c.name = "PoiZone";
+            c.instrument = lynx::InstrumentKind::poizone;
+            c.pluginState = state;
+            c.mixerTrack = 1;
+            song.channels = { c };
+            lynx::Pattern p;
+            p.name = "Note";
+            p.lengthTicks = 9 * 4 * lynx::ppq;
+            lynx::Note n;
+            n.start = 0, n.length = 2 * lynx::ppq, n.key = 45, n.velocity = 1.0f, n.channel = 0;
+            p.notes = { n };
+            song.patterns = { p };
+            lynx::Clip clip;
+            clip.pattern = 0, clip.track = 0, clip.start = 0, clip.length = p.lengthTicks;
+            song.playlist = { clip };
+            song.mode = lynx::PlayMode::song;
+            juce::String error;
+            const auto ok = lynx::ProjectFile::save (song, juce::File (args[i + 1].unquoted()), error);
+            setApplicationReturnValue (ok ? 0 : 1);
             quit();
             return;
         }

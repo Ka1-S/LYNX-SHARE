@@ -1,3 +1,4 @@
+#include "core/RateOption.h"
 #include "core/MiniSynth.h"
 #include "core/Utf8Path.h"
 #include "core/NativeData.h"
@@ -220,6 +221,18 @@ float envRate (double p, bool attack) noexcept
             return (float) (0.0002 / d);
     }
     return 1.0f;
+}
+
+// Round 192f (Q72, core/RateOption.h): a per-sample one-pole coefficient FL made for 44.1 kHz (the envelopes, §4.4; the DC low
+// cut and the gain glide, §4.3), at `rate` with "Same sound at every sample rate" on: the same time in seconds. Off, or at
+// 44.1 kHz: the coefficient itself (FL counts the rate's samples: at 192 kHz the envelopes run 4.35 times faster and the
+// low cut sits at 153 Hz instead of 35)
+template <typename T>
+inline T atRate (T c, double rate) noexcept
+{
+    if (rate == 44100.0 || c <= (T) 0 || c >= (T) 1 || ! rateopt::sameSound())
+        return c;
+    return (T) (1.0 - std::pow (1.0 - (double) c, 44100.0 / rate));
 }
 
 constexpr double lfoBeats[12] = { 0.25, 0.375, 0.5, 0.75, 1.0, 2.0, 4.0, 8.0, 16.0, 64.0, 128.0, 256.0 };
@@ -797,16 +810,16 @@ void Voice::start (int k, float v, bool legato) noexcept
     key = k;
     if (legato && ! released)
         return;
-    fe = 0.0f, feT = 4.0f, feR = e->feAtk;
-    aeT = 4.0f, aeR = e->aeAtk;
+    fe = 0.0f, feT = 4.0f, feR = atRate (e->feAtk, rate);
+    aeT = 4.0f, aeR = atRate (e->aeAtk, rate);
     released = false;
 }
 
 void Voice::release() noexcept
 {
     released = true;
-    feT = 0.0f, feR = e->feRel;
-    aeT = 0.0f, aeR = e->aeRel;
+    feT = 0.0f, feR = atRate (e->feRel, rate);
+    aeT = 0.0f, aeR = atRate (e->aeRel, rate);
 }
 
 // §4.1: once per 32-sample block; false when the voice ended (reset) instead
@@ -1001,6 +1014,8 @@ void Voice::render (float* outL, float* outR, int m) noexcept
     const auto A30 = A[3][0], A31 = A[3][1], A32 = A[3][2], A33 = A[3][3], A34 = A[3][4];
     auto y1 = y[0], y2 = y[1], y3 = y[2], y4 = y[3];
     const auto* T = table;
+    const auto dcK = atRate (0.004999999888241291, rate); // (round 192f: the literals below as they were, unless the switch is on)
+    const auto gK = atRate (0.005f, rate);
     for (int i = 0; i < m; ++i)
     {
         const auto r = lcg.s;
@@ -1022,16 +1037,16 @@ void Voice::render (float* outL, float* outR, int m) noexcept
         y4 = n4, y2 = n2, y3 = n3;
         y1 = n1 / (n1 * n1 + 1.0);
         auto out = n4 * 4.999999925494195;
-        dc = (float) ((out - (double) dc) * 0.004999999888241291 + (double) dc);
+        dc = (float) ((out - (double) dc) * dcK + (double) dc);
         out = out + (double) -dc;
         fe = (feT - fe) * feR + fe;
         ae = (aeT - ae) * aeR + ae;
-        gL = (tL - gL) * 0.005f + gL;
-        gR = (tR - gR) * 0.005f + gR;
+        gL = (tL - gL) * gK + gL;
+        gR = (tR - gR) * gK + gR;
         if (fe > 1.0f)
-            fe = 1.0f, feT = e->feSus, feR = e->feDec;
+            fe = 1.0f, feT = e->feSus, feR = atRate (e->feDec, rate);
         if (ae > 1.0f)
-            ae = 1.0f, aeT = e->aeSus, aeR = e->aeDec;
+            ae = 1.0f, aeT = e->aeSus, aeR = atRate (e->aeDec, rate);
         outL[i] = (float) ((double) gL * out + (double) outL[i]);
         outR[i] = (float) ((double) gR * out + (double) outR[i]);
     }

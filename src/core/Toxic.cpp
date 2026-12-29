@@ -1,3 +1,4 @@
+#include "core/RateOption.h"
 #include "core/Toxic.h"
 #include "core/Utf8Path.h"
 #include "core/HostSlide.h"
@@ -1749,7 +1750,11 @@ bool Voice::block (int n) noexcept // FUN_180039880
     velS = vt;
     if (std::fabs (vt) < 1e-9f)
         velS = 0.0f;
-    const auto bt = (double) n * 2.2675736961451248e-05;
+    // (FL's DLL counts every sample as 1/44100 s, at any rate: at 192 kHz the envelopes run 4.35 times too fast, the attack is
+    // cut off early (REA_rodada33 2.2). Round 192f, Q72 (core/RateOption.h): "Same sound at every sample rate" counts the
+    // rate's own samples; the factor is exactly 1 at 44.1 kHz)
+    const auto bt = (double) n * 2.2675736961451248e-05
+                    * (rateopt::sameSound() ? 44100.0 / (double) fs : 1.0);
     if (! ampStage (bt))
         return false;
     opsSetup (n);
