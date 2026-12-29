@@ -38,7 +38,7 @@ def option(name, default=None):
 
 
 plugins, plugin, rounds, project, detached, patience, then, after, every, allow, turn, realtime = option("--plugins"), option("--plugin"), int(option("--rounds", "20")), option("--project", ""), "--detached" in sys.argv, float(option("--patience", "10")), option("--then"), float(option("--after", "1.5")), int(option("--every", "1")), float(option("--allow", "3")), int(option("--turn", "1")), "--realtime" in sys.argv
-gone_by = float(option("--gone-by", "1.5"))  # (stuck-quit: until when LYNX's windows have to be gone, in seconds after "Discard")
+gone_by = float(option("--gone-by", "1.0"))  # (stuck-quit: until when LYNX has to be gone, its windows and its process, in seconds after the click on "Discard")
 saves, slow_from = "--save" in sys.argv, option("--slow-from")
 pictures = Path(os.environ.get("PICTURES") or out)  # (the full disk's rows: not on that disk)
 sys.path.insert(0, str(repo / "tools"))
@@ -91,12 +91,17 @@ def key(*names):
     time.sleep(0.3)
 
 
+clicks = []  # (when a click was made)
+
+
 def click(x, y):
     if mac:
-        return mac.click(x, y)
+        mac.click(x, y)
+        return clicks.append(mac.clicked[-1])
     sh("xdotool", "mousemove", int(x), int(y))
     time.sleep(0.1)
     sh("xdotool", "click", 1)
+    clicks.append(time.time())
     time.sleep(0.5)
 
 
@@ -474,12 +479,12 @@ def stop_stuck(r, watch):
         click_close(a)
         until(lambda: there("text:Discard"), 15)
         look = Quitting(m.proc)
-        t = look.start_at = time.time()  # (before the click: 0.1.35.1 has ended before the click's own pause is over)
         r["Discard clicked"] = press("text:Discard")
+        t = look.start_at = clicks[-1] if clicks else time.time()  # (the click itself: 0.1.35.1 has ended before the pause after it is over)
         quit_watched(r, look, t)
     until(lambda: m.proc.poll() is not None, 90)
     log = profile / "crash-history.log"
-    r.update({"ended after s": r.get("ended after s, watched") or round(time.time() - t, 1), "code": m.proc.poll(), "thread killed by force": forced() - kills,
+    r.update({"ended after s": r["ended after s, watched"] if r.get("ended after s, watched") is not None else round(time.time() - t, 1), "code": m.proc.poll(), "thread killed by force": forced() - kills,
               "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")],
               "files left": left(r),
               "log": log.read_text(errors="replace").splitlines()[-1:] if log.exists() else []})
@@ -538,33 +543,32 @@ def quit_watched(r, look, t):
     again = then == "stuck-quit-again"
     old, second, child = look.own, None, None
     if again:
-        time.sleep(8)
-        if m.proc.poll() is None:  # (LYNX is started again while the old one still waits, by the Dock's way)
-            env = {k: v for k, v in m.env().items() if k.startswith(("LYNX_", "XDG_"))}
-            # (on a Mac the running LYNX is told, ends and starts the new one itself, which takes the place it was reached at)
-            place = m.profile / "control" / ("connection.json" if mac else "again.json")
-            place.unlink(missing_ok=True)
-            env["LYNX_CONTROL_DISCOVERY"] = str(place)
-            t2 = time.time()
-            if mac:
-                r["opened again"] = mac.open_again(Path(app).parents[2], env)
-            else:  # (the program started once more, as from the menu or a terminal)
-                child = subprocess.Popen([app], env={**m.env(), **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(out))
-                r["opened again"] = "started"
-            second = until(lambda: next((x for x in windows() if x["pid"] not in (0, old) and "LYNX SHARE" in x["title"]), None), 40)
-            r.update({"a new LYNX's window after s": round(time.time() - t2, 1) if second else None, "the old one still ran": m.proc.poll() is None})
-            sh("import", "-window", "root", out / f"{label}-again.png")
-            files = lambda: {str(f.relative_to(m.profile)): f.stat().st_mtime_ns for f in (m.profile / "LYNX").rglob("*") if f.is_file()}
-            if second:  # (it is a LYNX to work with: it answers, and is there a while later)
-                time.sleep(5)
-                try:
-                    c = ui_monkey.Client(place)
-                    r["the new one answers"] = bool(c.call("ui.window", {}))
-                except Exception as e:
-                    r["the new one answers"] = f"no: {e!r}"[:120]
-                was = files()
-        else:
-            r["opened again"] = "not tried: the old one had ended"
+        time.sleep(max(0.0, t + 1.0 - time.time()))
+        r["the old one still ran"] = m.proc.poll() is None
+        # (a second after the click LYNX is started again, by the Dock's way)
+        env = {k: v for k, v in m.env().items() if k.startswith(("LYNX_", "XDG_"))}
+        # (on a Mac the running LYNX is told, ends and starts the new one itself, which takes the place it was reached at)
+        place = m.profile / "control" / ("connection.json" if mac else "again.json")
+        place.unlink(missing_ok=True)
+        env["LYNX_CONTROL_DISCOVERY"] = str(place)
+        t2 = time.time()
+        if mac:
+            r["opened again"] = mac.open_again(Path(app).parents[2], env)
+        else:  # (the program started once more, as from the menu or a terminal)
+            child = subprocess.Popen([app], env={**m.env(), **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(out))
+            r["opened again"] = "started"
+        second = until(lambda: next((x for x in windows() if x["pid"] not in (0, old) and "LYNX SHARE" in x["title"]), None), 40)
+        r.update({"a new LYNX's window after s": round(time.time() - t2, 1) if second else None})
+        sh("import", "-window", "root", out / f"{label}-again.png")
+        files = lambda: {str(f.relative_to(m.profile)): f.stat().st_mtime_ns for f in (m.profile / "LYNX").rglob("*") if f.is_file()}
+        if second:  # (it is a LYNX to work with: it answers, and is there a while later)
+            time.sleep(5)
+            try:
+                c = ui_monkey.Client(place)
+                r["the new one answers"] = bool(c.call("ui.window", {}))
+            except Exception as e:
+                r["the new one answers"] = f"no: {e!r}"[:120]
+            was = files()
     for s in (3, 20, 40):
         while time.time() - t < s and m.proc.poll() is None:
             time.sleep(0.2)
@@ -603,11 +607,11 @@ def right(r):
     if "ended after s" in r:
         ok = r["code"] == 0 and not r["crash files"] and not r["files left"] and plugin in " ".join(r["log"])
         if then == "stuck-quit-again":  # (started again while the old one still ends: a LYNX to work with, and nothing is lost by it)
-            return bool(ok and (r["opened again"] == "not tried: the old one had ended" or (r["a new LYNX's window after s"] and r["the new one answers"] is True and r["the new one is still there"])))
+            return bool(ok and r["a new LYNX's window after s"] and r["the new one answers"] is True and r["the new one is still there"])
         if then == "stuck-quit" and "windows gone after s" in r and r["windows gone after s"] > gone_by:
             return False  # (what the user sees: gone at once)
         if then == "stuck-quit":
-            return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
+            return bool(ok and r["ended after s"] <= gone_by and r.get("next start") == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
     if "saved" in r:
         return bool(r["Save clicked"] and r["code"] == 0 and not r["crash files"] and not r["files left"] and r["saved bpm"] == 10 and len(r["settings"]) == 2 and min(r["settings"].values()) > 0

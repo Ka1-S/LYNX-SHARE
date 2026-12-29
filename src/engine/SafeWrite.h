@@ -29,6 +29,7 @@
 #include <thread>
 
 #include "engine/SafeText.h"
+#include "platform/DeletableFileStream.h"
 
 #if ! defined(_WIN32)
  #include <fcntl.h>
@@ -289,7 +290,7 @@ class CheckedFileStream final : public juce::OutputStream
 public:
     CheckedFileStream (const juce::File& file, std::shared_ptr<StreamState> s) : out (file), path (file), state (std::move (s))
     {
-        if (out.failedToOpen())
+        if (! out.openedOk())
             fail();
     }
     ~CheckedFileStream() override
@@ -315,7 +316,7 @@ private:
         if (! state->failed.exchange (true))
             state->reason = reasonOfShortWrite (path, out.getStatus());
     }
-    juce::FileOutputStream out;
+    platform::DeletableFileStream out; // (round 192a: an export that hangs holds it, and LYNX has to be able to delete the half file)
     juce::File path;
     std::shared_ptr<StreamState> state;
 };

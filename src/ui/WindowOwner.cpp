@@ -1113,6 +1113,10 @@ namespace
 ProgressEnd progressEnd;
 bool quitting = false;
 constexpr double stuckSeconds = 10.0;
+// Round 192a: LYNX has been closed and nothing of the user's is left to write: a plugin that has been in one block of an export for half a second (a
+// block takes milliseconds) is stuck, and gets a quarter of a second more. No longer: 0.1.35.1 was gone at the click too, but left half a file
+constexpr double stuckAtQuitSeconds = 0.5;
+constexpr double endStuckAfterMs = 250.0;
 juce::Component::SafePointer<juce::AlertWindow> progressBox; // (the last one that ticked)
 juce::int64 fileStillSince = 0; // (since when nothing has moved in the box of a file being written: progressWindowTick)
 int failuresShown = 0;          // (sayWhatFailed)
@@ -1317,6 +1321,10 @@ void stopProgressWindowsThen (std::function<void()> then, double waitedMs, doubl
     const auto now = juce::Time::getMillisecondCounterHiRes();
     if (lookedMs > 0.0)
         waitedMs += juce::jlimit (0.0, 1000.0, now - lookedMs);
+    static double beganMs = 0.0;
+    if (lookedMs <= 0.0)
+        beganMs = now;
+    const auto sinceMs = now - beganMs; // (since LYNX was closed; waitedMs may go back: a file that is being written)
     static bool minuteUp = false; // (round 192a: two may wait at once, the quit itself and the save it waits for: one of them ends LYNX or says why not)
     if (lookedMs <= 0.0)
         minuteUp = false;
@@ -1335,14 +1343,15 @@ void stopProgressWindowsThen (std::function<void()> then, double waitedMs, doubl
     // (a file that is still being written gets its time: the minute is one in which nothing moves)
     if (writes)
         waitedMs = std::clamp ((double) (juce::Time::currentTimeMillis() - fileStillSince), 0.0, waitedMs);
+    const auto stuckNow = quitting && ! writes && progressEnd.end != nullptr && ! (progressEnd.saving && progressEnd.saving()) ? stuckExport (stuckAtQuitSeconds).plugin : juce::String();
     if (! quitting && failuresShown > 0) // (it is read first)
         juce::Timer::callAfterDelay (50, [then = std::move (then), now] { stopProgressWindowsThen (then, 0.0, now); });
     else if (! quitting)
         then();
-    else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
+    else if ((waitedMs >= endAfterMs && progressEnd.end != nullptr) || (stuckNow.isNotEmpty() && sinceMs >= endStuckAfterMs))
     {
         if (! std::exchange (minuteUp, true))
-            progressEnd.end (stuckExport (stuckSeconds).plugin);
+            progressEnd.end (stuckNow.isNotEmpty() ? stuckNow : stuckExport (stuckSeconds).plugin);
         quitting = false; // (round 192a: it came back, so LYNX stays: the project is nowhere on the disk. The box offers "Save a copy and quit")
     }
     else

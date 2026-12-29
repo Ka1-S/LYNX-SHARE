@@ -44,11 +44,15 @@ def move(x, y):
     post(Q.CGEventCreateMouseEvent(None, Q.kCGEventMouseMoved, (x, y), Q.kCGMouseButtonLeft))
 
 
+clicked = []  # (when the button went down and up)
+
+
 def click(x, y):
     move(x, y)
     time.sleep(0.1)
     for kind in (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp):
         post(Q.CGEventCreateMouseEvent(None, kind, (x, y), Q.kCGMouseButtonLeft))
+        clicked.append(time.time())
         time.sleep(0.06)
     time.sleep(0.4)
 

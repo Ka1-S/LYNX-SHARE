@@ -161,6 +161,7 @@ struct ProgressEnd
     std::function<void (const juce::String& plugin)> end;   // the process ends now: no destructor, no crash file, a line in the log
     // round 192a: a quit has begun to wait for that work: LYNX leaves the screen at once, the box too. `back`: it stays after all
     std::function<void()> away, back;
+    std::function<bool()> saving; // the project is still being written ("Save"), or could not be: a plugin that hangs doesn't end LYNX at once then
 };
 void watchProgressWindows (ProgressEnd how);
 void progressBoxWaitsForTest (int askMs, int withoutNameMs); // (30000 and 120000)

@@ -1,4 +1,5 @@
 #include "platform/Package.h"
+#include "platform/DeletableFileStream.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
@@ -117,6 +118,98 @@ juce::File packagedSettingsFolder()
     }();
     return folder;
 }
+
+#if JUCE_WINDOWS
+namespace
+{
+juce::Result lastWindowsError()
+{
+    const auto code = GetLastError();
+    WCHAR text[512] {};
+    FormatMessageW (FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, text, (DWORD) std::size (text) - 1, nullptr);
+    return juce::Result::fail (text[0] != 0 ? juce::String (text).trim() : "Windows error " + juce::String ((int) code));
+}
+} // namespace
+
+DeletableFileStream::DeletableFileStream (const juce::File& file)
+{
+    const auto h = CreateFileW (file.getFullPathName().toWideCharPointer(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    LARGE_INTEGER end {}, zero {};
+    if (h == INVALID_HANDLE_VALUE || SetFilePointerEx (h, zero, &end, FILE_END) == 0)
+    {
+        status = lastWindowsError();
+        if (h != INVALID_HANDLE_VALUE)
+            CloseHandle (h);
+        return;
+    }
+    handle = h;
+    at = end.QuadPart;
+    buffer.malloc (size);
+}
+
+DeletableFileStream::~DeletableFileStream()
+{
+    if (handle != nullptr)
+    {
+        empty();
+        CloseHandle ((HANDLE) handle);
+    }
+}
+
+bool DeletableFileStream::put (const void* data, size_t bytes)
+{
+    for (auto* from = static_cast<const char*> (data); bytes > 0;)
+    {
+        DWORD written = 0;
+        const auto part = (DWORD) std::min (bytes, (size_t) (64 * 1024 * 1024));
+        if (WriteFile ((HANDLE) handle, from, part, &written, nullptr) == 0 || written == 0)
+        {
+            status = lastWindowsError();
+            return false;
+        }
+        at += (juce::int64) written;
+        from += written;
+        bytes -= written;
+    }
+    return true;
+}
+
+bool DeletableFileStream::empty()
+{
+    return used == 0 || put (buffer.get(), std::exchange (used, 0));
+}
+
+bool DeletableFileStream::write (const void* data, size_t bytes)
+{
+    if (handle == nullptr)
+        return false;
+    if (used + bytes > size && ! empty())
+        return false;
+    if (bytes >= size)
+        return put (data, bytes);
+    std::memcpy (buffer.get() + used, data, bytes);
+    used += bytes;
+    return true;
+}
+
+void DeletableFileStream::flush()
+{
+    if (handle != nullptr && empty() && FlushFileBuffers ((HANDLE) handle) == 0)
+        status = lastWindowsError();
+}
+
+bool DeletableFileStream::setPosition (juce::int64 position)
+{
+    if (handle == nullptr || ! empty())
+        return false;
+    LARGE_INTEGER to {}, now {};
+    to.QuadPart = position;
+    if (SetFilePointerEx ((HANDLE) handle, to, &now, FILE_BEGIN) == 0)
+        return false;
+    at = now.QuadPart;
+    return at == position;
+}
+#endif
 
 bool relaunchApp (const juce::File& fileToOpen)
 {

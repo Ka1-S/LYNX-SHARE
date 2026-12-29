@@ -10944,7 +10944,8 @@ public:
         windowToClose = &mainWindow->getContent();
         lynx::watchProgressWindows ({ [this] (juce::String& error, const juce::String& plugin) { return mainWindow == nullptr || mainWindow->getContent().saveCopyBesideStuck (error, plugin); },
                                       [this] (const juce::String& plugin) { endBesideStuckThread (plugin); },
-                                      [this] { leaveScreen(); }, [this] { backOnScreen(); } });
+                                      [this] { leaveScreen(); }, [this] { backOnScreen(); },
+                                      [this] { return mainWindow != nullptr && (mainWindow->getContent().isSaveWriting() || mainWindow->getContent().lastSaveFailed()); } });
         lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
         endingsForTest();
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
@@ -11546,6 +11547,10 @@ public:
         takenAway = lynx::takeWindowsOffScreen();
         lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own)
         lynx::platform::shownInDock (false, [this] { openedAgain ({}); });
+        juce::Timer::callAfterDelay (10000, [this] { // ("Save" on a slow disk: as waitForSaveOutOfSight, a small window says so)
+            if (awayFromScreen && mainWindow != nullptr && savingWindow == nullptr && mainWindow->getContent().isSaveWriting())
+                savingWindow = std::make_unique<lynx::ui::SavingWindow> (mainWindow->getContent().fileBeingSaved());
+        });
     }
     void backOnScreen() // (something could not be saved: LYNX stays, and says so)
     {
