@@ -295,6 +295,33 @@
             check ("322 hidden row: the hint bar keeps its place, at least FL's 240 px wide (the room of the menu titles goes to the panels)",
                    hintAfter.getX() == hintBefore.getX() && hintAfter.getWidth() >= 240, hintBefore.toString() + " -> " + hintAfter.toString());
             both (ui, juce::Rectangle<int> (0, 0, 1920, 76), "322-toolbar-macbar");
+            // round 193d (192d's must): the strip under the toolbar is chosen by the steady idle hint, not by a passing one. Wait
+            // for input (Play with "Wait for input"): the hint is the long "Waiting for input: ..."; a resize then must keep the
+            // hint where the steady one fits, as it does without the wait
+            {
+                const auto size = ui.getBounds();
+                auto opts = engine.getRecordOptions();
+                const auto before = opts;
+                opts.waitForInput = true;
+                opts.waitOnlyWhenRecording = false;
+                engine.setRecordOptions (opts);
+                ui.setSize (1440, 900);
+                pump (10);
+                const auto steady = ui.hintStripRowForCheck();
+                engine.startPlayback();
+                pump (10);
+                const auto waiting = engine.isWaitingForInput();
+                ui.setSize (1439, 900);
+                ui.setSize (1440, 900);
+                pump (10);
+                check ("322 a passing hint (Waiting for input) does not move the hint to the strip on a resize (193d)",
+                       waiting && ui.hintStripRowForCheck() == steady && steady == 0,
+                       "waiting " + juce::String ((int) waiting) + ", strip row " + juce::String (steady) + " -> " + juce::String (ui.hintStripRowForCheck()));
+                engine.stop();
+                engine.setRecordOptions (before);
+                ui.setBounds (size);
+                pump (10);
+            }
             ui.forceMenuRowHiddenForCheck (mac);
         }
 

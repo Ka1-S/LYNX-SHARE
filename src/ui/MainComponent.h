@@ -549,6 +549,7 @@ public:
     void openMasterAudioEditorForSnapshot (bool newOne) { openMasterAudioEditor (newOne); }
     toolbar::PerformanceMeter& getPerfMeterForSnapshot() noexcept { return perfMeter; }
     ui::HintBar& getHintBarForSnapshot() noexcept { return hintBar; }
+    int hintStripRowForCheck() const noexcept { return hintStripRow; } // (issue #322, round 193d: 0 = the hint in the toolbar)
     // `onManageShortcuts` (issue #234, round 190ns): the sheet's "Manage shortcuts..." link (none when empty)
     // `maxWidth` (round 190zp-a, audit K-scaling d811da): the room the sheet has; 0 = its full 1500 px (four columns)
     static std::unique_ptr<juce::Component> makeHelpContent (const keys::KeyMap* keyMap = nullptr, // nullptr: the defaults
@@ -1755,6 +1756,7 @@ private:
     void placeHintBar (juce::Rectangle<int> row); // the hint bar and, at its right end, the last-tweaked read-out
     bool hintsFrozen = false; // --snapshot: keep the hint that was set
     juce::String idleHint() const;
+    juce::String baseIdleHint() const; // (issue #322: idleHint without its passing states)
 
     // (round 190hd) a line of the start-up trace when made: where the main window's construction goes
     struct StartupStep
