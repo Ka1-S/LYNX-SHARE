@@ -436,6 +436,20 @@ Hint HintBar::hintToKeep (double seconds) const
     return current;
 }
 
+bool HintBar::textFits (const juce::String& hintText, int width) const
+{
+    using namespace theme;
+    const auto w = (float) width - 12.0f; // (paint's reduced (6, 1))
+    const auto text = withMarkup (hintText);
+    const juce::Font big (font (larger ? type::body + 1.0f : type::small)), bigKey (font (larger ? type::caption : type::caption - 1.0f, true));
+    const juce::Font smallFont (font (larger ? type::small : type::caption)), smallKey (font (larger ? type::caption - 1.0f : type::caption - 2.0f, true));
+    const juce::Font tinyFont (font (larger ? type::caption : type::caption - 1.0f)), tinyKey (font (larger ? type::caption - 2.0f : type::caption - 3.0f, true));
+    const auto bigGlyph = larger ? 16.0f : 15.0f, smallGlyph = larger ? 13.0f : 12.0f, tinyGlyph = smallGlyph - 1.0f;
+    std::vector<std::vector<Item>> lines;
+    return layOut (makeItems (text, big, bigKey, bigGlyph), w, 1, lines) || layOut (makeItems (text, smallFont, smallKey, smallGlyph), w, 2, lines)
+           || layOut (makeItems (text, tinyFont, tinyKey, tinyGlyph), w, 2, lines);
+}
+
 void HintBar::paint (juce::Graphics& g)
 {
     using namespace theme;

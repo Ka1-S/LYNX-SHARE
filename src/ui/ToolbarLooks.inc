@@ -681,18 +681,16 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
         if (titleArea.getWidth() < 60)
             titleArea = {};
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1); // (round 190on: the palette's magnifier at its right end)
-        if (menuRowHidden && hintRow.getWidth() < 80) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
+        placePaletteButton (hintRow, true);
+        if (! switchUp)
+            placeLayoutSwitch (hintRow, 190, true, true);
+        if (menuRowHidden && ! hintBar.textFits (idleHint(), hintRow.getWidth())) // issue #322 (round 193d): see MainComponent::resized
         {
             hintStripRow = h + 4;
             hintStripSwitch = ! switchUp;
         }
         else
-        {
-            placePaletteButton (hintRow, true);
-            if (! switchUp)
-                placeLayoutSwitch (hintRow, 190, true, true);
             placeHintBar (hintRow);
-        }
         fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight);
     }
 

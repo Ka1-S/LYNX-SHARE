@@ -2811,18 +2811,19 @@ void MainComponent::resized()
         // round 190on (P2): the command palette's magnifier at the hint bar's right end (FL's help line: "Point at
         // anything for help"); the menus' row keeps FL's look
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1);
-        if (menuRowHidden && hintRow.getWidth() < 80) // issue #322 (round 193d): the hint under the toolbar (placeHintStrip)
+        placePaletteButton (hintRow, true, 240, 150); // (round 191u: the hint keeps FL's 240 px beside the field)
+        if (! switchUp) // (else left of the Search field, the hint keeping FL's 240 px: its name, or its icon alone)
+            placeLayoutSwitch (hintRow, 240, true, true);
+        // issue #322 (round 193d, the coordinator's rule): with the menus in macOS's menu bar, a hint column that cannot show
+        // the idle hint whole (by the bar's own rules, HintBar::textFits) gives the hint bar, the Search field and the
+        // switch to a strip under the toolbar (placeHintStrip); where it fits, all stays as it was
+        if (menuRowHidden && ! hintBar.textFits (idleHint(), hintRow.getWidth()))
         {
             hintStripRow = h + 4;
             hintStripSwitch = ! switchUp;
         }
         else
-        {
-            placePaletteButton (hintRow, true, 240, 150); // (round 191u: the hint keeps FL's 240 px beside the field)
-            if (! switchUp) // (else left of the Search field, the hint keeping FL's 240 px: its name, or its icon alone)
-                placeLayoutSwitch (hintRow, 240, true, true);
             placeHintBar (hintRow);
-        }
         fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight - pinRowHeight);
     }
     // round 190oo (WG-11): the menu bar places its titles in its own resized(), which JUCE runs only when the bar's bounds
