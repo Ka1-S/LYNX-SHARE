@@ -2185,6 +2185,7 @@ private:
     // round 192e (issue #493): the device's starts (audioDeviceAboutToStart, any thread; for the tests); the stops by
     // itself in the last minute; restless: LYNX closed the device and reopens nothing
     std::atomic<int> deviceStarts { 0 };
+    std::atomic<const void*> lastStartedDevice { nullptr }; // (the device object audioDeviceAboutToStart saw last)
     std::array<juce::uint32, 3> deviceClosedAt {};
     bool deviceRestless = false;
     std::atomic<std::uint32_t> midiActivity { 0 }, midiPlayed { 0 };

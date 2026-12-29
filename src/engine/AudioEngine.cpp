@@ -9159,7 +9159,8 @@ void AudioEngine::watchAudioDevice()
     auto event = deviceloss::Event::none;
     if (device != nullptr && ! open && ! deviceRestless)
     {
-        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() });
+        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() },
+                                    device == lastStartedDevice.load (std::memory_order_acquire));
         if (event != deviceloss::Event::none)
         {
             // (only a stop the watch counts as a loss: once per stop of a device it saw play; 192d: a closed device
@@ -9208,6 +9209,11 @@ void AudioEngine::watchAudioDevice()
         case deviceloss::Event::lost:
         {
             lostDeviceSetup = runningDeviceSetup;
+            // (round 192e, decision (c): a device chosen by hand that stopped before the watch saw it play has its own
+            // set-up in the device manager still, not the one the watch kept of the device before it)
+            if (const auto gone = lynx::utf8text::toJuce (deviceWatch.lost().name);
+                lostDeviceSetup.outputDeviceName != gone && lostDeviceSetup.inputDeviceName != gone)
+                lostDeviceSetup = deviceManager.getAudioDeviceSetup();
             deviceReopenTries = 0;
             deviceReopenMs = juce::Time::getMillisecondCounter();
             const auto name = lynx::utf8text::toJuce (deviceWatch.lost().name);
@@ -11725,6 +11731,7 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     liveInput.monitorHeld.store (false, std::memory_order_relaxed);
     rtStats.deviceRestarted();
     deviceStarts.fetch_add (1, std::memory_order_relaxed); // (round 192e: watchAudioDevice counts them)
+    lastStartedDevice.store (device, std::memory_order_release); // (round 192e: this object played; compared, never read)
     platform::testModeLog ("audio device started: " + device->getTypeName() + " / " + device->getName() + ", "
                            + juce::String (device->getCurrentSampleRate(), 0) + " Hz, " + juce::String (device->getCurrentBufferSizeSamples()) + " samples");
     deviceOpenedMs.store (juce::jmax<juce::uint32> (1, juce::Time::getMillisecondCounter())); // (round 190zn: measureOnOpen)

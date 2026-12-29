@@ -79,11 +79,13 @@ public:
     // Audio endpoint invalidated when the audio service restarted, AUDCLNT_E_DEVICE_INVALIDATED). It is still listed, so
     // update() alone took it for a switch to "no device" and never opened it again: LYNX stayed silent until restarted.
     // Here it counts as lost (no fallback); update() then reopens it while it is listed, as after an unplug.
-    Event closed (const Device& device)
+    // `started`: the device that stopped is the very one that started playing in this session (a device chosen by hand that
+    // stopped before update() saw it open is lost as well: the coordinator's decision (c); one still opening never started)
+    Event closed (const Device& device, bool started = false)
     {
-        if (! gone.empty() || device.empty() || device != running)
+        if (! gone.empty() || device.empty() || (device != running && ! started))
             return Event::none;
-        gone = running;
+        gone = device;
         fallbackDevice = {};
         running = {};
         awaitingFallback = true;
