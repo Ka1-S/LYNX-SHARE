@@ -3,6 +3,7 @@
 # openings, under openbox and KWin, and once more with every core busy. The build before it has to lose the size.
 # RESIZE_BIT: openbox obeys JUCE's missing "may be resized" (JUCE fix 731); it is set from outside until instrument windows have it
 set -uo pipefail
+[[ -n "${BASE_APP:-}" ]] || { echo "grow192c: no base build (BASE_APP): nothing is proven"; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"; rc=0
 sudo apt-get update -q > /dev/null 2>&1; sudo apt-get install -y -q python3-pil openbox xdotool imagemagick dbus-x11 kwin-x11 breeze > "$OUT/apt.txt" 2>&1 || { tail -5 "$OUT/apt.txt"; exit 2; }
 under() { # <window manager> <name> <program> <rounds> <busy cores>

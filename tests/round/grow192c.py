@@ -248,14 +248,14 @@ try:
         fine = there(w)
         print("ok  " if fine else "FAIL", "switch on again, that project opened: the window at", w[1:] if w else None, "- not as it was drawn meanwhile", flush=True)
         raise SystemExit(0 if good and fine else 1)
-    sizes = []
+    sizes, tops = [], []
     for k in range(rounds):
         if not close_it():
             print("it did not close"); raise SystemExit(2)
         time.sleep(0.6); w = open_it()
         if not w:
             print("it did not open again"); raise SystemExit(2)
-        sizes.append(w[3:]); print("opened again", k + 1, ":", w[3], "x", w[4], "at", w[1], w[2], flush=True)
+        sizes.append(w[3:]); tops.append(w[1:3]); print("opened again", k + 1, ":", w[3], "x", w[4], "at", w[1], w[2], flush=True)
     shot("last")
     moved = any(max(abs(b[1] - grabbed[1]), abs(b[2] - grabbed[2])) > 2 for _, b in tabs)
     after = other_tab()[3:]; first_tab()
@@ -264,6 +264,15 @@ try:
     code = 0 if not not_drawn and not moved and len(others) == 1 and all(s == grabbed[3:] for s in [*(b[3:] for _, b in tabs), restarted, *sizes]) else 1
     print("the window is", "NOT where it was" if moved else "where it was", "after the other tab")
     print("same" if code == 0 else "DIFFERENT", "- drawn", grabbed[3:], "another tab and back", sorted({b[3:] for _, b in tabs}), "restarted", restarted, "then", sorted(set(sizes)))
+    # KWin, in 0.1.35.1 too: each opening is a title bar lower than the one before, wherever the window is. A known fail until JUCE fix 730 (193b) is in this
+    # tree; from then on these rows are red like any other. Measured away from the edges first; at an edge only this very drift is the known one
+    pending = "fix 730" not in (Path(__file__).resolve().parents[2] / "cmake/LynxPatchJuce.cmake").read_text(encoding="utf-8", errors="replace")
+    down = tops[1][1] - tops[0][1] if len(tops) > 1 and tops[1][0] == tops[0][0] else 0
+    drift = down if 0 < down < 80 else 0
+    cause = "KNOWN FAIL (KWin reopen drift, 0.1.35.1 too, JUCE fix 730 pending)"
+    if drift:
+        print(cause if pending else "FAIL", f"each opening is {drift} px lower than the one before, away from the edges too: {tops}", flush=True)
+        code = code if pending else 1
     # flush with the screen's left edge, then its lower one: closed and opened twice, it is at the same place (0.1.35.1 kept it there; the
     # frame beside the page, 8 px that nobody sees on Windows, was counted for a while and moved it in by them)
     def to(x, y):
@@ -294,11 +303,15 @@ try:
             print(f"{edge} edge: put at {there}, past the screen: nothing told", flush=True); continue
         if not flush:  # (the rows below would be green without a word about the edge)
             code = 1; print(f"FAIL the window could not be put at the {edge} edge: {there}", flush=True)
-        for k in range(2):
+        for k in range(int(os.environ.get("EDGE_OPENS", "2"))):
             close_it(); time.sleep(0.8); open_it(); now = window()[1:]
             same = now == there
-            print(f"{edge} edge: closed at {there}, opened at {now} -", "same place" if same else "MOVED", flush=True)
-            code = code if same else 1
+            far = max(abs(now[0] - there[0]), abs(now[1] - there[1])) > 80
+            print("move:", edge, "edge,", "none" if same else "another size" if now[2:] != there[2:] else f"to {now[0]} {now[1]}" if far or now[:2] == (0, 40) else f"by {now[0] - there[0]} {now[1] - there[1]}", flush=True)
+            known = not same and pending and drift > 0 and now == (there[0], there[1] + drift, *there[2:])
+            print(f"{edge} edge: closed at {there}, opened at {now} -", "same place" if same else cause if known else "MOVED", flush=True)
+            code = code if same or known else 1
+            there = now  # (the next one is closed there)
 finally:
     proc.terminate()
     try:
