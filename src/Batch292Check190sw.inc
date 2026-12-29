@@ -319,6 +319,7 @@
                 const auto edge = hi;
                 const int widths[] = { edge - 1, edge, 1440 };
                 int idle[3] = {}, passing[3] = {};
+                bool waitingAt[3] = {}; // (192d: the wait still on at each width, so a green can't come from an expired wait)
                 for (int i = 0; i < 3; ++i)
                     idle[i] = stripAt (widths[i]);
                 auto opts = engine.getRecordOptions();
@@ -330,12 +331,15 @@
                 pump (10);
                 const auto waiting = engine.isWaitingForInput();
                 for (int i = 0; i < 3; ++i)
+                {
                     passing[i] = stripAt (widths[i]);
+                    waitingAt[i] = engine.isWaitingForInput();
+                }
                 juce::String detail = "waiting " + juce::String ((int) waiting) + ", edge " + (found ? juce::String (edge) : juce::String ("not found"));
                 for (int i = 0; i < 3; ++i)
-                    detail << "; " << widths[i] << " px: strip row " << idle[i] << " -> " << passing[i];
+                    detail << "; " << widths[i] << " px: strip row " << idle[i] << " -> " << passing[i] << (waitingAt[i] ? " (waiting)" : " (NOT waiting)");
                 check ("322 a passing hint (Waiting for input) does not move the hint to the strip on a resize (193d)",
-                       waiting && found && idle[0] != 0 && idle[1] == 0 && passing[0] == idle[0] && passing[1] == idle[1] && passing[2] == idle[2],
+                       waiting && waitingAt[0] && waitingAt[1] && waitingAt[2] && found && idle[0] != 0 && idle[1] == 0 && passing[0] == idle[0] && passing[1] == idle[1] && passing[2] == idle[2],
                        detail);
                 engine.stop();
                 engine.setRecordOptions (before);
