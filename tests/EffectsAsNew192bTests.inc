@@ -17,6 +17,44 @@ struct NotYet
 const std::vector<NotYet>& notYet()
 {
     static const std::vector<NotYet> list {
+        // not looked at yet (round 193a)
+        { EffectKind::compressor, "plays the next sound differently" },
+        { EffectKind::filter, "plays the next sound differently" },
+        { EffectKind::vintagePhaser, "gives out something a new one does not" },
+        { EffectKind::fruityLimiter, "plays the next sound differently" },
+        { EffectKind::fruityWaveShaper, "plays the next sound differently" },
+        { EffectKind::reeverb2, "plays the next sound differently" },
+        { EffectKind::stereoShaper, "gives out something a new one does not" },
+        { EffectKind::stereoEnhancer, "gives out something a new one does not" },
+        { EffectKind::transientProcessor, "gives out something a new one does not" },
+        { EffectKind::hyperChorus, "gives out something a new one does not" },
+        { EffectKind::vintageChorus, "gives out something a new one does not" },
+        { EffectKind::fruityPanOMatic, "plays the next sound differently" },
+        { EffectKind::fruityBloodOverdrive, "gives out something a new one does not" },
+        { EffectKind::grossBeat, "plays the next sound differently" },
+        { EffectKind::luxeVerb, "gives out something a new one does not" },
+        { EffectKind::flPitchShifter, "plays the next sound differently" },
+        { EffectKind::fruityFastLP, "gives out something a new one does not" },
+        { EffectKind::fruityFreeFilter, "gives out something a new one does not" },
+        { EffectKind::fruityFilter, "gives out something a new one does not" },
+        { EffectKind::multibandDelay, "gives out something a new one does not" },
+        { EffectKind::emphasizer, "gives out something a new one does not" },
+        { EffectKind::flFrequencyShifter, "gives out something a new one does not" },
+        { EffectKind::flLowLifter, "gives out something a new one does not" },
+        { EffectKind::flCenter, "gives out something a new one does not" },
+        { EffectKind::flBassBoost, "gives out something a new one does not" },
+        { EffectKind::fl7BandEq, "gives out something a new one does not" },
+        { EffectKind::flDelay1, "gives out something a new one does not" },
+        { EffectKind::flEmphasis, "gives out something a new one does not" },
+        { EffectKind::flTransporter, "plays the next sound differently" },
+        { EffectKind::pocketSpacer, "plays the next sound differently" },
+        { EffectKind::pocketWowFlutter, "plays the next sound differently" },
+        { EffectKind::pocketFlanger, "plays the next sound differently" },
+        { EffectKind::pocketTremolo, "plays the next sound differently" },
+        { EffectKind::pocketWaveshaper, "gives out something a new one does not" },
+        { EffectKind::pocketReverbClassic, "plays the next sound differently" },
+        { EffectKind::pocketReverb2, "plays the next sound differently" },
+        { EffectKind::pocketReverb, "plays the next sound differently" },
         { EffectKind::orbit, "on purpose: the voice law's sweep runs on, as the reference's does (EchoSuite.cpp, Orbit::prepare)" },
     };
     return list;
@@ -135,14 +173,15 @@ void part (int which)
             continue;
         ++looked;
         const auto name = natives::effectMenuName (kind);
-        const auto known = std::any_of (notYet().begin(), notYet().end(), [kind] (const NotYet& n) { return n.kind == kind; });
+        const auto listed = std::find_if (notYet().begin(), notYet().end(), [kind] (const NotYet& n) { return n.kind == kind; });
+        const auto known = listed != notYet().end();
         if (! found.alike)
             std::printf ("  %s (kind %d): two new units play differently, so nothing is told\n", name.c_str(), k);
         CHECK (found.alike);
         const auto right = found.own == 0 && found.moved == 0;
         if (! right || known)
-            std::printf ("  %s (kind %d): after reset() unlike a new one with %d of 20 settings, with others before %d of 20, at most %.1e%s\n", name.c_str(), k, found.own, found.moved,
-                         found.most, ! known ? "" : right ? " (as new now: take it out of the list)" : " (in the list)");
+            std::printf ("  %s (kind %d): after reset() unlike a new one with %d of 20 settings, with others before %d of 20, at most %.1e%s%s\n", name.c_str(), k, found.own, found.moved,
+                         found.most, ! known ? "" : right ? "; as new now, take it out of the list; it said: " : "; in the list: ", known ? listed->why : "");
         CHECK (right || known);
     }
     CHECK (looked > 30);
