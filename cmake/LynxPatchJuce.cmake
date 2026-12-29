@@ -741,6 +741,12 @@
 #    waiting for one window, with the same buttons and keys, are handled as their last one, and after 10 ms the callback
 #    goes back to the message loop, which comes back for the rest at once (fix 59).
 
+# 745. (round 192c) Linux / BSD only, juce_gui_basics/native/juce_XWindowSystem_linux.cpp, handleKeyPressEvent: JUCE knew Shift,
+#    Ctrl and Alt only from the presses and releases of these keys that reached a window of LYNX. When the release went elsewhere (a
+#    window closed with Alt+F4, the window manager's own Alt+Tab), Alt stayed pressed for JUCE: F10 was Alt+F10 and did nothing,
+#    Ctrl+O was Ctrl+Alt+O, until the mouse moved over LYNX or Alt was tapped. 0.1.35.1 has it. Every X11 key event says which of
+#    them are down; a key press reads that now, as JUCE does with the mouse's events. Windows (GetAsyncKeyState at every key) and
+#    macOS (the event's modifierFlags) read them at every key press already. Guarded by tests/round/altheld192c.sh (real keys).
 # 721. (round 193b, issue #415)
 #    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp and juce_Windowing_linux.cpp: fix 58 gave every opaque
 #    window LYNX's dark background for good. Without a compositor the X server also fills with it what another window
@@ -1289,6 +1295,10 @@ function(lynx_patch_juce_file file)
             "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)"
             "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            // LYNX patch (fix 71): a ConfigureNotify of a window that is no peer (a window manager's frame) asked the X|NL|            // server for the window tree of every peer (XQueryTree per level, one round trip each) on every move and|NL|            // restack, to find the peer it frames: with ~50 windows open the message thread waited seconds. Only a frame|NL|            // that moved or changed size, while a menu-like window is the modal one, can dismiss anything: nothing is|NL|            // asked otherwise|NL|            if (! lynxWindowMovedOrResized (event.xconfigure) || ! lynxTemporaryModalShowing())|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)")
         # --- fix 71 end
+        # --- fix 745 (round 192c): a key press takes Shift, Ctrl and Alt from its own event
+        lynx_juce_fix("X11: a key press takes the modifier keys from its event (fix 745)" "LYNX patch (round 192c, fix 745): Shift, Ctrl"
+            "    Keys::refreshStaleModifierKeys();|NL||NL|    char utf8 [64] = { 0 };"
+            "    Keys::refreshStaleModifierKeys();|NL||NL|    // LYNX patch (round 192c, fix 745): Shift, Ctrl and Alt as this event says they were just before the key, as the mouse's|NL|    // events are read: a release that went to another window (Alt+F4, Alt+Tab) left the key pressed here, and every key|NL|    // after it was Alt + that key. (Without a modifier mapping for Alt, AltMask is 0: Alt stays as its own key said)|NL|    if (const auto lynxAlt = Keys::AltMask == 0 && ModifierKeys::currentModifiers.isAltDown(); true)|NL|    {|NL|        updateKeyModifiers ((int) keyEvent.state);|NL||NL|        if (lynxAlt)|NL|            ModifierKeys::currentModifiers = ModifierKeys::currentModifiers.withFlags (ModifierKeys::altModifier);|NL|    }|NL||NL|    char utf8 [64] = { 0 };")
         # --- fix 721, issue #415 (round 193b): a painted window has no background colour
         lynx_juce_fix("X11: a painted window has no background colour (fix 721) part 1" "LYNX patch (fix 721, issue #415): the windows made with that colour"
             "unsigned long lynxX11WindowBackground = 0;|NL|"
