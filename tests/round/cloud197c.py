@@ -506,16 +506,23 @@ def rows(app, out):
             return rc_, time.time() - t0, gone, t0
 
         base = os.environ.get("BASE_APP", "")
-        base_took = None
+        base_took = base_gone = None
         if base and os.path.realpath(base) != os.path.realpath(app):
+            # (0.1.35.1's own spread: three quits, the slowest counts; coordinator)
             shutil.copy(project, work / "projects" / "Base Quit.lynx")
-            bl = Lynx(base, work / "pc-base-quit", port, out, "base-quit")
-            bl.call("ui.open", file=str(work / "projects" / "Base Quit.lynx"))
-            time.sleep(3)
-            key("ctrl+s")
-            time.sleep(4)
-            rc_, base_took, base_gone, _ = timed_quit(bl)
-            print(f"info 0.1.35.1 quits in {base_took:.2f} s, its window gone after {base_gone:.2f} s (exit {rc_})", flush=True)
+            tooks, gones = [], []
+            for n in range(3):
+                bl = Lynx(base, work / f"pc-base-quit-{n}", port, out, f"base-quit-{n}")
+                bl.call("ui.open", file=str(work / "projects" / "Base Quit.lynx"))
+                time.sleep(3)
+                key("ctrl+s")
+                time.sleep(4)
+                rc_, t_, g_, _ = timed_quit(bl)
+                tooks.append(t_)
+                gones.append(g_)
+            base_took, base_gone = max(tooks), max(gones)
+            print(f"info 0.1.35.1 quits in {', '.join('%.2f' % t for t in tooks)} s, its window gone after {', '.join('%.2f' % g for g in gones)} s",
+                  flush=True)
         stall = Stall()
         os.environ["LYNX_CLOUD_TEST_STUCK_MS"] = "5000"  # (the uploader stays in "the request" 5 s after the stop)
         lx = Lynx(app, work / "pc1", stall.port, out, "pc1-stall")
@@ -538,8 +545,8 @@ def rows(app, out):
         check("the quit took the 'still under way' path after the windows were gone, and said so",
               bool(said) and "left to the process's end" in said[-1] and "windows gone" in said[-1],
               said[-1].split("skipped: ")[-1][:90] if said else "no line")
-        limit = (base_took + 2.0) if base_took is not None else 6.0
-        check("quit during a hanging upload: exit 0, no crash or hang file, within 0.1.35.1's quit + 2 s", rc_ == 0 and took <= limit and not crashes,
+        limit = (base_took + 0.05) if base_took is not None else 6.0  # (the slowest of 0.1.35.1's three, plus the 20 ms polling step)
+        check("quit during a hanging upload: exit 0, no crash or hang file, no later than 0.1.35.1's slowest of three quits", rc_ == 0 and took <= limit and not crashes,
               f"exit {rc_}, this build {took:.2f} s, 0.1.35.1 {'%.2f s' % base_took if base_took is not None else 'not measured'}, limit {limit:.2f} s, crash/hang files {crashes or 'none'}")
         if base_gone is not None:
             check("quit during a hanging upload: the window is gone as fast as 0.1.35.1's without an upload (+0.1 s at most)", gone <= base_gone + 0.1,

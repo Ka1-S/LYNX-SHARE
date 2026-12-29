@@ -774,17 +774,14 @@ void windowsGone()
 void shutdown()
 {
     // Late in the quit, after the windows are gone and the hang watch has stopped (no "not responding" file can come of
-    // it): at most 50 ms for what beginShutdown cut to end. A thread still in a request after that (one stuck in the
+    // it): no wait at all. A thread that has not ended by now (still in the request beginShutdown cut, or stuck in the
     // system's network code) is left to the process's end: LYNX then leaves through crashguard::exitNow (Main.cpp), so no
     // static object is torn down under it; it touches nothing shared once its stop flag is set. Its copy stays
     // "pending" and goes at the next start.
     beginShutdown(); // (in case the first step did not run)
     const auto started = juce::Time::getMillisecondCounter();
-    // (50 ms: a cut request ends in a few; on a Mac the hidden windows stay on the screen until the message thread is free
-    // again, so every millisecond here is seen; the Mac row in run 52446330057 saw the 1 s of before)
-    const auto until = started + 50;
-    while (windowJobs.load() > 0 && juce::Time::getMillisecondCounter() < until)
-        juce::Thread::sleep (5);
+    // (no wait: the quit never waits for a cloud copy. On a Mac the hidden windows stay on the screen until the message thread
+    // is free again, so any wait here is seen, run 52446330057; and the process's end would be later than 0.1.35.1's)
     if (windowJobs.load() > 0)
         leftRunning = true;
     bool hadUploader = false;
@@ -797,8 +794,7 @@ void shutdown()
             // now, so its mark is written here, after the windows are gone and before the settings are flushed)
             for (const auto& f : u->takeUnkept())
                 setPending (f, true);
-            const auto now = juce::Time::getMillisecondCounter();
-            if (u->stopFor ((int) juce::jmax (20u, until > now ? until - now : 0u)))
+            if (u->stopFor (0)) // (ended already: joined; else left to the process's end)
                 u.reset();
             else
             {
