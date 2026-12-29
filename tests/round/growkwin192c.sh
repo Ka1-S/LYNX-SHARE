@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # round 192c: an instrument's window closed and opened again under KWin: this build against the published 0.1.35.1, with the same steps, idle and with every core
-# busy. Each opening is a title bar lower in 0.1.35.1 (JUCE fix 730, round 193b, repairs it). Red when a window goes somewhere here and never did in 0.1.35.1,
-# or when an opening of the plain rows is at another place than its counterpart there. env EDGE_OPENS (6), BUSY (3 rounds), WM (kwin; openbox: growopenbox192c.sh)
+# busy. Each opening is a title bar lower in 0.1.35.1 (JUCE fix 730, round 193b, repairs it). Red when a window goes somewhere here clearly more often than in
+# 0.1.35.1 (growmoves192c.py), or when an opening of the plain rows is at another place than its counterpart there. env EDGE_OPENS (6), BUSY (3 rounds), WM (kwin; openbox: growopenbox192c.sh)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; rc=0; export EDGE_OPENS="${EDGE_OPENS:-6}"
 sudo apt-get update -q > /dev/null 2>&1; sudo apt-get install -y -q python3-pil openbox xdotool imagemagick dbus-x11 kwin-x11 breeze > "$OUT/apt.txt" 2>&1 || { tail -5 "$OUT/apt.txt"; exit 2; }
@@ -28,7 +28,7 @@ for w in now old; do grep "^opened again" "$OUT/$w.txt" | sed 's/.* at //' | tr 
 cmp -s "$OUT/now-places.txt" "$OUT/old-places.txt" || { echo "FAIL the plain openings are at other places than in 0.1.35.1"; rc=1; }
 for part in "" -busy; do
     echo "=== at the edges${part:+, every core busy}: how often"
-    for w in now old; do cat $(ls "$OUT/$w"$part*.txt | grep "/$w$part[0-9]*\.txt$") | grep "^move:" | sort | uniq -c | tee "$OUT/$w$part-moves.txt" | sed "s/^/   $w /"; done
-    while read -r _ what; do grep -qF "$what" "$OUT/old$part-moves.txt" || { echo "FAIL here and not in 0.1.35.1: ${what#move: }"; rc=1; }; done < "$OUT/now$part-moves.txt"
+    for w in now old; do cat $(ls "$OUT/$w"$part*.txt | grep "/$w$part[0-9]*\.txt$") | grep "^move:" > "$OUT/$w$part-moves.txt"; sort "$OUT/$w$part-moves.txt" | uniq -c | sed "s/^/   $w /"; done
+    python3 "$here/growmoves192c.py" "$OUT/old$part-moves.txt" < "$OUT/now$part-moves.txt" || rc=1
 done
 exit $rc
