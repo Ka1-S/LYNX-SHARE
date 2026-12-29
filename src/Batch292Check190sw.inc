@@ -296,27 +296,47 @@
                    hintAfter.getX() == hintBefore.getX() && hintAfter.getWidth() >= 240, hintBefore.toString() + " -> " + hintAfter.toString());
             both (ui, juce::Rectangle<int> (0, 0, 1920, 76), "322-toolbar-macbar");
             // round 193d (192d's must): the strip under the toolbar is chosen by the steady idle hint, not by a passing one. Wait
-            // for input (Play with "Wait for input"): the hint is the long "Waiting for input: ..."; a resize then must keep the
-            // hint where the steady one fits, as it does without the wait
+            // for input (Play with "Wait for input"): the hint is the long "Waiting for input: ..."; at any width the strip must
+            // then be where it is without the wait. Measured at the edge: E, the narrowest window width whose steady hint fits
+            // (no strip), and E - 1 (the strip). A passing text wider than the steady one would add the strip at E, a narrower
+            // one would drop it at E - 1; either shows a layout made from the passing hint. (At 1440 alone both texts fit on
+            // Linux, so the check passed on its base too: run 52446660982.)
             {
                 const auto size = ui.getBounds();
+                const auto stripAt = [&] (int width) {
+                    ui.setSize (width + 2, 900);
+                    ui.setSize (width, 900);
+                    pump (3);
+                    return ui.hintStripRowForCheck();
+                };
+                int lo = 600, hi = 2600; // (the strip at lo, none at hi)
+                const auto found = stripAt (lo) != 0 && stripAt (hi) == 0;
+                while (found && hi - lo > 1)
+                {
+                    const auto mid = (lo + hi) / 2;
+                    (stripAt (mid) != 0 ? lo : hi) = mid;
+                }
+                const auto edge = hi;
+                const int widths[] = { edge - 1, edge, 1440 };
+                int idle[3] = {}, passing[3] = {};
+                for (int i = 0; i < 3; ++i)
+                    idle[i] = stripAt (widths[i]);
                 auto opts = engine.getRecordOptions();
                 const auto before = opts;
                 opts.waitForInput = true;
                 opts.waitOnlyWhenRecording = false;
                 engine.setRecordOptions (opts);
-                ui.setSize (1440, 900);
-                pump (10);
-                const auto steady = ui.hintStripRowForCheck();
                 engine.startPlayback();
                 pump (10);
                 const auto waiting = engine.isWaitingForInput();
-                ui.setSize (1439, 900);
-                ui.setSize (1440, 900);
-                pump (10);
+                for (int i = 0; i < 3; ++i)
+                    passing[i] = stripAt (widths[i]);
+                juce::String detail = "waiting " + juce::String ((int) waiting) + ", edge " + (found ? juce::String (edge) : juce::String ("not found"));
+                for (int i = 0; i < 3; ++i)
+                    detail << "; " << widths[i] << " px: strip row " << idle[i] << " -> " << passing[i];
                 check ("322 a passing hint (Waiting for input) does not move the hint to the strip on a resize (193d)",
-                       waiting && ui.hintStripRowForCheck() == steady && steady == 0,
-                       "waiting " + juce::String ((int) waiting) + ", strip row " + juce::String (steady) + " -> " + juce::String (ui.hintStripRowForCheck()));
+                       waiting && found && idle[0] != 0 && idle[1] == 0 && passing[0] == idle[0] && passing[1] == idle[1] && passing[2] == idle[2],
+                       detail);
                 engine.stop();
                 engine.setRecordOptions (before);
                 ui.setBounds (size);
