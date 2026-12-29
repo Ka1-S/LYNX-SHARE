@@ -1239,8 +1239,16 @@ void stopProgressWindowsThen (std::function<void()> then, double waitedMs, doubl
     if (lookedMs <= 0.0)
         minuteUp = false;
     quitting = juce::lynxStopProgressWindows() > 0;
-    if (quitting && lookedMs <= 0.0 && progressEnd.away)
-        progressEnd.away(); // (the user has closed LYNX: whatever its end still waits for, there is nothing to see of it)
+    // round 192a: the user has closed LYNX: what has been told to stop is waited for with nothing on the screen. A file that is still written
+    // to its end, which a quit doesn't cancel, stays in sight: LYNX must not look closed, a USB stick pulled, before it is whole
+    static bool left = false; // (once for each quit: a LYNX that came back stays)
+    if (lookedMs <= 0.0)
+        left = false;
+    if (quitting && ! left && progressEnd.away && ! (progressEnd.finishesFile && progressEnd.finishesFile()))
+    {
+        left = true;
+        progressEnd.away();
+    }
     if (! quitting)
         then();
     else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
