@@ -866,11 +866,15 @@ void TweakReadout::paint (juce::Graphics& g)
     r.removeFromLeft (6.0f);
 
     const auto fresh = isTimerRunning(); // (round 192b: a clock of its own said "over" 50 ms before the repaint came)
+    // (round 193d: with two lines the caption has the box's whole width, the value goes on the name's line; Polish's
+    // "OSTATNIO ZMIENIONY" was cut to "OSTATNIO ZMIENIO..." beside a full-height value)
+    const auto twoLines = r.getHeight() >= 22.0f;
+    const auto caption = twoLines ? r.removeFromTop (r.getHeight() * 0.42f) : juce::Rectangle<float>();
     if (name.isNotEmpty() && value.isNotEmpty())
     {
         const juce::Font valueFont (font (type::small, true));
         const auto w = juce::jmin (r.getWidth() * 0.4f, textcache::stringWidth (valueFont, value) + 14.0f);
-        const auto valueArea = r.removeFromRight (juce::jmax (36.0f, w)).reduced (0.0f, 3.0f);
+        const auto valueArea = r.removeFromRight (juce::jmax (36.0f, w)).reduced (0.0f, twoLines ? 1.0f : 3.0f);
         g.setColour (fresh ? colour::accentMuted : colour::bg3);
         g.fillRoundedRectangle (valueArea, radius::sm);
         g.setColour (colour::textPrimary);
@@ -879,10 +883,8 @@ void TweakReadout::paint (juce::Graphics& g)
         r.removeFromRight (6.0f);
     }
 
-    const auto twoLines = r.getHeight() >= 22.0f;
     if (twoLines)
     {
-        auto caption = r.removeFromTop (r.getHeight() * 0.42f);
         g.setFont (font (type::caption - 1.0f, true));
         g.setColour (colour::textDisabled);
         // (round 193d: a long caption, Russian's "ПОСЛЕДНИЙ ИЗМЕНЁННЫЙ", is set a little narrower instead of cut with "...")
