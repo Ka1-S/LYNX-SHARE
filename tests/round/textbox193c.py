@@ -85,6 +85,19 @@ def main():
     full = max(rows)
     top = next(i for i, r in enumerate(rows) if r >= 0.1 * full)  # (a caret is a pixel or two a row: not the text's top)
     base = max(i for i, r in enumerate(rows) if r >= 0.25 * full)
+    if len(sys.argv) > 8 and sys.argv[8] == "first":
+        # the text starts with a capital: its first glyph alone gives the capitals' top and baseline (round 193c, run
+        # 52381037230: a parenthesis rose above the capitals, lowercase letters and digits pulled the rows' reading)
+        cols = [xx for xx in range(x0, x1) if any(diffs[(xx, yy)] > 0.4 * top_diff for yy in range(y0, y1))]
+        if cols:
+            first = [cols[0]]
+            for xx in cols[1:]:
+                if xx != first[-1] + 1:
+                    break
+                first.append(xx)
+            inked = [yy - y0 for yy in range(y0, y1) if any(diffs[(xx, yy)] > 0.4 * top_diff for xx in first)]
+            if inked:
+                top, base = inked[0], inked[-1]
     caps = (top + base + 1) / 2.0 + inset  # from the box's top, physical px
     middle = h / 2.0
     offset = (caps - middle) / scale

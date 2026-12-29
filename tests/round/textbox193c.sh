@@ -53,12 +53,13 @@ measure() { # <place> <shown text> [left logical px not read: an icon at the box
     if [[ "$focused" == true && "$text" != "Pattern 1" ]]; then
         echo "$who $pct% $place shown: the box has the keys as it opens, so its hint is not shown (typed only)" | tee -a "$OUT/table.txt"
     else
-        echo "$who $pct% $place shown \"$text\": $(python3 -I "$here/textbox193c.py" "$f-shown.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
+        local how=rows; [[ "$text" =~ ^[A-Z] ]] && how=first
+        echo "$who $pct% $place shown \"$text\": $(python3 -I "$here/textbox193c.py" "$f-shown.png" "$px" "$py" "$pw" "$ph" "$s" "$left" "$how")" | tee -a "$OUT/table.txt"
     fi
     xdotool mousemove "$((px + pw * 3 / 4))" "$((py + ph / 2))" click 1; sleep 0.4
     xdotool key ctrl+a; xdotool type --delay 40 "HAMBURG"; sleep 0.3
     xdotool mousemove 2 2; sleep 0.8; shots "$f-typed"
-    echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png,$f-typed-b.png,$f-typed-c.png,$f-typed-d.png" "$px" "$py" "$pw" "$ph" "$s" "$left")" | tee -a "$OUT/table.txt"
+    echo "$who $pct% $place typed: $(python3 -I "$here/textbox193c.py" "$f-typed.png,$f-typed-b.png,$f-typed-c.png,$f-typed-d.png" "$px" "$py" "$pw" "$ph" "$s" "$left" first)" | tee -a "$OUT/table.txt"
     # (the smallest box the repair moves: its descenders, "gjpqy", must keep their whole height; the Browser's search was
     # not moved, run 52361832816)
     if [[ "$place" == renameName ]]; then
@@ -82,6 +83,7 @@ one() { # <who> <app> <percent>
     descend
     op ui.show '{"panel":"pluginManager"}' > /dev/null; sleep 2
     measure pluginManager "Search name, vendor, format or file"; xdotool key Escape; sleep 0.5
+    op ui.action '{"id":"view.closeWindows"}' > /dev/null; sleep 0.8 # (the Plugin manager stayed over the Lyrics panel: run 52381037230 read its list)
     op ui.action '{"id":"view.pluginPicker"}' > /dev/null; sleep 2
     measure pluginPicker "Find (name, vendor, format or category)"; op ui.action '{"id":"view.pluginPicker"}' > /dev/null; sleep 0.8
     op ui.action '{"id":"panel.quickAdd"}' > /dev/null; sleep 2
