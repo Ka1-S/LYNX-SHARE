@@ -9,6 +9,9 @@ Rows in <out>/rows.txt, for <b> = base and head, each on a fresh profile without
   <b>-altf4  Alt+F4 with the card up: exit 0 within 60 s, no crash file
   <b>-close  a real click on the window's X with the card up: the same
   <b>-esc    Esc with the card up: LYNX runs on, the card is answered (onboarding.txt choice=skip)
+  <b>-altspace  Alt+Space with the card up: Windows' window menu (a "#32768" menu window of LYNX's) opens, once; Esc closes it
+             and the card is still up, unanswered (no onboarding choice), LYNX running
+  <b>-altspace-nocard  the same Alt+Space after Esc skipped the card: the window menu opens (both builds: the control)
 The base's rows are the red (0.1.35.1: Alt+F4 did nothing, 197d's run); the head's must all PASS. Exit 0 when they do."""
 import ctypes as c, ctypes.wintypes as w, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -26,7 +29,7 @@ Enum = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 for f, args, res in (("EnumWindows", [Enum, w.LPARAM], w.BOOL), ("GetForegroundWindow", [], w.HWND), ("GetWindowTextW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
                      ("IsWindowVisible", [w.HWND], w.BOOL), ("SetForegroundWindow", [w.HWND], w.BOOL),
                      ("GetWindowThreadProcessId", [w.HWND, c.POINTER(w.DWORD)], w.DWORD), ("GetWindowRect", [w.HWND, c.POINTER(w.RECT)], w.BOOL),
-                     ("GetWindowLongW", [w.HWND, c.c_int], c.c_long)):
+                     ("GetWindowLongW", [w.HWND, c.c_int], c.c_long), ("GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int)):
     getattr(u, f).argtypes, getattr(u, f).restype = args, res
 driver = wininput.Driver("Default")
 rows = []
@@ -51,6 +54,21 @@ def windows(pid):
         p = w.DWORD()
         u.GetWindowThreadProcessId(h, c.byref(p))
         if p.value == pid and u.IsWindowVisible(h) and title(h):
+            found.append(h)
+        return True
+    u.EnumWindows(Enum(one), 0)
+    return found
+
+
+def menus(pid):
+    """Windows' menu windows (class "#32768") of the process, shown"""
+    found = []
+
+    def one(h, _):
+        p, k = w.DWORD(), c.create_unicode_buffer(64)
+        u.GetWindowThreadProcessId(h, c.byref(p))
+        u.GetClassNameW(h, k, 64)
+        if p.value == pid and u.IsWindowVisible(h) and k.value == "#32768":
             found.append(h)
         return True
     u.EnumWindows(Enum(one), 0)
@@ -153,7 +171,29 @@ def cases(tag, exe, work):
     choice = (re.search(r"choice=(\S*)", onb) or [None, ""])[1]
     running = e.proc.poll() is None
     row(f"{tag}-esc", running and choice == "skip", f"running {running}, onboarding choice '{choice}'")
+    # (round 193d, 192d's (b)) Alt+Space without the card: the window menu (the control: as in 0.1.35.1)
+    if running:
+        e.front(); chord("alt", "space")
+        shown = until(lambda: menus(e.proc.pid), 3)
+        e.picture("3-altspace")
+        chord("escape"); time.sleep(1.0)
+        row(f"{tag}-altspace-nocard", bool(shown) and len(shown) == 1 and not menus(e.proc.pid), f"menus {len(shown or [])}, after Esc {len(menus(e.proc.pid))}")
     e.stop()
+    # Alt+Space with the card up: the window menu as without the card; Esc closes it; the card stays, unanswered
+    s = App(exe, work / f"{tag}-altspace")
+    s.front(); s.picture("1-card"); chord("alt", "space")
+    shown = until(lambda: menus(s.proc.pid), 3)
+    s.picture("2-menu")
+    many = len(shown or [])
+    chord("escape"); time.sleep(1.5)
+    again = len(menus(s.proc.pid))
+    s.picture("3-after-esc")
+    onb = "".join(p.read_text(errors="replace") for p in s.profile.rglob("onboarding.txt"))
+    choice = (re.search(r"choice=(\S*)", onb) or [None, ""])[1]
+    running = s.proc.poll() is None
+    row(f"{tag}-altspace", many == 1 and again == 0 and running and choice == "",
+        f"menus {many}, after Esc {again}, running {running}, onboarding choice '{choice}'")
+    s.stop()
 
 
 def main():
@@ -161,9 +201,9 @@ def main():
     cases("base", base, work)
     cases("head", head, work)
     (out / "rows.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    red = any(r.startswith("base-altf4 FAIL") for r in rows)
+    red = any(r.startswith("base-altf4 FAIL") for r in rows) and any(r.startswith("base-altspace FAIL") for r in rows)
     green = all(" PASS " in r for r in rows if r.startswith("head-"))
-    print("the base is red, as it should be" if red else "the base is not red (Alt+F4)")
+    print("the base is red, as it should be" if red else "the base is not red (Alt+F4 and Alt+Space with the card up)")
     print("welcomequitwin193d=" + ("OK" if red and green else "FAIL"))
     return 0 if red and green else 1
 
