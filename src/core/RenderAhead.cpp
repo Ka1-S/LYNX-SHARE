@@ -1389,13 +1389,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
     if (over)
     {
         claimForCallback();
-        for (NoteEvent e; aheadEvents.pop (e) || forward->pop (e);)
-            ;
-        for (std::int64_t stamp; forwardClock->pop (stamp);)
-            ;
-        aheadWaitHead = aheadWaitCount = 0;
-        aheadLastSet = false;
-        deferredHead = deferredCount = 0;
+        // (only the blocks rendered ahead go. Live notes on their way there are handed back and played, as at any Stop: a key let go now would sound for good)
         if (engagedNow.load (std::memory_order_relaxed))
         {
             disengage (liveState, writeIndex.load (std::memory_order_relaxed) != readIndex.load (std::memory_order_relaxed));

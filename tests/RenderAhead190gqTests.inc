@@ -535,7 +535,7 @@ TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
     for (auto& t : song.mixer)
         t.effects.clear();
     for (auto& p : song.patterns)
-        std::erase_if (p.notes, [] (const Note& n) { return n.start > 0; }); // (one note on each bar's first beat: silent long before the edit)
+        p.notes.erase (std::remove_if (p.notes.begin(), p.notes.end(), [] (const Note& n) { return n.start > 0; }), p.notes.end()); // (one note on each bar's first beat: silent long before the edit)
     for (auto& p : song.patterns)
         CHECK (p.notes.size() <= 1);
     auto edited = song;
@@ -554,7 +554,7 @@ TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
                 return;
             engagedThen = rig.ahead.stats().engaged.load();
             rig.ahead.startOver(); // (AudioEngine::play)
-            rig.exchange.publish (RackState::build (edited, nullptr, 44100.0));
+            rig.exchange.publish (RackState::build (edited, rig.ahead.currentState(), 44100.0)); // (the same units, as an edit keeps them)
             cb.position = 0.0;
         };
         cb.run (before + after, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
@@ -566,6 +566,57 @@ TEST (render_ahead_plays_the_edited_song_after_a_stop_no_block_saw)
         const auto at = (std::size_t) before * size;
         CHECK (ra190gq::energy (l.data(), (int) at) > 1.0e-4); // (it sounded before)
         CHECK (ra190gq::energy (l.data() + at, after * size) + ra190gq::energy (r.data() + at, after * size) < 1.0e-12);
+    }
+}
+
+// Round 192b (192d's reading): live notes on their way to the part rendered ahead when it starts over are handed back, as at any Stop: a key pressed in that
+// moment sounds, and one let go in that moment does not sound for good
+TEST (render_ahead_starting_over_keeps_live_notes)
+{
+    using namespace lynx;
+    auto song = ra190gq::makeSong (4);
+    for (auto& t : song.mixer)
+        t.effects.clear();
+    for (auto& p : song.patterns)
+        p.notes.clear(); // (nothing plays but the live note)
+    constexpr int before = 400, size = 64;
+    for (int gap = 0; gap <= 24; ++gap) // (0: the key is held; else pressed `gap` blocks before it is let go, and that in the block before the start)
+    {
+        ra190gq::AheadRig rig (song, 0, { 3 });
+        ra190gq::Callback cb (song, size, 0.0);
+        const auto key = [&rig] (NoteEvent::Type type) {
+            NoteEvent e;
+            e.type = type;
+            e.channel = 0; // (rendered ahead)
+            e.key = 60;
+            e.velocity = 0.9f;
+            rig.live.push (e);
+        };
+        auto startedOver = false;
+        cb.beforeBlock = [&] (int k) {
+            if (k == before - 1 - gap)
+                key (NoteEvent::Type::on);
+            if (gap > 0 && k == before - 1)
+                key (NoteEvent::Type::off);
+            if (k == before)
+            {
+                startedOver = rig.ahead.stats().engaged.load();
+                rig.ahead.startOver();
+                rig.exchange.publish (RackState::build (song, rig.ahead.currentState(), 44100.0));
+                cb.position = 0.0;
+            }
+            if (gap == 0 && k == before + 300)
+                key (NoteEvent::Type::off);
+        };
+        std::vector<float> l, r;
+        cb.run (before + 1600, l, r, [&] (double start, int n, double tps, float* a, float* b, int) {
+            std::this_thread::sleep_for (std::chrono::microseconds (20));
+            rig.block (cb, start, n, tps, a, b);
+        });
+        CHECK (startedOver);
+        if (gap == 0)
+            CHECK (ra190gq::energy (l.data() + (before + 40) * size, 200 * size) > 1.0e-4); // (held: it sounds)
+        CHECK (ra190gq::energy (l.data() + (before + 1400) * size, 200 * size) < 1.0e-12); // (let go: silent two seconds later)
     }
 }
 

@@ -250,7 +250,7 @@ public:
     // render again. The device callback must not be running (the engine's export hold keeps it out).
     void resume() noexcept { halted.store (false, std::memory_order_seq_cst); }
     // Round 192b, any thread, before the new state and the start reach the callback: everything begins anew (Play from a Stop, a real-time export's start). The next block
-    // drops what was rendered ahead and the notes on their way to it, and the live renderer renders that block alone, as after a Stop. A Stop, the new units
+    // drops what was rendered ahead, live notes on their way there are handed back, and the live renderer renders that block alone, as after a Stop. A Stop, the new units
     // and the start may all come between two blocks: then no block told of the Stop, and the part rendered ahead went on, its first block with the old units
     void startOver() noexcept { startsOver.store (true, std::memory_order_seq_cst); }
 
