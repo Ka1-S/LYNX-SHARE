@@ -15,6 +15,8 @@
 #include <atomic>
 #include <thread>
 #include "engine/Exporter.h"
+#include "engine/DeviceGuard.h"
+#include "engine/SafeText.h"
 #if JUCE_LINUX || JUCE_WINDOWS
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
 #endif
@@ -53,6 +55,7 @@ struct StandInState
     juce::String refuses; // a device whose open() fails
     std::atomic<bool> paced { false }; // round 192e: the devices keep real time (the export row; else they play as fast as rendered)
     juce::String opensLate; // round 192e: a device that is open (and starts) only 2 s after open() returned, as a slow driver
+    juce::String opensSlowly; // round 192e: a device whose open() itself takes 3 s (a slow driver behind DeviceGuard's limit)
     juce::String stopsItself; // round 192e: a device that stops by itself 200 blocks after each start (an endpoint invalidated)
     // what the device threads saw since the last reset
     std::atomic<std::int64_t> blocks { 0 }, frames { 0 }, nonFinite { 0 };
@@ -102,6 +105,8 @@ struct StandInDevice final : juce::AudioIODevice, private juce::Thread
         close();
         if (standInState().refuses == spec.name)
             return lastError = "the stand-in refuses to open";
+        if (standInState().opensSlowly == spec.name)
+            juce::Thread::sleep (3000);
         lastError = {};
         rateNow = rate > 0.0 ? rate : spec.rate;
         sizeNow = size > 0 ? size : spec.buffer;
@@ -841,11 +846,41 @@ juce::String AudioEngine::deviceLostSelfTest()
         state.stopsItself = "Interface";
         expect (run (20000, [&] { return back.size() >= 2 && restless.isEmpty(); }), "(9) not reopened twice: back " + juce::String (back.size())
                                                                                        + ", restless " + juce::String (restless.size()));
+        // (a take: the armed insert 1 records what reaches it, silence too, with no input device: FL 2026's rule, round 190ub)
+        const auto takesFolder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                     .getChildFile ("lynx-192e-devloss-takes-" + juce::String (juce::Time::currentTimeMillis()));
+        takesFolder.createDirectory();
+        engine.recordingSettings.format = takes::SampleFormat::float32;
+        engine.setRecordingTarget (takesFolder, "devloss");
+        auto options = engine.getRecordOptions();
+        options.recordAudio = true;
+        options.countInBars = 0;
+        options.waitForInput = false;
+        engine.setRecordOptions (options);
+        engine.setInsertArmed (1, true);
+        const auto channelsBefore = engine.getSong().channels.size();
         engine.play();
         engine.setRecording (true);
-        expect (engine.isRecording(), "(9) the recording did not start");
+        run (300, {});
+        expect (engine.isRecording() && engine.takeCount > 0, "(9) the recording did not start a take (" + engine.recordingError + ")");
         expect (run (15000, [&] { return ! restless.isEmpty(); }), "(9) the device was not closed as restless");
         expect (! engine.isRecording() && ! engine.transport.playing.load(), "(9) still recording / playing after the device was closed as restless");
+        // the take is kept: its clip's file is there, closed and readable, with what was recorded
+        run (1500, {});
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        int takesFound = 0;
+        const auto& after = engine.getSong();
+        for (auto c = channelsBefore; c < after.channels.size(); ++c)
+        {
+            const juce::File take (lynx::utf8text::toJuce (after.channels[c].samplePath));
+            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (take));
+            expect (reader != nullptr && reader->lengthInSamples > 0, "(9) the take " + take.getFullPathName() + " is not readable"
+                                                                        + (reader != nullptr ? " (" + juce::String (reader->lengthInSamples) + " frames)" : juce::String()));
+            ++takesFound;
+        }
+        expect (takesFound > 0, "(9) no take was kept");
+        engine.setInsertArmed (1, false);
         state.stopsItself = {};
         state.paced = false;
         engine.setRecording (false);
@@ -888,6 +923,43 @@ juce::String AudioEngine::deviceLostSelfTest()
         state.opensLate = {};
         expect (choose ("Interface").isEmpty(), "Interface did not open after (11)");
         run (1500, {});
+    }
+
+    // 11b. (round 192e, coordinator) the real start-up path: AudioEngine::openAudioDevice with the saved device behind
+    // DeviceGuard (deviceguard::wrap), its open taking 3 s: no notice of a lost device then, and it plays (the open waits on
+    // the message thread, so the watch starts after it; this row keeps it so)
+    {
+        const auto file = PluginHost::settingsFolder().getChildFile ("audio-device.xml");
+        const auto had = file.existsAsFile();
+        const auto keep = had ? file.loadFileAsString() : juce::String();
+        file.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DEVICESETUP deviceType=\"Device change test\" audioOutputDeviceName=\"Speakers\" "
+                              "audioDeviceRate=\"44100.0\" audioDeviceOutChans=\"11\"/>\n");
+        {
+            AudioEngine slow (true, -1, false, true); // (the app's start: the device opens when openAudioDevice() is called)
+            slow.deviceManager.addAudioDeviceType (deviceguard::wrap (std::make_unique<StandInType>()));
+            juce::StringArray slowLost;
+            slow.onAudioDeviceLost = [&slowLost] (const juce::String& d, bool, const juce::String&) { slowLost.add (d); };
+            state.opensSlowly = "Speakers";
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            slow.openAudioDevice();
+            const auto took = juce::Time::getMillisecondCounterHiRes() - t0;
+            state.opensSlowly = {};
+            for (int i = 0; i < 120; ++i) // (3 s of the watch: twice a second)
+            {
+                slow.timerCallback();
+                juce::Thread::sleep (25);
+            }
+            auto* d = slow.deviceManager.getCurrentAudioDevice();
+            expect (d != nullptr && d->isOpen() && d->getName() == "Speakers" && slowLost.isEmpty(),
+                    "(11b) the slow device at start (" + juce::String (took, 0) + " ms): device " + (d != nullptr ? d->getName() : juce::String ("none"))
+                        + (d != nullptr && d->isOpen() ? " open" : " not open") + ", lost: " + slowLost.joinIntoString (","));
+            slow.onAudioDeviceLost = nullptr;
+            slow.deviceManager.closeAudioDevice();
+        }
+        if (had)
+            file.replaceWithText (keep);
+        else
+            file.deleteFile();
     }
 
     // 6. (round 192e, issue #493, asked by 192a / 192b) the device is unplugged during a real-time export: the export ends
