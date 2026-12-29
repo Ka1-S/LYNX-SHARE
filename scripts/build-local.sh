@@ -94,7 +94,7 @@ CORE="$CORE src/core/ProjectSafety.cpp"
 # Online Sessions P1: stable ids, parts, stand-ins (round 168a)
 CORE="$CORE src/core/SessionIds.cpp src/core/SessionParts.cpp src/core/StandIns.cpp"
 # Online Sessions P2: live sessions — entity replication, authority, replicas, invite code + encryption (round 169b)
-CORE="$CORE src/core/LiveSession.cpp src/core/LiveCrypto.cpp"
+CORE="$CORE src/core/LiveSession.cpp src/core/LiveCrypto.cpp src/core/CloudCrypto.cpp"
 # Online Sessions P5-A1: remote plugins (round 190ai)
 CORE="$CORE src/core/RemotePlugins.cpp"
 # LYNX substitutes for missing third-party plugins (round 98)

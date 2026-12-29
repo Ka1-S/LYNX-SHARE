@@ -134,6 +134,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/NotesPanel.h"
 #include "ui/ReferenceMatchPanel.h"
 #include "ui/VersionsPanel.h"
+#include "ui/CloudCopies.h"
 #include "ui/PluginsOffPanel.h"
 #include "ui/MissingFilesDialog.h"
 #include "ui/SettingsDialog.h"
@@ -12580,6 +12581,13 @@ void MainComponent::showVersions()
         if (safe != nullptr)
             safe->saveNewVersion();
     };
+    actions.cloudStatus = [safe] { return safe != nullptr ? cloud::statusLine (safe->currentFile) : juce::String(); }; // (round 197c)
+    actions.openCloudCopies = [safe] {
+        cloud::showWindow ([safe] (const juce::File& restored) {
+            if (safe != nullptr)
+                safe->openFileRequest (restored);
+        });
+    };
     if (auto* window = openToolWindow (makeVersionsPanel (std::move (actions)), tr ("Versions"), "versions"))
         window->setResizable (true, false);
 }
@@ -14652,6 +14660,12 @@ SettingsHooks MainComponent::settingsHooks()
         if (safe != nullptr)
             safe->updateTitle();
     };
+    hooks.openCloudCopies = [safe] { // round 197c
+        cloud::showWindow ([safe] (const juce::File& restored) {
+            if (safe != nullptr)
+                safe->openFileRequest (restored);
+        });
+    };
     hooks.linkToggleShown = [safe] { return safe != nullptr && safe->toolbarLayout.isShown (toolbarlayout::Group::link); };
     hooks.toolbarGrouped = [safe] { return safe != nullptr && safe->toolbarLayout.grouped; }; // (rollup 0.1.32 step 2: the extras page)
     hooks.setToolbarGrouped = [safe] (bool on) {
@@ -15362,6 +15376,9 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
         n.holdMs = 10 * 60 * 1000;
         ui::notify (std::move (n));
     }
+    // round 197c: the opt-in cloud copy of a save that worked (a worker sends it later; nothing here when the switch is off)
+    if (! job->file.isAChildOf (autosaveFolder()))
+        cloud::noteSaved (job->file);
     if (job->onSaved)
     {
         pendingSaveBytes = job->bytes; // (round 190zu-C: for warnIfProjectTooBig in onSaved)

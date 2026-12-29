@@ -87,6 +87,20 @@ public:
         newVersionButton.setTooltip (tr ("Saves the project under the next number (Song_2, Song_3...) and keeps working in it"));
         for (auto* b : { &openButton, &showButton, &labelButton, &newVersionButton })
             addAndMakeVisible (b);
+        // round 197c: the cloud copies' line and window
+        cloudStatus.setFont (theme::font (theme::type::small));
+        cloudStatus.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        cloudButton.setTooltip (tr ("The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them"));
+        cloudButton.onClick = [this] {
+            if (actions.openCloudCopies)
+                actions.openCloudCopies();
+        };
+        cloudStatus.setComponentID ("versions.cloudStatus");
+        cloudButton.setComponentID ("versions.cloud");
+        addChildComponent (cloudStatus);
+        addChildComponent (cloudButton);
+        cloudStatus.setVisible (static_cast<bool> (actions.cloudStatus));
+        cloudButton.setVisible (static_cast<bool> (actions.openCloudCopies));
         openButton.onClick = [this] { openSelected(); };
         showButton.onClick = [this] { showSelected(); };
         labelButton.onClick = [this] { labelSelected(); };
@@ -105,6 +119,8 @@ public:
         list.setComponentID ("versions.list");
 
         refresh();
+        if (actions.cloudStatus)
+            cloudStatus.setText (actions.cloudStatus(), juce::dontSendNotification);
         setSize (620, 440);
         startTimer (3000);
     }
@@ -126,6 +142,14 @@ public:
         area.removeFromTop (6);
         auto buttons = area.removeFromBottom (30);
         area.removeFromBottom (8);
+        if (cloudButton.isVisible() || cloudStatus.isVisible()) // (round 197c)
+        {
+            auto cloudRow = area.removeFromBottom (26);
+            area.removeFromBottom (6);
+            cloudButton.setBounds (cloudRow.removeFromRight (cloudButton.isVisible() ? 150 : 0));
+            cloudRow.removeFromRight (8);
+            cloudStatus.setBounds (cloudRow);
+        }
         openButton.setBounds (buttons.removeFromLeft (140));
         buttons.removeFromLeft (8);
         showButton.setBounds (buttons.removeFromLeft (124));
@@ -145,7 +169,11 @@ private:
     void timerCallback() override
     {
         if (isShowing())
+        {
             refresh();
+            if (actions.cloudStatus) // (round 197c: an in-memory line, no network)
+                cloudStatus.setText (actions.cloudStatus(), juce::dontSendNotification);
+        }
     }
 
     void refresh()
@@ -341,10 +369,10 @@ private:
     VersionsContext shown;
     juce::int64 shownMinute = -1;
     std::vector<Entry> entries;
-    juce::Label title, status, empty;
+    juce::Label title, status, empty, cloudStatus;
     juce::ListBox list;
     juce::TextButton openButton { tr ("Open as a copy") }, showButton { tr ("Show in folder") }, labelButton { tr ("Label...") },
-        newVersionButton { tr ("Save new version") };
+        newVersionButton { tr ("Save new version") }, cloudButton { tr ("Cloud copies...") };
 };
 } // namespace
 

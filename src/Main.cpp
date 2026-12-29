@@ -611,6 +611,8 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "platform/ChildHygiene.h"
 #include "ui/CrashReporter.h"
 #include "ui/SessionCounter.h" // round 190xv: the opt-in anonymous session counter
+#include "ui/CloudCopies.h" // round 197c: the opt-in cloud copies
+#include "core/CloudCrypto.h" // (round 197c: --cloudquit197ctest)
 #include "ui/PortableUpdateInstall.h" // round 193d
 #include "ui/Updater.h"
 #include "ui/MacUpdateInstall.h" // (round 193d: --macswap193dtest)
@@ -3509,6 +3511,15 @@ public:
         if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
         {
             setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (const auto i = args.indexOf ("--cloudquit197ctest"); i >= 0 && i + 1 < args.size()) // round 197c: quit during a hanging cloud upload (src/Cloud197cCheck.inc)
+        {
+            juce::String log;
+            const auto result = cloudQuit197c (log);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "cloudquit197c=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
         }
@@ -10525,6 +10536,7 @@ public:
             startSupportNote(); // (round 190fq)
         }
         lynx::sessioncounter::begin(); // (round 190xv: opt-in, off by default; quiet in test mode, offline, --demo and CI)
+        lynx::cloud::begin(); // (round 197c: copies a quit left unsent go now; nothing when the switch is off)
         startupTrace.mark ("after the window: probes, update check scheduled");
         juce::MessageManager::callAsync ([] { startupTrace.mark ("first message loop turn"); });
         markSettled(); // (round 190gd)
@@ -11230,6 +11242,7 @@ public:
 
         lynx::crashguard::note ("closing");
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
+        lynx::cloud::beginShutdown(); // (round 197c: every cloud request is cut now; nothing waits with a window on the screen)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) {
             if (startupTrace.eachStep)
@@ -11263,6 +11276,7 @@ public:
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
         quitMark ("quit: window state saved, remote control closed");
         mainWindow = nullptr; // the UI goes before the engine
+        lynx::cloud::windowsGone(); // (round 197c: the cloud copies' quit line says when)
         quitCheckAfterUi();
         // round 190wv: the drawing caches' pictures (some drawn without readback, ui/ImageReadback.h) go while the graphics
         // device is still there, not at exit with the statics that hold them
@@ -11283,6 +11297,7 @@ public:
         lynx::crashreporter::shutdown(); // (an upload in flight gets a moment, never long)
         lynx::sessioncounter::endFinish(); // (round 190xv: at most 2 s after the quit began, never longer)
         lynx::crashguard::stopHangWatch();
+        lynx::cloud::shutdown(); // (round 197c: after the windows and the hang watch; at most 1 s, then left to exitNow)
         lynx::crashguard::stopMainProfiler();
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind
         quitMark ("quit: done");
@@ -11300,7 +11315,9 @@ public:
         // process whose static data is gone)
         // (round 197a: nor while a Linux system check still reads PipeWire after the quit's wait: it would run in a process whose
         // static data is gone)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0)
+        // (round 197c: nor while a cloud copy's request is still under way after the quit's 2 s)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0
+            || lynx::cloud::leftBehind())
         {
             if (! settingsWritten) // (round 192a; without such a plugin LYNX waits for them, ~LaterWriter)
                 lynx::safewrite::LaterWriter::get().leaveUnfinished();
@@ -30194,6 +30211,7 @@ private:
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "MacSwap193dCheck.inc" // round 193d (issue #441)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
+#include "Cloud197cCheck.inc" // round 197c: quit during a hanging cloud upload (the uploader left to the process's end)
 #include "Round193dCheck.inc" // round 193d: issue #504, the time signature's beats in both editors, the position, the metronome
 #include "Round193bPins.inc" // round 193b: issues #561, #553 (a pin's note), #274
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")

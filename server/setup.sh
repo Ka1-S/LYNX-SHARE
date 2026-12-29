@@ -16,7 +16,7 @@ if [ ${#need[@]} -gt 0 ]; then apt-get update -q; apt-get install -y -q --no-ins
 echo "== user and folders"
 id lynx >/dev/null 2>&1 || useradd --system --home-dir /var/lib/lynx --shell /usr/sbin/nologin lynx
 install -d -m 755 /opt/lynx /opt/lynx/app /opt/lynx/ops
-install -d -m 700 -o lynx -g lynx /var/lib/lynx /var/lib/lynx/shares /var/lib/lynx/sessions
+install -d -m 700 -o lynx -g lynx /var/lib/lynx /var/lib/lynx/shares /var/lib/lynx/sessions /var/lib/lynx/cloud
 install -d -m 700 /etc/lynx /var/backups/lynx
 install -d -m 750 -g adm /var/log/lynx
 install -d -m 755 -o caddy -g caddy /var/log/caddy

@@ -14,6 +14,7 @@ LYNX SHARE has no telemetry, no analytics, no advertising, no account and no lic
 | Crash report | `lynx-share.com` | Only when you click `Send`, or chose `Always send` | `Options › General settings...`, `Crash reports`, `Never send` |
 | Stem model | Hugging Face | Once, only after you choose `Extract stems from sample` and agree to the download. Your audio is not uploaded | Do not agree |
 | Live session | `relay.lynx-share.com` | Only while you are in a live session. It is end-to-end encrypted, and the relay cannot read it | Leave the session |
+| Cloud copies | `api.lynx-share.com` | Only if you switched on `Cloud copies of projects`: after you save a project, and when you open the Cloud copies window. Encrypted on your computer with your recovery code; the server cannot read them | `Options › General settings...`, `Backup`, clear `Cloud copies of projects` |
 
 A package (`Send project...`, `Merge a part...`) is a file and uses no network. The `Remote control` option listens only on your own computer (`127.0.0.1`), and the plugin scan and sandbox are local.
 

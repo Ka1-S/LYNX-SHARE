@@ -27,6 +27,9 @@ struct VersionsActions
     // "Open as a copy": the file opens as an unsaved project named `name`, so the file itself is never written over
     std::function<void (const juce::File&, const juce::String& name)> openAsCopy;
     std::function<void()> saveNewVersion; // File › Save new version
+    // round 197c: the cloud copies' line under the list and its "Cloud copies..." button (ui/CloudCopies.h); unset: hidden
+    std::function<juce::String()> cloudStatus;
+    std::function<void()> openCloudCopies;
 };
 
 std::unique_ptr<juce::Component> makeVersionsPanel (VersionsActions actions);

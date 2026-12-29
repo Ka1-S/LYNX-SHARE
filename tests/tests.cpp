@@ -17872,6 +17872,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Collab190xfTests.inc" // round 190xf: live sessions — forward secrecy, admission, delivery / order, trim, chat
 #include "Hotfix01313Tests.inc" // round 190rj: hotfix 0.1.31.3 (Online Sessions, PipeWire channel order)
 #include "Live169jTests.inc"
+#include "Cloud197cTests.inc" // round 197c: cloud copies, the encryption on the user's computer
 #include "Live190ahTests.inc"
 #include "Remote190aiTests.inc"
 #include "StemSplitTests.inc"

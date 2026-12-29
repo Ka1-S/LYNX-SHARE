@@ -1,4 +1,4 @@
-# LYNX SHARE server API — share links (Online Sessions P1) and relay (P2/P4 skeleton)
+# LYNX SHARE server API — share links (Online Sessions P1), relay (P2/P4 skeleton) and cloud copies
 
 Status: **live since round 168v (2026-11-02)**, not used by the app yet. The app round that ships *Send project to a
 friend…* (ONLINE_SESSIONS.md §9 P1) and later the relay link builds on this contract. Server code and deployment:
@@ -227,3 +227,38 @@ alive.
   time limits, real long polling or a WebSocket) — decided in P3.
 - §6.5 privacy: through the relay, peers do **not** see each other's IP address (only the relay does, and it logs
   none).
+
+---
+
+## 4. Cloud copies (round 197c)
+
+Opt-in, temporary, end-to-end encrypted copies of `.lynx` files (Settings › General › Backup › *Cloud copies of
+projects*). Code: `server/app/lynx_cloud.py` (routes registered by `lynx_api.py`), app side `src/ui/CloudCopies.cpp`,
+encryption `src/core/CloudCrypto.h`. Tests: `server/tests/test_cloud.py`, `tests/Cloud197cTests.inc`.
+
+What the server sees: an account id (26 characters `a-z2-7`, derived on the user's computer from their recovery code),
+the SHA-256 of the account token, and per copy a project id and a copy id (26 characters each, opaque), sizes, times and
+two sealed parts (the copy and its description). Sealed parts start with `LYC1` (then nonce, MAC, cipher text,
+XChaCha20-Poly1305); the server checks only that prefix and the sizes.
+
+Every request carries `X-Lynx-Account: <id>` and `Authorization: Bearer <64 hex digits>`. An unknown account is created
+by its first upload (5 new accounts a day per client); for an unknown account, the list and quota answer empty.
+
+| Request | Answer |
+|---|---|
+| `GET /v1/cloud/quota` | `200 {"used","quota","copies","maxCopyBytes","keepDays","keepPerProject"}` |
+| `GET /v1/cloud/copies` | `200 {"used","quota","copies":[{"project","copy","size","created","expires","meta"}]}`, newest first; `meta` = the sealed description, base64 |
+| `POST /v1/cloud/copies/<project>/<copy>` | body = the sealed copy (`Content-Length` required, at most 32 MiB), header `X-Lynx-Meta` = the sealed description, base64 (at most 2048 bytes decoded) → `201`. The same copy id again replaces it (a retry). An 11th copy of one project deletes that project's oldest. |
+| `GET /v1/cloud/copies/<project>/<copy>` | `200` the sealed copy (`X-Lynx-Meta` header too); `404` gone or expired |
+| `DELETE /v1/cloud/copies/<project>/<copy>` | `204`; `404` |
+| `DELETE /v1/cloud` | `204`: every copy of the account and the account itself |
+
+Refusals: `401` missing, malformed or wrong token; `400` a bad id, a part not starting with `LYC1`, a body shorter or
+longer than `Content-Length`; `411` no length; `413 {"code":"too_big"}`; `507 {"code":"quota"}` (200 MB per account:
+the app says "Cloud copies are full" and nothing is deleted to make room); `507 {"code":"server_full"}` (40 GiB in all, or
+the disk is 80 % full); `429` with `Retry-After` (30 uploads an hour per account, 60 per client, 120 reads a minute per
+client).
+
+Housekeeping (every 10 minutes with the shares): copies older than 14 days, half-written uploads older than an hour, and
+accounts with no copies for 14 days are deleted. `/health` adds `cloudBytes` (the total stored). Nothing about a copy's
+content or the client's address is logged.
