@@ -781,6 +781,34 @@ juce::String AudioEngine::deviceLostSelfTest()
     engine.stop();
 
 #if JUCE_LINUX || JUCE_WINDOWS // (no message pump in the self-test on macOS: the export's job waits on the message thread)
+    // 8. (round 192e, 192d's reading) a device that is not reopened is no restless one: (a) the chosen device stops by
+    // itself and will not open again, LYNX gives up after its 10 tries; (b) a device chosen by hand stops by itself
+    // before LYNX saw it play. Neither is a loop of LYNX's own: no "restless" (before: every tick with a closed device
+    // counted, and after 1.5 s it was called restless and closed)
+    {
+        restless.clear();
+        lost.clear();
+        back.clear();
+        expect (choose ("Interface").isEmpty(), "Interface did not open (8)");
+        run (700, {});
+        state.refuses = "Interface";
+        state.stopsItself = "Interface";
+        run (24000, {}); // (10 tries, 2 s apart)
+        expect (restless.isEmpty(), "(a) a device that would not open again was called restless after the reopen gave up");
+        state.refuses = {};
+        state.stopsItself = {};
+        restless.clear();
+        expect (choose ("Interface").isEmpty(), "Interface did not open (8b)");
+        run (700, {});
+        state.stopsItself = "Speakers";
+        expect (choose ("Speakers").isEmpty(), "Speakers did not open (8b)");
+        run (3000, {});
+        expect (restless.isEmpty(), "(b) a device chosen by hand that stopped by itself at once was called restless");
+        state.stopsItself = {};
+        expect (choose ("Interface").isEmpty(), "Interface did not open after (8)");
+        run (1500, {});
+    }
+
     // 6. (round 192e, issue #493, asked by 192a / 192b) the device is unplugged during a real-time export: the export ends
     // within seconds with a word and leaves no file (0.1.35.1: it waited for frames that never came)
     {
