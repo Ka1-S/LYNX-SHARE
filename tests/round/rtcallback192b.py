@@ -8,7 +8,8 @@ tests/round/rtcallback192b.c.
 An export lasts from its row's time less its "seconds" to its row's time; "in the middle" leaves out its first 3 s and its last 2 s. Right (else exit 1): <new> asks for memory,
 gives some back, waits, reads or writes no more often in a callback than <old>, over the whole export and in the middle, and in no more callbacks (a burst at the start is
 not lost in a mean); takes no more locks per callback; its helper threads (workers, render-ahead) ask for no more memory; and the CPU time of its callbacks, middle,
-95th and 99.9th percentile (the median over the exports), is over <old>'s by at most 5 %, or by twice what <old> and <old>2 are apart if that is more. Waits for the helper threads
+95th and 99.9th percentile (the median over the exports), is inside <old>'s own spread: no more than the longest of all single exports of <old>, <old>2 and "released" (the
+coordinator's rule; there is no percentage to spare). Waits for the helper threads
 that <old> has too (its callbacks wait for a chunk's last unit) are counted the same way, by their mean: how many there are is the machine's moment; one more than none is too many. The longest
 callback by the clock is wrong when it is over 5 ms and over one and a half times <old>'s and <old>2's in two exports or more (the n-th of each compared). Written down but no reason to fail, since they hang on the machine's moment: the other longest
 callbacks, locks waited for, turns given up, pages touched first, and the helpers' CPU time (they spin while they wait). Linux with JACK only. With <LYNX> the calls that asked for memory or waited are named."""
@@ -98,9 +99,10 @@ if offline:
 bad = []
 CPU = ("middle us", "95 % us", "99.9 % us")
 twin = exports.get(old + "2")
-limit = {k: max(5.0, 200 * abs(median(e[k] for e in twin) / median(e[k] for e in exports[old]) - 1)) if twin else 5.0 for k in CPU}
+same = [e for v in (old, old + "2", "released") for e in exports.get(v, [])]  # (one program, or the released build of it)
+limit = {k: max(e[k] for e in same) for k in CPU}
 if not twin:
-    print(f"no recording of {old}2: the noise is not known, the limit is 5 %")
+    print(f"no recording of {old}2: its spread is known from {len(same)} exports only")
 for v in exports:
     on = [e["render-ahead's CPU us"] for e in exports[v]]
     print(f"{v}: render-ahead worked in {sum(x > 1 for x in on)} of {len(on)} exports ({min(on):.0f} to {max(on):.0f} us per callback)")
@@ -110,11 +112,11 @@ for k in exports[old][0]:
     if "other waits" in k and more > 0:
         base = [sum(e[k] for e in exports[v]) / len(exports[v]) for v in (old, old + "2") if exports.get(v)]
         more = max(0, more - base[0] * max(0.05, 2 * abs(base[-1] / base[0] - 1))) if base[0] else more
-    wrong = b > a * (1 + limit[k] / 100) if k in CPU else b > a + 0.01 if k == "locks per callback" else more > 0 if k.replace("callbacks with: ", "").startswith(tuple(KINDS[i] for i in STRICT)) or k == "helpers: " + KINDS[0] else False
+    wrong = b > limit[k] if k in CPU else b > a + 0.01 if k == "locks per callback" else more > 0 if k.replace("callbacks with: ", "").startswith(tuple(KINDS[i] for i in STRICT)) or k == "helpers: " + KINDS[0] else False
     bad += [k] if wrong else []
     others = "".join(f", {v} {median(e[k] for e in exports[v]):.2f}" for v in exports if v not in (old, new))
     print(f"{'MORE ' if wrong else 'ok   '}{k}: {old} {a:.2f} ({min(e[k] for e in exports[old]):.2f} to {max(e[k] for e in exports[old]):.2f}), "
-          f"{new} {b:.2f} ({min(e[k] for e in exports[new]):.2f} to {max(e[k] for e in exports[new]):.2f}){others}" + (f"; {100 * (b / a - 1):+.1f} %, limit {limit[k]:.1f} %" if k in CPU else ""))
+          f"{new} {b:.2f} ({min(e[k] for e in exports[new]):.2f} to {max(e[k] for e in exports[new]):.2f}){others}" + (f"; {100 * (b / a - 1):+.1f} %; {old}'s own {len(same)} exports {min(e[k] for e in same):.1f} to {limit[k]:.1f}, {new}'s " + " ".join(f"{e[k]:.1f}" for e in exports[new]) if k in CPU else ""))
 LONG = "longest us, by the clock, whole"
 over = [i + 1 for i, e in enumerate(exports[new]) if e[LONG] > max([5000] + [1.5 * exports[v][i][LONG] for v in (old, old + "2") if i < len(exports.get(v, []))])]
 print(f"{'MORE ' if len(over) > 1 else 'ok   '}{LONG}, export by export: " + "; ".join(f"{v} " + " ".join(f"{e[LONG] / 1000:.1f}" for e in exports[v]) + " ms" for v in exports) + (f"; too long in export {over}" if over else ""))
