@@ -337,8 +337,24 @@ result = {"name": name, "controls": {}, "lastTweaked": None, "setup": [], "error
 client = None
 
 
+# (round 193d: LYNX_UI_SCALE=200 for the 200 % pictures) LYNX answers where its controls are in its own points; the screen and
+# xdotool are in pixels, F times as many. 1 at 100 %.
+F = int(os.environ.get("LYNX_UI_SCALE", "100") or 100) / 100.0
+S = lambda v: int(round(v * F))  # noqa: E731
+
+
+def scaled(v):
+    if F == 1.0:
+        return v
+    if isinstance(v, dict):
+        return {k: (S(x) if k in ("x", "y", "width", "height") and isinstance(x, (int, float)) else scaled(x)) for k, x in v.items()}
+    if isinstance(v, list):
+        return [scaled(x) for x in v]
+    return v
+
+
 def call(op, args=None):
-    r = client.call(op, args or {})
+    r = scaled(client.call(op, args or {}))
     result["setup"].append({"op": op, "args": args or {}})
     return r
 
@@ -404,7 +420,7 @@ try:
     ed = call("ui.editor", {"insert": 1, "slot": 0})
     say("ui.editor:", json.dumps(ed))
     time.sleep(1.5)
-    placed = call("ui.place", {"target": "editor", "x": 1500, "y": 60})
+    placed = call("ui.place", {"target": "editor", "x": int(1500 / F), "y": 60})
     say("ui.place:", json.dumps(placed))
     time.sleep(2)
     editor = call("ui.find", {"target": "facetEq"})["control"]["screen"]
@@ -414,9 +430,9 @@ try:
         say("editor window by xdotool: id", g[0], repr(g[1]), "at", g[2], g[3], "size", g[4], "x", g[5])
 
     # where each control is: FacetEqEditor's band panel (shape menu at panel + (12, 30); FREQ, GAIN, the dynamics, the side chain)
-    px, py = shape["x"] - 12, shape["y"] - 30
-    layout = {"Gain": (px + 198, py + 2, 96, 112, 2, "GAIN"), "Attack": (px + 412, py + 34, 52, 80, 150, "ATTACK"),
-              "Release": (px + 464, py + 34, 52, 80, 158, "RELEASE"), "SC Low": (px + 524, py + 60, 45, 22, 174, "HZ")}
+    px, py = shape["x"] - S(12), shape["y"] - S(30)
+    layout = {"Gain": (px + S(198), py + S(2), S(96), S(112), 2, "GAIN"), "Attack": (px + S(412), py + S(34), S(52), S(80), 150, "ATTACK"),
+              "Release": (px + S(464), py + S(34), S(52), S(80), 158, "RELEASE"), "SC Low": (px + S(524), py + S(60), S(45), S(22), 174, "HZ")}
     picture = shot(folder / "editor.png")
     targets = {}
     for ctl, (x, y, wd, ht, param, caption) in layout.items():
@@ -490,13 +506,13 @@ try:
         xdo("mousedown", 1)
         for k in range(1, 9):
             time.sleep(0.05)
-            xdo("mousemove", cx, cy - 6 * k)
+            xdo("mousemove", cx, cy - S(6) * k)
         xdo("mouseup", 1)
         time.sleep(0.8)
         img0 = shot(folder / "dragged.png")
         # (tweakname193d) the Last tweaked read-out: the hint row's right part (the toolbar's left end, under the menu bar)
         wx0, wy0 = w["screen"]["x"], w["screen"]["y"]
-        ro = img0.crop((wx0, wy0 + 25, wx0 + 700, wy0 + 80))
+        ro = img0.crop((wx0, wy0 + S(25), wx0 + S(700), wy0 + S(80)))
         ro.save(folder / "readout.png")
         langs = {"ru": "rus+eng"}.get(lang, "eng")
         g = ImageOps.grayscale(ro)

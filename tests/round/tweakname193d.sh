@@ -21,7 +21,13 @@ for l in "${langs[@]}"; do
     python3 "$here/tests/round/tweakname193d.py" "base-$l" "$BASE_APP" "$OUT/base-$l" "$l" > "$OUT/base-$l.log" 2>&1
     python3 "$here/tests/round/tweakname193d.py" "head-$l" "$APP" "$OUT/head-$l" "$l" > "$OUT/head-$l.log" 2>&1
 done
-python3 - "$OUT" "$here" "${langs[@]}" << 'PY'
+# (round 193d, the coordinator: before/after pictures of the read-out at 200 % too) the same at a 200 % interface scale
+big=(en de ja pl pt-BR)
+for l in "${big[@]}"; do
+    LYNX_UI_SCALE=200 python3 "$here/tests/round/tweakname193d.py" "base-$l-200" "$BASE_APP" "$OUT/base-$l-200" "$l" > "$OUT/base-$l-200.log" 2>&1
+    LYNX_UI_SCALE=200 python3 "$here/tests/round/tweakname193d.py" "head-$l-200" "$APP" "$OUT/head-$l-200" "$l" > "$OUT/head-$l-200.log" 2>&1
+done
+python3 - "$OUT" "$here" "${langs[@]}" "${big[@]/%/-200}" << 'PY'
 import json, re, sys
 from pathlib import Path
 out, here, langs = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
@@ -37,18 +43,19 @@ import unicodedata
 # (accents off: OCR reads "ULTIMO AJUSTADO" for "ÚLTIMO AJUSTADO", "MODIFIE" for "MODIFIÉ"; run 52419162032)
 norm = lambda s: re.sub(r"\W", "", "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c)))
 ok, red = True, False
-for lang in langs:
+for case in langs:
+    lang = case[:-4] if case.endswith("-200") else case
     for b in ("base", "head"):
         try:
-            r = json.loads((out / f"{b}-{lang}" / "result.json").read_text())
+            r = json.loads((out / f"{b}-{case}" / "result.json").read_text())
         except Exception as e:
-            print(f"{b} {lang}: not read ({e})"); ok = False; continue
+            print(f"{b} {case}: not read ({e})"); ok = False; continue
         text = r.get("readout", "")
         ocrable = lang not in ("ja", "ko", "zh-Hans", "zh-Hant")
         name = "1attack" in norm(text)
         param = "param" in norm(text) or "парам" in norm(text)
         cap = norm(caption(lang)) in norm(text)
-        line = f"{b} {lang}: read-out {text[:90]!r}"
+        line = f"{b} {case}: read-out {text[:90]!r}"
         if ocrable:
             line += f" | the control's name: {name}; 'Param': {param}; caption whole ({caption(lang)}): {cap}"
             if b == "head" and not (name and not param and cap):
